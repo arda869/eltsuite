@@ -507,6 +507,24 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     }
     return {data:{deleted:true}};
   }
+  if(name==='deleteClass'){
+    const {getAuth}=await import('./auth');const {deleteDoc}=await import('./firestore');
+    const read=()=>JSON.parse(localStorage.getItem('mockfs')||'{}');
+    const c=read()[`classes/${d.classId}`];
+    if(!c)return {data:{deleted:true}};
+    if(c.teacherId!==getAuth().currentUser?.uid)throw Error('Only the class’s own teacher can delete it.');
+    if(c.status!=='deleted')throw Error('Move the class to Recently deleted first.');
+    const authUsers=JSON.parse(localStorage.getItem('mockauth')||'{}');
+    for(const [path,row] of Object.entries<any>(read())){
+      if(!path.startsWith(`classes/${d.classId}/`))continue;
+      if(/^classes\/[^/]+\/learners\/[^/]+$/.test(path)&&row.authUid){delete authUsers[row.authUid];await deleteDoc(doc(db,`users/${row.authUid}`));}
+      await deleteDoc(doc(db,path));
+    }
+    localStorage.setItem('mockauth',JSON.stringify(authUsers));
+    await deleteDoc(doc(db,`classCodes/${c.classCode}`));
+    await deleteDoc(doc(db,`classes/${d.classId}`));
+    return {data:{deleted:true}};
+  }
   if(name==='adminAiCosts')return (await import('./ai-costs')).aiCosts(d);
   if(name==='appliedLinguistics')return (await import('./linguistics')).linguistics(d);
   if (d.action === 'activities' && localStorage.getItem('mockAiPause')) await new Promise<void>(resolve => { const timer=setInterval(()=>{if(!localStorage.getItem('mockAiPause')) {clearInterval(timer);resolve();}},50); });

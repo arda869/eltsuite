@@ -3,15 +3,22 @@ import { autoFocusOk } from '../lib/keys';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { withShownNames, isSelf, chatTitle, chime, isQuiet, markGot, unreadIn, useChats, openChat, type Chat, type Person } from '../lib/chat';
-import { useDirectory, whoLine, type Directory } from '../lib/directory';
+import { useTeacherClasses } from '../lib/coteach';
+import { useDirectory, whoLine } from '../lib/directory';
+import { strongAccent } from '../lib/lessonStyle';
+import { statusOf, useStatus } from '../lib/status';
 import { isProxyTab } from '../lib/proxy';
 import { renewPush } from '../lib/push';
 import { usePhone } from '../lib/useMedia';
 import { publishFace } from '../lib/faces';
 import { useOrgColleagues } from '../lib/admin';
 import { ChatView, NewChat } from '../pages/MessagesPage';
+import { rowTime, useNewCounts } from '../pages/people/lists';
+import { Face, GroupFace } from '../pages/people/parts';
+import { PeopleList, type Row, type Section } from '../pages/people/PeopleList';
+import '../pages/people/people.css';
 import { UiIcon } from './UiIcon';
-import { PersonFace } from './avatars';
+import { APP_COLOURS } from './suiteIcons';
 import { CallButtons } from './Rooms';
 import { openMenuAt } from './ContextMenu';
 import { getListAt, onPeople, setListAt, useListAt, useMessagesHidden } from './messagesList';
@@ -20,7 +27,24 @@ import { getListAt, onPeople, setListAt, useListAt, useMessagesHidden } from './
 // many chats are new and opens a short list. A chat opens in a window that floats at the bottom
 // right without taking any room from the page; minimised, it becomes a small round face on the right
 // edge. Windows can be minimised, closed, or all minimised or closed at once (in the list's menu).
-// They stay as you move between apps.
+// They stay as you move between apps. They are People in small: its list, rows, faces, bubbles and
+// colour (src/pages/people), whichever app is behind them.
+const PEOPLE_COLOUR = { '--app-c': APP_COLOURS.people, '--app-deep': strongAccent(APP_COLOURS.people) } as React.CSSProperties;
+
+// Whoever a chat is with: their picture, or the group's square, as in People.
+function useFaces(chats: Chat[], me: string) {
+  const { user, profile } = useAuth();
+  const teacher = profile?.role === 'teacher';
+  const groups = teacher && chats.some((c) => c.classId && c.kind === 'group');
+  const { classes } = useTeacherClasses(groups ? user?.uid : undefined);
+  const otherIn = (c: Chat) => (c.kind !== 'group' && !isSelf(c) ? c.members.find((k) => k !== me) : undefined);
+  const st = useStatus(teacher ? chats.flatMap((c) => { const o = otherIn(c); return o && c.roles[o] === 'teacher' ? [o] : []; }) : []);
+  const face = (c: Chat, size: number) => {
+    const o = otherIn(c);
+    return o ? <Face m={{ id: o, name: c.names[o] ?? '?' }} size={size} st={st[o]} /> : <GroupFace c={c} cls={c.classId ? classes?.find((x) => x.id === c.classId) : undefined} me={me} size={size} />;
+  };
+  return { face, st, otherIn };
+}
 
 const KEY = 'll.dock2';
 export type DockWin = { id: string; min?: boolean; max?: boolean; at?: number; size?: { w: number; h: number } }; // id: a chat, or 'list'
@@ -210,12 +234,12 @@ export function ChatDock() {
     <>
       {at && (
         <div className="dock-pop" style={{ top: at.top, right: at.right }}>
-          <DockWindow me={me!} w={listWin} chats={list} onNew={() => (setListAt(null), setCreating(''))} onGroup={() => (setGrouping(true), setCreating(''))} onPick={openFromList} onMore={more} onClose={() => setListAt(null)} />
+          <DockWindow me={me!} w={listWin} chats={list} onNew={(group) => (setListAt(null), setGrouping(!!group), setCreating(''))} onPick={openFromList} onMore={more} onClose={() => setListAt(null)} />
         </div>
       )}
       <div className={'dock-bar' + (faces.length ? ' with-faces' : '')} role="region" aria-label="Chats">
         {[...wins].reverse().map((w) =>
-          w.min || w.max ? null : <DockWindow key={w.id} me={me!} w={w} chats={list} onNew={() => setCreating(w.id)} onGroup={() => (setGrouping(true), setCreating(w.id))} />,
+          w.min || w.max ? null : <DockWindow key={w.id} me={me!} w={w} chats={list} />,
         )}
       </div>
       {faces.length > 0 && (
@@ -227,7 +251,7 @@ export function ChatDock() {
       )}
       {big && (
         <div className="dock-max-scrim" onMouseDown={(e) => e.target === e.currentTarget && toggleMax(big.id, false)}>
-          <DockWindow me={me!} w={big} chats={list} onNew={() => setCreating(big.id)} onGroup={() => (setGrouping(true), setCreating(big.id))} />
+          <DockWindow me={me!} w={big} chats={list} />
         </div>
       )}
       {creating !== false && dirAll && <NewChat dir={dirAll} group={grouping} onClose={() => (setCreating(false), setGrouping(false))} onOpen={(id) => (setCreating(false), setGrouping(false), setOpenedLive((o) => [...o, id]), creating ? replaceWin(creating, id) : dockOpen(id))} />}
@@ -240,11 +264,12 @@ export function ChatDock() {
 function DockFace({ me, c, id }: { me: string; c?: Chat; id: string }) {
   const title = c ? chatTitle(c, me) : 'Chat';
   const un = c ? unreadIn(c, me) : false;
+  const { face } = useFaces(c ? [c] : [], me);
   return (
-    <span className={'dock-face-btn' + (un ? ' has-new' : '')}>
+    <span className={'dock-face-btn' + (un ? ' has-new' : '')} style={PEOPLE_COLOUR}>
       <button type="button" className="dock-face-main" onClick={() => dockOpen(id)} aria-label={un ? `Open ${title}, new message` : `Open ${title}`} data-tip={title}>
-        {c && c.kind !== 'group' && !isSelf(c) ? <PersonFace id={c.members.find((k) => k !== me)} name={title} size={40} /> : <UiIcon name={c?.kind === 'group' ? 'groups' : 'message'} size={18} />}
-        {un && <i className="msg-dot" />}
+        {c ? face(c, 40) : <UiIcon name="message" size={18} />}
+        {un && <i className="pp-new is-dot" />}
       </button>
       <button type="button" className="dock-face-x" aria-label={`Close ${title}`} onClick={() => closeWin(id)}>
         <WinIcon d="M6 6l12 12M18 6L6 18" size={10} />
@@ -298,9 +323,8 @@ function sizeWins(e: React.PointerEvent) {
   window.addEventListener('pointerup', up);
 }
 
-function DockWindow({ me, w, chats, onNew, onPick, onMore, onClose }: { me: string; w: DockWin; chats: Chat[]; onNew: () => void; onGroup: () => void; onPick?: (id: string) => void; onMore?: (el: HTMLElement) => void; onClose?: () => void }) {
+function DockWindow({ me, w, chats, onNew, onPick, onMore, onClose }: { me: string; w: DockWin; chats: Chat[]; onNew?: (group?: boolean) => void; onPick?: (id: string) => void; onMore?: (el: HTMLElement) => void; onClose?: () => void }) {
   const isList = !!onPick;
-  const pick = (id: string) => (onPick ? onPick(id) : replaceWin(w.id, id));
   const dir = useDirectory();
   const { profile } = useAuth();
   const cur = chats.find((c) => c.id === w.id);
@@ -312,8 +336,13 @@ function DockWindow({ me, w, chats, onNew, onPick, onMore, onClose }: { me: stri
     setLeaving(what);
     window.setTimeout(() => (what === 'min' ? patch(w.id, { min: true, max: false }) : closeWin(w.id)), 170);
   };
-  const other = cur && cur.kind !== 'group' && !isSelf(cur) ? cur.members.find((k) => k !== me) : undefined;
-  const [q, setQ] = useState('');
+  const teacher = profile?.role === 'teacher';
+  const { face, st, otherIn } = useFaces(cur ? [cur] : [], me);
+  const other = cur && otherIn(cur);
+  // Under the name, as in People: a colleague's status while they are around, or who they are.
+  const about = !cur ? '' : other
+    ? cur.roles[other] === 'teacher' ? (st[other] && statusOf(st[other]).dot !== 'off' ? statusOf(st[other]).label : whoLine(dir, other, 'teacher')) : whoLine(dir, other, 'learner')
+    : isSelf(cur) ? '' : `${cur.members.length} people`;
   const winRef = useRef<HTMLDivElement>(null);
   const [flipping, setFlipping] = useState(() => !!flipFrom[w.id]);
   useLayoutEffect(() => {
@@ -333,31 +362,21 @@ function DockWindow({ me, w, chats, onNew, onPick, onMore, onClose }: { me: stri
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [w.max]);
   return (
-    <div ref={winRef} onKeyDown={(e) => e.key === 'Escape' && !(e.target as HTMLElement).closest('[role=menu]') && go('min')} data-win={w.id} className={'dock-win' + (isList ? ' dock-list-win' : '') + (w.max ? ' max' : '') + (flipping ? ' flipping' : '') + (leaving ? ' leaving-' + leaving : '')} role="dialog" aria-label={title} style={w.size ? { '--dock-w': w.size.w + 'px', '--dock-h': w.size.h + 'px' } as React.CSSProperties : undefined}>
+    <div ref={winRef} onKeyDown={(e) => e.key === 'Escape' && !(e.target as HTMLElement).closest('[role=menu]') && go('min')} data-win={w.id} className={'dock-win pp-mini pp' + (teacher ? '' : ' is-learner') + (isList ? ' dock-list-win' : '') + (w.max ? ' max' : '') + (flipping ? ' flipping' : '') + (leaving ? ' leaving-' + leaving : '')} role="dialog" aria-label={title} style={{ ...PEOPLE_COLOUR, ...(w.size ? { '--dock-w': w.size.w + 'px', '--dock-h': w.size.h + 'px' } : {}) } as React.CSSProperties}>
       {!w.max && !isList && <span className="dock-size" onPointerDown={sizeWins} title="Drag to make the windows larger or smaller" aria-hidden="true" />}
       <div className="dock-head">
-        {cur ? (
-          <span className={'dock-face' + (cur.kind === 'group' ? ' group' : '')}>
-            {other ? <PersonFace id={other} name={title} size={28} status /> : <UiIcon name={cur.kind === 'group' ? 'groups' : 'pen'} size={15} />}
-          </span>
-        ) : null}
+        {cur && face(cur, 36)}
         <span className="dock-title">
           <b>{title}</b>
-          {other && cur && <span className="dock-who">{whoLine(dir, other, cur.roles[other] === 'teacher' ? 'teacher' : 'learner')}</span>}
+          {about && <span className="dock-who">{about}</span>}
         </span>
-        <span style={{ flex: 1 }} />
-        {!cur && dir && (
-          <button type="button" className="icon-btn dock-ic" onClick={onNew} aria-label="New message" data-tip="New message">
-            <WinIcon d="M14.5 5.5l4 4M4 20l1-4.5L15.5 5a1.4 1.4 0 0 1 2 0l1.5 1.5a1.4 1.4 0 0 1 0 2L8.5 19z" />
-          </button>
-        )}
         {cur && dir && !isSelf(cur) && <CallButtons c={cur} me={dir.me} compact />}
         {onMore && (
           <button type="button" className="icon-btn dock-ic" onClick={(e) => onMore(e.currentTarget)} aria-label="More" aria-haspopup="menu" data-tip="More">
-            <WinIcon d="M6 12h.01M12 12h.01M18 12h.01" />
+            <UiIcon name="more" size={17} />
           </button>
         )}
-        <span className="dock-sep" aria-hidden="true" />
+        {cur && !isSelf(cur) && <span className="dock-sep" aria-hidden="true" />}
         {!isList && (
           <button type="button" className="icon-btn dock-ic" onClick={() => go('min')} aria-label="Minimise" data-tip="Minimise">
             <WinIcon d="M5 12h14" />
@@ -382,27 +401,7 @@ function DockWindow({ me, w, chats, onNew, onPick, onMore, onClose }: { me: stri
           <ChatView key={cur.id} c={cur} me={dir.me} dir={dir} teacher={profile?.role === 'teacher'} onBack={() => closeWin(w.id)} />
         </div>
       ) : (
-        <div className="dock-list">
-          {dir && <DockFind me={me} dir={dir} chats={chats} onOpen={(id) => pick(id)} q={q} setQ={setQ} />}
-          {!q.trim() && chats.length === 0 && <span className="hint dock-none">No messages yet. Search for someone above.</span>}
-          {!q.trim() && chats.map((c) => {
-            const un = unreadIn(c, me);
-            const t = chatTitle(c, me);
-            const o = c.kind !== 'group' && !isSelf(c) ? c.members.find((k) => k !== me) : undefined;
-            return (
-              <button key={c.id} type="button" className={'msg-row' + (un ? ' unread' : '')} onClick={() => pick(c.id)}>
-                <span className={'msg-av' + (c.kind === 'group' ? ' group' : '') + (isSelf(c) ? ' self' : '')}>{o ? <PersonFace id={o} name={t} size={34} status /> : c.kind === 'group' ? <UiIcon name="groups" size={15} /> : <UiIcon name="pen" size={14} />}</span>
-                <span className="msg-row-t">
-                  <span className="msg-row-top">
-                    <b>{t}</b>
-                  </span>
-                  <span className="msg-row-last">{c.last ? `${c.last.by === me ? 'You' : c.last.name.split(' ')[0]}: ${c.last.text}` : 'No messages yet'}</span>
-                </span>
-                {un && <i className="msg-dot" />}
-              </button>
-            );
-          })}
-        </div>
+        <DockList me={me} chats={chats} onOpen={(id) => onPick?.(id)} onNew={onNew} />
       )}
     </div>
   );
@@ -416,58 +415,70 @@ const WinIcon = ({ d, size = 16 }: { d: string; size?: number }) => (
   </svg>
 );
 
-// At the top of the chats: find anyone to write to. Picking someone turns this window into that chat.
-function DockFind({ me, dir, chats, onOpen, q, setQ }: { me: string; dir: Directory; chats: Chat[]; onOpen: (id: string) => void; q: string; setQ: (v: string) => void }) {
+// The list under the Messages button: the list in People, for finding a person or a group and for
+// starting a chat. Choosing someone opens their chat in its own window.
+function DockList({ me, chats, onOpen, onNew }: { me: string; chats: Chat[]; onOpen: (id: string) => void; onNew?: (group?: boolean) => void }) {
+  const dir = useDirectory();
+  const teacher = useAuth().profile?.role === 'teacher';
+  const { face } = useFaces(chats, me);
+  const fresh = useNewCounts(chats, me);
+  const [q, setQ] = useState('');
   const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
   const words = q.trim().toLowerCase();
-  const seen = new Set<string>();
-  const people = words
-    ? dir.groups
-        .flatMap((g) => g.people.map((p) => ({ p, where: g.label })))
-        .filter(({ p }) => p.key !== me && !seen.has(p.key) && seen.add(p.key) && p.name.toLowerCase().includes(words))
-        .slice(0, 12)
-    : [];
-  const groups = words ? chats.filter((c) => c.kind === 'group' && chatTitle(c, me).toLowerCase().includes(words)) : [];
-  const open = async (p: Person) => {
-    const have = chats.find((c) => c.kind === 'dm' && c.members.length === 2 && c.members.includes(p.key));
-    if (have) return onOpen(have.id);
+  const row = (c: Chat): Row => ({
+    key: c.id,
+    name: chatTitle(c, me),
+    tag: unreadIn(c, me) && c.last?.mentions?.includes(me) ? '@you' : undefined,
+    sub: c.last ? (c.last.by === me ? `You: ${c.last.text}` : c.kind === 'group' ? `${c.last.name.split(' ')[0]}: ${c.last.text}` : c.last.text) : 'No messages yet',
+    time: c.last ? rowTime(c.lastAt) : undefined,
+    face: face(c, 40),
+    fresh: unreadIn(c, me) ? fresh[c.id] || true : undefined,
+    open: () => onOpen(c.id),
+  });
+  const start = async (p: Person) => {
+    if (!dir || busy) return;
     setBusy(p.key);
+    setError('');
     try {
       onOpen(await openChat(dir.me, [p]));
+    } catch {
+      setError('We couldn’t open this chat just now. Check your connection and try again.');
     } finally {
       setBusy('');
     }
   };
+  const sections: Section[] = [];
+  const add = (id: string, label: string, rows: Row[]) => void (rows.length && sections.push({ id, label, rows }));
+  if (words) {
+    const hits = chats.filter((c) => chatTitle(c, me).toLowerCase().includes(words));
+    const seen = new Set([me, ...chats.filter((c) => c.kind === 'dm' && c.members.length === 2).flatMap((c) => c.members)]);
+    const people = (dir?.groups ?? []).flatMap((g) => g.people.map((p) => ({ p, g }))).filter(({ p }) => p.name.toLowerCase().includes(words) && !seen.has(p.key) && seen.add(p.key)).slice(0, 12);
+    add('chats', 'Chats', hits.map(row));
+    add('people', 'Start a chat', people.map(({ p, g }) => ({ key: 'p' + p.key, name: p.name, sub: busy === p.key ? 'Opening the chat…' : p.role === 'teacher' ? 'Teacher' : g.label, face: <Face m={{ id: p.key, name: p.name }} size={40} />, busy: busy === p.key, open: () => void start(p) })));
+  } else {
+    add('wait', teacher ? 'Waiting for you' : 'New', chats.filter((c) => unreadIn(c, me)).map(row));
+    add('recent', teacher ? 'Recent' : 'Chats', chats.filter((c) => !unreadIn(c, me)).map(row));
+  }
   return (
-    <>
-      <span className="dock-find">
-        <UiIcon name="search" size={14} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Message someone…" aria-label="Find someone to message" type="search" enterKeyHint="go" autoComplete="off" autoFocus={autoFocusOk} onKeyDown={(e) => e.key === 'Enter' && people[0] && void open(people[0].p)} />
-      </span>
-      {words && (
-        <>
-          {groups.map((c) => (
-            <button key={c.id} type="button" className="msg-row" onClick={() => onOpen(c.id)}>
-              <span className="msg-av group"><UiIcon name="groups" size={15} /></span>
-              <span className="msg-row-t">
-                <b>{chatTitle(c, me)}</b>
-                <span className="msg-row-last">Group</span>
-              </span>
-            </button>
-          ))}
-          {people.map(({ p, where }) => (
-            <button key={p.key} type="button" className="msg-row" disabled={busy === p.key} onClick={() => void open(p)}>
-              <span className="msg-av"><PersonFace id={p.key} name={p.name} size={34} status /></span>
-              <span className="msg-row-t">
-                <b>{p.name}</b>
-                <span className="msg-row-last">{p.role === 'teacher' ? 'Teacher' : where}</span>
-              </span>
-            </button>
-          ))}
-          {!people.length && !groups.length && <span className="hint dock-none">No one called that.</span>}
-        </>
-      )}
-    </>
+    <div className="dock-list">
+      <div className="pp-find">
+        <label className="pp-search">
+          <UiIcon name="search" size={16} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a person or a group" aria-label="Find a person or a group" type="search" enterKeyHint="go" autoComplete="off" autoFocus={autoFocusOk} onKeyDown={(e) => {
+            if (e.key === 'Enter') sections[0]?.rows[0]?.open();
+            if (e.key === 'ArrowDown') (e.preventDefault(), e.currentTarget.closest('.dock-list')?.querySelector<HTMLElement>('.pp-row')?.focus());
+          }} />
+        </label>
+        {dir && onNew && (
+          <button type="button" className="pp-plus" aria-label="New" data-tip="New chat or group" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, [{ label: 'New chat', icon: 'message', onClick: () => onNew() }, { label: 'New group', icon: 'groups', onClick: () => onNew(true) }])}>
+            <UiIcon name="plus" size={18} />
+          </button>
+        )}
+      </div>
+      {error && <p className="error pp-none" role="alert">{error}</p>}
+      {sections.length ? <PeopleList sections={sections} q={q} label="Chats" id="dk" /> : <p className="pp-none">{words ? (dir?.loading ? 'Looking…' : 'Nothing found. Try part of a name.') : 'No chats yet. Start one with + and it’ll appear here.'}</p>}
+    </div>
   );
 }
 

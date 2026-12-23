@@ -4983,7 +4983,8 @@ body.is-dragging-dock, body.is-dragging-dock * { cursor: grabbing !important; us
 .bub-box:has(> .bub-share) .bub-meta { color: var(--soft); padding-right: 4px; }
 .bub-box:has(.bub-del) .bub-meta { position: static; }
 .bub-quote { border-radius: 10px; background: rgba(255, 255, 255, .55); }
-.bub-reacts { margin: -9px 10px 0; }
+/* Reactions sit under the message, clear of its time. */
+.bub-reacts { margin: 1px 6px 0; }
 .chat-day-h { margin: 16px 0 6px; }
 @media (max-width: 640px) { .bub { max-width: 84%; } }
 .bub-doc .para { margin: 0; } .bub-doc .para + .para { margin-top: .35em; }
@@ -8447,11 +8448,34 @@ p:has(> .pic ~ .pic ~ .pic ~ .pic) > .pic:not(.pic-full) { max-width: calc(25% -
 /* GIFs */
 .chat-in .chat-gif { width: auto; padding: 0 6px; font: 800 11px/1 var(--sans); letter-spacing: .04em; }
 .chat-compose { position: relative; }
-.gif-pop { position: absolute; left: 10px; right: 10px; bottom: calc(100% + 6px); z-index: 30; display: flex; flex-direction: column; gap: 8px; max-height: min(420px, 60vh); min-width: 0; box-sizing: border-box; overflow: hidden; padding: 10px; border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 18px 40px -14px rgba(0, 0, 0, .35); }
-.gif-q { height: 38px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); font: inherit; }
-.gif-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); align-content: start; gap: 6px; flex: 1; min-height: 120px; overflow-y: auto; overflow-x: hidden; }
-.gif-i { display: block; width: 100%; aspect-ratio: 1 !important; margin: 0; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: color-mix(in srgb, var(--ink) 6%, var(--paper)); cursor: pointer; }
+.gif-pop { position: absolute; left: 10px; right: 10px; bottom: calc(100% + 6px); z-index: 30; display: flex; flex-direction: column; gap: 8px; max-height: min(440px, 70vh); min-width: 0; box-sizing: border-box; overflow: hidden; padding: 12px; border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 18px 40px -14px rgba(0, 0, 0, .35); }
+.gif-find { position: relative; display: flex; align-items: center; flex: none; height: 36px; color: var(--muted); }
+.gif-find > .ui-icon { position: absolute; left: 12px; pointer-events: none; }
+.gif-q { flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 12px 0 36px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; }
+:root .gif-find .gif-q:focus { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.gif-wait { position: absolute; right: 34px; width: 14px; height: 14px; border: 2px solid var(--hair-strong); border-top-color: var(--accent); border-radius: 50%; animation: gif-turn .8s linear infinite; }
+@keyframes gif-turn { to { transform: rotate(1turn); } }
+.gif-quick { display: flex; flex: none; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.gif-quick button { flex: none; height: 30px; padding: 0 10px; border: 0; border-radius: 15px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); font: 600 12.5px var(--sans); cursor: pointer; }
+.gif-quick button:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.gif-quick button.on { background: color-mix(in srgb, var(--accent) 16%, var(--paper)); color: var(--accent-text); }
+.gif-grid { display: flex; align-items: flex-start; gap: 8px; flex: 1; min-height: 0; padding: 2px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+.gif-col { display: flex; flex: 1 1 0; flex-direction: column; gap: 8px; min-width: 0; transition: opacity .15s; }
+.gif-grid.is-looking .gif-i { opacity: .45; }
+.gif-none { align-self: center; margin: auto; }
+.gif-blank { display: block; width: 100%; border-radius: 8px; background: color-mix(in srgb, var(--ink) 7%, var(--paper)); animation: gif-breathe 1.2s ease-in-out infinite alternate; }
+@keyframes gif-breathe { to { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .gif-blank, .gif-wait { animation: none; } }
+.gif-i { display: block; width: 100%; margin: 0; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: color-mix(in srgb, var(--ink) 6%, var(--paper)); cursor: pointer; transition: opacity .15s; }
 .gif-i img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* A GIF sent on its own: the bubble is as wide as the GIF, with the time on it. */
+:root .chat .bub .bub-box.is-gif { padding: 4px; }
+:root .chat .bub .is-gif .bub-doc p::after { display: none !important; }
+:root .chat .bub .is-gif .bub-doc :is(p, .para) { margin: 0; line-height: 0 !important; }
+:root .chat .bub .is-gif .bub-doc :is(.pic-node, .pic) { margin: 0; max-width: 100%; }
+:root .chat .bub .is-gif .bub-doc :is(.pic-node, .pic, figure) { width: fit-content; }
+:root .chat .bub .is-gif .bub-doc img { width: auto; max-width: 100%; max-height: 240px; }
+:root .chat .bub .is-gif .bub-meta { right: 12px; bottom: 12px; padding: 4px 7px; border-radius: 10px; background: rgba(28, 26, 24, .62); color: #fff; }
 .gif-i:hover, .gif-i:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .gif-nokey { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
 .gif-key { display: flex; gap: 6px; } .gif-key input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
@@ -9418,6 +9442,14 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 .th-need.wait:hover { background: color-mix(in srgb, #c8764a 24%, var(--paper, #fff)); }
 .th-card-actions { display: flex; align-items: center; gap: 8px; }
 .th-card-actions .btn { min-height: 30px; }
+/* Deleted classes wait behind one quiet link, at the end of the page. */
+.th-deleted { align-self: flex-start; margin-top: 8px; color: var(--muted); font-weight: 400; }
+.th-bin { list-style: none; margin: 0; padding: 0; }
+.th-bin li { display: flex; align-items: center; gap: 8px; padding: 8px 0; }
+.th-bin li + li { border-top: 1px solid var(--line); }
+.th-bin li > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.th-bin li b { font-weight: 600; overflow-wrap: anywhere; }
+.th-bin .btn { flex: none; }
 @media (max-width: 760px) { .th-today { grid-template-columns: 1fr; } .th-next-actions .th-teach { margin-left: 0; } }
 
 /* Learner home: My words (board 17 D) */
