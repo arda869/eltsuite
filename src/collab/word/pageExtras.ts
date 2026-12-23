@@ -4,7 +4,7 @@ import type { Layout } from '../documentLayout';
 
 // What a page has besides its text: a watermark, a border, line numbers, and words split at the end of a line. One
 // drawing serves the Pages view, Print, the PDF and the little page in Page setup.
-export type Watermark = { text?: string; src?: string; alt?: string; /** Across the page, not from corner to corner. */ flat?: boolean };
+export type Watermark = { text?: string; src?: string; alt?: string; /** Who made the picture, small at the foot of the page. */ credit?: string; /** Across the page, not from corner to corner. */ flat?: boolean };
 export type BorderLine = 'solid' | 'double' | 'dashed' | 'dotted';
 export type PageBorder = { line: BorderLine; pt: number; color: string };
 /** `every` 1, 5 or 10; from 1 again on each page, or on through the document. */
@@ -16,7 +16,7 @@ export const langOf = (l?: Pick<Layout, 'language'>) => (l?.language && /^[a-z]{
 const hex = (c: unknown) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : null);
 export function readWatermark(v: unknown): Watermark | null {
   const w = v as Watermark | null | undefined, text = typeof w?.text === 'string' ? w.text.trim().slice(0, 60) : '', src = typeof w?.src === 'string' ? w.src : '';
-  return text ? { text, ...(w!.flat ? { flat: true } : {}) } : src ? { src, ...(w!.alt ? { alt: String(w!.alt) } : {}) } : null;
+  return text ? { text, ...(w!.flat ? { flat: true } : {}) } : src ? { src, ...(w!.alt ? { alt: String(w!.alt) } : {}), ...(w!.credit ? { credit: String(w!.credit).slice(0, 200) } : {}) } : null;
 }
 export function readBorder(v: unknown): PageBorder | null {
   const b = v as PageBorder | null | undefined;
@@ -45,7 +45,10 @@ export function pageSvg(l: Layout, w: number, h: number, m: { top: number; botto
     const font = `'${l.font.replace(/['"<\\]/g, '')}', Georgia, serif`, r = wide(mark.text, font), short = Math.min(w, h);
     const size = Math.min(short * 0.24, mark.flat ? (w * 0.8) / r : (short * 0.86 * Math.SQRT2) / (r + 1));
     parts.push(`<text x="${w / 2}" y="${h / 2}" text-anchor="middle" dominant-baseline="central" font-family="${esc(font)}" font-weight="700" font-size="${size.toFixed(1)}" fill="${MARK}" fill-opacity="${FAINT}"${mark.flat ? '' : ` transform="rotate(-45 ${w / 2} ${h / 2})"`}>${esc(mark.text)}</text>`);
-  } else if (mark?.src && picture?.url) parts.push(`<image href="${esc(picture.url)}" x="${w * 0.2}" y="${h * 0.2}" width="${w * 0.6}" height="${h * 0.6}" preserveAspectRatio="xMidYMid meet" opacity="${FAINT}"/>`);
+  } else if (mark?.src && picture?.url) {
+    parts.push(`<image href="${esc(picture.url)}" x="${w * 0.2}" y="${h * 0.2}" width="${w * 0.6}" height="${h * 0.6}" preserveAspectRatio="xMidYMid meet" opacity="${FAINT}"/>`);
+    if (mark.credit) parts.push(`<text x="${w / 2}" y="${h - (border ? borderInset(m) + 6 : 12)}" text-anchor="middle" font-family="Karla, sans-serif" font-size="8" fill="#66615b">${esc(mark.credit)}</text>`);
+  }
   if (border) {
     const px = (border.pt * 96) / 72, at = borderInset(m), box = (i: number, t: number, more = '') => `<rect x="${i}" y="${i}" width="${w - 2 * i}" height="${h - 2 * i}" fill="none" stroke="${border.color}" stroke-width="${t}"${more}/>`;
     if (border.line === 'double') parts.push(box(at, px), box(at + px * 2 + 1, px));
@@ -87,7 +90,7 @@ export function textLinesIn(root: ParentNode, at: (r: DOMRect) => { top: number;
   const out: Line[] = [], cols = new Map<Element, { left: number; step: number }>();
   root.querySelectorAll<HTMLElement>('p, h1, h2, h3, h4, h5, h6').forEach((el) => {
     if (el.closest(SKIP) || !el.getClientRects().length) return;
-    const flow = el.closest('[data-columns], section[data-doc-section], .pgx-flow, .doc-export, .cd-view, .ProseMirror') ?? el.parentElement!;
+    const flow = el.closest('[data-columns], section[data-doc-section], .pgx-flow, .doc-export, .cd-view, .ProseMirror') ?? (root.nodeType === 1 ? (root as HTMLElement) : el.parentElement!);
     let col = cols.get(flow);
     if (!col) {
       const cs = getComputedStyle(flow), n = Number(cs.columnCount) || 1, r = flow.getBoundingClientRect(), pad = parseFloat(cs.paddingLeft) || 0, width = (flow as HTMLElement).offsetWidth || r.width, scale = r.width / width || 1, inner = (width - pad - (parseFloat(cs.paddingRight) || 0)) * scale;

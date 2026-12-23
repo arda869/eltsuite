@@ -55,6 +55,8 @@ html:root .text-pane input.tp-start { height: 36px; box-sizing: border-box; widt
 button.doc-xref { cursor: pointer; } button.doc-xref:hover, button.doc-xref:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
 .doc-xref.is-gone { color: var(--danger, #a4473b); border-bottom: 2px dotted currentColor; }
 .doc-ix { display: inline-block; width: 7px; height: 7px; margin: 0 1px; border: 1.5px solid var(--accent); border-radius: 50% 50% 50% 0; transform: rotate(-45deg) translate(2px, -2px); vertical-align: .55em; cursor: pointer; opacity: .75; }
+/* Index marks are for the people who write. */
+[data-reading] .doc-ix { display: none; }
 .doc-ix.on { background: var(--accent); opacity: 1; }
 .cd-text { counter-reset: doc-fn doc-en; }
 .doc-fn.is-end::before { counter-increment: doc-en; content: counter(doc-en, lower-roman); }

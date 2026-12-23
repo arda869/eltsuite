@@ -77,7 +77,7 @@ export function MarksPart({ d, set, mini }: Part & { mini: React.ReactNode }) {
       {border && <label className="ps-field"><span>Thickness</span><NSelect className="ps-sel" aria-label="Border thickness" value={border.pt} onChange={(e) => set({ pageBorder: { ...border, pt: Number(e.target.value) } })}>{[...new Set([0.5, 1, 1.5, 2.25, 3, border.pt])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n} pt</option>)}</NSelect></label>}
       {border && <div className="ps-wide"><ColourRow label="Page border colour" list={LINE_COLOURS} value={border.color} set={(color) => set({ pageBorder: { ...border, color } })} /></div>}
     </div>
-    {choosing && <PictureDialog classId={classId} onClose={() => setChoosing(false)} pick={{ title: 'Watermark picture', options: null, onPick: (src, about) => { set({ watermark: { src, ...(about.alt ? { alt: about.alt } : {}) } }); setChoosing(false); } }} />}
+    {choosing && <PictureDialog classId={classId} onClose={() => setChoosing(false)} pick={{ title: 'Watermark picture', options: null, task: true, onPick: (src, about) => { set({ watermark: { src, ...(about.alt ? { alt: about.alt } : {}), ...(about.credit ? { credit: about.credit } : {}) } }); setChoosing(false); } }} />}
   </>;
 }
 export const linesAbout = (d: Layout) => { const n = readLines(d.lineNumbers); return [n ? (n.each === 'page' ? 'Numbers from 1 on each page' : 'Numbers through the document') : '', d.hyphenate ? 'Long words split' : ''].filter(Boolean).join(', ') || 'Off'; };
