@@ -236,7 +236,7 @@
 .ttb-keys dd { margin: 0; font-size: 14px; }
 .ttb-keys kbd { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 6px; background: var(--surface); box-shadow: inset 0 -1px 0 var(--hair-strong), 0 0 0 1px var(--hair); font: 600 12px var(--sans); }
 .ttb-or { margin: 0 6px; color: var(--muted); font-size: 12px; }
-.wn.ttb-dialog { --wn-w: 580px; }
+.wn.ttb-dialog { --wn-w: 580px; --wn-h: 760px; }
 .ttb-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .ttb-two .ttb-span { grid-column: 1 / -1; margin-top: -4px; }
 .ttb-when { display: grid; grid-template-columns: 1.3fr 1fr 1.2fr; gap: 10px; }

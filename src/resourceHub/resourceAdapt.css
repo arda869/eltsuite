@@ -1,4 +1,4 @@
-.wn.rh-adapt { --wn-w:1140px; }
+.wn.rh-adapt { --wn-w:1140px; --wn-h:760px; }
 /* Rows are as tall as what is in them: the review clips its corners (overflow hidden), and a row left to
    size itself would shrink it to nothing when it sits under the choices on a phone. */
 .rh-adapt-body { display:grid; grid-template-columns:minmax(290px,.78fr) minmax(0,1.22fr); grid-auto-rows:max-content; gap:24px; }

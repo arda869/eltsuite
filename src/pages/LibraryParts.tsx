@@ -58,7 +58,7 @@ export function TaskWindow({ uid, task, onClose }: { uid: string; task: LibTask;
     onClose();
   };
   return (
-    <Window title="Edit a task" label={`Edit ${task.title}`} kicker={`My Files${task.folder ? ` › ${task.folder.split('/').join(' › ')}` : ''}`} size="xl" className="lt-window" onClose={() => void close()}
+    <Window steady title="Edit a task" label={`Edit ${task.title}`} kicker={`My Files${task.folder ? ` › ${task.folder.split('/').join(' › ')}` : ''}`} size="xl" className="lt-window" onClose={() => void close()}
       box={{ onKeyDown: (e) => { if (e.key === 'Escape' && (e.target as HTMLElement).closest('.ProseMirror')) e.preventDefault(); } }}
       sub={task.uses.length > 0 && (
         <span className="lib-link small">

@@ -104,7 +104,7 @@ export default function DraftReview({ heading, intro, drafts: start, from, defau
   }
 
   return (
-    <Window title={heading} size="xl" className="dr" onClose={onClose}>
+    <Window steady title={heading} size="xl" className="dr" onClose={onClose}>
       {done ? (
           <>
             <p role="status">{fill

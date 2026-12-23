@@ -252,8 +252,8 @@ export function DrawerPart({ title, children }: { title: string; children: React
 }
 
 // A small dialog for one form, in the app's own look.
-export function Sheet({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
-  return <Window title={title} size={wide ? 'lg' : 'sm'} className="hq-sheet" onClose={onClose}>{children}</Window>;
+export function Sheet({ title, onClose, children, wide, steady }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; steady?: boolean }) {
+  return <Window title={title} size={wide ? 'lg' : 'sm'} steady={steady} className="hq-sheet" onClose={onClose}>{children}</Window>;
 }
 
 // A short note that says what just happened, and goes by itself.

@@ -209,12 +209,14 @@
 @media(max-width:500px){.pq-hl-speaker{flex-basis:64px}.pq-hl-turn{gap:8px}}
 
 /* Search the menus (Alt+/) and the shortcut list. */
-.ms-dialog { width: min(560px, calc(100vw - 32px)); max-height: min(70vh, 640px); margin-top: 12vh; padding: 0; border: 0; border-radius: 14px; background: var(--paper); color: var(--ink); box-shadow: 0 24px 64px rgba(30, 26, 20, .3); }
+.ms-dialog { width: min(560px, calc(100vw - 32px)); height: min(70vh, 480px); margin-top: 12vh; padding: 0; border: 0; border-radius: 14px; background: var(--paper); color: var(--ink); box-shadow: 0 24px 64px rgba(30, 26, 20, .3); }
 .ms-dialog::backdrop { background: rgba(30, 26, 20, .3); }
 .ms-box { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 14px; border-bottom: 1px solid var(--hair); color: var(--muted); }
 .ms-input { flex: 1; height: 40px; border: 0; background: none; color: var(--ink); font: 15px var(--sans); outline: none; }
 .ms-kbd { padding: 2px 6px; border: 1px solid var(--hair); border-radius: 5px; background: var(--surface, #f4f3f0); color: var(--muted); font: 600 11px var(--sans); white-space: nowrap; }
-.ms-list { list-style: none; margin: 0; padding: 6px; max-height: 420px; overflow-y: auto; }
+.ms-dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+.ms-box { flex: none; }
+.ms-list { list-style: none; margin: 0; padding: 6px; flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
 .ms-hit { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; min-height: 32px; padding: 0 12px; border-radius: 8px; cursor: pointer; font: 14px var(--sans); }
 .ms-hit.off { opacity: .5; cursor: default; }
 .ms-path { font-size: 12px; color: var(--muted); }

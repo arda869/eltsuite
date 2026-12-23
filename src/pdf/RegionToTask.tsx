@@ -144,7 +144,7 @@ export function RegionToTaskDialog({ region, src, rev, first, title, exercise, o
     }
   };
   return (
-    <Window className="rtt-dialog" size="lg" title={done ? 'The task is in your lesson' : exercise?.n ? `Make a task from ${exercise.name}` : 'Make a task from this part'} onClose={onClose}
+    <Window steady className="rtt-dialog" size="lg" title={done ? 'The task is in your lesson' : exercise?.n ? `Make a task from ${exercise.name}` : 'Make a task from this part'} onClose={onClose}
       actions={
         <>
           {done ? (

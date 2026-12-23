@@ -113,7 +113,7 @@ export function SessionDialog({ init, classes, items, me, onClose, onSaved }: { 
     }
   };
   return (
-    <Window title={s.id ? 'Change the session' : 'Add to Calendar'} label={s.id ? 'Change the session' : 'A new session'} size="sm" className="ttb-dialog" onClose={onClose} closeDisabled={busy} onSubmit={() => ok && void save()} onHeadPointerDown={mv.onPointerDown} box={{ style: mv.style }}
+    <Window steady title={s.id ? 'Change the session' : 'Add to Calendar'} label={s.id ? 'Change the session' : 'A new session'} size="sm" className="ttb-dialog" onClose={onClose} closeDisabled={busy} onSubmit={() => ok && void save()} onHeadPointerDown={mv.onPointerDown} box={{ style: mv.style }}
       actions={<>
         <button type="button" className="btn" onClick={onClose} disabled={busy}>
             Cancel

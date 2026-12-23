@@ -1,11 +1,12 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type HTMLAttributes, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
+import { keepPlace } from './windowPlace';
 
 // ELT Suite's windows (board 08). Every window is one of six patterns, built once here:
 //   Picker window   – AddWindow.tsx: where it comes from on the left, what you choose on the right.
-//   Steady dialog   – <SteadyDialog>: sections or steps on the left; its height is set by its tallest
-//                     page, so moving between them never resizes it; the footer stays put.
+//   Steady dialog   – <SteadyDialog>: sections or steps on the left. Like every window whose page changes
+//                     (`steady`), it keeps one size for as long as it is open (windowPlace.ts).
 //   AI assistant    – <AssistWindow>: what to change on the left, the preview on the right, the cost
 //                     before anything runs; nothing changes until the teacher applies.
 //   People picker   – <PeoplePicker>: one search for colleagues, learners, classes, chats and email
@@ -37,7 +38,7 @@ if (typeof document !== 'undefined') document.addEventListener('focusin', (e) =>
 /**
  * What every window does with the keyboard: Escape closes it (unless something inside it, such as
  * an open list, used Escape first), Tab and Shift+Tab stay inside, the first field gets focus (or
- * `initial`), and focus goes back to where it was when the window closes. Returns the window's
+ * `initial`; 'window' for the window itself), and focus goes back to where it was when the window closes. Returns the window's
  * onKeyDown.
  */
 export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () => void, { initial, enabled = true }: { initial?: string; enabled?: boolean } = {}) {
@@ -63,8 +64,9 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
     const doc = el.ownerDocument;
     const previous = before.current, range = caret.current, behind = lastOutside;
     open.push(el);
+    const letGo = el.classList.contains('wn') ? keepPlace(el) : undefined;
     const enter = () => {
-      const first = (initial ? el.querySelector<HTMLElement>(initial) : null) ?? el.querySelector<HTMLElement>('[data-autofocus]') ?? fieldsIn(el).find((f) => !f.closest('.win-acts')) ?? el;
+      const first = (initial === 'window' ? el : initial ? el.querySelector<HTMLElement>(initial) : null) ?? el.querySelector<HTMLElement>('[data-autofocus]') ?? fieldsIn(el).find((f) => !f.closest('.win-acts')) ?? el;
       first.focus({ preventScroll: true });
     };
     const frame = window.requestAnimationFrame(() => { if (!el.contains(doc.activeElement)) enter(); });
@@ -88,6 +90,7 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
     return () => {
       window.cancelAnimationFrame(frame);
       window.clearTimeout(settle);
+      letGo?.();
       doc.removeEventListener('keydown', loose);
       const at = open.indexOf(el);
       if (at >= 0) open.splice(at, 1);
@@ -339,7 +342,7 @@ export function SteadyDialog<K extends string>({ sections, section, onSection, r
   const id = useId();
   const pid = (k: K) => `${id}-${k}`;
   return (
-    <Window size="lg" {...win} className={'wn-steady ' + (win.className ?? '')} bodyClassName={'wn-split ' + (win.bodyClassName ?? '')}>
+    <Window size="lg" steady {...win} className={'wn-steady ' + (win.className ?? '')} bodyClassName={'wn-split ' + (win.bodyClassName ?? '')}>
       <WinRail items={sections} value={section} onChange={onSection} label={railLabel} numbered={numbered} idFor={pid} />
       <div className="wn-pages">
         {sections.map((s) => {

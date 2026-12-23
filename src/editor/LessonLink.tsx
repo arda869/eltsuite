@@ -53,8 +53,8 @@ export function LinkPop({ editor, open, onClose, places }: { editor: Editor; ope
   useLayoutEffect(() => {
     if (!open) return;
     const c = editor.view.coordsAtPos(editor.state.selection.from);
-    const room = window.innerHeight - c.bottom - 16;
-    setPos({ top: room > 300 ? c.bottom + 8 : Math.max(8, c.top - 8 - Math.min(560, window.innerHeight * 0.7)), left: Math.max(8, Math.min(c.left - 20, window.innerWidth - 320 - 8)) });
+    const h = ref.current?.offsetHeight || 380;
+    setPos({ top: window.innerHeight - c.bottom - 16 >= h ? c.bottom + 8 : Math.max(8, c.top - 8 - h), left: Math.max(8, Math.min(c.left - 20, window.innerWidth - 320 - 8)) });
   }, [open, editor]);
 
   useEffect(() => {

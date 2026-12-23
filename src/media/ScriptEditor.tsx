@@ -262,7 +262,7 @@ export function ScriptEditor({ classId, mediaId, manifest, title, onSave, onClos
         </WinActions>
     </>
   );
-  if (!embedded) return <Window title="Script and timing" label="Script and timing" kicker={title || e.m?.title} size="lg" className="se-dialog" onClose={onClose} contained="keys">{page}</Window>;
+  if (!embedded) return <Window steady title="Script and timing" label="Script and timing" kicker={title || e.m?.title} size="lg" className="se-dialog" onClose={onClose} contained="keys">{page}</Window>;
   return (
     <div className="recording-script-page">
       <div className="se-page" role="region" aria-label="Script and timing" onClick={(ev) => ev.stopPropagation()} onKeyDown={(ev) => ev.stopPropagation()}>

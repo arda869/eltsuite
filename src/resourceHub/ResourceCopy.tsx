@@ -85,7 +85,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
   };
 
   return (
-    <Window className="rh-dialog rh-copy" size="lg" title={compactClass ? `Copy to ${selectedClass.name}` : 'Copy to a class'} sub="Choose where to put independent, editable tasks. Your source activity stays unchanged." onClose={onClose} closeDisabled={busy}>
+    <Window steady className="rh-dialog rh-copy" size="lg" title={compactClass ? `Copy to ${selectedClass.name}` : 'Copy to a class'} sub="Choose where to put independent, editable tasks. Your source activity stays unchanged." onClose={onClose} closeDisabled={busy}>
         {result ? <div className="rh-copy-success">
           <div className="rh-success-mark" aria-hidden="true">✓</div>
           <h3>Ready to edit in {selectedClass?.name}</h3>

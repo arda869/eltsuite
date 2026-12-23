@@ -17,7 +17,7 @@ export function VersionsDialog({ classId, itemId, taskId, onClose, onRestore }: 
   }, [classId, itemId, taskId]);
   const when = (v: Version) => (v.at?.toMillis ? new Date(v.at.toMillis()).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Just now');
   return (
-    <Window title="Version history" label="Version history" size="lg" className="versions-dialog" onClose={onClose} contained>
+    <Window steady title="Version history" label="Version history" size="lg" className="versions-dialog" onClose={onClose} contained>
       {list === null ? (
           <span className="hint">Loading…</span>
         ) : list.length === 0 ? (

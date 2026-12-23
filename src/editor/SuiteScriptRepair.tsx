@@ -106,7 +106,7 @@ export function SuiteScriptRepair({ source, problems, scope, destination, valida
   // An older server returns the whole script only: compare all of it.
   const changes: Change[] = suggestion ? suggestion.changes ?? [{ id: 'all', from: 1, before: original.current.split('\n'), after: suggestion.source.split('\n') }] : [];
   const changedLines = changes.reduce((sum, change) => sum + sideBySide(change.before, change.after, change.from).filter(row => row.changed).length, 0);
-  return <Window title={suggestion ? 'Suggested fix' : 'Fix with AI'} label="Review the suggested fix" sub={suggestion ? (suggestion.lines ? `Only the ${suggestion.lines} lines around the problems were sent.` : 'Only the lines with problems change.') : undefined} size="xl" className="ss-repair-review" inPlace outsideCloses={false} onClose={onClose}
+  return <Window steady title={suggestion ? 'Suggested fix' : 'Fix with AI'} label="Review the suggested fix" sub={suggestion ? (suggestion.lines ? `Only the ${suggestion.lines} lines around the problems were sent.` : 'Only the lines with problems change.') : undefined} size="xl" className="ss-repair-review" inPlace outsideCloses={false} onClose={onClose}
     note={suggestion && <><strong>{changedLines === 1 ? '1 line changes.' : `${changedLines} lines change.`}</strong> Nothing changes until you choose “Use the fix”.</>}
     actions={<>
       {!busy && (suggestion || error) && <AiButton type="button" className="btn" credits={1} onClick={() => void start()}>Try again</AiButton>}

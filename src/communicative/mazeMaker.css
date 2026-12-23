@@ -1,5 +1,5 @@
 /* Make a maze (board 18 F): the steps on the left, the maze and its checks on the right. */
-.wn.mm-dialog { --wn-w: 1120px; }
+.wn.mm-dialog { --wn-w: 1120px; --wn-h: 800px; }
 .wn-body.mm-body { display: grid; grid-template-columns: minmax(320px, 420px) minmax(0, 1fr); gap: 0; padding: 0; overflow: hidden; }
 .mm-left, .mm-right { overflow-y: auto; overscroll-behavior: contain; }
 .mm-left { display: flex; flex-direction: column; gap: 24px; padding: 20px 24px 24px 20px; border-right: 1px solid var(--hair); }

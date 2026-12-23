@@ -245,7 +245,7 @@ export function ShortcutsHost() {
   const first = all.find((p) => p.id === open);
   const order = menus.length && (open === 'menus' || open === 'writing' || open === 'documents') ? [...menus, ...all] : first ? [first, ...all.filter((p) => p !== first)] : all;
   return (
-    <Window title="Keyboard shortcuts" size="xl" className="sc-panel" initial=".sc-cols" onClose={close}
+    <Window steady title="Keyboard shortcuts" size="xl" className="sc-panel" initial="window" onClose={close}
       headActions={<a className="btn link small-btn" href="/settings#set-keyboard-shortcuts" onClick={() => setOpen(null)}>Change shortcuts</a>}>
         <div className="sc-cols" tabIndex={0} aria-label="Shortcuts by place">
           {order.map((p) => (

@@ -165,7 +165,7 @@
 .rh-copy-success h3 { margin:0 0 7px; }
 .rh-copy-success p { max-width:480px; color:var(--muted); font:400 13px/1.55 var(--sans); }
 
-.wn.rh-print { --wn-w:1020px; }
+.wn.rh-print { --wn-w:1020px; --wn-h:760px; }
 .rh-print-body { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr); gap:24px; }
 .rh-print-options,.rh-pack-summary { min-width:0; }
 .rh-print-check { display:flex; align-items:center; gap:12px; margin-bottom:8px; padding:9px; border:1px solid #e5e2d8; border-radius:10px; background:#fff; cursor:pointer; }

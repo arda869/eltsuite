@@ -59,7 +59,7 @@ export function ImportCards({ set, cfg, count, onClose, quizlet }: { set: string
   };
   const close = () => void closeUnlessTyped(!!text.trim(), onClose);
   return (
-    <Window title={quizlet ? 'Bring a Quizlet set' : 'Import cards'} size="md" className="fi-dialog" onClose={close}
+    <Window steady title={quizlet ? 'Bring a Quizlet set' : 'Import cards'} size="md" className="fi-dialog" onClose={close}
       actions={<>
         <button type="button" className="btn" onClick={close}>Cancel</button>
           <button type="button" className="btn primary" disabled={!rows.length || busy} onClick={() => void add()}>{busy ? 'Adding…' : `Add ${rows.length || ''} ${rows.length === 1 ? 'card' : 'cards'}`.replace('  ', ' ')}</button>

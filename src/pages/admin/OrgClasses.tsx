@@ -196,7 +196,7 @@ function NewClass({ d, onClose, onMade }: { d: OrgData; onClose: () => void; onM
     }
   };
   return (
-    <Sheet title="Make a class" onClose={onClose} wide>
+    <Sheet title="Make a class" onClose={onClose} wide steady>
       {training && (
         <span className="seg hq-seg" role="radiogroup" aria-label="What kind of class">
           {(

@@ -115,7 +115,7 @@ export function AskAi({ setId, onClose, onOpenSet }: { setId?: string; onClose: 
     );
   }
   return (
-    <Window title="Ask AI for cards" size="sm" className="ai-cards" onClose={onClose} onSubmit={() => void run()}
+    <Window steady title="Ask AI for cards" size="sm" className="ai-cards" onClose={onClose} onSubmit={() => void run()}
       actions={<>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <AiButton type="submit" className="btn primary" credits={1} working={busy} disabled={busy || request.trim().length < 3}>Draft the cards</AiButton>
@@ -180,7 +180,7 @@ export function FillAi({ setId, cfg, cards, onClose }: { setId: string; cfg: Fla
     );
   }
   return (
-    <Window title="Fill with AI" size="sm" className="ai-cards" onClose={onClose} onSubmit={() => void run()}
+    <Window steady title="Fill with AI" size="sm" className="ai-cards" onClose={onClose} onSubmit={() => void run()}
       actions={<>
         <button type="button" className="btn" onClick={onClose}>{todo.length ? 'Cancel' : 'Close'}</button>
           {!!todo.length && <AiButton type="submit" className="btn primary" credits={1} working={busy} disabled={busy || !want.size}>Suggest for {todo.length} {todo.length === 1 ? 'card' : 'cards'}</AiButton>}

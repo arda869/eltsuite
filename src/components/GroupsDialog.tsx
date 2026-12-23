@@ -18,7 +18,7 @@ export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onCl
   }, [sets, sel]);
 
   return (
-    <Window title="Groupings" label="Groupings" sub="Saved ways to split the class. An online lesson starts its groups from the one you’re using." size="lg" className="groups-dialog" onClose={onClose} contained>
+    <Window steady title="Groupings" label="Groupings" sub="Saved ways to split the class. An online lesson starts its groups from the one you’re using." size="lg" className="groups-dialog" onClose={onClose} contained>
       <div className="gd-body">
           <nav className="gd-sets" aria-label="Saved groupings">
             {sets.map((s) => (

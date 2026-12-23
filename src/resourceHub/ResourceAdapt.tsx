@@ -127,7 +127,7 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
     } finally { setBusy(false); }
   };
 
-  return <Window className="rh-dialog rh-adapt" size="xl" title="Adapt for my class" kicker={activity.title} sub="We’ll make an editable copy that fits your class. You see it before it’s added. The original stays as it is." onClose={onClose} closeDisabled={busy}>
+  return <Window steady className="rh-dialog rh-adapt" size="xl" title="Adapt for my class" kicker={activity.title} sub="We’ll make an editable copy that fits your class. You see it before it’s added. The original stays as it is." onClose={onClose} closeDisabled={busy}>
       {saved ? <div className="rh-copy-success"><div className="rh-success-mark" aria-hidden="true">✓</div><h3>Ready in {selectedClass?.name}</h3><p>{where === 'existing' ? `The adapted tasks are at the end of “${saved.title}”.` : `“${saved.title}” is ready to edit.`} The original activity is unchanged. Answer keys and teaching notes are in the private teacher area.</p><WinActions><button type="button" className="btn" onClick={onClose}>Done</button><a className="btn primary" href={`/class/${saved.classId}/lesson/${saved.itemId}`}>Open the lesson</a></WinActions></div> : <>
         <div className="rh-adapt-body">
           <div className="rh-adapt-setup">

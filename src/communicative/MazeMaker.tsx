@@ -204,7 +204,7 @@ export function MazeMaker({ start, where, mode, onAdd, onCancel }: { start: Maze
   </div>;
   else preview = <div className="mm-empty"><p>Your maze appears here.</p><p className="hint">{draft.path.length < 2 ? `Type at least two ${draft.kind === 'sounds' ? 'phrases' : 'words'} for the way out, in order.` : 'Add at least one wrong turn.'}</p></div>;
 
-  return <Window title={mode === 'change' ? 'Change the maze' : 'Make a maze'} kicker={where ? `In “${where}”` : undefined} size="xl" className="mm-dialog" bodyClassName="mm-body" initial="[role=radio][aria-checked=true]" onClose={onCancel}
+  return <Window steady title={mode === 'change' ? 'Change the maze' : 'Make a maze'} kicker={where ? `In “${where}”` : undefined} size="xl" className="mm-dialog" bodyClassName="mm-body" initial="[role=radio][aria-checked=true]" onClose={onCancel}
     box={{ onKeyDown: e => { if (e.key === 'Escape' && picked >= 0 && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); setPicked(-1); } } }}
     note="On screen, learners choose the way with arrows. On paper, they draw it."
     actions={<>

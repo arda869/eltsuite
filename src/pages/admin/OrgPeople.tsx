@@ -658,7 +658,7 @@ function InviteSheet({ d, onClose, onSent }: { d: OrgData; onClose: () => void; 
     }
   };
   return (
-    <Sheet title="Invite teachers" onClose={onClose} wide>
+    <Sheet title="Invite teachers" onClose={onClose} wide steady>
       <span className="seg hq-seg" role="radiogroup" aria-label="How to add them">
         {(
           [

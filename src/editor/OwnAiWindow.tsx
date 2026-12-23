@@ -70,7 +70,7 @@ export function OwnAiWindow({ options, guide, load, title = '', labels, useLabel
     finally { setBusy(false); }
   };
   const sent = options.find(option => option.send === send);
-  return <Window title="Use your own AI" className="own-ai" backClassName="own-ai-back" bodyClassName="own-ai__body" initial="textarea" onClose={onClose}
+  return <Window steady title="Use your own AI" className="own-ai" backClassName="own-ai-back" bodyClassName="own-ai__body" initial="textarea" onClose={onClose}
     sub={<>Change {send === 'lesson' ? 'this lesson' : send === 'text' ? 'this text' : send === 'nothing' ? 'a new task' : 'this task'} in ChatGPT, Claude, Gemini, Copilot or any AI chat. Copy what it needs, then paste its answer back here.</>}
     note="Don’t paste learners’ names or answers into an AI chat."
     actions={<button type="button" className="btn" aria-expanded={howOpen} onClick={() => setHowOpen(open => !open)}>How it works</button>}>

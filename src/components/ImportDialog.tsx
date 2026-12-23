@@ -70,7 +70,7 @@ export function ImportDialog({ classId, topics, onClose }: { classId: string; to
   }
 
   return (
-    <Window title="Import a lesson" label="Import a lesson" size="xl" className="import-dialog" onClose={() => void closeUnlessTyped(!!text.trim(), onClose)} contained
+    <Window steady title="Import a lesson" label="Import a lesson" size="xl" className="import-dialog" onClose={() => void closeUnlessTyped(!!text.trim(), onClose)} contained
       head={<span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <NSelect value={format} onChange={(e) => setFormat(e.target.value as typeof format)} aria-label="File format">
               <option value="auto">Work out the format</option>

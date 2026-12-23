@@ -34,7 +34,7 @@
 .ss-recovery__lines li + li { border-top: 1px solid var(--hair); }
 .ss-recovery__line { color: var(--accent-text); font: 700 12px/1.75 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .ss-recovery__safe { color: var(--right); font-size: 13px; }
-.wn.ss-repair-review { --wn-w: 1040px; }
+.wn.ss-repair-review { --wn-w: 1040px; --wn-h: 680px; }
 .ss-repair-review__changes { display: grid; gap: 12px; }
 .ss-diff { width: 100%; table-layout: fixed; border-collapse: collapse; overflow: hidden; border: 1px solid var(--hair); border-radius: 8px; background: var(--paper); font: 12px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .ss-diff th { padding: 4px 12px; border-bottom: 1px solid var(--hair); background: var(--surface); color: var(--muted); font: 700 12px/1.5 var(--sans, Karla, Arial, sans-serif); letter-spacing: 0; text-align: left; text-transform: none; }

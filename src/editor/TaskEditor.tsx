@@ -95,6 +95,7 @@ import { EditorClassContext } from './context';
 import { Highlight, HighlightTool } from './Highlight';
 import { FormatKeys } from './formatKeys';
 import { ToolButton } from '../components/ToolButton';
+import { useHeldHeight } from '../components/heldHeight';
 import { Glyph } from '../components/CommandIcons';
 import { ADD_TIP, commandTip } from '../lib/editorCommands';
 import { Chevron } from '../components/Chevron';
@@ -379,7 +380,7 @@ export function useSlash(editor: Editor | null, extra: Cmd[] = [], textOnly = fa
       const start = from - m[1].length - 1;
       // Closed with Escape: it stays closed for this "/", until a new one is typed.
       if (dismissed.current === start) return setState(null);
-      const coords = editor.view.coordsAtPos(from);
+      const coords = editor.view.coordsAtPos(start); // by the /, so the menu stays put while you type
       // Screen positions: the menu is drawn on the page itself, so a scrolling chat box or a
       // zoomed task can't cut it off.
       // A new / starts with the short list again.
@@ -1296,6 +1297,7 @@ export function SlashMenu({ editor, slash, groups }: { editor: Editor; slash: Sl
   useEffect(() => {
     slashRef.current?.querySelector('.slash-item.on')?.scrollIntoView({ block: 'nearest' });
   }, [slash.index, slash.state]);
+  useHeldHeight(slashRef, slash.state && slash.state.from + 1);
 
   if (!slash.state) return null;
   return createPortal(

@@ -223,7 +223,7 @@ export function ShareDialog({ set, title, onClose }: { set: string; title: strin
     }
   }
   return (
-    <Window title={<>Share “{title || 'Flashcards'}” with a class</>} size="md" className="fsx-share" onClose={onClose}>
+    <Window steady title={<>Share “{title || 'Flashcards'}” with a class</>} size="md" className="fsx-share" onClose={onClose}>
       {done ? (
           <>
             <p role="status">Shared with {done.join(' and ')}. Learners find it in their class under To do.</p>

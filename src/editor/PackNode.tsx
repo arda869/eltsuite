@@ -638,7 +638,7 @@ function NotebookWordPicker({ classId, onPick, onClose }: { classId: string; onP
   const [q, setQ] = useState('');
   const shown = vocab.filter((e) => !q || `${e.data.word} ${e.data.def?.meaning ?? ''}`.toLowerCase().includes(q.toLowerCase()));
   return (
-    <Window title="Words from the class notebook" label="Words from the class notebook" size="sm" onClose={onClose} contained>
+    <Window steady title="Words from the class notebook" label="Words from the class notebook" size="sm" onClose={onClose} contained>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search" onKeyDown={(e) => e.stopPropagation()} />
         {!vocab.length ? (
           <span className="hint">No words in the class notebook yet.</span>

@@ -146,7 +146,7 @@ export function SpecialChars({ onPick, onClose }: { onPick: (c: string) => void;
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const groups = useMemo(() => CHARS.map((g) => ({ ...g, list: g.list.filter(([c, name]) => !words.length || words.every((w) => name.includes(w) || c === w)) })).filter((g) => g.list.length), [q]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Window title="Special characters" className="dx-dialog" onClose={onClose}>
+    <Window steady title="Special characters" className="dx-dialog" onClose={onClose}>
       <input className="dx-in dx-search" type="search" autoFocus placeholder="Find a character, for example arrow or e acute" aria-label="Find a character" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="dx-chars">
         {groups.map((g) => (

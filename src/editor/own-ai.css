@@ -1,6 +1,6 @@
 /* Use your own AI (board 11). Spacing from 4, 8, 12, 16, 24, 32; controls 36 px, 30 px when small. */
 .own-ai-back.wn-back { z-index: 10020; }
-.wn.own-ai { --wn-w: 720px; }
+.wn.own-ai { --wn-w: 720px; --wn-h: 720px; }
 .own-ai .own-ai__body { gap: 0; padding: 0; }
 .own-ai__step:first-child { border-top: 0; }
 .own-ai__step { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 16px; padding: 16px 24px; border-top: 1px solid var(--hair, #ecebe8); }

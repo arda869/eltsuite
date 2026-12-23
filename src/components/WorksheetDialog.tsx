@@ -251,7 +251,7 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
   };
   return (
     <>
-      <Window title="Worksheet" className="ws-dialog" contained onClose={onClose}>
+      <Window steady title="Worksheet" className="ws-dialog" contained onClose={onClose}>
         {loadError ? (
           <>
             <span className="load-error">{loadError}</span>

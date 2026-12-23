@@ -254,7 +254,7 @@ export function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBr
     try { await onUse(made); } catch { setError('We couldn’t save that just now. Check your connection and try again. Nothing is lost.'); setBusy(''); }
   };
   return (
-    <Window title={`${KIND_NAME[b.kind as BriefKind]} to make`} sub={b.kind === 'image' && b.variant ? `Teachers only · ${b.variant}` : 'Teachers only'} className="mb-dialog" contained="keys" outsideCloses={false} onClose={onClose} closeDisabled={!!busy}
+    <Window title={`${KIND_NAME[b.kind as BriefKind]} to make`} sub={b.kind === 'image' && b.variant ? `Teachers only · ${b.variant}` : 'Teachers only'} steady className="mb-dialog" contained="keys" outsideCloses={false} onClose={onClose} closeDisabled={!!busy}
       note={made ? undefined : briefCost(b)}
       actions={<>
         {made ? <>

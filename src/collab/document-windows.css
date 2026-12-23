@@ -1,12 +1,16 @@
-.mention-picker { position: fixed; z-index: 1800; width: 340px; max-width: calc(100vw - 24px); border: 1px solid var(--hair-strong); border-radius: 16px; background: var(--paper); color: var(--ink); box-shadow: 0 12px 32px #0003; overflow: hidden; font: 14px var(--sans); }
+.mention-picker { position: fixed; z-index: 1800; width: 340px; max-width: calc(100vw - 24px); border: 1px solid var(--hair-strong); border-radius: 16px; background: var(--paper); color: var(--ink); box-shadow: 0 12px 32px #0003; overflow: hidden; font: 14px var(--sans); height: 368px; max-height: calc(100dvh - 24px); display: flex; flex-direction: column; }
 .mention-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 0 16px; }
 .mention-head .win-kicker { color: var(--accent-text); }
 html:root :is(.mention-head, .document-find) .win-x { width: 30px; height: 30px; min-width: 30px; min-height: 30px; border-radius: 8px; flex: none; }
-.mention-picker .wpp { padding: 8px; }
-.mention-picker .wpp-list { max-height: 272px; }
+.mention-picker .wpp { padding: 8px; flex: 1; }
+.mention-picker .wpp-list { flex: 1; scrollbar-gutter: stable; }
 .mention-face { position: relative; }
 .mention-face i { position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border: 2px solid var(--paper); border-radius: 50%; background: #23784f; }
 .document-find.document-find { width: min(460px,calc(100vw - 32px)); padding: 12px; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px 12px; border-radius: 12px; }
+/* Each of these side windows keeps one height, whatever it finds or opens: its page scrolls. */
+.document-find.document-find { height: min(420px, calc(100vh - 180px)); align-content: start; scrollbar-gutter: stable; }
+.document-find.document-find-bar { height: min(320px, calc(100vh - 180px)); }
+.document-find-bar > * { flex: none; }
 .document-find > .document-find-heading { grid-column: 1 / -1; }
 /* Board 08, row 39: the pinned ruler of Pages view (z-index 55) never runs over the top of Find and
    replace, the accessibility check or version history. The menus (80) still open over them. */

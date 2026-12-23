@@ -123,7 +123,7 @@ function AddToClass({ rows, title, type, mode, onClose }: { rows: LessonRow[]; t
   // Two columns that each scroll on their own, so a long lesson or many classes never push the
   // buttons off the screen.
   return (
-    <Window size="lg" className="lf-add" bodyClassName="lf-add__body" title={`Add “${title}” to a class`} sub="The tasks you choose become a new lesson in the class, with their answers. The original stays here." onClose={onClose} closeDisabled={!!busy}
+    <Window steady size="lg" className="lf-add" bodyClassName="lf-add__body" title={`Add “${title}” to a class`} sub="The tasks you choose become a new lesson in the class, with their answers. The original stays here." onClose={onClose} closeDisabled={!!busy}
       note={!taskCount ? <span className="lf-copy-error" role="alert">Choose at least one task to copy.</span> : `${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}${picked ? ` · a new lesson in ${picked.name}` : ''}`}
       actions={<><button type="button" className="btn" onClick={onClose} disabled={!!busy}>Cancel</button><button type="button" className="btn primary" disabled={!!busy || !taskCount || !picked} onClick={() => void go()}>{busy ? 'Adding…' : picked ? `Add to ${picked.name}` : 'Add to the class'}</button></>}>
       <section className="lf-add__col" aria-labelledby="lf-add-tasks">

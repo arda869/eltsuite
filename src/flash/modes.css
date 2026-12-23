@@ -628,7 +628,7 @@ a.fsx-pill.on:hover { background: color-mix(in srgb, var(--accent) 22%, var(--ca
 .deck-preview-pic { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; }
 
 /* Card drafts to check (DraftReview.tsx): each draft beside where it came from. */
-.wn.dr { --wn-w: 960px; }
+.wn.dr { --wn-w: 960px; --wn-h: 760px; }
 .dr-dest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .dr-dest .seg { flex: 0 0 auto; }
 .dr-dest .seg button { flex: 0 0 auto; padding: 0 12px; }

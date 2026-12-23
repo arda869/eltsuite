@@ -29,7 +29,7 @@ export function DeckPreview({ deck, use, onClose }: { deck: Deck; use: DeckUse; 
   const card = deck.cards[i];
   if (!card) return null;
   return (
-    <Window title="What learners get" size="md" className="deck-preview" onClose={onClose}
+    <Window steady title="What learners get" size="md" className="deck-preview" onClose={onClose}
       actions={<>
         <button type="button" className="btn primary" onClick={onClose}>Done</button>
       </>}

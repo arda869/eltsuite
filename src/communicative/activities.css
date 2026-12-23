@@ -560,7 +560,7 @@ button.ca-die.ready:hover { transform: translateY(-2px) rotate(-4deg); }
 details.ca-validation > summary { cursor: pointer; font-weight: 600; }
 /* Preview in a window of its own. */
 .ca-preview-open { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
-.wn.ca-preview-win { --wn-w: 1100px; }
+.wn.ca-preview-win { --wn-w: 1100px; --wn-h: 860px; }
 .ca-preview-win .ca-editor-preview { display: block !important; width: 100%; }
 /* The settings use the whole width now the preview opens in its own window. */
 .ca-editor { grid-template-columns: 1fr !important; }

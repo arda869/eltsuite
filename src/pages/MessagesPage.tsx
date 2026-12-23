@@ -826,7 +826,7 @@ function ShareMaterial({ c, me, to, onClose }: { c: Chat; me: Person; to: string
     finally {setBusy('');}
   };
   return (
-    <Window title="Share material" label="Share material" size="md" className="it-dialog" onClose={onClose} contained
+    <Window steady title="Share material" label="Share material" size="md" className="it-dialog" onClose={onClose} contained
       actions={<>
         <button type="button" className="btn" onClick={onClose}>
             Cancel
@@ -1086,7 +1086,7 @@ function MsgInfo({ m, c, me, receipts, onClose }: { m: Msg; c: Chat; me: Person;
     );
   };
   return (
-    <Window title="Message info" label="Message info" size="sm" className="mi-dialog" onClose={onClose} contained>
+    <Window steady title="Message info" label="Message info" size="sm" className="mi-dialog" onClose={onClose} contained>
       <p className="mi-text">{m.text || (m.file ? m.file.title : m.share ? m.share.title : 'A task element')}</p>
         <p className="hint">Sent {when(m.at)}</p>
         <ul className="mi-list">{others.map(row)}</ul>

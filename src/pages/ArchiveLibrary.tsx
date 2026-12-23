@@ -477,7 +477,7 @@ export function ArchiveDocs({ uid }: { uid: string }) {
       )}
       {sharing && <ShareDialog what={{ kind: 'doc', title: sharing.title, src: { classId: sharing.classId, docKey: sharing.key, docKind: sharing.kind } }} onClose={() => setSharing(null)} />}
       {open && c && (
-        <Window title={open.title} label={open.title} kicker={`${c.name} · ${SCOPE[open.scope]}`} size="xl" className="al-open" onClose={() => setOpen(null)} contained box={{ style: { ['--accent' as string]: theme(c.themeColor).accent, ['--accent-text' as string]: theme(c.themeColor).text } }}
+        <Window steady title={open.title} label={open.title} kicker={`${c.name} · ${SCOPE[open.scope]}`} size="xl" className="al-open" onClose={() => setOpen(null)} contained box={{ style: { ['--accent' as string]: theme(c.themeColor).accent, ['--accent-text' as string]: theme(c.themeColor).text } }}
           actions={<>
             <button type="button" className="btn" onClick={() => (setSharing(open), setOpen(null))}>Share…</button>
             {open.uses[0] && <Link className="btn" to={`/class/${open.uses[0].classId}/lesson/${open.uses[0].itemId}?task=${open.uses[0].id}`}>Go to the task</Link>}

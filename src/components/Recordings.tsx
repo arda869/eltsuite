@@ -122,7 +122,7 @@ export function ClassRecordings({ classId }: { classId: string }) {
 
 export function LessonRecordingsDialog({ classId, itemId, onClose }: { classId: string; itemId: string; onClose: () => void }) {
   return (
-    <Window title="Lesson recordings" label="Lesson recordings" onClose={onClose} size="sm">
+    <Window steady title="Lesson recordings" label="Lesson recordings" onClose={onClose} size="sm">
       <LessonRecordings classId={classId} itemId={itemId} />
     </Window>
   );

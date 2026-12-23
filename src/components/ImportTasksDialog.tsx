@@ -75,7 +75,7 @@ export function ImportTasksDialog({ classId, itemId, onClose, onDone }: { classI
   }
 
   return (
-    <Window title="Copy tasks in" label="Copy tasks in" size="md" className="it-dialog" onClose={onClose} contained>
+    <Window steady title="Copy tasks in" label="Copy tasks in" size="md" className="it-dialog" onClose={onClose} contained>
       <span className="hint">From any lesson or self-practice in your classes. Pictures, sounds and answer keys come with them.</span>
         <div className="it-pick">
           <label className="field">

@@ -239,7 +239,7 @@ export function PictureEditor({ classId, src, crop, filter, onSave, onClose }: {
 
   const fcss = filterCss(filt);
   return (
-    <Window title="Edit picture" label="Edit picture" size="md" className="pe-dialog" onClose={onClose} contained="keys">
+    <Window steady title="Edit picture" label="Edit picture" size="md" className="pe-dialog" onClose={onClose} contained="keys">
       <div className="pe-stage" ref={stage}>
           {url ? (
             <div className="pe-wrap" style={{ width: disp.w, height: disp.h }} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>

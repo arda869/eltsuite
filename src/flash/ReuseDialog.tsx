@@ -51,7 +51,7 @@ export function ReuseDialog({ classId, itemId, setTitle, phrases, chosen, kind: 
     );
   }
   return (
-    <Window title="Make a task from these phrases" size="lg" className="deck-reuse" onClose={onClose}
+    <Window steady title="Make a task from these phrases" size="lg" className="deck-reuse" onClose={onClose}
       actions={<>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <button type="button" className="btn primary" disabled={!draft || busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save as a new lesson draft'}</button>

@@ -428,7 +428,7 @@ function LearnerDetail({ classId, taskId, learner, answer, content, answerKey, o
     window.setTimeout(() => setSaved(''), 1500);
   }
   return (
-    <Window title={learner.displayName} label={learner.displayName} size="lg" className="detail-dialog" onClose={onClose} contained
+    <Window steady title={learner.displayName} label={learner.displayName} size="lg" className="detail-dialog" onClose={onClose} contained
       sub={<>{!answer ? 'No answers yet' : allOpen ? `No correct answer · ${answer.checked ? 'submitted' : 'in progress'}` : `${result.max ? `${result.got} of ${result.max} correct` : 'No automatic score'}${answer.checked ? ' · checked' : ' · not checked yet'}`}</>}>
       <div className="detail-body">
           <TaskRenderer content={content} responses={answer?.responses ?? {}} results={answerKey} disabled teacherMarks={answer?.marks} classId={classId} />
