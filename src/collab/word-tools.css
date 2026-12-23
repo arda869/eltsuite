@@ -6,6 +6,7 @@
 .pg-text .pg-push { margin-block-start: var(--pg-margin) !important; }
 .pg-text tr.pg-row-push > td, .pg-text tr.pg-row-push > th { padding-top: var(--pg-pad) !important; }
 .pg-text .pg-split::before { content: ''; float: left; width: 100%; height: var(--pg-split-h); shape-outside: var(--pg-split-shape); pointer-events: none; }
+.pg-text .pg-split-box { clip-path: var(--pg-split-open); }
 .pg-paper { --pg-mask-sheet: var(--pg-page-colour, var(--pg-sheet-background, #fff)); }
 .pg-paper[data-paper-theme='black'], :root[data-theme='dark'] .pg-paper[data-paper-theme='auto'] { --pg-mask-sheet: var(--pg-sheet-background, #191816); }
 /* Where a table continues on the next page: its heading rows again, over the page edge. */

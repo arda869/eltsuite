@@ -1,5 +1,6 @@
 import { useContext } from 'react';
 import { blockProps } from '../collab/word/viewBlock';
+import { boxesOf } from '../collab/box';
 import { DocLook } from '../collab/word/docLook';
 import { bulletMark, numberJson } from '../collab/numbering';
 import { GapInput } from './GapInput';
@@ -245,6 +246,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
   const listStart = useMemo(() => olStarts(content), [content]);
   // A Collab document being read: its own numbers, as they are where it is written (collab/numbering.ts).
   const docLook = useContext(DocLook), docNums = useMemo(() => (docLook && content ? numberJson(content, docLook.headNumbers) : null), [docLook?.headNumbers, content]); // eslint-disable-line react-hooks/exhaustive-deps
+  const docBoxes = useMemo(() => (docLook && content ? boxesOf(content, docLook.styles) : null), [docLook?.styles, content]); // eslint-disable-line react-hooks/exhaustive-deps
   const ungraded = useMemo(() => {
     const ids = new Set<string>();
     const visit = (node: JSONContent) => { if (node.attrs?.noCorrectAnswer && node.attrs.id) ids.add(String(node.attrs.id)); node.content?.forEach(visit); };
@@ -967,14 +969,14 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         if (lead) leadNum.add(lead);
         return (
           <div key={key} className={'para' + (lead ? ' q-lead' : '') + (follows ? ' q-follow' : '')} data-bk={key}>
-            <p {...blockProps(node.attrs)}>{lead && num(lead)}{kids()}</p>
+            <p {...blockProps(node.attrs, docBoxes?.get(node))}>{lead && num(lead)}{kids()}</p>
             {notesFor(node)}
           </div>
         );
       }
       case 'heading':
         return (
-          <h3 key={key} data-bk={key} data-level={node.attrs?.level ?? 1} {...blockProps(node.attrs)}>
+          <h3 key={key} data-bk={key} data-level={node.attrs?.level ?? 1} {...blockProps(node.attrs, docBoxes?.get(node))}>
             {docNums?.heads.has(node) && <span className="num">{docNums.heads.get(node)!.label}</span>}{kids()}
           </h3>
         );

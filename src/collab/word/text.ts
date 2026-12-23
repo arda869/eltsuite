@@ -1,5 +1,7 @@
 import type { JSONContent } from '@tiptap/react';
 import type { DocStyles, Layout } from '../documentLayout';
+import { PAD, readBox, SIDES } from '../box';
+import { indentsOf } from '../indents';
 import { BULLETS, headType, isHeadScheme, schemeType, type Numbers } from '../numbering';
 import { isOwn, lookOf, styleKey, styleLabel, stylesOf } from '../styles';
 
@@ -83,3 +85,19 @@ export function planWord(doc: JSONContent, n: Numbers<JSONContent>, layout?: Lay
   }
 }
 const contains = (n: JSONContent, x: JSONContent): boolean => n === x || !!n.content?.some((c) => contains(c, x));
+
+// ------------------------------------------------------------------------------------------ borders and shading
+const LINE: Record<string, 'SINGLE' | 'DASHED' | 'DOTTED' | 'DOUBLE'> = { solid: 'SINGLE', dashed: 'DASHED', dotted: 'DOTTED', double: 'DOUBLE' };
+/** A paragraph's borders and shading. Word draws them outside the text, so the text comes in by as much: the box sits
+ *  where it does on the page. Neighbours that match share one box in Word too. */
+export function boxDocx(D: Docx, n: JSONContent, indent = true) {
+  const b = readBox(n.attrs?.box);
+  if (!b) return {};
+  const pad = b.pad ?? PAD, i = indentsOf(n.attrs), names = { t: 'top', r: 'right', b: 'bottom', l: 'left' } as const;
+  const inside = (s: 'l' | 'r') => (b[s] ? points(b[s]!.w + pad) : b.fill ? points(pad) : 0);
+  return {
+    border: Object.fromEntries(SIDES.flatMap((s) => (b[s] ? [[names[s], { style: D.BorderStyle[LINE[b[s]!.s]], size: Math.max(2, Math.round(b[s]!.w * 8)), color: b[s]!.c.slice(1), space: Math.round(Math.min(31, pad)) }]] : []))),
+    ...(b.fill ? { shading: { type: D.ShadingType.CLEAR, color: 'auto', fill: b.fill.slice(1) } } : {}),
+    ...(indent ? { indent: { left: twips(i.left) + inside('l'), right: twips(i.right) + inside('r'), ...(i.first < 0 ? { hanging: twips(-i.first) } : i.first > 0 ? { firstLine: twips(i.first) } : {}) } } : {}),
+  };
+}

@@ -51,6 +51,8 @@ export function mapFlow(blocks: HTMLElement[], measureRect: (r: DOMRect) => Span
   const measure: Measure = (el) => measureRect(el.getBoundingClientRect());
   const pieces: Piece[] = [];
   const add = (el: HTMLElement, forcedBefore = false, as?: HTMLElement) => {
+    // Viewing puts each paragraph in a box of its own; it breaks as the paragraph does in the editor.
+    if (el.classList.contains('para') && el.children.length === 1 && TEXT.test(el.children[0].tagName)) el = el.children[0] as HTMLElement;
     if (!visible(el)) return;
     // A one-column section's blocks flow on their own; a section that starts a page moves as a whole
     // to the next page, so its first block goes with it.
@@ -117,12 +119,12 @@ function leads(el: HTMLElement, next: HTMLElement) {
 // ------------------------------------------------------------------ the editor's pages
 // Moving things to the next page on screen, without touching the shared text: classes and CSS
 // properties on the rendered blocks, scoped to .pg-text so prints and copies never carry them.
-const PUSHED = ['pg-push', 'pg-row-push', 'pg-split'];
+const PUSHED = ['pg-push', 'pg-row-push', 'pg-split', 'pg-split-box'];
 const bands = new WeakMap<HTMLElement, { at: number; h: number }[]>();
 export function clearFlow(root: HTMLElement) {
   root.querySelectorAll<HTMLElement>('.pg-push, .pg-row-push, .pg-split').forEach((el) => {
     el.classList.remove(...PUSHED);
-    for (const p of ['--pg-margin', '--pg-pad', '--pg-split-h', '--pg-split-shape']) el.style.removeProperty(p);
+    for (const p of ['--pg-margin', '--pg-pad', '--pg-split-h', '--pg-split-shape', '--pg-split-open']) el.style.removeProperty(p);
     if (!el.getAttribute('style')) el.removeAttribute('style');
     if (!el.getAttribute('class')) el.removeAttribute('class');
     bands.delete(el);
@@ -157,6 +159,9 @@ export function splitAt(el: HTMLElement, at: number, delta: number) {
   el.classList.add('pg-split');
   el.style.setProperty('--pg-split-h', `${last.at + last.h}px`);
   el.style.setProperty('--pg-split-shape', `polygon(${pts.join(', ')})`);
+  // A box round the paragraph opens where the page ends: its colour and sides are not drawn between the pages.
+  const out = '-120px', far = 'calc(100% + 120px)', holes = list.flatMap((b) => [`${out} ${b.at}px`, `${far} ${b.at}px`, `${far} ${b.at + b.h}px`, `${out} ${b.at + b.h}px`, `${out} ${b.at}px`, `${out} ${out}`]);
+  if (el.classList.contains('is-boxed') || el.style.borderStyle || el.style.backgroundColor) { el.classList.add('pg-split-box'); el.style.setProperty('--pg-split-open', `polygon(evenodd, ${out} ${out}, ${far} ${out}, ${far} ${far}, ${out} ${far}, ${out} ${out}, ${holes.join(', ')})`); }
 }
 
 // A table's heading rows drawn again at the top of a page: a copy of how they look now, with no

@@ -1,16 +1,17 @@
 import type { JSONContent } from '@tiptap/react';
 import type { Layout } from '../documentLayout';
+import { boxesOf } from '../box';
 import { indentCss } from '../indents';
 import { bulletMark, numberingCss, numberJson, type Numbers } from '../numbering';
 
 // A paragraph or heading on paper: what was set on it by hand, as attributes for its tag (export.ts).
 const ALIGN = ['left', 'right', 'center', 'justify'], pt = (v: unknown) => typeof v === 'number' && v >= 0 && v <= 400;
 export const attrText = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-export function paragraphAttrs(a: Record<string, unknown> | undefined): string {
+export function paragraphAttrs(a: Record<string, unknown> | undefined, box = ''): string {
   const line = Number(a?.lineHeight);
   const css = [
     ALIGN.includes(String(a?.textAlign)) ? `text-align:${a!.textAlign}` : '', indentCss(a),
-    a?.lineHeight && line >= 0.5 && line <= 10 ? `line-height:${line}` : '', pt(a?.spaceBefore) ? `margin-top:${a!.spaceBefore}pt` : '', pt(a?.spaceAfter) ? `margin-bottom:${a!.spaceAfter}pt` : '',
+    a?.lineHeight && line >= 0.5 && line <= 10 ? `line-height:${line}` : '', pt(a?.spaceBefore) ? `margin-top:${a!.spaceBefore}pt` : '', pt(a?.spaceAfter) ? `margin-bottom:${a!.spaceAfter}pt` : '', box,
   ].filter(Boolean).join(';');
   return (css ? ` style="${css}"` : '') + (a?.pstyle ? ` data-pstyle="${attrText(String(a.pstyle))}"` : '');
 }
@@ -18,11 +19,13 @@ export function paragraphAttrs(a: Record<string, unknown> | undefined): string {
 // ------------------------------------------------------------------------------------------ numbers on paper
 // The document being printed or downloaded: its lists' and headings' numbers, worked out once (numbering.ts).
 export let paperNumbers: Numbers<JSONContent> = { items: new Map(), lists: new Map(), heads: new Map(), base: 1 };
-let marks = new Map<JSONContent, string>();
+let marks = new Map<JSONContent, string>(), boxes = new Map<JSONContent, string>();
+export const paperBlock = (n: JSONContent) => paragraphAttrs(n.attrs, boxes.get(n));
 let used = false;
 export function preparePaper(doc: JSONContent, layout?: Layout) {
   paperNumbers = numberJson(doc, layout?.headNumbers);
   marks = new Map();
+  boxes = boxesOf(doc, layout?.styles);
   used = paperNumbers.heads.size > 0;
   for (const [list, l] of paperNumbers.lists) if (l.drawn) { used = true; for (const li of list.content ?? []) { const i = paperNumbers.items.get(li); if (i) marks.set(li, i.label); } }
   const walk = (n: JSONContent) => { const m = n.type === 'bulletList' ? bulletMark(n.attrs?.bullet) : null; if (m) { used = true; n.content?.forEach((li) => marks.set(li, m)); } n.content?.forEach(walk); };

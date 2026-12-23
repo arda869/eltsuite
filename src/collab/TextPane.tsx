@@ -16,6 +16,7 @@ import { setFlow } from './paragraphFlow';
 import { markMixed, paragraphNow, setParagraph } from './textLook';
 import { StyleSection } from './word/StyleSection';
 import { ListSection } from './word/ListSection';
+import { BoxSection } from './word/BoxSection';
 import type { StyleActions } from './word/styleActions';
 import '../editor/table.css';
 import './text-pane.css';
@@ -75,6 +76,7 @@ export function TextPane({ editor, layout, setLayout, canEdit, running, paged, s
           </div>
         </PSection>
         <ListSection editor={editor} layout={layout} setLayout={setLayout} canEdit={canEdit && !running} />
+        <BoxSection editor={editor} />
         {paged && !running && <PSection title="Page flow">
           {FLOW.map(([k, label]) => <PCheck key={k} on={!!now.flow[k]} mixed={now.flow[k] === undefined} set={(on) => setFlow(editor, { [k]: on })}>{label}</PCheck>)}
           {canEdit && <PSeg label="Columns" value={String(columns)} options={[['1', '1'], ['2', '2'], ['3', '3']]} set={(v) => { if (!sectionColumns(editor, Number(v))) setLayout({ columns: Number(v) }); }} />}

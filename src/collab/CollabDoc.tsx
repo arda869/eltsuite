@@ -12,6 +12,7 @@ import { TEXT_ALIGN, TextPane } from './TextPane';
 import { isOwn, SHORT_LIST, stylesOf } from './styles';
 import { setLayoutStep, undoLayout } from './word/paragraphStyle';
 import { setHeadNumbers, listNow, setListStart, setNumbering, setBullet } from './word/listStyles';
+import { setBoxStyles } from './word/paragraphBox';
 import { BULLETS, HEAD_SCHEMES, LIST_TYPES, numberingCss, numbersOf, SCHEMES } from './numbering';
 import { DocLook } from './word/docLook';
 import { styleActions, type StyleActions } from './word/styleActions';
@@ -453,6 +454,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   useEffect(() => editor?.setEditable(eff !== 'view'), [editor, eff]);
   useEffect(() => undoLayout(editor, session.doc), [editor, session.doc]);
   useEffect(() => { if (editor && !editor.isDestroyed) setHeadNumbers(editor, layout.headNumbers ?? null); }, [editor, layout.headNumbers]);
+  useEffect(() => { if (editor && !editor.isDestroyed) setBoxStyles(editor, layout.styles); }, [editor, layout.styles]);
   // The tab stops set on the ruler, for Tab and for the tabs in the text.
   const tabKey = (layout.tabs ?? []).join(',');
   useEffect(() => {
@@ -558,7 +560,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   // Paragraph styles: the paragraph you are in becomes the look of every paragraph of its kind.
   // What is set for the whole document is one step to undo, as a change to its text is.
   const stepLayout = (p: Partial<Layout>) => setLayoutStep(editor, session.doc, p);
-  const docLook = { headNumbers: layout.headNumbers ?? null };
+  const docLook = { headNumbers: layout.headNumbers ?? null, styles: layout.styles };
   const styles = styleActions(hf.editor ?? editor, session.doc, layout);
   const goBookmark = (id: string) => {
     const b = bookmarksOf(editor.state.doc).find((x) => x.id === id);
