@@ -8,13 +8,16 @@ import type { Block, EditRun } from './types';
 export type FontFor = (r: EditRun) => { family: string; bold: boolean; italic: boolean };
 const HEIGHT = { ascentOverride: '80%', descentOverride: '20%', lineGapOverride: '0%' };
 const own = new Map<string, Promise<string>>(); // the page's fonts, by file and font: '' when they can't be used
-const ours = new Set<string>();
+const ours = new Map<string, Promise<unknown>>();
 let count = 0;
 
-function loadOurs(s: Shipped): Promise<unknown> {
-  if (ours.has(s.key)) return Promise.resolve();
-  ours.add(s.key);
-  return Promise.all(s.files.map((f, i) => { if (!f) return; const face = new FontFace(`pdf-${s.key}`, `url(${import.meta.env.BASE_URL}fonts/${f})`, { weight: i % 2 ? '700' : '400', style: i > 1 ? 'italic' : 'normal', ...HEIGHT }); document.fonts.add(face); return face.load(); })).catch((e) => { console.error(e); ours.delete(s.key); });
+export function loadOurs(s: Shipped, styles = [0, 1, 2, 3]): Promise<unknown> {
+  return Promise.all(styles.map((i) => {
+    const f = s.files[i], id = s.key + i;
+    if (!f) return;
+    if (!ours.has(id)) { const face = new FontFace(`pdf-${s.key}`, `url(${import.meta.env.BASE_URL}fonts/${f})`, { weight: i % 2 ? '700' : '400', style: i > 1 ? 'italic' : 'normal', ...HEIGHT }); document.fonts.add(face); ours.set(id, face.load().catch((e) => { console.error(e); document.fonts.delete(face); ours.delete(id); })); }
+    return ours.get(id);
+  }));
 }
 function loadOwn(src: string, rev: number, page: number, letter: number, key: string): Promise<string> {
   const id = `${src}#${rev}|${key}`;

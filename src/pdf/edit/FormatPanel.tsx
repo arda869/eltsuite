@@ -4,6 +4,7 @@ import { INK_COLORS } from '../colours';
 import { SHIPPED } from './fontChoice';
 import { regap } from './gaps';
 import { textOf, wordChanges } from './runs';
+import { wasOf } from './scan';
 import { CLASH, toggle } from './TextLayer';
 import type { Align } from './blocks';
 import type { TextEditing } from './useTextEditing';
@@ -25,7 +26,7 @@ const PROBLEM: Record<string, string> = {
   damaged: 'Part of this PDF is damaged, so we can’t change its words safely. You can still add text boxes, highlights and comments on top.',
 };
 
-export function FormatPanel({ te, onClose, onReadText, onTextBox, onClean }: { onClean?: () => void; te: TextEditing; onClose: () => void; onReadText?: () => void; onTextBox?: () => void }) {
+export function FormatPanel({ te, onClose, onReadText, reading, onTextBox, onClean }: { onClean?: () => void; reading?: boolean; te: TextEditing; onClose: () => void; onReadText?: () => void; onTextBox?: () => void }) {
   const cur = te.near.includes(te.chosen?.page ?? -1) ? te.pages[te.chosen!.page] : undefined;
   const here = te.pages[te.cur];
   return (
@@ -37,29 +38,40 @@ export function FormatPanel({ te, onClose, onReadText, onTextBox, onClean }: { o
           {!PROBLEM[te.problem] && <button type="button" className="btn small-btn" onClick={te.setProblemAgain}>Try again</button>}
         </div>
       ) : te.block && te.draft ? <Paragraph te={te} /> : te.picture && cur ? <PictureControls te={te} /> : !here ? <p className="pte-lead" role="status">Finding the words on this page…</p>
-        : here.kind === 'scan' ? (
+        : here.kind === 'scan' && (!here.read || !here.blocks.length || (here.conf ?? 100) < POOR) ? (
           <div className="pte-say" role="status">
-            <p>This page is a scan: a picture of a page. Its words can be copied{onReadText ? ' once you’ve read the text' : ''}, but not changed.</p>
-            <p>{onClean ? 'Clean up a scan makes a grey or crooked page clear. ' : ''}To write something new, put a text box on top.</p>
-            <span className="pte-row">{onClean && <button type="button" className="btn small-btn" onClick={onClean}>Clean up a scan</button>}{onReadText && <button type="button" className="btn small-btn" onClick={onReadText}>Read the text</button>}{onTextBox && <button type="button" className="btn small-btn" onClick={onTextBox}>Add a text box</button>}</span>
+            {!here.read ? <p>{reading ? 'Reading the words on this scanned page… You can change them in a moment.' : 'This page is a scan: a picture of a page. Read the text first, then you can change its words.'}</p>
+              : !here.blocks.length ? <p>We didn’t find any words on this page. To write something, put a text box on top.</p>
+              : <p>We couldn’t read this page well. It may be faint, crooked, on its side, in handwriting, or in a language we can’t read yet. We read English best. Click a line to type it again, or put a text box on top.</p>}
+            {onClean && (here.conf ?? 100) < POOR && <p>Clean up a scan makes a grey or crooked page clear.</p>}
+            <span className="pte-row">{onReadText && !here.read && !reading && <button type="button" className="btn small-btn primary" onClick={onReadText}>Read the text</button>}{onClean && <button type="button" className="btn small-btn" onClick={onClean}>Clean up a scan</button>}{onTextBox && <button type="button" className="btn small-btn" onClick={onTextBox}>Add a text box</button>}</span>
           </div>
         ) : !here.blocks.length ? <p className="pte-lead">There are no words to change on this page.</p>
-        : <p className="pte-lead">Click any words on the page and type. The lines move to make room.</p>}
-      {!te.problem && here?.kind !== 'scan' && (
+        : here.kind === 'scan' ? (
+          <div className="pte-say">
+            <p className="pte-lead">Click any line on this scanned page and type.</p>
+            <p className="hint">The old words are covered with the colour of the paper, and yours are written on top in a font like theirs. Words you don’t change stay as they were scanned.{here.blocks.some((b) => b.scan?.unsure && !b.scanEdit) ? ' A dotted line shows words we may have read wrongly.' : ''}</p>
+          </div>
+        ) : <p className="pte-lead">Click any words on the page and type. The lines move to make room.</p>}
+      {!te.problem && (here?.kind !== 'scan' || here.read) && (
         <footer>
           {te.edits.length > 0 && <button type="button" className="btn small-btn" onClick={() => void te.revert()}>Go back to the original</button>}
-          <p className="hint">The PDF you uploaded is kept as it was, and people you share this file with may still be able to get it. Don’t use Edit text to hide private details.</p>
+          <p className="hint">The PDF you uploaded is kept as it was, and people you share this file with may still be able to get it. {here?.kind === 'scan' ? 'On a scan, the old words are still in the picture, under the cover. ' : ''}Don’t use Edit text to hide private details.</p>
         </footer>
       )}
     </aside>
   );
 }
 
+const POOR = 50; // how surely a page was read, out of 100, before its lines are worth clicking
 function Paragraph({ te }: { te: TextEditing }) {
   const b = te.block!, d = te.draft!, r = te.look()!;
   const [old, setOld] = useState<string | null>(null);
   const { original } = te;
   useEffect(() => { let live = true; setOld(null); void original(b.page, b.id).then((t) => live && setOld(t)).catch(() => {}); return () => { live = false; }; }, [b.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [seen, setSeen] = useState('');
+  const { scanned } = te;
+  useEffect(() => { let live = true; setSeen(''); if (b.scan) void scanned().then((p) => live && setSeen(p)).catch(() => {}); return () => { live = false; }; }, [b.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const keep = (e: React.MouseEvent) => e.preventDefault();
   // Shown to one decimal place; the paragraph’s own spacing keeps its exact value.
   const spacing = +(d.lead / b.size).toFixed(2), short = (v: number) => v.toFixed(1), spaces = [spacing, +(b.lead / b.size).toFixed(2), 1, 1.2, 1.3, 1.5, 2].filter((v, i, l) => l.findIndex((x) => short(x) === short(v)) === i).sort((x, y) => x - y);
@@ -78,9 +90,10 @@ function Paragraph({ te }: { te: TextEditing }) {
           {!none.length && clash !== 'picture' && <button type="button" className="btn small-btn" onMouseDown={keep} onClick={() => void te.fit()}>Make it fit</button>}
         </div>
       )}
-      <h3>This paragraph</h3>
+      {b.scan && seen && <><h3>On the page</h3><img className="pte-seen" src={seen} alt={`The scanned line: ${wasOf(b.scan)}`} />{b.scan.unsure && !b.scanEdit && <p className="hint">We may have read this line wrongly. Check it against the scan.</p>}</>}
+      <h3>{b.scan ? 'This line' : 'This paragraph'}</h3>
       <select aria-label="Font" value={r.font ?? ''} onChange={(e) => te.dress({ f: e.target.value || undefined })}>
-        <option value="">The page’s own font</option>
+        <option value="">{b.scan ? 'Like the scan' : 'The page’s own font'}</option>
         {SHIPPED.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
       </select>
       <div className="pte-row">
@@ -99,12 +112,12 @@ function Paragraph({ te }: { te: TextEditing }) {
         <button type="button" className={'pdf-sw ink' + (!r.colour ? ' on' : '')} aria-pressed={!r.colour} style={{ background: r.own }} aria-label="The page’s own colour" data-tip="The page’s own colour" onMouseDown={keep} onClick={() => te.dress({ c: undefined })} />
         {COLOURS.map((c) => <button key={c.k} type="button" className={'pdf-sw ink' + (r.colour === c.c ? ' on' : '')} aria-pressed={r.colour === c.c} style={{ background: c.c }} aria-label={c.label} data-tip={c.label} onMouseDown={keep} onClick={() => te.dress({ c: c.c })} />)}
       </div>
-      <div className="pte-btns" role="radiogroup" aria-label="Alignment">
+      {!b.scan && <><div className="pte-btns" role="radiogroup" aria-label="Alignment">
         {ALIGN.map((a) => <button key={a.k} type="button" role="radio" aria-checked={d.align === a.k} className={d.align === a.k ? 'on' : ''} aria-label={a.label} data-tip={a.label} onMouseDown={keep} onClick={() => te.shape({ align: a.k })}><Ic d={a.d} /></button>)}
       </div>
-      <label className="pte-lines"><span>Space between lines</span><select value={spacing} onChange={(e) => te.shape({ lead: +e.target.value * b.size })}>{spaces.map((s) => <option key={s} value={s}>{short(s)}</option>)}</select></label>
+      <label className="pte-lines"><span>Space between lines</span><select value={spacing} onChange={(e) => te.shape({ lead: +e.target.value * b.size })}>{spaces.map((s) => <option key={s} value={s}>{short(s)}</option>)}</select></label></>}
       {note && <p className="pte-font" role="status">{note.missing.length ? `This PDF doesn’t have ${note.missing.length === 1 ? 'the letter' : 'the letters'} ${note.missing.slice(0, 4).map((c) => `“${c}”`).join(', ')} in its font. We’ve used a close match, ${note.to}, for this paragraph.` : `We’ve used ${note.to}, a close match for this PDF’s font.`}</p>}
-      {(changes.length > 0 || b.edit) && (
+      {(changes.length > 0 || b.edit || b.scanEdit) && (
         <>
           <h3>You changed</h3>
           <div className="pte-changed">

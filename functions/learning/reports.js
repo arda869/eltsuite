@@ -31,7 +31,7 @@ export async function requestReadiness(req,{db,uid,cls}) {
 }
 export async function queueProgress(db,classId,live,endedAt) {
  const start=live.startedAt?.toMillis?.();if(!start||!id(live.itemId))return;
- const cls=db.collection('classes').doc(classId),c=await cls.get();if(!c.exists)return;
+ const cls=db.collection('classes').doc(classId),c=await cls.get();if(!c.exists||c.get('status')==='session')return;
  const key='live_'+createHash('sha256').update(live.itemId+':'+start).digest('hex').slice(0,32);
  await db.runTransaction(async tx=>{const ref=cls.collection('learningReports').doc(key);if((await tx.get(ref)).exists)return;tx.create(ref,{kind:'progress',itemId:live.itemId,teacherUid:c.get('teacherId'),sessionStart:start,sessionEnd:endedAt,status:'queued',createdAt:Timestamp.now()});});
 }

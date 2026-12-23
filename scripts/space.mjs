@@ -43,7 +43,8 @@ for (const t of teachers.docs) {
   let lessons = await personalTaskBytes(userRef);
   const classes = await db.collection('classes').where('teacherId', '==', uid).get();
   for (const c of classes.docs) {
-    if (c.data().status === 'deleted') continue;
+    // A lesson file taught live is a copy the server deletes itself; the file is counted below.
+    if (c.data().status === 'deleted' || c.data().status === 'session') continue;
     used += await privatePictureBytes(c.ref) + await liveActivityBytes(c.ref);
     for (const item of (await c.ref.collection('items').get()).docs) {
       lessons += JSON.stringify(item.data()).length;

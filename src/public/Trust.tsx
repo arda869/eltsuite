@@ -8,7 +8,7 @@ import './trust.css';
 // Each page starts with a short version in plain words, then the detail. Keep them true to the
 // code: when a service, a stored item or a retention period changes, change it here too.
 
-export const TRUST_UPDATED = '22 December 2026';
+export const TRUST_UPDATED = '23 December 2026';
 const MAIL = 'arda@eltsuite.com';
 const Mail = ({ subject }: { subject?: string }) => <a href={`mailto:${MAIL}${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`}>{MAIL}</a>;
 
@@ -33,7 +33,7 @@ export const TRUST: TrustDoc[] = [
         <h3>About teachers and admins</h3>
         <ul><li>Your name, email address and profile picture, and how you sign in.</li><li>Your settings, such as the apps you use, your language and your appearance choices.</li><li>What you make and share: classes, lessons, documents, flashcards, recordings, videos, PDFs, messages and comments.</li><li>The PDF as you uploaded it, also after you change its words with Edit text. People you share the file with may still be able to get it, so don’t use Edit text to hide private details.</li><li>When you delete, move, turn or clean up pages in a PDF, we keep the pages as they were for 30 days, so Undo works. They go the next time someone who can edit the PDF opens it after that. People you share the file with may still be able to get them until then.</li><li>If you print a lesson with sound or video, its QR code. The code keeps the lesson’s name and which recordings it opens. Anyone with the paper can play them without signing in.</li><li>Your organisation, your role in it and the invitation you joined with.</li><li>How much space, AI allowance and call time you use, so we can show it to you and keep within limits.</li></ul>
         <h3>About learners</h3>
-        <ul><li>The name the teacher enters, and a profile picture if the learner chooses one.</li><li>A PIN or password for signing in to the class.</li><li>Answers, recordings, board posts, messages, feedback and marks.</li><li>Which flashcards they know and which they’re still learning, how they answered (on their own, with help, or by saying they know it), how long they practised and their Test score, when a teacher gives them a set to study on their own. Answers in a flashcards race or a card game are kept apart from this and don’t change which cards they know. When a team shares one device, nothing goes to any one learner.</li><li>Where they are in a live lesson, so the teacher can follow along.</li><li>Their voice, picture and shared screen in a recording of an online lesson, if their teacher records it. See <a href="#recordings">Recordings of online lessons</a>.</li></ul>
+        <ul><li>The name the teacher enters, and a profile picture if the learner chooses one.</li><li>A PIN or password for signing in to the class.</li><li>In a lesson joined with a lesson code, the name they type. We make a sign-in for them that works in that browser tab only.</li><li>Answers, recordings, board posts, messages, feedback and marks.</li><li>Which flashcards they know and which they’re still learning, how they answered (on their own, with help, or by saying they know it), how long they practised and their Test score, when a teacher gives them a set to study on their own. Answers in a flashcards race or a card game are kept apart from this and don’t change which cards they know. When a team shares one device, nothing goes to any one learner.</li><li>Where they are in a live lesson, so the teacher can follow along.</li><li>Their voice, picture and shared screen in a recording of an online lesson, if their teacher records it. See <a href="#recordings">Recordings of online lessons</a>.</li></ul>
         <h3>About visitors</h3>
         <p>When you visit eltsuite.com, our hosting keeps short technical records (such as your IP address and browser) to deliver the page and keep the service safe. We don’t use analytics or advertising tools.</p>
       </> },
@@ -74,6 +74,7 @@ export const TRUST: TrustDoc[] = [
       { id: 'keep', h: 'How long we keep it', body: <ul>
         <li>Your account and work: for as long as you have an account. When you delete your account, your classes, lessons and learners’ work are removed from the service.</li>
         <li>A class: until the teacher deletes it.</li>
+        <li>A lesson taught live with a lesson code: the learners’ sign-ins are removed a few minutes after the lesson ends. The names they typed and their answers stay with the teacher for 30 days after it ends, then they’re deleted with the copy of the lesson.</li>
         <li>Recordings of online lessons: {RECORDING_DAYS} days, or until the teacher deletes them.</li>
         <li>In an online lesson’s call: whether a learner’s microphone works, how good their connection is, and who in their group has dropped out. Only their teacher sees it, and it goes when they leave or the lesson ends.</li>
         <li>Invitations: until they’re used or withdrawn.</li>
@@ -98,7 +99,7 @@ export const TRUST: TrustDoc[] = [
       'Questions? Ask your teacher.',
     ],
     sections: [
-      { id: 'keep', h: 'What we keep', body: <ul><li>Your name, as your teacher typed it.</li><li>Your picture, if you choose one.</li><li>Your PIN or password, kept safe.</li><li>Your answers, recordings, posts and messages in your class.</li><li>In an online lesson, your teacher can see if your microphone and connection work. This goes when you leave the lesson.</li></ul> },
+      { id: 'keep', h: 'What we keep', body: <ul><li>Your name, as your teacher typed it.</li><li>Your picture, if you choose one.</li><li>Your PIN or password, kept safe.</li><li>Your answers, recordings, posts and messages in your class.</li><li>If you join a lesson with a lesson code, the name you type and your answers. We delete them 30 days after the lesson.</li><li>In an online lesson, your teacher can see if your microphone and connection work. This goes when you leave the lesson.</li></ul> },
       { id: 'recording', h: 'When a lesson is recorded', body: <p>Some teachers can record an online lesson. If your teacher does this, you see “This lesson is being recorded” in the call. The recording can have your voice and your camera in it. You can turn off your camera and microphone. Your teacher can watch it, and can share it with your class. We delete it after {RECORDING_DAYS} days.</p> },
       { id: 'see', h: 'Who can see it', body: <ul><li>Your teacher can see your work in the class.</li><li>Your classmates can see things you share with the class, such as board posts.</li><li>Other people can’t see your work.</li></ul> },
       { id: 'ai', h: 'Computers that help', body: <p>Some activities use a computer helper (AI). For example, it can listen to your speaking and give tips. It gets only what it needs for that activity. It doesn’t keep your work.</p> },
@@ -156,6 +157,7 @@ export const TRUST: TrustDoc[] = [
     sections: [
       { id: 'what', h: 'What we keep in your browser', body: <table className="tr-table"><thead><tr><th>What</th><th>Why</th><th>How long</th></tr></thead><tbody>
         <tr><td>Sign-in (Firebase)</td><td>Keeps you signed in, and remembers your email while you open a sign-in link</td><td>Until you sign out</td></tr>
+        <tr><td>Lesson code sign-in</td><td>When you join a live lesson with its code: your name, the lesson and its code, so you can follow your teacher. It stays in that one tab.</td><td>Until you leave the lesson or close the tab</td></tr>
         <tr><td>Your choices</td><td>Appearance, paper size, sound volume, toolbar layout, the size of windows you pop out, your organisation’s colour, whether a recording counts you in, the sounds you added last and similar settings</td><td>Until you change them or clear site data</td></tr>
         <tr><td>Your start pages</td><td>Whether the row of templates in Lessons, Collab and PDF is open or folded, and whether your files show as a list or as cards. Also kept with your account, so they follow you.</td><td>Until you change them or clear site data</td></tr>
         <tr><td>What you add most</td><td>The things you starred in the Add window and the last six you added, so they come first. Also kept with your account, so they follow you.</td><td>Until you change them or clear site data</td></tr>
@@ -185,7 +187,7 @@ export const TRUST: TrustDoc[] = [
       { id: 'known', h: 'What we know isn’t fully accessible yet', body: <ul>
         <li>Media Editor, Record together and the task editor need a computer. They work best with a mouse or trackpad.</li>
         <li>Drawing and placing things freely on PDFs and maps needs a pointer.</li>
-        <li>Some older uploaded PDFs and pictures don’t have text descriptions. Scanned PDFs can be read with OCR to add a text layer.</li>
+        <li>Some older uploaded PDFs and pictures don’t have text descriptions. Scanned PDFs are read with OCR when someone who can change them opens them on a computer, which adds a text layer. It works best in English and can get words wrong.</li>
       </ul> },
       { id: 'feedback', h: 'Tell us about a barrier', body: <p>Email <Mail subject="Accessibility" /> with the page or activity, what you were trying to do and, if you’re happy to share it, your device, browser and assistive technology. We’ll reply as soon as we can. If you’re not happy with our reply, you can contact the Equality Advisory and Support Service (EASS).</p> },
     ],
@@ -201,7 +203,7 @@ export const TRUST: TrustDoc[] = [
         <li>Teacher accounts need an invitation. Super admins need a verified email address.</li>
         <li>Shared document links are made and checked on our servers, and turning a link off removes everyone who joined with it.</li>
         <li>Keys for the services we use are kept in Google Secret Manager.</li>
-        <li>Scanned PDFs are read (OCR) in your browser. The pages aren’t sent anywhere.</li>
+        <li>Scanned PDFs are read (OCR) in your browser, usually by themselves when you open one you can change. The pages aren’t sent anywhere to be read. The words found are saved with the file, for the people it is shared with.</li>
       </ul> },
       { id: 'team', h: 'Our team', body: <p>Only the people who need it for support or to keep the service running can see account information. We keep that group as small as possible.</p> },
       { id: 'incidents', h: 'If something goes wrong', body: <p>If a security problem affects your information, we’ll tell you and, where the law asks, the Information Commissioner’s Office, without undue delay.</p> },

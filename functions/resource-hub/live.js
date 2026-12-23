@@ -305,7 +305,13 @@ export async function resourceLessonLiveService(db, auth, data, now = Date.now()
   fail('invalid-argument', 'Unknown lesson session action.');
 }
 
+/** Lessons are taught live in the class screens now (session.js). A lesson already running here finishes here. */
+export function onlyRunningLessons(data) {
+  if (data?.action === 'start') fail('failed-precondition', 'Teaching live has moved. Refresh this page, then choose Teach live again. Your lesson is safe.');
+  return data ?? {};
+}
+
 // Guests may be signed out. Every teacher action checks ownership, and every
 // learner action verifies a per-seat bearer token; no client database rules
 // grant direct access to the run, keys, participant records or answers.
-export const resourceLessonLive = onCall({ region: 'us-central1', maxInstances: 30, concurrency: 80, memory: '512MiB', timeoutSeconds: 60, invoker: 'public' }, request => resourceLessonLiveService(getFirestore(), request.auth, request.data ?? {}, Date.now(), { ip: request.rawRequest?.ip }));
+export const resourceLessonLive = onCall({ region: 'us-central1', maxInstances: 30, concurrency: 80, memory: '512MiB', timeoutSeconds: 60, invoker: 'public' }, request => resourceLessonLiveService(getFirestore(), request.auth, onlyRunningLessons(request.data), Date.now(), { ip: request.rawRequest?.ip }));

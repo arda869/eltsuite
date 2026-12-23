@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { doc, onSnapshot } from 'firebase/firestore';
 import { signInWithCustomToken, signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import { auth } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
+import { LessonOver } from '../lessons/LessonOver';
 import { readProxy, writeProxy } from '../lib/proxy';
 import { useAuth } from '../lib/auth';
 
@@ -31,7 +33,7 @@ export function ProxyGate({ children }: { children: ReactNode }) {
     if (!info.token && (!info.email || !info.password)) return setError('The sign-in details are missing. Close this tab and try again.');
     (info.token ? signInWithCustomToken(auth, info.token) : signInWithEmailAndPassword(auth, info.email!, info.password!))
       .then(() => {
-        const next = { name: info.name, classId: info.classId, path: info.path, signedIn: true };
+        const next = { name: info.name, classId: info.classId, path: info.path, signedIn: true, ...(info.guest ? { guest: true, code: info.code } : {}) };
         writeProxy(next); // the password or pass is not kept
         setInfo(next);
         navigate(info.path || '/', { replace: true });
@@ -41,6 +43,7 @@ export function ProxyGate({ children }: { children: ReactNode }) {
   if (!info) return <>{children}</>;
   // Their own name, once their profile is here: a learner's sign-in address is a code nobody would know.
   const name = profile && 'displayName' in profile && profile.displayName ? profile.displayName : info.name.includes('@') ? '' : info.name;
+  if (info.guest) return <GuestGate info={info} error={!!error}>{children}</GuestGate>;
   const close = async () => {
     await signOut(auth).catch(() => {});
     writeProxy(null);
@@ -74,4 +77,26 @@ export function ProxyGate({ children }: { children: ReactNode }) {
       {children}
     </>
   );
+}
+
+// A tab that joined a live lesson with its code: one lesson, and an end. The account lives in this tab and
+// goes a little after the lesson, so when it is gone the tab says that the lesson has ended.
+function GuestGate({ info, error, children }: { info: NonNullable<ReturnType<typeof readProxy>>; error: boolean; children: ReactNode }) {
+  const { user, profile, ready } = useAuth();
+  const { pathname } = useLocation();
+  const [gone, setGone] = useState(false);
+  const uid = user?.uid;
+  useEffect(() => {
+    if (!uid) return;
+    setGone(false);
+    return onSnapshot(doc(db, 'users', uid), (s) => { if (!s.metadata.fromCache) setGone(!s.exists()); }, (e) => { if (e.code === 'permission-denied') setGone(true); });
+  }, [uid]);
+  const joining = /^\/lesson-join(\/|$)/.test(pathname);
+  const over = error || gone || (!!info.signedIn && ready && (!user || !profile));
+  // The code page: back to the lesson with the same code; another code joins that lesson instead.
+  if (joining) return !over && info.signedIn && pathname.split('/')[2] === info.code ? <Navigate to={info.path} replace /> : <>{children}</>;
+  if (over) return <div className="shell"><main className="guest-over"><LessonOver /></main></div>;
+  if (!info.signedIn || !user || !ready) return <div className="signin"><div className="card"><h1>Opening your lesson…</h1></div></div>;
+  if (!pathname.startsWith('/learn/')) return <Navigate to={info.path} replace />;
+  return <>{children}</>;
 }

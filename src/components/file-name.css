@@ -1,0 +1,10 @@
+/* The name of an open file, renamed where it shows (FileName.tsx): a light box on hover, a clear one while
+   typing. Both are drawn round the name, so nothing in the bar moves. */
+html:root input.file-name { --fn-paper: var(--paper, #fff); --fn-line: var(--hair); --fn-on: var(--accent); --fn-ink: var(--ink); cursor: text; }
+html:root .sx-bar input.file-name { --fn-paper: #22201e; --fn-line: var(--studio-line); --fn-ink: var(--studio-ink); }
+html:root input.file-name:not(:disabled):not(:focus):hover { border-color: transparent; background: var(--fn-paper); box-shadow: 0 0 0 1px var(--fn-paper), 0 0 0 2px var(--fn-line); }
+html:root input.file-name:is(:focus, :focus-visible) { position: relative; z-index: 1; outline: none; border-color: transparent; background: var(--fn-paper); color: var(--fn-ink); text-overflow: clip; box-shadow: 0 0 0 1px var(--fn-paper), 0 0 0 3px var(--fn-on); }
+html:root input.file-name:focus::selection { background: color-mix(in srgb, var(--fn-on) 28%, var(--fn-paper)); color: var(--fn-ink); }
+html:root input.file-name:disabled { cursor: default; }
+/* The bar cuts off long names; the box round the name must not be cut with them. */
+html:root .suite-mark b.suite-title:has(> input.file-name) { overflow: visible; }

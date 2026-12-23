@@ -29,11 +29,11 @@ const id = await p.evaluate(async (b64) => {
 await p.evaluate(id => { history.pushState({}, '', '/doc/' + id); dispatchEvent(new PopStateEvent('popstate')); }, id);
 await p.waitForTimeout(5000);
 await p.screenshot({ path: out.replace('.png', '-before.png') });
-const btn = p.getByRole('button', { name: 'Read the text' }); console.log('offered:', await btn.count());
-const t0 = Date.now(); await btn.click();
+// A scan is read by itself when it opens.
+const t0 = Date.now();
 await p.waitForTimeout(1500); await p.screenshot({ path: out.replace('.png', '-running.png') });
-await p.waitForFunction(() => /Done\.|couldn’t/.test(document.querySelector('.pdff-ocr')?.textContent || ''), null, { timeout: 120000 });
-console.log('ocr secs', ((Date.now() - t0) / 1000).toFixed(1), await p.locator('.pdff-ocr').innerText());
+await p.waitForFunction(() => document.querySelectorAll('.ocr-word').length > 40, null, { timeout: 120000 });
+console.log('ocr secs', ((Date.now() - t0) / 1000).toFixed(1));
 await p.waitForTimeout(1500);
 console.log('words on page:', await p.locator('.ocr-word').count(), (await p.locator('.textLayer').first().innerText()).slice(0, 120).replace(/\s+/g, ' '));
 const pgbox = await p.locator('.pdf-pagewrap').first().boundingBox();

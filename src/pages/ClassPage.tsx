@@ -4,7 +4,7 @@ import { tr, useClassTerms } from '../lib/terms';
 import { ask } from '../lib/ask';
 import { Loader } from '../components/Loader';
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { updateClass, type ClassDoc, type Item, type Topic } from '../lib/classes';
@@ -137,6 +137,8 @@ export function ClassPage() {
     ...(k.teacherId === user?.uid ? [{ label: 'Delete class…', icon: 'trash', danger: true, onClick: () => setDeleting(true) }] : []),
   ];
 
+  // The hidden class of a lesson file taught live has no page of its own: its lesson has.
+  if (c?.session) return <Navigate to={`/lesson-file/${encodeURIComponent(c.session.fileId)}/history`} replace />;
   return (
     <div className="shell classes-shell class-page" style={style}>
       <TopBar title={c?.name ?? '…'} path={[{ label: 'Classes', to: '/classes' }]}>

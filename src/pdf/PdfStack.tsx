@@ -3,6 +3,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { loadOriginalPdf, loadPdf, openPdf, pdfjs, type PageSize } from './pdfData';
 import { editsVersion, isLive, usePageEdits } from './edit/records';
 import type { PdfEdit } from './edit/types';
+import { scanEdits, wordsNow } from './edit/scan';
 import { useOcrWords, type OcrWord } from './ocr';
 
 // The pages of a PDF, one under the other at the same width, drawn when they come into view.
@@ -185,8 +186,7 @@ function Page({ pdf: whole, n, size, words, src, classId, rev }: { pdf: PDFDocum
         void Promise.all([pdfjs(), pg.getTextContent()]).then(([lib, tc]) => {
           if (!live) return;
           // A scanned page: the words OCR found, invisible over the picture, so they can be selected.
-          const own = (tc.items as { str?: string }[]).reduce((k, i) => k + (i.str ?? '').trim().length, 0);
-          if (own <= 20 && ocrWords?.length) return void drawOcrWords(host, ocrWords, w, w * (size.h / size.w));
+          if (ocrWords?.length) return void drawOcrWords(host, changed.sig ? wordsNow(ocrWords, scanEdits(JSON.parse(changed.sig) as PdfEdit[], n), size) : ocrWords, w, w * (size.h / size.w));
           const tl = new lib.TextLayer({ textContentSource: tc, container: host, viewport: tvp });
           void tl.render().catch(() => {});
         });
@@ -198,7 +198,7 @@ function Page({ pdf: whole, n, size, words, src, classId, rev }: { pdf: PDFDocum
       live = false;
       task?.cancel();
     };
-  }, [seen, w, pdf, at, n, ocrWords]);
+  }, [seen, w, pdf, at, n, ocrWords]); // eslint-disable-line react-hooks/exhaustive-deps
   // Always the same elements, so changing tool never throws away the drawn page.
   return (
     <span ref={wrapRef} className="pdf-pagewrap" style={{ aspectRatio: `${size.w} / ${size.h}` }}>

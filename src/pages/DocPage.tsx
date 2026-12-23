@@ -1,4 +1,5 @@
 import { Window } from '../components/Window';
+import { FileName } from '../components/FileName';
 import { AccessRow, AddPeople, GeneralAccess, RoleMenu, ShareShell } from '../components/ShareShell';
 import { HelpMenu } from '../help/HelpMenu';
 import { MessagesButton } from '../components/MessagesButton';
@@ -149,7 +150,7 @@ export function DocPage() {
     <div className={'dp k-' + kind}>
       {kind === 'lesson' ? (
         <TopBar file app={home.k} path={lesson ? [] : [{ label: home.name, to: home.to }]} note={note} menus={role === 'edit' ? <span ref={setMenuSlot} className="suite-slot" /> : undefined} beside={role === 'edit' ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
-            <input className="dp-title" size={Math.max(6, title.length + 2)} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => title.trim() !== d!.title && void renameDoc(d!.id, title)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} aria-label="Title" />
+            <FileName label="Title" value={title} onType={setTitle} onSave={(name) => renameDoc(d!.id, name)} />
           ) : (
             <span className="dp-title ro">{title || (KIND_LABEL[kind] ?? 'File')}</span>
           )}>
@@ -164,7 +165,7 @@ export function DocPage() {
       <header className="dp-bar">
         {/* The top left, built as in every bar: the app's icon goes up one step, the path is above the title. */}
         <AppMark file app={home.k} path={[{ label: home.name, to: home.to }]} note={note} menus={kind === 'doc' || kind === 'pdf' ? <span ref={setMenuSlot} className="suite-slot" /> : undefined} beside={kind === 'doc' || kind === 'pdf' ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
-            <input className="dp-title" size={Math.max(6, title.length + 2)} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => title.trim() !== d!.title && void renameDoc(d!.id, title)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} aria-label="Title" />
+            <FileName label="Title" value={title} onType={setTitle} onSave={(name) => renameDoc(d!.id, name)} />
           ) : (
             <span className="dp-title ro">{title || (KIND_LABEL[kind] ?? 'File')}</span>
           )} />

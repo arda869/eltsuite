@@ -7,8 +7,9 @@ import type { PdfFont } from './fonts';
 import { FontBook, readPageText, rgbHex, type Box, type Glyph, type PageModel } from './pageText';
 import { HOLE, answerOf, regap, withAnswers, withGaps } from './gaps';
 import { TrueType, subsetTrueType } from './sfnt';
+import { changedPart, inLine, onPage } from './scan';
 import { fitScale, wrap, type Cell, type Laid } from './wrap';
-import type { Block, BlockStyle, Change, Clash, EditRun, FontNote, Gap, Made, PageBlocks, PagePicture, PageWords, PdfEdit, PictureEdit, Range, Refusal, Stamp, TextEdit, ViewBox, WordBlock } from './types';
+import type { Block, BlockStyle, Change, Clash, EditRun, FontNote, Gap, Made, PageBlocks, PagePicture, PageWords, PdfEdit, PictureEdit, Range, Refusal, ScanEdit, ScanLine, Stamp, TextEdit, ViewBox, WordBlock } from './types';
 
 // The editing engine: reads a PDF's own words as paragraphs, and writes changed ones back into the
 // page as real text. Letters that change are cut out of the page's instructions and new ones written
@@ -580,6 +581,73 @@ return { faces: got.map((c) => ({ pdf: c.f, ours: null, bold: false, italic: fal
       this.ours.clear();
     }
   }
+  // ---- a line of a scanned page ---------------------------------------------------------------
+  // The words from one character to another, in the font closest to the picture's, with their widths.
+  private async scanPieces(l: ScanLine, runs: EditRun[], from: number, to: number, fit = 1): Promise<{ pieces: { r: EditRun; f: OursFont; ids: number[]; w: number; size: number; bold: boolean; italic: boolean; row: number }[]; noLetters: string[]; face: string }> {
+    const all = textOf(runs).replace(/\s/g, ' '), pieces: Awaited<ReturnType<PdfEditor['scanPieces']>>['pieces'] = [], own = shipped(l.font) ?? shipped('sans')!, list = [...new Set([own, ...closest(own.label, own.kind)])];
+    const lacks = async (s: Shipped, t: string) => { const u = (await this.loadOurs(s, 0)).ttf.unicode(); return [...new Set(t)].filter((c) => c.trim() && !u.get(c.codePointAt(0)!)); };
+    let main: Shipped | null = null, least: string[] = [];
+    for (const s of list) { const no = await lacks(s, all); if (!no.length) { main = s; break; } if (!least.length || no.length < least.length) least = no; }
+    if (!main) return { pieces, noLetters: least, face: own.key };
+    let c = 0, row = 0;
+    for (const r of runs) {
+      const a = Math.max(0, from - c), t = r.t.slice(a, Math.max(a, to - c)), bold = r.b ?? l.bold, italic = r.i ?? l.italic, asked = r.f ? shipped(r.f) : undefined, ship = asked && !(await lacks(asked, r.t)).length ? asked : main, f = await this.loadOurs(ship, (bold ? 1 : 0) + (italic ? 2 : 0)), u = f.ttf.unicode(), size = (r.z ?? l.size) * fit;
+      c += r.t.length;
+      t.normalize('NFC').split('\n').forEach((part, k) => {
+        if (k) row++;
+        const ids = [...part].map((ch) => (/\s/.test(ch) ? u.get(32) : u.get(ch.codePointAt(0)!)) ?? 0);
+        if (ids.length) pieces.push({ r: { ...r, t: part }, f, ids, w: (ids.reduce((n, g) => n + f.ttf.width(g), 0) / f.ttf.upm) * size * l.sx, size, bold: bold && !(f.style & 1), italic: italic && !(f.style & 2), row });
+      });
+    }
+    return { pieces, noLetters: [], face: main.key };
+  }
+  // A line of a scan with other words. The words before the change stay in the picture, and so do those
+  // after it when the new ones fit in the old ones' place, squeezed or spread a very little.
+  async makeScan(l: ScanLine, given: EditRun[], at: { mx: number; my: number; lead?: number; fit?: number }, base: number): Promise<Made> {
+    const runs = tidy(given), text = textOf(runs), lead = at.lead ?? l.size * 1.25, pad = 0.12 * l.size, made = { note: null, clash: null };
+    const e: ScanEdit = { k: 'scan', id: l.id, page: l.page, base, line: l, runs, from: 0, to: text.length, cover: [-2 * pad, l.w + 2 * pad], x: 0, wide: [0], tail: null, mx: at.mx, my: at.my, lead, ...(at.fit ? { fit: at.fit } : {}) };
+    if (!text.trim()) return { ...made, edit: null, scan: { ...e, runs: [], to: 0 } };
+    const part = changedPart(l, runs), moved = !!at.mx || !!at.my || !!at.fit;
+    if (!part && !moved) return { ...made, edit: null, scan: null };
+    const measure = async () => { const { pieces, noLetters, face } = await this.scanPieces(l, runs, e.from, e.to, at.fit), wide: number[] = [0]; pieces.forEach((p) => { while (wide.length <= p.row) wide.push(0); wide[p.row] += p.w; }); return { wide, noLetters, face }; };
+    if (part && !moved && part.first > 0) {
+      const w = l.words[part.first], b = l.words[part.first - 1], end = b[1] + b[2];
+      e.from = Math.min(part.from, text.length);
+      e.x = w ? w[1] : end + 0.27 * l.size * l.sx;
+      e.cover[0] = Math.max((end + (w ? w[1] : end + 2 * pad)) / 2, e.x - pad);
+    }
+    if (part?.tail && !moved && part.to > e.from) {
+      e.to = part.to;
+      const next = l.words[part.tail][1], b = l.words[part.tail - 1], had = part.tail > part.first ? next - b[1] - b[2] : 0.27 * l.size, { wide } = await measure(), sq = (next - Math.max(had, 0.2 * l.size) - e.x) / (wide[0] || 1);
+      if (sq > 0.9 && sq < 1.12) { e.tail = part.tail; e.sq = +sq.toFixed(4); e.cover[1] = next - Math.min(pad, had / 2); } else e.to = text.length;
+    }
+    const { wide, noLetters, face } = await measure();
+    if (noLetters.length) return { ...made, edit: null, noLetters };
+    e.wide = wide.map((w) => +(w * (e.sq ?? 1)).toFixed(2));
+    return { ...made, edit: null, scan: e, face };
+  }
+  private async writeScan(pg: Page, e: ScanEdit, atEnd: string[], off: Set<number>, font: (o: PDFObject) => string) {
+    const { box: b, rotate: r } = pg.model.view, l = e.line, W = b.x1 - b.x0, H = b.y1 - b.y0, s = r % 180 ? { w: H, h: W } : { w: W, h: H }, th = ((r - l.a) * Math.PI) / 180, ca = Math.cos(th), sa = Math.sin(th), out: string[] = [];
+    // From the page as shown to the page's own numbers.
+    const own = (x: number, y: number): [number, number] => { const [fx, fy] = r === 90 ? [y, 1 - x] : r === 180 ? [1 - x, 1 - y] : r === 270 ? [1 - y, x] : [x, y]; return [b.x0 + fx * W, b.y0 + (1 - fy) * H]; };
+    const q = (u: number, v: number) => own(...onPage(l, s, u, v)).map(num).join(' '), four = (c: string, u0: number, v0: number, u1: number, v1: number) => out.push(`${hexRg(c)} ${q(u0, v0)} m ${q(u1, v0)} l ${q(u1, v1)} l ${q(u0, v1)} l h f`);
+    // The paper, in strips from left to right, each running on under the next so no line shows between.
+    const [from, to] = e.cover, n = l.paper.length;
+    l.paper.forEach((c, k) => { const x0 = k ? (k * l.w) / n : from, x1 = k < n - 1 ? ((k + 1) * l.w) / n : to; if (Math.min(x1, to) > Math.max(x0, from) && (!k || c !== l.paper[k - 1] || x0 <= from)) four(c, Math.max(x0, from), -l.up, to, l.dn); });
+    // Words hidden under the picture by whoever scanned it go with the words they stood for.
+    for (const g of pg.model.glyphs) if (g.st.mode === 3 || g.st.mode === 7) { const [x, y] = asShown(b, W, H, r, g.x + g.ax / 2 - 0.3 * g.size * Math.sin(g.ang), g.y + g.ay / 2 + 0.3 * g.size * Math.cos(g.ang)), [u, v] = inLine(l, s, x, y); if (u > from && u < to && v > -l.up && v < l.dn) off.add(g.i); }
+    const { pieces } = e.runs.length ? await this.scanPieces(l, e.runs, e.from, e.to, e.fit) : { pieces: [] }, sx = l.sx * (e.sq ?? 1);
+    let row = -1, u = 0;
+    for (const p of pieces) {
+      if (p.row !== row) { row = p.row; u = e.x + e.mx; }
+      const v = row * e.lead - e.my, c = p.r.c ?? l.color, slant = p.italic ? 0.2 : 0, [x, y] = own(...onPage(l, s, u, v)), w = p.w * (e.sq ?? 1);
+      const ids = p.ids.map((g, i) => { if (!p.f.ids.has(g)) { p.f.ids.set(g, p.f.ids.size + 1); p.f.used.set(g, [...p.r.t][i]?.trim() || ' '); } return p.f.ids.get(g)!; });
+      out.push(`BT 0 Tc 0 Tw 100 Tz 0 Ts ${p.bold ? `2 Tr ${hexRg(c).replace('rg', 'RG')}` : '0 Tr'} /${esc(font((p.f.ref ??= this.doc.context.nextRef())))} ${num(p.size)} Tf ${hexRg(c)} ${[sx * ca, sx * sa, slant * ca - sa, slant * sa + ca, x, y].map(num6).join(' ')} Tm <${ids.map((g) => g.toString(16).padStart(4, '0')).join('')}> Tj ET`);
+      if (p.r.u) four(c, u, v + 0.12 * p.size, u + w, v + 0.17 * p.size);
+      u += w;
+    }
+    atEnd.push(out.join('\n'));
+  }
   private async writePage(pg: Page, list: PdfEdit[], onScreen = false) {
     const { lib, doc } = this, m = pg.model, { PDFName: N, PDFDict: D } = lib, page = doc.getPage(pg.n);
     const off = new Set<number>();
@@ -605,6 +673,7 @@ return { faces: got.map((c) => ({ pdf: c.f, ours: null, bold: false, italic: fal
     for (const e of list) if (e.k === 'text') idsOf(e.g).filter((i) => i < m.glyphs.length).forEach((i) => off.add(i));
     for (const e of list) if (e.k === 'text') idsOf(e.keep).forEach((i) => off.delete(i));
     for (const e of list) {
+      if (e.k === 'scan') { await this.writeScan(pg, e, atEnd, off, (o) => register(0, 'Font', o)); continue; }
       if (e.k === 'picture') { await this.writePicture(m, e, add, register); continue; }
       const ids = idsOf(e.g).filter((i) => off.has(i));
       if (!e.runs.length || !ids.length) continue;
@@ -907,6 +976,8 @@ const hexRg = (h: string) => { const v = parseInt(h.slice(1), 16) || 0; return `
 const num6 = (v: number) => { const s = v.toFixed(8).replace(/\.?0+$/, ''); return s === '-0' || s === '' ? '0' : s; };
 const esc = (n: string) => n.replace(/[^A-Za-z0-9_.+-]/g, (c) => '#' + c.charCodeAt(0).toString(16).padStart(2, '0'));
 const styleKey = (r: EditRun) => [r.s, r.b, r.i, r.z, r.c, r.f, !!r.u, r.r, r.k, r.gw].join('|');
+// From the page's own numbers to the page as shown.
+const asShown = (b: Box, W: number, H: number, r: number, x: number, y: number): [number, number] => { const fx = (x - b.x0) / W, fy = 1 - (y - b.y0) / H; return r === 90 ? [1 - fy, fx] : r === 180 ? [1 - fx, 1 - fy] : r === 270 ? [fy, 1 - fx] : [fx, fy]; };
 const styled = (runs: EditRun[]) => runs.flatMap((r) => { const k = styleKey(r); return Array.from({ length: r.t.length }, (_, i) => r.t[i] + '\u0001' + k); });
 const sameRuns = (a: EditRun[], b: EditRun[]) => { const x = styled(a), y = styled(b); return x.length === y.length && x.every((v, i) => v === y[i]); };
 function tidy(runs: EditRun[]): EditRun[] {

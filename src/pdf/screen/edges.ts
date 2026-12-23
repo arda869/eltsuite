@@ -34,7 +34,7 @@ async function read(file: PdfRef, pages: PageSize[], edits: PdfEdit[]): Promise<
         const p = [[0, -0.2 * up], [i.width, -0.2 * up], [0, 0.8 * up], [i.width, 0.8 * up]].map(([s, t]) => vp.convertToViewportPoint(e + u[0] * s + v[0] * t, f + u[1] * s + v[1] * t)), xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
         return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
       });
-      if (!rects.length) rects = ocrWordsOf(file.src, n).map((w) => ({ x: w.x * size.w, y: w.y * size.h, w: w.w * size.w, h: w.h * size.h }));
+      if (!rects.length || ocrWordsOf(file.src, n).length) rects = ocrWordsOf(file.src, n, size).map((w) => ({ x: w.x * size.w, y: w.y * size.h, w: w.w * size.w, h: w.h * size.h }));
     }
     out[n] = rects.filter(near(size.h));
   }

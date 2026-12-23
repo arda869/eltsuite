@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { FileLink, useOpenFile } from '../lib/openFile';
@@ -6,6 +6,8 @@ import { TopBar } from '../components/TopBar';
 import { MainNav } from './ColleaguesPage';
 import { Loader } from '../components/Loader';
 import { FileIcon, type FileKind } from '../components/FileIcon';
+import { BarButton, FileTile, PickHow, SelectionBar } from '../components/FileTile';
+import { usePicks } from '../lib/filePicks';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { Chevron } from '../components/Chevron';
 import { PageFrame } from '../components/PageFrame';
@@ -153,6 +155,9 @@ export function AppFiles({ app }: { app: AppKey }) {
     const c = sort.by === 'at' ? x.at - y.at : sort.by === 'length' ? (x.media?.length ?? 0) - (y.media?.length ?? 0) : !a1 || !b1 ? 0 : words.compare(a1, b1);
     return a1 !== b1 && (!a1 || !b1) ? (a1 ? -1 : 1) : (sort.up ? c : -c) || y.at - x.at;
   });
+  const picks = usePicks(shown.map((e) => e.id), (k, ev) => { const e = shown.find((x) => x.id === k); if (e) open(e.to, ev); });
+  const picked = shown.filter((e) => picks.sel.has(e.id)), one = picked.length === 1 ? picked[0] : null;
+  useEffect(() => picks.clear(), [tab, q, view, app]);
   const sortBy = (by: Sort['by']) => setSort((o) => (o?.by === by ? { by, up: !o.up } : { by, up: by !== 'at' }));
   const tabs: [Tab, string][] = [
     ['recent', 'Recent'],
@@ -272,6 +277,10 @@ export function AppFiles({ app }: { app: AppKey }) {
       ] : []),
     ];
   };
+  // What several files have in common: a star, and deleting your own.
+  const mineToDelete = (e: Entry) => !e.media && !!e.doc && e.doc.owner === uid && !(e.doc.folder && inLib.has(e.doc.folder));
+  const removeAll = (list: SharedDoc[]) => void Promise.all(list.map((d) => removeSharedDoc(d.id))).then(() => { picks.clear(); showUndo(`Deleted ${list.length} files.`, async () => { for (const d of list) await restoreSharedDoc(d); }); }, say('delete all of those'));
+  const allStarred = picked.length > 0 && picked.every((e) => stars[e.star]);
   const longOf = (e: Entry) => (e.media && e.media.length >= 0.5 ? fmtTime(e.media.length) : '');
   const whereText = (e: Entry) => whereOf(e) || (e.doc && e.doc.owner === uid ? 'My Files' : '');
   const people = (d?: SharedDoc) => (d && d.owner === uid && d.memberIds?.length ? `Shared with ${d.memberIds.length}` : '');
@@ -323,7 +332,14 @@ export function AppFiles({ app }: { app: AppKey }) {
             {buttons}
           </header>
         )}
-        <div className="af-bar">
+        <div className="ma-toolwrap">
+        <SelectionBar picks={picks}>
+          {one && <BarButton icon="fullscreen" label="Open" onClick={() => open(one.to)} />}
+          <BarButton icon="star" label={allStarred ? 'Remove the star' : 'Star'} onClick={() => picked.forEach((e) => void setStar(uid, e.star, !allStarred))} />
+          {picked.length > 1 && picked.every(mineToDelete) && <BarButton icon="trash" label="Delete" onClick={() => removeAll(picked.map((e) => e.doc!))} />}
+          {one && <BarButton icon="more" label="More" menu onClick={(ev) => openMenuAt(ev.currentTarget, menuFor(one))} />}
+        </SelectionBar>
+        <div className={'af-bar' + (picks.sel.size ? ' under' : '')} aria-hidden={picks.sel.size > 0 || undefined}>
           <span className="af-tabs" role="tablist" aria-label="Which files">
             {tabs.map(([k, label]) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => (setTab(k), setSort(null))}>
@@ -348,6 +364,8 @@ export function AppFiles({ app }: { app: AppKey }) {
             ))}
           </span>
         </div>
+        </div>
+        <PickHow />
         {app === 'media' && !loading && (
           <span className="seg af-show" role="radiogroup" aria-label="Show">
             {SHOWS.map((k, i) => (
@@ -375,24 +393,22 @@ export function AppFiles({ app }: { app: AppKey }) {
             <button type="button" className="btn ghost" onClick={retry}>Try again</button>
           </div>
         ) : shown.length && view === 'cards' ? (
-          <ul className="af-cards">
+          <div className="ftile-grid">
             {shown.map((e) => (
-              <li key={e.id} className="af-card" onContextMenu={(ev) => openMenu(ev, menuFor(e))}>
-                <FileLink to={e.to} className="af-open">
-                  {app === 'pdf' ? <PdfPicture id={e.id} at={e.at} instead={preview(e)} /> : preview(e)}
-                  <span className="af-t"><b title={e.title}>{e.title}</b><span>{[e.who ? `From ${e.who}` : '', longOf(e), ago(e.at)].filter(Boolean).join(' · ')}</span></span>
-                </FileLink>
-                <span className="af-acts">{star(e)}{more(e)}</span>
-              </li>
+              <FileTile key={e.id} id={e.id} name={e.title} className="af-card" picks={picks} to={e.to} menu={() => menuFor(e)} acts={star(e)}
+                icon={e.lesson ? <KindTile kind={e.lesson} /> : <FileIcon kind={e.kind} size={20} />}
+                preview={app === 'pdf' ? <PdfPicture id={e.id} at={e.at} instead={preview(e)} /> : preview(e)}
+                note={[e.who ? `From ${e.who}` : '', longOf(e), ago(e.at)].filter(Boolean).join(' · ')} />
             ))}
-          </ul>
+          </div>
         ) : shown.length ? (
           <div className="af-table">
             <div className="af-th">{heading('name', 'Name')}{app === 'media' ? heading('length', 'Length') : heading('where', 'Where')}{heading('who', 'Owner')}{heading('at', 'Changed')}</div>
             <ul className="af-list">
               {shown.map((e) => (
-                <li key={e.id} className="af-row" onContextMenu={(ev) => openMenu(ev, menuFor(e))}>
-                  <FileLink to={e.to} className="af-open">
+                <li key={e.id} className={'af-row' + (picks.sel.has(e.id) ? ' chosen' : '')} data-sel={e.id} onContextMenu={picks.menu(e.id, (ev) => openMenu(ev, menuFor(e)))}>
+                  <FileLink to={e.to} className="af-open" data-main draggable={false} aria-describedby="file-how" {...picks.press(e.id)}>
+                    {picks.sel.has(e.id) && <span className="sr-only">Chosen: </span>}
                     {icon(e)}
                     <span className="af-t">
                       <b title={e.title}>{e.title}</b>
