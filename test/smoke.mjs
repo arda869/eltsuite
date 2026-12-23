@@ -503,8 +503,8 @@ const J = {
     const bar = async where => s.p.evaluate(where => {
       const top = document.querySelector('.suite-topbar');
       const shown = [...top.querySelectorAll('button, summary, .sp-launch')].filter(e => e.getBoundingClientRect().width > 0 && !e.closest('.menu, [role="menu"], .lesson-support-actions, [role="radiogroup"]'));
-      // A lesson's or document's menus have their own row under the title row, 30 px triggers (as in Slides).
-      const size = e => e.closest('.suite-menu-row') ? 30 : 36;
+      // A lesson's or document's menus have their own row under the title row, 24 px triggers, so they sit right under the name (as in Docs).
+      const size = e => e.closest('.suite-menu-row') ? 24 : 36;
       const off = shown.filter(e => Math.round(e.getBoundingClientRect().height) !== size(e)).map(e => `${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24)} ${Math.round(e.getBoundingClientRect().height)}`);
       const right = [...top.querySelector('.right').children].filter(e => e.getBoundingClientRect().width > 0).map(e => e.className.split(' ')[0]);
       const spill = [...top.querySelectorAll('*')].some(e => e.getBoundingClientRect().width && e.getBoundingClientRect().right > innerWidth + 1);
@@ -514,7 +514,7 @@ const J = {
     }, where);
     // apps: false for a start page in the newer shell (My Files' Home, SOW-029 14), which has no apps grid.
     const check = (r, oneLine = true, file = false, apps = true) => {
-      if (r.off.length) throw Error(`${r.where}: every control in the top bar should be 36 px (the menus in their own row 30 px): ${r.off.join(', ')}`);
+      if (r.off.length) throw Error(`${r.where}: every control in the top bar should be 36 px (the menus in their own row 24 px): ${r.off.join(', ')}`);
       // An app's start page: Search in the middle (560 px), then Messages, Help, the apps grid and you. Inside a file
       // or lesson, the same without Search (Ctrl+K still searches).
       if (r.right.join(' ') !== (!apps ? 'pml help-menu account-anchor' : 'pml help-menu apps-grid-anchor account-anchor')) throw Error(`${r.where}: the right of the bar should be Messages, Help, ${!apps ? '' : 'the apps grid, '}you: ${r.right.join(' ')}`);
@@ -2279,7 +2279,7 @@ const J = {
     if(loose.length)throw Error(`Anchor these :has() rules to a class: ${loose.slice(0,3).join(' | ')}`);
     // The task's content comes in with one short animation, and none for less motion.
     const anim=await s.p.evaluate(()=>new Promise(done=>{const pick=[...document.querySelectorAll('.task-row .task-pick')].find(b=>b.textContent.includes('Practice'));pick.click();
-      requestAnimationFrame(()=>done(document.querySelector('main.task-frame .frame-inner')?.getAnimations().map(a=>a.effect.getTiming().duration)??[]));}));
+      const t0=performance.now();const look=()=>document.querySelector('main.task-frame input.task-title')?.value==='Practice'||performance.now()-t0>3000?done(document.querySelector('main.task-frame .frame-inner')?.getAnimations().map(a=>a.effect.getTiming().duration)??[]):requestAnimationFrame(look);requestAnimationFrame(look);}));
     if(anim.length!==1||anim[0]!==120)throw Error('The opened task should settle in with one 120 ms animation, not '+JSON.stringify(anim));
     await s.p.emulateMedia({reducedMotion:'reduce'});
     const still=await s.p.evaluate(()=>new Promise(done=>{const pick=[...document.querySelectorAll('.task-row .task-pick')].find(b=>b.textContent.includes('Notice the rule'));pick.click();
@@ -4008,7 +4008,7 @@ const J = {
     // The problem window’s heading now says what went wrong (“We couldn’t read …”), so look for the window itself.
     if(await p.getByRole('dialog',{name:'SuiteScript needs a correction'}).count())throw Error('SuiteScript says the lesson’s own code is wrong: '+(await p.locator('.ss-recovery, [role=dialog]').last().innerText()).slice(0,200));
     const status=await p.locator('.ss-source__status button').first().innerText();
-    if(/problem/.test(status))throw Error('SuiteScript opens with '+status);
+    if(status!=='No problems')throw Error('SuiteScript opens with '+status);
     // The code scrolls with its line numbers.
     await code.click();await p.keyboard.press('Control+End');await p.waitForTimeout(300);
     const [top,gutter]=await Promise.all([code.evaluate(e=>e.scrollTop),p.locator('.ss-source__gutter').first().evaluate(e=>e.scrollTop)]);
