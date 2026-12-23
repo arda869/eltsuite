@@ -5637,6 +5637,8 @@ const J = {
     await menu(); await choose('Move to topic…');
     await p.getByRole('menuitemradio', { name: 'Unit three', exact: true }).click();
     await until('items/cw-second', (i) => i.topicId === 'tp-empty', 'The lesson should move to Unit three');
+    // The row is drawn again in its new topic, and the menu goes with the old one: wait for both.
+    await p.locator('section[aria-label="Unit three"] #item-cw-second').waitFor(); await p.getByRole('menu').first().waitFor({ state: 'detached' });
     await menu(); await choose('Duplicate');
     await p.locator('.cw-row', { hasText: 'Second lesson (copy)' }).waitFor({ timeout: 30000 });
     await menu(); await choose('Copy to another class…');
