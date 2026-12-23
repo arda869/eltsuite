@@ -51,6 +51,17 @@ export function PCheck({ on, set, children, tip }: { on: boolean; set: (on: bool
 }
 
 // A choice of a few: segmented buttons with a label above.
+/** One fewer, one more: the − and + of every panel, one frame 36 px high with the value between them. */
+export function PStep({ value, up, down, less, more }: { value: string; up?: () => void; down?: () => void; less: string; more: string }) {
+  return (
+    <span className="el-step" role="group">
+      <button type="button" aria-label={less} disabled={!down} onClick={down}>−</button>
+      <span className="el-step-v" aria-live="polite">{value}</span>
+      <button type="button" aria-label={more} disabled={!up} onClick={up}>+</button>
+    </span>
+  );
+}
+
 export function PSeg<T extends string>({ label, value, options, set }: { label: string; value: T; options: readonly (readonly [T, string])[] | { value: T; label: string }[]; set: (v: T) => void }) {
   const list = (options as readonly unknown[]).map((o) => (Array.isArray(o) ? { value: o[0] as T, label: o[1] as string } : (o as { value: T; label: string })));
   return (

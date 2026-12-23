@@ -6,7 +6,7 @@ import { build } from 'esbuild';
 
 Error.stackTraceLimit = 0;
 const bundle = await build({ stdin: { contents: "export * from './src/communicative/engine.ts'; export * from './src/communicative/results.ts'; export { printActivity } from './src/communicative/print.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node' });
-const { initialActivity, transition, validateActivity, stateForLearner, configForLearner, activityResult, sealRoomState, unsealRoomState, accountWords, sameAccount, dealPartners, pairJoin, pairShareBlocked, ACTIVITY_KINDS, PAIR_PERSONAL_COMMANDS, auctionOutcome, printActivity, wayOf, settingsForWay } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const { initialActivity, transition, validateActivity, stateForLearner, configForLearner, activityResult, sealRoomState, unsealRoomState, accountWords, sameAccount, accountVerdict, dealPartners, pairJoin, pairShareBlocked, ACTIVITY_KINDS, PAIR_PERSONAL_COMMANDS, auctionOutcome, printActivity, wayOf, settingsForWay } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 
 const teacher = { id: 'teacher', teacher: true };
 const as = id => ({ id, teacher: false });
@@ -202,6 +202,11 @@ test('4.09 differences are marked word by word, ignoring case and punctuation', 
   assert.deepEqual(accountWords('At half past seven.', ['at eight o’clock']).filter(w => w.different).map(w => w.text), ['half', 'past', 'seven.']);
   assert.ok(sameAccount(['At the station café.', 'at the Station café']));
   assert.ok(!sameAccount(['At 7.30', 'At 8']));
+  // Nothing is called Different before both partners have answered.
+  assert.equal(accountVerdict(['', '']), null);
+  assert.equal(accountVerdict(['At 8', '']), null);
+  assert.equal(accountVerdict(['At 7.30', 'At 8']), 'different');
+  assert.equal(accountVerdict(['At 8', 'at 8.']), 'same');
   assert.ok(sameAccount(['At 7.30', 'at 730']));
 });
 

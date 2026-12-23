@@ -7,7 +7,7 @@ export type Held = { from: number; to: number } | null;
 
 /** What follows the words while their “/” is still the one being typed: the space, the “/” and what the
  *  menu takes as its search (the same pattern the menu uses), so the words are let go when the menu is. */
-const OWN_SLASH = /^ \/[a-z0-9 -]{0,20}$/i;
+const OWN_SLASH = /^ \/[\p{L}\p{N} -]{0,20}$/iu;
 
 /** The held words after a change: kept only while the caret stays after their “/”, beside the words. */
 export function heldAfter(tr: Transaction, held: Held): Held {

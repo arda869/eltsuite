@@ -3,12 +3,11 @@ import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewP
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { newId } from '../lib/tasks';
-import { Select } from '../components/Select';
 import { TextSelection } from '@tiptap/pm/state';
 import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { BRANCHING, DEEP_MAX, endOfBranch, layoutOf, placeStyle, type DCell, type Layout } from './diagramTree';
-import { registerElement } from './elementKinds';
+import { elementAct, registerElement, useElementAct, type BarChoice } from './elementKinds';
 import { RichAttrField } from './RichAttrField';
 import { AttrWords } from '../communicative/richText';
 
@@ -354,6 +353,8 @@ function DiagramView({ node, updateAttributes, editor, getPos, selected }: NodeV
     for (let i = n; i < DG[k].min; i++) tr = tr.insert(end, editor.schema.nodeFromJSON(cell('')));
     editor.view.dispatch(tr);
   };
+  // The kind of diagram and “Add a branch” are in its settings and on its small bar, not on the page.
+  useElementAct(getPos as () => number | undefined, { add, ...Object.fromEntries(DG_KINDS.map((k) => ['kind-' + k, () => change(k)])) });
   const labelsWith = (i: number, v: string) => {
     const labels = [...(a.labels ?? [])];
     while (labels.length <= i) labels.push('');
@@ -362,10 +363,15 @@ function DiagramView({ node, updateAttributes, editor, getPos, selected }: NodeV
   };
   // Every box in its place: the diagram redraws when any box changes; a box alone does not.
   const own = useRef<HTMLDivElement>(null);
+  // The boxes are put in the page after this view is first drawn: until they are all there, look again on the next
+  // frame (a few times at most), so a diagram is laid out as soon as it shows, not at the first click.
+  const [, again] = useState(0), tries = useRef(0);
   useLayoutEffect(() => {
     const fig = own.current?.closest('.dg-node');
     if (!fig) return;
     const boxes = Array.from(fig.querySelectorAll<HTMLElement>('.dg-cell')).filter((el) => el.closest('.dg-node') === fig);
+    let wait = 0;
+    if (boxes.length < n && tries.current < 20) { tries.current++; wait = requestAnimationFrame(() => again((x) => x + 1)); } else if (boxes.length >= n) tries.current = 0;
     const cells = cellsOf(node);
     const styles = cellStyles(kind, cells);
     const lay = BRANCHING.has(kind) ? layoutOf(kind, cells) : null;
@@ -378,6 +384,7 @@ function DiagramView({ node, updateAttributes, editor, getPos, selected }: NodeV
       const side = lay?.deep ? lay.places[i]?.side : 0;
       if (side) el.dataset.side = side > 0 ? 'r' : 'l'; else delete el.dataset.side;
     });
+    return () => { if (wait) cancelAnimationFrame(wait); };
   });
   const endLabel = editable ? (i: number) => <RichAttrField attrs={node.attrs} field={`labels.${i}`} text={a.labels?.[i] ?? ''} update={updateAttributes} className="dg-end-in" label={`End label ${i + 1}`} placeholder={spec.ends?.[i] ?? ''} set={(words, richWords) => updateAttributes({ labels: labelsWith(i, words), richWords })} /> : undefined;
   return (
@@ -389,14 +396,7 @@ function DiagramView({ node, updateAttributes, editor, getPos, selected }: NodeV
         endLabel={endLabel}
         head={
           <div className="dg-ed-head" contentEditable={false} ref={own}>
-            <Select value={kind} options={DG_KINDS.filter((k) => DG[k].max >= n).map((k) => ({ v: k, label: DG[k].label, hint: DG[k].hint }))} onChange={(v) => change(v)} label="Kind of diagram" disabled={!editable} />
             {editable ? <RichAttrField attrs={node.attrs} field="title" text={a.title ?? ''} update={updateAttributes} className="dg-title-in" label="Title (optional)" name="diagram title" placeholder="Title (optional)" /> : <span className="dg-title-in"><AttrWords attrs={node.attrs} field="title" text={a.title ?? ''} /></span>}
-            <span style={{ flex: 1 }} />
-            {editable && spec.add && n < spec.max && (
-              <button type="button" className="btn small-btn" onClick={add}>
-                + Add a {spec.add}
-              </button>
-            )}
           </div>
         }
       >
@@ -498,4 +498,13 @@ export const DiagramNode = Node.create({
   addNodeView: () => ReactNodeViewRenderer(DiagramView),
 });
 
-registerElement('diagram', { name: 'Diagram', within: true });
+registerElement('diagram', {
+  name: 'Diagram',
+  within: true,
+  choices: ({ node, pos }) => {
+    const kind = (DG[node.attrs.kind as DgKind] ? node.attrs.kind : 'mind') as DgKind, spec = DG[kind], n = node.childCount;
+    const list: BarChoice[] = [{ type: 'select', label: 'Kind of diagram', value: kind, options: DG_KINDS.filter((k) => DG[k].max >= n).map((k) => ({ value: k, label: DG[k].label })), set: (v) => elementAct(pos, 'kind-' + v) }];
+    if (spec.add && n < spec.max) list.unshift({ type: 'button', label: `Add a ${spec.add}`, run: () => elementAct(pos, 'add') });
+    return list;
+  },
+});

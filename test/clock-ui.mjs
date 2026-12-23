@@ -74,7 +74,7 @@ try {
   // The task opens as learners see it; “Edit task” opens it for editing.
   await t.getByRole('button', { name: 'Edit task', exact: true }).click();
   // Away from the cursor each clock shows as learners see it; clicking the third opens its form.
-  await t.getByRole('button', { name: 'Clock. Click to change it', exact: true }).nth(2).click();
+  await t.getByRole('button', { name: 'Clock. Click to choose it', exact: true }).nth(2).click();
   const open = t.locator('.ck-node').first();
   await open.waitFor();
   const answer = open.getByLabel('Answer time', { exact: true });
@@ -100,7 +100,7 @@ try {
   // The Add window has one Clock; Set the time is a way to start it, which search still finds.
   current = 'gallery';
   await t.locator('.task-editor .ProseMirror > p').last().click();
-  await t.locator('.task-editor .tb-add').click();
+  await t.locator('.lesson-tools-row .tb-add').first().click();
   const gallery = t.getByRole('dialog', { name: 'Add to the task', exact: true });
   await gallery.getByRole('tab', { name: 'Pictures and diagrams', exact: true }).click();
   await gallery.locator('.gallery-card:has([data-preview="clock-show"])').waitFor();
@@ -112,12 +112,14 @@ try {
   await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('set the time');
   await gallery.getByRole('option', { name: /^Add clock · set the time/ }).first().click();
   await gallery.waitFor({ state: 'detached' });
-  // Its name and Delete are in its element bar (the ⋯ menu).
+  // Its name is on its settings and Delete in its small bar's ⋯ menu.
   await t.locator('.ck-node').last().getByText('No answer yet. Learners’ times won’t be marked.').waitFor();
   await t.locator('.ck-node').last().click({ position: { x: 4, y: 4 } });
-  await t.locator('.el-win .el-name').getByText('Set the time', { exact: true }).waitFor();
-  await t.locator('.el-win .el-more').click();
-  await t.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  // Its settings are a tab of the pane, or open from the small bar's “Settings” where the pane is closed.
+  { const win = t.locator('.el-win'), button = t.locator('.el-quick').getByRole('button', { name: 'Settings', exact: true }); await win.or(button).first().waitFor(); if (!await win.count()) await button.click(); await win.first().waitFor(); }
+  await t.locator('.el-tabs [role="tab"][aria-selected="true"], .el-win .el-name').getByText('Set the time', { exact: true }).waitFor();
+  await t.locator('.el-quick .el-more').click();
+  await t.locator('.block-menu:not(.is-inline)').getByRole('menuitem', { name: 'Delete', exact: true }).click();
   await t.locator('.task-editor .ck-node, .task-editor .ar-rest').nth(3).waitFor({ state: 'detached' });
   await t.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`].content).split('"type":"clock"').length === 4, d);
   pass('4.16 the Add window has the clock and Set the time, and adds one to the task');

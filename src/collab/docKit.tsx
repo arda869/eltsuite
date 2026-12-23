@@ -30,7 +30,8 @@ import { LANG_MARKS } from '../editor/langMarks';
 import { CiteNode, RefListNode } from '../editor/Cite';
 import { InlineMedia, MediaBlock } from '../editor/MediaNode';
 import { Picture } from '../editor/Picture';
-import { TextBox } from '../editor/TextBox';
+import { READ_STYLES, TextBox } from '../editor/TextBox';
+import { BoxLine, TextBoxPart } from '../editor/ReadingPart';
 import { RevealBox } from '../editor/Reveal';
 import { LinkCard } from '../editor/LinkCard';
 import { DialogueLine, DialogueNode } from '../editor/Dialogue';
@@ -112,6 +113,8 @@ export const DOC_NODES = [
   ...WORD_EXTENSIONS,
   ...LANG_MARKS,
   TextBox,
+  TextBoxPart,
+  BoxLine,
   RevealBox,
   LinkCard,
   DialogueNode,
@@ -201,6 +204,7 @@ const DOC_ALL: (Cmd | null)[] = [
   { key: 'divider', label: 'Divider', hint: 'A line between sections', group: 'Basic', run: (e) => e.chain().focus().setHorizontalRule().run() },
   from('info', 'Basic', { label: 'Callout', hint: 'A coloured box for a rule, a tip or useful language' }),
   from('textbox', 'Basic'),
+  ...READ_STYLES.map((s) => from('read-' + s, 'Basic')),
   from('reveal', 'Basic', { label: 'Toggle', hint: 'Hidden until someone opens it' }),
   { key: 'image', label: 'Picture', hint: 'Upload, choose from My Files or make one with AI', group: 'Media', run: (e) => pickPictures(e) },
   from('inline-video', 'Media'),

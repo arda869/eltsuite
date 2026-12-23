@@ -50,9 +50,12 @@ const communicativeFields={
  counters:{cards:list(obj({...cardBase,special:choice('','start','finish','back','miss','again'),move:integer(1,99)}),4,100),counterCols:integer(2,6),counterOccupied:choice('block','share','bump'),counterWin:choice('finish','all','points'),counterAccept:choice('most','all','teacher')},
 };
 const communicativeLabels={board:'Board game',bingo:'Bingo',dominoes:'Dominoes',memory:'Pelmanism',strips:'Strip story',cue:'Cue cards',survey:'Communicative survey',findSomeone:'Find someone who',ranking:'Ranking',opinion:'Opinion line',spot:'Spot the difference',taboo:'Taboo cards',speaking:'Timer',guessChart:'Guess my answers',languageMaze:'Language maze',logicGrid:'Logic grid',formFill:'Real-world form completion',sealedBids:'Sealed bids',compareAccounts:'Compare two accounts',findPartner:'Find your partner',backToBoard:'Back to the board',pairedCrossword:'Paired crossword',hangman:'Hangman',passWrite:'Pass and write',tiles:'Four-sided tiles',snap:'Snap',counters:'Counters on a board'};
+// The looks of a text box made for reading (src/editor/readingLooks.ts); how a source text is marked up for
+// them is in material-contract.js. They share the boxedText kind, so the complete schema stays in its budget.
+export const READING_LOOKS=['feature','cutting','interview','profiles','quiz','review','guide','postcard','ads','menu'];
 const entries=[
  ['text','Text or reading','Keep a passage or instruction in its original place.',{text:required}],
- ['boxedText','Boxed text','Preserve a visibly bordered or shaded group of source text as an editable box, including its instructions and bullets.',{style:choice('box','info'),tone:choice('grey','mist','sand','sage','sky','rose'),label:short,text:required}],
+ ['boxedText','Boxed text','Preserve a visibly bordered or shaded group of source text as an editable box, including its instructions and bullets.',{style:choice('box','info',...READING_LOOKS),tone:choice('grey','mist','sand','sage','sky','rose'),label:short,text:required}],
  ['dialogue','Dialogue','Keep speaker turns together in the native Dialogue element. Use ___ for each answer gap and give its answer in the same turn, in order.',{layout:choice('stacked','side'),turns:list(obj({speaker:text(1,60),text:text(1,1000),answers:list(text(0,200),0,12)}),2,30)}],
  ['picture','Source illustration','Recreate only the illustration region from a supplied page, retaining every answer-critical detail.',{ref:text(1,60),sourceImage:integer(1,6),x:number(),y:number(),width:number(1,100),height:number(1,100),alt:text(1,300),recreationPrompt:text(1,1200),asset:text(0,64)}],
  ['gap','Text gap','Complete one blank with a word or phrase.',{answers}],

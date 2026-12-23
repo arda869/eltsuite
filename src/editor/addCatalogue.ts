@@ -7,7 +7,7 @@ import { CARD_DATA, EVERYDAY_DATA, GOTO_DATA, GROUP_DATA } from './addCatalogue.
 // name and one place wherever you meet it. Element keys never change: a card only gathers the keys
 // of the commands that exist (TaskEditor's COMMANDS, Collab's docCommands).
 
-export type AddGroupId = 'questions' | 'texts' | 'speaking' | 'communicative' | 'games' | 'words' | 'pictures' | 'boxes' | 'teacher';
+export type AddGroupId = 'questions' | 'texts' | 'reading' | 'speaking' | 'communicative' | 'games' | 'words' | 'pictures' | 'boxes' | 'teacher';
 export type PaperWord = '' | 'Screen only' | 'Paper only' | 'Paper: QR code' | 'Paper: cut-out cards' | 'Paper: a note';
 /** Who takes part: for a communicative activity, the way it starts with (KIND_INTERACTION in src/communicative/interactionRules.ts). */
 export type Who = '' | 'On their own' | 'In groups' | 'Whole class';

@@ -82,6 +82,7 @@ import { ClassAvatarsContext, useLearnerAvatars } from '../lib/avatars';
 import { PanelToggle, usePanels } from '../components/PanelToggles';
 import { TEXT_SCALE } from '../lib/auth';
 import { drawShared, useSharedPicks } from '../lib/picks';
+import { interactionOf } from '../lib/interaction';
 import { useClassmates } from '../lib/learners';
 import { useThreads } from '../lib/discussion';
 import { IconBtn, IconLink } from '../components/UiIcon';
@@ -903,6 +904,7 @@ export function LearnerLesson() {
                   teacherMarks={marks}
                   writingReview={{ anns, corrections, codes: c?.codes ?? DEFAULT_CODES, onResubmit: resubmit }}
                   shared={shared}
+                  pickTogether={interactionOf(familyOf(tasks, task)[0] ?? task) === 'class'}
                   classmates={classmates}
                   classId={classId}
                   itemId={itemId}

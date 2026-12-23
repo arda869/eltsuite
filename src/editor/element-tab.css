@@ -1,0 +1,132 @@
+/* The right-hand pane with tabs (src/editor/ElementTab.tsx): the pane's own content, and the chosen
+   element's settings. Rows are 36 px (30 px on the small bar); spacing is 4, 8, 12, 16 and 24 px. */
+.el-tabbed { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.el-tab-rest:not([hidden]), .el-tab-host:not([hidden]) { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.el-tabs { flex: none; display: flex; gap: 4px; padding: 8px 12px 0; border-bottom: 1px solid var(--hair); }
+.el-tabs button { box-sizing: border-box; height: 36px; max-width: 60%; padding: 0 12px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; font: 600 13px/34px var(--sans); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.el-tabs button:hover { color: var(--ink); }
+.el-tabs button.on { border-bottom-color: var(--accent); color: var(--accent-text, var(--ink)); font-weight: 700; }
+.el-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
+/* While an element's tab shows, the pane is at least 300 px. A pane the teacher made narrower grows over
+   the page's margin, so nothing on the page moves. */
+.lesson-editor-shell > .task-side.folds:has(> .el-tabbed.has-el) { justify-self: end; width: max(100%, 300px); z-index: 4; background: var(--paper-soft, var(--surface)); }
+
+.el-win.in-tab { flex: 1 1 auto; background: none; }
+.el-win-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.el-win .el-choice { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.el-win .el-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.el-win .el-btns > .ne-btn:only-child { grid-column: 1 / -1; }
+.el-win .el-btns .ne-btn { height: 36px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 600 12.5px var(--sans); color: var(--ink); white-space: normal; line-height: 1.15; }
+.el-win .el-btns .ne-btn.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--paper)); color: var(--accent-text, var(--ink)); font-weight: 700; }
+.el-win .el-bseg { display: flex; box-sizing: border-box; height: 36px; padding: 2px; gap: 2px; border-radius: 8px; }
+.el-win .el-bseg .ne-btn { flex: 1 1 0; min-width: 0; height: 32px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.el-win .el-choice .sel.el-bsel { width: 100%; height: 36px; min-height: 36px; border-radius: 8px; font-size: 13px; }
+/* Duplicate, Copy, Cut and Delete: the ⋯ menu's actions, as a list at the foot of the tab. */
+.el-win .block-menu.is-inline { position: static; display: flex; flex-direction: column; min-width: 0; padding: 8px; border-top: 1px solid var(--hair); border-radius: 0; background: none; box-shadow: none; }
+.el-win .block-menu.is-inline button { display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 8px; border: 0; border-radius: 8px; background: none; font: 500 13px var(--sans); color: var(--ink); cursor: pointer; text-align: left; }
+.el-win .block-menu.is-inline button:hover:not(:disabled) { background: var(--surface); }
+.el-win .block-menu.is-inline .bm-keys { margin-left: auto; color: var(--muted); font-size: 12px; }
+.el-win .block-menu.is-inline .bm-sep { display: none; }
+
+/* The small bar by the chosen element: one or two choices and ⋯. */
+.el-quick { position: fixed; z-index: 61; box-sizing: border-box; display: flex; align-items: center; gap: 2px; height: 36px; max-width: calc(100vw - 16px); padding: 2px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); box-shadow: 0 8px 20px -8px rgba(51, 48, 44, .34), 0 2px 4px rgba(51, 48, 44, .08); font: 600 13px var(--sans); color: var(--ink); white-space: nowrap; }
+.el-quick .ne-btn, .el-quick .sel.el-bsel { box-sizing: border-box; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 30px; min-height: 30px; min-width: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: none; font: 600 13px var(--sans); color: var(--ink); cursor: pointer; }
+.el-quick .ne-btn:hover:not(:disabled), .el-quick .sel.el-bsel:hover { background: var(--surface); }
+.el-quick .ne-btn.on { background: var(--tint, var(--surface)); color: var(--accent-text, var(--ink)); }
+.el-quick .ne-btn:disabled { opacity: .4; cursor: default; }
+.el-quick > * + *::before { content: ''; position: absolute; }
+.el-quick > * + * { margin-left: 3px; box-shadow: -2px 0 0 -1px var(--hair); }
+.el-quick .el-more { margin-left: 3px; padding: 0 6px; font-size: 16px; letter-spacing: .04em; }
+
+/* No pane to hold the tab: the same settings as a sheet at the right, or from the bottom on a narrow screen. */
+.el-win.el-sheet { position: fixed; z-index: 61; top: 64px; right: 8px; bottom: 8px; width: 300px; max-width: calc(100vw - 16px); border: 1px solid var(--hair-strong); border-radius: 12px; box-shadow: 0 12px 32px -8px rgba(30, 26, 20, .22), 0 2px 6px rgba(30, 26, 20, .08); overflow: hidden; }
+.el-win.el-sheet .el-win-head { justify-content: space-between; }
+@media (max-width: 720px) {
+  .el-win.el-sheet { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-width: none; max-height: 52dvh; border-width: 1px 0 0; border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+}
+.el-tabbed.has-el .task-pane .tp-title { display: none; }
+/* A board square's own settings, at the top of the board game's tab. */
+.el-win .ca-sq-slot:empty { display: none; }
+.el-win .ca-sq-slot { margin: 0 -16px; padding: 12px 16px; border-bottom: 1px solid var(--hair); }
+.el-win .ca-sq-bar.in-tab { position: static; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 0; border: 0; background: none; box-shadow: none; }
+.el-win .ca-sq-bar.in-tab .el-sec-title { margin: 0; }
+.el-win .ca-sq-bar.in-tab .el-bseg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; height: auto; padding: 0; background: none; }
+.el-win .ca-sq-bar.in-tab :is(.el-bseg .ne-btn, .el-toggle) { box-sizing: border-box; width: 100%; height: 36px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 600 12.5px var(--sans); color: var(--ink); box-shadow: none; cursor: pointer; }
+.el-win .ca-sq-bar.in-tab .el-bseg .ne-btn.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--paper)); color: var(--accent-text, var(--ink)); font-weight: 700; }
+.el-win .ca-sq-bar.in-tab .ca-sq-move { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+.el-win .ca-sq-bar.in-tab .ca-sq-move input { width: 72px; }
+/* The choices a panel places itself: full-width 36 px rows. */
+.el-panel .el-sec-body > .ne-btn { box-sizing: border-box; height: 36px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 600 12.5px var(--sans); color: var(--ink); }
+.el-panel .el-field > .sel.el-bsel { width: 100%; height: 36px; min-height: 36px; border-radius: 8px; font-size: 13px; }
+.el-win .block-menu.is-inline { align-self: stretch; width: auto; max-width: none; box-sizing: border-box; animation: none; }
+.el-win .ca-sq-bar.in-tab { height: auto; white-space: normal; }
+/* A field's hint is never cut: where it needs two lines at 300 px, the empty field is two lines tall. */
+.el-win .el-panel .ProseMirror p.is-editor-empty:first-child { display: grid; }
+.el-win .el-panel .ProseMirror p.is-editor-empty:first-child::before, .el-win .el-panel .ProseMirror p.is-editor-empty:first-child > * { grid-area: 1 / 1; float: none; height: auto; }
+.el-win .ca-board-size { align-items: flex-end; }
+.el-win.in-tab .el-panel .ca-panel-foot { position: static; background: none; }
+
+/* A chosen picture: the ring goes round the picture itself (its place in the line is only a line high). */
+.ProseMirror.has-el-bar .el-lift-inline.node-picture { background: none; box-shadow: none; }
+.ProseMirror.has-el-bar .el-lift-inline.node-picture .pic { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px color-mix(in srgb, var(--accent) 62%, #e7dfd6); }
+
+/* Ticks one under another are 36 px rows, with no gap between them. */
+.el-panel .el-sec-body > .el-check + .el-check { margin-top: -8px; }
+/* A picture's Size: the named size, then the exact one for screen and paper, as one group. */
+.el-panel .pic-size-preset .sel { width: 100%; }
+.el-panel .pic-replace { display: grid; grid-template-columns: 1fr; }
+
+/* On a narrow screen the settings come up as a sheet from the bottom. A game's strip (the die, whose turn it is)
+   lies in its own place under its board meanwhile, so neither covers the other. */
+body:has(.el-win.el-sheet) :is(.as-strip, .ct > .ct-ask) { position: static; }
+
+/* A question's own form, in its settings: the same form, in the tab's width. What is too wide scrolls inside it. */
+.el-win .el-form:empty { display: none; }
+.el-win .el-form { padding: 12px 16px 4px; border-bottom: 1px solid var(--hair); min-width: 0; }
+.el-win .el-form .ar-form { min-width: 0; overflow-x: auto; }
+.el-win .el-form .ar-form > [data-node-view-wrapper] { margin: 0; }
+
+/* A dialogue's speakers, in its settings: a name a row, with its × when there are more than two. */
+.el-panel .dlg-speakers { display: grid; gap: 8px; }
+.el-panel .dlg-speaker { display: flex; align-items: center; gap: 4px; }
+.el-panel .dlg-speaker input { flex: 1; min-width: 0; height: 36px; }
+.el-panel .dlg-speaker .ne-btn { flex: none; width: 36px; height: 36px; padding: 0; }
+/* The older cue cards' form, in their settings: one card under another, in the tab's width. */
+.el-win .el-form .cue-edit-list { display: grid; gap: 12px; }
+.el-win .el-form .cue-edit-row { display: grid; grid-template-columns: 1fr; gap: 8px; }
+
+/* Collab: the element's settings share the right-hand side with the comments. The tabs and the settings reach the
+   side's edges; the comments keep their own spacing. */
+.cd-side > .el-tabbed > .el-tab-rest:not([hidden]) { gap: 8px; }
+.cd-side > .el-tabbed.has-el > .el-tabs { margin: -12px -12px 8px; }
+.cd-side > .el-tabbed.has-el > .el-tab-host:not([hidden]) { margin: -8px -12px -12px; }
+/* Standing by themselves in a document, the settings start under its tools. */
+/* Under the document's toolbar, never over its end. */
+@media (min-width: 721px) { .dp.k-doc ~ .el-win.el-sheet, body:has(.dp.k-doc) > .el-win.el-sheet { top: var(--cd-tools-bottom, 144px); } }
+/* Settings opened from the small bar stand at the right, and the page makes room for them: they never cover
+   what they change. (Settings that stand there by themselves only do so where the margin is already free.) */
+@media (min-width: 721px) { body:has(> .el-win.el-sheet.is-asked) .dp.k-doc .cd-main.no-side { padding-right: 308px; box-sizing: border-box; } }
+/* The same in a lesson whose right-hand pane is closed: the page makes room, and the settings stand under the tools. */
+@media (min-width: 721px) {
+  body:has(> .el-win.el-sheet.is-asked) .lesson-editor-shell.no-right { padding-right: 308px; box-sizing: border-box; }
+  body:has(.lesson-editor-shell) > .el-win.el-sheet { top: 144px; }
+}
+/* Forms drawn in the settings: one column in the pane's width. */
+.el-form .speak-setup { padding: 12px; border-radius: 12px; }
+.el-form .speak-setup h3 { font-size: 18px; margin: 8px 0; }
+.el-form .speak-setup-grid { grid-template-columns: 1fr; }
+/* Random pick's settings: short labelled groups, then its cards. */
+.pick-panel .el-sec { display: flex; flex-direction: column; gap: 8px; }
+/* The first group has the same room above it as the others (12 px under the line that ends the choices above). */
+.pick-panel .el-sec:first-child { padding-top: 12px; }
+.pick-panel .el-sec-title { margin: 0; }
+.pick-panel .el-sec-title .hint { margin-left: 4px; font-weight: 500; }
+.pick-panel .pick-look { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px; }
+/* On the page it shows what learners see: no line of its own at the left (the chosen element's ring is enough),
+   and its cards only while they are being edited. */
+.ProseMirror.has-el-bar .pick-node { border-left: 0; padding-left: 0; }
+.ProseMirror.has-el-bar .pick-node.pick-cards-hidden > .pick-cards, .ProseMirror.has-el-bar .pick-node.pick-cards-hidden > [data-node-view-content] { display: none; }
+/* How a pack of cards is played, in the pane beside the lesson while teaching. */
+.live-panel .pick-play { display: grid; gap: 8px; padding: 0 0 12px; border-bottom: 1px solid var(--hair); margin-bottom: 12px; }
+.live-panel .pick-play .el-sec { padding: 0; border: 0; }
+.pick-play-way { display: inline-flex; align-items: center; min-height: 30px; font-weight: 600; }

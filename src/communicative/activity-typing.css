@@ -1,0 +1,62 @@
+/* An activity edited on its own look (ActivityTyping.tsx) and its edit window (ActivityPanel.tsx). */
+.ca-typing { position: relative; }
+.ca-typed .ca-typing-look { pointer-events: none; }
+/* A long activity shows a page at a time: its page arrows work here too. */
+.ca-typed .ca-typing-look .fb-pager { pointer-events: auto; position: relative; z-index: 4; }
+/* The words that take typing: a quiet outline on hover, a clear one when chosen or reached with the keyboard. */
+.ca-part { position: absolute; z-index: 2; box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; cursor: text; }
+.ca-part:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+.ca-part.is-chosen { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+.ca-part:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ca-part-edit { position: absolute; z-index: 3; box-sizing: border-box; margin: 0; padding: 0 4px; resize: none; overflow: hidden; border: 0; border-radius: 8px; outline: 2px solid var(--accent); outline-offset: -2px; background: color-mix(in srgb, var(--accent) 5%, var(--paper)); color: var(--ink); display: block; }
+.ca-part-edit:focus, .ca-part-edit:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; box-shadow: none; }
+/* The look has the room its task's frame gives it (useLookRoom), and fits itself to it: nothing scrolls. */
+.ca-typing-look[data-room] { overflow: hidden; }
+.ca-typing-look[data-room] > .ca-typing-zoom { zoom: var(--look-z, 1); }
+.ca-typing-look[data-room] > .ca-typing-zoom > .ca-typing-frame { height: var(--look-tall); overflow-y: auto; overflow-x: hidden; padding: 8px; }
+/* A number on a tile's corner stands a little outside it: it is not cut where the activity is not paged. */
+.ca-typing-look .fb-on:not(.fb-paged) > .fb-view { overflow: clip; overflow-clip-margin: 12px; }
+/* The stage inside fits its room, though the block around it (also a .ca) has none: the side column is as tall as the stage. */
+.ca-typing-look .ca[data-fit] .ca-fit-main.ca-with-side > .as-side { align-self: stretch; }
+.ca-typing-look .ca[data-fit] .ca-with-side > .as-side .as-card { flex: 1; }
+/* Which card is on show, where learners see one at a time. */
+.ca-typing-cards { display: flex; align-items: center; gap: 4px; height: 36px; margin-top: 8px; font: 600 13px var(--sans); color: var(--muted); }
+.ca-typing-cards .ne-btn { height: 30px; min-width: 30px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font: 600 13px var(--sans); color: var(--ink); cursor: pointer; }
+.ca-typing-cards .ne-btn:hover:not(:disabled) { background: var(--surface); }
+.ca-typing-cards .ne-btn:disabled { opacity: .4; cursor: default; }
+.ca-typing-cards .ca-typing-add { margin-left: 8px; color: var(--accent-text, var(--accent)); }
+/* The edit window: the older form's fields, set out as the window sets out its own. */
+.el-panel .ca-panel-settings .ca-setting, .el-panel .ca-panel-item label { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 0; font: 400 12px var(--sans); color: var(--muted); }
+.el-panel .ca-panel-settings .ca-setting > small { font-size: 12px; line-height: 1.45; color: var(--muted); }
+.el-panel .ca-panel-settings .ca-setting input:not([type="checkbox"]), .el-panel .ca-panel-settings .ca-setting textarea, .el-panel .ca-panel-item input:not([type="checkbox"]), .el-panel .ca-panel-item textarea { box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 400 14px var(--sans); color: var(--ink); }
+.el-panel .ca-panel-settings .ca-switch, .el-panel .ca-panel-item .ca-switch { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 30px; margin: 0; font: 400 13px var(--sans); color: var(--ink); }
+.el-panel .ca-panel-settings .ca-colour-setting { flex-direction: row; align-items: center; justify-content: space-between; min-height: 36px; font-size: 13px; color: var(--ink); }
+.el-panel .ca-panel-item:empty { display: none; }
+.el-panel .ca-panel-item { display: flex; flex-direction: column; gap: 8px; }
+.ca-panel-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.el-panel .ca-panel-acts .ne-btn { height: 30px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 600 12px var(--sans); color: var(--ink); cursor: pointer; }
+.el-panel .ca-panel-acts .ca-panel-remove { border-color: transparent; color: var(--muted); padding-left: 0; }
+/* At rest the look sits exactly where it does while editing (the editor's block has 10px above it and 4px inside). */
+.lesson-task-surface__preview .ca.ca-typed { position: relative; top: 14px; margin-top: 0; margin-bottom: 14px; }
+.ui-chevron.ca-chev-before { transform: rotate(90deg); }
+.ui-chevron.ca-chev-next { transform: rotate(-90deg); }
+.ca-panel-which { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; margin-bottom: 4px; }
+.ca-panel-which .el-sec-title { margin: 0; }
+.ca-panel-which .ne-btn { width: 30px; min-width: 30px; padding: 0; }
+/* Everything as a list: the same table as before, at the window's width. */
+.el-panel .ca-panel-list .ig { border-radius: 10px; --ig-cols: 32px minmax(0, 1fr) 34px !important; }
+.el-panel .ca-panel-list[data-cols="2"] .ig { --ig-cols: 32px minmax(0, 1fr) minmax(0, 1fr) 34px !important; }
+/* In the list a line holds words only: a picture is added under “This card”. */
+.el-panel .ca-panel-list .cf-slot, .el-panel .ca-panel-list .cf-addpic { display: none !important; }
+.el-panel .ca-panel-list .cf-compact { padding: 6px 8px; }
+/* What the whole window always offers, at its foot: the try-out, the paper view, ideas. */
+.el-panel .ca-panel-foot { position: sticky; bottom: -12px; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; margin: 12px -16px -12px; padding: 12px 16px; border-top: 1px solid var(--hair); background: var(--paper); }
+.el-panel .ca-panel-foot .ne-btn { height: 30px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 600 12px var(--sans); color: var(--ink); cursor: pointer; }
+.el-panel .ca-panel-settings .ca-colour-setting .ca-swatches { flex-wrap: nowrap; gap: 4px; }
+/* A bingo card takes its size from the screen's height in a lesson; here, from the room the look has. */
+.ca-typing-look .ca[data-fit]:not(:has(.ca-call)) .ca-bingo { width: min(100%, 440px, calc(var(--ca-fit) - 100px)); }
+/* A paragraph on the look has the space under it that it has in a lesson, not the editor's own. */
+.doc .ProseMirror .ca-typing-look p { margin-bottom: 12px; }
+.doc .ProseMirror .ca-typing-look .ca-agreement-card p { margin: 0; }
+/* Not ready to start: the box learners wait at, which never scrolls. */
+.ca-typing-look[data-room] > .ca-typing-zoom > .ca-typing-frame:has(.gb-table) { overflow: hidden; }

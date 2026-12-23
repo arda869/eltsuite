@@ -23,6 +23,7 @@ import { scoredForm, scorePaperLines, type FormScore } from './surveyPaper';
 import { listLabel } from './listLabel';
 import { dropSourceNumbers, olStarts } from './olNumbers';
 import type { JSONContent } from '@tiptap/react';
+import { boxPhoto, boxWords, isBlank, isReading, lineOff, moreOf, plainWords, pricePrefix } from '../editor/readingLooks';
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, HeadingLevel, BorderStyle, SectionType, ImageRun, ColumnBreak, PageBreak } from 'docx';
 import type { ExportTask } from './textformat';
 import { youngIcons, type YoungAction } from '../lessons/young';
@@ -83,15 +84,16 @@ export type Run = {
   phon?: { type: string; a: Record<string, unknown> }; // the phonemic chart or a sound card
   aref?: import('./identity').RefView; // a reference to another activity or to Learner A / B
 };
+export type BoxPiece = { kind: 'item' | 'result' | 'quote'; style: string; src: string; alt: string; n: number; noTitle?: boolean; contact?: string };
 export type Block =
-  | { kind: 'p'; runs: Run[]; n?: number; heading?: boolean; list?: 'bullet' | 'number'; mark?: string; align?: 'center' | 'right' }
+  | { kind: 'p'; runs: Run[]; n?: number; heading?: boolean; list?: 'bullet' | 'number'; mark?: string; align?: 'center' | 'right'; /** A line of a reading look (src/editor/readingLooks.ts): a name, an answer, a price. */ as?: string }
   | { kind: 'box'; words: string[]; label: string; rich?: (Run[] | null)[]; used?: string[] } // rich: each word with its marks, printed in place of the plain one; used: words an example has used, crossed out
   | { kind: 'match'; left: string[]; right: string[]; n: number; mine?: string[]; leftRuns?: (Run[] | null)[]; rightRuns?: (Run[] | null)[] }
   | { kind: 'lines'; n: number; count: number; prompt?: string; text?: string } // text: a learner's own answer, written on the lines
   | { kind: 'table'; rows: string[][]; head?: boolean; structure?: { header: boolean; colspan: number; rowspan: number }[][]; cells?: Run[][][] }
   | { kind: 'note'; text: string }
   | { kind: 'pagebreak' }
-  | { kind: 'callout'; label: string; tone: string; symbol: string; style: string; blocks: Block[]; box?: Record<string, unknown>; labelRuns?: Run[] }
+  | { kind: 'callout'; label: string; tone: string; symbol: string; style: string; blocks: Block[]; box?: Record<string, unknown>; labelRuns?: Run[]; /** One piece of a reading look: a person, a question, an ad. */ part?: BoxPiece }
   | { kind: 'glossary'; items: { word: string; d: DefData }[] }
   | { kind: 'dict'; word: string; d: DefData }
   | { kind: 'form'; title?: string; peer?: boolean; items: FormItem[]; score?: FormScore }
@@ -320,6 +322,30 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
   const boxOf = (words: string[], label: string, attrs: Record<string, unknown>, list: string): Block => {
     const rich = words.map((w) => wordRuns(attrs, list, w));
     return { kind: 'box', words, label, ...(rich.some(Boolean) ? { rich } : {}) };
+  };
+  // The pieces of a reading look, without the ones still empty, each with the lines it holds.
+  const pieces = (box: JSONContent, put: (n: JSONContent) => void, out: Block[]) => {
+    const style = String(box.attrs?.style), m = moreOf(box.attrs);
+    let items = 0, results = 0;
+    for (const p of box.content ?? []) {
+      if (p.type === 'blockquote') { const from = out.length; put(p); const said = out.splice(from); if (said.length) out.push({ kind: 'callout', label: '', tone: 'grey', symbol: '', style: 'quote', blocks: said, part: { kind: 'quote', style, src: '', alt: '', n: 0 } }); continue; }
+      if (p.type !== 'textBoxPart') { if (!isBlank(p)) put(p); continue; }
+      const result = p.attrs?.kind === 'result';
+      const n = result ? ++results : isBlank(p) ? 0 : ++items;
+      if (isBlank(p) || (result && (style !== 'quiz' || m.results === false))) continue;
+      const own: Block[] = [], outer = cur;
+      cur = own;
+      for (const l of p.content ?? []) {
+        if (l.type !== 'boxLine') { if (!isBlank(l)) walk(l); continue; }
+        const as = String(l.attrs?.as ?? 'title');
+        if (isBlank(l) || lineOff(style, as, m)) continue;
+        const sign = as === 'price' ? pricePrefix(plainWords(l), m) : '';
+        cur.push({ kind: 'p', runs: [...(sign ? [{ t: sign }] : []), ...runsOf(l.content)], as });
+      }
+      cur = outer;
+      const said = (p.content ?? []).filter((l) => l.type === 'boxLine');
+      out.push({ kind: 'callout', label: '', tone: 'grey', symbol: '', style: 'part', blocks: own, part: { kind: result ? 'result' : 'item', style, src: boxPhoto(p), alt: String(p.attrs?.alt ?? ''), n, noTitle: !said.some((l) => l.attrs?.as === 'title' && !isBlank(l)), ...(style === 'ads' && m.strips ? { contact: plainWords([...said].reverse().find((l) => l.attrs?.as === 'note')).trim() } : {}) } });
+    }
   };
   const walkRaw = (node: JSONContent, list?: 'bullet' | 'number', mark?: string) => {
     const a = node.attrs ?? {};
@@ -644,7 +670,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
               for (let i = 0; i < c.len; i++) rows[c.dir === 'across' ? c.row : c.row + i][c.dir === 'across' ? c.col + i : c.col] = i === 0 ? String(c.n) : ' ';
             });
             cur.push({ kind: 'p', runs: [pre, { t: 'Crossword', bold: true }] });
-            cur.push({ kind: 'table', rows: [rows[0].map(() => ''), ...rows] });
+            // No words yet (a new crossword, or one whose answers have not arrived): no grid to draw.
+            if (rows.length) cur.push({ kind: 'table', rows: [rows[0].map(() => ''), ...rows] });
             (['across', 'down'] as const).forEach((dir) => {
               const list = pub.clues.filter((c: { dir: string }) => c.dir === dir).sort((a: { n: number }, b: { n: number }) => a.n - b.n);
               if (list.length) cur.push({ kind: 'p', runs: [{ t: dir[0].toUpperCase() + dir.slice(1) + ': ', bold: true }, { t: list.map((c: { n: number; clue: string; len: number }) => `${c.n} ${c.clue} (${c.len})`).join('  ·  ') }] });
@@ -654,8 +681,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           case 'wordsearch': {
             const rows: string[][] = Array.from({ length: pub.size }, (_, r) => (pub.grid as string[]).slice(r * pub.size, (r + 1) * pub.size));
             cur.push({ kind: 'p', runs: [pre, { t: 'Word search', bold: true }] });
-            cur.push({ kind: 'table', rows: [rows[0].map(() => ''), ...rows] });
-            cur.push({ kind: 'p', runs: [{ t: 'Find: ', bold: true }, { t: pub.clues.map((c: { clue: string; len: number }) => `${c.clue} (${c.len})`).join('  ·  ') }] });
+            if (rows.length) cur.push({ kind: 'table', rows: [rows[0].map(() => ''), ...rows] });
+            if ((pub.clues ?? []).length) cur.push({ kind: 'p', runs: [{ t: 'Find: ', bold: true }, { t: pub.clues.map((c: { clue: string; len: number }) => `${c.clue} (${c.len})`).join('  ·  ') }] });
             break;
           }
           case 'snake': {
@@ -688,9 +715,11 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         const inner: Block[] = [];
         const prev = cur;
         cur = inner;
-        node.content?.forEach((c) => walk(c));
+        if (node.type === 'textBox' && isReading(a.style)) pieces(node, (c) => walk(c), inner);
+        else node.content?.forEach((c) => walk(c));
         cur = prev;
-        if (inner.length) cur.push({ kind: 'callout', label: String(a.label ?? (node.type !== 'textBox' ? a.title ?? '' : '')), tone: String(a.tone ?? 'grey'), symbol: String(a.symbol ?? ''), style: String(a.style ?? 'box'), blocks: inner, ...(node.type === 'textBox' ? { box: a } : {}), ...(node.type === 'reveal' && richWordsOf(a, 'label') ? { labelRuns: richOr(a, 'label', '') } : {}) });
+        // A headline or a photo alone is still something to print in a reading look.
+        if (inner.length || (node.type === 'textBox' && isReading(a.style) && (String(a.label ?? '').trim() || a.src))) cur.push({ kind: 'callout', label: String(a.label ?? (node.type !== 'textBox' ? a.title ?? '' : '')), tone: String(a.tone ?? 'grey'), symbol: String(a.symbol ?? ''), style: String(a.style ?? 'box'), blocks: inner, ...(node.type === 'textBox' ? { box: a } : {}), ...(node.type === 'reveal' && richWordsOf(a, 'label') ? { labelRuns: richOr(a, 'label', '') } : {}) });
         return;
       }
       case 'communicativeActivity': {
@@ -1081,6 +1110,27 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
       borders: { top: { style: BorderStyle.SINGLE, size: 4, color: 'E4E0DA' }, bottom: { style: BorderStyle.SINGLE, size: 4, color: 'E4E0DA' }, left: { style: BorderStyle.SINGLE, size: 4, color: 'E4E0DA' }, right: { style: BorderStyle.SINGLE, size: 4, color: 'E4E0DA' }, insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }, insideVertical: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' } },
       rows: [new TableRow({ children: [new TableCell({ shading: { fill, color: 'auto', type: 'clear' as never }, margins: { top: 120, bottom: 120, left: 180, right: 180 }, children: kids })] })],
     });
+  const photoRun = (src: string, alt: string): Block => ({ kind: 'p', runs: [{ pic: { src, size: 'm', label: '', alt } }] });
+  // One piece of a reading look in Word: its name or question in bold, its answers lettered, a dish with its price.
+  const pieceParas = (b: Extract<Block, { kind: 'callout' }>, kn: boolean): (Paragraph | Table)[] => {
+    const part = b.part!, out: (Paragraph | Table)[] = [];
+    if (part.kind === 'quote') return toParas(b.blocks.map((q) => (q.kind === 'p' ? { ...q, runs: q.runs.map((r) => ({ ...r, italic: true })) } : q)), kn);
+    if (part.src && part.style === 'profiles') out.push(...toParas([photoRun(part.src, part.alt)], true));
+    if (part.kind === 'result') out.push(new Paragraph({ keepNext: true, keepLines: true, children: [label(`Mostly ${listLabel(part.n, 'a')}`)] }));
+    let options = 0;
+    for (let i = 0; i < b.blocks.length; i++) {
+      const x = b.blocks[i];
+      if (x.kind !== 'p' || !x.as) { out.push(...toParas([x], kn)); continue; }
+      const next = b.blocks[i + 1];
+      const price = x.as === 'dish' && next?.kind === 'p' && next.as === 'price' ? next.runs : null;
+      const lead = x.as === 'title' && (part.style === 'quiz' || part.style === 'guide') ? `${part.n}  ` : x.as === 'option' ? `${listLabel(++options, 'a')}  ` : x.as === 'note' && part.style === 'guide' ? 'Tip: ' : '';
+      const strong = x.as === 'title' || x.as === 'dish';
+      const runs = [...(lead ? [{ t: lead, bold: true }] : []), ...x.runs.map((r) => (r.t && (strong || x.as === 'desc') ? { ...r, ...(strong ? { bold: true } : { italic: true }) } : r)), ...(price ? [{ t: '   ' }, ...price] : [])];
+      if (price) i++;
+      out.push(new Paragraph({ keepNext: kn || strong, keepLines: true, spacing: { before: x.as === 'title' ? 120 : 0, after: 40 }, ...(x.as === 'option' ? { indent: { left: 360 } } : {}), children: runsToDocx(runs) }));
+    }
+    return out;
+  };
   const toParas = (list: Block[], kn = false): (Paragraph | Table)[] => {
     const out: (Paragraph | Table)[] = [];
     for (const b of list) {
@@ -1182,6 +1232,14 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
         out.push(...toParas(b.blocks, kn));
       }
       else if (b.kind === 'panels') b.panels.forEach((p) => { if (p.badge || p.bubble || p.reply) out.push(new Paragraph({ keepNext: true, keepLines: true, children: [...(p.badge ? [label(p.badge + '   ')] : []), ...(p.bubble ? [new TextRun({ text: `“${p.bubble}”`, font: SERIF, bold: true })] : []), ...(p.reply ? [label('   YOU')] : [])] })); out.push(...(toParas(p.blocks, kn).filter((x) => x instanceof Paragraph) as Paragraph[])); });
+      else if (b.kind === 'callout' && b.part) out.push(...pieceParas(b, kn));
+      else if (b.kind === 'callout' && b.box && isReading(b.box.style)) {
+        // A reading look in Word: its headline and lines as headed text, its photo, then the text itself.
+        const words = boxWords(b.box);
+        const lineOf = (w: { t: string; as: string }) => new Paragraph({ keepNext: kn, keepLines: true, spacing: { after: w.as === 'head' ? 80 : 60 }, children: [w.as === 'head' ? new TextRun({ text: w.t, bold: true, font: SERIF, size: S(30) }) : w.as === 'kick' ? label(w.t) : new TextRun({ text: w.t, italics: w.as === 'intro', bold: w.as === 'strong', font: w.as === 'small' ? SANS : SERIF, ...(w.as === 'small' ? { size: S(17), color: '66615B' } : {}) })] });
+        const photo = String(b.box.src ?? '');
+        out.push(...words.before.map(lineOf), ...(photo ? toParas([photoRun(photo, String(moreOf(b.box).alt ?? ''))], kn) : []), ...toParas(b.blocks, kn), ...words.after.map(lineOf), new Paragraph({ keepNext: kn, keepLines: true, text: '' }));
+      }
       else if (b.kind === 'callout') out.push(shaded(ACC_TINT, [...(b.label ? [new Paragraph({ keepNext: kn, keepLines: true, children: [label((b.symbol ? b.symbol + '  ' : '') + b.label)], spacing: { after: 80 } })] : []), ...(toParas(b.blocks, kn).filter((x) => x instanceof Paragraph) as Paragraph[])]), new Paragraph({ keepNext: kn, keepLines: true, text: '' }));
       else if (b.kind === 'lines') {
         if (b.prompt) out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [new TextRun({ text: b.prompt, font: SANS, size: S(16), color: '8A847D' })] }));
@@ -1421,6 +1479,7 @@ export function collectPictures(items: WsItem[]): { key: string; src: string; cr
       if (b.kind === 'p') pictures(b.runs);
       if (b.kind === 'table') b.cells?.forEach(row => row.forEach(pictures));
       if (b.kind === 'diagram') b.cells.forEach(cell => blocks(cell.blocks));
+      if (b.kind === 'callout') { const photo = String(b.box?.src || b.part?.src || ''); if (photo) out.set(photo, { key: photo, src: photo }); }
       if (b.kind === 'callout' || b.kind === 'subtask') blocks(b.blocks);
       if (b.kind === 'panels') b.panels.forEach((p) => blocks(p.blocks));
     });

@@ -15,7 +15,7 @@ const menuHost = (trigger: HTMLElement | null) =>
   trigger?.closest('dialog, [role="dialog"]') ?? trigger?.closest('.dz, .vx, .sx') ?? document.body;
 
 // search: type to narrow the list (a combobox); on by default for long lists.
-export function Select<T extends string>({ value, options: all, onChange, label, placeholder = 'Choose…', className = '', disabled, search, id, triggerProps }: { value: T; options: Option<T>[]; onChange: (v: T) => void; label: string; placeholder?: string; className?: string; disabled?: boolean; search?: boolean; id?: string; triggerProps?: React.ButtonHTMLAttributes<HTMLButtonElement> }) {
+export function Select<T extends string>({ value, options: all, onChange, label, placeholder = 'Choose…', className = '', disabled, search, id, triggerProps, caption }: { value: T; options: Option<T>[]; onChange: (v: T) => void; label: string; placeholder?: string; className?: string; disabled?: boolean; search?: boolean; id?: string; triggerProps?: React.ButtonHTMLAttributes<HTMLButtonElement>; /** Shown on the button in place of the chosen value (a small bar's “Size”). The list still marks the chosen one. */ caption?: string }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const typing = search ?? all.length > 7;
@@ -126,7 +126,7 @@ export function Select<T extends string>({ value, options: all, onChange, label,
   return (
     <>
       <button {...triggerProps} ref={btn} id={id} type="button" className={'sel ' + className + (open ? ' open' : '')} aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? uid + '-list' : undefined} aria-label={label} disabled={disabled} onClick={() => setOpen((o) => !o)} onKeyDown={key}>
-        {cur?.icon && <UiIcon name={cur.icon} size={16} />}<span className={'sel-v' + (cur ? '' : ' empty')}>{cur?.label ?? placeholder}</span>
+        {!caption && cur?.icon && <UiIcon name={cur.icon} size={16} />}<span className={'sel-v' + (cur || caption ? '' : ' empty')}>{caption ?? cur?.label ?? placeholder}</span>
         <Chevron open={open} className="sel-chev" />
       </button>
       {open &&

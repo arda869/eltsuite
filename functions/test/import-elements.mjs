@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-import { IMPORT_TYPES, newImportElement } from '../ai/import-types.js';
+import { IMPORT_TYPES, READING_LOOKS, newImportElement } from '../ai/import-types.js';
 import { nativeImportedElements } from '../ai/import-elements.js';
 import { checkImportElements } from '../ai/import-validation.js';
 import { checkImportPictures, resolveImportPictures, taskPictureIds } from '../ai/import-pictures.js';
@@ -17,6 +17,7 @@ const EDITOR_TO_IMPORT = {
   notgiven: 'notgiven', match: 'match', drop: 'drop', order: 'order', writing: 'writing', reflect: 'reflect', peer: 'peer',
   upload: 'upload', board: 'board', postits: 'postits', drawboard: 'drawboard', collab: 'collab', survey: 'survey',
   flashdeck: 'flashdeck', drawcard: 'drawcard', wheel: 'wheel', boxes: 'boxes', speaking: 'speaking', dialogue: 'dialogue', textbox: 'boxedText',
+  ...Object.fromEntries(['box', 'notebook', 'sticky', 'email', 'browser', 'message', ...READING_LOOKS].map((style) => ['read-' + style, 'boxedText'])),
   info: 'boxedText', heading: 'heading', list: 'list', numbered: 'list', quote: 'quote', reveal: 'reveal', table: 'table',
   ipa: 'ipa', stress: 'stress', subst: 'subst', phonchart: 'phonchart', phoncard: 'phoncard', phonhow: 'phoncard',
   dictcut: 'dictcut', linkcard: 'linkcard', image: 'picture', chart: 'chart', map: 'map', calendar: 'calendar', 'calendar-q': 'calendar', 'calendar-pair': 'calendar-pair', clock: 'clock', 'clock-show': 'clock', 'survey-scored': 'survey-scored', cuecards: 'cuecards', panels: 'panels', 'panels-bubbles': 'panels',
@@ -32,6 +33,31 @@ const EDITOR_TO_IMPORT = {
 test('every editor element maps to an import kind that exists', () => {
   const kinds = new Set(IMPORT_TYPES.map((t) => t.kind));
   for (const [editor, kind] of Object.entries(EDITOR_TO_IMPORT)) assert.ok(kinds.has(kind), `${editor} → ${kind} is not an import kind`);
+});
+
+test('a reading text comes in with its own look, its pieces and every word', () => {
+  const box = (style, text) => {
+    const element = newImportElement('boxedText', '');
+    Object.assign(element.data, { style, tone: 'sky', label: 'The headline', text });
+    assert.doesNotThrow(() => checkImportElements([element], false), style);
+    return nativeImportedElements([element], 'r').content.find((n) => n.type === 'textBox');
+  };
+  const lines = (n) => n.content.map((c) => c.attrs?.as ?? c.type);
+  for (const look of READING_LOOKS) {
+    const b = box(look, '> An introduction\n# First piece\nIts words\n\n# Second piece\nMore words');
+    assert.equal(b.attrs.style, look);
+    assert.equal(b.attrs.label, 'The headline');
+    assert.equal(b.attrs.more.intro, 'An introduction');
+    for (const words of ['First piece', 'Its words', 'Second piece', 'More words']) assert.ok(JSON.stringify(b).includes(words), `${look}: ${words}`);
+  }
+  const menu = box('menu', '# Drinks\n- Tea | 2.00 | English breakfast\n- Coffee | 2.50');
+  assert.deepEqual(lines(menu.content[0]), ['title', 'dish', 'price', 'desc', 'dish', 'price']);
+  const quiz = box('quiz', '# A friend is late. You…\n- wait.\n- go home.\n= You are patient.');
+  assert.deepEqual(quiz.content.map((p) => p.attrs.kind), ['item', 'result']);
+  assert.deepEqual(lines(quiz.content[0]), ['title', 'option', 'option']);
+  assert.deepEqual(lines(box('profiles', '# Joe\n~ 52 · Bus driver\nI like nights.').content[0]), ['title', 'note', 'paragraph']);
+  assert.equal(box('postcard', 'Dear Gran,\n~ Mrs Morgan\n~ York').attrs.more.address, 'Mrs Morgan\nYork');
+  assert.equal(box('review', 'I liked it.\n~ Sam\n= See it.').attrs.more.verdict, 'See it.');
 });
 
 test('AI import and Create with AI convert every communicative kind into editable native cards', () => {

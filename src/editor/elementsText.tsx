@@ -61,8 +61,8 @@ registerElement('table', {
   name: 'Table',
   within: true,
   choices: ({ editor }) => [
-    { type: 'button', label: 'Add row', tip: 'Add a row below this one', run: () => void editor.chain().focus().addRowAfter().run() },
-    { type: 'button', label: 'Add column', tip: 'Add a column to the right', run: () => void editor.chain().focus().addColumnAfter().run() },
+    { type: 'button', label: 'Add a row', tip: 'Add a row below this one', run: () => void editor.chain().focus().addRowAfter().run() },
+    { type: 'button', label: 'Add a column', tip: 'Add a column to the right', run: () => void editor.chain().focus().addColumnAfter().run() },
     { type: 'button', label: 'Header row', tip: 'Make the first row a header, or plain', pressed: editor.isActive('tableHeader'), run: () => void editor.chain().focus().toggleHeaderRow().run() },
   ],
   Panel: TablePanel,

@@ -1118,7 +1118,7 @@ var interactionOfMode = (mode) => mode === "individual" ? "own" : mode;
 
 // src/communicative/way.ts
 var WAYS = ["own", "groups", "class"];
-var WAY_NAME = { own: "On their own", groups: "In pairs or groups", class: "As a class" };
+var WAY_NAME = { own: "On their own", groups: "In groups", class: "Whole class" };
 var WAY_NAME_LEARNER = { own: "On your own", groups: "With your group", class: "With the whole class" };
 var ruleOf = (kind) => KIND_INTERACTION[kind] ?? ANY_INTERACTION;
 var isWay = (x) => x === "own" || x === "groups" || x === "class";
@@ -2340,6 +2340,7 @@ function accountWords(text, others) {
     return { text: part, different: !!key && sets.some((set) => !set.has(key)) };
   });
 }
+var accountVerdict = (values) => values.length < 2 || values.some((v) => !v.trim()) ? null : sameAccount(values) ? "same" : "different";
 var sameAccount = (values) => values.length < 2 || values.every((v) => v.split(/\s+/).map(wordKey).filter(Boolean).join(" ") === values[0].split(/\s+/).map(wordKey).filter(Boolean).join(" "));
 function pairResult(c, s, person, title) {
   if (isGameKind(c.kind)) return gameResult(c, s, person, title);
@@ -3206,6 +3207,7 @@ export {
   WAYS,
   WAY_NAME,
   WAY_NAME_LEARNER,
+  accountVerdict,
   accountWords,
   allHandedIn,
   auctionOutcome,

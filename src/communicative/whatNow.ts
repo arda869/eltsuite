@@ -10,21 +10,21 @@ const RUNNING: Partial<Record<ActivityConfig['kind'], string>> = {
   pairedCrossword: 'Ask your partner about the words you don’t have. Explain your words without saying them.',
   dominoes: 'Join the cards so each one matches the next.',
   memory: 'Turn over two cards. Keep them if they match.',
-  snap: 'Put the cards that go together in one group.',
+  snap: 'Take turns to turn over a card. Call Snap when two cards match.',
   tiles: 'Move the tiles to make the answer.',
   strips: 'Put the strips in order. Then check.',
   bingo: 'Listen. Mark each square you hear.',
   findPartner: 'Ask your classmates. Find the person whose card goes with yours.',
-  survey: 'Ask your classmates and choose their answers.',
+  survey: 'Choose your answer to each question. Then look at the class results.',
   findSomeone: 'Ask a different person each question. Write their name.',
   opinion: 'Choose where you stand. Be ready to say why.',
   ranking: 'Put them in order. Agree with your group.',
   guessChart: 'Guess your partner’s answers. Then ask and check.',
   languageMaze: 'Find the way through. Choose the next correct square.',
   logicGrid: 'Read the clues and fill in the grid.',
-  formFill: 'Ask your partner and fill in the form.',
+  formFill: 'Read the form and fill it in.',
   passWrite: 'Write your part. Then pass it on.',
-  counters: 'Take turns. Cover a square when your answer is right.',
+  counters: 'Take turns. Move a counter and say the words on its new space.',
   sealedBids: 'Decide on your own. Then see what the others chose.',
   backToBoard: 'One of you can’t see the word. The others explain it without saying it.',
   hangman: 'Guess the word, one letter at a time.',
@@ -56,6 +56,8 @@ export function whatNow(c: ActivityConfig, s: ActivityState, selfId: string, tea
   if (c.kind === 'pairedCrossword' && done) return { kicker, text: 'You’ve finished. Help your partner with their words.' };
   if (c.kind === 'passWrite' && s.passed?.includes(selfId)) return { kicker, text: 'You’ve passed it on. Wait for the next story.' };
   if (c.kind === 'sealedBids' && s.auction && s.auction.step !== 'open') return { kicker, text: STEP[s.auction.step] ?? RUNNING.sealedBids! };
+  // In teams, the team makes one bid between them.
+  if (c.kind === 'sealedBids' && s.people.some(p => p.id === selfId && p.teamId)) return { kicker, text: 'Agree a bid with your team. Then see what the other teams bid.' };
   if (done && ['survey', 'findSomeone', 'formFill', 'logicGrid', 'languageMaze'].includes(c.kind)) return { kicker, text: 'You’ve finished. Wait for your teacher.' };
   if (c.kind === 'dominoes' && c.settings.dominoPlay === 'hands') return { kicker, text: 'Take turns. Add a card that matches one end.' };
   return { kicker, text: RUNNING[c.kind] ?? 'Work with your group.' };

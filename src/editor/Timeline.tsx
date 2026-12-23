@@ -3,7 +3,8 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tip
 import { useRef, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { newId } from '../lib/tasks';
-import { registerElement } from './elementKinds';
+import { elementAct, registerElement, useElementAct, type ElementProps } from './elementKinds';
+import { PCheck } from './ElementPanel';
 import { RichAttrField } from './RichAttrField';
 import { withRichWords } from './richWords';
 import { AttrWords } from '../communicative/richText';
@@ -165,7 +166,7 @@ export function TimelineFigure({ a }: { a: TlAttrs }) {
   );
 }
 
-function TimelineView({ node, updateAttributes, selected }: NodeViewProps) {
+function TimelineView({ node, updateAttributes, selected, getPos }: NodeViewProps) {
   const a = node.attrs as TlAttrs;
   const [sel, setSel] = useState<string | null>(null);
   const [drag, setDrag] = useState<TlAttrs | null>(null);
@@ -205,23 +206,12 @@ function TimelineView({ node, updateAttributes, selected }: NodeViewProps) {
     window.addEventListener('pointermove', mv);
     window.addEventListener('pointerup', up);
   };
+  // Adding a mark, NOW and the ends are in its settings and on its small bar, not on the page.
+  useElementAct(getPos as () => number | undefined, Object.fromEntries(KINDS.map((k) => ['add-' + k.k, () => add(k.k)])));
   const stop = (e: React.KeyboardEvent) => e.stopPropagation();
   return (
     <NodeViewWrapper className={'block-node tl-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
       <RichAttrField attrs={node.attrs} field="title" update={updateAttributes} className="tl-title-in" label="Title" name="timeline title" placeholder="Title, for example: Present perfect" />
-      <div className="tl-add" role="toolbar" aria-label="Add to the timeline">
-        {KINDS.map((k) => (
-          <button key={k.k} type="button" className="ap-chip" data-tip={k.tip} onClick={() => add(k.k)}>
-            {k.label}
-          </button>
-        ))}
-        <label className="check-row tl-opt">
-          <input type="checkbox" checked={a.showNow} onChange={(e) => updateAttributes({ showNow: e.target.checked })} /> NOW
-        </label>
-        <label className="check-row tl-opt">
-          <input type="checkbox" checked={a.ends} onChange={(e) => updateAttributes({ ends: e.target.checked })} /> Past and future
-        </label>
-      </div>
       <div className="tl-canvas" ref={svgWrap} onPointerDown={(e) => (e.target as Element).tagName === 'svg' && setSel(null)}>
         <TimelineSvg a={cur} sel={sel} onDown={onDown} editing />
       </div>
@@ -251,7 +241,7 @@ function TimelineView({ node, updateAttributes, selected }: NodeViewProps) {
           </button>
         </div>
       ) : (
-        <span className="hint tl-hint">{cur.items.length ? 'Click a mark to label it; drag it, or the ends of a line, along the timeline. Drag NOW to move it.' : 'Add marks above, or start from a tense.'}</span>
+        <span className="hint tl-hint">{cur.items.length ? 'Click a mark to label it; drag it, or the ends of a line, along the timeline. Drag NOW to move it.' : 'No marks yet. Choose Add a mark, or start from a tense.'}</span>
       )}
       <RichAttrField attrs={node.attrs} field="sentence" update={updateAttributes} className="tl-sentence-in" label="Example sentence" placeholder="Example sentence, for example: I have been to Japan." />
     </NodeViewWrapper>
@@ -277,9 +267,21 @@ export const TimelineNode = Node.create({
   addNodeView: () => ReactNodeViewRenderer(TimelineView),
 });
 
+function TimelinePanel({ node, update }: ElementProps) {
+  return (
+    <section className="el-sec" aria-label="What it shows">
+      <h4 className="el-sec-title">What it shows</h4>
+      <PCheck on={node.attrs.showNow !== false} set={(on) => update({ showNow: on })}>NOW</PCheck>
+      <PCheck on={node.attrs.ends !== false} set={(on) => update({ ends: on })}>Past and future at the ends</PCheck>
+    </section>
+  );
+}
+
 registerElement('timeline', {
   name: 'Timeline',
-  choices: ({ node, update }) => [
+  Panel: TimelinePanel,
+  choices: ({ node, update, pos }) => [
+    { type: 'select', label: 'Add a mark', quick: true, value: '', options: [{ value: '', label: 'Add a mark…' }, ...KINDS.map((k) => ({ value: k.k, label: `${k.label.replace(/^.*?  /, '')}: ${k.tip.charAt(0).toLowerCase()}${k.tip.slice(1)}` }))], set: (v) => { if (v) elementAct(pos, 'add-' + v); } },
     {
       type: 'select',
       label: 'Start from a tense',

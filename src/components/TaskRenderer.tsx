@@ -71,6 +71,7 @@ import { AttrWords, ListWords, RichInline } from '../communicative/richText';
 import { inlineOf } from '../communicative/richFields';
 import { RichAnswer } from './RichAnswer';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
+import { BoxMedia, ReadingContent, countPieces } from '../editor/ReadingFrame';
 import { drawnCards, isAnswered, normalise, pickState, questionIds, scoreQuestion, splitKey, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
 import { PickStage, type PickLook } from './PickStage';
 import { NUMBERED_TYPES, numberQuestions, paragraphLead, questionLeads, readOnlyClock } from '../lib/questionNumbers';
@@ -97,6 +98,10 @@ type Props = {
   onToggleFlag?: (id: string) => void;
   // "Draw a card" played together: the class pile, and who is looking at it.
   shared?: Record<string, SharedPick>;
+  /** Who plays a random pick: the task's own way of working. Whole class is one pile for the class; On their own
+   *  and In groups draw in their own copy of the task (a group shares its copy). Not given (a document, a
+   *  preview): the pick's own choice (`play`) stands. */
+  pickTogether?: boolean;
   onSharedDraw?: (pickId: string, next: PickState, seq: number) => void;
   onSharedReset?: (pickId: string) => void;
   teacher?: boolean;
@@ -233,7 +238,7 @@ export function questionCount(content: JSONContent | null | undefined): number {
 }
 // Reflection blocks are answered but not numbered.
 
-export function TaskRenderer({ content: contentIn, responses: responsesIn, onChange, results: resultsIn, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedIn, flags, onToggleFlag, shared, onSharedDraw, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received, classId, itemId, taskId, boardMe, teacherMarks, writingReview, liveHere, asExample, numberAs, reviewAllParts }: Props) {
+export function TaskRenderer({ content: contentIn, responses: responsesIn, onChange, results: resultsIn, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedIn, flags, onToggleFlag, shared, pickTogether, onSharedDraw, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received, classId, itemId, taskId, boardMe, teacherMarks, writingReview, liveHere, asExample, numberAs, reviewAllParts }: Props) {
   const offlineActivity = useContext(LocalActivityMode);
   // A coursebook's own numbers before gaps are left out: we number the questions.
   const content = useMemo(() => intonRunsDeep(dropSourceNumbers(contentIn)), [contentIn]);
@@ -262,6 +267,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
   const lockedId = (id: string) => !!disabled || (checkedQuestionIds ? checkedQuestionIds.includes(id) : !!resultsIn);
   const locked = disabled || (!!results && !checkedQuestionIds);
   const training = useTrainingClass(classId);
+  const boxMedia = useMemo(() => ({ classId }), [classId]);
   // A recording's pause points: one line for an answer, kept with the task's other answers and never marked.
   const pauseUse: PauseUse = { answers: responsesIn, onAnswer: onChange && !teacher && !!taskId ? (id, text) => onChange(id, text) : undefined, locked: lockedId };
   const narrow = useNarrow();
@@ -309,7 +315,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
   // Numbering: the same as on paper and in the editor (src/lib/questionNumbers.ts). Only the cards
   // of a random pick that were drawn are numbered, in the order they were drawn.
   // A pick played together uses the class pile; otherwise this person's own draws.
-  const sharedOn = (node: JSONContent) => node.attrs?.play === 'class' && !!shared;
+  // One answer to who plays: the task's way of working when it has one, else what the pick itself was given.
+  const sharedOn = (node: JSONContent) => (pickTogether ?? node.attrs?.play === 'class') && !!shared;
   const pickOf = (node: JSONContent): PickState => {
     const id = node.attrs?.id as string;
     if (sharedOn(node)) return { h: shared?.[id]?.h ?? [], b: shared?.[id]?.b ?? [] };
@@ -1025,9 +1032,11 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       }
       case 'textBox':
         return (
-          <BoxFrame key={key} attrs={node.attrs as BoxAttrs}>
-            {kids()}
-          </BoxFrame>
+          <BoxMedia.Provider key={key} value={boxMedia}>
+            <BoxFrame attrs={node.attrs as BoxAttrs} counts={countPieces(node.content)}>
+              <ReadingContent node={node} k={key} render={render} />
+            </BoxFrame>
+          </BoxMedia.Provider>
         );
       case 'dialogue': {
         const sp: string[] = Array.isArray(node.attrs?.speakers) && node.attrs.speakers.length ? node.attrs.speakers : ['A', 'B'];

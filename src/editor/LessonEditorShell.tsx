@@ -4,7 +4,8 @@ import type { JSONContent } from '@tiptap/react';
 import { TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { TaskRenderer } from '../components/TaskRenderer';
-import { LocalActivityMode } from '../communicative/LocalActivity';
+import { EditorRestMode, LocalActivityMode } from '../communicative/LocalActivity';
+import { markEditPoint } from '../communicative/editPoint';
 import { splitKey } from '../lib/questions';
 import { auth } from '../lib/firebase';
 import { PaneResizer, usePaneWidths } from '../components/PaneResizer';
@@ -27,9 +28,11 @@ type ShellProps = {
   fileId?: string;
 };
 
+const SHELL_PANES = { left: 220, right: 300 };
 /** All three lesson destinations share pane ordering, widths and resize behaviour. */
 export function LessonEditorShell({ context, className = '', panels, outline, settings, children, overlays, resizeLeft = true, resizeRight = true, lessonStyle, fileId }: ShellProps) {
-  const panes = usePaneWidths();
+  // The right-hand pane holds the task's settings and the chosen element's tab: 300 px unless the teacher sets it.
+  const panes = usePaneWidths(SHELL_PANES);
   return <SuiteScriptRepairContext.Provider value={fileId ? { kind: 'file', fileId } : context === 'hub' ? { kind: 'resourceHub' } : null}><div className={`lesson-editor-shell lesson-layout ${className}`} data-editor-context={context} data-lesson-style={lessonStyle} style={panes.style}>
     {outline}
     {panels.left && !panels.compact && resizeLeft && <PaneResizer side="left" width={panes.widths.left} onWidth={width => panes.set('left', width)} onReset={() => panes.reset('left')} />}
@@ -118,9 +121,9 @@ export function LessonTaskSurface({ children, after, content, classId = '', layo
     {/* The formatting bar stays where it is while the task shows its answers, so nothing on the page moves.
         Using the bar, or clicking the task, goes straight back to editing. */}
     <div className="lesson-task-surface__editor" onPointerDownCapture={editing ? undefined : () => { if (rowField()?.tools !== 'notes') setEditing(true); }}>{children}</div>
-    {!editing && <div className="lesson-task-surface__preview" onClickCapture={event => { event.preventDefault(); event.stopPropagation(); start((event.target as Element).closest('.lesson-task-surface__edit') ? undefined : { x: event.clientX, y: event.clientY }); }}>
+    {!editing && <div className="lesson-task-surface__preview" onClickCapture={event => { event.preventDefault(); event.stopPropagation(); if (!(event.target as Element).closest('.lesson-task-surface__edit')) markEditPoint(event.clientX, event.clientY); start((event.target as Element).closest('.lesson-task-surface__edit') ? undefined : { x: event.clientX, y: event.clientY }); }}>
       <button type="button" className="lesson-task-surface__edit" onClick={() => start()}>Edit task</button>
-      <LocalActivityMode.Provider value={true}><TaskRenderer content={answerView.content} responses={{}} revealed={answerView.key} disabled teacher reviewAllParts layout={layout} colScroll={colScroll} classId={classId} /></LocalActivityMode.Provider>
+      <EditorRestMode.Provider value={true}><LocalActivityMode.Provider value={true}><TaskRenderer content={answerView.content} responses={{}} revealed={answerView.key} disabled teacher reviewAllParts layout={layout} colScroll={colScroll} classId={classId} /></LocalActivityMode.Provider></EditorRestMode.Provider>
     </div>}
     {after}
   </div>;
