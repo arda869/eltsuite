@@ -1,7 +1,7 @@
 import { useEffect, useState, type ComponentType, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { plainText, type ActivityConfig, type ActivityItem, type ActivityPicture, type Participant } from './model';
 import { budgetOf, isEvidence, type PairKind } from './pairModel';
-import { accountWords, allHandedIn, auctionOutcome, matchOf, sameAccount, teamName, teamOf, type Auction } from './pairActivities';
+import { accountVerdict, accountWords, allHandedIn, auctionOutcome, matchOf, sameAccount, teamName, teamOf, type Auction } from './pairActivities';
 import type { ActivityAction, ActivityState } from './state';
 import { isGameKind } from './gameModel';
 import { GameRoomsSummary, TeamGameStage } from './TeamGameStage';
@@ -123,9 +123,10 @@ function AccountsSideBySide({ c, s, selfId, body }: PairStageProps) {
   return <div className="ca-pair-accounts" style={{ '--pair-cols': people.length } as CSSProperties}>
     <div className="ca-pair-acc-head" aria-hidden="true"><span />{people.map(p => <b key={p.id}>{p.id === selfId ? 'You said' : `${p.name} said`}</b>)}</div>
     {c.items.map((item, n) => {
-      const values = rows[n], match = values.every(v => v.trim()) && sameAccount(values);
-      return <section key={item.id} className={`ca-pair-acc-row ${match ? 'same' : 'diff'}`}>
-        <h4><span className="ca-pair-n">{n + 1}</span><span className="ca-pair-q">{body(item)}</span><span className={`ca-pair-tag ${match ? 'done' : 'open'}`}>{match ? 'Same' : 'Different'}</span></h4>
+      // Same or Different is said once everyone has answered the question, never before.
+      const values = rows[n], verdict = accountVerdict(values);
+      return <section key={item.id} className={`ca-pair-acc-row ${verdict === 'same' ? 'same' : verdict === 'different' ? 'diff' : ''}`}>
+        <h4><span className="ca-pair-n">{n + 1}</span><span className="ca-pair-q">{body(item)}</span>{verdict && <span className={`ca-pair-tag ${verdict === 'same' ? 'done' : 'open'}`}>{verdict === 'same' ? 'Same' : 'Different'}</span>}</h4>
         {people.map((p, k) => <p key={p.id}><small>{p.id === selfId ? 'You' : p.name}</small>{values[k].trim() ? accountWords(values[k], values.filter((_, j) => j !== k)).map((w, i) => w.different ? <mark key={i}>{w.text}</mark> : <span key={i}>{w.text}</span>) : <em>No answer yet</em>}</p>)}
       </section>;
     })}

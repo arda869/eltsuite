@@ -3,7 +3,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tip
 import { useEffect, useRef, useState } from 'react';
 import { updateKeep } from './keepSelected';
 import { registerElement } from './elementKinds';
-import { ElementPanel, PHint, PSeg } from './ElementPanel';
+import { ElementPanel, PField, PHint, PSeg } from './ElementPanel';
 
 // A word with its stressed syllable marked: bold, a small box above it, or slightly bigger.
 
@@ -37,7 +37,8 @@ function StressView(p: NodeViewProps) {
   // chosen in its bar.
   const [fresh, setFresh] = useState(syllables.length === 0);
   const [focused, setFocused] = useState(false);
-  const editing = selected || fresh || focused;
+  // Chosen, the word keeps the look learners see; it is typed in its settings (or here, when it is new).
+  const editing = fresh || focused;
   const [text, setText] = useState(syllables.join('·'));
   const inputRef = useRef<HTMLInputElement>(null);
   const clicked = useRef(false);
@@ -102,7 +103,12 @@ registerElement('stress', {
   },
   Panel: ({ node, update }) => (
     <ElementPanel
-      answer={<PHint>Type the word in place with . or - between syllables, then choose the stressed syllable in the bar.</PHint>}
+      answer={
+        <>
+          <PField label="The word" value={((node.attrs.syllables ?? []) as string[]).join('·')} placeholder="pho·to·graph" aria="Word, with a dot between syllables" set={(v) => { const parts = splitSyllables(v); update({ syllables: parts, stressed: Math.min(Number(node.attrs.stressed ?? 0), Math.max(0, parts.length - 1)) }); }} />
+          <PHint>Put . or - between syllables, then choose the stressed syllable.</PHint>
+        </>
+      }
       look={
         <>
           <PSeg label="How to show the stress" value={(node.attrs.style ?? 'box') as StressStyle} options={STRESS_STYLES.map((x) => ({ value: x.key, label: x.label }))} set={(v) => update({ style: v })} />

@@ -190,10 +190,11 @@ try {
 
   step = 'arrows sit lightly on the maze';
   const words = await maze.locator('.ca-mz-word').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, text: e.textContent }; }));
-  for (const box of await arrows.evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }))) {
+  // Buttons are 36 px, or 30 px when small (the way back). A maze drawn a little smaller to fit its frame draws them smaller with it.
+  for (const box of await arrows.evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, made: e.offsetWidth }; }))) {
     for (const w of words) assert.ok(!overlaps(box, w), `an arrow covers ‘${w.text}’`);
-    const size = Math.round(box.width);
-    assert.ok(size === 36 || size === 26, `arrows are 36 px (or 26 px for the way back), not ${size}`);
+    assert.ok(box.made === 36 || box.made === 30, `arrows are 36 px (or 30 px for the way back), not ${box.made}`);
+    assert.ok(box.width >= box.made * 0.875 - 0.5, `an arrow is drawn at ${box.width} px, smaller than fitting allows`);
   }
   await shot(learner, '4.04-maze-arrows');
   await axe(learner, '.ca-mz', 'in the learner’s maze');

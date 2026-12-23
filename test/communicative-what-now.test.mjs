@@ -46,4 +46,17 @@ test('Sealed bids follows the teacher’s steps', () => {
   assert.match(whatNow(c, { ...s, auction: { ...s.auction, step: 'ready' } }, 'a').text, /Wait for your teacher to open/);
   assert.match(whatNow(c, { ...s, auction: { ...s.auction, step: 'open' } }, 'a').text, /^Decide on your own/);
   assert.match(whatNow(c, { ...s, auction: { ...s.auction, step: 'closed' } }, 'a').text, /closed/);
+  // In teams the team bids together, so it never says to decide alone.
+  const teams = { ...s, people: s.people.map((p, n) => ({ ...p, teamId: n % 2 ? 'blue' : 'red' })), auction: { ...s.auction, step: 'open' } };
+  assert.match(whatNow(c, teams, teams.people[0].id).text, /^Agree a bid with your team/);
+});
+
+test('What to do says what learners really do', () => {
+  // Snap is about calling Snap, a survey is answered for yourself, and a form is not always about a partner.
+  // (Snap's deal needs a real shuffle, so its running state is given here.)
+  assert.match(whatNow(configFromNode(communicativeFixture('snap'), 'groups'), { phase: 'running', people, completed: [] }, 'a').text, /Call Snap/);
+  assert.doesNotMatch(whatNow(run('survey').c, run('survey').s, 'a').text, /classmates|their answers/);
+  assert.doesNotMatch(whatNow(run('formFill').c, run('formFill').s, 'a').text, /partner/);
+  // Counters on a board moves counters along lines: nothing is covered.
+  assert.match(whatNow(configFromNode(communicativeFixture('counters'), 'groups'), { phase: 'running', people, completed: [] }, 'a').text, /Move a counter/);
 });

@@ -2,14 +2,19 @@ import { useState } from 'react';
 import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Chevron } from '../components/Chevron';
-import { NSelect } from '../components/Select';
 import { PCheck, PField, PHint, PSeg } from '../editor/ElementPanel';
-import type { ElementProps } from '../editor/elementKinds';
+import { useElementChoice, type ElementProps } from '../editor/elementKinds';
 import { newId } from '../lib/tasks';
+import { setSquareSlot } from './boardSquarePart';
 import { savedSettings, wayOfSettings } from './way';
 import { useTaskInteraction } from './wayContext';
 import { TEAMS_LABEL } from './wayWords';
 import { ACTIVITY_COLOURS, BOARD_RULE, BOARD_SQUARES, boardMoverOf, boardSquares, boardStyleOf, configFromNode, type ActivitySettings, type BoardStyle } from './model';
+
+/** The board's settings with a change, as they are saved. */
+export const boardSettingsWith = (node: PMNode, patch: Partial<ActivitySettings>) => savedSettings({ ...configFromNode(node.toJSON()).settings, ...patch }, { ...node.attrs.settings, ...patch });
+/** The squares a board of this shape takes, and how many it has. */
+export const boardCount = (node: PMNode) => { const c = configFromNode(node.toJSON()); return { count: c.items.length, ...BOARD_SQUARES[boardStyleOf(c.settings.boardStyle)] }; };
 
 // A board game's edit window (the one edit window, src/editor/ElementBar.tsx). The squares are typed on
 // the board itself (BoardTyping in ActivityEditor.tsx); this holds the rest: the board's size, shape and
@@ -46,9 +51,14 @@ export function BoardPanel({ editor, node, pos, update }: ElementProps) {
   const [rules, setRules] = useState(false);
   const resize = (n: number) => setError(resizeBoardAt(editor, pos, node, n));
   const mover = boardMoverOf(s.mover);
+  // “Add a square” and “Shape” are the element's choices (elementsMore.tsx): the small bar shows the same two.
+  const choice = useElementChoice();
   return (
     <>
-      <section className="el-sec" aria-label="Board">
+      {/* The chosen square's own settings come here from the board (boardSquarePart.tsx). */}
+      <div className="ca-sq-slot" ref={setSquareSlot} />
+      <section className="el-sec" aria-label="The whole board">
+        <h4 className="el-sec-title">The whole board</h4>
         <div className="el-sec-body">
           <div className="el-row ca-board-size">
             <div className="el-field">
@@ -59,13 +69,12 @@ export function BoardPanel({ editor, node, pos, update }: ElementProps) {
                 <button type="button" className="ne-btn" aria-label="One square more" disabled={count >= range.max} onClick={() => resize(count + 1)}>+</button>
               </span>
             </div>
-            <label className="el-field">
-              <span className="el-label">Shape</span>
-              <NSelect value={style} onChange={(e) => { const next = e.target.value as BoardStyle; set({ boardStyle: next }); }}>
-                {BOARD_SHAPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </NSelect>
-            </label>
+            <div className="el-field">
+              <span className="el-label" aria-hidden="true">Shape</span>
+              {choice('Shape')}
+            </div>
           </div>
+          {choice('Add a square')}
           {error ? <p className="error small" role="alert">{error}</p> : <PHint>{range.min} to {range.max} squares for this shape, with Start and Finish.</PHint>}
           {style === 'ring' && <PField label="In the middle of the board" value={s.boardCentre ?? ''} placeholder="For example: Tell us about…" set={(v) => set({ boardCentre: v.trim() ? v.slice(0, 60) : undefined })} />}
           <div className="el-field">
@@ -90,6 +99,10 @@ export function BoardPanel({ editor, node, pos, update }: ElementProps) {
           </div>
         )}
       </section>
+      <div className="ca-panel-foot">
+        {choice('Try it')}
+        {choice('See it on paper')}
+      </div>
     </>
   );
 }

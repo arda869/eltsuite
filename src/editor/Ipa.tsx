@@ -2,7 +2,7 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
 import { updateKeep } from './keepSelected';
-import { registerElement, type ElementProps } from './elementKinds';
+import { elementAct, registerElement, useElementAct, type ElementProps } from './elementKinds';
 import { ElementPanel, PCheck, PField, PHint, PSeg } from './ElementPanel';
 import { usePopPos } from './usePopPos';
 import { useEditorClass } from './context';
@@ -211,7 +211,10 @@ function IpaView(p: NodeViewProps) {
   // as a keyboard while you type. Accent is in the bar, listening in Settings (IpaPanel).
   const [fresh, setFresh] = useState(!text);
   const [focused, setFocused] = useState(false);
-  const editing = selected || fresh || focused;
+  // Chosen, it keeps the look learners see. “Type the sounds” (its bar and settings) opens it here with the chart.
+  const [typing, setTyping] = useState(false);
+  const editing = fresh || focused || typing;
+  useElementAct(p.getPos, { type: () => { clicked.current = true; setTyping(true); } });
   const ref = useRef<HTMLSpanElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const clicked = useRef(false);
@@ -243,7 +246,7 @@ function IpaView(p: NodeViewProps) {
           className="ipa-chip is-editing"
           contentEditable={false}
           onFocus={() => setFocused(true)}
-          onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node)) { setFocused(false); setFresh(false); } }}
+          onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node)) { setFocused(false); setFresh(false); setTyping(false); } }}
         >
           <span className="ipa-input">
             <span className="ipa-slash">/</span>
@@ -288,6 +291,7 @@ function IpaPanel({ editor, node, pos, update }: ElementProps) {
   };
   return (
     <ElementPanel
+      answer={<PField label="Transcription" value={String(node.attrs.text ?? '')} placeholder="kæt" aria="Transcription" set={(v) => update({ text: v })} />}
       sound={
         <>
           <PSeg
@@ -317,8 +321,9 @@ function IpaPanel({ editor, node, pos, update }: ElementProps) {
 export const ACCENT_NAMES: Record<Accent, string> = { RP: 'British (RP)', GA: 'American (GA)' };
 registerElement('ipa', {
   name: 'IPA',
-  choices: ({ node, update }) => [
-    { type: 'seg', label: 'Accent', value: node.attrs.accent ?? 'RP', options: (['RP', 'GA'] as const).map((a) => ({ value: a, label: ACCENT_NAMES[a] })), set: (v) => update({ accent: v }) },
+  choices: ({ node, update, pos }) => [
+    { type: 'button', label: 'Type the sounds', quick: true, tip: 'Type the transcription, with the sound chart as a keyboard', run: () => elementAct(pos, 'type') },
+    { type: 'seg', label: 'Accent', quick: true, value: node.attrs.accent ?? 'RP', options: (['RP', 'GA'] as const).map((a) => ({ value: a, label: ACCENT_NAMES[a] })), set: (v) => update({ accent: v }) },
   ],
   Panel: IpaPanel,
 });

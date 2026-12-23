@@ -14,6 +14,7 @@ import { ElementPanel, PCheck, PField, PHint, PNotes, PRich } from './ElementPan
 import { RichAttrField } from './RichAttrField';
 import { shiftRichList } from './richWords';
 import { AttrWords } from '../communicative/richText';
+import { addGapAfter, wordBoxForGaps } from './gapQuick';
 
 const LETTERS = 'abcdefghij';
 
@@ -186,7 +187,8 @@ function GapView(p: NodeViewProps) {
   // where they stand, in the gap; everything else is in Settings (GapPanel), from its bar.
   const [fresh, setFresh] = useState(answers.length === 0);
   const [focused, setFocused] = useState(false);
-  const editing = selected || fresh || focused;
+  // A letter gap shows lines, not its answer: chosen, it keeps them, and its answer is typed in its settings.
+  const editing = fresh || focused || (selected && !node.attrs.letters);
   const [value, setValue] = useState(answers.join(' | '));
   const inputRef = useRef<HTMLInputElement>(null);
   const joined = answers.join(' | ');
@@ -265,7 +267,10 @@ export function GapPanel({ node, update }: ElementProps) {
     <ElementPanel
       answer={
         <>
-          <PHint>Type the answers in the gap. Put | between other accepted answers.</PHint>
+          {node.attrs.letters
+            ? <PField label="Right answers" value={((node.attrs.answers ?? []) as string[]).join(' | ')} placeholder="answer | other answer" aria="Right answers, separated by |" set={(v) => { const list = v.split('|').map((x) => x.trim()).filter(Boolean); update({ answers: list, pattern: makePattern(list[0] ?? '', !!node.attrs.firstLetter) }); }} />
+            : <PHint>Type the answers in the gap. Put | between other accepted answers.</PHint>}
+          {node.attrs.letters && <PHint>Put | between other accepted answers. The lines follow the first one.</PHint>}
           <PCheck on={!!node.attrs.caseSensitive} set={(v) => update({ caseSensitive: v })}>Capital letters must match</PCheck>
           <PCheck on={!!node.attrs.letters} set={(v) => update({ letters: v, pattern: v ? makePattern(first(), !!node.attrs.firstLetter) : '' })}>One line for each letter</PCheck>
           {node.attrs.letters && <PCheck on={!!node.attrs.firstLetter} set={(v) => update({ firstLetter: v, pattern: makePattern(first(), v) })}>Show the first letter of each word</PCheck>}
@@ -282,6 +287,10 @@ registerElement('gap', {
   name: (n) => (n.attrs.stem ? 'Word formation' : n.attrs.letters ? 'Letter gaps' : 'Gap'),
   example: true,
   noAnswer: true,
+  choices: ({ editor, node, pos }) => [
+    { type: 'button', label: 'Add a gap', quick: true, tip: 'Another gap just after this one', run: () => addGapAfter(editor, pos, node) },
+    { type: 'button', label: 'Word box', quick: true, tip: 'A box with the words for the gaps, above the text', run: () => wordBoxForGaps(editor) },
+  ],
   Panel: GapPanel,
 });
 
@@ -495,7 +504,7 @@ function ChoiceView(p: NodeViewProps) {
         >
           {options.map((o, i) => (
             <span key={i} className={'c-opt c-opt-edit' + (isRight(i) ? ' right' : '')}>
-              {!node.attrs.noCorrectAnswer && (
+              {!node.attrs.noCorrectAnswer && display !== 'dropdown' && (
                 <button type="button" className={'c-mark' + (isRight(i) ? ' right' : '')} title={isRight(i) ? 'Correct answer' : 'Mark as correct'} aria-label={isRight(i) ? `Option ${LETTERS[i]} is correct` : `Mark option ${LETTERS[i]} as correct`} onMouseDown={(e) => e.preventDefault()} onClick={() => mark(i)}>
                   {display === 'radio' ? <span className="c-radio" /> : LETTERS[i]}
                 </button>
@@ -550,7 +559,7 @@ export function ChoicePanel({ node, update }: ElementProps) {
     <ElementPanel
       answer={
         <>
-          <PHint>{node.attrs.noCorrectAnswer ? 'Type the options where they are. Enter for the next option.' : 'Type the options where they are. Enter for the next option. Click a letter to mark it correct.'}</PHint>
+          <PHint>{node.attrs.noCorrectAnswer ? 'Type the options where they are. Enter for the next option.' : (node.attrs.display ?? 'letters') === 'dropdown' ? 'Type the options where they are. Enter for the next option. Choose the right one with Mark the answer.' : 'Type the options where they are. Enter for the next option. Click a letter to mark it correct.'}</PHint>
           <PCheck on={multi} set={() => update(multi ? { multi: false, correct: correctList[0] ?? -1 } : { multi: true, correct: correctList })}>More than one correct answer</PCheck>
           {!node.attrs.noCorrectAnswer && correctList.length === 0 && filled.length > 0 && <span className="error small">Mark the correct option.</span>}
         </>
@@ -587,9 +596,19 @@ registerElement('choice', {
     const o = ((n.attrs.options ?? []) as string[]).map((x) => x.trim().toLowerCase()).join('|');
     return o === 'true|false' ? 'True or false' : o === 'true|false|not given' ? 'True, false or not given' : 'Multiple choice';
   },
-  choices: ({ node, update }) => [
-    { type: 'seg', label: 'Show as', value: node.attrs.display === 'radio' ? 'radio' : 'dropdown', options: DISPLAYS.map((d) => ({ value: d.key, label: d.label })), set: (v) => update({ display: v }) },
-  ],
+  choices: ({ node, update }) => {
+    const options = (node.attrs.options ?? []) as string[];
+    const multi = !!node.attrs.multi;
+    const right: number[] = multi ? (Array.isArray(node.attrs.correct) ? node.attrs.correct : []) : typeof node.attrs.correct === 'number' && node.attrs.correct >= 0 ? [node.attrs.correct] : [];
+    return [
+      { type: 'button', label: 'Add an option', quick: true, tip: 'One more option, at the end', run: () => update({ options: [...options, ''] }) },
+      // The answer, chosen from the options as they are written. With more than one answer, choosing one adds it or takes it away.
+      { type: 'select', label: 'Mark the answer', quick: true, value: multi || !right.length ? '' : String(right[0]),
+        options: options.map((o, i) => ({ value: String(i), label: (o.trim() || `Option ${i + 1}`) + (multi && right.includes(i) ? ' (an answer)' : '') })),
+        set: (v) => { const i = Number(v); if (!Number.isInteger(i) || i < 0) return; update({ correct: multi ? (right.includes(i) ? right.filter((x) => x !== i) : [...right, i].sort((x, y) => x - y)) : i, noCorrectAnswer: false }); } },
+      { type: 'seg', label: 'Show as', value: node.attrs.display === 'radio' ? 'radio' : 'dropdown', options: DISPLAYS.map((d) => ({ value: d.key, label: d.label })), set: (v) => update({ display: v }) },
+    ];
+  },
   example: true,
   noAnswer: true,
   Panel: ChoicePanel,

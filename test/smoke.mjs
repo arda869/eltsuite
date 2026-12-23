@@ -154,6 +154,18 @@ async function newFile(s, label, paged=true) {
   return tab;
 }
 // The "/" menu: wait until it lists what was typed, as a slow machine takes longer.
+// An element's settings are a tab of the right-hand pane. Where the pane is closed (or the task has none and the
+// element leaves no room beside it), the small bar offers “Settings”: this presses it, as a teacher would.
+async function elementSettings(p) {
+  const win = p.locator('.el-win');
+  const button = p.locator('.el-quick').getByRole('button', { name: 'Settings', exact: true });
+  for (let i = 0; i < 40; i++) {
+    if (await win.count() && await win.first().isVisible()) return;
+    if (await button.count()) { await button.click(); await win.first().waitFor(); return; }
+    await p.waitForTimeout(250);
+  }
+  throw Error('An element is chosen, but neither its settings nor a “Settings” button show.');
+}
 async function slash(p, words) {
   await p.keyboard.type('/' + words, { delay: 30 });
   await p.locator('.slash-float').first().waitFor({ state: 'visible', timeout: 8000 }).catch(() => {});
@@ -296,12 +308,13 @@ const J = {
       const pm = s.p.locator('.lesson-task-surface__editor .ProseMirror').first();
       await pm.getByText(after, { exact: true }).scrollIntoViewIfNeeded();
       await pm.locator(sel).first().click({ position: { x: 10, y: 8 } });
-      await s.p.locator('.el-win').first().waitFor();
+      // What stands by the element now is its small bar (its settings are in the tab beside the page).
+      await s.p.locator('.el-quick').first().waitFor();
       for (const hidden of [-20, 0, 8, 20, 40]) {
         const m = await s.p.evaluate(({ sel, after, hidden }) => {
           const pm = document.querySelector('.lesson-task-surface__editor .ProseMirror');
           // The text tools are the lesson's row above the task: the top edge is the task's scrolling box.
-          const el = pm.querySelector(sel), bar = document.querySelector('.el-win'), tb = document.querySelector('.lesson-tools-row .toolbar').getBoundingClientRect();
+          const el = pm.querySelector(sel), bar = document.querySelector('.el-quick'), tb = document.querySelector('.lesson-tools-row .toolbar').getBoundingClientRect();
           const scroller = el.closest('.frame-body'), edge = scroller.getBoundingClientRect().top;
           scroller.scrollTop += el.getBoundingClientRect().top - (edge - hidden);
           return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -312,10 +325,10 @@ const J = {
             done({ shown: getComputedStyle(bar).visibility !== 'hidden', overNext: meets(r, next), overEl: meets(r, e), overBar: meets(r, tb), inBox: r.top >= edge - 1, topHidden: e.top < edge });
           })));
         }, { sel, after, hidden });
-        // The edit window goes beside a gap, clear of its sentence and the line after; a block's window goes
-        // under it (or over it). It never covers the element itself, the task's bar or the heading above.
-        if (m.shown && ((sel === '.gap-node' && m.overNext) || m.overEl || m.overBar || !m.inBox)) throw Error(`The edit window (${sel}, top ${hidden} px above the task’s top edge) covers ${m.overNext && sel === '.gap-node' ? 'the line after it' : m.overEl ? 'the element itself' : m.overBar ? 'the task’s bar' : 'the task’s heading above its scrolling box'}.`);
-        if (sel !== '.gap-node' && m.topHidden && !m.shown) throw Error(`With the top of the matching above the task’s top edge (${hidden} px), its edit window should still show: ${JSON.stringify(m)}.`);
+        // The small bar stands above a gap, clear of the gap and the line after; a block's goes above it or
+        // under it. It never covers the element itself, the task's bar or the heading above.
+        if (m.shown && ((sel === '.gap-node' && m.overNext) || m.overEl || m.overBar || !m.inBox)) throw Error(`The small bar (${sel}, top ${hidden} px above the task’s top edge) covers ${m.overNext && sel === '.gap-node' ? 'the line after it' : m.overEl ? 'the element itself' : m.overBar ? 'the task’s bar' : 'the task’s heading above its scrolling box'}.`);
+        if (sel !== '.gap-node' && m.topHidden && !m.shown) throw Error(`With the top of the matching above the task’s top edge (${hidden} px), its small bar should still show: ${JSON.stringify(m)}.`);
       }
       await s.p.keyboard.press('Escape');
     }
@@ -486,7 +499,7 @@ const J = {
     if (await s.p.locator('.choice-pop [aria-label^="Option"], .el-panel [aria-label^="Option"]').count()) throw Error('The choice panel should hold settings only, not the options.');
     await s.p.keyboard.press('Escape');
 
-    // Matching rests as the learner sees it, with the answers, until you click into it.
+    // Matching shows as the learner sees it, with the answers, also when it is clicked.
     // The question and its options are one paragraph: click its first words, not its middle.
     await s.p.getByText('Which sentence talks about an experience?').click({ position: { x: 8, y: 8 } });
     if (await s.p.locator('.choice-pop').count()) throw Error('Clicking out of the choices should close their settings.');
@@ -496,8 +509,16 @@ const J = {
     const never = resting.getByText('never', { exact: true }).first();
     const nb = await never.boundingBox();
     await s.p.mouse.click(nb.x + nb.width / 2, nb.y + nb.height / 2);
-    // Each side is a card-editor field (words with their marks): the caret goes into the side clicked.
-    await s.p.waitForFunction(() => document.activeElement?.closest('.cf.match-in .instr-editor')?.textContent?.trim() === 'never');
+    // A click only chooses it: it keeps the look learners see, and its form is in its settings, each side a
+    // card-editor field (words with their marks). What is typed there shows on the look straight away.
+    await elementSettings(s.p);
+    const side = s.p.locator('.el-win .el-form .cf.match-in .instr-editor').filter({ hasText: /^never$/ }).first();
+    await side.waitFor();
+    if (!await resting.locator('.ar-screen').count() || await resting.locator('.cf.match-in').count()) throw Error('A chosen task part should keep the look learners see, with its form in its settings.');
+    await side.click();
+    await s.p.keyboard.press('End');
+    await s.p.keyboard.type(' ever');
+    await resting.getByText('never ever', { exact: true }).first().waitFor();
     return s;
   },
   'One top bar: 36 px controls in one order, text size in your menu, the lesson file bar on one line': async b => {
@@ -745,11 +766,11 @@ const J = {
       // A new activity stays open to edit until you click somewhere else.
       await s.p.locator('.frame-body .ProseMirror > p', { hasText: 'Next line' }).last().click();
       const node = s.p.locator('.ca-editor-node').last();
-      // Cue cards rest as a short summary inside the task (tracker 4.07): it stays when the cursor moves on.
+      // Cue cards are shown as the learner's card, at rest and while editing: it stays when the cursor moves on.
       if (kind === 'Cue cards') {
-        await node.locator('.ca-rest.ca-sum').waitFor();
-        if (!(await node.locator('.ca-sum-name').isVisible())) throw Error(`${kind}: the summary went when the cursor moved on.`);
-        if (await node.locator('.ca-sum-chips .warm, .ca-sum-empty').count()) throw Error(`${kind}: a new one should start filled, with nothing still to do.`);
+        await node.locator('.ca-typing-look .ca-cue').waitFor();
+        if (!(await node.locator('.ca-typing-look .ca-cue-text').innerText()).trim()) throw Error(`${kind}: the card went when the cursor moved on.`);
+        if (await node.locator('.ca-rest-missing, .ca-sum').count()) throw Error(`${kind}: a new one should start filled, with nothing still to do, as its own look.`);
         continue;
       }
       // A board game starts from a filled example and keeps the learners' board in place (SOW-029 item 12).
@@ -759,7 +780,8 @@ const J = {
         if (await node.locator('.ca-rest-missing').count()) throw Error(`${kind}: a new board should start filled, with nothing still to do.`);
         continue;
       }
-      await node.locator('.ca-rest .ca-rest-stage').waitFor();
+      // Bingo is edited on its own look (ActivityTyping): the look is the picture, and it stays too.
+      await node.locator('.ca-rest .ca-rest-stage, .ca-typing .ca-rest-stage').waitFor();
       if (!(await node.locator('.ca-rest-stage').isVisible())) throw Error(`${kind}: the picture went when the cursor moved on.`);
       if (await node.locator('.ca-rest-missing').count()) throw Error(`${kind}: a new one should start filled, with nothing still to do.`);
     }
@@ -1648,6 +1670,12 @@ const J = {
         if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight - el.clientHeight > 1) out.push(`${String(el.className).split(' ')[0]} scrolls inside the activity`);
       }
       for (const old of ['.ca-run', '.ca-turn', '.ca-head', '.ca-rooms', '.ca-share-screen', '.ca-player', '.ca-players', '.tq-board']) if (document.querySelector('.frame ' + old)) out.push(`the old ${old} is still drawn`);
+      // Where an activity shows a page at a time, a page ends between rows: no word, button or square is in two pieces.
+      for (const el of ca.querySelectorAll('.fb-paged .fb-inner *')) {
+        if (el.children.length || el.closest('svg') || !el.textContent.trim() || getComputedStyle(el).display === 'inline') continue;
+        const rects = el.getClientRects();
+        if (rects.length > 1 && [...rects].reduce((a, r) => a + r.height, 0) < 160) { out.push(`“${el.textContent.trim().slice(0, 20)}” is cut in two at a page end`); break; }
+      }
       if ((document.querySelector('.frame')?.innerText ?? '').includes('Teacher view')) out.push('“Teacher view” is still on the screen');
       for (const el of ca.querySelectorAll('*')) {
         if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) || el.closest('.sr-only, [hidden], svg')) continue;
@@ -1885,8 +1913,12 @@ const J = {
     await host.getByText('each learner in a group gets a different card', { exact: false }).first().waitFor();
     made = await nodes();
     if (made[0].cards !== 2) throw Error(`“Add a version” should make card B: ${JSON.stringify(made)}`);
-    await host.locator('.ig-num, .cv-n').first().waitFor();
-    const letters = await host.locator('.ig-num, .cv-n').allInnerTexts();
+    // The cards are listed in the edit window (“See all 2 cards as a list”).
+    { const toggle = s.p.locator('.el-win .ca-panel-list .el-more-toggle'); if (await toggle.count() && await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click(); }
+    // The list is a window of its own, opened from the tab.
+    const listed = s.p.locator('.ca-editor-node, .ca-list-win');
+    await listed.locator('.ig-num, .cv-n').first().waitFor();
+    const letters = await listed.locator('.ig-num, .cv-n').allInnerTexts();
     if (letters.slice(0, 2).join('') !== 'AB') throw Error(`The two cards should be lettered A and B: ${JSON.stringify(letters)}`);
     // Card A starts as a filled example (src/communicative/examples.ts); empty it, so its grey example text shows too.
     await s.p.evaluate(() => {
@@ -1903,11 +1935,12 @@ const J = {
     });
     await s.p.waitForTimeout(300);
     // The grey example text fits its cell, and rows A and B show it alike.
-    const examples = await host.locator('.ig-row:not(.ig-head)').evaluateAll(rows => rows.slice(0, 2).map(row => [...row.querySelectorAll('p.is-editor-empty, input[placeholder]')].map(el => { const text = el.getAttribute('data-placeholder') ?? el.getAttribute('placeholder') ?? ''; const probe = document.createElement('span'); probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:' + getComputedStyle(el, el.tagName === 'P' ? '::before' : '::placeholder').font; probe.textContent = text; document.body.append(probe); const fits = probe.offsetWidth <= el.clientWidth + 1; probe.remove(); return { text, fits }; })));
+    const examples = await listed.locator('.ig-row:not(.ig-head)').evaluateAll(rows => rows.slice(0, 2).map(row => [...row.querySelectorAll('p.is-editor-empty, input[placeholder]')].map(el => { const text = el.getAttribute('data-placeholder') ?? el.getAttribute('placeholder') ?? ''; const probe = document.createElement('span'); probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:' + getComputedStyle(el, el.tagName === 'P' ? '::before' : '::placeholder').font; probe.textContent = text; document.body.append(probe); const fits = probe.offsetWidth <= el.clientWidth + 1; probe.remove(); return { text, fits }; })));
     if (examples.length < 2 || JSON.stringify(examples[0].map(e => e.text)) !== JSON.stringify(examples[1].map(e => e.text)) || !examples[0].some(e => e.text)) throw Error(`Rows A and B should show the same example text: ${JSON.stringify(examples)}`);
     const cut = examples.flat().filter(e => e.text && !e.fits);
     if (cut.length) throw Error(`Example text is cut off: ${JSON.stringify(cut)}`);
     if (process.env.SHOT_DIR) await s.p.screenshot({ path: `${process.env.SHOT_DIR}/kinds-cue-editor.png` });
+    if (await s.p.locator('.ca-list-win').count()) { await s.p.locator('.ca-list-win').getByRole('button', { name: 'Done', exact: true }).click(); await s.p.locator('.ca-list-win').waitFor({ state: 'detached' }); }
     await s.p.keyboard.press('Escape');
     await add('Spot the difference');
     made = await nodes();
@@ -4597,7 +4630,9 @@ const J = {
     await p.locator('.lesson-tools-row .toolbar.tb-field').waitFor();
     await p.locator('.lesson-tools-row').getByRole('button',{name:/^Refer to another activity or to Learner A or B/}).click();
     // The new reference opens its edit window; what it refers to is chosen in the window's top row.
-    const pop=p.getByRole('dialog',{name:'Reference settings window'});await pop.waitFor();
+    await elementSettings(p);
+    // In the pane's tab the settings are a group; standing by themselves (this task has no pane) they are a dialog.
+    const pop=p.locator('.el-win[aria-label="Reference settings"]');await pop.waitFor();
     await p.locator('.el-bar').getByRole('radio',{name:'A learner version'}).click();
     await pop.getByRole('button',{name:/Learner B/}).first().waitFor({timeout:4000}).catch(()=>{throw Error('Refer to does not offer Learner B in a task without versions')});
     if(s.errors.length)throw Error(s.errors.join('; '));
@@ -7158,6 +7193,7 @@ const J = {
     if (process.env.DECK_SHOTS) await s.p.locator('.deck-node').screenshot({ path: process.env.DECK_SHOTS + '/make.png' });
     await s.p.locator('.deck-node').getByRole('button', { name: 'Make the set and bring it in', exact: true }).click();
     // With a set, its setup is in the edit window and the element shows what learners get.
+    await elementSettings(s.p);
     await see(s.p, '.el-win .deck-head:has-text("Weather words"):has-text("4 cards")', 'the new set in the lesson');
     const made = await s.p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); const set = Object.entries(fs).find(([k, v]) => /^sharedDocs\/[^/]+$/.test(k) && v.kind === 'flash' && v.title === 'Weather words'); return set ? Object.keys(fs).filter(k => k.startsWith(set[0] + '/cards/')).map(k => fs[k].f) : null; });
     if (!made || made.length !== 4 || !made.some(f => f.word === 'windy' && f.meaning === 'lots of wind') || !made.some(f => f.word === 'stormy' && f.meaning === 'thunder and rain')) throw Error('The new set was not saved in Files with its cards: ' + JSON.stringify(made));
@@ -9400,7 +9436,13 @@ const J = {
     const add = p.getByRole('dialog', { name: 'Add to the task' });
     await add.getByRole('searchbox', { name: 'Search what you can add' }).fill('find someone who');
     await add.getByRole('option', { name: 'Add find someone who', exact: true }).click();
-    const ca = p.locator('.ca-editor-node').last();
+    // The activity is its own look now; its table is “See all … as a list” in the edit window beside it.
+    const look = p.locator('.ca-editor-node').last();
+    await look.locator('.ca-typing-look').waitFor();
+    if (!(await p.locator('.el-win .ca-panel-list').isVisible().catch(() => false))) await look.locator('.ca-typing').click({ position: { x: 4, y: 4 } });
+    // The list opens in its own window, from the tab.
+    await p.locator('.el-win .ca-panel-list .el-more-toggle').click();
+    const ca = p.locator('.ca-list-win');
     await ca.locator('.ig').waitFor();
     // Its rows start as examples: write over them.
     for (let i = 0; i < 3; i++) { await ca.locator(`.ig [data-cell="${i}:0"]`).click(); await p.keyboard.press('Control+a'); await p.keyboard.type('Row ' + (i + 1)); }

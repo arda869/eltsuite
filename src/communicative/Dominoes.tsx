@@ -39,9 +39,9 @@ export function snake(count: number, width: number, L = 196, T = 86): { slots: S
 function Tile({ face, v = false, flip = false, className = '', ...rest }: { face: DominoFace; v?: boolean; flip?: boolean; className?: string } & React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div {...rest} className={`dm-tile ${v ? 'is-v' : ''} ${flip ? 'is-flip' : ''} ${className}`} aria-label={face.label}>
-      <span className="dm-half">{flip ? face.b : face.a}</span>
+      <span className="dm-half" data-fit-words="">{flip ? face.b : face.a}</span>
       <i className="dm-bar" aria-hidden="true"><b /></i>
-      <span className="dm-half">{flip ? face.a : face.b}</span>
+      <span className="dm-half" data-fit-words="">{flip ? face.a : face.b}</span>
     </div>
   );
 }
@@ -53,15 +53,22 @@ export function DominoTable({ line, hand, faceOf, canPlace, onPlace, error, titl
   onPlace: (id: string, end: 'start' | 'end') => void; error?: string; title: ReactNode; status?: ReactNode;
 }) {
   const table = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(720);
+  const [width, setWidth] = useState(720), [room, setRoom] = useState(0);
   useLayoutEffect(() => {
     const el = table.current; if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth - 32));
-    ro.observe(el); setWidth(el.clientWidth - 32);
+    // In a frame that fits the activity (FitBox), the room's height counts too: 0 where the page scrolls.
+    const view = el.closest<HTMLElement>('.fb-view');
+    const measure = () => { setWidth(el.clientWidth - 32); setRoom(view?.parentElement?.classList.contains('fb-on') ? view.clientHeight : 0); };
+    const ro = new ResizeObserver(measure);
+    ro.observe(el); if (view) ro.observe(view); measure();
     return () => ro.disconnect();
   }, []);
-  const { L, T } = tileSize(width);
-  const { slots, height } = snake(line.length + 2, Math.max(L + T + 2 * G, width), L, T);
+  // In a short room the tiles are made smaller (down to two thirds; on a narrow table, where they are small already, to four fifths) before the table is too tall for it.
+  const laid = (k: number) => { const base = tileSize(width), L = Math.round(base.L * k), T = Math.round(base.T * k); return { L, T, ...snake(line.length + 2, Math.max(L + T + 2 * G, width), L, T) }; };
+  const tall = (t: { L: number; T: number; height: number }) => 35 + t.height + 32 + 14 + 38 + Math.max(1, Math.ceil((hand.length * (t.L + 14)) / Math.max(1, width))) * (t.T + 12) + 44;
+  let fitted = laid(1);
+  if (room) for (const k of width < 480 ? [0.9, 0.8] : [0.9, 0.8, 0.72, 0.65]) { if (tall(fitted) <= room) break; fitted = laid(k); }
+  const { L, T, slots, height } = fitted;
   const startSlot = slots[0], endSlot = slots[slots.length - 1];
   const [drag, setDrag] = useState<Drag | null>(null);
   const [pending, setPending] = useState<{ id: string; end: 'start' | 'end'; at: number } | null>(null);

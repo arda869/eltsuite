@@ -1,6 +1,12 @@
-import { BoardPanel } from '../communicative/BoardPanel';
-import { registerElement } from './elementKinds';
-import { PICK_MODES } from './RandomPick';
+import { CommunicativePanel } from '../communicative/ActivityPanel';
+import { isTypedKind } from '../communicative/activityParts';
+import { elementAct, registerElement, type BarChoice } from './elementKinds';
+import { addPartLabel, askActivity, choosePart } from '../communicative/activityParts';
+import { BOARD_SHAPES, boardCount, boardSettingsWith, resizeBoardAt } from '../communicative/BoardPanel';
+import { applyGridAt } from '../communicative/activityEdits';
+import { gridColumns } from '../communicative/ItemGrid';
+import { boardStyleOf, configFromNode, type BoardStyle } from '../communicative/model';
+import { PICK_MODES, RandomPickPanel } from './RandomPick';
 import { ACTIVITY_LABELS, type ActivityKind } from '../communicative/model';
 
 // Elements whose own files belong to other work in progress: they get the shared bar from here, so
@@ -9,15 +15,42 @@ import { ACTIVITY_LABELS, type ActivityKind } from '../communicative/model';
 registerElement('randomPick', {
   name: 'Random pick',
   within: true,
-  choices: ({ node, update }) => [
-    { type: 'seg', label: 'Show as', value: String(node.attrs.mode ?? 'cards'), options: PICK_MODES.map((m) => ({ value: m.key, label: m.label })), set: (v) => update({ mode: v }) },
+  choices: ({ node, update, pos }) => [
+    { type: 'seg', label: 'Show as', quick: true, value: String(node.attrs.mode ?? 'cards'), options: PICK_MODES.map((m) => ({ value: m.key, label: m.label })), set: (v) => update({ mode: v }) },
+    { type: 'button', label: 'Edit the cards', quick: true, tip: 'Open the cards under it, to type on them and add pictures and questions', run: () => elementAct(pos, 'cards') },
   ],
+  Panel: RandomPickPanel,
+  // A new pack has nothing on its cards yet: its settings open, where the cards are typed.
+  empty: (node) => !node.textContent.trim() && node.content.content.every((c) => !String(c.attrs.title ?? '').trim()),
 });
 
 registerElement('communicativeActivity', {
   name: (n) => ACTIVITY_LABELS[n.attrs.kind as ActivityKind] ?? 'Communicative activity',
   within: true,
-  // A board game's squares are typed on the board; the rest is in its edit window.
-  Panel: BoardPanel,
-  hasPanel: (n) => n.attrs.kind === 'board',
+  // An activity's words are typed on the activity itself; the rest is in its tab. The two used most are
+  // on its small bar too: a board's next square and its shape; for the others one more card, and Try it.
+  placesChoices: true,
+  choices: ({ editor, node, pos, update }) => {
+    const kind = node.attrs.kind as ActivityKind;
+    const rest: BarChoice[] = [
+      { type: 'button', label: 'Try it', quick: kind !== 'board', tip: 'Play it here as a learner. Nothing is kept.', run: () => askActivity(editor, pos, 'try') },
+      { type: 'button', label: 'See it on paper', run: () => askActivity(editor, pos, 'paper') },
+    ];
+    if (kind === 'board') {
+      const { count, max } = boardCount(node);
+      return [
+        { type: 'button', label: 'Add a square', quick: true, disabled: count >= max, run: () => void resizeBoardAt(editor, pos, node, count + 1) },
+        { type: 'select', label: 'Shape', quick: true, value: boardStyleOf(configFromNode(node.toJSON()).settings.boardStyle), options: BOARD_SHAPES.map(([value, label]) => ({ value, label })), set: (v) => update({ settings: boardSettingsWith(node, { boardStyle: v as BoardStyle }) }) },
+        ...rest,
+      ];
+    }
+    if (!isTypedKind(kind)) return [];
+    const c = configFromNode(node.toJSON());
+    return [
+      { type: 'button', label: addPartLabel(kind), quick: true, run: () => { applyGridAt(editor, pos, kind, [], 1); choosePart(c.id, { row: c.items.length, key: gridColumns(kind)[0]?.key ?? 'title' }); } },
+      ...rest,
+    ];
+  },
+  Panel: CommunicativePanel,
+  hasPanel: (n) => n.attrs.kind === 'board' || isTypedKind(n.attrs.kind as ActivityKind),
 });

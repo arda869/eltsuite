@@ -29,7 +29,7 @@ import { PictureViewer } from '../components/PictureViewer';
 import { FileBrowser } from '../components/FileBrowser';
 import { leaveSelection } from './fromWords';
 import { NodeSelection } from '@tiptap/pm/state';
-import { registerElement, type ElementProps } from './elementKinds';
+import { registerElement, useElementChoice, type ElementProps } from './elementKinds';
 import { ElementPanel, PCheck, PField, PHint, PSeg } from './ElementPanel';
 import type { InstrPictures } from './instrPictures';
 
@@ -39,6 +39,14 @@ import type { InstrPictures } from './instrPictures';
 
 export type PicSize = 's' | 'm' | 'l' | 'full';
 export type PicMark = '' | '1' | 'a' | 'A' | 'i' | 'I';
+/** The widths the named sizes show at (styles.css, .pic-s .pic-m .pic-l). */
+const PRESET_W: Record<string, number> = { s: 180, m: 300, l: 460 };
+/** The named size a picture has, or `custom` when its width or height was set by hand to something else. */
+export function picPreset(a: { size?: string; w?: number; h?: number }): string {
+  if (!a.w && !a.h) return a.size || 'm';
+  if (a.h) return 'custom';
+  return Object.keys(PRESET_W).find((k) => PRESET_W[k] === a.w) ?? 'custom';
+}
 export const PIC_SIZES: { k: PicSize; label: string }[] = [
   { k: 's', label: 'Small' },
   { k: 'm', label: 'Medium' },
@@ -254,6 +262,8 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeV
   const [briefOpen, setBriefOpen] = useState(false);
   const replacementFile = useRef<HTMLInputElement>(null);
   const [replacementError, setReplacementError] = useState('');
+  // “Replace” (its small bar and its tab): the one picture window, and the new picture takes this one's place.
+  const [replacing, setReplacing] = useState(false);
   const [editing, setEditing] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   // Labels on the picture: "Add a label", then click where it goes.
@@ -265,6 +275,7 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeV
       if (typeof getPos !== 'function' || getPos() !== d.pos) return;
       if (d.act === 'place') setPlacing(true);
       if (d.act === 'crop') setEditing(true);
+      if (d.act === 'replace') setReplacing(true);
     };
     window.addEventListener(PIC_ACT, on);
     return () => window.removeEventListener(PIC_ACT, on);
@@ -366,6 +377,7 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeV
           }}
         />
       )}
+      {replacing && <PictureDialog classId={classId} onClose={() => setReplacing(false)} pick={{ title: 'Replace the picture', options: null, task: true, onPick: (src, about) => updateAttributes({ src, crop: '', ar: 0, generatedBrief: null, ...(about.alt ? { alt: about.alt } : {}), credit: about.credit }) }} />}
     </NodeViewWrapper>
   );
 }
@@ -376,6 +388,7 @@ function PicturePanel({ editor, node, pos, update }: ElementProps) {
   const { classId } = useEditorClass();
   const a = node.attrs as { w: number; h: number; alt: string; size: PicSize; mark: PicMark; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string };
   const [sizeFor, setSizeFor] = useState<'screen' | 'paper'>('screen');
+  const choice = useElementChoice();
   const paper = (node.attrs.print ?? null) as { mm: number; hmm?: number } | null;
   // The size the picture shows at now, so the fields start from what the teacher sees.
   const r = (editor.view.nodeDOM(pos) as HTMLElement | null)?.querySelector?.('.pic')?.getBoundingClientRect();
@@ -398,7 +411,8 @@ function PicturePanel({ editor, node, pos, update }: ElementProps) {
     <ElementPanel
       look={
         <>
-          <PSeg label="Size for" value={sizeFor} options={opts(SIZE_FOR)} set={setSizeFor} />
+          <div className="el-field pic-size-preset"><span className="el-label">Size</span>{choice('Size')}</div>
+          <PSeg label="Exact size for" value={sizeFor} options={opts(SIZE_FOR)} set={setSizeFor} />
           {sizeFor === 'screen' ? (
             <span className="pic-dims" role="group" aria-label="Size on screen">
               <DimField label="Width" unit="px" value={a.w || shown.w} min={40} max={1200} onSet={(v) => update({ w: v ?? 0 })} />
@@ -416,6 +430,7 @@ function PicturePanel({ editor, node, pos, update }: ElementProps) {
             </>
           )}
           <PHint>{sizeFor === 'paper' && !paper ? 'Prints at the same size as on screen.' : 'Leave the height empty to keep the picture’s shape. A set height crops the picture. It never stretches.'}</PHint>
+          <div className="el-btns pic-replace">{choice('Replace')}</div>
           <PSeg label="Label" value={a.mark || ''} options={opts(PIC_MARKS)} set={(k) => update({ mark: k })} />
           <div className="el-field">
             <span className="el-label">Words on it</span>
@@ -461,8 +476,12 @@ function PicturePanel({ editor, node, pos, update }: ElementProps) {
 registerElement('picture', {
   name: 'Picture',
   within: true,
-  choices: ({ node, update }) => [
+  choices: ({ node, update, pos }) => [
     { type: 'seg', label: 'Position', value: String(node.attrs.align || ''), options: ALIGNS.map((o) => ({ value: o.k, label: o.label })), set: (v) => update({ align: v }) },
+    // A named size takes the place of a width and height typed or dragged.
+    // One size: a named one, or “Custom” when the exact width and height are the teacher's own.
+    { type: 'select', label: 'Size', quick: true, inPanel: true, value: picPreset(node.attrs), options: [...PIC_SIZES.map((o) => ({ value: o.k as string, label: o.label })), ...(picPreset(node.attrs) === 'custom' ? [{ value: 'custom', label: 'Custom' }] : [])], set: (v) => { if (v !== 'custom') update({ size: v, w: 0, h: 0 }); } },
+    { type: 'button', label: 'Replace', quick: true, inPanel: true, tip: 'Put another picture here', run: () => window.dispatchEvent(new CustomEvent(PIC_ACT, { detail: { pos, act: 'replace' } })) },
   ],
   Panel: PicturePanel,
 });
@@ -589,7 +608,7 @@ const savedQuality = (): PicQuality => {
 // pick: the window for one card's picture (src/communicative/CardEditor.tsx). The picture goes to
 // onPick in place of the task, kept private to the activity, and the card's own options (where the
 // picture goes) take the place of size and label.
-export type PicturePick = { title: string; options: ReactNode; onPick: (src: string, about: { alt: string; credit: string }) => void };
+export type PicturePick = { title: string; options: ReactNode; /** A picture of the task itself (not a card's): kept with the class, like any other. */ task?: boolean; onPick: (src: string, about: { alt: string; credit: string }) => void };
 export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Editor; classId: string; onClose: () => void; pick?: PicturePick }) {
   const { user, profile } = useAuth();
   // Learners can add pictures to a document they may edit, but AI is for teachers.
@@ -616,7 +635,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
   const [busy, setBusy] = useState('');
   const [over, setOver] = useState(false);
   const file = useRef<HTMLInputElement>(null);
-  const inActivity = () => !!pick || (!!editor && insideCommunicativeActivity(editor));
+  const inActivity = () => (!!pick && !pick.task) || (!!editor && insideCommunicativeActivity(editor));
   const place = (srcs: string[], opts: Parameters<typeof insertPictures>[2]) => {
     if (pick) { if (srcs[0]) pick.onPick(srcs[0], { alt: opts?.alt ?? '', credit: opts?.credit ?? '' }); }
     else if (editor) insertPictures(editor, srcs, opts);

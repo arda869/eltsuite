@@ -87,7 +87,7 @@
 .ca-pair-title { margin: 0 0 12px; font: 500 20px var(--serif); }
 .ca-pair-acc-form { display: flex; flex-direction: column; gap: 16px; max-width: 640px; }
 .ca-pair-acc-form .hint { margin: 0; }
-.ca-pair-acc-form label { flex-direction: row; align-items: flex-start; gap: 8px; }
+.ca-pair-acc-form label { display: flex; flex-direction: row; align-items: flex-start; gap: 8px; }
 .ca-pair-q { font: 400 16px/1.45 var(--serif); }
 .ca-pair-q p { margin: 0; }
 .ca-pair-acc-wrap > .btn { margin-top: 12px; }
