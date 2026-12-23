@@ -36,7 +36,7 @@ try {
       const page = await browser.newPage();
       await page.setContent(html, {waitUntil: 'domcontentloaded'});
       await page.waitForFunction(() => window.__laidOut, {timeout: 30000});
-      const board = page.locator('.page :is(.pa-board, .pa-free)');
+      const board = page.locator('.page :is(.pa-board, .pa-board-ring, .pa-free)');
       if (await board.count() !== 1) throw new Error(`Expected one ${style} board`);
       const filename = `outputs/communicative/board-${style}-${mono ? 'bw' : 'colour'}.png`;
       await page.locator('.page').first().screenshot({path: filename});

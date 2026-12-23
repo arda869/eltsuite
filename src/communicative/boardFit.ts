@@ -64,7 +64,7 @@ function plainSquare(box: Box, corner: string, item: Look, own: string, n: numbe
     // Its number, and the counters under it or beside it.
     const icon = item.special ? { x: Math.max(left + num + 3, w - right - size - 5), y: 2, w: size + 2, h: size + 2 } : undefined;
     const under = h - size - 4 >= piece - 6;
-    return { ...box, shape: corner, number: { x: left, y: 3 }, icon, slot: under ? { x: 2, y: size + 3, w: w - 4, h: piece, from: 'right' } : { x: left + num + 2, y: (h - piece) / 2, w: Math.max(piece, w - left - num - 4), h: piece, from: 'right' } };
+    return { ...box, shape: corner, number: { x: left, y: 3 }, icon, slot: under ? { x: 2, y: size + (h >= size + 9 + piece ? 8 : 3), w: w - 4, h: piece, from: 'right' } : { x: left + num + 2, y: (h - piece) / 2, w: Math.max(piece, w - left - num - 4), h: piece, from: 'right' } };
   }
   if (item.special) {
     const size = clamp(18, h * 0.3, 32), icon = { x: w - right - size - 3, y: 4, w: size, h: size }, label = font * LABEL;
@@ -231,7 +231,7 @@ export function placePieces(slot: Slot, count: number, size: number): { x: numbe
   const s = slot.down ? Math.min(size, slot.w) : size, long = slot.down ? slot.h : slot.w;
   const step = (room: number) => count > 1 ? Math.max(0, Math.min(s * 0.8, (room - s) / (count - 1))) : 0;
   // Many counters in a narrow place overlap more; they never reach the number. Only Start and Finish let them stand wider than the ring.
-  const room = step(long) < 7 ? Math.max(long, slot.most ?? 0) : long, by = step(room), used = by * (count - 1);
+  const room = step(long) < (slot.from === 'middle' ? 15 : 7) ? Math.max(long, slot.most ?? 0) : long, by = step(room), used = by * (count - 1);
   return Array.from({ length: count }, (_, k) => {
     if (slot.down) return { x: slot.x + slot.w / 2, y: slot.y + s / 2 + k * by };
     const middle = slot.x + slot.w / 2, first = slot.from === 'middle' ? middle - used / 2 : slot.x + slot.w - s / 2 - used;
