@@ -124,7 +124,8 @@
 
 
 /* ---------------------------------------------------------------- Boards: a winding path, a ring, snakes and ladders,
-   and counters on a board. The road runs under white squares; the words on every square share one size (activityFit.ts). */
+   and counters on a board. The road runs under white squares; the words on every square share one size (activityFit.ts).
+   How the roads, rings, snakes and ladders look is in boardShapes.css, which the screen uses too. */
 .pa-board-page, .pa-ct-page { width: 100%; break-inside: avoid; }
 .pa-board { --gap: calc(var(--pa-w) * .024); --road: calc(var(--pa-w) * .043); position: relative; box-sizing: border-box; display: grid; gap: var(--gap); padding: calc(var(--gap) / 2); width: 100%;
   height: calc(min(calc(var(--pa-rows-n) * 29mm), calc(var(--pa-rows-n) * var(--pa-w) / var(--pa-cols-n) * .84)) * var(--pa-squash, 1)); }
@@ -135,19 +136,9 @@
 .pa-counter-slot { position: absolute; right: 1.5mm; top: 1.5mm; width: min(12mm, 26cqh, 34cqw); height: min(12mm, 26cqh, 34cqw); box-sizing: border-box; border: .7pt dashed var(--pa-quiet); border-radius: 50%; }
 .pa-sq .pa-picture { width: min(100%, 51cqh); height: 34cqh; object-fit: contain; margin: 0; } .pa-rooms .pa-picture { margin-inline: auto; }
 .pa-sq.special { border-width: var(--pa-bold); }
-.pa-special-icon { position: absolute; right: 1.6mm; top: 1.4mm; width: min(12mm, 32cqh, 34cqw); height: min(12mm, 32cqh, 34cqw); fill: none; stroke: var(--pa-edge); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.pa-special-icon .dots { stroke-width: 3; }
+.pa-special-icon { position: absolute; right: 1.6mm; top: 1.4mm; width: min(12mm, 32cqh, 34cqw); height: min(12mm, 32cqh, 34cqw); }
 .pa-special-word { font: 800 1.12em/1.1 Karla, sans-serif; color: var(--pa-edge); }
 .pa-sq:is(.start, .finish) { border: 0; background: none; }
-.pa-ring { --d: min(100cqw, 100cqh); position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; width: var(--d); height: var(--d); padding: 0 calc(var(--d) * .1); border: calc(var(--d) * .035) solid var(--pa-edge); border-radius: 50%; background: #fff; text-align: center; color: var(--pa-edge); outline: .7pt solid var(--pa-edge); outline-offset: calc(var(--d) * -.075); }
-.pa-ring b { font: 800 calc(var(--d) * .2)/1 Karla, sans-serif; }
-.pa-ring small { max-width: 100%; margin-top: 1mm; font: 600 9pt/1.15 Karla, sans-serif; color: var(--muted); }
-.pa-road { position: relative; }
-.pa-road::before, .pa-road::after { content: ''; position: absolute; box-sizing: border-box; }
-.pa-road.h::before { left: 22%; right: 22%; top: 50%; height: var(--road); margin-top: calc(var(--road) / -2); border: solid var(--pa-edge); border-width: .8pt 0; background: #fff; }
-.pa-road.h::after { left: 22%; right: 22%; top: 50%; border-top: 1.6pt dashed var(--accent); margin-top: -.8pt; }
-.pa-road.v::before { top: 22%; bottom: 22%; left: 50%; width: var(--road); margin-left: calc(var(--road) / -2); border: solid var(--pa-edge); border-width: 0 .8pt; background: #fff; }
-.pa-road.v::after { top: 22%; bottom: 22%; left: 50%; border-left: 1.6pt dashed var(--accent); margin-left: -.8pt; }
 /* The ring: round outer corners, and the question in the middle. */
 .pa-board-ring > .pa-sq { border-radius: 3.6mm; }
 .pa-board-ring > .pa-sq.t.l { border-top-left-radius: 45%; } .pa-board-ring > .pa-sq.t.r { border-top-right-radius: 45%; }
@@ -160,29 +151,17 @@
 /* Snakes and ladders: one grid with the snakes and ladders along its lines (ladders.ts). Each square keeps its words,
    number and picture clear of them: --l, --r, --t and --b. */
 .pa-board:is(.pa-ladders, .pa-rooms) { display: block; padding: 0; height: auto; width: calc(min(100% - .8mm, var(--pa-h) * .97 * var(--pa-ratio)) * var(--pa-squash, 1)); margin-inline: auto; }
-:is(.pa-ladders, .pa-rooms) > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.pa-ladders > .pa-lad-art { z-index: 2; }
 :is(.pa-ladders, .pa-rooms) > .pa-sq, .pa-ladders > .pa-sq.special { position: absolute; border: 0; border-radius: 0; background: none; }
 .pa-ladders .pa-up { justify-content: center; padding: max(var(--t), min(5.4mm, 27cqw)) var(--r) var(--b) var(--l); }
 .pa-ladders .pa-up > .n { left: var(--l); top: 2mm; font-size: min(8.6pt, 15cqw); } .pa-ladders .n-r .pa-up > .n { left: auto; right: var(--r); } .pa-ladders .n-u .pa-up > .n { top: calc(max(var(--t), min(5.4mm, 27cqw)) - min(3.4mm, 16.5cqw)); }
 .pa-ladders .pa-counter-slot { display: none; }
 .pa-ladders .pa-special-icon { position: static; flex: none; width: min(9mm, 26cqh, 34cqw); height: min(9mm, 26cqh, 34cqw); margin-bottom: 1mm; }
 .pa-ladders .pa-ring { --d: var(--ring); left: calc(50% + var(--shift)); }
-.pa-ladders .edge { fill: #fff; stroke: var(--pa-edge); stroke-width: .55; } .pa-ladders .ln { fill: none; stroke: var(--pa-edge); stroke-width: .24; }
-.pa-ladders .turn { fill: #fff; stroke: var(--pa-edge); stroke-width: .3; stroke-linejoin: round; }
-.pa-ladders .sn-body { fill: #fff; stroke: var(--pa-edge); stroke-width: .42; stroke-linejoin: round; }
-.pa-ladders .sn-head { fill: #fff; stroke: var(--pa-edge); stroke-width: .075; stroke-linejoin: round; } .pa-ladders :is(.sn-mark, .sn-pupil) { fill: var(--pa-edge); stroke: none; }
-.pa-ladders :is(.sn-tongue, .sn-smile) { fill: none; stroke: var(--pa-edge); stroke-width: .06; stroke-linecap: round; stroke-linejoin: round; } .pa-ladders .sn-eye { fill: #fff; stroke: var(--pa-edge); stroke-width: .055; }
-.pa-ladders .lad-gap { fill: none; } .pa-ladders :is(.lad-rail, .lad-rung) { fill: #fff; stroke: var(--pa-edge); stroke-width: .34; stroke-linejoin: round; }
 /* Counters on a board */
 .is-sheet > .pa-board-centre { font-size: 28pt; }
 .pa-ct .pa-sq { font-size: var(--pa-ct-font, 11pt); }
 .pa-ct { position: relative; width: calc(min(100%, calc(124mm * var(--pa-ct-ratio, 1.4))) * var(--pa-squash, 1)); margin: 0 auto; }
 .pa-ct.is-sheet { width: calc(min(100%, calc(var(--pa-bh) * var(--pa-ct-ratio, 1.4))) * var(--pa-squash, 1)); }
-.pa-ct-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
-.pa-ct-lines path { fill: none; }
-.pa-ct-lines .edge { stroke: var(--pa-edge); stroke-width: 7; } .pa-ct-lines .road { stroke: #fff; stroke-width: 6.5; }
-.pa-ct-lines .mid { stroke: var(--accent); stroke-width: .5; stroke-dasharray: 1.6 1.4; }
 .pa-ct-space { position: absolute; font-size: var(--pa-ct-font, 12pt); }
 
 /* ---------------------------------------------------------------- Tables: one set of line weights. */
