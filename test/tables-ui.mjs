@@ -179,7 +179,7 @@ try {
   // The size picker, on the toolbar and in the Table menu: a grid to drag over, or the exact size.
   await p.locator('.cd-text p').first().click(); await p.getByRole('button', { name: 'Table', exact: true }).first().click();
   const pop = p.locator('.tp-pop'); await pop.waitFor(); await p.waitForTimeout(400); await inside(pop, 'The size picker'); const size = await box(pop);
-  await pop.locator('[data-sz="4 3"]').hover(); assert.match(await pop.locator('.tp-size').innerText(), /^3 × 4/); assert.deepEqual(await box(pop), size, 'the picker keeps its size'); await shot('03-size-picker');
+  await pop.locator('[data-sz="4 3"]').hover(); assert.match(await pop.locator('.tp-size').innerText(), /^3 × 4/); assert.deepEqual(await box(pop), size, 'the picker keeps its size'); assert.equal(await pop.getByLabel('Columns').inputValue() + ' × ' + await pop.getByLabel('Rows').inputValue(), '3 × 4', 'the boxes say the size of the squares'); await shot('03-size-picker');
   await pop.locator('[data-sz="4 3"]').click(); await p.keyboard.type('First'); assert.equal((await cell(0, 0).innerText()).trim().toLowerCase(), 'first', 'the cursor is in the first cell');
   let j = await json(); assert.deepEqual([j.content.length, j.content[0].content.length, j.content[0].content[0].type, j.attrs.fit], [4, 3, 'tableHeader', 'page']);
   await p.getByRole('menuitem', { name: 'Table', exact: true }).first().click(); await p.locator('.document-menu-popup').getByRole('menuitem', { name: 'Insert table', exact: true }).click(); const sub = p.locator('.document-submenu .tp-pick'); await sub.waitFor(); await inside(sub, 'The picker in the menu');

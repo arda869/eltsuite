@@ -10,8 +10,11 @@ import { usePopPos } from './usePopPos';
 
 const COLS = 10, ROWS = 8;
 export function TablePicker({ onPick, action = 'Insert', what = 'table' }: { onPick: (rows: number, cols: number) => void; action?: string; what?: string }) {
-  const [at, setAt] = useState<[number, number]>([0, 0]);
+  const [at, light] = useState<[number, number]>([0, 0]);
   const [cols, setCols] = useState('3'), [rows, setRows] = useState('3');
+  // The squares and the two boxes always say the same size.
+  const setAt = (n: [number, number]) => { light(n); setRows(String(n[0])); setCols(String(n[1])); };
+  const typed = (r: string, c: string) => { setRows(r); setCols(c); light([Math.max(0, Number(r) || 0), Math.max(0, Number(c) || 0)]); };
   const grid = useRef<HTMLDivElement>(null);
   const exact: [number, number] = [Number(rows), Number(cols)];
   const good = Number.isInteger(exact[0]) && Number.isInteger(exact[1]) && exact[0] >= 1 && exact[1] >= 1 && exact[0] <= MAX_ROWS && exact[1] <= MAX_COLS;
@@ -28,12 +31,12 @@ export function TablePicker({ onPick, action = 'Insert', what = 'table' }: { onP
           if (step) { e.preventDefault(); go(r + step[0], c + step[1]); }
           if ((e.key === 'Enter' || e.key === ' ') && r && c) { e.preventDefault(); onPick(r, c); }
         }}>
-        {Array.from({ length: ROWS * COLS }, (_, i) => { const r = Math.floor(i / COLS) + 1, c = (i % COLS) + 1; return <button key={i} type="button" tabIndex={(at[0] || 1) === r && (at[1] || 1) === c ? 0 : -1} data-sz={`${r} ${c}`} aria-label={`${c} × ${r}`} className={r <= at[0] && c <= at[1] ? 'on' : ''} onFocus={() => setAt([r, c])} />; })}
+        {Array.from({ length: ROWS * COLS }, (_, i) => { const r = Math.floor(i / COLS) + 1, c = (i % COLS) + 1; return <button key={i} type="button" tabIndex={Math.min(ROWS, at[0] || 1) === r && Math.min(COLS, at[1] || 1) === c ? 0 : -1} data-sz={`${r} ${c}`} aria-label={`${c} × ${r}`} className={r <= at[0] && c <= at[1] ? 'on' : ''} onFocus={() => setAt([r, c])} />; })}
       </div>
-      <p className="tp-size" aria-live="polite">{at[0] ? <><b>{at[1]} × {at[0]}</b> columns × rows</> : 'Point at the size you want'}</p>
+      <p className="tp-size" aria-live="polite">{at[0] && at[1] ? <><b>{at[1]} × {at[0]}</b> columns × rows</> : 'Point at the size you want'}</p>
       <form className="tp-exact" onSubmit={(e) => { e.preventDefault(); if (good) onPick(...exact); }}>
-        <label>Columns<input type="number" min={1} max={MAX_COLS} value={cols} onChange={(e) => setCols(e.target.value)} /></label>
-        <label>Rows<input type="number" min={1} max={MAX_ROWS} value={rows} onChange={(e) => setRows(e.target.value)} /></label>
+        <label>Columns<input type="number" min={1} max={MAX_COLS} value={cols} onChange={(e) => typed(rows, e.target.value)} /></label>
+        <label>Rows<input type="number" min={1} max={MAX_ROWS} value={rows} onChange={(e) => typed(e.target.value, cols)} /></label>
         <button type="submit" className="btn" disabled={!good}>{action}</button>
       </form>
     </div>
