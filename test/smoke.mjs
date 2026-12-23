@@ -886,6 +886,7 @@ const J = {
     await see(s.p, '.task-list .task-row:has-text("Version B")', 'Version B in the task list');
     await teachRow('Versions…');
     await see(s.p, '.aud-version:has-text("Version A")', 'both versions in the Versions window');
+    const panel = s.p.getByRole('dialog').filter({ has: s.p.locator('.aud-version') });
     await panel.getByRole('button', { name: 'Version for everyone' }).waitFor();
     await panel.getByRole('button', { name: 'Done', exact: true }).click();
     // Version B opens in a fresh editor that fades in: check once it has settled.

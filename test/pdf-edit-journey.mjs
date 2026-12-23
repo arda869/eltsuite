@@ -153,7 +153,8 @@ export async function editTogether(s, base) {
   // Both blocks are still open here. The stand-in database is one store that each tab rewrites whole, so
   // the two saves are let land one after the other; the real one takes them at once.
   await q.keyboard.press('Escape');
-  await waitRecords(p, id, 1);
+  // One or two: on a slow machine the other teacher's typing may have saved itself by now.
+  for (let i = 0; i < 60 && (await records(p, id)).length < 1; i++) await p.waitForTimeout(250);
   await p.keyboard.press('Escape');
   await waitRecords(p, id, 2);
   for (const x of [p, q]) await x.waitForFunction(() => { const t = (document.querySelector('.pdf-words')?.textContent || '').replace(/\s+/g, ''); return /Shesings/.test(t) && /HomeworkforSunday/.test(t); }, null, { timeout: 30000 });
