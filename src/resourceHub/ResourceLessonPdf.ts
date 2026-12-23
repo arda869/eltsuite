@@ -1,75 +1,104 @@
 import type { HubActivity, HubCollection } from './catalog';
 import { coverMarkup } from '../components/Covers';
 import { lessonStyleOf } from '../lib/lessonStyle';
-import { publishedTasks } from './resourceTasks';
-import { flattenWithSections, type Density, type Paper } from '../lib/worksheet';
+import { publishedTasks, teacherSectionNotes } from './resourceTasks';
+import { generatedAnswerLinesForSection } from './hubAnswerKey';
+import { mediumOf } from './hubFacts';
+import { hasAnswers } from '../lib/teacherNotes';
+import { flattenWithSections, type Density, type Paper, type TeacherGuide } from '../lib/worksheet';
 import { worksheetHtml } from '../lib/worksheetHtml';
 import { worksheetPdf } from '../lib/pdfMake';
 import { sheetPictures, sheetSounds } from '../lib/sheetMedia';
 import { openPdf } from '../pdf/pdfData';
 import { drawTextLayer, pdfPageWords } from '../lib/pdfText';
-import type { JSONContent } from '@tiptap/react';
 
-type Options = { activity: HubActivity; collection?: HubCollection; learnerIds: string[]; teacherIds: string[]; copies: number; paper: 'a4' | 'letter'; colour: 'colour' | 'mono' };
-const textOf = (node: JSONContent): string => node.text ?? (node.content ?? []).map(child => textOf(child) + (['paragraph', 'heading', 'listItem', 'tableRow'].includes(child.type ?? '') ? '\n' : '')).join('');
+type Options = { activity: HubActivity; collection?: HubCollection; learnerIds: string[]; teacherIds: string[]; copies: number; paper: 'a4' | 'letter'; colour: 'colour' | 'mono'; density?: Density };
+
+/** What the styles of an activity's printed pages depend on. */
+export const hubSheetLook = (activity: HubActivity, collection: HubCollection | undefined, density: Density = 'cozy', paper: 'a4' | 'letter' = 'a4') => ({
+  lessonStyle: lessonStyleOf(activity), header: true, key: false, notes: false, qr: false, paper: (paper === 'a4' ? 'A4' : 'Letter') as Paper,
+  columns: 1 as const, density, size: 'standard' as const, clear: false, exam: false, marks: false, accent: collection?.paperAccent || collection?.accent || '#a06b50',
+});
 
 /** The worksheet's rows and print options, as Print in Classes makes them. */
 async function sheetParts({ activity, collection, keyIds, paper, colour, density = 'cozy' }: { activity: HubActivity; collection?: HubCollection; keyIds: string[]; paper: 'a4' | 'letter'; colour: 'colour' | 'mono'; density?: Density }) {
   const tasks = publishedTasks(activity, new Set(keyIds)).filter(task => !task.hidden);
   const style = lessonStyleOf(activity);
   const rows = flattenWithSections(tasks, new Set(tasks.map((_, index) => index)), style);
-  const accent = collection?.paperAccent || collection?.accent || '#a06b50';
+  const look = hubSheetLook(activity, collection, density, paper);
   const [media, sounds] = await Promise.all([
     sheetPictures('', rows),
-    sheetSounds('', rows, accent),
+    sheetSounds('', rows, look.accent),
   ]);
-  const size = (paper === 'a4' ? 'A4' : 'Letter') as Paper;
   const defaultCover = await coverMarkup('preset:waves', '');
   const base = {
-    lessonStyle: style, header: true, mono: colour === 'mono', key: false, notes: false, qr: false,
-    paper: size, columns: 1 as const, density, size: 'standard' as const, clear: false, exam: false, marks: false,
-    accent, collectionName: collection?.title, cover: collection?.headerImage ? `<img src="${collection.headerImage.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)}" alt="">` : defaultCover, className: 'Resource Hub', level: activity.level, origin: location.origin, media, sounds,
+    ...look, mono: colour === 'mono',
+    collectionName: collection?.title, cover: collection?.headerImage ? `<img src="${collection.headerImage.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)}" alt="">` : defaultCover, className: 'Resource Hub', fromHub: true, level: activity.level, origin: location.origin, media, sounds,
   };
-  return { rows, base, size };
+  return { rows, base, size: look.paper };
 }
 
-/** The learner pages of a Hub activity as printed worksheet HTML (Cozy or Dense), or null when it has no learner task. */
-export async function learnerSheetHtml(activity: HubActivity, collection: HubCollection | undefined, density: Density = 'cozy'): Promise<string | null> {
+/** The learner pages of a Hub activity as printed worksheet HTML (Cozy or Dense; for `everyone` without the organisation’s own logo and colour), or null when it has no learner task. */
+export async function learnerSheetHtml(activity: HubActivity, collection: HubCollection | undefined, density: Density = 'cozy', everyone = false): Promise<string | null> {
   const learnerIds = (activity.editorSections ?? []).filter(section => section.audience === 'learner').map(section => section.id);
   if (!learnerIds.length) return null;
   const { rows, base } = await sheetParts({ activity, collection, keyIds: learnerIds, paper: 'a4', colour: 'colour', density });
-  return rows.length ? worksheetHtml(activity.title, rows, base) : null;
+  return rows.length ? worksheetHtml(activity.title, rows, everyone ? { ...base, ownBrand: false } : base) : null;
+}
+
+const PREPARE: Record<string, string> = { 'No prep': 'Nothing to prepare.', 'Print and cut': 'Print the pages and cut them up.', Print: 'Print the pages.' };
+/** What the activity says about itself, for the top of its teacher's notes. */
+function guideOf(activity: HubActivity): TeacherGuide {
+  const facts: [string, string][] = [['Level', activity.level], ['Time', activity.minutes > 0 ? `${activity.minutes} minutes` : ''], ['Who', activity.interaction], ['Use it on', mediumOf(activity)]];
+  return {
+    about: activity.description || '', facts: facts.filter(([, value]) => value),
+    aim: activity.aim || activity.summary || '', language: activity.focus || '', prepare: PREPARE[activity.prep] ?? '', leadIn: activity.leadIn || '',
+  };
+}
+const GENERIC = /^(?:teacher(?:’|')?s?(?:’|')? ?(?:notes|guide)|notes|teaching notes)$/i;
+
+/** The teacher's pages of a Hub activity: the page the Preview window shows and the page Download PDF
+ * prints are this same document. `notes` false leaves only the answers. Null when there is nothing on them. */
+export async function teacherSheetHtml(activity: HubActivity, collection: HubCollection | undefined, { notes = true, teacherIds, learnerIds, paper = 'a4', colour = 'colour', density = 'cozy' }: { notes?: boolean; teacherIds?: string[]; learnerIds?: string[]; paper?: 'a4' | 'letter'; colour?: 'colour' | 'mono'; density?: Density } = {}): Promise<string | null> {
+  const sections = activity.editorSections ?? [];
+  const keyIds = learnerIds ?? sections.filter(section => section.audience === 'learner').map(section => section.id);
+  const chosen = { ...activity, editorSections: sections.filter(section => section.audience === 'learner' || !teacherIds || teacherIds.includes(section.id)) };
+  const { rows, base } = await sheetParts({ activity: chosen, collection, keyIds, paper, colour, density });
+  const own = new Set(keyIds.map(id => id + '-notes'));
+  const guide = guideOf(activity);
+  const loose = chosen.editorSections.filter(section => section.audience === 'teacher' && !own.has(section.id)).flatMap(section => {
+    const said = teacherSectionNotes(section);
+    return said ? [{ ...said, title: GENERIC.test(section.title.trim()) ? '' : section.title.trim(), key: section.kind === 'answer-key' }] : [];
+  });
+  guide.intro = loose.filter(item => !item.key); guide.answers = loose.filter(item => item.key);
+  const html = worksheetHtml(activity.title, rows, { ...base, key: true, notes, lesson: false, sheets: [], guide });
+  return /<template id="u-key">\s*<\/template>/.test(html) ? null : html;
+}
+
+/** Which teacher's pages an activity has. */
+export function teacherPagesOf(activity: HubActivity): { notes: boolean; answers: boolean } {
+  const sections = activity.editorSections ?? [], teacher = sections.filter(section => section.audience === 'teacher');
+  return {
+    notes: !!activity.leadIn || teacher.some(section => section.kind !== 'answer-key' && !!teacherSectionNotes(section)),
+    answers: sections.some(section => section.audience === 'learner' && generatedAnswerLinesForSection(section).length > 0)
+      || teacher.some(section => { const said = teacherSectionNotes(section); return !!said && (section.kind === 'answer-key' || hasAnswers(said)); }),
+  };
 }
 
 /** A Resource Hub lesson uses the same worksheet renderer and PDF capture as Print in Classes. */
-export async function makeResourceLessonPdf({ activity, collection, learnerIds, teacherIds, copies, paper, colour }: Options): Promise<Uint8Array> {
+export async function makeResourceLessonPdf({ activity, collection, learnerIds, teacherIds, copies, paper, colour, density = 'cozy' }: Options): Promise<Uint8Array> {
   if (!learnerIds.length && !teacherIds.length) throw new Error('Choose at least one section.');
   if (!Number.isInteger(copies) || copies < 1 || copies > 30) throw new Error('Choose 1–30 learner copies.');
   // Teacher pages on their own still need the learner tasks for the answer key.
   const learnerOnly = learnerIds.length > 0;
   const keyIds = learnerOnly ? learnerIds : (activity.editorSections ?? []).filter(section => section.audience === 'learner').map(section => section.id);
-  const { rows, base, size } = await sheetParts({ activity, collection, keyIds, paper, colour });
+  const { rows, base, size } = await sheetParts({ activity, collection, keyIds, paper, colour, density });
   const learner = learnerOnly && rows.length ? await worksheetPdf(worksheetHtml(activity.title, rows, base), size) : null;
   if (learner && copies === 1 && !teacherIds.length) return learner;
 
-  // Keep copies and the optional teacher key as separate sheets, in the same order as Classes.
-  const authoredNotes = (activity.editorSections ?? []).filter(section => section.audience === 'teacher' && teacherIds.includes(section.id)).map(section => {
-    const manual = { ...section.content, content: (section.content.content ?? []).filter(node => node.attrs?.hubGeneratedAnswer !== true) };
-    const body = [section.instructions.trim(), textOf(manual).trim()].filter(Boolean).join('\n');
-    return body ? [section.title, body].filter(Boolean).join('\n') : '';
-  }).filter(Boolean).join('\n\n');
-  let notesPlaced = false;
-  const teacherRows: typeof rows = rows.map(row => {
-    if (row.kind !== 'task') return row;
-    const notes = !notesPlaced ? [row.task.notes, authoredNotes].filter(Boolean).join('\n\n') : row.task.notes;
-    notesPlaced = true;
-    return { ...row, task: { ...row.task, notes } };
-  });
-  // Teacher guidance with no learner task still prints.
-  if (!notesPlaced && authoredNotes) teacherRows.push({ kind: 'task', task: { title: 'Teacher notes', blocks: [], answers: [], marks: 0, notes: authoredNotes } });
-  const teacherHtml = teacherIds.length ? worksheetHtml(activity.title, teacherRows, { ...base, key: true, notes: true, lesson: false, sheets: [] }) : '';
-  const keyMarkup = teacherHtml.match(/<template id="u-key">([\s\S]*?)<\/template>/)?.[1] ?? '';
-  const teacher = keyMarkup.trim() ? await worksheetPdf(teacherHtml, size) : null;
+  // Keep copies and the optional teacher's notes as separate sheets, in the same order as Classes.
+  const teacherHtml = teacherIds.length ? await teacherSheetHtml(activity, collection, { teacherIds, learnerIds: keyIds, paper, colour, density }) : null;
+  const teacher = teacherHtml ? await worksheetPdf(teacherHtml, size) : null;
   if (!learner && !teacher) throw new Error('These sections have nothing to print yet.');
   if (!learner) return teacher!;
   if (copies === 1 && !teacher) return learner;
