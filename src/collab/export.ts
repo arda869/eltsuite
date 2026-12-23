@@ -537,7 +537,7 @@ export async function docxBlob(json: JSONContent, title: string, o: ExportOpts =
           accent: COLLAB_ACCENT, room: m ? m.w - m.m.left - m.m.right : 604, headFill: 'F0F0F0', margins: { top: 60, bottom: 60, left: 100, right: 100 },
           borders: { top: b, bottom: b, left: b, right: b, insideHorizontal: b, insideVertical: b },
           children: (c, ri) => cellParas(c.source as JSONContent, c, ri < t.heads),
-        }), new Paragraph({ spacing: { after: 120 }, children: [] }));
+        }), new Paragraph({ spacing: { after: 120 }, ...(o.layout?.lineNumbers ? { suppressLineNumbers: true } : {}), children: [] }));
         return;
       }
       case 'image': {
