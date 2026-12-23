@@ -1,3 +1,4 @@
+import { FileName } from "../components/FileName";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { StudioDivider, useStudioPanels } from "./StudioPanels";
@@ -843,7 +844,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
             },
           },
         }}
-        name={<input className="sx-name" aria-label="Video name" size={Math.max(8, p.title.length + 1)} value={p.title} maxLength={160} disabled={locked} onChange={(e) => edit({ ...p, title: e.target.value }, "title")} />}
+        name={<FileName className="sx-name" label="Video name" least={8} value={p.title} disabled={locked} onType={(title) => edit({ ...p, title }, "title")} />}
         menus={<DocumentMenuBar label="Video menus" menus={menus} onShortcuts={() => setKeysOpen(true)} />}
         keys={{ open: keysOpen, set: setKeysOpen, groups: KEYS }}
         tools={<>

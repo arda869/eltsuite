@@ -1,3 +1,4 @@
+import { FileName } from '../components/FileName';
 import { FileLink, useOpenFile } from '../lib/openFile';
 import { openDocPicture } from '../lib/pictures';
 import { copyText } from '../lib/copyText';
@@ -287,7 +288,6 @@ function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string;
   const dir = useDirectory();
   const docs = useFolderDocs(f, uid);
   const [sharing, setSharing] = useState(false);
-  const [name, setName] = useState(f.name);
   const open = useOpenFile(f.name);
   const own = f.owner === uid;
   const canAdd = own || f.members?.[uid]?.role === 'edit';
@@ -300,7 +300,7 @@ function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string;
             Your documents
           </button>
           <span aria-hidden="true">›</span>
-          {own ? <input className="fd-name" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name !== f.name && void renameFolder(f, name)} aria-label="Folder name" /> : <b className="fd-name">{f.name}</b>}
+          {own ? <FileName className="fd-name" label="Folder name" value={f.name} onSave={(name) => renameFolder(f, name)} /> : <b className="fd-name">{f.name}</b>}
         </span>
         {own && (
           <button type="button" className="btn primary" onClick={() => setSharing(true)}>

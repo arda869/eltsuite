@@ -6243,8 +6243,6 @@ input.fd-name:hover { box-shadow: 0 0 0 1px var(--hair); }
 .sx-bar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--studio-line); background: var(--studio-bar); }
 .sx-mark { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; background: color-mix(in srgb, var(--accent) 22%, var(--studio-bar)); color: var(--accent-text); flex: none; }
 .sx-name { box-sizing: border-box; min-width: 0; height: 26px; margin: 0 0 0 -7px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--studio-ink); font: 500 19px/24px var(--serif); }
-.sx-name:hover { border-color: var(--studio-line); }
-.sx-name:focus { outline: none; border-color: var(--accent); background: #22201e; }
 .sx-name::placeholder { color: var(--studio-dim); }
 .sx-q { display: inline-flex; align-items: center; gap: 8px; }
 .sx-q .seg { background: #262421; }

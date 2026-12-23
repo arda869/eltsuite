@@ -1,0 +1,83 @@
+// The name of an open file, lesson, recording or video, renamed where it shows. One field for every bar.
+// Clicking it picks the whole name, so typing replaces it; a second click puts the cursor in it. Enter or
+// leaving keeps the new name, Escape brings the old one back, and an empty name becomes the old one again.
+import { useEffect, useRef, useState } from 'react';
+import { tell } from '../lib/ask';
+import './file-name.css';
+
+export function FileName({ value, label, onSave, onType, className = 'dp-title', least = 6, placeholder, maxLength = 160, disabled }: {
+  value: string;
+  label: string;
+  /** Keeps the new name. Left out where every letter typed is already kept (`onType`). */
+  onSave?: (name: string) => Promise<unknown> | void;
+  /** Hears every letter, for a page that shows the name elsewhere too. */
+  onType?: (name: string) => void;
+  className?: string;
+  /** The least width, in letters. */
+  least?: number;
+  placeholder?: string;
+  maxLength?: number;
+  disabled?: boolean;
+}) {
+  // What is typed, or a new name on its way to being kept; null shows `value`.
+  const [draft, setDraft] = useState<string | null>(null);
+  const editing = useRef(false);
+  const fresh = useRef(false); // the click that opens it, which picks the whole name
+  const was = useRef(value);
+  const now = useRef({ draft, onSave, onType });
+  now.current = { draft, onSave, onType };
+  // The kept name has arrived, or someone else renamed it.
+  useEffect(() => { if (!editing.current) setDraft(null); }, [value]);
+  // Leaving the page while typing keeps the name. A page that hears every letter does this itself.
+  useEffect(() => () => {
+    const { draft: d, onSave: save, onType: hears } = now.current;
+    const name = tidy(d ?? '');
+    if (editing.current && !hears && name && name !== was.current) void Promise.resolve(save?.(name)).catch(() => {});
+  }, []);
+
+  const shown = draft ?? value;
+  const type = (name: string) => { now.current.draft = name; setDraft(name); onType?.(name); };
+  const finish = (el: HTMLInputElement) => {
+    editing.current = false;
+    el.scrollLeft = 0;
+    const typed = now.current.draft ?? value;
+    const name = tidy(typed) || was.current;
+    if (name !== typed) onType?.(name);
+    if (name === was.current || !onSave) return setDraft(null);
+    setDraft(name);
+    Promise.resolve(onSave(name)).catch(() => {
+      if (!editing.current) setDraft(null);
+      onType?.(was.current);
+      void tell('We couldn’t change the name just now. Check your connection and try again. Your work is still here.');
+    });
+  };
+  return (
+    <input
+      className={'file-name ' + className}
+      value={shown}
+      size={Math.max(least, shown.length + 2)}
+      aria-label={label}
+      placeholder={placeholder}
+      maxLength={maxLength}
+      disabled={disabled}
+      spellCheck={false}
+      autoComplete="off"
+      onPointerDown={(e) => { fresh.current = document.activeElement !== e.currentTarget; }}
+      onFocus={(e) => { editing.current = true; was.current = value; now.current.draft = value; setDraft(value); e.currentTarget.select(); }}
+      onMouseUp={(e) => {
+        const el = e.currentTarget;
+        // Dragging over part of the name keeps that part picked.
+        if (fresh.current && el.selectionStart === el.selectionEnd) el.select();
+        fresh.current = false;
+      }}
+      onChange={(e) => type(e.target.value)}
+      onBlur={(e) => finish(e.currentTarget)}
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return;
+        if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); type(was.current); e.currentTarget.blur(); }
+      }}
+    />
+  );
+}
+const tidy = (s: string) => s.replace(/\s+/g, ' ').trim();

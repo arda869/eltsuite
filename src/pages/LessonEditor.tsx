@@ -164,6 +164,7 @@ import { drawShared, useSharedPicks } from '../lib/picks';
 import { useClassmates } from '../lib/learners';
 import { applyAccess, familyOf, isVariant, LEVELS, makeVariant, roleOf, ROLE_NAMES, unlinkVariant, useClassLevels, useGroupSets, useTaskBodies } from '../lib/groups';
 import { GroupsDialog } from '../components/GroupsDialog';
+import { FileName } from '../components/FileName';
 import { TaskPane } from '../components/TaskPane';
 import { ChoicePicker, wayChoices } from '../components/TaskPane';
 import { CopyCursors, CopyRow, Faces, facesIn } from '../components/Copies';
@@ -1781,7 +1782,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     teachLive={!isFile && item.type === 'lesson' && canTeachLive(lessonMode) ? () => void changeMode('teach') : undefined}
     groups={!isFile ? () => setGroupsOpen(true) : undefined}
     insights={!isFile && hasReports(lessonMode) ? () => setInsightsOpen(true) : undefined}
-    rename={() => { const t = document.querySelector<HTMLInputElement>('.suite-topbar .suite-title input'); t?.focus(); t?.select(); }}
+    rename={() => { const t = document.querySelector<HTMLInputElement>('.suite-topbar .suite-title input'); t?.focus(); }}
     copyLesson={!isFile ? () => void copyLesson(classId, itemId, classId, { title: `${item.title} (copy)` }).then(() => setCopyMsg('Copied. The copy is in this class, hidden until you show it.')).catch(() => setCopyMsg('We couldn’t make the copy just now. Your lesson is unchanged. Try again.')) : undefined}
     copyToClass={!isFile ? () => void flush().then(() => setCopyingLesson(true)) : undefined}
     share={!isFile ? () => void flush().then(() => setSharingLesson(true)) : undefined}
@@ -1813,10 +1814,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   ) : null;
   // The lesson's title, once, in the top bar: renamed where it shows.
   const titleEditable = !!item && canEdit && !viewer && !preview && !(teachingHere && !editWhileTeaching);
-  const titleField = !item ? '…' : titleEditable ? <input className="dp-title" key={item.title} size={Math.max(6, item.title.length + 2)} defaultValue={item.title} aria-label="Lesson title"
-    onInput={(e) => { e.currentTarget.size = Math.max(6, e.currentTarget.value.length + 2); }}
-    onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') { e.currentTarget.value = item.title; e.currentTarget.blur(); } }}
-    onBlur={(e) => { const title = e.target.value.replace(/\s+/g, ' ').trim(); if (!title) { e.target.value = item.title; return; } if (title === item.title) return; void (isFile ? updateDoc(doc(db, 'sharedDocs', itemId), { title }) : updateItem(classId, itemId, { title })); }} /> : item.title;
+  const titleField = !item ? '…' : titleEditable ? <FileName key={itemId} label="Lesson title" value={item.title} onSave={(title) => (isFile ? updateDoc(doc(db, 'sharedDocs', itemId), { title }) : updateItem(classId, itemId, { title }))} /> : item.title;
   const saveProblem = status === 'error' || status === 'waiting';
   const saveState = <SaveState className={status === 'saved' ? '' : status} status={status === 'saved' ? 'saved' : saveProblem ? 'problem' : 'pending'}>{status === 'waiting' ? 'Waiting for connection' : 'Not saved'}<button type="button" className="btn small-btn" onClick={() => void flush()}>Retry save</button></SaveState>;
   return (

@@ -762,6 +762,35 @@ const J = {
     }
     return s;
   },
+  'Renaming: one click picks the whole name, Enter keeps it, Escape and an empty name bring the old one back': async b => {
+    const s = await session(b);
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    const name = s.p.getByRole('textbox', { name: 'Lesson title' });
+    await name.waitFor({ timeout: 30000 });
+    const first = await name.inputValue();
+    const picked = () => name.evaluate((el) => el.value.slice(el.selectionStart, el.selectionEnd));
+    const place = () => name.evaluate((el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.height].map(Math.round).join(); });
+    const before = await place();
+    await name.click();
+    if (await picked() !== first) throw Error(`One click picked “${await picked()}”, not the whole name.`);
+    if (await place() !== before) throw Error('The name moves when it is clicked.');
+    // The box round it is there and nothing cuts it off.
+    const box = await name.evaluate((el) => { const g = getComputedStyle(el); let cut = false; for (let n = el.parentElement; n && !n.matches('.suite-mark'); n = n.parentElement) { const r = n.getBoundingClientRect(), e = el.getBoundingClientRect(); if (getComputedStyle(n).overflowX !== 'visible' && (r.left > e.left - 3 || r.top > e.top - 3 || r.bottom < e.bottom + 3)) cut = true; } return { ring: g.boxShadow, cut }; });
+    if (!/3px/.test(box.ring) || box.cut) throw Error('The name has no clear box while it is typed: ' + JSON.stringify(box));
+    // A second click puts the cursor in the name.
+    await s.p.waitForTimeout(600);
+    await name.click();
+    if (await picked()) throw Error('A second click should put the cursor in the name.');
+    await name.fill('Something else'); await s.p.keyboard.press('Escape');
+    if (await name.inputValue() !== first) throw Error('Escape did not bring the old name back.');
+    await name.fill('   '); await s.p.keyboard.press('Enter');
+    if (await name.inputValue() !== first) throw Error('An empty name did not become the old one again.');
+    await name.click(); await s.p.keyboard.type('Travel  plans '); await s.p.keyboard.press('Enter');
+    await s.p.waitForFunction(({ c, i }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/${i}`].title === 'Travel plans', { c: s.demo.classId, i: s.demo.itemId }, { timeout: 15000 });
+    if (await name.inputValue() !== 'Travel plans') throw Error('The new name does not show.');
+    if (await name.evaluate((el) => el === document.activeElement)) throw Error('Enter should leave the name.');
+    return s;
+  },
   'Blank lesson: task 1 opens ready with ways to start, and learners never see it empty': async b => {
     const s = await session(b);
     await s.p.setViewportSize({ width: 1440, height: 900 });
