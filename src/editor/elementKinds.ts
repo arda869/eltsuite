@@ -24,7 +24,7 @@ export type BarChoice = (
   | { type: 'seg'; label: string; value: string; options: { value: string; label: string; tip?: string }[]; set: (value: string) => void }
   | { type: 'select'; label: string; value: string; options: { value: string; label: string }[]; set: (value: string) => void }
   | { type: 'button'; label: string; tip?: string; pressed?: boolean; disabled?: boolean; run: () => void }
-) & { quick?: boolean };
+) & { quick?: boolean; /** The element's own settings place it in the tab (`useElementChoice`), not the row at the top. */ inPanel?: boolean };
 /** The small bar's buttons: the choices marked quick, two at most. */
 export const quickChoices = (choices: BarChoice[]) => choices.filter((c) => c.quick).slice(0, 2);
 

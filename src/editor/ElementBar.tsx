@@ -38,6 +38,29 @@ function roof(): number {
   return top;
 }
 
+/** Where something is written or drawn near an element: each line of words, each picture, field and board square,
+ * and the element itself when it stands in a line. The small bar is placed clear of these. */
+function contentRects(root: HTMLElement, own: HTMLElement | null, band: { top: number; bottom: number }, withOwn: boolean, self = false): Box[] {
+  const out: Box[] = [];
+  const add = (b: DOMRect | Box) => { if (b.right - b.left > 1 && b.bottom - b.top > 1 && b.bottom > band.top && b.top < band.bottom) out.push({ left: b.left, top: b.top, right: b.right, bottom: b.bottom }); };
+  const range = document.createRange();
+  const walk = (el: Element) => {
+    const b = el.getBoundingClientRect();
+    if ((!b.width && !b.height) || b.bottom < band.top || b.top > band.bottom) return;
+    if (el === own && withOwn) return add(b);
+    if (el.matches('img, svg, canvas, video, iframe, input, select, textarea, button, [data-sq], .gap-chip, .choice-chip, .drop-chip')) return add(b);
+    for (const c of el.childNodes) {
+      if (c.nodeType === 1) walk(c as Element);
+      else if (c.nodeType === 3 && c.textContent && c.textContent.trim()) {
+        range.selectNodeContents(c);
+        for (const line of range.getClientRects()) add(line);
+      }
+    }
+  };
+  if (self) walk(root);
+  else for (const c of root.children) walk(c);
+  return out;
+}
 type Box = { left: number; top: number; right: number; bottom: number };
 // Bars that the element bar and its Settings must never cover: the task's formatting bar, the
 // instruction's bar and a card field's bar (they show while you write; hidden ones take no room).
@@ -366,6 +389,9 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       }
       if (top !== r.top || bottom !== r.bottom || left !== r.left || right !== r.right) r = new DOMRect(left, top, right - left, bottom - top);
     }
+    // A picture is its frame, not the line it stands in.
+    const frame = dom?.classList.contains('node-picture') ? dom.querySelector('.pic')?.getBoundingClientRect() : null;
+    if (frame && frame.width && frame.height) r = frame;
     if (!r || (!r.width && !r.height)) {
       if (tries.current++ < 30) requestAnimationFrame(() => measure());
       return setPlace(null);
@@ -388,9 +414,11 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     // The page scrolls in a box (the lesson's frame): above its top edge, and below its bottom, nothing shows.
     let clipTop = top0;
     let clipBottom = window.innerHeight - 8;
+    let scroller: HTMLElement | null = null;
     for (let a = dom?.parentElement ?? null; a; a = a.parentElement) {
       if (getComputedStyle(a).overflowY === 'visible') continue;
       const ar = a.getBoundingClientRect();
+      if (ar.top > clipTop) scroller = a;
       clipTop = Math.max(clipTop, ar.top);
       if (ar.bottom > clipTop + 160) clipBottom = Math.min(clipBottom, ar.bottom);
     }
@@ -402,27 +430,89 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     const floor = Math.min(window.innerHeight - 8, clipBottom);
     const side = (left: number) => Math.round(Math.max(8, Math.min(left, wide - w)));
     const fits = (top: number, left: number) => top >= ceiling && top + h <= floor && !others.some((o) => meets({ left, top, right: left + w, bottom: top + h }, o));
-    const leftAt = inline ? side(r.left - 8) : side(Math.max(box.left, box.right - w));
-    const above = box.top - h - 6, under = box.bottom + 6;
+    // Where the bar goes: on a place where nothing is written. Under the element, then above it, then beside it,
+    // each tried along the line; the nearest free place wins. With none free, the place that covers the least.
+    const band = { top: box.top - h - 24, bottom: box.bottom + h + 24 };
+    const written = contentRects(editor.view.dom, dom, band, inline);
+    const cover = (top: number, left: number) => {
+      let sum = 0;
+      for (const c of written) {
+        // 4 px of air round everything written, so the bar never touches it.
+        const x = Math.min(left + w, c.right + 4) - Math.max(left, c.left - 4), y = Math.min(top + h, c.bottom + 4) - Math.max(top, c.top - 4);
+        if (x > 0 && y > 0) sum += x * y;
+      }
+      return sum;
+    };
+    const under = box.bottom + 6, above = box.top - h - 6, beside = r.height >= 80 ? Math.round(Math.max(box.top + ring, ceiling + 2)) : Math.round(r.top + r.height / 2 - h / 2);
     // Inside a block's top right corner, staying in view while a tall block scrolls under it.
-    const within = Math.max(box.top + ring + 2, ceiling + 8), withinLeft = side(box.right - ring - 8 - w);
-    const beside = Math.round(r.top + r.height / 2 - h / 2), besideLeft = box.right + 6 + w <= wide ? Math.round(box.right + 6) : Math.round(Math.max(8, box.left - 6 - w));
-    // Above it; else under it, so nothing of the element is covered; a block too tall for that has it in its corner.
-    let top = above, left = leftAt;
-    let cut = false;
-    if (!fits(above, leftAt)) {
-      // A tall thing in a line (a picture) has it in its corner, as a block too tall would: under it are the task's words.
-      if (inline && r.height >= 120 && within + h + 8 <= Math.min(box.bottom, floor) && fits(within + 4, withinLeft)) { top = within + 4; left = withinLeft; }
-      // A gap or other small thing in a line with no room above: beside it, on its own line, so the line after stays clear.
-      else if (inline && fits(beside, besideLeft)) { top = beside; left = besideLeft; }
-      // Its line is going under the top edge: the bar waits (its settings are still in the tab) till it is back.
-      else if (inline && r.top < ceiling + 8) cut = true;
-      else if (fits(under, leftAt)) top = under;
-      else if (!inline && within + h + 8 <= Math.min(box.bottom, floor) && fits(within, withinLeft)) { top = within; left = withinLeft; }
-      else top = Math.max(ceiling, Math.min(above, floor - h));
+    const within = Math.max(box.top + ring + 2, ceiling + 2), withinLeft = side(box.right - ring - 8 - w);
+    const home = inline ? side(r.left - 8) : side(Math.max(box.left, box.right - w));
+    const page = editor.view.dom.getBoundingClientRect();
+    const lo = Math.max(8, Math.round(page.left)), hi = Math.max(lo, Math.min(wide - w, Math.round(page.right - w)));
+    // Always on the page itself, never over the panes beside it.
+    const on = (x: number) => Math.max(lo, Math.min(hi, side(x)));
+    const xs = new Set<number>([home, box.left, box.right - w, box.right + 6, box.left - 6 - w].map(on));
+    for (let x = lo; x <= hi; x += 24) xs.add(x);
+    xs.add(hi);
+    type Try = { top: number; left: number; cost: number; far: number };
+    let best: Try | null = null;
+    const rows: [number, number][] = [[under, 0], [above, 1], [beside, 2]];
+    for (const [y, order] of rows) {
+      for (const x of xs) {
+        // Beside means beside: not over the element itself.
+        if (order === 2 && x < box.right && x + w > box.left) continue;
+        if (order !== 2 && inline && (x + w < box.left - 240 || x > box.right + 240)) continue;
+        // Under or over a big thing means under or over it, not off its corner.
+        if (order !== 2 && r.height >= 80 && (x + w <= box.left + 24 || x >= box.right - 24)) continue;
+        if (!fits(y, x)) continue;
+        const cost = cover(y, x);
+        // How far from the element: the nearest free place wins, under it before above it before beside it.
+        const far = Math.max(0, x - box.right, box.left - x - w) + order * 12 + Math.abs(x - home) / 50;
+        if (!best || cost < best.cost - 0.5 || (Math.abs(cost - best.cost) <= 0.5 && far < best.far)) best = { top: y, left: x, cost, far };
+      }
     }
+    // A block too tall for any of that has the bar in its corner.
+    if ((!best || best.cost > 0) && !inline && within + h + 8 <= Math.min(box.bottom, floor)) {
+      // A little higher or lower in the corner, wherever its drawing leaves most room.
+      for (const dy of [0, -4, -8, -12, 4, 8]) {
+        const y = within + dy;
+        if (y < box.top + 4 || !fits(y, withinLeft)) continue;
+        const cost = cover(y, withinLeft);
+        if (!best || cost < best.cost - 0.5) best = { top: y, left: withinLeft, cost, far: 0 };
+      }
+    }
+    // A block that fills the page leaves no free place on it: then the bar stands just over the page's top edge,
+    // on a free part of the task's heading (beside its instruction), where it covers nothing written.
+    if (best && best.cost > 0 && !inline && scroller?.parentElement && box.top < clipTop + h + 16) {
+      const y = Math.round(clipTop - h - 4);
+      const head: Box[] = [];
+      for (const sib of scroller.parentElement.children) if (sib !== scroller) head.push(...contentRects(sib as HTMLElement, null, { top: y - 8, bottom: y + h + 8 }, false, true));
+      const free = (x: number) => !head.some((c) => x < c.right + 8 && x + w > c.left - 8 && y < c.bottom + 4 && y + h > c.top - 4);
+      const edge = scroller.getBoundingClientRect();
+      if (y >= top0 && head.length) {
+        for (const x of [...xs].sort((a, b) => Math.abs(a - home) - Math.abs(b - home))) {
+          if (x < edge.left + 8 || x + w > edge.right - 8 || !free(x) || others.some((o) => meets({ left: x, top: y, right: x + w, bottom: y + h }, o))) continue;
+          best = { top: y, left: x, cost: 0, far: 0 };
+          break;
+        }
+      }
+    }
+    let top = above, left = home;
+    // Its line is going under the top edge: the bar waits (its settings are still in the tab) till it is back.
+    const cut = inline && !best && r.top < ceiling + 8;
+    if (best) { top = best.top; left = best.left; }
+    else top = Math.max(ceiling, Math.min(above, floor - h));
     // A block's six dots: a rail outside its ring, in the margin, as tall as the block (at most 28 px).
     const rail = inline ? stripAt(dom!) : { left: Math.round(box.left - 8 - RAIL_W), top: Math.round(Math.max(box.top, Math.min(box.bottom - 28, (box.top + box.bottom) / 2 - 14))), height: 28 };
+    // The six dots keep clear of the handles that fold the panes away.
+    if (rail && !inline) {
+      for (const t of document.querySelectorAll('.panel-toggle')) {
+        const b = t.getBoundingClientRect();
+        if (!b.width || b.left >= rail.left + RAIL_W || b.right <= rail.left || b.top >= rail.top + rail.height || b.bottom <= rail.top) continue;
+        const up = b.top - 4 - rail.height, down = b.bottom + 4;
+        rail.top = Math.round(up >= box.top ? up : down + rail.height <= box.bottom ? down : up >= clipTop ? up : down);
+      }
+    }
     setPlace({ top: Math.round(top), left, hide: hide || cut, rail });
   }, [editor]);
   useLayoutEffect(() => {
@@ -576,8 +666,8 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
         <Select className="el-bsel" label="Start as" value={started} options={presetsHere(node).map((p) => ({ v: p.key, label: presetName(p.key) }))} onChange={restart} />
       </span>
     ),
-    ...(kind.placesChoices ? [] : valued).map(([c, i]) => <span key={i} className="el-choice"><span className="el-label" aria-hidden="true">{c.label}</span>{choiceEl(c, i, false)}</span>),
-    !kind.placesChoices && buttons.length > 0 && <span key="buttons" className="el-btns">{buttons.map(([c, i]) => choiceEl(c, i, false))}</span>,
+    ...(kind.placesChoices ? [] : valued.filter(([c]) => !c.inPanel)).map(([c, i]) => <span key={i} className="el-choice"><span className="el-label" aria-hidden="true">{c.label}</span>{choiceEl(c, i, false)}</span>),
+    !kind.placesChoices && buttons.some(([c]) => !c.inPanel) && <span key="buttons" className="el-btns">{buttons.filter(([c]) => !c.inPanel).map(([c, i]) => choiceEl(c, i, false))}</span>,
     flags.length > 0 && <span key="flags" className="el-choice"><span className="el-label" aria-hidden="true">This {inSentence(name)}</span><span className="el-btns">{flags}</span></span>,
   ].filter(Boolean);
   // A panel that places the choices itself asks for each by its label.

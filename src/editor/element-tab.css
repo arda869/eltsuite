@@ -69,3 +69,9 @@
 /* A chosen picture: the ring goes round the picture itself (its place in the line is only a line high). */
 .ProseMirror.has-el-bar .el-lift-inline.node-picture { background: none; box-shadow: none; }
 .ProseMirror.has-el-bar .el-lift-inline.node-picture .pic { box-shadow: 0 0 0 4px var(--paper), 0 0 0 6px color-mix(in srgb, var(--accent) 62%, #e7dfd6), 0 16px 30px -14px rgba(51, 48, 44, .34); }
+
+/* Ticks one under another are 36 px rows, with no gap between them. */
+.el-panel .el-sec-body > .el-check + .el-check { margin-top: -8px; }
+/* A picture's Size: the named size, then the exact one for screen and paper, as one group. */
+.el-panel .pic-size-preset .sel { width: 100%; }
+.el-panel .pic-replace { display: grid; grid-template-columns: 1fr; }

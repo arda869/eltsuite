@@ -29,7 +29,7 @@ import { PictureViewer } from '../components/PictureViewer';
 import { FileBrowser } from '../components/FileBrowser';
 import { leaveSelection } from './fromWords';
 import { NodeSelection } from '@tiptap/pm/state';
-import { registerElement, type ElementProps } from './elementKinds';
+import { registerElement, useElementChoice, type ElementProps } from './elementKinds';
 import { ElementPanel, PCheck, PField, PHint, PSeg } from './ElementPanel';
 import type { InstrPictures } from './instrPictures';
 
@@ -39,6 +39,14 @@ import type { InstrPictures } from './instrPictures';
 
 export type PicSize = 's' | 'm' | 'l' | 'full';
 export type PicMark = '' | '1' | 'a' | 'A' | 'i' | 'I';
+/** The widths the named sizes show at (styles.css, .pic-s .pic-m .pic-l). */
+const PRESET_W: Record<string, number> = { s: 180, m: 300, l: 460 };
+/** The named size a picture has, or `custom` when its width or height was set by hand to something else. */
+export function picPreset(a: { size?: string; w?: number; h?: number }): string {
+  if (!a.w && !a.h) return a.size || 'm';
+  if (a.h) return 'custom';
+  return Object.keys(PRESET_W).find((k) => PRESET_W[k] === a.w) ?? 'custom';
+}
 export const PIC_SIZES: { k: PicSize; label: string }[] = [
   { k: 's', label: 'Small' },
   { k: 'm', label: 'Medium' },
@@ -380,6 +388,7 @@ function PicturePanel({ editor, node, pos, update }: ElementProps) {
   const { classId } = useEditorClass();
   const a = node.attrs as { w: number; h: number; alt: string; size: PicSize; mark: PicMark; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string };
   const [sizeFor, setSizeFor] = useState<'screen' | 'paper'>('screen');
+  const choice = useElementChoice();
   const paper = (node.attrs.print ?? null) as { mm: number; hmm?: number } | null;
   // The size the picture shows at now, so the fields start from what the teacher sees.
   const r = (editor.view.nodeDOM(pos) as HTMLElement | null)?.querySelector?.('.pic')?.getBoundingClientRect();
@@ -402,7 +411,8 @@ function PicturePanel({ editor, node, pos, update }: ElementProps) {
     <ElementPanel
       look={
         <>
-          <PSeg label="Size for" value={sizeFor} options={opts(SIZE_FOR)} set={setSizeFor} />
+          <div className="el-field pic-size-preset"><span className="el-label">Size</span>{choice('Size')}</div>
+          <PSeg label="Exact size for" value={sizeFor} options={opts(SIZE_FOR)} set={setSizeFor} />
           {sizeFor === 'screen' ? (
             <span className="pic-dims" role="group" aria-label="Size on screen">
               <DimField label="Width" unit="px" value={a.w || shown.w} min={40} max={1200} onSet={(v) => update({ w: v ?? 0 })} />
@@ -420,6 +430,7 @@ function PicturePanel({ editor, node, pos, update }: ElementProps) {
             </>
           )}
           <PHint>{sizeFor === 'paper' && !paper ? 'Prints at the same size as on screen.' : 'Leave the height empty to keep the picture’s shape. A set height crops the picture. It never stretches.'}</PHint>
+          <div className="el-btns pic-replace">{choice('Replace')}</div>
           <PSeg label="Label" value={a.mark || ''} options={opts(PIC_MARKS)} set={(k) => update({ mark: k })} />
           <div className="el-field">
             <span className="el-label">Words on it</span>
@@ -468,8 +479,9 @@ registerElement('picture', {
   choices: ({ node, update, pos }) => [
     { type: 'seg', label: 'Position', value: String(node.attrs.align || ''), options: ALIGNS.map((o) => ({ value: o.k, label: o.label })), set: (v) => update({ align: v }) },
     // A named size takes the place of a width and height typed or dragged.
-    { type: 'select', label: 'Size', quick: true, value: node.attrs.w ? '' : String(node.attrs.size || 'm'), options: PIC_SIZES.map((o) => ({ value: o.k, label: o.label })), set: (v) => update({ size: v, w: 0, h: 0 }) },
-    { type: 'button', label: 'Replace', quick: true, tip: 'Put another picture here', run: () => window.dispatchEvent(new CustomEvent(PIC_ACT, { detail: { pos, act: 'replace' } })) },
+    // One size: a named one, or “Custom” when the exact width and height are the teacher's own.
+    { type: 'select', label: 'Size', quick: true, inPanel: true, value: picPreset(node.attrs), options: [...PIC_SIZES.map((o) => ({ value: o.k as string, label: o.label })), ...(picPreset(node.attrs) === 'custom' ? [{ value: 'custom', label: 'Custom' }] : [])], set: (v) => { if (v !== 'custom') update({ size: v, w: 0, h: 0 }); } },
+    { type: 'button', label: 'Replace', quick: true, inPanel: true, tip: 'Put another picture here', run: () => window.dispatchEvent(new CustomEvent(PIC_ACT, { detail: { pos, act: 'replace' } })) },
   ],
   Panel: PicturePanel,
 });

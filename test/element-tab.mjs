@@ -89,6 +89,8 @@ try {
  assert.deepEqual(await wholeTab('Gap','gap'),['Add a gap','Word box']);
  assert.ok(await p.evaluate(()=>!document.activeElement?.closest('.task-side')),'gap: a click on the gap puts the cursor in the pane');
  // The page does not move when the tab comes and goes.
+ // Ticks one under another are 36 px rows.
+ {const ys=await win.locator('.el-sec-body > .el-check').evaluateAll(l=>l.map(e=>Math.round(e.getBoundingClientRect().top)));assert.ok(ys.length>=2,'gap: two ticks');assert.equal(ys[1]-ys[0],36,`gap: the ticks are ${ys[1]-ys[0]} px apart`);}
  const before=await steady(chip);
  await p.keyboard.press('Escape');await gone('gap, Escape');
  const after=await steady(chip);/* (a chosen element is lifted 2 px, like a card picked up) */assert.ok(Math.abs(before.x-after.x)<1&&Math.abs(before.y-after.y)<=2.5,`gap: the page moved when the tab closed (${before.x},${before.y} → ${after.x},${after.y})`);
@@ -115,8 +117,14 @@ try {
  const img=p.locator('img[alt^="A red circle"]:visible').first();await clickMid(img);await p.waitForTimeout(500);
  if(!await bar.count())await clickMid(p.locator('.task-editor img[alt^="A red circle"]').first());
  assert.deepEqual(await wholeTab('Picture','picture',true),['Size','Replace']);
+ // One Size group in the tab: the named size, then the exact one for screen and paper. A size typed by hand reads “Custom”.
+ {const look=await win.locator('.el-sec').filter({has:p.locator('.pic-size-preset')}).evaluate(el=>[...el.querySelectorAll('.el-label')].map(e=>e.textContent.trim()));
+  assert.deepEqual(look.slice(0,2),['Size','Exact size for'],'picture: the size is not one group: '+look.join(', '));
+  assert.equal(await win.locator('.el-choice',{hasText:'Size'}).count(),0,'picture: Size is still a row of its own above the settings');
+  const width=win.getByRole('group',{name:'Size on screen'}).getByRole('spinbutton',{name:'Width'});await width.fill('233');await width.press('Enter');
+  await p.waitForFunction(()=>document.querySelector('.el-win .pic-size-preset .sel')?.textContent.includes('Custom'));}
  await bar.locator('.sel').click();await p.getByRole('option',{name:'Large',exact:true}).click();
- await p.waitForFunction(()=>document.querySelector('.el-win .el-choice .sel')?.textContent.includes('Large'));
+ await p.waitForFunction(()=>document.querySelector('.el-win .pic-size-preset .sel')?.textContent.includes('Large'));
  await bar.getByRole('button',{name:'Replace',exact:true}).click();const add=p.getByRole('dialog',{name:'Replace the picture'});await add.waitFor();await p.keyboard.press('Escape');await add.waitFor({state:'detached'});
  console.log('PASS a picture: Size and Replace on the bar, and in the tab');
  await p.keyboard.press('Escape');
@@ -149,6 +157,27 @@ try {
  console.log('PASS a card activity: '+quick.join(' and '));
  await p.keyboard.press('Escape');await p.keyboard.press('Escape');
 
+ // 4b. The small bar stands where nothing is written: not on a line of words, a picture or a square, and the
+ // six dots keep off the handles that fold the panes away.
+ const covered=()=>p.evaluate(()=>{
+  const bar=document.querySelector('.el-quick').getBoundingClientRect(),pm=document.querySelector('.lesson-task-surface__editor .ProseMirror, .task-editor .ProseMirror'),hit=[],range=document.createRange();
+  /* touching counts: 3 px of air */const meets=b=>b.width>1&&b.height>1&&Math.min(bar.right,b.right+3)-Math.max(bar.left,b.left-3)>0&&Math.min(bar.bottom,b.bottom+3)-Math.max(bar.top,b.top-3)>0;
+  const walk=el=>{const b=el.getBoundingClientRect();if(!b.width&&!b.height)return;
+   if(el.matches('img, svg, canvas, video, input, select, textarea, button, [data-sq], .gap-chip')){if(meets(b))hit.push(el.className?.baseVal??el.className??el.tagName);return;}
+   for(const c of el.childNodes){if(c.nodeType===1)walk(c);else if(c.nodeType===3&&c.textContent.trim()){range.selectNodeContents(c);for(const line of range.getClientRects())if(meets(line)){hit.push('“'+c.textContent.trim().slice(0,40)+'”');break;}}}};
+  // the task's page, and its heading above it (title, instruction, its buttons)
+  for(const c of (pm.closest('.task-frame')??pm).children)walk(c);
+  const rail=document.querySelector('.el-rail')?.getBoundingClientRect(),handles=[...document.querySelectorAll('.panel-toggle')].map(e=>e.getBoundingClientRect()).filter(b=>b.width);
+  return {hit,onHandle:!!rail&&handles.some(b=>b.left<rail.right&&b.right>rail.left&&b.top<rail.bottom&&b.bottom>rail.top),shown:getComputedStyle(document.querySelector('.el-quick')).visibility!=='hidden'};
+ });
+ const clear=async what=>{await steady(bar);await p.mouse.move(700,880);await p.waitForTimeout(200);const c=await covered();assert.ok(c.shown,what+': the small bar is hidden');assert.deepEqual(c.hit,[],what+': the small bar covers '+c.hit.join(', '));assert.equal(c.onHandle,false,what+': the six dots are on a pane’s handle');};
+ await open('Tab gaps');
+ {const lines=await p.locator('.task-editor p:has(.gap-chip)').count();assert.ok(lines>=3,'the gap task has three lines');
+  for(const [n,name] of [[0,'first'],[1,'middle'],[lines-1,'last']]){await clickMid(p.locator('.task-editor p:has(.gap-chip)').nth(n).locator('.gap-chip').first());await bar.waitFor();await clear(`a gap on the ${name} line`);await p.keyboard.press('Escape');}}
+ await open('Tab picture');await clickMid(p.locator('.task-editor img[alt^="A red circle"]').first());await bar.waitFor();await clear('a picture');await p.keyboard.press('Escape');
+ await open('Tab board');await clickMid(p.locator('.ca-editor-node [data-sq="4"]').first());await bar.waitFor();await clear('a board game');await p.keyboard.press('Escape');await p.keyboard.press('Escape');
+ console.log('PASS the small bar covers nothing written, and the six dots keep off the pane handles');
+
  // 5. The teacher closed the pane: it stays closed, and the bar has “Settings”, which opens it.
  await open('Tab gaps');
  await p.getByRole('button',{name:/the task settings/i}).first().click();await side.waitFor({state:'hidden'});await edit();
@@ -178,4 +207,4 @@ try {
  }
  assert.deepEqual(errors,[],'page errors: '+errors.join(' | '));
  console.log('PASS element tab');
-} catch(e) { console.log('STATE',await p.evaluate(()=>{const r=e=>{const x=e?.getBoundingClientRect();return x&&[x.x,x.y,x.width,x.height].map(Math.round).join()};return JSON.stringify({quick:document.querySelector('.el-quick')?.innerText,tabs:document.querySelector('.el-tabs')?.innerText,win:document.querySelector('.el-win')?.className,winAt:r(document.querySelector('.el-win')),frame:r(document.querySelector('.task-frame')),body:r(document.querySelector('.frame-body')),side:r(document.querySelector('.task-side.folds')),w:innerWidth})}).catch(()=>'')); throw e; } finally { await browser.close(); }
+} catch(e) { if(process.env.SHOTS_DIR)await p.screenshot({path:process.env.SHOTS_DIR+'/element-tab-fail.png'}).catch(()=>{}); console.log('STATE',await p.evaluate(()=>{const r=e=>{const x=e?.getBoundingClientRect();return x&&[x.x,x.y,x.width,x.height].map(Math.round).join()};return JSON.stringify({quick:document.querySelector('.el-quick')?.innerText,tabs:document.querySelector('.el-tabs')?.innerText,win:document.querySelector('.el-win')?.className,winAt:r(document.querySelector('.el-win')),frame:r(document.querySelector('.task-frame')),body:r(document.querySelector('.frame-body')),side:r(document.querySelector('.task-side.folds')),w:innerWidth})}).catch(()=>'')); throw e; } finally { await browser.close(); }
