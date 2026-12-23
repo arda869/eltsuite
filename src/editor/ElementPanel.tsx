@@ -40,11 +40,21 @@ export function ElementPanel({ moreOpen = false, ...parts }: Partial<Record<Key,
   );
 }
 
+// A part of a panel with a name of its own, for an element whose settings need more than the usual sections (a table).
+export function PSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="el-sec" aria-label={title}>
+      <h3 className="el-sec-title">{title}</h3>
+      <div className="el-sec-body">{children}</div>
+    </section>
+  );
+}
+
 // A checkbox row: the same everywhere.
-export function PCheck({ on, set, children, tip }: { on: boolean; set: (on: boolean) => void; children: ReactNode; tip?: string }) {
+export function PCheck({ on, mixed = false, set, children, tip, disabled }: { disabled?: boolean; /** Some of what is chosen has it and some does not. */ mixed?: boolean; on: boolean; set: (on: boolean) => void; children: ReactNode; tip?: string }) {
   return (
     <label className="el-check" data-tip={tip}>
-      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} />
+      <input type="checkbox" ref={(el) => { if (el) el.indeterminate = mixed; }} checked={on} disabled={disabled} onChange={(e) => set(e.target.checked)} />
       <span>{children}</span>
     </label>
   );

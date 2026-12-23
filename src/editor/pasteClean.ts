@@ -1,3 +1,5 @@
+import { pasteTables } from './pasteTable';
+
 // Text pasted from Word (and Outlook, which uses Word's HTML) arrives with Office markup: fake
 // bullets typed as "·" or "1." in front of each line, empty lines made of &nbsp;, <o:p> tags,
 // comments and long style attributes. This turns it into plain paragraphs and real lists before
@@ -6,9 +8,12 @@
 const OFFICE = /urn:schemas-microsoft-com|class="?Mso|mso-[a-z-]+:/i;
 
 export function cleanPastedHTML(html: string): string {
-  if (!OFFICE.test(html) || typeof DOMParser === 'undefined') return html;
+  const office = OFFICE.test(html);
+  if ((!office && !/<table[\s>]/i.test(html)) || /data-pm-slice/.test(html) || typeof DOMParser === 'undefined') return html;
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const body = doc.body;
+  pasteTables(doc, html);
+  if (!office) return body.innerHTML;
   // Office-only things.
   body.querySelectorAll('style, meta, link, xml, script, title').forEach((n) => n.remove());
   const walker = doc.createTreeWalker(body, NodeFilter.SHOW_COMMENT);

@@ -87,9 +87,18 @@ service cloud.firestore {
     match /resourceHubPreviews/{id} {
       allow read: if isTeacher() || isOwner();
       allow create, update: if isOwner()
-        && request.resource.data.keys().hasOnly(['pages', 'count', 'edition', 'madeAt'])
+        && request.resource.data.keys().hasOnly(['pages', 'count', 'edition', 'madeAt', 'look', 'print'])
         && request.resource.data.pages is list && request.resource.data.pages.size() <= 2
         && request.resource.data.count is int && request.resource.data.edition is int && request.resource.data.madeAt is int;
+      allow delete: if isOwner();
+    }
+    // The first of those pages for visitors (the signed-out Resource Hub): the printed learner page, never answers.
+    match /resourceHubPublicPreviews/{id} {
+      allow get: if true;
+      allow list: if isOwner();
+      allow create, update: if isOwner()
+        && request.resource.data.keys().hasOnly(['page', 'publishedAt', 'madeAt', 'look', 'print'])
+        && request.resource.data.page is string && request.resource.data.publishedAt is int && request.resource.data.madeAt is int;
       allow delete: if isOwner();
     }
     // The public shelf (signed-out Resource Hub): a card and first-page preview for every published

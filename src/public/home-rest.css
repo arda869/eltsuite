@@ -6,20 +6,12 @@
 .ph-card-copy strong { font: 700 17px/1.3 var(--sans); color: #262420; }
 .nh-meta { font-size: 14px; line-height: 1.45; color: #66615b; }
 .nh-placeholder { position: absolute; z-index: 1; top: 20px; left: 20px; padding: 4px 8px; border-radius: 6px; background: #262420; color: #fff; font: 700 12px/1 var(--sans); letter-spacing: .04em; }
-/* A small, readable first learner page. */
+/* The first printed page: the top of it on a card, the whole page beside a locked activity. */
 .ph-page { display: block; aspect-ratio: 1 / 1.1; overflow: hidden; border-radius: 10px; background: #ecebe7; padding: 12px 12px 0; }
-.ph-sheet { display: grid; align-content: start; gap: 6px; height: 100%; padding: 12px 14px; background: #fff; box-shadow: 0 4px 14px -8px rgba(38, 36, 32, .35); font: 11px/1.45 var(--serif); color: #262420; overflow: hidden; -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
-.ph-sheet-head { margin: -12px -14px 4px; padding: 8px 14px; background: #ecebe7; font: 800 10px/1.3 var(--sans); color: #262420; }
-.ph-sheet-title { font: 800 11px/1.3 var(--sans); }
-.ph-sheet-instr { font-style: normal; color: #66615b; }
-.ph-sheet :is(p, li) { margin: 0 0 4px; }
-.ph-sheet :is(ol, ul) { margin: 0; padding-left: 16px; }
-.ph-sheet table { border-collapse: collapse; width: 100%; }
-.ph-sheet :is(td, th) { border-bottom: 1px solid #d6d3cd; padding: 2px 4px; text-align: left; }
-.ph-page.big { aspect-ratio: 1 / 1.414; max-width: 520px; padding: 24px 24px 0; }
-.ph-page.big .ph-sheet { padding: 24px 28px; font-size: 14px; gap: 8px; }
-.ph-page.big .ph-sheet-head { margin: -24px -28px 8px; padding: 12px 28px; font-size: 13px; }
-.ph-page.big .ph-sheet-title { font-size: 14px; }
+.ph-page > img, .ph-blank { display: block; width: 100%; height: auto; background: #fff; box-shadow: 0 4px 14px -8px rgba(38, 36, 32, .35); }
+.ph-blank { aspect-ratio: 210 / 297; background: linear-gradient(#f6f5f2 0 10%, #fff 10%); }
+.ph-page.big { aspect-ratio: auto; max-width: 520px; padding: 24px; }
+.ph-page.big > img { aspect-ratio: 210 / 297; }
 
 /* Closing: a calm, warm band. */
 .hc { position: relative; isolation: isolate; overflow: hidden; display: grid; justify-items: center; gap: 24px; margin: 48px 0 0; padding: 96px 24px; background: linear-gradient(160deg, #f7e1d2 0%, #f9ece2 45%, #e9efe5 100%); text-align: center; }

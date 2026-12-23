@@ -6,6 +6,8 @@ import { createRequire } from 'node:module';
 import { initializeTestEnvironment, assertFails } from '@firebase/rules-unit-testing';
 import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, where } from 'firebase/firestore';
 import { clearClassCodes, isCode, issueLessonCode, newCode, openLessonCode } from '../functions/media/lesson-code.js';
+import { archiveChanged, closeAllOf, openMediaPage } from '../functions/media/public-media.js';
+import { purgeFileBin } from '../scripts/file-bin-cleanup.mjs';
 import { accessMediaScript } from '../functions/media/script-access.js';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('A disposable Firestore emulator is required.');
@@ -29,7 +31,10 @@ const items = [item('rec1', 't1'), item('film', 't2', true), item('rec2', 't2'),
 const ask = (extra = {}) => ({ classId, itemId, title: 'Present perfect', accent: 'd98f63', items, ...extra });
 
 try {
-  await admin.doc(`users/${teacherId}`).set({ role: 'teacher' });
+  await admin.doc(`users/${teacherId}`).set({ role: 'teacher', displayName: 'Sam Reed' });
+  await admin.doc(`accounts/${coId}`).set({ org: 'school' });
+  await admin.doc(`users/${coId}`).set({ role: 'teacher', displayName: 'Kim Lee' });
+  await admin.doc('orgs/school').set({ name: 'Harbour School', adminEmails: ['private@example.com'] });
   await admin.doc(`users/${otherId}`).set({ role: 'teacher' });
   await admin.doc(`users/${learnerId}`).set({ role: 'learner', classId });
   await admin.doc(`classes/${classId}`).set({ teacherId, status: 'active', name: 'B1 Evening', coTeachers: { [coId]: { role: 'co' } } });
@@ -77,7 +82,8 @@ try {
   const page = await open();
   assert.equal(page.title, 'Present perfect');
   assert.deepEqual(page.items.map(x => [x.label, x.state]), [['Listening 1', 'ready'], ['Video 1', 'ready'], ['Listening 2', 'ready'], ['Listening 3', 'ready'], ['Listening 4', 'locked']]);
-  assert.deepEqual(Object.keys(page).sort(), ['accent', 'classId', 'itemId', 'items', 'title']);
+  assert.deepEqual(Object.keys(page).sort(), ['accent', 'classId', 'credit', 'itemId', 'items', 'title']);
+  assert.deepEqual(page.credit, { name: 'Sam Reed', org: '' }, 'it says whose work it is, as the worksheet does');
   assert.deepEqual(page.items[4], { label: 'Listening 4', video: false, state: 'locked' }, 'a locked task shows no title and nothing to play');
   assert.ok(!/Private|Mia|B1 Evening|The words of/.test(JSON.stringify(page)), 'no lesson content, names, class or scripts');
   // Every item goes through the same checks as a code of its own.
@@ -100,8 +106,60 @@ try {
   await admin.doc(`classes/${classId}/media/rec2`).update({ public: true });
   assert.equal((await open()).items[2].label, 'Listening 2', 'Listening 2 is still Listening 2');
   await admin.doc(`${tasks}/t2`).delete();
-  assert.equal((await open()).items[2].state, 'ready', 'a recording outlives its task on paper, as before');
+  assert.deepEqual((await open()).items[2], { label: 'Listening 2', video: false, state: 'gone' }, 'a recording taken out of the lesson ends on paper too');
   await fails('permission-denied', script(page.items[2]));
+  await admin.doc(`${tasks}/t9`).set(task({}, media('rec2', 'button')));
+  const moved = (await open()).items[2];
+  assert.deepEqual([moved.state, moved.taskId, moved.mode], ['ready', 't9', 'button'], 'moved to another task of the lesson, it still plays');
+  assert.deepEqual((await script(moved)).script, words('rec2'));
+  await admin.doc(`${tasks}/t9`).update({ locked: true });
+  assert.equal((await open()).items[2].state, 'locked');
+  await admin.doc(`${tasks}/t9`).update({ locked: false });
+
+  // The original goes in the bin: the code closes for people without an account, and opens again if it comes back.
+  const guest = env.unauthenticatedContext().firestore(), at = (p) => getDoc(doc(guest, p));
+  await admin.doc(`classes/${classId}/media/rec2_p0`).set({ part: 0, data: 'AAAA', size: 3, public: true });
+  await admin.doc('classes/theirs').set({ teacherId: otherId, status: 'active' });
+  await admin.doc('classes/theirs/media/safe').set({ kind: 'audio', parts: 0, public: true });
+  const row = { name: 'rec2', home: { classId: `user:${teacherId}`, mediaId: 'orig' }, copies: { [classId]: 'rec2', theirs: 'safe', 'user:other-teacher': 'x' } }, bin = { ...row, deletedAt: Date.now() };
+  await getDoc(doc(guest, `classes/${classId}/media/rec2_p0`));
+  assert.deepEqual((await openMediaPage(admin, { classId, mediaId: 'rec2' })).credit, { name: 'Sam Reed', org: '' });
+  await archiveChanged(admin, teacherId, row, bin);
+  assert.equal((await open()).items[2].state, 'gone', 'in the bin, it no longer plays from paper');
+  await fails('not-found', openMediaPage(admin, { classId, mediaId: 'rec2' }));
+  await assertFails(at(`classes/${classId}/media/rec2`)); await assertFails(at(`classes/${classId}/media/rec2_p0`));
+  assert.equal((await admin.doc('classes/theirs/media/safe').get()).get('public'), true, 'a class the teacher doesn’t teach is never touched');
+  await archiveChanged(admin, teacherId, bin, { ...bin, name: 'renamed in the bin' });
+  await archiveChanged(admin, teacherId, bin, row);
+  assert.equal((await open()).items[2].state, 'ready', 'taken out of the bin, it plays again');
+  await at(`classes/${classId}/media/rec2_p0`);
+  await admin.doc(`classes/${classId}/media/quiet`).update({ public: false });
+  await archiveChanged(admin, teacherId, { copies: { [classId]: 'quiet' }, deletedAt: 1 }, { copies: { [classId]: 'quiet' } });
+  assert.equal((await admin.doc(`classes/${classId}/media/quiet`).get()).get('public'), false, 'only what the bin closed is opened again');
+  await admin.doc(`classes/${classId}/media/quiet`).update({ public: true });
+  // Emptying the bin deletes only from the teacher's own files and classes.
+  await admin.doc(`users/${teacherId}/archive/r`).set({ name: 'x', copies: { theirs: 'safe', [classId]: 'extra' }, deletedAt: 1 });
+  await admin.doc(`classes/${classId}/media/extra`).set({ kind: 'audio', parts: 0, public: true });
+  await purgeFileBin(admin, { ref: () => ({ remove: async () => {} }) });
+  assert.equal((await admin.doc('classes/theirs/media/safe').get()).exists, true);
+  assert.equal((await admin.doc(`classes/${classId}/media/extra`).get()).exists, false);
+
+  // A teacher deletes their account: what they printed closes at once.
+  const co = (await issueLessonCode(admin, auth(coId), ask({ items: [item('rec1', 't1')] }))).code;
+  assert.deepEqual((await open(co)).credit, { name: 'Kim Lee', org: 'Harbour School' });
+  await admin.doc(`accounts/${coId}`).set({ suspended: true, deletionRequested: true });
+  await fails('not-found', open(co)); assert.ok(await open(), 'the class teacher’s own code stays');
+  await admin.doc(`classes/${classId}`).update({ coTeachers: {} });
+  assert.equal((await issueLessonCode(admin, auth(teacherId), ask({ items: [item('rec1', 't1')] }))).code, co);
+  assert.equal((await open(co)).credit.name, 'Sam Reed', 'printed again by the class’s teacher, it is theirs');
+  await admin.doc(`classes/${classId}`).update({ coTeachers: { [coId]: { role: 'co' } } });
+  await admin.doc(`users/${coId}/archive/mine`).set({ copies: { [classId]: 'rec1' } });
+  await closeAllOf(admin, coId);
+  assert.equal((await open()).items[0].state, 'gone', 'a leaving co-teacher’s recordings close to people without an account');
+  await admin.doc(`classes/${classId}/media/rec1`).update({ public: true });
+  await admin.doc(`accounts/${teacherId}`).set({ deletionRequested: true }); await fails('not-found', open());
+  await admin.doc(`accounts/${teacherId}`).set({ deleted: true }); await fails('not-found', open()); await fails('not-found', openMediaPage(admin, { classId, mediaId: 'rec1' }));
+  await admin.doc(`accounts/${teacherId}`).delete();
   await admin.doc(`${tasks}/t4`).update({ locked: false });
   assert.equal((await open()).items[4].title, 'Title shut', 'it opens when the teacher unlocks the task');
   await admin.doc(`classes/${classId}/items/${itemId}`).update({ locked: true });
@@ -118,6 +176,11 @@ try {
   await admin.doc(`${tasks}/t4`).update({ locked: false, restricted: true, allowed: ['L2'], content: null });
   await admin.doc(`${tasks}/t4/private/body`).set({ content: { type: 'doc', content: [media('shut', 'karaoke')] } });
   await fails('permission-denied', issueLessonCode(admin, auth(learnerId), mine));
+
+  // A learner's print is their teacher's work, and a deleted lesson closes its page.
+  assert.equal((await open(own.code)).credit.name, 'Sam Reed');
+  await admin.doc(`classes/${classId}/items/${itemId}`).delete(); await fails('not-found', open());
+  await admin.doc(`classes/${classId}/items/${itemId}`).set({ type: 'lesson', title: 'Lesson' });
 
   // Addresses that don't exist, a class in the bin, and a class deleted for good.
   for (const c of ['aaaaaaaaaaaa', 'short', '../classes/x', '', null, { $gt: '' }]) await fails('not-found', openLessonCode(admin, { code: c }));

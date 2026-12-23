@@ -202,13 +202,6 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .hb-act-buttons { display:flex; flex-direction:column; gap:8px; margin-top:20px; }
 .hb-act-row { display:flex; gap:8px; }
 .hb-act-row .hb-btn { flex:1 1 auto; }
-.hb-notes h2 { color:var(--hb-accent); font:800 11px var(--sans); letter-spacing:.14em; text-transform:uppercase; }
-.hb-notes dl { margin:0; }
-.hb-notes dd { margin:0; }
-.hb-notes dd p { margin:0; }
-.hb-notes dd p + p { margin-top:4px; }
-.hb-notes ol { margin:0; padding-left:18px; }
-.hb-notes li + li { margin-top:2px; }
 .hb-act-nav button { display:flex; flex-direction:column; gap:2px; color:var(--hb-ink); text-align:left; }
 .hb-act-nav button.next { align-items:flex-end; text-align:right; }
 .hb-act-nav small { display:inline-flex; align-items:center; gap:4px; }

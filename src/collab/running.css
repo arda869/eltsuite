@@ -1,0 +1,40 @@
+/* Headers and footers on the page (RunningHeads.tsx) and their panel on the right (RunningPane.tsx). */
+.pg-running { position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none; }
+.pg-hf-edit { position: absolute; left: 0; right: 0; z-index: 4; pointer-events: none; }
+.pg-hf-edit > .pg-hf, .pg-hf-edit .pg-run-quick { pointer-events: auto; }
+/* The document's own type, set close: single lines with no space between paragraphs. */
+.pg-paper .pg-hf { position: absolute; margin: 0; padding: 0; text-align: left; white-space: normal; color: inherit; font-family: var(--pg-font), Georgia, serif; font-size: var(--pg-pt); line-height: 1.25; }
+.pg-paper .pg-hf-measure { position: absolute; top: 0; left: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+.pg-paper .pg-hf-measure > .pg-hf { position: relative; overflow: hidden; }
+.pg-paper .pg-hf :is(.ProseMirror, .task-body) { min-height: 0; margin: 0; padding: 0; font: inherit; line-height: inherit; color: inherit; column-count: 1; }
+.pg-paper .pg-hf .ProseMirror { outline: none; white-space: pre-wrap; }
+.pg-paper .pg-hf :is(p, h1, h2, h3, ul, ol, table, .para, .task-body > *) { margin-block: 0; }
+.pg-paper .pg-hf p { font-size: inherit; line-height: inherit; }
+/* An empty line is a line tall, as it is written and as it is read (in a table's cells too). */
+.pg-paper .pg-hf :is(p, .para) { min-height: 1lh; }
+.pg-paper .pg-hf table { width: 100%; }
+.pg-paper .pg-hf img { max-width: 100%; }
+.pg-paper .pg-hf .task-img[src^='data:image/svg'] { display: inline-block; height: 28px; width: auto; margin: 0; vertical-align: middle; border: 0; border-radius: 0; }
+.run-tabs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.run-field { border-radius: 2px; }
+.pg-hf-edit .run-field { background: color-mix(in srgb, var(--accent, #c8764a) 14%, transparent); }
+.pg-hf-edit .run-field.ProseMirror-selectednode { background: color-mix(in srgb, var(--accent, #c8764a) 34%, transparent); outline: none; }
+.run-field.is-empty { color: var(--muted); font-style: italic; }
+.run-field img { height: 28px; width: auto; vertical-align: middle; }
+/* The dashed line where the header or footer ends, with its name and two buttons. */
+.pg-run-area { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed var(--accent, #c8764a); }
+.pg-run-quick { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; }
+.pg-run-area.header .pg-run-quick { top: 0; }
+.pg-run-area.footer .pg-run-quick { bottom: 0; }
+.pg-run-tag { display: inline-flex; align-items: center; height: 24px; padding: 0 12px; border-radius: 8px; background: var(--accent, #c8764a); color: var(--on-accent, #fff); font: 600 12px/1 var(--sans); white-space: nowrap; }
+.pg-run-acts { display: flex; gap: 8px; }
+.pg-run-acts .btn { height: 30px; min-height: 30px; box-sizing: border-box; background: var(--paper, #fff); box-shadow: 0 4px 12px -8px rgba(0, 0, 0, .4); white-space: nowrap; }
+/* The text waits while you write a header or footer. */
+.pg-paper.pg-running-on .pg-text { opacity: .42; cursor: default; }
+.pg-paper.pg-running-on .pg-text * { cursor: default; }
+@media (prefers-reduced-motion: no-preference) { .pg-text { transition: opacity .15s; } }
+@media print { .pg-running, .pg-hf-edit, .pg-hf-measure { display: none !important; } .pg-paper.pg-running-on .pg-text { opacity: 1; } }
+
+/* The panel: the shared one (components/SidePanel.tsx), with the panels' own fields and buttons. */
+.run-pane .hint { margin: 0; }
+.run-pane .tp-two { align-items: stretch; }

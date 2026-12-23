@@ -1,4 +1,5 @@
 // Shared by scheduled storage accounting and tests. Metadata remains until all payloads are gone.
+import { placesOf, teachesIn } from '../functions/media/places.js';
 export const BIN_RETENTION_MS = 30 * 864e5;
 export const dueForPurge = (data, now = Date.now()) => Number.isFinite(data.deletedAt) && data.deletedAt > 0 && (data.deletedAt <= now - BIN_RETENTION_MS || (Number.isFinite(data.purgeRequestedAt) && data.purgeRequestedAt > 0));
 export async function purgeFileBin(db, rtdb, now = Date.now()) {
@@ -9,14 +10,14 @@ export async function purgeFileBin(db, rtdb, now = Date.now()) {
     tx.update(ref, { purgingAt: now });
     return s.data();
   });
-  const purge = async (row, media = false) => {
+  const purge = async (row, uid = '') => {
     const data = await claim(row.ref);
     if (!data) return;
     try {
-      if (media) {
-        const places = new Map(Object.entries(data.copies || {}));
-        if (data.home) places.set(data.home.classId, data.home.mediaId);
-        for (const [space, id] of places) {
+      if (uid) {
+        // The teacher writes the list of places, so only their own files and the classes they teach count.
+        for (const [space, id] of placesOf(data)) {
+          if (space.startsWith('user:') ? space !== `user:${uid}` : !teachesIn((await db.collection('classes').doc(space).get()).data(), uid)) continue;
           const head = space.startsWith('user:') ? db.collection('users').doc(space.slice(5)).collection('media').doc(id) : db.collection('classes').doc(space).collection('media').doc(id);
           const m = await head.get();
           const parts = Number(m.data()?.parts) || 0;
@@ -35,12 +36,12 @@ export async function purgeFileBin(db, rtdb, now = Date.now()) {
     }
   };
   const failures = [];
-  const attempt = async (row, media = false) => { try { await purge(row, media); } catch (e) { failures.push(e); } };
+  const attempt = async (row, uid = '') => { try { await purge(row, uid); } catch (e) { failures.push(e); } };
   const docs = await db.collection('sharedDocs').where('deletedAt', '>', 0).get();
   for (const row of docs.docs) if (dueForPurge(row.data(), now)) await attempt(row);
   for (const user of (await db.collection('users').select().get()).docs) {
     const items = await user.ref.collection('archive').where('deletedAt', '>', 0).get();
-    for (const row of items.docs) if (dueForPurge(row.data(), now)) await attempt(row, true);
+    for (const row of items.docs) if (dueForPurge(row.data(), now)) await attempt(row, user.id);
   }
   if (failures.length) throw new Error(`Recycle bin cleanup left ${failures.length} files for retry: ${failures[0].message}`);
   return removed;

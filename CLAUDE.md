@@ -237,6 +237,41 @@ who can open a document see its tabs. Downloads, Print and the folder export inc
 exact margins per side (`layout.margin`, px at 96 per inch) and a page colour (`layout.pageColour`);
 `marginsOf` falls back to the old presets. Every control in a toolbar row has one height.
 
+## Collab documents: headers and footers
+
+Headers and footers are rich text in the same Y.Doc (`hf-header`, `hf-footerFirst`, and `hf-<id>:header` for a
+section with its own, `headerId`/`footerId` on `docSection`; none means the same as the section before), one set for
+every tab. `running.ts` is the plain logic every view and download shares, `runningStore.ts` the shared text,
+`RunningHeads.tsx` writing on the page, `RunningPane.tsx` the panel on the right, `runningPaper.ts` paper. A field
+(`RunField.ts`) keeps its formatting in `fmt`, because shared text only formats words. Older documents’ plain
+`header`, `footer` and settings are read by `legacyRunning` and moved once (`hfRich`), never deleted. Downloads need
+`layout.running`: use `layoutOf(doc)`. Print lays out each page itself (`layPages`); text in columns uses the
+browser’s page margins instead. Version history keeps them inside its layout.
+A table in one has the text’s own table tools and is printed and downloaded through `tableModel.ts`. The settings at the
+right (a table’s, a header’s) are one panel, `src/components/SidePanel.tsx`: one frame and size, one open at a time.
+
+## Tables
+
+Lessons and Collab share one table. `src/lib/tableModel.ts` (`resolveTable`) decides widths, colours, lines and
+styles once, for the editor, learners, paper, PDF, Word and the Hub; never style a table anywhere else. A table
+with none of the newer settings keeps its old look. `src/editor/tableOps.ts` changes tables, `TablePanel.tsx` is the
+settings tab, `tableMenu.tsx` the rows of Collab's Table menu and the right-click menu, `TableHandles.tsx` the
+handles and borders that drag, `pasteTable.ts` reads tables from other programs. Tests: `test/tables.test.mjs`
+and `test/tables-ui.mjs`.
+
+A new document starts at 10.5 pt (`NEW_DOC_PT` in `documentLayout.ts`). Its file (`textSize`) or its block in a
+lesson says so, and `firstLayout` writes the size into the document while it is still empty. `LAYOUT_DEFAULT.pt`
+stays 12: it is the size of every older document that never had one saved, so never change it or guess that a
+document is new because it has no layout. The file's name is in the bar, never on the page, in print or in a
+download, unless the teacher adds the Document title field or ticks “The title at the top”. Print and the PDF
+use `pageTextCss` (`export.ts`), the same sizes and spacing as the Pages view: change both together.
+
+The pane at the right (`src/components/SettingsPane.tsx`) is the lesson editor's, with the same divider and fold button.
+Its tabs are Text (`TextPane.tsx`, which reads the selection through `textLook.ts` and says “Mixed” where it has several
+values), the item clicked (`ElementTabs`), a header or footer being written, and Comments. Version history and the
+accessibility check stand in it until closed. Viewing and commenting have only the comments; a window of 1100 px or less has
+no pane. Folded or open is remembered for each person on the device. Put a new setting in it, not in a bar or a panel of its own.
+
 ## PDF files: export and OCR
 
 Download PDF and Print (`src/pdf/pdfExport.ts`) keep the original pages and draw highlights and

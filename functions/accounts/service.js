@@ -1,5 +1,6 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue, FieldPath } from 'firebase-admin/firestore';
+import { closeAllOf } from '../media/public-media.js';
 const OWNER = 'ardanurioglu@gmail.com';
 const lower = value => String(value || '').trim().toLowerCase();
 export async function authorizeDeletion(db, auth, target, now = Date.now()) {
@@ -101,6 +102,7 @@ export async function processDeletion(db, identities, realtime, uid) {
         await org.ref.update(new FieldPath('teachers', uid), FieldValue.delete(), 'adminEmails', FieldValue.arrayRemove(email));
       }
     }
+    await closeAllOf(db, uid);
     for (const c of (await db.collection('classes').where('teacherIds', 'array-contains', uid).get()).docs) {
       await c.ref.update(new FieldPath('coTeachers', uid), FieldValue.delete(), 'teacherIds', FieldValue.arrayRemove(uid));
       await realtime.ref(`classTeachers/${c.id}/${uid}`).remove();

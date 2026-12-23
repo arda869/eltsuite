@@ -10,7 +10,7 @@ import type { Layout } from './documentLayout';
 type Version = { id: string; name: string; by: string; author: string; at: number; content: string; layout: string };
 const preview = (node: JSONContent): string => node.type === 'text' ? node.text ?? '' : (node.content ?? []).map(preview).join(node.type === 'paragraph' || node.type === 'heading' ? '' : '\n');
 
-export function useDocumentHistory(editor: Editor | null, docKey: string, uid: string, author: string, layout: Layout, setLayout: (p: Partial<Layout>) => void, enabled: boolean, canEdit: boolean, synced: boolean) {
+export function useDocumentHistory(editor: Editor | null, docKey: string, uid: string, author: string, layout: Layout, setLayout: (l: Layout) => void, enabled: boolean, canEdit: boolean, synced: boolean) {
   const [open, setOpen] = useState(false);
   const [versions, setVersions] = useState<Version[]>([]);
   const [name, setName] = useState('');
@@ -61,6 +61,7 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
   });
   return {
     open: () => setOpen(true),
+    close: () => setOpen(false),
     isOpen: open,
     panel: open && <section className="document-find document-history" role="dialog" aria-label="Version history" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
       <div className="document-find-heading"><strong>Version history</strong><button type="button" className="win-x" aria-label="Close version history" data-tip="Close" onClick={() => setOpen(false)}><WinCloseIcon /></button></div>

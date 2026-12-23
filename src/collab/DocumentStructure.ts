@@ -8,12 +8,14 @@ export const PageBreak = Node.create({
 });
 export const DocumentSection = Node.create({
   name: 'docSection', group: 'block', content: 'block+', defining: true, isolating: true,
-  addAttributes: () => ({ columns: { default: 1, parseHTML: (el) => Number(el.getAttribute('data-columns')) || 1 }, newPage: { default: true, parseHTML: (el) => el.hasAttribute('data-new-page') }, orientation: { default: null, parseHTML: (el) => el.getAttribute('data-orient') || null } }),
+  addAttributes: () => ({ columns: { default: 1, parseHTML: (el) => Number(el.getAttribute('data-columns')) || 1 }, newPage: { default: true, parseHTML: (el) => el.hasAttribute('data-new-page') }, orientation: { default: null, parseHTML: (el) => el.getAttribute('data-orient') || null },
+    // A header or footer of this section's own (running.ts); none means the same as the section before.
+    headerId: { default: null, parseHTML: (el) => el.getAttribute('data-header-id') || null }, footerId: { default: null, parseHTML: (el) => el.getAttribute('data-footer-id') || null } }),
   parseHTML: () => [{ tag: 'section[data-doc-section]' }],
   renderHTML: ({ HTMLAttributes }) => {
     const columns = Math.min(3, Math.max(1, Number(HTMLAttributes.columns) || 1));
     // A section can turn its pages: printed and in Word they are landscape (or portrait); on screen a label says so.
-    return ['section', { 'data-doc-section': '', 'data-columns': columns, ...(HTMLAttributes.newPage ? { 'data-new-page': '' } : {}), ...(HTMLAttributes.orientation ? { 'data-orient': HTMLAttributes.orientation } : {}), class: 'doc-section', style: `column-count:${columns};column-gap:24px;column-span:all` }, 0];
+    return ['section', { 'data-doc-section': '', 'data-columns': columns, ...(HTMLAttributes.newPage ? { 'data-new-page': '' } : {}), ...(HTMLAttributes.orientation ? { 'data-orient': HTMLAttributes.orientation } : {}), ...(HTMLAttributes.headerId ? { 'data-header-id': HTMLAttributes.headerId } : {}), ...(HTMLAttributes.footerId ? { 'data-footer-id': HTMLAttributes.footerId } : {}), class: 'doc-section', style: `column-count:${columns};column-gap:24px;column-span:all` }, 0];
   },
 });
 
@@ -65,6 +67,18 @@ export function changeIndent(editor: Editor, direction: number): boolean {
   return setIndents(editor, (i) => ({ left: nextStop(i.left, tabs, direction < 0) }));
 }
 
+// In a header or footer the first tab centres what follows it and the second takes it to the right edge.
+function layRunning(spans: HTMLElement[], left: number, width: number, scale: number) {
+  for (const sp of spans) {
+    const line = sp.closest('p') ?? sp.parentElement!, mine = spans.filter((x) => line.contains(x)), i = mine.indexOf(sp);
+    const range = document.createRange();
+    range.setStartAfter(sp);
+    if (mine[i + 1]) range.setEndBefore(mine[i + 1]); else range.setEndAfter(line.lastChild!);
+    const after = range.getBoundingClientRect().width / scale, x = (sp.getBoundingClientRect().left - left) / scale;
+    sp.style.width = Math.max(0, i === 0 ? width / 2 - x - after / 2 : width - x - after - 1) + 'px';
+  }
+}
+
 // A tab in the text: it reaches to the next tab stop, measured on the page (see TabStops.ts).
 export const DocTab = Node.create({
   name: 'docTab', group: 'inline', inline: true, atom: true, selectable: false,
@@ -91,6 +105,7 @@ export const DocTab = Node.create({
         const scale = view.dom.offsetWidth ? box.width / view.dom.offsetWidth : 1;
         const origin = box.left + (parseFloat(getComputedStyle(view.dom).paddingLeft) || 0) * scale;
         for (const sp of spans) sp.style.width = '0px';
+        if ((editor.storage as { documentIndent?: { running?: boolean } }).documentIndent?.running) return layRunning(spans, box.left, view.dom.offsetWidth, scale);
         // One at a time, in order: each tab moves what comes after it on its line.
         for (const sp of spans) {
           const x = (sp.getBoundingClientRect().left - origin) / scale;
@@ -109,7 +124,7 @@ export const DocTab = Node.create({
 
 export const DocumentIndent = Extension.create({
   name: 'documentIndent',
-  addStorage: () => ({ tabs: [] as number[] }),
+  addStorage: () => ({ tabs: [] as number[], running: false }),
   addGlobalAttributes: () => [{
     types: ['paragraph', 'heading'],
     attributes: {
@@ -171,6 +186,16 @@ export function sectionOrientation(editor: Editor, orientation: 'landscape' | 'p
     return true;
   }
   return false;
+}
+// A section of its own header or footer, or the same as the section before (null). `at` counts the
+// document's sections in order.
+export function sectionRunning(editor: Editor, at: number, part: 'header' | 'footer', id: string | null) {
+  let k = 0, pos = -1;
+  editor.state.doc.descendants((n, p) => { if (n.type.name === 'docSection' && k++ === at) pos = p; return pos < 0; });
+  const node = pos < 0 ? null : editor.state.doc.nodeAt(pos);
+  if (!node) return false;
+  editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, [part + 'Id']: id }));
+  return true;
 }
 export function currentSectionOrientation(editor: Editor): string | null | undefined {
   const { $from } = editor.state.selection;

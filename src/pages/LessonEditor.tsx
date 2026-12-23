@@ -169,7 +169,8 @@ import { applyAccess, familyOf, isVariant, LEVELS, makeVariant, roleOf, ROLE_NAM
 import { GroupsDialog } from '../components/GroupsDialog';
 import { FileName } from '../components/FileName';
 import { TaskPane } from '../components/TaskPane';
-import { ElementPaneOpener, ElementTabs } from '../editor/ElementTab';
+import { ElementPaneOpener } from '../editor/ElementTab';
+import { SettingsPane } from '../components/SettingsPane';
 import { ChoicePicker, wayChoices } from '../components/TaskPane';
 import { CopyCursors, CopyRow, Faces, facesIn } from '../components/Copies';
 import { CLASS_COPY, groupsFor, isLearnerCopy } from '../lib/copies';
@@ -1503,7 +1504,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     void put(place).then(() => showUndo(place === 'sheet' ? 'Moved to a worksheet.' : 'Moved back to the lesson.', () => put(was)))
       .catch(() => setCopyMsg('We couldn’t save that just now. Check your connection and try again.'));
   };
-  const sheetData = useSheet(item?.title ?? '', sheetTasks, { classId: media, itemId, accent: th.accent, className: c?.name, level: c?.level, cover: c?.cover, lessonStyle: lessonStyleOf(c), density }, sheet && mode === 'edit', lessonLetter === 'A' && !shownVariant ? tasks : undefined);
+  const sheetData = useSheet(item?.title ?? '', sheetTasks, { classId: media, itemId, accent: th.accent, className: c?.name, level: c?.level, cover: c?.cover, lessonStyle: lessonStyleOf(c), density }, sheet && mode === 'edit');
   // In the Paper view, with a task selected and not while typing: Ctrl+Shift+Enter starts it in the
   // next column, Ctrl+Enter on a new page (again to take the break away). In a task's text the keys
   // keep doing what they do there.
@@ -2032,7 +2033,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {item === null && <p className="placeholder">We couldn’t find this lesson.</p>}
 
       {item && (
-        <LessonEditorShell context={isFile ? 'lesson' : 'class'} fileId={file?.id} panels={panels} resizeLeft={!present} resizeRight={suiteStructure !== 'task' && !present && !preview && !!task && !!draft && !settingsEmpty} className={'lesson-layout' + (teachScreen ? ' teaching' : '') + (present ? ' present' : '') + (fullscreen && present ? ' fullscreen' : '') + panels.cls + (suiteStructure === 'task' ? ' suite-task-mode no-right' : settingsEmpty && panels.right ? ' no-right' : '')} outline={<nav className="task-list" aria-label="Tasks">
+        <LessonEditorShell context={isFile ? 'lesson' : 'class'} fileId={file?.id} panels={panels} teaching={teachScreen} resizeLeft={!present} resizeRight={suiteStructure !== 'task' && !present && !preview && !!task && !!draft && !settingsEmpty} className={'lesson-layout' + (teachScreen ? ' teaching' : '') + (present ? ' present' : '') + (fullscreen && present ? ' fullscreen' : '') + panels.cls + (suiteStructure === 'task' ? ' suite-task-mode no-right' : settingsEmpty && panels.right ? ' no-right' : '')} outline={<nav className="task-list" aria-label="Tasks">
             {panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleLeft}>Close task list</button>}
             {/* The lesson's title is in the top bar only (renamed there). */}
             {/* How the lesson is taught is in File › Lesson type, not here. */}
@@ -2154,9 +2155,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             </aside>
           )}
 {task && draft && settingsOpen && (
-            <aside className="task-side folds" aria-label="Task settings">
-              {callEditing && <div className="cv-over" ref={setCallPane} />}
-              <ElementTabs first={item?.type === 'lesson' ? 'Teach live' : 'Task'} quiet={teachingHere} off={!panels.right || panels.compact}>
+            <SettingsPane label="Task settings" first={item?.type === 'lesson' ? 'Teach live' : 'Task'} quiet={teachingHere} off={!panels.right || panels.compact} above={callEditing && <div className="cv-over" ref={setCallPane} />}>
               <TaskPane
                 liveGrouping={live?.groupSetId ?? null}
                 parts={pane}
@@ -2176,8 +2175,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 // Only in an exam. A task already in exam mode elsewhere keeps it, so it can be turned off.
                 exam={item && pane.exam ? <ExamSettings classId={classId} item={item} task={task} /> : undefined}
               />
-              </ElementTabs>
-            </aside>
+            </SettingsPane>
           )}</>}>
 <div className="center-col">
           {teachOverTask && <div className="teach-bar teach-over-task">{teachTools}<span className="tb-status">{teachStatus}</span></div>}
@@ -2470,7 +2468,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         </div>
       )}
       {announcing && <AnnounceDialog classId={classId} roster={classmates} onClose={() => setAnnouncing(false)} />}
-      {worksheet && <WorksheetDialog classId={classId} itemId={itemId} letter={lessonLetter} onClose={() => setWorksheet(false)} />}
+      {worksheet && <WorksheetDialog classId={classId} itemId={itemId} onClose={() => setWorksheet(false)} />}
       {recordingsOpen && <LessonRecordingsDialog classId={classId} itemId={itemId} onClose={() => setRecordingsOpen(false)} />}
       {recapOpen && c && item && <RecapDialog c={c} item={item} items={nbItems} onClose={() => setRecapOpen(false)} />}
       {cardDrafts && (

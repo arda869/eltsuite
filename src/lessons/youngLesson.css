@@ -647,10 +647,10 @@
 [data-lesson-style='young'] .tbox.s-info .tbox-title { display: inline-block; padding: calc(3px * var(--dn-space, 1)) 14px calc(4px * var(--dn-space, 1)); border-radius: 99px; background: var(--accent); color: #fff; font: 800 15px/1.3 var(--yl-label); }
 [data-lesson-style='young'] .tbox.s-info .tbox-rule { display: none; }
 /* Tables: a coloured head row, rounded corners, bold first column. */
-[data-lesson-style='young'] .task-body table:not(.cal-grid) { border-collapse: separate; border-spacing: 0; overflow: hidden; border-radius: 14px; border: 2px solid color-mix(in srgb, var(--accent) 45%, var(--yl-line)); }
-[data-lesson-style='young'] .task-body table:not(.cal-grid) :is(th, tr:first-child > td:has(> p > strong:only-child)) { background: color-mix(in srgb, var(--accent) 20%, var(--yl-surface)); font: 800 .95em var(--yl-label); border-bottom: 2px solid color-mix(in srgb, var(--accent) 45%, var(--yl-line)); }
-[data-lesson-style='young'] .task-body table:not(.cal-grid) :is(td, th) { padding: 8px 14px; border-color: color-mix(in srgb, var(--accent) 18%, var(--yl-line)); }
-[data-lesson-style='young'] .task-body table:not(.cal-grid) tr:nth-child(even) > td { background: color-mix(in srgb, var(--accent) 4%, var(--yl-surface)); }
+[data-lesson-style='young'] .task-body table:not(.cal-grid, .tbl-set) { border-collapse: separate; border-spacing: 0; overflow: hidden; border-radius: 14px; border: 2px solid color-mix(in srgb, var(--accent) 45%, var(--yl-line)); }
+[data-lesson-style='young'] .task-body table:not(.cal-grid, .tbl-set) :is(th, tr:first-child > td:has(> p > strong:only-child)) { background: color-mix(in srgb, var(--accent) 20%, var(--yl-surface)); font: 800 .95em var(--yl-label); border-bottom: 2px solid color-mix(in srgb, var(--accent) 45%, var(--yl-line)); }
+[data-lesson-style='young'] .task-body table:not(.cal-grid, .tbl-set) :is(td, th) { padding: 8px 14px; border-color: color-mix(in srgb, var(--accent) 18%, var(--yl-line)); }
+[data-lesson-style='young'] .task-body table:not(.cal-grid, .tbl-set) tr:nth-child(even) > td { background: color-mix(in srgb, var(--accent) 4%, var(--yl-surface)); }
 /* Word banks: tags with a coloured tab, like a coursebook word box. */
 [data-lesson-style='young'] .task-body .word-bank .bank-word { position: relative; padding-left: 22px !important; border: var(--yl-b) solid var(--accent) !important; border-radius: 10px !important; background: var(--yl-surface) !important; font-weight: 700; overflow: hidden; }
 [data-lesson-style='young'] .task-body .word-bank .bank-word::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 11px; background: var(--accent); clip-path: polygon(0 0, 100% 0, 60% 100%, 0 100%); }
@@ -659,8 +659,8 @@
 [data-lesson-style='young'] .dialogue .dl-text :is(p, .para) { margin: 0 !important; }
 [data-lesson-style='young'] .dialogue .dl-text { min-height: 0; line-height: 1.45; }
 [data-lesson-style='young'] .tbox.s-info .tbox-title { text-transform: none !important; letter-spacing: 0 !important; }
-[data-lesson-style='young'] .task-body table:not(.cal-grid) :is(td, th) { font: 600 .9em/1.4 var(--yl-read); text-transform: none; letter-spacing: 0; color: var(--yl-ink); vertical-align: middle; }
-[data-lesson-style='young'] .task-body table:not(.cal-grid) th { font: 800 .9em/1.4 var(--yl-label); }
-[data-lesson-style='young'] .task-body table:not(.cal-grid) :is(td, th) p { margin: 0; }
-[data-lesson-style='young'] .task-body table:not(.cal-grid) :is(td, th) { font-size: calc(var(--yl-size) * .9); }
+[data-lesson-style='young'] .task-body table:not(.cal-grid, .tbl-set) :is(td, th) { font: 600 .9em/1.4 var(--yl-read); text-transform: none; letter-spacing: 0; color: var(--yl-ink); vertical-align: middle; }
+[data-lesson-style='young'] .task-body table:not(.cal-grid, .tbl-set) th { font: 800 .9em/1.4 var(--yl-label); }
+[data-lesson-style='young'] .task-body table:not(.cal-grid, .tbl-set) :is(td, th) p { margin: 0; }
+[data-lesson-style='young'] .task-body table:not(.cal-grid, .tbl-set) :is(td, th) { font-size: calc(var(--yl-size) * .9); }
 [data-lesson-style='young'] .tbox.s-speech .bubble :is(p, .para) { margin: 0; }

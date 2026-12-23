@@ -40,13 +40,16 @@ export type Gap = {
 };
 export type Cut = { end: number; start: number; repeat: { top: number; height: number } | null; gap: number };
 
-// Breaks the flow into pages of `room` px. Returns where each page ends and the next one starts.
-export function paginate(total: number, room: number, gaps: Gap[]): Cut[] {
-  if (!(room > 0)) throw Error('A page needs room for text');
+// Breaks the flow into pages of `size` px. Returns where each page ends and the next one starts. When
+// pages differ (a taller header on the first page, say), `size` gives the room on page `page`, which
+// starts at the gap `gap` (-1: at no gap).
+export function paginate(total: number, size: number | ((page: number, gap: number) => number), gaps: Gap[]): Cut[] {
+  if (typeof size === 'number' && !(size > 0)) throw Error('A page needs room for text');
   const sorted = gaps.map((g, i) => ({ ...g, i })).sort((a, b) => a.start - b.start || a.end - b.end);
   const cuts: Cut[] = [];
   let from = 0, carry = 0;
   for (let guard = 0; guard < 10000; guard++) {
+    const room = typeof size === 'number' ? size : Math.max(24, size(cuts.length, cuts[cuts.length - 1]?.gap ?? -1));
     const limit = from + room - carry;
     const ahead = sorted.filter((g) => g.start > from + 0.5);
     // A page break before something already at the top of a page adds no empty page.

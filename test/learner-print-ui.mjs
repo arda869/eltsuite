@@ -138,13 +138,13 @@ try {
   };
   await printBtn.click();
   const dialog = learner.getByRole('dialog', { name: 'Worksheet' });
-  await dialog.getByRole('radiogroup', { name: 'Your answers' }).waitFor();
-  assert.equal(await dialog.getByRole('radio', { name: 'Without my answers' }).getAttribute('aria-checked'), 'true', 'a clean copy unless the learner chooses');
+  await dialog.getByRole('checkbox', { name: 'My answers' }).waitFor();
+  assert.equal(await dialog.getByRole('checkbox', { name: 'My answers' }).isChecked(), false, 'a clean copy unless the learner chooses');
   assert.equal(await dialog.getByRole('checkbox', { name: 'Answer key on a separate page' }).count(), 0, 'no key while the class does not allow it');
   assert.equal(await dialog.getByText(/Teacher’s notes/).count(), 0, 'no teacher’s notes for learners');
   assert.equal(await dialog.getByRole('button', { name: /Word file/ }).count(), 0);
   assert.equal(await dialog.getByRole('button', { name: 'PDF', exact: true }).count(), 1, 'learners can make a PDF, as teachers do');
-  assert.equal(await dialog.getByRole('checkbox', { name: 'Past simple' }).isChecked(), true);
+  assert.equal(await dialog.getByRole('checkbox', { name: 'Past simple' }).count(), 0, 'every task that shows is printed: nothing to choose');
   await axeOurs(learner, 'learner worksheet dialog');
 
   const clean = await printOnce();
@@ -154,7 +154,7 @@ try {
     assert.ok(!clean.includes(own), `without my answers, the copy has none (${own})`);
   assert.ok(!clean.includes('<div class="unit key">'), 'no answer key');
 
-  await dialog.getByRole('radio', { name: 'With my answers' }).click();
+  await dialog.getByRole('checkbox', { name: 'My answers' }).check();
   if (shots) await learner.screenshot({ path: `${shots}/note2-learner-print-dialog.png` });
   const mine = await printOnce();
   assert.ok(mine.includes('<span class="ex-ans">been</span>'), 'the gap has what Mia wrote just now, not the older answer');
@@ -197,7 +197,7 @@ try {
   // A learner's key pages are their answer key, not pages "for the teacher".
   assert.ok(keyed.includes('"Key "') && keyed.includes('" for the answer key"'), 'the key pages are named for the learner');
   assert.ok(!keyed.includes('"Teacher "') && !keyed.includes('" for the teacher"'), 'no “Teacher” pages on a learner’s copy');
-  await dialog.getByRole('radio', { name: 'With my answers' }).click();
+  await dialog.getByRole('checkbox', { name: 'My answers' }).check();
   const both = await printOnce();
   assert.ok(both.includes('<div class="unit key">') && both.includes('<span class="ex-ans">been</span>'), 'my answers and the key together');
   if (shots) {
@@ -210,7 +210,7 @@ try {
     await sheet.screenshot({ path: `${shots}/note2-printed-with-my-answers-and-key.png`, fullPage: true });
     await sheet.close();
   }
-  await dialog.getByRole('radio', { name: 'Without my answers' }).click();
+  await dialog.getByRole('checkbox', { name: 'My answers' }).uncheck();
   // A PDF opens in the viewer to download. Learners have no My Files, so it isn't offered, and
   // closing the viewer doesn't ask about saving there.
   await dialog.getByRole('button', { name: 'PDF', exact: true }).click();
@@ -254,14 +254,15 @@ try {
   await printBtn.waitFor({ state: 'detached' });
   // The teacher's worksheet is as before: the key on by default, teacher's notes and a Word file.
   await teacher.goto(`${base}/class/${demo.classId}/lesson/${ITEM}`);
-  await teacher.getByRole('button', { name: 'More: groups, export, shortcuts' }).click();
-  await teacher.getByRole('menuitem', { name: /Worksheet…/ }).click();
+  await teacher.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click();
+  await teacher.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print', exact: true }).click();
+  await teacher.getByRole('menu', { name: 'Print', exact: true }).getByRole('menuitem', { name: /^Worksheet/ }).click();
   const own = teacher.getByRole('dialog', { name: 'Worksheet' });
   await own.getByRole('checkbox', { name: 'Answer key on a separate page' }).waitFor();
   assert.equal(await own.getByRole('checkbox', { name: 'Answer key on a separate page' }).isChecked(), true);
   assert.equal(await own.getByText(/Teacher’s notes/).count(), 1);
   assert.equal(await own.getByRole('button', { name: 'Word file (.docx)' }).count(), 1);
-  assert.equal(await own.getByRole('radiogroup', { name: 'Your answers' }).count(), 0, 'teachers have no learner answers to add');
+  assert.equal(await own.getByRole('checkbox', { name: 'My answers' }).count(), 0, 'teachers have no learner answers to add');
   await teacher.evaluate(() => {
     window.__printed = [];
     window.open = () => ({ document: { write: (h) => window.__printed.push(h), close() {} }, focus() {} });

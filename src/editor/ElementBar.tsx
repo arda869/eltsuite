@@ -5,6 +5,7 @@ import { NodeSelection, Plugin, PluginKey, TextSelection, type Transaction } fro
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Select } from '../components/Select';
+import { SidePanel } from '../components/SidePanel';
 import { BlockMenu } from './BlockMenu';
 import { DOTS, dragInline } from './nodes';
 import { dragBlock, nodeAtSafe } from './liftDrag';
@@ -65,8 +66,8 @@ function contentRects(root: HTMLElement, own: HTMLElement | null, band: { top: n
 }
 type Box = { left: number; top: number; right: number; bottom: number };
 // Bars that the element bar and its Settings must never cover: the task's formatting bar, the
-// instruction's bar and a card field's bar (they show while you write; hidden ones take no room).
-const KEEP_CLEAR = '.task-editor > .toolbar, .instr-bar, .cf-pic-bar';
+// instruction's bar, a card field's bar and a document header's name and buttons (they show while you write; hidden ones take no room).
+const KEEP_CLEAR = '.task-editor > .toolbar, .instr-bar, .cf-pic-bar, .pg-run-tag, .pg-run-acts';
 function barsInView(mine: readonly (Element | null)[]): Box[] {
   const out: Box[] = [];
   for (const el of Array.from(document.querySelectorAll<HTMLElement>(KEEP_CLEAR))) {
@@ -110,7 +111,7 @@ function fromSelection(editor: Editor, skip: readonly string[]): number | null {
 }
 
 const inside = (el: EventTarget | null, sel: string) => el instanceof Element && !!el.closest(sel);
-const OURS = '.el-win, .el-quick, .el-tabs, .el-tab-host, .el-rail, .el-strip, .el-bar, .el-panel, .block-menu, .menu, .sel-list, .nsel-pop, [role="listbox"], .modal, .win, .ask, [role="dialog"], .lesson-tools-row';
+const OURS = '.el-win, .el-quick, .pg-run-quick, .el-tabs, .el-tab-host, .el-rail, .el-strip, .el-bar, .el-panel, .block-menu, .menu, .sel-list, .nsel-pop, [role="listbox"], .modal, .win, .ask, [role="dialog"], .lesson-tools-row';
 
 // The element with the bar is lifted (element-bar.css): a node decoration, so ProseMirror draws the class
 // itself and nobody else's edits take it away.
@@ -164,6 +165,8 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   const owner = useRef({}).current;
   const tab = useElementTab();
   const barRef = useRef<HTMLDivElement>(null);
+  // Settings that are showing stay until something else is chosen, also when the element grows wider under them.
+  const kept = useRef<number | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
 
@@ -425,6 +428,11 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
       clipTop = Math.max(clipTop, ar.top);
       if (ar.bottom > clipTop + 160) clipBottom = Math.min(clipBottom, ar.bottom);
     }
+    // In a document the page goes under the toolbar and the ruler, which stand over the top of that box.
+    for (const bar of document.querySelectorAll('.cd-pagebar, .cd-top-back, .pg-ruler')) {
+      const b = bar.getBoundingClientRect();
+      if (b.height && dom && bar.closest('.dp')?.contains(dom) && b.bottom > clipTop && b.top < clipTop + 160) clipTop = b.bottom;
+    }
     let ceiling = clipTop;
     // A window over most of the element hides its bar. One that stands over a part of it (the element's own settings,
     // standing by themselves at the right) does not: the bar keeps clear of it instead.
@@ -674,28 +682,17 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   // chosen element is clear of that place (so it is never covered and nothing moves); else “Settings” on the
   // small bar opens them.
   const margin = () => { const el = pos === null ? null : editor.view.nodeDOM(pos); return el instanceof HTMLElement && el.getBoundingClientRect().right <= window.innerWidth - (300 + 16); };
-  const sheet = !tab.host && (panel !== null || (tab.floats && shut !== pos && pos !== null && margin()));
+  const sheet = !tab.host && (panel !== null || (tab.floats && shut !== pos && pos !== null && (kept.current === pos || margin())));
+  kept.current = sheet ? pos : null;
   const openSettings = () => {
+    if (!mine) chooseElement(owner, tabName);
     frontElementTab(true);
     if (tab.host) return;
     if (tab.open) tab.open();
     else { setPanel(pos); setShut(null); }
   };
-  const win = (inTab || sheet) && (
-    <div
-      ref={panelRef}
-      className={'el-win ' + (inTab ? 'in-tab' : 'el-sheet' + (panel !== null ? ' is-asked' : ''))}
-      role={inTab ? 'group' : 'dialog'}
-      aria-label={`${name} settings`}
-      onMouseDown={keep}
-      onKeyDown={(e) => e.key !== 'Escape' && (e.target as HTMLElement).closest('.el-panel') && e.stopPropagation()}
-    >
-      {sheet && (
-        <div className="el-win-head">
-          <span className="el-name">{name}</span>
-          <button type="button" className="ne-btn el-shut" onClick={() => { setPanel(null); setShut(pos); }}>Close</button>
-        </div>
-      )}
+  const holds = { ref: panelRef, onMouseDown: keep, onKeyDown: (e: React.KeyboardEvent) => { if (e.key !== 'Escape' && (e.target as HTMLElement).closest('.el-panel')) e.stopPropagation(); } };
+  const settings = (inTab || sheet) && (
       <div className="el-win-body">
         {/* A question's own form (its pairs, options, columns) is drawn here by the question itself (AtRest.tsx). */}
         <div className="el-form" ref={formRef} />
@@ -713,8 +710,10 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
         )}
         <BlockMenu editor={editor} pos={pos} anchor={NO_ANCHOR} space={space} actionsOnly inline onClose={() => undefined} />
       </div>
-    </div>
   );
+  const win = settings && (inTab
+    ? <div {...holds} className="el-win in-tab" role="group" aria-label={`${name} settings`}>{settings}</div>
+    : <SidePanel {...holds} title={name} label={`${name} settings`} asked={panel !== null} onClose={() => { setPanel(null); setShut(pos); }}>{settings}</SidePanel>);
   // The small bar by the element: its one or two most used choices, Settings where the pane doesn't show
   // them, and ⋯. Everything here is in the tab too.
   const quick = quickChoices(choices);

@@ -39,7 +39,7 @@ export const repeatsHeader = (table: HTMLTableElement) => table.dataset.repeatHe
 
 // The line boxes of a paragraph, in flow coordinates.
 export function textLines(el: HTMLElement, measure: (r: DOMRect) => Span): Span[] {
-  const range = document.createRange();
+  const range = el.ownerDocument.createRange();
   range.selectNodeContents(el);
   const rects = [...range.getClientRects()].map((r) => ({ ...measure(r), width: r.width }));
   range.detach?.();
@@ -131,7 +131,10 @@ export function clearFlow(root: HTMLElement) {
 // Moves a block or list item down by `delta` px.
 export function pushBlock(el: HTMLElement, delta: number) {
   if (delta <= 0.5) return;
-  const base = el.classList.contains('pg-push') ? parseFloat(el.style.getPropertyValue('--pg-margin')) || 0 : parseFloat(getComputedStyle(el).marginBlockStart) || 0;
+  // The space below the block before shares this margin, so it counts too: without it the page would
+  // start that much too high, under a tall header.
+  const space = (x: Element | null, side: 'marginBlockStart' | 'marginBlockEnd') => (x ? parseFloat(getComputedStyle(x)[side]) || 0 : 0);
+  const base = el.classList.contains('pg-push') ? parseFloat(el.style.getPropertyValue('--pg-margin')) || 0 : Math.max(space(el, 'marginBlockStart'), space(el.previousElementSibling, 'marginBlockEnd'));
   el.classList.add('pg-push');
   el.style.setProperty('--pg-margin', `${base + delta}px`);
 }

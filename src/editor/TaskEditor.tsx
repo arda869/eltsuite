@@ -52,10 +52,9 @@ import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
 import Underline from '@tiptap/extension-underline';
 import Placeholder from '@tiptap/extension-placeholder';
-import Table from '@tiptap/extension-table';
-import TableRow from '@tiptap/extension-table-row';
-import TableCell from '@tiptap/extension-table-cell';
-import TableHeader from '@tiptap/extension-table-header';
+import { TABLE_NODES } from './tableKit';
+import { insertTable } from './tableOps';
+import { TableTool } from './TablePicker';
 import { Choice, Gap, Mcq, newChoice, newGap } from './nodes';
 import { FreshIds, jsonClip } from './clipboard';
 import { TableInsert } from './TableInsert';
@@ -110,7 +109,6 @@ import { INLINE, inlineKind, type InlineKind } from '../flash/deck';
 import { BankLinkNode } from './BankLink';
 import type { PackKind } from '../lib/pack';
 import { Mention, MentionMenu, useMentionMenu } from './Mention';
-import { cellBg } from './tableStyle';
 import { LessonLink, LINK_LABEL, LinkPop, type LinkPlace } from './LessonLink';
 import { ActivityRefNode } from './ActivityRef';
 import { PickCard, RandomPick, newRandomPick } from './RandomPick';
@@ -324,7 +322,7 @@ const ALL_COMMANDS: Cmd[] = [
     group: 'Text',
     run: () => void window.dispatchEvent(new CustomEvent('ll:add-picture')),
   },
-  { key: 'table', label: 'Table', hint: '3 × 3, with a header row', group: 'Text', run: (e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+  { key: 'table', label: 'Table', hint: '3 × 3, with a header row', group: 'Text', run: (e) => insertTable(e) },
   { key: 'quote', label: 'Quote', hint: 'Set a passage apart', group: 'Text', run: (e) => e.chain().focus().toggleBlockquote().run() },
   ...BLOCK_CMDS,
 ];
@@ -469,11 +467,6 @@ const ICON = (d: React.ReactNode) => (
   </svg>
 );
 
-export const cellAttrs = {
-  bg: { default: '', parseHTML: (el: HTMLElement) => el.getAttribute('data-bg') || '', renderHTML: (a: { bg: string }) => (a.bg ? { 'data-bg': a.bg, style: `background-color: ${cellBg(a.bg)}` } : {}) },
-  align: { default: '', parseHTML: (el: HTMLElement) => el.getAttribute('data-align') || '', renderHTML: (a: { align: string }) => (a.align ? { 'data-align': a.align, style: `text-align: ${a.align}` } : {}) },
-};
-
 // The Add window's Go to rows in a lesson: the Notes pane, Add a task and AI open in the lesson
 // (LessonEditor listens for ll:add-goto); symbols, emoji and definitions are this toolbar's own.
 function lessonGoTo(editor: Editor, close: () => void, definition: () => void) {
@@ -608,7 +601,7 @@ export function formatTools(editor: Editor, o: FormatOpts): [string, React.React
     ['bullets', BTN('Bulleted list', !line && editor.isActive('bulletList'), () => editor.chain().focus().toggleBulletList().run(), TOOL_FACE.bullets, commandTip('bulletList')), line],
     ['numbers', BTN('Numbered list', !line && editor.isActive('orderedList'), () => editor.chain().focus().toggleOrderedList().run(), TOOL_FACE.numbers, commandTip('numberedList')), line],
     ['link', BTN(linked ? 'Change the link' : LINK_LABEL, linked, () => o.link?.(), TOOL_FACE.link, commandTip('link', 'Link')), !(words || notes) || !o.link],
-    ['table', BTN('Insert a table', !f && editor.isActive('table'), () => (leaveSelection(editor), editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()), TOOL_FACE.table, 'Table'), f],
+    ['table', <TableTool key="table" editor={editor} />, f],
     ['definition', BTN(editor.isActive('definition') ? 'Edit the definition' : 'Add a definition to the selected word', editor.isActive('definition'), () => o.definition?.(), TOOL_FACE.definition, 'Definition: select a word, then add its meaning'), !words || !o.definition],
     ['sep', <span key="sep" className="tool-sep" />, false],
     ['pron', <ProsodyTool key="p" editor={editor} />, notes],
@@ -770,18 +763,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
         },
       }),
       Underline,
-      Table.extend({
-        addAttributes() {
-          return {
-            ...this.parent?.(),
-            striped: { default: false, parseHTML: (el: HTMLElement) => el.hasAttribute('data-striped'), renderHTML: (a: { striped: boolean }) => (a.striped ? { 'data-striped': '' } : {}) },
-            lines: { default: 'all', parseHTML: (el: HTMLElement) => el.getAttribute('data-lines') || 'all', renderHTML: (a: { lines: string }) => ({ 'data-lines': a.lines, class: 'lines-' + a.lines }) },
-          };
-        },
-      }).configure({ resizable: false }),
-      TableRow,
-      TableHeader.extend({ addAttributes() { return { ...this.parent?.(), ...cellAttrs }; } }),
-      TableCell.extend({ addAttributes() { return { ...this.parent?.(), ...cellAttrs }; } }),
+      ...TABLE_NODES,
       Image,
       Picture,
       jsonClip(Gap, 'span', 'data-gap'),
@@ -891,6 +873,8 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
           return true;
         }
         void view;
+        // Cells copied from a spreadsheet come with a picture of themselves: the table is what was meant.
+        if (/<table[\s>]/i.test(e.clipboardData?.getData('text/html') ?? '')) return false;
         const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
         if (!files.length || !classRef.current) return false;
         pastePictures(files);

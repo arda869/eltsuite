@@ -58,7 +58,7 @@ jobs:
       - name: Collab tab stops and indentation
         run: node test/doc-tabs.mjs
       - name: Collab page breaks, find and replace, accessibility check and line focus
-        run: node --test test/collab-word.test.mjs
+        run: node --test test/collab-word.test.mjs && node test/collab-running.mjs
       - name: Standalone lesson live teaching journey (Firebase simulated)
         run: |
           npx playwright install --with-deps chromium
@@ -128,6 +128,8 @@ jobs:
         run: npm run build:information-gap
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
+      - name: Release making the Resource Hub's worksheet pictures again
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore,auth --config firebase.ai-usage.json --project demo-hub-publish 'node test/hub-pictures.mjs'
       - name: PDF OCR, repeated-match search and searchable download
         run: node test/pdf-ocr.mjs
       - name: Communicative teacher and learner journeys and print exports (Firebase simulated)
@@ -184,6 +186,8 @@ jobs:
 
       - name: Resource Hub fits each class, Adapt for my class and Hub ideas in tasks (Firebase and AI simulated)
         run: node test/hub-fit-ui.mjs
+      - name: Resource Hub worksheet pictures and teacher's notes are the printed pages (Firebase simulated)
+        run: node --test test/teacher-notes.test.mjs && node test/hub-pages-ui.mjs
 
       - name: Find someone who, surveys and cue cards as a summary in the task, taught live (Firebase simulated)
         run: node test/communicative-summary.mjs
@@ -208,6 +212,12 @@ jobs:
         run: node test/friday-wishes-ui.mjs
       - name: Collab first-build worksheet in Pages view, print, PDF and Word (Firebase simulated)
         run: node test/collab-word-ui.mjs
+      - name: Collab headers and footers on the page, in print, PDF and Word (Firebase simulated)
+        run: node test/collab-header-footer-ui.mjs
+      - name: How a Collab document starts, and older ones unchanged (Firebase simulated)
+        run: node test/collab-new-doc-ui.mjs
+      - name: The pane at the right of a Collab document (Firebase simulated)
+        run: node test/collab-pane-ui.mjs
       - name: Shared windows (board 08) and the windows moved onto them (Firebase simulated)
         run: node test/windows-ui.mjs
       - name: The rest of board 08 (AI windows, copy, PDF, pictures, toast, find, map editor, live bar) (Firebase simulated)

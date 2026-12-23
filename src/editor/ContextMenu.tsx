@@ -7,12 +7,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMenuKeys } from '../components/menuKeys';
 import { HIGHLIGHTS, Swatches } from './Highlight';
 import { ColorSwatches, TEXT_COLORS } from './TextColor';
-import { MenuRows, Flyout, type DocumentMenuItem, type SubAt } from '../components/DocumentMenuBar';
+import { MenuRows, Flyout, type DocumentMenuItem, type DocumentSubmenu, type SubAt } from '../components/DocumentMenuBar';
 import { changeCase } from '../collab/wordFeatures';
 import { Glyph } from '../components/CommandIcons';
 import { commandHint } from '../lib/editorCommands';
 import { BAR_EDITORS, elementKind } from './elementKinds';
 import { holdSelection } from './holdSelection';
+import { CellSelection } from '@tiptap/pm/tables';
+import { tableItems } from './tableMenu';
+import { tableHere } from './tableOps';
 import { placeAtPointer } from '../components/placeMenu';
 import { SpellingRows, spellingAt, type SpellingOffer } from '../spelling/offer';
 
@@ -22,8 +25,8 @@ const TC_SHOWN = (e: Editor) => { const c = e.isActive('textColor') ? String(e.g
 
 // Right-click menu in the task editor. Right-clicking a word selects it first.
 
-type Command = { label: string; icon?: string; hint?: string; run: () => void; show?: boolean; danger?: boolean; disabled?: boolean };
-type Group = { label: string; icon?: string; items: Item[]; show?: boolean };
+type Command = { label: string; icon?: string; hint?: string; run: () => void; show?: boolean; danger?: boolean; disabled?: boolean; checked?: boolean };
+type Group = { label: string; icon?: string; items: Item[]; show?: boolean; disabled?: boolean; panel?: DocumentSubmenu['panel'] };
 export type ContextItem = Command | Group | 'sep';
 type Item = ContextItem;
 // Hidden rows and stray separators go; a group with nothing left in it goes too.
@@ -32,8 +35,8 @@ function tidy(items: Item[]): DocumentMenuItem[] {
   for (const i of items) {
     if (i === 'sep') { if (out.length && out[out.length - 1] !== 'sep') out.push('sep'); continue; }
     if (i.show === false) continue;
-    if ('items' in i) { const inner = tidy(i.items); if (inner.some((x) => x !== 'sep')) out.push({ label: i.label, icon: i.icon, items: inner }); }
-    else out.push({ label: i.label, icon: i.icon, hint: i.hint, run: i.run, danger: i.danger, disabled: i.disabled });
+    if ('items' in i) { const inner = tidy(i.items); if (inner.some((x) => x !== 'sep')) out.push({ label: i.label, icon: i.icon, items: inner, disabled: i.disabled, panel: i.panel }); }
+    else out.push({ label: i.label, icon: i.icon, hint: i.hint, run: i.run, danger: i.danger, disabled: i.disabled, checked: i.checked });
   }
   while (out[out.length - 1] === 'sep') out.pop();
   return out;
@@ -72,9 +75,10 @@ export function EditorContextMenu({
   linkLabel?: string;
   editor: Editor;
   host: HTMLElement | null;
-  onDefinition: () => void;
+  /** Without these (a document's header), the words have no definition or pronunciation. */
+  onDefinition?: () => void;
   onLink: () => void;
-  actions: { gap?: (t: string) => void; drop?: (t: string) => void; choice?: (t: string) => void; stress: (t: string) => void; ipa: () => void; notebook?: (t: string, sentence: string) => void; flashcards?: (t: string) => void };
+  actions: { gap?: (t: string) => void; drop?: (t: string) => void; choice?: (t: string) => void; stress?: (t: string) => void; ipa?: () => void; notebook?: (t: string, sentence: string) => void; flashcards?: (t: string) => void };
 }) {
   const [at, setAt] = useState<{ x: number; y: number; spelling?: SpellingOffer | null; word?: { from: number; to: number } | null } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -86,6 +90,8 @@ export function EditorContextMenu({
     if (!host) return;
     const open = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
+      // A table's handle: its row, column or table is already chosen (TableHandles.tsx).
+      if (target.closest('.tbl-handle, .tbl-corner')) { e.preventDefault(); editor.view.focus(); return setAt({ x: e.clientX, y: e.clientY }); }
       const pm = target.closest('.ProseMirror');
       if (!pm || target.closest('input, textarea, select, .gap-pop, .def-pop, .pick-settings, .r-item, .r-add')) return;
       e.preventDefault();
@@ -118,15 +124,21 @@ export function EditorContextMenu({
       const y = e.clientY;
       // Wait for the browser to finish its own click handling, which can move the cursor.
       window.setTimeout(() => {
-        if (hit && (empty || hit.pos < from || hit.pos > to)) {
+        // Chosen cells stay chosen when the menu opens on one of them: it is for all of them.
+        const cells = editor.state.selection instanceof CellSelection;
+        if (cells && target.closest('.selectedCell')) { editor.view.focus(); setAt({ x, y }); return; }
+        if (hit && (empty || cells || hit.pos < from || hit.pos > to)) {
           if (!selectWordAt(editor, hit.pos)) editor.chain().setTextSelection(hit.pos).run();
         } else if (!empty) editor.chain().setTextSelection({ from, to }).run();
         editor.view.focus();
         setAt({ x, y, spelling, word });
       }, 0);
     };
+    // Pressing the right button would put the cursor in one cell and let the chosen ones go.
+    const hold = (e: MouseEvent) => { if ((e.button === 2 || e.ctrlKey) && editor.state.selection instanceof CellSelection && (e.target as HTMLElement).closest?.('.selectedCell')) { e.preventDefault(); e.stopPropagation(); } };
+    host.addEventListener('mousedown', hold, true);
     host.addEventListener('contextmenu', open);
-    return () => host.removeEventListener('contextmenu', open);
+    return () => { host.removeEventListener('mousedown', hold, true); host.removeEventListener('contextmenu', open); };
   }, [host, editor]);
 
   // Measured on screen: it opens at the pointer and moves in from an edge only as far as it must.
@@ -154,6 +166,9 @@ export function EditorContextMenu({
   if (!at) return null;
   const sel = editor.state.selection as typeof editor.state.selection & { node?: { type: { name: string } } };
   const isObject = !!sel.node;
+  // In a table, its own rows: opened out when whole cells are chosen, folded into “Table” when writing in one.
+  const cells = editor.state.selection instanceof CellSelection;
+  const table = !isObject && tableHere(editor.state) ? (tableItems(editor) as Item[]) : [];
   const { from, to, empty } = editor.state.selection;
   const copy = () => {
     editor.view.focus();
@@ -181,7 +196,7 @@ export function EditorContextMenu({
     }
   };
   const text = editor.state.doc.textBetween(from, to, ' ').trim();
-  const has = !empty && !!text && !isObject;
+  const has = !empty && !!text && !isObject && !cells;
   const anything = !empty;
   const short = text.length > 22 ? text.slice(0, 20) + '…' : text;
   const run = (f: () => void) => () => {
@@ -236,7 +251,7 @@ export function EditorContextMenu({
     { label: 'Move down', icon: 'next', hint: commandHint('moveDown'), run: run(() => move(1)), show: movable && canDown },
     'sep',
     { label: editor.isActive('lessonLink') || editor.isActive('link') ? 'Change link' : linkLabel, icon: 'link', hint: commandHint('link'), run: run(onLink), show: has || editor.isActive('lessonLink') || editor.isActive('link') },
-    { label: editor.isActive('definition') ? 'Edit definition' : 'Add a definition', icon: 'definition', hint: short, run: run(onDefinition), show: has || editor.isActive('definition') },
+    { label: editor.isActive('definition') ? 'Edit definition' : 'Add a definition', icon: 'definition', hint: short, run: run(() => onDefinition?.()), show: !!onDefinition && (has || editor.isActive('definition')) },
     { label: 'Add to the class notebook', icon: 'notebook', hint: short, run: run(() => actions.notebook?.(text, editor.state.doc.textBetween(editor.state.selection.$from.start(), editor.state.selection.$from.end(), ' '))), show: has && !!actions.notebook },
     { label: 'Make cards from selection', icon: 'cards', run: run(() => actions.flashcards?.(text)), show: has && !!actions.flashcards },
     'sep',
@@ -249,15 +264,17 @@ export function EditorContextMenu({
       { label: 'Subscript', icon: 'subscript', hint: keyLabel('Mod+,'), run: run(() => editor.chain().focus().toggleMark('subscript').run()), show: !!marks.subscript },
     ] },
     { label: 'Change case', icon: 'changeCase', show: has, items: ([['sentence', 'Sentence case.'], ['lower', 'lowercase'], ['upper', 'UPPERCASE'], ['title', 'Capitalise Each Word']] as const).map(([k, l]) => ({ label: l, icon: 'changeCase', run: run(() => { changeCase(editor, k); }) })) },
-    { label: 'Pronunciation', icon: 'ipa', show: has, items: [
-      { label: 'Add IPA after this', icon: 'ipa', run: run(() => (editor.chain().focus().setTextSelection(to).run(), actions.ipa())) },
-      { label: 'Mark word stress', icon: 'stress', run: run(() => actions.stress(text)), show: !/\s/.test(text) },
+    { label: 'Pronunciation', icon: 'ipa', show: has && !!actions.ipa, items: [
+      { label: 'Add IPA after this', icon: 'ipa', run: run(() => (editor.chain().focus().setTextSelection(to).run(), actions.ipa?.())) },
+      { label: 'Mark word stress', icon: 'stress', run: run(() => actions.stress?.(text)), show: !/\s/.test(text) },
     ] },
     { label: 'Make it a question', icon: 'gap', show: has && !!(actions.gap || actions.drop || actions.choice) && !!selectedWords(editor), items: [
       { label: 'Gap', icon: 'gap', hint: 'answer: ' + short, run: run(() => actions.gap?.(text)), show: !!actions.gap },
       { label: 'Gap with a word bank', icon: 'dragGap', run: run(() => actions.drop?.(text)), show: !!actions.drop },
       { label: 'Multiple choice', icon: 'choice', run: run(() => actions.choice?.(text)), show: !!actions.choice },
     ] },
+    'sep',
+    ...(cells ? table : [{ label: 'Table', icon: 'table', items: table }]),
     'sep',
     ...extra.map((x) => (x === 'sep' || 'items' in x ? x : { ...x, run: run(x.run) })),
     'sep',

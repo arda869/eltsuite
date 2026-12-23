@@ -26,22 +26,23 @@ export type CollabAttrs = {
   start: JSONContent | null;
   ownSlides?: boolean;
   fileDoc?: string;
+  textSize?: number | null;
 };
 
 type AnyProps = CollabProps & { kind?: 'doc' | 'slides'; ownSlides?: boolean; templateKey?: string };
 // A shared document or shared slides, with the same settings.
 // Double-click (outside the writing) opens it in its own tab, like a document app.
-export const openDocTab = (p: { docKey: string; kind?: string; title?: string; classId?: string; modes?: string[] }) =>
-  window.open(`/doc/k/${encodeURIComponent(p.docKey)}?kind=${p.kind ?? 'doc'}&t=${encodeURIComponent(p.title ?? '')}&c=${encodeURIComponent(p.classId ?? '')}&m=${(p.modes ?? []).join(',')}`, '_blank');
+export const openDocTab = (p: { docKey: string; kind?: string; title?: string; classId?: string; modes?: string[]; textSize?: number }) =>
+  window.open(`/doc/k/${encodeURIComponent(p.docKey)}?kind=${p.kind ?? 'doc'}&t=${encodeURIComponent(p.title ?? '')}&c=${encodeURIComponent(p.classId ?? '')}&m=${(p.modes ?? []).join(',')}${p.textSize ? `&s=${p.textSize}` : ''}`, '_blank');
 function AnyDoc({ kind, ownSlides: _o, templateKey: _t, template, ...p }: AnyProps) {
   void _o; void _t;
   const open = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('.ProseMirror, input, textarea, select, canvas, button, [contenteditable="true"], .sl-stage')) return;
-    openDocTab({ docKey: p.docKey, kind, title: p.title, classId: p.classId, modes: p.teacher ? ['edit', 'suggest', 'comment'] : p.modes });
+    openDocTab({ docKey: p.docKey, kind, title: p.title, classId: p.classId, textSize: p.textSize, modes: p.teacher ? ['edit', 'suggest', 'comment'] : p.modes });
   };
   return (
     <div className="co-open" onDoubleClick={open} data-tip="Double-click to open in a new tab">
-      <button type="button" className="co-tab" onClick={() => openDocTab({ docKey: p.docKey, kind, title: p.title, classId: p.classId, modes: p.teacher ? ['edit', 'suggest', 'comment'] : p.modes })} aria-label="Open in a new tab" title="Open in a new tab">
+      <button type="button" className="co-tab" onClick={() => openDocTab({ docKey: p.docKey, kind, title: p.title, classId: p.classId, textSize: p.textSize, modes: p.teacher ? ['edit', 'suggest', 'comment'] : p.modes })} aria-label="Open in a new tab" title="Open in a new tab">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
       </button>
       {kind === 'slides' ? <p className="hint">Slides are no longer part of ELT Suite.</p> : <CollabDoc {...p} template={template} />}
@@ -65,7 +66,7 @@ export function CollabTask({ a, classId, teacher, selfId, classmates }: { a: Col
   const [peer, setPeer] = useState<string | null>(null); // a groupmate's shared document
 
   if (!uid || !a.docKey) return <p className="hint">Sign in to open the shared document.</p>;
-  const common = { kind: a.kind, ownSlides: !!a.ownSlides, templateKey: a.kind === 'slides' ? templateKeyOf(a) : undefined, title: a.title || (a.kind === 'slides' ? 'Shared slides' : 'Shared document'), template: a.start, classId, me, display: a.display, canDownload: a.download };
+  const common = { kind: a.kind, ownSlides: !!a.ownSlides, templateKey: a.kind === 'slides' ? templateKeyOf(a) : undefined, title: a.title || (a.kind === 'slides' ? 'Shared slides' : 'Shared document'), template: a.start, textSize: a.textSize ?? undefined, classId, me, display: a.display, canDownload: a.download };
 
   // Teachers: any document, picked from the groups or learners.
   if (teacher) {

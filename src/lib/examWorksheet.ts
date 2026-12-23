@@ -20,6 +20,7 @@ export function examSheetCss(origin = '') {
 .ex-body :is(p, .li, .subex-b) { line-height: 1.6; }
 .qn { min-width: 4.2mm; color: var(--ink); font-weight: 700 !important; }
 .ml { color: var(--ink) !important; font-weight: 700 !important; }
+.ex-head .subex-l { margin-right: -1.8mm; }
 .subex-l, .subex-n, .sortcol-h { color: var(--accent-ink); font-weight: 800; }
 .blank { border-bottom: .8pt dotted #111 !important; }
 .opts { font-style: normal; }

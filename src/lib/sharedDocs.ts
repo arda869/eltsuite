@@ -8,6 +8,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import { get } from 'firebase/database';
 import { collabRef } from '../collab/provider';
 import { newId } from './tasks';
+import { NEW_DOC_PT } from '../collab/documentLayout';
 import { openChat, sendMsg, type Chat, type Person } from './chat';
 import type { CollabMode } from '../collab/suggest';
 
@@ -52,6 +53,7 @@ export type SharedDoc = {
   path?: string; // the folder in the owner's files
   file?: { name: string; type: string; bytes: number; parts: number; sha256?: string }; // any other file: what was uploaded
   uploadStatus?: 'uploading' | 'ready';
+  textSize?: number; // a Collab document made since they start at 10.5 pt (collab/documentLayout.ts); older files have none
   start?: number; // a document made from a Word file: parts of the text it starts with
   createdBy?: string;
   searchAt?: number; // when its words for search (index/text) last changed
@@ -75,6 +77,7 @@ export async function newSharedDoc(owner: { uid: string; name: string }, kind: D
     ...(kind === 'lesson' ? { standaloneLesson: origin?.standaloneLesson ?? !origin?.originClassId, ...(origin?.mode ? { mode: origin.mode } : {}) } : {}),
     ...(origin?.originClassId ? { originClassId: origin.originClassId } : {}),
     ...(origin?.originItemId ? { originItemId: origin.originItemId } : {}),
+    ...(kind === 'doc' ? { textSize: NEW_DOC_PT } : {}),
     ...(kind === 'file' ? { uploadStatus: 'uploading' } : {}),
     // New flashcard sets take each answer whole: alternatives are listed by the teacher (src/flash/scoring.ts).
     ...(kind === 'flash' ? { flash: { answers: 'whole' } } : {}),
@@ -243,6 +246,7 @@ export async function newDocInFolder(f: SharedFolder, me: { uid: string; name: s
     folder: f.id,
     title: extra.title || (kind === 'pd' ? 'Reading Journal' : `Untitled ${KIND_LABEL[kind].toLowerCase()}`),
     kind,
+    ...(kind === 'doc' ? { textSize: NEW_DOC_PT } : {}),
     ...(kind === 'lesson' ? { standaloneLesson: extra.standaloneLesson ?? !extra.originClassId } : {}),
     ...(kind === 'lesson' && extra.mode ? { mode: extra.mode } : {}),
     ...(extra.originClassId ? { originClassId: extra.originClassId } : {}),
