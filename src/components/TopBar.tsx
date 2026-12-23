@@ -4,7 +4,8 @@ import { SearchLauncher, SearchPill } from '../search/SearchLauncher';
 import { strongAccent } from '../lib/lessonStyle';
 import { isLearnerEmail } from '../lib/learners';
 import { OrgLogo } from './OrgLook';
-import { AppLogo, SUITE_APPS, appAt, setAppFavicon, useSuiteApps } from './AppGrid';
+import type { IconName } from './suiteIcons';
+import { AppLogo, IconTile, SUITE_APPS, appAt, setAppFavicon, useSuiteApps } from './AppGrid';
 
 const TILE_ICON: Record<string, string> = { settings: 'settings', notebook: 'notebook' };
 import { pathApp } from './routeApp';
@@ -48,6 +49,8 @@ export type Here = {
   // place of the path, and what sits beside the title (Saved). The icon still goes back up the path.
   menus?: ReactNode;
   beside?: ReactNode;
+  // A file that has an app of its own inside another's list (a flashcard set in My Files): its icon and colour.
+  look?: { icon: IconName; colour: string };
   end?: ReactNode; // teaching live: “End the lesson”, between Help and you
 };
 
@@ -274,7 +277,7 @@ export function AccountMenu() {
 
 // Top left, one way everywhere: the app's icon, then a small line with the way here above this place's
 // name. The icon goes up one step, to the last place in the small line; Home shows ELT Suite's mark.
-export function AppMark({ title, path, file, app: appKey, note, menus, beside }: Here) {
+export function AppMark({ title, path, file, app: appKey, note, menus, beside, look }: Here) {
   const { pathname, state } = useLocation();
   // The tab shows the app's icon, as the page does.
   useEffect(() => {
@@ -294,15 +297,15 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside }:
   const trail = from && file && !learner ? [from] : way;
   const up: Crumb = trail.length ? trail[trail.length - 1] : { label: 'Home', to: '/' };
   const name = title ?? (home ? 'Home' : app.name);
-  const icon = learner || !app.k || home ? <Mark size={28} /> : listed ? <AppLogo k={app.k} size={28} /> : <span className="app-logo" style={{ width: 28, height: 28 }} aria-hidden="true"><UiIcon name={TILE_ICON[app.k] ?? 'suite'} size={14} /></span>;
+  const icon = learner || !app.k || home ? <Mark size={28} /> : look ? <IconTile icon={look.icon} colour={look.colour} size={28} /> : listed ? <AppLogo k={app.k} size={28} /> : <span className="app-logo" style={{ width: 28, height: 28 }} aria-hidden="true"><UiIcon name={TILE_ICON[app.k] ?? 'suite'} size={14} /></span>;
   const back = !home && !learner;
   // The bar takes the app's colour (src/identity.css): a light tint, its lines a little deeper, and the
   // main button and open items in the deep shade, which white text on it reads against at 4.5:1.
-  useAppColour(learner ? null : app.color);
+  useAppColour(learner ? null : look?.colour ?? app.color);
   const mark = useRef<HTMLDivElement>(null);
   useMenusFit(mark, menus !== undefined);
   return (<>
-    <div ref={mark} className={'suite-mark' + (home ? ' is-home' : '') + (menus !== undefined ? ' has-menus' : '')} style={{ ['--app' as string]: app.color }}>
+    <div ref={mark} className={'suite-mark' + (home ? ' is-home' : '') + (menus !== undefined ? ' has-menus' : '')} style={{ ['--app' as string]: look?.colour ?? app.color }}>
       <Link to={learner ? '/' : up.to} state={learner ? undefined : up.state} className={'suite-icon' + (back ? ' can-back' : '')} aria-label={home || learner ? 'ELT Suite Home' : `Back to ${up.label}`} data-tip={home ? 'Home' : learner ? 'Home' : `Back to ${up.label}`}>
         {icon}
         {back && <span className="suite-back" aria-hidden="true"><UiIcon name="back" size={16} /></span>}

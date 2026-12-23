@@ -139,7 +139,7 @@ async function seedSet(p, title, cards) {
 const aiOn = (p) => p.evaluate(async () => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'aiPilot/teacher1'), { enabled: true }); });
 async function openSet(p, id) {
   await p.goto(`${base}/doc/${id}`);
-  await p.locator('.fs-bar').waitFor({ timeout: 30000 });
+  await p.locator('.fl-tools').waitFor({ timeout: 30000 });
 }
 // Wikimedia Commons, answered here: two pictures for any search, drawn on the spot. Nothing leaves the machine.
 const CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
@@ -176,8 +176,8 @@ const cases = {
     // words in a class, and are read for the cards.
     const itemId = await seedLesson(s, [LESSON[1], LESSON[0]]);
     await s.p.goto(`${base}/class/${s.demo.classId}/lesson/${itemId}`);
-    await s.p.getByRole('button', { name: 'More: groups, export, shortcuts' }).click();
-    await s.p.getByRole('menuitem', { name: /Make flashcards…/ }).click();
+    await s.p.getByRole('menuitem', { name: 'Language', exact: true }).click();
+    await s.p.getByRole('menuitem', { name: /^Make flashcards from this lesson/ }).click();
     const dlg = s.p.getByRole('dialog', { name: 'Make flashcards from this lesson' });
     await dlg.locator('.dr-row').first().waitFor();
     // Everything the lesson holds, each beside its sentence, and nothing ticked yet.
@@ -236,8 +236,8 @@ const cases = {
     for (const no of ['a book', 'set off', 'boarding pass']) assert.ok(!JSON.stringify(cards).includes(no), `“${no}” was not ticked, so it is nowhere in the set`);
     // Open the set: the cards are there to study.
     await dlg.getByRole('button', { name: 'Open the set' }).click();
-    await s.p.locator('.fsx-row', { hasText: 'book a room' }).waitFor({ timeout: 30000 });
-    assert.equal(await s.p.locator('.fsx-row:not(.fsx-row-h)').count(), 3);
+    await s.p.locator('.fl-row', { hasText: 'book a room' }).waitFor({ timeout: 30000 });
+    assert.equal(await s.p.locator('.fl-row[data-card]').count(), 3);
     await shot(s.p, 'lesson-drafts-the-set');
   },
 
@@ -287,12 +287,12 @@ const cases = {
   async '3 Ask AI: chunks from a short request, the cost on the button, nothing added until it is ticked'(s) {
     const searched = await commons(s.ctx);
     const id = await seedSet(s.p, 'A weekend away', []);
-    // Where AI isn't offered to a teacher, there is no Ask AI.
+    // Where AI isn't offered to a teacher, there is no Make with AI.
     await openSet(s.p, id);
-    await s.p.locator('.fsx-start-c', { hasText: 'Paste a list' }).waitFor();
-    assert.equal(await s.p.locator('.fsx-start-c', { hasText: 'Ask AI' }).count(), 0);
+    await s.p.locator('.fl-start-g button', { hasText: 'Paste a list' }).waitFor();
+    assert.equal(await s.p.locator('.fl-start-g button', { hasText: 'Make with AI' }).count(), 0);
     await aiOn(s.p);
-    const start = s.p.locator('.fsx-start-c', { hasText: 'Ask AI' });
+    const start = s.p.locator('.fl-start-g button', { hasText: 'Make with AI' });
     await start.waitFor();
     assert.equal(await start.locator('.ai-credit').getAttribute('title'), 'Uses 1 AI credit', 'the cost shows where the teacher starts');
     await shot(s.p, 'ai-ask-start');
@@ -346,7 +346,7 @@ const cases = {
     assert.equal(await s.p.evaluate(() => localStorage.getItem('mockFlashcardRuns')), '1', 'one run, one credit');
     await dlg.getByRole('button', { name: 'Done', exact: true }).click();
     // The set shows the cards, and who made the picture.
-    await s.p.locator('.fsx-row', { hasText: 'pack a suitcase' }).locator('img.fsx-pic').waitFor();
+    await s.p.locator('.fl-row', { hasText: 'pack a suitcase' }).locator('img.fl-pic').waitFor();
     assert.match(await s.p.locator('.fsx-credits').innerText(), /Picture credits\. “Packed suitcase” by A\. Traveller/);
     await shot(s.p, 'ai-ask-the-set-with-credit');
   },
@@ -360,7 +360,8 @@ const cases = {
     ]);
     await aiOn(s.p);
     await openSet(s.p, id);
-    await s.p.getByRole('button', { name: 'Fill with AI' }).click();
+    await s.p.getByRole('menuitem', { name: 'Insert', exact: true }).click();
+    await s.p.getByRole('menuitem', { name: /^Fill what’s missing with AI/ }).click();
     const fill = s.p.getByRole('dialog', { name: 'Fill with AI' });
     await fill.getByText('3 cards have something missing.', { exact: false }).waitFor();
     const go = fill.getByRole('button', { name: 'Suggest for 3 cards' });
@@ -408,7 +409,7 @@ const cases = {
     assert.equal(after.length, 3, 'no card was added');
     assert.equal(await s.p.evaluate(() => localStorage.getItem('mockFlashcardRuns')), '1', 'one run, one credit');
     await dlg.getByRole('button', { name: 'Done', exact: true }).click();
-    await s.p.locator('.fsx-row', { hasText: 'make a decision' }).waitFor();
+    await s.p.locator('.fl-row', { hasText: 'make a decision' }).waitFor();
     await shot(s.p, 'ai-fill-the-set-after');
   },
 };

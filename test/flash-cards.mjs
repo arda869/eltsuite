@@ -97,9 +97,12 @@ async function seedSet(p, title, cards, flash) {
 const cardOf = (p, set, id) => p.evaluate(({ set, id }) => JSON.parse(localStorage.getItem('mockfs') || '{}')[`sharedDocs/${set}/cards/${id}`], { set, id });
 async function openSet(p, id) {
   await p.goto(`${base}/doc/${id}`);
-  await p.locator('.fs-bar').waitFor({ timeout: 30000 });
+  await p.locator('.fl-row[data-card]').first().waitFor({ timeout: 30000 });
+  await ways(p);
 }
-const tile = (p, name) => p.locator(`.fsx-tile:has(strong:text-is("${name}"))`);
+// The ways to practise one at a time are on the right, under Practise.
+const ways = (p) => p.getByRole('tab', { name: 'Practise', exact: true }).click();
+const tile = (p, name) => p.locator('.fl-way').filter({ hasText: new RegExp(`^\\s*${name}$`) });
 const mode = (p, name) => p.locator(`.st-mode:has(strong:text-is("${name}"))`);
 async function write(p, typed) {
   await p.getByLabel('Your answer').fill(typed);
@@ -130,12 +133,11 @@ const cases = {
     const id = await seedSet(s.p, 'Phrasal verbs', WORDS, FIELDS);
     await openSet(s.p, id);
     // The words list.
-    await s.p.locator('.fsx-row .pr-ss').first().waitFor();
-    assert.ok(await s.p.locator('.fsx-row .pr-sd').count(), 'the weak vowel shows in the words list');
+    await s.p.locator('.fl-row .pr-ss').first().waitFor();
+    assert.ok(await s.p.locator('.fl-row .pr-sd').count(), 'the weak vowel shows in the words list');
     await shot(s.p, 'marks-set-page');
     // Flashcards: the card's face.
-    await s.p.getByRole('tab', { name: 'Study', exact: true }).click();
-    await mode(s.p, 'Flashcards').click();
+    await tile(s.p, 'Flashcards').click();
     await s.p.locator('.st-fc-card .fc-face.front .pr-ss').waitFor();
     assert.ok(await s.p.locator('.st-fc-card .fc-face.front .pr-pl').count(), 'linking shows on the card');
     await s.p.keyboard.press(' ');
@@ -203,7 +205,8 @@ const cases = {
     await shot(s.p, 'marks-classroom');
     // Printed cards: the print window draws the marks with the worksheet's own styles.
     await openSet(s.p, id);
-    await s.p.getByRole('button', { name: /^Print/ }).click();
+    await s.p.getByRole('menuitem', { name: 'File', exact: true }).click();
+    await s.p.getByRole('menuitem', { name: 'Print', exact: true }).hover();
     const [print] = await Promise.all([s.ctx.waitForEvent('page'), s.p.getByRole('menuitem', { name: /Cut-out cards/ }).click()]);
     await print.waitForFunction(() => document.querySelectorAll('.card').length >= 4, null, { timeout: 30000 });
     await print.evaluate(() => { window.print = () => {}; });
@@ -228,6 +231,22 @@ const cases = {
     assert.match(html, /pr-sd/, 'the back keeps its weak vowel');
   },
 
+  async '6 the settings fold away like a lesson’s, stay folded, and the list has equal room each side'(s) {
+    const id = await seedSet(s.p, 'Folding', WORDS.slice(0, 3), FIELDS);
+    await openSet(s.p, id);
+    const pane = s.p.locator('.task-side'), room = () => s.p.evaluate(() => { const l = document.querySelector('.fl-rows').getBoundingClientRect(), d = document.querySelector('.pane-resizer')?.getBoundingClientRect(); return Math.abs(l.left - ((d ? d.left + d.width / 2 : innerWidth) - l.right)); });
+    assert.ok(await room() <= 2, 'equal room with the settings open');
+    await s.p.getByRole('button', { name: 'Hide the card settings', exact: true }).click();
+    await pane.waitFor({ state: 'hidden' });
+    assert.ok(await room() <= 2, 'equal room with the settings folded');
+    await s.p.reload();
+    await s.p.locator('.fl-row').first().waitFor();
+    assert.equal(await pane.isVisible(), false, 'still folded when the set is opened again');
+    await s.p.getByRole('menuitem', { name: 'View', exact: true }).click();
+    await s.p.locator('.document-menu-popup').getByText('Card settings', { exact: true }).click();
+    await pane.waitFor();
+  },
+
   async '2 IPA first on the back is shown, never the answer to write'(s) {
     const id = await seedSet(s.p, 'IPA first', WORDS.slice(1), FIELDS);
     await openSet(s.p, id);
@@ -250,10 +269,9 @@ const cases = {
   async '3 the teacher hides words of the example and sees the gap before saving; learners write them'(s) {
     const id = await seedSet(s.p, 'Gaps', [{ f: { word: 'put off', meaning: 'postpone', example: 'We had to put off the trip.' } }], { ...FIELDS, back: ['meaning', 'example'] });
     await openSet(s.p, id);
-    await s.p.getByRole('tab', { name: 'Cards', exact: true }).click();
-    await s.p.locator('.fs-cell-card .fs-edit').first().click();
-    await s.p.getByRole('tab', { name: 'Back', exact: true }).click();
-    const example = s.p.locator('.fs-ce-field[aria-label="Example"] .ProseMirror');
+    // The example is typed in the list; its gap is on the right, with the card.
+    await s.p.locator('.fl-row[data-card] .is-example').click();
+    const example = s.p.locator('.fl-row.on .is-example .ProseMirror');
     await example.waitFor();
     // Without a gap, the expression is hidden wherever it is in the example.
     await s.p.locator('.fs-gap-line', { hasText: 'We had to ________ the trip.' }).waitFor();
@@ -281,8 +299,7 @@ const cases = {
     await s.p.getByText('Gap: put off', { exact: false }).waitFor();
     await shot(s.p, 'p1-gap-saved');
     // Learners: Write shows the meaning and the sentence with the gap.
-    await s.p.getByRole('button', { name: 'Done', exact: true }).click();
-    await s.p.getByRole('tab', { name: 'Words', exact: true }).click();
+    await ways(s.p);
     await tile(s.p, 'Write').click();
     await s.p.locator('.st-prompt .st-cue.gapped', { hasText: 'We had to ________ the trip.' }).waitFor();
     assert.equal((await s.p.locator('.st-prompt-t').innerText()).trim(), 'postpone');
@@ -299,17 +316,16 @@ const cases = {
     await s.p.getByRole('note').filter({ hasText: 'Spell is off. No card has a recording yet, and this device has no English voice' }).waitFor();
     await shot(s.p, 'p1-listen-off-reason');
     if (shots) { await s.p.setViewportSize({ width: 390, height: 844 }); await s.p.getByRole('note').filter({ hasText: 'Spell is off.' }).scrollIntoViewIfNeeded(); await shot(s.p, 'p1-listen-off-reason-phone'); await s.p.setViewportSize({ width: 1440, height: 900 }); }
-    // Design the cards says the same.
-    await s.p.getByRole('tab', { name: 'Cards', exact: true }).click();
-    await s.p.getByRole('button', { name: 'Design the cards', exact: true }).click();
+    // Every card, where the teacher says what learners are asked, says the same.
+    await s.p.getByRole('tab', { name: 'Every card', exact: true }).click();
     await s.p.getByText('This device has no English voice, so Listen and write uses recordings only and is off for this set.').waitFor();
     // One card with a recording: Spell is on for that card, and says the others are left out.
     await s.p.evaluate(async ({ id }) => {
       const { doc, updateDoc } = await import('/test/mock/firestore.ts');
       await updateDoc(doc({}, `sharedDocs/${id}/cards/c0`), { 'f.audio': 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=' });
     }, { id });
-    await s.p.getByRole('tab', { name: 'Words', exact: true }).click();
-    await s.p.waitForFunction(() => !document.querySelector('.fsx-tile.m-spell')?.disabled);
+    await ways(s.p);
+    await s.p.waitForFunction(() => [...document.querySelectorAll('.fl-way')].some((b) => b.textContent.trim() === 'Spell' && !b.disabled));
     await tile(s.p, 'Spell').click();
     await s.p.getByText('2 cards are left out: they have no recording, and this device has no English voice to read them.').waitFor();
     assert.equal(await s.p.locator('.st-learn-top .hint').innerText(), '1 of 1');
@@ -318,9 +334,9 @@ const cases = {
   async '1b marks show in Review and in Listen and write too'(s) {
     const id = await seedSet(s.p, 'Phrasal verbs', WORDS, FIELDS);
     await openSet(s.p, id);
-    await s.p.getByRole('tab', { name: 'Study', exact: true }).click();
     // Review: nothing is due in a new set, so the new cards are started. The prompt and the answer keep their marks.
-    await mode(s.p, 'Review').click();
+    await s.p.getByRole('button', { name: 'More ways to practise', exact: true }).click();
+    await s.p.getByRole('menuitem', { name: 'Review', exact: true }).click();
     await s.p.getByRole('button', { name: 'Start 4 new cards', exact: true }).click();
     let asked = 0, answered = 0;
     for (let i = 0; i < 4; i++) {
@@ -357,7 +373,7 @@ const cases = {
   async '4b with an English voice, Listen and write reads every card'(s) {
     const id = await seedSet(s.p, 'A voice', WORDS.slice(1).map((c) => ({ f: { word: c.f.word, meaning: c.f.meaning } })), FIELDS);
     await openSet(s.p, id);
-    await s.p.waitForFunction(() => !document.querySelector('.fsx-tile.m-spell')?.disabled);
+    await s.p.waitForFunction(() => ![...document.querySelectorAll('.fl-way')].find((b) => b.textContent.trim() === 'Spell')?.disabled);
     await tile(s.p, 'Spell').click();
     await s.p.waitForFunction(() => window.__spoken.length > 0);
     assert.equal(await s.p.locator('.st-learn-top .hint').innerText(), '1 of 3');

@@ -7078,11 +7078,11 @@ const J = {
   'Flashcards in Classes and lessons: the teacher chooses the ways and who, and sees each learner': async (b) => {
     const s = await session(b);
     const f = await newFile(s, 'Flashcards');
-    await f.getByRole('button', { name: 'Import', exact: true }).click();
+    await f.getByRole('button', { name: /^Paste a list/ }).click();
     await f.getByLabel('Cards to import').fill('take off\tleave the ground\nlook after\ttake care of\nput off\tdelay\ngive up\tstop trying');
     await f.waitForTimeout(300);
     await f.getByRole('button', { name: 'Add 4 cards', exact: true }).click();
-    await see(f, '.fs-count:has-text("4 cards")', 'the cards in the set');
+    await see(f, '.fl-row[data-card] >> nth=3', 'the cards in the set');
     await f.close();
     // Classes: a flashcard set is self-practice.
     await s.p.goto(`${BASE}/class/${s.demo.classId}`);
@@ -7201,19 +7201,41 @@ const J = {
     await f.waitForTimeout(300); // the Add button fades in from disabled
     await axe(f, 'Import cards', A11Y_FOUND);
     await f.getByRole('button', { name: 'Add 4 cards', exact: true }).click();
-    await see(f, '.fs-count:has-text("4 cards")', 'the imported cards');
-    // Board 19: the six ways to study as tiles, then the words with star, sound and how well each is known.
-    await see(f, '.fsx-tile:has(strong:text-is("Write"))', 'the ways to study on the set page');
-    if (await f.locator('.fsx-tile').count() !== 6) throw Error('The set page should show six ways to study');
-    await see(f, '.fsx-row:has-text("look after"):has-text("take care of")', 'the words as rows');
+    await see(f, '.fl-row[data-card] >> nth=3', 'the imported cards');
+    // One list: each word with its meaning, a star, its sound and how well it is known. The card is on the right.
+    await see(f, '.fl-row:has-text("look after"):has-text("take care of")', 'the words as rows');
     await f.getByRole('button', { name: 'Star look after', exact: true }).click();
-    await see(f, '.fsx-pill:has-text("1 starred")', 'the starred count in the header');
+    await see(f, '.fl-row:has-text("look after") .st-star.on', 'the starred word');
+    // Type into a row; Enter goes to the next word, and the last row takes a new one.
+    const boxed = await f.locator('.fl-row').first().boundingBox();
+    await f.locator('.fl-row:has-text("take off") .is-word').click();
+    await see(f, '.fl-row.on .ProseMirror-focused', 'the word ready to type in');
+    if (Math.abs((await f.locator('.fl-row').first().boundingBox()).height - boxed.height) > 0.5) throw Error('Choosing a row changed its height');
+    await see(f, '.fl-live .fc:has-text("take off")', 'the card as a learner sees it');
+    // Suggestions are light until they are taken, and Tab takes them.
+    await see(f, '.fl-row.on .fl-sug:has-text("PV")', 'the suggested word class');
+    await f.keyboard.press('Tab');
+    await see(f, '.fl-row.on .fl-kind:not(.fl-sug):has-text("PV")', 'the word class kept');
+    await f.getByLabel('Type a word').fill('set off');
+    await f.keyboard.press('Enter');
+    await see(f, '.fl-row[data-card] >> nth=4', 'the new word');
+    await f.locator('.fl-row:has-text("set off") .is-word').click();
+    await f.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+    await f.getByRole('menuitem', { name: 'Delete card' }).click();
+    await f.locator('.fl-row[data-card] >> nth=4').waitFor({ state: 'detached' });
     await axe(f, 'Flashcard set page', A11Y_FOUND);
-    await f.getByRole('tab', { name: 'Cards', exact: true }).click();
-    await see(f, 'text=Design the cards', 'the cards view keeps Design the cards');
-    // Write: the meaning is shown and the word is written; a wrong word comes back at the end.
-    await f.getByRole('tab', { name: 'Words', exact: true }).click();
-    await f.locator('.fsx-tile:has(strong:text-is("Write"))').click();
+    await f.getByRole('tab', { name: 'Every card', exact: true }).click();
+    await see(f, 'text=What each card holds', 'what every card holds and looks like');
+    // Show in class: the wall turns a card with a click, and Escape closes it.
+    await f.getByRole('button', { name: 'Show in class', exact: true }).first().click();
+    await f.getByRole('button', { name: 'look after. Turn it over', exact: true }).click();
+    await see(f, '.fl-wc.on:has-text("take care of")', 'the turned card');
+    await axe(f, 'Show in class', A11Y_FOUND);
+    await f.keyboard.press('Escape');
+    // Write, from the ways to practise: the meaning is shown and the word is written; a wrong word comes back at the end.
+    await f.getByRole('tab', { name: 'Practise', exact: true }).click();
+    if (await f.locator('.fl-way').count() !== 6) throw Error('The set should offer six ways to practise');
+    await f.locator('.fl-way:has-text("Write")').click();
     for (let n = 0; n < 4; n++) {
       const meaning = (await f.locator('.st-prompt-t').innerText()).trim();
       const word = { 'leave the ground': 'take off', 'take care of': 'look after', 'make something happen later': 'put off', 'stop trying': 'give up' }[meaning];
@@ -7287,6 +7309,37 @@ const J = {
     // Progress is saved for the person.
     const saved = await f.evaluate(() => { const id = location.pathname.split('/').at(-1); const k = Object.keys(JSON.parse(localStorage.getItem('mockfs') || '{}')).find((x) => x.startsWith(`sharedDocs/${id}/study/`)); return !!k; });
     if (!saved) throw Error('Study progress was not saved');
+    return s;
+  },
+  'Flashcards: one Practise mixes the questions and ends with the words learnt': async (b) => {
+    const s = await session(b);
+    const f = await newFile(s, 'Flashcards');
+    await f.getByRole('button', { name: /^Paste a list/ }).click();
+    await f.getByLabel('Cards to import').fill('take off\tleave the ground\nlook after\ttake care of\nput off\tmake something happen later\ngive up\tstop trying');
+    await f.waitForTimeout(300);
+    await f.getByRole('button', { name: 'Add 4 cards', exact: true }).click();
+    await see(f, '.fl-row[data-card] >> nth=3', 'the cards in the set');
+    // Practise: one button, a few kinds of question, and a summary of the words.
+    await f.getByRole('button', { name: 'Practise', exact: true }).first().click();
+    await see(f, '.fl-q', 'the first question');
+    await axe(f, 'Practise', A11Y_FOUND);
+    for (let n = 0; n < 60 && !(await f.locator('.fl-sum').count()); n++) {
+      const kind = /k-(\w+)/.exec(await f.locator('.fl-q').getAttribute('class'))?.[1];
+      if (kind === 'flip') { await f.getByRole('button', { name: 'Turn it over', exact: true }).click(); await f.getByRole('button', { name: 'I know it', exact: true }).click(); }
+      else if (kind === 'choose') { const t = (await f.locator('.fl-ask').innerText()).trim(); const right = { 'take off': 'leave the ground', 'look after': 'take care of', 'put off': 'make something happen later', 'give up': 'stop trying' }[t]; await f.locator('.st-opt', { hasText: right }).click(); await f.getByRole('button', { name: 'Continue', exact: true }).click(); }
+      else {
+        const t = (await f.locator('.fl-hint-m').innerText()).trim();
+        await f.getByLabel('Your answer').fill({ 'leave the ground': 'take off', 'take care of': 'look after', 'make something happen later': 'put off', 'stop trying': 'give up' }[t] ?? 'unknown');
+        await f.getByRole('button', { name: 'Check', exact: true }).click();
+        await f.getByRole('button', { name: 'Continue', exact: true }).click();
+      }
+      await f.waitForTimeout(60);
+    }
+    await see(f, '.fl-sum:has-text("got every one right"):has-text("Learnt today")', 'the summary');
+    await axe(f, 'Practise summary', A11Y_FOUND);
+    await f.getByRole('button', { name: 'Finish', exact: true }).click();
+    const saved = await f.evaluate(() => { const id = location.pathname.split('/').at(-1); const fs = JSON.parse(localStorage.getItem('mockfs') || '{}'); return Object.keys(fs[`sharedDocs/${id}/study/teacher1`]?.cards ?? {}).length; });
+    if (saved !== 4) throw Error(`Practise should save progress for all 4 words, saved ${saved}`);
     return s;
   },
   'Collab restores an edit after a rejected write': async b => {

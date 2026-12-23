@@ -30,6 +30,8 @@ import { FileComments } from '../components/FileComments';
 import { FileIcon, setFileFavicon } from '../components/FileIcon';
 import { PersonFace } from '../components/avatars';
 import { AnyFile } from '../components/AnyFile';
+import { openMenuAt } from '../components/ContextMenu';
+import { FILE_LOOK } from '../components/suiteIcons';
 import '../lessons/lessonFileHeader.css';
 
 import { loadStart } from '../lib/fileStore';
@@ -57,6 +59,8 @@ export function DocPage() {
   const [besideSlot, setBesideSlot] = useState<HTMLSpanElement | null>(null);
   const [lessonViewSlot, setLessonViewSlot] = useState<HTMLSpanElement | null>(null);
   const [setOpen, setSetOpen] = useState(false);
+  // Sharing a flashcard set with a class: the window is the set's own (FlashSet).
+  const [classShare, setClassShare] = useState(false);
   const { user, profile } = useAuth();
   const shareToken = qs.get('share') ?? '';
   const [linkRetry, setLinkRetry] = useState(0);
@@ -86,6 +90,8 @@ export function DocPage() {
   // A lesson's shared document, opened in its own tab.
   const lesson = !!key;
   const kind = (lesson ? (qs.get('kind') === 'slides' ? 'slides' : 'doc') : d?.kind ?? 'doc') as DocKind;
+  // Documents, PDFs and flashcard sets have menus under their title and buttons of their own in the bar.
+  const ownMenus = kind === 'doc' || kind === 'pdf' || kind === 'flash';
   const role: DocRole | null = lesson ? null : d && uid ? roleOf(d, uid) : null;
   const teacher = lesson ? profile?.role === 'teacher' : d?.owner === uid;
   const modes: CollabMode[] = lesson ? ((qs.get('m') ?? 'edit').split(',').filter(Boolean) as CollabMode[]) : role ? modesFor(role) : ['view'];
@@ -164,17 +170,20 @@ export function DocPage() {
       ) : (
       <header className="dp-bar">
         {/* The top left, built as in every bar: the app's icon goes up one step, the path is above the title. */}
-        <AppMark file app={home.k} path={[{ label: home.name, to: home.to }]} note={note} menus={kind === 'doc' || kind === 'pdf' ? <span ref={setMenuSlot} className="suite-slot" /> : undefined} beside={kind === 'doc' || kind === 'pdf' ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
+        <AppMark file app={home.k} path={[{ label: home.name, to: home.to }]} note={note} look={kind === 'flash' ? FILE_LOOK.flash : undefined} menus={ownMenus ? <span ref={setMenuSlot} className="suite-slot" /> : undefined} beside={ownMenus ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
             <FileName label="Title" value={title} onType={setTitle} onSave={(name) => renameDoc(d!.id, name)} />
           ) : (
             <span className="dp-title ro">{title || (KIND_LABEL[kind] ?? 'File')}</span>
           )} />
         <OrgLogo />
         <span className="dp-acts">
-          {(kind === 'doc' || kind === 'pdf') && <span ref={setSlot} className="dp-slot" />}
+          {ownMenus && <span ref={setSlot} className="dp-slot" />}
           {d && role && ['flash', 'lesson'].includes(kind) && <FileComments d={d} role={role} me={{ uid, name }} />}
           {d && teacher && (
-            <button type="button" className="btn primary dp-share" data-shared={others > 0 || !!d.link} onClick={() => setSharing(true)}>
+            <button type="button" className="btn primary dp-share" data-shared={others > 0 || !!d.link} aria-haspopup={kind === 'flash' && role === 'edit' ? 'menu' : undefined} onClick={(e) => (kind === 'flash' && role === 'edit' ? openMenuAt(e.currentTarget, [
+              { label: 'Share with a class…', icon: 'classes', onClick: () => setClassShare(true) },
+              { label: 'Share with colleagues…', icon: 'groups', onClick: () => setSharing(true) },
+            ]) : setSharing(true))}>
               <UiIcon name={others || d.link ? 'groups' : 'lock'} size={15} /> Share
             </button>
           )}
@@ -186,7 +195,7 @@ export function DocPage() {
       </header>
       )}
       <CiteStyleContext.Provider value={cite}>
-        <main className="dp-main">{kind === 'game' && d ? <div className="dp-msg">Standalone Games have moved into lessons. This saved game is still in My Files and can be added to a lesson task.</div> : kind === 'flash' && d ? <FlashSet d={d} canEdit={role === 'edit'} /> : kind === 'pd' && d ? <PdReading d={d} canEdit={role === 'edit'} /> : kind === 'lesson' && d ? <LessonFile d={d} canEdit={role === 'edit'} headerSlot={lessonSlot} viewSlot={lessonViewSlot} menuSlot={menuSlot} besideSlot={besideSlot} /> : kind === 'pdf' && d ? <PdfFile d={d} canEdit={role === 'edit'} canComment={role === 'edit' || role === 'comment' || role === 'suggest'} me={{ uid, name }} share={teacher ? () => setSharing(true) : undefined} menuSlot={menuSlot} besideSlot={besideSlot} toolSlot={slot} /> : kind === 'file' && d ? <AnyFile d={d} /> : !lesson && !KIND_LABEL[kind] ? <div className="dp-msg">This kind of file is no longer part of ELT Suite.</div> : <CollabDoc {...props} template={start ?? null} page heading={heading} onCitationStyle={d ? ()=>setSetOpen(true) : undefined} besideSlot={besideSlot} toolSlot={slot} menuSlot={menuSlot} />}</main>
+        <main className="dp-main">{kind === 'game' && d ? <div className="dp-msg">Standalone Games have moved into lessons. This saved game is still in My Files and can be added to a lesson task.</div> : kind === 'flash' && d ? <FlashSet d={d} canEdit={role === 'edit'} menuSlot={menuSlot} toolSlot={slot} sharing={classShare} setSharing={setClassShare} onSharePeople={teacher ? () => setSharing(true) : undefined} /> : kind === 'pd' && d ? <PdReading d={d} canEdit={role === 'edit'} /> : kind === 'lesson' && d ? <LessonFile d={d} canEdit={role === 'edit'} headerSlot={lessonSlot} viewSlot={lessonViewSlot} menuSlot={menuSlot} besideSlot={besideSlot} /> : kind === 'pdf' && d ? <PdfFile d={d} canEdit={role === 'edit'} canComment={role === 'edit' || role === 'comment' || role === 'suggest'} me={{ uid, name }} share={teacher ? () => setSharing(true) : undefined} menuSlot={menuSlot} besideSlot={besideSlot} toolSlot={slot} /> : kind === 'file' && d ? <AnyFile d={d} /> : !lesson && !KIND_LABEL[kind] ? <div className="dp-msg">This kind of file is no longer part of ELT Suite.</div> : <CollabDoc {...props} template={start ?? null} page heading={heading} onCitationStyle={d ? ()=>setSetOpen(true) : undefined} besideSlot={besideSlot} toolSlot={slot} menuSlot={menuSlot} />}</main>
       </CiteStyleContext.Provider>
 
       {setOpen && kind==='doc' && d && <Window steady title="Citation style" label="Citation style" size="sm" actions={<button type="button" className="btn" onClick={()=>setSetOpen(false)}>Done</button>} onClose={()=>setSetOpen(false)} contained>

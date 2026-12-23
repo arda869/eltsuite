@@ -318,6 +318,15 @@ own microphone on their own device at full quality; the levels (`studios/{id}/li
 everyone watch the tracks grow. Everyone can open all the tracks afterwards. A recording stops at
 `admin/studio.maxMinutes` (20 unless a super admin changes it in Sounds for everyone).
 
+## Flashcards
+
+A set is one list (`src/flash/CardList.tsx`); everything else about a card is in the pane on the right
+(`CardPane.tsx`), which is the lesson editor's pane (`src/components/SidePane.tsx`: any file that needs
+settings on the right uses it). Practise (`Session.tsx`) mixes the question types and saves through
+`study.ts`, `scoring.ts` and `evidence.ts`; Show in class is `ClassWall.tsx`. Suggested pronunciation and
+word class come from our own files in `public/words` (`scripts/word-notes.mjs`), so nothing is sent out.
+A suggestion never replaces what the teacher typed.
+
 ## Resource Hub publishing
 
 The Resource Hub has no editor of its own. A super admin makes the lesson in My Files (the same

@@ -99,6 +99,8 @@ export async function addCard(setId: string, order: number, f: Record<string, Ca
   return id;
 }
 export const setCell = (setId: string, cardId: string, field: string, v: CardValue) => updateDoc(doc(cardsCol(setId), cardId), { [`f.${field}`]: v });
+// A card put back as it was: after Undo, or a copy of one.
+export const putCard = (setId: string, { id, ...card }: Card) => setDoc(doc(cardsCol(setId), id), Object.fromEntries(Object.entries(card).filter(([, v]) => v !== undefined)));
 export const removeCard = (setId: string, cardId: string) => deleteDoc(doc(cardsCol(setId), cardId));
 export const setGap = (setId: string, cardId: string, gap: CardGap | null) => updateDoc(doc(cardsCol(setId), cardId), { gap: gap ?? deleteField() });
 export const setAlts = (setId: string, cardId: string, field: string, alts: string[]) => updateDoc(doc(cardsCol(setId), cardId), { [`alts.${field}`]: alts });
@@ -117,10 +119,10 @@ export async function addRows(setId: string, start: number, rows: Record<string,
   return addCards(setId, start, rows.map((f) => ({ f })));
 }
 // Cards with their gap, as made from a lesson or drafted by AI and checked by the teacher.
-export async function addCards(setId: string, start: number, rows: { f: Record<string, CardValue>; gap?: CardGap; alts?: Record<string, string[]>; credit?: string }[]) {
+export async function addCards(setId: string, start: number, rows: { id?: string; f: Record<string, CardValue>; gap?: CardGap; alts?: Record<string, string[]>; credit?: string }[]) {
   for (let i = 0; i < rows.length; i += 400) {
     const b = writeBatch(db);
-    rows.slice(i, i + 400).forEach(({ f, gap, alts, credit }, k) => b.set(doc(cardsCol(setId), newId()), { order: start + i + k, f, ...(gap ? { gap } : {}), ...(alts ? { alts } : {}), ...(credit ? { credit } : {}) }));
+    rows.slice(i, i + 400).forEach(({ id, f, gap, alts, credit }, k) => b.set(doc(cardsCol(setId), id ?? newId()), { order: start + i + k, f, ...(gap ? { gap } : {}), ...(alts ? { alts } : {}), ...(credit ? { credit } : {}) }));
     await b.commit();
   }
 }

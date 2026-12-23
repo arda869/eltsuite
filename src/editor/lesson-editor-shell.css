@@ -166,7 +166,7 @@
 @media (max-width: 760px) { .lesson-tools-row { margin-inline: -10px; padding-inline: 4px; } }
 .lesson-tools-row__host { display: contents; }
 /* Room between the tools and the page: 16 px, whatever the gap of the shell. */
-:is(.classes-shell, .lesson-file-shell) > .lesson-tools-row + .lesson-layout { margin-top: 8px; }
+:is(.classes-shell, .lesson-file-shell, .side-pane-shell) > .lesson-tools-row + .lesson-layout { margin-top: 8px; }
 .lesson-tools-row .toolbar { flex: 1 1 auto; min-width: 0; height: 42px; margin: 0; padding: 0 36px 0 0; border: 0; background: transparent; gap: 2px; }
 .lesson-tools-row .toolbar.tb-compact.open { position: absolute; left: 12px; right: 12px; top: 0; height: auto; min-height: 42px; padding: 6px 36px 6px 0; background: var(--row-bg); border-bottom: 1px solid var(--row-line); box-shadow: 0 8px 16px -10px rgba(51, 48, 44, .25); }
 .lesson-tools-row .toolbar .tool, .lesson-tools-row .toolbar .hl-tool > .tool { min-width: 30px; height: 30px; box-sizing: border-box; }
@@ -190,4 +190,4 @@
 :is(.classes-shell, .lesson-file-shell):has(.lesson-task-surface:not(.is-editing)) .lesson-tools-row .toolbar .tool.on { background: transparent; }
 
 /* The row adds 44px above the editor: the buttons that hide the side panels keep their place mid-screen. */
-.classes-shell:has(> .lesson-tools-row) .panel-toggle { top: calc(min(50%, 50vh) - 22px); }
+:is(.classes-shell, .side-pane-shell):has(> .lesson-tools-row) .panel-toggle { top: calc(min(50%, 50vh) - 22px); }
