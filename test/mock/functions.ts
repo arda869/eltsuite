@@ -444,6 +444,17 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     const execute = async () => ({ data: await runCommunicativeActivity(adminDb, user ? { uid: user.uid, token: {} } : null, d) });
     return navigator.locks ? navigator.locks.request('mock-communicative-service', execute) : execute();
   }
+  // No lessons from before the class screens.
+  if (name === 'resourceLessonLive' && d.action === 'history') return { data: { runs: [] } };
+  // A lesson file taught live: the real service, against the mock databases and sign-in accounts.
+  if (name === 'lessonSession') {
+    // The code of a lesson started before the class screens (the fixture above): it keeps its own screen.
+    if (d.action === 'join' && JSON.parse(localStorage.getItem('rll.fixture') ?? '{}').code === d.code) return { data: { legacy: true } };
+    const [{ lessonSessionService }, { adminDb, adminRtdb }, { getAuth, mockIdentities }] = await Promise.all([import('../../functions/resource-hub/session.js'), import('./quiz-admin'), import('./auth')]);
+    const u = getAuth().currentUser;
+    const run = async () => ({ data: await lessonSessionService(adminDb, u ? { uid: u.uid, token: { email: u.email } } : null, d, Date.now(), { realtime: adminRtdb, identities: mockIdentities }) });
+    return navigator.locks ? navigator.locks.request('mock-lesson-session', run) : run();
+  }
   if (name === 'quizShow') {
     if (d.action === 'end' && sessionStorage.getItem('mockQuizEndFailure')) {
       sessionStorage.removeItem('mockQuizEndFailure');

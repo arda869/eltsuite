@@ -1,3 +1,4 @@
+import { isGuestTab } from '../lib/proxy';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Chevron } from '../components/Chevron';
@@ -99,8 +100,8 @@ export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, 
           )}
           <div className="le-acts">
             {view === 'stuck' && <button type="button" className="btn primary" onClick={() => (error ? window.location.reload() : setTurn((n) => n + 1))}>Try again</button>}
-            {view !== 'wait' && <Link className={'btn' + (view === 'ready' ? ' primary' : '')} to="/">Back to my class</Link>}
-            <button type="button" className="btn" onClick={onBack}>Look at the tasks again</button>
+            {view !== 'wait' && !isGuestTab() && <Link className={'btn' + (view === 'ready' ? ' primary' : '')} to="/">Back to my class</Link>}
+            <button type="button" className={'btn' + (isGuestTab() && view === 'ready' ? ' primary' : '')} onClick={onBack}>Look at the tasks again</button>
           </div>
         </section>
       </div>

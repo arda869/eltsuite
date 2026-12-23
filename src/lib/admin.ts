@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { notSession } from './classes';
 import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 import { db } from './firebase';
 import { useAuth } from './auth';
@@ -227,7 +228,7 @@ export function useAccounts(on: boolean) {
 // A teacher's classes and the learners in them.
 export async function classCount(uid: string) {
   const s = await getDocs(query(collection(db, 'classes'), where('teacherId', '==', uid))).catch(() => null);
-  const live = s ? s.docs.filter((d) => d.data().status !== 'deleted') : [];
+  const live = s ? s.docs.filter((d) => d.data().status !== 'deleted' && notSession(d.data())) : [];
   return { classes: live.length, learners: live.reduce((n, d) => n + Number(d.data().learnerCount ?? 0), 0) };
 }
 // Each teacher's app notes how much space their files take, for Super Admin to see.
@@ -553,7 +554,7 @@ export const APP_LIST: { k: string; name: string; about: string }[] = [
 ];
 
 export type OrgClass = ClassDocLike & { id: string };
-type ClassDocLike = { teacherId: string; name: string; level: string; classCode: string; status: 'active' | 'archived' | 'deleted'; learnerCount?: number; kind?: 'language' | 'training'; org?: string | null; dates?: { start?: string | null; end?: string | null }; coTeachers?: Record<string, { role: 'co' | 'viewer'; email: string; name: string }>; createdAt?: { toMillis?: () => number } };
+type ClassDocLike = { teacherId: string; name: string; level: string; classCode: string; status: 'active' | 'archived' | 'deleted' | 'session'; learnerCount?: number; kind?: 'language' | 'training'; org?: string | null; dates?: { start?: string | null; end?: string | null }; coTeachers?: Record<string, { role: 'co' | 'viewer'; email: string; name: string }>; createdAt?: { toMillis?: () => number } };
 const classOf = (id: string, d: Record<string, unknown>) => ({ id, ...(d as ClassDocLike) }) as OrgClass;
 // An organisation's classes, live: active and archived, not the deleted ones.
 export function useOrgClasses(org?: Org | null) {
@@ -562,7 +563,7 @@ export function useOrgClasses(org?: Org | null) {
     if (!org) return;
     return onSnapshot(
       query(collection(db, 'classes'), where('org', '==', org.id)),
-      (s) => setList(s.docs.map((d) => classOf(d.id, d.data())).filter((c) => c.status !== 'deleted').sort((a, b) => a.name.localeCompare(b.name))),
+      (s) => setList(s.docs.map((d) => classOf(d.id, d.data())).filter((c) => c.status !== 'deleted' && notSession(c)).sort((a, b) => a.name.localeCompare(b.name))),
       () => setList([]),
     );
   }, [org?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -575,7 +576,7 @@ export function useAllClasses(on: boolean) {
     if (!on) return;
     return onSnapshot(
       collection(db, 'classes'),
-      (s) => setList(s.docs.map((d) => classOf(d.id, d.data())).filter((c) => c.status !== 'deleted')),
+      (s) => setList(s.docs.map((d) => classOf(d.id, d.data())).filter((c) => c.status !== 'deleted' && notSession(c))),
       () => setList([]),
     );
   }, [on]);

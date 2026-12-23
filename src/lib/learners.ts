@@ -20,7 +20,7 @@ import { setDoc } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, auth as mainAuth } from './firebase';
 import { useEffect, useState } from 'react';
-import { arrayRemove, arrayUnion, collection, doc, getDoc, increment, runTransaction, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, collection, doc, getDoc, increment, onSnapshot, runTransaction, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
 import { firebaseConfig } from './firebaseConfig';
 import type { ClassDoc } from './classes';
@@ -152,9 +152,10 @@ export function useClassmates(classCode?: string) {
   const [list, setList] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {
     if (!classCode) return;
-    getDoc(doc(db, 'classCodes', classCode))
-      .then((s) => setList([...((s.data()?.roster ?? []) as { id: string; name: string }[])].sort((a, b) => a.name.localeCompare(b.name))))
-      .catch(() => setList([]));
+    // Live, so someone who joins after the lesson has started shows at once.
+    return onSnapshot(doc(db, 'classCodes', classCode),
+      (s) => setList([...((s.data()?.roster ?? []) as { id: string; name: string }[])].sort((a, b) => a.name.localeCompare(b.name))),
+      () => setList([]));
   }, [classCode]);
   return list;
 }

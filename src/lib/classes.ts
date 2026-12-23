@@ -30,7 +30,9 @@ export type ClassDoc = {
   themeColor: ThemeKey;
   lessonStyle?: LessonStyle;
   classCode: string;
-  status: 'active' | 'archived' | 'deleted';
+  // 'session': a lesson file taught live (lib/lessonSession.ts). Made and deleted by the server; never in a list of classes.
+  status: 'active' | 'archived' | 'deleted' | 'session';
+  session?: import('./lessonSession').LessonSession;
   learnerCount?: number;
   dates?: { start?: string | null; end?: string | null };
   video?: { url: string; room: string; at?: number; paused?: boolean } | null; // paused: the organisation has used its call minutes this month
@@ -180,6 +182,9 @@ export const updateItem = (classId: string, itemId: string, patch: Partial<Omit<
   updateDoc(doc(db, 'classes', classId, 'items', itemId), patch);
 
 export const deleteItem = (classId: string, itemId: string) => deleteDoc(doc(db, 'classes', classId, 'items', itemId));
+
+/** Real classes only: a lesson file being taught live has a hidden class of its own. */
+export const notSession = (c: { status?: unknown }) => c.status !== 'session';
 
 export async function getClass(classId: string) {
   const s = await getDoc(doc(db, 'classes', classId));

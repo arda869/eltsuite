@@ -56,6 +56,8 @@ export function probeLearn(then?: () => void) {
 export const learnOrigin = () => (live() ? (learnReady() ? LEARN : MAIN) : location.origin);
 export const mainOrigin = () => (live() ? MAIN : location.origin);
 export const classJoinLink = (code: string) => `${learnOrigin()}/join?code=${encodeURIComponent(code)}`;
+/** A lesson file taught live: the page that asks for the code (filled in from the link) and a name. */
+export const sessionJoinLink = (code: string) => `${learnOrigin()}/lesson-join${code ? '/' + encodeURIComponent(code) : ''}`;
 export const lessonJoinLink = (code: string, classId: string, itemId: string) =>
   `${classJoinLink(code)}&class=${encodeURIComponent(classId)}&lesson=${encodeURIComponent(itemId)}`;
 

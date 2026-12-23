@@ -4,7 +4,7 @@ import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, onSnapshot, or
 import { useEffect, useMemo, useState } from 'react';
 import { db } from './firebase';
 import { mediaCol, mediaDoc } from './media';
-import { getClass } from './classes';
+import { getClass, notSession } from './classes';
 
 // The resources library: every picture, sound and video a teacher adds, kept so it can be used again in
 // any lesson or class. The archive entry lives with the teacher; the media itself lives in each class
@@ -110,7 +110,7 @@ export const formatBytes = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math
 export async function resourceFolderForClass(uid:string,classId:string,folder='') {
   if(folder||!classId||classId.startsWith('user:'))return folder;
   const cls=await getClass(classId).catch(()=>null);
-  return cls&&(cls.teacherId===uid||cls.teacherIds?.includes(uid))?`Classes/${cls.name.replace(/\//g,'-')}`:'';
+  return cls&&notSession(cls)&&(cls.teacherId===uid||cls.teacherIds?.includes(uid))?`Classes/${cls.name.replace(/\//g,'-')}`:'';
 }
 
 // ------------------------------------------------------------------ class media
