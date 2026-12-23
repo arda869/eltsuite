@@ -51,8 +51,10 @@ import * as Y from 'yjs';
 import { onValue, push, set, update } from 'firebase/database';
 import { HighlightTool } from '../editor/Highlight';
 import { suggestFor } from '../editor/addCatalogue';
+import { NodeSelection } from '@tiptap/pm/state';
 import { AutoCorrect, isAsWritten, toggleAsWritten } from './writing/autoCorrect';
 import { useCorrections } from './writing/settings';
+import { useThesaurus } from './thesaurus/Thesaurus';
 import { DictationBar } from './dictation/DictationBar';
 import { CorrectionsWindow } from './writing/CorrectionsWindow';
 import { docCommands, DOC_GROUPS, DOC_NODES, PRON_KEYS, PIC_EVENT, addPictures, pickPictures } from './docKit';
@@ -525,6 +527,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   // Tools → Check accessibility: everyone can look; only editors can fix, checked when they do.
   const canEditNow = useRef(false);
   canEditNow.current = eff === 'edit' && !locked;
+  const synonyms = useThesaurus(editor, () => (live.current.mode === 'edit' || live.current.mode === 'suggest') && !!editor?.isEditable);
   const a11y = useAccessibilityCheck(editor, () => canEditNow.current && !!editor?.isEditable, { colour: layout.pageColour, pt: layout.pt });
   // View → Line focus: reading the text a few lines at a time, on this screen only.
   const focusRoot = useCallback(() => (eff === 'view' ? viewEl : (editor?.view.dom as HTMLElement | undefined) ?? null), [eff, viewEl, editor]);
@@ -691,10 +694,10 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const showSide = side !== 'none' || !!draft || (!page && (sugg.length > 0 || open.length > 0));
   // The pane at the right: how the text looks, the settings of what was clicked, and the comments, as tabs. The version
   // history and the accessibility check take it until they are closed.
-  const docked = !!page && !tight, paneFront = docked ? history.panel || a11y.panel || null : null;
+  const docked = !!page && !tight, paneFront = docked ? history.panel || a11y.panel || synonyms.panel || null : null;
   const paneOpen = docked && (!!paneFront || side !== 'none' || ((eff === 'edit' || eff === 'suggest') && panels.right));
   const paneWidth = Math.max(PANE_WIDTHS.right, panes.widths.right);
-  const closeFront = () => { history.close(); a11y.close(); };
+  const closeFront = () => { history.close(); a11y.close(); synonyms.close(); };
   const openPane = () => { closeFront(); if (!panels.right) panels.toggleRight(); };
   const showNotes = (what: 'notes' | 'people' = 'notes') => { if (docked) { closeFront(); if (!paneOpen) panels.move(); } frontElementTab(false); setSide(what); };
   const showText = () => { setSide('none'); if (docked && !panels.right) panels.toggleRight(); };
@@ -1187,6 +1190,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           ] },
           { label: 'Contributions', icon: 'contributions', run: () => showNotes('people') },
           'sep',
+          { label: 'Synonyms', icon: 'thesaurus', keys: ['thesaurus', 'similar words', 'opposites', 'antonyms', 'another word'], run: synonyms.open },
           { label: 'Automatic corrections…', icon: 'changeCase', keys: ['autocorrect', 'smart quotes', 'curly quotes', 'replace as you type', 'typos', 'shortcuts for words'], run: () => setCorrectionsOpen(true) },
           { label: 'Check accessibility…', icon: 'accessibility', keys: ['alternative text', 'alt text', 'contrast', 'headings', 'screen reader'], run: a11y.open },
         ] },
@@ -1208,6 +1212,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {personOpen && <PersonPicker anchor={personAnchor} people={Object.entries({ ...who, ...Object.fromEntries(people.filter(person => person.uid).map(person => [person.uid!, person])) }).map(([uid, person]) => ({ uid, name: person.name, color: person.color, online: people.some(current => current.uid === uid) }))} onPick={(person) => { setPersonOpen(false); const at = personTrigger.current; const insert = [{ type: 'personChip', attrs: { uid: person.uid, name: person.name, color: person.color } }, { type: 'text', text: ' ' }]; if (at !== null && at < editor.state.doc.content.size && editor.state.doc.textBetween(at, at + 1) === '@') editor.chain().focus().insertContentAt({ from: at, to: at + 1 }, insert).run(); else editor.chain().focus().insertContent(insert).run(); personTrigger.current = null; }} onClose={() => { setPersonOpen(false); personTrigger.current = null; editor.commands.focus(); }} />}
       {page && documentTools.panel}
       {page && !docked && a11y.panel}
+      {(!page || !docked) && synonyms.panel}
       {lineFocus.overlay}
       {paragraphOpen && <ParagraphDialog editor={writingIn} initialTab={paragraphOpen} onClose={() => { setParagraphOpen(false); writingIn.commands.focus(); }} />}
       {page && !docked && history.panel}
@@ -1383,6 +1388,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           extra={[
             { label: 'Comment', icon: 'comment', hint: COMMENT_KEY, run: startComment, show: !!quote && canComment },
             { label: 'Footnote', icon: 'footnote', hint: commandHint('footnote'), run: () => { editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent({ type: 'footnote', attrs: { text: '' } }).run(); }, show: eff === 'edit' },
+            { label: 'Synonyms', icon: 'thesaurus', run: synonyms.open, show: !(editor.state.selection instanceof NodeSelection) },
             { label: isAsWritten(editor) ? 'Correct as usual' : 'Keep as written', icon: 'text', run: () => toggleAsWritten(editor), show: !!profileTeacher && eff === 'edit' && !editor.state.selection.empty },
             { label: 'Paragraph', icon: 'styles', items: [
               { label: 'Normal text', icon: 'text', hint: commandHint('normalText'), run: () => editor.chain().focus().setParagraph().run(), show: !editor.isActive('paragraph') },

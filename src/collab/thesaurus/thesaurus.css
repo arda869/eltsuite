@@ -1,0 +1,23 @@
+.document-find.th-pane { display: flex; flex-direction: column; gap: 12px; height: min(560px, calc(100vh - 160px)); overflow: hidden; }
+.th-find { display: flex; align-items: center; gap: 8px; }
+html:root .document-find.th-pane .th-find > * { margin: 0; }
+.document-find.th-pane .th-find > * { height: 36px; min-height: 36px; font-size: 14px; }
+.th-pane .th-note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.th-pane .th-note:empty { display: none; }
+.th-list { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
+.th-meaning { padding: 12px 0; border-top: 1px solid var(--hair); }
+.th-meaning h3 { margin: 0 0 8px; font: 600 13.5px/1.4 var(--sans); color: var(--ink); }
+.th-meaning h3 > span { margin-right: 8px; color: var(--accent-text, var(--muted)); font-weight: 700; }
+.th-row { margin: 8px 0 0; }
+.th-label { display: block; margin-bottom: 4px; color: var(--muted); font-size: 12px; }
+.th-words { display: flex; flex-wrap: wrap; gap: 4px; }
+.th-word { display: inline-flex; max-width: 100%; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); overflow: hidden; }
+.th-word:hover { border-color: var(--accent); }
+.document-find.th-pane .th-word button { height: 30px; min-height: 30px; margin: 0; border: 0; border-radius: 0; background: none; color: var(--ink); cursor: pointer; }
+.document-find.th-pane .th-put { padding: 0 2px 0 10px; font-size: 13.5px; }
+.document-find.th-pane .th-word .th-look { display: grid; place-items: center; width: 24px; min-width: 24px; padding: 0; color: var(--muted); }
+.document-find.th-pane .th-word button:hover:not(:disabled) { background: var(--surface); }
+.document-find.th-pane .th-word button:disabled { color: var(--ink); cursor: default; opacity: 1; }
+.document-find.th-pane .th-word button:focus-visible { outline: 2px solid var(--accent-text, var(--ink)); outline-offset: -2px; }
+.th-credit { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--hair); color: var(--muted); font-size: 12px; line-height: 1.45; }
+.has-front > .th-pane.th-pane { width: auto; height: 100%; max-height: none; }
