@@ -120,6 +120,11 @@ jobs:
       - name: Class notebook journeys (Firebase simulated)
         timeout-minutes: 10
         run: bash test/notebook-ui.sh
+      - name: Collab like a word processor, out to Word and PDF and back (Firebase simulated)
+        timeout-minutes: 10
+        run: |
+          node --test test/collab-*.test.mjs test/word-compare.test.mjs
+          node test/collab-word-objects-ui.mjs
       - name: PDF OCR, repeated-match search and searchable download
         run: node test/pdf-ocr.mjs
       - name: PDF Edit text, its records, and searchable PDF text

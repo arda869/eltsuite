@@ -88,7 +88,7 @@ function LearnerPortfolio({ c, l, items, answers, docs, files, me, avg }: { c: C
         ${results.length ? `<h2>Results</h2><table><tr><th>Lesson</th><th>Score</th><th>Handed in</th></tr>${results.map(({ i, r }) => `<tr><td>${esc(i.title)}</td><td>${r.pct}%</td><td>${when(r.submittedAt ?? 0)}</td></tr>`).join('')}</table>` : ''}
         ${pieces.length ? `<h2>Work kept</h2>${pieces.map((p) => `<h3>${esc(p.title)}</h3><p style="color:#6f6a64">${esc([p.skill, when(p.at)].filter(Boolean).join(' · '))}</p>${p.note ? `<p>${esc(p.note).replace(/\n/g, '<br>')}</p>` : ''}`).join('')}` : ''}
         ${marked.length ? `<h2>Teacher comments on writing</h2>${marked.map((m) => `<p><b>${esc(m.title)}</b>${m.score !== null ? ` · ${m.score}` : ''}<br>${esc(m.comment)}</p>`).join('')}` : ''}`;
-      const bytes = await htmlToPdf(html, await brandMark().catch(() => null));
+      const bytes = await htmlToPdf(html, await brandMark().catch(() => null), undefined, '', { credit: true });
       setPdf({ bytes, name: pdfName(l.displayName, c.name, 'Portfolio') });
       setBusy('');
     } catch (e) {
