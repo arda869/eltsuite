@@ -1,5 +1,6 @@
 import { canPrint, modeOfItem } from '../lib/lessonMode';
 import { versionLetter } from '../lib/identity';
+import { VersionSign } from './Identity';
 import { useEffect, useMemo, useState } from 'react';
 import { gatherLesson } from '../lib/transfer';
 import type { ExportTask } from '../lib/textformat';
@@ -29,7 +30,6 @@ export type LearnerCopy = { load: () => Promise<{ title: string; tasks: ExportTa
 // Print a lesson as a worksheet (PDF through the browser's print dialog) or download it as a Word file.
 export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', learner, onClose }: { classId: string; itemId: string; letter?: string; learner?: LearnerCopy; onClose: () => void }) {
   const [lesson, setLesson] = useState<{ title: string; tasks: ExportTask[] } | null>(null);
-  const [picked, setPicked] = useState<Set<number> | null>(null);
   const [header, setHeader] = useState(true);
   const [key, setKey] = useState(!learner);
   // A learner chooses whether their own answers are written in.
@@ -123,6 +123,7 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
   const isExam = item?.type === 'exam' && !learner;
   const withKey = key && (!learner || learner.key);
   const look = () => ({ lessonStyle: lessonStyleOf(cls), mono, header, key: withKey, notes: notes && !learner, qr, lesson: !off.has('lesson'), ...(off.size ? { sheets: sheetRows.filter((r) => !off.has(r.id)).flatMap((r) => r.keys) } : {}), paper, columns, density, size, clear, exam: isExam, marks: isExam && marks, accent: theme(cls?.themeColor).accent, className: cls?.name ?? '', level: cls?.level ?? '', learner: !!learner });
+  // Every task learners can see prints: there is no list of tasks to choose from.
   const visible = (lesson?.tasks ?? []).map((t, i) => ({ t, i })).filter(({ t }) => t.kind !== 'section' && !t.hidden && t.print?.show !== 'screen');
   // Learner versions, one lesson for everyone: each task prints once, and its versions are worksheets after
   // the lesson (2A, 2B). Or a lesson for each version: Worksheet A holds every activity's A version, Worksheet B its B
@@ -134,36 +135,17 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
   const TOGETHER = 'one';
   const [letter, setLetter] = useState(startLetter === 'A' ? TOGETHER : startLetter);
   const idsFor = (L: string) => new Set(visible.filter(({ t }) => isVar(t) ? versionLetter(t.variant) === L : L === 'A' || !visible.some(({ t: v }) => isVar(v) && v.family === t.id && versionLetter(v.variant) === L)).map((x) => x.i));
-  // All versions: one file with Worksheet A, B, C… one after another, each from a new page. The
-  // tasks ticked below count for every version: an activity ticked in one version is in them all.
+  // All versions: one file with Worksheet A, B, C… one after another, each from a new page.
   const ALL = 'all';
   const all = versioned && letter === ALL, together = versioned && letter === TOGETHER;
-  const ids = picked ?? (together ? new Set(visible.filter(({ t }) => !isVar(t) || versionLetter(t.variant)).map((x) => x.i)) : versioned ? idsFor(all ? 'A' : letter) : new Set(visible.filter(({t}) => !isVar(t)).map((x) => x.i)));
-  const wsTitle = lesson ? (all ? `${lesson.title} · All versions` : versioned && !together ? `${lesson.title} · Worksheet ${letter}` : lesson.title) : '';
+  const ids = together ? new Set(visible.filter(({ t }) => !isVar(t) || versionLetter(t.variant)).map((x) => x.i)) : versioned ? idsFor(all ? 'A' : letter) : new Set(visible.filter(({t}) => !isVar(t)).map((x) => x.i));
+  const wsTitle = lesson ? (all ? `${lesson.title} · All versions` : versioned && !together ? `${lesson.title} · ${letter}` : lesson.title) : '';
   // A learner prints their answers only when they choose to.
   const source = () => (learner && !mine ? lesson!.tasks.map((t) => ({ ...t, mine: null })) : lesson!.tasks);
   const chosen = () => flattenWithSections(source(), ids, lessonStyleOf(cls));
-  const familyOf = (t: ExportTask) => (isVar(t) ? t.family! : t.id ?? '');
-  const versionsNow = () => {
-    const families = new Set(visible.filter(({ i }) => ids.has(i)).map(({ t }) => familyOf(t)));
-    return letters
-      .map((L) => ({ letter: L, items: flattenWithSections(source(), new Set([...idsFor(L)].filter((i) => families.has(familyOf(lesson!.tasks[i])))), lessonStyleOf(cls)) }))
-      .filter((v) => v.items.some((x) => x.kind === 'task'));
-  };
-  // In All versions the list has one line for each activity, with the letters it comes in: a tick counts
-  // for every version, so no version is left looking unticked.
-  const rowsOf = (fam: string) => visible.filter(({ t }) => familyOf(t) === fam);
-  const activities = all ? visible.filter(({ t }, n) => visible.findIndex(({ t: o }) => familyOf(o) === familyOf(t)) === n).map(({ t }) => {
-    const fam = familyOf(t), rows = rowsOf(fam);
-    const ls = [...new Set(rows.map(({ t: r }) => (isVar(r) ? versionLetter(r.variant) : 'A')).filter(Boolean))].sort();
-    return { fam, title: (rows.find(({ t: r }) => !isVar(r)) ?? rows[0]).t.title, letters: ls.length > 1 ? ls.join(', ').replace(/, ([^,]*)$/, ' and $1') : '', on: rows.some(({ i }) => ids.has(i)) };
-  }) : [];
-  const toggleActivity = (fam: string) => setPicked((p) => {
-    const n = new Set(p ?? ids), mine = rowsOf(fam).map((x) => x.i);
-    if (mine.some((i) => n.has(i))) mine.forEach((i) => n.delete(i)); else mine.forEach((i) => n.add(i));
-    return n;
-  });
-
+  const versionsNow = () => letters
+    .map((L) => ({ letter: L, items: flattenWithSections(source(), idsFor(L), lessonStyleOf(cls)) }))
+    .filter((v) => v.items.some((x) => x.kind === 'task'));
   // What to print: the lesson's pages and each of its worksheets (a board game, cards, Learner A and B), so one
   // can be printed again on its own. Their numbers stay the same. With All versions, a tick counts for each.
   const [off, setOff] = useState<Set<string>>(new Set());
@@ -209,7 +191,7 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
     }
     const tasks = chosen();
     const [media, snd, code] = await Promise.all([pictures(tasks), sounds(tasks), lessonCode(tasks)]);
-    return worksheetHtml(wsTitle, tasks, { ...look(), cover, origin: location.origin, media, sounds: snd, code });
+    return worksheetHtml(lesson!.title, tasks, { ...look(), letter: versioned && !together ? letter : undefined, cover, origin: location.origin, media, sounds: snd, code });
   };
   const print = async () => {
     // Open the window straight away (inside the click), then fill it once the pictures are read.
@@ -266,9 +248,9 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
         ) : (
           <>
             {learner ? (
-              <span className="hint">Print this lesson on paper. Choose the tasks, and if you want your answers on it.</span>
+              <span className="hint">Print this lesson on paper. Choose if you want your answers on it.</span>
             ) : (
-              <span className="hint">Professionally designed: your sections as headings, each task as a numbered exercise (its instruction is the heading), and no exercise split across pages. Hidden tasks are left out.</span>
+              <span className="hint">Professionally designed: your sections as headings, each task as a numbered exercise (its instruction is the heading), and no exercise split across pages. Every task your learners can see is printed. Hidden tasks are left out.</span>
             )}
             {visible.length === 0 && <span className="load-error">{learner ? 'There’s nothing in this lesson to print yet.' : lesson.tasks.some((t) => t.kind !== 'section') ? 'Every task here is hidden from learners, so there’s nothing to print. Show a task first.' : 'This lesson has no tasks yet.'}</span>}
             {learner && (
@@ -285,17 +267,17 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
             )}
             {versioned && (
               <div className="field" style={{ gap: 6 }}>
-                <span>Worksheet</span>
-                <span className="seg small-seg" role="radiogroup" aria-label="Which worksheet">
-                  <button type="button" role="radio" aria-checked={together} className={together ? 'on' : ''} onClick={() => (setLetter(TOGETHER), setPicked(null), setOff(new Set()))}>
+                <span>Version</span>
+                <span className="seg small-seg" role="radiogroup" aria-label="Which version">
+                  <button type="button" role="radio" aria-checked={together} className={together ? 'on' : ''} onClick={() => (setLetter(TOGETHER), setOff(new Set()))}>
                     One lesson
                   </button>
                   {letters.map((L) => (
-                    <button key={L} type="button" role="radio" aria-checked={letter === L} className={letter === L ? 'on' : ''} onClick={() => (setLetter(L), setPicked(null), setOff(new Set()))}>
-                      Worksheet {L}
+                    <button key={L} type="button" role="radio" aria-checked={letter === L} aria-label={`Version ${L}`} className={letter === L ? 'on' : ''} onClick={() => (setLetter(L), setOff(new Set()))}>
+                      <VersionSign v={L} />
                     </button>
                   ))}
-                  <button type="button" role="radio" aria-checked={all} className={all ? 'on' : ''} onClick={() => (setLetter(ALL), setPicked(null), setOff(new Set()))}>
+                  <button type="button" role="radio" aria-checked={all} className={all ? 'on' : ''} onClick={() => (setLetter(ALL), setOff(new Set()))}>
                     All versions
                   </button>
                 </span>
@@ -303,28 +285,11 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
                   {together
                     ? 'Each task prints once. Its versions follow the lesson as worksheets: Learner A and Learner B, half a page each when they fit.'
                     : all
-                    ? `One file with Worksheets ${letters.join(', ').replace(/, ([^,]*)$/, ' and $1')}. Each version starts on a new page, with its letter${withKey ? ' and its own answer key' : ''}. Word makes one worksheet at a time.`
-                    : `Worksheet ${letter} has every activity’s ${letter} version. Activities without one print their A version.`}
+                    ? `One file with versions ${letters.join(', ').replace(/, ([^,]*)$/, ' and $1')}. Each starts on a new page, with its letter${withKey ? ' and its own answer key' : ''}. Word makes one version at a time.`
+                    : `Every activity’s ${letter} version. Activities without one print their A version.`}
                 </span>
               </div>
             )}
-            <div className="field" style={{ gap: 6 }}>
-              <span>Tasks</span>{!versioned && visible.some(({t}) => isVar(t)) && <span className="hint">The main version is selected by default. Select the version your learners need. Selecting several prints each as a separate activity.</span>}
-              <div className="aud-pick ws-tasks">
-                {all && activities.map((a) => (
-                  <label key={a.fam} className="pop-check">
-                    <input type="checkbox" checked={a.on} onChange={() => toggleActivity(a.fam)} />
-                    {a.title}{a.letters ? ' · ' + a.letters : ''}
-                  </label>
-                ))}
-                {!all && visible.map(({ t, i }) => (
-                  <label key={i} className="pop-check">
-                    <input type="checkbox" checked={ids.has(i)} onChange={() => setPicked((p) => { const n = new Set(p ?? ids); if (n.has(i)) n.delete(i); else n.add(i); return n; })} />
-                    {t.title}{t.variant ? ' · ' + t.variant : ''}
-                  </label>
-                ))}
-              </div>
-            </div>
             {sheetRows.length > 0 && (
               <div className="field" style={{ gap: 6 }}>
                 <span>What to print</span>
@@ -402,7 +367,7 @@ export function WorksheetDialog({ classId, itemId, letter: startLetter = 'A', le
             {exportError && <span className="load-error" role="alert">{exportError}</span>}
             <WinActions note={busy}>
               {!learner && (
-                <button type="button" className="btn" disabled={!ids.size || !!busy || all || off.has('lesson')} onClick={docx} data-tip={all ? 'Word makes one worksheet at a time. Choose a worksheet above.' : undefined}>
+                <button type="button" className="btn" disabled={!ids.size || !!busy || all || off.has('lesson')} onClick={docx} data-tip={all ? 'Word makes one version at a time. Choose one above.' : undefined}>
                   Word file (.docx)
                 </button>
               )}

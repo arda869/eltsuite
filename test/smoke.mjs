@@ -4598,20 +4598,15 @@ const J = {
     await p.waitForFunction(()=>[...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('The second B sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Choosing B does not show the B version of every activity on the page')});
     await p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'File',exact:true}).click();await p.getByRole('menu',{name:'File',exact:true}).getByRole('menuitem',{name:'Print',exact:true}).click();await p.getByRole('menu',{name:'Print',exact:true}).getByRole('menuitem',{name:/^Worksheet/}).click();
     const ws=p.getByRole('dialog',{name:'Worksheet'});await ws.waitFor();
-    if(await ws.getByRole('radio',{name:'Worksheet B',exact:true}).getAttribute('aria-checked')!=='true')throw Error('Printing should start on Worksheet B when B is chosen');
-    await ws.getByRole('radio',{name:'Worksheet A',exact:true}).click();
+    if(await ws.getByRole('radio',{name:'Version B',exact:true}).getAttribute('aria-checked')!=='true')throw Error('Printing should start on Worksheet B when B is chosen');
+    await ws.getByRole('radio',{name:'Version A',exact:true}).click();
     await axe(p,'Worksheet A and B',A11Y_FOUND);
     // All versions sits beside the worksheets and makes one PDF: Worksheet A, then B from a new page (SOW-002, 3.17).
     await ws.getByRole('radio',{name:'All versions',exact:true}).click();
-    await ws.getByText(/One file with Worksheets A and B\. Each version starts on a new page, with its letter and its own answer key\./).waitFor();
+    await ws.getByText(/One file with versions A and B\. Each starts on a new page, with its letter and its own answer key\./).waitFor();
     if(!await ws.getByRole('button',{name:'Word file (.docx)'}).isDisabled())throw Error('Word should make one worksheet at a time, not all versions');
-    // In All versions the list has one line for each activity, with its letters: no version is left looking unticked.
-    const lines=await ws.locator('.ws-tasks label').evaluateAll(ls=>ls.map(l=>({text:l.textContent.trim(),on:l.querySelector('input').checked})));
-    if(lines.some(l=>!l.on))throw Error('All versions lists versions that look left out: '+JSON.stringify(lines));
-    const both=ws.locator('.ws-tasks label').filter({hasText:/ · A and B$/});
-    if(await both.count()!==3||lines.length!==3)throw Error('All versions should list each activity once, with its letters: '+JSON.stringify(lines));
-    // Unticking an activity leaves it out of every version.
-    await ws.locator('.ws-tasks label').filter({hasText:/^What do you think\? · A and B$/}).locator('input').uncheck();
+    // Every task prints: the window has no list of tasks to choose from.
+    if(await ws.locator('.ws-tasks').count()||await ws.getByText('Tasks',{exact:true}).count())throw Error('The print window still asks which tasks');
     await ws.getByRole('button',{name:'PDF',exact:true}).click();
     const pv=p.locator('.pv');await pv.waitFor({timeout:60000});
     if(!/All versions/.test(await pv.locator('.dp-title').inputValue()))throw Error('The PDF is not named for all versions: '+await pv.locator('.dp-title').inputValue());
@@ -4619,12 +4614,12 @@ const J = {
     const bytes=[...readFileSync(await dl.path())];
     const pdfPages=await p.evaluate(async(b)=>{const {openPdf}=await import('/src/pdf/pdfData.ts');const pdf=await openPdf(new Uint8Array(b));const out=[];
       for(let n=1;n<=pdf.numPages;n++){const c=await (await pdf.getPage(n)).getTextContent();out.push(c.items.map(i=>i.str).join(' ').replace(/\s+/g,' '));}return out;},bytes);
-    const startA=pdfPages.findIndex(t=>/Worksheet A/.test(t)&&!/Answer key/.test(t)),startB=pdfPages.findIndex(t=>/Worksheet B/.test(t)&&!/Answer key/.test(t));
+    const startA=pdfPages.findIndex(t=>/\bA · Prepared by/.test(t)&&!/Answer key/.test(t)),startB=pdfPages.findIndex(t=>/\bB · Prepared by/.test(t)&&!/Answer key/.test(t));
     if(startA<0||startB<=startA)throw Error('The PDF should hold Worksheet A, then Worksheet B from a new page: '+pdfPages.map(t=>t.slice(0,60)).join(' | '));
     if(!pdfPages.slice(startB).join(' ').includes('Only learner B sees this sentence.')||pdfPages.slice(startA,startB).join(' ').includes('Only learner B sees this sentence.'))throw Error('Each version in the PDF should hold its own tasks');
-    if(pdfPages.join(' ').includes('The second B sentence.'))throw Error('An activity unticked in All versions is still in the PDF');
+    if(!pdfPages.slice(startB).join(' ').includes('The second B sentence.'))throw Error('Worksheet B should hold every activity’s B version');
     await pv.getByRole('button',{name:'Close',exact:true}).click();await p.getByRole('button',{name:'Close without saving',exact:true}).click();await pv.waitFor({state:'hidden'});
-    await ws.getByRole('radio',{name:'Worksheet A',exact:true}).click();
+    await ws.getByRole('radio',{name:'Version A',exact:true}).click();
     await p.keyboard.press('Escape');await ws.waitFor({state:'hidden'}).catch(async()=>{await ws.getByRole('button',{name:'Cancel'}).click().catch(()=>p.mouse.click(5,5));});
     await p.locator('.task-row').first().click();
     await p.waitForFunction(()=>![...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('Only learner B sees this sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Selecting the main task still shows Version B')});
@@ -9895,13 +9890,13 @@ const J = {
     const saw = await out.evaluate(() => {
       const pages = [...document.querySelectorAll('.page')], halves = document.querySelector('.page.halves'), box = halves.getBoundingClientRect(), cut = halves.querySelector('.ws-cut').getBoundingClientRect();
       const [a, c] = [...halves.querySelectorAll('.ws-half')].map((x) => x.innerText.replace(/\s+/g, ' '));
-      const code = document.querySelector('.band-qr'), tile = code?.querySelector('.qr-code').getBoundingClientRect();
+      const code = document.querySelector('.code-end'), lesson = pages.filter((x) => x.querySelector('.code-end')), tile = code?.querySelector('.qr-code').getBoundingClientRect();
       const svg = code?.querySelector('svg').getBoundingClientRect(), page = pages[0].getBoundingClientRect();
       return {
         order: pages.map((x) => (x.matches('.key-page') ? 'teacher' : x.matches('.land') ? 'landscape' : x.matches('.halves') ? 'halves' : x.matches('.cut-page') ? 'cards' : 'lesson')).join(),
         middle: Math.abs(cut.top + cut.height / 2 - (box.top + box.height / 2)), edge: cut.width / box.width, a, c,
         words: pages.map((x) => (/umbrella/.test(x.textContent) ? x.className : '')).filter(Boolean),
-        codes: document.querySelectorAll('.page .qr-code').length, onFirst: !!pages[0].querySelector('.band .band-qr'), size: tile ? (tile.width / page.width) * 210 : 0, address: code?.querySelector('.bq-u').innerText.replace(/\s/g, ''), svg: svg && { x: svg.x, y: svg.y, width: svg.width, height: svg.height },
+        codes: document.querySelectorAll('.page .qr-code').length, closes: lesson.length === 1 && [...lesson[0].querySelectorAll('.unit')].at(-1) === code && !document.querySelector('.band-qr'), list: [...(code?.querySelectorAll('li') ?? [])].map((x) => x.textContent).join('|'), size: tile ? (tile.width / page.width) * 210 : 0, address: code?.querySelector('.ce-u').innerText.replace(/\s/g, ''), svg: svg && { x: svg.x, y: svg.y, width: svg.width, height: svg.height },
         media: [...pages[0].querySelectorAll('.qr-plain')].map((x) => x.innerText.replace(/\s+/g, ' ').trim()), key: pages.at(-1).innerText.toLowerCase(),
         onLine: [...pages[0].querySelectorAll('.qr-plain')].every((x) => x.closest('.ex-head')), // named on the line of the instruction
       };
@@ -9911,7 +9906,7 @@ const J = {
     if (!/Learner A/.test(saw.a) || !/from platform 4/.test(saw.a) || /Learner B|7\.20|Garden Street/.test(saw.a)) throw Error('Learner A’s half shows the wrong words: ' + saw.a);
     if (!/Learner B/.test(saw.c) || !/7\.20/.test(saw.c) || /Learner A|platform 4|10\.55/.test(saw.c)) throw Error('Learner B’s half shows the wrong words: ' + saw.c);
     if (saw.words.length !== 1 || !saw.words[0].includes('key-page')) throw Error('The words to explain are not only on the teacher’s page: ' + saw.words);
-    if (saw.codes !== 1 || !saw.onFirst || Math.abs(saw.size - 20) > 1) throw Error('There should be one 20 mm code, in the first page’s header: ' + JSON.stringify([saw.codes, saw.onFirst, saw.size]));
+    if (saw.codes !== 1 || !saw.closes || Math.abs(saw.size - 20) > 1 || saw.list !== 'Listening 1 Weekend plans|Listening 2 At the airport|Video 1 Street interviews') throw Error('There should be one 20 mm code, after the last task, with what it plays: ' + JSON.stringify([saw.codes, saw.closes, saw.size, saw.list]));
     if (saw.media.join('|') !== 'Listening 1|Listening 2|Video 1|Listening 1' || !saw.onLine) throw Error('The tasks number the recordings and videos wrongly: ' + saw.media.join('|'));
     for (const word of ['listening 1 · audioscript', 'listening 2 · audioscript', 'video 1 · video script', 'give each team two minutes']) if (!saw.key.includes(word)) throw Error(`The teacher’s page does not have “${word}”: ${saw.key}`);
     // Read the code off the drawn page, square by square, against the address printed under it.
@@ -9920,7 +9915,7 @@ const J = {
     if (!code) throw Error('The address under the code is not a short one: ' + saw.address);
     const want = QR.create(`${BASE}/p/${code}`, { errorCorrectionLevel: 'M' }).modules, shot = PNG.sync.read(await out.screenshot({ clip: saw.svg }));
     let wrong = 0;
-    for (let y = 0; y < want.size; y++) for (let x = 0; x < want.size; x++) { const at = (Math.floor(((y + 0.5) / want.size) * shot.height) * shot.width + Math.floor(((x + 0.5) / want.size) * shot.width)) * 4; if ((shot.data[at] * 0.299 + shot.data[at + 1] * 0.587 + shot.data[at + 2] * 0.114) < 128 !== !!want.get(y, x)) wrong++; }
+    for (let y = 0; y < want.size; y++) for (let x = 0; x < want.size; x++) { const at = (Math.floor(((y + 0.5) / want.size) * shot.height) * shot.width + Math.floor(((x + 0.5) / want.size) * shot.width)) * 4; if (shot.data[at] < 128 !== !!want.get(y, x)) wrong++; }
     if (wrong) throw Error(`The code on the page does not read as ${saw.address}: ${wrong} squares differ`);
     // A real print mixes the directions: only the board's page is landscape.
     const sizes = async (bytes) => p.evaluate(async (d) => { const pdf = await (await import('/src/pdf/pdfData.ts')).openPdf(new Uint8Array(d)); const all = []; for (let n = 1; n <= pdf.numPages; n++) { const v = (await pdf.getPage(n)).getViewport({ scale: 1 }); all.push(v.width > v.height ? 'L' : 'P'); } return all.join(''); }, [...bytes]);
