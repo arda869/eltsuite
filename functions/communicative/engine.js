@@ -1573,7 +1573,7 @@ var GRID_SETS = [
   S("big", "Letters and numbers", "Big numbers", L("A|E|I|G|J|B|V|M|N|R"), L("110|250|365|480|999|1,000|2,500|10,000|75,000|1,000,000"), { pattern: "own", topFirst: true }),
   S("years", "Letters and numbers", "Years", L("A|E|I|G|J|B|V|M|N|R"), L("1066|1492|1805|1918|1966|1984|1999|2000|2008|2012"), { pattern: "own", topFirst: true }),
   S("ordinals", "Letters and numbers", "Dates: months and ordinals", L("January|February|March|April|May|June|July|August|September|October"), L("1st|2nd|3rd|5th|8th|12th|13th|20th|22nd|25th"), { pattern: "own", topFirst: true, frame: "the \u2026 of \u2026" }),
-  S("times", "Letters and numbers", "Days and times", L("Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday"), L("quarter past one|half past two|quarter to three|five past four|ten to five|twenty past six|half past seven|quarter to nine"), { pattern: "own", frame: "on \u2026 at \u2026" })
+  S("times", "Letters and numbers", "Days and times", L("quarter past one|half past two|quarter to three|five past four|ten to five|twenty past six|half past seven|quarter to nine"), L("Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday"), { pattern: "own", topFirst: true, frame: "on \u2026 at \u2026" })
 ];
 
 // src/communicative/gridgame/game.ts

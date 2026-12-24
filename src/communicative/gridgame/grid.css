@@ -77,3 +77,7 @@
 .gg[data-look='adult'] :is(.gg-tell, .gg-useful, .talk-words:not(:empty), .talk-note, .talk-ask) { color: #fff; background: #0e1018e0; box-shadow: none; } .gg[data-look='adult'] .gg-tell.is-slip { color: #241f1c; background: #f6dfae; } .gg[data-look='adult'] .talk-btn { border-radius: 12px; background: #1f5a4b; box-shadow: 0 6px 20px #0006; font-size: 17px; } .gg[data-look='adult'] .talk-mic { color: #1f5a4b; } .gg[data-look='adult'] :is(.gg-type input, .gg-name) { border: 1px solid #a9a49d; border-radius: 12px; color: #241f1c; }
 @media (prefers-reduced-motion: reduce) { .gg-said { animation: none; } }
 @media (max-width: 900px), (max-height: 500px) { .lesson-layout.learner .ca .gg-room { flex: none; height: var(--room, 480px); scroll-margin-top: 6px; } }
+
+.gg[data-even]:not(.is-tall) .gg-tap { display: none; }
+.gg-owner.is-over { padding: 3px 10px 4px; transform: translate(-50%, calc(-100% + 6px)); }
+.gg[data-game='secretPicture'] .gg-top.is-short b { min-width: 0; padding-inline: 2px; }

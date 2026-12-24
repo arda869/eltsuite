@@ -91,8 +91,9 @@ export function GridStage(p: Props) {
   if (!g) return null;
   const nameOf = (id: SideId) => (id === me && !watching ? 'You' : g.sides[id].who.length > 1 || g.sides[id].name.length < 14 ? g.sides[id].name : firstName(g.sides[id].name)), who = (id: SideId) => { const p2 = s.people.find((x) => x.id === speakerOf(g, id)); return g.sides[id].who.length > 1 && p2 ? firstName(p2.name) : nameOf(id); };
   const ended = g.step === 'won' || s.phase === 'revealed';
-  // Which board matters now: theirs to fire at and to mark, yours to answer and to tell.
-  const ask = !ships && g.step === 'tell' ? (g.turn === me ? 'mine' : 'theirs') : g.step === 'place' ? 'mine' : ships && g.step === 'answer' ? (g.turn === me ? 'theirs' : 'mine') : ships && !watching && g.turn !== me && g.step === 'fire' ? 'mine' : 'theirs';
+  // Which board matters now: theirs to fire at, to mark and to guess, yours to answer and to tell.
+  const canGuess = !ships && g.step === 'tell' && !watching && !g.secret!.done[them] && g.secret!.marks[them].length > 1 && !g.secret!.waits[me] && !(c.settings.gridWhole && g.turn === me);
+  const ask = !ships && g.step === 'tell' ? (g.turn === me && !(guessing && canGuess) ? 'mine' : 'theirs') : g.step === 'place' ? 'mine' : ships && g.step === 'answer' ? (g.turn === me ? 'theirs' : 'mine') : ships && !watching && g.turn !== me && g.step === 'fire' ? 'mine' : 'theirs';
   const usualBig: Which = ask, big: Which = flip ? (usualBig === 'mine' ? 'theirs' : 'mine') : usualBig, sideOn = (x: Which): SideId => (x === 'mine' ? me : them);
   const firing = ships && g.step === 'fire' && mine, telling = !ships && g.step === 'tell' && g.turn === me && !watching && (mine || !g.sides[them].computer), marking = !ships && g.step === 'tell' && mine && g.turn !== me && (!g.sides[them].computer || !!g.secret!.told);
   const next = !ships && g.step === 'tell' ? nextPoint(g.secret!, g.turn) : undefined;
@@ -114,7 +115,7 @@ export function GridStage(p: Props) {
     if (drawing && x === 'mine') return { cells: points, guide: [], more: [], next: null, wrong: null, done: false };
     return { cells: done && pic ? pic.cells : sec.marks[id], guide: !done && pic && (x === 'mine' || watching) ? pic.cells : [], more: done && pic ? pic.more : [], next: !done && g.step === 'tell' && g.turn === id && (x === 'mine' || watching) ? nextPoint(sec, id) ?? null : null, wrong: g.turn === id ? sec.wrong : null, done };
   };
-  const view: GridView = { rows, cols, foot: !ships, big, pick: firing && big === 'theirs' ? cell : null, turn: g.turn === me ? 'mine' : 'theirs', news, ...(ships ? { seas: { mine: seaOf('mine'), theirs: seaOf('theirs') } } : { lines: { mine: lineOf('mine'), theirs: lineOf('theirs') } }) };
+  const view: GridView = { rows, cols, foot: !ships, ...(!ships && ended ? { even: true } : {}), big, pick: firing && big === 'theirs' ? cell : null, turn: g.turn === me ? 'mine' : 'theirs', news, ...(ships ? { seas: { mine: seaOf('mine'), theirs: seaOf('theirs') } } : { lines: { mine: lineOf('mine'), theirs: lineOf('theirs') } }) };
   const theirName = g.sides[them].who.length > 1 ? nameOf(them) : firstName(nameOf(them)), of = (what: string) => (watching ? `${nameOf('b')}’s ${what}` : theirName.length < 13 ? `${theirName}’s ${what}` : `Their ${what}`);
   const names: Record<Which, string> = ships ? { mine: watching ? `${nameOf('a')}’s sea` : 'My sea', theirs: of('sea') } : { mine: watching ? `${nameOf('a')}’s picture` : 'My picture', theirs: of('picture') };
 
@@ -168,7 +169,7 @@ export function GridStage(p: Props) {
     plate = s.phase === 'revealed' && g.step !== 'won' ? (ships ? 'Both seas' : 'Both pictures') : g.winner === 'none' ? 'It’s a draw' : won ? 'You win' : `${nameOf(g.winner ?? 'a')} ${g.sides[g.winner ?? 'a'].who.length > 1 ? 'win' : 'wins'}`;
     if (!ships) bubble = <div className="gg-said"><div>{(['a', 'b'] as const).map((id) => g.secret!.pictures[id] && <p key={id}><small>{nameOf(id) === 'You' ? 'Yours' : nameOf(id)}</small> {g.secret!.pictures[id]!.name}{g.secret!.stars[id] > 0 && <span className="gg-stars" role="img" aria-label={`${g.secret!.stars[id]} stars`}>{'★'.repeat(g.secret!.stars[id])}</span>}</p>)}</div></div>;
     // Behind the end card there is nothing else to press.
-    if (watching || closed === key || s.phase !== 'running') acts = <><p className="gg-tell">Tap the small one to look at it.</p>{s.phase === 'running' && <button type="button" className="mini-go" disabled={!canAct} onClick={() => { warm(); setClosed(''); send({ type: 'gridNext' }); }}>Play again</button>}{!watching && closed === key && <button type="button" className="mini-other" onClick={() => setClosed('')}>Look at my sentences</button>}</>;
+    if (watching || closed === key || s.phase !== 'running') acts = <><p className="gg-tell gg-tap">Tap the small one to look at it.</p>{s.phase === 'running' && <button type="button" className="mini-go" disabled={!canAct} onClick={() => { warm(); setClosed(''); send({ type: 'gridNext' }); }}>Play again</button>}{!watching && closed === key && <button type="button" className="mini-other" onClick={() => setClosed('')}>See how I did</button>}</>;
   } else if (ships && g.step === 'fire') {
     bubble = shown ?? result;
     if (firing) {
@@ -186,7 +187,7 @@ export function GridStage(p: Props) {
     } else { plate = 'What’s there?'; acts = <p className="gg-tell">{`${who(across(g.turn))} ${g.sides[across(g.turn)].computer ? 'is looking' : 'answers'}.`}</p>; }
   } else {
     const wrong = g.secret!.wrong, told = g.secret!.told, listener = who(across(g.turn)), guessed = guess && guess.n === g.n ? say(guess.by === me && !watching ? 'You' : nameOf(guess.by), <>{`Is it ${/^(?:a|an|the) /i.test(guess.name) ? guess.name : `a ${guess.name}`}?`} <b>{guess.right ? 'Yes, it is.' : 'No, it isn’t.'}</b></>) : null;
-    bubble = guessed; const canGuess = !watching && !g.secret!.done[them] && g.secret!.marks[them].length > 1 && !g.secret!.waits[me] && !(c.settings.gridWhole && g.turn === me);
+    bubble = guessed;
     const guessLink = canGuess && !guessing ? <button type="button" className="gg-link" onClick={() => setGuessing(true)}>I know what it is</button> : null;
     if (guessing && canGuess) { plate = 'What is their picture?'; acts = <><p className="gg-tell">Ask: “Is it a…?”</p>{speakBox('Is it…?', 'Is it a…?')}<button type="button" className="gg-link" onClick={() => setGuessing(false)}>Not yet</button></>; }
     else if (telling && mine && g.sides[them].computer) {

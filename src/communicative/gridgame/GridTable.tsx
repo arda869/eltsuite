@@ -4,7 +4,7 @@ import { Sounds, type Sound } from '../../minigames/sound';
 import { MINI_WHOLE } from '../../minigames/together';
 import '../../minigames/minigames.css';
 import type { Engine } from '../../minigames/three/open';
-import { flatAt, gridLayout, turnsOver, type Box, type GridLayout } from './layout';
+import { flatAt, gridLayout, isFew, turnsOver, type Box, type GridLayout } from './layout';
 import { PlainBoards } from './PlainBoards';
 import { cellAt, cellId } from './sentences';
 import type { GridWorld } from './three/boards';
@@ -27,7 +27,7 @@ const at = (b: Box): CSSProperties => ({ left: b.x, top: b.y, width: b.w, height
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const flat = (l: GridLayout, v: GridView): Corners => { const one = (b: Box) => Array.from({ length: (v.rows + 1) * (v.cols + 1) }, (_, i) => flatAt(b, v.rows, v.cols, Math.floor(i / (v.cols + 1)), i % (v.cols + 1))); return v.big === 'mine' ? { mine: one(l.big), theirs: one(l.small) } : { theirs: one(l.big), mine: one(l.small) }; };
 
-/** The other way round for an upright phone: the game's own squares go in and come out, and only the picture has changed. */
+/** The other way round for a phone: the game's own squares go in and come out, and only the picture has changed. */
 const TURNED_KEYS: Record<string, string> = { ArrowUp: 'ArrowLeft', ArrowLeft: 'ArrowUp', ArrowDown: 'ArrowRight', ArrowRight: 'ArrowDown' };
 const turnedOver = (p: Props): Props => ({
   ...p, side: p.top, top: p.side, view: turnView(p.view), label: (id) => p.label(turnCell(id)), pressed: p.pressed && turnCell(p.pressed), lit: p.lit && turnCell(p.lit),
@@ -45,7 +45,7 @@ export default function GridTable(given: Props) {
     const el = root.current!, measure = () => { const w = el.clientWidth, h = el.clientHeight; if (w && h) setSize((s) => (s.w === w && s.h === h ? s : { w, h })); };
     measure(); const ro = new ResizeObserver(measure); ro.observe(el); return () => ro.disconnect();
   }, []);
-  const words = side.join('|') + '#' + top.join('|'), l = useMemo(() => gridLayout(Math.max(size.w, 260), Math.max(size.h, 250), rows, cols, side, top, foot), [size, rows, cols, words, foot]); // eslint-disable-line react-hooks/exhaustive-deps
+  const words = side.join('|') + '#' + top.join('|'), l = useMemo(() => gridLayout(Math.max(size.w, 260), Math.max(size.h, 250), rows, cols, side, top, foot, view.even), [size, rows, cols, words, foot, view.even]); // eslint-disable-line react-hooks/exhaustive-deps
   const box = (x: GridLayout) => ({ w: x.w, h: x.h, frame: { x: 0, y: 0, w: x.w, h: x.h } }), room = useRef(l); room.current = l;
   const sized = size.w > 0, draw = sized && !p.plain;
   useEffect(() => {
@@ -92,8 +92,8 @@ export default function GridTable(given: Props) {
     if (kind === 'side') { const a = grid[rowOf(i) * (cols + 1)], b = grid[(rowOf(i) + 1) * (cols + 1)]; return { left: Math.min(a.x, b.x) - l.side.w - 4, top: a.y, width: l.side.w, height: b.y - a.y }; }
     const row = foot ? rows : 0, a = grid[row * (cols + 1) + i], b = grid[row * (cols + 1) + i + 1]; return { left: a.x, top: foot ? a.y + 4 : a.y - l.top.h - 4, width: b.x - a.x, height: l.top.h };
   };
-  const cell = l.big.cell, letters = { ['--fs' as string]: `${Math.max(10.5, Math.min(l.how === 'wide' ? 17 : 13.5, cell * 0.36))}px`, ['--short' as string]: `${l.few}px` }, short = (all: string[]) => all.every((x) => x.length <= 3);
-  return <div className={`mini gg is-${l.how}${full ? ' is-full' : ''}${p.plain ? ' is-plain' : ''}`} style={letters} data-look={p.look} data-game={p.game} data-ready={ready || p.plain || undefined} data-big={big} ref={root} tabIndex={-1} onPointerDownCapture={() => { sounds.current?.warm(); p.onWarm(); }} onKeyDown={(e) => { if (e.key === 'Escape' && full) { e.stopPropagation(); setWhole(false); } }}>
+  const cell = l.big.cell, letters = { ['--fs' as string]: `${Math.max(10.5, Math.min(l.how === 'wide' ? 17 : 13.5, cell * 0.36))}px`, ['--short' as string]: `${l.few}px` }, short = (all: string[]) => isFew(all, foot);
+  return <div className={`mini gg is-${l.how}${full ? ' is-full' : ''}${p.plain ? ' is-plain' : ''}`} style={letters} data-look={p.look} data-game={p.game} data-ready={ready || p.plain || undefined} data-big={big} data-even={view.even || undefined} ref={root} tabIndex={-1} onPointerDownCapture={() => { sounds.current?.warm(); p.onWarm(); }} onKeyDown={(e) => { if (e.key === 'Escape' && full) { e.stopPropagation(); setWhole(false); } }}>
     <div className="mini-back" aria-hidden="true" />
     {!p.plain && <canvas key={p.look} ref={canvas} className="mini-canvas" aria-hidden="true" />}
     {p.plain && sized && <PlainBoards view={view} corners={shown} />}
@@ -102,10 +102,10 @@ export default function GridTable(given: Props) {
         <button type="button" className="mini-pill mini-round" aria-label={p.sound ? 'Turn sound off' : 'Turn sound on'} title={p.sound ? 'Turn sound off' : 'Turn sound on'} onClick={() => p.setSound(!p.sound)}><Icon d={p.sound ? LOUD : MUTE} /></button>
         <button type="button" className="mini-pill mini-round" aria-label={full ? 'Leave full screen' : 'Full screen'} title={full ? 'Leave full screen' : 'Full screen'} onClick={() => setWhole(!full)}><Icon d={full ? SMALL : BIG} /></button>
       </div>
-      <OwnerTag name={p.names[big]} b={bounds(grid)} foot={!!view.foot} />
+      {view.even && l.how !== 'tall' ? <span className="gg-owner is-over" aria-hidden="true" style={{ left: l.big.x + l.big.w / 2, top: l.big.y - 8 }}>{p.names[big]}</span> : <OwnerTag name={p.names[big]} b={bounds(grid)} foot={!!view.foot} />}
       <div className="gg-plate" style={at(l.plate)}><div className="mini-plate" role="status">{p.plate}</div>{p.clock && <span className="gg-clock">{p.clock}</span>}</div>
       <div className={`gg-side${short(side) ? ' is-short' : ''}`} aria-hidden="true">{side.map((x, i) => <span key={i} data-on={i === lr || undefined} style={head('side', i)}><b>{x}</b></span>)}</div>
-      <div className={`gg-top${short(top) ? ' is-short' : l.turned ? ' is-turned' : ''}`} style={{ ['--fs' as string]: `${Math.max(10.5, Math.min(l.topType, l.turned ? cell * 0.36 : l.topType))}px` }} aria-hidden="true">{top.map((x, i) => <span key={i} data-on={i === lc || undefined} style={head('top', i)}><b>{x}</b></span>)}</div>
+      <div className={`gg-top${l.turned ? ' is-turned' : short(top) ? ' is-short' : ''}`} style={{ ['--fs' as string]: `${Math.max(10.5, Math.min(l.topType, l.turned ? cell * 0.36 : l.topType))}px` }} aria-hidden="true">{top.map((x, i) => <span key={i} data-on={i === lc || undefined} style={head('top', i)}><b>{x}</b></span>)}</div>
       {aim && <><i className="gg-beam" style={{ ...at(bounds([grid[rowOf(lr) * (cols + 1)], grid[(rowOf(lr) + 1) * (cols + 1) + cols]])) }} /><i className="gg-beam" style={{ ...at(bounds([grid[lc], grid[rows * (cols + 1) + lc + 1]])) }} /></>}
       <div className="gg-grid" role="grid" aria-label={p.names[big]} aria-rowcount={rows} aria-colcount={cols} data-can={p.can || undefined} style={at(bounds(grid))} onPointerDown={down} onPointerMove={move} onPointerUp={(e) => up(e)} onPointerCancel={(e) => up(e, true)}>
         {cells.map((row, r) => <div role="row" key={r}>{row.map((id) => { const b = where(id), o = bounds(grid); return <button type="button" role="gridcell" key={id} data-cell={inGame(id)} tabIndex={id === tab ? 0 : -1} aria-selected={p.pressed === id} aria-disabled={!p.can || undefined} aria-label={p.label(id)} style={{ left: b.x - o.x, top: b.y - o.y, width: b.w, height: b.h }} onKeyDown={(e) => key(e, id)} onFocus={() => setFocus(id)} onClick={(e) => { if (e.detail === 0 && p.can) { p.press.down?.(id); p.press.up?.(id, false); } }} />; })}</div>)}

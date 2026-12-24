@@ -195,9 +195,25 @@ test('on paper: two seas for each learner, and two different halves with an exam
   const c = game('secretPicture', 'a-m'), [a, b] = m.paperPictures(c, rng(2)); assert.notEqual(a.name, b.name); const half = m.printSecret(c, a, 'A'); assert.ok(half.includes(a.name) && !half.includes(b.name)); assert.equal(half.match(/<polyline/g).length, 1);
 });
 
-test('On an upright phone only the picture turns: every ship and shot stays on its own square of the game', () => {
+test('At the end of Secret picture both pictures stand side by side, the same size, except on an upright phone', () => {
+  const side = [...'ABCDEFGHIJKLM'], top = Array.from({ length: 10 }, (_, i) => String(i + 1));
+  for (const [w, h] of [[1280, 800], [1000, 700], [844, 390], [667, 375]]) {
+    const l = m.gridLayout(w, h, 13, 10, side, top, true, true), was = m.gridLayout(w, h, 13, 10, side, top, true);
+    assert.equal(l.small.cell, l.big.cell); assert.equal(l.small.y, l.big.y); assert.ok(was.small.cell < was.big.cell);
+    assert.ok(l.side.x >= 0 && l.big.x + l.big.w < l.small.x && l.small.x + l.small.w <= l.acts.x + 1, `${w}: the pictures don’t meet, or cover the buttons`); assert.ok(l.top.y + l.top.h <= h, `${w}: the numbers fit`);
+  }
+  assert.ok(m.gridLayout(390, 844, 13, 10, side, top, true, true).small.cell < m.gridLayout(390, 844, 13, 10, side, top, true, true).big.cell);
+});
+
+test('Dates and years are read the right way up where they fit, and never run into each other', () => {
+  const side = [...'AEIGJBVMNR'], years = ['1066', '1492', '1805', '1918', '1966', '1984', '1999', '2000', '2008', '2012'], at = (w, h, top) => m.gridLayout(w, h, 10, 10, side, top, true);
+  assert.ok(!at(390, 844, years).turned); assert.ok(at(320, 568, years).turned); assert.ok(!at(320, 568, ['110', '250', '365', '480', '999', '1', '2', '3', '4', '5']).turned);
+  const l = at(390, 844, years); assert.ok(4 * 0.6 * l.few <= l.big.cell, 'four figures fit in a square');
+});
+
+test('On a phone only the picture turns: every ship and shot stays on its own square of the game', () => {
   const side = ['I', 'you', 'he'], top = ['play tennis', 'go swimming', 'read books'];
-  assert.ok(m.turnsOver(390, 844, side, top)); assert.ok(m.turnsOver(320, 568, side, top)); assert.ok(!m.turnsOver(844, 390, side, top)); assert.ok(!m.turnsOver(390, 844, top, side), 'the long ones are down the side already'); assert.ok(!m.turnsOver(0, 0, side, top));
+  assert.ok(m.turnsOver(390, 844, side, top)); assert.ok(m.turnsOver(320, 568, side, top)); assert.ok(m.turnsOver(844, 390, side, top)); assert.ok(!m.turnsOver(1280, 800, side, top)); assert.ok(!m.turnsOver(820, 1180, side, top)); assert.ok(!m.turnsOver(390, 844, top, side), 'the long ones are down the side already'); assert.ok(!m.turnsOver(0, 0, side, top));
   const sea = { ships: [{ id: 'yacht', long: 3, cell: '0:2', down: true, sunk: false }], shots: { '1:0': 'miss', '2:2': 'hit' }, shut: ['0:1'], air: '1:2' }, v = { rows: 5, cols: 6, foot: false, big: 'theirs', pick: '1:3', turn: 'mine', news: { key: 'a', on: 'mine', is: 'hit', cell: '2:1' }, seas: { mine: sea, theirs: { ships: [], shots: {}, shut: [], air: null } } };
   const t = m.turnView(v); assert.deepEqual([t.rows, t.cols, t.pick, t.news.cell], [6, 5, '3:1', '1:2']); assert.deepEqual(t.seas.mine, { ships: [{ id: 'yacht', long: 3, cell: '2:0', down: false, sunk: false }], shots: { '0:1': 'miss', '2:2': 'hit' }, shut: ['1:0'], air: '2:1' });
   assert.deepEqual(m.turnView(t), v);

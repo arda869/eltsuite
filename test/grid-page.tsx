@@ -7,19 +7,20 @@ import { randomFleet, fleetOf, shipCells } from '../src/communicative/gridgame/s
 import { newCommunicativeActivity } from '../src/communicative/newActivity';
 import { configForLearner, initialActivity, stateForLearner, transition, type ActivityAction, type ActivityState } from '../src/communicative/state';
 import { configFromNode, type ActivityConfig } from '../src/communicative/model';
+import { GRID_SETS, setCards, setSettings } from '../src/communicative/gridgame/sentences';
 import { chance } from '../src/minigames/soundRules';
 import { MiniStyle } from '../src/minigames/together';
 
 // One game on a grid on a page of its own, for pictures and quick checks: what one of two people sees. Both people's
 // moves are made here (window.gridDo).
-// ?kind=ships|secretPicture &look=young|adult &me=Mia (or teacher) &at=place|middle &turn=Leo &squares=6 &people=1
+// ?kind=ships|secretPicture &look=young|adult &me=Mia (or teacher) &at=place|middle &turn=Leo &squares=6 &people=1 &set=times
 const q = new URLSearchParams(location.search), kind = q.get('kind') === 'secretPicture' ? 'secretPicture' : 'ships', node = newCommunicativeActivity(kind);
 let n = 0; const random = () => chance(`${q.get('seed') ?? 'sea'}:${n++}`);
-const config: ActivityConfig = configFromNode(node); config.settings = { ...config.settings, sound: false, ...(q.get('squares') ? { gridSquares: Number(q.get('squares')) } : {}), ...(q.get('ask') ? { gridForm: 'ask' } : {}) } as ActivityConfig['settings'];
+const config: ActivityConfig = configFromNode(node); const set = GRID_SETS.find((x) => x.id === q.get('set')); if (set) { config.items = setCards(set).map((x, i) => ({ ...config.items[0], ...x, id: `s${i}` })); config.settings = { ...config.settings, ...setSettings(set) } as ActivityConfig['settings']; } config.settings = { ...config.settings, sound: false, ...(q.get('squares') ? { gridSquares: Number(q.get('squares')) } : {}), ...(q.get('ask') ? { gridForm: 'ask' } : {}) } as ActivityConfig['settings'];
 const people = ['Mia Chan', 'Leo Wong'].slice(0, Number(q.get('people') ?? 2)).map((name) => ({ id: name.split(' ')[0], name }));
 function start(): ActivityState {
   let s = initialActivity(config, people); s = transition(config, s, { type: 'start' }, { id: 't', teacher: true }, Date.now(), random);
-  const g = s.grid!; if (q.get('at') === 'place') return s;
+  const g = s.grid!; if (q.get('at') === 'place') { if (g.secret) { g.step = 'place'; g.secret.pictures = { a: null, b: null }; } return s; }
   g.turn = q.get('turn') === 'Leo' ? 'b' : 'a';
   if (g.ships) {
     g.ships.fleet = { a: randomFleet(config, random)!, b: randomFleet(config, random)! }; g.ships.ready = { a: true, b: true }; g.step = 'fire';
