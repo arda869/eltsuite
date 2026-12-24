@@ -10,7 +10,7 @@ import { NSelect } from '../components/Select';
 import { answerOf, profileFieldsOf, saveProfileAnswer, useMyOrg, useTeacherProfile, type ProfileField } from '../lib/admin';
 import { ProfileIcon } from '../components/ProfileIcons';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { notSession } from '../lib/classes';
 import { collection, doc, getDoc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { auth, db, googleProvider } from '../lib/firebase';
@@ -42,95 +42,81 @@ import { StorageCard } from '../components/StorageCard';
 import { TOOLS, resetTools, setToolPlace, useToolbarPrefs, type ToolPlace } from '../lib/toolbarPrefs';
 import { CalendarSettings } from './timetable/CalendarSettings';
 import { setLessonStartHidden, useLessonStartHidden } from '../editor/LessonStart';
+import { Window, WinCloseIcon } from '../components/Window';
 import './control.css';
+import './settings.css';
 
 // Everything about you and how ELT Suite behaves for you, in one place.
 
 const slug = (t: string) => 'set-' + t.toLowerCase().replace(/[^a-z]+/g, '-');
 const narrow = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 700px)').matches;
-// One part of settings. On a phone each part folds, so the page is a short list.
+// While searching, every group is looked through; the parts and rows without the words are left out.
 const SearchCtx = createContext('');
-// Settings in five groups, one shown at a time; searching looks through all of them.
-const GROUPS: { k: string; label: string; icon: string; about: string }[] = [
-  { k: 'you', label: 'You', icon: 'person', about: 'Your picture, your profile and your account.' },
-  { k: 'look', label: 'Look and feel', icon: 'design', about: 'How ELT Suite looks and works for you.' },
-  { k: 'teaching', label: 'Teaching', icon: 'classes', about: 'Spelling, your calendar, pictures and sounds.' },
-  { k: 'messages', label: 'Notifications and tips', icon: 'message', about: 'Messages, notifications and feature tips.' },
+// Settings as one list of places, each a short page. `first` starts a new block in the list.
+type Group = { k: string; label: string; icon: string; first?: boolean };
+const GROUPS: Group[] = [
+  { k: 'you', label: 'You', icon: 'person' },
+  { k: 'look', label: 'Appearance', icon: 'design', first: true },
+  { k: 'messages', label: 'Notifications and tips', icon: 'announce' },
+  { k: 'lessons', label: 'Writing lessons', icon: 'edit', first: true },
+  { k: 'spelling', label: 'Spelling', icon: 'check' },
+  { k: 'calendar', label: 'Calendar', icon: 'calendar' },
+  { k: 'storage', label: 'Pictures and storage', icon: 'picture' },
+  { k: 'sounds', label: 'Sounds', icon: 'mic' },
+  { k: 'keys', label: 'Keyboard shortcuts', icon: 'keyboard' },
+  { k: 'account', label: 'Sign-in and account', icon: 'lock', first: true },
 ];
-// Learners have fewer settings, so two groups are named after what they have.
-const LEARNER_GROUPS: typeof GROUPS = GROUPS.map((g) => (
-  g.k === 'you' ? { ...g, about: 'Your picture and your account.' }
-  : g.k === 'teaching' ? { ...g, label: 'Writing', icon: 'edit', about: 'Spelling.' }
-  : g.k === 'messages' ? { ...g, label: 'Messages', about: 'Sounds and notifications.' }
-  : g));
-const useGroups = () => (useAuth().profile?.role === 'teacher' ? GROUPS : LEARNER_GROUPS);
+const TEACHER_ONLY = ['lessons', 'calendar', 'storage', 'sounds', 'keys'];
+const useGroups = () => {
+  const teacher = useAuth().profile?.role === 'teacher';
+  return (teacher ? GROUPS.filter((g) => g.k !== 'sounds' || !isOwner()) : GROUPS.filter((g) => !TEACHER_ONLY.includes(g.k)).map((g) => (g.k === 'messages' ? { ...g, label: 'Messages', icon: 'message' } : g)));
+};
 const groupOf = (title: string) =>
-  /^(Profile|Your profile|Sign-in|Account)/.test(title) ? 'you'
-  : /^(Appearance|Home|Text|Keyboard)/.test(title) ? 'look'
-  : /^(Messages|Feature tips)/.test(title) ? 'messages'
-  : 'teaching';
+  /^(Profile|Your profile)/.test(title) ? 'you'
+  : /^(Sign-in|Account)/.test(title) ? 'account'
+  : /^(Appearance|Text size)/.test(title) ? 'look'
+  : /^(Messages|Feature tips|Home)/.test(title) ? 'messages'
+  : /^Spelling/.test(title) ? 'spelling'
+  : /^Calendar/.test(title) ? 'calendar'
+  : /^Pictures/.test(title) ? 'storage'
+  : /^Sound/.test(title) ? 'sounds'
+  : /^Keyboard/.test(title) ? 'keys'
+  : 'lessons';
+// The first part of a place needs no heading of its own: the place's name says it.
+const PLAIN = /^(Profile|Appearance|Editing|Spelling|Calendar|Pictures|Sound|Keyboard)/;
 const GroupCtx = createContext('');
-function Section({ icon, title, id = slug(title), children }: { icon: string; title: string; id?: string; children: ReactNode }) {
-  const [open0, setOpen] = useState(() => !narrow() || title === 'Profile' || window.location.hash === '#' + id);
+function Section({ title, id = slug(title), children }: { icon?: string; title: string; id?: string; children: ReactNode }) {
   const q = useContext(SearchCtx);
   const group = useContext(GroupCtx);
-  const open = open0 || !!q;
   return (
-    <section className={'set-sec' + (open ? ' open' : '')} id={id} data-title={title} data-icon={icon} data-group={groupOf(title)} hidden={!q && !!group && groupOf(title) !== group}>
-      <h2 className="set-h">
-        <button type="button" className="set-h-btn" onClick={() => narrow() && setOpen((o) => !o)} aria-expanded={open}>
-          <span className="set-h-ic" aria-hidden="true"><UiIcon name={icon} size={16} /></span>
-          {title}
-          <svg className="set-chev" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
-        </button>
-      </h2>
-      {open && <div className="set-card">{children}</div>}
+    <section className="set-sec" id={id} data-title={title} data-group={groupOf(title)} hidden={!q && groupOf(title) !== group}>
+      <h3 className={!q && PLAIN.test(title) ? 'sr-only' : 'stg-k'}>{title}</h3>
+      <div className="set-card">{children}</div>
     </section>
   );
 }
 
-// The groups down the left, with the parts of the open group under it. On a phone, a menu at the top.
+// The places down the left, you first. On a phone they are the first page, and each opens over it.
 function SettingsNav({ group, setGroup, q, setSearch, me }: { group: string; setGroup: (g: string) => void; q: string; setSearch: (q: string) => void; me: ReactNode }) {
-  const [list, setList] = useState<{ id: string; title: string; icon: string; group: string }[]>([]);
-  useEffect(() => {
-    const read = () => setList([...document.querySelectorAll<HTMLElement>('.set-sec')].map((e) => ({ id: e.id, title: e.dataset.title ?? '', icon: e.dataset.icon ?? '', group: e.dataset.group ?? '' })));
-    read();
-    const t = window.setTimeout(read, 800);
-    return () => window.clearTimeout(t);
-  }, []);
-  const groups = useGroups().filter((g) => list.some((x) => x.group === g.k));
+  const groups = useGroups();
   return (
-    <aside className="set-rail">
-      {me}
-      <label className="set-search">
-        <UiIcon name="search" size={15} />
+    <aside className="stg-side">
+      <label className="stg-search">
+        <UiIcon name="search" size={16} />
         <input value={q} onChange={(e) => setSearch(e.target.value)} placeholder="Find a setting" aria-label="Find a setting" onKeyDown={(e) => e.key === 'Escape' && setSearch('')} />
-        {q && (
-          <button type="button" onClick={() => setSearch('')} aria-label="Clear the search">
-            ×
-          </button>
-        )}
+        {q && <button type="button" onClick={() => setSearch('')} aria-label="Clear the search"><WinCloseIcon /></button>}
       </label>
-      <nav className="set-nav set-groups" aria-label="Settings">
-        {groups.map((g) => (
-          <div key={g.k} className={'set-group' + (group === g.k && !q.trim() ? ' on' : '')}>
-            <a href={'#set-group-' + g.k} className={'set-group-h' + (group === g.k && !q.trim() ? ' on' : '')} aria-current={group === g.k ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setGroup(g.k); }}>
-              <span className="set-group-ic" aria-hidden="true"><UiIcon name={g.icon} size={16} /></span>
-              <span className="set-group-t"><b>{g.label}</b><span>{g.about}</span></span>
+      <nav className="stg-nav" aria-label="Settings">
+        {groups.map((g) => {
+          const on = group === g.k && !q.trim();
+          return (
+            <a key={g.k} href={'#set-group-' + g.k} className={'stg-place' + (g.k === 'you' ? ' is-you' : '') + (g.first ? ' is-first' : '') + (on ? ' on' : '')} aria-current={on ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setGroup(g.k); }}>
+              {g.k === 'you' ? me : <><UiIcon name={g.icon} size={18} /><span>{g.label}</span></>}
+              <span className="stg-go" aria-hidden="true"><UiIcon name="next" size={14} /></span>
             </a>
-            {group === g.k && !q.trim() && list.filter((x) => x.group === g.k).length > 1 && (
-              <span className="set-group-parts">
-                {list.filter((x) => x.group === g.k).map((x) => (
-                  <a key={x.id} href={'#' + x.id} onClick={(e) => { e.preventDefault(); document.getElementById(x.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{x.title}</a>
-                ))}
-              </span>
-            )}
-          </div>
-        ))}
+          );
+        })}
       </nav>
-      <label className="set-groups-m"><span className="sr-only">Settings group</span>
-        <NSelect aria-label="Settings group" value={group} onChange={(e) => setGroup(e.target.value)}>{groups.map((g) => <option key={g.k} value={g.k}>{g.label}</option>)}</NSelect>
-      </label>
     </aside>
   );
 }
@@ -164,6 +150,8 @@ export function SettingsPage() {
   const [naming, setNaming] = useState(false);
   const [nameSaid, setNameSaid] = useState('');
   const mine = useGroups();
+  const navigate = useNavigate();
+  const [soundsOpen, setSoundsOpen] = useState<'' | 'sounds' | 'effects'>('');
   const prefs = useMsgPrefs(teacher ? user?.uid : undefined);
   const [classIds, setClassIds] = useState<string[]>([]);
   useEffect(() => {
@@ -196,31 +184,25 @@ export function SettingsPage() {
   const name = (learnerAcct ? (profile as { displayName?: string } | null)?.displayName : '') || user?.displayName || (learnerAcct ? 'Learner' : user?.email?.split('@')[0]) || '';
   // Searching: only the parts and rows that mention the words stay in view.
   const [q, setSearch] = useState('');
-  // The open group: from the address (#set-…), or the first.
-  const [group, setGroupState] = useState(() => {
-    const h = window.location.hash.slice(1);
-    const g = h.startsWith('set-group-') ? h.slice(10) : '';
-    if (GROUPS.some((x) => x.k === g)) return g;
-    const t = h ? document.getElementById(h)?.getAttribute('data-title') : null;
-    return t ? groupOf(t) : 'you';
-  });
-  const setGroup = (g: string) => { setGroupState(g); setSearch(''); window.history.replaceState(null, '', '#set-group-' + g); scrollPageTo(0); };
-  // A link to one part (#set-keyboard-shortcuts) opens its group and goes to it, also from Settings itself.
-  const { key: arrived } = useLocation();
+  // The open place comes from the address (#set-group-look, or one part of it: #set-messages). With none, it is
+  // you; on a phone, the list.
+  const { hash, key: arrived } = useLocation();
+  const asked = decodeURIComponent(hash.slice(1));
+  const [group, setGroupState] = useState('you');
   useEffect(() => {
+    if (asked.startsWith('set-group-')) { setGroupState(asked.slice(10)); return scrollPageTo(0); }
     const go = () => {
-      const h = window.location.hash.slice(1);
-      if (!h || h.startsWith('set-group-')) return;
-      const el = document.getElementById(h);
+      const el = asked && document.getElementById(asked);
       if (!el) return;
       setGroupState(el.getAttribute('data-group') || 'you');
-      window.setTimeout(() => document.getElementById(h)?.scrollIntoView({ block: 'start' }), 60);
+      window.setTimeout(() => document.getElementById(asked)?.scrollIntoView({ block: 'start' }), 60);
     };
+    if (!asked) setGroupState('you');
     go();
     const t = window.setTimeout(go, 500);
-    window.addEventListener('hashchange', go);
-    return () => { window.clearTimeout(t); window.removeEventListener('hashchange', go); };
-  }, [arrived]);
+    return () => window.clearTimeout(t);
+  }, [asked, arrived]);
+  const setGroup = (g: string) => { setSearch(''); navigate({ hash: 'set-group-' + g }, { replace: !narrow() }); };
   const [none, setNone] = useState(false);
   useEffect(() => {
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -246,25 +228,20 @@ export function SettingsPage() {
     <div className="shell">
       <TopBar>{teacher ? <MainNav on="" /> : <LearnerNav on={null} phoneOnly />}</TopBar>
       <PageFrame as="div" kind="read">
-      <div className="set-layout">
+      <div className={'stg' + (asked || q.trim() ? ' is-open' : '')}>
       <SettingsNav group={group} setGroup={setGroup} q={q} setSearch={setSearch} me={
-        <div className="set-rail-me">
-          <span className="set-rail-av">{profile?.avatar ? <Avatar k={profile.avatar} size={44} /> : <span className="set-av-i">{name.slice(0, 1).toUpperCase()}</span>}</span>
-          <span><b>{name}</b><span>{learnerAcct ? 'Learner' : user?.email || 'Learner'}</span></span>
-        </div>
+        <>
+          <span className="stg-me-av">{profile?.avatar ? <Avatar k={profile.avatar} size={44} /> : <span className="set-av-i">{name.slice(0, 1).toUpperCase()}</span>}</span>
+          <span className="stg-me-t"><b>{name}</b><span>{learnerAcct ? 'Learner' : user?.email || 'Learner'}</span></span>
+        </>
       } />
       <GroupCtx.Provider value={group}>
       <SearchCtx.Provider value={q.trim()}>
-      <main className="set-page">
+      <main className="stg-main">
         <h1 className="sr-only">Settings</h1>
-        <header className="set-group-head">
-          <span className="set-group-head-ic" aria-hidden="true"><UiIcon name={q.trim() ? 'search' : mine.find((g) => g.k === group)?.icon ?? 'settings'} size={22} /></span>
-          <span>
-            <h2>{q.trim() ? `Results for “${q.trim()}”` : mine.find((g) => g.k === group)?.label}</h2>
-            <p className="hint">{q.trim() ? 'Settings from every group that mention these words.' : mine.find((g) => g.k === group)?.about}</p>
-          </span>
-        </header>
-        {q.trim() && none && <p className="hint set-none">No setting matches “{q.trim()}”.</p>}
+        <button type="button" className="stg-back" onClick={() => { setSearch(''); navigate({ hash: '' }); }}><UiIcon name="prev" size={18} /> Settings</button>
+        <h2 className="stg-title">{q.trim() ? `Results for “${q.trim()}”` : mine.find((g) => g.k === group)?.label}</h2>
+        {q.trim() && none && <p className="hint set-none">No setting has those words. Try another word, such as “sound” or “picture”.</p>}
 
         <Section icon="person" title="Profile">
           <div className="set-me">
@@ -284,7 +261,7 @@ export function SettingsPage() {
         </Section>
 
         <Section icon="design" title="Appearance and this device">
-          <Row title="Appearance" hint="Light, dark, or the same as your device">
+          <Row title="Light or dark" hint="Or the same as your device">
             <ThemeChoice />
           </Row>
           {!isStandalone() && <Row title="Add ELT Suite to your home screen" hint="Then it opens like an app">
@@ -297,8 +274,6 @@ export function SettingsPage() {
         <Section icon="textSize" title="Text size and reading">
           <ReadingRows />
         </Section>
-
-        {teacher && user?.email && !learnerAcct && <Section icon="lock" title="Sign-in and security"><TeacherPassword key={user.uid} user={user} /></Section>}
 
         {teacher && user && <OrgProfile uid={user.uid} />}
 
@@ -382,18 +357,19 @@ export function SettingsPage() {
         {teacher && <ToolbarSettings />}
 
         {teacher && !isOwner() && (
-          <Section icon="music" title="Sound effects">
-            <SfxSettings />
-          </Section>
-        )}
-
-        {teacher && !isOwner() && (
-          <Section icon="mic" title="Sound recordings">
-            <SoundRecordings />
+          <Section icon="mic" title="Sounds">
+            <Row title="The sounds of English" hint="Every sound has a recording. Add your own, and your learners hear your voice.">
+              <button type="button" className="btn small-btn" onClick={() => setSoundsOpen('sounds')}>Listen or record</button>
+            </Row>
+            <Row title="Sound effects" hint="Your own effects for recordings and videos. You choose them in the Media Editor.">
+              <button type="button" className="btn small-btn" onClick={() => setSoundsOpen('effects')}>Open</button>
+            </Row>
           </Section>
         )}
 
         {!teacher && user && profile?.role === 'learner' && <LearnerAccount uid={user.uid} classId={profile.classId} />}
+
+        {teacher && user?.email && !learnerAcct && <Section icon="lock" title="Sign-in and security"><TeacherPassword key={user.uid} user={user} /></Section>}
 
         <Section icon="lock" title="Account">
           <Row title="Sign out" hint="On this device">
@@ -414,6 +390,7 @@ export function SettingsPage() {
       </GroupCtx.Provider>
       </div>
       </PageFrame>
+      {soundsOpen && <Window size="lg" title={soundsOpen === 'sounds' ? 'The sounds of English' : 'Sound effects'} onClose={() => setSoundsOpen('')}>{soundsOpen === 'sounds' ? <SoundRecordings /> : <SfxSettings />}</Window>}
       {picking && <AvatarPicker classIds={classIds} onClose={() => setPicking(false)} />}
       {appOpen && <AppSetupDialog onClose={() => { setAppOpen(false); void push.look(); }} />}
       {deleting && <DeleteAccountDialog onClose={() => setDeleting(false)} />}
