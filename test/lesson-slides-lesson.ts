@@ -19,7 +19,7 @@ export const marketPicture = 'data:image/svg+xml,' + encodeURIComponent(`<svg xm
 
 const board = () => {
   const b = communicativeFixture('board'), first = b.content!;
-  const say = ['What do you usually buy at a market?', 'Describe the last meal you ate outside.', 'Which is better: a market or a supermarket?', 'Talk about a food you didn’t like as a child.', 'What have you never eaten but would like to try?', 'How do people pay at markets in your country?'];
+  const say = ['What do you usually buy at a market?', 'Describe the last meal you ate outside.', 'Which is better: a market or a supermarket?', 'Talk about a food you didn’t like as a child.', 'What have you never eaten but would like to try?', 'How do people pay at markets in your country?', '', 'What’s the best time of day to go shopping?', 'Talk about something you’ve had for years.', 'Have you ever sold anything? What was it?', 'Describe a street you know well.', 'Which shop near you has changed the most?', 'What do you cook when friends come?', '', 'Is it rude to ask for a lower price?', 'Talk about a noise you can’t stand.', 'What would you sell at a night market?', 'How long have you lived in your town?', 'Who is the best cook you know?', 'What will you eat tonight?'];
   b.attrs!.settings = { ...b.attrs!.settings, boardStyle: 'snake' };
   b.content = Array.from({ length: 20 }, (_, i) => ({ ...structuredClone(first[i % first.length]), attrs: { ...first[i % first.length].attrs, activityItemId: 'sq' + i, special: i === 0 ? 'start' : i === 19 ? 'finish' : i === 6 ? 'miss' : i === 13 ? 'back' : null, move: 2, title: say[i % say.length] }, content: [p()] }));
   return b;

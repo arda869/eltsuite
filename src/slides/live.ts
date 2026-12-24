@@ -110,8 +110,12 @@ async function activityUnits(c: Ctx, b: Live, a: ActivityConfig): Promise<Unit[]
   const squares = (): Unit[] => {
     const all = a.items.flatMap((i, n) => { const own = i.special && i.special !== 'start' && i.special !== 'finish' ? [] : title(i); return plainRuns(own).trim() ? [words(c, own, { kind: 'question', marker: nth(n + 1, a.items.length), gap: 0.5 })] : []; });
     if (!a.items.some((i) => (i.title.trim() || plainText(i.content)).length > 22)) return [];
-    const out: Unit[] = [], col = (list: Unit[]) => twoColumns(list.slice(0, Math.ceil(list.length / 2)), list.slice(Math.ceil(list.length / 2)), th);
-    for (let k = 0; k < all.length;) { let n = Math.min(24, all.length - k); while (n > 2 && col(all.slice(k, k + n)).h(20, SLIDE.w - 1.4) > 4.4) n--; out.push({ ...col(all.slice(k, k + n)), page: true, most: 24 }); k += n; }
+    const col = (list: Unit[]) => twoColumns(list.slice(0, Math.ceil(list.length / 2)), list.slice(Math.ceil(list.length / 2)), th), out: Unit[] = [];
+    // As few slides as they need, with about as many on each.
+    let n = 1, each = all.length;
+    const parts = () => Array.from({ length: n }, (_, k) => all.slice(k * each, (k + 1) * each)).filter((x) => x.length);
+    while (each > 2 && (each > 24 || parts().some((x) => col(x).h(20, SLIDE.w - 1.4) > 4.4))) each = Math.ceil(all.length / ++n);
+    if (all.length) parts().forEach((x) => out.push({ ...col(x), page: true, most: 24 }));
     return out;
   };
   const pairsOf = (items: ActivityItem[]) => {

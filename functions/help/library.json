@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-22.words.1",
+  "version": "2026-12-24.slides.1",
   "articles": [
     {
       "id": "navigation",
@@ -1744,11 +1744,42 @@
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
-        "worksheet-layout"
+        "worksheet-layout",
+        "lesson-slides"
       ],
       "benefit": "",
       "reviewedAt": "2026-11-01",
       "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
+      "id": "lesson-slides",
+      "category": "Classes and lessons",
+      "title": "Download a lesson as PowerPoint slides",
+      "questions": [
+        "Can I download a lesson as PowerPoint?",
+        "How do I teach a lesson with no internet?",
+        "How do I turn a lesson into slides?"
+      ],
+      "keywords": "powerpoint pptx slides presentation offline no internet no login projector screen client school computer download lesson",
+      "summary": "A lesson can be a PowerPoint file: large text, your class’s colour and cover, and answers when you want them. You can edit it, and it opens with no internet and no login.",
+      "steps": [
+        "Open the lesson. Choose File, Download, PowerPoint….",
+        "Choose where the answers go: on their own slide after each task, in the speaker notes, or left out. Your teacher’s notes go in the speaker notes.",
+        "Look through the slides. The window lists anything that’s left out, such as a message board.",
+        "Choose Download. Open the file on the computer you’ll teach from and check it before the lesson."
+      ],
+      "source": "src/slides/SlidesDialog.tsx; src/slides/compose.ts",
+      "href": "/classes",
+      "action": "Open Classes",
+      "app": "classes",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "worksheet"
+      ],
+      "benefit": "",
+      "reviewedAt": "2026-12-24",
+      "verification": "Source reviewed and tested in the app."
     },
     {
       "id": "worksheet-layout",
