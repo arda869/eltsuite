@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 
 // Light, dark, or the same as the device. Kept on this device.
 export type ThemePref = 'light' | 'dark' | 'auto';
@@ -12,8 +12,9 @@ export function themePref(): ThemePref {
     return 'auto';
   }
 }
+let lightPages = 0;
 export function applyTheme(p = themePref()) {
-  const dark = p === 'dark' || (p === 'auto' && mq().matches);
+  const dark = !lightPages && (p === 'dark' || (p === 'auto' && mq().matches));
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   // The browser's bar (and a phone's status bar) takes the page's own colour, in the theme chosen here.
   requestAnimationFrame(() => {
@@ -28,6 +29,18 @@ export function startTheme() {
   mq().addEventListener('change', () => applyTheme());
   // A change in another tab or window applies here at once.
   window.addEventListener('storage', (e) => e.key === KEY && (applyTheme(), listeners.forEach((f) => f(themePref()))));
+}
+// The public pages (home, Tour, pricing, sign-in, Trust) are always light. While one is open nothing of the
+// dark theme reaches it; the app goes back to the teacher's choice when it closes.
+export function useAlwaysLight() {
+  useLayoutEffect(() => {
+    lightPages += 1;
+    applyTheme();
+    return () => {
+      lightPages -= 1;
+      applyTheme();
+    };
+  }, []);
 }
 const listeners = new Set<(p: ThemePref) => void>();
 export function useThemePref(): [ThemePref, (p: ThemePref) => void] {

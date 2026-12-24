@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { Link, useLocation } from 'react-router-dom';
 import { Wordmark } from '../components/Wordmark';
 import { useSignUpOpen } from '../lib/signup';
+import { useAlwaysLight } from '../lib/theme';
 import './public.css';
 import './public-v2.css';
 
@@ -32,6 +33,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState(false);
   const location = useLocation();
   const toggle = useRef<HTMLButtonElement>(null);
+  useAlwaysLight();
   // Before the page is drawn, so it never takes back a scroll someone has already made.
   useLayoutEffect(() => {
     setMenu(false);
