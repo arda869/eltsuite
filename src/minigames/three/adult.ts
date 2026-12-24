@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Kit, V3 } from './kit';
 import type { Stage } from './stage';
 
@@ -17,38 +18,38 @@ export const wet = (stage: Stage, w: number, d: number, y: number, z: number, ti
   if (kit.fine) { const m = kit.keep(new Reflector(flat(), { textureWidth: 1600, textureHeight: 1200, color: 0xb8b8b8, clipBias: 0.003 })); m.rotation.x = -Math.PI / 2; m.position.set(0, y, z); scene.add(m); }
   const over = new T.Mesh(flat(), kit.keep(new T.MeshStandardMaterial({ color: tint, roughness: 0.55, metalness: 0.1, transparent: kit.fine, opacity: kit.fine ? cover : 1 }))); over.rotation.x = -Math.PI / 2; over.position.set(0, y + 0.012, z); over.receiveShadow = true; scene.add(over);
 };
-// A real fork, knife or spoon: one silhouette with rounded edges, lying flat with its handle towards the person,
-// and bent as metal is (the neck rises, the end comes down again; a spoon's bowl is hollow).
-export function cutlery(kind: 'fork' | 'knife' | 'spoon') {
-  const o = new T.Shape(), H = 0.6; // from the end of the handle (-H) to the tip
-  const side = (sx: number, back: boolean) => {
-    const pts: [number, number, number, number, number, number][] = [[0.05, -H, 0.062, -H + 0.05, 0.056, -H + 0.16], [0.045, -0.2, 0.026, -0.02, 0.026, 0.1]];
-    if (!back) for (const q of pts) o.bezierCurveTo(sx * q[0], q[1], sx * q[2], q[3], sx * q[4], q[5]);
-    else { o.bezierCurveTo(sx * 0.026, -0.02, sx * 0.045, -0.2, sx * 0.056, -H + 0.16); o.bezierCurveTo(sx * 0.062, -H + 0.05, sx * 0.05, -H, 0, -H); }
-  };
-  o.moveTo(0, -H); side(1, false);
-  if (kind === 'fork') {
-    const w = 0.105, root = 0.33, tip = 0.62, n = 4, gap = 0.024, tw = (2 * w - gap * (n - 1)) / n;
-    o.bezierCurveTo(0.03, 0.17, w, 0.17, w, 0.29); let x = w;
-    for (let t = 0; t < n; t++) { o.lineTo(x - tw * 0.12, tip - 0.03); o.quadraticCurveTo(x - tw / 2, tip + 0.03, x - tw * 0.88, tip - 0.03); x -= tw; if (t < n - 1) { o.lineTo(x, root + 0.015); o.quadraticCurveTo(x - gap / 2, root - 0.015, x - gap, root + 0.015); x -= gap; } }
-    o.lineTo(-w, 0.29); o.bezierCurveTo(-w, 0.17, -0.03, 0.17, -0.026, 0.1);
-  } else if (kind === 'knife') {
-    o.lineTo(0.04, 0.12); o.lineTo(0.05, 0.55); o.quadraticCurveTo(0.05, 0.69, 0.0, 0.71); o.bezierCurveTo(-0.075, 0.62, -0.085, 0.4, -0.072, 0.15); o.quadraticCurveTo(-0.06, 0.11, -0.026, 0.1);
-  } else {
-    o.bezierCurveTo(0.03, 0.16, 0.125, 0.2, 0.13, 0.38); o.bezierCurveTo(0.13, 0.52, 0.07, 0.61, 0, 0.61); o.bezierCurveTo(-0.07, 0.61, -0.13, 0.52, -0.13, 0.38); o.bezierCurveTo(-0.125, 0.2, -0.03, 0.16, -0.026, 0.1);
+/** One solid piece from its cross-sections, from one end to the other: how far it reaches to each side, how high its
+ * middle is, how thick it is, and how much it is hollowed. Everything lies along y and is smooth all round. */
+type Slice = { y: number; l: number; r: number; up: number; thick: number; hollow?: number };
+function solid(slices: Slice[], round = 18): T.BufferGeometry {
+  const at: number[] = [], faces: number[] = [];
+  for (const { y, l, r, up, thick, hollow = 0 } of slices) for (let k = 0; k < round; k++) {
+    const a = (k / round) * Math.PI * 2, c = Math.cos(a), u = Math.sign(c) * Math.abs(c) ** 0.8;
+    at.push((r - l) / 2 + ((r + l) / 2) * u, up + thick * Math.sin(a) - hollow * (1 - u * u), -y);
   }
-  side(-1, true);
-  let g: T.BufferGeometry;
-  if (kind === 'spoon') {
-    // The handle and rim, with the bowl pressed into it.
-    const rim = new T.Path(); rim.absellipse(0, 0.385, 0.108, 0.195, 0, Math.PI * 2, true); o.holes.push(rim);
-    const flat = new T.ExtrudeGeometry(o, { depth: 0.018, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 3, curveSegments: 20 });
-    const bowl = new T.SphereGeometry(1, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2); bowl.rotateX(-Math.PI / 2); bowl.scale(0.112, 0.2, 0.05); bowl.translate(0, 0.385, 0.02);
-    // Seen from above, a bowl shows its inside: turn the faces in.
-    const f = bowl.index!.array as Uint16Array; for (let i = 0; i < f.length; i += 3) { const t = f[i]; f[i] = f[i + 2]; f[i + 2] = t; } const nn = bowl.attributes.normal.array as Float32Array; for (let i = 0; i < nn.length; i++) nn[i] = -nn[i];
-    const a = flat, b = bowl.toNonIndexed(), join = (name: 'position' | 'normal') => { const x = a.attributes[name].array, y = b.attributes[name].array, z = new Float32Array(x.length + y.length); z.set(x); z.set(y, x.length); return new T.BufferAttribute(z, 3); };
-    g = new T.BufferGeometry(); g.setAttribute('position', join('position')); g.setAttribute('normal', join('normal')); flat.dispose(); bowl.dispose(); b.dispose();
-  } else g = new T.ExtrudeGeometry(o, { depth: 0.014, bevelEnabled: true, bevelThickness: 0.009, bevelSize: 0.006, bevelSegments: 3, curveSegments: 14 });
-  if (kind !== 'knife') { const v = g.attributes.position; for (let i = 0; i < v.count; i++) { const y = v.getY(i); v.setZ(i, v.getZ(i) + 0.05 * Math.exp(-((y - 0.14) ** 2) / 0.03) + (kind === 'fork' && y > 0.3 ? 0.35 * (y - 0.3) ** 2 : 0)); } if (kind === 'fork') g.computeVertexNormals(); }
-  g.rotateX(-Math.PI / 2); return g;
+  for (let i = 0; i + 1 < slices.length; i++) for (let k = 0; k < round; k++) { const a = i * round + k, b = i * round + ((k + 1) % round), c = a + round, d = b + round; faces.push(a, c, b, b, c, d); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(at, 3)); g.setIndex(faces); g.computeVertexNormals(); return g;
+}
+const between = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+/** A real fork, knife or spoon, lying flat with its handle towards the person: 1.2 long. The handle widens to a round
+ * end, the neck rises, and the head comes down again; a fork has four tines that curve up, and a spoon a hollow bowl. */
+export function cutlery(kind: 'fork' | 'knife' | 'spoon'): T.BufferGeometry {
+  const H = 0.6, even = (from: number, to: number, n: number) => Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n);
+  // More slices at the round end of the handle, and at the tip.
+  const rows = (from: number, to: number, n: number) => (from === -H ? [...Array.from({ length: 8 }, (_, i) => -H + 0.055 * (i / 8) ** 2), ...even(-H + 0.055, to - 0.05, n), ...Array.from({ length: 8 }, (_, i) => to - 0.05 * (1 - (i + 1) / 8) ** 2)] : even(from, to, n));
+  const end = (y: number) => Math.sqrt(Math.max(0.0004, 1 - (1 - Math.min(1, (y + H) / 0.055)) ** 2)), handle = (y: number) => (0.023 + 0.033 * between(-0.02, -0.5, y)) * end(y), neck = (y: number) => 0.02 + 0.042 * Math.exp(-((y - 0.13) ** 2) / 0.022);
+  if (kind === 'knife') return solid(rows(-H, 0.7, 72).map((y) => {
+    const blade = between(0.02, 0.09, y), tip = Math.sqrt(Math.max(0.0004, 1 - Math.max(0, (y - 0.46) / 0.24) ** 2.4)), w = handle(y);
+    return { y, l: w + (0.074 * tip - w) * blade, r: w + (0.034 * (y > 0.62 ? Math.max(0.02, (0.7 - y) / 0.08) ** 0.5 : 1) - w) * blade, up: 0.02, thick: 0.014 - 0.007 * blade };
+  }));
+  if (kind === 'spoon') return solid(rows(-H, 0.62, 84).map((y) => {
+    const q = Math.min(1, Math.max(0, (y - 0.17) / 0.45)), bowl = 0.13 * Math.sqrt(Math.max(0, 1 - ((q - 0.56) / (q < 0.56 ? 0.58 : 0.44)) ** 2)), w = y < 0.4 ? Math.hypot(handle(y) * (1 - between(0.2, 0.36, y)), bowl) : Math.max(0.002, bowl);
+    // The bottom of the bowl rests on the table, and its rim stands clear of it.
+    return { y, l: w, r: w, up: neck(y) + 0.05 * between(0.16, 0.34, y), thick: 0.012 - 0.005 * between(0.15, 0.3, y), hollow: 0.055 * Math.sin(Math.PI * q) ** 0.9 };
+  }), 26);
+  const lift = (y: number) => neck(y) + (y > 0.3 ? 0.62 * (y - 0.3) ** 2 : 0), parts = [solid(rows(-H, 0.355, 70).map((y) => {
+    const w = handle(y) + (0.1 - 0.023) * between(0.09, 0.27, y); return { y, l: w, r: w, up: lift(y), thick: (0.012 - 0.003 * between(0.1, 0.3, y)) * Math.sqrt(Math.max(0.02, 1 - Math.max(0, (y - 0.335) / 0.02) ** 2)), hollow: 0.012 * between(0.12, 0.28, y) };
+  }), 26)];
+  for (const x of [-0.0825, -0.0275, 0.0275, 0.0825]) parts.push(solid(rows(0.32, 0.625, 26).map((y) => { const w = 0.0168 * (1 - 0.42 * between(0.42, 0.625, y)) * Math.sqrt(Math.max(0.01, 1 - Math.max(0, (y - 0.6) / 0.026) ** 2)); return { y, l: w - x, r: w + x, up: lift(y) - 0.012 * (1 - (x / 0.1) ** 2) * (1 - between(0.33, 0.5, y)), thick: 0.0085 }; }), 12));
+  return mergeGeometries(parts)!;
 }

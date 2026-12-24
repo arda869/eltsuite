@@ -15,11 +15,13 @@ const FLOOR = DRUMS.floor;
 type Place = { x: number; z: number; r: number; h: number };
 /** Who plays a drum: one of the band behind it, or only a stick. */
 type Player = { stand: (q: Place) => void; say: (how: 'up' | 'cheer') => void; tick: (t: { now: number; hit: number; sad: boolean; calm: boolean }) => void };
+type Rim = { thick: number; y: number; out: number; spread: number; bright: number };
 /** What differs between the game's two looks: the place, the drums, who plays them, and how beats and syllables look. */
 export type DrumSet = {
   /** The lamps over everything, hung 4.05 high. */
-  string: T.Group; lamps: T.Mesh[];
-  drum: (big: boolean) => { parts: T.Group; skin: T.Mesh; glow: string }; player: (big: boolean) => Player; label: (big: boolean) => T.Group;
+  string: T.Group; lamps: T.Object3D[];
+  /** rim: where the light that says "ready" runs round the drum, and how far a hit sends it out. */
+  drum: (big: boolean) => { parts: T.Group; skin: T.Mesh; glow: string; rim: Rim }; player: (big: boolean) => Player; label: (big: boolean) => T.Group;
   beat: (big: boolean) => T.Mesh; block: (big: boolean) => { colour: string; round: number }; confetti?: string[]; tick: (now: number) => void;
 };
 
@@ -60,7 +62,7 @@ function night(stage: Stage): DrumSet {
     for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283, b = ((i + 0.5) / 12) * 6.283, m = kit.mat('#fff1d6', { rough: 0.7 }); for (const c of [a, b]) { const d = mesh(kit.cap(0.035, h * 0.8, 6), m, Math.cos(c) * r * 0.95, h / 2, Math.sin(c) * r * 0.95); d.rotation.set(0, -c, 0); d.rotateX(c === a ? 0.26 : -0.26); parts.add(d); } }
     const skin = mesh(kit.cyl(r * 0.97, r * 0.97, 0.1, 48), kit.mat('#fff4e0', { rough: 0.55, sheen: '#ffffff' }), 0, h + 0.03, 0), face = kit.star(big ? 0.62 : 0.36, big ? '#ff9f3e' : '#ffd23e', 0.2);
     face.rotation.x = -Math.PI / 2; face.scale.z = 0.12; skin.add(face); face.position.y = 0.07;
-    return { parts: kit.bake(parts), skin, glow: big ? '#ffd98a' : '#a8f6ff' };
+    return { parts: kit.bake(parts), skin, glow: big ? '#ffd98a' : '#a8f6ff', rim: { thick: 0.09, y: h + 0.1, out: 0, spread: big ? 0.5 : 0.6, bright: 1 } };
   };
   const player = (big: boolean): Player => {
     const pal = big ? kit.pal({ body: '#8a6be0', belly: '#e3d8ff', ears: 'bear', scarf: '#ffb52e' }) : kit.pal({ body: '#ffd0dc', belly: '#ffffff', ears: 'bunny', scarf: '#22b8c8' }), i = big ? 1 : 0; let home = 0;
@@ -85,11 +87,11 @@ function night(stage: Stage): DrumSet {
 export function drumsWorld(stage: Stage): World {
   const { scene, kit, api } = stage, words = wordsOf(api.game), set = kit.look === 'adult' ? studio(stage) : night(stage), { string, lamps } = set;
   // The two drums, and who plays them.
-  type Drum = { g: T.Group; skin: T.Mesh; ring: T.Mesh; glow: T.MeshBasicMaterial; player: Player; hit: number; big: boolean; wide: number; high: number };
+  type Drum = { g: T.Group; skin: T.Mesh; ring: T.Mesh; glow: T.MeshBasicMaterial; player: Player; hit: number; big: boolean; wide: number; high: number; spread: number; bright: number };
   const drum = (big: boolean): Drum => {
-    const { r, h } = big ? DRUMS.wide.big : DRUMS.wide.small, { parts, skin, glow: shine } = set.drum(big), glow = kit.keep(new T.MeshBasicMaterial({ color: shine, transparent: true, opacity: 0, fog: false, depthWrite: false })), ring = new T.Mesh(kit.ring(r, 0.09), glow);
-    ring.rotation.x = -Math.PI / 2; ring.position.y = h + 0.1; const g = group(parts, skin, ring); scene.add(g);
-    return { g, skin, ring, glow, player: set.player(big), hit: 99, big, wide: 1, high: 1 };
+    const { r } = big ? DRUMS.wide.big : DRUMS.wide.small, { parts, skin, glow: shine, rim } = set.drum(big), glow = kit.keep(new T.MeshBasicMaterial({ color: shine, transparent: true, opacity: 0, fog: false, depthWrite: false })), ring = new T.Mesh(kit.ring(r + rim.out, rim.thick), glow);
+    ring.rotation.x = -Math.PI / 2; ring.position.y = rim.y; const g = group(parts, skin, ring); scene.add(g);
+    return { g, skin, ring, glow, player: set.player(big), hit: 99, big, wide: 1, high: 1, spread: rim.spread, bright: rim.bright };
   };
   const drums = [drum(false), drum(true)];
   const labels = [set.label(false), set.label(true)]; scene.add(...labels);
@@ -184,7 +186,7 @@ export function drumsWorld(stage: Stage): World {
       drums.forEach((d, i) => {
         d.hit += dt; const k = d.hit < 0.3 ? 1 - d.hit / 0.3 : 0;
         d.skin.position.y = (d.big ? 2.18 : 1.48) - k * 0.09; d.g.scale.set(d.wide * (1 + k * 0.04), d.high * (1 - k * 0.05), d.wide * (1 + k * 0.04));
-        const q = Math.min(1, d.hit / 0.55); d.ring.scale.setScalar(1 + q * (d.big ? 0.5 : 0.6)); d.glow.opacity = d.hit < 0.55 ? (1 - q) * 0.9 : over ? 0 : 0.25 + (calm ? 0 : 0.15 * Math.sin(now * 2.4 + i)); if (d.hit >= 0.55) d.ring.scale.setScalar(1.02);
+        const q = Math.min(1, d.hit / 0.55); d.ring.scale.setScalar(1 + q * d.spread); d.glow.opacity = d.hit < 0.55 ? (1 - q) * 0.9 : over ? 0 : d.bright * (0.25 + (calm ? 0 : 0.15 * Math.sin(now * 2.4 + i))); if (d.hit >= 0.55) d.ring.scale.setScalar(d.spread > 0.1 ? 1.02 : 1);
         d.player.tick({ now, hit: d.hit, sad: !!sad, calm });
       });
       lamps.forEach((l, i) => { l.position.y += calm ? 0 : Math.sin(now * 1.4 + i) * 0.0006; });

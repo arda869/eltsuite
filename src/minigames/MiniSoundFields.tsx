@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { noteFor } from '../flash/suggest';
 import { MiniSounds } from './MiniSounds';
 import type { MiniGame, MiniKind } from './model';
-import { beatsFrom, beatsProblem } from './soundRules';
+import { beatsFrom, beatsProblem, saidAlike } from './soundRules';
 
 // What a teacher sets for a game about sounds, under its words: a line on what to type, the syllables for Stress drums,
 // and how each word is heard. A game that says nothing aloud shows only its line, and a word game shows nothing.
@@ -15,9 +15,10 @@ const TIPS: Partial<Record<MiniKind, string>> = {
 
 /** space: where the game's media are kept (media.ts): a class's id, "user:…", "share:…" or "doc:…". */
 export function MiniSoundFields({ game, onChange, space }: { game: MiniGame; onChange: (g: MiniGame) => void; space: string }) {
-  const tip = TIPS[game.game];
+  const tip = TIPS[game.game], alike = game.game === 'safari' ? game.items.flatMap((i) => saidAlike(i).map((o) => `“${i.w.trim()}” and “${o}”`)) : [];
   return <>
     {tip && <p className="hint">{tip}</p>}
+    {alike.length > 0 && <ul className="mini-wrong">{alike.map((x) => <li key={x}>Some British or American speakers say {x} the same. Choose a word that sounds different to everyone.</li>)}</ul>}
     {game.game === 'drums' && <Syllables game={game} onChange={onChange} />}
     <MiniSounds game={game} onChange={onChange} space={space} />
   </>;

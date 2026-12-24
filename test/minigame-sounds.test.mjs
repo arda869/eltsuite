@@ -46,6 +46,11 @@ test('drums: which beat is the strong one', () => {
   assert.equal(say('banana'), 'BIG'); assert.equal(say('ba-na-na'), '');
   assert.equal(say(''), '');
 });
+test('safari: pairs that some British or American speakers say the same are pointed out', () => {
+  assert.deepEqual(r.saidAlike({ w: 'cot', c: 'caught, cut' }), ['caught']);
+  assert.deepEqual(r.saidAlike({ w: 'Caught', c: 'court' }), ['court']);
+  for (const it of [{ w: 'ship', c: 'sheep, chip' }, { w: 'bed', c: 'bad, bird' }, { w: 'cup', c: 'cap' }, { w: 'full', c: 'fool' }]) assert.deepEqual(r.saidAlike(it), []);
+});
 test('drums: what a teacher should put right', () => {
   assert.equal(r.beatsProblem({ w: 'banana', c: 'ba-NA-na' }), '');
   assert.match(r.beatsProblem({ w: 'banana', c: 'ba-na-na' }), /capitals/);
@@ -55,6 +60,14 @@ test('drums: what a teacher should put right', () => {
   assert.equal(r.beatsProblem({ w: 'ice cream', c: 'ICE-cream' }), '');
 });
 const taps = (s, gap = 0.4) => s.split(' ').map((x, i) => ({ big: x === 'B', t: 10 + i * gap }));
+test('drums: a word that British and American speakers stress differently is right both ways', () => {
+  const said = (c, t) => r.judge(r.beatsOf(c), t.split(' ').map((x, i) => ({ big: x === 'B', t: 10 + i * 0.4 })), 12).state;
+  for (const c of ['AD-dress', 'ad-DRESS', 'AD-ult', 'a-DULT', 'GAR-age', 'gar-AGE', 'CAF-é', 'ca-FÉ', 'BAL-let']) { assert.equal(said(c, 'B s'), 'right', c); assert.equal(said(c, 's B'), 'right', c); assert.equal(said(c, 'B B'), 'wrong', c); assert.equal(said(c, 's s'), 'wrong', c); }
+  assert.equal(said('ad-ver-TISE-ment', 's B s s'), 'right'); assert.equal(said('ad-VER-tise-ment', 's s B s'), 'right'); assert.equal(said('ad-VER-tise-ment', 'B s s s'), 'wrong');
+  assert.equal(said('mag-a-ZINE', 'B s s'), 'right');
+  // Only those words: in any other, the stress is what the teacher wrote.
+  assert.equal(said('TA-ble', 's B'), 'wrong'); assert.equal(said('a-BOUT', 'B s'), 'wrong');
+});
 test('drums: the order decides, a pause ends it, and the speed never makes it wrong', () => {
   const beats = r.beatsOf('pho-TO-gra-pher'), end = (t) => t[t.length - 1].t;
   const good = taps('s B s s'), slow = taps('s B s s', 1.8), short = taps('s B');
