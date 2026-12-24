@@ -13,6 +13,10 @@ try {
     await page.goto(base);
     await page.evaluate(()=>localStorage.setItem('mockfs',JSON.stringify({
       'inviteCodes/ABCD-EF23':{code:'ABCD-EF23',email:'mina@example.test',name:'Mina Chan',byName:'Alex Lee',orgName:'Example Academy',maxUses:1,uses:0,expires:Date.now()+86400000},
+      'inviteCodes/USED-EF23':{code:'USED-EF23',maxUses:1,uses:1,expires:0},
+      'inviteCodes/ENDS-EF23':{code:'ENDS-EF23',maxUses:1,uses:0,expires:Date.now()-86400000},
+      'inviteCodes/STAP-EF23':{code:'STAP-EF23',maxUses:1,uses:0,expires:0,off:true},
+      'orgInvites/yes':{email:'mina@example.test',name:'Mina Chan',byName:'Alex Lee',orgName:'Example Academy',status:'accepted',existing:false},
       'orgInvites/new':{email:'mina@example.test',name:'Mina Chan',byName:'Alex Lee',orgName:'Example Academy',status:'pending',existing:false},
       'orgInvites/existing':{email:'mina@example.test',name:'Mina Chan',byName:'Alex Lee',orgName:'Example Academy',status:'pending',existing:true},
     })));
@@ -25,17 +29,24 @@ try {
       if(!existing) for(const benefit of copy.benefits) assert.ok((await page.locator('.inv-intro').innerText()).includes(benefit));
       assert.equal(await page.getByText('Ask for an invitation',{exact:true}).count(),0);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-      await page.locator('.inv-intro a').click();
-      assert.ok(page.url().endsWith('#teacher-sign-in'));
+      // Beside the form there is no second button for it. On a phone the form is further down.
+      if(width===1280) assert.equal(await page.locator('.inv-intro a').isVisible(),false);
+      else { await page.locator('.inv-intro a').click(); assert.ok(page.url().endsWith('#teacher-sign-in')); }
       await page.screenshot({path:`test-results/invitations/${width}-${existing?'existing':route.includes('code')?'code':'new'}.png`,fullPage:true});
     }
     await page.goto(base+'/?code=INVALID');
-    await page.getByRole('alert').waitFor();
-    assert.ok(await page.locator('.inv-intro').isVisible());
+    await page.getByRole('alert').filter({hasText:'We couldn’t find this invitation'}).waitFor();
+    // An invitation that can’t be used says so, and never “You’re invited”.
+    for(const [route,said] of [['/?code=USED-EF23','This invitation has already been used'],['/?code=ENDS-EF23','This invitation has run out'],['/?code=STAP-EF23','This invitation has been turned off'],['/invite/yes','This invitation has already been used']]) {
+      await page.goto(base+route);
+      await page.getByRole('heading',{level:1,name:said}).waitFor();
+      assert.equal(await page.getByText('You’re invited').count(),0);
+      assert.equal(await page.getByRole('button',{name:'Sign in',exact:true}).count(),1);
+    }
     await page.goto(base+'/invite/missing');
     await page.getByText('This invitation isn’t there any more').waitFor();
     await page.goto(base);
-    await page.getByText('Made for English teachers',{exact:true}).waitFor();
+    await page.locator('.pub-design-home').waitFor();
     assert.deepEqual(errors,[]);
     await context.close();
   }

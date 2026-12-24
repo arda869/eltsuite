@@ -12,11 +12,12 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, auth, googleProvider } from '../lib/firebase';
 import { friendlyAuthError } from '../lib/authErrors';
 import { useAuth } from '../lib/auth';
-import { cleanCode, codeProblem, keepCode, keepName, readCode, type InviteCode } from '../lib/codes';
+import { cleanCode, codeProblem, codeState, keepCode, keepName, readCode, type InviteCode } from '../lib/codes';
 import { PublicLayout } from '../public/PublicSite';
 import { useSignUpOpen } from '../lib/signup';
 import './welcome.css';
-import { InvitationIntro } from '../components/InvitationIntro';
+import { InvitationIntro, InvitationOver } from '../components/InvitationIntro';
+import { Loader } from '../components/Loader';
 
 type Mode = 'signin' | 'create' | 'reset' | 'link' | 'code';
 
@@ -74,6 +75,9 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  // The code in the link, while it is looked up, and why it can’t be used.
+  const [opening, setOpening] = useState(!!linked);
+  const [over, setOver] = useState<{ title: string; body: string } | null>(null);
 
   const go = (m: Mode) => {
     setMode(m);
@@ -97,13 +101,22 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
   const google = () => run(async () => void (await signInWithPopup(auth, googleProvider)));
 
   // An invitation code: looked up, then the form to make the account, with what the code says.
-  async function openInvitation(text: string) {
+  async function openInvitation(text: string, fromLink = false) {
     await run(async () => {
       const c = await readCode(text);
-      if (!c) return setError('We couldn’t find that code. Check it and try again. It looks like ABCD-EF23.');
+      if (!c) {
+        if (fromLink) return setOver({ title: 'We couldn’t find this invitation', body: 'Check the code and try again. It looks like ABCD-EF23. Or ask the person who sent it for a new one.' });
+        return setError('We couldn’t find that code. Check it and try again. It looks like ABCD-EF23.');
+      }
       const problem = codeProblem(c);
+      if (problem && fromLink) {
+        // Most often the teacher made their account with it and opened the email again.
+        setMode('signin');
+        return setOver({ title: codeState(c) === 'used' ? 'This invitation has already been used' : codeState(c) === 'expired' ? 'This invitation has run out' : 'This invitation has been turned off', body: 'If you already have an account, sign in. If not, ask the person who sent it for a new one.' });
+      }
       if (problem) return setError(problem + ' Ask whoever invited you for a new one.');
       keepCode(c.code);
+      setOver(null);
       setCode(c);
       if (c.email) setEmail(c.email);
       if (c.name && !name) setName(c.name);
@@ -111,7 +124,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
     });
   }
   useEffect(() => {
-    if (linked) void openInvitation(linked);
+    if (linked) void openInvitation(linked, true).finally(() => setOpening(false));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function submit(e: FormEvent) {
@@ -293,5 +306,6 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
       </form>
   );
   if (onPublicPage) return <PublicLayout><main id="public-main" className="pub-auth pub-section"><div className="pub-auth-intro"><span className="pub-kicker">YOUR TEACHING SPACE</span><h1>Welcome back.</h1><p>Sign in to continue with your teaching.</p><p className="pub-note">ELT Suite is currently open to invited teachers. No invitation yet? <Link to="/contact">Get in touch</Link>.</p><figure className="pub-auth-preview"><img src="/landing/editor-focus.webp" alt="A lesson in the ELT Suite editor" loading="lazy" /></figure><Link className="pub-text-link" to="/">Back to the homepage</Link></div>{form}</main></PublicLayout>;
-  return <div className="signin">{intro ?? <InvitationIntro invitation={code ?? undefined}/>} {form}</div>;
+  if (opening) return <Loader full label="Opening the invitation" />;
+  return <div className="signin">{intro ?? (over ? <InvitationOver {...over} /> : <InvitationIntro invitation={code ?? undefined}/>)} {form}</div>;
 }
