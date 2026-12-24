@@ -75,7 +75,7 @@ export function MinigamePage() {
   }
   if (problem) return <CantOpen title={problem.split('. ')[0].replace(/\.$/, '')} actions={again && <button type="button" className="btn primary" onClick={() => setAttempt((n) => n + 1)}>Try again</button>}>{problem.split('. ').slice(1).join('. ')}</CantOpen>;
   return (
-    <main className="mini-guest">
+    <main className={'mini-guest' + (game ? '' : ' no-game')}>
       {game && <img className="mini-behind" src={pictureOf(game.game, lookOf(game))} alt="" />}
       <div className="mini-door">
         <Wordmark />

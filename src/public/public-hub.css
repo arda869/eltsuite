@@ -1,5 +1,5 @@
 /* 2.12–2.14 The public Resource Hub, with its own search and one row of filters. */
-.ph, .pa { max-width: 1280px; margin: 0 auto; padding: 48px 24px 64px; display: grid; gap: 24px; align-content: start; }
+.ph, .pa { max-width: 1280px; margin: 0 auto; padding: 48px 24px 64px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-content: start; }
 .ph-intro, .pa-head { display: grid; gap: 12px; }
 :is(.ph-intro, .pa-head) h1 { font: 600 clamp(36px, 4vw, 52px)/1.08 var(--serif); color: #262420; }
 .ph-find { display: grid; gap: 12px; }
@@ -12,6 +12,7 @@
 .ph-find .rh-quick-chip { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid #d6d3cd; border-radius: 8px; background: #fff; color: #262420; font: 500 14px/1 var(--sans); cursor: pointer; }
 .ph-find .rh-filter-row .rh-filter button { height: 36px; min-height: 36px; border-color: #d6d3cd; border-radius: 8px; font: 500 14px/1 var(--sans); }
 .ph-find .rh-quick-chip:hover { background: #f4f4f3; }
+.ph-find .rh-filter-row .rh-filter button:hover { background: #f4f4f3; }
 .ph-find .rh-quick-chip.on { border-color: #adb384; background: #f3f5e7; color: #525b25; }
 .ph-find .rh-quick-chip:focus-visible { outline: 2px solid #975f40; outline-offset: 2px; }
 .ph-find .rh-quick-chip[aria-expanded='true'] .ws-chev { rotate: 180deg; }
@@ -27,8 +28,8 @@
 .ph-empty h1 { font: 600 32px/1.2 var(--serif); }
 .ph-note { color: #66615b; }
 
-.pa-back { justify-self: start; font: 700 15px/1.4 var(--sans); color: #975f40; }
-.pa-back::before { content: '← '; }
+.pa-back { justify-self: start; display: inline-flex; align-items: center; gap: 4px; font: 700 15px/1.4 var(--sans); color: #975f40; }
+.pa-back:hover { color: #6e4630; }
 .pa-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
 .pa-actions :is(.pub-button, .pub-secondary) { min-height: 36px; }
 .pa-ask-wrap { position: relative; }
@@ -37,6 +38,7 @@
 .pa-panel p { font-size: 15px; line-height: 1.5; }
 .pa-tabs { display: flex; gap: 4px; border-bottom: 1px solid #e4e2df; }
 .pa-tabs button { min-height: 36px; padding: 0 16px; border: 0; border-bottom: 2px solid transparent; background: none; font: 700 15px/1 var(--sans); color: #4a4642; cursor: pointer; }
+.pa-tabs button:hover { border-bottom-color: #c9c6c1; color: #262420; }
 .pa-tabs button.on { border-bottom-color: #d98f63; color: #262420; }
 .pa-tabs button:focus-visible { outline: 2px solid #975f40; outline-offset: -2px; }
 .pa-pages .hb-pv-stage { max-height: min(85vh, 1100px); border-radius: 12px; background: #f1f0ed; }
@@ -52,3 +54,5 @@
 @media (max-width: 760px) { .ph-results { grid-template-columns: 1fr; } .pa-locked { grid-template-columns: 1fr; gap: 24px; } }
 .ph-find .rh-search input { color: #262420; font-size: 16px; }
 .ph-find .rh-search input::placeholder { color: #66615b; }
+/* On a phone the box opens under the row of buttons, never off the screen. */
+@media (max-width: 760px) { .pa-actions { position: relative; } .pa-ask-wrap { position: static; } .pa-panel { right: 0; width: auto; } }

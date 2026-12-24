@@ -21,7 +21,7 @@
 .hp-note { font-size: 14px; color: var(--hp-soft); }
 .hp-uses { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 56px; }
 .hp-uses button { padding: 16px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .7); font: 400 15px/1.4 var(--sans); color: #5f5a53; text-align: left; cursor: pointer; transition: background-color .15s, box-shadow .15s; }
-.hp-uses button:hover { background: #fff; }
+.hp-uses button:hover { background: #fff; box-shadow: 0 0 0 1px #e4d6ca; }
 .hp-uses button[aria-selected='true'] { background: #fff; box-shadow: 0 0 0 2px #c8764a; }
 .hp-uses b { display: block; font-size: 18px; color: #262420; }
 .hp-uses span { display: block; }

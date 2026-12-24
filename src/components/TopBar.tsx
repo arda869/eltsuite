@@ -284,16 +284,16 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside, l
     const a = appAt(pathname);
     setAppFavicon(a ? { color: a.color, icon: a.icon } : null);
   }, [pathname]);
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const app = hereApp(pathname, appKey);
-  // Learners, who have no apps, see ELT Suite's own mark and go home. Settings and the notebook are
+  // Learners and visitors, who have no apps, see ELT Suite's own mark and go home. Settings and the notebook are
   // not in the app list, so they get a tile in the same style.
-  const learner = profile?.role === 'learner';
+  const learner = !user || profile?.role === 'learner';
   const home = pathname === '/';
   const listed = !!app.k && SUITE_APPS.some((a) => a.k === app.k);
   // A file opened from somewhere says so (“from” in the link's state); otherwise its app's start.
   const from = (state as { from?: Crumb } | null)?.from;
-  const way: Crumb[] = learner ? [] : path ?? (home || pathname === app.to.split('?')[0] ? [] : [{ label: app.name, to: app.to }]);
+  const way: Crumb[] = learner ? [] : path ?? (home || pathname === app.to.split('?')[0] || (title ?? app.name) === app.name ? [] : [{ label: app.name, to: app.to }]);
   const trail = from && file && !learner ? [from] : way;
   const up: Crumb = trail.length ? trail[trail.length - 1] : { label: 'Home', to: '/' };
   const name = title ?? (home ? 'Home' : app.name);
@@ -305,7 +305,7 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside, l
   const mark = useRef<HTMLDivElement>(null);
   useMenusFit(mark, menus !== undefined);
   return (<>
-    <div ref={mark} className={'suite-mark' + (home ? ' is-home' : '') + (menus !== undefined ? ' has-menus' : '')} style={{ ['--app' as string]: look?.colour ?? app.color }}>
+    <div ref={mark} className={'suite-mark' + (home ? ' is-home' : '') + (menus !== undefined ? ' has-menus' : '')} style={user ? { ['--app' as string]: look?.colour ?? app.color } : undefined}>
       <Link to={learner ? '/' : up.to} state={learner ? undefined : up.state} className={'suite-icon' + (back ? ' can-back' : '')} aria-label={home || learner ? 'ELT Suite Home' : `Back to ${up.label}`} data-tip={home ? 'Home' : learner ? 'Home' : `Back to ${up.label}`}>
         {icon}
         {back && <span className="suite-back" aria-hidden="true"><UiIcon name="back" size={16} /></span>}

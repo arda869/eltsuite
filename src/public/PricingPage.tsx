@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { MainButton, PublicLayout, SCHOOLS } from './PublicSite';
+import { EmailSchools, MainButton, PublicLayout } from './PublicSite';
 import { Faq } from './Faq';
 import './pricing.css';
 
@@ -38,7 +38,7 @@ export function PricingPage() {
               <h2>{p.name}</h2>
               <p className="pr-line">{p.line}</p>
               <p className="pr-price"><strong>{p.price}</strong> <span>{p.per}</span></p>
-              {p.action === 'school' ? <a className="pub-secondary" href={SCHOOLS}>Email us</a> : <MainButton />}
+              {p.action === 'school' ? <EmailSchools className="pub-secondary">Email us</EmailSchools> : <MainButton />}
               <ul>{p.gives.map((g) => <li key={g}>{g}</li>)}</ul>
             </li>
           ))}
@@ -52,7 +52,7 @@ export function PricingPage() {
         </section>
         <section aria-labelledby="pr-c">
           <h2 id="pr-c">Compare the plans</h2>
-          <div className="pr-table-wrap" role="region" aria-labelledby="pr-c" tabIndex={0}>
+          <div className="pr-table-wrap" role="group" aria-label="The table of plans" tabIndex={0}>
             <table className="pr-table">
               <thead><tr><td /><th scope="col">Free</th><th scope="col">Teacher</th><th scope="col">Schools</th></tr></thead>
               <tbody>{ROWS.map(([h, ...cells]) => <tr key={h}><th scope="row">{h}</th>{cells.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody>
@@ -68,7 +68,7 @@ export function PricingPage() {
             ['Do I have to use ELT Suite video?', 'No. Use Zoom, Teams or any tool you like, on every plan. Lessons in the classroom don’t need video at all.'],
             ['What happens to my work if I stop paying?', 'Your lessons stay yours. You go back to the free plan.'],
             ['Can I cancel any time?', 'Yes. You pay month by month.'],
-            ['Is there a plan for schools?', <>Yes. <a href={SCHOOLS}>Email us</a> and tell us about your teachers and learners. We’ll work out a plan and a price with you.</>],
+            ['Is there a plan for schools?', <>Yes. <EmailSchools>Email us</EmailSchools> and tell us about your teachers and learners. We’ll work out a plan and a price with you.</>],
           ]} />
           <p>Something else? <Link to="/contact">Contact us</Link>. We’re happy to help.</p>
         </section>

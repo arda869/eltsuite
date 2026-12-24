@@ -24,14 +24,38 @@ await p.waitForFunction(() => !!window.__mockReady); await p.evaluate(() => wind
 const demo = await p.evaluate(async () => (await import('/test/public-shots-seed.ts')).seedPublicShots());
 await p.evaluate(async () => (await import('/test/public-hub-seed.ts')).seedPublicHub());
 const lessonUrl = `/class/${demo.classId}/lesson/${demo.itemId}`;
+// A class that is up and running: its video room, six of the eight learners in the lesson with answers to the
+// first task, a second class with a name of its own, and a week with lessons and a meeting in it.
+await p.evaluate(async ({ classId, itemId, taskIds }) => {
+  const { Timestamp, collection, doc, getDocs, setDoc } = await import('/test/mock/firestore.ts');
+  const { PHRASES } = await import('/test/public-shots-lesson.js');
+  const db = {}, hour = 36e5, other = localStorage.mockdemo ? JSON.parse(localStorage.mockdemo).classId : '';
+  await setDoc(doc(db, 'classes', classId), { video: { url: 'mock:class?n=1', room: 'c-b1' } }, { merge: true });
+  if (other) await setDoc(doc(db, 'classes', other), { name: 'A2 Evening', video: { url: 'mock:class?n=2', room: 'c-a2' } }, { merge: true });
+  const gaps = []; JSON.stringify(PHRASES.content, (k, v) => { if (v?.type === 'gap') gaps.push(v.attrs); return v; });
+  const learners = (await getDocs(collection(db, 'classes', classId, 'learners'))).docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => a.displayName.localeCompare(b.displayName));
+  for (const [i, l] of learners.slice(0, 6).entries()) {
+    const done = [6, 6, 4, 6, 3, 5][i], wrong = [-1, 4, 2, -1, -1, 1][i];
+    const responses = Object.fromEntries(gaps.slice(0, done).map((g, n) => [g.id, n === wrong ? 'idea' : g.answers[0]]));
+    await setDoc(doc(db, 'classes', classId, 'presence', l.authUid ?? l.id), { name: l.displayName, learnerId: l.id, itemId, taskId: taskIds[0], at: Timestamp.fromMillis(Date.now() + 2 * hour) });
+    await setDoc(doc(db, 'classes', classId, 'answers', `${taskIds[0]}_${l.authUid}`), { learnerUid: l.authUid, learnerId: l.id, itemId, taskId: taskIds[0], responses, checked: done === 6, ...(done === 6 ? { score: wrong < 0 ? 6 : 5, total: 6, submittedAt: Date.now() - (i + 1) * 6e4 } : {}) });
+  }
+  const monday = new Date(); monday.setHours(0, 0, 0, 0); monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
+  const at = (day, h, m = 0) => { const t = new Date(monday); t.setDate(t.getDate() + day); t.setHours(h, m); return t.getTime(); };
+  const base = { owner: 'teacher1', ownerName: 'Arda', weeks: 1, live: null, at: 1 };
+  const plan = [['class', 'B1 Adults', classId, at(0, 10), 90], ['class', 'A2 Evening', other, at(1, 18), 60], ['class', 'B1 Adults', classId, at(2, 10), 90], ['meeting', 'Planning with Sam', null, at(3, 14), 30], ['class', 'A2 Evening', other, at(3, 18), 60], ['class', 'B1 Adults', classId, at(4, 10), 90]];
+  for (const [i, [kind, title, c, start, mins]] of plan.entries()) if (kind === 'meeting' || c) await setDoc(doc(db, 'sessions', 'week' + i), { ...base, kind, title, classId: c, itemId: c === classId ? itemId : null, start, mins, online: true });
+}, demo);
 console.log('seeded', demo);
 
 const quiet = async (page = p) => {
   await page.addStyleTag({ content: '.dock-bar,.dock-wins,.feature-discovery,.fd-tip,.pml-pop{display:none!important} *{caret-color:transparent!important}' });
   await page.waitForTimeout(500);
 };
-const go = async (path, wait = 2500, page = p) => {
+// ready: something the page only shows once it is all there. A busy computer can take many seconds.
+const go = async (path, wait = 2500, page = p, ready = '') => {
   await page.goto(BASE + path);
+  if (ready) await page.locator(ready).first().waitFor({ timeout: 60000 });
   await page.waitForFunction(() => !document.querySelector('.loader') && !document.body.textContent.includes('One moment'), null, { timeout: 20000 }).catch(() => console.log('still loading', path));
   await page.waitForTimeout(wait);
   await quiet(page);
@@ -43,7 +67,8 @@ const editor = async () => {
   await p.waitForTimeout(1500);
   await p.locator('.frame-body .ProseMirror').first().waitFor();
 };
-const task = async (n) => { await p.locator('.task-list .task-row').nth(n).click(); await p.waitForTimeout(1500); };
+// The pointer rests at the bottom of the window, so nothing in the picture lights up.
+const task = async (n) => { await p.locator('.task-list .task-row').nth(n).click(); await p.mouse.move(720, 899); await p.evaluate(() => document.activeElement?.blur()); await p.waitForTimeout(1500); };
 const paper = async () => { await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'}))))); await p.locator('.sh-sheet').first().waitFor(); await p.waitForTimeout(2000); };
 const sheet = async (n, page = p) => { const box = await page.locator('.sh-sheet').nth(n).boundingBox(); return page.screenshot({ clip: box }); };
 
@@ -197,16 +222,15 @@ const shots = {
   },
   // D1: the Resource Hub before and after searching for “opinions”.
   async 'd1-before'() { await go('/resource-hub', 2500); return p.screenshot(); },
-  async 'd1-after'() { await go('/resource-hub', 2500); await p.getByRole('searchbox', { name: 'Find an activity' }).fill('opinions'); await p.waitForTimeout(1500); await quiet(); return p.screenshot(); },
+  async 'd1-after'() { await go('/resource-hub?q=opinions', 3000, p, '.hb-found'); await p.mouse.move(720, 899); await p.waitForTimeout(500); return p.screenshot(); },
   // D2: the task as written, then the assistant's simpler version (as T6).
   async 'd2-before'() { await editor(); await task(0); return p.screenshot(); },
   async 'd2-after'() { return shots.t6(); },
   // D3: teaching live, and the same task on paper.
   async 'd3-screen'() {
     await editor(); await task(0);
-    await p.getByRole('button', { name: /^Editing/ }).click();
-    await p.getByRole('switch', { name: 'Start teaching' }).click(); await p.waitForTimeout(2500);
-    await p.keyboard.press('Escape'); await p.mouse.move(700, 880); await p.waitForTimeout(800); await quiet();
+    await p.getByRole('button', { name: 'Teach live', exact: true }).click(); await p.locator('.live-panel').first().waitFor({ timeout: 40000 }); await p.waitForTimeout(2500);
+    await p.mouse.move(720, 899); await p.waitForTimeout(800); await quiet();
     const png = await p.screenshot();
     await p.getByRole('button', { name: 'End the lesson' }).click().catch(() => {});
     return png;
@@ -231,8 +255,13 @@ const shots = {
     await report(); return p.screenshot();
   },
   // Tour: R1 a class, R7 the Timetable, R8 a learner’s answers.
-  async r1() { await go(`/class/${demo.classId}`, 2500); return p.screenshot(); },
-  async r7() { await go('/timetable', 2500); return p.screenshot(); },
+  async r1() { await go(`/class/${demo.classId}`, 2500, p, 'main :text("Expressing opinions")'); return p.screenshot(); },
+  async r7() {
+    await go('/timetable', 4000, p, '.ttb');
+    // Another company's name has no place in our pictures.
+    await p.addStyleTag({ content: '.ttb-gcal{display:none!important}' });
+    return p.screenshot();
+  },
   async r8() { await shots['d5-after'](); await p.getByRole('button', { name: 'One learner' }).click().catch(() => {}); await p.waitForTimeout(800); await p.getByRole('button', { name: 'Maya Patel' }).first().click(); await p.waitForTimeout(1500); await quiet(); return p.screenshot(); },
 };
 
@@ -240,7 +269,7 @@ for (const [name, run] of Object.entries(shots)) {
   // Without names: only the pictures the site still shows.
   if (only.length ? !only.includes(name) : !existsSync(out + name + '.webp')) continue;
   try {
-    const png = await Promise.race([run(), new Promise((_, no) => setTimeout(() => no(Error('timed out')), 90000))]).finally(() => p.setViewportSize({ width: 1440, height: 900 }));
+    const png = await Promise.race([run(), new Promise((_, no) => setTimeout(() => no(Error('timed out')), 150000))]).finally(() => p.setViewportSize({ width: 1440, height: 900 }));
     writeFileSync(raw + name + '.png', png);
     const width = name.endsWith('phone') ? 1170 : name.endsWith('paper') ? 1240 : 2880;
     writeFileSync(out + name + '.webp', await toWebp(png, width));

@@ -4,6 +4,7 @@
 // At their own pace: the player moves through the questions themselves.
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Mark } from '../components/Wordmark';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { useAuth } from '../lib/auth';
 import type { AnswerKey, Responses } from '../lib/questions';

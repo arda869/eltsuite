@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import { Wordmark } from './Mark';
 
 // When a part of the app fails to load (often: a new version was published while the tab was
 // open), the page reloads itself once; anything else shows a short note with a reload button,
@@ -35,17 +36,16 @@ export class AppError extends Component<{ children: ReactNode }, { err: unknown 
   }
   render() {
     if (!this.state.err) return this.props.children;
-    const publicPage=['/','/pricing','/about','/signin','/contact','/privacy','/terms'].includes(window.location.pathname);
-    if(publicPage)return <div className="app-err" role="alert"><h1>This page isn’t available just now.</h1><p>We couldn’t open it. Try again in a moment.</p><button className="btn primary" onClick={()=>window.location.reload()}>Try again</button><a href="/">Go to the home page</a></div>;
     return (
-      <div className="app-err" role="alert">
-        <strong>We couldn’t open this page</strong>
-        <span className="hint">{isChunkError(this.state.err) ? 'There’s a new version of ELT Suite. Reload the page to open it.' : 'Your work is kept as you go. Reload the page. If it happens again, go to Home and open it from there.'}</span>
-        <a className="btn" href="/">Go to Home</a>
-        <button type="button" className="btn primary" onClick={() => window.location.reload()}>
-          Reload
-        </button>
-      </div>
+      <main className="app-err">
+        <Wordmark />
+        <h1 role="alert">We couldn’t open this page</h1>
+        <p>{isChunkError(this.state.err) ? 'There’s a new version of ELT Suite. Reload the page to open it.' : 'Reload it to try again. If it keeps happening, go back to the start.'}</p>
+        <span className="app-err-acts">
+          <button type="button" className="btn primary" onClick={() => window.location.reload()}>Reload</button>
+          <a className="btn" href="/">Go to the start</a>
+        </span>
+      </main>
     );
   }
 }

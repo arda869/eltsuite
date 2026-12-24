@@ -36,9 +36,10 @@ const P = {
   lines: 'M4 7h9M4 12h9M4 17h6M17 9v8M21 9v8', keys: 'M3.5 7h17v10h-17zM7 10.5h.01M10.5 10.5h.01M14 10.5h.01M17.5 10.5h.01M8 14h8', more: 'M5 12h.01M12 12h.01M19 12h.01',
 };
 
-export function VideoStage({ e, lines = [], title, locked, tools, inline, lineStop, onLineStop }: {
+export function VideoStage({ e, lines = [], title, locked, tools, inline, lineStop, onLineStop, problem }: {
   e: Engine; lines?: ScriptLine[]; title: string; locked?: boolean; tools?: ReactNode; inline?: boolean;
   lineStop?: boolean; onLineStop?: (on: boolean) => void;
+  problem?: ReactNode; // what to say when it doesn't play, in place of the engine's own words
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -283,7 +284,7 @@ export function VideoStage({ e, lines = [], title, locked, tools, inline, lineSt
           <dl>{KEYS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         </div>
       )}
-      {e.error && <p className="vs-error">{e.error}</p>}
+      {e.error && <p className="vs-error">{problem ?? e.error}</p>}
     </div>
   );
 }

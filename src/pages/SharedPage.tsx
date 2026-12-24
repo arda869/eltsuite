@@ -18,7 +18,6 @@ import { newCollab } from '../editor/CollabNode';
 import { copyState } from '../collab/provider';
 import { newId } from '../lib/tasks';
 import { TopBar } from '../components/TopBar';
-import { MainNav } from './ColleaguesPage';
 import { Loader } from '../components/Loader';
 import { UiIcon } from '../components/UiIcon';
 import { Avatar } from '../components/avatars';
@@ -63,13 +62,11 @@ function SignInFirst({ what }: { what: string }) {
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ title = 'Shared with you', children }: { title?: string; children: React.ReactNode }) {
   return (
     <div className="shell">
-      <TopBar>
-        <MainNav on="" />
-      </TopBar>
-      <PageFrame as="div" kind="read"><div className="sp">{children}</div></PageFrame>
+      <TopBar title={title} />
+      <PageFrame kind="read"><div className="sp">{children}</div></PageFrame>
     </div>
   );
 }
@@ -350,7 +347,7 @@ function CopyOut({ sh, tasks, onClose }: { sh: Share; tasks: SharedTask[]; onClo
         <button type="button" className="btn primary" disabled={!!busy || (destination === 'class' && (!toClass || (needLesson && !toItem)))} onClick={go}>Copy</button>
       </>}>
         <span className="hint">Your copy is yours to change. Shared documents inside it are copied too.</span>
-        <div className="library-task-list" role="group" aria-label="Copy destination"><button type="button" className="library-task-row" aria-pressed={destination === 'files'} onClick={() => setDestination('files')}><UiIcon name="folder" size={24}/><span><strong>My Files</strong><small>{sh.kind === 'media' ? 'Save the media to My Files.' : sh.kind === 'doc' ? 'A document you can edit and share yourself.' : 'A lesson file you can keep, edit and use in any class.'}</small></span><span aria-hidden="true">{destination === 'files' ? '✓' : ''}</span></button>{sh.kind !== 'media' && <button type="button" className="library-task-row" aria-pressed={destination === 'class'} onClick={() => setDestination('class')}><UiIcon name="groups" size={24}/><span><strong>A class</strong><small>{sh.kind === 'lesson' ? 'Copy into a class, hidden until you show it.' : 'Add to a lesson in one of your classes.'}</small></span><span aria-hidden="true">{destination === 'class' ? '✓' : ''}</span></button>}</div>
+        <div className="library-task-list" role="group" aria-label="Copy destination"><button type="button" className="library-task-row" aria-pressed={destination === 'files'} onClick={() => setDestination('files')}><UiIcon name="folder" size={24}/><span><strong>My Files</strong><small>{sh.kind === 'media' ? 'Save the media to My Files.' : sh.kind === 'doc' ? 'A document you can edit and share yourself.' : 'A lesson file you can keep, edit and use in any class.'}</small></span><span aria-hidden="true">{destination === 'files' && <UiIcon name="check" size={16} />}</span></button>{sh.kind !== 'media' && <button type="button" className="library-task-row" aria-pressed={destination === 'class'} onClick={() => setDestination('class')}><UiIcon name="groups" size={24}/><span><strong>A class</strong><small>{sh.kind === 'lesson' ? 'Copy into a class, hidden until you show it.' : 'Add to a lesson in one of your classes.'}</small></span><span aria-hidden="true">{destination === 'class' && <UiIcon name="check" size={16} />}</span></button>}</div>
         {destination === 'class' && <DestinationPicker label={stage === 'class' ? 'Classes' : 'Lessons'} items={stage === 'class' ? classes.map(item => ({id:item.id,label:item.name,icon:'groups'})) : lessons.map(item => ({id:item.id,label:item.title,icon:'lesson'}))} selected={stage === 'class' ? toClass : toItem} onSelect={id => {if(stage === 'class'){setToClass(id);if(needLesson)setStage('lesson');}else setToItem(id);}} breadcrumbs={stage === 'class' ? 'Your classes' : classes.find(item => item.id === toClass)?.name} onBack={stage === 'lesson' ? () => setStage('class') : undefined} empty={stage === 'class' ? 'Make a class first, or choose My Files.' : 'No lessons in this class yet.'}/>}
         <div className="destination-summary"><strong>{sh.title}</strong><br/>Copy to {destination === 'files' ? 'My Files' : `${classes.find(item => item.id === toClass)?.name || 'a class'}${needLesson ? ' / ' + (lessons.find(item => item.id === toItem)?.title || 'a lesson') : ''}`}. The original stays unchanged.</div>
         {err && <span className="error" role="alert">{err}</span>}
@@ -369,8 +366,8 @@ export function ColleagueJoin() {
     if (teacher) readColleagueLink(token).then(setFrom, () => setFrom(null));
   }, [token, teacher]);
   if (!ready) return <Loader label="Opening" />;
-  if (!teacher) return <Shell>{<SignInFirst what="this invitation" />}</Shell>;
-  if (from === undefined) return <Shell>{<Loader label="Opening the invitation" />}</Shell>;
+  if (!teacher) return <Shell title="Invitation">{<SignInFirst what="this invitation" />}</Shell>;
+  if (from === undefined) return <Shell title="Invitation">{<Loader label="Opening the invitation" />}</Shell>;
   if (from === null) return <CantOpen title="This invitation has ended" actions={<Link className="btn primary" to="/people">Go to People</Link>}>Ask your colleague for a new link.</CantOpen>;
   const accept = async () => {
     setState('busy');
@@ -382,13 +379,13 @@ export function ColleagueJoin() {
     }
   };
   return (
-    <Shell>
+    <Shell title="Invitation">
       <div className="sp-empty">
         <span className="sp-av">{from.name.trim().slice(0, 1).toUpperCase()}</span>
         {state === 'done' ? (
           <>
             <h1 className="page-title">You and {from.name.split(' ')[0]} are now colleagues</h1>
-            <p className="hint">You can share lessons, tasks, documents and media with each other. Find what they share in your archive, under Shared with me.</p>
+            <p className="hint">You can share lessons, tasks, documents and media with each other. Find what they share in My Files, under Shared with me.</p>
             <Link className="btn primary" to="/people?show=colleagues">
               See my colleagues
             </Link>
@@ -397,7 +394,6 @@ export function ColleagueJoin() {
           <>
             <h1 className="page-title">{from.name} invites you to be colleagues</h1>
             <p className="hint">Colleagues can share lessons, tasks, documents and media with each other, as read-only copies. Nothing is shared until one of you chooses to share it.</p>
-            {state === 'self' && <span className="error">This is your own invitation link. Send it to a colleague.</span>}
             {state === 'org' && <span className="error">Your organisation, or theirs, keeps colleagues within the organisation, so you can’t add each other.</span>}
             {state === 'error' && <span className="error">That didn’t work. The link may have ended, so ask for a new one.</span>}
             <span style={{ display: 'flex', gap: 8 }}>

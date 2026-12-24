@@ -368,7 +368,7 @@ async function join(db, data, now, context) {
   if (cleaned.error) fail('invalid-argument', String(data.name ?? '').trim() ? 'Choose a different name.' : 'Type your name.');
   if (context.ip) await limitJoins(db, context.ip, now);
   const claim = await codeRef(db, code).get();
-  if (!claim.exists || (claim.get('expiresAt') ?? 0) <= now) fail('not-found', 'This code doesn’t work any more. Ask your teacher for the new one.');
+  if (!claim.exists || (claim.get('expiresAt') ?? 0) <= now) fail('not-found', 'We can’t find a lesson with that code. Check the number on your teacher’s screen.');
   if (claim.get('runId')) return { legacy: true }; // a lesson started before this version: it finishes on its own screen
   const classId = idOf(claim.get('classId'), 'lesson'), ref = db.doc(`classes/${classId}`);
   const check = snap => {

@@ -53,7 +53,7 @@ export function EmailLinkFinish() {
   if (!valid)
     return <CantOpen title="This link doesn’t work any more" actions={<button type="button" className="btn primary" onClick={() => navigate('/')}>Go to the sign-in page</button>}>It may have run out, or been used already. Ask for a new one when you sign in.</CantOpen>;
   return (
-    <div className="signin">
+    <main className="signin">
       <div className="intro">
         <Wordmark big />
       </div>
@@ -74,11 +74,14 @@ export function EmailLinkFinish() {
             </button>
           </>
         ) : (
-          <button type="button" className="btn primary tall block" onClick={() => navigate('/')}>
-            Back to sign in
-          </button>
+          <>
+            <p className="hint">It may have run out, or been used already. Ask for a new one on the sign-in page.</p>
+            <button type="button" className="btn primary tall block" onClick={() => navigate('/signin')}>
+              Go to sign in
+            </button>
+          </>
         )}
       </form>
-    </div>
+    </main>
   );
 }
