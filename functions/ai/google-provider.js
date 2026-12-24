@@ -4,6 +4,7 @@ import { TEXT_MODELS } from './models.js';
 import { GenerationError, httpFailure } from './errors.js';
 import { MAX_INPUT_TOKENS, MAX_OUTPUT_TOKENS, modelOutputLimit, checkModel, usageCost } from './budget.js';
 import { validate } from './contract.js';
+import { liveRequest } from './live.js';
 
 const METADATA_ROOT = 'http://metadata.google.internal/computeMetadata/v1';
 const validProject = value => typeof value === 'string' && /^[a-z][a-z0-9-]{4,61}[a-z0-9]$/.test(value);
@@ -87,12 +88,12 @@ export function googleUsage(body, model) {
   return result;
 }
 
-async function requestJson(url, body, { fetchImpl, token, timeoutMs }) {
+async function requestJson(url, body, { fetchImpl, token, timeoutMs, live }) {
   let response;
   try {
     response = await fetchImpl(url, {
       method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body), signal: AbortSignal.timeout(Math.max(1, timeoutMs)),
+      body: JSON.stringify(body), signal: AbortSignal.timeout(Math.max(1, timeoutMs)), ...(live ? { live } : {}),
     });
   } catch (error) { throw networkFailure(error); }
   let data;
@@ -138,7 +139,9 @@ export async function generateGoogle({ request, schema, fetchImpl = trackedFetch
   if (typeof token !== 'string' || !token) throw new GenerationError('access');
   await checkGoogleInput(body, request, { project: projectId, fetchImpl, token, deadline });
   if (Date.now() >= deadline) throw new GenerationError('timeout');
-  const data = await requestJson(`https://aiplatform.googleapis.com/v1/projects/${projectId}/locations/global/endpoints/openapi/chat/completions`, body, { fetchImpl, token, timeoutMs: deadline - Date.now() });
+  // The totals come with the last piece only when they are asked for.
+  const live = liveRequest(request.text?.format?.name, 'chat');
+  const data = await requestJson(`https://aiplatform.googleapis.com/v1/projects/${projectId}/locations/global/endpoints/openapi/chat/completions`, live ? { ...body, stream: true, stream_options: { include_usage: true } } : body, { fetchImpl, token, timeoutMs: deadline - Date.now(), live });
   const choice = data?.choices?.[0];
   if (choice?.finish_reason === 'length') throw new GenerationError('output_limit');
   if (choice?.finish_reason === 'content_filter' || choice?.message?.refusal) throw new GenerationError('refusal');

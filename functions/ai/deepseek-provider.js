@@ -5,6 +5,7 @@ import { TEXT_MODELS } from './models.js';
 import { checkModel, modelInputLimit, modelOutputLimit, usageCost } from './budget.js';
 import { validate, ContractValidationError } from './contract.js';
 import { GenerationError, OutputValidationError, httpFailure } from './errors.js';
+import { liveRequest } from './live.js';
 
 // DeepSeek's Responses API supports JSON Schema; its Chat Completions endpoint
 // currently guarantees only JSON syntax. Preserve the suite's full schema.
@@ -51,11 +52,12 @@ export async function generateDeepSeek({ request, schema, fetchImpl = trackedFet
   if (typeof apiKey !== 'string' || !apiKey.trim()) throw new GenerationError('credentials');
   const remaining = timeoutMs - (Date.now() - started);
   if (remaining <= 0) throw new GenerationError('timeout');
+  const live = liveRequest(request.text?.format?.name, 'responses');
   let response;
   try {
     response = await fetchImpl('https://api.deepseek.com/responses', {
       method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body), signal: AbortSignal.timeout(remaining),
+      body: JSON.stringify(live ? { ...body, stream: true } : body), signal: AbortSignal.timeout(remaining), ...(live ? { live } : {}),
     });
   } catch (error) {
     if (error instanceof HttpsError && error.code === 'resource-exhausted') throw error;
