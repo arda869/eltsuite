@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { build } from 'esbuild';
 
-const bundle = await build({ stdin: { contents: "export * from './src/minigames/sentences.ts'; export { mixUps } from './src/minigames/english.ts'", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node' });
+const bundle = await build({ stdin: { contents: "export * from './src/minigames/sentences.ts'; export { mixUps } from './src/minigames/english.ts'; export { lookOf } from './src/minigames/model.ts'", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node' });
 const S = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const line = (w, names, caps) => S.lineOf({ w, c: '' }, names, caps);
 const hunt = (c, w) => S.huntOf({ w, c });
@@ -209,4 +209,11 @@ test('a list that can’t be played says why, and one good sentence is enough to
   const says = (k, items) => R.kindOf(k).problem(items.map(([w, c = '']) => ({ w, c })));
   assert.match(says('train', [['Hello.']]), /two words/); assert.equal(says('train', [['Hello.'], ['She sings well.']]), ''); assert.equal(says('echo', [['']]), '');
   assert.match(says('bugs', [['I go.', 'I go.']]), /the same/);
+});
+
+test('each look comes from the class unless the teacher chooses', () => {
+  for (const game of ['train', 'bugs', 'echo']) {
+    assert.equal(S.lookOf({ game }, 'young'), 'young'); assert.equal(S.lookOf({ game }), 'adult');
+    assert.equal(S.lookOf({ game, look: 'young' }), 'young'); assert.equal(S.lookOf({ game, look: 'adult' }, 'young'), 'adult');
+  }
 });

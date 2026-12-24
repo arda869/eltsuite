@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { crumbled, nextSlot, rowsOfSlots, slotsOf, tileForKey, traysOf, usedTiles, wordsOf, type MiniMark, type Slot } from '../rules';
 import type { Hit, World } from '../world';
+import { car, DEEP, river } from './grown';
 import { at, clamp, COLOURS, ease, group, mesh, onIsland, type V3 } from './kit';
 import type { Stage } from './stage';
 
@@ -13,8 +14,9 @@ const TILE = 0.1385; // the smallest loose letter, across the frame: 44 px when 
 type Tile = { ch: string; g: T.Group; block: T.Group; cloud: T.Object3D; home: T.Vector3; size: number; hit: Hit; used: boolean; shake: number; held: T.Vector3 | null };
 type Fly = { g: T.Group; from: T.Vector3; to: T.Vector3; size: number; q: number; long: number; spin: boolean };
 
-export function bridgeWorld(stage: Stage): World {
-  const { scene, kit, api } = stage, words = wordsOf(api.game);
+/** Two islands in the sky, their gate and the clouds round them. */
+function islands(stage: Stage) {
+  const { scene, kit } = stage;
   scene.add(kit.sky('#1c7fe0', '#8fd8ff', '#cfe6ff', { dir: [0.55, 0.42, -0.8], color: '#fff0c0', power: 0.8 }));
   scene.fog = new T.Fog('#a9dfff', 34, 130);
   stage.light('#fff1d6', 3.1, [7, 11, 9], '#bfe6ff', '#8fb27a', 1.15, 13);
@@ -45,14 +47,21 @@ export function bridgeWorld(stage: Stage): World {
   const small = kit.bake(group(kit.island(3, 4, '#8ad66a', '#c79a86'), at(kit.tree('#58b86a', 1.6), 0, 0.5, 0)));
   for (const [x, y, z, s] of [[-8, 4.4, -22, 0.45], [6.5, 3.2, -26, 0.55], [15, 5.6, -28, 0.7], [-17, 9, -34, 0.7], [1.5, 12, -40, 0.6]] as const) { const o = small.clone(); o.position.set(x, y, z); o.scale.setScalar(s); high.add(o); }
   scene.add(low, high);
+  // What a loose letter lies on: a cloud of its own.
+  return { near, far, gate, star, low, high, base: (i: number): T.Object3D => { const c = banks[i % 5].clone(); c.scale.setScalar(0.17); return c; }, rack: undefined, cable: undefined };
+}
 
-  const fox = kit.pal({ body: '#ff8a4c', belly: '#fff0dc', ears: 'cat', scarf: '#2f7dff' }), confetti = kit.confetti(api.calm ? 0 : 34);
+export function bridgeWorld(stage: Stage): World {
+  // Grown-up, the same bridge stands over a river in a city, and a small car goes over it.
+  const { scene, kit, api } = stage, words = wordsOf(api.game), grown = kit.look === 'adult', TINT = grown ? DEEP : COLOURS;
+  const { near, far, gate, star, low, high, base, rack, cable } = grown ? river(stage) : islands(stage);
+  const fox = grown ? car(kit) : kit.pal({ body: '#ff8a4c', belly: '#fff0dc', ears: 'cat', scarf: '#2f7dff' }), confetti = kit.confetti(api.calm ? 0 : 34);
   scene.add(fox, confetti);
   // An empty place: the edges of a block, and the same in gold for the next one.
   const bars = (() => { const g = new T.Group(), s = 1.06, bar = kit.cap(0.035, s - 0.1, 8), m = kit.mat('#ffffff'); for (const a of [-1, 1]) for (const b of [-1, 1]) { const v = mesh(bar, m, (a * s) / 2, 0, (b * s) / 2), h = mesh(bar, m, 0, (a * s) / 2, (b * s) / 2), d = mesh(bar, m, (a * s) / 2, (b * s) / 2, 0); h.rotation.z = Math.PI / 2; d.rotation.x = Math.PI / 2; g.add(v, h, d); } return (kit.bake(g).children[0] as T.Mesh).geometry; })();
   const empty = kit.mat('#ffffff', { rough: 1, coat: 0, glow: '#ffffff', glowBy: 0.35, opacity: 0.75 }), gold = kit.mat('#fff2b0', { rough: 1, coat: 0, glow: '#ffd44a', glowBy: 2.2 });
 
-  let item = words[0], word = new T.Group(), slots: Slot[] = [], trays: string[][] = [], places: (T.Vector3 | null)[] = [], frames: (T.Mesh | null)[] = [], tiles: Tile[] = [], flying: Fly[] = [];
+  let item = words[0], word = new T.Group(), slots: Slot[] = [], trays: string[][] = [], places: (T.Vector3 | null)[] = [], frames: (T.Mesh | null)[] = [], tiles: Tile[] = [], racks: T.Object3D[] = [], flying: Fly[] = [];
   // What has been built, by place, and how far it has fallen away behind the fox.
   let built = new Map<number, T.Object3D>(), rush = false, began = 0, fell = -1, warned = false;
   let placed = 0, part = 0, over: '' | 'right' | 'missed' = '', size = 1, now = 0, colour = 0, topOfTray = 0.6;
@@ -64,23 +73,24 @@ export function bridgeWorld(stage: Stage): World {
   const say = () => api.hits(over ? [] : tiles.filter((t) => !t.used).map((t) => t.hit));
   const show = (i: number) => { const s = nextSlot(slots, i); frames.forEach((f, k) => { if (f) f.material = k === s ? gold : empty; }); };
   const block = (slot: number, ch: string, pale = false) => {
-    const b = kit.letterBlock(ch, pale ? '#9fb0cc' : COLOURS[(slot * 3 + colour) % COLOURS.length]);
+    const b = kit.letterBlock(ch, pale ? (grown ? '#4d5468' : '#9fb0cc') : TINT[(slot * 3 + colour) % TINT.length]);
     word.add(b); built.set(slot, b); return b;
   };
   const drop = (slot: number) => { const f = frames[slot]; if (f) { word.remove(f); frames[slot] = null; } };
 
   /** The loose letters of this part, in one or two rows at the foot of the frame, each on its own little cloud. */
   const layTray = () => {
-    tiles.forEach((t) => word.remove(t.g)); tiles = [];
+    tiles.forEach((t) => word.remove(t.g)); tiles = []; racks.forEach((r) => word.remove(r)); racks = [];
     const tray = trays[part] ?? [], n = tray.length;
     if (!n || over) return say();
     const rows = n > 7 ? 2 : 1, most = Math.ceil(n / rows), w = clamp(0.94 / most, TILE, rows > 1 ? TILE : 0.17), h = w * (4 / 3), used = usedTiles(tray, slots.filter((s) => !s.given).slice(partStart(part)), placed - partStart(part));
     tray.forEach((ch, i) => {
       const row = Math.floor(i / most), inRow = row ? n - most : most, x = 0.5 + ((i % most) - (inRow - 1) / 2) * w, y = 0.985 - h * (rows - row - 0.5);
       const home = stage.point(x, y, { z: 2.4 }), next = stage.point(x + w, y, { z: 2.4 }), wide = next.x - home.x, k = (wide * 0.8) / 1.12;
-      const b = kit.letterBlock(ch, COLOURS[(i * 2 + colour + 1) % COLOURS.length]), cloud = banks[i % 5].clone();
-      cloud.scale.setScalar(0.17); cloud.position.set(0, -0.86, 0.05);
+      const b = kit.letterBlock(ch, TINT[(i * 2 + colour + 1) % TINT.length]), cloud = base?.(i) ?? new T.Group();
+      cloud.position.set(0, -0.86, 0.05);
       const g = group(b, cloud); g.position.copy(home); g.scale.setScalar(k); g.rotation.y = (0.5 - x) * 0.35; g.visible = !used.has(i); word.add(g);
+      if (rack && i % most === 0) { const r = rack(wide * (inRow + 0.35), k); r.position.set(stage.point(0.5, y, { z: 2.4 }).x, home.y, 2.4); word.add(r); racks.push(r); }
       tiles.push({ ch, g, block: b, cloud, home, size: k, used: used.has(i), shake: 9, held: null, hit: { id: 't' + i, label: ch, x, y, w, h, drag: true } });
     });
     say();
@@ -88,7 +98,7 @@ export function bridgeWorld(stage: Stage): World {
   const topOf = () => { const n = trays[part]?.length ?? 0; return 0.985 - (n > 7 ? 2 * TILE : clamp(0.94 / Math.max(1, n), TILE, 0.17)) * (4 / 3); };
 
   const load = (index: number, from: number, mark: MiniMark) => {
-    scene.remove(word); word = new T.Group(); scene.add(word); flying = []; tiles = []; built = new Map(); began = from; fell = -1; warned = false; rush = api.game.settings.rush !== false; item = words[index];
+    scene.remove(word); word = new T.Group(); scene.add(word); flying = []; tiles = []; racks = []; built = new Map(); began = from; fell = -1; warned = false; rush = api.game.settings.rush !== false; item = words[index];
     const w = words[index].w; slots = slotsOf(w); trays = traysOf(w, `${api.seed}:${index}`); placed = mark.p ?? 0; colour = index; over = mark.r ? 'right' : mark.x ? 'missed' : '';
     part = 0; while (part < trays.length - 1 && placed >= partStart(part + 1)) part++;
     // The most room is kept for the bridge whichever part of the letters is showing.
@@ -106,10 +116,12 @@ export function bridgeWorld(stage: Stage): World {
     const topRow = highWorld / 2 - (foot * highWorld - (FOX + 1.15 + down)) / 2 - FOX - 0.55;
     stage.aim(new T.Vector3(0, -topRow, 0), [0, 0.15, 1], d);
     size = d / 17;
-    low.position.y = -topRow - highWorld * 0.42; low.scale.setScalar(Math.max(1, size)); high.scale.setScalar(Math.max(1, size)); high.position.y = -topRow * 0.6;
+    // The river is as high as the foot of the frame, where the letters are; the clouds lie a little under the bridge.
+    low.position.y = grown ? stage.point(0.5, 1, { z: 2.4 }).y : -topRow - highWorld * 0.42; low.scale.setScalar(Math.max(1, size)); high.scale.setScalar(Math.max(1, size)); high.position.y = -topRow * 0.6;
     places = slots.map(() => null); frames = slots.map(() => null); path = [];
     const widest = Math.max(...best.map((r) => r.length)), edge = (best[0].length / 2) * STEP, endRow = best[best.length - 1], endY = -(best.length - 1) * ROW;
     near.position.set(-edge - 2.75, 0, -0.5); far.position.set(Math.max((endRow.length / 2) * STEP, best.length > 1 ? (widest / 2) * STEP : 0) + 2.95, endY, -0.6);
+    if (cable) { near.userData.wall(best.length > 1 ? 1.7 : 16); far.userData.wall(16); best.forEach((row, r) => { const c = cable(row.length, STEP); c.position.y = -r * ROW; word.add(c); }); }
     path.push({ at: [-edge - 0.75, onIsland(2, 3.1) + 0.02, 0.25], row: 0 });
     best.forEach((row, r) => row.forEach((s, i) => { const v = new T.Vector3((i - (row.length - 1) / 2) * STEP, -r * ROW, 0); places[s] = v; path.push({ at: [v.x, v.y + 0.56, 0], row: r }); }));
     path.push({ at: [far.position.x - 1.35, endY + onIsland(1.4, 3.3), 0.5], row: best.length - 1 });
@@ -119,7 +131,7 @@ export function bridgeWorld(stage: Stage): World {
       const p = places[i]; if (!p) return;
       if (s.given) {
         // A space is a plank; a hyphen or an apostrophe stands on one.
-        const plank = mesh(kit.box(1.1, 0.16, 0.9, 0.06), kit.mat('#d9a066', { rough: 0.8 }), p.x, p.y + 0.46, 0); word.add(plank); built.set(i, plank);
+        const plank = mesh(kit.box(1.1, 0.16, 0.9, 0.06), kit.mat(grown ? '#7a5a40' : '#d9a066', { rough: 0.8 }), p.x, p.y + 0.46, 0); word.add(plank); built.set(i, plank);
         if (s.ch !== ' ') { const t = kit.words(s.ch, 1, '#ffffff'); t.scale.setScalar(1); t.position.set(p.x, p.y - 0.05, 0.5); word.add(t); }
       } else if (have.has(i) || over) { const b = block(i, s.ch, !have.has(i)); b.position.copy(p); }
       else { const f = new T.Mesh(bars, empty); f.position.copy(p); word.add(f); frames[i] = f; }
@@ -161,9 +173,10 @@ export function bridgeWorld(stage: Stage): World {
     const jump = a.row !== b.row, moving = k > 0;
     // From the end of one row to the start of the next: through a puff of cloud.
     const pos = jump ? (k < 0.5 ? a.at : b.at) : ([0, 1, 2].map((n) => a.at[n] + (b.at[n] - a.at[n]) * e) as V3), s = jump && moving ? Math.max(0.05, Math.abs(1 - 2 * k)) : 1;
-    const bob = api.calm || moving || sad ? 0 : Math.abs(Math.sin(now * 3));
-    fox.position.set(pos[0], pos[1] + (jump ? 0 : Math.sin(k * Math.PI) * (api.calm ? 0.2 : 0.85)) + bob * 0.14, pos[2]);
+    const bob = grown || api.calm || moving || sad ? 0 : Math.abs(Math.sin(now * 3));
+    fox.position.set(pos[0], pos[1] + (jump ? 0 : (grown ? 0 : Math.sin(k * Math.PI) * (api.calm ? 0.2 : 0.85))) + bob * 0.14, pos[2]);
     fox.scale.set(1.08 * s * (1 + bob * -0.06), 1.08 * s * (1 + bob * 0.07 - (sad ? 0.1 : 0)), 1.08 * s);
+    if (grown) { fox.scale.setScalar(1.2 * s); fox.rotation.y = 1.25; return; }
     fox.rotation.y = sad ? 0 : over === 'right' && foxAt >= foxGoal ? 0.15 : 0.5;
     if (over === 'right' && foxAt >= foxGoal) fox.arms('up');
   };
@@ -223,12 +236,12 @@ export function bridgeWorld(stage: Stage): World {
         if (t.used) return;
         t.shake += dt;
         const w = t.shake < 0.5 ? Math.sin(t.shake * 40) * 0.13 * (1 - t.shake * 2) : 0, to = t.held ?? t.home;
-        t.g.position.set(t.g.position.x + (to.x - t.g.position.x) * Math.min(1, dt * (t.held ? 30 : 12)) + 0, t.g.position.y + (to.y + (t.held ? 0 : still * Math.sin(now * 1.7 + i * 1.3) * 0.05) - t.g.position.y) * Math.min(1, dt * (t.held ? 30 : 12)), t.held ? 2.8 : 2.4);
-        t.block.position.x = w; t.block.rotation.z = still * Math.sin(now * 1.3 + i) * 0.045 + w; t.cloud.visible = !t.held;
+        t.g.position.set(t.g.position.x + (to.x - t.g.position.x) * Math.min(1, dt * (t.held ? 30 : 12)) + 0, t.g.position.y + (to.y + (t.held || grown ? 0 : still * Math.sin(now * 1.7 + i * 1.3) * 0.05) - t.g.position.y) * Math.min(1, dt * (t.held ? 30 : 12)), t.held ? 2.8 : 2.4);
+        t.block.position.x = w; t.block.rotation.z = (grown ? 0 : still * Math.sin(now * 1.3 + i) * 0.045) + w; t.cloud.visible = !t.held;
       });
       const next = frames[nextSlot(slots, placed)]; if (next) next.scale.setScalar(1 + still * 0.04 * Math.sin(now * 4));
       if (over === 'right' && !api.calm) { const t = foxAt >= foxGoal; star.rotation.y += dt * (t ? 9 : 2); if (t && !star.userData.done) { star.userData.done = true; confetti.at(gate.position.x + far.position.x, far.position.y + 2.2, 1, 1.3); } } else { star.userData.done = false; star.rotation.y = still * Math.sin(now * 1.3) * 0.6; }
-      high.position.x = still * Math.sin(now * 0.05) * 1.5;
+      if (!grown) high.position.x = still * Math.sin(now * 0.05) * 1.5;
       fox.blink(still && now % 3.7 > 3.58 ? 0.1 : 1);
       crumble(); moveFox(dt); confetti.tick(dt);
     },

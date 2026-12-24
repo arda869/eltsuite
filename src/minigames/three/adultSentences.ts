@@ -108,12 +108,12 @@ export function yardSet(stage: Stage, { steps, deep: DEEP }: { steps: number[]; 
   const PAINT = ['#24513f', '#6d2230', '#23406a', '#7a4a22', '#46505a', '#5a3560', '#2b5c66'], tyre = spoked(kit, 0.13, black, steel), enamel = kit.mat('#f1e8d2', { rough: 0.35, coat: 0.8 }), lid = kit.mat('#8f949c', { rough: 0.75, coat: 0.1 });
   const carriage = (word: T.Mesh, wide: number, n: number, tail = false) => {
     const w = wide - 0.1, body = kit.mat(PAINT[n % PAINT.length], { rough: 0.5, coat: 0.45 }), q = new T.Group(), b = new T.Group(), turn: T.Object3D[] = [];
-    b.add(mesh(kit.box(w, 0.62, 0.6, 0.02), body, 0, 0.58, 0), mesh(kit.box(w, 0.07, 0.52, 0.01), black, 0, 0.245, 0), mesh(kit.box(w - 0.07, 0.505, 0.03, 0.02), metal(kit, '#b98f45', 0.35), 0, 0.575, 0.3), mesh(kit.box(w - 0.1, 0.475, 0.04, 0.02), enamel, 0, 0.575, 0.305));
+    b.add(mesh(kit.box(w, 0.62, 0.6, 0.02), body, 0, 0.58, 0), mesh(kit.box(w, 0.07, 0.52, 0.01), black, 0, 0.245, 0), mesh(kit.box(w - 0.07, 0.575, 0.03, 0.02), metal(kit, '#b98f45', 0.35), 0, 0.585, 0.3), mesh(kit.box(w - 0.1, 0.545, 0.04, 0.02), enamel, 0, 0.585, 0.305));
     const top = lying(mesh(kit.keep(new T.CylinderGeometry(0.56, 0.56, w + 0.05, 24, 1, false, Math.PI / 2 - 0.62, 1.24)), lid, 0, 0.455, 0)); b.add(top);
     for (const x of [-1, 1]) { for (const z of [-0.17, 0.17]) b.add(lying(mesh(kit.cyl(0.025, 0.025, 0.07, 10), steel, x * (w / 2 + 0.025), 0.29, z)), lying(mesh(kit.cyl(0.045, 0.045, 0.012, 16), steel, x * (w / 2 + 0.055), 0.29, z))); b.add(mesh(kit.box(0.24, 0.035, 0.04, 0.01), black, x * (w / 2 - 0.2), 0.19, 0.3), mesh(kit.box(0.08, 0.1, 0.05, 0.01), black, x * (w / 2 - 0.2), 0.14, 0.31)); }
     if (tail) b.add(mesh(kit.box(0.06, 0.1, 0.08, 0.01), black, w / 2 + 0.03, 0.62, 0.2), mesh(kit.sph, glowing(kit, '#ff4a36', 2.4), w / 2 + 0.065, 0.62, 0.2, [0.02, 0.035, 0.035]));
     q.add(kit.bake(b)); for (const x of [-1, 1]) for (const z of [0.24, -0.24]) { const o = tyre.clone(); o.position.set(x * (w / 2 - 0.2), 0.13, z); q.add(o); turn.push(o); }
-    word.position.set(0, 0.632, 0.335); q.add(word); return { g: q, wheels: turn };
+    word.position.set(0, 0.655, 0.335); word.scale.setScalar(0.94); q.add(word); return { g: q, wheels: turn };
   };
   return {
     engine, wheels, turned, driver: nobody(), master: nobody(), carriage, ink: '#1f1a17', party: 0, smoke: { make: steam, size: 1.9, x: -0.82 },

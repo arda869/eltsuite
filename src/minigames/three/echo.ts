@@ -70,8 +70,8 @@ function crystalSet(stage: Stage, { seat }: Ledge): EchoSet {
     pal, shell, at: { x: 0.62, y: 0.72, z: 1 }, beat: 1, mouth: { x: 1.05, y: 0.95, z: 1.6 }, party: 34, board: { face: '#5a4fa6', edge: '#3f3580', gap: '#7ff0ff' }, shown: ['#ffffff', '#ffe27a'], plate: { wood: '#fff3d6', edge: '#ffb52e', ink: '#4b2f7a' },
     dot: '#ffd23e', waves: '#c9fbff', ripple: '#bdfaff', sparks: ['#fff2b0', '#a8f6ff', '#ffc4ef'], tones: ['#1c78cf', '#8740d6', '#cf3a8a', '#12876a', '#4558dc'], ink: '#ffffff',
     bubble: (w, h, c) => {
-      const rad = h * 0.41, skin = new T.Mesh(kit.cap(rad, Math.max(0.01, w * 0.97 - rad * 2), 28), kit.mat(c, { rough: 0.08, coat: 1, glow: c, glowBy: 0.3, opacity: 0.84 })); skin.rotation.z = Math.PI / 2; skin.scale.z = 0.55; skin.renderOrder = 1;
-      const shine = new T.Mesh(kit.sph, kit.mat('#ffffff', { rough: 1, coat: 0, glow: '#ffffff', glowBy: 0.8, opacity: 0.75 })); shine.scale.set(rad * 0.24, rad * 0.12, 0.04); shine.position.set(-w * 0.485 + rad * 0.78, rad * 0.58, rad * 0.5); shine.rotation.z = 0.55; shine.renderOrder = 2;
+      const rad = h * 0.41, skin = new T.Mesh(kit.cap(rad, Math.max(0.01, w * 0.97 - rad * 2), 28), kit.mat(c, { rough: 0.2, coat: 0.4, glow: c, glowBy: 0.3, opacity: 0.84 })); skin.rotation.z = Math.PI / 2; skin.scale.z = 0.55; skin.renderOrder = 1;
+      const shine = new T.Mesh(kit.sph, kit.mat('#ffffff', { rough: 1, coat: 0, glow: '#ffffff', glowBy: 0.8, opacity: 0.75 })); shine.scale.set(rad * 0.2, rad * 0.075, 0.03); shine.position.set(-w * 0.485 + rad * 0.72, rad * 0.76, rad * 0.32); shine.rotation.z = 0.42; shine.renderOrder = 2;
       return { skin, shine };
     },
   };
@@ -124,7 +124,9 @@ function cavern(stage: Stage, dress: (stage: Stage, ledge: Ledge) => EchoSet): W
       return row.map((k) => {
         const w = laid.wide[k], s = spot(stage, x + w / 2, y, w, HIGH, NEAR), id = loose[k], c = TONES[(k * 2 + i) % TONES.length]; x += w + gap;
         const { skin, shine } = set.bubble(s.w, s.h, c), z = s.h * 0.246;
-        const text = line(kit, sentence.cars[id], laid.size * W, s.w * 0.86, set.ink), quiet = line(kit, '…', laid.size * W, s.w * 0.86, set.ink); text.position.z = quiet.position.z = z; quiet.position.y = laid.size * W * 0.24;
+        const text = line(kit, sentence.cars[id], laid.size * W, s.w * 0.86, set.ink), quiet = line(kit, '…', laid.size * W, s.w * 0.86, set.ink); 
+        // In the middle of the bubble as it is seen: the words lie on its front, a little nearer than its middle.
+        const eye = stage.cam.position, near = z / (eye.z - s.at.z), em = laid.size * W; text.position.set((eye.x - s.at.x) * near, (eye.y - s.at.y) * near + em * 0.07, z); quiet.position.set(text.position.x, text.position.y + em * 0.24, z);
         const g = group(skin, shine, text, quiet); g.position.copy(s.at); all.add(g);
         const order = inIt.indexOf(id);
         return { id, g, skin, text, mat: text.material as T.MeshBasicMaterial, quiet: quiet.material as T.MeshBasicMaterial, home: s.at, hit: { id: 'b' + id, label: sentence.cars[id], x: x - gap - w / 2, y, w, h: HIGH }, shake: 9, order, q: order >= 0 ? 9 : 0, size: 1 };

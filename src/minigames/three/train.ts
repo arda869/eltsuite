@@ -92,9 +92,9 @@ function mountainSet(stage: Stage, { steps, deep: DEEP }: Yard): TrainSet {
   const hookM = kit.toy('#3b3446'), wheelOne = wheel(0.13);
   const carriage: TrainSet['carriage'] = (word, wide, n, tail) => {
     const c = tail ? '#e8453c' : COLOURS[n % COLOURS.length], w = wide - 0.1, wheels: T.Object3D[] = [], g = new T.Group(), pale = '#' + new T.Color(c).multiplyScalar(0.62).getHexString();
-    g.add(kit.bake(group(mesh(kit.box(w, 0.68, 0.62, 0.09), kit.toy(c), 0, 0.58, 0), mesh(kit.box(w + 0.04, 0.1, 0.7, 0.05), kit.mat(pale, { rough: 0.5, coat: 0.3 }), 0, 0.94, 0), mesh(kit.box(w * 0.96, 0.1, 0.56, 0.04), hookM, 0, 0.23, 0), mesh(kit.box(w - 0.1, 0.52, 0.05, 0.08), kit.mat('#fff8ea', { rough: 0.7, coat: 0.1 }), 0, 0.57, 0.31), mesh(kit.sph, gold, -w / 2 - 0.04, 0.25, 0, 0.06))));
+    g.add(kit.bake(group(mesh(kit.box(w, 0.68, 0.62, 0.09), kit.toy(c), 0, 0.58, 0), mesh(kit.box(w + 0.04, 0.1, 0.7, 0.05), kit.mat(pale, { rough: 0.5, coat: 0.3 }), 0, 0.94, 0), mesh(kit.box(w * 0.96, 0.1, 0.56, 0.04), hookM, 0, 0.23, 0), mesh(kit.box(w - 0.1, 0.6, 0.05, 0.08), kit.mat('#fff8ea', { rough: 0.7, coat: 0.1 }), 0, 0.58, 0.31), mesh(kit.sph, gold, -w / 2 - 0.04, 0.25, 0, 0.06))));
     for (const x of [-1, 1]) for (const z of [0.3, -0.3]) { const q = wheelOne.clone(); q.position.set(x * (w / 2 - 0.2), 0.13, z); g.add(q); wheels.push(q); }
-    word.position.set(0, 0.57, 0.345); g.add(word); return { g, wheels };
+    word.position.set(0, 0.612, 0.345); word.scale.setScalar(0.95); /* The tails of g and y stay on the panel. */ g.add(word); return { g, wheels };
   };
   return {
     engine, wheels: engWheels, driver: fox, master, carriage, ink: '#3a2430', party: 34, smoke: { make: () => new T.Mesh(kit.sph, kit.mat('#ffffff', { rough: 1, coat: 0, glow: '#ffffff', glowBy: 0.15, opacity: 0.85 })), size: 1, x: -0.55 }, board: {}, posts: kit.mat('#8a5a34'), shown: ['#fff6e0', '#ffd23e'],
@@ -128,7 +128,8 @@ function station(stage: Stage, dress: (stage: Stage, yard: Yard) => TrainSet): W
   const ENGINE = 1.95;
   const puffs = Array.from({ length: 9 }, () => { const p = set.smoke.make(); p.visible = false; scene.add(p); return { p, q: 9, from: new T.Vector3() }; });
   let puffAt = 0, nextPuff = 0;
-  const puff = (n = 1) => { for (let i = 0; i < n; i++) { const s = puffs[puffAt++ % puffs.length]; s.q = -i * 0.12; s.from.set(engine.position.x + set.smoke.x * unit * fit, engine.position.y + 1.25 * unit * fit, tall ? BZ - 0.6 : engine.position.z); } };
+  // Steam goes up behind the board.
+  const puff = (n = 1) => { for (let i = 0; i < n; i++) { const s = puffs[puffAt++ % puffs.length]; s.q = -i * 0.12; s.from.set(engine.position.x + set.smoke.x * unit * fit, engine.position.y + 1.25 * unit * fit, BZ - 0.6); } };
   const confetti = kit.confetti(api.calm ? 0 : set.party); scene.add(confetti);
 
   // A carriage is one unit high: in its siding, and in the train.
