@@ -281,10 +281,13 @@ export async function setTeacherOrg(t: Teacher, org: Org | null, from?: Org | nu
   const wasAdmin = !!email && !!from?.adminEmails.includes(email);
   if (from && from.id !== org?.id) await updateDoc(doc(db, 'orgs', from.id), { [`teachers.${t.uid}`]: deleteField(), ...(wasAdmin ? { adminEmails: arrayRemove(email) } : {}) });
   if (org) await updateDoc(doc(db, 'orgs', org.id), { [`teachers.${t.uid}`]: { name: t.name, email: t.email }, ...(wasAdmin && from?.id !== org.id ? { adminEmails: arrayUnion(email) } : {}) });
-  await saveAccount(t, org ? { org: org.id, plan: org.plan, limitGb: org.limitGb } : { org: null });
+  await saveAccount(t, org ? { org: org.id, plan: org.plan, limitGb: org.limitGb } : ON_THEIR_OWN());
 }
+// Out of an organisation: its plan and space stay with it. Nothing is deleted: a teacher over the free plan's
+// space keeps every file and can't add more until there is room (scripts/space.mjs, useSpaceLimit).
+const ON_THEIR_OWN = () => ({ org: null, plan: 'free', limitGb: deleteField() }) as unknown as Partial<Account>;
 export const removeOrg = async (o: Org) => {
-  await Promise.all(Object.keys(o.teachers).map((uid) => setDoc(doc(db, 'accounts', uid), { org: null }, { merge: true })));
+  await Promise.all(Object.keys(o.teachers).map((uid) => setDoc(doc(db, 'accounts', uid), ON_THEIR_OWN(), { merge: true })));
   const { deleteDoc } = await import('firebase/firestore');
   await deleteDoc(doc(db, 'orgs', o.id));
 };

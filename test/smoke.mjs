@@ -8635,6 +8635,28 @@ const J = {
     await p.getByRole('button', { name: 'Make a class', exact: true }).first().waitFor();
     return s;
   },
+  'Super Admin: a teacher out of an organisation goes back to the free plan and its space, whether taken out or the organisation is deleted': async (b) => {
+    const s = await session(b, { owner: true }), { p } = s;
+    await p.evaluate(() => {
+      const fs = JSON.parse(localStorage.mockfs), people = { teacher2: { name: 'Sofia Rossi', email: 'sofia@school.org' }, teacher3: { name: 'Tom Becker', email: 'tom@school.org' } };
+      for (const [id, t] of Object.entries(people)) { fs['users/' + id] = { role: 'teacher', displayName: t.name, email: t.email, createdAt: { __ts: Date.now() } }; fs['accounts/' + id] = { org: 'o9', plan: 'school', limitGb: 50, usedBytes: 4 * 1024 ** 3 }; }
+      fs['orgs/o9'] = { name: 'Hill School', plan: 'school', limitGb: 50, adminEmails: [], teachers: people };
+      localStorage.mockfs = JSON.stringify(fs);
+    });
+    const free = async (id) => { const a = await p.evaluate((id) => JSON.parse(localStorage.mockfs)['accounts/' + id], id); if (a.org || a.plan !== 'free' || 'limitGb' in a) throw Error(`${id} is not on the free plan: ${JSON.stringify(a)}`); };
+    await p.goto(`${BASE}/admin?tab=teachers&t=teacher2`);
+    await p.locator('.hq-drawer').getByRole('button', { name: 'Organisation', exact: true }).click();
+    await p.getByRole('option', { name: /None: on their own/ }).click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Take out', exact: true }).click();
+    await p.locator('.hq-drawer').getByRole('button', { name: 'Plan', exact: true }).waitFor();
+    await free('teacher2');
+    await p.goto(`${BASE}/admin?org=o9&tab=space`);
+    await p.locator('.hq-danger button').click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Delete organisation', exact: true }).click();
+    await p.waitForFunction(() => !JSON.parse(localStorage.mockfs)['orgs/o9']);
+    await free('teacher3');
+    return s;
+  },
   'Super Admin AI routing saves model choices and manages keys safely': async (b) => {
     const s = await session(b);
     const p = s.p;
