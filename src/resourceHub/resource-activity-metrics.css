@@ -12,10 +12,10 @@
 .ram-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ram-seg { display: inline-flex; align-items: center; height: 36px; padding: 3px; gap: 2px; border: 1px solid var(--ram-line); border-radius: 10px; background: var(--surface, #f4f3ee); box-sizing: border-box; }
 .ram-seg button { height: 100%; padding: 0 11px; border: 0; border-radius: 7px; background: transparent; color: var(--ram-muted); font: 600 12.5px/1 var(--sans); cursor: pointer; white-space: nowrap; }
-.ram-seg button:hover { color: var(--ram-ink); }
+.ram-seg button:hover { background: var(--menu-hover); color: var(--ram-ink); }
 .ram-seg button[aria-pressed="true"] { background: var(--ram-card); color: var(--ram-ink); box-shadow: 0 1px 4px #302e281f; }
 .ram-btn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 13px; border: 1px solid var(--ram-line); border-radius: 10px; background: var(--ram-card); color: var(--ram-ink); font: 700 12.5px var(--sans); cursor: pointer; box-sizing: border-box; }
-.ram-btn:hover:not(:disabled) { border-color: var(--ram-opens); color: var(--ram-opens); }
+.ram-btn:hover:not(:disabled) { background: var(--menu-hover); }
 .ram-btn:disabled { opacity: .5; cursor: default; }
 .ram-btn.ram-icon { width: 36px; padding: 0; justify-content: center; }
 .ram :is(button, input, select):focus-visible { outline: 2px solid var(--ram-opens); outline-offset: 2px; }

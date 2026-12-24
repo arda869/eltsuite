@@ -6,9 +6,9 @@ import './work-windows.css';
 export type Destination = { id: string; label: string; detail?: string; icon?: string; disabled?: boolean };
 
 /** Shared destination list. The owning flow still decides which destinations are allowed. */
-export function DestinationPicker({ items, selected, onSelect, label = 'Choose a destination', loading = false, empty = 'No destinations available.', breadcrumbs, onBack, onNewFolder }: {
+export function DestinationPicker({ items, selected, onSelect, label = 'Choose a destination', loading = false, empty = 'No destinations available.', breadcrumbs, onBack, onNewFolder, opens = false }: {
   items: Destination[]; selected: string; onSelect: (id: string) => void; label?: string; loading?: boolean; empty?: string;
-  breadcrumbs?: ReactNode; onBack?: () => void; onNewFolder?: () => void;
+  breadcrumbs?: ReactNode; onBack?: () => void; onNewFolder?: () => void; /** Choosing one opens the next list (a class, then its lessons). */ opens?: boolean;
 }) {
   const [query, setQuery] = useState('');
   const id = useId();
@@ -18,7 +18,7 @@ export function DestinationPicker({ items, selected, onSelect, label = 'Choose a
     {(breadcrumbs || onBack || onNewFolder) && <div className="destination-path">{onBack && <button className="btn small-btn" type="button" onClick={onBack} aria-label="Back to the list before"><UiIcon name="back" size={16} /></button>}<span>{breadcrumbs}</span>{onNewFolder && <button type="button" className="btn small-btn" onClick={onNewFolder}><UiIcon name="plus" size={14} />New folder</button>}</div>}
     <label className="destination-search" htmlFor={id}><UiIcon name="search" size={16} /><input id={id} type="search" placeholder={name} aria-label={name} value={query} onChange={event => setQuery(event.target.value)} /></label>
     <div className="destination-list" role="group" aria-label={label} aria-busy={loading}>
-      {loading ? <p className="hint" role="status">One moment…</p> : shown.map(item => <button type="button" className={'destination-row' + (selected === item.id ? ' selected' : '')} key={item.id} aria-pressed={selected === item.id} disabled={item.disabled} onClick={() => onSelect(item.id)}><span className="destination-icon"><UiIcon name={item.icon ?? 'folder'} size={20} /></span><span><strong>{item.label}</strong>{item.detail && <small>{item.detail}</small>}</span><span className="destination-check" aria-hidden="true">{selected === item.id ? <UiIcon name="check" size={16} /> : <Chevron side size={14} />}</span></button>)}
+      {loading ? <p className="hint" role="status">One moment…</p> : shown.map(item => <button type="button" className={'destination-row' + (selected === item.id ? ' selected' : '')} key={item.id} aria-pressed={selected === item.id} disabled={item.disabled} onClick={() => onSelect(item.id)}><span className="destination-icon"><UiIcon name={item.icon ?? 'folder'} size={20} /></span><span><strong>{item.label}</strong>{item.detail && <small>{item.detail}</small>}</span><span className="destination-check" aria-hidden="true">{selected === item.id ? <UiIcon name="check" size={16} /> : opens && <Chevron side size={14} />}</span></button>)}
       {!loading && !shown.length && <p className="hint">{query ? 'No matches. Try another name.' : empty}</p>}
     </div>
   </section>;

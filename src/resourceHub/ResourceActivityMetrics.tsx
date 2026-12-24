@@ -222,7 +222,6 @@ export function ResourceActivityMetrics({ published }: { published: HubResourceE
     <section className="ram" aria-labelledby="ram-title">
       <header className="ram-head">
         <div>
-          <span className="rh-kicker">ACTIVITY INSIGHTS</span>
           <h2 id="ram-title">What teachers use most</h2>
           <p>An open is a teacher looking at a resource’s page. “Used” means they printed it, copied it to a class, taught it live or adapted it. We keep no names or emails, only counts.</p>
         </div>

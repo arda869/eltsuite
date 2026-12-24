@@ -4450,11 +4450,12 @@ const J = {
     const s=await session(b);const p=s.p;
     await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs['superAdmins/teacher@example.com']={name:'Arda',by:'x',byName:'The owner',at:Date.now()};localStorage.setItem('mockfs',JSON.stringify(fs));});
     await p.goto(`${BASE}/resource-hub/admin?collection=otg`);
-    await p.getByRole('button',{name:'Start collection draft',exact:true}).click();
+    // It opens on the form, and Publish is the one button: with nothing changed there is nothing to publish.
+    const publish=p.getByRole('button',{name:'Publish',exact:true});await publish.waitFor();
+    if(await publish.isEnabled())throw Error('An unchanged collection can be published');
     await p.getByRole('textbox',{name:/^Promise/}).fill('A gap-fill that turns into a conversation.');
-    await p.getByRole('button',{name:'Save draft',exact:true}).click();
-    await p.getByRole('button',{name:'Send for review',exact:true}).click();
-    await p.getByRole('button',{name:'Publish collection',exact:true}).click();
+    await publish.click();
+    await p.getByText('Published. Teachers see it in the Resource Hub now.',{exact:true}).waitFor();
     await p.waitForFunction(()=>JSON.parse(localStorage.getItem('mockfs'))['resourceHubCollectionsPublished/otg']?.promise==='A gap-fill that turns into a conversation.',null,{timeout:8000}).catch(async()=>{throw Error('The collection was not published: '+(await p.locator('.rhe-error').allInnerTexts()).join(' '))});
     await p.goto(`${BASE}/resource-hub`);
     await p.locator('.hb-side button.is-coll',{hasText:'Outside the gap'}).click();
@@ -4499,7 +4500,7 @@ const J = {
     await p.getByText(/The lesson has changed since you published it/).waitFor();
     // Leaving straight after a change keeps it, and the copy teachers see stays as it was published.
     await p.getByLabel('Title',{exact:true}).fill('Talk about your plans');
-    await p.getByRole('link',{name:/All resources/}).click();
+    await p.getByRole('link',{name:'Publishing',exact:true}).click();
     await p.waitForFunction(id=>JSON.parse(localStorage.getItem('mockfs'))[`resourceHubDrafts/${id}`].title==='Talk about your plans',pub[0].id,{timeout:5000}).catch(()=>{throw Error('A change made just before leaving was lost')});
     if(await p.evaluate(id=>JSON.parse(localStorage.getItem('mockfs'))[`resourceHubPublished/${id}`].title,pub[0].id)!=='Talk about plans')throw Error('A change to the details reached teachers without Publish');
     // Teachers see the lead in on the printed teacher's notes.
@@ -4557,6 +4558,20 @@ const J = {
     await p.getByText(/Published\. Teachers see this copy/).waitFor({timeout:30000}).catch(async()=>{throw Error('Publishing failed: '+(await p.locator('.rhe-error').allInnerTexts()).join(' '))});
     const pub=await p.evaluate(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k])=>/^resourceHubPublished\/[^/]+$/.test(k)).map(([,v])=>v.sections.map(x=>[x.audience,x.title,x.versionLabel??'',x.versionGroup?'set':''].join(':'))));
     if(pub.length!==1||pub[0].join('|')!=='learner:When can we meet?:Learner A:set|learner:When can we meet?:Learner B:set|teacher:Notes · When can we meet?::')throw Error('Published: '+JSON.stringify(pub));
+    // Loading the same file again asks first. The second copy says its number is taken, and offers the next free one.
+    await p.getByRole('link',{name:'Publishing',exact:true}).click();
+    await p.locator('.rad-table-scroll').getByRole('link',{name:'When can we meet?',exact:true}).waitFor();
+    const again=async button=>{await p.getByLabel('Prepared lesson file').setInputFiles('resource-hub/prepared/uncontrolled-practice-003-when-can-we-meet.json');await p.getByRole('dialog',{name:'Load “When can we meet?” again?'}).getByRole('button',{name:button,exact:true}).click();};
+    const held=await count();
+    await again('Cancel');
+    await p.getByRole('button',{name:'Load a prepared lesson',exact:true}).waitFor();
+    if(await count()!==held)throw Error('Cancel still made a second copy');
+    await again('Load it again');
+    await p.waitForURL(/\/resource-hub\/admin\/[^/?]+$/,{timeout:15000});
+    await p.getByText('Number 003 already belongs to another activity in Uncontrolled practice.').waitFor();
+    if(await p.getByRole('button',{name:'Publish',exact:true}).isEnabled())throw Error('An activity whose number is taken can be published');
+    await p.getByRole('button',{name:'Use 004, the next free number',exact:true}).click();
+    await p.getByText('Ready to publish.').waitFor();
     // As a learner shows each task whole: the window scrolls, a card is never cut.
     await p.goto(`${BASE}/resource-hub?activity=upr-003`);
     await p.getByRole('radio',{name:'As a learner'}).click();
