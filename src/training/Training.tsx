@@ -471,6 +471,8 @@ export function TimeNotes({ classId, noteKey, time, seek, teacher }: { classId: 
 
 // Is this class a teacher training course? Cached, for the editor and what trainees see.
 const kinds: Record<string, string> = {};
+/** A downloaded lesson says itself what kind of class it came from. */
+export const knowClassKind = (classId: string, kind: string) => { kinds[classId] = kind; };
 export function useTrainingClass(classId?: string) {
   const [k, setK] = useState(classId ? kinds[classId] ?? '' : '');
   useEffect(() => {

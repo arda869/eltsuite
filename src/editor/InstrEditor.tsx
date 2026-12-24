@@ -28,7 +28,6 @@ import { TextColor, TextColorTool } from './TextColor';
 import { Definition, DefinitionPop } from './Definition';
 import { Ipa, newIpa, type Accent } from './Ipa';
 import { Stress, newStress } from './Stress';
-import { TaskRenderer } from '../components/TaskRenderer';
 import { LANG_MARKS } from './langMarks';
 import { ProsodyTool } from './Prosody';
 import { SymNode, SymbolTool } from './Symbols';
@@ -36,6 +35,7 @@ import { useToolGate } from '../lib/toolbarPrefs';
 import { ElementBar } from './ElementBar';
 import { MarkClicks, useMarkPanels } from './markClicks';
 import type { InstrPictures } from './instrPictures';
+export { InstrView } from './InstrView';
 import { showUndo } from '../components/UndoToast';
 import { useQuickUnmount } from './quickUnmount';
 import { EmojiText } from '../emoji/EmojiText';
@@ -371,18 +371,5 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
       <LinkPop editor={editor} open={linkOpen} onClose={() => setLinkOpen(false)} places={places} />
       {copyToast && <Toast message={copyToast} onDismiss={() => setCopyToast('')} />}
     </div></EditorClassContext.Provider>
-  );
-}
-
-// The instruction as learners (and the teaching screen) see it.
-// A link to another task works here as in the task itself: give it onOpenTask (and taskState for learners).
-export function InstrView({ doc, text, classId: givenClass, onOpenTask, taskState }: { doc?: JSONContent | null; text: string; classId?:string; onOpenTask?: (taskId: string) => void; taskState?: (taskId: string) => 'open' | 'locked' | 'missing' }) {
-  const { classId } = useEditorClass();
-  const teacher=useAuth().profile?.role === 'teacher';
-  if (!doc) return text ? <p className="task-instr">{text}</p> : null;
-  return (
-    <div className="task-instr rich">
-      <TaskRenderer content={doc} responses={{}} classId={givenClass || classId} teacher={teacher} disabled onOpenTask={onOpenTask} taskState={taskState} />
-    </div>
   );
 }

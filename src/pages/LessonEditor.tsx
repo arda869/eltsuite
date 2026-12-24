@@ -1679,7 +1679,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           {canPrint(lessonMode) ? 'Print, PDF or Word, with an answer key' : 'A PDF or Word file to send'}
         </span>
       </button>}
-      {canPrint(lessonMode) && <button role={role} disabled={offlineBusy} onClick={() => { setExportOpen(false); void downloadOffline(); }}>Offline lesson<span className="hint" style={{display:'block'}}>Download an HTML lesson to present without internet</span></button>}
+      {canPrint(lessonMode) && <button role={role} disabled={offlineBusy} onClick={() => { setExportOpen(false); void downloadOffline(); }}>Offline lesson<span className="hint" style={{display:'block'}}>One file that opens in a browser, without the internet</span></button>}
     </>
   );
   const toolsInPane = teachScreen && panels.right && !panels.compact && !phone && !present && ((callDocked && !popout) || (liveReady && !!livePlace.page));
@@ -1821,12 +1821,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (offlineBusy) return;
     setOfflineBusy(true);
     try {
-      if (await flush() === false) throw Error('Save your changes before downloading.');
-      const {makeOfflineFile,saveOfflineFile}=await import('../offline/export');
-      const file=await makeOfflineFile({lesson:{classId,itemId,className:c?.name||'',title:item?.title||'Lesson',topic:'',at:0,editors:{}}});
-      saveOfflineFile(file);
-      if(file.warnings.length) void tell('Downloaded. Some activities need an internet connection; the offline lesson lists these beside the content.');
-    } catch(e) { void tell(e instanceof Error ? e.message : 'The offline lesson could not be downloaded. Please try again.'); }
+      if (await flush() === false) return void tell('We couldn’t save your last changes, so the lesson isn’t downloaded yet. Check your connection and try again. Your work is still here.');
+      const { downloadOfflineLesson } = await import('../offline/export');
+      const say = await downloadOfflineLesson({ lesson: { classId, itemId, className: c?.name || '', title: item?.title || 'Lesson', topic: '', at: 0, editors: {} } });
+      if (say) void tell(say);
+    } catch { void tell('We couldn’t download the lesson just now. Refresh the page and try again. Your lesson is still here.'); }
     finally { setOfflineBusy(false); }
   };
   // The task pane (TaskPane): what it holds follows where you are and what the task holds. With nothing
@@ -1962,7 +1961,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         <span className="topbar-right">
           {/* Beside the menus it would take their room; with them it goes to the right, with “As a learner”. */}
           {menuBar && notebookBtn}
-          {offlineBusy && <span role="status">Preparing offline lesson…</span>}
+          {offlineBusy && <span role="status">Making the offline lesson…</span>}
           {!viewer && !teachingHere && canTryAsLearner(lessonMode) && (
             <IconBtn icon="revealAll" label="As a learner" className="as-learner-btn" active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />
           )}

@@ -395,7 +395,8 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
     case 'goFish':
       inner = <GoFish key={s.startedAt ?? 0} c={c} s={s} selfId={selfId} teacher={teacher} canAct={canAct} send={send} classId={classId} colours={colours} drive={!teacher || !pane} />; break;
     case 'ships': case 'secretPicture':
-      inner = s.phase === 'revealed' && !s.grid?.sides.a.who.length ? <GridSheet c={c} /> : <GridStage key={s.startedAt ?? 0} c={c} s={s} selfId={selfId} teacher={teacher} canAct={canAct} send={send} classId={classId} drive={!teacher || !pane} />; break;
+      // Before the sides are dealt there is no board to draw, only the sentences on it.
+      inner = s.phase !== 'running' && !s.grid?.sides.a.who.length ? <GridSheet c={c} /> : <GridStage key={s.startedAt ?? 0} c={c} s={s} selfId={selfId} teacher={teacher} canAct={canAct} send={send} classId={classId} drive={!teacher || !pane} />; break;
     case 'speaking':
       inner = <SimpleTimer config={c} teacher={teacher} />;
       break;

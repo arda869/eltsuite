@@ -9,6 +9,7 @@ import type { PairStageProps } from './PairStage';
 import type { ActivityState } from './state';
 import './team-games.css';
 import { WAY_NAME, WAY_NAME_LEARNER, wayOfSettings } from './way';
+import { IN_FILE } from '../offline/inFile';
 
 // The live screens for back to the board, paired crossword and hangman. Learners get only what their own
 // view holds (see gameStateForLearner and gameConfigForLearner); teachers see the whole room. The teacher's
@@ -209,7 +210,7 @@ function Hangman(props: PairStageProps) {
     </div>
     {!teacher && !learnerPlays && playing && <p className="hint" role="status">{mine ? `You suggested ${mine}. Your teacher chooses which letter to play.` : 'Tap a letter to suggest it. Your teacher chooses which one to play.'}</p>}
     {!playing && <p className="ca-pair-end" role="status">{outcome}{hg.done ? ' That was the last word.' : ''}</p>}
-    <div className="ca-pair-foot"><p>{teacher ? (mode === 'class' ? `Learners suggest a letter on their phones; you choose which one to play.${Object.keys(tally).length ? ` Suggested: ${Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([l, n]) => `${l} (${n})`).join(', ')}.` : ''}` : mode === 'groups' ? 'Each group plays its own word. Anyone in the group can choose a letter.' : 'Each learner plays alone.') : `${plural(won, 'word')} guessed so far.`}</p>
+    <div className="ca-pair-foot"><p>{teacher ? (mode === 'class' ? `${IN_FILE ? 'Ask learners for a letter, then choose it.' : 'Learners suggest a letter on their phones; you choose which one to play.'}${Object.keys(tally).length ? ` Suggested: ${Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([l, n]) => `${l} (${n})`).join(', ')}.` : ''}` : mode === 'groups' ? 'Each group plays its own word. Anyone in the group can choose a letter.' : 'Each learner plays alone.') : `${plural(won, 'word')} guessed so far.`}</p>
       {teacher && playing && <><button type="button" className="btn" disabled={!canAct} onClick={() => send({ type: 'hangShow', at: hg.at })}>Show the word</button><button type="button" className="btn" disabled={!canAct} onClick={() => send({ type: 'hangSkip', at: hg.at })}>Skip</button></>}
       {canMoveOn && <button type="button" className="btn primary" disabled={!canAct} onClick={() => send({ type: 'hangNext', at: hg.at })}>Next word</button>}
     </div>

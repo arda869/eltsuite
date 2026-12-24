@@ -311,7 +311,14 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
       all[at < 0 ? (step > 0 ? 0 : all.length - 1) : (at + step + all.length) % all.length]?.focus();
       return;
     }
-    if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Tab' && w?.key?.(e.key)) e.preventDefault();
+    if (!w) {
+      // The plain version takes the same keys: a letter of the word, or an answer's number.
+      const all = [...root.current!.querySelectorAll<HTMLButtonElement>('.mini-plain .mini-choices button')], letters = !!root.current!.querySelector('.mini-plain .is-letters');
+      const hit = letters ? all.find((b) => !b.disabled && b.textContent?.toLowerCase() === e.key.toLowerCase()) : /^[1-9]$/.test(e.key) ? all[+e.key - 1] : undefined;
+      if (hit && !hit.disabled) { e.preventDefault(); hit.click(); }
+      return;
+    }
+    if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Tab' && w.key?.(e.key)) e.preventDefault();
   };
 
   // Pressing and dragging what is in the picture, and swiping or tapping the picture itself.

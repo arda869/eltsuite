@@ -3,6 +3,8 @@
 // same lightness (relative luminance) as Classes' tools bar, its terracotta at 14% on white: a deep
 // blue needs much less than a light terracotta to look as strong.
 
+import { strongAccent } from './lessonStyle';
+
 const CLASSES = '#c8764a';
 const CLASSES_TOOLS = 0.14;
 
@@ -26,4 +28,19 @@ export function toolsMix(color: string): number {
   let lo = 0, hi = 1;
   for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (luminance(mix(c, m)) > target) lo = m; else hi = m; }
   return Math.round(lo * 1000) / 1000;
+}
+
+/** Puts an app's colour on the page root, for the bar and the start page's side list; returns how to take it off. */
+export function wearAppColour(color: string): () => void {
+  const root = document.documentElement;
+  root.style.setProperty('--app-c', color);
+  root.style.setProperty('--app-deep', strongAccent(color));
+  root.style.setProperty('--tools-mix', `${(toolsMix(color) * 100).toFixed(1)}%`);
+  root.dataset.appBar = '';
+  return () => {
+    root.style.removeProperty('--app-c');
+    root.style.removeProperty('--app-deep');
+    root.style.removeProperty('--tools-mix');
+    delete root.dataset.appBar;
+  };
 }

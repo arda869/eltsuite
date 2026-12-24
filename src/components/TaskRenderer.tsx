@@ -16,7 +16,9 @@ import { dropSourceNumbers, olStarts } from '../lib/olNumbers';
 import { LocalActivity, LocalActivityMode } from '../communicative/LocalActivity';
 import { LiveActivity } from '../communicative/LiveActivity';
 import { TimerNode } from '../communicative/ActivityStage';
+import { OfflineAnswers } from '../offline/answers';
 import { OfflineMedia } from '../offline/OfflineMedia';
+import { OfflineNote } from '../offline/OfflineNote';
 import type { PauseUse } from '../media/PausePoints';
 import {Concordance,concordanceRows} from '../linguistics/Concordance';
 import {studioDefinition} from '../collab/studioForms';
@@ -260,6 +262,8 @@ export function questionCount(content: JSONContent | null | undefined): number {
 
 export function TaskRenderer({ content: contentIn, responses: responsesIn, onChange, results: resultsIn, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedIn, flags, onToggleFlag, shared, pickTogether, onSharedDraw, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received, classId, itemId, taskId, boardMe, teacherMarks, writingReview, liveHere, asExample, numberAs, reviewAllParts }: Props) {
   const offlineActivity = useContext(LocalActivityMode);
+  // A downloaded lesson: a minigame is played on the teacher's own screen.
+  const onThisScreen = useContext(OfflineAnswers);
   // A coursebook's own numbers before gaps are left out: we number the questions.
   const content = useMemo(() => intonRunsDeep(dropSourceNumbers(contentIn)), [contentIn]);
   // Numbered lists carry on through the task, so no two questions share a number.
@@ -1052,7 +1056,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         const pages = (node.attrs?.pages ?? []) as PageSize[];
         return (
           <div key={key} className="pdf-block" data-bk={key}>
-            <PdfStack src={String(node.attrs?.src ?? '')} classId={classId ?? ''} pages={pages} first={Number(node.attrs?.first) || 0}>
+            <PdfStack src={String(node.attrs?.src ?? '')} pics={node.attrs?.pics as string[] | undefined} classId={classId ?? ''} pages={pages} first={Number(node.attrs?.first) || 0}>
               <div className="pdf-layer">
                 {(node.content ?? []).map((c, i) => {
                   const a = c.attrs ?? {};
@@ -1280,7 +1284,9 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       case 'offlineGame':
         return <p key={key} className="placeholder">This game isn’t available offline any more.</p>;
       case 'offlineMedia':
-        return <OfflineMedia key={key} src={node.attrs?.src||''} video={node.attrs?.video} title={node.attrs?.title} script={node.attrs?.script} scriptMode={node.attrs?.scriptMode} inline={node.attrs?.inline} mute={node.attrs?.mute} pauses={node.attrs?.pauses}/>;
+        return <OfflineMedia key={key} {...(node.attrs as Parameters<typeof OfflineMedia>[0])} />;
+      case 'offlineNote':
+        return <OfflineNote key={key} {...(node.attrs as Parameters<typeof OfflineNote>[0])} />;
       case 'classroomGame':
         return <p key={key} className="placeholder">Your teacher may start a game. You’ll see a Join button at the top of the lesson.</p>;
       case 'gameBlock':
@@ -1320,6 +1326,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       // A minigame: played, or what was answered in it. It never counts towards marks.
       case 'miniGame': {
         const id = String(node.attrs?.id ?? key);
+        if (onThisScreen) return <div key={key} data-bk={key} className="task-mini"><MiniTask attrs={node.attrs} value={onThisScreen.responses[id]} onChange={(v) => onThisScreen.write(id, v as Response)} /></div>;
         return (
           <div key={key} data-qid={id} data-bk={key} className="task-mini">
             <MiniTask attrs={node.attrs} space={classId} value={responses[id]} onChange={onChange ? (v) => onChange(id, v as Response) : undefined} locked={lockedId(id) && (!!teacher || !onChange || !!results || checkedId(id))} still={!!reviewAllParts || lockedId(id)} />

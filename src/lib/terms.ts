@@ -58,6 +58,8 @@ export function useT(classId?: string) {
 
 // The class on screen: pages that show one class set it, and every tr() call follows.
 let current: Terms = defaultTerms();
+/** A downloaded lesson says itself what its class calls its people. */
+export const speakAs = (t: Terms) => { current = t; };
 export const tr = (s: string) => rewrite(current, s);
 export function useClassTerms(classId?: string): Terms {
   const t = useTerms(classId);

@@ -184,7 +184,7 @@ export function UiIcon({ name, size = 18 }: { name: string; size?: number }) {
 // An icon-only button with a quick tooltip. The label is also read by screen readers.
 export function IconBtn({ icon, label, active, className = '', badge, ...rest }: { icon: string; label: string; active?: boolean; badge?: ReactNode } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button type="button" {...rest} aria-label={label} data-tip={label} aria-pressed={active ?? undefined} className={'icon-tool' + (active ? ' on' : '') + (className ? ' ' + className : '')}>
+    <button type="button" data-tip={label} {...rest} aria-label={label} aria-pressed={active ?? undefined} className={'icon-tool' + (active ? ' on' : '') + (className ? ' ' + className : '')}>
       <UiIcon name={icon} />
       {badge}
     </button>
