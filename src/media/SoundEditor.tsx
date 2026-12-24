@@ -823,7 +823,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       edit(x => transcriptTimeline(x, clip.id, segments, newId, clip));
       setPick(null);
       if (scriptChoice() !== 'closed') setTranscriptOpen(true);
-      setRecError('Script added. Proofread names, words and speaker labels before sharing. Rename speakers by double-clicking their track names.');
+      setRecError('The script is ready. Check the names and the words.');
     } catch (e) { setRecError((e as Error).message + ' Your recording is kept. Pick the clip and choose Make a script for the selected clip to try again.'); }
     finally { transcriptionLock.current = false; setTranscribing(false); }
   };
@@ -1941,15 +1941,15 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const q = SOUND_QUALITY.find((x) => x.k === quality)!;
   const adds: DocumentMenuItem[] = [
     { label: 'Sounds from this device…', icon: 'upload', disabled: off, run: pickFile },
-    { label: 'Sound effect…', icon: 'music', disabled: off, run: () => window.setTimeout(() => root.current?.querySelector<HTMLElement>('.sx-sfx .sx-sfxmenu > button')?.click(), 0) },
+    { label: 'Sound effect…', icon: 'bell', disabled: off, run: () => window.setTimeout(() => root.current?.querySelector<HTMLElement>('.sx-sfx .sx-sfxmenu > button')?.click(), 0) },
     { label: 'Speech…', icon: 'discuss', disabled: off, run: () => { stop(); setSpeechOpen(true); } },
-    { label: 'Song…', icon: 'songs', disabled: off, run: () => { stop(); setSongOpen(true); } },
+    { label: 'Song…', icon: 'music', disabled: off, run: () => { stop(); setSongOpen(true); } },
     'sep',
     { label: 'Recording on a new track', icon: 'mic', disabled: off || transcribing, run: () => addVoiceTrack() },
     { label: 'Recording from a script', icon: 'script', disabled: off || transcribing, run: readFromScript },
     { label: 'Recording with others…', icon: 'groups', disabled: off, run: () => { stop(); setTogether(true); } },
     'sep',
-    { label: 'Script line', icon: 'text', hint: 'T', disabled: off, run: () => addLine() },
+    { label: 'Script line', icon: 'edit', hint: 'T', disabled: off, run: () => addLine() },
     { label: 'Silence', icon: 'silence', hint: 'G', disabled: noSound, run: () => setSilMode(true) },
     { label: 'Marker', icon: 'flag', hint: 'P', disabled: noSound, run: addMarker },
   ];
