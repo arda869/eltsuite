@@ -66,7 +66,7 @@ export const scene = (job: string, play: (live: Live, d: any, signal?: AbortSign
 export const streamOf = (name: string, call: (d: any) => Promise<{ data: unknown }>) => async (d: any, options?: { signal?: AbortSignal }) => {
   const queue: unknown[] = []; let wake = () => {}, over = false;
   const send: Send = event => { queue.push(JSON.parse(JSON.stringify(event))); wake(); };
-  const log = (window as any).__liveCalls ??= []; log.push({ name, action: d?.action ?? '', streamed: true });
+  const log = (window as any).__liveCalls ??= []; log.push({ name, action: d?.action ?? '', requestId: d?.requestId, streamed: true });
   const mode = localStorage.getItem('mockLive');
   // A scene may need the ordinary answer to write it out: the job still runs once.
   let once: Promise<{ data: unknown }> | undefined;

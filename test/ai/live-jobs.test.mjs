@@ -129,3 +129,13 @@ test('the source check of an import says what it found, and shows a task only on
   assert.deepEqual(await check('A question is missing.', true), ['check', 'A question is missing.', 'changed 1 A question is missing.', 'check']);
   assert.deepEqual(await check('A question is missing.', false), ['check', 'A question is missing.']);
 });
+
+test('an adapted class activity is shown as its words, with each change made to them', () => {
+  const sections = [{ title: 'Ask and record', instructions: 'Ask five people.', content: { type: 'doc', content: [{ type: 'communicativeActivity', attrs: { kind: 'survey', instruction: 'Ask five classmates.', teacherOnly: 'SECRET' }, content: [
+    { type: 'communicativeItem', attrs: { id: 'SECRET', title: 'How do you get to work?', options: ['Bus', 'Car'], followUp: 'Why?' } }, { type: 'communicativeItem', attrs: { title: 'When do you get up?', options: ['Before 7', 'After 7'] } }] }] } }];
+  const view = adaptView(sections), words = page => JSON.stringify(page);
+  const before = words(view({}, null)), after = words(view({ changes: [{ path: '0/content/content/0/content/0/attrs/title', before: 'How do you get to work?', after: 'How do you get to school?' }, { path: '0/content/content/0/content/1/attrs/options/0', before: 'Before 7', after: 'Before 7 o’clock' }] }, null));
+  for (const shown of ['Ask five classmates.', '1  How do you get to work?', 'Bus · Car', 'Why?', '2  When do you get up?', 'Before 7 · After 7']) assert.ok(before.includes(shown), shown);
+  assert.ok(after.includes('1  How do you get to school?') && after.includes('Before 7 o’clock · After 7'));
+  assert.ok(!before.includes('SECRET') && !before.includes('communicativeActivity'));
+});

@@ -12,7 +12,9 @@ const mediaScriptSessions = new Map<string,number>();
 // `.stream` answers the same way, with the work shown as it happens when a test asks for it (mock/live.ts).
 export const httpsCallable = (_app: unknown, name: string) => {
   const call = callable(_app, name);
-  return Object.assign(call, localStorage.getItem('mockLive') === 'off' ? {} : { stream: streamOf(name, call as never) });
+  // What was asked for, once each: a test can see that a job is never asked for twice.
+  const plain = (d: any) => { ((window as any).__liveCalls ??= []).push({ name, action: d?.action ?? '', requestId: d?.requestId, streamed: false }); return call(d); };
+  return Object.assign(plain, localStorage.getItem('mockLive') === 'off' ? {} : { stream: streamOf(name, call as never) });
 };
 const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data: any }> => {
   // Resource Hub figures: only the daily totals teachers read for “Most used this month”.

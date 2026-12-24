@@ -52,7 +52,7 @@ export function AiLive({ live, title, doneTitle = 'Your draft is ready', detail 
       <div ref={scroller} className="ai-live-scroll" tabIndex={0} role="region" aria-label={draftWord + '. You can use it when it’s ready.'} aria-live="off" {...follow.bind}>
         <div ref={sheet} className="ai-live-sheet" data-look={live.page?.look}>
           <p className="ai-live-tag" data-state={finished && checked ? 'checked' : reading ? 'check' : changing ? 'change' : 'draft'}><span key={state}>{finished && !checked ? draftWord : state}</span></p>
-          {live.page ? <Suspense fallback={null}><Sheet page={shown ?? live.page} to={target} steps={steps} played={still && target ? 'all' : played} active={active?.id ?? ''} pen={stage === 'write' && !changing && !finished && !still} arrive={!still} classId={classId} /></Suspense>
+          {live.page ? <Suspense fallback={<p className="ai-live-empty">{waiting}</p>}><Sheet page={shown ?? live.page} to={target} steps={steps} played={still && target ? 'all' : played} active={active?.id ?? ''} pen={stage === 'write' && !changing && !finished && !still} arrive={!still} classId={classId} /></Suspense>
             : <p className="ai-live-empty">{waiting}<span className="ai-live-new has-pen" aria-hidden="true" /></p>}
           <span className="ai-live-scan" aria-hidden="true" />
         </div>

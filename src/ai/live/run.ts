@@ -89,7 +89,7 @@ export class LiveRun {
   /** Starts the card for work that isn’t one call (several calls, or a job on our side that is looked up). */
   begin() { this.turn++; this.stopped = false; this.heard = false; this.set({ ...EMPTY, showing: true, state: 'working', started: Date.now() }); return this.turn; }
   /** The work is done. The card finishes its last movement, then calls settle. With nobody watching, there is nothing to finish. */
-  finish() { if (this.snapshot.state === 'idle') return; if (this.views && !document.hidden && this.snapshot.page && this.snapshot.changes.length + this.snapshot.notes.length) this.set({ state: 'done' }); else this.settle(); }
+  finish() { if (this.snapshot.state === 'idle') return; if (this.views && !document.hidden && this.snapshot.page) this.set({ state: 'done' }); else this.settle(); }
   private views = 0;
   /** A card is on the screen. Without one there is nothing to finish, so the result is simply there. */
   watch = () => { this.views++; return () => { this.views--; queueMicrotask(() => { if (!this.views && this.snapshot.state === 'done') this.settle(); }); }; };

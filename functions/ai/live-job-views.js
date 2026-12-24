@@ -72,7 +72,23 @@ const applied = (start, changes, open) => {
   return next;
 };
 // Pictures inside a published copy are too big to send; the words are what changes.
-const wordsOnly = node => !node || typeof node !== 'object' ? node : { ...node, ...(node.content ? { content: list(node.content).filter(child => !String(child.attrs?.src ?? '').startsWith('data:')).map(wordsOnly) } : {}) };
+const wordsOnly = node => !node || typeof node !== 'object' ? node : { ...node, ...(node.content ? { content: list(node.content).filter(child => !String(child.attrs?.src ?? '').startsWith('data:')).flatMap(child => child.type === 'communicativeActivity' ? activityLines(child) : [wordsOnly(child)]) } : {}) };
+// A class activity is played from a lesson, so here its words stand as a list: its instruction, then each card or
+// question with what goes under it. These are the words an adaptation may change (hub-adapt.js).
+const said = value => text(value, 1000);
+const innerText = node => node?.type === 'text' ? node.text ?? '' : list(node?.content).map(innerText).filter(Boolean).join(' ');
+const activityLines = activity => {
+  const a = activity.attrs ?? {}, rows = [];
+  if (said(a.instruction)) rows.push(line(strong(said(a.instruction))));
+  for (const [i, item] of list(activity.content).entries()) {
+    const own = item.attrs ?? {}, main = [own.title, own.question, own.prompt].map(said).find(Boolean) || said(innerText(item));
+    if (main) rows.push(line(words(`${i + 1}  ${main}`)));
+    const under = [...['options', 'taboo'].map(k => list(own[k]).map(said).filter(Boolean).join(' · ')), ...['call', 'match', 'useful', 'followUp', 'hint'].map(k => said(own[k]))].filter(Boolean);
+    for (const row of under) rows.push(line(words(row)));
+  }
+  if (said(a.settings?.useful)) rows.push(line(strong('Useful language: '), words(said(a.settings.useful))));
+  return rows;
+};
 const sectionPart = section => { const part = savedPart(section); return { ...part, ...(part.content ? { content: wordsOnly(part.content) } : {}) }; };
 export const adaptView = sections => Object.assign((value, open) => ({ title: '', parts: applied(sections, value.changes, open).map(sectionPart) }), { edits: true });
 
