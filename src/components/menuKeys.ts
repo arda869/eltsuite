@@ -1,5 +1,9 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
+// Where the pointer was last moved to or pressed.
+const pointer = { x: -1, y: -1 };
+if (typeof window !== 'undefined') for (const type of ['pointermove', 'pointerdown'] as const) window.addEventListener(type, (e) => { pointer.x = e.clientX; pointer.y = e.clientY; }, { capture: true, passive: true });
+
 // Keys for every menu (role="menu" with role="menuitem" buttons): ↑ ↓ Home End move, a letter jumps
 // to the next item starting with it, Enter or Space chooses (the buttons' own click), Escape and
 // Tab close. Focus goes into the menu when it opens and back where it was when it closes.
@@ -16,7 +20,8 @@ export function useMenuKeys(ref: RefObject<HTMLElement>, open: unknown, close: (
     const items = () => Array.from(menu.querySelectorAll<HTMLElement>('[role=menuitem]:not([disabled]), [role=menuitemradio]:not([disabled])'));
     if (!menu.hasAttribute('tabindex')) menu.tabIndex = -1;
     // After the menu has its place on screen (it is measured hidden first).
-    const t = window.setTimeout(() => (first ? items()[0] ?? menu : menu).focus({ preventScroll: true }), 0);
+    // Focus that is in the menu by then stays where it is.
+    const t = window.setTimeout(() => { if (!menu.contains(document.activeElement)) (first ? items()[0] ?? menu : menu).focus({ preventScroll: true }); }, 0);
     const key = (e: KeyboardEvent) => {
       const list = items();
       if (!list.length) return;
@@ -41,8 +46,13 @@ export function useMenuKeys(ref: RefObject<HTMLElement>, open: unknown, close: (
       }
     };
     // The pointer moves the focus too, so the item under it and the one the keys move are the same
-    // and only one is highlighted. Not while someone is typing in the menu's own field.
+    // and only one is highlighted. Not while someone is typing in the menu's own field. A menu opened from the
+    // keyboard can appear under a mouse nobody is touching: that takes nothing until the mouse moves.
+    let still: { x: number; y: number } | null = first ? { ...pointer } : null;
+    const wheel = () => { still = null; };
     const over = (e: PointerEvent) => {
+      if (still && e.clientX === still.x && e.clientY === still.y) return;
+      still = null;
       const item = (e.target as Element | null)?.closest?.<HTMLElement>('[role=menuitem], [role=menuitemradio], [role=menuitemcheckbox]');
       const now = document.activeElement;
       if (!item || !menu.contains(item) || item === now || item.matches(':disabled, [aria-disabled=true]')) return;
@@ -51,10 +61,14 @@ export function useMenuKeys(ref: RefObject<HTMLElement>, open: unknown, close: (
     };
     menu.addEventListener('keydown', key);
     menu.addEventListener('pointerover', over);
+    menu.addEventListener('pointermove', over);
+    menu.addEventListener('wheel', wheel, { passive: true });
     return () => {
       window.clearTimeout(t);
       menu.removeEventListener('keydown', key);
       menu.removeEventListener('pointerover', over);
+      menu.removeEventListener('pointermove', over);
+      menu.removeEventListener('wheel', wheel);
       // Back to where the cursor was, unless the click that closed the menu put it somewhere else.
       const el = back.current;
       back.current = null;
