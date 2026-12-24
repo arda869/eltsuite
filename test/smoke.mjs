@@ -5652,6 +5652,13 @@ const J = {
     const choose = async (name) => { await p.getByRole('menuitem', { name }).first().focus(); await p.keyboard.press('Enter'); };
     const names = async () => (await p.locator('[role="menu"] [role="menuitem"]').allInnerTexts()).map((t) => t.split('\n')[0].trim());
     await menu();
+    // A mouse nobody is touching, where the menu opens, takes nothing from the keyboard. Once it moves, it does.
+    const third = await p.locator('[role="menu"] [role="menuitem"]').nth(2).boundingBox(); await p.keyboard.press('Escape'); await p.getByRole('menu').first().waitFor({ state: 'detached' });
+    await p.mouse.move(third.x + 40, third.y + 12); await menu(); await p.waitForTimeout(300);
+    const focused = () => p.evaluate(() => document.activeElement?.textContent ?? '');
+    if (!/^Set a date/.test(await focused())) throw Error('A still mouse took the focus from the keyboard: ' + (await focused()));
+    await p.mouse.move(third.x + 44, third.y + 14); await p.waitForTimeout(100);
+    if (!/^Lock/.test(await focused())) throw Error('A menu opened from the keyboard should follow the mouse once it moves: ' + (await focused()) + JSON.stringify([third, await p.locator('[role="menu"] [role="menuitem"]').nth(2).boundingBox(), await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 200), [third.x + 44, third.y + 14])]));
     const has = await names();
     const want = ['Set a date', 'Hide from learners', 'Lock', 'Move to topic…', 'Move up', 'Move down', 'Change type…', 'Results', 'Lesson recap…', 'PDF to send…', 'Duplicate', 'Copy as…', 'Copy to another class…', 'Share with colleagues…', 'Delete'];
     if (has.join('|') !== want.join('|')) throw Error('A lesson’s ⋯ has ' + has.join(', '));
