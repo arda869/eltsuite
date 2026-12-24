@@ -7278,8 +7278,9 @@ input.dg-cell-label:focus { outline: none; }
 .lib-rule .sel, .lib-rule > :nth-child(2) { width: 100%; }
 .lib-who { display: inline-flex; align-items: center; gap: 8px; font: 500 14px var(--sans); color: var(--ink); min-width: 0; }
 .lib-who .ui-icon { color: var(--muted); }
-.lib-x { width: 28px; height: 28px; border: 0; border-radius: 8px; background: none; color: var(--soft); font-size: 18px; cursor: pointer; }
-.lib-x:hover { background: var(--paper); color: var(--ink); }
+.lib-x { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--soft); font-size: 18px; cursor: pointer; }
+.lib-x:hover:not(:disabled) { background: var(--menu-hover); color: var(--ink); }
+.lib-x:disabled { opacity: .4; cursor: default; }
 .lib-adds { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .lib-sum { font-size: 12.5px; }
 .lib-follow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface); font-size: 14px; }

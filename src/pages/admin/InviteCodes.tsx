@@ -1,7 +1,9 @@
 import { copyText } from '../../lib/copyText';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
 import { ask } from '../../lib/ask';
+import { Chevron } from '../../components/Chevron';
 import { Select } from '../../components/Select';
 import { limitMessage, orgHasRoom, PLANS, type Org } from '../../lib/admin';
 import { codeLink, codeState, deleteCode, makeCode, resendCode, setCodeOff, updateCodeAccess, useCodes, type InviteAccess, type InviteCode } from '../../lib/codes';
@@ -61,6 +63,7 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
   const [made, setMade] = useState('');
   const [toast, say] = useNote();
   const signUp = useSignUp();
+  const [params] = useSearchParams();
   const [opening, setOpening] = useState(false);
   const turnSignUp = async (v: boolean) => {
     if (v && !(await ask('Open sign-up? Anyone can then make a teacher account without an invitation, and the public pages say “Sign up free”. You can turn it off again at any time.', { ok: 'Open sign-up' }))) return;
@@ -90,9 +93,9 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
       setEmail('');
       setName('');
       setAccess({});
-      say(clean ? `Code ${code} made. We’ll usually email it to ${clean} within 15 minutes.` : `Code ${code} made.`);
+      say(clean ? `Code ${code} made. We’ll usually email it to ${clean} within five minutes.` : `Code ${code} made.`);
     } catch {
-      say(full ? limitMessage(target!, 'teachers') : 'That didn’t work. Try again.');
+      say(full ? limitMessage(target!, 'teachers', superView ? 'super' : 'admin') : 'We couldn’t make the code just now. Check your connection and try again.');
     }
     setBusy(false);
   };
@@ -116,7 +119,7 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
     setSending(r.id);
     try {
       const code = await inviteFromRequest(r, me, requestAccess[r.id]);
-      say(`Code ${code} made for ${r.name}. We’ll usually email it to ${r.email} within 15 minutes.`);
+      say(`Code ${code} made for ${r.name}. We’ll usually email it to ${r.email} within five minutes.`);
     } catch {
       say('That didn’t work. Try again.');
     }
@@ -239,31 +242,6 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
             : `New teachers type one of these codes in on the sign-in page (“I have an invitation”) to make their account and join ${org!.name}.`
         }
       />
-      {superView && (
-        <Panel title="Sign-up">
-          <Setting
-            title="Open sign-up"
-            about={signUp?.open ? `On${signUp.at?.toDate ? ` since ${dateStr(signUp.at.toDate().getTime())}` : ''}. Anyone can make a teacher account without an invitation.` : 'Off. New teachers need an invitation code or an organisation’s invitation.'}
-          >
-            <Switch on={!!signUp?.open} disabled={!signUp || opening} onChange={(v) => void turnSignUp(v)} label="Open sign-up" />
-          </Setting>
-        </Panel>
-      )}
-      {superView && (
-        <Panel title={`Invitation requests${waiting.length ? ` (${waiting.length})` : ''}`}>
-          {requests === null ? null : !waiting.length ? (
-            <Empty title="No requests waiting" text="When a teacher asks for an invitation on the homepage, they appear here. Send an invitation and we email them a code for their address." />
-          ) : (
-            <ul className="hq-supers ic-list">{waiting.map(requestRow)}</ul>
-          )}
-          {invited.length > 0 && (
-            <details className="ic-done">
-              <summary>Already invited ({invited.length})</summary>
-              <ul className="hq-supers ic-list">{invited.map(requestRow)}</ul>
-            </details>
-          )}
-        </Panel>
-      )}
       <Panel title="Make a code">
         <div className="ic-form">
           {superView && (
@@ -274,7 +252,7 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
           )}
           <label className="ic-f">
             <span>Only for this email (optional)</span>
-            <input className="hq-in" type="email" autoComplete="off" placeholder="We email the code there" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input className="hq-in" type="email" autoComplete="off" autoFocus={superView && params.get('new') === '1'} placeholder="We email the code there" value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
           <label className="ic-f">
             <span>Their name (optional)</span>
@@ -292,7 +270,7 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
         {superView && <InvitePermissions access={access} orgName={target?.name} onChange={setAccess} />}
         {!emailOk && <span className="hint">Check the email.</span>}
         {!usesOk && <span className="hint">Choose from 1 to 500 teachers.</span>}
-        {full && <span className="hint ic-full">{superView ? `${target!.name} is at its limit of teachers: nobody can join it with a code until you raise the limit.` : limitMessage(target!, 'teachers')}</span>}
+        {full && <span className="hint ic-full">{superView ? `${target!.name} is at its limit of teachers: nobody can join it with a code until you raise the limit in its Plan and limits.` : limitMessage(target!, 'teachers', 'admin')}</span>}
         <div className="ic-go">
           <button type="button" className="btn primary" disabled={!emailOk || !usesOk || busy || (full && !superView)} onClick={() => void make()}>
             {busy ? 'One moment…' : 'Make code'}
@@ -310,12 +288,37 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
           )}
         </div>
       </Panel>
+      {superView && (
+        <Panel title={`Invitation requests${waiting.length ? ` (${waiting.length})` : ''}`}>
+          {requests === null ? null : !waiting.length ? (
+            <Empty title="No requests waiting" text="When a teacher asks for an invitation on the homepage, they appear here. Send an invitation and we email them a code for their address." />
+          ) : (
+            <ul className="hq-supers ic-list">{waiting.map(requestRow)}</ul>
+          )}
+          {invited.length > 0 && (
+            <details className="ic-done">
+              <summary>Already invited ({invited.length}) <Chevron /></summary>
+              <ul className="hq-supers ic-list">{invited.map(requestRow)}</ul>
+            </details>
+          )}
+        </Panel>
+      )}
       <Panel title={`Open codes${open.length ? ` (${open.length})` : ''}`}>
         {list === null ? null : !open.length ? <Empty title="No open codes" text="Codes you make appear here until they’re used up, run out or turned off." /> : <ul className="hq-supers ic-list">{open.map(row)}</ul>}
       </Panel>
       {closed.length > 0 && (
         <Panel title={`Used, run out or turned off (${closed.length})`}>
           <ul className="hq-supers ic-list">{closed.map(row)}</ul>
+        </Panel>
+      )}
+      {superView && (
+        <Panel title="Sign-up">
+          <Setting
+            title="Open sign-up"
+            about={signUp?.open ? `On${signUp.at?.toDate ? ` since ${dateStr(signUp.at.toDate().getTime())}` : ''}. Anyone can make a teacher account without an invitation.` : 'Off. New teachers need an invitation code or an organisation’s invitation.'}
+          >
+            <Switch on={!!signUp?.open} disabled={!signUp || opening} onChange={(v) => void turnSignUp(v)} label="Open sign-up" />
+          </Setting>
         </Panel>
       )}
       {toast}

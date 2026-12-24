@@ -13,7 +13,7 @@ export type Plan = 'free' | 'teacher' | 'school';
 export const PLANS: { k: Plan; label: string; gb: number; about: string }[] = [
   { k: 'free', label: 'Free', gb: 1, about: '1 GB, every app' },
   { k: 'teacher', label: 'Teacher', gb: 10, about: '10 GB, for one teacher' },
-  { k: 'school', label: 'School', gb: 50, about: '50 GB a teacher, through an organisation' },
+  { k: 'school', label: 'School', gb: 50, about: '50 GB for the organisation, shared by its teachers' },
 ];
 export type Account = {
   teacherTrainer?: boolean; // Super Admin grant for independent teacher-training courses.
@@ -107,7 +107,8 @@ export function levelsFor(o: Org | null | undefined): string[] {
   return list.length ? [...list, 'Mixed'] : [...CEFR, 'Mixed'];
 }
 // The organisation library's name: the admins' choice, or the organisation's name.
-export const libName = (o: Org | null | undefined) => (o ? o.libraryName?.trim() || `${o.name} Files` : 'Organisation Files');
+export const libDefault = (o: Org) => `${o.name} Files`;
+export const libName = (o: Org | null | undefined) => (o ? o.libraryName?.trim() || libDefault(o) : 'Organisation Files');
 export const isOwnerEmail = (e?: string | null) => lower(e) === OWNER_EMAIL;
 
 // Super admins: the owner, always, and every account a super admin has made one
@@ -496,6 +497,14 @@ export async function driveUse(folderIds: string[]) {
   }
   return n;
 }
+// Deleting a library folder: its files leave the library and go to the recycle bin of the admin who made
+// it, for 30 days. Lessons teachers copied are their own. Files belong to that admin, so only they can.
+const driveFiles = (f: DriveFolder) => getDocs(query(collection(db, 'sharedDocs'), where('owner', '==', f.owner ?? ''), where('folder', '==', f.id))).then((s) => s.docs.filter((d) => !d.data().deletedAt));
+export const countDriveFiles = async (list: DriveFolder[]) => (await Promise.all(list.map(driveFiles))).reduce((n, l) => n + l.length, 0);
+export async function deleteDriveFolder(f: DriveFolder) {
+  for (const d of await driveFiles(f)) await updateDoc(d.ref, { deletedAt: Date.now(), folder: deleteField(), members: {}, memberIds: [], updatedAt: serverTimestamp() });
+  await deleteDoc(doc(db, 'sharedFolders', f.id));
+}
 
 // ------------------------------------------------------------------ invitations
 // An admin adds teachers by name and email; each gets an email (scripts/mail.mjs) with a link to
@@ -509,7 +518,7 @@ export const ADMIN_CAN = [
   'Which shared folders you can view or change',
   'Your job title, and whether you’re a teacher trainer',
 ];
-export const ADMIN_SEE = 'Your name, email, job title and the profile you write, if they ask for one, and the class lists of your classes. Not your lessons, files or messages, unless you share them.';
+export const ADMIN_SEE = 'Your name, email, job title and the profile you write, if they ask for one, and the class lists of your classes. They can add learners to your classes, and see, change and print their PINs. Not your lessons, files or messages, unless you share them.';
 
 export async function inviteTeachers(o: Org, rows: { name: string; email: string; title?: string; admin?: boolean }[], by: { uid: string; name: string }) {
   let n = 0;
@@ -669,9 +678,11 @@ export const orgHasRoom = (o: Org | null | undefined, k: LimitKey) => {
   const l = orgLimit(o, k);
   return !o || l === null || orgUsed(o, k) < l;
 };
-export const limitMessage = (o: Org, k: LimitKey) => {
+// `to`: who reads it. A teacher asks an admin, an admin asks ELT Suite, a super admin raises it.
+export const limitMessage = (o: Org, k: LimitKey, to: 'teacher' | 'admin' | 'super' = 'teacher') => {
   const l = orgLimit(o, k) ?? 0;
   const what = LIMITS.find((x) => x.k === k)!;
+  if (k !== 'callMinutes' && to !== 'teacher') return `${o.name} has ${orgUsed(o, k)} ${what.unit} and its limit is ${l}. ${to === 'super' ? 'Raise the limit in Plan and limits.' : k === 'teachers' ? 'Ask ELT Suite for more, or take a teacher out first.' : 'Ask ELT Suite for more.'}`;
   return k === 'callMinutes'
     ? `${o.name} has used its ${l} call minutes for this month. Calls open again on the 1st, or when ELT Suite raises the limit.`
     : `${o.name} has reached its limit of ${l} ${what.unit}. Ask an admin of ${o.name} to raise it with ELT Suite.`;

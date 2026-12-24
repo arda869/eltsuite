@@ -8546,6 +8546,70 @@ const J = {
     await see(s.p, '.hq-sheet:has-text("Invite teachers")', 'the invitation form');
     return s;
   },
+  'Organisation admin: deleting a library folder, a list pasted from an email, space and taking a teacher out': async (b) => {
+    const s = await session(b);
+    await s.p.evaluate(() => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const GB = 1024 ** 3;
+      fs['superAdmins/teacher@example.com'] = { email: 'teacher@example.com' };
+      fs['users/teacher2'] = { role: 'teacher', displayName: 'Sofia Rossi', email: 'sofia@school.example' };
+      fs['accounts/teacher2'] = { org: 'o1', usedBytes: 4 * GB };
+      fs['accounts/teacher1'] = { ...(fs['accounts/teacher1'] ?? {}), org: 'o1' };
+      fs['orgs/o1'] = { name: 'Harbour School', plan: 'school', limitGb: 50, perTeacherGb: 5, adminEmails: ['teacher@example.com'], limits: { teachers: 2 }, teachers: { teacher1: { name: 'Arda', email: 'teacher@example.com' }, teacher2: { name: 'Sofia Rossi', email: 'sofia@school.example' } }, drives: { main: { name: 'General', quotaGb: 5 }, d2: { name: 'Exams', quotaGb: 2 } } };
+      fs['classes/sofias'] = { name: 'B2 Evening', level: 'B2', teacherId: 'teacher2', org: 'o1', status: 'active', learnerCount: 6, classCode: 'SOFIA1' };
+      const folder = (name, owner, drive) => ({ name, owner, ownerName: 'Harbour School', org: 'o1', drive, access: { all: 'view' }, members: {}, memberIds: ['teacher1', 'teacher2'] });
+      fs['sharedFolders/mine'] = folder('Old papers', 'teacher1', 'd2');
+      fs['sharedFolders/hers'] = folder('Sofia’s papers', 'teacher2', 'main');
+      fs['sharedDocs/paper'] = { title: 'Paper 1', kind: 'lesson', owner: 'teacher1', folder: 'mine', members: { teacher2: 'view' }, memberIds: ['teacher2'], size: 100 };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    });
+    const db = () => s.p.evaluate(() => JSON.parse(localStorage.getItem('mockfs')));
+    await s.p.goto(`${BASE}/admin?org=o1&tab=library`);
+    // A folder another admin made: its files are in that admin's space, so the page says who can delete it.
+    await s.p.getByRole('button', { name: 'More for Sofia’s papers' }).click();
+    await s.p.getByRole('menuitem', { name: 'Delete the folder' }).click();
+    await s.p.getByText(/^Sofia Rossi made “Sofia’s papers”, so only they can delete it/).waitFor();
+    await s.p.getByRole('button', { name: 'Got it' }).click();
+    if (await s.p.getByRole('button', { name: 'More for General' }).count()) throw Error('The library’s first section can be deleted');
+    // A section, with its folder and its file.
+    await s.p.getByRole('button', { name: 'More for Exams' }).click();
+    await s.p.getByRole('menuitem', { name: 'Delete the section' }).click();
+    await s.p.getByText('Delete the section “Exams” and its 1 folder?').waitFor();
+    await s.p.getByText(/Its 1 file goes to the recycle bin in your My Files for 30 days/).waitFor();
+    await s.p.getByRole('button', { name: 'Delete section' }).click();
+    await s.p.getByRole('button', { name: 'More for Exams' }).waitFor({ state: 'detached' });
+    const after = await db();
+    if (after['sharedFolders/mine'] || after['orgs/o1'].drives.d2) throw Error('The section or its folder is still there');
+    const paper = after['sharedDocs/paper'];
+    if (!paper?.deletedAt || paper.folder || paper.memberIds?.length) throw Error(`The file isn’t in its owner’s recycle bin: ${JSON.stringify(paper)}`);
+    // Full, so the words are for the person who can raise the limit; names pasted from an email are read.
+    await s.p.goto(`${BASE}/admin?org=o1&tab=invites&new=1`);
+    await s.p.getByText(/Harbour School has 2 teachers and its limit is 2\. Raise the limit in Plan and limits\./).waitFor();
+    await s.p.getByRole('radio', { name: 'From a list' }).click();
+    await s.p.getByLabel('Teachers to invite, one a line').fill('Ayşe Kaya <ayse@school.example>\nTom Reed tom@school.example');
+    await s.p.getByText('2 teachers ready').waitFor();
+    await s.p.keyboard.press('Escape');
+    await s.p.getByText('Close without inviting them?').waitFor();
+    await s.p.getByRole('button', { name: 'Keep writing' }).click();
+    if (!(await s.p.getByLabel('Teachers to invite, one a line').inputValue()).includes('Ayşe')) throw Error('The pasted names went');
+    // Less space for each teacher: what it means for those who already use more.
+    await s.p.goto(`${BASE}/admin?org=o1&tab=space`);
+    await s.p.locator('.hq-spaceline', { hasText: '4.0 GB used of 50 GB' }).waitFor();
+    const each = s.p.getByLabel('Space for each teacher in GB');
+    await each.fill('3');
+    await each.press('Tab');
+    await s.p.getByText('1 teacher uses more than 3 GB. They keep their files but can’t add more.').waitFor();
+    // Taking a teacher out says what goes with them.
+    await s.p.goto(`${BASE}/admin?org=o1&tab=teachers&t=teacher2`);
+    await s.p.getByRole('button', { name: 'Take out of Harbour School' }).click();
+    await s.p.getByText('Take Sofia Rossi out of Harbour School?').waitFor();
+    const said = await s.p.getByText(/They keep their account, their files and their 1 class with 6 learners\./).innerText();
+    for (const words of ['free plan, with 1 GB', 'They use 4.0 GB, so they can’t add files until they make room', 'They can’t open Harbour School Files any more']) if (!said.includes(words)) throw Error(`The question doesn’t say “${words}”: ${said}`);
+    await s.p.getByRole('button', { name: 'Take out', exact: true }).click();
+    await s.p.waitForFunction(() => !JSON.parse(localStorage.getItem('mockfs'))['orgs/o1'].teachers.teacher2);
+    if ((await db())['classes/sofias'].teacherId !== 'teacher2') throw Error('Taking a teacher out changed their class');
+    return s;
+  },
   'Organisation admin: teachers, invitations and classes': async (b) => {
     const s = await session(b);
     await s.p.evaluate(() => {

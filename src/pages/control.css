@@ -26,10 +26,11 @@
 .hq-back:hover { background: var(--surface); }
 .hq-side-switch .hq-nav-h { padding: 0 4px 4px; }
 
-.hq-jump { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface); color: var(--muted); transition: box-shadow .15s; }
+.hq-jump { display: flex; flex: none; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface); color: var(--muted); transition: box-shadow .15s; }
 .hq-jump:focus-within { border-color: var(--accent); background: var(--paper); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 .hq-jump input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: 14px var(--sans); outline: none; }
-.hq-jump button { padding: 0 2px; border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
+.hq-jump button { display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin-right: -6px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+.hq-jump button:hover { background: var(--menu-hover); color: var(--ink); }
 .hq-nav-none { margin: 8px 4px; color: var(--muted); font-size: 13.5px; }
 
 .hq-nav { gap: 2px; }
@@ -44,7 +45,7 @@
 .hq-nav-i.on .hq-nav-ic, .hq-nav-i.on:hover .hq-nav-ic { background: rgba(255, 255, 255, .22); color: #fff; }
 .hq-nav-i .hq-nav-ic .ui-icon { color: inherit; }
 .hq-nav-n { padding: 0 8px; min-width: 24px; height: 20px; display: grid; place-items: center; border-radius: 10px; background: var(--surface); font-size: 12px; }
-.hq-nav-i.on .hq-nav-n { background: rgba(255, 255, 255, .22); color: #fff; }
+.hq-nav-i.on .hq-nav-n { background: rgba(0, 0, 0, .24); color: #fff; }
 .hq-nav-b { background: var(--accent-text); color: #fff; }
 
 /* ------------------------------------------------------------------ the top of every page: a calm hero */

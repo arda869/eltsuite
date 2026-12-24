@@ -7,6 +7,7 @@ import { QuizMusic } from './QuizMusic';
 import { useEffect, useState } from 'react';
 import { Select } from '../../components/Select';
 import { UiIcon } from '../../components/UiIcon';
+import { Chevron } from '../../components/Chevron';
 import { Avatar } from '../../components/avatars';
 import { SfxSettings } from '../../components/SfxSettings';
 import { SoundRecordings } from '../../components/SoundRecordings';
@@ -19,6 +20,7 @@ import { GB, BulkBar, Check, Drawer, DrawerPart, Empty, GbInput, Meter, PageHead
 import { setLessonScreen, useLessonScreen } from '../../lib/roomsSwitch';
 import { WAIT_DAYS, givenGb, limitGbOf, teachesIn, usedOf } from './attention';
 import { askAppOff } from './askAppOff';
+import { askTakeOut, takeOutFacts } from './askTakeOut';
 import { saveSuperWorkbook } from './sheets';
 import type { Go, SuperData } from './types';
 
@@ -85,7 +87,7 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
         lede={`${plural(teachers.length, 'account')} in ELT Suite, ${teachers.filter((t) => daysSince(t.createdAt) < 7 && t.createdAt).length} new this week.`}
         actions={
           <>
-            <button type="button" className="btn primary" onClick={() => go({ tab: 'codes' })}>
+            <button type="button" className="btn primary" onClick={() => go({ tab: 'codes', new: '1' })}>
               <UiIcon name="plus" size={15} /> Invite teachers
             </button>
             <button type="button" className="btn" disabled={!teachers.length} onClick={() => void saveSuperWorkbook(teachers, accounts, orgs, classes, d.invites)}>
@@ -166,7 +168,7 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
                       </span>
                     </td>
                     <td className="hq-c-go" aria-hidden="true">
-                      ›
+                      <Chevron side size={12} />
                     </td>
                   </tr>
                 );
@@ -179,9 +181,11 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
         <button type="button" className="btn small-btn" onClick={() => setSheet('org')}>
           Organisation
         </button>
-        <button type="button" className="btn small-btn" onClick={() => setSheet('plan')}>
-          Plan
-        </button>
+        <span data-tip={chosen.some((t) => !accounts[t.uid]?.org) ? undefined : 'These teachers take their organisation’s plan'}>
+          <button type="button" className="btn small-btn" disabled={!chosen.some((t) => !accounts[t.uid]?.org)} onClick={() => setSheet('plan')}>
+            Plan
+          </button>
+        </span>
         <button type="button" className="btn small-btn" onClick={() => void pause(true)}>
           Pause
         </button>
@@ -204,8 +208,8 @@ function BulkPlan({ d, list, onClose, onDone }: { d: SuperData; list: Teacher[];
   const [plan, setPlan] = useState<Plan>('teacher');
   const alone = list.filter((t) => !d.accounts[t.uid]?.org);
   return (
-    <Sheet title={`Plan for ${plural(alone.length, 'teacher')}`} onClose={onClose}>
-      {alone.length < list.length && <p className="hint">{plural(list.length - alone.length, 'teacher')} in an organisation keep the organisation's plan.</p>}
+    <Sheet title={alone.length < list.length ? `Plan for ${alone.length} of the ${list.length} teachers` : `Plan for ${plural(alone.length, 'teacher')}`} onClose={onClose}>
+      {alone.length < list.length && <p className="hint">{list.length - alone.length === 1 ? '1 teacher is in an organisation and takes its plan.' : `${list.length - alone.length} teachers are in an organisation and take its plan.`}</p>}
       <Select value={plan} options={PLANS.map((p) => ({ v: p.k, label: p.label, hint: p.about }))} onChange={setPlan} label="Plan" />
       <WinActions>
         <button type="button" className="btn" onClick={onClose}>
@@ -222,19 +226,20 @@ function BulkPlan({ d, list, onClose, onDone }: { d: SuperData; list: Teacher[];
 function BulkOrg({ d, list, onClose, onDone }: { d: SuperData; list: Teacher[]; onClose: () => void; onDone: (m: string) => void }) {
   const [to, setTo] = useState('');
   const org = d.orgs.find((o) => o.id === to) ?? null;
+  const leaving = list.filter((t) => d.accounts[t.uid]?.org);
   const save = async () => {
-    for (const t of list) await setTeacherOrg(t, org, d.orgs.find((o) => o.id === d.accounts[t.uid]?.org) ?? null);
-    onDone(org ? `${plural(list.length, 'teacher')} in ${org.name} now.` : `${plural(list.length, 'teacher')} on their own now.`);
+    for (const t of org ? list : leaving) await setTeacherOrg(t, org, d.orgs.find((o) => o.id === d.accounts[t.uid]?.org) ?? null);
+    onDone(org ? `${plural(list.length, 'teacher')} in ${org.name} now.` : `${plural(leaving.length, 'teacher')} on their own now.`);
   };
   return (
     <Sheet title={`Organisation for ${plural(list.length, 'teacher')}`} onClose={onClose}>
-      <p className="hint">They take the organisation’s plan and space at once, without being asked. To ask them first, invite them from the organisation instead.</p>
+      <p className="hint">{org ? 'They take the organisation’s plan and space at once, without being asked. To ask them first, invite them from the organisation instead.' : leaving.length ? `${leaving.length < list.length ? `${leaving.length} of them ${leaving.length === 1 ? 'is' : 'are'} in an organisation. ` : ''}${takeOutFacts(null, leaving, d.classes, d.accounts)}` : 'None of them is in an organisation. Choose one to move them to.'}</p>
       <Select value={to} options={[{ v: '', label: 'None: on their own' }, ...d.orgs.map((o) => ({ v: o.id, label: o.name }))]} onChange={setTo} label="Organisation" search />
       <WinActions>
         <button type="button" className="btn" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className="btn primary" onClick={() => void save()}>
+        <button type="button" className="btn primary" disabled={!org && !leaving.length} onClick={() => void save()}>
           {org ? `Move to ${org.name}` : 'Take them out'}
         </button>
       </WinActions>
@@ -290,7 +295,8 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
   const name = t.name || t.email;
   const moveTo = async (id: string) => {
     const next = d.orgs.find((o) => o.id === id) ?? null;
-    if (!(await ask(next ? `Move ${name} to ${next.name}? They take its plan and space at once.` : `Take ${name} out of ${org?.name}? They go back to the free plan.`, { ok: next ? 'Move' : 'Take out' }))) return;
+    if (!next && !org) return;
+    if (!(await (next ? ask(`Move ${name} to ${next.name}? They take its plan and space at once.`, { ok: 'Move' }) : askTakeOut(org!, [{ uid: t.uid, name, email: t.email }], d.classes, d.accounts)))) return;
     await setTeacherOrg(t, next, org);
   };
   return (
@@ -305,7 +311,7 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
         <button type="button" className="btn small-btn" onClick={() => void openAsUser({ uid: t.uid, name }).then((m) => m && void tell(m))} data-tip="A new tab, signed in as them, to see ELT Suite as they do">
           Sign in as {name.split(' ')[0]}
         </button>
-        <button type="button" className={'btn small-btn' + (a.suspended ? ' primary' : ' danger')} onClick={() => void ask(a.suspended ? `Let ${name} use ELT Suite again?` : `Pause ${name}'s account? They can’t open ELT Suite until you turn it back on. Nothing is deleted.`, { ok: a.suspended ? 'Turn back on' : 'Pause' }).then((ok) => ok && void saveAccount(t, { suspended: !a.suspended }))}>
+        <button type="button" className={'btn small-btn' + (a.suspended ? ' primary' : ' danger')} onClick={() => void ask(a.suspended ? `Let ${name} use ELT Suite again?` : `Pause ${name}’s account? They can’t open ELT Suite until you turn it back on. Nothing is deleted.`, { ok: a.suspended ? 'Turn back on' : 'Pause' }).then((ok) => ok && void saveAccount(t, { suspended: !a.suspended }))}>
           {a.suspended ? 'Turn the account back on' : 'Pause the account'}
         </button>
         </>
@@ -352,14 +358,14 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
         )}
       </DrawerPart>
       <TrainerAccess key={t.uid} t={t} account={a} org={org} go={go} />
-      <details className="hq-sensitive"><summary>Super Admin permissions</summary><SuperSwitch t={t} /></details>
+      <details className="hq-sensitive"><summary>Super Admin permissions <Chevron /></summary><SuperSwitch t={t} /></details>
       <DrawerPart title="Space used">
         <div className="hq-dspace">
           <Meter used={used} of={of * GB} />
           <span>{a.usedBytes === undefined && t.usedBytes === undefined ? `Not measured yet, of ${fmtGb(of)}` : <><b>{fmtBytes(used)}</b> used of {fmtGb(of)}</>}</span>
         </div>
       </DrawerPart>
-      <details className="hq-sensitive"><summary>Apps available to this teacher</summary><DrawerPart title="Apps">
+      <details className="hq-sensitive"><summary>Apps available to this teacher <Chevron /></summary><DrawerPart title="Apps">
         <p className="hint">Their own switch comes before their organisation’s and everyone’s.</p>
         {APP_LIST.map((k) => {
           const { on, from } = appSwitch(k.k, { features: a.features, org, everyone });
@@ -496,7 +502,7 @@ export function SuperOrgs({ d, go, params }: { d: SuperData; go: Go; params: URL
                       {wait.length ? <span className={wait.some((i) => daysSince(i.at) >= WAIT_DAYS) ? 'hq-late' : ''}>{wait.length}</span> : <span className="hq-quiet">None</span>}
                     </td>
                     <td className="hq-c-go" aria-hidden="true">
-                      ›
+                      <Chevron side size={12} />
                     </td>
                   </tr>
                 );
