@@ -341,7 +341,7 @@ html { --row-on: color-mix(in srgb, var(--app-c, var(--accent)) 16%, var(--paper
 html:root :is(
   .menu :is(button, a, [role^='menuitem']),
   :is(.ctx-menu, .sx-menu, .fm-menu, .lt-menu, .document-menu-popup, .block-menu) [role^='menuitem'],
-  .ctx-item, .sel-o, .slash-item, .mention-item, .sp-row, .ms-hit, .add-result, .wpp-opt, .sm-o,
+  .ctx-item, .sel-o, .slash-item, .mention-item, .sp-row[aria-selected='true'], .ms-hit, .add-result, .wpp-opt, .sm-o,
   :is(.ks-menu, .vs-menu, .timer-menu, .lb-menu, .mp-speed-menu, .cd-dl-menu, .sl-menu) button,
   .ma-add-menu > button, .help-menu-pop > :is(button, a), .tour-menu a
 ):is(:hover, :focus-visible, .ctx-item:focus, .ctx-sub.open, .hi, .sel-o.on:not(:has(.sel-box)), .sm-o.on, .menu-status > .on, .slash-item.on, .mention-item.on, .ms-hit.on, .add-result.on, [aria-selected='true']:is(.sp-row, .ms-hit, .slash-item, .mention-item, .add-result)):not(:disabled, [aria-disabled='true'], .off) {
