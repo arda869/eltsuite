@@ -1,5 +1,5 @@
 /* What something in a class is (lib/lessonMode, lib/itemKind): its shape on a pale tile, as its file's icon
-   (src/icons.css). In a menu the line icon sits on the same tile: --kb is the tile, --ki the icon on it. */
+   (src/icons.css), the same in lists and menus. --kb and --ki: a line icon on a tile, where a menu has no shape of its own. */
 [data-tone] { --kb: #f2e6e2; --ki: #8a4430; }
 [data-tone='self'] { --kb: #f7eae4; --ki: #8f5433; }
 [data-tone='exam'] { --kb: #ecebe7; --ki: #5b554d; }

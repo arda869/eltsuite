@@ -7,6 +7,7 @@ import { lessonStyleOf, type LessonStyle } from '../lib/lessonStyle';
 import { TrainingProfileFields, profileFromClass } from '../training/TrainingProfileFields';
 import { ClassProfileFields, defaultProfile } from '../ai/ClassProfileFields';
 import { NSelect } from './Select';
+import { UiIcon } from './UiIcon';
 import { emailChoicesOf, nameChoicesOf, useMyOrg } from '../lib/admin';
 import { tr } from '../lib/terms';
 import { useEffect, useRef, useState } from 'react';
@@ -33,7 +34,7 @@ export function meetingProvider(url: string) {
 }
 
 export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () => void }) {
-  const sections = [{id:'about',label:'About',icon:'info'},{id:'looks',label:'Looks',icon:'design'},{id:'meeting',label:'Online meeting',icon:'video'},{id:'live',label:'Live',icon:'present'},{id:'people',label:'People',icon:'groups'},{id:'writing',label:'Writing',icon:'pen'},{id:'printing',label:'Printing',icon:'print'}];
+  const sections = [{id:'about',label:'About',icon:'info'},{id:'looks',label:'Looks',icon:'design'},{id:'meeting',label:'Meeting link',icon:'video'},{id:'live',label:'Live',icon:'present'},{id:'people',label:'People',icon:'groups'},{id:'writing',label:'Writing',icon:'pen'},{id:'printing',label:'Printing',icon:'print'}];
   const [section,setSection] = useState('about');
   const [trainingProfile,setTrainingProfile]=useState(profileFromClass(c.trainingProfile,c.level));
   const [learningProfile,setLearningProfile]=useState(c.learningProfile ?? defaultProfile);
@@ -195,7 +196,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
 
         </section>
         <section className="cs-panel" role="tabpanel" id="cs-panel-meeting" aria-labelledby="cs-nav-meeting" hidden={section !== 'meeting'}>
-        <h3 className="cs-sec">Online meeting</h3>
+        <h3 className="cs-sec">Your own meeting link</h3>
         <div className="field">
           <span className="sr-only">Meeting link</span>
           <span className="hint">{tr('Zoom, Google Meet, Microsoft Teams or any other link. Learners get a Join call button.')}</span>
@@ -250,13 +251,6 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
             </span>
             <input type="checkbox" checked={seeLearners} onChange={() => setSeeLearners((v) => !v)} />
           </label>
-          <label className="switch-row">
-            <span>
-              Learners can send task elements in messages
-              <span className="hint">{tr('Questions, vocabulary boxes and other elements from + Add. When off, learners send text and pictures.')}</span>
-            </span>
-            <input type="checkbox" checked={learnerElements} onChange={() => setLearnerElements((v) => !v)} />
-          </label>
         </div>
         <div className="field">
           <span>Sounds and videos in live lessons</span>
@@ -292,6 +286,13 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
               <option value="groups">{tr('Teachers, and groups I set up')}</option>
               <option value="free">Each other freely</option>
             </NSelect>
+          </label>
+          <label className="switch-row">
+            <span>
+              {tr('Learners can send task elements in messages')}
+              <span className="hint">{tr('Questions, vocabulary boxes and other elements from + Add. When off, learners send text and pictures.')}</span>
+            </span>
+            <input type="checkbox" checked={learnerElements} onChange={() => setLearnerElements((v) => !v)} />
           </label>
           <label className="cs-row">
             <span>
@@ -373,8 +374,8 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
         <div className="field">
           <span className="row-between">
             Correction codes for writing
-            <button type="button" className="btn link small" onClick={() => setShowCodes((v) => !v)}>
-              {showCodes ? 'Hide' : 'Edit'}
+            <button type="button" className="btn small-btn" aria-expanded={showCodes} aria-label={showCodes ? 'Close the correction codes' : 'Edit the correction codes'} onClick={() => setShowCodes((v) => !v)}>
+              {showCodes ? 'Close' : 'Edit'}
             </button>
           </span>
           {!showCodes ? (
@@ -386,15 +387,15 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
                   <input value={x.code} maxLength={6} aria-label="Code" onChange={(e) => setCodes(codes.map((y, k) => (k === i ? { ...y, code: e.target.value } : y)))} />
                   <input value={x.meaning} maxLength={60} aria-label="Meaning" onChange={(e) => setCodes(codes.map((y, k) => (k === i ? { ...y, meaning: e.target.value } : y)))} />
                   <button type="button" className="icon-btn" aria-label="Remove code" onClick={() => setCodes(codes.filter((_, k) => k !== i))}>
-                    ×
+                    <UiIcon name="close" size={16} />
                   </button>
                 </span>
               ))}
-              <span style={{ display: 'flex', gap: 10 }}>
-                <button type="button" className="btn link small" onClick={() => setCodes([...codes, { code: '', meaning: '' }])}>
-                  + Add a code
+              <span style={{ display: 'flex', gap: 8 }}>
+                <button type="button" className="btn small-btn" onClick={() => setCodes([...codes, { code: '', meaning: '' }])}>
+                  <UiIcon name="plus" size={14} /> Add a code
                 </button>
-                <button type="button" className="btn link small" onClick={() => setCodes(DEFAULT_CODES)}>
+                <button type="button" className="btn small-btn" onClick={() => setCodes(DEFAULT_CODES)}>
                   Use the standard codes
                 </button>
               </span>

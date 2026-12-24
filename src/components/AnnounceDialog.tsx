@@ -82,14 +82,15 @@ export function AnnounceDialog({ classId, roster, onClose }: { classId: string; 
     }
   }
 
+  const close = () => void closeUnlessTyped(!!(text.trim() || link.trim() || (byEmail && (subject.trim() || plainOf(body).trim()))), onClose);
   return (
     <Window steady title="Tell your class" label="Announcement" size="lg" className="ann-dialog"
-      onClose={() => void closeUnlessTyped(!!(text.trim() || link.trim()), onClose)}
+      onClose={close}
       note={err ? <span className="error" role="alert">{err}</span>
         : scheduled && later && laterAt <= Date.now() ? <span className="error">Choose a time in the future.</span>
         : done ? <span className="ann-done" role="status">{done}</span> : undefined}
       actions={<>
-        <button type="button" className="btn" onClick={onClose}>
+        <button type="button" className="btn" onClick={close}>
           Close
         </button>
         <button type="button" className="btn primary" disabled={(!text.trim() && !(byEmail && body && plainOf(body).trim())) || !okLink || busy || (!all && !picked.length) || (scheduled && (!later || laterAt <= Date.now()))} onClick={send}>
@@ -128,7 +129,7 @@ export function AnnounceDialog({ classId, roster, onClose }: { classId: string; 
           <label className="pop-check ann-email-toggle">
             <input type="checkbox" checked={byEmail} onChange={(e) => startEmail(e.target.checked)} />
             Also send it by email
-            <span className="hint"> · to learners who added an email. Their replies come to you in Messages.</span>
+            <span className="hint">Learners who added their email get it. Their replies come to you in Messages.</span>
           </label>
         )}
         {byEmail && body && (
@@ -149,7 +150,7 @@ export function AnnounceDialog({ classId, roster, onClose }: { classId: string; 
             ))}
           </div>
         )}
-        </div><aside className="ann-preview" aria-label="As a learner"><span className="eyebrow">As a learner</span><div className="ann-preview-card">{pinned && <span className="ann-pin">Pinned</span>}<strong>{(user?.displayName || 'Your teacher').split(' ')[0]}</strong><p>{text.trim() || 'Your announcement appears here.'}</p>{link.trim() && okLink && <span className="ann-preview-link">{link.trim()}</span>}</div><p className="hint">{all ? 'Whole class' : `${picked.length} selected ${picked.length === 1 ? 'learner' : 'learners'}`} · {scheduled ? laterAt > Date.now() ? toLocal(laterAt) : 'Choose a future time' : 'Send now'}{withChime ? ' · Soft chime' : ''}</p></aside></div>
+        </div><aside className="ann-preview" aria-label="As a learner"><span className="eyebrow">As a learner</span><div className="ann-preview-card">{pinned && <span className="pin-label">Pinned</span>}<strong>{(user?.displayName || 'Your teacher').split(' ')[0]}</strong><p>{text.trim() || 'Your announcement appears here.'}</p>{link.trim() && okLink && <span className="ann-preview-link">{link.trim()}</span>}</div><p className="hint">{all ? 'Whole class' : `${picked.length} selected ${picked.length === 1 ? 'learner' : 'learners'}`} · {scheduled ? laterAt > Date.now() ? toLocal(laterAt) : 'Choose a future time' : 'Send now'}{withChime ? ' · Soft chime' : ''}</p></aside></div>
         {list.length > 0 && (
           <div className="ann-history">
             <span className="eyebrow">Board · all announcements</span>
@@ -161,7 +162,7 @@ export function AnnounceDialog({ classId, roster, onClose }: { classId: string; 
               return (
                 <div key={a.id} className={'ann-row' + (a.pinned ? ' pinned' : '')}>
                   <span className="ann-row-text">
-                    {a.pinned && <span className="ann-pin">Pinned</span>}
+                    {a.pinned && <span className="pin-label">Pinned</span>}
                     {a.text}
                   </span>
                   <span className="hint">
@@ -181,9 +182,9 @@ export function AnnounceDialog({ classId, roster, onClose }: { classId: string; 
                         Remind
                       </button>
                     )}
-                    <button type="button" className="btn link small" onClick={() => retract(classId, a.id)}>
+                    {!scheduled && <button type="button" className="btn link small" onClick={() => retract(classId, a.id)}>
                       Take back
-                    </button>
+                    </button>}
                   </span>
                 </div>
               );

@@ -98,7 +98,7 @@ try {
     await p.locator('.side-form textarea').fill('Paula Reyes');
     await p.getByRole('button', { name: 'Add 1 learner' }).click();
     const box = p.locator('.lt-joined'); await box.waitFor();
-    assert.match(await box.innerText(), /Paula Reyes is in the class\./); assert.match(await box.innerText(), /PIN \d{4}/);
+    assert.match(await box.innerText(), /1 learner added\. Paula Reyes signs in at/); assert.match(await box.innerText(), /PIN \d{4}/);
     await shot('learner');
     await box.getByRole('button', { name: 'Close' }).click(); assert.equal(await box.count(), 0);
   });

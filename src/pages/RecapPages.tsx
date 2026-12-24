@@ -1,5 +1,5 @@
 import { PageFrame } from '../components/PageFrame';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -10,6 +10,8 @@ import { Wordmark } from '../components/Wordmark';
 import { LearnerBar } from '../components/LearnerBar';
 import { RecapView } from '../components/Recap';
 import { loadRecap, readShared, recapId, type Recap } from '../lib/recap';
+
+const PublicError = lazy(() => import('../public/PublicSite').then((m) => ({ default: m.PublicError })));
 
 // A learner reads a recap the teacher shared.
 export function LearnerRecap() {
@@ -32,7 +34,7 @@ export function LearnerRecap() {
     <div className="shell narrow" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
       <LearnerBar classId={classId} c={c} here="Recap" />
       <PageFrame kind="read" style={{ ['--read-width' as string]: '720px' }}>
-        {r === undefined ? <p className="hint">Loading…</p> : r === null || r.status !== 'shared' ? <p className="placeholder">This recap isn’t ready yet.</p> : <RecapView r={r} learnerLinks />}
+        {r === undefined ? <p className="hint">One moment…</p> : r === null || r.status !== 'shared' ? <p className="placeholder">This recap isn’t ready yet.</p> : <RecapView r={r} learnerLinks />}
       </PageFrame>
     </div>
   );
@@ -45,16 +47,19 @@ export function SharedRecap() {
   useEffect(() => {
     readShared(token).then(setR, () => setR(null));
   }, [token]);
+  if (r === null) return <Suspense fallback={null}><PublicError kind="recapGone" /></Suspense>;
   return (
     <div className="shell narrow">
       <header className="topbar">
         <Wordmark />
       </header>
       <main>
-        {r === undefined ? <p className="hint">Loading…</p> : r === null ? <p className="placeholder">This link doesn’t work any more. Ask the teacher for a new one.</p> : <RecapView r={r} />}
-        <p className="hint" style={{ marginTop: 24 }}>
-          Shared privately by the teacher with ELT Suite. Don’t pass the link on, please.
-        </p>
+        {r === undefined ? <p className="hint">One moment…</p> : <>
+          <RecapView r={r} />
+          <p className="hint" style={{ marginTop: 24 }}>
+            Shared privately by the teacher with ELT Suite. Don’t pass the link on, please.
+          </p>
+        </>}
       </main>
     </div>
   );

@@ -2,7 +2,7 @@ import './lessonMode.css';
 import type { MenuItem } from './ContextMenu';
 import { Shape } from './AppGrid';
 import { FILE_LOOK } from './suiteIcons';
-import { KIND_ICON, KIND_LABEL, kindOfItem, type KindKey } from '../lib/itemKind';
+import { KIND_LABEL, kindOfItem, type KindKey } from '../lib/itemKind';
 import { MODES, type LessonMode } from '../lib/lessonMode';
 
 // What something in a class is, as an icon on its own colour: the three lesson types, self-practice,
@@ -21,7 +21,7 @@ export const ItemTile = ({ item, ...rest }: { item: Parameters<typeof kindOfItem
 export function kindChoices(now: KindKey | null, pick: (k: LessonMode | 'self') => void, self = false): MenuItem[] {
   return [...MODES, ...(self ? (['self'] as const) : [])].map((k) => ({
     label: KIND_LABEL[k],
-    icon: KIND_ICON[k],
+    drawn: <KindTile kind={k} size="sm" />,
     tone: k,
     ...(now ? { checked: now === k } : {}),
     onClick: () => pick(k),

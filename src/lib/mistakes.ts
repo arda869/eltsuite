@@ -3,7 +3,11 @@ import { collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, setDoc,
 import type { JSONContent } from '@tiptap/react';
 import { db } from './firebase';
 import { isCorrect, scoreQuestion, type AnswerKey, type QRef, type Responses } from './questions';
-import { packAnswerText } from './pack';
+import { PACK_LABELS, packAnswerText } from './pack';
+
+// A question's type in words, as the editor names it.
+const NAMES: Record<string, string> = { ...PACK_LABELS, gap: 'Gap fill', mcq: 'Multiple choice', multi: 'Multiple choice', drop: 'Drag and drop', order: 'Word order', match: 'Matching', calendar: 'Calendar', clock: 'Clock' };
+export const mistakeName = (type: string) => NAMES[type] ?? type;
 
 // Mistake bank: every question a learner gets wrong in self-practice goes to their
 // personal review deck with the right answer. It leaves the deck after being answered

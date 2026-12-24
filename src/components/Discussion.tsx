@@ -1,3 +1,4 @@
+import { UiIcon } from './UiIcon';
 import { NSelect } from './Select';
 import { useDraft } from '../lib/drafts';
 import { ask } from '../lib/ask';
@@ -49,7 +50,7 @@ const ago = (ms: number) => {
   if (d < 60000) return 'just now';
   if (d < 3600000) return `${Math.floor(d / 60000)} min ago`;
   if (d < 86400000) return `${Math.floor(d / 3600000)} h ago`;
-  return new Date(ms).toLocaleDateString([], { day: 'numeric', month: 'short' });
+  return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 };
 const IMG = /\.(png|jpe?g|gif|webp|svg)(\?.*)?$/i;
 
@@ -283,7 +284,7 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
               <>
                 <span className="disc-row-main">
                   <span className="disc-title">
-                    {t.pinned && <span className="ann-pin">Pinned</span>}
+                    {t.pinned && <span className="pin-label">Pinned</span>}
                     {t.locked && <span className="tag-pill">Locked</span>}
                     {t.hidden && me.teacher && <span className="tag-pill">Hidden</span>}
                     {!t.approved && <span className="tag-pill">Waiting for approval</span>}
@@ -292,7 +293,7 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
                     {unread && <span className="disc-dot" aria-label="New" />}
                   </span>
                   <span className="hint disc-meta">
-                    {t.teacher ? 'Your teacher' : t.byName} · {ago(t.at)}
+                    {t.by === me.uid ? 'You' : t.teacher ? 'Your teacher' : t.byName} · {ago(t.at)}
                     {t.link ? ` · about “${t.link.title}”` : ''}
                   </span>
                 </span>
@@ -433,17 +434,17 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
   };
   return (
     <div className="thread">
-      <button type="button" className="btn link small" onClick={onBack}>
-        ← All discussions
+      <button type="button" className="btn link ld-back" onClick={onBack}>
+        <UiIcon name="prev" size={16} /> All discussions
       </button>
       <div className="thread-body" ref={bodyRef}>
         <article className={'post op' + (t.hidden ? ' hidden-post' : '')}>
           <header className="post-head">
-            <span className="post-by">{t.teacher ? 'Your teacher' : t.byName}</span>
+            <span className="post-by">{t.by === me.uid ? 'You' : t.teacher ? 'Your teacher' : t.byName}</span>
             <span className="hint">{ago(t.at)}</span>
             {t.link && (
               <Link className="hint" to={me.teacher ? `/class/${c.id}/lesson/${t.link.itemId}${t.link.taskId ? `?task=${t.link.taskId}` : ''}` : `/learn/${t.link.itemId}${t.link.taskId ? `?task=${t.link.taskId}` : ''}`}>
-                about “{t.link.title}” →
+                about “{t.link.title}”
               </Link>
             )}
             {!t.approved && <span className="tag-pill">Waiting for approval</span>}
@@ -460,7 +461,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
         {visiblePosts.map((p) => (
           <article key={p.id} className={'post' + (p.hidden ? ' hidden-post' : '') + (!p.approved ? ' pending-post' : '') + (p.teacher ? ' teacher-post' : '')}>
             <header className="post-head">
-              <span className="post-by">{p.teacher ? 'Your teacher' : p.byName}</span>
+              <span className="post-by">{p.by === me.uid ? 'You' : p.teacher ? 'Your teacher' : p.byName}</span>
               <span className="hint">
                 {ago(p.at)}
                 {p.edited ? ' · edited' : ''}

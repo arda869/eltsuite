@@ -43,3 +43,7 @@
 .rll-livebar-btn:hover{background:#ffffff1a}
 .rll-livebar-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 @media(max-width:650px){.rll-livebar{padding:8px 12px;gap:8px}.rll-livebar-what small{display:none}.rll-livebar-gap{flex-basis:100%;height:0}}
+
+/* Teaching history is a page like a class’s, in the site’s own colours. */
+.rll-shell.rll-history,:root[data-theme='dark'] .rll-shell.rll-history{--rll-ink:var(--ink);--rll-muted:var(--muted);--rll-line:var(--hair);--rll-paper:var(--paper);background:none}
+.rll-history .rll-card{padding:16px;box-shadow:none}

@@ -27,8 +27,8 @@ const SOUND: [MediaTab, string, string][] = [['archive', 'folder', 'My Files'], 
 const STYLES: [string, string, 1 | 2 | 3 | 0][] = [['Text', 'text', 0], ['Heading 1', 'heading', 1], ['Heading 2', 'heading', 2], ['Heading 3', 'heading', 3]];
 
 /** The notebook's bar: four groups of tools, one row at a time. `end`: what stays at the right of the tabs. */
-export function NotebookBar({ page, editor, writes, tool, setTool, tab, setTab, zoom, setZoom, onFit, onNote, onPicture, onSound, onFile, onDefinition, onLink, onPrint, points, settings, start, end }: {
-  page: PageDoc | null; editor: Editor | null; writes: boolean; tool: Tool; setTool: (t: Tool) => void; tab: BarTab; setTab: (t: BarTab) => void;
+export function NotebookBar({ page, editor, writes, tool, setTool, tab, setTab, zoom, setZoom, onFit, onNote, onPicture, onSound, onFile, onDefinition, onLink, onPrint, points, settings, empty, start, end }: {
+  page: PageDoc | null; /** No page is open: there is nothing for the tools to work on. */ empty?: boolean; editor: Editor | null; writes: boolean; tool: Tool; setTool: (t: Tool) => void; tab: BarTab; setTab: (t: BarTab) => void;
   zoom: number; setZoom: (z: number) => void; onFit: () => void; onNote: () => void; onPicture: () => void; /** Teachers add these. */ onSound?: (from: MediaTab) => void; onFile?: () => void; onDefinition: () => void; onLink: () => void; onPrint: () => void; /** They may point (teachers). */ points?: boolean; /** The page's settings, in the pane at the right. */ settings?: { open: boolean; toggle: () => void }; start?: ReactNode; end?: ReactNode;
 }) {
   const [, tick] = useState(0);
@@ -53,20 +53,20 @@ export function NotebookBar({ page, editor, writes, tool, setTool, tab, setTab, 
           const next = shown[(i + step + shown.length) % shown.length][0];
           pick(next); document.getElementById(`cnb-tab-${next}`)?.focus();
         }}>
-          {shown.map(([k, label]) => <button key={k} type="button" role="tab" id={`cnb-tab-${k}`} aria-selected={on === k} tabIndex={on === k ? 0 : -1} aria-controls="cnb-tools" className={on === k ? 'on' : ''} onClick={() => pick(k)}>{label}</button>)}
+          {shown.map(([k, label]) => <button key={k} type="button" role="tab" id={`cnb-tab-${k}`} aria-selected={on === k} tabIndex={on === k ? 0 : -1} aria-controls={!empty ? 'cnb-tools' : undefined} className={on === k ? 'on' : ''} onClick={() => pick(k)}>{label}</button>)}
         </div>
         <span className="cnb-bar-end">
           {end}
           {points && <ToolButton label="Pointer" tip="Pointer: everyone on this page sees where you point (Alt+P). Escape puts it away" className="cnb-laser-btn" on={tool.k === 'laser'} disabled={!page} onClick={() => setTool({ k: tool.k === 'laser' ? 'type' : 'laser' })}><NbIcon name="laser" /></ToolButton>}
         </span>
       </div>
-      <div className="cnb-tools ne-bar" id="cnb-tools" role="toolbar" aria-label={TABS.find(([k]) => k === on)![1]}>
+      {!empty && <div className="cnb-tools ne-bar" id="cnb-tools" role="toolbar" aria-label={TABS.find(([k]) => k === on)![1]}>
         {writes && on !== 'view' && <UndoTools page={page} />}
         {on === 'home' && <HomeTools e={e} onDefinition={onDefinition} onNote={onNote} />}
         {on === 'insert' && <InsertTools e={e} page={page} onNote={onNote} onPicture={onPicture} onSound={onSound} onFile={onFile} onLink={onLink} />}
         {on === 'draw' && <DrawTools tool={tool} setTool={setTool} />}
         {on === 'view' && page && <ViewTools onPrint={onPrint} settings={settings} zoom={zoom} setZoom={setZoom} onFit={onFit} />}
-      </div>
+      </div>}
     </div>
   );
 }

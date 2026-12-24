@@ -19,6 +19,7 @@ import { joinClassVideo } from '../components/VideoCall';
 import { tell } from '../lib/ask';
 import { IconBtn, UiIcon } from '../components/UiIcon';
 import { updateItem, type ClassDoc } from '../lib/classes';
+import { nextLesson } from '../lib/classList';
 import { addMonths, monthStart, niceStart, shortDay, span, spanTitle, startOfDay, step, VIEWS, type View } from './timetable/dates';
 import { TimeGrid, type GridEv } from './timetable/TimeGrid';
 import { MonthGrid } from './timetable/MonthGrid';
@@ -228,12 +229,20 @@ function Week() {
         .filter((i) => i.type === 'lesson' && i.schedule?.at && i.schedule.at >= a && i.schedule.at < b && !sessions.some((s) => s.itemId === i.id))
         .map((i) => ({ s: { id: 'i:' + i.id, owner: uid, ownerName: '', kind: 'class' as SessionKind, title: i.title, classId: c.id, itemId: i.id, start: i.schedule!.at, mins: 60, online: !!c.video?.url } as Session, start: i.schedule!.at, end: i.schedule!.at + 3600e3, week: 0 })),
     );
-  const all = [...occurrences(sessions, from, to), ...loneIn(from, to)].filter(shown);
+  const everything = [...occurrences(sessions, from, to), ...loneIn(from, to)];
+  const all = everything.filter(shown);
   // What is next in every class and meeting, and who is waiting in the rooms about to be used.
   const coming = occurrences(sessions, Date.now() - 3 * 3600e3, Date.now() + 14 * 864e5).filter((o) => o.end > Date.now());
   const teachesOnline = (o: Occurrence) => o.s.online && (o.s.kind === 'meeting' || !o.s.itemId || hasVideoRoom(modeOfItem(itemOf(o.s))));
   const ownRoom = (o: Occurrence) => o.s.kind === 'class' && teachesOnline(o) && !external(o.s);
   const inVideo = useInVideo([...new Set([...coming.filter((o) => ownRoom(o) && o.start < Date.now() + 3600e3).map((o) => o.s.classId!), ...(picked && ownRoom(picked.ev.o) ? [picked.ev.o.s.classId!] : [])])]);
+  // Where a class usually meets: as in its last session, or as its next lesson is taught.
+  const meetsOnline = (id: string) => {
+    const last = sessions.filter((s) => s.kind === 'class' && s.classId === id).sort((a, b) => b.start - a.start)[0];
+    if (last) return !!last.online && (!last.itemId || hasVideoRoom(modeOfItem(itemOf(last))));
+    const next = nextLesson(items[id] ?? []);
+    return !next || hasVideoRoom(modeOfItem(next));
+  };
   const start = (o: Occurrence) => void startSession(o, cls(o.s.classId), me, navigate, !teachesOnline(o));
   const rooms = useRooms({ classes: active, coming, waiting: inVideo, calls, teachesOnline, onStart: start });
   // The time and place under a session's name: online, the room it is in, or who is waiting.
@@ -260,7 +269,18 @@ function Week() {
     return n;
   });
   const say = (text: string, undo?: Toast['undo']) => setToast({ id: Date.now(), text, undo: undo && (() => (sync.wake(), undo())) });
-  const fresh = (): Partial<Session> => ({ kind: active.length ? 'class' : 'meeting', start: niceStart(anchor), mins: 60, weeks: 1, online: true, classId: (lastClass && cls(lastClass) ? lastClass : active[0]?.id) ?? null });
+  const fresh = (): Partial<Session> => {
+    const classId = (lastClass && cls(lastClass) ? lastClass : active[0]?.id) ?? null;
+    return { kind: active.length ? 'class' : 'meeting', start: niceStart(anchor), mins: 60, weeks: 1, online: !classId || meetsOnline(classId), classId };
+  };
+  // Just added: Undo takes it out again. A lesson it was made for goes back to the date it had.
+  const added = (title: string, s: Session) => {
+    const had = itemOf(s)?.schedule ?? null;
+    say(`Added “${title}”`, async () => {
+      await removeSession(s);
+      if (s.classId && s.itemId && had) await updateItem(s.classId, s.itemId, { schedule: had });
+    });
+  };
   const askScope = (verb: string, ev: GridEv) => new Promise<'one' | 'all' | null>((resolve) => setScope({ verb, title: ev.o.s.title || 'Untitled', day: shortDay(ev.o.start), resolve }));
   const edit = (ev: GridEv) => {
     closeAll();
@@ -359,8 +379,11 @@ function Week() {
   };
   useEffect(() => {
     const h = (e: KeyboardEvent) => keys.current(e);
+    // ? comes here before the list for the whole site, which answers the same key.
+    const first = (e: KeyboardEvent) => e.key === '?' && keys.current(e);
+    window.addEventListener('keydown', first, true);
     window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
+    return () => (window.removeEventListener('keydown', first, true), window.removeEventListener('keydown', h));
   }, []);
 
   const onCreate = (start: number, end: number, at: Anchor) => (setPicked(null), setMore(null), setPending({ start, end, at }));
@@ -457,10 +480,11 @@ function Week() {
                   </button>
                 ))}
               </span>
-              <IconBtn icon="help" label="Keyboard shortcuts (?)" onClick={() => setHelp(true)} className="ttb-keysbtn" />
+              <IconBtn icon="keyboard" label="Keyboard shortcuts (?)" onClick={() => setHelp(true)} className="ttb-keysbtn" />
             </span>
           </header>
           <div className="ttb-view" key={view}>
+            {classes && !everything.length && view !== 'schedule' && <p className="ttb-nothing">Nothing here yet. Choose a time, or drag across the hours, to add a class or a meeting.</p>}
             {view === 'day' || view === 'three-days' || view === 'week' ? (
               <TimeGrid days={days} evs={evs} reveal={reveal} pending={pending} hold={hold} picked={pickedKey} dir={dir} onCreate={onCreate} onPick={onPick} onChange={(ev, s, m) => void change(ev, s, m)} onDay={(d) => (jump(d), setView('day'))} />
             ) : view === 'month' ? (
@@ -484,11 +508,12 @@ function Week() {
             lastClass={lastClass}
             me={me}
             prefs={vprefs}
-            onDone={(t, c) => {
+            onlineFor={meetsOnline}
+            onDone={(t, s) => {
               sync.wake();
               setPending(null);
-              if (c) (setLastClass(c), store.set('class', c));
-              if (t) say(`Added “${t}”`);
+              if (s.classId) (setLastClass(s.classId), store.set('class', s.classId));
+              added(t, s);
             }}
             onMore={(init) => {
               setPending(null);
@@ -506,7 +531,7 @@ function Week() {
             uid={uid}
             item={itemOf(ps)}
             online={teachesOnline(picked.ev.o)}
-            waiting={inVideo[ps.classId ?? ''] ?? []}
+            waiting={isNow(picked.ev.o, 30) ? inVideo[ps.classId ?? ''] ?? [] : []}
             groupSetId={live[ps.classId ?? '']?.groupSetId ?? null}
             learners={rosterOf(ps.classId)}
             mine={picked.ev.edit}
@@ -537,12 +562,13 @@ function Week() {
           items={items}
           me={me}
           onClose={() => setEditing(null)}
-          onSaved={(t, st) => {
+          onSaved={(t, st, s) => {
             sync.wake();
             if (st < from || st >= to) jump(startOfDay(st));
             setReveal(st);
             if (editing.classId) (setLastClass(editing.classId), store.set('class', editing.classId));
-            say(editing.id ? `Saved “${t}”` : `Added “${t}”`);
+            if (editing.id) say(`Changed “${t}”`, () => saveSession(editing as Session));
+            else added(t, s);
           }}
         />
       )}

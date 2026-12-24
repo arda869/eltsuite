@@ -148,7 +148,7 @@ export function MenuHost() {
             <span className="ctx-ic" data-tone={it.tone}>{it.drawn ?? (it.icon ? <UiIcon name={it.icon} size={it.tone ? 18 : 15} /> : null)}</span>
             <span className="ctx-l">{it.label}</span>
             {it.hint && <span className="ctx-hint">{it.hint}</span>}
-            {it.checked && !it.drawn && <span className="ctx-tick"><UiIcon name="check" size={16} /></span>}
+            {it.checked && (!it.drawn || it.tone) && <span className="ctx-tick"><UiIcon name="check" size={16} /></span>}
           </button>
           </Fragment>
         ),

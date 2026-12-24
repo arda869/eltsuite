@@ -3875,8 +3875,12 @@ const J = {
     if (await s.p.locator('.help-launch, .discovery-launch').count()) throw Error('Floating launchers still cover page content.');
     if (!await panel.getByText(/To record a lesson you teach online/).isVisible()) throw Error('The way to recording a lesson was lost.');
     await panel.getByRole('button', { name: 'Yes, this helped' }).click();
-    await panel.getByText('Feedback saved', { exact: true }).waitFor();
+    await panel.getByText('Thank you for telling us.', { exact: true }).waitFor();
+    // When the assistant can't be reached: the topics whose words fit, or, when none do, where to look.
     await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('FAIL_TEST');
+    await panel.getByRole('button', { name: 'Send help question' }).click();
+    await panel.getByText('These topics fit your question best.', { exact: true }).waitFor();
+    await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('zzqFAIL_TESTzzq');
     await panel.getByRole('button', { name: 'Send help question' }).click();
     await panel.getByRole('heading', { name: 'Let’s find another way' }).waitFor();
     await panel.getByRole('button', { name: 'Browse topics', exact: true }).click();
@@ -5138,7 +5142,8 @@ const J = {
       if (Math.abs(lefts[0] - lefts[1]) > 1) throw Error(`${name}: the small line starts ${lefts[0] - lefts[1]} px from the name.`);
       if (main) {
         await p.getByRole('button', { name: main, exact: true }).first().waitFor();
-        const filled = await p.locator('main .btn.primary, .af .btn.primary, .shell > :not(.suite-topbar) .btn.primary').evaluateAll((l) => [...new Set(l)].filter((e) => e.offsetWidth).map((e) => e.innerText.trim()));
+        // The next lesson's own card has its main action too, Teach live: that one isn't the page's.
+        const filled = await p.locator('main .btn.primary, .af .btn.primary, .shell > :not(.suite-topbar) .btn.primary').evaluateAll((l) => [...new Set(l)].filter((e) => e.offsetWidth && !e.matches('.th-teach')).map((e) => e.innerText.trim()));
         if (filled.join('|') !== main) throw Error(`${name} should have one filled button, “${main}”: ${filled.join(', ')}`);
       }
     }
@@ -5478,7 +5483,7 @@ const J = {
     await p.mouse.move(third.x + 44, third.y + 14); await p.waitForTimeout(100);
     if (!/^Lock/.test(await focused())) throw Error('A menu opened from the keyboard should follow the mouse once it moves: ' + (await focused()) + JSON.stringify([third, await p.locator('[role="menu"] [role="menuitem"]').nth(2).boundingBox(), await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 200), [third.x + 44, third.y + 14])]));
     const has = await names();
-    const want = ['Set a date', 'Hide from learners', 'Lock', 'Move to topic…', 'Move up', 'Move down', 'Change type…', 'Results', 'Lesson recap…', 'PDF to send…', 'Duplicate', 'Copy as…', 'Copy to another class…', 'Share with colleagues…', 'Delete'];
+    const want = ['Set a date', 'Hide from learners', 'Lock', 'Move to topic…', 'Move up', 'Move down', 'Change type…', 'Results', 'Lesson recap…', 'PDF to send…', 'Copy…', 'Share with colleagues…', 'Delete'];
     if (has.join('|') !== want.join('|')) throw Error('A lesson’s ⋯ has ' + has.join(', '));
     await axe(p, 'Class page with a lesson’s menu', A11Y_FOUND);
     await choose('Hide from learners');
@@ -5508,9 +5513,9 @@ const J = {
     await until('items/cw-second', (i) => i.topicId === 'tp-empty', 'The lesson should move to Unit three');
     // The row is drawn again in its new topic, and the menu goes with the old one: wait for both.
     await p.locator('section[aria-label="Unit three"] #item-cw-second').waitFor(); await p.getByRole('menu').first().waitFor({ state: 'detached' });
-    await menu(); await choose('Duplicate');
+    await menu(); await choose('Copy…'); await choose('In this class');
     await p.locator('.cw-row', { hasText: 'Second lesson (copy)' }).waitFor({ timeout: 30000 });
-    await menu(); await choose('Copy to another class…');
+    await menu(); await choose('Copy…'); await choose('To another class…');
     await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').first().waitFor({ state: 'detached' });
     await menu(); await choose('Share with colleagues…');
     await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').first().waitFor({ state: 'detached' });
@@ -5568,8 +5573,8 @@ const J = {
       await p.waitForFunction(() => document.activeElement?.matches('.add-to-class input'));
       if (label === 'Online lesson') await axe(p, 'Add a lesson to a class', A11Y_FOUND);
       const title = 'New: ' + label;
-      if (kind === 'devices') await box.getByLabel(/^Date/).fill('2031-05-06T18:30');
-      if (kind === 'self') await box.getByLabel(/^Due/).fill('2031-05-06T18:30');
+      // The day and the time are two boxes.
+      if (kind === 'devices' || kind === 'self') { const when = kind === 'self' ? /^Due.*: / : /^Date.*: /; await box.getByLabel(new RegExp(when.source + 'day$')).fill('2031-05-06'); await box.getByLabel(new RegExp(when.source + 'time$')).fill('18:30'); }
       await box.getByLabel('Name', { exact: true }).fill(title); await p.keyboard.press('Enter');
       await p.waitForURL(/\/lesson\//);
       const it = await found(title);
@@ -5651,7 +5656,7 @@ const J = {
     if (!/^By /.test((await p.locator('#item-old-homework .cw-date').innerText()).trim())) throw Error('Older homework should keep its due date in the list.');
     await p.locator('#item-old-exam .kind-tile[data-kind="exam"]').waitFor();
     await p.getByRole('button', { name: 'More for Older exam', exact: true }).click();
-    await p.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
+    await p.getByRole('menuitem', { name: 'Copy…', exact: true }).click(); await p.getByRole('menuitem', { name: 'In this class', exact: true }).click();
     await p.locator('.cw-row:has-text("Older exam (copy)") .kind-tile[data-kind="self"]').waitFor({ timeout: 30000 });
     if (/\bhomework\b/i.test((await p.locator('.lessons').innerText()).replace('Older homework', ''))) throw Error('The class page still says homework.');
     // The learner: the homework opens and checks; the exam is handed in and its answers stay locked.
@@ -6002,7 +6007,7 @@ const J = {
     await newTopic.getByRole('button', { name: 'Add topic', exact: true }).click();
     await see(s.p, '.topic-name:has-text("Mobile audit topic")', 'the new mobile topic');
     await s.p.getByRole('button', { name: /^Learners/ }).click();
-    await s.p.getByRole('button', { name: '+ Add learners', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Add learners', exact: true }).click();
     const field = s.p.getByRole('textbox', { name: 'One name per line', exact: true });
     if (!await field.evaluate(el => el === document.activeElement)) throw new Error('Learner form did not receive focus');
     await field.fill('Audit Name\naudit name');
@@ -6623,6 +6628,44 @@ const J = {
     if (await s.p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw Error('Home is wider than a phone');
     return s;
   },
+  'Classes: a dash in Attendance writes nothing until there is a number, closing a new class asks first, and Discussion and the QR code can be read in the dark': async (b) => {
+    const s = await session(b); const p = s.p, C = s.demo.classId; await p.setViewportSize({ width: 1366, height: 860 });
+    const uid = await p.evaluate(async (C) => {
+      const { doc, setDoc } = await import('/test/mock/firestore.ts');
+      const fs = JSON.parse(localStorage.mockfs), who = Object.entries(fs).filter(([k, v]) => k.startsWith(`classes/${C}/learners/`) && v.authUid).map(([k, v]) => ({ id: k.split('/').pop(), ...v })), [a, z] = who, now = Date.now();
+      const item = Object.keys(fs).find((k) => new RegExp(`^classes/${C}/items/[^/]+$`).test(k)).split('/').pop();
+      await setDoc(doc({}, 'classes', C, 'attendance', `${item}_${a.authUid}`), { itemId: item, learnerId: a.id, uid: a.authUid, name: a.displayName, day: '2026-12-20', firstAt: now - 90e5, lastAt: now - 54e5, minutes: 58 });
+      const post = { body: 'Friday or Saturday?', by: 'teacher1', byName: 'Arda', teacher: true, at: now, lastAt: now, replyCount: 0, pinned: false, locked: false, hidden: false, approved: true, link: null, reactions: {}, mentions: [] };
+      await setDoc(doc({}, 'classes', C, 'threads', 'pinned'), { ...post, title: 'The class trip', pinned: true }); await setDoc(doc({}, 'classes', C, 'threads', 'waits'), { ...post, title: 'My film', by: z.authUid, byName: z.displayName, teacher: false, approved: false });
+      return z.authUid;
+    }, C);
+    const kept = () => p.evaluate((u) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => /\/attendance\//.test(k) && k.endsWith('_' + u)).map(([, v]) => v.minutes ?? v.corrected), uid);
+    // Attendance: the dash asks, an empty box leaves it alone, a number is kept, and Undo takes it back.
+    await p.goto(`${BASE}/class/${C}?tab=reports`); await p.getByRole('button', { name: 'Attendance', exact: true }).or(p.getByRole('tab', { name: 'Attendance', exact: true })).first().click();
+    const dash = p.locator('.rp-absent').first(), box = p.locator('.rp-min'); await dash.click(); await box.waitFor();
+    if (await box.inputValue()) throw Error('The box for minutes should start empty.');
+    await box.press('Enter'); await dash.waitFor(); if ((await p.evaluate(() => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => /\/attendance\//.test(k)).length)) !== 1) throw Error('Looking at a dash marked someone present.');
+    await dash.click(); await box.fill('45'); await box.press('Enter'); await p.getByText(/ marked present\./).waitFor(); await p.getByRole('button', { name: 'Undo', exact: true }).click(); await p.waitForFunction(() => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => /\/attendance\//.test(k)).length === 1);
+    if ((await kept()).length) throw Error('Undo left the attendance there.');
+    // In the dark: the labels in Discussion, and the buttons beside the QR code, which is always light.
+    await p.evaluate(() => localStorage.setItem('ll.theme', 'dark'));
+    const clear = (sel) => p.locator(sel).evaluateAll((els) => {
+      const cx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+      const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = [...cx.getImageData(0, 0, 1, 1).data]; return [d[0], d[1], d[2], d[3] / 255]; };
+      const lum = (c) => c.slice(0, 3).map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
+      return els.map((el) => { let bg = [0, 0, 0, 0]; for (let e = el; e && bg[3] < 1; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor), left = 1 - bg[3]; bg = [0, 1, 2].map((i) => bg[i] + c[i] * c[3] * left).concat(bg[3] + c[3] * left); } const a = lum(rgba(getComputedStyle(el).color)), z = lum(bg); return { words: el.innerText.trim(), x: (Math.max(a, z) + 0.05) / (Math.min(a, z) + 0.05) }; });
+    });
+    await p.goto(`${BASE}/class/${C}?tab=discussion`); await p.locator('.tag-pill').first().waitFor(); await p.locator('.pin-label').first().waitFor();
+    const labels = await clear('.tag-pill, .pin-label'); if (labels.length < 2 || labels.some((l) => l.x < 4.5)) throw Error('Labels in Discussion are hard to read: ' + JSON.stringify(labels));
+    if (await p.locator('.pin-label').first().evaluate((el) => { const r = el.getBoundingClientRect(), row = el.closest('.disc-row').getBoundingClientRect(); return r.left < row.left || r.right > row.right || getComputedStyle(el).position === 'absolute'; })) throw Error('Pinned hangs outside its card.');
+    await p.getByRole('button', { name: 'Invite learners', exact: true }).click(); await p.getByRole('button', { name: 'Show the QR code' }).click(); await p.locator('.join-projector-qr img').waitFor();
+    const buttons = await clear('.join-projector .btn'); if (buttons.length < 2 || buttons.some((l) => l.x < 4.5)) throw Error('The buttons beside the QR code are hard to read: ' + JSON.stringify(buttons));
+    // A new class that has been started isn't thrown away by Escape.
+    await p.goto(`${BASE}/classes`); await p.getByRole('button', { name: 'Make a class' }).first().click(); const name = p.getByRole('dialog').getByRole('textbox', { name: /name/i }).first(); await name.fill('Monday mornings'); await p.keyboard.press('Escape');
+    await p.getByRole('button', { name: 'Keep writing', exact: true }).click();
+    if (await name.inputValue() !== 'Monday mornings') throw Error('The name of the new class was lost.');
+    return s;
+  },
   'Class and learners': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/class/${s.demo.classId}`);
@@ -6649,7 +6692,7 @@ const J = {
       return Object.entries(fs).filter(([key,value])=>key.startsWith('users/teacher1/archive/')&&value.name==='Class chart').map(([,value])=>value.folder);
     },s.demo.classId);
     if(!classPictureFolder.includes('Classes/Demo class'))throw Error('A class picture was not saved in its Resources folder.');
-    const [learnerTab] = await Promise.all([s.ctx.waitForEvent('page'), s.p.getByRole('button', { name: 'View as Mia' }).click()]);
+    const [learnerTab] = await Promise.all([s.ctx.waitForEvent('page'), s.p.getByRole('button', { name: 'As Mia' }).click()]);
     await see(learnerTab, '.proxy-bar:has-text("Viewing as Mia Chan")', 'the student view in its own tab');
     await see(learnerTab, 'text=Demo class', 'the student class in the view-as tab');
     await learnerTab.goto(`${BASE}/learn/${s.demo.itemId}`);
@@ -6899,7 +6942,7 @@ const J = {
     await s.p.waitForFunction(({ classId, itemId }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}`]?.lockedTaskOutlines?.some(t => t.id === 'locked-activity'), s.demo);
     await s.p.goto(`${BASE}/class/${s.demo.classId}`);
     await s.p.click('nav.tabs button:has-text("Learners")');
-    const [learnerTab] = await Promise.all([s.ctx.waitForEvent('page'), s.p.getByRole('button', { name: 'View as Mia' }).click()]);
+    const [learnerTab] = await Promise.all([s.ctx.waitForEvent('page'), s.p.getByRole('button', { name: 'As Mia' }).click()]);
     await see(learnerTab, 'text=Demo class', 'the learner session');
     await learnerTab.goto(`${BASE}/learn/${s.demo.itemId}`);
     await see(learnerTab, 'nav[aria-label="Tasks"] .task-pick.is-locked:has-text("Coming up next")', 'the locked task title');
@@ -7492,7 +7535,7 @@ const J = {
   'Windows keep one size: tabs, searches and folds in a lesson and a class': async (b) => {
     const s = await session(b), { p, demo } = s;
     await p.setViewportSize({ width: 1280, height: 800 });
-    await keepsSize({ p, B: BASE, demo, names: ['Add to task', 'Add pictures', 'Sound or video', 'Import a task', 'Activity type', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
+    await keepsSize({ p, B: BASE, demo, names: ['Add to task', 'Add pictures', 'Sound or video', 'Import a task', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
     // A message about what was done goes beside the window. Where there is no room, it goes on the window's
     // title row, clear of Close, and never on its page or buttons.
     for (const [width, beside] of [[1720, true], [1280, false]]) {
@@ -7655,7 +7698,7 @@ const J = {
     await card.getByText('1 learner is waiting in the room').waitFor();
     await card.getByText('Mia', { exact: true }).waitFor();
     await card.getByRole('button', { name: /^(Make|Change)( the)? groups$/ }).click();
-    await s.p.getByRole('dialog', { name: 'Groupings' }).waitFor();
+    await s.p.getByRole('dialog', { name: 'Groups', exact: true }).waitFor();
     await s.p.keyboard.press('Escape');
     await card.waitFor();
     await s.p.waitForTimeout(400);
