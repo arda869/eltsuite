@@ -1722,7 +1722,9 @@ const J = {
         for (const [who, page] of [['teacher', s.p], ['learner', learner]]) {
           await page.setViewportSize({ width: w, height: h });
           await page.waitForTimeout(600);
-          const found = await faults(page, kind, who);
+          // A table with its players is drawn a moment after the activity opens: what is still wrong after ten seconds is a fault.
+          let found = await faults(page, kind, who);
+          for (let n = 0; found.length && n < 20; n++) { await page.waitForTimeout(500); found = await faults(page, kind, who); }
           if (found.length) throw Error(`${kind}, ${who}, ${w}x${h}: ${found.slice(0, 4).join('; ')}`);
         }
       }
@@ -8964,6 +8966,8 @@ const J = {
     await p.goto(`${BASE}/pricing`);
     const main = p.locator('.pub-header .pub-header-main');
     await main.waitFor();
+    // The setting comes from the database a moment after the page.
+    await p.waitForFunction(() => document.querySelector('.pub-header .pub-header-main')?.innerText === 'Sign up free', null, { timeout: 10000 }).catch(() => {});
     if ((await main.innerText()) !== 'Sign up free') throw Error('The main button should say Sign up free once sign-up is open');
     await main.click();
     await p.waitForURL(/\/signin/);
