@@ -5,10 +5,10 @@ import type { Kit, V3 } from './kit';
 /** What a world stands on: its scene and camera, the parts to build it from, and the way between the world and the
  * frame. The camera is the frame's own, always 4 by 3: the engine shows more round it where the screen has room
  * (engine.ts). Places in the frame are fractions, 0 to 1 from the top left. */
-export class Stage {
+export class Stage<A = WorldApi> {
   readonly scene = new T.Scene();
   readonly cam = new T.PerspectiveCamera(36, 4 / 3, 0.1, 400);
-  constructor(readonly kit: Kit, readonly api: WorldApi) {}
+  constructor(readonly kit: Kit, readonly api: A) {}
   private ray = new T.Raycaster();
   /** Where a place in the frame is in the world, on a plane facing the front at this depth, or lying at this height. */
   point(x: number, y: number, plane: { z: number } | { y: number }) {
@@ -29,7 +29,7 @@ export class Stage {
       this.aim(look, from, d);
       const s = all.map((p) => this.place(p)), x0 = Math.min(...s.map((p) => p.x)), x1 = Math.max(...s.map((p) => p.x)), y0 = Math.min(...s.map((p) => p.y)), y1 = Math.max(...s.map((p) => p.y));
       const high = 2 * d * Math.tan((this.cam.fov * Math.PI) / 360), right = new T.Vector3().setFromMatrixColumn(this.cam.matrixWorld, 0), up = new T.Vector3().setFromMatrixColumn(this.cam.matrixWorld, 1);
-      look.addScaledVector(right, ((x0 + x1) / 2 - (box.left + box.right) / 2) * high * (4 / 3)).addScaledVector(up, -((y0 + y1) / 2 - (box.top + box.bottom) / 2) * high);
+      look.addScaledVector(right, ((x0 + x1) / 2 - (box.left + box.right) / 2) * high * this.cam.aspect).addScaledVector(up, -((y0 + y1) / 2 - (box.top + box.bottom) / 2) * high);
       d = Math.min(120, Math.max(4, d * (1 + (Math.max((x1 - x0) / (box.right - box.left), (y1 - y0) / (box.bottom - box.top)) - 1) * 0.8)));
     }
     this.aim(look, from, d);
