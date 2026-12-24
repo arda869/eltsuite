@@ -6,7 +6,7 @@ import {useResourceColumns} from '../components/ResizableColumns';
 import { FileBin } from './FileBin';
 import { createPortal } from 'react-dom';
 import { useAccount, useSpaceLimit, noteSpace, useMyOrg, useDrive, libName, type DriveFolder } from '../lib/admin';
-import { copyFile } from '../lib/copyFile';
+import { copyBeside, copyFile } from '../lib/copyFile';
 import { NSelect } from '../components/Select';
 import { newSharedDoc, removeSharedDoc, restoreSharedDoc, renameDoc, setDocPath, useMyDocs, KIND_LABEL, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { MyFilesRow } from '../startPages/MyFilesRow';
@@ -665,6 +665,7 @@ export function MediaArchive() {
     const en = pool.find((x) => x.key === key);
     if (en) openE(en, e, section === 'home' ? homeOrder.current.flatMap((k) => pool.find((x) => x.key === k) ?? []) : undefined);
   };
+  const makeCopy = (d: SharedDoc) => copyBeside(d, { uid: uid!, name: user?.displayName || 'Teacher' }).catch(() => void tell(`We couldn’t make a copy of “${d.title}” just now. Check your connection and try again. Your file is unchanged.`));
   const saveFile = (en: Entry) => void downloadAnyFile(en.doc!.id, en.doc!.file ? { ...en.doc!.file, name: dlName(en.doc!) } : undefined, en.doc!.title).catch((error) => void tell(error instanceof Error ? error.message : 'We couldn’t download the file just now. Try again.'));
   const entryMenu = (en: Entry): MenuItem[] => {
     const base = entryMenuBase(en);
@@ -699,6 +700,7 @@ export function MediaArchive() {
         { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },
         { label: COLLAB_KINDS.includes(en.kind) ? 'Share…' : 'Share with colleagues…', icon: 'person', onClick: () => setSharing(en.doc!) },
         { label: 'Rename', icon: 'edit', hint: 'F2', onClick: () => setRenaming(en.key) },
+        ...(en.doc.kind !== 'pd' && en.doc.kind !== 'file' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void makeCopy(en.doc!) } as MenuItem] : []),
         { label: 'Cut', icon:'cut', hint:'Ctrl/⌘ X', onClick:()=>beginCut([en.key]) },
         { label: 'Move to…', icon: 'folder', onClick: () => setMoving([en]) },
         ...(en.doc.kind==='lesson' ? (canPrint(modeOfItem(en.doc))?[{label:'Download offline HTML',icon:'import',onClick:()=>void downloadOffline(en)} as MenuItem]:[]) : [{ label: 'Download', icon: 'import', onClick: () => (en.doc!.kind === 'file' ? saveFile(en) : void download([en])) } as MenuItem]),

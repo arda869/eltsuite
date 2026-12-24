@@ -68,6 +68,8 @@ export type LessonMenuContext = {
   versionHistory?: () => void;
   deleteLesson?: () => void;
   deleteTask?: () => void;
+  /** The last task deleted or moved, while Undo can take it back. */
+  taskUndo?: { label: string; back: () => Promise<void> } | null;
   // The task's versions and who sees it (small windows, built from TaskAudience), and how learners check it
   // (the task pane's Checking).
   versions?: { id: string; label: string; on: boolean }[];
@@ -145,6 +147,7 @@ export function LessonMenus(c: LessonMenuContext) {
     ] },
     { label: 'Edit', items: [
       command('undo', () => { chain().undo().run(); }, { disabled: noText || !ed!.can().undo() }),
+      ...(c.taskUndo ? [{ label: c.taskUndo.label, icon: 'undo', keys: ['undo delete', 'undo move', 'restore', 'deleted task'], disabled: !c.canEdit, run: () => void c.taskUndo!.back() }] : []),
       command('redo', () => { chain().redo().run(); }, { disabled: noText || !ed!.can().redo() }),
       'sep',
       command('cut', () => void documentClipboard(ed!, 'cut'), { disabled: noText || selEmpty }),

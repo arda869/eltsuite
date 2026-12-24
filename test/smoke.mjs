@@ -7296,6 +7296,53 @@ const J = {
     await axe(s.p, 'Flashcards in a lesson', A11Y_FOUND);
     return s;
   },
+  'New flashcards: Enter after the very first word leaves the cursor in the next row': async b => {
+    const s = await session(b);
+    const f = await newFile(s, 'Flashcards');
+    await f.getByLabel('Type a word').click();
+    for (const w of ['drought', 'humid', 'breeze']) { await f.keyboard.type(w, { delay: 60 }); await f.keyboard.press('Enter'); await f.waitForTimeout(400); }
+    await see(f, '.fl-row[data-card] >> nth=2', 'three cards');
+    for (const w of ['drought', 'humid', 'breeze']) await see(f, `.fl-row[data-card]:has-text("${w}")`, w);
+    return s;
+  },
+  'A deleted task comes back: from the notice, with Ctrl+Z and from the Edit menu; a moved one goes back': async b => {
+    const s = await session(b);
+    const p = s.p;
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    const picks = p.locator('.task-pick');
+    await picks.nth(1).waitFor();
+    const list = () => p.evaluate(() => JSON.stringify([...document.querySelectorAll('.task-pick')].map((x) => x.textContent)));
+    const saved = () => p.evaluate(({ classId, itemId }) => { const at = `classes/${classId}/items/${itemId}/tasks/`, all = JSON.parse(localStorage.getItem('mockfs')); return JSON.stringify(Object.keys(all).filter((k) => k.startsWith(at)).sort().map((k) => [k, all[k]])); }, s.demo);
+    const remove = async () => {
+      await picks.nth(1).click();
+      await p.locator('.frame-inner .ProseMirror').first().waitFor();
+      await picks.nth(1).focus();
+      await p.keyboard.press('Delete');
+      const d = p.getByRole('dialog').filter({ hasText: 'You can bring it back with Undo' });
+      await d.waitFor();
+      await d.getByRole('button', { name: 'Delete', exact: true }).click();
+      await p.waitForFunction((n) => document.querySelectorAll('.task-pick').length < n, count);
+    };
+    const back = async (how) => { await p.waitForFunction((n) => document.querySelectorAll('.task-pick').length === n, count, { timeout: 10000 }).catch(() => { throw Error(`The task should come back ${how}.`); }); if (await list() !== before) throw Error(`The task came back ${how}, but not as it was.`); };
+    await picks.nth(1).click(); await p.waitForTimeout(500);
+    const count = await picks.count(), before = await list(), docs = await saved();
+    if (docs === '[]') throw Error('The test found no saved tasks to compare.');
+    await remove();
+    await p.getByRole('status').filter({ hasText: 'Deleted' }).getByRole('button', { name: 'Undo' }).click();
+    await back('from the notice');
+    if (await saved() !== docs) throw Error('The task, its answers and its notes should be saved again exactly as they were.');
+    await remove(); await p.keyboard.press('Control+z'); await back('with Ctrl+Z');
+    await remove();
+    await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'Edit' }).click();
+    await p.getByRole('menuitem', { name: /^Bring back “/ }).click();
+    await back('from the Edit menu');
+    // A task moved goes back too.
+    await p.locator('.task-pick').nth(1).dragTo(p.locator('.task-pick').nth(0), { targetPosition: { x: 40, y: 2 } });
+    await p.waitForFunction((was) => JSON.stringify([...document.querySelectorAll('.task-pick')].map((x) => x.textContent)) !== was, before).catch(() => { throw Error('Dragging a task should move it.'); });
+    await p.keyboard.press('Control+z');
+    await p.waitForFunction((was) => JSON.stringify([...document.querySelectorAll('.task-pick')].map((x) => x.textContent)) === was, before, { timeout: 10000 }).catch(() => { throw Error('Ctrl+Z should move the task back.'); });
+    return s;
+  },
   'Flashcards: import, study modes and progress': async (b) => {
     const s = await session(b);
     const f = await newFile(s, 'Flashcards');

@@ -83,7 +83,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
         ['average', a === null ? '–' : `${a}%`],
         ['live lessons', String(att.length)],
         ['minutes live', String(Math.round(att.reduce((s2, x) => s2 + minutesOf(x), 0)))],
-        ['in the review deck', String(mistakes.filter((m) => m.learnerUid === uid && !m.done).length)],
+        ['mistakes to practise again', String(mistakes.filter((m) => m.learnerUid === uid && !m.done).length)],
       ],
       columns: ['Item', 'Type', 'Status', 'Score', 'Percent', 'Handed in'],
       rows: list.map((i) => {
@@ -128,8 +128,8 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
     return {
       title: 'Mistake areas',
       context: c.name,
-      summary: [['questions in review decks', String(open.length)]],
-      columns: ['Learner', 'In the review deck', 'Most often from'],
+      summary: [['mistakes to practise again', String(open.length)]],
+      columns: ['Learner', 'Mistakes to practise again', 'Most often from'],
       rows: roster.map((l) => {
         const mine = open.filter((m) => m.learnerUid === l.authUid);
         const bi = new Map<string, number>();
@@ -139,6 +139,12 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
       }),
     };
   };
+
+  // The class in one sentence, to read out or pass on.
+  const done = roster.map((l) => list.map((i) => itemResult(i, byLearner(l.authUid)).status));
+  const of = (n: number) => (n === roster.length ? (n === 1 ? 'Your one learner has' : `All ${n} learners have`) : n ? `${n} of ${roster.length} learners ${n === 1 ? 'has' : 'have'}` : 'Nobody has');
+  const started = done.filter((x) => x.some((s) => s !== 'not-started')).length, handed = done.filter((x) => x.some((s) => s === 'submitted' || s === 'marked')).length;
+  const classLine = started ? `${of(started)} started. ${of(handed)} handed ${handed ? "something" : "anything"} in.` : 'Nobody has started yet.';
 
   const month = monthNumbers(all);
   return (
@@ -178,6 +184,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
 
       {view === 'class' && (
         <>
+          {roster.length > 0 && list.length > 0 && <p className="rp-sum">{classLine}</p>}
           <div className="rp-scroll">
             <table className="rp-table">
               <thead>
@@ -209,7 +216,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
                       const r = itemResult(i, byLearner(l.authUid));
                       return (
                         <td key={i.id} title={`${STATUS_LABEL[r.status]}${r.late ? ' · late' : ''}`}>
-                          {r.pct === null ? <span className={'rp-dot s-' + r.status} role="img" aria-label={STATUS_LABEL[r.status]} /> : <Pct v={r.pct} />}
+                          {r.pct === null ? <span className={'rp-status s-' + r.status}><span className={'rp-dot s-' + r.status} aria-hidden="true" />{STATUS_LABEL[r.status]}</span> : <Pct v={r.pct} />}
                           {r.late && <span className="rp-late">late</span>}
                         </td>
                       );
@@ -220,7 +227,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
             </table>
           </div>
           <span className="rp-foot">
-            <span className="hint">Scores are percentages, so versions and tasks of different lengths compare. A dot means not started (grey), in progress (orange) or handed in with nothing to mark automatically.</span>
+            <span className="hint">Scores are percentages, so versions and tasks of different lengths compare.</span>
             <ReportDownload make={classReport} />
           </span>
         </>
@@ -249,7 +256,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
                   <strong>{attendanceOf(learnerId).length}</strong> live lessons · <strong>{Math.round(attendanceOf(learnerId).reduce((s, a) => s + minutesOf(a), 0))}</strong> min
                 </span>
                 <span>
-                  <strong>{mistakes.filter((m) => m.learnerUid === learnerId && !m.done).length}</strong> questions in their review deck
+                  <strong>{mistakes.filter((m) => m.learnerUid === learnerId && !m.done).length}</strong> mistakes to practise again
                 </span>
                 <ReportDownload make={() => learnerReport(learnerId)} />
               </span>
@@ -394,7 +401,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
         <>
           <MistakeAreas learners={roster} items={items} mistakes={mistakes} />
           <span className="rp-foot">
-            <span className="hint">Wrong answers in self-practice, still in each learner’s review deck.</span>
+            <span className="hint">Wrong answers in self-practice that each learner hasn’t put right yet.</span>
             <ReportDownload make={mistakesReport} />
           </span>
         </>
@@ -445,7 +452,7 @@ function MistakeAreas({ learners, items, mistakes }: { learners: Learner[]; item
   const name = (id: string) => items.find((i) => i.id === id)?.title ?? 'a lesson';
   return (
     <div className="rp-mist">
-      {open.length === 0 && <p className="hint">No mistakes recorded yet. Wrong answers in self-practice go into each learner’s review deck.</p>}
+      {open.length === 0 && <p className="hint">No mistakes recorded yet. When a learner gets something wrong in self-practice, it shows here until they put it right.</p>}
       {open.length > 0 && (
         <div className="rp-mist-cols">
           <div>
@@ -472,7 +479,7 @@ function MistakeAreas({ learners, items, mistakes }: { learners: Learner[]; item
         <thead>
           <tr>
             <th>Learner</th>
-            <th>In the review deck</th>
+            <th>Mistakes to practise again</th>
             <th>Most often from</th>
           </tr>
         </thead>

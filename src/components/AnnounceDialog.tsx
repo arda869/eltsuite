@@ -120,7 +120,7 @@ export function AnnounceDialog({ classId, roster, onClose }: { classId: string; 
             Pin to the class home
           </label>
           <span className="seg small-seg" role="radiogroup" aria-label="When to send"><button type="button" role="radio" aria-checked={!scheduled} className={!scheduled ? 'on' : ''} onClick={() => setScheduled(false)}>Now</button><button type="button" role="radio" aria-checked={scheduled} className={scheduled ? 'on' : ''} onClick={() => setScheduled(true)}>Later</button></span>
-          {scheduled && <label className="pop-check" style={{gap:6}}>Send at<input type="datetime-local" value={later} onChange={event => setLater(event.target.value)} aria-label="Send at" style={{fontSize:13}}/></label>}
+          {scheduled && <label className="pop-check" style={{gap:6}}>Send at<input type="datetime-local" max="2099-12-31T23:59" value={later} onChange={event => setLater(event.target.value)} aria-label="Send at" style={{fontSize:13}}/></label>}
 
         </div>
         {emailOk && (

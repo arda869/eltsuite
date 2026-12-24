@@ -79,7 +79,7 @@ export function LearnerDetail({ c, learner, items, pin, portfolio = false, onPor
       ['average', avg === null ? '–' : `${avg}%`],
       ['handed in', `${handedIn}`],
       ['minutes live', String(minutes)],
-      ['in the review deck', String(mistakes.length)],
+      ['mistakes to practise again', String(mistakes.length)],
     ],
     columns: ['Item', 'Type', 'Status', 'Score', 'Percent'],
     rows: results.map(({ i, r }) => [i.title, GROUP_ONE[groupOf(i.type)], STATUS_LABEL[r.status] + (r.late ? ', late' : ''), r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`]),
@@ -153,7 +153,7 @@ export function LearnerDetail({ c, learner, items, pin, portfolio = false, onPor
         </span>
         <span>
           <b>{mistakes.length}</b>
-          <span>in the review deck</span>
+          <span>mistakes to practise again</span>
         </span>
         <span>
           <b>{timeline ? posts : '…'}</b>

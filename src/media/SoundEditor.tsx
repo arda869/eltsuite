@@ -1778,7 +1778,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         </span>
         <span className="sed-saving-n">{Math.round(saving.p * 100)}%</span>
         <span className="hint">
-          {formatBytes(est + estTracks)} · {short(total)} long. Keep this window open until it’s saved.
+          {formatBytes(est + estTracks)} · {short(total)} long.{saving.p < 1 && ' Keep this window open until it’s saved.'}
         </span>
       </div>
     );

@@ -206,7 +206,7 @@ function NewRow({ n, spot, act }: { n: number; spot: Spot | null; act: ListActio
           onPaste={(e) => { const rows = rowsOf(e); if (rows) { e.preventDefault(); e.stopPropagation(); act.paste(rows, { part: 'word' }); } }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
-            if (e.key === 'Enter') { e.preventDefault(); add('word'); }
+            if (e.key === 'Enter') { e.preventDefault(); add('word'); act.choose('new', { part: 'word' }); } // the first word swaps the empty page for the list, with a row of its own
             else if (e.key === 'Tab' && !e.shiftKey && t.trim()) { e.preventDefault(); add('meaning'); }
             else if (e.key === 'Escape') { setT(''); e.currentTarget.blur(); }
           }} />

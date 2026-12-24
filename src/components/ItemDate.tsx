@@ -43,7 +43,7 @@ export function ItemDateWindow({ c, item, onClose }: { c: ClassDoc; item: Item; 
         <button type="submit" className="btn primary" disabled={busy || (!at && !had)}>{busy ? 'Saving…' : 'Save'}</button>
       </>}
     >
-      <label className="field"><span>Date and time</span><input type="datetime-local" data-autofocus value={at} onChange={(e) => setAt(e.target.value)} /></label>
+      <label className="field"><span>Date and time</span><input type="datetime-local" max="2099-12-31T23:59" data-autofocus value={at} onChange={(e) => setAt(e.target.value)} /></label>
       {withLink && (
         <label className="field"><span>Video link (if you want one)</span>
           <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={c.meeting?.url ? 'The class link, if you leave this empty' : 'For example, a Zoom or Meet link'} />

@@ -88,7 +88,7 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
               <Select value={topicId} label="Topic" options={[...topics.map((t) => ({ v: t.id, label: t.name })), { v: '', label: 'Not in a topic' }]} onChange={setTopicId} />
             </div>
           )}
-          <label className="field"><span>{self ? 'Due (if you want a date)' : 'Date (if you know it)'}</span><input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} /></label>
+          <label className="field"><span>{self ? 'Due (if you want a date)' : 'Date (if you know it)'}</span><input type="datetime-local" max="2099-12-31T23:59" value={at} onChange={(e) => setAt(e.target.value)} /></label>
         </div>
       )}
     </Window>

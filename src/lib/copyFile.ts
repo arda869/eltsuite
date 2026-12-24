@@ -1,10 +1,17 @@
 import { collection, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { copyState } from '../collab/provider';
-import { newDocInFolder, newSharedDoc, type SharedDoc, type SharedFolder } from './sharedDocs';
+import { newDocInFolder, newSharedDoc, setDocPath, type SharedDoc, type SharedFolder } from './sharedDocs';
 
 // A copy of a file, with everything in it: the text written together, the cards, the reading,
 // the lesson's tasks or the PDF's pages. Into My files, or into a folder of the organisation library.
+
+/** Make a copy: “Title (copy)”, beside the file when it is the teacher's own, else at the top of My Files. */
+export async function copyBeside(d: SharedDoc, me: { uid: string; name: string }) {
+  const id = await copyFile(d, me, null, `${d.title} (copy)`);
+  if (d.path && d.owner === me.uid) await setDocPath(id, d.path);
+  return id;
+}
 
 const PARTS = ['cards', 'sources', 'tasks', 'pdf', 'scenes', 'sbitems', 'media', 'blob', 'start'];
 export async function copyFile(d: SharedDoc, me: { uid: string; name: string }, to: SharedFolder | null, title = d.title): Promise<string> {

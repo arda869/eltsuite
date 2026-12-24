@@ -54,6 +54,7 @@ import { AddToClassButton, FileLessonMenu } from '../lessons/LessonFile';
 import { FileLessonAi, FILE_AI_NEXT } from '../lessons/FileLessonAi';
 import type { FileMenuRows } from '../lessons/LessonFile';
 import { RowUndo } from '../editor/RowUndo';
+import { deleteTaskWithUndo, movedWithUndo, useLastTaskUndo } from '../lib/lessonUndo';
 import { loadFileSuiteScript, saveFileSuiteScript, type FileSuiteBaseline } from '../lessons/suiteScriptFile';
 import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
@@ -118,6 +119,7 @@ import { kindOfItem } from '../lib/itemKind';
 import type { FoundTask } from '../components/TaskFinder';
 import { isMac as isMacKeys } from '../lib/keys';
 import { copyLesson, copyTask as copyTaskIn } from '../lib/copy';
+import { copyBeside } from '../lib/copyFile';
 import { recordResourceMetric } from '../resourceHub/usageMetrics';
 import { LessonModeContext } from '../lib/lessonModeContext';
 import { ActivityHalfContext, TaskInteractionContext } from '../communicative/wayContext';
@@ -167,7 +169,7 @@ import { drawShared, useSharedPicks } from '../lib/picks';
 import { followWay, picksIn, setTaskHasWay, spacesIn, VisitedSpace } from '../lib/followWay';
 import { PickPlay } from '../components/PickPlay';
 import { useClassmates } from '../lib/learners';
-import { applyAccess, familyOf, isVariant, LEVELS, makeVariant, roleOf, ROLE_NAMES, unlinkVariant, useClassLevels, useGroupSets, useTaskBodies } from '../lib/groups';
+import { applyAccess, familyOf, isVariant, LEVELS, makeVariant, roleOf, ROLE_NAMES, useClassLevels, useGroupSets, useTaskBodies } from '../lib/groups';
 import { GroupsDialog } from '../components/GroupsDialog';
 import { FileName } from '../components/FileName';
 import { TaskPane } from '../components/TaskPane';
@@ -804,6 +806,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     return () => (document.removeEventListener('mousedown', close), document.removeEventListener('keydown', esc));
   }, [exportOpen]);
   const [copyTask, setCopyTask] = useState<Task | null>(null);
+  const taskUndo = useLastTaskUndo(classId, itemId);
   const [copyMsg, setCopyMsg] = useState('');
   const [importing, setImporting] = useState(false);
   const aiPilot=useAiPilot();
@@ -1395,22 +1398,21 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     list.splice(Math.max(0, at), 0, ...block);
     const mains = list.filter((t) => !isVariant(t) || !list.some((m) => m.id === t.family));
     const orderOf = (t: Task) => mains.indexOf(isVariant(t) ? mains.find((m) => m.id === t.family) ?? t : t);
+    const was = new Map(list.filter((t) => t.order !== orderOf(t)).map((t) => [t.id, t.order]));
+    if (!was.size) return;
     setTasks(list.map((t) => ({ ...t, order: orderOf(t) })));
     await Promise.all(list.map((t) => (t.order !== orderOf(t) ? setTaskFlags(classId, itemId, t.id, { order: orderOf(t) }) : null)));
+    movedWithUndo(classId, itemId, block[0], was);
   }
 
   async function remove(t: Task) {
     const fam = familyOf(tasks, t);
-    if (isVariant(t)) {
-      if (!(await ask(`Delete version ${t.variant ?? ''} of “${t.title || 'Untitled task'}”? You can’t undo this.`))) return;
-      pending.current = null;
-      await unlinkVariant(classId, itemId, tasks, t);
-      await deleteTask(classId, itemId, t.id);
-      return;
-    }
-    if (!(await ask(fam.length > 1 ? `Delete the task “${t.title || 'Untitled task'}” and its ${fam.length - 1} other ${fam.length === 2 ? 'version' : 'versions'}? You can’t undo this.` : `Delete the task “${t.title || 'Untitled task'}”? You can’t undo this.`))) return;
+    const what = isVariant(t) ? `Delete version ${t.variant ?? ''} of “${t.title || 'Untitled task'}”?` : fam.length > 1 ? `Delete the task “${t.title || 'Untitled task'}” and its ${fam.length - 1} other ${fam.length === 2 ? 'version' : 'versions'}?` : `Delete the task “${t.title || 'Untitled task'}”?`;
+    if (!(await ask(`${what} You can bring it back with Undo until you leave this lesson.`, { ok: 'Delete', danger: true }))) return;
+    await flush(); // so that Undo brings back the last words typed
     pending.current = null;
-    for (const f of fam) await deleteTask(classId, itemId, f.id);
+    try { await deleteTaskWithUndo(classId, itemId, tasks, fam, t, (id) => setSelected(id)); }
+    catch { setCopyMsg('We couldn’t delete that just now. Check your connection and try again.'); }
   }
 
   // One click makes the next version, a copy of this one: Version B, then C. A name can be changed in Versions.
@@ -1570,7 +1572,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   <LessonTaskSurface content={draft.content} classId={media} classmates={classmates} layout={task.layout} colScroll={task.colScroll} onExit={flush} after={!viewer && task.kind !== 'section' && item?.type === 'lesson' && <LessonStart
                     lesson={(isFile ? 'file/' + itemId : `${classId}/${itemId}`) + (rawTasks.length > 1 ? '/' + task.id : '')}
                     task={rawTasks.length > 1}
-                    blank={isBlankTask({ ...draft, kind: task.kind, identity: task.identity })}
+                    blank={isBlankTask({ content: draft.content, kind: task.kind, identity: task.identity })}
                     onAi={aiPilot ? () => { replaceBlank.current = task.id; void insertAt(task.id, 'ai'); } : undefined}
                     onImport={aiPilot && !isFile ? () => { replaceBlank.current = task.id; void insertAt(task.id, 'import'); } : undefined}
                     onSuiteScript={() => openSuiteStructure('task')}
@@ -1878,11 +1880,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     groups={!isFile ? () => setGroupsOpen(true) : undefined}
     insights={!isFile && hasReports(lessonMode) ? () => setInsightsOpen(true) : undefined}
     rename={() => { const t = document.querySelector<HTMLInputElement>('.suite-topbar .suite-title input'); t?.focus(); }}
-    copyLesson={!isFile && !session ? () => void copyLesson(classId, itemId, classId, { title: `${item.title} (copy)` }).then(() => setCopyMsg('Copied. The copy is in this class, hidden until you show it.')).catch(() => setCopyMsg('We couldn’t make the copy just now. Your lesson is unchanged. Try again.')) : undefined}
+    copyLesson={file ? () => void flush().then(() => copyBeside(file, { uid: user!.uid, name: user!.displayName || 'Teacher' })).then(() => setCopyMsg('Copied. The copy is in My Files.')).catch(() => setCopyMsg('We couldn’t make the copy just now. Your lesson is unchanged. Try again.')) : !session ? () => void copyLesson(classId, itemId, classId, { title: `${item.title} (copy)` }).then(() => setCopyMsg('Copied. The copy is in this class, hidden until you show it.')).catch(() => setCopyMsg('We couldn’t make the copy just now. Your lesson is unchanged. Try again.')) : undefined}
     copyToClass={!isFile && !session ? () => void flush().then(() => setCopyingLesson(true)) : undefined}
     share={!isFile && !session ? () => void flush().then(() => setSharingLesson(true)) : undefined}
     versionHistory={task && draft ? () => void flush().then(ok => { if (ok !== false) setVersionsOpen(true); }) : undefined}
     deleteLesson={!isFile && !session ? () => void ask(`Delete “${item.title}”? Its tasks and your learners’ answers to it go too. You can’t undo this.`, { ok: 'Delete lesson' }).then(ok => { if (ok) void deleteItem(classId, itemId).then(() => navigate(`/class/${classId}`)).catch(() => tell('We couldn’t delete the lesson just now. Check your connection and try again.')); }) : undefined}
+    taskUndo={taskUndo}
     deleteTask={task && task.kind !== 'section' ? () => void remove(task) : undefined}
     versions={task && task.kind !== 'section' ? halvesIn(task) ? (['A', 'B'] as const).map(l => ({ id: `${task.id}~half-${l}`, label: `Learner ${l}`, on: half === l })) : fam.map(t => ({ id: t.id, label: vLabel(t), on: t.id === task.id })) : undefined}
     openVersion={(id) => { const h = HALF_ID.exec(id); if (h) setLessonLetter(h[1]); else void select(id); }}
@@ -1901,7 +1904,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // With no task being edited it shows the same tools, disabled.
   const toolRow = menuBar && mode === 'edit' ? (
     <div className="lesson-tools-row">
-      <RowUndo editor={taskApi?.editor ?? null} />
+      <RowUndo editor={taskApi?.editor ?? null} task={taskUndo} />
       <div className="lesson-tools-row__host" ref={setRowHost} />
       <IdleToolRow />
       <FoldTop />

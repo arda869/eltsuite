@@ -74,7 +74,9 @@ export function HomePage() {
   const org = useMyOrg();
   const { classes, error: classesError, retry: retryClasses } = useTeacherClasses(uid);
   const active = useMemo(() => (classes ?? []).filter((c) => c.status === 'active'), [classes]);
-  const addTo = active.find((c) => !c.learnerCount) ?? active[0];
+  // Their own class, never one a colleague shares: only its teacher adds learners.
+  const mine = active.filter((c) => c.teacherId === uid);
+  const addTo = mine.find((c) => !c.learnerCount) ?? mine[0];
   const { items, live } = useClassDetails(active.map((c) => c.id));
   const docs = useMyDocs(uid);
   const chats = useChats(uid);

@@ -2572,6 +2572,8 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .rp-pct.good { color: var(--right); }
 .rp-pct.low { color: var(--wrong); }
 .rp-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--hair-strong); }
+.rp-status { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 13px; color: var(--ink-soft, var(--muted)); }
+.rp-sum { margin: 0 0 12px; font-weight: 600; }
 .rp-dot.s-in-progress { background: var(--accent); }
 .rp-dot.s-submitted, .rp-dot.s-marked { background: var(--ink); }
 .rp-late { margin-left: 4px; font-size: 10px; color: var(--wrong); }
