@@ -1,6 +1,7 @@
 import './work-windows.css';
 import '../ai/review-windows.css';
 import { copyText } from '../lib/copyText';
+import { Chevron } from './Chevron';
 import { Window } from './Window';
 import { useEffect, useMemo, useState } from 'react';
 import { getDocs, orderBy, query } from 'firebase/firestore';
@@ -42,16 +43,16 @@ export function RecapView({ r, learnerLinks }: { r: Omit<Recap, 'uid' | 'learner
         <span className="eyebrow">What we did</span>
         <ul className="recap-tasks">
           {r.tasks.map((t, i) => (
-            <li key={t.id} className={t.done ? '' : 'skipped'}>
+            <li key={t.id} className={t.done || t.talk ? '' : 'skipped'}>
               <span className="recap-n">{i + 1}</span>
               <span className="recap-t">{t.title}</span>
-              <span className="recap-s">{t.total ? `${t.score} / ${t.total}` : t.done ? 'done' : 'not done'}</span>
+              <span className="recap-s">{t.total ? `${t.score} / ${t.total}` : t.done ? 'done' : t.talk ? 'in class' : 'not done'}</span>
             </li>
           ))}
         </ul>
         {total > 0 && (
           <span className="hint">
-            {done.length} of {r.tasks.length} tasks · {score} of {total} points ({Math.round((score / total) * 100)}%)
+            {done.length} of {r.tasks.filter((t) => t.done || !t.talk).length} tasks · {score} of {total} points ({Math.round((score / total) * 100)}%)
           </span>
         )}
       </section>
@@ -100,7 +101,6 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
   const [comment, setComment] = useState('');
   const [msg, setMsg] = useState('');
   const [link, setLink] = useState('');
-  const [saving,setSaving] = useState(false);
   useEffect(() => {
     getDocs(query(tasksCol(c.id, item.id), orderBy('order'))).then((s) => setTasks(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Task, 'id'>) }))));
     rosterWithUids(c.id).then(setRoster);
@@ -160,7 +160,6 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
         </button>
           {cur && (
           <>
-            <button type="button" className="btn" disabled={saving} onClick={async () => {setSaving(true);try {await keepComment();setMsg('Draft saved.');}catch {setMsg('We couldn’t save the draft. Try again.');}finally {setSaving(false);}}}>{saving ? 'Saving…' : 'Save draft'}</button>
             <button type="button" className="btn" onClick={parent} title="A private read-only link for a parent. No sign-in needed.">
               Parent link
             </button>
@@ -186,7 +185,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
 
       </>}>
       <div className="wn-ask">
-        {drafts && list.length > 0 && <div className="recap-overview"><span><strong>{list.filter(recap => recap.minutes !== null).length}</strong> with recorded attendance</span><span><strong>{list.filter(recap => recap.minutes === null).length}</strong> to check</span><span><strong>{list.length}</strong> recaps</span></div>}
+        {drafts && list.length > 0 && <div className="recap-overview"><span><strong>{list.filter(recap => recap.minutes !== null).length}</strong> in class</span><span><strong>{list.filter(recap => recap.minutes === null).length}</strong> not recorded in class</span><span><strong>{list.length}</strong> recaps</span></div>}
         {unseen.length > 0 && <div className="recap-attendance-check"><p>No attendance was recorded for {new Intl.ListFormat('en-GB').format(unseen)}. “Share with everyone” sends a recap to {unseen.length === 1 ? 'them' : 'all of them'} too. To leave someone out, share with the others one by one.</p></div>}
         {!drafts ? (
           <span className="hint">Putting the recaps together…</span>
@@ -199,18 +198,18 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
                 <li key={r.id}>
                   <button type="button" role="tab" aria-selected={cur?.id === r.id} className={cur?.id === r.id ? 'on' : ''} onClick={() => setSel(r.id)}>
                     <span>{r.name}</span>
-                    <span className="hint">{saved(r)?.status === 'shared' ? 'Shared' : saved(r)?.comment ? 'Draft' : r.minutes !== null ? `In class ${r.minutes} min` : 'Check attendance'}</span>
+                    <span className="hint">{saved(r)?.status === 'shared' ? 'Shared' : saved(r)?.comment ? 'Draft' : r.minutes !== null ? `In class ${r.minutes} min` : 'No attendance'}</span>
                   </button>
                 </li>
               ))}
             </ul>
             {cur && (
               <div className="recap-edit">
-                <div className="destination-summary"><strong>{cur.name}</strong><br/>{cur.minutes === null ? 'No attendance recorded' : `${cur.minutes} minutes recorded in class`} · {cur.tasks.filter(task => task.done).length} of {cur.tasks.length} tasks with work recorded</div>
-                <details className="recap-coverage"><summary>Covered and not yet completed</summary><ul>{cur.tasks.map(task => <li key={task.id}><span>{task.title}</span><strong>{task.done ? 'Work recorded' : 'No work recorded'}</strong></li>)}</ul></details>
+                <div className="destination-summary"><strong>{cur.name}</strong><br/>{cur.minutes === null ? 'No attendance recorded' : `${cur.minutes} minutes recorded in class`} · did {cur.tasks.filter(task => task.done).length} of {cur.tasks.filter(task => task.done || !task.talk).length} tasks</div>
+                <details className="recap-coverage"><summary><Chevron side />What {cur.name.split(' ')[0]} did</summary><ul>{cur.tasks.map(task => <li key={task.id}><span>{task.title}</span><strong>{task.done ? 'Done' : task.talk ? 'In class' : 'Not done'}</strong></li>)}</ul></details>
                 <label className="field">
                   <span>Your comment for {cur.name.split(' ')[0]}</span>
-                  <textarea value={comment} rows={3} placeholder="For example: Great work on the past simple today. Watch the -ed endings in your writing." onChange={(e) => setComment(e.target.value)} onBlur={keepComment} />
+                  <textarea value={comment} rows={3} placeholder="For example: Great work on the past simple today. Watch the -ed endings in your writing." onChange={(e) => setComment(e.target.value)} onBlur={() => void keepComment().catch(() => setMsg('We couldn’t keep your comment. Check your connection and try again. It’s still here.'))} />
                 </label>
                 {link && (
                   <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Parent link" />

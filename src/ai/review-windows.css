@@ -19,6 +19,9 @@
 .recap-attendance-check { background: var(--surface); color: var(--ink); border: 1px solid var(--hair-strong); border-radius: 10px; padding: 12px 14px; font-size: 13px; line-height: 1.5; }
 .recap-attendance-check p { margin: 0; }
 .recap-coverage { margin: 10px 0; font-size: 13px; }
+.recap-coverage summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
+.recap-coverage summary::-webkit-details-marker { display: none; }
+.recap-coverage[open] > summary .ui-chevron.is-side { transform: none; }
 .recap-coverage ul { list-style: none; padding: 0; }
 .recap-coverage li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--hair); }
 .recap-coverage strong { color: var(--muted); font-size: 12px; font-weight: 500; }
