@@ -371,3 +371,7 @@
 .gl-col.narrow .gl-drag { height: 17px; }
 .gl-col.dense { gap: 1px; }
 .gl-col.dense .gl-sent.t { line-height: 1.3; }
+
+/* A minigame shows its world, from edge to edge. */
+.gallery-pic:has(> .gl-world) { padding: 0; }
+.gl-world { display: block; border-radius: inherit; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 50% 62%; }
