@@ -15,7 +15,7 @@ const keep = (k: string, v: string) => { try { localStorage.setItem(k, v); } cat
 
 /** Print the lesson plan, or keep it as a PDF or Word file: the settings on the left, its pages on the right. The
  *  choices of look are the same ones, remembered in the same place, as for a worksheet (WorksheetDialog). */
-export function LessonPlanDialog({ lesson, onClose }: { lesson: PlanLesson; onClose: () => void }) {
+export function LessonPlanDialog({ lesson, onEdit, onClose }: { lesson: PlanLesson; /** Opens the plan to write in; left out where it is already open. */ onEdit?: () => void; onClose: () => void }) {
   const { page, state } = usePlanPage(lesson);
   const [mono, setMono] = useState(() => kept('print-colour') === 'mono');
   const [size, setSize] = useState<PlanLook['size']>(() => { const v = kept('ll.wsSize'); return v === 'large' || v === 'xl' ? v : 'standard'; });
@@ -61,6 +61,7 @@ export function LessonPlanDialog({ lesson, onClose }: { lesson: PlanLesson; onCl
               <PrintTick label="Tutor’s comments" about="An empty column in the procedure, to write in." on={comments} onChange={() => setComments((v) => !v)} />
             </fieldset>
             <span className="hint">Parts with nothing written aren’t printed.</span>
+            {onEdit && <button type="button" className="btn small-btn lplan-edit" onClick={onEdit}>Edit the plan</button>}
             {failed && <span className="load-error" role="alert">{failed}</span>}
           </div>
           <PrintPreview draw={() => Promise.resolve(html())} on={JSON.stringify([page, mono, size, clear, comments, cover.length])} />

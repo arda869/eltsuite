@@ -615,7 +615,9 @@ export function ProgressMarkIcon({ mark }: { mark: ProgressMark }) {
 type ToastMsg = { id: number; text: string };
 let pushToast: ((t: ToastMsg) => void) | null = null;
 let toastId = 1;
-/** A small green message at the bottom centre for 2.5 seconds, for things that need no decision.
+/** Long enough to read: 2.5 seconds, more for a longer message. */
+const toastTime = (text: string) => Math.max(2500, text.length * 65);
+/** A small green message at the bottom centre that goes by itself, for things that need no decision.
  * It never takes focus; screen readers hear it. */
 export function showToast(text: string) {
   if (pushToast) pushToast({ id: toastId++, text });
@@ -624,7 +626,7 @@ export function showToast(text: string) {
 
 function ToastBody({ text }: { text: string }) {
   return (
-    <div className="wn-toast">
+    <div className="wn-toast" style={{ animationDuration: `${toastTime(text)}ms` }}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.6 2.5L16 9.5" /></svg>
       <span>{text}</span>
     </div>
@@ -641,7 +643,7 @@ export function ToastHost() {
   }, []);
   useEffect(() => {
     if (!t) return;
-    const timer = window.setTimeout(() => setT(null), 2500);
+    const timer = window.setTimeout(() => setT(null), toastTime(t.text));
     return () => window.clearTimeout(timer);
   }, [t]);
   return createPortal(<div className="wn-toast-wrap" role="status" aria-live="polite">{t && <ToastBody key={t.id} text={t.text} />}</div>, document.body);
@@ -655,7 +657,7 @@ export function Toast({ message, onDismiss }: { message: string; onDismiss: () =
   const [own] = useState(() => !pushToast);
   useEffect(() => {
     if (!own) showToast(message);
-    const timer = window.setTimeout(() => done.current(), 2500);
+    const timer = window.setTimeout(() => done.current(), toastTime(message));
     return () => window.clearTimeout(timer);
   }, [message, own]);
   return own ? createPortal(<div className="wn-toast-wrap" role="status" aria-live="polite"><ToastBody text={message} /></div>, document.body) : null;

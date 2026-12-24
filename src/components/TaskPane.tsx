@@ -295,7 +295,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
             )}
             {/* One learner needs something easier: the way in, before there is a second version. */}
             {parts.interaction && !parts.versions && !ownVersions && fam.length === 1 && !file && onMakeVersion && (
-              <div className="tp-who tp-another">
+              <div className="tp-another">
                 <div className="tp-who-head"><span>{tr('For some learners only')}</span></div>
                 <p className="tp-note">{tr('Make an easier or a different version, then choose who gets it.')}</p>
                 <div className="tp-acts"><button type="button" className="tp-btn" onClick={onMakeVersion}>Make Version B</button></div>

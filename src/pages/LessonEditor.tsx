@@ -141,6 +141,7 @@ import { INSTR_PICTURES } from '../editor/Picture';
 import { SuiteScriptStructureEditor } from '../editor/SuiteScriptStructureEditor';
 import { SUITE_TYPES, COMMANDS } from '../editor/TaskEditor';
 import { OwnAiWindow, type OwnAiFound } from '../editor/OwnAiWindow';
+import { showToast } from '../components/Window';
 import { suiteScriptGuide } from '../lib/suiteScriptGuide';
 import { suiteScriptScopeGroups, suiteScriptScopeIds } from '../lib/suiteScriptStructureScope';
 import type { OwnAiSend } from '../lib/suiteScriptOwnAi';
@@ -1349,7 +1350,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     setHubOpen(false);
     const first = ids[chosen.findIndex(t => !t.hidden && t.kind !== 'section')] ?? ids[0];
     await finishInserted(first ? [first, ...ids.filter(id => id !== first)] : ids);
-    setCopyMsg(chosen.length === 1 ? 'Task added from the Resource Hub.' : `${chosen.length} tasks added from the Resource Hub.`);
+    showToast(chosen.length === 1 ? 'Task added from the Resource Hub.' : `${chosen.length} tasks added from the Resource Hub.`);
   }
   async function newTask() {
     await insertAt(null, 'blank');
@@ -1381,7 +1382,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       if (found.kind === 'hub') { await addFromHub(found.tasks); recordResourceMetric(found.activity.id, 'copy'); return; }
       const id = await copyTaskIn(found.classId, found.itemId, found.taskId, classId, itemId, found.classId === classId && found.itemId === itemId ? ' (copy)' : '', 'copy');
       await finishInserted([id]);
-      setCopyMsg(`Copied “${found.title}” in.`);
+      showToast(`Copied “${found.title}” in.`);
     } catch (e) { insertBefore.current = null; throw e; }
   }
   async function newBlankTask() {
@@ -1936,7 +1937,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     groups={!isFile ? () => setGroupsOpen(true) : undefined}
     insights={!isFile && hasReports(lessonMode) ? () => setInsightsOpen(true) : undefined}
     rename={() => { const t = document.querySelector<HTMLInputElement>('.suite-topbar .suite-title input'); t?.focus(); }}
-    copyLesson={file ? () => void flush().then(() => copyBeside(file, { uid: user!.uid, name: user!.displayName || 'Teacher' })).then(() => setCopyMsg('Copied. The copy is in My Files.')).catch(() => setCopyMsg('We couldn’t make the copy just now. Your lesson is unchanged. Try again.')) : !session ? () => void copyLesson(classId, itemId, classId, { title: `${item.title} (copy)` }).then(() => setCopyMsg('Copied. The copy is in this class, hidden until you show it.')).catch(() => setCopyMsg('We couldn’t make the copy just now. Your lesson is unchanged. Try again.')) : undefined}
+    copyLesson={file ? () => void flush().then(() => copyBeside(file, { uid: user!.uid, name: user!.displayName || 'Teacher' })).then(() => showToast('Copied. The copy is in My Files.')).catch(() => setCopyMsg('We couldn’t make the copy just now. Your lesson is unchanged. Try again.')) : !session ? () => void copyLesson(classId, itemId, classId, { title: `${item.title} (copy)` }).then(() => setCopyMsg('Copied. The copy is in this class, hidden until you show it.')).catch(() => setCopyMsg('We couldn’t make the copy just now. Your lesson is unchanged. Try again.')) : undefined}
     copyToClass={!isFile && !session ? () => void flush().then(() => setCopyingLesson(true)) : undefined}
     share={!isFile && !session ? () => void flush().then(() => setSharingLesson(true)) : undefined}
     versionHistory={task && draft ? () => void flush().then(ok => { if (ok !== false) setVersionsOpen(true); }) : undefined}
@@ -2497,13 +2498,13 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         onClose={() => setOwnAi(false)}
       />}
       {lessonA11y.panel}
-      {copyingLesson && item && <CopyDialog kind="lesson" fromClass={classId} itemId={itemId} title={item.title} onClose={() => setCopyingLesson(false)} onDone={setCopyMsg} />}
+      {copyingLesson && item && <CopyDialog kind="lesson" fromClass={classId} itemId={itemId} title={item.title} onClose={() => setCopyingLesson(false)} onDone={showToast} />}
       {sharingLesson && item && <ShareDialog what={{ kind: 'lesson', title: item.title, src: { classId, itemId }, item: Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && !['id', 'createdAt', 'updatedAt', 'teachingAt'].includes(k))) }} onClose={() => setSharingLesson(false)} />}
-      {copyTask && <CopyDialog kind="task" fromClass={classId} itemId={itemId} taskId={copyTask.id} title={copyTask.title || 'Untitled task'} onClose={() => setCopyTask(null)} onDone={setCopyMsg} />}
+      {copyTask && <CopyDialog kind="task" fromClass={classId} itemId={itemId} taskId={copyTask.id} title={copyTask.title || 'Untitled task'} onClose={() => setCopyTask(null)} onDone={showToast} />}
       {taskStart&&<LessonToolDialog classId={classId} itemId={itemId} mode="next" onClose={()=>{setTaskStart(false);insertBefore.current=null;}} onApplied={id=>{void finishInserted([id]);setTaskTry(n=>n+1);}} onBlank={()=>{setTaskStart(false);void newBlankTask();}} onImport={()=>{setTaskStart(false);setMaterialImport(true);}}/>}
-      {materialImport&&<MaterialImport classId={classId} itemId={itemId} creationType={item?.type||'lesson'} onClose={()=>{setMaterialImport(false);insertBefore.current=null;}} onDone={(_,id)=>{setMaterialImport(false);void finishInserted([id]);setCopyMsg('Reviewed task added.');}}/>}
+      {materialImport&&<MaterialImport classId={classId} itemId={itemId} creationType={item?.type||'lesson'} onClose={()=>{setMaterialImport(false);insertBefore.current=null;}} onDone={(_,id)=>{setMaterialImport(false);void finishInserted([id]);showToast('Reviewed task added.');}}/>}
       {hubOpen && <HubPicker classLevel={c?.level ?? ''} onClose={() => { setHubOpen(false); insertBefore.current = null; replaceBlank.current = null; }} onAdd={addFromHub} />}
-      {importing && <ImportTasksDialog classId={classId} itemId={itemId} onClose={() => {setImporting(false);insertBefore.current=null;}} onDone={(m, id, ids) => {setCopyMsg(m);if(id)void finishInserted(ids??[id]);}} />}
+      {importing && <ImportTasksDialog classId={classId} itemId={itemId} onClose={() => {setImporting(false);insertBefore.current=null;}} onDone={(m, id, ids) => {showToast(m);if(id)void finishInserted(ids??[id]);}} />}
       {copyMsg && (
         <div className="toasts">
           <div className="toast">
@@ -2519,7 +2520,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         </div>
       )}
       {announcing && <AnnounceDialog classId={classId} roster={classmates} onClose={() => setAnnouncing(false)} />}
-      {planPrint && planLesson && <LessonPlanDialog lesson={planLesson} onClose={() => setPlanPrint(false)} />}
+      {planPrint && planLesson && <LessonPlanDialog lesson={planLesson} onEdit={planShown ? undefined : () => { setPlanPrint(false); showPlan(true); }} onClose={() => setPlanPrint(false)} />}
       {worksheet && <WorksheetDialog classId={classId} itemId={itemId} onClose={() => setWorksheet(false)} />}
       {slides && <Suspense fallback={null}><SlidesDialog classId={classId} itemId={itemId} onClose={() => setSlides(false)} /></Suspense>}
       {recordingsOpen && <LessonRecordingsDialog classId={classId} itemId={itemId} onClose={() => setRecordingsOpen(false)} />}

@@ -122,6 +122,10 @@ await menu('File', 'Print', 'Lesson plan…');
 const win = p.locator('.ws-dialog');
 await win.getByRole('button', { name: 'Print', exact: true }).waitFor();
 await p.waitForTimeout(2500); await shot('print-window');
+// Something missing is seen here first: the way to the plan itself, and back to the same window.
+await win.getByRole('button', { name: 'Edit the plan' }).click(); await plan.waitFor(); assert.equal(await win.count(), 0, 'the window closes as the plan opens');
+await menu('File', 'Print', 'Lesson plan…'); await win.getByRole('button', { name: 'Print', exact: true }).waitFor();
+assert.equal(await win.getByRole('button', { name: 'Edit the plan' }).count(), 0, 'not offered while the plan is open');
 const [paper] = await Promise.all([ctx.waitForEvent('page'), win.getByRole('button', { name: 'Print', exact: true }).click()]);
 await paper.waitForFunction(() => window.__laidOut, null, { timeout: 20000 });
 const pages = await paper.evaluate(() => ({ n: document.querySelectorAll('.page').length, wide: document.querySelectorAll('.page.land').length, text: document.querySelector('#pages').innerText, over: [...document.querySelectorAll('.page .body')].map((b) => b.scrollHeight - b.clientHeight) }));
