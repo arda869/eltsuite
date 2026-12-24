@@ -1,16 +1,30 @@
 import * as T from 'three';
 import { BASKET, catchAt, caughtBy, fruitAt, fruitGone, SIGN } from '../more';
 import type { World } from '../world';
-import { at, clamp, group, mesh, type Kit } from './kit';
+import { at, clamp, group, mesh, type Kit, type V3 } from './kit';
 import { pickWorld, put, type Choice } from './pick';
 import type { Stage } from './stage';
 
-// Fruit catch: fruit is tossed up in an orchard, each with a word. The right one is caught in the basket.
+// Fruit catch: fruit is tossed up in an orchard, each with a word. The right one is caught in the basket. The fruit
+// flies the same in every dress (terrace.ts is the grown-up one).
+
+/** What the fruit and its place look like. Nothing here moves a word. */
+export type FruitDress = {
+  /** Each fruit, the size of a ball one unit round. */
+  fruit: (i: number) => T.Group; sign: (i: number) => { wood: string; edge: string; ink: string };
+  /** Where the caught fruit goes from its sign, when the basket stands further back. */
+  into?: V3; party?: string[];
+  /** One more is in the basket. */
+  keep: () => void;
+  /** The creatures and the clouds. near: where the highest fruit is, from the left (-1) to the right (1). */
+  tick: (dt: number, t: number, cheer: number, sad: number, near: number) => void;
+};
 
 const SIZE = 1.4, OVER = 1.62;
-const FRUIT = [{ c: '#ff4d5a', k: 'apple' }, { c: '#ffa21f', k: 'orange' }, { c: '#a9cf35', k: 'pear' }, { c: '#8d5bd8', k: 'plum' }] as const;
+export const FRUIT = [{ c: '#ff4d5a', k: 'apple' }, { c: '#ffa21f', k: 'orange' }, { c: '#a9cf35', k: 'pear' }, { c: '#8d5bd8', k: 'plum' }] as const;
 
-function fruit(kit: Kit, { c, k }: (typeof FRUIT)[number]) {
+/** The real shape of each fruit. */
+export function fruitShape(kit: Kit, k: (typeof FRUIT)[number]['k']) {
   const g = kit.keep(new T.SphereGeometry(1, 40, 28)), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const q = Math.hypot(x, z);
@@ -19,12 +33,14 @@ function fruit(kit: Kit, { c, k }: (typeof FRUIT)[number]) {
     if (k === 'plum') { const s = 1 - 0.07 * Math.exp(-((Math.atan2(z, x) - 1.2) ** 2) * 14); x *= s; z *= s; y *= 0.94; }
     p.setXYZ(i, x, y, z);
   }
-  g.computeVertexNormals();
-  const top = k === 'apple' ? 0.78 : k === 'pear' ? 1.2 : 1.02, leaf = mesh(kit.sph, kit.mat('#53b548'), 0.24, top + 0.08, 0, [0.25, 0.05, 0.13]); leaf.rotation.z = 0.35;
-  const o = group(mesh(g, kit.toy(c, { rough: 0.36 })), mesh(kit.cyl(0.035, 0.05, 0.34, 10), kit.mat('#7a5230'), 0, top, 0), leaf); o.scale.setScalar(SIZE); return o;
+  g.computeVertexNormals(); return g;
+}
+function fruit(kit: Kit, { c, k }: (typeof FRUIT)[number]) {
+  const g = fruitShape(kit, k), top = k === 'apple' ? 0.78 : k === 'pear' ? 1.2 : 1.02, leaf = mesh(kit.sph, kit.mat('#53b548'), 0.24, top + 0.08, 0, [0.25, 0.05, 0.13]); leaf.rotation.z = 0.35;
+  const o = group(mesh(g, kit.toy(c, { rough: 0.36 })), mesh(kit.cyl(0.035, 0.05, 0.34, 10), kit.mat('#7a5230'), 0, top, 0), leaf); return o;
 }
 
-export function fruitWorld(stage: Stage): World {
+function orchard(stage: Stage): FruitDress {
   const { kit, scene, api } = stage;
   scene.add(kit.sky('#2f9bee', '#bfe9ff', '#dff3c0', { dir: [-0.5, 0.42, -0.85], color: '#ffe9a8', power: 0.9 }));
   scene.fog = new T.Fog('#cdeedd', 26, 90);
@@ -65,12 +81,30 @@ export function fruitWorld(stage: Stage): World {
   const kept = FRUIT.map((f, i) => { const o = fruit(kit, f); o.scale.setScalar(0.36); o.position.set([-0.42, 0.36, -0.02, 0.1][i], 0.95, [0.1, 0.16, -0.3, 0.3][i]); o.rotation.z = [0.4, -0.3, 0.1, -0.2][i]; o.visible = false; basket.add(o); return o; });
   const team = group(hero, basket), ground = high(0, -0.3); basket.position.y = 1.62; basket.scale.setScalar(0.84); team.position.set(0, ground, -0.3); scene.add(team);
 
-  const picks: (Choice & { f: T.Group })[] = FRUIT.map((k, i) => {
-    const sign = kit.sign({ w: SIGN.w - 0.12, h: SIGN.h - 0.12, wood: '#fffaf0', edge: k.c, ink: '#26160c' }), f = fruit(kit, k);
+  return {
+    fruit: (i) => fruit(kit, FRUIT[i]), sign: (i) => ({ wood: '#fffaf0', edge: FRUIT[i].c, ink: '#26160c' }),
+    keep: () => { const free = kept.find((o) => !o.visible); if (free) free.visible = true; },
+    tick: (dt, t, cheer, sad, near) => {
+      hero.blink((t % 4.7) < 0.13 ? 0.12 : sad ? 0.55 : 1); hero.look(near, 1);
+      if (api.calm) return;
+      const squash = cheer ? Math.sin(cheer * 16) * 0.07 * cheer : 0;
+      team.position.y = ground + (cheer ? Math.abs(Math.sin(cheer * 8)) * 0.24 : 0); team.scale.set(1 - squash, 1 + squash, 1); team.rotation.z = sad ? Math.sin(sad * 22) * 0.08 : Math.sin(t * 1.7) * 0.03;
+      mate.rotation.z = Math.sin(t * 1.5) * 0.07; mate.blink((t + 1.6) % 4.4 < 0.13 ? 0.12 : 1);
+      clouds.forEach((o, i) => { o.position.x += dt * 0.06 * (i % 2 ? 1 : -1); });
+    },
+  };
+}
+export const fruitWorld = (stage: Stage) => fruits(stage, orchard(stage));
+
+/** The fruit itself, in this dress. */
+export function fruits(stage: Stage, dress: FruitDress): World {
+  const { kit, scene, api } = stage;
+  const picks: (Choice & { f: T.Group })[] = FRUIT.map((_, i) => {
+    const sign = kit.sign({ w: SIGN.w - 0.12, h: SIGN.h - 0.12, ...dress.sign(i) }), f = dress.fruit(i);
     f.position.set(0, OVER, -1.5);
     const g = group(f, sign); g.visible = false; scene.add(g); return { i, g, sign, f };
   });
-  const confetti = kit.confetti(); scene.add(confetti);
+  const confetti = kit.confetti(34, dress.party); scene.add(confetti);
   let cheer = 0, sad = 0, landed = false;
 
   return pickWorld(stage, {
@@ -80,23 +114,18 @@ export function fruitWorld(stage: Stage): World {
     won: (raw, was, q, dt) => {
       const p = raw as (typeof picks)[number], k = caughtBy(q, api.calm);
       put(p.g, catchAt(was, q, api.calm)); p.f.scale.setScalar(SIZE * (1 - k * 0.3)); p.f.rotation.y += dt * 5;
+      if (dress.into) { const [x, y, z] = dress.into, e = k * k * (2 - k); p.f.position.set(x * e, OVER + (y - OVER) * e, -1.5 + (z + 1.5) * e); }
       if (k >= 1) {
-        if (!landed) { landed = true; cheer = 1; api.sound('word'); const free = kept.find((o) => !o.visible); if (free) free.visible = true; if (!api.calm) confetti.at(0, BASKET + 1.6, 1.8, 1); }
+        if (!landed) { landed = true; cheer = 1; api.sound('word'); dress.keep(); if (!api.calm) confetti.at(0, BASKET + 1.6, 1.8, 1); }
         p.f.visible = false;
       }
     },
-    fresh: () => { landed = false; picks.forEach((p) => { p.f.visible = true; p.f.scale.setScalar(SIZE); }); },
+    fresh: () => { landed = false; picks.forEach((p) => { p.f.visible = true; p.f.scale.setScalar(SIZE); p.f.position.set(0, OVER, -1.5); }); },
     oops: () => { sad = 0.9; },
     got: () => api.sound('hop'),
     tick: (dt, t) => {
       confetti.tick(dt); cheer = Math.max(0, cheer - dt); sad = Math.max(0, sad - dt);
-      hero.blink((t % 4.7) < 0.13 ? 0.12 : sad ? 0.55 : 1);
-      const near = picks.filter((q) => q.g.visible).sort((a, b) => b.g.position.y - a.g.position.y)[0]; hero.look(near ? clamp(near.g.position.x / 3, -1, 1) : 0, 1);
-      if (api.calm) return;
-      const squash = cheer ? Math.sin(cheer * 16) * 0.07 * cheer : 0;
-      team.position.y = ground + (cheer ? Math.abs(Math.sin(cheer * 8)) * 0.24 : 0); team.scale.set(1 - squash, 1 + squash, 1); team.rotation.z = sad ? Math.sin(sad * 22) * 0.08 : Math.sin(t * 1.7) * 0.03;
-      mate.rotation.z = Math.sin(t * 1.5) * 0.07; mate.blink((t + 1.6) % 4.4 < 0.13 ? 0.12 : 1);
-      clouds.forEach((o, i) => { o.position.x += dt * 0.06 * (i % 2 ? 1 : -1); });
+      const near = picks.filter((q) => q.g.visible).sort((a, b) => b.g.position.y - a.g.position.y)[0]; dress.tick(dt, t, cheer, sad, near ? clamp(near.g.position.x / 3, -1, 1) : 0);
     },
   });
 }

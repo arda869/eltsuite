@@ -6,7 +6,17 @@ import { pickWorld, put, type Choice } from './pick';
 import type { Stage } from './stage';
 
 // Balloon pop: hot-air balloons at sunset, each with a word. The right one bursts, and its word comes down by
-// parachute to the creature waiting on a cloud.
+// parachute to the creature waiting on a cloud. The balloons fly the same in every dress (dawn.ts is the grown-up one).
+
+/** What a balloon and its place look like. Nothing here moves a word. */
+export type BalloonDress = {
+  /** The colour of each balloon, its cloth, and what hangs under it, on its sign. */
+  dyes: string[]; bag: (i: number) => T.Mesh; basket: () => T.Object3D; sign: (dye: string) => { wood: string; edge: string; ink: string };
+  /** The other colour of the scraps and the parachute's lines, and of what is thrown when a word lands. */
+  pale: string; party?: string[];
+  /** The creatures, the clouds and the lamps. up: a word is on its way down, or has just landed. */
+  look: (x: number, y: number) => void; tick: (dt: number, t: number, cheer: number, sad: number, up: boolean) => void;
+};
 
 const BAG = 1.42;
 const DYE = [COLOURS[2], COLOURS[0], COLOURS[4], COLOURS[1], COLOURS[3], COLOURS[5]];
@@ -24,7 +34,7 @@ function envelope(kit: Kit, a: string, b: string) {
   return mesh(g, kit.keep(kit.fine ? new T.MeshPhysicalMaterial({ ...look, clearcoat: 0.4, clearcoatRoughness: 0.4 }) : new T.MeshStandardMaterial(look)));
 }
 
-export function balloonWorld(stage: Stage): World {
+function sunset(stage: Stage): BalloonDress {
   const { kit, scene, api } = stage;
   scene.add(kit.sky('#4a3cc0', '#ff9a76', '#ff7f8f', { dir: [0, 0.06, -1], color: '#ffd07a', power: 0.7 }));
   scene.fog = new T.Fog('#ff9f86', 26, 110);
@@ -54,23 +64,45 @@ export function balloonWorld(stage: Stage): World {
   const nest = at(kit.cloud(kit.cloudMat('#fff1ea'), 1.9, 9), 0, floor - 0.55, -1);
   scene.add(nest, hero);
 
-  const picks: (Choice & { bag: T.Mesh; ride: T.Group; dye: string })[] = DYE.slice(0, 4).map((dye, i) => {
-    const sign = kit.sign({ w: SIGN.w - 0.12, h: SIGN.h - 0.12, wood: '#f7e9d2', edge: dye, ink: '#2a1433' }), bag = envelope(kit, dye, '#fff4e6'), rope = kit.mat('#6b4730');
-    const ride = group(mesh(kit.box(1.5, 0.75, 1.1, 0.18), kit.mat('#c98a4f', { rough: 0.85 }), 0, 1.1, -0.75), mesh(kit.box(1.66, 0.2, 1.24, 0.09), kit.mat('#9b6236'), 0, 1.48, -0.75), bag);
-    for (const s of [-1, 1]) { const o = mesh(kit.cyl(0.03, 0.03, 0.9, 6), rope, s * 0.52, 1.82, -0.6); o.rotation.z = s * 0.14; ride.add(o); }
+  return {
+    dyes: DYE, bag: (i) => envelope(kit, DYE[i], '#fff4e6'), pale: '#fff4e6', sign: (dye) => ({ wood: '#f7e9d2', edge: dye, ink: '#2a1433' }),
+    basket: () => {
+      const g = group(mesh(kit.box(1.5, 0.75, 1.1, 0.18), kit.mat('#c98a4f', { rough: 0.85 }), 0, 1.1, -0.75), mesh(kit.box(1.66, 0.2, 1.24, 0.09), kit.mat('#9b6236'), 0, 1.48, -0.75));
+      for (const s of [-1, 1]) { const o = mesh(kit.cyl(0.03, 0.03, 0.9, 6), kit.mat('#6b4730'), s * 0.52, 1.82, -0.6); o.rotation.z = s * 0.14; g.add(o); }
+      return g;
+    },
+    look: (x, y) => hero.look(x, y),
+    tick: (dt, t, cheer, sad, up) => {
+      hero.arms(up ? 'up' : 'cheer');
+      hero.blink((t % 4.3) < 0.13 ? 0.12 : sad ? 0.55 : 1);
+      if (api.calm) return;
+      hero.position.y = floor + (cheer ? Math.abs(Math.sin(cheer * 9)) * 0.45 : Math.sin(t * 1.6) * 0.04); hero.rotation.z = sad ? Math.sin(sad * 22) * 0.09 : Math.sin(t * 1.1) * 0.04;
+      pals.forEach((p, i) => { p.rotation.z = Math.sin(t * 1.4 + i * 2) * 0.08; p.blink((t + i * 1.7) % 4.6 < 0.13 ? 0.12 : 1); });
+      nest.position.y = floor - 0.55 + Math.sin(t * 1.6) * 0.04;
+      drifting.forEach((o, i) => { o.position.x += dt * 0.05 * (i % 2 ? 1 : -1); });
+    },
+  };
+}
+export const balloonWorld = (stage: Stage) => balloons(stage, sunset(stage));
+
+/** The balloons themselves, in this dress. */
+export function balloons(stage: Stage, dress: BalloonDress): World {
+  const { kit, scene, api } = stage;
+  const picks: (Choice & { bag: T.Mesh; ride: T.Group; dye: string })[] = dress.dyes.slice(0, 4).map((dye, i) => {
+    const sign = kit.sign({ w: SIGN.w - 0.12, h: SIGN.h - 0.12, ...dress.sign(dye) }), bag = dress.bag(i), ride = group(dress.basket(), bag);
     bag.scale.setScalar(BAG); bag.position.set(0, 3.72, -0.75); bag.rotation.y = 0.26;
     const g = group(sign, ride); g.visible = false; scene.add(g);
     return { i, g, sign, bag, ride, dye };
   });
   // The burst: scraps of the balloon, and a parachute for the word.
   const patch = kit.keep(new T.SphereGeometry(1.5, 6, 4, 0, 0.75, 1.2, 0.6)); patch.computeBoundingBox(); patch.center();
-  const scrapMat = kit.keep(new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.5 })), scrapPale = kit.mat('#fff4e6', { double: true });
+  const scrapMat = kit.keep(new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.5 })), scrapPale = kit.mat(dress.pale, { double: true });
   const scraps = Array.from({ length: 18 }, (_, i) => { const o = mesh(patch, i % 2 ? scrapPale : scrapMat); o.visible = false; scene.add(o); return { o, a: (i / 18) * 6.283 + kit.rr(-0.15, 0.15), v: kit.rr(3.4, 7.6), s: kit.rr(0.5, 1) }; });
   const flash = mesh(kit.ring(1, 0.09), kit.keep(new T.MeshBasicMaterial({ color: '#fff7dc', transparent: true, fog: false }))); flash.castShadow = false; flash.visible = false; scene.add(flash);
   const dome = mesh(kit.keep(new T.SphereGeometry(1.75, 40, 16, 0, 6.2832, 0, 1.35)), scrapMat); dome.scale.y = 0.72;
-  const chute = group(dome); for (const s of [-1, 1]) { const o = mesh(kit.cyl(0.025, 0.025, 1.7, 6), kit.mat('#fff4e6'), s * 1.35, -0.5, 0); o.rotation.z = -s * 0.32; chute.add(o); }
+  const chute = group(dome); for (const s of [-1, 1]) { const o = mesh(kit.cyl(0.025, 0.025, 1.7, 6), kit.mat(dress.pale), s * 1.35, -0.5, 0); o.rotation.z = -s * 0.32; chute.add(o); }
   chute.visible = false; scene.add(chute);
-  const confetti = kit.confetti(); scene.add(confetti);
+  const confetti = kit.confetti(34, dress.party); scene.add(confetti);
   let from: V3 | null = null, cheer = 0, sad = 0, landed = false;
 
   return pickWorld(stage, {
@@ -94,20 +126,14 @@ export function balloonWorld(stage: Stage): World {
       const open = ease((b - 0.05) * 5) * at.size, shut = 1 - ease((fall - 0.94) * 16);
       chute.position.set(at.x - at.lean * 2, at.y + 2.25 * at.size, 0.4); chute.rotation.z = at.lean; chute.scale.set(Math.max(0.001, open), Math.max(0.001, open * shut), Math.max(0.001, open));
       if (fall >= 1 && !landed) { landed = true; cheer = 1.1; api.sound('word'); if (!api.calm) confetti.at(0, LANDED + 0.6, 1.6, 1); }
-      hero.look(clamp(at.x / 3, -1, 1), 1);
+      dress.look(clamp(at.x / 3, -1, 1), 1);
     },
-    fresh: () => { from = null; chute.visible = flash.visible = false; scraps.forEach((s) => (s.o.visible = false)); picks.forEach((p) => { p.ride.visible = true; p.ride.scale.setScalar(api.calm ? 0.56 : 1); p.bag.scale.setScalar(BAG); p.g.scale.setScalar(1); p.g.rotation.z = 0; }); hero.look(0, 0.6); },
+    fresh: () => { from = null; chute.visible = flash.visible = false; scraps.forEach((s) => (s.o.visible = false)); picks.forEach((p) => { p.ride.visible = true; p.ride.scale.setScalar(api.calm ? 0.56 : 1); p.bag.scale.setScalar(BAG); p.g.scale.setScalar(1); p.g.rotation.z = 0; }); dress.look(0, 0.6); },
     oops: () => { sad = 0.9; },
     got: () => api.sound('burst'),
     tick: (dt, t) => {
       confetti.tick(dt); cheer = Math.max(0, cheer - dt); sad = Math.max(0, sad - dt);
-      hero.arms(cheer || from ? 'up' : 'cheer');
-      hero.blink((t % 4.3) < 0.13 ? 0.12 : sad ? 0.55 : 1);
-      if (api.calm) return;
-      hero.position.y = floor + (cheer ? Math.abs(Math.sin(cheer * 9)) * 0.45 : Math.sin(t * 1.6) * 0.04); hero.rotation.z = sad ? Math.sin(sad * 22) * 0.09 : Math.sin(t * 1.1) * 0.04;
-      pals.forEach((p, i) => { p.rotation.z = Math.sin(t * 1.4 + i * 2) * 0.08; p.blink((t + i * 1.7) % 4.6 < 0.13 ? 0.12 : 1); });
-      nest.position.y = floor - 0.55 + Math.sin(t * 1.6) * 0.04;
-      drifting.forEach((o, i) => { o.position.x += dt * 0.05 * (i % 2 ? 1 : -1); });
+      dress.tick(dt, t, cheer, sad, !!cheer || !!from);
     },
   });
 }

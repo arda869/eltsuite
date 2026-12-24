@@ -2,16 +2,29 @@ import * as T from 'three';
 import { beltSeconds, beltX, FIELD, groupAt, groupsOf } from '../more';
 import { mix, wordsOf } from '../rules';
 import type { Hit, World } from '../world';
-import { at, clamp, COLOURS, ease, group, mesh, type V3 } from './kit';
+import { at, clamp, COLOURS, ease, group, mesh, type Sign, type V3 } from './kit';
 import { hitOf, stand, teller } from './pick';
 import type { Stage } from './stage';
 
-// Speed sort: a parcel with a word comes along the belt, and goes to the truck of its group.
+// Speed sort: a parcel with a word comes along the belt, and goes to the truck of its group. The belt runs the same in
+// every dress (depot.ts is the grown-up one).
 
 const TRUCK = [COLOURS[0], COLOURS[3], COLOURS[2], COLOURS[1]], BELT = 2.36, PARCEL = { w: 6.2, h: 1.84 };
 
-export function sortWorld(stage: Stage): World {
-  const { kit, scene, api } = stage, words = wordsOf(api.game), groups = groupsOf(api.game.items).slice(0, 4), n = groups.length;
+/** Where the trucks stand, and how large they are: one or two rows, the nearer one lower. */
+export type Plan = { groups: string[]; rows: number; rowY: number[]; wide: number; base: number; cab: number; bed: number; side: number; at: V3[] };
+/** What the yard looks like. Nothing here moves a word. */
+export type Yard = {
+  /** Each truck in its place, with the name of its group on it. glad: it has just got a right word. */
+  trucks: { g: T.Group; glad: (yes: boolean) => void }[];
+  parcel: T.Group; sign: Sign; party?: string[];
+  /** The belt has moved this far. */
+  roll: (x: number) => void; tick: (dt: number, t: number) => void;
+};
+export { BELT, PARCEL };
+
+function street(stage: Stage, { groups, rows, rowY, wide, base, cab, bed, side, at: place }: Plan): Yard {
+  const { kit, scene, api } = stage;
   scene.add(kit.sky('#3f8df0', '#ffe3c4', '#ffd3b5', { dir: [0.45, 0.3, -0.85], color: '#fff0c0', power: 0.7 }));
   scene.fog = new T.Fog('#ffe2cc', 26, 90);
   // The town behind, with lit windows.
@@ -26,8 +39,7 @@ export function sortWorld(stage: Stage): World {
   const cm = kit.cloudMat('#fffaf4'), clouds = ([[-9, 9, -40, 3.4], [9, 12, -44, 4], [0, 18, -46, 3], [-13, 22, -48, 4]] as [number, number, number, number][]).map(([x, y, z, w]) => at(kit.cloud(cm, w, 7), x, y, z)); scene.add(...clouds);
   stage.light('#fff0d8', 3, [-5, 11, 11], '#d9ecff', '#d7b98f', 1.1, 12);
 
-  // The yard the trucks stand in: two rows, the nearer one lower.
-  const rows = Math.ceil(n / 2), rowY = rows === 1 ? [-4.1] : [-1.5, -4.45], tall = rows === 1 ? 3.6 : 2.7, wide = 5.66;
+  // The yard the trucks stand in.
   const grass = kit.mat('#8fcf7a', { rough: 1, coat: 0 }), road = kit.mat('#737893', { rough: 0.9, coat: 0 }), line = kit.mat('#fff2d8', { rough: 1, coat: 0 });
   rowY.forEach((y, r) => {
     const z = r - rows + 1, near = r === rows - 1;
@@ -57,19 +69,40 @@ export function sortWorld(stage: Stage): World {
   for (const x of [-21, -7.2, 7.2, 21]) scene.add(mesh(kit.box(0.5, 6, 0.5, 0.1), kit.mat('#ff8f5c'), x, BELT - 3.2, -1.5));
 
   const trucks = groups.map((name, i) => {
-    const r = Math.floor(i / 2), alone = r === rows - 1 && n % 2 === 1, x = alone ? 0 : (i % 2 ? 1 : -1) * 3.08, col = TRUCK[i], wheel = 0.36, base = wheel * 1.5, cab = 1.45, bed = wide - cab - 0.12, side = Math.max(1.84, tall - 0.95);
+    const col = TRUCK[i], wheel = 0.36;
     const g = group(), left = -wide / 2, board = kit.sign({ w: bed - 0.12, h: side - 0.12, wood: '#fffaf0', edge: col, ink: '#1d1440' }); board.say(name); board.position.set(left + bed / 2, base + side / 2, 0.62);
     g.add(mesh(kit.box(wide * 0.98, 0.24, 1.1, 0.08), kit.mat('#3b3e55'), 0, base - 0.05, 0), board, mesh(kit.box(bed, side * 0.94, 0.12, 0.05), kit.toy(col), left + bed / 2, base + side / 2, -0.55), mesh(kit.box(0.12, side * 0.94, 1.15, 0.05), kit.toy(col), left + 0.06, base + side / 2, 0));
     const ch = side * 1.04, cx = wide / 2 - cab / 2, glass = 0.92, driver = kit.pal({ body: ['#ffb35c', '#ff8fb8', '#7a8dff', '#ffd34f'][i], belly: '#fff3e2', ears: (['cat', 'bunny', 'bear', 'horn'] as const)[i] });
     g.add(mesh(kit.box(cab, ch, 1.2, 0.26), kit.toy(col), cx, base + ch / 2, 0), mesh(kit.box(cab * 0.78, glass, 0.1, 0.05), kit.mat('#d6f1ff', { rough: 0.15 }), cx, base + ch * 0.66, 0.59), mesh(kit.sph, kit.mat('#fff7cf', { glow: '#ffe28a', glowBy: 1.2 }), wide / 2 - 0.05, base + 0.34, 0.36, 0.15));
     driver.scale.set(0.62, 0.62, 0.3); driver.position.set(cx, base + ch * 0.66 - 0.6, 0.6); g.add(driver, mesh(kit.box(cab * 0.86, ch * 0.4, 0.34, 0.08), kit.toy(col), cx, base + ch * 0.22, 0.6));
-    const wheels = [left + 0.75, left + bed * 0.6, cx].map((wx) => { const w = group(mesh(kit.cyl(wheel, wheel, 0.28, 28), kit.mat('#2f3146')), mesh(kit.cyl(wheel * 0.5, wheel * 0.5, 0.3, 20), kit.toy('#fff2d8'))); w.rotation.x = Math.PI / 2; w.position.set(wx, wheel, 0.66); g.add(w); return w; });
-    const z = (r - rows + 1) * 1.6; g.position.set(x, rowY[r] + 0.06, z); scene.add(g);
-    return { g, name, x, y: rowY[r] + 0.06, z, driver, wheels, load: new T.Vector3(x - cab / 2, rowY[r] + base + side * 0.95, z - 0.1), mid: base + side / 2, h: side + 0.5, bump: 0, shake: 0 };
+    [left + 0.75, left + bed * 0.6, cx].forEach((wx) => { const w = group(mesh(kit.cyl(wheel, wheel, 0.28, 28), kit.mat('#2f3146')), mesh(kit.cyl(wheel * 0.5, wheel * 0.5, 0.3, 20), kit.toy('#fff2d8'))); w.rotation.x = Math.PI / 2; w.position.set(wx, wheel, 0.66); g.add(w); });
+    g.position.set(...place[i]); scene.add(g);
+    return { g, driver, glad: (yes: boolean) => driver.arms(yes ? 'up' : 'down') };
   });
   const sign = kit.sign({ w: PARCEL.w - 0.12, h: PARCEL.h - 0.12, wood: '#fffaf0', edge: '#8b5cf0', ink: '#1d1440' }), parcel = group(mesh(kit.box(PARCEL.w, PARCEL.h, 1, 0.12), kit.mat('#dba468', { rough: 0.85 })), sign); sign.position.z = 0.5;
-  for (const s of [-1, 1]) parcel.add(mesh(kit.box(0.42, PARCEL.h * 1.03, 0.8, 0.05), kit.toy('#ff6f91'), s * PARCEL.w * 0.38, 0, -0.15)); parcel.visible = false; scene.add(parcel);
-  const confetti = kit.confetti(24); scene.add(confetti);
+  for (const s of [-1, 1]) parcel.add(mesh(kit.box(0.42, PARCEL.h * 1.03, 0.8, 0.05), kit.toy('#ff6f91'), s * PARCEL.w * 0.38, 0, -0.15));
+
+  return {
+    trucks, parcel, sign, roll: (x) => { ribs.position.x = x - Math.round(x / 1.1) * 1.1; },
+    tick: (dt, t) => {
+      trucks.forEach((k, i) => k.driver.blink((t + i * 1.3) % 4.1 < 0.13 ? 0.12 : 1));
+      if (api.calm) return;
+      near.forEach((p, i) => { p.rotation.z = Math.sin(t * 1.6 + i * 2) * 0.07; });
+      cars.forEach((c) => { const w = 13, x = c.x + c.dir * t * 1.1 + w / 2; c.b.position.x = (((x % w) + w) % w) - w / 2; });
+      clouds.forEach((o, i) => { o.position.x += dt * 0.06 * (i % 2 ? 1 : -1); });
+    },
+  };
+}
+export const sortWorld = (stage: Stage) => sorting(stage, street);
+
+/** The words, the belt and the trucks, in this dress. */
+export function sorting(stage: Stage, dress: (stage: Stage, plan: Plan) => Yard): World {
+  const { kit, scene, api } = stage, words = wordsOf(api.game), groups = groupsOf(api.game.items).slice(0, 4), n = groups.length;
+  const rows = Math.ceil(n / 2), rowY = rows === 1 ? [-4.1] : [-1.5, -4.45], tall = rows === 1 ? 3.6 : 2.7, wide = 5.66, base = 0.54, cab = 1.45, bed = wide - cab - 0.12, side = Math.max(1.84, tall - 0.95);
+  const place = groups.map((_, i): V3 => { const r = Math.floor(i / 2), alone = r === rows - 1 && n % 2 === 1; return [alone ? 0 : (i % 2 ? 1 : -1) * 3.08, rowY[r] + 0.06, (r - rows + 1) * 1.6]; });
+  const yard = dress(stage, { groups, rows, rowY, wide, base, cab, bed, side, at: place }), { parcel, sign } = yard; parcel.visible = false; scene.add(parcel);
+  const trucks = place.map(([x, y, z], i) => ({ ...yard.trucks[i], name: groups[i], x, y, z, load: new T.Vector3(x - cab / 2, y - 0.06 + base + side * 0.95, z - 0.1), mid: base + side / 2, h: side + 0.5, bump: 0, shake: 0 }));
+  const confetti = kit.confetti(24, yard.party); scene.add(confetti);
 
   // How many words came before this one, the same on every screen: it is what the belt's speed comes from.
   const places = words.map((_, i) => i), order = api.game.settings.shuffle ? mix(places, api.seed) : places;
@@ -95,7 +128,7 @@ export function sortWorld(stage: Stage): World {
   return {
     load: (i, from, mark) => {
       wait = 0; index = i; since = from; seconds = beltSeconds(order.indexOf(i), words[i].w); trip = null; held = null;
-      sign.say(words[i].w); parcel.visible = true; parcel.scale.setScalar(1); parcel.rotation.set(0, 0, 0); parcel.position.set(99, BELT + 1, 0); trucks.forEach((t) => t.driver.arms('down'));
+      sign.say(words[i].w); parcel.visible = true; parcel.scale.setScalar(1); parcel.rotation.set(0, 0, 0); parcel.position.set(99, BELT + 1, 0); trucks.forEach((t) => t.glad(false));
       if (mark.r || mark.x) send(right(), true);
     },
     change: (mark, before) => {
@@ -119,7 +152,7 @@ export function sortWorld(stage: Stage): World {
           trip.q += dt; const go = trucks[trip.to], long = move ? 0.42 : 0.3, k = clamp(trip.q / long, 0, 1), e = ease(k), [x, y, z] = trip.from, L = go.load;
           if (trip.ok) {
             parcel.position.set(x + (L.x - x) * e, y + (L.y - y) * e + (move ? Math.sin(k * Math.PI) * 1.1 : 0), z + (L.z - z) * e + Math.sin(k * Math.PI) * 1.6); parcel.scale.setScalar(1 - e * 0.42); parcel.rotation.z = move ? Math.sin(k * Math.PI) * -0.12 : 0;
-            if (k >= 1 && !go.shake && trip.q - dt < long) { go.bump = 1; go.driver.arms('up'); api.sound('word'); if (move) confetti.at(L.x, L.y + 0.5, 1.4, 0.8); }
+            if (k >= 1 && !go.shake && trip.q - dt < long) { go.bump = 1; go.glad(true); api.sound('word'); if (move) confetti.at(L.x, L.y + 0.5, 1.4, 0.8); }
           } else {
             // To the truck, and back to the belt.
             const back = clamp((trip.q - long) / 0.45, 0, 1), h = back > 0 ? 1 - ease(back) : e, B = onBelt(), a = back > 0 ? new T.Vector3(...B) : new T.Vector3(x, y, z);
@@ -128,17 +161,14 @@ export function sortWorld(stage: Stage): World {
             if (back >= 1) trip = null;
           }
         } else { const [x, y, z] = held ?? onBelt(), s = held ? 1 : Math.min(1, dt * 14); parcel.position.x = held ? x : Math.abs(parcel.position.x - x) > 6 ? x : parcel.position.x + (x - parcel.position.x) * s; parcel.position.y += (y - parcel.position.y) * s; parcel.position.z += (z - parcel.position.z) * s; parcel.scale.setScalar(held ? 0.86 : 1); parcel.rotation.z = held && move ? Math.sin(t * 9) * 0.02 : 0; }
-        if (move) { const x = beltX(now - since, seconds, (FIELD.w + PARCEL.w) / 2 + 0.4); ribs.position.x = x - Math.round(x / 1.1) * 1.1; }
+        if (move) { const x = beltX(now - since, seconds, (FIELD.w + PARCEL.w) / 2 + 0.4); yard.roll(x); }
       }
       trucks.forEach((k, i) => {
         k.shake = Math.max(0, k.shake - dt); if (k.bump > 0.15) k.bump = Math.max(0, k.bump - dt * 1.6);
-        k.driver.blink((t + i * 1.3) % 4.1 < 0.13 ? 0.12 : 1);
         if (api.calm) return;
         k.g.position.set(k.x + Math.sin(k.shake * 40) * k.shake * 0.22, k.y + (k.bump > 0.15 ? Math.abs(Math.sin(k.bump * 9)) * 0.22 * k.bump : k.bump * 0.5) + Math.sin(t * 13 + i) * 0.008, k.z);
       });
-      if (!api.calm) near.forEach((p, i) => { p.rotation.z = Math.sin(t * 1.6 + i * 2) * 0.07; });
-      if (!api.calm) cars.forEach((c) => { const w = 13, x = c.x + c.dir * t * 1.1 + w / 2; c.b.position.x = (((x % w) + w) % w) - w / 2; });
-      if (!api.calm) clouds.forEach((o, i) => { o.position.x += dt * 0.06 * (i % 2 ? 1 : -1); });
+      yard.tick(dt, t);
       hits();
     },
   };
