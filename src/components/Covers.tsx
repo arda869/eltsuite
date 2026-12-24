@@ -282,7 +282,7 @@ export function CoverPicker({ classId, value, onChange }: { classId: string; val
     <div className="field">
       <span className="row-between">
         Cover
-        <button type="button" className="btn link small" onClick={() => file.current?.click()}>
+        <button type="button" className="btn small-btn" onClick={() => file.current?.click()}>
           Upload a picture…
         </button>
       </span>

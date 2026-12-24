@@ -12,7 +12,7 @@ export const NOTE_NODES: AnyExtension[] = DOC_NODES.filter((n) => !QUESTIONS.has
 
 export type Tag = 'important' | 'question' | 'homework' | 'word';
 export const TAGS: { k: Tag; label: string }[] = [
-  { k: 'important', label: 'Important' }, { k: 'question', label: 'Question' }, { k: 'homework', label: 'Homework' }, { k: 'word', label: 'New word' },
+  { k: 'important', label: 'Important' }, { k: 'question', label: 'Question' }, { k: 'homework', label: 'Self-practice' }, { k: 'word', label: 'New word' },
 ];
 /** A tag stands beside a line: notebook.css draws it. */
 export const NoteTags = Extension.create({

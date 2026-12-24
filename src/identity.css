@@ -159,7 +159,7 @@ html:root[data-app-bar] .af-shell .af-tabs { align-items: center; }
 html:root[data-app-bar] .af-shell .af-tabs button { height: 36px; border-radius: 18px; padding: 0 16px; }
 html:root[data-app-bar] .af-shell .af-tabs button.on { background: var(--app-deep); color: #fff; }
 html:root[data-app-bar] .af-shell .af-tabs button.on::after { display: none; }
-html:root[data-app-bar] .af-shell .af-tabs button.on .af-n { background: rgba(255, 255, 255, .22); color: #fff; }
+html:root[data-app-bar] .af-shell .af-tabs button.on .af-n { background: rgba(0, 0, 0, .22); color: #fff; }
 
 @media (max-width: 700px) {
   /* A phone: Search becomes a round button; the place's name gives way before anything wraps */

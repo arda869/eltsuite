@@ -1,3 +1,5 @@
+import { KindTile } from './LessonModeSwitch';
+import { KIND_LABEL, type KindKey } from '../lib/itemKind';
 import { UiIcon } from './UiIcon';
 import { CommandIcon, commandKey, hasCommandIcon } from './CommandIcons';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -32,7 +34,7 @@ const Chevron = () => <svg className="ctx-sub-chev" width="10" height="10" viewB
 // One icon for each row: a tick for a setting that is on, else the command's own drawn icon.
 export function ItemIcon({ item }: { item: DocumentMenuCommand | DocumentSubmenu }) {
   const checked = 'checked' in item ? item.checked : undefined;
-  if ('tone' in item && item.tone && item.icon) return <UiIcon name={item.icon} size={18} />;
+  if ('tone' in item && item.tone && item.icon) return item.tone in KIND_LABEL ? <KindTile kind={item.tone as KindKey} size="sm" /> : <UiIcon name={item.icon} size={18} />;
   if (checked !== undefined) return <CommandIcon label={item.label} checked={checked} />;
   if (item.icon && hasCommandIcon(item.icon)) return <CommandIcon label={item.label} icon={item.icon} />;
   if (commandKnown(item.label)) return <CommandIcon label={item.label} />;
