@@ -9320,10 +9320,18 @@ html[data-theme='dark'] .live-chip b { color: #f0a998; }
 @media (max-width: 640px) {
   html:root .suite-topbar:has(.tb-teach) :is(.live-chip, .help-menu, .mode-btn .ui-chevron) { display: none; }
   html:root .suite-topbar:has(.tb-teach) .mode-btn { width: 36px; padding: 0; justify-content: center; }
-  html:root .suite-topbar:has(.tb-teach) .suite-mark .suite-names { display: none; }
+  /* The task that is on, and how many are here, take the room of Messages and your picture until the lesson ends. */
+  html:root .suite-topbar:has(.tb-teach) :is(.pml, .account-anchor) { display: none; }
+  html:root .suite-topbar:has(.tb-teach) > .suite-mark { flex: 1 1 0; min-width: 0; }
+  html:root .suite-topbar:has(.tb-teach) .suite-mark .suite-names { display: flex; flex: 1; min-width: 0; }
+  html:root .suite-topbar:has(.tb-teach) .suite-mark b.suite-title { max-width: 100%; font-size: 16px; }
+  .pt-live, .pt-task { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
+  .pt-live { color: var(--accent-text); }
+  .pt-task > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pt-task > svg { flex: none; }
 }
 /* A lesson's bar on a phone has room for its name, not the way to it. */
-@media (max-width: 700px) { html:root .suite-topbar.is-file .suite-mark .suite-path { display: none; } }
+@media (max-width: 700px) { html:root .suite-topbar.is-file .suite-mark .suite-path:not(:has(.pt-live)) { display: none; } }
 .mode-btn { white-space: nowrap; }
 
 .commons-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

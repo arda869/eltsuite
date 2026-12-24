@@ -80,3 +80,26 @@
 .poll-pane .sv-bar-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
 .poll-pane .sv-bar-row .sv-bar { grid-column: 1 / -1; grid-row: 2; height: 8px; }
 .pp-after { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+
+/* Teaching from a phone: the class (who is here, their answers) opens over the task from the foot of the screen. */
+@media (max-width: 759px) {
+  html:root :is(.classes-shell, .side-pane-shell) .compact-panels > .live-panel.task-side { left: 0; right: 0; bottom: 0; width: 100%; padding: 8px 12px calc(16px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 16px 16px 0 0; animation: pt-up .22s ease-out; }
+  .compact-panels > .live-panel .rm-tabs .pop { width: 36px; height: 36px; }
+  .lp-over { position: sticky; top: -8px; z-index: 3; display: flex; align-items: center; justify-content: space-between; margin: -8px 0 8px; padding: 8px 0 4px; background: var(--paper); font: 700 17px/1.2 var(--sans); }
+  .lp-over .pop { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--ink); cursor: pointer; }
+  .lp-over .pop:is(:hover, :focus-visible) { background: var(--menu-hover); }
+  .compact-panels > .live-panel .lp-people .session-people { gap: 8px 16px; }
+  .compact-panels > .live-panel .person { gap: 6px; padding: 0; }
+  .compact-panels > .live-panel .person.away { opacity: .6; }
+  .compact-panels > .live-panel .person.away .ptask { display: none; }
+  .compact-panels > .live-panel .lgrid :is(.lg-row:not(.is-visited) .lg-name, .lg-head > *) { background: var(--paper); }
+  /* Under the task: back, the answers, on. Tapping a question still shows its answer. */
+  .frame-foot:has(.show-answers) > .hint, .frame-foot > .hint:empty { display: none; }
+  .frame-foot:has(> .hint:empty) > .foot-acts { flex: 1; display: flex; justify-content: space-between; }
+  .frame-foot:has(.show-answers) > .foot-acts { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .foot-acts:has(.show-answers) > [aria-label^="Previous"] { order: -1; }
+  .foot-acts > .show-answers { flex: 1; justify-content: center; min-width: 0; }
+  .foot-acts > .show-answers > .btn { flex: none; width: auto; }
+}
+@keyframes pt-up { from { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .compact-panels > .live-panel { animation: none !important; } }

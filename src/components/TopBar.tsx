@@ -43,6 +43,7 @@ export type Here = {
   noApps?: boolean; // teaching live: no apps grid
   file?: boolean; // inside a file or lesson: no Search button (Ctrl+K still opens it)
   app?: string; // the app whose icon shows, when the address doesn't say (a file in /doc/…)
+  kicker?: ReactNode; // in place of the path: teaching from a phone, “Live · 6 here”
   note?: ReactNode; // a few words after the path, such as whose file it is and what you can do
   // Inside a lesson or a document, as in Google Slides: its menus (File, Edit…) under its title, in
   // place of the path, and what sits beside the title (Saved). The icon still goes back up the path.
@@ -281,7 +282,7 @@ export function AccountMenu() {
 
 // Top left, one way everywhere: the app's icon, then a small line with the way here above this place's
 // name. The icon goes up one step, to the last place in the small line; Home shows ELT Suite's mark.
-export function AppMark({ title, path, file, app: appKey, note, menus, beside, look }: Here) {
+export function AppMark({ title, path, file, app: appKey, note, menus, beside, look, kicker }: Here) {
   const { pathname, state } = useLocation();
   // The tab shows the app's icon, as the page does.
   useEffect(() => {
@@ -324,12 +325,12 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside, l
         </span>
       ) : <span className="suite-names">
         <nav className="suite-path" aria-label="Breadcrumb">
-          {trail.length ? trail.map((c, i) => (
+          {kicker ?? (trail.length ? trail.map((c, i) => (
             <Fragment key={c.to + i}>
               {i > 0 && <span className="suite-sep" aria-hidden="true">·</span>}
               <Link to={c.to} state={c.state}>{c.label}</Link>
             </Fragment>
-          )) : home ? <span className="suite-k">ELT Suite</span> : <Link className="suite-k" to="/">ELT Suite</Link>}
+          )) : home ? <span className="suite-k">ELT Suite</span> : <Link className="suite-k" to="/">ELT Suite</Link>)}
           {note && <span className="suite-note">{note}</span>}
         </nav>
         <b className="suite-title">{name}</b>

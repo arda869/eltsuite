@@ -1,4 +1,5 @@
 import { SaveState } from '../components/SaveState';
+import { openMenuAt } from '../components/ContextMenu';
 import { FoldTop } from '../components/FoldTop';
 import { LessonTaskSurface, LessonEditorShell, useLessonPaperSplit, LessonPaperDivider } from '../editor/LessonEditorShell';
 import { useHideMessages } from '../components/messagesList';
@@ -1771,7 +1772,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               annotations={teacherAnns}
               onSpotlight={(qid, text) => setLive(classId, { spotlight: { taskId: task.id, qid, text, at: Date.now() } })}
               top={toolsInPane && !popout && !callDocked ? classTools : undefined}
-              pane={{ ...(popout && !callDocked ? { only: ['people', 'task'], tab: popTab, onTab: setPopTab } : { tab: paneTab, onTab: setPaneTab }), hand: hands.length > 0, note: toolsNote, video: videoStart, task: nb.open && canNotebook ? 'Page' : undefined }}
+              pane={{ ...(popout && !callDocked ? { only: ['people', 'task'], tab: popTab, onTab: setPopTab } : { tab: paneTab, onTab: setPaneTab }), hand: hands.length > 0, note: toolsNote, onClose: phone && panels.right ? panels.toggleRight : undefined, video: videoStart, task: nb.open && canNotebook ? 'Page' : undefined }}
               instead={nb.open && canNotebook ? <div ref={setNbPane} /> : undefined}
               tools={draft && pickWayNow ? <>
                 {picksIn(draft.content).length > 0 && <PickPlay content={draft.content} way={pickWayNow} onChange={(content) => change({ content })} />}
@@ -1930,6 +1931,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // The lesson's title, once, in the top bar: renamed where it shows.
   const titleEditable = !!item && !session && canEdit && !viewer && !preview && !(teachingHere && !editWhileTeaching);
   const titleField = !item ? '…' : titleEditable ? <FileName key={itemId} label="Lesson title" value={item.title} onSave={(title) => (isFile ? updateDoc(doc(db, 'sharedDocs', itemId), { title }) : updateItem(classId, itemId, { title }))} /> : item.title;
+  // Teaching from a phone, the bar says which task is on, and pressing it lists the lesson's tasks.
+  const phoneTask = phone && teachScreen && task ? (
+    <button type="button" className="pt-task" aria-haspopup="menu" aria-label={`Task ${taskNo}, ${task.title || 'Untitled task'}. Choose a task`} onClick={(e) => openMenuAt(e.currentTarget, tasks.filter((t) => t.kind !== 'section' && !isVariant(t)).map((t, i) => ({ label: `${i + 1}. ${t.title || 'Untitled task'}`, checked: t.id === task.id, onClick: () => { copies.open(null); void select(t.id); } })))}>
+      <span>{taskNo > 0 && `${taskNo}. `}{task.title || 'Untitled task'}</span><Chevron />
+    </button>
+  ) : undefined;
   const saveProblem = status === 'error' || status === 'waiting';
   const saveState = <SaveState className={status === 'saved' ? '' : status} status={status === 'saved' ? 'saved' : saveProblem ? 'problem' : 'pending'}>{status === 'waiting' ? 'Waiting for connection' : 'Not saved'}<button type="button" className="btn small-btn" onClick={() => void flush()}>Retry save</button></SaveState>;
   const notebookBtn = canNotebook && <IconBtn icon="notebook" label="Notebook" className="cnb-open" active={nb.open} aria-pressed={nb.open} onClick={() => void flush().then((ok) => { if (ok) nb.toggle(); })} />;
@@ -1953,7 +1960,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         {canTryAsLearner(lessonMode) && <IconBtn icon="revealAll" label="As a learner" className="as-learner-btn" active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />}
         {profile?.role === 'teacher' && <AddToClassButton d={file} hasTasks={tasks.some(t => t.kind !== 'section')} />}
       </>, viewSlot)}
-      {!isFile && <TopBar file noApps={teachingHere && !viewer} app={session ? 'lessons' : undefined} end={(teachingHere || session) && !viewer ? <EndLesson onEnd={() => void askEnd()} /> : undefined} title={titleField} path={session ? [{ label: 'Lessons', to: '/lessons' }] : [{ label: 'Classes', to: '/classes' }, { label: c?.name ?? 'Class', to: `/class/${classId}` }]} menus={menuBar ?? undefined} beside={menuBar ? saveState : undefined}>
+      {!isFile && <TopBar file noApps={teachingHere && !viewer} app={session ? 'lessons' : undefined} end={(teachingHere || session) && !viewer ? <EndLesson onEnd={() => void askEnd()} /> : undefined} title={phoneTask ?? titleField} kicker={phoneTask && <button type="button" className="pt-live" aria-label={`Live, ${inLesson.length} here. Show who`} aria-expanded={panels.right} onClick={() => { if (!panels.right) setPaneTab('people'); panels.toggleRight(); }}><span className="live-dot" aria-hidden="true" />Live{inLesson.length > 0 && ` · ${inLesson.length} here`}</button>} path={session ? [{ label: 'Lessons', to: '/lessons' }] : [{ label: 'Classes', to: '/classes' }, { label: c?.name ?? 'Class', to: `/class/${classId}` }]} menus={menuBar ?? undefined} beside={menuBar ? saveState : undefined}>
           {menuBar ? null : teachScreen ? <>{!teachOverTask && teachStatus}{status !== 'saved' && saveState}</> : saveState}
         <span className="icon-row tb-icons">
         {/* Building the lesson, the video room's note and button are in Teach; teaching, they stay here. */}
