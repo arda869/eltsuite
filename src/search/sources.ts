@@ -174,7 +174,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
         // A finished video and the project it is edited in are one thing: its captions find the video.
         const of = p.id.startsWith('file-') ? archive.find((a) => 'file-' + a.id === p.id) : undefined;
         if (of) { next[of.id] = [next[of.id], words].filter(Boolean).join('\n'); return []; }
-        return { key: 'vid:' + p.id, group: 'Files' as const, title: pr?.title || 'Video', sub: 'Media Editor · Video', text: words, to: `/media/video/${p.id}`, at: Number(p.get('updatedAt')) || undefined, icon: 'video', file: { kind: 'video' as const } };
+        return { key: 'vid:' + p.id, group: 'Files' as const, title: pr?.title || 'Video', sub: 'Media Editor · Video', text: words, to: `/media/video/${p.id}`, at: ms(p.get('updatedAt')) || undefined, icon: 'video', file: { kind: 'video' as const } };
       });
       if (live) { setScriptOf(next); setVideoEntries(vids); work('scripts', false); }
     });
@@ -202,7 +202,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
         const x = it.data();
         if (x.deletedAt || x.kind === 'topic') continue;
         const outline = Array.isArray(x.lockedTaskOutlines) ? x.lockedTaskOutlines.map((o: { title?: string }) => o.title ?? '').join(' · ') : '';
-        out.push({ key: `lesson:${c.id}:${it.id}`, group: 'Lessons', title: String(x.title || 'Lesson'), sub: [cls.name, topicName.get(x.topicId) ?? '', x.type && x.type !== 'lesson' ? String(x.type) : ''].filter(Boolean).join(' · '), text: outline, to: `/class/${c.id}/lesson/${it.id}`, at: Number(x.updatedAt) || Number(x.createdAt) || undefined, icon: lessonIcon(x, 'lesson'), file: { kind: 'lesson', sub: modeOfItem(x) ?? String(x.type ?? '') }, keys: modeKeys(lessonIcon(x, 'lesson')) });
+        out.push({ key: `lesson:${c.id}:${it.id}`, group: 'Lessons', title: String(x.title || 'Lesson'), sub: [cls.name, topicName.get(x.topicId) ?? '', x.type && x.type !== 'lesson' ? String(x.type) : ''].filter(Boolean).join(' · '), text: outline, to: `/class/${c.id}/lesson/${it.id}`, at: ms(x.updatedAt) || ms(x.createdAt) || undefined, icon: lessonIcon(x, 'lesson'), file: { kind: 'lesson', sub: modeOfItem(x) ?? String(x.type ?? '') }, keys: modeKeys(lessonIcon(x, 'lesson')) });
       }
       for (const l of learners?.docs ?? []) {
         const x = l.data();
@@ -227,7 +227,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
         // A lesson on paper, or one that is locked, doesn't open: Home says so beside it.
         const opens = !x.locked && !under?.locked && learnersOpenIt(modeOfItem(x));
         const icon = lessonIcon(x, 'lesson');
-        return [{ key: `lesson:${learnerClass}:${it.id}`, group: 'Lessons', title: String(x.title || 'Lesson'), sub: String(under?.name ?? ''), to: opens ? `/learn/${it.id}` : '/', at: Number(x.updatedAt) || Number(x.createdAt) || undefined, icon, file: { kind: 'lesson', sub: modeOfItem(x) ?? String(x.type ?? '') }, keys: modeKeys(icon) }];
+        return [{ key: `lesson:${learnerClass}:${it.id}`, group: 'Lessons', title: String(x.title || 'Lesson'), sub: String(under?.name ?? ''), to: opens ? `/learn/${it.id}` : '/', at: ms(x.updatedAt) || ms(x.createdAt) || undefined, icon, file: { kind: 'lesson', sub: modeOfItem(x) ?? String(x.type ?? '') }, keys: modeKeys(icon) }];
       });
       if (live) setClassEntries(out);
     }).catch(() => {}).finally(() => { if (live) work('lessons', false); });

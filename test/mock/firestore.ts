@@ -12,6 +12,8 @@ export class Timestamp {
   static fromDate(d: Date) { return Timestamp.fromMillis(d.getTime()); }
   toMillis() { return this.seconds * 1000 + Math.floor(this.nanoseconds / 1e6); }
   toDate() { return new Date(this.toMillis()); }
+  // As in Firebase: read as a number it is seconds since the year 1, never milliseconds, so use toMillis().
+  valueOf() { return `${String(this.seconds + 62135596800).padStart(12, '0')}.${String(this.nanoseconds).padStart(9, '0')}`; }
 }
 const SENT = '__mock';
 export const serverTimestamp = () => ({ [SENT]: 'ts' });
