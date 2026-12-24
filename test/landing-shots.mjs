@@ -54,7 +54,7 @@ const click = async (name, opts = {}) => p.getByRole(opts.role || 'button', { na
 // are too small to read, so each shot keeps only what its section is about. editor stays whole: it is
 // the laptop on the homepage; editor-focus is its crop for the other pages.
 const FOCUS = {
-  'editor-focus': { x: 0, y: 72, width: 1176, height: 786 },
+  'editor-focus': { x: 0, y: 100, width: 1112, height: 743 },
   'editor-language': { x: 0, y: 72, width: 1176, height: 786 },
   'editor-speaking': { x: 0, y: 72, width: 1176, height: 786 },
   teach: { x: 240, y: 78, width: 1200, height: 800 },
