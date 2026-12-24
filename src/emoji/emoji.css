@@ -1,6 +1,6 @@
 /* Our emoji. In words, the character keeps its own place and size and is only made see-through once its picture is in
    (pictures.ts adds a rule for each picture as it loads), so nothing moves. */
-e-moji { background: center / auto 1.18em no-repeat; -webkit-print-color-adjust: exact; print-color-adjust: exact; font-style: normal; }
+e-moji { background: center / auto 1.18em no-repeat; -webkit-print-color-adjust: exact; print-color-adjust: exact; forced-color-adjust: none; font-style: normal; }
 /* One at a size of its own. */
 e-moji.box { display: inline-flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; width: 1.25em; height: 1.25em; font-size: calc(var(--s) * .8); font-weight: 400; line-height: 1; vertical-align: -.28em; overflow: hidden; white-space: nowrap; background-size: contain; }
 
@@ -24,7 +24,7 @@ e-moji.box { display: inline-flex; flex: none; align-items: center; justify-cont
 .em-tones { display: flex; flex: none; }
 .em-tone { width: 24px; height: 28px; }
 .em-tone[aria-checked='true'] { background: var(--track); }
-.em-none { display: block; padding: 24px 8px; text-align: center; font-size: 13px; color: var(--muted); }
+.em-none { display: block; box-sizing: border-box; padding: 24px 8px; text-align: center; font-size: 13px; color: var(--muted); }
 
 /* The list by the caret after a colon. */
 .mention-menu.emoji-menu { box-sizing: border-box; width: 280px; max-width: calc(100vw - 16px); }

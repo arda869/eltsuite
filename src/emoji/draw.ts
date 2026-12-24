@@ -24,7 +24,9 @@ function drawn(c: ReactNode[]): ReactNode[] {
 export function withEmoji<P>(type: unknown, props: P): P {
   const c = (props as { children?: ReactNode } | null)?.children;
   if (c === undefined || c === null || (typeof type !== 'string' && type !== Fragment) || PLAIN.has(type)) return props;
-  if (typeof c === 'string' ? !hasEmoji(c) : !Array.isArray(c) || (props as { contentEditable?: unknown }).contentEditable === true) return props;
+  // What is typed into is left to the browser.
+  if (typeof c === 'string' ? !hasEmoji(c) : !Array.isArray(c)) return props;
+  if (![undefined, false, 'false'].includes((props as { contentEditable?: boolean | string }).contentEditable)) return props;
   const now = typeof c === 'string' ? words(c) : drawn(c as ReactNode[]);
   return now === c ? props : { ...props, children: now };
 }

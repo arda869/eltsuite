@@ -3,7 +3,8 @@
 // picker, old icons, and reactions. Run: node test/emoji-ui.mjs (EMOJI_PORT to change the port, or EMOJI_BASE for a
 // server that is running; SHOTS=<folder> for pictures at 2x, with ART=<folder> for the drawings to use in them).
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
@@ -24,6 +25,11 @@ try {
   const p = await ctx.newPage(), kb = p.keyboard;
   p.setDefaultTimeout(30000); p.setDefaultNavigationTimeout(180000); p.on('pageerror', (e) => errors.push(e.message));
   const shot = async (name, clip) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await p.mouse.move(2, 400); await p.waitForTimeout(500); await p.screenshot({ path: `${SHOTS}/${name}.png`, ...(clip ? { clip } : {}) }); } };
+  /** Nothing a screen reader or keyboard would trip over, in one part of the page. */
+  const axe = async (sel, what) => {
+    await p.addScriptTag({ content: readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8') });
+    assert.deepEqual(await p.evaluate(async (sel) => (await window.axe.run(sel, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map((v) => v.id + ': ' + v.nodes[0].html.slice(0, 160)), sel), [], what);
+  };
   const list = p.locator('.emoji-menu'), option = list.getByRole('option'), on = list.locator('[aria-selected="true"]');
   /** Ours is drawn over the character, which is still there and takes the same place. */
   const drawn = (sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => { const s = getComputedStyle(e); return e.textContent + (s.backgroundImage.includes('/emoji/') && s.webkitTextFillColor === 'rgba(0, 0, 0, 0)' ? ' ours' : ''); }).join(), sel);
@@ -90,6 +96,18 @@ try {
   assert.equal(await p.locator(`${LES} .emo-node e-moji`).getAttribute('aria-label'), 'Thumbs up');
   step('an old icon and an emoji are drawn as ours in a lesson');
 
+  // On paper: pictures in the page, with the character as their words; one with no picture is the character.
+  const paper = await p.evaluate(async (content) => {
+    const [{ flattenTask }, { worksheetHtml }] = await Promise.all([import('/src/lib/worksheet.ts'), import('/src/lib/worksheetHtml.ts')]);
+    return worksheetHtml('Good news 🎉', [{ kind: 'task', task: flattenTask({ title: 'Good news 🎉', instructions: 'Read it 😀', content }) }], { header: true, key: false, paper: 'A4', columns: 1, origin: location.origin });
+  }, old);
+  assert.ok(/<img class="e-pic" src="[^"]*\/emoji\/1f44d\.svg[^"]*" alt="👍"/.test(paper) && /alt="🎉"[^>]*> and one we have no picture of 🐙/.test(paper) && paper.includes('<title>Good news 🎉</title>'), 'our pictures on paper');
+  if (SHOTS) {
+    const jpg = await p.evaluate(async (html) => (await (await import('/src/lib/pdfMake.ts')).worksheetPictures(html, { max: 1, pixelRatio: 2 })).pages[0], paper);
+    mkdirSync(SHOTS, { recursive: true }); writeFileSync(`${SHOTS}/sheet-in-a-pdf.jpg`, Buffer.from(jpg.split(',')[1], 'base64'));
+  }
+  step('on paper');
+
   const empty = async () => { await inLesson((e) => { e.chain().focus().setContent({ type: 'doc', content: [{ type: 'paragraph' }] }).run(); }); };
   await p.locator(LES).first().click(); await empty(); await p.waitForTimeout(300);
   await rules(() => inLesson((e) => e.getText()), empty);
@@ -113,8 +131,10 @@ try {
   assert.ok(await cell.count() < 120, 'only the rows in sight are drawn');
   await until(() => find.evaluate((e) => e === document.activeElement), 'the search has the focus');
   await shot('picker-lesson');
+  await axe('.em-pop', 'the picker is accessible');
   await pop.getByRole('button', { name: 'Animals and nature' }).click(); await pop.getByRole('option', { name: 'Monkey face' }).waitFor();
   await pop.getByRole('radio', { name: 'Medium', exact: true }).click();
+  await find.fill('zzqq'); await pop.getByRole('status').getByText('No emoji with that name. Try another word.').waitFor();
   await find.fill('thumbs'); await until(async () => (await cell.first().getAttribute('aria-label')) === 'Thumbs up', 'searching');
   assert.equal(await cell.first().innerText(), '👍🏽', 'in the skin tone chosen');
   await kb.press('ArrowRight'); assert.equal(await pop.locator('[aria-selected="true"]').getAttribute('aria-label'), await cell.nth(1).getAttribute('aria-label')); await kb.press('ArrowLeft');
@@ -158,7 +178,7 @@ try {
   await until(async () => { const d = await drawn('.bub e-moji'); return (d.startsWith('😀 ours,👍 ours,🎉 ours')) || d; }, 'a message, an old reaction and a new one');
   const inChat = (f) => p.evaluate(`(${f})(document.querySelector('${CHAT}').editor)`);
   await rules(() => inChat((e) => e.getText()), () => inChat((e) => { e.chain().focus().clearContent().run(); }));
-  await kb.type('See you tomorrow :wav'); await list.waitFor(); await inside(list, 'the list over the chat box'); await shot('colon-chat');
+  await kb.type('See you tomorrow :wav'); await list.waitFor(); await inside(list, 'the list over the chat box'); await axe('.emoji-menu', 'the list is accessible'); await shot('colon-chat');
   await kb.press('Enter'); await until(async () => (await inChat((e) => e.getText())) === 'See you tomorrow 👋', 'Enter chooses, it doesn’t send');
   await kb.type(' <3'); await kb.press('Enter');
   await until(() => p.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, m]) => k.startsWith('chats/emoji/msgs/') && m.text === 'See you tomorrow 👋 ❤️')), 'sent, with the heart');
@@ -173,6 +193,14 @@ try {
   await until(async () => { const n = await theirs.locator('.bub-react').count(); return n === 4 || n; }, 'four reactions');
   await shot('chat-reactions');
   step('reactions');
+
+  // ------------------------------------------------------------------ the class notebook
+  await p.goto(`${base}/class/${demo.classId}`); await p.getByRole('button', { name: 'Class notebook' }).click(); await p.locator('.cnb-sheet').waitFor({ timeout: 60000 }); await p.waitForTimeout(500);
+  const sheet = await p.locator('.cnb-sheet').boundingBox();
+  await p.mouse.click(sheet.x + 80, sheet.y + 160); await p.locator('.cnb-note .ProseMirror').waitFor(); await p.waitForTimeout(300);
+  const inNote = (f) => p.evaluate(`(${f})(document.querySelector('.cnb-note .ProseMirror').editor)`);
+  await rules(() => inNote((e) => e.getText()), async () => { await inNote((e) => { e.chain().focus().clearContent().run(); }); await p.waitForTimeout(600); });
+  step('a class notebook');
 
   // ------------------------------------------------------------------ a plain box of several lines
   await p.goto(`${base}/class/${demo.classId}`); await p.getByText('Discussion', { exact: true }).first().waitFor(); await p.waitForTimeout(500);

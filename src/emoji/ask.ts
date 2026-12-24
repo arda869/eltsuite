@@ -45,7 +45,8 @@ export function typed(place: Place, enter = false) {
 }
 /** After anything else that moves the caret: the list follows it or closes, and never opens. */
 export function look(place: Place, before = place.before(), opens = false) {
-  const name = before === null ? null : nameBefore(before);
+  // The list is in this page: a window of its own has none, and there a name ends with its second colon.
+  const name = before === null || place.field.ownerDocument !== document ? null : nameBefore(before);
   if (!name) { if (shut?.place === place) shut = null; return leave(place); }
   if ((!opens && now?.place !== place) || (shut?.place === place && shut.from === name.from)) return;
   if (now?.place === place && now.from === name.from && now.name === name.name) return;

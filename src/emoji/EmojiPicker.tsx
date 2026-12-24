@@ -70,11 +70,12 @@ export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
     e.preventDefault();
     e.stopPropagation();
   };
+  const tall = q.trim() || !data ? HIGH + 38 : HIGH; // as tall without the row of groups
   const group = [...groups].reverse().find((g) => g.top <= top + 4)?.name, seen = rows.filter((r) => r.top + ROW > top - ROW && r.top < top + HIGH + ROW);
   return (
     <span className="em-pick" onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
       <input ref={box} type="search" role="combobox" aria-expanded={!!all.length} aria-controls="em-list" aria-activedescendant={now ? 'em-' + at : undefined} aria-label="Find an emoji" placeholder="Find an emoji" autoComplete="off" spellCheck={false} data-spelling-ui="" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={keys} />
-      {!q.trim() && (
+      {!q.trim() && data && (
         <span className="em-groups" role="group" aria-label="Groups">
           {groups.map((g) => (
             <button key={g.name} type="button" className={g.name === group ? 'on' : ''} aria-label={g.name} data-tip={g.name} aria-current={g.name === group || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => { show(g.top); setAt(rows.find((r) => r.cap === g.name)?.from ?? 0); }}>
@@ -83,7 +84,8 @@ export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
           ))}
         </span>
       )}
-      <span ref={list} className="em-list" id="em-list" role="listbox" aria-label="Emoji" style={{ display: 'block', height: q.trim() ? HIGH + 38 : HIGH }} onScroll={(e) => setTop(e.currentTarget.scrollTop)}>
+      {!all.length ? <span className="em-none" role="status" style={{ height: tall }}>{failed ? 'We couldn’t load the emoji. Check your connection and try again.' : !data ? 'One moment…' : 'No emoji with that name. Try another word.'}</span> : (
+      <span ref={list} className="em-list" id="em-list" role="listbox" aria-label="Emoji" style={{ display: 'block', height: tall }} onScroll={(e) => setTop(e.currentTarget.scrollTop)}>
         <span className="em-in" role="presentation" style={{ height: high }}>
           {seen.map((r) => r.cap ? <span key={r.cap} className="em-cap" role="presentation" style={{ top: r.top }}>{r.cap}</span> : (
             <span key={r.top} className="em-row" role="presentation" style={{ top: r.top }}>
@@ -96,8 +98,8 @@ export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
             </span>
           ))}
         </span>
-        {!all.length && <span className="em-none" role="status">{failed ? 'We couldn’t load the emoji. Check your connection and try again.' : !data ? 'One moment…' : 'No emoji with that name. Try another word.'}</span>}
       </span>
+      )}
       <span className="em-foot">
         <span className="em-name">{now?.name ?? ''}</span>
         <span className="em-tones" role="radiogroup" aria-label="Skin tone">
