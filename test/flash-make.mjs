@@ -384,7 +384,7 @@ const cases = {
     // Each suggestion sits beside the teacher's card; their own words are shown as they are.
     const decision = dlg.locator('.dr-row').nth(0), putOff = dlg.locator('.dr-row').nth(1), lookAfter = dlg.locator('.dr-row').nth(2);
     assert.match(await decision.locator('.dr-kicker').innerText(), /Your card/i);
-    assert.match(await decision.locator('.dr-note').innerText(), /Easier to learn as a chunk: make a decision\./, 'a single word gets a chunk to take or leave');
+    assert.match(await decision.locator('.dr-note').innerText(), /Easier to learn as a phrase: make a decision\./, 'a single word gets a chunk to take or leave');
     assert.equal(await decision.getByLabel('Expression').inputValue(), 'decision', 'the teacher’s word stays until they choose the chunk');
     assert.equal(await putOff.getByLabel(/^Meaning/).inputValue(), 'move to a later date', 'the teacher’s meaning, not AI’s');
     assert.equal(await putOff.locator('.dr-f', { hasText: 'Meaning' }).locator('.dr-ai').count(), 0);
@@ -392,7 +392,7 @@ const cases = {
     assert.equal(await lookAfter.getByLabel(/^Example/).inputValue(), 'Could you look after my plants in August?', 'the teacher’s example, not AI’s');
     await shot(s.p, 'ai-fill-suggestions-beside-cards');
     // Take the chunk and its suggestions; take the meaning for “look after”; leave “put off” alone.
-    await decision.getByRole('button', { name: 'Use the chunk' }).click();
+    await decision.getByRole('button', { name: 'Use the phrase' }).click();
     await decision.locator('input[type=checkbox]').check();
     await lookAfter.locator('input[type=checkbox]').check();
     assert.match(await dlg.locator('.dr-count').innerText(), /^2 of 3 ticked/);
