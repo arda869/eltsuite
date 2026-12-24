@@ -9729,17 +9729,19 @@ const J = {
     await see(p, '.mode-list [role=menuitemradio]:has-text("As a learner")', 'the choices beside Teach live');
     await p.keyboard.press('Escape');
     await p.getByRole('button', { name: 'Teach live', exact: true }).click();
-    await p.locator('.mode-btn.live').first().waitFor({ timeout: 10000 }).catch(() => { throw Error('Pressing Teach live should start teaching, with nothing else to choose.'); });
+    const bar = p.locator('.suite-topbar'), end = bar.getByRole('button', { name: 'End the lesson' });
+    await end.waitFor({ timeout: 10000 }).catch(() => { throw Error('Pressing Teach live should start teaching, with nothing else to choose.'); });
     if (await p.locator('.mode-list').count()) throw Error('Pressing Teach live should not open the menu.');
     // Back to editing while the class stays live, and one press returns to teaching.
-    await p.locator('.mode-btn.live').first().click();
-    await p.locator('.mode-list').getByRole('menuitemradio', { name: /^Editing/ }).click();
+    const pane = p.locator('.live-panel');
+    await pane.getByRole('tab', { name: 'Tools', exact: true }).click();
+    await pane.getByRole('button', { name: /^Edit the lesson/ }).click();
     await p.getByRole('button', { name: 'Back to teaching live' }).click();
-    await p.locator('.mode-btn.live[aria-haspopup]').first().click();
-    if (await p.locator('.mode-list').getByRole('switch').count()) throw Error('Ending the lesson has its own button, not a switch in the menu.');
-    await p.keyboard.press('Escape');
-    await p.locator('.suite-topbar').getByRole('button', { name: 'End the lesson' }).click();
-    await p.waitForFunction(() => !document.querySelector('.mode-menu .live'), null, { timeout: 10000 });
+    await pane.waitFor();
+    if (await p.getByRole('switch', { name: /End|Live/ }).count()) throw Error('Ending the lesson has its own button, not a switch.');
+    await end.click();
+    await end.waitFor({ state: 'detached', timeout: 10000 });
+    await p.getByRole('button', { name: 'Teach live', exact: true }).waitFor();
     return s;
   },
   'Paper view is in every lesson’s View menu, with its keys, and changes only what you see': async (b) => {
