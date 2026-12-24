@@ -46,6 +46,11 @@
 .live-panel[data-tab] > .lp-people .person { gap: 8px; min-height: 36px; padding: 0 8px; border-radius: 10px; font-size: 13px; color: var(--ink); }
 .live-panel[data-tab] > .lp-people .person.away { color: var(--muted); }
 .live-panel[data-tab] > .lp-people .ptask { margin-left: auto; padding: 0; border: 0; font-size: 12px; color: var(--muted); }
+.lp-people .psig { display: flex; align-items: center; gap: 4px; color: var(--accent-text); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.live-panel[data-tab] > .lp-people .person:has(.psig) { padding-block: 6px; }
+.lp-people .ptask { white-space: nowrap; }
+.lp-people .person > .pseen { flex: none; margin-left: auto; }
+.lp-people .person > .ptask + .pseen { margin-left: 0; }
 .rm-tabs .timer-left { padding: 0; background: none; font: inherit; font-variant-numeric: tabular-nums; }
 .live-panel > .lp-video:empty { display: none; }
 .rm-body > .class-tools { padding: 0; border: 0; }

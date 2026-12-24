@@ -90,7 +90,7 @@ import { NoticeToasts } from '../components/NoticeToasts';
 import { PickedBanner, SpotlightCard, TimerChip, TimerLeft, TimerMenu } from '../components/LiveExtras';
 import { ReactionBurst } from '../components/ReactionBurst';
 import { AnnounceDialog } from '../components/AnnounceDialog';
-import { claimClass, clearAllHands, useSignals } from '../lib/session';
+import { claimClass, clearAllHands, clearSignal, useSignals } from '../lib/session';
 import { Icon } from '../editor/Icons';
 import { DEFAULT_CODES, useAnnotations } from '../lib/annotations';
 import { AnnotationLayer } from '../components/AnnotationLayer';
@@ -539,6 +539,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const signals = useSignals(teachingHere ? classId : '');
   const signalUids = Object.keys(signals);
   const hands = Object.values(signals).filter((x) => x.hand).sort((a, b) => (a.handAt ?? 0) - (b.handAt ?? 0));
+  // People: hands first, in the order they went up, then who is stuck, then everyone else by name.
+  const turnOf = (id: string) => (signals[id]?.hand ? 0 : signals[id]?.stuck ? 1 : 2);
+  const asking = [...online].sort((a, b) => turnOf(a.id) - turnOf(b.id) || (turnOf(a.id) === 0 ? (signals[a.id]?.handAt ?? 0) - (signals[b.id]?.handAt ?? 0) : 0));
   const stuckN = Object.values(signals).filter((x) => x.stuck).length;
   useEffect(() => {
     if (!isFile && user && c && roleIn(c, user.uid) !== 'viewer' && roleIn(c, user.uid) !== null) void claimClass(classId, user.uid).catch((error) => console.error('Could not connect live classroom controls', error));
@@ -1777,18 +1780,22 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   </span>
                   <span className="session-people">
                     {online.length === 0 && <span className="hint">{session ? `No learners here yet. They join with the lesson code ${session.code ?? ''}.` : c?.learnerCount === 0 ? 'No learners yet. Add their names in the class first.' : `No learners online yet. They sign in with the class code ${c?.classCode}, their name and their PIN.`}</span>}
-                    {online.map((p) => (
+                    {asking.map((p) => (
                       <span key={p.id} className={'person' + (p.itemId === itemId ? '' : ' elsewhere') + (signals[p.id]?.hand ? ' hand' : '') + (signals[p.id]?.stuck ? ' stuck' : '')} data-tip={p.itemId === itemId ? (!seeLearners ? `${p.name} · in this lesson` : `${p.name} · ${tasks.find((t) => t.id === p.taskId)?.title ?? 'in this lesson'}`) + (signals[p.id]?.hand ? ' · hand up' : '') + (signals[p.id]?.stuck ? ' · stuck' : '') : `${p.name} · online, not in this lesson`}>
                         <Avatar k={p.avatar} name={p.name} size={24} className="avatar-24" />
-                        <span className="pname">{p.name.split(' ')[0]}</span>
+                        <span className="pname">{p.name.split(' ')[0]}
+                          {signals[p.id]?.hand && <span className="psig"><Icon name="wave" size="14" />Hand up</span>}
+                          {signals[p.id]?.stuck && <span className="psig"><Icon name="question" size="14" />Stuck</span>}
+                        </span>
                         {seeLearners && p.itemId === itemId && p.taskId !== selected && tasks.some((t) => t.id === p.taskId) && <span className="ptask">Task {numberInList(p.taskId)}</span>}
+                        {(signals[p.id]?.hand || signals[p.id]?.stuck) && <button type="button" className="btn small-btn pseen" aria-label={`Seen, ${p.name}`} data-tip={signals[p.id]?.hand ? 'Lowers their hand' : 'Takes “Stuck” away'} onClick={() => void clearSignal(classId, p.id)}>Seen</button>}
                       </span>
                     ))}
                     {c && !session && away.map((m) => <span key={m.id} className="person away"><Avatar name={m.name} size={24} className="avatar-24" /><span className="pname">{m.name}</span><span className="ptask">Not here</span></span>)}
                   </span>
-                  {hands.length > 0 && (
+                  {hands.length > 1 && (
                     <span className="hint">
-                      <Icon name="wave" size="14" /> {hands.map((h) => h.name.split(' ')[0]).join(', ')} {hands.length === 1 ? 'has a hand up' : 'have hands up'} ·{' '}
+                      <Icon name="wave" size="14" /> {hands.length} hands up ·{' '}
                       <button type="button" className="btn link small" onClick={() => clearAllHands(classId, signalUids.filter((u) => signals[u]?.hand))}>
                         Lower all
                       </button>

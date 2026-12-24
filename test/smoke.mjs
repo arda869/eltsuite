@@ -1532,6 +1532,13 @@ const J = {
     // People says which task they are on, by its number in the list (no heading counts, and a version is its task).
     await main('Yesterday'); await T.locator('.live-panel').getByRole('tab', { name: 'People', exact: true }).click();
     for (const n of ['Mia', 'Leo']) await T.locator('.session-people .person', { hasText: n }).locator('.ptask', { hasText: /^Task 2$/ }).waitFor({ timeout: 10000 }).catch(async () => { throw Error(`${n} is on task 2; People says: ${await T.locator('.session-people').innerText()}`); });
+    // Who needs you comes first, in words, and Seen takes it away on the learner's side too.
+    await leo.getByRole('button', { name: /^I’m stuck/ }).click(); await mia.getByRole('button', { name: 'Raise your hand' }).click();
+    const asks = T.locator('.session-people .person');
+    for (const [n, who, word] of [[0, 'Mia', 'Hand up'], [1, 'Leo', 'Stuck']]) await asks.nth(n).filter({ hasText: who }).locator('.psig', { hasText: word }).waitFor({ timeout: 10000 }).catch(async () => { throw Error(`${who} should be number ${n + 1} in People with “${word}”: ${await T.locator('.session-people').innerText()}`); });
+    await axe(T, 'Teach live, People with a hand up and someone stuck', A11Y_FOUND);
+    for (const who of ['Mia', 'Leo']) await T.getByRole('button', { name: new RegExp(`^Seen, ${who}`) }).click();
+    await T.waitForFunction(() => !document.querySelector('.psig')); await mia.getByRole('button', { name: 'Raise your hand' }).waitFor();
     await T.locator('.live-panel').getByRole('tab', { name: 'Task', exact: true }).click(); await main('Partners');
     await way('Whole class');
     for (const p of [mia, leo]) await p.locator('.task-frame').getByText(/Card A 1/).first().waitFor();
