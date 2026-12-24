@@ -43,9 +43,11 @@ export class LiveStopped extends Error { constructor() { super('You stopped this
 export type LiveCallable<D, R> = ((data: D) => Promise<{ data: R }>) & { stream?: HttpsCallable<D, R, LiveEvent>['stream']; job: string; timeout: number };
 /** A callable whose job can be watched. Used on its own it is the ordinary call. */
 export function liveCallable<D = Record<string, unknown>, R = unknown>(job: string, { timeout = 70000, region = 'us-central1' } = {}): LiveCallable<D, R> {
-  const call = httpsCallable<D, R, LiveEvent>(getFunctions(undefined, region), job, { timeout });
-  const plain = (data: D) => call(data);
-  return Object.assign(plain, { stream: call.stream ? (data?: D | null, options?: Parameters<typeof call.stream>[1]) => call.stream(data, options) : undefined, job, timeout });
+  // Made at the first use, not when the page's code loads.
+  let made: HttpsCallable<D, R, LiveEvent> | undefined;
+  const call = () => (made ??= httpsCallable<D, R, LiveEvent>(getFunctions(undefined, region), job, { timeout }));
+  const plain = Object.assign((data: D) => call()(data), { job, timeout });
+  return Object.defineProperty(plain, 'stream', { enumerable: true, get: () => { const c = call(); return c.stream ? c.stream.bind(c) : undefined; } }) as LiveCallable<D, R>;
 }
 
 export class LiveRun {
