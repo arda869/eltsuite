@@ -1,0 +1,17 @@
+/* Speaking instead of tapping (TalkButton.tsx). */
+.talk { display: flex; align-items: center; gap: 8px 12px; min-width: 0; }
+.talk-btn { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 6px; border-radius: 22px; border: 1px solid var(--hair-strong, var(--hair)); background: var(--paper); color: var(--ink); font: 700 15px/1 var(--sans); cursor: pointer; }
+.talk-mic { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--accent-text); color: #fff; }
+.talk-btn:hover:not(:disabled) { border-color: var(--accent-text); }
+.talk-btn:disabled { opacity: .5; cursor: default; }
+.talk.on .talk-btn { border-color: var(--accent-text); }
+.talk.on .talk-mic { animation: talk-on 1.4s ease-in-out infinite; }
+@keyframes talk-on { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent-text) 24%, transparent); } }
+.talk-words { margin: 0; min-width: 0; font: 500 16px/1.35 var(--serif); color: var(--ink); }
+.talk-words:empty { display: none; }
+.talk-note { margin: 0; font: 500 14px/1.4 var(--sans); color: var(--muted); }
+.talk-ask { flex-direction: column; align-items: flex-start; gap: 8px; max-width: 460px; }
+.talk-ask p { margin: 0; font: 500 14px/1.4 var(--sans); color: var(--ink); }
+.talk-ask span { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .talk.on .talk-mic { animation: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-text) 24%, transparent); } }
+:root[data-theme='dark'] .talk-mic { color: #191816; }
