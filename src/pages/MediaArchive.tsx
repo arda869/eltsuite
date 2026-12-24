@@ -1,3 +1,4 @@
+import { worldOf } from '../minigames/worlds';
 import { WordPassword } from '../collab/word/Password';
 import { DestinationPicker } from '../components/WorkWindows';
 import { Window } from '../components/Window';
@@ -70,8 +71,8 @@ const KINDS = [
   { k: 'audio', label: 'Recordings', icon: 'music' },
   { k: 'video', label: 'Videos', icon: 'video' },
 ] as const;
-type Kind = 'game' | 'image' | 'audio' | 'video' | 'task' | 'lesson' | 'doc' | 'slides' | 'flash' | 'pd' | 'pdf' | 'storyboard' | 'file';
-const ALL_KINDS: { k: Kind; label: string }[] = [{ k: 'game', label: 'Games' }, { k: 'lesson', label: 'Lessons' }, { k: 'doc', label: 'Collab documents' }, { k: 'flash', label: 'Flashcards' }, { k: 'pd', label: 'Reading Journal' }, { k: 'pdf', label: 'PDFs' }, ...KINDS.map((k) => ({ k: k.k as Kind, label: k.label })), { k: 'file', label: 'Other files' }];
+type Kind = 'game' | 'minigame' | 'image' | 'audio' | 'video' | 'task' | 'lesson' | 'doc' | 'slides' | 'flash' | 'pd' | 'pdf' | 'storyboard' | 'file';
+const ALL_KINDS: { k: Kind; label: string }[] = [{ k: 'game', label: 'Games' }, { k: 'lesson', label: 'Lessons' }, { k: 'doc', label: 'Collab documents' }, { k: 'flash', label: 'Flashcards' }, { k: 'minigame', label: 'Minigames' }, { k: 'pd', label: 'Reading Journal' }, { k: 'pdf', label: 'PDFs' }, ...KINDS.map((k) => ({ k: k.k as Kind, label: k.label })), { k: 'file', label: 'Other files' }];
 const COLLAB_KINDS: Kind[] = ['doc', 'slides', 'pdf', 'file'];
 type Sort = 'new' | 'name' | 'size' | 'type';
 type Group = 'none' | 'type';
@@ -85,8 +86,8 @@ const MOVE = 'application/x-ll-media';
 const monthOf = (t: number) => (t ? new Date(t).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : 'Earlier');
 const dayOf = (t: number) => (t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
 const nItems = (n: number) => (n === 1 ? '1 item' : `${n} items`);
-const kindName = (k: string) => ({ game: 'Game', image: 'Picture', video: 'Video', task: 'Task', audio: 'Recording', lesson: 'Lesson', doc: 'Collab document', pdf: 'PDF', slides: 'Slides', flash: 'Flashcards', pd: 'Reading Journal' })[k] ?? 'File';
-const ORDER: Record<Kind, number> = { game: 4.5, lesson: 0, task: 1, doc: 2, slides: 3, flash: 4, pd: 5, pdf: 6, storyboard: 7, image: 8, audio: 9, video: 10, file: 11 };
+const kindName = (k: string) => ({ game: 'Game', minigame: 'Minigame', image: 'Picture', video: 'Video', task: 'Task', audio: 'Recording', lesson: 'Lesson', doc: 'Collab document', pdf: 'PDF', slides: 'Slides', flash: 'Flashcards', pd: 'Reading Journal' })[k] ?? 'File';
+const ORDER: Record<Kind, number> = { game: 4.5, minigame: 4.6, lesson: 0, task: 1, doc: 2, slides: 3, flash: 4, pd: 5, pdf: 6, storyboard: 7, image: 8, audio: 9, video: 10, file: 11 };
 
 // The space an item takes: its size in each class that has a copy.
 const spaceOf = (i: ArchiveItem) => (i.size || 0) * (1 + Object.keys(i.copies ?? {}).filter((c) => c !== i.home?.classId).length) + (i.thumb?.length ?? 0);
@@ -832,6 +833,7 @@ export function MediaArchive() {
     { label: 'Collab document', icon: 'discuss', hint: 'with learners too', onClick: () => void makeDoc('doc') },
     ...MODES.map((m): MenuItem => ({ label: MODE_LABEL[m], icon: MODE_ICON[m], onClick: () => void makeDoc('lesson', m) })),
     { label: 'Flashcards', icon: 'pick', onClick: () => void makeDoc('flash') },
+    { label: 'Minigame', icon: 'minigames', onClick: () => void makeDoc('minigame') },
     { label: 'Reading Journal', icon: 'notebook', onClick: () => void makeDoc('pd') },
     { label: 'PDF…', icon: 'annotate', hint: 'write on it with others', onClick: () => pdfIn.current?.click() },
     { label: 'Upload a file…', icon: 'upload', hint: 'Word, Excel or any other kind', onClick: () => anyIn.current?.click() },
@@ -997,7 +999,7 @@ export function MediaArchive() {
   );
   const previewOf = (e: Entry) => {
     const yt = e.item?.link && e.item.kind === 'video' && /youtu/.test(e.item.link) ? `https://img.youtube.com/vi/${/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/.exec(e.item.link)?.[1] ?? ''}/mqdefault.jpg` : undefined;
-    return { kind: e.kind, sub: iconSub(e), title: e.name || kindOf(e), colour: (e.cls && classColour.get(e.cls.className)) || kindColour(e.kind), img: (e.item?.kind === 'image' ? e.item.thumb || e.item.link : undefined) || yt, caption: e.item?.script?.[0]?.text };
+    return { kind: e.kind, sub: iconSub(e), title: e.name || kindOf(e), colour: (e.cls && classColour.get(e.cls.className)) || kindColour(e.kind), img: (e.item?.kind === 'image' ? e.item.thumb || e.item.link : undefined) || yt || worldOf(e.doc), caption: e.item?.script?.[0]?.text };
   };
   // Suggested first: what is taught or due this week, then the latest. Never only this week’s, so the page always
   // shows files when there are any.

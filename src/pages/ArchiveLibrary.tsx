@@ -1,3 +1,4 @@
+import { worldOf } from '../minigames/worlds';
 import { Window } from '../components/Window';
 import { FileName } from '../components/FileName';
 import { useOpenFile } from '../lib/openFile';
@@ -257,7 +258,7 @@ function DocGrid({ docs, uid, from, folders, heading }: { docs: SharedDoc[]; uid
     <TileGrid from={from} heading={heading} items={docs.map((d) => ({
       id: 'd:' + d.id, name: d.title, to: `/doc/${d.id}`, menu: () => tidy(menuFor(d)),
       icon: <FileIcon kind={d.kind as FileKind} size={20} sub={d.kind === 'lesson' ? modeOfItem(d) ?? undefined : undefined} />,
-      preview: <FilePreview p={{ kind: d.kind as FileKind, title: d.title, colour: kindColour(d.kind as FileKind) }} />,
+      preview: <FilePreview p={{ kind: d.kind as FileKind, title: d.title, colour: kindColour(d.kind as FileKind), img: worldOf(d) }} />,
       note: [KIND_LABEL[d.kind], d.owner !== uid ? `From ${d.ownerName}` : Object.keys(d.members ?? {}).length ? `Shared with ${Object.keys(d.members).length}` : 'Only you', Object.values(d.classes ?? {}).map((c) => c.name).join(', ')].filter(Boolean).join(' · '),
       open: (e) => { if (!openDocPicture(d, docs, e)) open(`/doc/${d.id}`, e); },
     }))} />
@@ -269,9 +270,9 @@ const tidy = (items: MenuItem[]) => items.filter((it, i, a) => it !== 'sep' || (
 function NewButtons({ make }: { make: (k: DocKind) => void }) {
   return (
     <span className="fd-new">
-      {(['lesson', 'doc', 'flash', 'pd'] as DocKind[]).map((k) => (
+      {(['lesson', 'doc', 'flash', 'minigame', 'pd'] as DocKind[]).map((k) => (
         <button key={k} type="button" className="btn" onClick={() => make(k)}>
-          + {k === 'lesson' ? 'Lesson' : k === 'doc' ? 'Collab document' : k === 'flash' ? 'Flashcards' : 'Reading Journal'}
+          + {k === 'lesson' ? 'Lesson' : k === 'doc' ? 'Collab document' : k === 'flash' ? 'Flashcards' : k === 'minigame' ? 'Minigame' : 'Reading Journal'}
         </button>
       ))}
     </span>

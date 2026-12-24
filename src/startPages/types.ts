@@ -1,10 +1,11 @@
 import type { LessonStyle } from '../lib/lessonStyle';
+import type { MiniItem, MiniKind } from '../minigames/model';
 import type { JSONContent } from '@tiptap/react';
 
 // What the start pages can make. The same record draws the preview and makes the file, so a preview is
 // always the real first page of what opens.
 
-export type MakingApp = 'lessons' | 'collab' | 'pdf';
+export type MakingApp = 'lessons' | 'collab' | 'pdf' | 'minigames';
 type Base = {
   id: string;
   name: string;
@@ -16,7 +17,9 @@ type Base = {
 export type LessonTemplate = Base & { app: 'lessons'; style?: LessonStyle; text: string };
 export type DocTemplate = Base & { app: 'collab'; content: () => JSONContent[] };
 export type PageTemplate = Base & { app: 'pdf'; draw: PageDrawing };
-export type StartTemplate = LessonTemplate | DocTemplate | PageTemplate;
+/** Words and clues ready to play, and the game they open in. */
+export type WordSetTemplate = Base & { app: 'minigames'; level: string; game: MiniKind; items: MiniItem[] };
+export type StartTemplate = LessonTemplate | DocTemplate | PageTemplate | WordSetTemplate;
 
 /** A page as shapes, in points from the top left of an A4 page. */
 export type PageDrawing = {

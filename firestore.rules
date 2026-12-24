@@ -1024,6 +1024,11 @@ service cloud.firestore {
     match /mediaQrGrants/{id} { allow read, write: if false; }
     // The one QR code of a printed lesson: made and opened by functions/media/lesson-code.js only.
     match /lessonCodes/{id} { allow read, write: if false; }
+    // A minigame's own link and what its players scored: written by functions/minigames/link.js only. The teacher
+    // whose link it is reads them; a player has no account and asks the server.
+    match /miniShares/{id} { allow read: if isTeacher() && resource.data.owner == request.auth.uid; allow write: if false; }
+    match /miniPlays/{id} { allow read: if isTeacher() && resource.data.owner == request.auth.uid; allow write: if false; }
+    match /miniLimits/{id} { allow read, write: if false; }
     match /callReservationLimits/{id} { allow read, write: if false; }
     match /callActiveReservations/{id} { allow read, write: if false; }
     // A call's own link (eltsuite.com/call/<code>): anyone with the code opens it, nobody can list
@@ -1194,7 +1199,7 @@ service cloud.firestore {
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['density'])
           || request.resource.data.get('density', 'cozy') in ['cozy', 'dense'])
         && (resource.data.owner == request.auth.uid
-        || (resource.data.get('deletedAt', 0) == 0 && resource.data.members[request.auth.uid].role == 'edit' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'updatedAt', 'flash', 'pd', 'size', 'citeStyle', 'ltype', 'lessonStyle', 'density', 'searchAt']))
+        || (resource.data.get('deletedAt', 0) == 0 && resource.data.members[request.auth.uid].role == 'edit' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'updatedAt', 'flash', 'mini', 'pd', 'size', 'citeStyle', 'ltype', 'lessonStyle', 'density', 'searchAt']))
         // in an organisation's shared drive, its admins decide who has the files
         || (resource.data.get('folder', null) is string && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberIds'])
             && get(/databases/$(database)/documents/sharedFolders/$(resource.data.folder)).data.get('org', null) is string

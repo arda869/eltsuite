@@ -14,6 +14,10 @@ html:root .mk-make-h .mk-more:hover { border-color: var(--app-deep, var(--app));
 .mk-cards { list-style: none; margin: 0; padding: 0; display: flex; justify-content: flex-start; gap: 16px; }
 .mk-cards.full { justify-content: space-between; }
 .mk-cards > li { flex: none; width: 200px; }
+.mk-cards.wraps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 24px; }
+.mk-cards.wraps > li { width: auto; }
+@container (min-width: 880px) { .mk-cards.wraps { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.mk-kinds { display: flex; gap: 8px; }
 .mk-card { display: flex; flex-direction: column; align-items: stretch; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .mk-card b { margin-top: 8px; font: 600 14px/1.35 var(--sans); }
 .mk-about { margin-top: 2px; font: 12.5px/1.35 var(--sans); color: var(--muted); }
@@ -41,6 +45,21 @@ html:root .mk-make-h .mk-more:hover { border-color: var(--app-deep, var(--app));
 .mk-wait i:nth-child(1) { width: 40%; }
 .mk-wait i:nth-child(4) { width: 70%; }
 
+/* Minigames: a new game shows its world, edge to edge; a word set, the world of its game above its words */
+.mk-cards:has(.mk-world) .mk-tile { height: auto; aspect-ratio: 4 / 3; }
+.mk-tile:has(> .mk-world) { padding: 0; }
+.mk-world, .mk-world img { display: block; width: 100%; height: 100%; }
+.mk-world img { object-fit: cover; }
+.mk-words { height: 100%; color: #262420; }
+.mk-words img { display: block; width: 100%; height: 330px; object-fit: cover; object-position: 50% 60%; }
+.mk-words p { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 28px 48px 8px; font: 600 34px/1.2 var(--sans); }
+.mk-words p span { padding: 6px 18px; border-radius: 99px; background: color-mix(in srgb, var(--app) 14%, #fff); }
+.mk-words ul { list-style: none; margin: 0; padding: 0 48px; }
+.mk-words li { display: flex; flex-direction: column; padding: 12px 0; border-top: 2px solid #e2dfda; }
+.mk-words li:first-child { border-top: 0; }
+.mk-words li b { font: 600 30px/1.2 var(--sans); }
+.mk-words li span { font: 24px/1.3 var(--sans); color: #66615b; }
+
 /* More templates */
 html:root .mk-win { --wn-w: 1120px; --wn-h: 780px; }
 .mk-win .mk-back { display: none; align-items: center; gap: 8px; }
@@ -48,16 +67,16 @@ html:root .mk-win { --wn-w: 1120px; --wn-h: 780px; }
 .mk-list { flex: 1; min-width: 0; padding: 4px 24px 24px; overflow-y: auto; overscroll-behavior: contain; }
 .mk-list h3 { margin: 24px 0 12px; font: 600 16px/1.3 var(--sans); color: var(--ink); }
 .mk-groups { position: sticky; top: -4px; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 -8px; padding: 12px 8px; background: var(--paper); }
-.mk-groups button { height: 30px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 15px; background: none; color: var(--ink); font: 500 13px var(--sans); cursor: pointer; }
-.mk-groups button:hover { border-color: var(--app-deep, var(--app)); }
-.mk-groups button[aria-pressed='true'] { background: var(--app-deep, var(--app)); border-color: transparent; color: #fff; }
+:is(.mk-groups, .mk-kinds) button { flex: none; height: 30px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 15px; background: none; color: var(--ink); font: 500 13px var(--sans); cursor: pointer; }
+:is(.mk-groups, .mk-kinds) button:hover { border-color: var(--app-deep, var(--app)); }
+:is(.mk-groups, .mk-kinds) button[aria-pressed='true'] { background: var(--app-deep, var(--app)); border-color: transparent; color: #fff; }
 .mk-grid { align-items: start; display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 24px 16px; }
 .mk-look { flex: none; width: 400px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; padding: 24px; overflow-y: auto; background: color-mix(in srgb, var(--app) 6%, var(--surface)); border-left: 1px solid var(--hair); }
 .mk-look h3 { margin: 0 0 4px; font: 600 20px/1.25 var(--serif); color: var(--ink); }
 .mk-look p { margin: 0; font: 13.5px/1.45 var(--sans); color: var(--ink); }
 .mk-look-p .mk-paper { border-radius: 4px; }
 
-@media (max-width: 1024px) { .mk-cards > li { width: 176px; } .mk-tile { height: 168px; } .mk-look { width: 320px; padding: 16px; } }
+@media (max-width: 1024px) { .mk-cards:not(.wraps) > li { width: 176px; } .mk-tile { height: 168px; } .mk-look { width: 320px; padding: 16px; } }
 @media (max-width: 640px) {
   /* The heading keeps to one line, so the buttons move to the next. */
   .mk-make-h h2 { white-space: nowrap; }
@@ -68,7 +87,9 @@ html:root .mk-win { --wn-w: 1120px; --wn-h: 780px; }
   .mk-make-h .af-head { flex: 1; }
   .mk-make-h .af-head .btn, .mk-make-h .mk-more { flex: 1; }
   .mk-cards, .mk-cards.full { justify-content: flex-start; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; margin-inline: -16px; padding: 2px 16px 8px; scroll-padding-inline: 16px; scrollbar-width: none; }
-  .mk-cards > li { width: 152px; scroll-snap-align: start; }
+  .mk-cards.wraps { display: flex; }
+  .mk-cards > li, .mk-cards.wraps > li { width: 152px; scroll-snap-align: start; }
+  .mk-kinds { overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; }
   .mk-tile { height: 144px; }
   .mk-list { padding: 4px 16px 16px; }
   .mk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
@@ -78,6 +99,8 @@ html:root .mk-win { --wn-w: 1120px; --wn-h: 780px; }
   .mk-win.looking .mk-back { display: inline-flex; }
   .mk-win:not(.looking) .wn-foot { display: none; }
 }
+/* A phone on its side: one line to swipe, so the files aren't pushed a screen away. */
+@media (max-height: 500px) and (min-width: 641px) { .mk-cards.wraps { display: flex; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; } .mk-cards.wraps > li { width: 176px; scroll-snap-align: start; } }
 @media print { .mk-make { display: none; } }
 
 /* In My Files, under its heading */

@@ -112,7 +112,7 @@ export type Block =
   | { kind: 'cue'; attrs: Record<string, unknown>; rich?: Record<string, Run[]> }
   | { kind: 'panels'; look: 'panels' | 'bubbles'; cols: number; panels: { badge: string; bubble: string; reply: boolean; blocks: Block[] }[] }
   | { kind: 'diagram'; dkind: string; title: string; labels: string[]; cells: { label: string; blocks: Block[]; id?: string | null; parent?: string | null; labelRuns?: Run[] }[]; titleRuns?: Run[]; labelRuns?: (Run[] | null)[] }
-  | { kind: 'media'; id: string; title: string; video: boolean; mode: string; game?: boolean }
+  | { kind: 'media'; id: string; title: string; video: boolean; mode: string; game?: boolean; /** Anyone may play, without an account: a minigame's link. */ guest?: boolean }
   | { kind: 'subtask'; letter: string; text: string; blocks: Block[]; runs?: Run[] };
 
 // Self-reflection, peer feedback and surveys on paper.

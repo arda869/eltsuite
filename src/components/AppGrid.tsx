@@ -19,6 +19,7 @@ const APPS: App[] = [
   { k: 'classes', icon: 'classes', group: 'teach', name: 'Classes', about: 'Classes, lessons and live teaching', to: '/classes', teacher: true, color: APP_COLOURS.classes },
   { k: 'files', icon: 'files', group: 'make', name: 'My Files', about: 'Your library, lessons, documents, flashcards and reading', to: '/my-files', teacher: true, color: APP_COLOURS.files },
   { k: 'resourcehub', icon: 'resourcehub', group: 'develop', name: 'Resource Hub', about: 'Curated teaching activities and printable resources', to: '/resource-hub', teacher: true, color: APP_COLOURS.resourcehub },
+  { k: 'minigames', icon: 'minigames', group: 'develop', name: 'Minigames', about: 'Short games made from your own words and clues', to: '/minigames', teacher: true, color: APP_COLOURS.minigames },
   { k: 'lessons', icon: 'lessons', group: 'teach', name: 'Lessons', about: 'Every lesson you make, in your classes and on its own', to: '/lessons', teacher: true, color: APP_COLOURS.lessons },
   { k: 'collab', icon: 'collab', group: 'make', name: 'Collab', about: 'Documents written together, live', to: '/collab', teacher: true, color: APP_COLOURS.collab },
   { k: 'pdf', icon: 'pdf', group: 'make', name: 'PDF', about: 'PDFs to write on, alone or together', to: '/pdf', teacher: true, color: APP_COLOURS.pdf },
@@ -46,9 +47,9 @@ export function AppLogo({ k, size = 30 }: { k: string; size?: number }) {
   return a ? <IconTile icon={a.icon} colour={a.color} size={size} /> : null;
 }
 
-// Teaching first, then the apps you make and keep materials in, then where ideas come from, then people.
+// Teaching first, then the apps you make and keep materials in, then where ideas and games come from, then people.
 // Running ELT Suite comes last.
-const ORDER = ['home', 'classes', 'lessons', 'timetable', 'files', 'collab', 'pdf', 'media', 'resourcehub', 'people', 'messages', 'superadmin', 'orgadmin'];
+const ORDER = ['home', 'classes', 'lessons', 'timetable', 'files', 'collab', 'pdf', 'media', 'resourcehub', 'minigames', 'people', 'messages', 'superadmin', 'orgadmin'];
 const rank = (k: string) => (ORDER.indexOf(k) + 1 || 99);
 
 // Fetch an app's code as the pointer reaches its tile, before navigation starts.
@@ -63,6 +64,7 @@ const appModules: Record<string, () => Promise<unknown>> = {
   media: () => import('../pages/AppFiles'),
   files: () => import('../pages/MediaArchive'),
   resourcehub: () => import('../resourceHub/ResourceHubPage'),
+  minigames: () => import('../pages/AppFiles'),
   people: () => import('../pages/people/PeoplePage'),
   messages: () => import('../pages/people/PeoplePage'),
   superadmin: () => import('../pages/AdminPage'),

@@ -12,6 +12,7 @@ import type { ExportTask } from './textformat';
 import { readState } from '../collab/provider';
 import { brandMark, credit, type Brand } from './brand';
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+import { miniLabels } from '../minigames/model';
 import { configOf, plainOf, type Card, type FlashConfig } from './flash';
 import { piecesText, reference, type CiteStyle } from './cite';
 import type { ReadSource } from '../pd/PdReading';
@@ -315,6 +316,12 @@ async function pdfFile(d: SharedDoc): Promise<OutFile[]> {
   return [{ name: safe(d.title).replace(/\.pdf$/i, '') + '.pdf', data: await loadPdf('file:' + d.id) }];
 }
 
+// A minigame's words and clues, as a list that opens in a spreadsheet and can be pasted into another game.
+function minigame(d: SharedDoc): OutFile[] {
+  const cell = (s: string) => `"${s.replace(/"/g, '""')}"`;
+  const rows = [miniLabels(d.mini?.game ?? ''), ...(d.mini?.items ?? []).filter((i) => i.w || i.c).map((i) => [i.w, i.c])];
+  return [{ name: safe(d.title) + '.csv', data: new TextEncoder().encode('\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n')) }];
+}
 // A lesson, as the Word worksheet teachers download from it.
 async function worksheet(title: string, tasks: ExportTask[], accent: string): Promise<OutFile[]> {
   const { flattenWithSections, lessonDocx } = await import('./worksheet');
@@ -339,6 +346,8 @@ export async function sharedDocFiles(d: SharedDoc): Promise<OutFile[]> {
       return [];
     case 'doc':
       return collabDoc(d, brand);
+    case 'minigame':
+      return minigame(d);
     case 'flash':
       return flash(d, brand);
     case 'pd':

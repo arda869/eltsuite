@@ -9,9 +9,9 @@ import './start-pages.css';
 // for ELT Suite's templates) and it does the rest: whole cards only, however wide the page is, a row to
 // swipe on a phone, and folding away for good (kept with the teacher's profile under `app`).
 
-export type MakeCard = { id: string; name: string; about: string; art: ReactNode; /** It opens a menu first. */ menu?: boolean; /** The app it is for, on a page with several. */ colour?: string; onPick: (el: HTMLElement) => void };
+export type MakeCard = { id: string; name: string; about: string; art: ReactNode; /** It opens a menu first. */ menu?: boolean; /** The app it is for, on a page with several. */ colour?: string; onPick: (el: HTMLElement) => void; /** Always in the row: on a computer the cards run on to a second line for it. */ keep?: boolean };
 
-export function MakeRow({ app, title, cards, more, actions, busy, things = 'templates' }: { app: string; title: string; /** What Show and Hide are about, when the cards aren’t templates. */ things?: string; cards: MakeCard[]; /** Opens every template. */ more?: () => void; /** The app's own buttons, at the right. */ actions?: ReactNode; busy?: boolean }) {
+export function MakeRow({ app, title, cards, more, actions, busy, kinds, things = 'templates' }: { app: string; title: string; /** What Show and Hide are about, when the cards aren’t templates. */ things?: string; cards: MakeCard[]; /** Opens every template. */ more?: () => void; /** The app's own buttons, at the right. */ actions?: ReactNode; busy?: boolean; /** Groups to choose from above the cards, when there are many. */ kinds?: { label: string; list: { k: string; name: string }[]; on: string; onPick: (k: string) => void } }) {
   const folded = !!useStartPrefs().folded[app];
   const id = useId();
   const row = useRef<HTMLUListElement>(null);
@@ -19,12 +19,14 @@ export function MakeRow({ app, title, cards, more, actions, busy, things = 'temp
   useLayoutEffect(() => {
     const el = row.current;
     if (!el) return;
-    const read = () => setFit(window.matchMedia('(max-width: 640px)').matches ? cards.length : cardsThatFit(el.clientWidth, el.querySelector('li')?.offsetWidth || undefined));
+    // Cards on two lines share the width, so theirs says nothing about how many fit on one.
+    const read = () => setFit(window.matchMedia('(max-width: 640px)').matches ? cards.length : cardsThatFit(el.clientWidth, (el.classList.contains('wraps') ? 0 : el.querySelector('li')?.offsetWidth) || (window.matchMedia('(max-width: 1024px)').matches ? 176 : undefined)));
     read();
     const ro = new ResizeObserver(read);
     ro.observe(el);
     return () => ro.disconnect();
   }, [folded, cards.length]);
+  const show = Math.max(fit, cards.filter((c) => c.keep).length);
   return (
     <section className={'mk-make' + (folded ? ' folded' : '')} aria-labelledby={id}>
       <header className="mk-make-h">
@@ -36,9 +38,14 @@ export function MakeRow({ app, title, cards, more, actions, busy, things = 'temp
         {more && <button type="button" className="btn ghost mk-more" aria-haspopup="dialog" onClick={more}>More templates</button>}
         {actions}
       </header>
+      {!folded && kinds && kinds.list.length > 1 && (
+        <div className="mk-kinds" role="group" aria-label={kinds.label}>
+          {kinds.list.map((g) => <button key={g.k} type="button" aria-pressed={kinds.on === g.k} onClick={() => { kinds.onPick(g.k); row.current?.scrollTo?.({ left: 0 }); }}>{g.name}</button>)}
+        </div>
+      )}
       {!folded && (
-        <ul className={'mk-cards' + (fit < cards.length ? ' full' : '')} id={id + 'r'} ref={row}>
-          {cards.slice(0, fit).map((c) => (
+        <ul className={'mk-cards' + (show > fit ? ' wraps' : fit < cards.length ? ' full' : '')} id={id + 'r'} ref={row}>
+          {cards.slice(0, show).map((c) => (
             <li key={c.id} style={c.colour ? { ['--app' as string]: c.colour } : undefined}>
               <button type="button" className="mk-card" disabled={busy} aria-haspopup={c.menu ? 'menu' : undefined} onClick={(e) => c.onPick(e.currentTarget)}>
                 <span className="mk-tile">{c.art}</span>
