@@ -54,7 +54,7 @@ const DRAWN: Record<string, string> = {
   bananas: T(-2, -7, .95, BANANA, -14) + T(3, 5, .95, BANANA),
   grapes: P('M32 18c0-5 1-8 4-11') + P('M34 14c5-7 13-7 18-3-3 7-11 8-18 3z', 'g') + C(20, 23, 6.5, 'v') + C(32, 22, 6.5, 'v') + C(44, 23, 6.5, 'v') + C(26, 33, 6.5, 'v') + C(38, 33, 6.5, 'v') + C(32, 43, 6.5, 'v') + C(32, 54, 6, 'v'),
   oranges: T(26, 0, .6, ORANGE, 10) + T(-5, 10, .84, ORANGE, -5),
-  carrots: T(16, 1, .76, CARROT, 26) + T(-3, 3, .76, CARROT, -14),
+  carrots: T(12, 3, .7, CARROT, 26) + T(-3, 5, .7, CARROT, -14),
   onions: T(26, -1, .62, ONION, 8) + T(-5, 10, .84, ONION, -6),
   peppers: T(24, 0, .66, PEPPER.replaceAll(COLOURS.r, COLOURS.y), 10) + T(-4, 12, .8, PEPPER, -6),
   potatoes: P('M33 15c5-7 15-8 21-2 5 6 6 14 1 19-5 6-12 8-18 5-8-3-9-14-4-22z', 't') + P('M8 37c2-8 11-13 20-11 5 1 7 3 12 5 8 3 11 11 7 18-5 8-13 10-21 8-5-1-8-2-12-5-5-3-8-9-6-15z', 'l') + P('M17 36l2 1.500M27 41l2.500 0M20 47l2-1M36 38l1 2M35 49l2.500-1M44 20l2 1M50 27l1 2'),
@@ -168,12 +168,14 @@ const DRAWN: Record<string, string> = {
 const asSrc = (art: string) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256"><g fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${art}</g></svg>`);
 const made = new Map<string, string>();
 /** The words we have a drawing for. */
+/** Drawings that reach the edge of their square: a little smaller, so no line is cut. */
+const WIDE = new Set(['mushrooms', 'glue', 'sheep', 'elephant', 'whale', 'bee', 'snail', 'bananas', 'lemons']);
 export const FISH_DRAWN = Object.keys(DRAWN);
 /** Our drawing for a word, “an apple” or “apple”; undefined where we have none. */
 export function fishDrawing(text: string | undefined): string | undefined {
   const word = nounOf(text).toLocaleLowerCase();
   if (!Object.hasOwn(DRAWN, word)) return undefined;
-  if (!made.has(word)) made.set(word, asSrc(DRAWN[word]));
+  if (!made.has(word)) made.set(word, asSrc(WIDE.has(word) ? T(3.2, 3.2, .9, DRAWN[word]) : DRAWN[word]));
   return made.get(word);
 }
 /** The picture on a card: the teacher's own, or ours for its word. */

@@ -140,8 +140,10 @@ export function locateParts(root: HTMLElement, wanted: Wanted[]): Found[] {
   const told = wanted.flatMap((w): Found[] => {
     const words = w.i === undefined ? root.querySelector<HTMLElement>(`[data-typed="${w.row}:${w.key}"]`) : null; if (!words) return [];
     const box = words.closest<HTMLElement>('[data-typed-box]') ?? words, rect = () => box.getBoundingClientRect();
+    // Typing takes the place of the words alone where the box also has a picture (data-typed-room).
+    const inside = words.closest<HTMLElement>('[data-typed-room]') ?? box, room = () => inside.getBoundingClientRect();
     const text = () => { const range = document.createRange(); range.selectNodeContents(words); const r = range.getBoundingClientRect(); return r.height ? r : words.getBoundingClientRect(); };
-    return [{ row: w.row, key: w.key, i: w.i, rect, room: rect, text, words }];
+    return [{ row: w.row, key: w.key, i: w.i, rect, room, text, words }];
   });
   if (told.length) return told;
   const need = new Map<string, Wanted[]>();

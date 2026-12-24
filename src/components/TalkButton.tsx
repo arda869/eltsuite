@@ -25,7 +25,8 @@ export function TalkButton({ onHeard, onStart, onCannot, disabled = false, label
   const [on, setOn] = useState(false), [words, setWords] = useState(''), [note, setNote] = useState(''), [asking, setAsking] = useState(false);
   const ear = useRef<ReturnType<typeof listen> | null>(null), heard = useRef(onHeard);
   useEffect(() => { heard.current = onHeard; });
-  useEffect(() => { void hearsOnDevice(); return () => ear.current?.cancel(); }, []);
+  // The browser is asked nothing about listening until the first tap: a few versions close the page when they are asked.
+  useEffect(() => () => ear.current?.cancel(), []);
   useEffect(() => { if (disabled) ear.current?.cancel(); }, [disabled]);
   if (!canHear()) return <p className="talk-note" role="note">This browser can’t listen to you. Say the words, then {instead}{instead === 'type' ? ' them' : ''}.</p>;
 

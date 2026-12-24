@@ -38,7 +38,7 @@ function firstLevel(): Level {
 }
 
 /** Starts a world on this canvas. Fails when the device has no WebGL, and the game shows its plain version. */
-export async function openWorld<A, W extends Drawn>(canvas: HTMLCanvasElement, file: Light & { make: (stage: Stage<A>) => W; look: 'young' | 'adult' }, api: A, room: Room, now: () => number, onLost: () => void): Promise<Engine<W>> {
+export async function openWorld<A extends { calm: boolean }, W extends Drawn>(canvas: HTMLCanvasElement, file: Light & { make: (stage: Stage<A>) => W; look: 'young' | 'adult' }, api: A, room: Room, now: () => number, onLost: () => void): Promise<Engine<W>> {
   const font = await loadFont();
   let level = firstLevel();
   const gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });

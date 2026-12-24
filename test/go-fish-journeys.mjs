@@ -90,7 +90,7 @@ async function group(s, BASE, axe) {
       assert.equal((await room(s.p)).state.fish.n, f.n); await press(p, 'button', yes ? 'Yes, here you are.' : 'No, sorry.');
     } else if (f.step === 'please') await press(p, 'button', /^Can I have (it|them), please\?$/);
     else { const give = hand.filter(id => id !== f.last.card).sort((a, b) => hold(fam(a)) - hold(fam(b)))[0]; await press(p, 'button', of(give).title, p.locator(flat ? '.gf-hand' : '.gft-hand')); await press(p, 'button', 'Give this card'); swaps++; }
-    const next = (await until(s.p, `the move after “${f.step}”`, (x, n) => x.n > n, f.n)).state.fish;
+    const next = (await until(s.p, `the move after “${f.step}”`, (x, n) => x.n > n, f.n).catch(async e => { throw Error(`${await p.evaluate(() => [...document.querySelectorAll('[role="alert"], .gft-acts, .gf-go')].map(x => `${x.textContent}${x.disabled ? ' (off)' : ''}`).join(' | '))}: ${e.message}`); })).state.fish;
     if (!['give', 'won'].includes(next.step)) for (const x of next.seats) assert.equal(next.hands[x.id].length, next.sizes[x.id], 'everyone keeps the same number of cards');
   }
   const f = (await room(s.p)).state.fish; assert.equal(f.step, 'won'); assert.ok(swaps >= 1 && noes, `swaps ${swaps}, noes ${noes}`); await sealed();
@@ -114,23 +114,27 @@ async function alone(s, BASE, axe) {
   let r = await view(); assert.deepEqual(r.state.fish.seats.map(x => !!x.computer), [false, true, true, true]); assert.equal(await p.locator('.gft-seats li').count(), 3);
   await axe(p, 'Go fish: against the computer');
   // Pause stops the computer players, and carries on where it was.
-  await press(p, 'button', 'Pause'); await p.getByRole('dialog', { name: 'Paused' }).waitFor(); await press(p, 'button', 'Carry on');
-  const heard = () => p.evaluate(() => window.__spoken); let unsure = false, wrong = false, polite = false, typed = false, turns = 0;
+  await press(p, 'button', 'Pause'); await p.getByRole('dialog', { name: 'Paused' }).waitFor(); await press(p, 'button', 'Carry on', p.getByRole('dialog', { name: 'Paused' }));
+  const heard = () => p.evaluate(() => window.__spoken); let unsure = false, wrong = false, polite = false, typed = false, turns = 0, won = 0;
   for (let n = 0; n < 200; n++) {
-    r = await view(); const f = r.state.fish; if (f.step === 'won' || (turns >= 4 && polite)) break;
+    r = await view(); const f = r.state.fish, voices = await heard(), enough = turns >= 3 && polite && typed && wrong && voices.some(([t]) => /^Do you have /.test(t)) && new Set(voices.map(([, v]) => v)).size >= 2;
+    if (enough) break;
+    if (f.step === 'won') { won++; await press(p, 'button', 'Deal again'); await wait('a new round', x => x.round > f.round && x.step !== 'won'); continue; }
     const me = f.step === 'answer' ? f.ask.to : f.seats[f.turn].id, items = r.config.items, of = id => items.find(i => i.id === id), hand = f.hands[uid];
     if (me !== uid) { await wait('the computer moves by itself', x => x.n > f.n); continue; }
     if (f.step === 'ask') {
       turns++; const hold = x => hand.filter(id => of(id).match === x).length, need = items.filter(i => !hand.includes(i.id) && hold(i.match)).sort((a, b) => hold(b.match) - hold(a.match))[0], to = f.seats.find(x => f.hands[x.id].includes(need.id)), many = /s$/.test(need.title) || ['chocolate', 'milk', 'water', 'coffee', 'juice', 'toast', 'butter', 'jam', 'honey'].includes(need.title);
       const talk = p.locator('.gft-acts .talk-btn');
       if (!unsure) { // Words that could be nothing here: nothing is asked, and nothing is made up.
-        unsure = true; await say(['the weather is lovely today']); await talk.click(); await p.getByText('We couldn’t match that to a card.', { exact: false }).first().waitFor(); assert.equal((await view()).state.fish.n, f.n);
+        unsure = true; await say(['good morning everybody']); await talk.click(); await p.getByText('We couldn’t match that to a card.', { exact: false }).first().waitFor(); assert.equal((await view()).state.fish.n, f.n);
       }
-      if (turns === 2 && !typed) { // Help, then typing instead.
+      if (turns >= 2 && !typed) { // Help, then typing instead.
         typed = true; await press(p, 'button', of(hand.find(id => of(id).match === need.match)).title, p.locator('.gft-hand')); const small = p.locator('.gft-minis').getByRole('button', { name: need.title, exact: true }); if (await small.getAttribute('aria-pressed') !== 'true') await small.click();
         await press(p, 'button', 'Help me'); await p.getByText('It starts like this:', { exact: false }).first().waitFor(); await press(p, 'button', 'Show me the question'); await p.locator('.gft-top').getByText('Do you have', { exact: false }).waitFor();
         await press(p, 'button', `Ask ${to.name}`, p.locator('.gft-seats')); await press(p, 'button', 'Type instead'); await p.getByLabel('Type your question').fill(`Do you have ${need.title}?`); await press(p, 'button', 'Ask', p.locator('.gft-type'));
       } else {
+        // Someone who typed keeps typing until they choose to speak again.
+        const back = p.getByRole('button', { name: 'Speak instead' }); if (await back.count()) await back.click();
         await talk.waitFor(); await say([`${to.name}, do you have ${many ? 'any' : 'a'} ${need.title}?`]); await talk.click();
       }
       await wait('the question is asked', x => x.n > f.n);
@@ -141,7 +145,7 @@ async function alone(s, BASE, axe) {
     } else if (f.step === 'please') { polite = true; await say(['can I have it please']); await p.locator('.gft-acts .talk-btn').click(); await wait('the card crosses the table', x => x.n > f.n); }
     else { await press(p, 'button', of(hand.find(id => id !== f.last.card)).title, p.locator('.gft-hand')); await press(p, 'button', 'Give this card'); await wait('a card goes back', x => x.n > f.n); }
   }
-  assert.ok(unsure && turns >= 1 && ((await view()).state.fish.step === 'won' || polite), `turns ${turns}, polite ${polite}`);
+  assert.ok(unsure && wrong && typed && polite, `turns ${turns}, unsure ${unsure}, wrong ${wrong}, typed ${typed}, polite ${polite}, rounds won ${won}`);
   const all = await heard(); assert.ok(all.some(([t]) => /^Do you have (a|an|any) /.test(t)), JSON.stringify(all.slice(0, 6))); assert.ok(new Set(all.map(([, v]) => v)).size >= 2, 'the computer players have different voices');
   assert.ok(await p.evaluate(() => performance.getEntriesByType('resource').every(x => !/recordingSpeech/.test(x.name))), 'a learner’s game makes no recordings');
   await p.close();
@@ -168,6 +172,8 @@ async function editing(s, BASE, axe) {
   // A click chooses a card: nothing moves, and its settings are on the right.
   const before = await sheet.boundingBox(); await t.locator('.ca-part[data-part="1:title"]').click(); await t.getByLabel('Learners ask for').waitFor(); const after = await sheet.boundingBox(); assert.ok(Math.abs(before.height - after.height) < 1 && Math.abs(before.width - after.width) < 1);
   await pick('Learners ask for', 1); await pick('Learners ask for', 0);
+  // The word is typed on in its place, and the picture stays in sight above it.
+  const [pic, box] = [await t.locator('[data-fish-card]').nth(1).locator('.gfc-pic').boundingBox(), await t.locator('.ca-part-edit').boundingBox()]; assert.ok(box.y >= pic.y + pic.height - 2, JSON.stringify([pic, box]));
   await axe(t, 'Go fish: editing a card');
   await t.locator('.ca-part[data-part="0:match"]').click(); const name = t.getByLabel('Name of its family'); await name.fill('Things from trees'); await name.press('Tab');
   await t.locator('.gf-set-name', { hasText: 'Things from trees' }).waitFor(); assert.equal(await t.locator('.gf-set-name').count(), 5, 'all four cards changed together');
