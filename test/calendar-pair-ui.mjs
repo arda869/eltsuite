@@ -141,9 +141,10 @@ try {
   const edit = e.getByRole('button', { name: 'Edit the lesson', exact: true });
   await e.locator('.cal-node').or(edit).first().waitFor();
   if (await edit.isVisible()) await edit.click();
-  await e.locator('.cal-node .cal-pair-edit').waitFor();
-  // The calendar's modes are in its bar, which shows once the calendar is clicked.
-  await e.locator('.cal-node .cal-pair-check').click();
+  // On the page it looks as learners see it. Chosen, its two weeks and its modes are in its tab of the pane at the right.
+  await e.waitForLoadState('networkidle'); await e.locator('.ProseMirror :is(.ar-rest, .cal-node)').first().click();
+  await e.locator('.el-tabs [role="tab"]').nth(1).click();
+  await e.locator('.cal-node .cal-pair-check').waitFor();
   assert.equal(await e.getByRole('radio', { name: 'Find a time together' }).getAttribute('aria-checked'), 'true');
   assert.match(await e.locator('.cal-pair-check').innerText(), /Both learners are free on Wednesday, 4 pm to 5 pm\./);
   await e.locator('.cal-node').evaluate(x => x.scrollIntoView({ block: 'start' })); await e.waitForTimeout(300);
