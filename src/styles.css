@@ -1333,20 +1333,9 @@ mark.hl { color: inherit; padding: 0.05em 0.15em; margin: 0 -0.05em; border-radi
 .doc .ProseMirror table[data-striped]:not(.tbl-set) tr:nth-child(even) td:not([data-bg]) { background: var(--paper-soft); }
 
 /* Our emoji */
-.emo { display: inline-block; vertical-align: -0.2em; color: var(--ink); }
-.emo.tone-accent { color: var(--accent-text); }
-.emo.tone-soft { color: #8f8f8c; }
 .emo-node { position: relative; }
 .emo-chip { cursor: pointer; border-radius: 4px; }
 .emo-node.is-selected .emo-chip, .emo-chip:hover { background: var(--surface); }
-.emo-pop { width: 330px; padding: 10px; gap: 8px; }
-.emo-grid { display: flex; flex-direction: column; gap: 10px; }
-.emo-group { display: flex; flex-direction: column; gap: 4px; }
-.emo-row { display: flex; flex-wrap: wrap; gap: 2px; }
-.emo-btn { width: 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
-.emo-btn:hover { background: var(--surface); transform: scale(1.08); }
-.emo-btn.on { background: var(--track); }
-.emo-btn .emo { vertical-align: middle; }
 
 /* Symbols */
 .sym { display: inline-flex; align-items: center; justify-content: center; vertical-align: 0.08em; font: 700 0.68em/1 var(--sans); letter-spacing: 0.02em; color: var(--ink); min-width: 1.6em; height: 1.6em; padding: 0 0.3em; box-sizing: border-box; margin: 0 0.08em; }
@@ -1449,7 +1438,6 @@ mark.hl { color: inherit; padding: 0.05em 0.15em; margin: 0 -0.05em; border-radi
 .bd { margin: 18px 0 24px; display: flex; flex-direction: column; gap: 14px; font-family: var(--serif); }
 .bd-head { display: flex; flex-direction: column; gap: 4px; }
 .bd-eyebrow { display: inline-flex; align-items: center; gap: 6px; font: 600 11px var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-text); }
-.bd-eyebrow .emo { color: var(--accent-text); }
 .bd-anon { margin-left: 6px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--hair-strong); color: var(--muted); letter-spacing: 0.06em; font-size: 12px; }
 .bd-prompt { margin: 0; font: 600 19px/1.35 var(--serif); }
 .bd-placeholder { font: 13px var(--sans); color: var(--soft); padding: 14px 16px; border: 1.5px dashed var(--hair-strong); border-radius: 14px; }
@@ -1486,11 +1474,9 @@ mark.hl { color: inherit; padding: 0.05em 0.15em; margin: 0 -0.05em; border-radi
 .bd-msg-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; }
 .bd-reacts { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .bd-react { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: #a3a3a0; font: 600 12px var(--sans); cursor: pointer; transition: transform 0.12s, background 0.12s; }
-.bd-react .emo { color: currentColor; vertical-align: middle; }
 .bd-react:not(:disabled):hover { background: rgba(0,0,0,0.04); color: var(--ink); }
 .bd-react.has { border-color: var(--hair-strong); background: var(--paper); color: var(--muted); }
 .bd-react.on { border-color: var(--accent); color: var(--accent-text); background: var(--paper); }
-.bd-react.on .emo path { fill: color-mix(in srgb, var(--accent) 25%, transparent); }
 .bd-react:not(:disabled):active { transform: scale(0.9); }
 .bd-tools { display: inline-flex; gap: 10px; }
 .bd-link { border: 0; background: transparent; padding: 0; font: 600 12px var(--sans); color: var(--muted); cursor: pointer; }
@@ -1763,7 +1749,6 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .timer-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; display: flex; flex-direction: column; background: var(--paper); border: 1px solid rgba(0,0,0,0.08); border-radius: 10px; box-shadow: 0 14px 30px -12px rgba(0,0,0,0.25); padding: 4px; min-width: 100px; }
 .timer-menu button { border: 0; background: transparent; text-align: left; padding: 6px 10px; border-radius: 7px; font: 13px var(--sans); cursor: pointer; }
 .hands { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, var(--paper)); color: var(--accent-text); font: 600 12px var(--sans); }
-.hands .emo { color: currentColor; }
 .hands.stuck { background: #f3ece2; color: #8a6a3a; }
 .timer-chip { position: sticky; top: 8px; z-index: 20; float: right; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 999px; background: var(--paper); border: 1px solid var(--hair-strong); box-shadow: 0 8px 20px -12px rgba(0,0,0,0.3); color: var(--accent-text); font: 700 15px var(--sans); font-variant-numeric: tabular-nums; }
 .timer-chip.soon { color: #b4483c; animation: rec 1s ease-in-out infinite; }
@@ -1773,7 +1758,6 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .live-float .timer-chip { position: static; float: none; }
 .signal-bar { display: flex; gap: 6px; padding: 6px; border-radius: 999px; background: var(--paper); border: 1px solid rgba(0,0,0,0.08); box-shadow: 0 12px 28px -14px rgba(0,0,0,0.35); }
 .sig-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; border-radius: 999px; padding: 6px 12px; font: 600 12.5px var(--sans); color: var(--muted); cursor: pointer; }
-.sig-btn .emo { color: currentColor; }
 .sig-btn:hover { background: var(--surface); color: var(--ink); }
 .sig-btn.on { background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; }
 .sig-react { position: relative; display: inline-flex; }
@@ -4678,8 +4662,6 @@ body.is-resizing-pic, body.is-resizing-pic * { cursor: ew-resize !important; use
 .bub-emo button { width: 26px; height: 24px; padding: 0 !important; display: grid; place-items: center; }
 .bub-emo button:hover { transform: scale(1.15); }
 .bub-more { position: relative; }
-.bub-emo-pop { position: absolute; bottom: calc(100% + 6px); left: -120px; z-index: 30; }
-.bub.mine .bub-emo-pop { left: auto; right: -40px; }
 .bub-react { display: inline-flex; align-items: center; gap: 4px; height: 24px; }
 .chat-typing { min-height: 20px; padding: 0 18px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .typing-dots { display: inline-flex; gap: 3px; } .typing-dots i { width: 5px; height: 5px; border-radius: 99px; background: var(--soft); animation: tdot 1.2s infinite ease-in-out; }
@@ -7056,8 +7038,7 @@ input.dg-cell-label:focus { outline: none; }
 .dock-chat .bub-tools .bt-i .ui-icon { width: 14px; height: 14px; }
 .dock-chat .bub-emo { padding: 0 2px; gap: 0; }
 .dock-chat .bub-emo button { width: 22px; height: 24px; }
-.dock-chat .bub-emo button svg { width: 15px; height: 15px; }
-.dock-chat .bub-emo-pop { left: auto; right: 0; }
+.dock-chat .bub-emo e-moji { --s: 16px !important; }
 .dock-chat .bub:not(.mine) .bub-tools { left: 2px !important; right: auto !important; }
 /* Chat windows sit on the bottom edge of the screen, like a drawer, not floating above it */
 .dock-bar .dock-win { margin-bottom: 0; border-radius: 14px 14px 0 0; box-shadow: 0 0 0 1px var(--hair), 0 -6px 28px color-mix(in srgb, var(--shadow) 70%, transparent); }

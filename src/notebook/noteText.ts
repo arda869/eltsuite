@@ -29,6 +29,7 @@ export function setTag(e: Editor, tag: Tag) {
 export const noteSync = (text: Y.XmlFragment, undo: Y.UndoManager) => Extension.create({
   name: 'noteSync',
   priority: 1000,
+  addStorage: () => ({ undo }),
   addCommands: () => ({
     undo: () => ({ tr, dispatch }: { tr: { setMeta: (k: string, v: unknown) => void }; dispatch?: unknown }) => { tr.setMeta('preventDispatch', true); if (dispatch) undo.undo(); return undo.canUndo() || !!dispatch; },
     redo: () => ({ tr, dispatch }: { tr: { setMeta: (k: string, v: unknown) => void }; dispatch?: unknown }) => { tr.setMeta('preventDispatch', true); if (dispatch) undo.redo(); return undo.canRedo() || !!dispatch; },

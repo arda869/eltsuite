@@ -93,7 +93,7 @@ import { openMenuAt } from '../components/ContextMenu';
 import { TextColorTool } from '../editor/TextColor';
 import { DefinitionPop } from '../editor/Definition';
 import { newIpa } from '../editor/Ipa';
-import { IconTool } from '../editor/Icons';
+import { EmojiTool } from '../emoji/EmojiPicker';
 import { SymbolTool } from '../editor/Symbols';
 import { EditorClassContext } from '../editor/context';
 import { ProsodyTool } from '../editor/Prosody';
@@ -620,7 +620,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       { id: 'person', run: go(() => { personTrigger.current = null; const at = editor.view.coordsAtPos(editor.state.selection.from); setPersonAnchor({ left: at.left, top: at.top, bottom: at.bottom }); setPersonOpen(true); }) },
       { id: 'special-characters', run: go(() => setCharsOpen(true)) },
       { id: 'symbols-and-grammar-labels', run: tool('Grammar') },
-      { id: 'emoji', run: tool('Add an icon') },
+      { id: 'emoji', run: tool('Emoji') },
     ];
     if (page && eff === 'edit' && !locked) rows.push({ id: 'header-and-footer', run: go(() => void hf.write('header')) }, { id: 'page-numbers', run: go(() => void hf.write('footer', true)) });
     if (eff === 'edit' && !locked) rows.push({ id: 'tab', run: go(() => { openTab(addTab(session.doc, undefined, tabId)); setNavCollapsed(false); }) });
@@ -739,7 +739,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     {gate('definition') !== 'hide' && <ToolButton label="Definition" tip="Definition: select a word, then add its meaning" on={editor.isActive('definition')} disabled={editor.state.selection.empty && !editor.isActive('definition')} onClick={() => setDefOpen(true)}><Glyph icon="definition" /></ToolButton>}
     {gate('pron') !== 'hide' && <ProsodyTool editor={editor} />}
     {gate('symbols') !== 'hide' && <SymbolTool editor={editor} />}
-    {gate('icons') !== 'hide' && <IconTool editor={editor} />}
+    {gate('icons') !== 'hide' && <EmojiTool editor={editor} />}
   </>);
   const addPhonemic = () => editor.chain().focus().insertContent([{ type: 'text', text: ' ' }, newIpa('RP')]).run();
   const pressTool = (label: string) => () => host?.closest('.dp')?.querySelector<HTMLButtonElement>(`.cd-pagebar [aria-label="${label}"]`)?.click();

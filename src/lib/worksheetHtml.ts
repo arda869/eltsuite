@@ -42,7 +42,8 @@ import { panelsPaperHtml, PANELS_PAPER_CSS } from './picturePanels';
 import type { JSONContent } from '@tiptap/react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Icon } from '../editor/Icons';
+import { oldIcon } from '../emoji/icons';
+import { emojiHtml } from '../emoji/pictures';
 import { Sym } from '../editor/Symbols';
 import { byTask, liftParts, linesHtml, noteParts, partBlocks, type NotePart } from './teacherNotes';
 import { flattenTask, mediaNumbers, type Block, type BoxPiece, type FormItem, type MediaNumber, type Options, type Run, type WsItem, type WsTask } from './worksheet';
@@ -138,7 +139,7 @@ function runs(rs: Run[]): string {
       if (r.ipa) return `<span class="ipa">${r.ipa.show ? `<span class="ipa-acc">${r.ipa.accent === 'GA' ? 'US' : 'UK'}</span>` : ''}/${esc(r.ipa.text)}/</span>`;
       if (r.stress) return `<span class="stw st-${esc(r.stress.style)}">${r.stress.syl.map((s, i) => `<span class="${i === r.stress!.on ? 'on' : ''}">${esc(s)}</span>`).join('')}</span>`;
       if (r.math) return equationHtml(r.math);
-      if (r.icon) return `<span class="emo tone-${esc(r.icon.tone)}">${iconSvg(r.icon.name)}</span>`;
+      if (r.icon) return oldIcon(r.icon.name)?.[0] ?? '';
       if (r.sym) return symHtml(r.sym);
       if (r.pic) {
         const useBw = MONO && !!r.pic.bw;
@@ -175,8 +176,7 @@ function runs(rs: Run[]): string {
   return (STYLE === 'young' ? keepWithGap(inline) : inline) + stack;
 }
 
-// Emoji icons and symbols, drawn the same way as in the app.
-const iconSvg = (name: string) => renderToStaticMarkup(createElement(Icon, { name, size: '1.05em' }));
+// Symbols, drawn the same way as in the app.
 const symHtml = (y: { text: string; shape: string; tone: string }) => (y.shape === 'mont' ? renderToStaticMarkup(createElement(Sym, { text: y.text, shape: 'mont', tone: y.tone } as never)) : `<span class="sym sym-${esc(y.shape)} tone-${esc(y.tone)}${y.text.length > 2 ? ' wide' : ''}">${esc(y.text)}</span>`);
 
 // Small drawings for paper forms: stars, faces and thumbs to circle or colour in.
@@ -762,7 +762,7 @@ table.puzzle td i { position: absolute; top: .2mm; left: .5mm; font: 700 5pt Kar
 .stw.st-big .on { font-size: 1.18em; font-weight: 600; }
 .stw.st-box .on { position: relative; display: inline-block; }
 .stw.st-box .on::before { content: ''; position: absolute; left: 50%; top: -.1em; width: .36em; height: .36em; margin-left: -.18em; border: 1pt solid var(--accent-ink); border-radius: .06em; }
-.emo { display: inline-block; vertical-align: -.18em; } .emo svg { display: block; } .emo.tone-accent { color: var(--accent-ink); } .emo.tone-soft { color: #8f8f8c; }
+${opts.mono ? '.e-pic { filter: grayscale(1); }' : ''}
 .sym { display: inline-flex; align-items: center; justify-content: center; vertical-align: .08em; font: 700 .68em/1 Karla, sans-serif; min-width: 1.6em; height: 1.6em; padding: 0 .3em; box-sizing: border-box; margin: 0 .08em; }
 .sym-box { border: 1pt solid currentColor; border-radius: .22em; } .sym-circle { border: 1pt solid currentColor; border-radius: 999px; } .sym-circle:not(.wide) { width: 1.6em; padding: 0; }
 .sym-pill { border-radius: 999px; background: var(--tint); } .sym.tone-accent { color: var(--accent-ink); } .sym.tone-soft { color: #8f8f8c; }
@@ -1018,7 +1018,7 @@ export function marksHtml(task: WsTask): string {
 export function marksCss(accent: string) {
   const css = sheetCss({ header: false, key: false, columns: 1, accent });
   const root = css.match(/:root\s*\{[^}]*\}/g)?.find((r) => r.includes('--pw')) ?? '';
-  return `${root}\n${rulesFor(css, (sel) => /(^|[\s,>+~(])\.(pr-|ph-|subs|sym|ipa|stw|emo)/.test(sel))}`;
+  return `${root}\n${rulesFor(css, (sel) => /(^|[\s,>+~(])\.(pr-|ph-|subs|sym|ipa|stw)/.test(sel))}`;
 }
 export function sheetParts(title: string, items: WsItem[], opts: Options) {
   MEDIA = opts.media ?? {};
@@ -1033,11 +1033,12 @@ export function sheetParts(title: string, items: WsItem[], opts: Options) {
   MEDIA_NO = mediaNumbers(items);
   const numbers = taskNumbers(items), sheets = worksheetsOf(items);
   const families = versionFamilies(items.flatMap((i) => (i.kind === 'task' ? [i.task] : [])));
-  const pieces = items.map((it) => {
+  const pieces = items.map((it) => emojiHtml(pieceOf(it), opts.origin));
+  function pieceOf(it: WsItem): string {
     if (it.kind === 'section') return `<div class="unit section"><h2>${esc(it.title)}</h2></div>`;
     const t = it.task, num = numbers.get(t)!, family = t.family ? families.get(t.family) : undefined;
     return !family ? wholeTask(t, num, marks, sheets) : family[0] === t ? familyTask(t, num, sheets) : '';
-  });
+  }
   const html = worksheetHtml(title, items, opts);
   const pick = (id: string) => html.match(new RegExp(`<template id="${id}">([\\s\\S]*?)</template>`))?.[1] ?? '';
   return { css: sheetCss(opts), band: pick('band-main'), foot: pick('foot'), pieces, credit: '', layout: sheetLayout(opts), worksheets: pick('worksheets'), code: pick('u-main').match(/<div class="unit code-end">[\s\S]*$/)?.[0] ?? '' };
@@ -1277,7 +1278,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
 <template id="band-key${sfx}">${teacher ? band(title, '', { chip: opts.notes ? 'Teacher’s notes' : 'Answers', line: opts.notes && keyUnits.some((u) => u.includes('tn-answers')) ? 'With the answers' : '', name: false }, letter) + glance(items, opts) : band(title + ' · Answer key', '', undefined, letter)}</template>
 <template id="foot${sfx}">${foot}</template>`;
   };
-  const templates = parts.map((p) => part(p.title, p.items, p.sfx, p.letter)).join('\n');
+  const templates = emojiHtml(parts.map((p) => part(p.title, p.items, p.sfx, p.letter)).join('\n'), opts.origin);
 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(docTitle)}</title>${opts.clear ? '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=block">' : ''}
 <style>

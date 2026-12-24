@@ -83,7 +83,7 @@ export function ResourceLessonLiveLearner() {
           <IconBtn icon="hand" label={state?.signal?.hand ? 'Lower your hand' : 'Raise your hand'} active={!!state?.signal?.hand} onClick={() => void signal('hand', !state?.signal?.hand)} />
           <IconBtn icon="stuck" label={state?.signal?.stuck ? 'I am OK now' : 'I’m stuck: tell your teacher'} active={!!state?.signal?.stuck} onClick={() => void signal('stuck', !state?.signal?.stuck)} />
           <span className="sig-react"><IconBtn icon="react" label="Send a reaction" active={reactionsOpen} aria-expanded={reactionsOpen} onClick={() => setReactionsOpen(open => !open)} />
-            {reactionsOpen && <span className="sig-pop">{REACTIONS.map(reaction => <button key={reaction.key} type="button" aria-label={reaction.label} title={reaction.label} onClick={() => { void signal('reaction', reaction.key); setReactionsOpen(false); }}><Icon name={reaction.icon} size="22" tone="accent" /></button>)}</span>}
+            {reactionsOpen && <span className="sig-pop">{REACTIONS.map(reaction => <button key={reaction.key} type="button" aria-label={reaction.label} title={reaction.label} onClick={() => { void signal('reaction', reaction.key); setReactionsOpen(false); }}><Icon name={reaction.icon} size="22" /></button>)}</span>}
           </span>
         </div></LiveDock>}
       </div>

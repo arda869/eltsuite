@@ -118,7 +118,7 @@ export function OwnAiWindow({ options, load, title = '', about, onUse, onClose }
           <div>
             <h3 id={`${id}-s3`}>{STEPS[2]}</h3>
             <p className="own-ai__sub">Copy the AI’s whole answer and paste it here, or straight into a task.</p>
-            <textarea className="own-ai__answer" aria-label="Paste the AI’s whole answer here" value={answerText} rows={4} placeholder="Paste the AI’s whole answer here."
+            <textarea data-emoji="off" className="own-ai__answer" aria-label="Paste the AI’s whole answer here" value={answerText} rows={4} placeholder="Paste the AI’s whole answer here."
               onPaste={event => {
                 // Copied off the page, an answer loses its headings and lists: they come back from its formatting.
                 const text = event.clipboardData.getData('text/plain'), better = withFormatting(text, event.clipboardData.getData('text/html'));

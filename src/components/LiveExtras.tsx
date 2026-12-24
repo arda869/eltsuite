@@ -261,7 +261,7 @@ export function SignalBar({ classId, uid, name, learnerId, noHand }: { noHand?: 
           <span className="sig-pop">
             {REACTIONS.map((r) => (
               <button key={r.key} type="button" title={r.label} aria-label={r.label} onClick={() => (send({ reaction: r.key, reactionAt: Date.now() }), setOpen(false))}>
-                <Icon name={r.icon} size="22" tone="accent" />
+                <Icon name={r.icon} size="22" />
               </button>
             ))}
           </span>

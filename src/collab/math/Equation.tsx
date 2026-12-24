@@ -82,7 +82,7 @@ function EquationPanel({ node, update, editor, pos }: ElementProps) {
   return (
     <>
       <PSection title="Equation">
-        <textarea ref={box} className="eq-source" aria-label="Equation" aria-describedby="eq-how" rows={3} spellCheck={false} autoCapitalize="off" autoCorrect="off" value={text} maxLength={4000} placeholder="a^2 + b^2 = c^2"
+        <textarea ref={box} data-emoji="off" className="eq-source" aria-label="Equation" aria-describedby="eq-how" rows={3} spellCheck={false} autoCapitalize="off" autoCorrect="off" value={text} maxLength={4000} placeholder="a^2 + b^2 = c^2"
           onFocus={() => { typing.current = true; }} onBlur={() => { typing.current = false; }} onChange={(e) => set(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Tab' && !e.shiftKey) { const at = text.indexOf('□', e.currentTarget.selectionEnd), first = at < 0 ? text.indexOf('□') : at; if (first >= 0 && (e.currentTarget.selectionStart !== first || at > 0)) { e.preventDefault(); e.currentTarget.setSelectionRange(first, first + 1); } }

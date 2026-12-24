@@ -7,7 +7,7 @@ import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { ToolButton } from '../components/ToolButton';
 import { UiIcon } from '../components/UiIcon';
 import { HighlightTool } from '../editor/Highlight';
-import { IconTool } from '../editor/Icons';
+import { EmojiTool } from '../emoji/EmojiPicker';
 import { ProsodyTool } from '../editor/Prosody';
 import { SymbolTool } from '../editor/Symbols';
 import { TextColorTool } from '../editor/TextColor';
@@ -112,7 +112,7 @@ function HomeTools({ e, onDefinition, onNote }: { e: Editor | null; onDefinition
       {gate('definition') !== 'hide' && <ToolButton label="Definition" tip="Definition: select a word, then add its meaning" on={e.isActive('definition')} disabled={e.state.selection.empty && !e.isActive('definition')} onClick={onDefinition}><Glyph icon="definition" /></ToolButton>}
       {gate('pron') !== 'hide' && <ProsodyTool editor={e} />}
       {gate('symbols') !== 'hide' && <SymbolTool editor={e} />}
-      {gate('icons') !== 'hide' && <IconTool editor={e} />}
+      {gate('icons') !== 'hide' && <EmojiTool editor={e} />}
     </span> : <button type="button" className="tool cnb-wide" onClick={onNote}><NbIcon name="note" /> New note</button>}
   </>;
 }

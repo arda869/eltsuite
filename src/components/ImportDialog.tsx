@@ -105,7 +105,7 @@ export function ImportDialog({ classId, topics, onClose }: { classId: string; to
     >
       <div className="import-grid">
           <div className="import-src">
-            <textarea value={text} spellCheck={false} placeholder={'# Lesson title\n\n## Task 1: Warm-up\nI {{have been|\'ve been}} to Tokyo.\nShe {{?go|*goes|going}} to work.\n\nYou can also paste a Moodle GIFT file, or upload a full copy (.lessonlit.json) made with Export → Full copy.'} onChange={(e) => setText(e.target.value)} />
+            <textarea data-emoji="off" value={text} spellCheck={false} placeholder={'# Lesson title\n\n## Task 1: Warm-up\nI {{have been|\'ve been}} to Tokyo.\nShe {{?go|*goes|going}} to work.\n\nYou can also paste a Moodle GIFT file, or upload a full copy (.lessonlit.json) made with Export → Full copy.'} onChange={(e) => setText(e.target.value)} />
           </div>
           <div className="import-preview">
             {!src ? (

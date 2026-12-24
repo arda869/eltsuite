@@ -1,3 +1,4 @@
+import { emojiHtml } from '../emoji/pictures';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -53,7 +54,7 @@ export function PrintNotebook({ classId, tabs, pages, page, tab, open, first, on
     const all = await Promise.all(list.map(async (p) => ({ id: p.id, title: p.title, section: tabs.find((t) => t.id === p.sid)?.title ?? '', at: p.at, read: await reading(p) })));
     // A page nobody has written on is left out, unless it is the one asked for.
     const written = scope === 'page' ? all : all.filter((p) => p.read.items.length);
-    return notebookHtml(written.length ? written : all.slice(0, 1), { classId, className: cls?.name ?? '', level: cls?.level ?? '', accent: theme(cls?.themeColor).accent, cover: cover ?? '', name, lines, mono, wide, origin: location.origin });
+    return emojiHtml(await notebookHtml(written.length ? written : all.slice(0, 1), { classId, className: cls?.name ?? '', level: cls?.level ?? '', accent: theme(cls?.themeColor).accent, cover: cover ?? '', name, lines, mono, wide, origin: location.origin }));
   };
   const nothing = !list.length;
   const print = async () => {

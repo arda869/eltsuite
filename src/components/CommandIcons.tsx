@@ -147,7 +147,7 @@ const BY_LABEL: Record<string, keyof typeof P> = {
   'Word count': 'wordCount', Contributions: 'contributions', 'Search the menus': 'search', 'Keyboard shortcuts': 'keyboard',
   Replace: 'replace', 'Move up': 'moveUp', 'Move down': 'moveDown', Strikethrough: 'strike', Superscript: 'superscript', Subscript: 'subscript',
   Highlight: 'highlight', 'Text colour': 'textColour', 'Normal text': 'normalText', Heading: 'heading', 'Bulleted list': 'bulletList', 'Numbered list': 'numberedList',
-  'Full screen': 'fullscreen', 'ELT Suite help': 'help', 'Refer to a task': 'refTask', 'Reference to another task': 'refTask', Definition: 'definition', Icon: 'emoji',
+  'Full screen': 'fullscreen', 'ELT Suite help': 'help', 'Refer to a task': 'refTask', 'Reference to another task': 'refTask', Definition: 'definition', Emoji: 'emoji',
   'Symbols and grammar labels': 'labels', Grammar: 'labels', Pronunciation: 'ipa', 'Phonemic symbols': 'ipa', 'Word stress': 'stress', Questions: 'questions', Question: 'questions',
 };
 export const commandKey = (label: string) => label.replace(/…/g, '').replace(/\s*\(.*\)\s*$/, '').trim();

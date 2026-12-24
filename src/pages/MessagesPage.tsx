@@ -37,7 +37,11 @@ import { SharedWindow } from './SharedPage';
 import { PersonFace } from '../components/avatars';
 import { AppSetupDialog } from '../components/AppSetup';
 import { setClip, writeClip, type Clip } from '../lib/clip';
-import { Icon, IconGrid, iconByKey } from '../editor/Icons';
+import { Icon } from '../editor/Icons';
+import { Emoji } from '../emoji/Emoji';
+import { EmojiWindow } from '../emoji/EmojiPicker';
+import { oldIcon, reactionKey } from '../emoji/icons';
+import { isEmoji } from '../emoji/parse';
 import { useDismiss } from '../lib/useDismiss';
 import type { ClassDoc } from '../lib/classes';
 
@@ -681,7 +685,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
           <span className="bub-reacts">
             {Object.entries(m.reactions).filter(([, l]) => l.length).map(([k, l]) => (
               <button key={k} type="button" className={'bub-react' + (l.includes(me.key) ? ' on' : '')} onClick={() => react(c, m, k, me.key)} title={l.map((x) => (x === me.key ? 'You' : c.names[x] ?? '')).join(', ')}>
-                {iconByKey(k) ? <Icon name={k} size="16" /> : WORD_REACTS[k] ?? k} <b>{l.length}</b>
+                {oldIcon(k) ? <Icon name={k} size="17" /> : isEmoji(k) ? <Emoji char={k} label={k} size="17" /> : WORD_REACTS[k] ?? k} <b>{l.length}</b>
               </button>
             ))}
           </span>
@@ -703,8 +707,8 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
             )}
             <span className="bub-emo">
               {QUICK_REACTS.map((k) => (
-                <button key={k} type="button" className={(m.reactions?.[k] ?? []).includes(me.key) ? 'on' : ''} onClick={() => react(c, m, k, me.key)} aria-label={iconByKey(k)?.label} data-tip={iconByKey(k)?.label}>
-                  <Icon name={k} size="17" />
+                <button key={k} type="button" className={(m.reactions?.[k] ?? []).includes(me.key) ? 'on' : ''} onClick={() => react(c, m, k, me.key)} aria-label={oldIcon(k)?.[1]} data-tip={oldIcon(k)?.[1]}>
+                  <Icon name={k} size="18" />
                 </button>
               ))}
               <MoreReacts onPick={(k) => react(c, m, k, me.key)} />
@@ -952,17 +956,13 @@ export function PrivateMessages() {
 
 function MoreReacts({ onPick }: { onPick: (k: string) => void }) {
   const [open, setOpen] = useState(false);
-  const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false));
+  const button = useRef<HTMLButtonElement>(null);
   return (
-    <span className="bub-more" ref={ref}>
-      <button type="button" aria-label="More emoji" title="More emoji" onClick={() => setOpen((o) => !o)}>
-        +
+    <span className="bub-more">
+      <button ref={button} type="button" aria-label="More emoji" data-tip="More emoji" aria-haspopup="dialog" aria-expanded={open} onMouseDown={(e) => open && e.stopPropagation()} onClick={() => setOpen((o) => !o)}>
+        <UiIcon name="plus" size={14} />
       </button>
-      {open && (
-        <span className="hl-pop emo-pop bub-emo-pop">
-          <IconGrid onPick={(k) => (onPick(k), setOpen(false))} />
-        </span>
-      )}
+      {open && <EmojiWindow anchor={button} onClose={() => setOpen(false)} onPick={(emoji) => onPick(reactionKey(emoji))} />}
     </span>
   );
 }
