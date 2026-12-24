@@ -22,13 +22,14 @@ function garden(stage: Stage) {
   stage.light('#cfc6ff', 1.9, [-5, 13, 5], '#9d94ff', '#4a2f7a', 1.45, 11);
   const still = new T.Group();
   still.add(mesh(kit.box(12.4, 1.1, 11.6, 0.4), kit.mat('#4a3a8f'), 0, -0.62, 0), mesh(kit.box(11.5, 0.3, 7.5, 0.12), kit.mat('#7d6bd6', { rough: 0.8 }), 0, -0.16, 0));
-  const tile = kit.box(0.94, 0.1, 0.94, 0.08), light = kit.mat('#a596f5', { rough: 0.75 }), dark = kit.mat('#8f80e6', { rough: 0.75 }), hedge = kit.box(1, 0.6, 1, 0.22);
+  const tile = kit.box(0.94, 0.1, 0.94, 0.08), light = kit.mat('#a596f5', { rough: 0.75 }), dark = kit.mat('#8f80e6', { rough: 0.75 }), hedge = kit.box(1, 0.46, 1, 0.2);
   const green = kit.mat('#1fae8b', { rough: 0.85, coat: 0, sheen: '#9dffdf' }), top = kit.mat('#2cc79d', { rough: 0.9, coat: 0, sheen: '#c4ffe9' });
+  // The hedges are low enough that the fox above one is never hidden.
   MAZE.forEach((row, y) => [...row].forEach((c, x) => {
     const [X, Z] = P({ x, y });
     if (c !== '#') { const o = mesh(tile, (x + y) % 2 ? light : dark, X, -0.02, Z); o.castShadow = false; still.add(o); return; }
-    still.add(mesh(hedge, green, X, 0.3, Z), mesh(kit.ball, top, X + kit.rr(-0.1, 0.1), 0.55, Z + kit.rr(-0.1, 0.1), [0.44, 0.22, 0.44]));
-    if (kit.r() > 0.5) still.add(mesh(kit.ball, kit.mat('#ffd9f0', { glow: ['#ff72c0', '#ffd24a', '#6fe3ff'][x % 3], glowBy: 1.8 }), X + kit.rr(-0.25, 0.25), 0.74, Z + kit.rr(-0.05, 0.3), 0.075));
+    still.add(mesh(hedge, green, X, 0.23, Z), mesh(kit.ball, top, X + kit.rr(-0.1, 0.1), 0.4, Z + kit.rr(0, 0.1), [0.44, 0.18, 0.4]));
+    if (kit.r() > 0.5) still.add(mesh(kit.ball, kit.mat('#ffd9f0', { glow: ['#ff72c0', '#ffd24a', '#6fe3ff'][x % 3], glowBy: 1.8 }), X + kit.rr(-0.25, 0.25), 0.56, Z + kit.rr(0, 0.3), 0.075));
   }));
   // Clouds and crystals in the dark round it.
   const cloudy = kit.mat('#5a49b8', { rough: 1, coat: 0, glow: '#3a2a8e', glowBy: 0.4 }), puffs = [0, 1, 2].map(() => kit.cloud(cloudy, kit.rr(2, 4), 7));

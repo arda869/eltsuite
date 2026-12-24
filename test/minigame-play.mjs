@@ -131,7 +131,8 @@ async function points(from, to, who, label) {
     move(e); return e.getAttribute('aria-label');
   }, label);
   if (!at) return false;
-  for (let i = 0; i < 20; i++) { if ((await pointersOn(to, at)).includes(who)) return true; await to.waitForTimeout(60); }
+  // As long as an answer is up: a machine drawing several games at once shows a new picture only twice a second.
+  for (const end = Date.now() + 3500; Date.now() < end;) { if ((await pointersOn(to, at)).includes(who)) return true; await to.waitForTimeout(60); }
   return false;
 }
 const uidOf = (p) => p.evaluate(() => sessionStorage.getItem('mockuid'));
@@ -198,6 +199,8 @@ export async function oneGame({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   if (shots) await L.screenshot({ path: `${shots}/shared-full.png` });
   await L.setViewportSize({ width: 844, height: 390 }); await L.waitForTimeout(600); await fits(L, 'turned on its side');
   assert.ok((await L.locator('.mini-facts').innerText()).includes('2 / 4'), 'the game starts again when the phone is turned');
+  await until(L, 'no pointers once the phone is turned', () => points(M, L, mia), 90000);
+  await until(M, 'nobody sees where the phone points from the whole screen', () => points(L, M, leo), 90000);
   if (shots) await L.screenshot({ path: `${shots}/shared-turned.png` });
   // Paused by one, paused for all.
   await L.getByRole('button', { name: 'Pause' }).click();

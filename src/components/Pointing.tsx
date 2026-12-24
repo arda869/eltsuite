@@ -96,7 +96,7 @@ export function PointingLayer({ body, people, self, version, pointers, look, onS
   who.current = { people, look };
   // A game on the whole screen lies over everything else, so the marks go into it (MiniPlayer says when).
   useLayoutEffect(() => {
-    const frame = body.current?.closest<HTMLElement>('.task-frame') ?? null, find = () => setHost(frame?.querySelector<HTMLElement>('.mini.is-full') ?? frame);
+    const find = () => { const frame = body.current?.closest<HTMLElement>('.task-frame') ?? null; setHost(frame?.querySelector<HTMLElement>('.mini.is-full') ?? frame); };
     find();
     document.addEventListener(MINI_WHOLE, find);
     return () => document.removeEventListener(MINI_WHOLE, find);

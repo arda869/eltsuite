@@ -232,10 +232,12 @@ const YOUNG = (n: number) => `${n}px "Lilita One", Karla, sans-serif`, ADULT = (
 function paint(text: string, aspect: number, ink: string, font: (n: number) => string) {
   const w = 768, h = Math.round(w / aspect), c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d')!, parts = text.split(' ');
-  const fit = (lines: string[]) => { x.font = font(100); const wide = Math.max(1, ...lines.map((l) => x.measureText(l).width)); return Math.min(((w * 0.93) / wide) * 100, (h * (lines.length > 1 ? 0.8 : 0.78)) / lines.length); };
+  // On a board, room at the sides and for the tails of g, p and y.
+  const board = aspect > 1.5;
+  const fit = (lines: string[]) => { x.font = font(100); const wide = Math.max(1, ...lines.map((l) => x.measureText(l).width)); return Math.min(((w * (board ? 0.85 : 0.93)) / wide) * 100, (h * (board ? 0.72 : 0.78)) / lines.length); };
   let best = [text], size = fit(best);
   for (let i = 1; i < parts.length; i++) { const two = [parts.slice(0, i).join(' '), parts.slice(i).join(' ')], s = fit(two); if (s > size * 1.12) { best = two; size = s; } }
   x.font = font(size); x.fillStyle = ink; x.textAlign = 'center';
-  best.forEach((l, i) => x.fillText(l, w / 2, h / 2 + size * 0.34 + (i - (best.length - 1) / 2) * size * 1.05));
+  best.forEach((l, i) => x.fillText(l, w / 2, h / 2 + size * (board ? 0.3 : 0.34) + (i - (best.length - 1) / 2) * size * 1.05));
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
 }
