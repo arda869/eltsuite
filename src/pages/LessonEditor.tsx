@@ -156,6 +156,8 @@ import { placeChoice, type PlaceChoice } from '../communicative/paperKinds';
 import { showUndo } from '../components/UndoToast';
 import { PaperBar, SheetTaskPreview, type Zoom } from '../lessons/SheetView';
 import { PaperPane } from '../lessons/PaperPane';
+import { LessonPlanView } from '../lessonPlan/LessonPlan';
+import { LessonPlanDialog } from '../lessonPlan/LessonPlanDialog';
 import { densityOf, saveDensity } from '../lib/density';
 import type { Density, PaperBreak } from '../lib/worksheet';
 import { useSheet } from '../lessons/useSheet';
@@ -767,8 +769,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     setSheetState(on);
     try { localStorage.setItem('ll.sheetView', on ? '1' : ''); } catch { /* fine */ }
   }, [lessonMode]);
+  // The lesson plan (src/lessonPlan), from the View menu: the lesson as a plan, over the task until the teacher leaves it.
+  const [planOpen, setPlanOpen] = useState(false);
+  const [planPrint, setPlanPrint] = useState(false);
   // The Paper view, from the View menu: any lesson as it is, whatever its type, for this look only.
-  const showPaper = (on: boolean) => { if (on && mode === 'preview') void changeMode('edit').then(() => setSheet(true)); else setSheet(on); };
+  const showPaper = (on: boolean) => { setPlanOpen(false); if (on && mode === 'preview') void changeMode('edit').then(() => setSheet(true)); else setSheet(on); };
   const [recapOpen, setRecapOpen] = useState(false);
   const [recordingsOpen, setRecordingsOpen] = useState(false);
   const [cardDrafts, setCardDrafts] = useState<{ heading: string; drafts: CardDraft[] } | null>(null);
@@ -940,8 +945,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       loadNoteDoc(classId, itemId, id)
         .then((n) => (setNotes(n.text), setNotesDoc(n.doc), setNotesFor(id)))
         .catch(() => setNotesFor(id));
+    // Read again on leaving the lesson plan, where the same notes may have changed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [task?.id]);
+  }, [task?.id, planOpen]);
   const changeNotes = (doc: JSONContent, text: string) => {
     setNotes(text);
     setNotesDoc(doc);
@@ -960,7 +966,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         void flush().then(ok => { if (ok) setPreview(v => !v); });
         return;
       }
-      if (e.code === 'KeyP' && e.altKey && !e.shiftKey && (isMacKeys ? e.metaKey : e.ctrlKey) && !phone && !viewer && (mode === 'edit' || mode === 'preview')) { e.preventDefault(); showPaper(!(sheet && mode === 'edit')); return; }
+      if (e.code === 'KeyP' && e.altKey && !e.shiftKey && (isMacKeys ? e.metaKey : e.ctrlKey) && !phone && !viewer && (mode === 'edit' || mode === 'preview')) { e.preventDefault(); showPaper(planShown || !(sheet && mode === 'edit')); return; }
       // Escape leaves As a learner, also from an answer box, unless it is closing something on top.
       if (e.key === 'Escape' && preview && !viewer && !phone && !e.defaultPrevented && !document.querySelector('.wn-back:not(.wn-hidden), [role=menu], [role=listbox], [role=dialog]')) { e.preventDefault(); void changeMode('edit'); return; }
       if (t.closest('input, textarea, select, [contenteditable="true"]') || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -1001,6 +1007,21 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (!phone && phoneView.current) { phoneView.current = false; if (!viewer) setPreview(false); }
   }, [phone, preview, teachingHere, editWhileTeaching, viewer]);
   const mode: Mode = preview ? 'preview' : teachingHere && !editWhileTeaching ? (present ? 'present' : 'teach') : 'edit';
+  // The lesson plan takes the task's place while it is open; anything that changes what you are doing closes it.
+  const planOffered = !!item && item.type === 'lesson' && !session && !teachingHere;
+  const planShown = planOpen && planOffered && !boardView && !nb.open && !suiteStructure && (mode === 'edit' || phone || viewer);
+  const showPlan = (on: boolean) => {
+    if (!on) return setPlanOpen(false);
+    void flush().then((ok) => {
+      if (ok === false) return;
+      flushNotes(); // the plan shows the same notes, and saves them itself
+      nb.close();
+      if (boardView) showBoard(false);
+      if (mode === 'preview' && !phone && !viewer) setPreview(false);
+      setPlanOpen(true);
+    });
+  };
+  useEffect(() => { if (planOpen && !planShown) setPlanOpen(false); }, [planOpen, planShown]);
   // Face-to-face lessons have no As a learner view: switching mode leaves it.
   useEffect(() => { if (preview && !canTryAsLearner(lessonMode)) setPreview(false); }, [preview, lessonMode]); // eslint-disable-line react-hooks/exhaustive-deps
   // Chats stay out of the way while you teach or present.
@@ -1313,7 +1334,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   });
   const insertAt=async(before:string|null,kind:'blank'|'import'|'ai'|'section'|'lesson'|'hub')=>{
     try {
-      if(await flush()===false)return;insertBefore.current=before;
+      if(await flush()===false)return;insertBefore.current=before;setPlanOpen(false);
       if(kind==='blank')await newBlankTask();else if(kind==='section')await newSection();else if(kind==='ai'&&isFile)window.dispatchEvent(new Event(FILE_AI_NEXT));else if(kind==='ai')setTaskStart(true);else if(kind==='import')setMaterialImport(true);else if(kind==='hub')setHubOpen(true);else setImporting(true);
     } catch { insertBefore.current=null;setCopyMsg('The task could not be added. Please try again.'); }
   };
@@ -1684,6 +1705,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         </button>
       )}
       <span className="menu-sep" aria-hidden="true" />
+      {planOffered && <button role={role} onClick={() => (setExportOpen(false), showPlan(!planShown))}>
+        {planShown ? 'Close the lesson plan' : 'Lesson plan'}
+        <span className="hint" style={{ display: 'block' }}>
+          Aims, stages and procedure, made from this lesson
+        </span>
+      </button>}
       <span className="menu-label">Export</span>
       {item?.type === 'lesson' && c && !session && hasReports(lessonMode) && (
         <button role={role} onClick={() => (setExportOpen(false), setRecapOpen(true))}>
@@ -1853,7 +1880,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   };
   // The task pane (TaskPane): what it holds follows where you are and what the task holds. With nothing
   // to hold it says how to fill it.
-  const paperView = sheet && mode === 'edit' && !preview;
+  const paperView = sheet && mode === 'edit' && !preview && !planShown;
+  const planLesson = item && planOffered ? { classId, itemId, title: item.title, tasks, item, cls: c, isFile, teacher: profile?.displayName || user?.displayName || '', accent: th.accent, media, style: lessonStyleOf(c) } : null;
   const paneContent = draft?.content ?? null;
   // Not a hook: this is below the early returns above.
   const pane = paneParts({ live: item?.type === 'lesson' && canTeachLive(lessonMode), checks: checksAnswers(lessonMode), paper: paperView, content: task?.kind === 'section' ? null : paneContent, versions: fam.length, exam: !!item && task?.kind !== 'section' && (item.type === 'exam' || !!task?.exam) });
@@ -1863,20 +1891,21 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const nbShown = nb.open && canNotebook;
   const settingsHere = !!task && !!draft && suiteStructure !== 'task' && !viewer && !preview && !(teachingHere && !editWhileTeaching);
   // A task with nothing to set keeps its pane, which says so; the Paper view and a heading have none.
-  const settingsEmpty = settingsHere && (nbShown ? c?.status !== 'active' : !pane.any && (paperView || task?.kind === 'section'));
+  const settingsEmpty = settingsHere && (planShown || (nbShown ? c?.status !== 'active' : !pane.any && (paperView || task?.kind === 'section')));
   const settingsOpen = settingsHere && !settingsEmpty;
   // Editing during the lesson: the class video stays, over the tabs of the settings.
   const callEditing = callOn && teachingHere && editWhileTeaching && settingsOpen && panels.right && !panels.compact && !phone;
   // The menus under the top bar (File, Edit, View…): only while building the lesson.
   const menuBar = item && !viewer && !phone && !teachScreen && !present && !boardView && suiteStructure !== 'activity' ? <LessonMenus
-    api={taskApi}
+    api={planShown ? null : taskApi}
     canEdit={canEdit && !viewer}
     isFile={isFile}
     canPrint={canPrint(lessonMode)}
     canSendPdf={canSendPdf(lessonMode)}
     canTryAsLearner={canTryAsLearner(lessonMode)}
     isLesson={item.type === 'lesson'}
-    view={{ editing: mode === 'edit' && !nb.open, learner: mode === 'preview', paper: sheet && mode === 'edit', taskList: panels.left, settings: panels.right && !settingsEmpty, noSettings: settingsEmpty, notes: notesPane.open }}
+    view={{ editing: mode === 'edit' && !nb.open && !planShown, learner: mode === 'preview', paper: paperView, plan: planShown, taskList: panels.left, settings: panels.right && !settingsEmpty, noSettings: settingsEmpty, notes: notesPane.open && !planShown }}
+    plan={planOffered ? { show: showPlan, print: () => void flush().then(ok => { if (ok !== false) { flushNotes(); setPlanPrint(true); } }) } : undefined}
     density={{ value: density, set: chooseDensity }}
     hasTask={!!task && task.kind !== 'section' && !nb.open}
     newTask={() => void insertAt(null, 'blank')}
@@ -1887,12 +1916,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     duplicateTask={() => task && setCopyTask(task)}
     suiteScriptLesson={() => openSuiteStructure('activity')}
     suiteScriptTask={() => openSuiteStructure('task')}
-    edit={() => void changeMode('edit')}
+    edit={() => (setPlanOpen(false), void changeMode('edit'))}
     asLearner={() => void changeMode('preview')}
     paper={showPaper}
     toggleTaskList={panels.toggleLeft}
     toggleSettings={panels.toggleRight}
-    toggleNotes={notesPane.toggle}
+    toggleNotes={() => { if (planShown) { setPlanOpen(false); notesPane.show(); } else notesPane.toggle(); }}
     find={lessonTools.openFind}
     replace={lessonTools.openReplace}
     copyFormatting={lessonTools.copyFormatting}
@@ -1925,8 +1954,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     lessonWords={() => tasks.reduce((n, t) => n + (t.id === task?.id && draft ? wordCount(draft.content) : t.content ? wordCount(t.content) : 0), 0)}
   /> : null;
   // One row of text tools for the whole lesson, under its menus: the same place whatever is being edited.
-  // With no task being edited it shows the same tools, disabled.
-  const toolRow = menuBar && mode === 'edit' ? (
+  // With no task being edited it shows the same tools, disabled. The lesson plan has none: a stage's notes bring their own.
+  const toolRow = menuBar && mode === 'edit' && !planShown ? (
     <div className="lesson-tools-row">
       <RowUndo editor={taskApi?.editor ?? null} task={taskUndo} />
       <div className="lesson-tools-row__host" ref={setRowHost} />
@@ -2210,7 +2239,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           {callDocked && phone && !popout && <div ref={setCallStrip} />}
           {callDocked && <div className="rm-center" ref={setCallCenter} hidden={callStage === 'task'} />}
           {nb.open && canNotebook && <LessonNotebook classId={classId} me={{ uid: user.uid, name: profile?.displayName || user.displayName || 'Teacher', teacher: true }} item={item} archived={c?.status !== 'active'} page={nb.page} onPage={nb.setPage} onBack={nb.back} pane={nbPane} onPane={() => { if (!panels.right) panels.toggleRight(); }} />}
-          <main data-lesson-style={lessonStyleOf(c)} data-density={sheet && sheetData && !preview && !(teachingHere && !editWhileTeaching) ? undefined : density} data-activity-number={tasks.filter(t => t.kind !== 'section').findIndex(t => t.id === task?.id) + 1 || undefined} className={'task-frame' + (opening ? ' is-opening' : '') + (callDocked && callStage !== 'task' && !(sharingScreen && !popout && (callStage === 'board' || callStage === 'listen')) ? ' rm-hidden' : '')} style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }} aria-busy={!!opening}>
+          {planShown && planLesson && <main className="task-frame lplan-frame">
+            <LessonPlanView key={`${classId}:${itemId}`} lesson={planLesson} canEdit={canEdit && !viewer} ai={!!aiPilot} selected={task?.id ?? ''} onBack={() => showPlan(false)} onPrint={() => setPlanPrint(true)}
+              onOpenTask={(id) => void select(id).then(() => setPlanOpen(false))} />
+          </main>}
+          {!planShown && <main data-lesson-style={lessonStyleOf(c)} data-density={sheet && sheetData && !preview && !(teachingHere && !editWhileTeaching) ? undefined : density} data-activity-number={tasks.filter(t => t.kind !== 'section').findIndex(t => t.id === task?.id) + 1 || undefined} className={'task-frame' + (opening ? ' is-opening' : '') + (callDocked && callStage !== 'task' && !(sharingScreen && !popout && (callStage === 'board' || callStage === 'listen')) ? ' rm-hidden' : '')} style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }} aria-busy={!!opening}>
             {opening && !(sheet && mode === 'edit') && (
               <div className="frame-veil" role="status">
                 <Loader label="Opening the task" />
@@ -2404,8 +2437,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             ) : (
               editFrame
             )}
-          </main>
-          {task && draft && !viewer && !preview && !present && !boardView && (!nb.open || teachingHere) && (
+          </main>}
+          {task && draft && !planShown && !viewer && !preview && !present && !boardView && (!nb.open || teachingHere) && (
             <PresenterNotes pane={notesPane} hasNotes={!!notes.trim()}>
               {teachingHere && !editWhileTeaching && !notesEditing ? (
                 <div className="pn-read" onClick={() => setNotesEditing(true)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setNotesEditing(true)} data-tip="Click to edit">
@@ -2483,6 +2516,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         </div>
       )}
       {announcing && <AnnounceDialog classId={classId} roster={classmates} onClose={() => setAnnouncing(false)} />}
+      {planPrint && planLesson && <LessonPlanDialog lesson={planLesson} onClose={() => setPlanPrint(false)} />}
       {worksheet && <WorksheetDialog classId={classId} itemId={itemId} onClose={() => setWorksheet(false)} />}
       {recordingsOpen && <LessonRecordingsDialog classId={classId} itemId={itemId} onClose={() => setRecordingsOpen(false)} />}
       {recapOpen && c && item && <RecapDialog c={c} item={item} items={nbItems} onClose={() => setRecapOpen(false)} />}

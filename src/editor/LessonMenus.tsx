@@ -30,7 +30,9 @@ export type LessonMenuContext = {
   canTryAsLearner: boolean;
   isLesson: boolean;
   // noSettings: this task has nothing in the task pane here (the Paper view, a task with nothing to check).
-  view: { editing: boolean; learner: boolean; paper: boolean; taskList: boolean; settings: boolean; noSettings?: boolean; notes: boolean };
+  view: { editing: boolean; learner: boolean; paper: boolean; taskList: boolean; settings: boolean; noSettings?: boolean; notes: boolean; plan?: boolean };
+  // The lesson plan (src/lessonPlan): a view of a lesson, and its own print and download window.
+  plan?: { show: (on: boolean) => void; print: () => void };
   // How closely the lesson sits, on screen and on paper (lib/density).
   density?: { value: Density; set: (d: Density) => void };
   hasTask: boolean;
@@ -136,10 +138,12 @@ export function LessonMenus(c: LessonMenuContext) {
       'sep',
       { label: 'Download', icon: 'download', items: [
         { label: 'Worksheet as PDF or Word…', icon: 'pdf', run: c.canSendPdf ? c.worksheet : printable(c.worksheet) },
+        ...(c.plan ? [{ label: 'Lesson plan as PDF or Word…', icon: 'pdf', keys: ['observation', 'procedure', 'aims'], run: c.plan.print }] : []),
         ...(c.offline ? [{ label: 'Offline lesson', icon: 'download', keys: ['html', 'without internet'], run: printable(c.offline) }] : []),
       ] },
       { label: 'Print', icon: 'print', items: [
         { label: 'Worksheet…', icon: 'print', keys: ['answer key', 'paper'], run: printable(c.worksheet) },
+        ...(c.plan ? [{ label: 'Lesson plan…', icon: 'print', keys: ['observation', 'procedure', 'aims'], run: c.plan.print }] : []),
         ...(c.recap ? [{ label: 'Lesson recap…', icon: 'print', keys: ['one page per learner'], run: c.recap }] : []),
       ] },
       ...(c.versionHistory ? ['sep' as const, { label: 'Version history…', icon: 'history', keys: ['history', 'restore'], disabled: !c.hasTask, run: c.versionHistory }] : []),
@@ -175,6 +179,7 @@ export function LessonMenus(c: LessonMenuContext) {
       ...(c.canTryAsLearner ? [{ label: 'As a learner', checked: c.view.learner, hint: keyLabel('Mod+Shift+P'), keys: ['preview'], run: c.asLearner }] : []),
       // Any lesson can be looked at on paper, online or face-to-face: it only changes what you see.
       { label: 'Paper view', checked: c.view.paper, hint: keyLabel('Mod+Alt+P'), keys: ['on paper', 'worksheet', 'print preview', 'pages'], run: () => c.paper(!c.view.paper) },
+      ...(c.plan ? [{ label: 'Lesson plan', checked: !!c.view.plan, keys: ['aims', 'stages', 'procedure', 'observation', 'language analysis', 'timing'], run: () => c.plan!.show(!c.view.plan) }] : []),
       ...(c.density ? ['sep' as const, { label: 'Density', icon: 'lineSpacing', items: DENSITY.map(({ v, label, what }) => ({ label, note: what, checked: c.density!.value === v, keys: ['density', 'spacing', 'closer together', 'compact'], disabled: !c.canEdit, run: () => { if (c.density!.value !== v) c.density!.set(v); } })) }] : []),
       ...(c.versions && c.versions.length > 1 && c.openVersion ? ['sep' as const, { label: 'Learner versions', icon: 'group', items: c.versions.map((v) => ({ label: v.label, checked: v.on, run: () => c.openVersion!(v.id) })) }] : []),
       'sep',

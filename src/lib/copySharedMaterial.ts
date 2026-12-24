@@ -4,9 +4,10 @@ import { db } from './firebase';
 import { carryMedia, remap } from './fullcopy';
 import { mergeKey } from './questions';
 import { newSharedDoc, type SharedDoc } from './sharedDocs';
-import { copyMediaToArchive, type Share, type SharedTask } from './sharing';
+import { copyMediaToArchive, sharePlan, type Share, type SharedTask } from './sharing';
 import { copyState } from '../collab/provider';
 import { newId } from './tasks';
+import { fileLesson, placePlan } from './lessonPlanStore';
 
 async function ownDocuments(node: JSONContent): Promise<JSONContent> {
   if (node.type === 'collab' && node.attrs?.docKey) {
@@ -38,12 +39,14 @@ export async function copySharedMaterial(share: Share, tasks: SharedTask[], owne
   }));
   const id = await newSharedDoc(owner,'lesson',share.title);
   if (share.item?.type) await updateDoc(doc(db,'sharedDocs',id),{ltype:share.item.type});
+  const ids: Record<string,string> = {};
   for (const {task,data,content} of prepared) {
-    const rowId = newId();
+    const rowId = ids[task.id] = newId();
     const allowed = ['kind','title','instructions','instrDoc','layout','colScroll','print','identity','fromHub','interaction'];
     const row = Object.fromEntries(allowed.filter(key => data[key] !== undefined).map(key => [key,data[key]]));
     await setDoc(doc(db,'sharedDocs',id,'tasks',rowId),{...row,order:task.order,content});
     if (task.notes) await setDoc(doc(db,'sharedDocs',id,'taskNotes',rowId),task.notes);
   }
+  if (share.kind === 'lesson') await placePlan(await sharePlan(share.id),...fileLesson(id),ids,'colleague');
   return '/doc/' + id;
 }

@@ -1,0 +1,106 @@
+/* View › Lesson plan (LessonPlan.tsx): the plan as a sheet to write on, in the same house style as it prints
+   (planHtml.ts): Karla for labels, Fraunces for what is written, hairlines, one accent. It measures itself, so a
+   narrow window or a phone gets the procedure as stages one under another. */
+.lplan-frame { background: none; }
+.lplan { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--card, var(--paper)); }
+.lplan-bar { gap: 12px; padding: 7px 12px; }
+.lplan-bar .btn { --control-h: 30px; }
+.lplan-bar-r { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.lplan-bar-r .hint { max-width: 46ch; } .lplan-bar-r .load-error { padding: 4px 10px; border-radius: 8px; font-size: 12px; }
+.lplan-ai { flex: none; padding: 12px 20px; border-bottom: 1px solid var(--hair); }
+.lplan-desk { flex: 1; min-height: 0; overflow: auto; padding: 20px 20px 64px; background: #e6e4e0; }
+:root[data-theme='dark'] .lplan-desk { background: #141311; }
+.lplan-sheet { --line: var(--hair-strong); container: lplan / inline-size; max-width: 1080px; margin: 0 auto; background: var(--card, var(--paper)); box-shadow: 0 8px 26px rgba(0, 0, 0, .12); font: 15.5px/1.55 var(--serif); color: var(--ink); }
+
+.lplan-band { display: grid; grid-template-columns: minmax(0, 1fr) 34%; min-height: 108px; background: #ecebe7; }
+:root[data-theme='dark'] .lplan-band { background: var(--surface); }
+.lplan-band-l { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding: 20px 16px 16px 40px; }
+.lplan-band h1 { font: 800 23px/1.15 var(--sans); color: var(--ink); overflow-wrap: anywhere; }
+.lplan-kick { font: 800 11px/1.2 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text); }
+.lplan-band-r { position: relative; overflow: hidden; } .lplan-band-r > * { position: absolute; inset: 0; width: 100%; height: 100%; } .lplan-band-r svg, .lplan-band-r img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lplan-band-r::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #ecebe7, rgba(236, 235, 231, 0) 28%); }
+:root[data-theme='dark'] .lplan-band-r::after { background: linear-gradient(90deg, var(--surface), transparent 28%); } :root[data-theme='dark'] .lplan-band-r > * { opacity: .45; }
+
+/* Somewhere to write: plain until you point at it or are in it. */
+.lplan :is(textarea, input).lplan-in, .lplan-facts input, .lplan-min input { width: 100%; margin: 0; border: 0; border-radius: 6px; background: transparent; color: var(--ink); font: inherit; outline: none; }
+.lplan textarea.lplan-in { display: block; padding: 3px 8px; margin-left: -8px; width: calc(100% + 16px); min-height: 30px; resize: none; overflow: hidden; field-sizing: content; overflow-wrap: anywhere; }
+.lplan :is(textarea.lplan-in, .lplan-facts input, .lplan-min input):hover { background: var(--surface); }
+.lplan :is(textarea.lplan-in, .lplan-facts input, .lplan-min input):focus { background: color-mix(in srgb, var(--accent) 7%, var(--card, #fff)); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent); }
+.lplan ::placeholder, .lplan-notes p.is-editor-empty:first-child::before { color: color-mix(in srgb, var(--muted) 78%, var(--card, #fff)) !important; opacity: 1; }
+.lplan-read { margin: 0; padding: 3px 0; white-space: pre-wrap; overflow-wrap: anywhere; } .lplan-none { color: var(--muted); font: 13px var(--sans); }
+
+.lplan-facts { display: grid; grid-template-columns: 2.1fr 2.3fr .8fr 1.25fr; margin: 0 40px; border-bottom: 1px solid var(--line); }
+.lplan-facts > div { min-width: 0; padding: 12px 12px 10px 0; } .lplan-facts > div + div { padding-left: 16px; border-left: 1px solid var(--line); } .lplan-facts > div:nth-child(5) { padding-left: 0; border-left: 0; }
+.lplan-facts > div:nth-child(n + 5) { border-top: 1px solid var(--line); } .lplan-facts > div:nth-child(7) { grid-column: span 2; }
+.lplan-facts dt { font: 600 11.5px/1.3 var(--sans); color: var(--muted); } .lplan-facts dd { margin: 0; line-height: 1.6; } .lplan-facts input { height: 28px; padding: 0 8px; margin-left: -8px; width: calc(100% + 8px); }
+
+.lplan-part { padding: 0 40px; } .lplan-part:last-child { padding-bottom: 40px; }
+.lplan-part > h2 { display: flex; align-items: center; gap: 12px; margin: 40px 0 12px; font: 800 14px/1.3 var(--sans); letter-spacing: .05em; text-transform: uppercase; color: var(--accent-text); } .lplan-part > h2::after { content: ''; flex: 1; height: 2px; background: var(--accent); }
+.lplan-field { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 0 24px; padding: 12px 0; } .lplan-field + .lplan-field { border-top: 1px solid var(--hair); }
+.lplan-label h3 { padding-top: 5px; font: 800 13.5px/1.4 var(--sans); color: var(--accent-text); }
+.lplan-lead { margin: 3px 0 0; font-style: italic; color: var(--muted); }
+.lplan-focus { display: flex; flex-wrap: wrap; gap: 6px; padding: 1px 0; } .lplan-focus button { height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; font: 600 12.5px var(--sans); color: var(--muted); cursor: pointer; }
+.lplan-focus button:hover:not(:disabled) { border-color: var(--accent); color: var(--ink); } .lplan-focus button[aria-pressed='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--card, #fff)); color: var(--ink); } .lplan-focus button:disabled { cursor: default; opacity: 1; }
+.lplan-focus button:focus-visible, .lplan button.lplan-way:focus-visible, .lplan-task:focus-visible, button.lplan-stage:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lplan-mats { margin: 3px 0 0; padding: 0; list-style: none; } .lplan-mats + textarea.lplan-in { margin-top: -3px; }
+
+.lplan-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.lplan-table th { padding: 6px 12px; text-align: left; font: 700 12.5px/1.3 var(--sans); text-transform: none; letter-spacing: 0; color: var(--muted); border-bottom: 1px solid color-mix(in srgb, var(--ink) 38%, transparent); }
+.lplan .lplan-table td { padding: 8px 12px; font-size: 15px; vertical-align: top; border-bottom: 1px solid var(--line); } .lplan-table td + td { border-left: 1px solid var(--line); }
+.lplan .lplan-table :is(td, th):first-child { padding-left: 0; } .lplan .lplan-table :is(td, th):last-child { padding-right: 0; } .lplan-table td:first-child > textarea { margin-left: 0; width: calc(100% + 8px); padding-left: 0; } .lplan-table td:last-child > textarea { width: calc(100% + 8px); padding-right: 0; }
+.lplan-problems th { padding-top: 5px; }
+
+.lplan-lang + .lplan-lang { margin-top: 32px; } .lplan-lang-head { display: flex; align-items: flex-start; gap: 8px; } .lplan-lang-head > :first-child { flex: 1; min-width: 0; }
+.lplan textarea.is-target, .lplan p.is-target { font: 800 18px/1.4 var(--sans); } .lplan textarea.is-marker, .lplan p.is-marker { font-size: 17px; font-style: italic; }
+.lplan-marker { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 14px; margin: 2px 0 10px; } .lplan-marker > span, .lplan-ccq > span, .lplan-more .hint { font: 600 12px/1.4 var(--sans); color: var(--muted); }
+.lplan-sides :is(td, th):first-child { width: 46%; } 
+.lplan-side { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; } .lplan-side b { font: 800 13px/1.4 var(--sans); color: var(--accent-text); }
+.lplan-ccq { margin-top: 8px; } .lplan-ccq textarea.lplan-in { margin-left: 0; padding-left: 0; }
+.lplan-sounds { position: relative; } .lplan-sounds > .btn { font: 600 12px var(--sans); gap: 4px; min-height: 22px; text-decoration: none; }
+.lplan-chart { position: absolute; z-index: 20; top: calc(100% + 4px); right: 0; width: min(430px, 82vw); max-height: 420px; overflow: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card, #fff); box-shadow: 0 12px 32px var(--shadow); font: 13px var(--sans); }
+.lplan-more { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 14px 0 0; } .lplan-more .btn, .lplan-bar .btn { font-family: var(--sans); font-size: 13px; }
+
+.lplan-steps .c-time { width: 92px; } .lplan-steps .c-stage { width: 150px; } .lplan-steps .c-aim { width: 212px; } .lplan-steps .c-way { width: 96px; }
+.lplan-steps tbody { border-bottom: 1px solid color-mix(in srgb, var(--ink) 38%, transparent); } .lplan .lplan-steps td { padding-block: 10px; }
+.lplan .lplan-steps tr.on > .c-time { position: relative; } .lplan .lplan-steps tr.on > .c-time::before { content: ''; position: absolute; left: -16px; top: 12px; width: 3px; height: 22px; border-radius: 2px; background: var(--accent); }
+.lplan .lplan-steps td.c-time { font: 14px/1.4 var(--sans); } .lplan-clock { display: block; padding-top: 3px; font-weight: 800; }
+.lplan-min { display: inline-flex; align-items: center; gap: 2px; color: var(--muted); } .lplan-min input { width: 32px; height: 28px; padding: 0 4px; margin-left: -4px; font-weight: 600; } @supports (field-sizing: content) { .lplan-min input { width: auto; min-width: 18px; field-sizing: content; } } .lplan-min > span:first-child { padding: 3px 3px 3px 0; color: var(--ink); font-weight: 600; }
+.lplan-stage, .lplan-task { padding: 3px 0; border: 0; background: none; text-align: left; font: 800 14px/1.4 var(--sans); color: var(--ink); overflow-wrap: anywhere; } .c-stage .lplan-stage { display: block; color: var(--accent-text); } :is(button.lplan-stage, .lplan-task) { cursor: pointer; } :is(button.lplan-stage, .lplan-task):hover { text-decoration: underline; text-underline-offset: 3px; } .c-stage .hint { font: 13px var(--sans); }
+.lplan-task { display: block; font-weight: 700; } .lplan-task b { margin-right: 5px; font-weight: 800; color: var(--accent-text); } .lplan-task .hint { font-weight: 500; }
+.lplan button.lplan-way { min-height: 28px; padding: 3px 8px; margin-left: -8px; border: 0; border-radius: 6px; background: transparent; text-align: left; cursor: pointer; } .lplan-way { font: 700 14px/1.45 var(--sans); } .lplan button.lplan-way:hover { background: var(--surface); }
+.lplan-steps .c-steps .notes-rich { border: 0; box-shadow: none; background: transparent; padding: 0; }
+.lplan-steps .notes-body, .lplan-steps .notes-view { padding: 0; }
+.lplan-steps .notes-body .ProseMirror { min-height: 28px; padding: 3px 8px; margin-left: -8px; border-radius: 6px; outline: none; font: 15px/1.55 var(--serif); }
+.lplan-steps .notes-view .ProseMirror { padding: 3px 0; font: 15px/1.55 var(--serif); }
+.lplan-steps .notes-body .ProseMirror:hover { background: var(--surface); } .lplan-steps .notes-body .ProseMirror:focus { background: color-mix(in srgb, var(--accent) 7%, var(--card, #fff)); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent); }
+.lplan-steps .ProseMirror :is(p, li) { margin: 0; font-size: inherit; } .lplan-steps .ProseMirror :is(p, ul, ol) + :is(p, ul, ol) { margin-top: 5px; } .lplan-steps .ProseMirror :is(ul, ol) { margin-bottom: 0; padding-left: 20px; }
+/* The notes' own tools (NotesEditor) come up over the row's name while they are being written, and take no room. */
+.lplan-steps .notes-rich { overflow: visible; } .lplan-steps .notes-tools { display: none; } .lplan-steps .notes-rich:focus-within .notes-tools { position: sticky; z-index: 5; top: 6px; display: flex; flex-wrap: nowrap; width: max-content; max-width: 100%; height: 38px; margin: -42px 0 4px -8px; padding: 3px 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--card, #fff); box-shadow: 0 6px 18px var(--shadow); font-family: var(--sans); }
+.lplan-start, .lplan-empty { color: var(--muted); }
+.lplan-foot { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; padding-top: 12px; font: 13px/1.4 var(--sans); color: var(--muted); } .lplan-total { color: var(--ink); font-weight: 700; } .lplan-key { display: flex; flex-wrap: wrap; gap: 4px 18px; } .lplan-key b { color: var(--ink); }
+
+/* Narrow: each stage is a block, with its time first and its interaction beside it. */
+@container lplan (max-width: 800px) {
+  .lplan-band-l { padding-left: 20px; } .lplan-part { padding-inline: 20px; } .lplan-facts { margin-inline: 20px; }
+  .lplan-facts { grid-template-columns: 1fr 1fr; } .lplan-facts > div { padding: 9px 12px 8px 0 !important; border: 0 !important; border-bottom: 1px solid var(--hair) !important; } .lplan-facts > div:nth-child(1), .lplan-facts > div:nth-child(2) { grid-column: 1 / -1; } .lplan-facts > div:nth-child(7) { grid-column: auto; border-bottom: 0 !important; }
+  .lplan-field { grid-template-columns: minmax(0, 1fr); } .lplan-label h3 { padding: 0 0 2px; }
+  .lplan-steps, .lplan-steps tbody { display: block; } .lplan-steps thead { display: none; }
+  .lplan-steps tbody { padding: 14px 0 12px; } .lplan-steps tbody:first-of-type { border-top: 1px solid color-mix(in srgb, var(--ink) 38%, transparent); }
+  .lplan-steps tr { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 0 14px; } .lplan-steps tr + tr { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--hair); }
+  .lplan .lplan-steps td, .lplan .lplan-steps td + td { display: block; width: auto !important; padding: 0; border: 0; }
+  .lplan-steps .c-stage { order: -2; grid-column: 1 / -1; } .lplan-steps .c-stage .lplan-stage { font-size: 16px; } .lplan-steps .c-aim { order: -1; grid-column: 1 / -1; }
+  .lplan .lplan-steps td.c-time { display: flex; align-items: center; gap: 8px; } .lplan-steps .c-time .lplan-clock { padding: 0; } .lplan-steps .c-way { order: 1; align-self: center; } .lplan-steps .c-steps { order: 2; grid-column: 1 / -1; }
+  .lplan-steps .c-aim > textarea.lplan-in { margin-left: -8px; padding-left: 8px; width: calc(100% + 16px); } .lplan button.lplan-way { margin-left: 0; }
+}
+@container lplan (max-width: 620px) {
+  .lplan-problems, .lplan-sides, .lplan-problems :is(tbody, tr), .lplan-sides :is(tbody, tr) { display: block; } .lplan :is(.lplan-problems, .lplan-sides) thead { display: none; }
+  .lplan :is(.lplan-problems, .lplan-sides) tr { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .lplan :is(.lplan-problems, .lplan-sides) td { display: block; width: 100% !important; padding: 2px 0; border: 0; } .lplan :is(.lplan-problems, .lplan-sides) td > textarea.lplan-in { margin-left: -8px; padding: 3px 8px; width: calc(100% + 16px); }
+  .lplan :is(.lplan-problems, .lplan-sides) td[data-label]::before { content: attr(data-label); display: block; font: 600 12px/1.4 var(--sans); color: var(--muted); }
+  .lplan-marker { grid-template-columns: minmax(0, 1fr); gap: 0; } .lplan-chart { right: auto; left: 0; }
+}
+@media (max-width: 760px) {
+  .lplan-desk { padding: 0 0 40px; background: none; overflow: visible; } .lplan-sheet { box-shadow: none; } .lplan-bar { flex-wrap: wrap; } .lplan-bar-r { display: contents; } .lplan-bar-r > .btn:last-child { margin-left: auto; } .lplan-bar-r > .ai-button { order: 3; flex: 1 0 100%; justify-content: center; } .lplan-bar-r > :is(.hint, .load-error) { order: 4; flex: 1 0 100%; max-width: none; }
+  .lplan .lplan-steps td.c-time { font-size: 16px; }
+  .lplan :is(textarea, input), .lplan-steps .notes-body .ProseMirror { font-size: 16px; }
+}

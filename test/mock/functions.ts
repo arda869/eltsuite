@@ -346,6 +346,20 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     const paper = String(d.instruction).replace(/\bClick( on)?\b/g, 'Circle').replace(/\bType\b/g, 'Write').replace(/\bDrag\b/g, 'Write');
     return { data: { paper, same: paper === d.instruction } };
   }
+  if (name === 'lessonPlanDraft') {
+    // The same checks as the real job (functions/ai/lesson-plan-core.js) on a fixed answer. What was sent is kept.
+    const core = await import('../../functions/ai/lesson-plan-core.js');
+    const input = core.lessonPlanInput(d);
+    localStorage.setItem('mockLessonPlanDraft', JSON.stringify(input));
+    if (sessionStorage.getItem('mockLessonPlanFails')) throw new Error('We couldn’t fill in the plan just now. Try again in a moment. Your plan hasn’t changed.');
+    const pair = (p: string, s: string) => ({ p, s });
+    return { data: core.checkLessonPlan({
+      aim: 'talk about their experiences with the present perfect', subaims: 'Write a short text about an experience', assumptions: 'Learners know the past simple',
+      problems: [pair('The cards may take longer than planned.', 'Give each pair three cards.')],
+      language: [{ target: 'Present perfect for experiences', sentence: 'I have been to Tokyo twice.', meaning: 'At some time before now; we don’t say when.', ccqs: 'Do we know when? No.', form: 'subject + have/has + past participle', pron: '/aɪv bɪn/', use: 'Neutral', problems: { meaning: pair('They add a finished time.', 'Use a timeline.'), form: pair('', ''), pron: pair('', ''), use: pair('', '') } }],
+      stages: input.want.stages.map((id: string) => ({ id, aim: 'To prepare learners for the main task' })), tasks: input.want.tasks.map((id: string) => ({ id, minutes: 9 })),
+    }, input) };
+  }
   if (name === 'flashcardDrafts') {
     // The same checks as the real job (functions/ai/flashcard-drafts-core.js) on a fixed answer, which
     // has a single word and a repeat in it to be dropped. What was sent is kept for the journeys.
