@@ -25,7 +25,13 @@ const check = async (name, how, run) => {
   const { w = 1280, h = 800, calm = false, plain = false, scale = 1, quality = 0 } = how, ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: scale, hasTouch: Math.min(w, h) < 500, reducedMotion: calm ? 'reduce' : 'no-preference' });
   const page = await ctx.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
-  await page.addInitScript(([p, q]) => { window.__miniPlain = p; window.__miniQuality = q; }, [plain, quality]);
+  await page.addInitScript(([p, q]) => {
+    window.__miniPlain = p; window.__miniQuality = q;
+    // The game's clock can be held for a moment, so on a busy machine what is pressed is still where it was seen.
+    // One function throughout: the player keeps the clock it was given.
+    const real = Date.now.bind(Date); let still = 0; Date.now = () => still || real();
+    window.hold = async (on) => { if (!on) { still = 0; return; } still = real(); for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r)); };
+  }, [plain, quality]);
   ran++;
   try { await run(page); assert.deepEqual(errors, [], 'errors in the page'); console.log('✓', name); } catch (e) { failed++; console.log('✗', name, '\n  ', String(e.stack ?? e).split('\n').slice(0, 6).join('\n   ')); if (shots) await page.screenshot({ path: `${shots}/failed-${name.replace(/\W+/g, '-')}.png` }).catch(() => {}); }
   await ctx.close();
@@ -48,7 +54,8 @@ const measure = async (page) => {
   return hits;
 };
 /** Presses something in the picture that may be moving. */
-const press = async (page, name) => { const h = hit(page, name); await h.waitFor({ timeout: 20000 }); for (let i = 0; i < 40; i++) { const b = await h.boundingBox().catch(() => null); if (b) { await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); return; } await wait(50); } throw new Error(`${name} could not be pressed`); };
+const held = async (page, run) => { await page.evaluate(() => window.hold(true)); try { return await run(); } finally { await page.evaluate(() => window.hold(false)); } };
+const press = async (page, name) => { for (let i = 0; i < 200; i++) { if (await held(page, async () => { const b = (await hit(page, name).count()) ? await hit(page, name).boundingBox({ timeout: 1000 }).catch(() => null) : null; if (b) await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); return !!b; })) return; await wait(100); } throw new Error(`${name} could not be pressed`); };
 const until = async (page, what, test) => { for (let i = 0; i < 200; i++) { if (await test()) return; await wait(100); } throw new Error(`Waited for: ${what}`); };
 const items = (words) => words.split('|').map((x) => { const [w, ...c] = x.split(':'); return { w, c: c.join(':') }; });
 
@@ -78,15 +85,24 @@ for (const kind of Object.keys(GAMES)) {
     await open(page, kind);
     for (let i = 0; i < list.length; i++) {
       await until(page, `word ${i + 1}`, async () => (await asked(page).catch(() => '')) === ask(i));
-      const right = hit(page, answer(i)); await right.waitFor({ timeout: 20000 });
-      if (i % 2) { await right.focus(); await page.keyboard.press('Enter'); } else {
-        // Its number: the place of the group, or of the word among those that can come.
-        for (let k = 1; k <= 4 && (await log(page)).length === i; k++) if (await page.evaluate(([n, a]) => { const all = [...document.querySelectorAll('.mini-hit')]; const e = all.find((x) => x.getAttribute('aria-label') === a); return e?.dataset.point.endsWith(String(n - 1)); }, [k, answer(i)])) { await page.keyboard.press(String(k)); await wait(100); }
-      }
+      // By turns: Enter on it, and its number (the place of the group, or of the word among those that can come).
+      await until(page, `word ${i + 1} to press`, () => held(page, async () => {
+        const right = hit(page, answer(i)); if (!(await right.count())) return false;
+        if (i % 2) { await right.focus(); await page.keyboard.press('Enter'); } else await page.keyboard.press(String(Number((await right.getAttribute('data-point')).replace(/\D/g, '')) + 1));
+        return true;
+      }));
       await until(page, `answer ${i + 1}`, async () => (await log(page)).length > i);
     }
     await page.getByText(`${list.length} of ${list.length} right`).waitFor({ timeout: 15000 });
     assert.deepEqual((await log(page)).slice(0, list.length).map((a) => a.ok), list.map(() => true));
+  });
+  await check(`${kind}: a quick second tap on the same wrong answer counts once`, {}, async (page) => {
+    await open(page, kind); await hit(page, wrong).waitFor({ timeout: 20000 });
+    // Two presses with nothing drawn between them.
+    await page.evaluate((a) => { const e = [...document.querySelectorAll('.mini-hit')].find((x) => x.getAttribute('aria-label') === a); e.click(); e.click(); }, wrong);
+    await page.locator('.mini-lives[aria-label="2 of 3 tries left"]').waitFor(); await wait(800);
+    assert.equal(await page.locator('.mini-lives').getAttribute('aria-label'), '2 of 3 tries left'); assert.equal((await log(page)).length, 1);
+    await press(page, answer(0)); await until(page, 'the right answer', async () => (await log(page)).length === 2);
   });
   await check(`${kind} with less motion holds still`, { w: 390, h: 844, calm: true }, async (page) => {
     await open(page, kind);

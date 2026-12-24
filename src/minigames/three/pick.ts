@@ -63,8 +63,11 @@ export function pickWorld(stage: Stage, look: PickLook): World {
     });
     tell(out);
   };
+  // A second tap on the same one, before the first has come back, is the same answer.
+  let sent = '', wait = 0;
   return {
     load: (i, from, mark) => {
+      sent = '';
       index = i; since = from; end = null;
       list = choicesFor(api.game, i, PICKS, api.seed); gone = new Map((mark.w ?? []).map((w) => [w, 99]));
       last = [];
@@ -80,11 +83,12 @@ export function pickWorld(stage: Stage, look: PickLook): World {
     },
     press: (id) => {
       const w = list[Number(id.replace('pick', ''))];
-      if (!w || end || gone.has(w)) return;
+      if (!w || end || gone.has(w) || (sent === w && wait > 0)) return;
+      sent = w; wait = 1.5;
       if (w === answer()) api.right(); else api.wrong(w);
     },
     tick: (dt, now) => {
-      look.tick(dt, now);
+      look.tick(dt, now); wait -= dt;
       if (index < 0) return;
       if (end) end.q += dt;
       look.picks.forEach((p, i) => {

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 
-const until = async (p, what, f, ms = 40000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await f().catch(() => false)) return; await p.waitForTimeout(100); } assert.fail(what); };
+const until = async (p, what, f, ms = 40000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await f().catch((e) => { if (e.code === 'ERR_ASSERTION') throw e; return false; })) return; await p.waitForTimeout(100); } assert.fail(what); };
 const WORDS = [['airport', 'A place where planes land.'], ['ticket', 'You need it to travel.'], ['suitcase', 'You carry your clothes in it.'], ['passport', 'You show it at the border.']];
 const GROUPS = [['chair', 'Countable'], ['advice', 'Uncountable'], ['coffee', 'Both'], ['music', 'Uncountable']];
 // For each game: its list, the word asked first, a wrong answer to it and the right one.
@@ -42,7 +42,17 @@ async function lesson(T, d, BASE, game, way) {
 /** A learner's own page, with the drawn game. */
 async function learner(ctx, BASE, d, name, task, size) {
   const p = await ctx.newPage();
-  await p.addInitScript(() => { window.__miniQuality = 0; });
+  await p.addInitScript(() => {
+    window.__miniQuality = 0;
+    // While the screens are compared, the clock stands still within a second, and moves on only between frames.
+    // One function throughout: whoever keeps the clock keeps this one.
+    const raf = window.requestAnimationFrame.bind(window), real = Date.now.bind(Date); let at = 0, step = false, still = 0;
+    Date.now = () => still || (step && at) || real();
+    window.requestAnimationFrame = (f) => raf((t) => { at = Math.floor(real() / 1000) * 1000; f(t); });
+    window.stepped = (on) => { step = on; };
+    // And quite still while a finger comes down, so what is pressed is what was aimed at.
+    window.hold = async (on) => { if (!on) { still = 0; return; } still = real(); for (let i = 0; i < 2; i++) await new Promise((r) => raf(r)); };
+  });
   await p.setViewportSize(size);
   await p.goto(`${BASE}/dev.html?as=${name}`);
   await p.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') !== 'teacher1');
@@ -55,15 +65,16 @@ const lives = (p) => p.locator('.mini-lives').getAttribute('aria-label');
 const facts = (p) => p.locator('.mini-facts').innerText();
 const pane = (T) => T.locator('.live-panel').innerText();
 // Every answer that can be pressed now, and where it is in the frame. The word on the belt is not an answer.
-const hits = (p) => p.locator('.mini-hit').evaluateAll((all) => { const f = document.querySelector('.mini-frame').getBoundingClientRect(); return all.filter((e) => e.dataset.point !== 'parcel').map((e) => { const r = e.getBoundingClientRect(); return { label: e.getAttribute('aria-label'), x: (r.left + r.width / 2 - f.left) / f.width, y: (r.top + r.height / 2 - f.top) / f.height, w: r.width, h: r.height }; }); });
+const hits = (p) => p.evaluate(() => { const all = [...document.querySelectorAll('.mini-hit')], f = document.querySelector('.mini-frame').getBoundingClientRect(); return all.filter((e) => e.dataset.point !== 'parcel').map((e) => { const r = e.getBoundingClientRect(); return { label: e.getAttribute('aria-label'), x: (r.left + r.width / 2 - f.left) / f.width, y: (r.top + r.height / 2 - f.top) / f.height, w: r.width, h: r.height }; }); });
 /** Presses an answer where it is at that moment, with a finger or the mouse. False when it isn't there now. */
 const press = async (p, label, finger) => {
-  const at = await p.evaluate((label) => { const e = [...document.querySelectorAll('.mini-hit')].find((x) => x.getAttribute('aria-label') === label && x.dataset.point !== 'parcel'); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, label);
-  if (!at) return false;
-  if (!finger) { await p.mouse.click(...at); return true; }
-  await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at[0], y: at[1] }] });
-  await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  return true;
+  try {
+    const at = await p.evaluate(async (label) => { await window.hold(true); const e = [...document.querySelectorAll('.mini-hit')].find((x) => x.getAttribute('aria-label') === label && x.dataset.point !== 'parcel'); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, label);
+    if (!at) return false;
+    if (!finger) await p.mouse.click(...at);
+    else for (const [type, touchPoints] of [['touchStart', [{ x: at[0], y: at[1] }]], ['touchEnd', []]]) await finger.send('Input.dispatchTouchEvent', { type, touchPoints });
+    return true;
+  } finally { await p.evaluate(() => window.hold(false)); }
 };
 const fingerOf = async (p) => { const c = await p.context().newCDPSession(p); await c.send('Emulation.setTouchEmulationEnabled', { enabled: true }); return c; };
 const frameIs43 = async (p) => { const f = await p.locator('.mini-frame').boundingBox(); assert.ok(Math.abs(f.width / f.height - 4 / 3) < 0.02, `the frame is ${f.width} × ${f.height}`); };
@@ -99,12 +110,17 @@ export const together3 = (game) => async ({ ctx, p: T, demo: d }, BASE, { shots 
   const M = await learner(ctx, BASE, d, 'Mia', id, { width: 1180, height: 820 }), L = await learner(ctx, BASE, d, 'Leo', id, { width: 390, height: 844 }), finger = await fingerOf(L);
   await M.locator('.mini-go').click();
   for (const p of [M, L]) { await p.locator('.mini-hit').first().waitFor({ timeout: 90000 }); await frameIs43(p); }
-  // The same answers at the same place in the frame, at the same moment. Read together, so what moves has moved as far;
-  // the small difference left is the time between the two reads.
-  await until(L, 'the two screens do not show the same answers in the same place', async () => {
-    const [a, b] = await Promise.all([hits(M), hits(L)]); if (a.length < 2 || a.length !== b.length) return false;
-    return a.every((x) => { const y = b.find((o) => o.label === x.label); return !!y && Math.abs(x.x - y.x) < 0.03 && Math.abs(x.y - y.y) < 0.08; });
-  });
+  // The same answers at the same place in the frame at the same moment, whatever the size of the screen and however
+  // slowly this machine draws: both clocks move in whole seconds here, so frames of the same second show the same moment.
+  for (const p of [M, L]) await p.evaluate(() => { window.stepped(true); window.seen = {}; const l = document.querySelector('.mini-hits'); window.look = new MutationObserver(() => {
+    window.seen[Date.now()] = Object.fromEntries([...l.children].filter((e) => e.dataset.point !== 'parcel').map((e) => [e.getAttribute('aria-label'), [parseFloat(e.style.left) / 100, parseFloat(e.style.top) / 100]]));
+  }); window.look.observe(l, { subtree: true, childList: true, attributes: true }); });
+  await until(L, 'no frames of the two screens to compare', async () => {
+    const [a, b] = await Promise.all([M, L].map((p) => p.evaluate(() => window.seen))), shared = Object.keys(a).filter((t) => b[t] && Object.keys(a[t]).length).slice(1, -1);
+    for (const t of shared) for (const k of Object.keys(a[t])) if (b[t][k]) assert.ok(Math.abs(a[t][k][0] - b[t][k][0]) < 0.01 && Math.abs(a[t][k][1] - b[t][k][1]) < 0.01, `the two screens show ${k} in different places: ${JSON.stringify([a[t], b[t]])}`);
+    return shared.filter((t) => Object.keys(a[t]).some((k) => b[t][k])).length >= 5;
+  }, 90000);
+  for (const p of [M, L]) await p.evaluate(() => { window.look.disconnect(); window.stepped(false); });
   for (const h of await hits(L)) assert.ok(h.w >= 43.5 && h.h >= 43.5, `${h.label} is ${h.w} × ${h.h} to press`);
   if (shots) { await L.screenshot({ path: `${shots}/shared-${game}-phone.png` }); await M.screenshot({ path: `${shots}/shared-${game}-desktop.png` }); }
   // The teacher looks in at their copy.
@@ -118,6 +134,7 @@ export const together3 = (game) => async ({ ctx, p: T, demo: d }, BASE, { shots 
   const score = (p) => p.locator('.mini-facts .mini-pill').nth(1).innerText();
   assert.equal(await score(M), await score(L), 'the screens show different scores');
   // The pane says who gave each answer.
+  await T.locator('button.lg-cell.is-mini').click();
   await until(T, 'the pane does not say who answered', async () => { const t = await pane(T); return new RegExp(`${g.wrong}\\s*Leo`).test(t) && /by Mia/.test(t); });
   if (shots) await T.screenshot({ path: `${shots}/shared-${game}-teacher.png` });
 };

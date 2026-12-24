@@ -89,14 +89,17 @@ export function sortWorld(stage: Stage): World {
     }
     tell(out);
   };
-  const choose = (i: number) => { if (index >= 0 && !trip && trucks[i]) { if (i === right()) api.right(); else api.wrong(trucks[i].name); } };
+  // A second tap before the first has come back is the same answer: the word is on its way.
+  let wait = 0;
+  const choose = (i: number) => { if (index >= 0 && !trip && wait <= 0 && trucks[i]) { wait = 1.5; if (i === right()) api.right(); else api.wrong(trucks[i].name); } };
   return {
     load: (i, from, mark) => {
-      index = i; since = from; seconds = beltSeconds(order.indexOf(i), words[i].w); trip = null; held = null;
+      wait = 0; index = i; since = from; seconds = beltSeconds(order.indexOf(i), words[i].w); trip = null; held = null;
       sign.say(words[i].w); parcel.visible = true; parcel.scale.setScalar(1); parcel.rotation.set(0, 0, 0); parcel.position.set(99, BELT + 1, 0); trucks.forEach((t) => t.driver.arms('down'));
       if (mark.r || mark.x) send(right(), true);
     },
     change: (mark, before) => {
+      wait = 0;
       if (mark.r || mark.x) { if (!trip?.ok) send(right(), true); }
       else if ((mark.n ?? 0) > (before.n ?? 0)) send(groupAt(groups, mark.w?.[mark.w.length - 1] ?? ''), false);
     },
@@ -109,7 +112,7 @@ export function sortWorld(stage: Stage): World {
       held = null; if (on >= 0) { parcel.position.set(w.x, w.y, 1.2); choose(on); }
     },
     tick: (dt, t) => {
-      now = t; confetti.tick(dt);
+      now = t; wait -= dt; confetti.tick(dt);
       if (index >= 0) {
         const move = !api.calm;
         if (trip) {
