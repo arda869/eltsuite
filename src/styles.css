@@ -3022,7 +3022,7 @@ html, body { background: var(--page); }
 
 /* ---- Learner home: one class, its own page ---- */
 .lh { display: flex; flex-direction: column; gap: 18px; }
-.lh-hero { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--hair); background: var(--card); }
+.lh-hero { position: relative; flex: none; border-radius: 18px; overflow: hidden; border: 1px solid var(--hair); background: var(--card); }
 .lh-cover { height: 150px; }
 .lh-hello { display: flex; flex-direction: column; gap: 2px; padding: 14px 22px 16px; background: var(--card); }
 .lh-hello .page-title { font-size: 26px; }

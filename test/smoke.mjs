@@ -7083,6 +7083,9 @@ const J = {
       return { over, unnamed };
     });
     if (start.over.length || start.unnamed) throw Error('The start page’s bar lies on the class card, or a link has no name: ' + JSON.stringify(start));
+    // The greeting and the class’s name are on the card under its picture, never cut off by it.
+    const hello = await s.p.evaluate(() => { const card = document.querySelector('.lh-hero').getBoundingClientRect(), words = document.querySelector('.lh-hello').getBoundingClientRect(); return { card: Math.round(card.bottom), words: Math.round(words.bottom), high: Math.round(words.height) }; });
+    if (hello.high < 40 || hello.words > hello.card + 1) throw Error('The class card cuts off the greeting on a phone: ' + JSON.stringify(hello));
     // Every kind of activity, each a task of one lesson.
     await s.p.evaluate(async ({ classId, itemId }) => {
       const { ACTIVITY_KINDS } = await import('/src/communicative/model.ts'), { newCommunicativeActivity: newActivity } = await import('/src/communicative/ActivityEditor.tsx');
