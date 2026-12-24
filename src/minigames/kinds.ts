@@ -49,7 +49,7 @@ const USUAL: KindRules = { ask: (i) => i.c, answer: (i) => i.w, steps: () => [],
 const KINDS: Partial<Record<MiniKind, Partial<KindRules>>> = {
   // One hard word never ends Word bridge.
   bridge: { perWord: true, steps: (i) => lettersToPlace(i.w), rush: { name: 'The bridge crumbles', hint: 'It falls away behind the runner, slowly. Long words get more time.', ends: bridgeEnds }, plain: 'letters', touch: 'Tap the letters in order, or drag them.', keys: 'Or type the word.' },
-  popup: { touch: 'Tap the word that fits the clue.', keys: 'Or press the number of its burrow.' },
+  popup: { touch: 'Tap the word that fits the clue.', keys: 'Or press its number.' },
   maze: { touch: 'Swipe to run, or tap where to go.', keys: 'Or use the arrow keys.' },
   // It is over for a word when it has walked past too often, so one word never ends the game.
   safari: { ask: () => 'Which word do you hear?', perWord: true, listen: true, among: (words, i, seed) => herd(words, i, 0, seed).signs, touch: 'Listen, then tap the animal that carries the word.', keys: 'Or press its number.' },

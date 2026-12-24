@@ -12,9 +12,9 @@ import { popupWorld } from './popup';
 // from how bright), and how much light comes from all round.
 export type WorldFile = { make: (stage: Stage) => World; glow: [number, number, number]; around: number };
 export const WORLDS: Partial<Record<MiniKind, WorldFile & { adult?: WorldFile }>> = {
-  bridge: { make: bridgeWorld, glow: [0.16, 0.45, 0.98], around: 0.2 },
-  popup: { make: popupWorld, glow: [0.16, 0.5, 0.95], around: 0.2 },
-  maze: { make: mazeWorld, glow: [0.38, 0.45, 0.95], around: 0.1 },
+  bridge: { make: bridgeWorld, glow: [0.16, 0.45, 0.98], around: 0.2, adult: { make: bridgeWorld, glow: [0.3, 0.5, 1], around: 0.14 } },
+  popup: { make: popupWorld, glow: [0.16, 0.5, 0.95], around: 0.2, adult: { make: popupWorld, glow: [0.26, 0.5, 1.1], around: 0.14 } },
+  maze: { make: mazeWorld, glow: [0.38, 0.45, 0.95], around: 0.1, adult: { make: mazeWorld, glow: [0.34, 0.45, 0.95], around: 0.12 } },
   safari: { make: safariWorld, ...safariLook },
   drums: { make: drumsWorld, ...drumsLook },
   potato: { make: potatoWorld, ...potatoLook },

@@ -23,7 +23,7 @@ export function shapeOf(w: number, h: number, letters: number, safe: Edges = NON
   const tallPlate = plateFor(letters, W - 16, clamp(H * 0.2, 60, 130), W < 400 ? 20 : 26), top = 60 + tallPlate.h + 14, foot = 60;
   const tw = Math.min(W, ((H - top - foot) * 4) / 3);
   const col = Math.round(clamp(W * 0.27, 168, 320)), sidePlate = plateFor(letters, col - 16, H - 176, W < 760 ? 20 : 28), sw = Math.min(W - col, (H * 4) / 3);
-  const widePlate = plateFor(letters, W - 660, 104, 30), over = Math.max(68, widePlate.h + 30), ww = big ? Math.min(W, ((H - over) * 4) / 3) : 0;
+  const widePlate = plateFor(letters, W - 660, 104, 30), over = Math.max(80, widePlate.h + 42), ww = big ? Math.min(W, ((H - over) * 4) / 3) : 0;
   const how = ww >= Math.max(tw, sw) * 0.94 ? 'wide' : sw >= tw ? 'side' : 'tall';
   const fw = Math.floor(how === 'wide' ? ww : how === 'side' ? sw : tw), fh = Math.floor((fw * 3) / 4);
   const x = safe.left + Math.round(how === 'side' ? col + (W - col - fw) / 2 : (W - fw) / 2);

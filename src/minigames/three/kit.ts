@@ -16,6 +16,7 @@ export class Kit {
   private made = new Set<{ dispose: () => void }>();
   private raisedOnes = new Map<string, T.BufferGeometry>();
   private block?: T.BufferGeometry;
+  private edge?: T.BufferGeometry;
   readonly sph = this.keep(new T.SphereGeometry(1, 28, 20));
   /** The same ball with fewer sides, for small and far things. */
   readonly ball = this.keep(new T.SphereGeometry(1, 16, 12));
@@ -169,6 +170,13 @@ export class Kit {
   }
   /** A toy block with a letter on its face, 1.12 wide. */
   letterBlock(l: string, c: string) {
+    if (this.look === 'adult') {
+      // Enamel with a brass edge, and the letter in the quiet type of this look.
+      const o = group(mesh((this.block ??= this.box(1.12, 1.12, 1, 0.07)), this.mat(c, { rough: 0.35, coat: 0.8 }))), t = this.words(l, 1, '#fff6e2'), brass = this.mat('#d2a052', { rough: 0.3, coat: 1 });
+      this.edge ??= this.box(1, 0.035, 0.03, 0.01);
+      for (const k of [-1, 1]) { const side = mesh(this.edge, brass, k * 0.48, 0, 0.5); side.rotation.z = Math.PI / 2; o.add(mesh(this.edge, brass, 0, k * 0.48, 0.5), side); }
+      t.scale.setScalar(1.02); t.position.z = 0.512; o.add(t); return o;
+    }
     const s = 1.12, g = group(mesh((this.block ??= this.box(s, s, s, 0.2)), this.toy(c))), geo = this.raised(l, s * 0.7, 0.07);
     if (geo) {
       const b = geo.boundingBox!, w = b.max.x - b.min.x, h = b.max.y - b.min.y, k = Math.min(1, (s * 0.8) / w, (s * 0.8) / h);
@@ -192,8 +200,8 @@ export class Kit {
     return g;
   }
   confetti(n = 34): Burst {
-    const geo = this.box(0.12, 0.12, 0.05, 0.02), g = new T.Group() as Burst, v: V3[] = [];
-    for (let i = 0; i < n; i++) { const o = mesh(geo, this.toy(COLOURS[i % COLOURS.length])); o.castShadow = false; o.visible = false; g.add(o); v.push([this.rr(-3, 3), this.rr(3, 7), this.rr(-0.5, 3)]); }
+    const geo = this.box(0.12, 0.12, 0.05, 0.02), all = this.look === 'adult' ? GOLD : COLOURS, g = new T.Group() as Burst, v: V3[] = [];
+    for (let i = 0; i < n; i++) { const o = mesh(geo, this.toy(all[i % all.length])); o.castShadow = false; o.visible = false; g.add(o); v.push([this.rr(-3, 3), this.rr(3, 7), this.rr(-0.5, 3)]); }
     let q = 9;
     g.at = (x, y, z, size = 1) => { g.position.set(x, y, z); g.scale.setScalar(size); q = 0; };
     g.tick = (dt) => { if (q > 1.6) return; q += dt; g.children.forEach((o, i) => { o.visible = q < 1.5; const [a, b, c] = v[i]; o.position.set(a * q, b * q - 5.5 * q * q, c * q * 0.6); o.rotation.set(q * 7 + a, q * 5, b); }); };
@@ -205,6 +213,7 @@ export type Pal = T.Group & { arms: (how: 'down' | 'up' | 'cheer' | 'hold') => v
 export type Words = T.Group & { set: (text: string, ink?: string) => void };
 export type Sign = T.Group & { say: (text: string, ink?: string) => void; size: [number, number] };
 export type Burst = T.Group & { at: (x: number, y: number, z: number, size?: number) => void; tick: (dt: number) => void };
+const GOLD = ['#f0c27c', '#fff1d6', '#d98f63', '#c9ccd4', '#e0ab57'];
 export const COLOURS = ['#ff5f6d', '#ffa62b', '#35c26b', '#2f9bff', '#a066ff', '#ff6fb5', '#16c2c2'];
 
 export function mesh(g: T.BufferGeometry, m: T.Material, x = 0, y = 0, z = 0, s?: number | V3) {

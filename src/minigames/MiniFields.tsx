@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useContext, useEffect, useId, useRef, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { NSelect } from '../components/Select';
 import { UiIcon } from '../components/UiIcon';
 import { showUndo } from '../components/UndoToast';
 import { kindOf } from './kinds';
 import { MINI_GAMES, miniGroup, miniGroups, miniLabels, playable, type MiniGame, type MiniItem, type MiniLook } from './model';
-import { WORLDS } from './worlds';
+import { MiniStyle } from './together';
+import { pictureOf } from './worlds';
 import './mini-fields.css';
 
 // Everything a teacher sets for a minigame, on the right wherever one is made: its words and clues, then
@@ -90,7 +91,7 @@ const LIVES: [number, string][] = [[0, 'As many tries as they like'], [1, '1'], 
 
 /** Which game, and how it is played. `first` goes above it, for a file's title. */
 export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactNode }) {
-  const s = game.settings, line = useId(), { rush, talk } = kindOf(game.game);
+  const s = game.settings, line = useId(), usual = useContext(MiniStyle), { rush, talk } = kindOf(game.game);
   const set = (patch: Partial<MiniGame['settings']>) => onChange({ ...game, settings: { ...s, ...patch } });
   const listed = (all: [number, string][], v: number, say: (n: number) => string) => (all.some(([n]) => n === v) ? all : [...all, [v, say(v)] as [number, string]]);
   return (
@@ -105,7 +106,7 @@ export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactN
               {s.games.map((g) => (
                 <label key={g.k} className={game.game === g.k ? 'on' : ''}>
                   <input type="radio" name="mini-game" checked={game.game === g.k} aria-describedby={game.game === g.k ? line : undefined} onChange={() => onChange({ ...game, game: g.k })} />
-                  <img src={WORLDS[g.k]} alt="" />
+                  <img src={pictureOf(g.k, game.look ?? usual)} alt="" />
                   <b>{g.name}</b>
                 </label>
               ))}
