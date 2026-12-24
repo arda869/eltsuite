@@ -4969,6 +4969,45 @@ const J = {
     if (s.errors.length) throw Error(s.errors.join('; '));
     return s;
   },
+  'Authentication: a page asked for while signed out opens after signing in, and never another site': async (b) => {
+    const s = await session(b), { p } = s;
+    await p.evaluate(() => { const all = JSON.parse(localStorage.getItem('mockauth')); all.teacher1.password = 'a-long-password'; localStorage.setItem('mockauth', JSON.stringify(all)); });
+    const out = () => p.evaluate(() => { sessionStorage.removeItem('mockuid'); localStorage.removeItem('mockuid'); sessionStorage.removeItem('ll.afterSignIn'); });
+    const signIn = async () => {
+      await p.getByLabel('Email', { exact: true }).fill('teacher@example.com');
+      await p.getByLabel('Password', { exact: true }).fill('a-long-password');
+      await p.locator('#teacher-sign-in button[type=submit]').click();
+    };
+    // A teacher: the class, with the part of it that was asked for.
+    await out();
+    await p.goto(`${BASE}/class/${s.demo.classId}?tab=people`);
+    await p.getByRole('heading', { name: 'You need to sign in to see this.' }).waitFor();
+    await p.locator('.pub-error').getByRole('link', { name: 'Sign in', exact: true }).click();
+    await signIn();
+    await p.waitForURL((url) => url.pathname === `/class/${s.demo.classId}`);
+    // Only an address of ours is opened.
+    for (const outside of ['//example.org/x', 'https://example.org/x', '/\\example.org', '/.//example.org']) {
+      await out();
+      await p.goto(BASE + '/signin');
+      await p.evaluate((x) => sessionStorage.setItem('ll.afterSignIn', x), outside);
+      await signIn();
+      await p.waitForFunction(() => sessionStorage.getItem('mockuid') && location.pathname === '/');
+      await p.getByRole('button', { name: 'Account', exact: true }).waitFor();
+      if (new URL(p.url()).origin !== new URL(BASE).origin) throw Error('Signing in opened another site: ' + p.url());
+    }
+    // A learner: the join page, then the lesson.
+    await out();
+    await p.goto(`${BASE}/learn/${s.demo.itemId}`);
+    await p.waitForURL(BASE + '/join');
+    const mia = s.demo.pins.find((x) => x.name.startsWith('Mia'));
+    await p.getByLabel('Class code').fill(await p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${id}`].classCode, s.demo.classId));
+    await p.getByLabel('Your name').fill(mia.name);
+    await p.getByLabel('PIN digit 1').fill(mia.pin);
+    await p.getByRole('button', { name: 'Join class' }).click();
+    await p.waitForURL(`${BASE}/learn/${s.demo.itemId}`);
+    if (s.errors.length) throw Error(s.errors.join('; '));
+    return s;
+  },
 
   'Training classes retain task AI while full-lesson generation stays hidden': async (b) => {
     const s=await session(b);
