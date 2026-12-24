@@ -1,6 +1,7 @@
 import { kindOf } from '../kinds';
 import { chasers, choicesFor, DOORS, MAZE, mix, runFrom, runner, runTo, runWay, SAFE, START, touching, wordsOf, type Cell, type MiniMark, type MiniSteer, type Run } from '../rules';
 import type { World } from '../world';
+import { flower } from './parts';
 import { C, DYES, scatter, shake, tilt, type Cutter, type Sheet } from './sheet';
 
 // Maze run, simple: a garden of paper hedges seen from above, with a word at each gate. The learner's picture runs to the one that fits,
@@ -39,7 +40,6 @@ export function maze(s: Sheet): World {
     c.cut((g) => hedge(g, 3), C.deep, 2).cut((g) => hedge(g, 11), C.wood, 0);
     MAZE.forEach((row, y) => [...row].forEach((q, x) => { if (q !== '#') return; const [X, Y] = AT({ x, y }), n = x * 7 + y * 13; c.disc(X + tilt(n, 16), Y + tilt(n + 1, 8), 7, C.leaf, 0).disc(X + tilt(n + 5, 24), Y + tilt(n + 6, 12), 5, C.moss, 0); if (scatter(n) > 0.55) flower(c, X + tilt(n + 2, 18), Y + tilt(n + 3, 8), 9, [C.peach, C.cream, C.yellow][n % 3]); }));
   });
-  const flower = (c: Cutter, x: number, y: number, r: number, dye: string) => { c.cut((g) => { for (let i = 0; i < 5; i++) { const a = i * 1.2566; g.moveTo(x + Math.cos(a) * r + r * 0.6, y + Math.sin(a) * r); g.arc(x + Math.cos(a) * r * 0.9, y + Math.sin(a) * r * 0.9, r * 0.62, 0, 6.2832); } }, dye, 1).disc(x, y, r * 0.5, dye === C.yellow ? C.cream : C.yellow, 0); };
   /** A tree from above: two rounds of leaves. */
   const top = (c: Cutter, x: number, y: number, r: number, [light, dark]: [string, string], n: number) => { const ring = (R: number, k: number) => (g: CanvasRenderingContext2D) => { for (let i = 0; i < k; i++) { const a = (i / k) * 6.2832 + n; g.moveTo(x + Math.cos(a) * R + R * 0.46, y + Math.sin(a) * R); g.arc(x + Math.cos(a) * R, y + Math.sin(a) * R, R * 0.46, 0, 6.2832); } g.moveTo(x + R, y); g.arc(x, y, R, 0, 6.2832); }; c.cut(ring(r * 0.74, 9), dark, 3).cut(ring(r * 0.42, 7), light, 1); };
   /** A neighbour: prickles, a brow and two eyes that look where it goes. */

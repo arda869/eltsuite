@@ -4,15 +4,18 @@ import type { Engine } from '../three/engine';
 import type { Room } from '../three/open';
 import { bridge } from './bridge';
 import { balloon } from './balloon';
+import { fruit } from './fruit';
 import { maze } from './maze';
 import { noughts } from './noughts';
 import { openFlat } from './open';
+import { popup } from './popup';
 import type { Sheet } from './sheet';
+import { sort } from './sort';
 
 // The simple look of every minigame. One line each: the function that draws it. The rules, the words and what can be
 // pressed are the same as in the other looks (world.ts).
 export type Flat = (sheet: Sheet) => World;
-const FLAT: Partial<Record<MiniKind, Flat>> = { bridge, balloon, maze, noughts };
+const FLAT: Partial<Record<MiniKind, Flat>> = { bridge, balloon, fruit, maze, noughts, popup, sort };
 
 export function startFlat(canvas: HTMLCanvasElement, kind: MiniKind, api: WorldApi, room: Room, now: () => number): Promise<Engine> {
   const make = FLAT[kind]; if (!make) throw new Error('No simple look for this game');

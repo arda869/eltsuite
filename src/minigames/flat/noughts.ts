@@ -2,7 +2,7 @@ import { boardOf, computersTurn, matchOf, mayAnswer, promptAt, SIDES, type Side 
 import { playable } from '../model';
 import { markOf, seedOf } from '../rules';
 import type { World } from '../world';
-import { C, ease, settle, shake, tilt, type Cutter, type Sheet } from './sheet';
+import { C, ease, gapped, settle, shake, tilt, type Cutter, type Sheet } from './sheet';
 
 // Noughts and crosses, simple: a craft table with a board of paper squares. Crosses are two strips of red paper, noughts a ring of blue,
 // and each drops onto its square and settles. The rules are the other looks' own (three/noughts.ts): matchOf says what is on the board.
@@ -18,7 +18,7 @@ export function noughts(s: Sheet): World {
     const c = api.now(); if (!c) return null;
     const m = matchOf(c.game, c.play, all.length), turn = c.ended ? m.turns[c.i] ?? null : null, board = turn?.board ?? m.board, nth = turn?.game ?? m.game, id = `${seedOf(c.play)}:${nth}`, q = c.ended ? undefined : markOf(c.play, c.i).q;
     // A new game, or the same one played again.
-    if (id !== game) { game = id; line = null; squares.forEach((x, k) => { x.side = null; x.text = short ? all[promptAt(all.length, seedOf(c.play), n, nth, k)].w : String(k + 1); }); }
+    if (id !== game) { game = id; line = null; squares.forEach((x, k) => { x.side = null; x.text = short ? gapped(all[promptAt(all.length, seedOf(c.play), n, nth, k)].w) : String(k + 1); }); }
     squares.forEach((x, k) => { const v = board[k]; if (v !== null && x.side !== v) { x.side = v; x.q = jump ? 9 : 0; if (!jump) api.sound('place'); } });
     chosen = q; side = turn?.side ?? m.side; over = !!turn?.end; won = turn?.winner ?? null;
     if (turn?.line && !line) { line = turn.line; drawn = jump ? 9 : 0; }

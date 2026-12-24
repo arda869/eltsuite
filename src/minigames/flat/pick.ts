@@ -11,6 +11,8 @@ import { clamp, type How, type Sheet } from './sheet';
 export const U = 1000 / FIELD.w;
 export const onSheet = (p: Pick<Place, 'x' | 'y'>): [number, number] => [500 + p.x * U, 375 - p.y * U];
 export const CARD = { w: (SIGN.w - 0.12) * U, h: (SIGN.h - 0.12) * U };
+/** How much of something shows with its word this high: it fades just before the top of the frame, where the clue is, and there it can't be pressed. */
+export const inView = (y: number) => clamp((y - 8) / 56, 0, 1);
 /** Where a card is as a hit; null when too little of it is in the frame to be pressed. */
 export function hitOn(p: Place): Pick<Hit, 'x' | 'y' | 'w' | 'h'> | null {
   const w = (SIGN.w + 0.12) / FIELD.w, h = (SIGN.h + 0.12) / FIELD.h, x = 0.5 + p.x / FIELD.w, y = 0.5 - p.y / FIELD.h;

@@ -25,6 +25,9 @@ export const scatter = (n: number) => { const v = Math.sin(n * 127.1 + 11.7) * 4
 /** A small tilt for piece n, in turns of the hand: never more than `by`. */
 export const tilt = (n: number, by = 0.045) => (scatter(n) - 0.5) * 2 * by;
 
+/** A gap in a sentence: in words it is this letter, and it is drawn as a line, as in the clue. */
+const GAP = '\uE000', LINE = 1.5;
+export const gapped = (s: string) => s.replace(/_{2,}|\.{3,}|…/g, GAP);
 const SERIF = 'Fraunces, Georgia, serif', SANS = 'Karla, sans-serif';
 export type Type = { sans?: boolean; weight?: number; colour?: string; /** The largest it may be. */ most?: number; lines?: number; struck?: boolean };
 export type Edges = { l: number; t: number; r: number; b: number };
@@ -121,7 +124,7 @@ export class Sheet<A extends { calm: boolean } = WorldApi> {
   // Words --------------------------------------------------------------------------------
   private font = (n: number, t: Type) => `${t.weight ?? (t.sans ? 700 : 600)} ${n}px ${t.sans ? SANS : SERIF}`;
   /** How wide these words are when they are this size. */
-  wide(text: string, size: number, t: Type = {}) { const k = this.font(100, t) + text, had = widths.get(k); if (had !== undefined) return (had * size) / 100; ruler.font = this.font(100, t); const w = ruler.measureText(text).width; if (fontsIn) widths.set(k, w); return (w * size) / 100; }
+  wide(text: string, size: number, t: Type = {}): number { if (text.includes(GAP)) return text.split(GAP).reduce((n, p, i) => n + (i ? LINE * size : 0) + this.wide(p, size, t), 0); const k = this.font(100, t) + text, had = widths.get(k); if (had !== undefined) return (had * size) / 100; ruler.font = this.font(100, t); const w = ruler.measureText(text).width; if (fontsIn) widths.set(k, w); return (w * size) / 100; }
   /** The size and the lines these words have in a box: as large as fits, on more lines where that is larger. */
   fit(text: string, w: number, h: number, t: Type = {}): { lines: string[]; size: number } {
     const k = [text, Math.round(w), Math.round(h), t.most, t.lines, this.font(1, t)].join('|'), had = fits.get(k); if (had) return had;
@@ -138,7 +141,7 @@ export class Sheet<A extends { calm: boolean } = WorldApi> {
     // Small letters are what is centred, with a little of what stands over them.
     const low = size * (t.sans ? 0.33 : 0.3);
     lines.forEach((l, i) => {
-      const Y = y + low + (i - (lines.length - 1) / 2) * size * 1.16; g.fillText(l, x, Y);
+      const Y = y + low + (i - (lines.length - 1) / 2) * size * 1.16; if (l.includes(GAP)) { g.textAlign = 'left'; let X = x - this.wide(l, size, t) / 2; l.split(GAP).forEach((p, n) => { if (n) { g.fillRect(X, Y + size * 0.1, LINE * size, Math.max(2, size * 0.07)); X += LINE * size; } g.fillText(p, X, Y); X += this.wide(p, size, t); }); g.textAlign = 'center'; } else g.fillText(l, x, Y);
       if (t.struck) { const W = this.wide(l, size, t); g.fillRect(x - W / 2 - 3, Y - size * 0.27, W + 6, Math.max(2, size * 0.06)); }
     });
   }

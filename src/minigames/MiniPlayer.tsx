@@ -57,7 +57,7 @@ const withGaps = (t: string) => t.split(/(?<=^|\s)…(?=$|[\s.,?;:])/).flatMap((
 const calmNow = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NOBODY: MiniPerson[] = [];
 /** How much of the top of its frame a game leaves free in the simple look, so its picture can stand larger. */
-const AIR: Partial<Record<MiniGame['game'], number>> = { bridge: 0.16, balloon: 0.1, fruit: 0.1 };
+const AIR: Partial<Record<MiniGame['game'], number>> = { bridge: 0.16 };
 
 export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPlay, seed: givenSeed, me = '', people = NOBODY, face, clock = Date.now, space, load, look: usual, fill = false, still = false, aside, place = '' }: MiniPlayerProps) {
   const [ownSeed] = useState(() => Math.random().toString(36).slice(2, 10));

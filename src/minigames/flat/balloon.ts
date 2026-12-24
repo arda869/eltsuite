@@ -1,6 +1,6 @@
 import { balloonAt, balloonGone, dropAt, dropped } from '../more';
 import type { World } from '../world';
-import { CARD, onSheet, picking } from './pick';
+import { CARD, inView, onSheet, picking } from './pick';
 import { C, clamp, DYES, ease, type Sheet } from './sheet';
 
 // Balloon pop, simple: four paper balloons rise over the hills, each with its word on a strip. The right one bursts into bits of paper,
@@ -17,7 +17,7 @@ export function balloon(s: Sheet): World {
   const word = (w: string, how: 'plain' | 'right' | 'wrong' | 'faint') => s.label(w, CARD.w - 6, 92, { how, most: 54, snug: true });
   return picking(s, {
     at: balloonAt, gone: balloonGone, got: 'burst', near: [140, 170, 170],
-    draw: (i, w, p, how, shown) => { const [x, y] = onSheet(p), turn = -p.lean * 1.6 + [-0.05, 0.045, -0.03, 0.05][i % 4], size = calm ? 0.8 : 1; s.put(bag(i), x, y - UP, { turn, alpha: shown, size }); s.put(word(w, how), x, y, { turn, alpha: shown }); },
+    draw: (i, w, p, how, shown) => { const [x, y] = onSheet(p), turn = -p.lean * 1.6 + [-0.05, 0.045, -0.03, 0.05][i % 4], size = calm ? 0.8 : 1, alpha = shown * inView(y); s.put(bag(i), x, y - UP, { turn, alpha, size }); s.put(word(w, how), x, y, { turn, alpha }); },
     won: (i, w, from, q, right) => {
       const d = dropAt(from, q, calm), [x, y] = onSheet(d), [bx, by] = onSheet(from), sway = calm ? 0 : Math.sin(q * 4.4) * 0.22 * (1 - dropped(q));
       if (!calm && q < 0.09) s.put(bag(i), bx, by - UP, { size: 1 + q * 1.6 }); else s.bits(bx, by - UP, q - 0.08, { n: 30, r: 300, size: 30, colours: [...dye(i), dye(i)[0], C.cream], seed: i + 1 });
