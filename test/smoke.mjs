@@ -8138,6 +8138,13 @@ const J = {
     const box = s.p.locator('.chat-box .ProseMirror');
     await box.click(); await s.p.keyboard.type('I’ll read it tonight.'); await s.p.keyboard.press('Enter');
     await see(s.p, '.bub.mine .bub-doc:has-text("I’ll read it tonight.")', 'the message');
+    // Deleting takes one press, and the usual notice brings the message back.
+    const sent = s.p.locator('.bub.mine').last();
+    await sent.hover(); await sent.getByRole('button', { name: 'Delete for everyone', exact: true }).click();
+    await sent.getByText('Message deleted', { exact: true }).waitFor();
+    await s.p.getByText('Message deleted.', { exact: true }).waitFor();
+    await s.p.getByRole('button', { name: 'Undo', exact: true }).click();
+    await see(s.p, '.bub.mine .bub-doc:has-text("I’ll read it tonight.")', 'the message again');
     await s.p.getByRole('button', { name: 'Add', exact: true }).click();
     for (const name of ['Share material…', 'Record together…']) await s.p.getByRole('menuitem', { name }).waitFor();
     await s.p.getByRole('menuitemradio', { name: 'Formatting and questions' }).click();

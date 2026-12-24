@@ -2930,7 +2930,7 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .task-side .seg button { flex: 1 1 auto; white-space: nowrap; }
 .icon-row { display: inline-flex; gap: 6px; align-items: center; }
 a.icon-tool { text-decoration: none; }
-.icon-badge { position: absolute; top: -5px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; font: 700 10px/16px var(--sans); text-align: center; }
+.icon-badge { position: absolute; top: -5px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; font: 700 11px/16px var(--sans); text-align: center; }
 .signal-bar .icon-tool { width: 40px; height: 40px; border-radius: 50%; }
 
 /* ---- Use the whole screen on laptops and large monitors ---- */
@@ -4661,7 +4661,8 @@ body.is-resizing-pic, body.is-resizing-pic * { cursor: ew-resize !important; use
 /* Messages: hover tools, emoji reactions, typing, the chat window at the lower right */
 .bub-tools { align-items: center; }
 @media (hover: none) and (min-width: 641px) { .bub-tools { opacity: 0; } .bub.picked .bub-tools, .bub:focus-within .bub-tools { opacity: 1; } }
-.bub-emo { display: inline-flex; align-items: center; gap: 1px; padding: 0 4px; border-left: 1px solid var(--hair); border-right: 1px solid var(--hair); }
+.bub-emo { display: inline-flex; align-items: center; gap: 1px; padding: 0 4px; border-left: 1px solid var(--hair); }
+.bub-emo:not(:last-child) { border-right: 1px solid var(--hair); }
 .bub-emo button { width: 26px; height: 24px; padding: 0 !important; display: grid; place-items: center; }
 .bub-emo button:hover { transform: scale(1.15); }
 .bub-more { position: relative; }
@@ -7419,8 +7420,6 @@ input.dg-cell-label:focus { outline: none; }
 .chat-in .icon-btn.on { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .chat-send { width: 32px; height: 32px; margin-left: 4px; border: 0; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; cursor: pointer; }
 .chat-send:disabled { background: var(--hair-strong); cursor: default; }
-.bt-i.bt-armed { width: auto !important; padding: 0 8px !important; background: color-mix(in srgb, #b64a3c 12%, var(--paper)) !important; color: #8f3a2f !important; border-radius: 99px; }
-.bt-sure { font: 600 12px var(--sans); }
 .bub.deleted .bub-box, .bub-box:has(.bub-del) { cursor: default; }
 
 /* Settings: the text toolbar, as a model you drag tools around */
@@ -7483,7 +7482,6 @@ input.dg-cell-label:focus { outline: none; }
 /* Larger and smaller move the window itself; no pop-in animation then. */
 .dock-win.flipping, .dock-max-scrim .dock-win.flipping { animation: none; }
 .dock-win.flipping .dock-head, .dock-win.flipping .chat-body { overflow: hidden; }
-.bub-undo { margin-left: 8px; font-style: normal; }
 
 .dock-find { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; margin: 2px 2px 6px; padding: 0 10px; height: 36px; border-radius: 10px; background: var(--surface); color: var(--muted); }
 .dock-find input { flex: 1; min-width: 0; border: 0; background: none; font: 14px var(--sans); color: var(--ink); outline: none; }

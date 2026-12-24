@@ -120,10 +120,11 @@ function People() {
   const home = params.has('home');
   const starting = !cur && !!person; // someone chosen, with no chat yet
 
-  // Leaving with a chat open (on a computer): the chat comes along in the small window.
+  // Leaving with something half written (on a computer): the chat comes along as a face, so it isn’t forgotten.
   const openRef = useRef('');
   openRef.current = cur?.id ?? (chats === null ? cid : '');
-  useEffect(() => () => void (openRef.current && !window.matchMedia('(max-width: 640px)').matches && dockOpen(openRef.current, true)), []);
+  const kept = useRef(false); // “Keep in a small window” has already opened it
+  useEffect(() => () => void (openRef.current && !kept.current && sessionStorage.getItem('chat-draft:' + openRef.current) && !window.matchMedia('(max-width: 640px)').matches && dockOpen(openRef.current, true)), []);
 
   // The person's pane, opened by its button where there is no room for three.
   const [pane, setPane] = useState(false);
@@ -181,7 +182,9 @@ function People() {
   const drop = async (c: Chat) => {
     if (!me) return;
     const all = deletesForAll(c, me.key) && !isSelf(c);
-    const ok = await ask(all ? 'Delete this chat? It goes for everyone in it, with all its messages. You can’t undo this.' : isSelf(c) ? 'Delete your notes to self? You can’t undo this.' : 'Delete this chat? It goes from your list, with its messages so far. The others keep theirs. If someone writes again, it comes back.', { ok: 'Delete chat', cancel: 'Keep it' });
+    const name = chatTitle(c, me.key);
+    const which = c.kind === 'dm' ? `your chat with ${name}` : `“${name}”`;
+    const ok = await ask(all ? `Delete ${which}? It goes for everyone in it, with all its messages. You can’t undo this.` : isSelf(c) ? 'Delete your notes to self? You can’t undo this.' : `Delete ${which}? It goes from your list, with its messages so far. The others keep theirs. If someone writes again, it comes back.`, { ok: 'Delete chat', cancel: 'Keep it' });
     if (!ok) return;
     try {
       await deleteChat(c, me.key);
@@ -249,7 +252,7 @@ function People() {
     } else {
       for (const g of dir?.groups ?? []) add(g.id, g.id === 'teachers' ? 'Teachers' : 'Classmates', g.people.filter((p) => p.key !== me.key && p.name.toLowerCase().includes(looking) && !dms.has(p.key)).map((p) => learnerRow(p, 'Start a chat', true)));
     }
-    add('messages', 'Messages', found.map(({ c, r }) => ({ key: 'm' + r.id, name: `${r.name ? r.name + ' · ' : ''}${chatTitle(c, me.key)}`, sub: aroundWords(r.text, q), time: rowTime(r.at), face: faceOf(c), open: () => goto({ c: c.id, m: r.id }) })));
+    add('messages', 'Messages', found.map(({ c, r }) => ({ key: 'm' + r.id, name: [r.name && r.name === c.names[me.key] ? 'You' : c.kind === 'group' ? r.name : '', chatTitle(c, me.key)].filter(Boolean).join(' · '), sub: aroundWords(r.text, q), time: rowTime(r.at), face: faceOf(c), open: () => goto({ c: c.id, m: r.id }) })));
   } else if (me && chats) {
     if (show === 'colleagues') {
       const near = (book ?? []).filter((m) => isAround(st[m.id])).sort((a, b) => AROUND_ORDER.indexOf(statusOf(st[a.id]).dot) - AROUND_ORDER.indexOf(statusOf(st[b.id]).dot) || a.name.localeCompare(b.name));
@@ -303,7 +306,7 @@ function People() {
   );
   const more = (c: Chat): MenuItem[] => [
     ...(hasPane && !wide ? [{ label: paneName, icon: 'info', onClick: () => setPane(true) } as MenuItem] : []),
-    ...(!onePane ? [{ label: 'Keep in a small window', icon: 'tabNew', onClick: () => (window.history.length > 1 ? navigate(-1) : navigate('/')) } as MenuItem] : []),
+    ...(!onePane ? [{ label: 'Keep in a small window', icon: 'smallWindow', onClick: () => (dockOpen(c.id), (kept.current = true), window.history.length > 1 ? navigate(-1) : navigate('/')) } as MenuItem] : []),
     'sep',
     dropItem(c),
   ];
@@ -385,7 +388,7 @@ function People() {
                 <UiIcon name="message" size={30} />
                 <strong>Choose a chat, or start a new one</strong>
                 <span className="hint">{dir?.mode === 'teacher' ? 'Write to your teacher.' : 'Write to a classmate, a group or your teacher.'}</span>
-                <button type="button" className="btn" onClick={() => setCreating('chat')}>New message</button>
+                <button type="button" className="btn" onClick={() => setCreating('chat')}>New chat</button>
               </div>
             )}
           </main>

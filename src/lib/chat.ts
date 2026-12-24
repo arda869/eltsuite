@@ -234,7 +234,7 @@ const changeMessage = (c: Chat, id: string, patch: DocumentData) => {
 };
 export const editMsg = (c: Chat, id: string, patch: Partial<Msg>) => changeMessage(c, id, JSON.parse(JSON.stringify({ ...patch, edited: Date.now() })));
 export const deleteMsg = (c: Chat, id: string) => changeMessage(c, id, { deleted: true, content: null, text: '', key: {}, share: null, blocks: 0 });
-// For a minute after deleting, the sender can bring the message back.
+// Just after deleting, the sender can bring the message back (the Undo notice, or Ctrl+Z).
 export const UNDO_MS = 60_000;
 const undoable = new Map<string, { chat: string; data: Record<string, unknown>; until: number }>();
 export function deleteWithUndo(c: Chat, m: Msg) {
@@ -243,10 +243,6 @@ export function deleteWithUndo(c: Chat, m: Msg) {
   undoable.set(m.id, { chat: c.id, until: Date.now() + UNDO_MS, data: JSON.parse(JSON.stringify({ content: rest.content ?? null, text: rest.text ?? '', key: rest.key ?? {}, share: rest.share ?? null, blocks: rest.blocks ?? 0 })) });
   return deleteMsg(c, m.id);
 }
-export const undoUntil = (id: string) => {
-  const u = undoable.get(id);
-  return u && u.until > Date.now() ? u.until : 0;
-};
 export async function undoDelete(c: Chat, id: string) {
   const u = undoable.get(id);
   if (!u || u.until < Date.now()) return;
