@@ -96,7 +96,7 @@ html:root .mode-btn.is-primary:not(.live):hover { filter: brightness(.95); }
    the kind, where it lives and whether it is saved. --ed-* follow the bar it sits in: dark or light. */
 html:root .studio-bar { gap: var(--id-gap); }
 html:root .ed-mark { --ed-ink: var(--ink); --ed-dim: var(--muted); --ed-tile: color-mix(in srgb, #3f7a50 14%, var(--paper)); --ed-glyph: color-mix(in srgb, #3f7a50 80%, var(--ink)); --app: #3f7a50; display: flex; align-items: center; gap: var(--id-gap); flex: 0 1 auto; min-width: 0; color: var(--ed-ink); }
-html:root .sx-bar .ed-mark { --ed-ink: var(--studio-ink); --ed-dim: var(--studio-dim); --ed-tile: rgba(255, 255, 255, .09); --ed-glyph: var(--studio-ink); }
+html:root .sx-bar .ed-mark { --ed-ink: var(--studio-ink); --ed-dim: var(--studio-dim); --ed-tile: var(--studio-on); --ed-glyph: var(--accent-text); }
 html:root .ed-mark .suite-icon .app-logo { width: 28px !important; height: 28px !important; }
 html:root .ed-kind { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--ed-tile); --si-d: var(--ed-glyph); --si-l: color-mix(in srgb, var(--ed-glyph) 55%, transparent); --si-w: var(--studio-bg, var(--paper)); }
 html:root .ed-names { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
@@ -351,9 +351,9 @@ html:root .ctx-menu.ctx-sheet { animation: ctx-rise .18s ease-out; }
 
 /* One highlight for "this one" in every menu and dropdown list: a faint ink pill, 8 px round, with the
    item's own colours. No accent bar, no app colour. The pill is also the keyboard focus mark. Dark
-   editors (Recording and Studio, Video, calls) use the dark value. */
+   uses its own value. */
 :root { --menu-hover-light: rgba(38, 36, 32, .06); --menu-hover-dark: rgba(255, 255, 255, .08); --menu-hover: var(--menu-hover-light); }
-:root[data-theme='dark'], body:has(.sx), .sx, .vx { --menu-hover: var(--menu-hover-dark); }
+:root[data-theme='dark'] { --menu-hover: var(--menu-hover-dark); }
 /* One mark for "you are here" in every list at the side: the row takes the toolbar's tint. No bar on its left. */
 html { --row-on: color-mix(in srgb, var(--app-c, var(--accent)) 16%, var(--paper, #fff)); }
 html:root :is(

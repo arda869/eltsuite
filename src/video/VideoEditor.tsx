@@ -6,7 +6,7 @@ import { UiIcon } from "../components/UiIcon";
 import { VideoDialog } from "./VideoDialog";
 import { WinActions } from "../components/Window";
 import { VideoButton } from "./VideoButton";
-import { DocumentMenuBar, type DocumentMenuItem } from "../components/DocumentMenuBar";
+import { type DocumentMenuItem } from "../components/DocumentMenuBar";
 import { showToast } from "../components/Window";
 import type { From } from "../lib/openFile";
 import { useLeaveGuard } from "../lib/leaveGuard";
@@ -866,18 +866,10 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
           },
         }}
         name={<FileName className="sx-name" label="Video name" least={8} value={p.title} disabled={locked} onType={(title) => edit({ ...p, title }, "title")} />}
-        menus={<DocumentMenuBar label="Video menus" menus={menus} onShortcuts={() => setKeysOpen(true)} />}
+        menus={menus} menusLabel="Video menus"
         keys={{ open: keysOpen, set: setKeysOpen, groups: KEYS }}
-        tools={<>
-          <EditorTool icon={recording ? "videoStop" : "mic"} label={recording ? "Stop" : "Record"} name={recording ? "Stop recording" : "Record a voice-over"} tip={recording ? "Stop recording (R)" : "Record a voice-over (R)"} active={recording} className={recording ? "sx-tool-rec" : undefined} disabled={!ready || recordOff} onClick={() => void record()} />
-          <EditorTool icon="export" label="Finish" tip={`Finish the video (${keyLabel("Mod+E")})`} disabled={!ready || locked || !long} onClick={openFinish} />
-        </>}
+        tools={<EditorTool icon="export" label="Finish" tip={`Finish the video (${keyLabel("Mod+E")})`} disabled={!ready || locked || !long} onClick={openFinish} />}
         save={{ disabled: !ready || locked || saving, tip: `Save (${keyLabel("Mod+S")})`, onClick: () => void save() }}
-        more={{ label: "More: save as, discard changes", menu: () => [
-          { label: "Save as a new video…", icon: "copyall", disabled: !ready || locked || saving, onClick: () => void saveAsNew() },
-          "sep",
-          { label: "Discard changes", icon: "trash", danger: true, disabled: locked || (kept && !dirty), onClick: () => void discard() },
-        ] }}
       />
       {(message || done || libraryError || (making && away)) && (
         <div role="status" className="vx-message">

@@ -109,7 +109,7 @@ function SavedRecording() {
     : <><h1>This recording isn’t here any more</h1><p>It may have been deleted, or it isn’t shared with you.</p></>}<Link className="btn primary" to="/media">Open Media Editor</Link></main></div>;
   if (done) return <div className="studio"><StudioBar title={archived?.name || manifest?.title || 'Recording'} classId={classId} /><div className="studio-done"><strong>Your recording is up to date</strong><span className="hint">The lessons that use it have the new sound and script.</span><button type="button" className="btn primary" onClick={finish}>Done</button></div></div>;
   if (manifest && (manifest.kind === 'link' || manifest.video)) return <div className="studio"><StudioBar title={archived?.name || manifest.title || 'Script and timing'} kind={manifest.video ? 'video' : 'audio'} classId={classId} /><ScriptEditor embedded classId={classId} mediaId={mediaId} manifest={manifest} title={archived?.name || manifest.title} onSave={saveLines} onClose={finish} /></div>;
-  return <div className="studio studio-dark"><main className="studio-sound">{stemWarning&&<p className="hint" role="status">{stemWarning}</p>}{source && item && uid ? <SoundEditor
+  return <div className="studio"><main className="studio-sound">{stemWarning&&<p className="hint" role="status">{stemWarning}</p>}{source && item && uid ? <SoundEditor
     source={source} classId={classId} rec={mediaId} folder={item.folder} backLabel={`Back to ${from?.label ?? 'Media Editor'}`} onBack={finish} onSaved={(_, leaving) => (leaving ? finish() : setDone(true))} onSaveScript={saveLines}
     replace={{ name: item.name, uses: () => findUses(item), run: (blob, meta, progress) => replaceSound(uid, item, blob, meta, progress) }}
   /> : <Loader label="Opening the recording" />}</main></div>;
@@ -131,7 +131,7 @@ function NewRecording() {
   const [source] = useState<SoundSource>(() => ({ blank: true, recorded: true, name: 'Recording', buffer: new AudioBuffer({ length: 1, sampleRate: 48000 }) }));
   if (!user) return <Loader label="Opening the Recording editor" />;
   const onSaved = (s: SavedSound) => { showToast(`“${s.title}” is in My Files.`); finish(); };
-  return <div className="studio studio-dark"><main className="studio-sound"><SoundEditor source={source} classId={'user:' + user.uid} backLabel={`Back to ${from?.label ?? 'Media Editor'}`} start={start === 'speech' || start === 'song' ? start : undefined} onBack={finish} onSaved={onSaved} /></main></div>;
+  return <div className="studio"><main className="studio-sound"><SoundEditor source={source} classId={'user:' + user.uid} backLabel={`Back to ${from?.label ?? 'Media Editor'}`} start={start === 'speech' || start === 'song' ? start : undefined} onBack={finish} onSaved={onSaved} /></main></div>;
 }
 
 function LessonUpload() {
@@ -174,6 +174,6 @@ function LessonUpload() {
   const { finish } = useFinish();
   if (saved) return <div className="studio"><StudioBar title={videoFile ? 'Video' : 'Recording'} kind={videoFile ? 'video' : 'audio'} classId={classId} /><div className="studio-done"><strong>{added ? 'It’s in your task' : 'It’s in My Files'}</strong><span className="hint">{added ? videoFile ? 'Go back to your lesson to see the video.' : 'Go back to your lesson to see the recording and its script.' : 'You can add it to a task from there.'}</span><button type="button" className="btn primary" onClick={finish}>Done</button></div></div>;
   if (videoFile) return <div className="sx-full" role="dialog" aria-modal="true" aria-label="Media Editor: video"><Suspense fallback={<Loader label="Opening your video" />}><VideoEditor initialFile={videoFile} classId={classId} onBack={() => setVideoFile(null)} onSaved={result => onSaved(result, 'video')} /></Suspense></div>;
-  if (source) return <div className="studio studio-dark"><main className="studio-sound"><SoundEditor source={source} classId={classId} onOpenVideo={(f) => { setSource(null); setVideoFile(f); }} onSaved={(r) => onSaved(r)} onBack={() => setSource(null)} backLabel="Choose another file" /></main></div>;
+  if (source) return <div className="studio"><main className="studio-sound"><SoundEditor source={source} classId={classId} onOpenVideo={(f) => { setSource(null); setVideoFile(f); }} onSaved={(r) => onSaved(r)} onBack={() => setSource(null)} backLabel="Choose another file" /></main></div>;
   return <div className="studio"><StudioBar title="Upload sound or video" classId={classId} /><main className="studio-upload"><h1>Upload sound or video</h1><p>Choose a file. A sound opens in the Recording editor and a video in the Video editor, both in Media Editor, while your lesson stays open in its tab. For recordings with speech, we’ll draft an editable script.</p><label className="studio-upload-pick btn primary">Choose a file<input type="file" accept="audio/*,video/*,.mp3,.m4a,.wav,.ogg" hidden onChange={event => { void openFile(event.target.files?.[0]); event.target.value = ''; }} /></label><p className="hint">Sound: MP3, M4A, WAV or OGG, up to 20 minutes · Video: up to 100 MB</p>{busy && <p role="status">Opening the recording…</p>}{error && <p role="alert">{error}</p>}</main></div>;
 }

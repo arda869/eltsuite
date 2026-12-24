@@ -11,15 +11,15 @@
 .vx-button > span { min-width: 0; }
 .vx-button:hover:not(:disabled) { border-color: var(--accent); }
 .vx-button:disabled { opacity: .45; cursor: default; }
-.vx-button.primary { border-color: var(--accent); background: var(--accent); color: #1b1a18; }
-.vx-button.primary:hover:not(:disabled) { background: var(--accent-text); }
+.vx-button.primary { border-color: var(--app-deep, #3b754c); background: var(--app-deep, #3b754c); color: #fff; }
+.vx-button.primary:hover:not(:disabled) { filter: brightness(.94); }
 .vx :is(button, input, select, textarea, a, summary, [tabindex='0']):focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .vx-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .vx-help { margin: 12px 0; color: var(--studio-dim); font-size: 12px; line-height: 1.45; }
 .vx :is(.vx-fields, .vx-side-body) :is(input:not([type='range'], [type='checkbox'], [type='radio'], [type='color']), textarea) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 36px; padding: 8px 12px; border: 1px solid var(--studio-edge); border-radius: 8px; background: var(--studio-field); color: var(--studio-ink); font: 13px var(--sans); }
 .vx .vx-fields textarea { resize: vertical; font: 14px/1.5 var(--serif); }
 .vx .nsel > .sel { min-width: 0; width: 100%; min-height: 36px; border-color: var(--studio-edge); background: var(--studio-field); color: var(--studio-ink); }
-.vx .sel-list { --sel-bg: #292623; --menu-hover: var(--menu-hover-dark); border: 1px solid var(--studio-edge); background: #292623; color: var(--studio-ink); }
+.vx .sel-list { --sel-bg: var(--studio-pop); border: 1px solid var(--studio-edge); background: var(--studio-pop); color: var(--studio-ink); }
 .vx .sel-list .sel-o { color: var(--studio-ink); }
 .vx .sel-list .sel-q { border-color: var(--studio-edge); background: var(--studio-field); color: var(--studio-ink); }
 .vx :is(input[type='checkbox'], input[type='radio'], input[type='range']) { accent-color: var(--accent); }
@@ -27,23 +27,9 @@
 .vx fieldset { min-width: 0; margin: 12px 0; padding: 12px; border: 1px solid var(--studio-edge); border-radius: 8px; }
 .vx legend { padding: 0 4px; color: var(--studio-dim); }
 
-/* ---- The bar's second row: File, Edit, Add, Help ---- */
-/* As close together as in every other file: see .suite-menu-row in identity.css. */
-html:root .sx-bar:has(.sx-menus) { --suite-header-height: 52px; }
-html:root .ed-names:has(> .sx-menus) { gap: 0; }
-html:root .ed-top input.sx-name { height: 22px; font: 500 18px/20px var(--serif); }
-.sx-menus { flex: none; margin: -2px 0 0 -7px; }
-.sx-menus .document-menubar { position: static; width: auto; height: 24px; min-height: 24px; display: flex; align-items: center; gap: 0; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
-.sx-menus .document-menu { position: relative; }
-.sx-menus .document-menu-trigger { height: 24px; min-height: 24px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--studio-ink); font: 500 13.5px var(--sans); cursor: pointer; }
-.sx-menus .document-menu-trigger:is(:hover, .on) { background: var(--studio-field); color: var(--studio-ink); }
-
-/* Every row's icon in one colour, whichever set it is drawn from */
-.sx-menus .ctx-item:not(:disabled) .ctx-ic svg { color: var(--studio-dim); }
-
-/* ---- What it has to say: under the bar, in the editor’s own colours (it is dark in both themes) ---- */
+/* ---- What it has to say: under the bar, in the editor’s own colours ---- */
 .vx-message { display: flex; align-items: center; gap: 12px; flex: none; min-height: 44px; padding: 4px 16px; border-bottom: 1px solid var(--studio-line); background: var(--studio-field); color: var(--studio-ink); font-size: 13px; }
-.vx-message > a { color: #ffd6b9; font-weight: 600; }
+.vx-message > a { color: var(--accent-text); font-weight: 600; }
 .vx-message > .sx-x { margin-left: auto; color: inherit; }
 .vx-message progress { width: 160px; accent-color: var(--accent); }
 .vx-notice { padding: 12px 16px; background: color-mix(in srgb, var(--accent) 10%, var(--paper)); color: var(--ink); }
@@ -55,16 +41,16 @@ html:root .ed-top input.sx-name { height: 22px; font: 500 18px/20px var(--serif)
 .vx-rail { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-right: 1px solid var(--studio-line); background: var(--studio-bar); }
 .vx-rail button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 56px; height: 52px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--studio-dim); font: 600 12px var(--sans); cursor: pointer; }
 .vx-rail button:hover { background: var(--studio-field); color: var(--studio-ink); }
-.vx-rail button[aria-expanded='true'] { background: color-mix(in srgb, var(--accent) 22%, var(--studio-bar)); color: #ffd6b9; }
+.vx-rail button[aria-expanded='true'] { background: color-mix(in srgb, var(--accent) 22%, var(--studio-bar)); color: var(--accent-text); }
 .vx-left { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--studio-side); }
-.vx-side-body { flex: 1; min-height: 0; padding: 16px; overflow: auto; scrollbar-color: rgba(255, 255, 255, .25) transparent; }
+.vx-side-body { flex: 1; min-height: 0; padding: 16px; overflow: auto; scrollbar-color: var(--studio-faint-2) transparent; }
 .vx-side-body h2, .vx-side-body h3 { margin: 0 0 12px; font: 700 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text); }
 .vx-side-body h3 { margin: 24px 0 0; }
 .vx-side-body .vx-actions { flex-direction: column; align-items: stretch; }
 .vx-centre { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 12px; }
-.vx-preview { position: relative; display: flex; flex: 1; align-items: center; justify-content: center; min-height: 120px; overflow: hidden; border-radius: 8px; background: #111; box-shadow: 0 0 0 1px var(--studio-line); }
+.vx-preview { position: relative; display: flex; flex: 1; align-items: center; justify-content: center; min-height: 120px; overflow: hidden; border-radius: 8px; background: var(--studio-well); box-shadow: 0 0 0 1px var(--studio-line); }
 .vx-preview canvas { display: block; width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; }
-.vx-preview-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #1b1916; color: var(--studio-dim); font-size: 13.5px; pointer-events: none; }
+.vx-preview-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: var(--studio-page); color: var(--studio-dim); font-size: 13.5px; pointer-events: none; }
 .vx-preview-empty b { color: var(--studio-ink); font: 500 19px var(--serif); }
 .vx .sx-insp { min-width: 0; padding: 16px; }
 .vx .sx-insp select { width: 100%; }
@@ -81,7 +67,7 @@ html:root .ed-top input.sx-name { height: 22px; font: 500 18px/20px var(--serif)
 .vx-divider { display: flex; align-items: center; justify-content: center; flex: none; z-index: 5; background: var(--studio-bar); touch-action: none; user-select: none; }
 .vx-divider.vertical { width: 7px; cursor: col-resize; }
 .vx-divider.horizontal { height: 7px; cursor: row-resize; }
-.vx-divider > span { border-radius: 4px; background: rgba(255, 255, 255, .28); }
+.vx-divider > span { border-radius: 4px; background: var(--studio-faint-2); }
 .vx-divider.vertical > span { width: 2px; height: 26px; }
 .vx-divider.horizontal > span { width: 30px; height: 2px; }
 .vx-divider:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--accent) 30%, var(--studio-bar)); }
@@ -99,26 +85,26 @@ html:root .ed-top input.sx-name { height: 22px; font: 500 18px/20px var(--serif)
 .vx .sx-head-cell { gap: 2px; }
 .vx .sx-ms { height: 24px; }
 
-.sx-clip.sound { background: color-mix(in srgb, #8aa5c4 24%, #1f1d1b); box-shadow: inset 0 0 0 1px rgba(138, 165, 196, .55); }
-.sx-clip.words { background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); }
-.sx-clip:is(.sound, .words).picked { box-shadow: inset 0 0 0 2px #fff; }
+.sx-clip.sound { background: var(--studio-sound); box-shadow: inset 0 0 0 1px var(--studio-sound-line); }
+.sx-clip.words { background: var(--studio-words); box-shadow: inset 0 0 0 1px var(--studio-edge); }
+.sx-clip:is(.sound, .words).picked { box-shadow: inset 0 0 0 2px var(--studio-mark); }
 .vx .sx-clip .sx-clip-name { top: 0; bottom: 0; align-items: center; font-size: 12px; color: var(--studio-ink); }
 .vx .sx-clip.words .sx-clip-name { font: 13px var(--serif); }
-.sx-clip-name small { flex: none; font: 10px ui-monospace, Menlo, monospace; color: rgba(236, 231, 225, .75); }
+.sx-clip-name small { flex: none; font: 10px ui-monospace, Menlo, monospace; color: var(--studio-dim); }
 .vx .sx-lane:focus-visible { outline-offset: -2px; }
 
 /* ---- Cards in the Media panel ---- */
 .vx-asset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-top: 12px; }
-.vx-asset-grid article { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px; border: 1px solid var(--studio-line, #4a4138); border-radius: 8px; background: #211f1c; overflow-wrap: anywhere; }
+.vx-asset-grid article { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px; border: 1px solid var(--studio-line); border-radius: 8px; background: var(--studio-field); overflow-wrap: anywhere; }
 .vx-asset-grid article.chosen { border-color: var(--accent); }
 .vx-asset-grid b { font-size: 12px; }
 .vx-asset-grid small { color: var(--studio-dim); font-size: 12px; }
 .vx-asset-grid .vx-button { min-height: 30px; padding: 0 8px; border-radius: 8px; font-size: 12px; }
 .vx-asset-grid article > .vx-button:first-of-type { margin-top: auto; }
 .vx-card { display: flex; flex-direction: column; gap: 4px; padding: 0 !important; border: 0 !important; background: none !important; text-align: left; }
-.vx-thumb { display: flex; align-items: center; justify-content: center; width: 100%; height: 85px; object-fit: contain; border-radius: 4px; background: #171614; color: var(--studio-dim); }
+.vx-thumb { display: flex; align-items: center; justify-content: center; width: 100%; height: 85px; object-fit: contain; border-radius: 4px; background: var(--studio-well); color: var(--studio-dim); }
 .vx-ref { display: flex; align-items: center; gap: 6px; margin: 5px 0; }
-.vx-scene { margin: 14px 0; padding: 12px 0; border-top: 1px solid #56483b; }
+.vx-scene { margin: 14px 0; padding: 12px 0; border-top: 1px solid var(--studio-line); }
 .vx-scene-image { display: grid; gap: 6px; margin: 10px 0; color: var(--studio-dim); }
 .vx-scene-image .vx-thumb { height: 140px; }
 .vx-brief fieldset { display:grid; gap:10px; min-width:0; padding:0; margin:0; border:0; }

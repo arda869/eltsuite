@@ -285,7 +285,6 @@
 :root[data-theme='dark'] .sp-head { background: var(--paper); }
 :root[data-theme='dark'] .chat-head { background: var(--paper); }
 :root[data-theme='dark'] .ann-comment-form input { background: var(--paper); }
-:root[data-theme='dark'] .daw-head { background: var(--paper); }
 :root[data-theme='dark'] .cd-text th { background: var(--surface); }
 :root[data-theme='dark'] .pd-head { background: var(--paper); color: var(--ink); }
 :root[data-theme='dark'] .pd-note .task-editor { background: var(--paper); }
@@ -297,7 +296,6 @@
 :root[data-theme='dark'] .sbf-bgb.bg-grey { background: var(--surface); }
 :root[data-theme='dark'] .sbf-who button { background: var(--paper); }
 :root[data-theme='dark'] .sbf-li { background: var(--paper); }
-:root[data-theme='dark'] .rt-head { background: var(--paper); }
 
 /* By hand: colours set from variables that have no dark value. */
 :root[data-theme='dark'] .rh-app-shell { --rh-olive: #b8bd7c; --app-ink: #c9cc93; }

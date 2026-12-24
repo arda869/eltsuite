@@ -1,4 +1,6 @@
 import { FoldTop } from '../components/FoldTop';
+import { openMenuAt, type MenuItem } from '../components/ContextMenu';
+import { isSubmenu, type DocumentMenuItem } from '../components/DocumentMenuBar';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode, WheelEvent } from 'react';
 
 // What the Recording editor and video mode share under the bar: the transport, the ruler, the playhead, the
@@ -19,6 +21,9 @@ export const short = (s: number) => {
 const Line = ({ d, w = 1.8 }: { d: string[]; w?: number }) => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d.map((x) => <path key={x} d={x} />)}</svg>
 );
+
+export const PlayIcon = ({ size = 12 }: { size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z" fill="currentColor" /></svg>;
+export const PlusIcon = () => <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>;
 
 export type TransportProps = {
   head: number;
@@ -111,14 +116,17 @@ export function Transport({ head, total, playing, stopWord = 'Stop', nudgeKeys =
 
 // The times along the top. Only the part that shows is drawn.
 // children: what sits on it, such as markers.
-export function Ruler({ label, pps, scroll, width, onPointerDown, children }: { children?: ReactNode; label: string; pps: number; scroll: number; width: number; onPointerDown: (e: PointerEvent) => void }) {
+// add: what the + beside the word Tracks offers, the same list as the Add menu.
+const asRows = (items: DocumentMenuItem[]): MenuItem[] => items.flatMap((i): MenuItem[] => (i === 'sep' ? [i] : isSubmenu(i) ? [] : [{ label: i.label, icon: i.icon, hint: i.hint, disabled: i.disabled, danger: i.danger, onClick: i.run }]));
+export function Ruler({ label, add, pps, scroll, width, onPointerDown, children }: { children?: ReactNode; label: string; add?: DocumentMenuItem[]; pps: number; scroll: number; width: number; onPointerDown: (e: PointerEvent) => void }) {
   const step = STEPS.find((s) => s * pps >= 70) ?? 600;
   const ticks: number[] = [];
   for (let t = Math.floor(scroll / pps / step) * step; t <= (scroll + width) / pps + step; t += step) ticks.push(+t.toFixed(3));
   return (
     <div className="sx-row sx-ruler" onPointerDown={onPointerDown}>
       <span className="sx-head-cell">
-        <span className="hint">{label}</span>
+        <span className="sx-tracks-l">{label}</span>
+        {add && <button type="button" className="sx-addto" aria-label="Add" data-tip="Add" aria-haspopup="menu" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => openMenuAt(e.currentTarget, asRows(add))}><PlusIcon /></button>}
       </span>
       <span className="sx-lane">
         {ticks.map((t) => (

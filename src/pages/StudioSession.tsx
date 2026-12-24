@@ -274,7 +274,7 @@ export function StudioSession() {
     );
   if (editing)
     return (
-      <div className="studio studio-dark">
+      <div className="studio">
         <main className="studio-sound">
           {saved ? (
             <div className="studio-done">

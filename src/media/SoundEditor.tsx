@@ -1,10 +1,16 @@
 import { FileName } from '../components/FileName';
-import './session-window.css';
-import { AiMark } from '../components/AiMark';
+import './editor-pane.css';
+import { ReadArt, SongArt, SpeechArt, UploadArt } from './startCards';
+import { MicWindow, ReadWindow, StartScreen } from './RecordingStart';
+import { NewMedia, type NewKind } from './NewMedia';
+import { keyLabel } from '../lib/keys';
+import { useThemePref } from '../lib/theme';
+import type { DocumentMenuItem } from '../components/DocumentMenuBar';
+import { SidePaneLayout, usePanels } from '../components/SidePane';
+import { NSelect } from '../components/Select';
 import { RecordingTranscript } from './RecordingTranscript';
 import { effectCaption, recordingEditorUrl, recordingScript } from '../lib/recordingScript';
 import { expandSavedSongScript, songScriptLines } from '../lib/songScript';
-import { AiLiveLine } from '../ai/live/AiLive';
 import { transcribeRecording } from '../lib/speech';
 import { nextSpeaker, transcriptTimeline } from '../lib/transcriptTimeline';
 import { askDiscard, askLeave, useUnloadWarning } from './unsavedWork';
@@ -21,15 +27,15 @@ import { addTime, closeGap, cutTime, fitStretch, keepPlace, takeSilence } from '
 import { addRepeats, MOST_POINTS, nextMarker, pausePoints, savedPoints, shortenPauses, slower, slowName, type Span } from '../lib/listening';
 import { evenGain } from '../lib/loudness';
 import { exactMp3, fileName, scriptFile, srtFile, vttFile, wavFile } from '../lib/soundFiles';
-import { BeforeAfter, canEven, DipLine, DownloadCard, lengthWords, Levels, levelKey, ListeningTools, MarkerCard, NoiseFiner, SlowerWindow, type FileKind, type Level, type Sample } from './ListeningTools';
+import { BeforeAfter, canEven, DipLine, lengthWords, Levels, levelKey, ListeningTools, MarkerCard, NoiseFiner, SlowerWindow, type FileKind, type Level, type Sample } from './ListeningTools';
 import { speechTimeline, type SpeechInsertion } from '../lib/speechTimeline';
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 // Record with others opens the Record together window; it loads only when asked for.
 const RecordTogether = lazy(() => import('../pages/StudioSession').then((m) => ({ default: m.RecordTogether })));
 import { bufferOf, decodeSound, reduceEcho, toMono, type NoiseLevel, type PeakIndex } from '../lib/sound';
 import { samplesOf, sfxSamples, useMySfx } from '../lib/sfxAudio';
 import { clipEnd, clipLen, DIPS, dipDb, mixdown, projectLen, SFX, speechDips, stackRows, VOICE_FX, type Clip, type Dip, type Line, type Marker, type Project, type Track, type VoiceFx } from '../lib/mix';
-import { encodeMp3, SOUND_QUALITY, storedPerMinute, type SoundQuality } from '../lib/audioEncode';
+import { encodeMp3, SOUND_QUALITY, type SoundQuality } from '../lib/audioEncode';
 import { backgroundOf, cleanNoise, cleanPart, openMixer, stretched, type Mixer, type Wave } from '../lib/soundJobs';
 import { useLiveMix } from './useLiveMix';
 import { MixPlayer } from './mixPlayer';
@@ -40,8 +46,9 @@ import { useAuth } from '../lib/auth';
 import { newId } from '../lib/tasks';
 import { askChoice, askText } from '../lib/ask';
 import { useLeaveGuard } from '../lib/leaveGuard';
-import { EditorBar, EditorTool, useMediaPlace, type KeyGroup } from './EditorBar';
-import { ClipBox, HEAD_W, Playhead, Ruler, short, TrackHead, Transport, zoomWheel } from './Timeline';
+import { EditorBar, useMediaPlace, type KeyGroup } from './EditorBar';
+import { EditorBusy, EditorNote } from './EditorNote';
+import { ClipBox, HEAD_W, Playhead, PlayIcon, PlusIcon, Ruler, short, TrackHead, Transport, zoomWheel } from './Timeline';
 
 import { openMenu, type MenuItem } from '../components/ContextMenu';
 import { UiIcon } from '../components/UiIcon';
@@ -67,7 +74,6 @@ const savedQ = (): SoundQuality => {
     return 'standard';
   }
 };
-const qualityChosen = () => { try { return !!localStorage.getItem('ll.soundQuality'); } catch { return false; } };
 // Whether the teacher keeps the script open: their last choice in this browser, '' until they have made one.
 const scriptChoice = (): 'open' | 'closed' | '' => { try { const v = localStorage.getItem('ll.scriptPanel'); return v === 'open' || v === 'closed' ? v : ''; } catch { return ''; } };
 type Progress = { stage: string; p: number };
@@ -452,6 +458,14 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     setPick(null);
     setNote(by ? 'Clip removed and the gap closed. Ctrl Z puts it back.' : 'Clip removed. Something on another track fills the gap, so nothing moved. Ctrl Z puts it back.');
   };
+  const copyClip = () => { if (pickedClip && pickedTrack) clipBoard.current = { clip: pickedClip, kind: pickedTrack.kind }; return !!pickedClip; };
+  const pasteClip = () => {
+    const cb = clipBoard.current, into = cb && (pickedTrack?.kind === cb.kind ? pickedTrack : p.tracks.find((t) => t.kind === cb.kind));
+    if (!cb || !into) return;
+    const c = { ...cb.clip, id: newId(), at: head };
+    edit((x) => ({ ...x, tracks: x.tracks.map((t) => (t.id === into.id ? { ...t, clips: [...t.clips, c] } : t)) }));
+    setPick({ kind: 'clip', track: into.id, id: c.id });
+  };
   const duplicate = () => {
     if (!pickedClip || pick?.kind !== 'clip') return;
     const copy = { ...pickedClip, id: newId(), at: clipEnd(pickedClip) };
@@ -720,10 +734,15 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   };
   // Record a new track while everything else plays (wear headphones).
   const [rec, setRec] = useState<{ at: number; started: number; until?: number } | null>(null);
-  const [saveAsk, setSaveAsk] = useState<'new' | 'replace' | null>(null);
-  // How this recording was saved last (over the old one, or as a new one): Ctrl S does the same again.
-  const saveChoice = useRef<'new' | 'replace' | null>(null);
+  const panels = usePanels('ll.recording', 900);
+  const [asking, setAsking] = useState(false); // New…, from the File menu
+  const [micOpen, setMicOpen] = useState(false), [readOpen, setReadOpen] = useState(false); // the two windows of the start screen
+  const [keeping, setKeeping] = useState(false); // a take that has just ended, until it is on the timeline
   recOn.current = !!rec;
+  // A new recording starts on its own screen until there is a sound. Deleting the only clip later doesn't bring it back.
+  const [begun, setBegun] = useState(!source.blank || !!draft);
+  if (!begun && !rec && p.tracks.some((t) => t.clips.length)) setBegun(true);
+  const atStart = !begun;
   const recTrack = useRef('');
   const [mic, setMic] = useState<Mic>({ device: '', noise: true, echo: true, auto: false });
   const [counting, setCounting] = useCountChoice('recording');
@@ -739,7 +758,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     if (document.activeElement?.matches(':focus-visible')) window.setTimeout(() => root.current?.querySelector<HTMLElement>('.sx-takehead ~ .field button, .sx-takehead ~ .field select')?.focus(), 60);
   };
   const [checking, setChecking] = useState(false); // the level on the start screen, once it is asked for
-  const check = useMicCheck(!!take || (checking && !p.tracks.some((t) => t.kind === 'voice' && t.clips.length)), mic);
+  const check = useMicCheck(!!take || checking, mic);
   useEffect(() => { if (take && !(pick?.kind === 'track' && pick.id === take.track)) setTake(null); }, [pick]); // eslint-disable-line react-hooks/exhaustive-deps
   // Read from the script: over the selected stretch or the picked clip with the lines in it, else on a new track.
   const readFromScript = () => {
@@ -885,6 +904,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       r.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       r.onstop = async () => {
         letMicGo(input);
+        setKeeping(true);
         try {
           const b = await decodeSound(new Blob(chunks, { type: r.mimeType || 'audio/webm' }));
           let d = toMono(b);
@@ -951,6 +971,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         } catch {
           setRecError('We couldn’t read the recording. Try again.');
         }
+        setKeeping(false);
       };
       recTrack.current = target ? target.id : p.tracks.find((t) => t.kind === 'voice' && !t.clips.length)?.id ?? '';
       setOverTrack(over);
@@ -982,6 +1003,8 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     liveStop.current();
     if (r) r.onstop = null, r.stop(), letMicGo(r.stream);
   }, []);
+  const latestStart = useRef(startRec);
+  latestStart.current = startRec;
   const latestStop = useRef(stopRec);
   latestStop.current = stopRec;
   const [recNow, setRecNow] = useState(0);
@@ -1003,7 +1026,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const fromThing = useRef('');
   const tab = (e: KeyboardEvent, el: HTMLElement) => {
     const box = root.current;
-    if (!box || !box.contains(el) || el.closest('dialog, [role="dialog"]') !== box.closest('[role="dialog"]')) return;
+    if (!box || !scroller.current || !box.contains(el) || el.closest('dialog, [role="dialog"]') !== box.closest('[role="dialog"]')) return;
     const all = [...box.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, summary, [tabindex]')].filter((x) =>
       x.tabIndex >= 0 && !(x as HTMLButtonElement).disabled && x.getClientRects().length > 0 && getComputedStyle(x).visibility !== 'hidden' && !(x instanceof HTMLInputElement && x.type === 'radio' && !x.checked && box.querySelector(`input[name="${CSS.escape(x.name)}"]:checked`)));
     const inTime = all.filter((x) => x.dataset.thing).map((x) => ({ x, tr: Number(x.dataset.order), t: Number(x.dataset.at) })).sort((a, b) => a.tr - b.tr || a.t - b.t).map(({ x }) => x);
@@ -1030,15 +1053,13 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       const mod = e.metaKey || e.ctrlKey;
       const k = e.key.toLowerCase();
       // While it counts in, Escape stops it and nothing else happens.
-      if (e.key === 'Escape' && (card || files) && !document.querySelector('.sel-list')) {
+      if (e.key === 'Escape' && card && !document.querySelector('.sel-list')) {
         e.preventDefault(), e.stopPropagation();
-        if (card) return closeCard();
-        setFiles(false);
-        return root.current?.querySelector<HTMLElement>('.sx-tools [aria-label^="More"]')?.focus();
+        return closeCard();
       }
-      if (el.closest('.sx-card, .lt-files') && !mod) return; // a card on top has its own keys
+      if (el.closest('.sx-card') && !mod) return; // a card on top has its own keys
       if (count.left) return e.preventDefault(), e.stopPropagation(), void (e.key === 'Escape' && count.stop());
-      if (mod && k === 's') return e.preventDefault(), void (e.repeat || quickSave());
+      if (mod && k === 's') return e.preventDefault(), void (e.repeat || pressSave());
       if (saving) return;
       if (e.key === 'Tab' || (e.key === 'Enter' && el.matches('.sx-tname, .sx-clip, .sx-line'))) delete root.current?.dataset.by;
       if (e.key === 'Tab' && !mod && !e.altKey) return tab(e, el);
@@ -1065,7 +1086,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         if (e.key === 'Enter') {
           e.preventDefault(), e.stopPropagation();
           fromThing.current = ringed.dataset.thing!;
-          return (root.current?.querySelector<HTMLElement>(pickedLine ? '.sx-line-text' : '.sx-insp :is(input, button:not(.sx-toscript))'))?.focus();
+          return (root.current?.querySelector<HTMLElement>(pickedLine ? '.sx-line-text' : '.sx-pane :is(input, button)'))?.focus();
         }
         if (e.key === 'Escape') {
           e.preventDefault(), e.stopPropagation(), setPick(null);
@@ -1103,24 +1124,18 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       if (!mod && e.key === '0') return view(1, 0);
       if (!mod && k === 'z') return zoomFit();
       if (!mod && k === 'f' && clipOf) return setClip(clipOf.t.id, clipOf.c.id, e.shiftKey ? { fadeOut: clipOf.c.fadeOut ? 0 : Math.min(0.5, clipLen(clipOf.c) / 3) } : { fadeIn: clipOf.c.fadeIn ? 0 : Math.min(0.5, clipLen(clipOf.c) / 3) });
-      if (e.key === 'Escape' && (silMode || keysOpen || saveAsk)) return setSilMode(false), setKeysOpen(false), setSaveAsk(null);
+      if (e.key === 'Escape' && (silMode || keysOpen)) return setSilMode(false), setKeysOpen(false);
+      // Before there is a sound, only the keys that make one.
+      if (atStart && !(k === 'r' && !mod) && !(rec && e.code === 'Space') && !(mod && 'zy'.includes(k))) return;
       if (e.code === 'Space') e.preventDefault(), e.stopPropagation(), rec ? (cueLines.length ? nextCue() : stopRec()) : toggle();
       else if (mod && k === 'z') e.preventDefault(), e.shiftKey ? redo() : undo();
       else if (mod && k === 'y') e.preventDefault(), redo();
       else if (mod && k === 'b') e.preventDefault(), split();
       else if (mod && k === 'd') e.preventDefault(), duplicate();
-      else if (mod && k === 'c' && pickedClip && pickedTrack) (clipBoard.current = { clip: pickedClip, kind: pickedTrack.kind });
-      else if (mod && k === 'x' && pickedClip && pickedTrack) (clipBoard.current = { clip: pickedClip, kind: pickedTrack.kind }), removePicked();
-      else if (mod && k === 'v' && clipBoard.current) {
-        e.preventDefault();
-        const cb = clipBoard.current;
-        const into = pickedTrack?.kind === cb.kind ? pickedTrack : p.tracks.find((t) => t.kind === cb.kind);
-        if (into) {
-          const c = { ...cb.clip, id: newId(), at: head };
-          edit((x) => ({ ...x, tracks: x.tracks.map((t) => (t.id === into.id ? { ...t, clips: [...t.clips, c] } : t)) }));
-          setPick({ kind: 'clip', track: into.id, id: c.id });
-        }
-      } else if (e.key === 'Delete' || e.key === 'Backspace') e.preventDefault(), sel ? cutOut(sel.a, sel.b) : e.shiftKey && pickedClip ? removeAndClose() : pick && removePicked();
+      else if (mod && k === 'c' && pickedClip && pickedTrack) copyClip();
+      else if (mod && k === 'x' && pickedClip && pickedTrack) copyClip(), removePicked();
+      else if (mod && k === 'v' && clipBoard.current) e.preventDefault(), pasteClip();
+      else if (e.key === 'Delete' || e.key === 'Backspace') e.preventDefault(), sel ? cutOut(sel.a, sel.b) : e.shiftKey && pickedClip ? removeAndClose() : pick && removePicked();
       else if (e.key === 'Home') e.preventDefault(), setHead(0);
       else if (e.key === 'End') e.preventDefault(), setHead(total);
       else if (e.key === 'ArrowLeft') e.preventDefault(), nudge(e.shiftKey ? -5 : -1);
@@ -1140,6 +1155,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
 
   // ------------------------------------------------------------ saving
   const [quality, setQualityState] = useState<SoundQuality>(savedQ);
+  const openedQuality = useRef(quality);
   const setQuality = (q: SoundQuality) => {
     setQualityState(q);
     try {
@@ -1161,10 +1177,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     finally { setScriptSaving(false); }
   };
   const [saving, setSaving] = useState<Progress | null>(null);
-  // The space it will take: the sound learners hear (and a song's vocals and backing), and each raw sound that isn’t kept yet.
-  const est = (total / 60) * storedPerMinute(quality) * (p.tracks.some((t) => t.songRole === 'vocals') ? 3 : 1);
   const usedSounds = [...new Set(p.tracks.flatMap((t) => t.clips.map((c) => c.src)))].filter((s) => s !== 'silence' && sources.current[s]);
-  const estTracks = usedSounds.filter((s) => !keptTracks.current.has(s)).reduce((n, s) => n + (sources.current[s].length / rate / 60) * storedPerMinute('clear'), 0);
   // The files of a recording: the sound learners hear, a song’s vocals and backing, and each raw sound, side by side.
   type Made = { blob: Blob; stems?: SongStemBlobs; vocalsOff: boolean; duration: number; sc: ScriptLine[]; pauses: PausePoint[]; project: Promise<string | undefined> };
   const makeFiles = async (o: { p: Project; heard: typeof heard; mixer: Mixer; mix?: () => Promise<Float32Array>; sources: Record<string, Float32Array>; names: Record<string, string>; saved: Map<string, TrackRef> }, step: (q: number) => void): Promise<Made> => {
@@ -1205,7 +1218,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   // Without a connection a save would wait and never say so.
   const online = () => { if (navigator.onLine === false) throw Error('No connection'); };
   const busySaving = useRef(false);
-  const save = async () => {
+  const save = async (called?: string) => {
     if (!user) return setError('Sign in again to save.');
     if (busySaving.current) return;
     busySaving.current = true;
@@ -1213,11 +1226,10 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     setError('');
     try {
       online();
-      const { name, base, ...made } = await produce();
+      const { name: now, base, ...made } = await produce(), name = called ?? now;
       online();
       const { mediaId, archiveId } = await store(made, name, (stage, q) => setSaving({ stage, p: base + q * (1 - base) }));
       const { sc } = made;
-      setSaving({ stage: 'Saved', p: 1 });
       await endDraft();
       onSaved({ mediaId, archiveId, title: name, script: sc }, leaving.current === 'mark');
       if (typeof leaving.current === 'function') leaving.current();
@@ -1234,17 +1246,17 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     stop();
     // Not known (no connection) is not the same as not used: then it asks too.
     const uses: Use[] | null = await replace.uses().catch(() => null);
-    if (!(leaving.current && uses && !uses.length)) {
+    if (!uses || uses.length) {
       const n = uses?.length ?? 0;
       const list = (uses ?? []).slice(0, 5).map((u) => `${u.lesson}: “${u.task}”, ${u.cls}`).concat(n > 5 ? [`And ${n - 5} more`] : []);
-      const last = 'You can’t undo this. To keep the old one, choose Save as a new recording.';
       const a = await askChoice(
-        n ? `Replace the recording in ${n} ${n === 1 ? 'place' : 'places'}? Learners will hear the new version here:` : `Replace the recording? ${uses ? 'It isn’t used in any lesson yet.' : 'We couldn’t check which lessons use it. Any that do will play the new version.'} ${last}`,
-        { ok: n ? 'Replace everywhere' : 'Replace recording', danger: true, ...(n ? { list, after: last } : {}) },
+        n ? `Save the new version in ${n} ${n === 1 ? 'place' : 'places'}? Learners will hear it here instead of the old one:` : 'Save over the old recording? We couldn’t check which lessons use it. Any that do will play the new version. You can’t undo this.',
+        { ok: n > 1 ? 'Save in all of them' : 'Save', alt: 'Save as a new recording', ...(n ? { list, after: 'You can’t undo this.' } : {}) },
       );
       if (a !== 'ok') {
-        leaving.current = null;
         busySaving.current = false;
+        if (a === 'alt') return void saveCopy();
+        leaving.current = null;
         window.setTimeout(() => root.current?.querySelector<HTMLElement>('.sx-tools .sx-tool.primary')?.focus(), 30);
         return;
       }
@@ -1265,7 +1277,6 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       const stemSource=stems&&user?await saveStemResources(user.uid,classId,title.trim()||replace.name,folder,stems,sc,duration,vocalsOff):undefined;
       setSaving({ stage: 'Replacing it everywhere', p: base });
       await replace.run(blob, { script: sc, duration, pauses, ...(stemSource?{stemSource}:{}), ...(project?{project}:{}) }, (q) => setSaving({ stage: 'Replacing it everywhere', p: base + q * (0.99 - base) }));
-      setSaving({ stage: 'Saved', p: 1 });
       await endDraft();
       onSaved({ mediaId: '', archiveId: '', title: replace.name, script: sc }, leaving.current === 'mark');
       if (typeof leaving.current === 'function') leaving.current();
@@ -1310,13 +1321,11 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     } finally { own.close(); }
   };
   // Files made from what is on the screen. Nothing is stored and nothing is sent.
-  const [files, setFiles] = useState(false);
   const [fileBusy, setFileBusy] = useState<FileKind | ''>('');
-  const [fileError, setFileError] = useState('');
   const download = async (k: FileKind) => {
     if (fileBusy) return;
     setFileBusy(k);
-    setFileError('');
+    setError('');
     try {
       const lines = recordingScript(p), text = (s: string, type: string) => new Blob([s], { type: type + ';charset=utf-8' });
       let blob: Blob;
@@ -1330,7 +1339,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       give(blob, `${fileName(title)}${k === 'txt' ? ' - script' : ''}.${k}`);
     } catch (e) {
       console.error(e);
-      setFileError('We couldn’t make that file. Try again. Your recording is still here.');
+      setError('We couldn’t make that file. Try again. Your recording is still here.');
     }
     setFileBusy('');
   };
@@ -1341,20 +1350,28 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
-  const saveAs = (how: 'new' | 'replace') => {
-    setSaveAsk(null);
-    leaving.current = null;
-    saveChoice.current = how;
-    setQuality(quality); // the quality on the card is now the teacher's own
-    void (how === 'replace' ? askReplace() : save());
+  // Save, and Ctrl S. The first time it asks only what to call it, unless the teacher has named it already. A recording
+  // that lessons use says where the new one goes before it takes the old one's place.
+  const named = useRef(!!replace || !!source.title || !!draft && draft.title !== 'Recording');
+  const saveNew = async () => {
+    if (!named.current) {
+      const name = (await askText('What should it be called?', title === 'Recording' ? '' : title, { ok: 'Save', check: (v) => (v.trim() ? '' : 'Give it a name, so you can find it again.') }))?.trim();
+      if (!name) return void (leaving.current = null);
+      named.current = true;
+      setTitle(name);
+      return void save(name);
+    }
+    void save();
   };
-  // Ctrl S: straight away when there is nothing left to choose, else the card.
-  const quickSave = () => {
+  const pressSave = () => {
     if (saving || rec || count.left || !hasSound) return;
     if (transcribing) return setNote('The script is still being made. Save when it’s here.');
-    if (replace && !saveChoice.current) return setSaveAsk('replace');
-    if (!qualityChosen()) return setSaveAsk(saveChoice.current ?? 'new');
-    saveAs(replace ? saveChoice.current! : 'new');
+    void (replace ? askReplace() : saveNew());
+  };
+  const saveCopy = async () => {
+    if (saving || rec || !hasSound || transcribing) return;
+    const name = (await askText('What should the new recording be called?', `${title.trim() || 'Recording'} 2`, { ok: 'Save' }))?.trim();
+    if (name) void save(name);
   };
 
   // ------------------------------------------------------------ the timeline: sizes and pointers
@@ -1368,7 +1385,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     ro.observe(s);
     setVw(Math.max(200, s.clientWidth - HEAD_W));
     return () => ro.disconnect();
-  }, [saving]);
+  }, [atStart]);
   const viewLen = Math.max(total + 4, rec ? rec.at + recNow + 6 : 0, source.blank && !p.tracks.some((t) => t.clips.length) ? 30 : 8);
   const width = vw * zoom;
   // While a clip or a line is dragged the scale stays as it was, however far it goes, so it never slips from under the pointer.
@@ -1749,7 +1766,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
 
   // Leaving with work that isn’t saved: it asks. A recording that lessons use still says so before it is replaced.
   const saveNow = useRef(() => {});
-  saveNow.current = () => void (replace ? askReplace() : save());
+  saveNow.current = () => void (replace ? askReplace() : saveNew());
   const leaveBy = async (how: 'mark' | (() => void)) => {
     if (rec) stopRec(); // what was being recorded joins the timeline while the question is open
     const a = await askLeave('recording', !!rec || hasSound);
@@ -1771,31 +1788,26 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     await endDraft();
     onBack();
   };
+  const goTo = (to: string) => { const go = () => navigate(to); if (unsaved) void leaveBy(go); else go(); };
+  const newMedia = (k: NewKind) => {
+    setAsking(false);
+    if (k === 'together') { stop(); return setTogether(true); }
+    goTo(k === 'video' ? '/media/video/new' : '/media/recording/new');
+  };
   useLeaveGuard(unsaved && !saving, (go) => void leaveBy(go));
 
-  const showScript = transcriptOpen && !take && !pickedClip && !pickedLine && !pickedTrack;
-  // While the script is open its column hides the messages in the settings, so they show at the foot.
-  const foot = note || (showScript ? importBusy || recError : '');
+  // The pane: the sound and its script always, and the thing that was clicked, which opens by itself.
+  const picked = take ? 'Take' : pickedClip ? 'Clip' : pickedLine ? 'Line' : pickedTrack ? 'Track' : sel && !atStart ? 'Selection' : '';
+  type PaneTab = 'sound' | 'script' | 'picked';
+  const paneTab: PaneTab = picked ? 'picked' : transcriptOpen ? 'script' : 'sound';
+  const openTab = (t: PaneTab) => { if (t === 'picked') return; setPick(null); setTake(null); setSel(null); if ((t === 'script') !== transcriptOpen) chooseTranscript(t === 'script'); };
+  const listening = transcribing ? 'Writing the script from your voice…' : '';
+  const foot = silMode ? 'Press on a track where the silence should go, and drag right.' : note || importBusy || recError || error || listening;
   useEffect(() => { if (foot) say(foot); }, [foot]);
-  if (saving)
-    return (
-      <div className="sed-saving" role="status" aria-live="polite" data-own-keys="">
-        <span className="sed-saving-stage">{saving.stage}…</span>
-        <span className="sed-saving-bar">
-          <span style={{ width: `${Math.round(saving.p * 100)}%` }} />
-        </span>
-        <span className="sed-saving-n">{Math.round(saving.p * 100)}%</span>
-        <span className="hint">
-          {formatBytes(est + estTracks)} · {short(total)} long.{saving.p < 1 && ' Keep this window open until it’s saved.'}
-        </span>
-      </div>
-    );
-
   const pv = gap && gap.d > 0 ? withSilence(p, gap.t, gap.d, silTrack(gap.track), { id: 'gap', src: 'silence', a: 0, b: gap.d, at: gap.t, gain: 1, fx: '', fadeIn: 0, fadeOut: 0 }) : p;
   const voice = pv.tracks.filter((t) => t.kind === 'voice');
   const inTime = [...(pv.markers ?? [])].sort((a, b) => a.t - b.t);
   const dips = speechDips(pv);
-  const fresh = !voice.some((t) => t.clips.length);
   const sfxTracks = pv.tracks.filter((t) => t.kind === 'sfx');
   const inOrder = (cs: Clip[]) => [...cs].sort((x, y) => x.at - y.at);
   const thingName = (t: Track, c: Clip) => `${t.name}, ${c.src === 'silence' ? (c.caption === 'Repeat' ? 'gap to repeat' : 'silence') : 'clip'}, ${short(c.at)} to ${short(clipEnd(c))}`;
@@ -1827,8 +1839,163 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     setSpeechOpen(false);
     setHead(Math.min(...result.project.lines.slice(-rows.length).map(l => l.a)));
   };
+  const off = !!rec || !!count.left || !!saving, noSound = off || !hasSound;
+  const row = (label: string, value: string, input: ReactNode) => <label className="sx-set"><span>{label}</span><b>{value}</b>{input}</label>;
+  const seg = (label: string, names: string[], value: number, set: (i: number) => void) => (
+    <div className="sx-set"><span>{label}</span>
+      <span className="seg small-seg" role="group" aria-label={label}>{names.map((l, i) => <button key={l} type="button" aria-pressed={value === i} className={value === i ? 'on' : ''} onClick={() => set(i)}>{l}</button>)}</span>
+    </div>
+  );
+  const flip = (label: string, on: boolean, set: (v: boolean) => void) => <label className="switch-row"><span>{label}</span><input type="checkbox" role="switch" checked={on} onChange={(e) => set(e.target.checked)} /></label>;
+  const act = (label: string, onClick: () => void, icon: ReactNode, o: { off?: boolean; danger?: boolean } = {}) => <button type="button" className={'sx-do' + (o.danger ? ' danger' : '')} disabled={o.off} onClick={onClick}>{typeof icon === 'string' ? <UiIcon name={icon} size={16} /> : icon}{label}</button>;
+  const trackSettings = pickedTrack && (
+    <>
+      {seg('Background noise', ['Leave', 'Reduce', 'More'], pickedTrack.noise, (i) => setTrack(pickedTrack.id, { noise: i as 0 | 1 | 2 }))}
+      {pickedTrack.noise > 0 && <NoiseFiner value={pickedTrack.noise} onSet={(v) => setTrack(pickedTrack.id, { noise: v })} />}
+      {pickedTrack.noise > 0 && <BeforeAfter key={`${pickedTrack.id}|${pickedTrack.noise}|${pickedTrack.echo}`} off="" ready={() => new Set(pickedTrack.clips.map((c) => c.src)).forEach((src) => { if (src !== 'silence' && sources.current[src]) void backgroundOf(sources.current[src], rate); })} load={() => sample(pickedTrack)} ctx={ac} rate={rate} onStart={stop} />}
+      {seg('Room echo', ['Leave', 'Reduce', 'More'], pickedTrack.echo, (i) => setTrack(pickedTrack.id, { echo: i as 0 | 1 | 2 }))}
+      {cleanBusy && <span className="hint">{cleanBusy}</span>}
+      {canEven(pickedTrack) && flip('Even out this voice', !!pickedTrack.even, (even) => setTrack(pickedTrack.id, { even }))}
+      {canEven(pickedTrack) && pickedTrack.even && <span className="hint"><Levels track={pickedTrack} level={levels[pickedTrack.id]} /></span>}
+      {flip('This is music', !!pickedTrack.music, (on) => setTrack(pickedTrack.id, on ? { music: true, under: true, dip: pickedTrack.dip ?? 12 } : { music: false, under: false }))}
+      {pickedTrack.music && under(pickedTrack)}
+      {voice.length > 1 && <div className="sx-dos">{act('Delete the track', removePicked, 'trash', { danger: true })}</div>}
+    </>
+  );
+  // What was clicked, and nothing else.
+  const thing = take && taking ? (
+    <>
+      <h4>{taking.name}{take.b !== undefined && `, ${short(take.a!)} to ${short(take.b)}`}</h4>
+      <MicInput label="Microphone" mic={mic} mics={mics} onChange={setMic} />
+      {check.error ? <span className="hint warn" role="alert">{check.error}</span> : <MicMeter check={check} />}
+      {flip('Count in 3, 2, 1', counting, setCounting)}
+      {flip('Read from a script', take.read, (read) => setTake({ ...take, read }))}
+      {take.read && <textarea aria-label="Script for this take" className="sx-scriptin" rows={8} value={take.text} onChange={(e) => setTake({ ...take, text: e.target.value })} placeholder="Type or paste it here, one sentence to a line." />}
+      <button type="button" className="btn primary sx-start-take" onClick={() => void startRec()}>Record from {short(take.a ?? head)}</button>
+      <span className="hint">Wear headphones, so the other tracks aren’t recorded again.{take.stop !== undefined ? ` It stops by itself at ${short(take.stop)}.` : ''}</span>
+    </>
+  ) : pickedClip && pick?.kind === 'clip' ? (
+    <>
+      <h4>{pickedClip.src === 'silence' ? pickedClip.caption || 'Silence' : pickedLabel}</h4>
+      <span className="sx-when">{short(pickedClip.at)} to {short(clipEnd(pickedClip))}</span>
+      {pickedClip.src !== 'silence' && (
+        <>
+          {row('Volume', `${Math.round(pickedClip.gain * 100)}%`, <input type="range" min={0} max={3} step={0.05} value={pickedClip.gain} onChange={(e) => setClip(pick.track, pickedClip.id, { gain: Number(e.target.value) }, 'cg' + pickedClip.id)} aria-label="Clip volume" />)}
+          {(['fadeIn', 'fadeOut'] as const).map((k) => <Fragment key={k}>{row(k === 'fadeIn' ? 'Fade in' : 'Fade out', pickedClip[k] ? `${pickedClip[k].toFixed(1)} s` : 'None', <input type="range" min={0} max={Math.max(0.1, +Math.min(5, clipLen(pickedClip) / 2).toFixed(1))} step={0.1} value={pickedClip[k]} onChange={(e) => setClip(pick.track, pickedClip.id, { [k]: Number(e.target.value) }, k + pickedClip.id)} aria-label={k === 'fadeIn' ? 'Fade in' : 'Fade out'} />)}</Fragment>)}
+        </>
+      )}
+      {pickedTrack?.kind === 'sfx' && <label className="field"><span>In the script</span><input value={pickedClip.caption ?? ''} placeholder="phone rings" onChange={(e) => setClip(pick.track, pickedClip.id, { caption: e.target.value }, 'caption' + pickedClip.id)} /></label>}
+      {pickedTrack?.kind === 'voice' && pickedClip.src !== 'silence' && (
+        <>
+          <label className="field"><span>Voice</span>
+            <NSelect aria-label="Voice" value={pickedClip.fx} onChange={(e) => setClip(pick.track, pickedClip.id, { fx: e.target.value as VoiceFx })}>{VOICE_FX.map((f) => <option key={f.k || 'none'} value={f.k}>{f.label}</option>)}</NSelect>
+          </label>
+          <div className="sx-dos">
+            {act('Trim the quiet ends', trimQuiet, 'cut')}
+            {act('Shorten long pauses', tighten, 'silence')}
+            {!pickedTrack.music && act('Write a script from this clip', () => void makeTranscript(pickedClip), 'script', { off: off || transcribing })}
+          </div>
+          {tightened !== null && <span className="hint">{tightened ? `${tightened} long ${tightened === 1 ? 'pause' : 'pauses'} shortened.` : 'No long pauses found.'}</span>}
+        </>
+      )}
+      <div className="sx-dos">{act('Delete', removePicked, 'trash', { danger: true })}</div>
+    </>
+  ) : pickedLine ? (
+    <>
+      <h4>Script line</h4>
+      <span className="sx-when">{short(pickedLine.a)} to {short(pickedLine.b)}</span>
+      <label className="field"><span>What is said</span><textarea aria-label="What is said" className="sx-line-text" rows={3} value={pickedLine.text} onChange={(e) => setLine(pickedLine.id, { text: e.target.value }, 'lt' + pickedLine.id)} /></label>
+      {lineOwner ? <div className="field sx-speaker"><span>Speaker</span><span className="sx-speaker-row"><b>{lineOwner.name}</b><button type="button" className="sx-link" onClick={() => void renameTrack(lineOwner)}>Rename</button></span></div>
+        : <label className="field"><span>Speaker</span><SuggestionInput aria-label="Speaker" value={pickedLine.who ?? ''} suggestions={p.lines.map(l => l.who ?? '')} onChange={(next) => setLine(pickedLine.id, { who: next || undefined }, 'lw' + pickedLine.id)} placeholder="A, B, or a name" /></label>}
+      <div className="sx-dos">
+        {act('Play this line', () => playFrom(pickedLine.a, pickedLine.b), <PlayIcon size={16} />)}
+        {act('Delete', removePicked, 'trash', { danger: true })}
+      </div>
+    </>
+  ) : pickedTrack ? (
+    <>
+      <label className="field"><span>Name</span><input value={pickedTrack.name} onChange={(e) => setTrack(pickedTrack.id, { name: e.target.value }, 'tn' + pickedTrack.id)} /></label>
+      {pickedTrack.kind === 'voice' ? trackSettings : under(pickedTrack)}
+    </>
+  ) : sel ? (
+    <>
+      <h4>{short(sel.a)} to {short(sel.b)}</h4>
+      <div className="sx-dos">
+        {act('Play it', () => playFrom(sel.a, sel.b), <PlayIcon size={16} />)}
+        {act('Keep only this', () => keepRange(sel.a, sel.b), 'pick')}
+        {act('Cut it out of every track', () => cutOut(sel.a, sel.b), 'trash', { danger: true })}
+      </div>
+    </>
+  ) : null;
+  const whole = (
+    <>
+      {row('Volume', `${Math.round(p.gain * 100)}%`, <input type="range" min={0.2} max={3} step={0.05} value={p.gain} onChange={(e) => edit((x) => ({ ...x, gain: Number(e.target.value) }), 'mg')} aria-label="Volume" />)}
+      {flip('As loud as it can be', p.loud, (loud) => edit((x) => ({ ...x, loud })))}
+      <ListeningTools p={p} heard={clean} rate={rate} levels={levels} onMarker={addMarker} onOpenMarker={(m) => { setHead(m.t); openMarker(m); }} onEven={evenAll} onRepeats={repeats} onShorten={shorten} onSlower={() => { stop(); setSlow(true); }} />
+    </>
+  );
+  const pane = (
+    <div className="sx-pane">
+      {paneTab === 'picked' ? thing : paneTab === 'script'
+        ? <RecordingTranscript project={p} onLine={(id, patch) => setLine(id, patch, 'script' + id)} onEffect={(track, id, patch) => setClip(track, id, patch, 'caption' + id)} onSeek={(t) => { setHead(t); playFrom(t); }} onAdd={() => addLine()} />
+        : whole}
+    </div>
+  );
+  const pickFile = () => fileIn.current?.click();
+  const size = (kbps: number) => formatBytes((total * kbps * 1000) / 8);
+  const q = SOUND_QUALITY.find((x) => x.k === quality)!;
+  const adds: DocumentMenuItem[] = [
+    { label: 'Sounds from this device…', icon: 'upload', disabled: off, run: pickFile },
+    { label: 'Sound effect…', icon: 'music', disabled: off, run: () => window.setTimeout(() => root.current?.querySelector<HTMLElement>('.sx-sfx .sx-sfxmenu > button')?.click(), 0) },
+    { label: 'Speech…', icon: 'discuss', disabled: off, run: () => { stop(); setSpeechOpen(true); } },
+    { label: 'Song…', icon: 'songs', disabled: off, run: () => { stop(); setSongOpen(true); } },
+    'sep',
+    { label: 'Recording on a new track', icon: 'mic', disabled: off || transcribing, run: () => addVoiceTrack() },
+    { label: 'Recording from a script', icon: 'script', disabled: off || transcribing, run: readFromScript },
+    { label: 'Recording with others…', icon: 'groups', disabled: off, run: () => { stop(); setTogether(true); } },
+    'sep',
+    { label: 'Script line', icon: 'text', hint: 'T', disabled: off, run: () => addLine() },
+    { label: 'Silence', icon: 'silence', hint: 'G', disabled: noSound, run: () => setSilMode(true) },
+    { label: 'Marker', icon: 'flag', hint: 'P', disabled: noSound, run: addMarker },
+  ];
+  const menus: { label: string; items: DocumentMenuItem[] }[] = [
+    { label: 'File', items: [
+      { label: 'New…', icon: 'plus', disabled: off, run: () => setAsking(true) },
+      { label: 'Open from the list…', icon: 'folder', disabled: off, run: () => goTo('/media?show=recordings') },
+      'sep',
+      { label: 'Save', icon: 'check', hint: keyLabel('Mod+S'), disabled: noSound || transcribing, run: pressSave },
+      { label: 'Save as a new recording…', icon: 'copyall', disabled: noSound || transcribing, run: () => void saveCopy() },
+      ...(onSaveScript ? [{ label: 'Save only the script', icon: 'script', disabled: scriptSaving || transcribing || off, run: () => void saveScriptOnly() }] : []),
+      { label: `Quality: ${q.label}`, icon: 'more', items: SOUND_QUALITY.map((x) => ({ label: x.label, checked: quality === x.k, hint: hasSound ? size(x.kbps) : undefined, run: () => setQuality(x.k) })) },
+      { label: 'Download', icon: 'export', disabled: noSound || !!fileBusy, items: [
+        { label: 'Sound (MP3)', icon: 'audio', hint: size(q.kbps), run: () => void download('mp3') },
+        { label: 'Sound (WAV)', icon: 'audio', hint: formatBytes(44 + total * rate * 2), run: () => void download('wav') },
+        { label: 'Script', icon: 'script', run: () => void download('txt') },
+        { label: 'Captions (WebVTT)', icon: 'captions', run: () => void download('vtt') },
+        { label: 'Captions (SRT)', icon: 'captions', run: () => void download('srt') },
+      ] },
+      'sep',
+      { label: 'Discard changes', icon: 'trash', danger: true, disabled: !unsaved || !!saving, run: () => void discard() },
+    ] },
+    { label: 'Edit', items: [
+      { label: 'Undo', icon: 'undo', hint: keyLabel('Mod+Z'), disabled: !past.current.length || off, run: undo },
+      { label: 'Redo', icon: 'redo', hint: keyLabel('Mod+Shift+Z'), disabled: !future.current.length || off, run: redo },
+      'sep',
+      { label: 'Cut', icon: 'cut', hint: keyLabel('Mod+X'), disabled: !pickedClip, run: () => { if (copyClip()) removePicked(); } },
+      { label: 'Copy', icon: 'copy', hint: keyLabel('Mod+C'), disabled: !pickedClip, run: () => void copyClip() },
+      { label: 'Paste', icon: 'paste', hint: keyLabel('Mod+V'), disabled: !clipBoard.current || off, run: pasteClip },
+      { label: 'Duplicate', icon: 'copyall', hint: keyLabel('Mod+D'), disabled: !pickedClip, run: duplicate },
+      { label: 'Split at the playhead', icon: 'cut', hint: keyLabel('Mod+B'), disabled: noSound, run: () => split() },
+      'sep',
+      { label: 'Select everything', icon: 'pick', hint: keyLabel('Mod+A'), disabled: noSound, run: () => setSel({ a: 0, b: total }) },
+      { label: 'Keep only the selection', icon: 'pick', hint: keyLabel('Mod+Shift+X'), disabled: !sel || off, run: () => sel && keepRange(sel.a, sel.b) },
+      { label: 'Delete', icon: 'trash', hint: 'Delete', disabled: off || !(sel || pick), run: () => (sel ? cutOut(sel.a, sel.b) : removePicked()) },
+      { label: 'Delete and close the gap', icon: 'trash', hint: 'Shift Delete', disabled: off || !pickedClip, run: removeAndClose },
+    ] },
+    { label: 'Add', items: adds },
+  ];
   return (
-    <div ref={root} className={'daw sx' + (silMode ? ' sil-mode' : '')} data-own-keys="" onPointerDownCapture={(e) => { e.currentTarget.dataset.by = 'mouse'; }}
+    <div ref={root} className={'daw sx side-pane-shell' + (silMode ? ' sil-mode' : '')} data-own-keys="" onPointerDownCapture={(e) => { e.currentTarget.dataset.by = 'mouse'; }}
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
       onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); void importFiles(e.dataTransfer.files); } }}
       onPointerUp={(e) => {
@@ -1862,70 +2029,32 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       }} />
       {together && <Suspense fallback={null}><RecordTogether onClose={() => setTogether(false)} /></Suspense>}
       <EditorBar
-        mark={{ kind: 'audio', where: place, saved: unsaved ? 'Unsaved changes' : source.blank || recId === 'new' ? 'Not saved yet' : undefined, back: { to: '/media', label: backLabel, name: `Leave the Recording editor: ${backLabel}`, onClick: (e) => {
+        mark={{ kind: 'audio', where: place, back: { to: '/media', label: backLabel, name: `Leave the Recording editor: ${backLabel}`, onClick: (e) => {
           e.preventDefault();
           if (unsaved) void leaveBy('mark');
           else onBack();
         } } }}
-        name={<FileName className="sx-name" label="Name" least={18} value={title} onType={setTitle} placeholder="Name the recording" />}
-        status={<>
-          {transcribing && <AiLiveLine className="sx-transcribing">Listening and writing the script…</AiLiveLine>}
-          {error && <span className="hint warn">{error}</span>}
-        </>}
+        name={<FileName className="sx-name" label="Name" least={18} value={title} onType={(v) => { named.current = true; setTitle(v); }} placeholder="Name the recording" />}
+        menus={menus} menusLabel="Recording menus"
         keys={{ open: keysOpen, set: setKeysOpen, groups: KEYS }}
-        tools={<>
-          <EditorTool icon="script" label="Script" active={transcriptOpen} expanded={transcriptOpen} onClick={() => (setPick(null), chooseTranscript(!showScript))} />
-          {rec ? (
-            <EditorTool icon="mic" label="Stop" tip="Stop recording" active className="sx-tool-rec" onClick={stopRec} />
-          ) : (
-            <EditorTool icon="mic" label="Record" tip="Record (R), or record with others" menu={() => [
-              { label: 'Record', icon: 'mic', hint: 'R', onClick: () => void startRec() },
-              { label: 'Record with others', icon: 'groups', onClick: () => { stop(); setTogether(true); } },
-              { label: 'Read from the script', icon: 'script', hint: 'For a new track or a stretch', onClick: readFromScript },
-            ]} />
-          )}
-          <EditorTool iconNode={<AiMark size={16} />} label="Make with AI" tip="Make speech or a song with AI" disabled={!!rec} menu={() => [
-            { label: 'Make speech', icon: 'discuss', onClick: () => { stop(); setSpeechOpen(true); } },
-            { label: 'Make song', icon: 'music', onClick: () => { stop(); setSongOpen(true); } },
-          ]} />
-        </>}
-        save={{ disabled: !hasSound || transcribing || !!rec, onClick: () => setSaveAsk(replace ? 'replace' : 'new') }}
-        more={{ label: 'More: download, save as, save the script, discard', menu: () => [
-          { label: 'Download', icon: 'export', hint: 'Sound, script, captions', disabled: !hasSound || !!rec, onClick: () => { setSaveAsk(null); setFileError(''); setFiles(true); } },
-          'sep',
-          ...(replace ? [{ label: 'Save as a new recording', icon: 'copyall', disabled: !hasSound || transcribing || !!rec, onClick: () => setSaveAsk('new') }] : []),
-          ...(onSaveScript ? [{ label: scriptSaving ? 'Saving…' : 'Save script', icon: 'script', disabled: scriptSaving || transcribing || !!rec, onClick: () => void saveScriptOnly() }] : []),
-          ...(replace || onSaveScript ? (['sep'] as const) : []),
-          { label: 'Discard', icon: 'trash', danger: true, onClick: () => void discard() },
-        ] }}
-      >
-        {files && <DownloadCard mp3={`${SOUND_QUALITY.find((q) => q.k === quality)?.label} · about ${formatBytes((total * (SOUND_QUALITY.find((q) => q.k === quality)?.kbps ?? 64) * 1000) / 8)}`} wav={formatBytes(44 + total * rate * 2)} busy={fileBusy} error={fileError} onGet={(k) => void download(k)} onClose={() => setFiles(false)} />}
-        {saveAsk && (
-          <div className="sx-savepop" role="dialog" aria-label="Save the recording">
-            <strong>Quality</strong>
-            <span className="sx-qs" role="radiogroup" aria-label="Quality">
-              {SOUND_QUALITY.map((q) => (
-                <button key={q.k} type="button" role="radio" aria-checked={quality === q.k} className={quality === q.k ? 'on' : ''} onClick={() => setQuality(q.k)}>
-                  {q.label}
-                </button>
-              ))}
-            </span>
-            <span className="hint">About {formatBytes(est + estTracks)}{estTracks ? `: ${formatBytes(est)} for the sound learners hear and ${formatBytes(estTracks)} for its tracks` : ''}. {SOUND_QUALITY.find((q) => q.k === quality)?.about}.</span>
-            <span className="cd-card-btns">
-              <button type="button" className="btn small-btn sx-ghost" onClick={() => setSaveAsk(null)}>
-                Back
-              </button>
-              {saveAsk === 'replace' && <button type="button" className="btn small-btn sx-ghost" onClick={() => saveAs('new')}>Save as a new recording</button>}
-              <button type="button" className="btn small-btn primary" onClick={() => saveAs(saveAsk)}>
-                {saveAsk === 'replace' ? 'Save over the old one' : replace ? 'Save as a new recording' : 'Save'}
-              </button>
-            </span>
-          </div>
-        )}
-      </EditorBar>
-      {/* Transport */}
+        save={{ disabled: noSound || transcribing || (!!replace && !unsaved && quality === openedQuality.current), onClick: pressSave }}
+      />
+      <input ref={fileIn} type="file" accept="audio/*,video/*" multiple hidden onChange={(e) => (e.target.files && void importFiles(e.target.files), (e.target.value = ''))} />
+      {atStart ? (
+        <StartScreen
+          recording={!!rec} busy={keeping || !!importBusy || !!count.left} seconds={recNow} peaks={livePeaks} reading={cueLines} cue={cue.current} error={recError || importBusy} mic={mics.find((d) => d.deviceId === mic.device)?.label || 'Microphone'}
+          onRecord={() => void startRec()} onStop={stopRec} onMic={() => setMicOpen(true)} onDropRead={() => { setScriptText(''); takeScript(''); }}
+          ways={[
+            { label: 'Upload a sound', art: <UploadArt />, onClick: pickFile },
+            { label: 'Make speech', art: <SpeechArt />, onClick: () => setSpeechOpen(true) },
+            { label: 'Make a song', art: <SongArt />, onClick: () => setSongOpen(true) },
+            { label: 'Read from a script', art: <ReadArt />, onClick: () => setReadOpen(true) },
+          ]}
+        />
+      ) : <>
+      <SidePaneLayout panels={panels} label="Settings" tabs={[['sound', 'Sound'], ['script', 'Script'], ...(picked ? [['picked', picked] as [PaneTab, string]] : [])]} tab={paneTab} onTab={openTab} pane={pane}>
       <Transport
-        head={head} total={rec && head >= projectLen(p) ? null : projectLen(p)} playing={playing} meter={meter} mic={take && !rec ? <span className="sx-micline"><UiIcon name="mic" size={14} /><b>{check.name || 'Microphone'}</b><MicMeter check={check} word={false} /></span> : undefined}
+        head={head} total={rec && head >= projectLen(p) ? null : projectLen(p)} playing={playing} meter={meter} 
         onStart={() => (setHead(0), playing && playFrom(0))} onNudge={nudge} onPlay={() => (rec ? stopRec() : toggle())}
         record={{ on: !!rec, label: rec ? 'Stop recording' : 'Record a new track', tip: rec ? 'Stop recording (R)' : 'Record a new track from the playhead (R). Wear headphones.', note: rec ? `Recording ${short(recNow)}` : undefined, onClick: () => (rec ? stopRec() : void startRec()) }}
         loop={{ on: loop, label: 'Loop the selection', onClick: () => setLoop((v) => !v) }}
@@ -1935,18 +2064,6 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         zoom={{ label: zoom <= 1 ? 'All' : `${Math.round(zoom * 10) / 10}×`, canOut: zoom > 1, onOut: () => zoomBy(1 / 1.6), onAll: () => view(1, 0), onIn: () => zoomBy(1.6), fit: { off: !stretch, onClick: zoomFit } }}
       />
 
-      <div className={'sx-main' + (transcriptOpen ? ' with-script' : '')}>
-        {count.left > 0 && <CountIn words="Recording starts in" left={count.left} note="Press Escape to stop." />}
-        {fresh && !rec && !count.left && (
-          <div className="sx-start">
-            <button type="button" className="sx-bigrec" onClick={() => void startRec()} aria-label="Start recording">
-              <i />
-            </button>
-            <strong>Ready when you are</strong>
-            <span>Record your voice, or choose Make speech above. Press the button or R to start. Press it again, or R, to stop.{cueLines.length ? ' Space starts each line of the script.' : ''}</span>
-            {recError && <span className="sx-err">{recError}</span>}
-          </div>
-        )}
         {rec && !cueLines.length && overTrack && (() => {
           const t = rec.at + recNow;
           const ls = p.lines.filter((l) => lineTrack(l) === overTrack && l.b > rec.at - 0.5 && l.text.trim()).sort((u, v) => u.a - v.a);
@@ -1961,7 +2078,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         {/* The timeline */}
         <div className="sx-tl" ref={scroller} onScroll={(e) => setScroll((e.target as HTMLElement).scrollLeft)} onWheel={wheel}>
           <div className="sx-inner" style={{ width: width + HEAD_W }}>
-            <Ruler label={rec ? 'Recording…' : 'Tracks'} pps={pps} scroll={scroll} width={vw} onPointerDown={backgroundDown}>
+            <Ruler label="Tracks" add={adds} pps={pps} scroll={scroll} width={vw} onPointerDown={backgroundDown}>
               {inTime.map((m, i) => (
                 <button key={m.id} type="button" className={'sx-flag' + (m.pause ? ' pause' : '') + (pickedMarker?.id === m.id ? ' picked' : '')} data-marker={m.id} style={{ left: X(m.t), maxWidth: Math.max(14, Math.min(180, i + 1 < inTime.length ? X(inTime[i + 1].t - m.t) - 2 : 180)) }} aria-label={`${m.name}, ${m.pause ? 'pause point' : 'marker'} at ${short(m.t)}`} aria-haspopup="dialog" aria-expanded={card === m.id} data-tip={`${m.name} · ${short(m.t)}`}
                   onPointerDown={markerDown(m)} onFocus={(e) => e.currentTarget.matches(':focus-visible') && setPick({ kind: 'marker', id: m.id })} onClick={() => { if (dragged.current) return void (dragged.current = false); if (card === m.id) return setCard(''); openMarker(m); }}>
@@ -1974,7 +2091,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
                 <TrackHead name={tr.name} onPick={() => setPick({ kind: 'track', id: tr.id })} onRename={() => void renameTrack(tr)} onMenu={(e) => openMenu(e, trackItems(tr))} tip="Double-click to rename; right-click to download"
                   mute={{ on: tr.mute, onClick: () => setTrack(tr.id, { mute: !tr.mute }) }} solo={{ on: tr.solo, onClick: () => setTrack(tr.id, { solo: !tr.solo }) }} gain={{ value: tr.gain, onChange: (v) => setTrack(tr.id, { gain: v }, 'tg' + tr.id) }}>
                   {(tr.noise > 0 || tr.echo > 0) && <span className="sx-clean" data-tip="Cleaned up">✦</span>}
-                  {take?.track === tr.id && !rec && <em className="sx-armed">Armed</em>}
+                  {take?.track === tr.id && !rec && <em className="sx-armed">Ready</em>}
                 </TrackHead>
                 <span className="sx-lane" data-track={tr.id} onPointerDown={backgroundDown} onContextMenu={laneMenu(tr)}>
                   {inOrder(tr.clips).map((c) => (
@@ -1994,9 +2111,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
             (!tr.music || pv.lines.some((l) => lineTrack(l) === tr.id)) && <div className="sx-row sx-script" key={'s-' + tr.id}>
               <span className="sx-head-cell">
                 <b className="sx-tname">Script</b>
-                <button type="button" className="sx-add" onClick={() => addLine(tr.id)} data-tip="Add a line at the playhead (T)">
-                  + Line
-                </button>
+                <button type="button" className="sx-addto" onClick={() => addLine(tr.id)} aria-label="Add a line" data-tip="Add a line at the playhead (T)"><PlusIcon /></button>
               </span>
               <span className="sx-lane" data-script-track={tr.id} onPointerDown={backgroundDown}>
                 {pv.lines.filter((l) => lineTrack(l) === tr.id).sort((x, y) => x.a - y.a).map((l) => (
@@ -2012,14 +2127,6 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
               </span>
             </div>
             ])}
-            <div className="sx-row sx-addtrack">
-              <span className="sx-head-cell">
-                <button type="button" className="sx-add" onClick={() => addVoiceTrack()} data-tip="Another recording, with its own script under it">
-                  + Recording track
-                </button>
-              </span>
-              <span className="sx-lane" onPointerDown={backgroundDown} />
-            </div>
             {sfxTracks.map((tr) => {
               const rows = stackRows(tr.clips);
               const n = Math.max(1, ...Object.values(rows).map((r) => r + 1));
@@ -2044,225 +2151,16 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
           </div>
         </div>
 
-        {/* The right column: the script, or what is picked */}
-        {showScript ? <RecordingTranscript project={p} onLine={(id, patch) => setLine(id, patch, 'script'+id)} onEffect={(track,id,patch) => setClip(track,id,patch,'caption'+id)} onSeek={t => { setHead(t); playFrom(t); }} onClose={() => chooseTranscript(false)} /> :
-        <aside className="sx-insp">
-          {transcriptOpen && <button type="button" className="sx-toscript" onClick={() => setPick(null)}><UiIcon name="back" size={14} /> Back to the script</button>}
-          {take && taking ? (
-            <>
-              <span className="sx-takehead"><h4>{taking.name} · {take.b !== undefined ? `${short(take.a!)} to ${short(take.b)}` : taking.clips.length ? 'new take' : 'new track'}</h4><button type="button" className="sx-link" onClick={() => setTake(null)}>Close</button></span>
-              <MicInput label="Microphone" mic={mic} mics={mics} onChange={setMic} />
-              {check.error ? <span className="hint warn" role="alert">{check.error}</span> : <MicMeter check={check} />}
-              <label className="switch-row"><span>Count in 3, 2, 1</span><input type="checkbox" role="switch" checked={counting} onChange={(e) => setCounting(e.target.checked)} /></label>
-              <label className="switch-row"><span>Read from the script</span><input type="checkbox" role="switch" checked={take.read} onChange={(e) => setTake({ ...take, read: e.target.checked })} /></label>
-              {take.read && (
-                <>
-                  <label className="field"><span>Script for this take</span><textarea className="sx-scriptin" rows={6} value={take.text} onChange={(e) => setTake({ ...take, text: e.target.value })} placeholder="Type or paste it here, one sentence per line." /></label>
-                  <span className="hint">Each line is timed as you read it and goes on the track’s script lane.</span>
-                </>
-              )}
-              <span className="hint">Press R to start{take.a === undefined ? ` at the playhead, ${short(head)}` : ''}, and R again to stop.{take.stop !== undefined ? ` It stops by itself at ${short(take.stop)}, so nothing after it changes.` : ''}</span>
-            </>
-          ) : pickedClip && pick?.kind === 'clip' ? (
-            <>
-              <h4>{pickedClip.src === 'silence' ? pickedClip.caption || 'Silence' : pickedTrack?.kind === 'sfx' ? 'Sound effect' : 'Clip'} · {pickedLabel}</h4>
-              {pickedTrack?.kind === 'sfx' && <label className="field"><span>Script caption</span><input value={pickedClip.caption ?? ''} placeholder="(phone rings)" onChange={e => setClip(pick.track, pickedClip.id, { caption: e.target.value }, 'caption' + pickedClip.id)} /><span className="hint">Appears in parentheses at this effect’s time. Moving or trimming the effect updates its caption timing.</span></label>}
-              {pickedClip.src === 'silence' && <span className="hint">Drag its right edge to make it longer or shorter. Delete takes it out and closes the gap.</span>}
-              {pickedClip.src === 'sfx:beep' && <span className="hint">Drag its right edge to make the beep as long as you need.</span>}
-              <span className="hint">
-                {short(pickedClip.at)} to {short(clipEnd(pickedClip))} · {clipLen(pickedClip).toFixed(1)} s
-              </span>
-              <span className="daw-row">
-                <span className="daw-lab">Volume</span>
-                <input type="range" min={0} max={3} step={0.05} value={pickedClip.gain} onChange={(e) => setClip(pick.track, pickedClip.id, { gain: Number(e.target.value) }, 'cg' + pickedClip.id)} aria-label="Clip volume" />
-                <b className="daw-val">{Math.round(pickedClip.gain * 100)}%</b>
-              </span>
-              {pickedTrack?.kind === 'voice' && (
-                <div className="sx-fx">
-                  <span className="daw-lab">Voice</span>
-                  <span className="sx-fx-grid" role="group" aria-label="Voice">
-                    {VOICE_FX.map((f) => (
-                      <button key={f.k || 'none'} type="button" aria-pressed={pickedClip.fx === f.k} className={pickedClip.fx === f.k ? 'on' : ''} onClick={() => setClip(pick.track, pickedClip.id, { fx: f.k })} title={f.about}>
-                        {f.label}
-                      </button>
-                    ))}
-                  </span>
-                  <span className="hint">Split the clip first (Ctrl B) to change only part of it.</span>
-                </div>
-              )}
-              <span className="hint">Fades: drag the small corners at the top of the clip. {pickedClip.fadeIn || pickedClip.fadeOut ? `In ${pickedClip.fadeIn.toFixed(1)} s, out ${pickedClip.fadeOut.toFixed(1)} s.` : ''}</span>
-              <span className="daw-row wrap">
-                <button type="button" className="btn small-btn" onClick={() => split()}>
-                  Split <kbd>Ctrl B</kbd>
-                </button>
-                <button type="button" className="btn small-btn" onClick={duplicate}>
-                  Duplicate <kbd>Ctrl D</kbd>
-                </button>
-                {pickedTrack?.kind === 'voice' && (
-                  <>
-                    <button type="button" className="btn small-btn" onClick={trimQuiet}>
-                      Trim the quiet ends
-                    </button>
-                    <button type="button" className="btn small-btn" onClick={tighten}>
-                      Shorten long pauses
-                    </button>
-                  </>
-                )}
-                <button type="button" className="btn small-btn" onClick={removePicked}>
-                  <UiIcon name="trash" size={13} /> Delete
-                </button>
-              </span>
-              {tightened !== null && <span className="hint">{tightened ? `${tightened} long ${tightened === 1 ? 'pause' : 'pauses'} shortened. Ctrl Z puts ${tightened === 1 ? 'it' : 'them'} back.` : 'No long pauses found.'}</span>}
-            </>
-          ) : pickedLine ? (
-            <>
-              <h4>Script line</h4>
-              <span className="hint">
-                {short(pickedLine.a)} to {short(pickedLine.b)} · drag its edges on the script lane
-              </span>
-              <label className="field">
-                <span>Line</span>
-                <input aria-label="What is said" className="sx-line-text" value={pickedLine.text} onChange={(e) => setLine(pickedLine.id, { text: e.target.value }, 'lt' + pickedLine.id)} placeholder="What is said" />
-              </label>
-              {lineOwner ? <div className="field sx-speaker">
-                <span>Speaker</span>
-                <span className="sx-speaker-row"><b>{lineOwner.name}</b><button type="button" className="sx-link" onClick={() => void renameTrack(lineOwner)}>Rename the track</button></span>
-              </div> : <label className="field">
-                <span>Speaker (optional)</span>
-                <SuggestionInput aria-label="Speaker" value={pickedLine.who ?? ''} suggestions={p.lines.map(l => l.who ?? '')} onChange={(next) => setLine(pickedLine.id, { who: next || undefined }, 'lw' + pickedLine.id)} placeholder="A, B, or a name" />
-              </label>}
-              <span className="daw-row wrap">
-                <button type="button" className="btn small-btn" onClick={() => playFrom(pickedLine.a, pickedLine.b)}>
-                  Play this line
-                </button>
-                <button type="button" className="btn small-btn" onClick={removePicked}>
-                  <UiIcon name="trash" size={13} /> Delete
-                </button>
-              </span>
-            </>
-          ) : pickedTrack ? (
-            <>
-              <h4>Track</h4>
-              <label className="field">
-                <span>Name</span>
-                <input value={pickedTrack.name} onChange={(e) => setTrack(pickedTrack.id, { name: e.target.value }, 'tn' + pickedTrack.id)} />
-              </label>
-              {pickedTrack.kind === 'voice' && (
-                <>
-                  <span className="daw-row col">
-                    <span className="daw-lab">Background noise</span>
-                    <span className="seg small-seg" role="group" aria-label="Background noise">
-                      {(['Leave', 'Reduce', 'More'] as const).map((l, i) => (
-                        <button key={l} type="button" aria-pressed={pickedTrack.noise === i} className={pickedTrack.noise === i ? 'on' : ''} onClick={() => setTrack(pickedTrack.id, { noise: i as 0 | 1 | 2 })}>
-                          {l}
-                        </button>
-                      ))}
-                    </span>
-                  </span>
-                  <NoiseFiner value={pickedTrack.noise} onSet={(v) => setTrack(pickedTrack.id, { noise: v })} />
-                  <BeforeAfter key={`${pickedTrack.id}|${pickedTrack.noise}|${pickedTrack.echo}`} off={pickedTrack.noise ? '' : 'Choose Reduce or More, then hear the difference here.'} ready={() => new Set(pickedTrack.clips.map((c) => c.src)).forEach((src) => { if (src !== 'silence' && sources.current[src]) void backgroundOf(sources.current[src], rate); })} load={() => sample(pickedTrack)} ctx={ac} rate={rate} onStart={stop} />
-                  <span className="daw-row col">
-                    <span className="daw-lab">Room echo</span>
-                    <span className="seg small-seg" role="group" aria-label="Room echo">
-                      {(['Leave', 'Reduce', 'More'] as const).map((l, i) => (
-                        <button key={l} type="button" aria-pressed={pickedTrack.echo === i} className={pickedTrack.echo === i ? 'on' : ''} onClick={() => setTrack(pickedTrack.id, { echo: i as 0 | 1 | 2 })}>
-                          {l}
-                        </button>
-                      ))}
-                    </span>
-                  </span>
-                  {cleanBusy && <span className="hint">{cleanBusy}</span>}
-                  {canEven(pickedTrack) && (
-                    <>
-                      <label className="switch-row"><span>Even out this voice</span><input type="checkbox" role="switch" checked={!!pickedTrack.even} onChange={(e) => setTrack(pickedTrack.id, { even: e.target.checked })} /></label>
-                      {pickedTrack.even && <span className="hint"><Levels track={pickedTrack} level={levels[pickedTrack.id]} /></span>}
-                    </>
-                  )}
-                  <label className="switch-row"><span>This is music</span><input type="checkbox" role="switch" checked={!!pickedTrack.music} onChange={(e) => setTrack(pickedTrack.id, e.target.checked ? { music: true, under: true, dip: pickedTrack.dip ?? 12 } : { music: false, under: false })} /></label>
-                  {pickedTrack.music && under(pickedTrack)}
-                  {voice.length > 1 && (
-                    <button type="button" className="btn small-btn" style={{ alignSelf: 'flex-start' }} onClick={removePicked}>
-                      <UiIcon name="trash" size={13} /> Delete the track
-                    </button>
-                  )}
-                </>
-              )}
-              {pickedTrack.kind === 'sfx' && under(pickedTrack)}
-            </>
-          ) : fresh ? (
-            <>
-              <h4>Microphone</h4>
-              <MicInput mic={mic} mics={mics} onChange={setMic} />
-              {check.error ? <span className="hint warn" role="alert">{check.error}</span> : checking ? <MicMeter check={check} /> : <button type="button" className="btn small-btn" style={{ alignSelf: 'flex-start' }} onClick={() => setChecking(true)}>Check the microphone</button>}
-              <label className="switch-row"><span>Count in 3, 2, 1</span><input type="checkbox" role="switch" checked={counting} onChange={(e) => setCounting(e.target.checked)} /></label>
-              <label className="check-row">
-                <input type="checkbox" checked={mic.noise} onChange={(e) => setMic({ ...mic, noise: e.target.checked })} />
-                Reduce background noise
-              </label>
-              <label className="check-row">
-                <input type="checkbox" checked={mic.echo} onChange={(e) => setMic({ ...mic, echo: e.target.checked })} />
-                Reduce echo
-              </label>
-              <label className="check-row">
-                <input type="checkbox" checked={mic.auto} onChange={(e) => setMic({ ...mic, auto: e.target.checked })} />
-                Set my volume automatically
-              </label>
-              <h4 style={{ marginTop: 8 }}>Script to read</h4>
-              <textarea aria-label="Optional. Paste it here, one sentence per line. While you record it shows large, and Space starts each line, so the karaoke is timed for you." className="sx-scriptin" value={scriptText} onChange={(e) => setScriptText(e.target.value)} onBlur={() => takeScript(scriptText)} placeholder="Optional. Paste it here, one sentence per line. While you record it shows large, and Space starts each line, so the karaoke is timed for you." rows={6} />
-              <span className="hint">Keep a hand’s width from the microphone and speak a little slower than usual. Made a mistake? Stop, click just before it and record again.</span>
-            </>
-          ) : (
-            <>
-              <h4>The whole sound</h4>
-              <span className="daw-row">
-                <span className="daw-lab">Volume</span>
-                <input type="range" min={0.2} max={3} step={0.05} value={p.gain} onChange={(e) => edit((x) => ({ ...x, gain: Number(e.target.value) }), 'mg')} aria-label="Volume" />
-                <b className="daw-val">{Math.round(p.gain * 100)}%</b>
-              </span>
-              <label className="check-row">
-                <input type="checkbox" checked={p.loud} onChange={(e) => edit((x) => ({ ...x, loud: e.target.checked }))} />
-                As loud as it can be without distortion
-              </label>
-              <span className="hint">Click a clip, a line or a track name to change it. Drag along the ruler to select a stretch. Delete cuts it out of every track.</span>
-              {sel && (
-                <span className="daw-row wrap">
-                  <button type="button" className="btn small-btn" onClick={() => playFrom(sel.a, sel.b)}>
-                    Play the selection
-                  </button>
-                  <button type="button" className="btn small-btn" onClick={() => cutOut(sel.a, sel.b)}>
-                    Cut it out
-                  </button>
-                  <button type="button" className="btn small-btn" onClick={() => keepRange(sel.a, sel.b)}>
-                    Keep only this
-                  </button>
-                </span>
-              )}
-              <ListeningTools p={p} heard={clean} rate={rate} levels={levels} onMarker={addMarker} onOpenMarker={(m) => { setHead(m.t); openMarker(m); }} onEven={evenAll} onRepeats={repeats} onShorten={shorten} onSlower={() => { stop(); setSlow(true); }} />
-            </>
-          )}
-          <div className="sx-adds">
-            <button type="button" className={'btn small-btn' + (silMode ? ' sx-on' : '')} onClick={() => setSilMode((v) => !v)} aria-pressed={silMode} data-tip="Then press on a track and drag right (G)">
-              <UiIcon name="silence" size={13} /> {silMode ? 'Adding silence' : 'Add silence'}
-            </button>
-            <button type="button" className="btn small-btn" onClick={() => fileIn.current?.click()}>
-              <UiIcon name="upload" size={13} /> Bring in sounds
-            </button>
-            <button type="button" className="btn small-btn" onClick={() => (rec ? stopRec() : void startRec())}>
-              <span className="sx-dot" /> {rec ? 'Stop recording' : 'Record a track'}
-            </button>
-            <input ref={fileIn} type="file" accept="audio/*,video/*" multiple hidden onChange={(e) => (e.target.files && void importFiles(e.target.files), (e.target.value = ''))} />
-          </div>
-          <label className="check-row"><input type="checkbox" checked={autoScript} disabled={!!rec || transcribing} onChange={e => setAutoScript(e.target.checked)} /> Make a script after recording</label>
-          <span className="hint">We’ll write a script from your voice with AI. A script you already have stays.</span>
-          <button type="button" className="btn small-btn" disabled={!!rec || transcribing || !pickedClip || pickedTrack?.kind !== 'voice' || !!pickedTrack.music} onClick={() => pickedClip && void makeTranscript(pickedClip)}>Make a script for the selected clip</button>
-          {transcribing && <AiLiveLine>Listening and writing the script… Your recording is safe.</AiLiveLine>}
-          {(importBusy || recError) && <span className="hint">{importBusy || recError}</span>}
-          {!rec && <span className="hint sx-phones">Recording over other tracks? Wear headphones, so they aren’t recorded again.</span>}
-        </aside>}
-      </div>
+      </SidePaneLayout>
+      </>}
 
       <span className="sr" role="status">{said}</span>
-      <span className={'hint daw-keys' + (foot ? ' has-note' : '')}>{foot || (silMode ? 'Adding silence: press on a track where it should go and drag right. Esc to stop.' : 'Press ? for every shortcut')}{foot && foot === note && noteAct && <button type="button" className="sx-link" onClick={noteAct.go}>{noteAct.label}</button>}</span>
+      {count.left > 0 && <CountIn words="Recording starts in" left={count.left} note="Press Escape to stop." />}
+      {!atStart && <EditorNote text={foot} busy={!silMode && !note && (!!importBusy || !recError && !error && transcribing)} act={foot === note ? noteAct : null} />}
+      {saving && <EditorBusy words="Putting it in My Files…" done={saving.p} />}
+      {micOpen && <MicWindow mic={mic} mics={mics} onMic={setMic} check={check} onOpen={setChecking} counting={counting} onCounting={setCounting} script={autoScript} onScript={setAutoScript} onClose={() => setMicOpen(false)} />}
+      {readOpen && <ReadWindow value={scriptText} onUse={(t) => { setScriptText(t); takeScript(t); setReadOpen(false); }} onClose={() => setReadOpen(false)} />}
+      {asking && <NewMedia onPick={newMedia} onClose={() => setAsking(false)} />}
       {cardMarker && <MarkerCard key={cardMarker.id} marker={cardMarker} at={() => flagOf(cardMarker.id)?.getBoundingClientRect()} full={pausePoints(p).length >= MOST_POINTS} onChange={(patch, group) => setMarker(cardMarker.id, patch, group)} onDelete={() => { setCard(''); setPick(null); edit((x) => ({ ...x, markers: x.markers?.filter((m) => m.id !== cardMarker.id) })); say('Marker removed.'); }} onClose={closeCard} />}
       {slow && <SlowerWindow p={p} title={title} onMake={makeSlower} onClose={() => setSlow(false)} />}
     </div>
@@ -2310,6 +2208,7 @@ function ClipView({ c, dips, db = 0, name, track, onKeys, kind, row = 0, src, so
     window.addEventListener('pointerup', up);
   };
   const cv = useRef<HTMLCanvasElement>(null);
+  const [look] = useThemePref(); // light or dark: the wave takes its colour when it is drawn
   const left = c.at * pps;
   const w = Math.max(3, clipLen(c) * pps);
   // As recorded: drawn from the raw sound, with the clip’s fades and volume. With a voice effect: from the sound the
@@ -2344,7 +2243,7 @@ function ClipView({ c, dips, db = 0, name, track, onKeys, kind, row = 0, src, so
     g.clearRect(0, 0, cw, h);
     g.fillStyle = getComputedStyle(el).color;
     drawWave(g, { width: cw, height: h, from, pps, rate, clip: c, ...(c.fx ? { y: wave!.y, idx: wave!.idx, done: true } : { y: data!, idx: idx! }) });
-  }, [wave, idx, data, from, to, pps, rate, c]);
+  }, [wave, idx, data, from, to, pps, rate, c, look]);
   const fi = c.fadeIn * pps;
   const fo = c.fadeOut * pps;
   return (
@@ -2370,7 +2269,7 @@ function ClipView({ c, dips, db = 0, name, track, onKeys, kind, row = 0, src, so
         </svg>
       )}
       {onGain && c.src !== 'silence' && w > 24 && (
-        <span className={'sx-gain' + (gainDrag ? ' on' : '')} style={{ top: `${(1 - c.gain / 2) * 100}%` }} onPointerDown={gainDown} onDoubleClick={(e) => (e.stopPropagation(), onGain(1, 'gain-reset-' + c.id))} data-tip="Drag up or down for this clip's volume; double-click for 100%">
+        <span className={'sx-gain' + (gainDrag ? ' on' : '')} style={{ top: `${(1 - c.gain / 2) * 100}%` }} onPointerDown={gainDown} onDoubleClick={(e) => (e.stopPropagation(), onGain(1, 'gain-reset-' + c.id))} data-tip="Drag up or down for this clip’s volume; double-click for 100%">
           {gainDrag && <b>{Math.round(c.gain * 100)}%</b>}
         </span>
       )}
