@@ -123,7 +123,10 @@ for (const kind of Object.keys(GAMES)) {
       await hit(page, wrong).waitFor(); await hit(page, wrong).click({ force: true }); await until(page, 'the wrong answer', async () => (await log(page)).length === 1);
       seen[look] = { places, log: await log(page), lives: await page.locator('.mini-lives').getAttribute('aria-label'), score: await page.locator('.mini-pill').filter({ hasText: 'Score' }).innerText() };
     }
-    assert.ok(seen.young.places.flat().length > 6, 'there were things to press'); for (const look of ['adult', 'simple']) assert.deepEqual(seen[look], seen.young, look);
+    assert.ok(seen.young.places.flat().length > 6, 'there were things to press'); assert.deepEqual(seen.adult, seen.young);
+    // The simple look is drawn flat, not seen from a little above: the same words are as good as in the same places, and all the rest is the same.
+    const flat = (x) => ({ ...x, places: x.places.map((at) => at.map((h) => h.slice(0, 2))) }); assert.deepEqual(flat(seen.simple), flat(seen.young), 'simple');
+    seen.simple.places.forEach((at, n) => at.forEach((h, i) => h.slice(2).forEach((v, k) => assert.ok(Math.abs(v - seen.young.places[n][i][k + 2]) <= 0.016, `simple: “${h[0]}” is somewhere else: ${h}, not ${seen.young.places[n][i]}`))));
   });
   await check(`${kind} with less motion holds still`, { w: 390, h: 844, calm: true }, async (page) => {
     await open(page, kind);

@@ -183,6 +183,7 @@ async function editing(s, BASE, axe) {
   await pick('Look', 'Adult'); await pick('Use a ready set', 'Animals'); await t.locator('.gf-set-name', { hasText: 'Pets' }).waitFor();
   const kept = await (async () => { for (let n = 0; n < 60; n++) { const a = JSON.stringify(Object.entries(await stored(t)).filter(([k]) => k.includes(`/tasks/${d.task}`))).replaceAll('\\', ''); if (/"look":"adult"/.test(a) && /Pets/.test(a)) return a; await t.waitForTimeout(250); if (n === 59) return a; } })();
   assert.match(kept, /"look":"adult"/); assert.match(kept, /Pets/); assert.match(kept, /"fishForm":"got"/, 'the changes are kept with the lesson');
+  await pick('Look', 'Simple'); for (let n = 0; ; n++) { if (/"look":"simple"/.test(JSON.stringify(await stored(t)).replaceAll('\\', ''))) break; assert.ok(n < 60, 'the simple look is kept with the lesson'); await t.waitForTimeout(250); }
   // On paper: cards to cut out, all pictures and no words, and how to play only in the teacher's notes.
   const paper = await t.evaluate(async () => {
     const { printActivity } = await import('/src/communicative/print.ts'), { configFromNode } = await import('/src/communicative/model.ts'), { newCommunicativeActivity } = await import('/src/communicative/newActivity.ts');
