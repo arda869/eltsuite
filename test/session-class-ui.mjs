@@ -166,7 +166,8 @@ export async function teachFromHub(s, base) {
   const p = await s.ctx.newPage(); await p.goto(`${base}/lesson-join/${await codeOf(T)}`);
   await p.getByLabel('Your name').fill('Ela'); await p.getByRole('button', { name: /Join lesson/ }).click();
   await p.waitForURL('**/learn/**'); await wait(p.locator('.task-frame'), 'the lesson for a guest'); await tab(T, 'People'); await wait(T.locator('.lp-people .person', { hasText: 'Ela' }), 'the guest in the teacher’s panel');
-  if (await T.getByText('Add learners to the class before starting.').count()) throw Error('The activity has started, so nothing should say it can’t.');
+  // The activity starts by itself once someone is there: a moment later, nothing says it can't.
+  await T.waitForFunction(() => !document.body.innerText.includes('Add learners to the class before starting.'), null, { timeout: 10000 }).catch(() => { throw Error('The activity has started, so nothing should say it can’t.'); });
   await p.close();
 }
 
