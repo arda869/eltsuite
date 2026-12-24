@@ -34,6 +34,6 @@ export function FishSheet({ items, classId = '' }: { items: readonly ActivityIte
   const at = (i: ActivityItem | undefined, key: string) => `${items.findIndex(x => x.id === i?.id)}:${key}`;
   return <ul className="gf-sheet" style={longest(items.map(i => i.title))} aria-label="All the families">{fishSets(items).map((set, n) => <li key={set.cards[0]?.id ?? n} className="gf-set">
     <h4 className="gf-set-name" data-typed={at(set.cards[0], 'match')}>{set.name}</h4>
-    <ul className="gf-set-cards">{set.cards.map(i => <li key={i.id} data-fish-card={i.id} data-typed-box="">{fishArt(i) && <FishPicture item={i} classId={classId} />}<span className="gf-set-word" data-typed={at(i, 'title')}><MainWords item={i} text={i.title} classId={classId} /></span></li>)}</ul>
+    <ul className="gf-set-cards">{set.cards.map(i => <li key={i.id} data-fish-card={i.id} data-typed-box="">{fishArt(i) && <FishPicture item={i} classId={classId} />}<span className="gf-set-room" data-typed-room={fishArt(i) ? '' : undefined}><span className="gf-set-word" data-fit-words="" data-typed={at(i, 'title')}><MainWords item={i} text={i.title} classId={classId} /></span></span></li>)}</ul>
   </li>)}</ul>;
 }

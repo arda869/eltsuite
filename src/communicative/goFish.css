@@ -8,7 +8,7 @@
   box-shadow: inset 0 0 0 calc(var(--cw) * .025) #fffefb, 0 1px 2px rgba(48, 36, 22, .16), 0 8px 18px -8px rgba(48, 36, 22, .34); }
 .gfc-face { container-type: inline-size; min-height: 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: calc(var(--cw) * .09) calc(var(--cw) * .1) calc(var(--cw) * .06); }
 /* --fs is the size it would like; a long word gets the largest that fits its card. */
-.gfc-word, .gfc-noart { max-width: 100%; font: 600 16px/1.1 var(--serif); font-size: max(11px, min(var(--fs, 18px), calc(100cqw / (var(--wl, 6) * .575)))); overflow-wrap: break-word; }
+.gfc-word, .gfc-noart { max-width: 100%; font: 600 16px/1.1 var(--serif); font-size: max(11px, min(var(--fs, 18px), calc(100cqw / (var(--wl, 6) * .66)))); overflow-wrap: break-word; }
 .gfc-pic { flex: 1; min-height: 0; min-width: 0; width: 100%; height: 100%; object-fit: contain; border-radius: 4px; }
 /* The other three of the family: small, under a line. */
 .gfc-rest { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(var(--cw) * .03); margin: 0 calc(var(--cw) * .06); padding: calc(var(--cw) * .045) 0 calc(var(--cw) * .06); border-top: 1px solid rgba(60, 48, 34, .2); }
@@ -177,9 +177,10 @@ button.gf-seat:hover:not(:disabled) .gf-tag { border-color: var(--accent-text); 
 .gf-set-name { margin: 0 0 6px; font: 800 15px/1.25 var(--sans); color: var(--accent-text); overflow-wrap: anywhere; }
 .gf-set-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .gf-set-cards li { container-type: inline-size; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 84px; padding: 8px 6px; box-sizing: border-box; text-align: center; border-radius: 10px; border: 1px solid var(--hair-strong); background: #fffefb; color: #262420; box-shadow: 0 6px 14px -10px rgba(48,36,22,.5); }
+.gf-set-room { display: flex; justify-content: center; align-self: stretch; min-width: 0; padding-block: 2px; }
 .gf-set-word:empty { min-width: 24px; min-height: 1.2em; }
-.gf-set-cards .gfc-pic { flex: none; height: 56px; }
-.gf-set-word { font: 600 16px/1.2 var(--serif); font-size: max(11px, min(17px, calc(100cqw / (var(--wl, 6) * .575)))); max-width: 100%; overflow-wrap: break-word; }
+.gf-set-cards .gfc-pic { flex: none; height: 56px; margin: 0 !important; border-radius: 0; } /* The editor gives every picture a margin of its own. */
+.gf-set-word { font: 600 16px/1.2 var(--serif); font-size: max(11px, min(17px, calc(100cqw / (var(--wl, 6) * .66)))); max-width: 100%; min-width: 0; overflow-wrap: normal; word-break: normal; hyphens: manual; }
 @media (max-width: 479px) { .gf-set-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ---------- The teacher's pane ---------- */
@@ -191,7 +192,7 @@ button.gf-seat:hover:not(:disabled) .gf-tag { border-color: var(--accent-text); 
 .gf-pane dl { margin: 6px 0 0; display: grid; gap: 4px; } .gf-pane dl > div { display: grid; grid-template-columns: minmax(0, 1fr); padding-left: 32px; }
 .gf-pane dt { display: flex; justify-content: space-between; gap: 8px; font: 700 13px/1.35 var(--sans); } .gf-pane dt span { font-weight: 500; color: var(--muted); white-space: nowrap; }
 .gf-pane .near dt span { color: var(--accent-text); font-weight: 800; }
-.gf-pane dd { margin: 0; font: 500 15px/1.35 var(--serif); } .gf-pane dd span:not(:last-child)::after { content: ', '; } .gf-pane dd .gfc-pic { width: 18px; height: 18px; vertical-align: -3px; margin-right: 4px; }
+.gf-pane dd { margin: 0; font: 500 15px/1.35 var(--serif); } .gf-pane dd > span { display: inline-block; max-width: 100%; margin-right: 4px; } .gf-pane dd span:not(:last-child)::after { content: ', '; } .gf-pane dd .gfc-pic { width: 18px; height: 18px; vertical-align: -3px; margin-right: 4px; }
 .gf-pane-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0 32px; }
 .gf-pane-away > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; font: 500 14px/1.3 var(--sans); }
 

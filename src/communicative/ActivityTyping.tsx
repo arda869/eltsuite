@@ -65,6 +65,8 @@ function useLookRoom(ref: RefObject<HTMLElement | null>, under: number) {
       if (stage && holder) {
         const inners = [...el.querySelectorAll<HTMLElement>('.fb-inner')], saved = inners.map(i => i.style.cssText), fit = stage.style.getPropertyValue('--ca-fit');
         for (const i of inners) { i.style.zoom = ''; i.style.height = ''; i.style.columnWidth = ''; i.style.columnGap = ''; i.style.columnFill = ''; }
+        // Small words FitBox made larger are measured at their own size, or each fitting would change the other's answer.
+        const grown = [...el.querySelectorAll<HTMLElement>('[data-min-type]')].map(w => [w, w.style.fontSize] as const); for (const [w] of grown) w.style.fontSize = '';
         const pad = parseFloat(view.getComputedStyle(holder).paddingTop) + parseFloat(view.getComputedStyle(holder).paddingBottom) || 0;
         for (let z = 1; ; z -= 0.04) {
           tall = Math.round(room / z);
@@ -74,7 +76,7 @@ function useLookRoom(ref: RefObject<HTMLElement | null>, under: number) {
           // Too much for one screen at any size worth reading: a page at a time, at a size that reads well.
           if (z - 0.04 < LEAST_DRAWN) { tall = Math.round(room / PAGED_DRAWN); break; }
         }
-        inners.forEach((i, n) => { i.style.cssText = saved[n]; });
+        inners.forEach((i, n) => { i.style.cssText = saved[n]; }); for (const [w, size] of grown) w.style.fontSize = size;
         if (fit) stage.style.setProperty('--ca-fit', fit); else stage.style.removeProperty('--ca-fit');
       }
       last = room * 10000 + tall; apply(tall);

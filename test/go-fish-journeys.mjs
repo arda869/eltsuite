@@ -172,6 +172,8 @@ async function editing(s, BASE, axe) {
   // A click chooses a card: nothing moves, and its settings are on the right.
   const before = await sheet.boundingBox(); await t.locator('.ca-part[data-part="1:title"]').click(); await t.getByLabel('Learners ask for').waitFor(); const after = await sheet.boundingBox(); assert.ok(Math.abs(before.height - after.height) < 1 && Math.abs(before.width - after.width) < 1);
   await pick('Learners ask for', 1); await pick('Learners ask for', 0);
+  // The word is typed on in its place, and the picture stays in sight above it.
+  const [pic, box] = [await t.locator('[data-fish-card]').nth(1).locator('.gfc-pic').boundingBox(), await t.locator('.ca-part-edit').boundingBox()]; assert.ok(box.y >= pic.y + pic.height - 2, JSON.stringify([pic, box]));
   await axe(t, 'Go fish: editing a card');
   await t.locator('.ca-part[data-part="0:match"]').click(); const name = t.getByLabel('Name of its family'); await name.fill('Things from trees'); await name.press('Tab');
   await t.locator('.gf-set-name', { hasText: 'Things from trees' }).waitFor(); assert.equal(await t.locator('.gf-set-name').count(), 5, 'all four cards changed together');
