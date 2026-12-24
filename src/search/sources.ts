@@ -202,7 +202,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
         const x = it.data();
         if (x.deletedAt || x.kind === 'topic') continue;
         const outline = Array.isArray(x.lockedTaskOutlines) ? x.lockedTaskOutlines.map((o: { title?: string }) => o.title ?? '').join(' · ') : '';
-        out.push({ key: `lesson:${c.id}:${it.id}`, group: 'Lessons', title: String(x.title || 'Lesson'), sub: [cls.name, topicName.get(x.topicId) ?? '', x.type && x.type !== 'lesson' ? String(x.type) : ''].filter(Boolean).join(' · '), text: outline, to: `/class/${c.id}/lesson/${it.id}`, at: ms(x.updatedAt) || ms(x.createdAt) || undefined, icon: lessonIcon(x, 'lesson'), file: { kind: 'lesson', sub: modeOfItem(x) ?? String(x.type ?? '') }, keys: modeKeys(lessonIcon(x, 'lesson')) });
+        out.push({ key: `lesson:${c.id}:${it.id}`, group: 'Lessons', title: String(x.title || 'Lesson'), sub: [cls.name, topicName.get(x.topicId) ?? '', x.type === 'practice' ? 'Self-practice' : x.type === 'exam' ? 'Exam' : ''].filter(Boolean).join(' · '), text: outline, to: `/class/${c.id}/lesson/${it.id}`, at: ms(x.updatedAt) || ms(x.createdAt) || undefined, icon: lessonIcon(x, 'lesson'), file: { kind: 'lesson', sub: modeOfItem(x) ?? String(x.type ?? '') }, keys: modeKeys(lessonIcon(x, 'lesson')) });
       }
       for (const l of learners?.docs ?? []) {
         const x = l.data();
