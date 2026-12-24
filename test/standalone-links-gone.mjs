@@ -83,7 +83,7 @@ export async function standaloneLinksGone(s, base) {
   // As a learner.
   await p.goto(`${base}/class/${classId}`);
   await p.click('nav.tabs button:has-text("Learners")');
-  const [learner] = await Promise.all([s.ctx.waitForEvent('page'), p.getByRole('button', { name: 'View as Mia' }).click()]);
+  const [learner] = await Promise.all([s.ctx.waitForEvent('page'), p.getByRole('button', { name: 'As Mia' }).click()]);
   await learner.getByText('Demo class').first().waitFor({ state: 'visible', timeout: 20000 });
   await learner.goto(`${base}/learn/${itemId}`);
   for (const t of TASKS) {

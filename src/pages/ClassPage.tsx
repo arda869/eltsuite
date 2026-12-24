@@ -13,7 +13,8 @@ import { updateClass, type ClassDoc, type Item, type Topic } from '../lib/classe
 import type { Learner } from '../lib/learners';
 import { theme } from '../lib/themes';
 import { TopBar } from '../components/TopBar';
-import { LessonsTab, MoreButton } from '../components/LessonsTab';
+import { LessonsTab } from '../components/LessonsTab';
+import { MoreButton } from '../components/MoreButton';
 import type { MenuItem } from '../components/ContextMenu';
 import { InviteLearnersWindow } from '../components/InviteLearners';
 import { UiIcon } from '../components/UiIcon';
@@ -146,7 +147,7 @@ export function ClassPage() {
     k.video?.url
       ? { label: call?.classId === k.id ? 'You’re in the video room' : 'Start the video room', icon: 'video', disabled: call?.classId === k.id || k.video.paused, hint: k.video.paused ? 'Paused until next month' : undefined, onClick: () => void joinClassVideo(k, true) }
       : { label: 'Video room', icon: 'video', disabled: true, hint: 'On its way', onClick: () => {} },
-    ...(k.meeting?.url ? [{ label: 'Open the class call', icon: 'link', onClick: () => void window.open(k.meeting!.url, '_blank', 'noopener,noreferrer') }] : []),
+    ...(k.meeting?.url ? [{ label: 'Open the meeting link', icon: 'link', onClick: () => void window.open(k.meeting!.url, '_blank', 'noopener,noreferrer') }] : []),
     'sep',
     k.status === 'active'
       ? { label: 'Archive class', icon: 'archive', hint: 'Keeps everything', onClick: () => void archive() }
@@ -158,29 +159,29 @@ export function ClassPage() {
   if (c?.session) return <Navigate to={`/lesson-file/${encodeURIComponent(c.session.fileId)}/history`} replace />;
   return (
     <div className="shell classes-shell class-page" style={style}>
-      <TopBar title={c?.name ?? '…'} path={[{ label: 'Classes', to: '/classes' }]}>
+      <TopBar title={c?.name ?? (c === null ? 'Class' : '…')} path={[{ label: 'Classes', to: '/classes' }]}>
         {c && phone && <span className="cw-bar-more"><MoreButton label="Class actions" items={() => actions(c)} /></span>}
       </TopBar>
 
       {c === null && (
         <div className="class-missing">
-          <h1 className="page-title">{why.code === 'deleted' ? 'This class has been deleted' : why.code === 'unavailable' ? 'We couldn’t reach the class' : 'This class can’t be opened'}</h1>
+          <h1 className="page-title">{why.code === 'deleted' ? 'We couldn’t find this class' : why.code === 'unavailable' ? 'We couldn’t reach the class' : 'This class can’t be opened'}</h1>
           <p className="hint">
             {why.code === 'deleted'
-              ? 'It’s gone. If it still shows on your home screen, reload the page.'
+              ? 'It may have been deleted, or the link may be wrong.'
               : why.code === 'permission-denied'
                 ? tr('Your account doesn’t have access to it. This happens when a co-teacher removes you, or when the class belongs to another of your accounts.')
                 : why.code === 'unavailable'
                   ? 'Check your connection and try again.'
                   : 'We couldn’t open it. Try again in a moment.'}
           </p>
-          <span className="hint small">
+          {why.code !== 'deleted' && <span className="hint small">
             Class {classId} · {why.code || 'unknown'}
-          </span>
+          </span>}
           <span style={{ display: 'flex', gap: 8 }}>
-            <button type="button" className="btn" onClick={() => (setC(undefined), setWhy({ code: '', attempt: 0 }))}>
+            {why.code !== 'deleted' && <button type="button" className="btn" onClick={() => (setC(undefined), setWhy({ code: '', attempt: 0 }))}>
               Try again
-            </button>
+            </button>}
             <Link to="/classes" className="btn primary">
               Back to your classes
             </Link>

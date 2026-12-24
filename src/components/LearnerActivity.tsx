@@ -40,7 +40,7 @@ export function LearnerActivity({ classes, items }: { classes: ClassDoc[]; items
       <h2>Learner activity</h2>
       <div className="la-online">
         <span className="la-sub">
-          {online.length ? <span className="live-dot" aria-hidden="true" /> : null}
+          {online.length ? <span className="online-dot" aria-hidden="true" /> : null}
           {online.length ? `${online.length} online now` : 'No one online right now'}
         </span>
         {online.slice(0, 8).map((p) => {

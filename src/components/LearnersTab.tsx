@@ -3,7 +3,6 @@ import { copyText } from '../lib/copyText';
 import { HOW_LEARNERS_JOIN } from '../lib/joining';
 import { tr } from '../lib/terms';
 import { LimitError } from '../lib/limitError';
-import { openMenu } from './ContextMenu';
 import { ask, tell } from '../lib/ask';
 import { openAsLearner, openAsUser } from '../lib/proxy';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -15,6 +14,9 @@ import type { Item } from '../lib/classes';
 import { isOnline, usePresence } from '../lib/presence';
 import { ago } from '../lib/activity';
 import { LearnerDetail } from './LearnerDetail';
+import { MoreButton } from './MoreButton';
+import { UiIcon } from './UiIcon';
+import { WinCloseIcon } from './Window';
 import { useAuth } from '../lib/auth';
 import { useMyOrg, useSuper } from '../lib/admin';
 import { openChat, sendMsg, type Chat } from '../lib/chat';
@@ -27,7 +29,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
   const [adding, setAdding] = useState(startAdding);
   const [names, setNames] = useState('');
   const [busy, setBusy] = useState('');
-  const [joined, setJoined] = useState<{ name: string; pin: string }[]>([]); // just added: how they sign in
+  const [joined, setJoined] = useState<{ id: string; name: string; pin: string }[]>([]); // just added: how they sign in
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const { user, profile } = useAuth();
@@ -160,8 +162,8 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
               Print PIN cards
             </button>
           )}
-          <button className="btn primary" onClick={() => setAdding(true)}>
-            + Add learners
+          <button className="btn primary lt-add" onClick={() => setAdding(true)}>
+            <UiIcon name="plus" size={16} /> {tr('Add learners')}
           </button>
         </div>
       </div>
@@ -170,9 +172,10 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
 
       {joined.length > 0 && (
         <div className="lt-joined" role="status">
-          <span><b>{joined.length === 1 ? `${joined[0].name} is in the class.` : `${joined.length} learners are in the class.`}</b> {joined.length === 1 ? `They sign in at ${classJoinLink(c.classCode).replace(/^https?:\/\//, '')} with their name and the PIN ${joined[0].pin}.` : 'Each one signs in with the class link, their name and their PIN.'}</span>
+          <span><b>{joined.length === 1 ? tr('1 learner added.') : `${joined.length} ${tr('learners')} added.`}</b> {joined.length === 1 ? `${joined[0].name} signs in at ${classJoinLink(c.classCode).replace(/^https?:\/\//, '')} with their name and the PIN ${joined[0].pin}.` : 'Each one signs in with the class link, their name and their PIN.'}</span>
+          {joined.length > 1 && <button type="button" className="btn" onClick={() => { const on = !joined.every((a) => shown[a.id]); setShown((s) => ({ ...s, ...Object.fromEntries(joined.map((a) => [a.id, on])) })); }}>{joined.every((a) => shown[a.id]) ? 'Hide their PINs' : 'Show their PINs'}</button>}
           <button type="button" className="btn" onClick={() => void copyText(joined.map((a) => howToJoin(c, a.name, a.pin)).join('\n\n')).then((ok) => { if (ok) setJoined([]); tell(ok ? 'Copied. Paste it into a message.' : 'We couldn’t copy that. Select the words and copy them yourself.'); })}>Copy how to sign in</button>
-          <button type="button" className="icon-btn" aria-label="Close" onClick={() => setJoined([])}>×</button>
+          <button type="button" className="win-x" aria-label="Close" onClick={() => setJoined([])}><WinCloseIcon /></button>
         </div>
       )}
 
@@ -197,7 +200,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
               <tbody>
                 {sorted.map((l) => (
                   <tr key={l.id}>
-                    <td>
+                    <td className="lt-who">
                       {(() => {
                         const p = presence.find((x) => x.id === l.authUid);
                         const on = p ? isOnline(p) : false;
@@ -216,10 +219,10 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
                         );
                       })()}
                     </td>
-                    {!manage && <td>
+                    {!manage && <td className="lt-langs" data-label="Languages">
                       <LangChips classId={c.id} learner={l} all={learners} />
                     </td>}
-                    <td>
+                    <td className="lt-pin" data-label="PIN">
                       {own[l.id] ? (
                         <span className="hint" title={tr('The learner chose their own, so you can’t see or reset it. If they forget it, you can remove them and add them again, but that starts a new account without their work.')}>
                           Own {own[l.id]}, private
@@ -227,36 +230,31 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
                       ) : (
                         <span className="pin-cell">
                           <span className={shown[l.id] ? 'pin' : 'pin masked'}>{shown[l.id] ? pins[l.id] ?? '—' : '••••'}</span>
-                          <button type="button" className="btn link small" onClick={() => setShown((s) => ({ ...s, [l.id]: !s[l.id] }))}>
+                          <button type="button" className="btn small-btn" aria-label={`${shown[l.id] ? 'Hide' : 'Show'} ${l.displayName}’s PIN`} onClick={() => setShown((s) => ({ ...s, [l.id]: !s[l.id] }))}>
                             {shown[l.id] ? 'Hide' : 'Show'}
                           </button>
                         </span>
                       )}
                     </td>
-                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <td className="lt-do">
                       {!manage && isSuper && (
                         <button className="btn small-btn" title="Super admin: a new tab signed in as this learner, even if they chose their own password" onClick={() => void openAsUser({ uid: l.authUid, name: l.displayName, path: '/' }).then((m) => m && void tell(m))}>
                           Sign in as {l.displayName.split(' ')[0]}
                         </button>
                       )}
                       {!manage && !isSuper && <button className="btn small-btn" disabled={!pins[l.id]} title={tr('Open a new tab signed in as this learner')} onClick={() => openAsLearner({ classId: c.id, classCode: c.classCode, learnerId: l.id, name: l.displayName, pin: pins[l.id] ?? '' }) || void tell('Your browser blocked the new tab. Allow pop-ups for this site.')}>
-                        View as {l.displayName.split(' ')[0]}
+                        As {l.displayName.split(' ')[0]}
                       </button>}
-                      <button
-                        type="button"
-                        className="icon-btn lt-more"
-                        aria-label={`More for ${l.displayName}`}
+                      <MoreButton
+                        label={`More for ${l.displayName}`}
                         disabled={busy === l.id}
-                        onClick={(e) =>
-                          openMenu(e, [
-                            { label: busy === l.id ? 'Working…' : 'Reset PIN', icon: 'lock', disabled: !!own[l.id], hint: own[l.id] ? 'They set their own' : undefined, onClick: () => void reset(l) },
-                            ...(pins[l.id] && !own[l.id] ? [{ label: 'Copy how to sign in', icon: 'copy', onClick: () => void copyText(howToJoin(c, l.displayName, pins[l.id])).then((ok) => tell(ok ? 'Copied. Paste it into a message.' : 'We couldn’t copy that. Press Show and copy the PIN yourself.')) }, { label: 'Print their PIN card', icon: 'print', onClick: () => printCards([l]) }] : []),
+                        items={() => [
+                            { label: 'Reset PIN', icon: 'lock', disabled: !!own[l.id], hint: own[l.id] ? 'They set their own' : undefined, onClick: () => void reset(l) },
+                            ...(pins[l.id] && !own[l.id] ? [{ label: 'Copy how to sign in', icon: 'copyall', onClick: () => void copyText(howToJoin(c, l.displayName, pins[l.id])).then((ok) => tell(ok ? 'Copied. Paste it into a message.' : 'We couldn’t copy that. Press Show and copy the PIN yourself.')) }, { label: 'Print their PIN card', icon: 'print', onClick: () => printCards([l]) }] : []),
                             'sep',
                             { label: tr('Remove from the class'), icon: 'trash', danger: true, onClick: () => void remove(l) },
-                          ])
-                        }
-                      >
-                        ⋯                      </button>
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -270,8 +268,8 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
             {error && <span className="error" role="alert">{error}</span>}
             <div className="row-between">
               <h2>{tr('Add learners')}</h2>
-              <button type="button" className="icon-btn" aria-label="Close" disabled={busy === 'add'} onClick={() => setAdding(false)}>
-                ×
+              <button type="button" className="win-x" aria-label="Close" disabled={busy === 'add'} onClick={() => setAdding(false)}>
+                <WinCloseIcon />
               </button>
             </div>
             {org && (
@@ -347,12 +345,12 @@ function LangChips({ classId, learner, all }: { classId: string; learner: Learne
         <span key={x} className="lang-chip">
           {x}
           <button type="button" aria-label={`Remove ${x}`} onClick={() => save(langs.filter((y) => y !== x))}>
-            ×
+            <UiIcon name="close" size={12} />
           </button>
         </span>
       ))}
       <button type="button" className="lang-add" onClick={() => setOpen((o) => !o)} aria-label={`Add a language for ${learner.displayName}`} title="Add a language they speak">
-        +
+        <UiIcon name="plus" size={14} />
       </button>
       {open && (
         <span className="lang-pop">

@@ -187,7 +187,7 @@ export function TeacherHome() {
 
   const attention = active.flatMap((c) => {
     const out: { title: string; sub: string; to: string; classId: string }[] = [];
-    if (!c.learnerCount) out.push({ title: 'Add learners', sub: `${c.name} · no learners yet`, to: `/class/${c.id}`, classId: c.id });
+    if (!c.learnerCount) out.push({ title: 'Add learners', sub: `${c.name} · no learners yet`, to: `/class/${c.id}?tab=learners&add=1`, classId: c.id });
     if (items[c.id] && items[c.id].length === 0) out.push({ title: 'Add a first lesson', sub: `${c.name} · no lessons yet`, to: `/class/${c.id}`, classId: c.id });
     return out;
   });
@@ -287,7 +287,7 @@ export function TeacherHome() {
                 <span className="th-next-actions">
                   {featured.c.meeting?.url && (
                     <a className="btn" href={featured.c.meeting.url} target="_blank" rel="noopener noreferrer">
-                      Open call
+                      Open the meeting link
                     </a>
                   )}
                   <Link className="btn" to={`/class/${featured.c.id}`}>
@@ -298,7 +298,7 @@ export function TeacherHome() {
                   </Link>
                   {(featured.isLive || canTeachLive(modeOfItem(featured.item))) && (
                     <Link className="btn primary th-teach" to={`/class/${featured.c.id}/lesson/${featured.item.id}?teach=1`}>
-                      {featured.isLive ? 'Back to lesson' : 'Teach live'}
+                      {featured.isLive ? 'Back to the lesson' : 'Teach live'}
                     </Link>
                   )}
                 </span>

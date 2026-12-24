@@ -69,6 +69,7 @@ const P: Record<string, ReactNode> = {
   fullscreenOff: <path d="M9 4v4a1 1 0 0 1-1 1H4M20 9h-4a1 1 0 0 1-1-1V4M15 20v-4a1 1 0 0 1 1-1h4M4 15h4a1 1 0 0 1 1 1v4" />,
   more: <><circle cx="5.5" cy="12" r="1.4" fill="currentColor" /><circle cx="12" cy="12" r="1.4" fill="currentColor" /><circle cx="18.5" cy="12" r="1.4" fill="currentColor" /></>,
   prev: <path d="M14.5 6l-6 6 6 6" strokeWidth="2" strokeLinejoin="round" />,
+  send: <path d="M12 19V5.5M6.5 11 12 5.5l5.5 5.5" strokeWidth="2" strokeLinejoin="round" />,
   next: <path d="M9.5 6l6 6-6 6" strokeWidth="2" strokeLinejoin="round" />,
   edit: <><path d="M14.5 5.5l4 4L9 19l-4.5 1 1-4.5z" strokeLinejoin="round" /><path d="M12.5 7.5l4 4" /></>,
   revealOne: <><path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" strokeLinejoin="round" /><circle cx="12" cy="12" r="2.6" /><path d="M19 3.5v4M17 5.5h4" /></>,

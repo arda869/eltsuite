@@ -294,7 +294,7 @@ try {
   const settingTabs = settings.getByRole('tab');
   // Other work adds sections after these (Printing), so the list is checked from its start.
   const settingNames = await settingTabs.allInnerTexts().then((t) => t.map((x) => x.trim()));
-  assert.deepEqual(settingNames.slice(0, 6), ['About', 'Looks', 'Online meeting', 'Live', 'People', 'Writing']);
+  assert.deepEqual(settingNames.slice(0, 6), ['About', 'Looks', 'Meeting link', 'Live', 'People', 'Writing']);
   const settingHeights = [];
   for (let i = 0; i < settingNames.length; i++) { await settingTabs.nth(i).click(); assert.equal(await settings.getByRole('tabpanel').filter({ visible: true }).count(), 1); settingHeights.push(Math.round((await settings.boundingBox()).height)); }
   assert.equal(new Set(settingHeights).size, 1, 'Class settings keeps one height: ' + settingHeights.join(', '));

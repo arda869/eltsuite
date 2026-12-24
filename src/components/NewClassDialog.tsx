@@ -1,5 +1,6 @@
 import { ClassNameField, ClassAppearanceFields } from './ClassFields';
 import { SteadyDialog } from './Window';
+import { closeUnlessTyped } from '../lib/ask';
 import './class-windows.css';
 import { type LessonStyle } from '../lib/lessonStyle';
 import { TrainingProfileFields, profileFromClass, defaultTrainingProfile } from '../training/TrainingProfileFields';
@@ -49,15 +50,19 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
     }
   }
 
+  // Closing by mistake never throws away what was filled in.
+  const filled = JSON.stringify([name.trim(), start, end, course, trainingProfile, learningProfile]);
+  const [opened] = useState(filled);
+  const close = () => void closeUnlessTyped(filled !== opened, onClose);
   // The three steps keep their fields while you move between them (the shared steady dialog).
   const go = (next: number) => { if (next === 0 || name.trim()) setStep(next); };
   return (
     <SteadyDialog title="Make a class" label="Make a class" size="lg" numbered railLabel="Steps" className="new-class-dialog"
-      onClose={onClose} closeDisabled={busy} onSubmit={() => void submit()}
+      onClose={close} closeDisabled={busy} onSubmit={() => void submit()}
       section={String(step)} onSection={(k) => go(Number(k))}
       note={error ? <span className="error" role="alert">{error}</span> : !name.trim() ? 'Enter a class name to continue. Dates and profile details are optional.' : `Step ${step + 1} of 3`}
       actions={<>
-        <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
+        <button type="button" className="btn" onClick={close} disabled={busy}>Cancel</button>
         {step > 0 && <button type="button" className="btn" disabled={busy} onClick={() => setStep(step - 1)}>Back</button>}
         {step < 2 && <button type="button" className="btn" disabled={busy || !name.trim()} onClick={() => setStep(step + 1)}>Next</button>}
         <button type="submit" className="btn primary" disabled={busy || !name.trim()}>{busy ? 'Making…' : 'Make class'}</button>
@@ -90,7 +95,7 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
 export function trainingBlock(uid?: string, account?: Account | null): string {
   const org = currentOrg();
   if (!account) return 'Checking teacher-training access…';
-  if (!account.org) return account.teacherTrainer ? '' : 'Ask ELT Suite support to enable teacher-trainer access for your account. You do not need an organisation.';
+  if (!account.org) return account.teacherTrainer ? '' : 'Ask ELT Suite support to enable teacher-trainer access for your account. You don’t need an organisation.';
   if (!org || org.id !== account.org) return 'Loading your organisation’s teacher-training settings…';
   if (!org.allow?.trainers) return `${org.name} doesn’t have teacher training classes.`;
   if (!isTrainerIn(org, uid)) return `Ask an admin in ${org.name} to make you a teacher trainer.`;

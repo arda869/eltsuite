@@ -66,7 +66,7 @@ export function openers({ p, B, demo, menu }) {
   const aiOn = () => p.evaluate(async () => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'aiPilot/teacher1'), { enabled: true }); });
   const insert = async (what) => { await add(); await wn().getByRole('combobox').or(wn().getByRole('searchbox')).first().fill(what); await rest(p, 400); await p.keyboard.press('Enter'); await rest(p, 1200); };
   const classMenu = async (item) => { await go(cls); await p.getByRole('button', { name: 'Class actions' }).first().click(); await p.getByRole('menuitem', { name: item }).click(); await wn().waitFor(); return wn(); };
-  const lessonMenu = async (item) => { await go(cls); await p.getByText('Present perfect: experiences').first().waitFor(); await p.getByRole('button', { name: /^(More|Lesson options|Options|Actions)/ }).last().click(); await p.getByRole('menuitem', { name: item }).first().click(); await wn().waitFor(); return wn(); };
+  const lessonMenu = async (item, then) => { await go(cls); await p.getByText('Present perfect: experiences').first().waitFor(); await p.getByRole('button', { name: /^(More|Lesson options|Options|Actions)/ }).last().click(); await p.getByRole('menuitem', { name: item }).first().click(); if (then) await p.getByRole('menuitem', { name: then }).first().click(); await wn().waitFor(); return wn(); };
   const speech = async (item) => { await go(B + '/test/speech/fixture.html?as=teacher'); await p.getByRole('button', { name: 'Make with AI', exact: true }).click(); await p.getByRole('menuitem', { name: item, exact: true }).click(); await wn().waitFor(); return wn(); };
   const people = async (item) => { await go(B + '/messages'); await p.getByRole('button', { name: /^New/ }).first().click(); await p.getByRole('menuitem', { name: item, exact: true }).click(); await wn().waitFor(); return wn(); };
   let activity, set;
@@ -115,7 +115,7 @@ export function openers({ p, B, demo, menu }) {
     'Search the menus': async () => { await doc(); await p.keyboard.press('Alt+/'); const d = p.locator('.ms-dialog'); await d.waitFor(); return d; },
     'Class settings': () => classMenu('Class settings'),
     'Invite learners': async () => { await go(cls); await p.getByRole('button', { name: /Invite/ }).first().click(); await wn().waitFor(); return wn(); },
-    'Copy to another class': () => lessonMenu(/^Copy to another class/),
+    'Copy to another class': () => lessonMenu(/^Copy…/, /^To another class/),
     'Lesson recap': () => lessonMenu(/^Lesson recap/),
     'Set a date': () => lessonMenu(/^Set a date/),
     'Share with colleagues (lesson)': () => lessonMenu(/^Share with c/),

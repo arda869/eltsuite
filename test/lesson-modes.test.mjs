@@ -186,4 +186,10 @@ test('the class page: the next lesson, finished topics, dates and this month', (
   assert.equal(list.topicForNew(topics, (t) => t.id === '3'), '2');
   assert.equal(list.topicForNew(topics, () => true), '3');
   assert.equal(list.topicForNew([], () => false), null);
+  // Never a topic learners can't see or open, unless there is no other; the next lesson's topic comes first.
+  const mixed = [{ id: '1' }, { id: '2' }, { id: '3', hidden: true }, { id: '4', locked: true }];
+  assert.equal(list.topicForNew(mixed, () => false), '2');
+  assert.equal(list.topicForNew(mixed, () => false, '1'), '1');
+  assert.equal(list.topicForNew(mixed, () => false, '3'), '2');
+  assert.equal(list.topicForNew([{ id: '3', hidden: true }], () => false), '3');
 });

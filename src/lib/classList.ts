@@ -19,9 +19,12 @@ export function allTaught(items: Item[], now = Date.now()): number {
   return items.some((i) => i.type !== 'lesson' && i.due && i.due > now) ? 0 : lessons.length;
 }
 
-// The topic a new thing goes in: the open one furthest down the list, or the latest.
-export const topicForNew = (topics: Topic[], folded: (t: Topic) => boolean): string | null =>
-  ([...topics].reverse().find((t) => !folded(t)) ?? topics[topics.length - 1])?.id ?? null;
+// The topic a new thing goes in: the next lesson's, or the open one furthest down the list, or the latest.
+// A topic learners can't see or open is taken only when there is no other.
+export function topicForNew(topics: Topic[], folded: (t: Topic) => boolean, next?: string | null): string | null {
+  const last = [...topics].reverse(), seen = last.filter((t) => !t.hidden && !t.locked);
+  return (seen.find((t) => t.id === next) ?? seen.find((t) => !folded(t)) ?? seen[0] ?? last[0])?.id ?? null;
+}
 
 const day = (at: number, now: number) => {
   const d = new Date(at);

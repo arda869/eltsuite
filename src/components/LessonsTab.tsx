@@ -6,6 +6,8 @@ import { GROUP_ONE, groupOf, kindLabel, KIND_LABEL, kindOfItem, NEW_SELF_PRACTIC
 import { changeKind } from '../lib/lessonModeSwitch';
 import { allTaught, dateOnRow, dayAndTime, nextLesson, topicForNew } from '../lib/classList';
 import { ask, tell } from '../lib/ask';
+import { isLive, liveRef, type LiveState } from '../lib/live';
+import { onSnapshot } from 'firebase/firestore';
 import { copyLesson } from '../lib/copy';
 import { deleteItem, deleteTopic, renameTopic, updateItem, updateTopic, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import type { Learner } from '../lib/learners';
@@ -27,6 +29,7 @@ import { RecapDialog } from './Recap';
 import { ShareDialog } from './ShareDialog';
 import { VideoButton } from './VideoCall';
 import { WorksheetDialog } from './WorksheetDialog';
+import { MoreButton } from './MoreButton';
 import { UiIcon } from './UiIcon';
 import './class-page.css';
 
@@ -36,15 +39,6 @@ type RowData = { onMark?: (item: Item) => boolean; answers: AnswerDoc[]; byLearn
 const countOf = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const failed = (what: string) => void tell(`We couldn’t ${what} just now. Check your connection and try again. Nothing has changed.`);
 
-// The one ⋯ on a row, a topic and the class.
-export function MoreButton({ label, items }: { label: string; items: (button: HTMLElement) => MenuItem[] }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <button type="button" className={'icon-btn cw-more' + (open ? ' on' : '')} aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={(e) => { const b = e.currentTarget; setOpen(true); openMenuAt(b, items(b), () => setOpen(false)); }}>
-      <UiIcon name="more" size={18} />
-    </button>
-  );
-}
 // A choice in a ⋯ that opens a second list in the same place.
 const further = (button: HTMLElement, items: MenuItem[]) => () => { button.focus(); openMenuAt(button, items); };
 
@@ -102,9 +96,11 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     ...(item.type === 'lesson' && hasReports(mode) ? [{ label: 'Lesson recap…', icon: 'notebook', onClick: () => setWin('recap') }] : []),
     ...(item.type === 'lesson' && (canPrint(mode) || canSendPdf(mode)) ? [{ label: canPrint(mode) ? 'Print…' : 'PDF to send…', icon: canPrint(mode) ? 'print' : 'download', onClick: () => setWin('print') }] : []),
     'sep',
-    { label: 'Duplicate', icon: 'duplicate', onClick: () => void copyAs(kind, `${item.title} (copy)`, kind === 'exam' ? 'Copied as self-practice' : 'Duplicated') },
-    ...(item.type !== 'flashcards' ? [{ label: 'Copy as…', icon: 'copyall', onClick: further(b, kindChoices(null, (to) => void copyAs(to, item.title, `Copied as ${KIND_LABEL[to].toLowerCase()}`), true)) }] : []),
-    { label: 'Copy to another class…', icon: 'copyall', onClick: () => setWin('copy') },
+    { label: 'Copy…', icon: 'copyall', onClick: further(b, [
+      { label: 'In this class', icon: 'duplicate', onClick: () => void copyAs(kind, `${item.title} (copy)`, kind === 'exam' ? 'Copied as self-practice' : 'Copied') },
+      { label: 'To another class…', icon: 'classes', onClick: () => setWin('copy') },
+      ...(item.type !== 'flashcards' ? kindChoices(null, (to) => void copyAs(to, item.title, `Copied as ${KIND_LABEL[to].toLowerCase()}`), true).flatMap((x) => (x === 'sep' || x.tone === kind ? [] : [x])).map((x, i) => (i ? x : { ...x, group: 'As another type' })) : []),
+    ]) },
     { label: 'Share with colleagues…', icon: 'groups', onClick: () => setWin('share') },
     'sep',
     { label: 'Delete', icon: 'trash', danger: true, onClick: remove },
@@ -221,7 +217,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const [marking, setMarking] = useState<Piece | null>(null);
   const data = useMemo<RowData>(() => ({ ...work, online, onMark: (item) => { const p = pieces.find((x) => x.item.id === item.id); if (p) setMarking(p); return !!p; } }), [work, onlineKey, pieces]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const add = (b: HTMLElement, topicId?: string) => openAddMenu(b, c, topicId ?? topicForNew(sortedTopics, folded), setAdding, navigate, topicId !== undefined);
+  const add = (b: HTMLElement, topicId?: string) => openAddMenu(b, c, topicId ?? topicForNew(sortedTopics, folded, nextLesson(items)?.topicId), setAdding, navigate, topicId !== undefined);
   // A new lesson, or self-practice made of tasks, opens straight away, ready to write in. A topic and a
   // flashcard set stay in the list.
   const added = (id: string, topicId: string | null, opens: boolean) => {
@@ -310,9 +306,23 @@ function FirstSteps({ learners, lessons, onLearners, onAdd }: { learners: number
   );
 }
 
-// The next lesson by date: what it is and the way straight into it.
+// The next lesson by date: what it is and the way straight into it. While a lesson is being taught, the way
+// back to that one.
 function NextLesson({ c, items }: { c: ClassDoc; items: Item[] }) {
   const [printing, setPrinting] = useState(false);
+  const [live, setLive] = useState<LiveState | null>(null);
+  useEffect(() => onSnapshot(liveRef(c.id), (s) => setLive((s.data() as LiveState | undefined) ?? null), () => setLive(null)), [c.id]);
+  const now = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
+  if (now) return (
+    <section className="cw-next" aria-label="Teaching now">
+      <div className="cw-next-text">
+        <p className="cw-next-when"><span className="live-dot" aria-hidden="true" /> Teaching now</p>
+        <h2>{now.title}</h2>
+        <p className="cw-next-what"><ItemTile item={now} size="sm" />{kindLabel(now)}</p>
+        <div className="cw-next-acts"><Link className="btn primary" to={`/class/${c.id}/lesson/${now.id}?teach=1`}>Back to the lesson</Link></div>
+      </div>
+    </section>
+  );
   const next = nextLesson(items);
   if (!next) return null;
   const mode = modeOfItem(next), at = next.schedule!.at, to = `/class/${c.id}/lesson/${next.id}`;
@@ -327,7 +337,7 @@ function NextLesson({ c, items }: { c: ClassDoc; items: Item[] }) {
         <div className="cw-next-acts">
           {canTeachLive(mode) ? <Link className="btn primary" to={`${to}?teach=1`}>Teach live</Link> : <button type="button" className="btn primary" onClick={() => setPrinting(true)}>Print</button>}
           <Link className="btn" to={to}>Open the lesson</Link>
-          {hasVideoRoom(mode) && (link ? <a className="btn" href={link} target="_blank" rel="noopener noreferrer"><UiIcon name="video" size={16} /> Open the call</a> : c.video?.url ? <VideoButton c={c} teacher /> : null)}
+          {hasVideoRoom(mode) && (link ? <a className="btn" href={link} target="_blank" rel="noopener noreferrer"><UiIcon name="video" size={16} /> Open the meeting link</a> : c.video?.url ? <VideoButton c={c} teacher /> : null)}
         </div>
       </div>
       {printing && <WorksheetDialog classId={c.id} itemId={next.id} onClose={() => setPrinting(false)} />}
