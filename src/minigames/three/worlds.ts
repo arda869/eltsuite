@@ -16,6 +16,9 @@ import { dawnWorld } from './dawn';
 import { terraceWorld } from './terrace';
 import { depotWorld } from './depot';
 import { sortWorld } from './sort';
+import { cafeLook } from './cafe';
+import { streetLook } from './street';
+import { studioLook } from './studio';
 
 // Every game's world, and its grown-up one where it has one (`adult`). One line each: the function that builds it, how strongly bright things glow (strength, spread,
 // from how bright), and how much light comes from all round.
@@ -27,9 +30,9 @@ export const WORLDS: Partial<Record<MiniKind, WorldFile & { adult?: WorldFile }>
   balloon: { make: balloonWorld, glow: [0.08, 0.4, 1], around: 0.2, adult: { make: dawnWorld, glow: [0.22, 0.45, 1.5], around: 0.12 } },
   fruit: { make: fruitWorld, glow: [0.08, 0.45, 1], around: 0.2, adult: { make: terraceWorld, glow: [0.22, 0.45, 1.5], around: 0.12 } },
   sort: { make: sortWorld, glow: [0.08, 0.45, 1], around: 0.2, adult: { make: depotWorld, glow: [0.22, 0.45, 1.5], around: 0.12 } },
-  safari: { make: safariWorld, ...safariLook },
-  drums: { make: drumsWorld, ...drumsLook },
-  potato: { make: potatoWorld, ...potatoLook },
+  safari: { make: safariWorld, ...safariLook, adult: { make: safariWorld, ...streetLook } },
+  drums: { make: drumsWorld, ...drumsLook, adult: { make: drumsWorld, ...studioLook } },
+  potato: { make: potatoWorld, ...potatoLook, adult: { make: potatoWorld, ...cafeLook } },
   train: { make: trainWorld, glow: [0.15, 0.4, 0.99], around: 0.2, adult: { make: yardWorld, glow: [0.4, 0.55, 1.1], around: 0.14 } },
   bugs: { make: bugsWorld, glow: [0.14, 0.4, 0.99], around: 0.2, adult: { make: glasshouseWorld, glow: [0.12, 0.4, 1.2], around: 0.18 } },
   echo: { make: echoWorld, glow: [0.32, 0.5, 0.9], around: 0.2, adult: { make: grottoWorld, glow: [0.22, 0.5, 1.5], around: 0.1 } },

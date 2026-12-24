@@ -16,7 +16,7 @@ const tone = () => { const n = 1600, b = new DataView(new ArrayBuffer(44 + n * 2
 const q = new URLSearchParams(location.search), game = newMini((q.get('game') as MiniKind) || 'bridge');
 game.items = (q.get('words') ?? 'planet:The Earth is one.|butterfly:An insect with large, coloured wings|umbrella:You need it when it rains.|bridge:It takes you over a river.|library:You can borrow books here.|breakfast:The first meal of the day').split('|').map((x): MiniItem => { const [w, ...c] = x.split(':'); return { w, c: c.join(':') }; });
 game.settings = { time: Number(q.get('time') ?? 0), lives: Number(q.get('lives') ?? 3), shuffle: q.get('shuffle') === '1', sound: q.get('sound') !== '0', rush: q.get('rush') !== '0', ...(q.get('plays') ? { plays: Number(q.get('plays')) } : {}), ...(q.get('capitals') ? { capitals: true } : {}) };
-if (q.get('look')) game.look = q.get('look') as 'young' | 'adult';
+const look = q.get('look'); if (look === 'young' || look === 'adult') game.look = look;
 const sounds = q.get('recorded')?.split('|').map((say) => ({ say, audioId: say, by: 'voice' as const })); if (sounds) game.sounds = sounds;
 const asked: string[] = []; Object.assign(window, { miniAsked: asked });
 const log: unknown[] = []; Object.assign(window, { miniLog: log });

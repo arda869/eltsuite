@@ -68,9 +68,9 @@ export function signAt(n: number, x: number, tall: boolean): Box {
 }
 /** What can be pressed of it: from the top of its sign to its feet, or to the sign of the row in front. */
 export function beastHit(n: number, x: number, tall: boolean): { x: number; y: number; w: number; h: number } {
-  const p = safariPlan(tall), { at } = beastAt(n, x, tall), t = Math.max(0, signAt(n, x, tall).t), feet = seenAt(p.cam, at).y + 0.01, b = p.lanes.length > 1 && n % p.lanes.length ? Math.min(feet, signAt(0, x, tall).t) : feet;
+  const p = safariPlan(tall), { at } = beastAt(n, x, tall), sign = signAt(n, x, tall), mid = (sign.l + sign.r) / 2, t = Math.max(0, sign.t), feet = seenAt(p.cam, at).y + 0.01, b = p.lanes.length > 1 && n % p.lanes.length ? Math.min(feet, signAt(0, x, tall).t) : feet;
   // Only what is in the frame: beside it stand the clue and the score.
-  const l = Math.max(0, x - p.hit / 2), r = Math.min(1, x + p.hit / 2);
+  const l = Math.max(0, mid - p.hit / 2), r = Math.min(1, mid + p.hit / 2);
   return { x: (l + r) / 2, y: (t + b) / 2, w: r - l, h: b - t };
 }
 
@@ -117,6 +117,22 @@ export function seatBoxes(p: Spot, tall: boolean): { name: Box; body: Box } {
   const { at: [x, y, z], size, wide } = seatAt(p, tall), cam = PICNIC.cam(tall), { board: b } = PICNIC;
   return { name: boxAt(cam, [x, y + (b.top - (b.h * wide) / 2) * size, z + b.on * size], b.w * wide * size, b.h * wide * size), body: boxAt(cam, [x, y + (PICNIC.ears / 2) * size, z], PICNIC.broad * size, PICNIC.ears * size) };
 }
+
+/** The same places at a café table seen from above (the grown-up look). Each name stands on a card exactly where it is at
+ * the picnic, with that person's plate behind it. tilt: how far a card leans back, to face us. */
+export const CAFE = { top: -1.35, tilt: -0.62, cam: (tall: boolean): Cam => ({ look: [0, -0.55, -0.1], from: [0, 1.15, 1], far: 13.9, tall }) };
+export function cafeAt(p: Spot, tall: boolean): { at: V3; size: number; wide: number } {
+  const { name, body } = seatBoxes(p, tall), cam = CAFE.cam(tall), on = standAt(cam, (name.l + name.r) / 2, name.b, () => CAFE.top), high = seenAt(cam, on).high, across = high * aspectOf(tall), size = ((body.r - body.l) * across) / PICNIC.broad;
+  return { at: on, size, wide: (0.95 * (name.r - name.l) * across) / (PICNIC.board.w * size) };
+}
+/** What a card covers in the frame, and the plate behind it. */
+export function cafeBoxes(p: Spot, tall: boolean): { name: Box; plate: Box } {
+  const { at: [x, y, z], size, wide } = cafeAt(p, tall), cam = CAFE.cam(tall), w = (PICNIC.board.w * wide * size) / 2, h = PICNIC.board.h * wide * size, back = plateBack(wide) * size, r = 0.56 * size;
+  const box = (all: V3[]): Box => { const s = all.map((q) => seenAt(cam, q)); return { l: Math.min(...s.map((q) => q.x)), r: Math.max(...s.map((q) => q.x)), t: Math.min(...s.map((q) => q.y)), b: Math.max(...s.map((q) => q.y)) }; };
+  return { name: box([-1, 1].flatMap((i) => [0, 1].map((k): V3 => [x + i * w, y + k * h * Math.cos(CAFE.tilt), z + k * h * Math.sin(CAFE.tilt)]))), plate: box([-1, 1].flatMap((i) => [-0.38, 0.38].map((k): V3 => [x + i * r, y, z + back + k * size]))) };
+}
+/** How far behind its card a plate lies, for somebody 1 unit large: clear of the card, seen from where we are. */
+export const plateBack = (wide: number) => -(0.55 * wide + 0.42);
 
 // Stress drums -------------------------------------------------------------------------
 
