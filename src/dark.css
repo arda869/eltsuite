@@ -346,6 +346,7 @@
 :root[data-theme='dark'] .sp-head { background: var(--paper); }
 :root[data-theme='dark'] .chat-head { background: var(--paper); }
 :root[data-theme='dark'] .ann-comment-form input { background: var(--paper); }
+:root[data-theme='dark'] :is(.ann-tools, .ann-hov) { background: var(--selected); outline: 1px solid var(--hair-strong); }
 :root[data-theme='dark'] .daw-head { background: var(--paper); }
 :root[data-theme='dark'] .cd-text th { background: var(--surface); }
 :root[data-theme='dark'] .pd-head { background: var(--paper); color: var(--ink); }
