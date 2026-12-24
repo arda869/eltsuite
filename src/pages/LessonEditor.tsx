@@ -114,6 +114,7 @@ import { ClassTools } from '../components/ClassTools';
 import type { PaneTab } from '../components/PaneTabs';
 import { ModeMenu, type Mode } from '../components/ModeMenu';
 import { canPrint, canSendPdf, canTeachLive, canTryAsLearner, checksAnswers, hasReports, hasVideoRoom, modeOfItem, plansOnPaper, type LessonMode } from '../lib/lessonMode';
+import { lessonOpened } from '../lib/lessonPages';
 import { changeKind, switchLessonMode } from '../lib/lessonModeSwitch';
 import { kindOfItem } from '../lib/itemKind';
 import type { FoundTask } from '../components/TaskFinder';
@@ -615,6 +616,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }, [teachingHere, selected]);
 
   const [params, setParams] = useSearchParams();
+  // Home shows the next lesson's pages: this one may change now.
+  useEffect(() => lessonOpened(itemId), [itemId]);
   useEffect(() => {
     const t = params.get('task');
     if (t && tasks.some((x) => x.id === t)) {
@@ -625,6 +628,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (params.get('teach') === '1' && selected && live !== undefined && item !== undefined) {
       setParams({}, { replace: true });
       if (!teachingHere && !session?.endedAt && item?.type === 'lesson' && canTeachLive(lessonMode)) toggleTeaching();
+      return;
+    }
+    // Print on Home opens the lesson with its print window.
+    if (params.get('print') === '1' && selected && item !== undefined) {
+      setParams({}, { replace: true });
+      if (item && canPrint(lessonMode)) setWorksheet(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, item]);

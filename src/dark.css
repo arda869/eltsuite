@@ -351,8 +351,6 @@
 :root[data-theme='dark'] .pd-head { background: var(--paper); color: var(--ink); }
 :root[data-theme='dark'] .pd-note .task-editor { background: var(--paper); }
 :root[data-theme='dark'] .dp .cd-top { background: var(--surface); }
-:root[data-theme='dark'] .hm-class-band { background: var(--paper); }
-:root[data-theme='dark'] .hm-ring { background: var(--paper); }
 :root[data-theme='dark'] .sb-h { background: var(--paper); }
 :root[data-theme='dark'] .sbf-n { background: var(--paper); }
 :root[data-theme='dark'] .sbf-x { background: var(--paper); }

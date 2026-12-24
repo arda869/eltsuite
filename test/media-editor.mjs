@@ -166,17 +166,10 @@ export async function waysIn(s, base, axe, out) {
   const tile = await p.locator('.ed-mark').evaluate((m) => ({ icon: m.querySelector('.app-logo').getBoundingClientRect().width, left: Math.round(m.getBoundingClientRect().left), kind: m.querySelector('.ed-kind').dataset.kind }));
   assert.deepEqual(tile, { icon: 28, left: 12, kind: 'audio' });
 
-  // Home: whole rows, and Recording and Video each open a new one.
-  await p.goto(base + '/'); const make = p.locator('.hm-make'); await make.waitFor();
-  assert.deepEqual(await make.locator('b').allInnerTexts(), ['Lesson', 'Collab document', 'Flashcards', 'Reading Journal', 'Recording', 'Video', 'PDF']);
-  for (const width of [390, 1024, 1440]) {
-    await p.setViewportSize({ width, height: 900 }); await p.waitForTimeout(200);
-    // Every row ends where the card does: seven things in one row, or four and three.
-    const ends = await make.evaluate((m) => { const by = {}; for (const e of m.querySelectorAll('.hm-make-it')) { const r = e.getBoundingClientRect(); by[Math.round(r.top)] = Math.round(r.right); } return Object.values(by).map((x) => Math.round(m.getBoundingClientRect().right) - x); });
-    assert.ok(ends.every((x) => Math.abs(x) <= 1), `Make something leaves a gap at ${width} px: ${ends}`);
-  }
-  await make.getByRole('link', { name: 'Recording' }).click(); await blankRecording('Home');
-  await p.goto(base + '/'); await make.getByRole('link', { name: 'Video' }).click(); await blankVideo();
+  // Home: Recording and Video in the Make menu each open a new one.
+  const homeMake = async (name) => { await p.goto(base + '/'); await p.locator('.hm-make').click(); await p.getByRole('menuitem', { name, exact: true }).click(); };
+  await homeMake('Recording'); await blankRecording('Home');
+  await homeMake('Video'); await blankVideo();
 
   // The shortcuts.
   const keys = async (a, z) => { await p.goto(`${base}/classes`); await p.locator('.suite-topbar').waitFor(); await p.waitForTimeout(500); await p.keyboard.press(a); await p.keyboard.press(z); };

@@ -54,12 +54,15 @@ const usableJpeg = async (src: string) => {
   return marks > 12;
 };
 
+// Stands for a picture that can't be loaded: without it, one broken picture stops the whole page being drawn.
+const NO_PICTURE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
 /** One printed page as a JPEG, drawn by the browser itself (through SVG), so every colour and font comes out as on screen. */
 async function pagePicture(page: HTMLElement, d: Document, index: number, pixelRatio: number, quality: number): Promise<string> {
   const h2i = await import('html-to-image');
   const r = page.getBoundingClientRect();
   if (r.width < 100 || r.height < 100) throw new Error(`Worksheet page ${index + 1} has no printable size. Please try again.`);
-  const options = { quality, backgroundColor: '#ffffff', cacheBust: false, width: Math.round(r.width), height: Math.round(r.height), style: { margin: '0', boxShadow: 'none', transform: 'none' } };
+  const options = { imagePlaceholder: NO_PICTURE, quality, backgroundColor: '#ffffff', cacheBust: false, width: Math.round(r.width), height: Math.round(r.height), style: { margin: '0', boxShadow: 'none', transform: 'none' } };
   let jpg = '';
   try { jpg = await h2i.toJpeg(page, { ...options, pixelRatio }); } catch { /* retry below */ }
   if (!(await usableJpeg(jpg))) {
@@ -70,7 +73,11 @@ async function pagePicture(page: HTMLElement, d: Document, index: number, pixelR
     // renderer for those pages rather than putting a zero-size image into the PDF.
     const { default: html2canvas } = await import('html2canvas');
     plainColours(d);
-    const canvas = await html2canvas(page, { scale: Math.max(.5, Math.min(1.5, pixelRatio)), backgroundColor: '#ffffff', useCORS: true, logging: false });
+    // The canvas belongs to the worksheet's own document, where its typefaces are loaded.
+    const scale = Math.max(.5, Math.min(1.5, pixelRatio)), canvas = d.createElement('canvas');
+    canvas.width = Math.floor(r.width * scale);
+    canvas.height = Math.floor(r.height * scale);
+    await html2canvas(page, { canvas, scale, backgroundColor: '#ffffff', useCORS: true, logging: false });
     jpg = canvas.toDataURL('image/jpeg', quality);
   }
   if (!(await usableJpeg(jpg))) throw new Error(`Worksheet page ${index + 1} could not be drawn. No PDF was saved; please try again.`);

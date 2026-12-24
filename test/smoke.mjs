@@ -3886,7 +3886,7 @@ const J = {
       await p.getByText('This kind of file is no longer part of ELT Suite.').waitFor();
     }
     await p.goto(`${BASE}/`);
-    await p.locator('.ht-grid').waitFor();
+    await p.locator('.hm-desk').waitFor();
     await p.keyboard.press('ControlOrMeta+k');
     await p.getByRole('combobox', { name: 'Search ELT Suite' }).fill('Old design');
     await p.getByRole('option', { name: /Old design/ }).first().waitFor();
@@ -3935,11 +3935,12 @@ const J = {
     await s.p.getByRole('button', { name: 'Make my account', exact: true }).click();
     if (await s.p.locator('.welcome,.hm').count()) throw Error('Teacher UI opened before account setup completed');
     await see(s.p, '.hm', 'signup opens the teacher home after setup');
-    await see(s.p, '.gs', 'new teacher can see Get started');
+    await see(s.p, '.gs-line', 'new teacher can see Get started');
     console.log('Signup: profile confirmed and teacher home opened');
     const uid = await s.p.evaluate(() => sessionStorage.getItem('mockuid'));
     const profile = await s.p.evaluate(id => JSON.parse(localStorage.getItem('mockfs'))['users/' + id], uid);
     if (profile.role !== 'teacher' || profile.displayName !== 'New Teacher') throw Error('New teacher profile was not confirmed');
+    await s.p.getByRole('button', { name: 'All steps', exact: true }).click();
     await s.p.getByRole('button', { name: /Write a Collab document/ }).click();
     await s.p.waitForURL('**/collab');
     await see(s.p, 'aside[aria-label="Guide: Write a Collab document"]', 'step guide opens beside Collab');
@@ -6679,7 +6680,7 @@ const J = {
     await s.p.waitForFunction(() => !!window.__mockReady);
     await s.p.waitForFunction(()=>{if (!window.__mockDone) return false;return true;},null,{timeout:180000});await s.p.waitForLoadState('networkidle');
     await s.p.goto(BASE + '/');
-    await see(s.p, '.ht-hello', 'the fixture session');
+    await see(s.p, '.hm-hello', 'the fixture session');
     const d = await newFile(s, 'Collab document');
     await see(d, '.pg-paper', 'pages by default');
     await d.getByRole('menuitem', { name: 'Insert', exact: true }).click();
@@ -6754,7 +6755,7 @@ const J = {
     await s.p.waitForFunction(() => !!window.__mockReady);
     await s.p.waitForFunction(()=>{if (!window.__mockDone) return false;return true;},null,{timeout:180000});await s.p.waitForLoadState('networkidle');
     await s.p.goto(BASE + '/');
-    await see(s.p, '.ht-hello', 'the organisation-brand fixture');
+    await see(s.p, '.hm-hello', 'the organisation-brand fixture');
     await d.reload();
     await see(d, '.dp', 'the document again');
     // An organisation has no colour: each app keeps its own, even where an old one is still stored.
@@ -6767,7 +6768,7 @@ const J = {
   'Teacher home': async (b) => {
     const s = await session(b);
     await s.p.goto(BASE + '/');
-    await see(s.p, '.ht-hello', 'the home dashboard');
+    await see(s.p, '.hm-hello', 'the home dashboard');
     await see(s.p, 'text=Demo class', 'the demo class on the dashboard');
     await axe(s.p, 'Home', A11Y_FOUND);
     await s.p.goto(BASE + '/classes');
@@ -6775,43 +6776,44 @@ const J = {
     await axe(s.p, 'Classes', A11Y_FOUND);
     return s;
   },
-  'Home as tiles: every section a tile, Change Home is saved and put back, one column on a phone': async (b) => {
+  'Home, the desk: the next lesson with its own printed pages, Print, files to carry on with, classes, one column on a phone': async (b) => {
     const s = await session(b);
     await s.p.setViewportSize({ width: 1440, height: 900 });
+    // The seeded lesson is tomorrow at 10, and has a worksheet to print.
+    const lesson = () => s.p.evaluate(({ classId, itemId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), at = new Date(); at.setDate(at.getDate() + 1); at.setHours(10, 0, 0, 0);
+      Object.assign(fs[`classes/${classId}/items/${itemId}`], { schedule: { at: at.getTime() }, mode: 'devices' });
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+      return fs[`classes/${classId}/items/${itemId}`].title;
+    }, s.demo);
+    const title = await lesson();
     await s.p.goto(BASE + '/');
-    await see(s.p, '.ht-hello', 'the greeting');
-    const order = ['Up next', 'Today', 'Needs you', 'Classes', 'My Files', 'People', 'Resource Hub', 'Make something'];
-    const tiles = async () => s.p.locator('.ht-tile h2').allInnerTexts();
-    await s.p.waitForFunction(() => document.querySelectorAll('.ht-tile').length === 8);
-    if ((await tiles()).join('|') !== order.join('|')) throw Error('Home tiles: ' + (await tiles()).join('|'));
-    const spans = await s.p.locator('.ht-tile').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().width)));
-    if (!(spans[0] > spans[1] * 1.9 && spans[7] > spans[1] * 3.8)) throw Error('Up next should be two columns wide and Make something four: ' + spans.join(' '));
-    // Change Home: dashed outlines, a size button and Remove on each tile, and it is kept on the profile.
-    await s.p.getByRole('button', { name: 'Change Home', exact: true }).click();
-    if (await s.p.locator('.ht-tile').first().evaluate(e => getComputedStyle(e).outlineStyle) !== 'dashed') throw Error('Tiles should have dashed outlines while changing Home.');
-    await s.p.getByRole('button', { name: 'Remove People', exact: true }).click();
-    await s.p.getByRole('button', { name: /^Change the size of Today/ }).click();
-    await s.p.getByRole('button', { name: 'Done', exact: true }).click();
-    await s.p.waitForFunction(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k === 'users/teacher1' && Array.isArray(v.homeTiles) && v.homeTiles.length === 7), null, { timeout: 8000 }).catch(() => { throw Error('The changed Home was not saved on the profile'); });
+    await see(s.p, '.hm-kick:has-text("Next · Tomorrow, 10:00")', 'when the next lesson is');
+    if ((await s.p.locator('.hm-desk h2').innerText()) !== title) throw Error('The next lesson is not on the desk');
+    // The two sheets are pictures of the lesson's own pages, and they are kept for the next visit.
+    const pages = () => s.p.waitForFunction(() => { const i = [...document.querySelectorAll('.hm-pages img')]; return i.length > 0 && i.every((x) => x.complete && x.naturalWidth > 200); }, null, { timeout: 60000 }).catch(() => { throw Error('The lesson’s own pages were not drawn on Home'); });
+    await pages();
     await s.p.reload();
-    await see(s.p, '.ht-hello', 'Home after a reload');
-    await s.p.waitForFunction(() => document.querySelectorAll('.ht-tile').length === 7).catch(() => { throw Error('People came back after a reload'); });
-    if (!await s.p.locator('.ht-today.ht-w2').count()) throw Error('Today should keep its new size after a reload.');
-    // Add a tile brings a removed one back; “Put it back as it was” restores the default.
-    await s.p.getByRole('button', { name: 'Change Home', exact: true }).click();
-    await s.p.getByRole('button', { name: 'Add a tile', exact: true }).click();
-    await s.p.getByRole('group', { name: 'Add a tile' }).getByRole('button', { name: 'People' }).click();
-    await s.p.waitForFunction(() => document.querySelectorAll('.ht-tile').length === 8);
-    await axe(s.p, 'Changing Home', A11Y_FOUND);
-    await s.p.getByRole('button', { name: 'Put it back as it was', exact: true }).click();
-    await s.p.getByRole('button', { name: 'Done', exact: true }).click();
-    await s.p.waitForFunction(() => !JSON.parse(localStorage.getItem('mockfs'))['users/teacher1'].homeTiles, null, { timeout: 8000 }).catch(() => { throw Error('Put it back as it was did not clear the saved layout'); });
-    if ((await tiles()).join('|') !== order.join('|')) throw Error('Home should be back as it was: ' + (await tiles()).join('|'));
-    // At 390 px the tiles stack in one column, in the same order.
+    await s.p.locator('.hm-pages img').first().waitFor({ timeout: 15000 });
+    const order = await s.p.locator('.hm h2').allInnerTexts();
+    if (order.join('|') !== [title, 'Carry on with', 'Your classes'].join('|')) throw Error('Home’s parts: ' + order.join('|'));
+    await axe(s.p, 'Home, the desk', A11Y_FOUND);
+    // Print opens the lesson with the print window ready.
+    await s.p.locator('.hm-acts').getByRole('link', { name: 'Print', exact: true }).click();
+    await s.p.getByRole('dialog', { name: /Print/ }).waitFor({ timeout: 30000 });
+    if (new URL(s.p.url()).searchParams.has('print')) throw Error('The address still asks to print, so a reload would open the window again');
+    // Make is one menu.
+    await s.p.goto(BASE + '/');
+    await s.p.locator('.hm-make').click();
+    const made = await s.p.getByRole('menuitem').allInnerTexts();
+    if (made.map((x) => x.trim()).join('|') !== 'Lesson|Collab document|Flashcards|Reading Journal|Recording|Video|PDF') throw Error('Make: ' + made.join('|'));
+    await s.p.keyboard.press('Escape');
+    // A phone: one column, nothing wider than the screen.
     await s.p.setViewportSize({ width: 390, height: 844 });
-    const lefts = await s.p.locator('.ht-tile').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().left)));
-    if (new Set(lefts).size !== 1) throw Error('On a phone the tiles should be one column: ' + lefts.join(' '));
-    if ((await tiles()).join('|') !== order.join('|')) throw Error('On a phone the tiles should keep their order.');
+    await s.p.waitForTimeout(200);
+    const lefts = await s.p.locator('.hm-desk, .hm-sheet, .hm-cards > *').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+    if (new Set(lefts).size !== 1) throw Error('On a phone Home should be one column: ' + lefts.join(' '));
+    if (await s.p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw Error('Home is wider than a phone');
     return s;
   },
   'Class and learners': async (b) => {
@@ -6881,6 +6883,7 @@ const J = {
     }, s.demo.classId);
     await s.p.goto(`${BASE}/`);
     const step = s.p.locator('.gs-step', { hasText: 'Add your learners' });
+    await s.p.getByRole('button', { name: 'All steps', exact: true }).click({ timeout: 30000 });
     await step.waitFor({ timeout: 30000 });
     if (await s.p.getByText('They join with the class code').count()) throw Error('Get started still says learners join with only the class code.');
     await step.click();
@@ -8319,7 +8322,7 @@ const J = {
   'Shared menu stays usable in a short phone viewport': async (b) => {
     const s = await session(b);
     await s.p.goto(BASE + '/');
-    await see(s.p, '.ht-hello', 'the home page');
+    await see(s.p, '.hm-hello', 'the home page');
     await s.p.setViewportSize({ width: 390, height: 180 });
     await s.p.waitForTimeout(150); // The resize closes an open menu; wait for it to settle before right-clicking.
     await s.p.evaluate(() => document.body.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 380, clientY: 160 })));
@@ -9538,7 +9541,8 @@ const J = {
     await see(s.p, '.menu-apps-list a[role=menuitem]:has-text("People")', 'the apps in the menu');
     if (await s.p.locator('.menu-apps-list a', { hasText: 'Guide' }).count()) throw Error('The Guide is still in the apps');
     await s.p.keyboard.press('Escape');
-    await see(s.p, '.gs', 'Get started list appears on Home');
+    await see(s.p, '.gs-line', 'Get started appears on Home');
+    await s.p.getByRole('button', { name: 'All steps', exact: true }).click();
     await s.p.getByRole('button', { name: /Write a Collab document/ }).click();
     await s.p.waitForURL('**/collab');
     await see(s.p, 'aside[aria-label="Guide: Write a Collab document"]', 'Collab step guide');
@@ -9546,11 +9550,12 @@ const J = {
     await see(s.p, 'aside.gs-guide.small', 'guide can be made smaller');
     await s.p.getByRole('button', { name: 'Close the guide' }).click();
     await s.p.goto(BASE);
-    await s.p.getByRole('button', { name: 'Hide', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Hide Get started', exact: true }).click();
     await s.p.getByRole('button', { name: 'Hide the list' }).click();
-    await s.p.locator('.gs').waitFor({ state: 'hidden' });
+    await s.p.locator('.gs-line').waitFor({ state: 'hidden' });
     await s.p.reload();
-    if (await s.p.locator('.gs').count()) throw Error('Hidden Get started list returned after reload');
+    await see(s.p, '.hm-desk h2', 'Home after a reload');
+    if (await s.p.locator('.gs, .gs-line').count()) throw Error('Hidden Get started list returned after reload');
     await axe(s.p, 'Get started teacher home', A11Y_FOUND);
     return s;
   },
