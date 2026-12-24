@@ -60,7 +60,7 @@ function Gallery() {
   const close = () => setOpen('');
   return <main style={{ padding: 32, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
     {['steady', 'people', 'assist', 'picker'].map((k) => <button key={k} type="button" className="btn" onClick={() => setOpen(k)}>Open {k}</button>)}
-    <button type="button" className="btn" onClick={() => showToast('SuiteScript copied')}>Show a toast</button>
+    <button type="button" className="btn" onClick={() => showToast('Copied as text')}>Show a toast</button>
     {open === 'steady' && <Steady onClose={close} />}
     {open === 'people' && <People onClose={close} />}
     {open === 'assist' && <Assist onClose={close} />}

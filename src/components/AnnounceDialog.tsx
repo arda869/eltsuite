@@ -85,10 +85,10 @@ export function AnnounceDialog({ classId, roster, live, onClose }: { classId: st
   const teacher = user?.displayName || 'Your teacher';
   return (
     <Window steady title="Tell your class" label="Announcement" size="md" className="ann-dialog"
-      onClose={() => void closeUnlessTyped(!!(text.trim() || link.trim()), onClose)}
+      onClose={() => void closeUnlessTyped(!!(text.trim() || link.trim() || (byEmail && (subject.trim() || plainOf(body).trim()))), onClose)}
       note={err || say ? <span className="error" role="alert">{err || say}</span> : undefined}
       actions={<>
-        <button type="button" className="btn" onClick={() => void closeUnlessTyped(!!(text.trim() || link.trim()), onClose)}>Cancel</button>
+        <button type="button" className="btn" onClick={() => void closeUnlessTyped(!!(text.trim() || link.trim() || (byEmail && (subject.trim() || plainOf(body).trim()))), onClose)}>Cancel</button>
         <button type="button" className="btn primary" disabled={!ready || busy} onClick={() => void send()}>
           {laterAt > Date.now() ? `Send ${toLocal(laterAt)}` : people ? `Send to ${them}` : 'Send'}
         </button>

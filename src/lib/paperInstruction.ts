@@ -2,15 +2,15 @@ import type { JSONContent } from '@tiptap/react';
 
 // A task has one instruction, for screen and paper. Before that a teacher could save a second one for
 // paper (tasks: print.instr and print.instrDoc; sub-tasks: paperInstr; Resource Hub sections:
-// printInstructions and printInstrDoc), and SuiteScript's @paperInstructions() still writes those fields.
+// printInstructions and printInstrDoc), and older text copied out of a lesson still brings one in.
 // Nothing in the editor makes a new one, but a saved one replaces the instruction on paper, as it always
 // did, until the teacher removes it there (“Use the same on paper”). Print, PDF, Word and the Paper view
 // all decide it here, so what the editor shows as “On paper: …” is what prints.
 
 export type PaperInstruction = { instr?: string; instrDoc?: JSONContent | null };
 
-// A formatted instruction with something in it. SuiteScript stores a paper document for every task,
-// empty when the script has no @paperInstructions(): that is no paper instruction.
+// A formatted instruction with something in it. Some older tasks keep an empty paper
+// document: that is no paper instruction.
 const filled = (doc: JSONContent | null | undefined): JSONContent | null => (doc?.content?.some((block) => !!block.content?.length) ? doc : null);
 
 /** What prints as a task's instruction: the saved paper instruction when there is one, else the task's own.

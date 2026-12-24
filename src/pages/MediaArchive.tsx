@@ -531,13 +531,11 @@ export function MediaArchive() {
   const deleteF = (f: string) => removeAll([], [f]);
   const removeE = (list: Entry[]) => removeAll(list, []);
   const downloadOffline = async (entry: Entry) => {
-    setBusy('Preparing offline HTML and embedding media…');
-    try {
-      const {makeOfflineFile,saveOfflineFile} = await import('../offline/export');
-      const file = await makeOfflineFile({doc:entry.doc,lesson:entry.cls});
-      if(file.warnings.length && !(await ask('Some content needs internet and will be labelled in the file:\n'+file.warnings.join('\n'),{ok:'Download with these notes'}))) {setBusy('');return;}
-      saveOfflineFile(file);setBusy('');
-    } catch(error) {setBusy('');await tell(error instanceof Error?error.message:'Could not prepare the offline file.');}
+    setBusy('Making the offline lesson…');
+    let say = 'We couldn’t download the lesson just now. Refresh the page and try again. Your lesson is still here.';
+    try { say = await (await import('../offline/export')).downloadOfflineLesson({ doc: entry.doc, lesson: entry.cls }); } catch { /* said below */ }
+    setBusy('');
+    if (say) await tell(say);
   };
   const download = async (list: Entry[], folders: string[] = []) => {
     const every = [...new Map([...list, ...entries.filter((e) => folders.some((f) => inTree(e.folder, f)))].filter(canDownload).map((e) => [e.key, e])).values()];
@@ -695,7 +693,7 @@ export function MediaArchive() {
     if (en.cls)
       return [
         { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },
-        ...(canPrint(modeOfItem(en.cls)) ? [{ label: 'Download offline HTML', icon: 'import', onClick: () => void downloadOffline(en) } as MenuItem, { label: 'Export as a worksheet…', icon: 'import', onClick: () => setExporting(en.cls!) } as MenuItem] : []),
+        ...(canPrint(modeOfItem(en.cls)) ? [{ label: 'Download offline lesson', icon: 'import', onClick: () => void downloadOffline(en) } as MenuItem, { label: 'Export as a worksheet…', icon: 'import', onClick: () => setExporting(en.cls!) } as MenuItem] : []),
         { label: 'Share with a colleague…', icon: 'person', onClick: () => (setLessonWarned(false), setSharingLesson(en.cls!)) },
       ];
     if (en.doc)
@@ -706,7 +704,7 @@ export function MediaArchive() {
         ...(en.doc.kind !== 'pd' && en.doc.kind !== 'file' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void makeCopy(en.doc!) } as MenuItem] : []),
         { label: 'Cut', icon:'cut', hint:'Ctrl/⌘ X', onClick:()=>beginCut([en.key]) },
         { label: 'Move to…', icon: 'folder', onClick: () => setMoving([en]) },
-        ...(en.doc.kind==='lesson' ? (canPrint(modeOfItem(en.doc))?[{label:'Download offline HTML',icon:'import',onClick:()=>void downloadOffline(en)} as MenuItem]:[]) : [{ label: 'Download', icon: 'import', onClick: () => (en.doc!.kind === 'file' ? saveFile(en) : void download([en])) } as MenuItem]),
+        ...(en.doc.kind==='lesson' ? (canPrint(modeOfItem(en.doc))?[{label:'Download offline lesson',icon:'import',onClick:()=>void downloadOffline(en)} as MenuItem]:[]) : [{ label: 'Download', icon: 'import', onClick: () => (en.doc!.kind === 'file' ? saveFile(en) : void download([en])) } as MenuItem]),
         ...(orgFolders.length ? [{ label: `Copy to ${libName(myOrg)}…`, icon: 'copyall', onClick: () => setToOrg(en.doc!) } as MenuItem] : []),
         'sep',
         { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeE([en]) },

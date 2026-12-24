@@ -33,7 +33,7 @@ export function LearnerRecap() {
     <div className="shell narrow" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
       <LearnerBar classId={classId} c={c} here="Recap" />
       <PageFrame kind="read" style={{ ['--read-width' as string]: '720px' }}>
-        {r === undefined ? <p className="hint">Loading…</p> : r === null || r.status !== 'shared' ? <p className="placeholder">This recap isn’t ready yet.</p> : <RecapView r={r} learnerLinks />}
+        {r === undefined ? <p className="hint">One moment…</p> : r === null || r.status !== 'shared' ? <p className="placeholder">This recap isn’t ready yet.</p> : <RecapView r={r} learnerLinks />}
       </PageFrame>
     </div>
   );
@@ -53,7 +53,7 @@ export function SharedRecap() {
         <Wordmark />
       </header>
       <main>
-        {r === undefined ? <p className="hint">Loading…</p> : <RecapView r={r} />}
+        {r === undefined ? <p className="hint">One moment…</p> : <RecapView r={r} />}
         {r && <p className="hint" style={{ marginTop: 24 }}>
           Shared privately by the teacher with ELT Suite. Don’t pass the link on, please.
         </p>}

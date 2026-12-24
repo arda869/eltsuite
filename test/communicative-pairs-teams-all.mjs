@@ -1,11 +1,11 @@
 // SOW-007, all seven pair, group and team activities from start to finish, the way a teacher meets them.
 // For each one: the teacher adds it from the Add gallery and fills it in, the lesson saves it, it starts in
 // Teach live, two learners get it on their phones, the teacher's controls reach them, and it prints.
-// The same activity also comes through SuiteScript and through import, ready to start.
+// The same activity also comes through plain text and through import, ready to start.
 // Run with the test server: npx vite --config test/vite.config.ts --port 5197
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { newImportElement } from '../functions/ai/import-types.js';
 import { nativeImportedElements } from '../functions/ai/import-elements.js';
 import { checkImportElements } from '../functions/ai/import-validation.js';
@@ -15,7 +15,6 @@ const ADD_NAME = { 'Sealed bids': 'Add sealed bids', 'Compare two accounts': 'Ad
 const BASE = process.env.BASE_URL ?? 'http://localhost:5197';
 const SHOTS = process.env.SHOTS_DIR ?? 'outputs/communicative';
 mkdirSync(SHOTS, { recursive: true });
-const starters = JSON.parse(readFileSync(new URL('../src/editor/suiteScriptStarterCatalog.json', import.meta.url), 'utf8'));
 
 // What an import gives for each activity: the same shapes the import job returns.
 const card = (title, extra = {}) => ({ title, text: '', picture: '', alt: '', ...extra });
@@ -76,7 +75,7 @@ const PLAN = [
     await both(p => p.getByText('Only you can see this card', { exact: false }).waitFor());
     await t.getByText(/0 of \d+ pairs? found/).first().waitFor();
   } },
-  // No longer offered: this one stands for an older lesson's, which still opens, goes to SuiteScript, prints and plays.
+  // No longer offered: this one stands for an older lesson's, which still opens, goes to text, prints and plays.
   { kind: 'caseConference', label: 'Case conference', retired: true, groups: 'pairs-all', paper: '.pa-pair-evidence, .pa-pair-record', live: async () => {
     await both(p => p.locator('.ca-private').first().waitFor());
     assert.notEqual(await a.locator('.ca-private').first().innerText(), await b.locator('.ca-private').first().innerText(), 'each learner has their own role');
@@ -164,28 +163,24 @@ try {
   }
   pass('the teacher adds all seven from the Add gallery and the lesson saves each one');
 
-  // 2. SuiteScript: each activity writes out as text and comes back the same, and its starter makes the same activity.
-  current = 'suitescript';
-  const script = await t.evaluate(async ({ nodes, starters }) => {
-    const { toSuiteScript, parseSuiteScript } = await import('/src/lib/suiteScript.ts'), { SUITE_TYPES } = await import('/src/editor/TaskEditor.tsx');
+  // 2. As text: each activity copies as text and comes back the same, and the guide for AI chats has an example of it.
+  current = 'text';
+  const texts = await t.evaluate(async (nodes) => {
+    const [{ writeBlocks }, { readBlocks }, { sameContent }, { guideForms }] = await Promise.all(['write', 'read', 'same', 'guide'].map(m => import(`/src/lib/plain/${m}.ts`)));
     const { configFromNode, validateActivity } = await import('/src/communicative/model.ts');
-    const out = {};
-    for (const [kind, node] of Object.entries(nodes)) {
-      const text = toSuiteScript([node], SUITE_TYPES), back = parseSuiteScript(String(text), SUITE_TYPES), again = back.content.find(x => x.type === 'communicativeActivity');
-      const starter = parseSuiteScript('SuiteScript v1\n' + starters[kind], SUITE_TYPES), first = starter.content.find(x => x.type === 'communicativeActivity');
-      out[kind] = { text: text.slice(0, 200), errors: back.errors, same: JSON.stringify(again) === JSON.stringify(node), issues: again ? validateActivity(configFromNode(again)).map(i => i.message) : ['missing'],
-        starterErrors: starter.errors, starterKind: first?.attrs.kind ?? null };
-    }
-    return out;
-  }, { nodes: Object.fromEntries(PLAN.map(p => [p.kind, made[p.kind].node])), starters: Object.fromEntries(PLAN.map(p => [p.kind, starters.find(s => s.key === 'activity-' + p.kind)?.body ?? ''])) });
+    const find = list => list.find(x => x.type === 'communicativeActivity'), examples = guideForms().map(f => find(readBlocks(f.eg).content)?.attrs.kind).filter(Boolean);
+    return Object.fromEntries(Object.entries(nodes).map(([kind, node]) => {
+      const text = writeBlocks([node]), back = readBlocks(text), again = find(back.content);
+      return [kind, { text: text.slice(0, 200), notes: back.notes, same: sameContent([node], back.content), issues: again ? validateActivity(configFromNode(again)).map(i => i.message) : ['missing'], example: examples.includes(kind) }];
+    }));
+  }, Object.fromEntries(PLAN.map(p => [p.kind, made[p.kind].node])));
   for (const { kind, label, retired } of PLAN) {
-    const s = script[kind];
-    assert.match(s.text, new RegExp(`@question\\(\\s*type: "${label}"`), `${label} is written as its own SuiteScript question`);
-    assert.deepEqual(s.errors, [], label); assert.ok(s.same, `${label} comes back from SuiteScript unchanged`); assert.deepEqual(s.issues, [], label);
-    if (retired) { assert.ok(!starters.some(x => x.key === 'activity-' + kind), `${label} has no starter any more`); continue; }
-    assert.deepEqual(s.starterErrors, [], label + ' starter'); assert.equal(s.starterKind, kind, `the ${label} starter makes a ${label} activity`);
+    const s = texts[kind];
+    assert.match(s.text, /^\{[a-z ]+[:;]/, `${label} is written with its own name`);
+    assert.deepEqual(s.notes, [], label); assert.ok(s.same, `${label} comes back from its text unchanged: ${s.text}`); assert.deepEqual(s.issues, [], label);
+    assert.equal(s.example, !retired, `${label} ${retired ? 'is not in' : 'is in'} the guide`);
   }
-  pass('all seven go to SuiteScript and back unchanged, and each has a starter');
+  pass('all seven copy as text and come back unchanged, and the guide shows each one that is offered');
 
   // 3. Import: what the import job returns for each one becomes the same activity, ready to start, in the real editor.
   current = 'import';

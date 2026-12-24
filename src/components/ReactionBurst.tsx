@@ -26,7 +26,7 @@ export function ReactionBurst({ signals }: { signals: Record<string, Signal> }) 
     <div className="burst" aria-hidden="true">
       {items.map((i) => (
         <span key={i.id} className="burst-item" style={{ left: i.x + '%' }}>
-          <Icon name={i.icon} size="26" tone="accent" />
+          <Icon name={i.icon} size="26" />
           <span>{i.name}</span>
         </span>
       ))}

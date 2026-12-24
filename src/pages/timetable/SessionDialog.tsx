@@ -6,7 +6,7 @@ import { guestLink } from '../../lib/calls';
 import { allZones, cityOf, clockIn, fromFields, localZone, sameClock, toFields, zoneLabel } from '../../lib/tz';
 import { Select, MultiSelect } from '../../components/Select';
 import { useDirectory } from '../../lib/directory';
-import { tell } from '../../lib/ask';
+import { closeUnlessTyped, tell } from '../../lib/ask';
 import type { ClassDoc } from '../../lib/classes';
 import { clock, lengthText, niceStart, shortDay } from './dates';
 import { cleanUrl, defaultVideo, looksZoom, makeTeamsMeeting, prepareMicrosoft, saveVideoPrefs, useVideoPrefs, VIDEO_KINDS, warmTeams, type VideoKind } from '../../lib/meetings';
@@ -22,7 +22,7 @@ const wallText = (hm: string) => {
 };
 const MINS = [15, 30, 45, 60, 75, 90, 120, 150, 180];
 
-export function SessionDialog({ init, classes, items, me, onClose, onSaved }: { init: Partial<Session>; classes: ClassDoc[]; items: Record<string, { id: string; title: string; type: string }[]>; me: { uid: string; name: string }; onClose: () => void; onSaved?: (title: string, start: number) => void }) {
+export function SessionDialog({ init, classes, items, me, onClose, onSaved }: { init: Partial<Session>; classes: ClassDoc[]; items: Record<string, { id: string; title: string; type: string }[]>; me: { uid: string; name: string }; onClose: () => void; onSaved?: (title: string, start: number, session: Session) => void }) {
   const mv = useMove();
   const dir = useDirectory();
   const colleagues = dir?.groups.find((g) => g.id === 'colleagues')?.people ?? [];
@@ -37,6 +37,12 @@ export function SessionDialog({ init, classes, items, me, onClose, onSaved }: { 
   const [guests, setGuests] = useState<Guest[]>(init.guests ?? []);
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<Session>) => setS((x) => ({ ...x, ...p }));
+  // Closing by mistake never throws away what was filled in. The kind of video set in Settings comes in later, so
+  // a video counts only when the teacher chose it here.
+  const filled = JSON.stringify([s, tz, date, time, rep, guests]);
+  const [opened] = useState(filled);
+  const [videoTouched, setVideoTouched] = useState(false);
+  const close = () => void closeUnlessTyped(filled !== opened || videoTouched, onClose);
   // The video: ELT Suite's own room, or Meet, Teams, Zoom or another link.
   const prefs = useVideoPrefs(me.uid);
   const google = useGcalSetting(me.uid);
@@ -52,6 +58,7 @@ export function SessionDialog({ init, classes, items, me, onClose, onSaved }: { 
   useEffect(() => void (vk === 'teams' && prepareMicrosoft()), [vk]);
   const pickVideo = (k: VideoKind) => {
     setPicked(true);
+    setVideoTouched(true);
     setVk(k);
     setVurl(k === init.video?.kind ? init.video?.url ?? '' : k === 'zoom' ? prefs.zoom ?? '' : k === 'link' ? prefs.link ?? '' : '');
   };
@@ -104,7 +111,7 @@ export function SessionDialog({ init, classes, items, me, onClose, onSaved }: { 
       else id = await addSession({ ...base, owner: me.uid, ownerName: me.name, live: null } as Omit<Session, 'id'>);
       // Guests join an ELT Suite room with the meeting's guest link, made once.
       if (kept.length && s.online && vk === 'eltsuite' && !init.guest) await guestLink({ id, title, guest: init.guest, live: init.live ?? null }, me.name).catch(() => '');
-      onSaved?.(title, start);
+      onSaved?.(title, start, { ...base, id } as Session);
       onClose();
     } catch (e) {
       console.error(e);
@@ -113,13 +120,13 @@ export function SessionDialog({ init, classes, items, me, onClose, onSaved }: { 
     }
   };
   return (
-    <Window steady title={s.id ? 'Change the session' : 'Add to Calendar'} label={s.id ? 'Change the session' : 'A new session'} size="sm" className="ttb-dialog" onClose={onClose} closeDisabled={busy} onSubmit={() => ok && void save()} onHeadPointerDown={mv.onPointerDown} box={{ style: mv.style }}
+    <Window steady title={s.id ? 'Change the session' : 'Add to Calendar'} label={s.id ? 'Change the session' : 'A new session'} size="sm" className="ttb-dialog" onClose={close} closeDisabled={busy} onSubmit={() => ok && void save()} onHeadPointerDown={mv.onPointerDown} box={{ style: mv.style }}
       actions={<>
-        <button type="button" className="btn" onClick={onClose} disabled={busy}>
+        <button type="button" className="btn" onClick={close} disabled={busy}>
             Cancel
           </button>
           <button type="submit" className="btn primary" disabled={!ok || busy}>
-            {busy ? 'Saving…' : s.id ? 'Save' : 'Add'}
+            {busy ? (s.id ? 'One moment…' : 'Adding…') : s.id ? 'Save' : 'Add'}
           </button>
       </>}
     >
@@ -198,11 +205,11 @@ export function SessionDialog({ init, classes, items, me, onClose, onSaved }: { 
             <div className="ttb-video">
               <Select label="Video" value={vk} options={VIDEO_KINDS.map((v) => ({ v: v.k, label: v.label }))} onChange={pickVideo} />
               {vk === 'eltsuite' && <span className="hint">{s.kind === 'class' ? (c?.video?.url ? 'In the class video room. Learners join from their home page, so there’s no link to send.' : 'In the class video room, which is made within a few minutes of the class.') : guests.length ? 'A video room opens when it starts. Guests get a link to join it, with no account needed.' : 'A video room opens when it starts. No link to send.'}</span>}
-              {vk === 'meet' && <span className="hint">{init.video?.kind === 'meet' && init.video.url ? `Google Meet: ${init.video.url.replace('https://', '')}` : google?.on ? 'A Google Meet link is made in your Google Calendar when you save, and learners see it on their home page.' : 'Google Meet links are made with your Google Calendar: turn on Add my timetable to Google Calendar in Settings.'}</span>}
+              {vk === 'meet' && <span className="hint">{init.video?.kind === 'meet' && init.video.url ? `Google Meet: ${init.video.url.replace('https://', '')}` : google?.on ? 'A Google Meet link is made in your Google Calendar when you save, and learners see it on their home page.' : 'Google Meet links are made with your Google Calendar: turn on Add my classes and meetings to Google Calendar in Settings.'}</span>}
               {vk === 'teams' && <span className="hint">{init.video?.kind === 'teams' && init.video.url ? 'The Teams meeting is ready. Learners see its link on their home page.' : 'A Teams meeting is made when you save. It needs a work or school Microsoft account.'}</span>}
               {(vk === 'zoom' || vk === 'link') && (
                 <>
-                  <input value={vurl} onChange={(e) => setVurl(e.target.value)} placeholder={vk === 'zoom' ? 'Your Zoom link, for example https://zoom.us/j/1234567890' : 'https://'} aria-label={vk === 'zoom' ? 'Zoom link' : 'Link'} inputMode="url" spellCheck={false} />
+                  <input value={vurl} onChange={(e) => (setVideoTouched(true), setVurl(e.target.value))} placeholder={vk === 'zoom' ? 'Your Zoom link, for example https://zoom.us/j/1234567890' : 'https://'} aria-label={vk === 'zoom' ? 'Zoom link' : 'Link'} inputMode="url" spellCheck={false} />
                   {vk === 'zoom' && vurl && cleanUrl(vurl) && !looksZoom(cleanUrl(vurl)) && <span className="hint">That doesn’t look like a Zoom link, but it’ll work if it opens your meeting.</span>}
                   {cleanUrl(vurl) && cleanUrl(vurl) !== (vk === 'zoom' ? prefs.zoom : prefs.link) && (
                     <button type="button" className="btn link small ttb-keep" onClick={() => void saveVideoPrefs(me.uid, { ...prefs, kind: vk, [vk]: cleanUrl(vurl) })}>

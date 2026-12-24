@@ -34,12 +34,13 @@ export function CallHistoryPage({ callId }: { callId: string | null }) {
     const t = window.setInterval(() => setNow(Date.now()), 30000);
     return () => window.clearInterval(t);
   }, []);
+  const [name, setName] = useState('');
   useEffect(() => scrollPageTo(0), [callId]);
   const ctx: Ctx = { uid: calls.uid, chats: calls.chats, classes: classes ?? [], dir: calls.dir, calling: calls.calling, onCall: (key, kind, c) => void calls.call(key, kind, c) };
   return (
     <div className="shell ttc-shell">
-      <TopBar />
-      <PageFrame kind="plain" className="ttc ttc-sub">{callId ? <CallDetail id={callId} logs={logs} ctx={ctx} now={now} /> : <HistoryView logs={logs} ctx={ctx} now={now} />}</PageFrame>
+      <TopBar title={callId ? name || 'A call' : 'Call history'} path={[{ label: 'Calendar', to: '/timetable' }, ...(callId ? [{ label: 'Call history', to: '/timetable?history' }] : [])]} />
+      <PageFrame kind="plain" className="ttc ttc-sub">{callId ? <CallDetail id={callId} onName={setName} logs={logs} ctx={ctx} now={now} /> : <HistoryView logs={logs} ctx={ctx} now={now} />}</PageFrame>
     </div>
   );
 }
@@ -48,7 +49,7 @@ const KIND: Record<LogDoc['kind'], { label: string; icon: string }> = {
   class: { label: 'Class', icon: 'classes' },
   meeting: { label: 'Meeting', icon: 'calendar' },
   chat: { label: 'Call', icon: 'phone' },
-  link: { label: 'Link call', icon: 'link' },
+  link: { label: 'From a call link', icon: 'link' },
 };
 const callOf = (c: Chat) => (c as Chat & { call?: ChatCall }).call ?? null;
 const learnersIn = (l: LogDoc) => Object.values(l.people ?? {}).filter((p) => p.role === 'learner').length;
@@ -110,9 +111,6 @@ function HistoryView({ logs, ctx, now }: { logs: LogDoc[] | null; ctx: Ctx; now:
     <>
       <header className="ttc-head">
         <span className="ttc-head-t">
-          <Link className="ttc-back" to="/timetable">
-            <UiIcon name="prev" size={14} /> Calendar
-          </Link>
           <h1 className="ttc-title">Call history</h1>
           <span className="ttc-date">Attendance for your classes, meetings and calls.</span>
         </span>
@@ -178,17 +176,16 @@ function HistoryView({ logs, ctx, now }: { logs: LogDoc[] | null; ctx: Ctx; now:
 const pct = (part: number | null, whole: number) => (part == null || !whole ? null : Math.round((100 * part) / whole));
 
 // One call: when, who came and for how long, microphone and camera, and who did not come.
-function CallDetail({ id, logs, ctx, now }: { id: string; logs: LogDoc[] | null; ctx: Ctx; now: number }) {
+function CallDetail({ id, onName, logs, ctx, now }: { id: string; onName: (name: string) => void; logs: LogDoc[] | null; ctx: Ctx; now: number }) {
   const listed = logs?.find((l) => l.id === id);
   const fetched = useCallLog(listed ? null : id);
   const l = listed ?? fetched;
+  const name = l ? l.title || KIND[l.kind].label : '';
+  useEffect(() => onName(name), [name]); // eslint-disable-line react-hooks/exhaustive-deps
   if (l === undefined) return <p className="ttc-none">Loading the call…</p>;
   if (l === null)
     return (
       <section className="ttc-card ttc-hempty">
-        <Link className="ttc-back" to="/timetable?history">
-          <UiIcon name="prev" size={14} /> Call history
-        </Link>
         <h2>This call’s record isn’t here</h2>
         <p className="ttc-none">It may have been removed, or it isn’t one of your calls.</p>
       </section>
@@ -214,9 +211,6 @@ function CallDetail({ id, logs, ctx, now }: { id: string; logs: LogDoc[] | null;
     <div className="ttc-detail" style={color ? ({ ['--ev' as string]: color } as CSSProperties) : undefined}>
       <header className="ttc-head">
         <span className="ttc-head-t">
-          <Link className="ttc-back" to="/timetable?history">
-            <UiIcon name="prev" size={14} /> Call history
-          </Link>
           <span className="ttc-kicker ttc-dk">
             {live && <span className="vc-live" aria-hidden="true" />} {KIND[l.kind].label} · {dayLabel(start, now)}
           </span>

@@ -10,6 +10,8 @@
   box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 0 0 1px rgba(60, 50, 35, .07), 0 2px 3px rgba(40, 30, 20, .08), 0 10px 22px -8px rgba(40, 30, 20, .22);
   color: var(--ink);
 }
+/* The card stays paper in dark mode, so its words stay dark. The Exam Prep card is part of the page and follows it. */
+:root[data-theme='dark'] .cue-card:not([data-lesson-style='exam'] .cue-card) { color-scheme: light; --ink: #262420; --muted: #5d5850; --soft: #66615b; --hair: #e4ddd0; }
 .cue-spread .cue-card { transform: rotate(var(--tilt, 0deg)); transition: transform .25s cubic-bezier(.2, .8, .3, 1), box-shadow .25s; }
 .cue-spread .cue-card:hover { transform: rotate(0deg) translateY(-3px); box-shadow: 0 0 0 1px rgba(60, 50, 35, .08), 0 4px 6px rgba(40, 30, 20, .08), 0 18px 30px -10px rgba(40, 30, 20, .28); }
 .cue-card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; border-radius: 10px 10px 0 0; background: var(--accent); opacity: .85; }

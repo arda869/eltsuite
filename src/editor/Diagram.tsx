@@ -1,6 +1,6 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { newId } from '../lib/tasks';
 import { TextSelection } from '@tiptap/pm/state';
@@ -100,7 +100,8 @@ function boxesOf(stage: HTMLElement) {
 function Lines({ kind, id, stage, n, lay }: { kind: DgKind; id: string; stage: React.RefObject<HTMLDivElement>; n: number; lay?: Layout }) {
   const shapeKey = lay?.deep ? JSON.stringify([lay.parent, lay.places.map((pl) => pl.side)]) : '';
   const [shape, setShape] = useState<{ w: number; h: number; d: ReactNode } | null>(null);
-  useLayoutEffect(() => {
+  // Not a layout effect: the stage stands around this, so its ref isn't there yet when one runs.
+  useEffect(() => {
     const st = stage.current;
     if (!st) return;
     let raf = 0;

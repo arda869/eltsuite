@@ -1,3 +1,4 @@
+import { emojiHtml } from '../emoji/pictures';
 import { allTabsJSON } from '../collab/tabs';
 import { layoutOf } from '../collab/runningStore';
 import { footerDistance, headerDistance, idsAt, NO_IDS, startOf, type RunIds } from '../collab/running';
@@ -64,7 +65,7 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
   if (layout?.language) host.lang = layout.language;
   const worksheetStyle = bodyHtml.includes('class="doc-worksheet"')
     ? '@scope (.doc-export) {' + (await import('./worksheetHtml')).sheetCss({header:false,key:false}) + '}' : '';
-  host.innerHTML = `<style>${worksheetStyle}.pdfx h1{font-size:20pt;margin:0 0 18px;text-align:center}.pdfx h2{font-size:15pt;margin:18px 0 6px}.pdfx h3{font-size:13pt;margin:14px 0 6px}.pdfx p{margin:0 0 10px}.pdfx ul,.pdfx ol{margin:0 0 10px;padding-left:28px}.pdfx table{border-collapse:collapse;width:100%;margin:10px 0}.pdfx td,.pdfx th{border:.5pt solid #666;padding:5px 7px;vertical-align:top;text-align:left}.pdfx img,.pdfx svg{max-width:100%;height:auto}.pdfx{overflow-wrap:anywhere}.pdfx table{table-layout:fixed}.pdfx :is(td,th) p{margin:0}${documentTableCss('.pdfx table')}.doc-worksheet .paper-card{border:1px dashed #777;padding:8px;margin:6px 0}.pdfx .brand{display:flex;justify-content:flex-end;margin:0 0 18px}.pdfx .brand img{height:30px}.pdfx .foot{margin-top:28px;color:#8a847d;font-size:9pt;text-align:center}</style><div class="pdfx" style="padding:0 4px">${brand ? `<div class="brand"><img src="${brand.dataUrl}" alt=""></div>` : ''}${bodyHtml}${about.credit ? `<p class="foot">${esc(credit().by)}<br><span style="font-size:8pt">${esc(credit().note)}</span></p>` : ''}</div>`;
+  host.innerHTML = `<style>${worksheetStyle}.pdfx h1{font-size:20pt;margin:0 0 18px;text-align:center}.pdfx h2{font-size:15pt;margin:18px 0 6px}.pdfx h3{font-size:13pt;margin:14px 0 6px}.pdfx p{margin:0 0 10px}.pdfx ul,.pdfx ol{margin:0 0 10px;padding-left:28px}.pdfx table{border-collapse:collapse;width:100%;margin:10px 0}.pdfx td,.pdfx th{border:.5pt solid #666;padding:5px 7px;vertical-align:top;text-align:left}.pdfx img,.pdfx svg{max-width:100%;height:auto}.pdfx{overflow-wrap:anywhere}.pdfx table{table-layout:fixed}.pdfx :is(td,th) p{margin:0}${documentTableCss('.pdfx table')}.doc-worksheet .paper-card{border:1px dashed #777;padding:8px;margin:6px 0}.pdfx .brand{display:flex;justify-content:flex-end;margin:0 0 18px}.pdfx .brand img{height:30px}.pdfx .foot{margin-top:28px;color:#8a847d;font-size:9pt;text-align:center}</style><div class="pdfx" style="padding:0 4px">${brand ? `<div class="brand"><img src="${brand.dataUrl}" alt=""></div>` : ''}${emojiHtml(bodyHtml)}${about.credit ? `<p class="foot">${esc(credit().by)}<br><span style="font-size:8pt">${esc(credit().note)}</span></p>` : ''}</div>`;
   host.dataset.pdfhost = '';
   document.body.append(host);
   // Its headers and footers, drawn off to one side: measured first, then copied onto each page.
@@ -206,7 +207,7 @@ async function headsFor(layout: Layout, brand: Brand | null, title: string, abou
   const probe = box.querySelector<HTMLElement>('.hfx')!;
   const loaded = (el: HTMLElement) => Promise.all([...el.querySelectorAll('img')].map((i) => (i.complete ? null : new Promise((r) => { i.onload = r; i.onerror = r; }))));
   // Pictures carry their size, so a header can be measured before they load.
-  const run = pageRunner(paper, (j) => runningHtml(j, o), (h) => { probe.innerHTML = h; return probe.offsetHeight; });
+  const run = pageRunner(paper, (j) => emojiHtml(runningHtml(j, o)), (h) => { probe.innerHTML = h; return probe.offsetHeight; });
   type Drawn = { part: 'header' | 'footer'; h: number; picture: string; words: ReturnType<typeof textLayerWords> };
   const draw = async (ids: RunIds[], h2c: typeof import('html2canvas').default, paperColour: string | null): Promise<Drawn[][]> => {
     const out: Drawn[][] = ids.map(() => []);

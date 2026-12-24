@@ -1,6 +1,8 @@
 // Reports as files: an Excel workbook, a well-set PDF (print or save), a Word document, or CSV.
 // Every report is a title, a few headline figures and a table.
 
+import { emojiHtml } from '../emoji/pictures';
+
 export type Cell = string | number;
 export type Report = {
   title: string; // e.g. "Class report"
@@ -100,7 +102,7 @@ export function savePdf(r: Report, accent: string) {
   <tbody>${t.rows.map((row) => `<tr>${row.map((v, i) => `<td${i && isNum(v) ? ' class="n"' : ''}>${cellHtml(v, accent)}</td>`).join('')}</tr>`).join('')}</tbody></table>
   ${t.note ? `<p class="note">${esc(t.note)}</p>` : ''}
 </section>`;
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(`${r.context} ${r.title}`)}</title>
+  w.document.write(emojiHtml(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(`${r.context} ${r.title}`)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Karla:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 @page { size: A4 ${wide ? 'landscape' : 'portrait'}; margin: 16mm 14mm; }
@@ -125,7 +127,7 @@ td:first-child { font-weight: 600; } .n { text-align: right; white-space: nowrap
 .next { break-before: page; }
 footer { position: fixed; bottom: 0; left: 0; right: 0; font-size: 7.5pt; color: #b0aaa2; }
 </style></head><body>${all(r).map((t, i) => section(t, i === 0)).join('')}<footer>ELT Suite</footer>
-<script>document.fonts.ready.then(() => setTimeout(() => print(), 250));</script></body></html>`);
+<script>document.fonts.ready.then(() => setTimeout(() => print(), 250));</script></body></html>`));
   w.document.close();
 }
 

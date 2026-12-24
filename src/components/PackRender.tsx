@@ -1,8 +1,9 @@
 import { GapInput } from './GapInput';
 import { AttrWords, attrParts, ListWords, RichInline } from '../communicative/richText';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { diffWords, highlightGroups, packAnswerText, scorePack, type PackKey, type PackKind, type Placed } from '../lib/pack';
 import { speak } from '../lib/media';
+import { OfflineAnswers } from '../offline/answers';
 import { snakeBody, snakePoints, snakeRing, SNAKE_W } from '../lib/snake';
 import { useImageSrc } from '../editor/PackNode';
 
@@ -574,8 +575,9 @@ function Dictation({ id, data, value, onChange, result, locked, num, hideAnswers
       return 0;
     }
   });
-  const limit = Number(data.replays) || 2;
-  const left = limit >= 99 ? Infinity : Math.max(0, limit - plays);
+  // In a downloaded lesson the class listens to this device, as often as the teacher likes.
+  const here = !!useContext(OfflineAnswers), limit = Number(data.replays) || 2;
+  const left = here || limit >= 99 ? Infinity : Math.max(0, limit - plays);
   const play = () => {
     if (left <= 0 || result) return;
     speak(data.say ?? '', data.accent === 'GA' ? 'GA' : 'RP');
@@ -593,7 +595,7 @@ function Dictation({ id, data, value, onChange, result, locked, num, hideAnswers
     <div className="pq-dict">
       <span className="pq-dict-head">
         {num(id)}
-        <button type="button" className="btn small-btn pq-play" disabled={locked || !!result || left <= 0} onClick={play}>
+        <button type="button" className="btn small-btn pq-play" disabled={(locked && !here) || !!result || left <= 0} onClick={play}>
           {SPEAKER} {plays === 0 ? 'Listen' : 'Listen again'}
         </button>
         <span className="hint">{result ? '' : left === Infinity ? 'Replay as often as you like' : left > 0 ? `${left} ${left === 1 ? 'play' : 'plays'} left` : 'No plays left'} · {data.count ?? '?'} words</span>

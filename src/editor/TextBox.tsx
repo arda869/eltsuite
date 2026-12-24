@@ -265,7 +265,7 @@ export const TextBox = Node.create({
     width: { default: 'full' },
     // The photo of a look that has one.
     src: { default: '' },
-    // Where that photo came from in My Files, checked again whenever the text is copied as SuiteScript.
+    // Where that photo came from in My Files, from an older text form of the task.
     suiteRef: { default: '', renderHTML: () => ({}) },
     // What only the newer looks need (readingLooks.ts), and an email's window. Older boxes have none.
     more: {

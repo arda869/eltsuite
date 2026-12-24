@@ -3,17 +3,7 @@ import { useRef } from 'react';
 // Letter gaps: one short line for each letter of the answer, for a word or a whole sentence.
 // The pattern marks each hidden letter with "_"; spaces, punctuation and any given first letters show.
 
-export function makePattern(answer: string, firstLetter: boolean) {
-  let start = true;
-  return Array.from(answer.trim())
-    .map((ch) => {
-      const letter = /[\p{L}\p{N}]/u.test(ch);
-      const out = letter ? (firstLetter && start ? ch : '_') : ch;
-      start = !letter && !/['’-]/.test(ch) ? true : letter ? false : start;
-      return out;
-    })
-    .join('');
-}
+export { makePattern } from '../lib/letterPattern';
 
 // The learner's answer is stored as the full sentence: the pattern with their letters in it.
 // An empty line is a space, so the string keeps its length.

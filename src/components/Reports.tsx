@@ -1,9 +1,9 @@
 import { NSelect } from './Select';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ClassDoc, Item } from '../lib/classes';
 import type { Learner } from '../lib/learners';
-import { addAttendance, correctAttendance, itemResult, minutesOf, STATUS_LABEL, useAttendance, useClassAnswers, type Status } from '../lib/reports';
-import { useMistakes } from '../lib/mistakes';
+import { addAttendance, correctAttendance, isIn, itemResult, minutesOf, removeAttendance, restoreAttendance, STATUS_LABEL, useAttendance, useClassAnswers, type Attendance, type ItemResult, type Status } from '../lib/reports';
+import { mistakeName, useMistakes } from '../lib/mistakes';
 import { discussionSettings, participation } from '../lib/discussion';
 import { useEffect } from 'react';
 import { UiIcon } from './UiIcon';
@@ -13,8 +13,11 @@ import { GROUP_LABEL, GROUP_ONE, groupOf, type Group } from '../lib/itemKind';
 import { hasReports, modeOfItem } from '../lib/lessonMode';
 import { monthNumbers } from '../lib/classList';
 import { pieceId, piecesToMark, type Piece } from '../lib/markWork';
+import { EXAM_MARKER } from '../lib/needs';
 import { textOf } from '../lib/tasks';
 import { useAuth } from '../lib/auth';
+import { showUndo } from './UndoToast';
+import { tell } from '../lib/ask';
 
 const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkWork })));
 
@@ -24,6 +27,8 @@ const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkW
 
 const typeName = (i: Item) => GROUP_ONE[groupOf(i.type)];
 const when = (ms?: number) => (ms ? new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
+// Work still in progress has a last answer, never a day it was handed in.
+const handedIn = (r: ItemResult) => (isIn(r.status) && when(r.submittedAt)) || '–';
 
 function StatusTag({ s, late }: { s: Status; late?: boolean }) {
   return (
@@ -66,6 +71,16 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
   const canMark = !!user && (c.teacherId === user.uid || c.coTeachers?.[user.uid]?.role === 'co');
   const pieces = useMemo(() => (canMark ? piecesToMark(answers, all, learners) : []), [canMark, answers, all, learners]);
   const [marking, setMarking] = useState<Piece | null>(null);
+  // Every name and result leads to what it is about: a learner, a lesson, or the answers themselves.
+  const openLearner = (uid: string) => { const l = learners.find((x) => x.authUid === uid); if (onLearner && l) onLearner(l.id); else { setLearnerId(uid); setView('learner'); } };
+  const openItem = (id: string) => (setItemId(id), setView('item'));
+  const [reading, setReading] = useState<Piece[] | null>(null);
+  const answersIn = (item: Item, learner: Learner): Piece[] => (canMark ? answers.filter((a) => a.itemId === item.id && a.learnerUid === learner.authUid && a.taskId !== EXAM_MARKER && (a.checked || Object.keys(a.responses ?? {}).length > 0)) : [])
+    .sort((a, b) => (a.submittedAt ?? 0) - (b.submittedAt ?? 0) || a.taskId.localeCompare(b.taskId)).map((answer) => ({ item, learner, taskId: answer.taskId, answer, again: false }));
+  const result = (item: Item, learner: Learner, r: ItemResult, words: ReactNode) => {
+    const pieces = answersIn(item, learner);
+    return pieces.length ? <button type="button" className="rp-open" aria-label={`${learner.displayName}’s answers in “${item.title}”: ${r.pct === null ? STATUS_LABEL[r.status] : `${r.pct}%`}`} onClick={() => setReading(pieces)}>{words}</button> : words;
+  };
   const attendanceOf = (uid: string) => attendance.filter((a) => a.uid === uid);
   const liveItems = items.filter((i) => attendance.some((a) => a.itemId === i.id)).sort((a, b) => a.order - b.order);
 
@@ -106,7 +121,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
       columns: ['Item', 'Type', 'Status', 'Score', 'Percent', 'Handed in'],
       rows: list.map((i) => {
         const r = itemResult(i, byLearner(uid));
-        return [i.title, typeName(i), STATUS_LABEL[r.status] + (r.late ? ', late' : ''), r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`, when(r.submittedAt)];
+        return [i.title, typeName(i), STATUS_LABEL[r.status] + (r.late ? ', late' : ''), r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`, handedIn(r)];
       }),
     };
   };
@@ -123,7 +138,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
         ...(item.due ? ([['late', String(rs.filter((x) => x.r.late).length)]] as [string, string][]) : []),
       ],
       columns: ['Learner', 'Status', 'Tasks done', 'Score', 'Percent', 'Handed in'],
-      rows: rs.map(({ l, r }) => [l.displayName, STATUS_LABEL[r.status] + (r.late ? ', late' : ''), `${r.tasksDone} of ${r.tasksTotal}`, r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`, when(r.submittedAt)]),
+      rows: rs.map(({ l, r }) => [l.displayName, STATUS_LABEL[r.status] + (r.late ? ', late' : ''), `${r.tasksDone} of ${r.tasksTotal}`, r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`, handedIn(r)]),
     };
   };
   const attendanceReport = (): Report => ({
@@ -144,7 +159,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
     const open = mistakes.filter((m) => !m.done);
     const name = (id: string) => items.find((i) => i.id === id)?.title ?? 'a lesson';
     return {
-      title: 'Mistake areas',
+      title: 'Common mistakes',
       context: c.name,
       summary: [['mistakes to practise again', String(open.length)]],
       columns: ['Learner', 'Mistakes to practise again', 'Most often from'],
@@ -169,7 +184,6 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
   const begun = list.filter((i) => roster.some((l) => itemResult(i, byLearner(l.authUid)).status !== 'not-started'));
   const quiet = begun.length ? list.length - begun.length : 0;
   const shown = every || !begun.length ? list : begun;
-  const openLearner = (l: Learner) => (onLearner ? onLearner(l.id) : (setLearnerId(l.authUid), setView('learner')));
   const oneItem = items.find((i) => i.id === itemId) ?? all.find((i) => i.id === itemId);
   const download = view === 'class' ? (roster.length && list.length ? classReport : null) : view === 'item' ? (oneItem ? () => itemReport(oneItem) : null) : view === 'learner' ? (learnerId ? () => learnerReport(learnerId) : null) : view === 'attendance' ? (liveItems.length ? attendanceReport : null) : view === 'mistakes' ? mistakesReport : null;
   return (
@@ -221,7 +235,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                     <th>Average</th>
                     {shown.map((i) => (
                       <th key={i.id} className="rp-col">
-                        <button type="button" className="rp-th" onClick={() => (setItemId(i.id), setView('item'))}>
+                        <button type="button" className="rp-th" onClick={() => openItem(i.id)}>
                           <span className="rp-type">{typeName(i)}</span>
                           <span className="rp-title">{i.title}</span>
                         </button>
@@ -234,12 +248,12 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                   {roster.map((l) => (
                     <tr key={l.id}>
                       <td>
-                        <button type="button" className="rp-name" onClick={() => openLearner(l)}>{l.displayName}</button>
+                        <button type="button" className="rp-name" onClick={() => openLearner(l.authUid)}>{l.displayName}</button>
                       </td>
                       <td><Pct v={avg(l.authUid)} /></td>
                       {shown.map((i) => {
                         const r = itemResult(i, byLearner(l.authUid));
-                        return <td key={i.id} className="rp-col"><Cell v={r.pct} late={r.late} status={r.status} /></td>;
+                        return <td key={i.id} className="rp-col">{result(i, l, r, <Cell v={r.pct} late={r.late} status={r.status} />)}</td>;
                       })}
                       <td className="rp-rest" aria-hidden="true" />
                     </tr>
@@ -256,6 +270,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
         </>
       ) : <p className="cw-topic rp-empty">{roster.length ? 'No results yet. When learners work through a lesson or self-practice, their scores appear here.' : 'No learners yet. Add them in Learners and their results appear here.'}</p>)}
 
+      {reading && <Suspense fallback={null}><MarkWork c={c} pieces={reading} answers={answers} reading onClose={() => setReading(null)} /></Suspense>}
       {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={answers} start={marking} onClose={() => setMarking(null)} /></Suspense>}
       {view === 'mark' && (pieces.length ? (
         <ul className="cw-topic rp-marks">
@@ -309,13 +324,13 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                     return (
                       <tr key={i.id}>
                         <td>
-                          <span className="rp-type">{typeName(i)}</span> <button type="button" className="rp-name" onClick={() => (setItemId(i.id), setView('item'))}>{i.title}</button>
+                          <span className="rp-type">{typeName(i)}</span> <button type="button" className="rp-name" onClick={() => openItem(i.id)}>{i.title}</button>
                         </td>
                         <td>
-                          <StatusTag s={r.status} late={r.late} />
+                          {result(i, learners.find((l) => l.authUid === learnerId)!, r, <StatusTag s={r.status} late={r.late} />)}
                         </td>
-                        <td>{r.pct === null ? <span className="hint">–</span> : <>{r.score} / {r.total} · <Pct v={r.pct} /></>}</td>
-                        <td className="hint">{when(r.submittedAt)}</td>
+                        <td>{r.pct === null ? <span className="hint">–</span> : result(i, learners.find((l) => l.authUid === learnerId)!, r, <>{r.score} / {r.total} · <Pct v={r.pct} /></>)}</td>
+                        <td className="hint">{handedIn(r)}</td>
                       </tr>
                     );
                   })}
@@ -364,15 +379,15 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                     <tbody>
                       {rs.map(({ l, r }) => (
                         <tr key={l.id}>
-                          <td><button type="button" className="rp-name" onClick={() => openLearner(l)}>{l.displayName}</button></td>
+                          <td><button type="button" className="rp-name" onClick={() => openLearner(l.authUid)}>{l.displayName}</button></td>
                           <td>
-                            <StatusTag s={r.status} late={r.late} />
+                            {result(item, l, r, <StatusTag s={r.status} late={r.late} />)}
                           </td>
                           <td className="hint">
                             {r.tasksDone} of {r.tasksTotal}
                           </td>
-                          <td>{r.pct === null ? <span className="hint">–</span> : <>{r.score} / {r.total} · <Pct v={r.pct} /></>}</td>
-                          <td className="hint">{when(r.submittedAt)}</td>
+                          <td>{r.pct === null ? <span className="hint">–</span> : result(item, l, r, <>{r.score} / {r.total} · <Pct v={r.pct} /></>)}</td>
+                          <td className="hint">{handedIn(r)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -394,19 +409,19 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                   <tr>
                     <th>Learner</th>
                     {liveItems.map((i) => (
-                      <th key={i.id}>{i.title}</th>
+                      <th key={i.id} title={i.title}><button type="button" className="rp-th" onClick={() => openItem(i.id)}><span className="rp-th-name">{i.title}</span></button></th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {roster.map((l) => (
                     <tr key={l.id}>
-                      <td>{l.displayName}</td>
+                      <td><button type="button" className="rp-name" onClick={() => openLearner(l.authUid)}>{l.displayName}</button></td>
                       {liveItems.map((i) => {
                         const a = attendanceOf(l.authUid).find((x) => x.itemId === i.id);
                         return (
                           <td key={i.id}>
-                            <AttendanceCell classId={c.id} a={a} onAdd={() => addAttendance(c.id, i.id, { id: l.id, uid: l.authUid, name: l.displayName }, 60)} />
+                            <AttendanceCell classId={c.id} a={a} itemId={i.id} learner={l} length={Math.round(Math.max(0, ...attendance.filter((x) => x.itemId === i.id).map(minutesOf))) || 60} />
                           </td>
                         );
                       })}
@@ -417,20 +432,20 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
             </div>
           )}
           <span className="rp-foot">
-            <span className="hint">Minutes a learner was in the lesson while it was live. Click a number to correct it.</span>
+            <span className="hint">Minutes a learner was in the lesson while it was live. Click a number or a dash to change it.</span>
           </span>
         </>
       )}
 
       {view === 'mistakes' && (
         <>
-          <MistakeAreas learners={roster} items={items} mistakes={mistakes} />
+          <MistakeAreas learners={roster} items={items} mistakes={mistakes} onLearner={openLearner} onItem={openItem} />
           <span className="rp-foot">
             <span className="hint">Wrong answers in self-practice that each learner hasn’t put right yet.</span>
           </span>
         </>
       )}
-      {view === 'discussion' && <Participation c={c} learners={roster.map((l) => ({ id: l.id, name: l.displayName }))} />}
+      {view === 'discussion' && <Participation c={c} learners={roster.map((l) => ({ id: l.id, uid: l.authUid, name: l.displayName }))} onLearner={openLearner} />}
     </div>
   );
 }
@@ -446,40 +461,56 @@ function Back({ title, type, onClick }: { title: string; type?: string; onClick:
   );
 }
 
-function AttendanceCell({ classId, a, onAdd }: { classId: string; a?: { id: string; itemId: string; learnerId: string; uid: string; day: string; firstAt: number; lastAt: number; minutes: number; corrected?: number | null; note?: string }; onAdd: () => void }) {
+function AttendanceCell({ classId, itemId, learner, a, length }: { classId: string; itemId: string; learner: Learner; a?: Attendance; length: number }) {
   const [editing, setEditing] = useState(false);
   const [v, setV] = useState('');
-  if (!a)
-    return (
-      <button type="button" className="rp-absent" title="Not recorded. Click to mark present (60 min)" onClick={onAdd}>
-        –
-      </button>
-    );
-  const m = Math.round(minutesOf(a));
+  const left = useRef(false); // Escape leaves it as it was
+  const failed = () => void tell('We couldn’t change the attendance just now. Check your connection and try again.');
+  const open = (n: string) => { left.current = false; setV(n); setEditing(true); };
+  // Nothing is written until there is a number. An empty box means not recorded, but minutes counted while
+  // the learner was in the lesson are kept: emptying the box goes back to them.
+  function done() {
+    setEditing(false);
+    if (left.current) return;
+    const minutes = v === '' ? null : Number(v), id = `${itemId}_${learner.authUid}`;
+    if (!a) {
+      if (minutes !== null) addAttendance(classId, itemId, { id: learner.id, uid: learner.authUid, name: learner.displayName }, minutes).then(() => showUndo(`${learner.displayName} marked present.`, () => removeAttendance(classId, id)), failed);
+    } else if (minutes === null && !a.minutes) removeAttendance(classId, a.id).then(() => showUndo(`${learner.displayName} is no longer marked present.`, () => restoreAttendance(classId, a)), failed);
+    else if (minutes !== Math.round(minutesOf(a))) correctAttendance(classId, a, minutes, minutes === null ? '' : 'corrected by the teacher').catch(failed);
+  }
   if (editing)
     return (
       <input
         className="rp-min"
         autoFocus
         inputMode="numeric"
+        maxLength={4}
+        aria-label={`Minutes ${learner.displayName} was in the lesson`}
+        placeholder={a ? undefined : String(length)}
         value={v}
         onChange={(e) => setV(e.target.value.replace(/\D/g, ''))}
-        onBlur={() => (correctAttendance(classId, a as never, v === '' ? null : Number(v), v === '' ? '' : 'corrected by the teacher'), setEditing(false))}
-        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+        onBlur={done}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+          if (e.key === 'Escape') { left.current = true; setEditing(false); }
+        }}
       />
     );
+  if (!a)
+    return (
+      <button type="button" className="rp-absent" aria-label={`${learner.displayName}: not recorded`} title="Not recorded. Click to add the minutes" onClick={() => open('')}>
+        –
+      </button>
+    );
+  const m = Math.round(minutesOf(a));
   return (
-    <button type="button" className={'rp-min-btn' + (a.corrected != null ? ' corrected' : '')} title={(a.note ? a.note + ' · ' : '') + 'Click to correct'} onClick={() => (setV(String(m)), setEditing(true))}>
+    <button type="button" className={'rp-min-btn' + (a.corrected != null ? ' corrected' : '')} title={(a.note ? a.note[0].toUpperCase() + a.note.slice(1) + '. ' : '') + 'Click to change it'} onClick={() => open(String(m))}>
       {m} min
     </button>
   );
 }
 
-// What a teacher calls each kind of question.
-const QUESTION: Record<string, string> = { gap: 'Gaps', choice: 'Choosing an answer', tf: 'True or false', match: 'Matching', order: 'Putting in order', wordorder: 'Word order', short: 'Short answers', dictation: 'Dictation', categorise: 'Sorting into groups', open: 'Writing', recording: 'Speaking' };
-const questionName = (t: string) => QUESTION[t] ?? t.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_]/g, ' ').replace(/^./, (x) => x.toUpperCase());
-
-function MistakeAreas({ learners, items, mistakes }: { learners: Learner[]; items: Item[]; mistakes: { learnerUid: string; itemId: string; type: string; done?: boolean; wrongCount: number }[] }) {
+function MistakeAreas({ learners, items, mistakes, onLearner, onItem }: { onLearner: (uid: string) => void; onItem: (id: string) => void; learners: Learner[]; items: Item[]; mistakes: { learnerUid: string; itemId: string; type: string; done?: boolean; wrongCount: number }[] }) {
   const open = mistakes.filter((m) => !m.done);
   const byItem = new Map<string, number>();
   const byType = new Map<string, number>();
@@ -488,20 +519,20 @@ function MistakeAreas({ learners, items, mistakes }: { learners: Learner[]; item
     byType.set(m.type, (byType.get(m.type) ?? 0) + m.wrongCount);
   }
   const top = (map: Map<string, number>) => [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
-  const name = (id: string) => items.find((i) => i.id === id)?.title ?? 'a lesson';
+  const lesson = (id: string) => { const i = items.find((x) => x.id === id); return i ? <button type="button" className="rp-name" onClick={() => onItem(id)}>{i.title}</button> : <span>A lesson that has gone</span>; };
   return (
     <div className="rp-mist">
       {open.length === 0 && <p className="hint">No mistakes recorded yet. When a learner gets something wrong in self-practice, it shows here until they put it right.</p>}
       {open.length > 0 && (
         <div className="rp-mist-cols">
-          {([['Lessons with the most mistakes', top(byItem).map(([id, n]) => [name(id), n] as const)], ['Kinds of question', top(byType).map(([t, n]) => [questionName(t), n] as const)]] as const).map(([head, rows]) => {
-            const most = Math.max(...rows.map((x) => x[1]), 1);
+          {([['Lessons with the most mistakes', top(byItem).map(([id, n]) => [id, lesson(id), n] as const)], ['Kinds of question', top(byType).map(([t, n]) => [t, <span key={t}>{mistakeName(t)}</span>, n] as const)]] as const).map(([head, rows]) => {
+            const most = Math.max(...rows.map((x) => x[2]), 1);
             return (
               <section key={head} className="cw-topic rp-bars">
                 <h3>{head}</h3>
-                {rows.map(([what, n]) => (
-                  <span key={what} className="rp-mist-row">
-                    <span>{what}</span>
+                {rows.map(([key, what, n]) => (
+                  <span key={key} className="rp-mist-row">
+                    {what}
                     <i style={{ width: `${Math.round((n / most) * 100)}%` }} aria-hidden="true" />
                     <strong>{n}</strong>
                   </span>
@@ -527,9 +558,9 @@ function MistakeAreas({ learners, items, mistakes }: { learners: Learner[]; item
             const first = top(bi)[0];
             return (
               <tr key={l.id}>
-                <td>{l.displayName}</td>
+                <td><button type="button" className="rp-name" onClick={() => onLearner(l.authUid)}>{l.displayName}</button></td>
                 <td>{mine.length}</td>
-                <td className="hint">{first ? name(first[0]) : '–'}</td>
+                <td>{first ? lesson(first[0]) : '–'}</td>
               </tr>
             );
           })}
@@ -541,32 +572,32 @@ function MistakeAreas({ learners, items, mistakes }: { learners: Learner[]; item
 
 
 // Posts and replies per learner on the discussion board.
-function Participation({ c, learners }: { c: ClassDoc; learners: { id: string; name: string }[] }) {
+function Participation({ c, learners, onLearner }: { c: ClassDoc; learners: { id: string; uid: string; name: string }[]; onLearner: (uid: string) => void }) {
   const [counts, setCounts] = useState<Record<string, { threads: number; replies: number; name: string }> | null>(null);
   useEffect(() => {
     participation(c.id).then(setCounts, () => setCounts({}));
   }, [c.id]);
   if (!counts) return <p className="hint">Counting…</p>;
-  const rows = learners.map((l) => ({ name: l.name, threads: counts[l.id]?.threads ?? 0, replies: counts[l.id]?.replies ?? 0 })).sort((a, b) => b.threads + b.replies - (a.threads + a.replies));
+  const rows = learners.map((l) => ({ uid: l.uid, name: l.name, threads: counts[l.id]?.threads ?? 0, replies: counts[l.id]?.replies ?? 0 })).sort((a, b) => b.threads + b.replies - (a.threads + a.replies));
   return (
     <div className="rp-section">
       <div className="row-between">
-        <span className="hint">Threads started and replies written on the class discussion board.</span>
-        <ReportDownload make={() => ({ title: 'Discussion', context: c.name, summary: [['posts and replies', String(rows.reduce((x, r) => x + r.threads + r.replies, 0))]], columns: ['Learner', 'Threads', 'Replies', 'Total'], rows: rows.map((r) => [r.name, r.threads, r.replies, r.threads + r.replies]) })} />
+        <span className="hint">Discussions started and replies written by each learner.</span>
+        <ReportDownload make={() => ({ title: 'Discussion', context: c.name, summary: [['posts and replies', String(rows.reduce((x, r) => x + r.threads + r.replies, 0))]], columns: ['Learner', 'Discussions', 'Replies', 'Total'], rows: rows.map((r) => [r.name, r.threads, r.replies, r.threads + r.replies]) })} />
       </div>
       <table className="rp-table">
         <thead>
           <tr>
             <th>Learner</th>
-            <th>Threads</th>
+            <th>Discussions</th>
             <th>Replies</th>
             <th>Total</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.name}>
-              <td>{r.name}</td>
+            <tr key={r.uid}>
+              <td><button type="button" className="rp-name" onClick={() => onLearner(r.uid)}>{r.name}</button></td>
               <td>{r.threads}</td>
               <td>{r.replies}</td>
               <td>{r.threads + r.replies}</td>

@@ -49,50 +49,47 @@ export async function fromAnswer(a: AnswerDoc, classId: string, items: Item[]): 
   return { ...base, at: ms(a.updatedAt), kind: 'work', title: 'Worked on' };
 }
 
-// Everything one learner has done in a class, newest first.
+// Everything one learner has done in a class, newest first. A part that can't be read is named in
+// `missing`; the rest still shows. `again` reads everything once more.
 export function useLearnerTimeline(classId: string, uid: string, learnerId: string, items: Item[]) {
   const [list, setList] = useState<Activity[] | null>(null);
-  const [error, setError] = useState(false);
+  const [missing, setMissing] = useState<string[]>([]);
+  const [turn, setTurn] = useState(0);
   const itemKey = items.map((i) => i.id + i.title).join();
   useEffect(() => {
     if (!classId || !uid) return;
     let dead = false;
     setList(null);
-    setError(false);
+    setMissing([]);
     (async () => {
-      try {
-        const [ans, att, files, discussion] = await Promise.all([
-          getDocs(query(collection(db, 'classes', classId, 'answers'), where('learnerUid', '==', uid))),
-          getDocs(query(collection(db, 'classes', classId, 'attendance'), where('uid', '==', uid))),
-          getDocs(query(collection(db, 'classes', classId, 'files'), where('owner', '==', uid))),
-          httpsCallable<{ classId: string; learnerId: string; learnerUid: string }, { entries: Activity[] }>(getFunctions(app, 'us-central1'), 'learnerDiscussionTimeline')({ classId, learnerId, learnerUid: uid }),
-        ]);
-        const out: Activity[] = [];
-        for (const d of ans.docs) out.push(await fromAnswer(d.data() as AnswerDoc, classId, items));
-        for (const d of att.docs) {
+      const read: [string, () => Promise<Activity[]>][] = [
+        ['work', async () => Promise.all((await getDocs(query(collection(db, 'classes', classId, 'answers'), where('learnerUid', '==', uid)))).docs.map((d) => fromAnswer(d.data() as AnswerDoc, classId, items)))],
+        ['live lessons', async () => (await getDocs(query(collection(db, 'classes', classId, 'attendance'), where('uid', '==', uid)))).docs.map((d) => {
           const a = d.data() as Attendance;
-          const item = items.find((i) => i.id === a.itemId);
           const mins = Math.round((a.corrected ?? a.minutes) || 0);
-          out.push({ at: a.firstAt, kind: 'live', title: `In the live lesson, ${mins} min`, where: item?.title ?? 'a lesson', itemId: a.itemId });
-        }
-        for (const d of files.docs) {
-          const f = d.data() as { name?: string; taskId?: string; createdAt?: unknown };
-          if (!f.name) continue; // a part of a file
-          out.push({ at: ms(f.createdAt), kind: 'file', title: 'Sent a file', where: f.name, taskId: f.taskId });
-        }
-        out.push(...discussion.data.entries);
-        if (!dead) setList(out.filter((x) => x.at).sort((a, b) => b.at - a.at));
-      } catch (cause) {
-        console.error('Could not load learner activity', cause);
-        if (!dead) setError(true);
-      }
+          return { at: a.firstAt, kind: 'live' as const, title: `In the live lesson, ${mins} min`, where: items.find((i) => i.id === a.itemId)?.title ?? 'a lesson', itemId: a.itemId };
+        })],
+        ['files', async () => (await getDocs(query(collection(db, 'classes', classId, 'files'), where('owner', '==', uid)))).docs.map((d) => d.data() as { name?: string; taskId?: string; createdAt?: unknown }).filter((f) => f.name) // without a name it is a part of a file
+          .map((f) => ({ at: ms(f.createdAt), kind: 'file' as const, title: 'Sent a file', where: f.name, taskId: f.taskId }))],
+        ['discussion posts', async () => (await httpsCallable<{ classId: string; learnerId: string; learnerUid: string }, { entries: Activity[] }>(getFunctions(app, 'us-central1'), 'learnerDiscussionTimeline')({ classId, learnerId, learnerUid: uid })).data.entries],
+      ];
+      const got = await Promise.allSettled(read.map(([, f]) => f()));
+      if (dead) return;
+      const out: Activity[] = [], lost: string[] = [];
+      got.forEach((r, i) => {
+        if (r.status === 'fulfilled') return void out.push(...r.value);
+        console.error(`Could not load a learner’s ${read[i][0]}`, r.reason);
+        lost.push(read[i][0]);
+      });
+      setMissing(lost);
+      setList(out.filter((x) => x.at).sort((a, b) => b.at - a.at));
     })();
     return () => {
       dead = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [classId, uid, learnerId, itemKey]);
-  return { list, error };
+  }, [classId, uid, learnerId, itemKey, turn]);
+  return { list, missing, again: () => setTurn((n) => n + 1) };
 }
 
 // The latest work across classes, for the home screen.

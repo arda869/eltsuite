@@ -59,9 +59,6 @@
 .lesson-task-surface__edit:hover { border-color: var(--accent); }
 .lesson-task-surface__edit:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .lesson-task-surface__preview .task-body { pointer-events: none; }
-.lesson-script-menu { display: inline-flex; align-items: center; gap: 7px; }
-/* On narrow windows the SuiteScript menu is its icon, so the top bar stays on screen. */
-@media (max-width: 900px) { .lesson-script-menu .lesson-script-label { display: none; } }
 
 /* The activity type sits on the title's line, at its end, so the task keeps the room. */
 .task-title-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -88,7 +85,6 @@
 .lesson-start__card strong { display: block; font: 700 14px/1.3 var(--sans); }
 .lesson-start__card small { display: block; margin-top: 4px; font: 400 13px/1.45 var(--sans); color: var(--muted); }
 .lesson-start__icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent-text, var(--accent)); }
-.lesson-start__card.is-suite .lesson-start__icon { background: none; }
 .lesson-start__pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; font-size: 13px; color: var(--muted); }
 .lesson-start__pill { height: 30px; padding: 0 12px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); font: 600 13px var(--sans); cursor: pointer; }
 .lesson-start__pill:hover, .lesson-start__pill:focus-visible { background: color-mix(in srgb, var(--accent) 16%, transparent); }

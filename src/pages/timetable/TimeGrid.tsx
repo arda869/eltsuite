@@ -10,6 +10,7 @@ import { addDays, atMinutes, clock, clockRange, DAY, hourLabel, isToday, lengthT
 
 export const HOUR = 48;
 const PX = HOUR / 60;
+const LEAST = 20; // px: the shortest a session is drawn, so its name can be read and clicked
 const LEAN = 4; // px a pointer moves before a press becomes a drag
 
 export type GridEv = { o: Occurrence; color: string; sub: string; where: string; online: boolean; deep?: string; edit: boolean; key: string };
@@ -48,6 +49,7 @@ export function TimeGrid({
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const eat = useRef(false); // the click after a drag is not a click
+  const [over, setOver] = useState<{ day: number; a: number } | null>(null); // the empty time under the mouse
   const [sbw, setSbw] = useState(0);
   const [, tick] = useState(0);
   useEffect(() => {
@@ -173,7 +175,7 @@ export function TimeGrid({
   const now = Date.now();
   const ghost = drag?.kind === 'create' ? { day: drag.day, a: snapDown(Math.min(drag.a, drag.moved ? drag.b : drag.a)), b: drag.moved ? Math.max(snapDown(Math.min(drag.a, drag.b)) + SNAP, snapDown(Math.max(drag.a, drag.b)) + SNAP) : snapDown(drag.a) + 60 } : null;
   const wait = !ghost && pending ? { day: startOfDay(pending.start), a: minutesOf(pending.start), b: minutesOf(pending.start) + (pending.end - pending.start) / 60000 } : null;
-  const block = (g: { day: number; a: number; b: number } | null) => (g ? { top: g.a * PX, height: Math.max(SNAP * PX, (g.b - g.a) * PX) - 2 } : null);
+  const block = (g: { day: number; a: number; b: number } | null) => (g ? { top: g.a * PX, height: Math.max(LEAST, (g.b - g.a) * PX - 2) } : null);
   return (
     <div className={'ttb-grid' + (drag?.moved ? ' dragging' : '')} data-cols={days.length}>
       <div className="ttb-heads" style={{ ...cs, paddingRight: sbw }}>
@@ -206,6 +208,12 @@ export function TimeGrid({
                 ref={(el) => (cols.current[col] = el)}
                 data-dir={dir}
                 className={'ttb-col ttb-slide' + (today ? ' today' : '')}
+                onPointerMove={(e) => {
+                  const a = e.pointerType === 'mouse' && !dragRef.current && !(e.target as HTMLElement).closest('.ttb-ev') ? snapDown(minsAt(col, e.clientY)) : -1;
+                  if (a < 0) setOver(null);
+                  else if (over?.day !== d || over.a !== a) setOver({ day: d, a });
+                }}
+                onPointerLeave={() => setOver(null)}
                 onPointerDown={(e) => {
                   if ((e.target as HTMLElement).closest('.ttb-ev')) return;
                   if (e.pointerType !== 'touch') e.preventDefault();
@@ -218,7 +226,7 @@ export function TimeGrid({
                   const resizing = drag?.kind === 'resize' && drag.moved && drag.ev.key === ev.key ? drag : null;
                   const mins = resizing ? resizing.mins : (Math.min(o.end, d + DAY) - o.start) / 60000;
                   const st = minutesOf(o.start);
-                  const style = { top: st * PX, height: Math.max(SNAP * PX, mins * PX) - 2, left: `calc(${(lane / of) * 100}% + 2px)`, width: `calc(${100 / of}% - ${of > 1 ? 3 : 8}px)`, ['--ev' as string]: ev.color } as CSSProperties;
+                  const style = { top: st * PX, height: Math.max(LEAST, mins * PX - 2), left: `calc(${(lane / of) * 100}% + 2px)`, width: `calc(${100 / of}% - ${of > 1 ? 3 : 8}px)`, ['--ev' as string]: ev.color } as CSSProperties;
                   const lifted = moving?.ev.key === ev.key;
                   return <Block key={ev.key} ev={ev} style={style} mins={mins} start={o.start} cls={(lifted ? ' lifted' : '') + (resizing ? ' sizing' : '') + (picked === ev.key ? ' picked' : '') + (o.end < now ? ' past' : '')} onDown={(e, kind) => ev.edit && begin(e, kind === 'resize' ? { kind, ev, mins: Math.round((o.end - o.start) / 60000), moved: false } : { kind: 'move', ev, dd: 0, dm: 0, moved: false }, col)} onClick={(el) => !eat.current && onPick(ev, el)} />;
                 })}
@@ -227,8 +235,13 @@ export function TimeGrid({
                   const mins = (o.end - o.start) / 60000;
                   const st = Math.max(0, Math.min(1440 - SNAP, minutesOf(o.start) + landing.dm));
                   const start = atMinutes(d, st);
-                  return <Block ev={landing.ev} preview style={{ top: st * PX, height: Math.max(SNAP * PX, Math.min(mins, 1440 - st) * PX) - 2, left: '2px', width: 'calc(100% - 8px)', ['--ev' as string]: landing.ev.color } as CSSProperties} mins={mins} start={start} cls=" landing" />;
+                  return <Block ev={landing.ev} preview style={{ top: st * PX, height: Math.max(LEAST, Math.min(mins, 1440 - st) * PX - 2), left: '2px', width: 'calc(100% - 8px)', ['--ev' as string]: landing.ev.color } as CSSProperties} mins={mins} start={start} cls=" landing" />;
                 })()}
+                {over?.day === d && !drag && !pending && !picked && (
+                  <div className="ttb-slot" style={{ top: over.a * PX, height: Math.min(60, 1440 - over.a) * PX - 2 }} aria-hidden="true">
+                    <UiIcon name="plus" size={14} /> Add
+                  </div>
+                )}
                 {g && (
                   <div className="ttb-ghost" style={g}>
                     <b>{(!ghost && pending?.title) || '(No title)'}</b>
@@ -248,7 +261,7 @@ const dayIndex = (days: number[], t: number) => days.indexOf(startOfDay(t));
 
 function Block({ ev, style, mins, start, cls, preview, onDown, onClick }: { ev: GridEv; style: CSSProperties; mins: number; start: number; cls: string; preview?: boolean; onDown?: (e: React.PointerEvent, kind: 'move' | 'resize') => void; onClick?: (at: Anchor) => void }) {
   const o = ev.o;
-  const short = mins <= 35;
+  const short = mins <= 35, tight = mins <= 20 ? ' tight' : '';
   const end = start + mins * 60000;
   const when = clockRange(start, end);
   const label = `${o.s.title || 'Untitled'}, ${new Date(start).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}, ${when}, ${ev.where}${ev.sub ? ', ' + ev.sub : ''}`;
@@ -270,7 +283,7 @@ function Block({ ev, style, mins, start, cls, preview, onDown, onClick }: { ev: 
   );
   if (preview) {
     return (
-      <div className={'ttb-ev' + cls + (ev.online && !short ? ' ic' : '')} style={style} aria-hidden="true">
+      <div className={'ttb-ev' + cls + tight + (ev.online && !short ? ' ic' : '')} style={style} aria-hidden="true">
         {body}
       </div>
     );
@@ -278,7 +291,7 @@ function Block({ ev, style, mins, start, cls, preview, onDown, onClick }: { ev: 
   return (
     <button
       type="button"
-      className={'ttb-ev' + cls + (ev.deep ? ' deep' : '') + (o.s.id.startsWith('i:') ? ' lone' : '') + (ev.edit ? ' can' : '') + (ev.online && !short ? ' ic' : '')}
+      className={'ttb-ev' + cls + tight + (ev.deep ? ' deep' : '') + (o.s.id.startsWith('i:') ? ' lone' : '') + (ev.edit ? ' can' : '') + (ev.online && !short ? ' ic' : '')}
       style={ev.deep ? ({ ...style, ['--evd' as string]: ev.deep } as CSSProperties) : style}
       data-occ={ev.key}
       aria-label={label}
@@ -301,9 +314,10 @@ function Block({ ev, style, mins, start, cls, preview, onDown, onClick }: { ev: 
   );
 }
 
-// Sessions at the same time sit side by side.
+// Sessions at the same time sit side by side. A very short one ends where it is drawn to end.
+const drawnEnd = (o: Occurrence) => Math.max(o.end, o.start + ((LEAST + 2) / PX) * 60000);
 function lanes(list: GridEv[]) {
-  const sorted = [...list].sort((a, b) => a.o.start - b.o.start || b.o.end - a.o.end);
+  const sorted = [...list].sort((a, b) => a.o.start - b.o.start || drawnEnd(b.o) - drawnEnd(a.o));
   const out: { ev: GridEv; lane: number; of: number }[] = [];
   let cluster: { ev: GridEv; lane: number; of: number }[] = [];
   let ends: number[] = [];
@@ -319,9 +333,9 @@ function lanes(list: GridEv[]) {
     if (ev.o.start >= clusterEnd && cluster.length) flush();
     let lane = ends.findIndex((e) => e <= ev.o.start);
     if (lane < 0) lane = ends.length;
-    ends[lane] = ev.o.end;
+    ends[lane] = drawnEnd(ev.o);
     cluster.push({ ev, lane, of: 1 });
-    clusterEnd = Math.max(clusterEnd, ev.o.end);
+    clusterEnd = Math.max(clusterEnd, drawnEnd(ev.o));
   }
   flush();
   return out;

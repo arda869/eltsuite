@@ -7,12 +7,14 @@ import { watchFirestoreCacheFailures } from './lib/firestoreRecovery';
 import { AskHost } from './lib/ask';
 import { SearchHost } from './search/SearchLauncher';
 import { UndoHost } from './components/UndoToast';
+import { PasteNotesHost } from './components/PasteNotes';
 import { ToastHost } from './components/Window';
 import { MenuHost } from './components/ContextMenu';
 import { startServiceWorker } from './lib/push';
 import { startTheme } from './lib/theme';
 import { measureScrollBar, startViewport, stopPinchZoom } from './lib/viewport';
 import { startAutogrow } from './lib/autogrow';
+import { startEmoji } from './emoji/fields';
 import { startOutsideClose } from './lib/outsideClose';
 import { AFTER_SIGN_IN } from './lib/afterSignIn';
 import { StrictMode, Suspense, lazy, useEffect, useState } from 'react';
@@ -267,6 +269,7 @@ startTheme();
 startViewport();
 stopPinchZoom();
 startAutogrow();
+startEmoji();
 startOutsideClose();
 watchChunkErrors();
 watchFirestoreCacheFailures();
@@ -396,6 +399,7 @@ createRoot(document.getElementById('root')!).render(
         <AskHost />
         <SearchHost />
         <UndoHost />
+        <PasteNotesHost />
         <ToastHost />
         <MenuHost />
         </ProxyGate>

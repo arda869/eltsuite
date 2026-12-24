@@ -1,4 +1,4 @@
-// A placeholder for an asset still to be made (SuiteScript @make). It sits exactly where the picture,
+// A placeholder for an asset still to be made (“picture to make” in pasted text). It sits exactly where the picture,
 // recording, song or sound belongs. Clicking it opens the brief: the teacher can edit it, see what it
 // uses from their daily AI allowance, and choose Generate (only then does anything run) or Upload
 // instead. They can preview, try again or replace before they use it. The finished asset is saved to

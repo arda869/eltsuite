@@ -14,17 +14,16 @@ import { InvestigationNode } from '../linguistics/InvestigationNode';
 import { SpeakingBlock, newSpeaking } from './SpeakingNode';
 import { auth } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
-import { isSuiteScript, parseSuiteScript, suiteScriptMessageSafe, toSuiteScript, type SuiteScriptTypes } from '../lib/suiteScript';
-import { suiteScriptGuide } from '../lib/suiteScriptGuide';
-import { SuiteScriptSourceEditor } from './SuiteScriptSourceEditor';
+import type { SuiteScriptTypes } from '../lib/suiteScript';
+import { isOldScript, readOldScript } from '../lib/oldScript';
+import { asText, hasElement, pasteAnswer, pastePlain } from './plainPaste';
+import { OwnAiWindow } from './OwnAiWindow';
 import { imageToData } from '../lib/flash';
 import { Extension } from '@tiptap/core';
 import {QUESTION_TYPES} from '../lib/questions';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { tell } from '../lib/ask';
 import { createPortal } from 'react-dom';
-import { resolveSuiteScriptContent } from '../lib/suiteScriptResolve';
-import { suiteScriptCopyNodes } from '../lib/suiteScriptCopy';
 import { keyLabel } from '../lib/keys';
 import { keyFor } from '../lib/shortcuts';
 import { newTimeline, TimelineNode } from './Timeline';
@@ -98,7 +97,9 @@ import { useHeldHeight } from '../components/heldHeight';
 import { Glyph } from '../components/CommandIcons';
 import { ADD_TIP, commandTip } from '../lib/editorCommands';
 import { TextColor, TextColorTool } from './TextColor';
-import { IconNode, IconTool } from './Icons';
+import { IconNode } from './Icons';
+import { EmojiTool } from '../emoji/EmojiPicker';
+import { EmojiText } from '../emoji/EmojiText';
 import { SymNode, SymbolTool } from './Symbols';
 import { BoardNode, newBoard } from './BoardNode';
 import { DrawBoardNode, newDrawBoard } from './DrawBoard';
@@ -340,7 +341,7 @@ const ALL_COMMANDS: Cmd[] = [
 // Every way of adding (the Add window, /, the question list) makes its question from the selected words
 // when it can (fromWords.ts), and adds after a selected part or words, never in their place, when it can't.
 // No longer offered in the menus: the older Cue cards element (Cue cards is now the communicative activity).
-// Lessons that hold one still open, play and print, and SuiteScript still reads it.
+// Lessons that hold one still open, play and print, and pasted text still reads it.
 const NOT_OFFERED = new Set(['cuecards']);
 export const COMMANDS: Cmd[] = ALL_COMMANDS.map((c) => ({ ...c, run: (e: Editor) => runAdd(e, c.key, c.run) }));
 // The names come from the same registry as the teacher's insertion menu.
@@ -354,7 +355,7 @@ export const SUITE_TYPES: SuiteScriptTypes = Object.fromEntries([
   ...COMMUNICATIVE_INSERTS.map(command => [`communicativeActivity:${command.key.slice('activity-'.length)}`, command.key]),
   ...COMMANDS.filter(command => command.key.startsWith('pq-')).map(command => [`pq:${command.key.slice(3)}`, command.key]),
 ].map(([nodeType, commandKey]) => [nodeType, suiteCommandLabel(commandKey)]).filter((entry): entry is [string, string] => !!entry[1])
-  // Kept for older lessons: an activity that is no longer offered still reads and writes as SuiteScript.
+  // Kept for older lessons: an activity that is no longer offered still reads.
   .concat(RETIRED_KINDS.map(kind => [`communicativeActivity:${kind}`, ACTIVITY_LABELS[kind]] as [string, string])));
 // The questions that can sit on a PDF page, in a box of their own.
 export const PDF_Q_KEYS = ['gap', 'lettergap', 'wordform', 'radio', 'dropdown', 'truefalse', 'notgiven', 'match', 'drop', 'order', 'writing'];
@@ -363,7 +364,7 @@ setPdfQuestions(PDF_Q_KEYS.map((k) => COMMANDS.find((c) => c.key === k)).filter(
 // Writing that is not a task (an email): only text tools, no questions or task elements.
 const MORE: Cmd = { key: '__more', label: 'Everything you can add…', hint: 'Opens the Add window, with pictures and search', group: 'More', run: () => {} };
 // The names and lines teachers see come from the Add window's catalogue (addCatalogue.ts); the
-// command labels stay as they are, because SuiteScript reads them.
+// command labels stay as they are, because text in the older form (oldScript.ts) reads them.
 const shownAs = (c: Cmd): Cmd => (cardOfKey(c.key) ? { ...c, label: addName(c.key, c.label), hint: addLine(c.key, c.hint) } : c);
 // The order of the groups in every / menu (lessons show Questions, Text, Blocks; documents Basic to Training).
 const GROUP_RANK: Cmd['group'][] = ['Basic', 'Media', 'Writing', 'Language', 'Questions', 'Text', 'Blocks', 'Training', 'More'];
@@ -490,7 +491,7 @@ function lessonGoTo(editor: Editor, close: () => void, definition: () => void) {
     { id: 'a-new-task', run: lesson('a-new-task') },
     { id: 'make-a-task-with-ai', run: lesson('make-a-task-with-ai') },
     { id: 'symbols-and-grammar-labels', run: tool('Grammar') },
-    { id: 'emoji', run: tool('Add an icon') },
+    { id: 'emoji', run: tool('Emoji') },
     { id: 'definition-for-a-word', run: () => { close(); if (editor.state.selection.empty) void tell('Select a word or phrase first, then add its definition.'); else definition(); } },
   ];
 }
@@ -619,7 +620,7 @@ export function formatTools(editor: Editor, o: FormatOpts): [string, React.React
     ['sep', <span key="sep" className="tool-sep" />, false],
     ['pron', <ProsodyTool key="p" editor={editor} />, notes],
     ['symbols', <SymbolTool key="s" editor={editor} />, notes],
-    ['icons', <IconTool key="i" editor={editor} />, f],
+    ['icons', <EmojiTool key="i" editor={editor} />, f],
     ...(!o.textOnly ? ([['add', (
       <button key="add" type="button" className="tool tb-add tb-box" aria-haspopup="dialog" aria-expanded={o.add.open} data-tip={ADD_TIP} onMouseDown={(e) => e.preventDefault()} onClick={o.add.run}>
         <Glyph icon="add" size={14} />
@@ -750,15 +751,19 @@ function toolbarKeys(e: React.KeyboardEvent<HTMLDivElement>, editor: Editor) {
   }
 }
 
-export function TaskEditor({ row = false, upgradeOld = false, content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', games, onNotebook, onFlashcards, placeholder, handles = true, compact = false, textOnly = false, enterHint, label = 'Task', suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSchemaReady, onSuiteScriptTask, onApi, paperKeys = false }: { /** A lesson task: its bar is the lesson's one row of tools, under the menus. */ row?: boolean; /** The lesson's menus use the open task's editor and its tools through this. */ onApi?: (api: TaskEditorApi | null) => void; /** A lesson task: Ctrl+Enter puts in a page break (paper). */ paperKeys?: boolean; /** A lesson opened for editing: older multiple-choice blocks become today's (oldChoice.ts). */ upgradeOld?: boolean; label?: string; enterHint?: 'send' | 'enter' | 'done'; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; games?: EditorClass['games']; onNotebook?: (word: string, sentence: string) => void; /** Make flashcards from the selection: its words, the selected part of the task and the paragraph it is in. */ onFlashcards?: (sel: { text: string; slice: JSONContent; block: JSONContent; near: number }) => void; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher'; onSchemaReady?: (validate: (doc: JSONContent) => void) => void; /** Open the whole task (title, type, who sees it, both instructions) as SuiteScript. */ onSuiteScriptTask?: () => void }) {
-  const [sourceMode, setSourceMode] = useState(false);
-  // “Use your own AI” from the right-click menu: a lesson opens its own window; elsewhere it opens over this text’s SuiteScript.
-  const [ownAiStart, setOwnAiStart] = useState(false);
+// Ctrl+Shift+V pastes the text as it is, brackets and all.
+const textOnlyPaste = (view: EditorView) => { const input = (view as unknown as { input?: { shiftKey?: boolean; lastKeyCode?: number } }).input; return !!input?.shiftKey && input.lastKeyCode !== 45; };
+
+export function TaskEditor({ row = false, upgradeOld = false, content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', games, onNotebook, onFlashcards, placeholder, handles = true, compact = false, textOnly = false, enterHint, label = 'Task', onTasks, onApi, paperKeys = false }: { /** A lesson task: its bar is the lesson's one row of tools, under the menus. */ row?: boolean; /** The lesson's menus use the open task's editor and its tools through this. */ onApi?: (api: TaskEditorApi | null) => void; /** A lesson task: Ctrl+Enter puts in a page break (paper). */ paperKeys?: boolean; /** A lesson opened for editing: older multiple-choice blocks become today's (oldChoice.ts). */ upgradeOld?: boolean; label?: string; enterHint?: 'send' | 'enter' | 'done'; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; games?: EditorClass['games']; onNotebook?: (word: string, sentence: string) => void; /** Make flashcards from the selection: its words, the selected part of the task and the paragraph it is in. */ onFlashcards?: (sel: { text: string; slice: JSONContent; block: JSONContent; near: number }) => void; /** Whole tasks pasted here (a # title and what is under it). True when the lesson takes them. */ onTasks?: (text: string, html: string) => boolean }) {
+  // “Use your own AI” from the right-click menu: a lesson opens its own window; elsewhere it opens for this text.
+  const [ownAi, setOwnAi] = useState(false);
   const [copyToast, setCopyToast] = useState('');
   const teacherRef = useRef(false);
   teacherRef.current = useAuth().profile?.role === 'teacher';
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
+  const tasksRef = useRef(onTasks);
+  tasksRef.current = onTasks;
 
   const editor = useEditor({
     extensions: [
@@ -807,6 +812,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       TextColor,
       FormatKeys,
       IconNode,
+      EmojiText,
       SymNode,
       BoardNode,
       DrawBoardNode,
@@ -862,33 +868,28 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       // Paste or drop pictures straight into the task: they are uploaded to the class.
       handlePaste: (view, e) => {
         const plain = e.clipboardData?.getData('text/plain') ?? '';
-        if (teacherRef.current && isSuiteScript(plain)) {
+        const html = e.clipboardData?.getData('text/html') ?? '';
+        const clip = readClip(html);
+        // A whole task, or several: the lesson puts them in.
+        if (teacherRef.current && !clip && plain && !textOnlyPaste(view) && tasksRef.current?.(plain, html)) { e.preventDefault(); return true; }
+        if (teacherRef.current && isOldScript(plain)) {
           e.preventDefault();
-          const result = parseSuiteScript(plain, SUITE_TYPES);
-          if (result.errors.length) { void tell(result.errors.join('\n')); return true; }
-          void (async () => {
-            try {
-              const place = classRef.current;
-              const resolved = place.startsWith('chat:')
-                ? { content: suiteScriptMessageSafe(result.content), warnings: [] }
-                : await resolveSuiteScriptContent(result.content, suiteScriptAudience === 'resourceHub' ? { mode: 'resourceHub' } : place && !place.startsWith('user:') ? { mode: 'class', classId: place } : { mode: 'private' });
-              if (resolved.warnings.length) { void tell(resolved.warnings.join('\n')); return; }
-              resolved.content.forEach(item => view.state.schema.nodeFromJSON(item).check());
-              await pasteClip({ v: 1, space: '', content: resolved.content });
-            } catch (error) { void tell(`SuiteScript could not be pasted here: ${error instanceof Error ? error.message : String(error)}`); }
-          })();
+          void readOldScript(plain, SUITE_TYPES, classRef.current).then((content) => {
+            content.forEach((item) => view.state.schema.nodeFromJSON(item).check());
+            return pasteClip({ v: 1, space: '', content });
+          }).catch((error) => void tell(`We couldn’t paste that here. ${error instanceof Error ? error.message : ''}`));
           return true;
         }
         // Elements copied from a message or another task: with answers, pictures and sounds.
-        const clip = readClip(e.clipboardData?.getData('text/html'));
         if (clip) {
           e.preventDefault();
           void pasteClip(clip);
           return true;
         }
-        void view;
+        // Text with elements in curly brackets, from an AI chat or from “Copy as text”.
+        if (teacherRef.current && editorRef.current && !textOnlyPaste(view) && pastePlain(editorRef.current, plain, html, { space: classRef.current, message: classRef.current.startsWith('chat:') })) { e.preventDefault(); return true; }
         // Cells copied from a spreadsheet come with a picture of themselves: the table is what was meant.
-        if (/<table[\s>]/i.test(e.clipboardData?.getData('text/html') ?? '')) return false;
+        if (/<table[\s>]/i.test(html)) return false;
         const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
         if (!files.length || !classRef.current) return false;
         pastePictures(files);
@@ -911,9 +912,6 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
   classRef.current = classId;
   const editorRef = useRef<Editor | null>(null);
   editorRef.current = editor;
-  useEffect(() => {
-    if (editor && onSchemaReady) onSchemaReady(doc => editor.schema.nodeFromJSON(doc).check());
-  }, [editor, onSchemaReady]);
   // Copy: the usual, plus the elements as JSON with where their media live.
   function copyOut(view: EditorView, e: ClipboardEvent, cut: boolean) {
     const sel = view.state.selection;
@@ -922,8 +920,9 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     const ed = editorRef.current;
     if (!ed) return false;
     const html = getHTMLFromFragment(slice.content, ed.schema);
-    const text = slice.content.textBetween(0, slice.content.size, '\n', ' ');
     const json = (slice.content.toJSON() ?? []) as JSONContent[];
+    // Elements are written so that they paste back; words alone are copied as they always were.
+    const text = teacherRef.current && hasElement(json) ? asText(json, classRef.current) : slice.content.textBetween(0, slice.content.size, '\n', ' ');
     e.clipboardData.setData('text/html', clipHtml({ v: 1, space: classRef.current, content: json }, html, text));
     e.clipboardData.setData('text/plain', text);
     e.preventDefault();
@@ -965,22 +964,20 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       void tell('We couldn’t upload the picture. Try a smaller one.');
     }
   }
-  async function copySuiteScript(guide = false) {
+  async function copyText() {
     const ed = editorRef.current;
     if (!ed) return;
-    const slice = ed.state.selection.empty ? (ed.getJSON().content ?? []) : (ed.state.selection.content().content.toJSON() as JSONContent[]);
+    const content = ed.state.selection.empty ? (ed.getJSON().content ?? []) : (ed.state.selection.content().content.toJSON() as JSONContent[]);
     try {
-      const nodes = guide || !auth.currentUser ? slice : await suiteScriptCopyNodes(slice, auth.currentUser.uid, classRef.current);
-      const value = guide ? suiteScriptGuide(COMMANDS.filter(c => !NOT_OFFERED.has(c.key))) : toSuiteScript(nodes, SUITE_TYPES);
-      await navigator.clipboard.writeText(value);
-      setCopyToast(guide ? 'AI instructions copied' : 'SuiteScript copied');
-    } catch (error) { void tell(error instanceof Error ? error.message : 'Your browser could not copy SuiteScript. Try again or allow clipboard access.'); }
+      await navigator.clipboard.writeText(asText(content, classRef.current));
+      setCopyToast('Copied as text.');
+    } catch { void tell('Your browser didn’t let us copy. Allow clipboard access for this site and try again.'); }
   }
   useEffect(() => {
     if (!editor) return;
-    const copy = () => { if (teacherRef.current && editor.isFocused) void copySuiteScript(); };
-    window.addEventListener('ll:copy-suitescript', copy);
-    return () => window.removeEventListener('ll:copy-suitescript', copy);
+    const copy = () => { if (teacherRef.current && editor.isFocused) void copyText(); };
+    window.addEventListener('ll:copy-as-text', copy);
+    return () => window.removeEventListener('ll:copy-as-text', copy);
   }, [editor]); // eslint-disable-line react-hooks/exhaustive-deps
   const [picOpen, setPicOpen] = useState(false);
   useQuickUnmount(editor);
@@ -1120,7 +1117,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     add: { open: !!gallery, run: () => setGallery({}) },
   });
   const toolbar = (
-    <div ref={tbRef} style={sourceMode ? { display: 'none' } : undefined} className={'toolbar' + (compact ? ' tb-compact' + (toolsOpen ? ' open' : '') : '') + (field ? ' tb-field' : '')} role="toolbar" aria-label="Formatting" aria-orientation="horizontal" onKeyDown={(e) => toolbarKeys(e, ed)} onClickCapture={(e) => toolbarClick(e)} onFocus={(e) => toolbarFocus(e)}>
+    <div ref={tbRef} className={'toolbar' + (compact ? ' tb-compact' + (toolsOpen ? ' open' : '') : '') + (field ? ' tb-field' : '')} role="toolbar" aria-label="Formatting" aria-orientation="horizontal" onKeyDown={(e) => toolbarKeys(e, ed)} onClickCapture={(e) => toolbarClick(e)} onFocus={(e) => toolbarFocus(e)}>
       <ToolSlots tools={tools} place={toolPlace} moreOpen={moreOpen} setMoreOpen={setMoreOpen} />
       {compact && (toolsOver || toolsOpen) && (
         <button type="button" className={'tb-more-tools' + (toolsOpen ? ' on' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => setToolsOpen((v) => !v)} aria-expanded={toolsOpen} aria-label={toolsOpen ? 'Fewer tools' : 'All the tools'} data-tip={toolsOpen ? 'Fewer tools' : 'All the tools'}>
@@ -1132,11 +1129,11 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
 
   return (
     <EditorClassContext.Provider value={classCtx}>
-    <div ref={boxRef} className={'task-editor' + (handles ? ' with-handles' : '') + (sourceMode ? ' is-source' : '')}>
+    <div ref={boxRef} className={'task-editor' + (handles ? ' with-handles' : '')}>
       {inRow && rowHost ? createPortal(toolbar, rowHost) : toolbar}
-      {!sourceMode && picOpen && editor && <PictureDialog editor={editor} classId={classId} onClose={() => setPicOpen(false)} />}
-      {!sourceMode && pdfOpen && editor && <PdfPick classId={classId} onClose={() => setPdfOpen(false)} onPick={(n) => (setPdfOpen(false), leaveSelection(editor), editor.chain().focus().insertContent([n, { type: 'paragraph' }]).run())} />}
-      {!sourceMode && gallery && (
+      {picOpen && editor && <PictureDialog editor={editor} classId={classId} onClose={() => setPicOpen(false)} />}
+      {pdfOpen && editor && <PdfPick classId={classId} onClose={() => setPdfOpen(false)} onPick={(n) => (setPdfOpen(false), leaveSelection(editor), editor.chain().focus().insertContent([n, { type: 'paragraph' }]).run())} />}
+      {gallery && (
         <InsertGallery
           commands={COMMANDS.filter(c=>!classId.startsWith('chat:')||!c.key.startsWith('activity-')).filter((c) => training || !c.key.startsWith('tt-'))}
           host={addHost}
@@ -1158,31 +1155,24 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
           }}
         />
       )}
-      <div className="editor-host" ref={setHost} style={sourceMode ? { display: 'none' } : undefined}>
+      <div className="editor-host" ref={setHost}>
         <EditorContent editor={editor} className="doc" />
         <TableInsert editor={editor} host={host} />
         {handles && <BlockHandles editor={editor} host={host} space={classId} elements={hasElementBar} />}
-        {handles && !sourceMode && <ElementBar editor={editor} host={host} space={classId} />}
+        {handles && <ElementBar editor={editor} host={host} space={classId} />}
         {handles && <TableHandles editor={editor} host={host} />}
-        {!sourceMode && <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />}
-        {!sourceMode && <MentionMenu menu={mention} />}
-        {!sourceMode && <LinkPop editor={editor} open={linkOpen} onClose={() => setLinkOpen(false)} places={places} />}
-        {!sourceMode && <EditorContextMenu
+        <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />
+        <MentionMenu menu={mention} />
+        <LinkPop editor={editor} open={linkOpen} onClose={() => setLinkOpen(false)} places={places} />
+        <EditorContextMenu
           editor={editor}
           host={host}
           onDefinition={() => setDefOpen(true)}
           onLink={() => setLinkOpen(true)}
           extra={teacherRef.current ? [
             ...(!textOnly ? [{ label: 'Add…', icon: 'plus', run: () => { setDefOpen(false); setLinkOpen(false); setGallery({}); } }] : []),
-            ...(suiteScriptEnabled && onSuiteScriptTask ? [{ label: 'Edit whole task as SuiteScript', icon: 'suiteScript', run: () => { setDefOpen(false); setLinkOpen(false); onSuiteScriptTask(); } }] : []),
-            ...(suiteScriptEnabled && !classId.startsWith('chat:') ? [{ label: onSuiteScriptTask ? 'Edit this text as SuiteScript' : 'Edit as SuiteScript', icon: 'suiteScript', run: () => { setDefOpen(false); setLinkOpen(false); setSourceMode(true); } }] : []),
-            { label: 'Copy as SuiteScript', icon: 'copyall', hint: keyLabel(keyFor('copy-suite-script')), run: () => void copySuiteScript() },
-            { label: 'Use your own AI…', icon: 'ai', run: () => {
-              setDefOpen(false); setLinkOpen(false);
-              const chat = classId.startsWith('chat:');
-              if (!chat && !window.dispatchEvent(new CustomEvent('ll:own-ai', { cancelable: true }))) return;
-              if (suiteScriptEnabled && !chat) { setOwnAiStart(true); setSourceMode(true); } else void copySuiteScript(true);
-            } },
+            { label: 'Copy as text', icon: 'copyall', hint: keyLabel(keyFor('copy-suite-script')), run: () => void copyText() },
+            ...(!classId.startsWith('chat:') ? [{ label: 'Use your own AI…', icon: 'ai', run: () => { setDefOpen(false); setLinkOpen(false); if (window.dispatchEvent(new CustomEvent('ll:own-ai', { cancelable: true }))) setOwnAi(true); } }] : []),
           ] : []}
           actions={{
             gap: () => questionFromWords(editor, 'gap'),
@@ -1202,37 +1192,15 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
               onFlashcards({ text: t, slice: { type: 'doc', content: (sel.content().content.toJSON() as JSONContent[] | null) ?? [] }, block: sel.$from.parent.toJSON() as JSONContent, near: editor.state.doc.textBetween(sel.$from.start(), sel.from, ' ').length });
             } : undefined,
           }}
-        />}
-        {!sourceMode && !editor.view.dom.closest('.text-only') && <SlashMenu editor={editor} slash={slash} />}
+        />
+        {!editor.view.dom.closest('.text-only') && <SlashMenu editor={editor} slash={slash} />}
       </div>
       {copyToast && <Toast message={copyToast} onDismiss={() => setCopyToast('')} />}
-      {sourceMode && <SuiteScriptSourceEditor
-        editor={editor}
-        previewLearnerSeat={suiteScriptLearnerSeat}
-        previewAudience={suiteScriptPreviewAudience}
-        labels={SUITE_TYPES}
-        commands={COMMANDS}
-        textOnly={textOnly}
-        title={label}
-        previewClassId={suiteScriptAudience === 'resourceHub' ? '' : classRef.current}
-        referenceDestination={suiteScriptAudience === 'resourceHub' ? { mode: 'resourceHub' } : classRef.current && !classRef.current.startsWith('user:') && !classRef.current.startsWith('chat:') ? { mode: 'class', classId: classRef.current } : { mode: 'private' }}
-        loadSource={async () => {
-          const uid = auth.currentUser?.uid;
-          if (!uid) throw new Error('Sign in before editing this task as SuiteScript.');
-          const ready = await suiteScriptCopyNodes(editor.getJSON().content ?? [], uid, classRef.current);
-          return toSuiteScript(ready, SUITE_TYPES);
-        }}
-        prepareContent={async (parsed) => {
-          const place = classRef.current;
-          const resolved = place.startsWith('chat:')
-            ? { content: suiteScriptMessageSafe(parsed), warnings: [] }
-            : await resolveSuiteScriptContent(parsed, suiteScriptAudience === 'resourceHub' ? { mode: 'resourceHub' } : place && !place.startsWith('user:') ? { mode: 'class', classId: place } : { mode: 'private' });
-          return { content: resolved.content.length ? resolved.content : [{ type: 'paragraph' }], warnings: resolved.warnings };
-        }}
-        applyContent={(prepared) => { editor.commands.setContent({ type: 'doc', content: prepared }, true); }}
-        startWithOwnAi={ownAiStart}
-        onClose={() => { setSourceMode(false); setOwnAiStart(false); window.requestAnimationFrame(() => editor.commands.focus()); }}
-        onWholeTask={onSuiteScriptTask ? () => { setSourceMode(false); onSuiteScriptTask(); } : undefined}
+      {ownAi && <OwnAiWindow
+        options={[{ send: 'text', label: 'This text', detail: taskTitle || 'What you’re writing now' }, { send: 'nothing', label: 'Nothing', detail: 'For new text' }]}
+        load={async () => asText(editor.getJSON().content ?? [], classRef.current)}
+        onUse={(answer, send) => pasteAnswer(editor, answer.text, { space: classRef.current, types: SUITE_TYPES, replace: send === 'text' })}
+        onClose={() => setOwnAi(false)}
       />}
     </div>
     </EditorClassContext.Provider>

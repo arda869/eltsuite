@@ -2,7 +2,7 @@ import type { JSONContent } from '@tiptap/react';
 import type { PaperLook } from './tasks';
 import type { ActivityIdentity } from './identity';
 import type { Audience } from './groups';
-import { isSuiteScript, parseSuiteScript, unfenceSuiteScript, readSuiteScriptDirective, toSuiteScript, type SuiteScriptTypes, SUITE_SCRIPT_MAX_CHARS } from './suiteScript';
+import { isSuiteScript, parseSuiteScript, unfenceSuiteScript, readSuiteScriptDirective, type SuiteScriptTypes, SUITE_SCRIPT_MAX_CHARS } from './suiteScript';
 
 // Whole-task/activity drafts are an explicit, structural workflow. Rich-text
 // paste never calls this parser, so a field paste cannot change metadata or
@@ -236,22 +236,4 @@ export function parseSuiteScriptBundle(source: string, labels: SuiteScriptTypes 
     throw new Error(`Line ${lines.length}: Missing @endtask().`);
   } catch (error) { errors.push(error instanceof Error ? error.message : String(error)); }
   return { bundle: null, errors };
-}
-
-const body = (nodes: JSONContent[], labels: SuiteScriptTypes) => toSuiteScript(nodes, labels).split('\n').slice(1).join('\n');
-function taskSource(task: SuiteScriptTaskDraft, labels: SuiteScriptTypes): string {
-  const fields = [`title: ${JSON.stringify(task.title)}`, `kind: ${JSON.stringify(task.kind)}`, ...(task.version ? [`version: ${JSON.stringify(task.version)}`] : []), ...(['audience', 'layout', 'afterCheck', 'showScore', 'hidden', 'locked', 'colScroll', 'paper', 'anchor', 'identity'] as const).filter(key => task[key] !== undefined).map(key => `${key}: ${JSON.stringify(task[key])}`)];
-  const lines = ['@task(', ...fields.map((field, index) => `  ${field}${index < fields.length - 1 ? ',' : ''}`), ')'];
-  for (const [name, nodes] of [['instructions', task.instructions], ['content', task.content], ['teacherNotes', task.teacherNotes], ['paperInstructions', task.paperInstructions]] as const) {
-    if (!nodes.length && name !== 'content') continue;
-    lines.push(`@${name}()`, body(nodes, labels));
-  }
-  lines.push('@endtask()');
-  return lines.join('\n');
-}
-export function toSuiteScriptBundle(bundle: SuiteScriptBundle, labels: SuiteScriptTypes = {}): string {
-  if (bundle.kind === 'task') return `SuiteScript v1\n${taskSource(bundle.task, labels)}`;
-  const a = bundle.activity;
-  const fields = ['level', 'aim', 'minutes', 'summary', 'focus'].filter(key => a[key as keyof SuiteScriptActivityDraft] !== undefined).map(key => `${key}: ${JSON.stringify(a[key as keyof SuiteScriptActivityDraft])}`);
-  return `SuiteScript v1\n@activity(\n  title: ${JSON.stringify(a.title)}${fields.length ? ',' : ''}\n${fields.map((field, index) => `  ${field}${index < fields.length - 1 ? ',' : ''}`).join('\n')}\n)\n${a.tasks.map(task => taskSource(task, labels)).join('\n')}\n@endactivity()`;
 }

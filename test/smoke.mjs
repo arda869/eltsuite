@@ -153,6 +153,7 @@ async function toItsOwnTab(s, at) {
   await tab.waitForLoadState(); await s.p.goBack();
   return tab;
 }
+const pasteInto = (field, text, html = '') => field.evaluate((el, [t, h]) => { const data = new DataTransfer(); data.setData('text/plain', t); if (h) data.setData('text/html', h); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); }, [text, html]);
 async function newFile(s, label, paged=true) {
   await s.p.goto(`${BASE}/archive`);
   await see(s.p, 'text=+ New', 'the New button in Files');
@@ -841,7 +842,7 @@ const J = {
     await see(s.p, '.lesson-start', 'the ways to start a blank lesson', 30000);
     if (await s.p.getByText('Add the first task', { exact: true }).count()) throw Error('The old empty lesson screen still shows.');
     if (await s.p.locator('.task-list .task-row').count() !== 1) throw Error('A blank lesson does not open with exactly one task.');
-    for (const card of ['Paste from an AI chat', 'From another lesson', 'From the Resource Hub']) if (!await s.p.locator('.lesson-start__card').filter({ hasText: card }).count()) throw Error('Missing way to start: ' + card);
+    for (const card of ['Paste a task', 'From another lesson', 'From the Resource Hub']) if (!await s.p.locator('.lesson-start__card').filter({ hasText: card }).count()) throw Error('Missing way to start: ' + card);
     for (const pill of ['Gap', 'Multiple choice', 'Matching', 'Reading text', 'Speaking prompt', 'Find someone who']) if (!await s.p.locator('.lesson-start__pill').filter({ hasText: pill }).count()) throw Error('Missing quick element: ' + pill);
     // The options sit right under the task, in the place it will fill.
     const [editor, start] = await Promise.all([s.p.locator('.frame-body .ProseMirror').first().boundingBox(), s.p.locator('.lesson-start').boundingBox()]);
@@ -922,7 +923,7 @@ const J = {
     await see(s.p, '.lesson-start', 'the ways to start a blank lesson file', 30000);
     const title = await s.p.getByRole('textbox', { name: 'Task title' }).boundingBox();
     if (!title || title.width < 60) throw Error('The empty task title cannot be seen.');
-    if (!await s.p.locator('.lesson-start__card').filter({ hasText: 'Paste from an AI chat' }).count()) throw Error('The SuiteScript way to start is missing in lesson files.');
+    if (!await s.p.locator('.lesson-start__card').filter({ hasText: 'Paste a task' }).count()) throw Error('Paste a task is missing from the ways to start a lesson file.');
     await s.p.locator('.lesson-start__pill').filter({ hasText: /^Gap$/ }).click();
     await s.p.locator('.lesson-file-shell .frame-body .gap-node').first().waitFor();
     return s;
@@ -1259,16 +1260,16 @@ const J = {
     if (result.before !== 'Mod+T' || result.next || !result.reservedIgnored || result.teacher1Choice !== 'hidden' || result.teacher2Choice !== 'auto') throw Error('Shortcut or status choice leaked across teachers, or reserved shortcut ran outside fullscreen: ' + JSON.stringify(result));
     return s;
   },
-  'Copy as SuiteScript shortcut stays in the focused teacher editor': async b => {
+  'Copy as text: the shortcut and the menu in the task and the instruction, and an older script still pastes': async b => {
     const s = await session(b);
     const demo = await s.p.evaluate(async () => {
       const d = JSON.parse(localStorage.mockdemo);
       const { addTask } = await import('/src/lib/tasks.ts');
-      d.taskId = await addTask(d.classId, d.itemId, 190, 'task', { title: 'SuiteScript keyboard check', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Listen for the room number.' }] }] } });
+      d.taskId = await addTask(d.classId, d.itemId, 190, 'task', { title: 'Copy as text check', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Listen for the room number.' }] }] } });
       return d;
     });
     await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
-    await s.p.getByRole('button', { name: 'SuiteScript keyboard check', exact: false }).first().click();
+    await s.p.getByRole('button', { name: 'Copy as text check', exact: false }).first().click();
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
     await field.focus();
@@ -1277,144 +1278,31 @@ const J = {
       navigator.clipboard.writeText = async text => { window.__suiteCopied = text; };
     });
     await s.p.keyboard.press(process.platform === 'darwin' ? 'Meta+Shift+C' : 'Control+Shift+C');
-    const receivedPhysicalShortcut = !!await s.p.evaluate(() => window.__suiteCopied);
-    console.log('SuiteScript physical shortcut received by teacher editor:', receivedPhysicalShortcut);
-    await s.p.evaluate(() => { window.__physicalCtrlShiftC = false; document.addEventListener('keydown', e => { if (e.ctrlKey && e.shiftKey && e.code === 'KeyC') window.__physicalCtrlShiftC = true; }); });
-    await s.p.keyboard.press('Control+Shift+C');
-    console.log('Literal Control+Shift+C delivered to editor page:', !!await s.p.evaluate(() => window.__physicalCtrlShiftC));
-    if (process.platform === 'darwin') {
-      await s.p.waitForFunction(() => window.__suiteCopied?.startsWith('SuiteScript v1\n'));
-      console.log('Literal Control+Shift+C copied SuiteScript in teacher editor: true');
-    }
-    // Chromium can keep Ctrl/Cmd+Shift+C for Inspect Element in a normal tab.
-    // Exercise the app handler directly too, then verify the menu fallback.
+    // Chromium can keep Ctrl+Shift+C for itself in a normal tab: then the editor's own handler is tried.
     if (!await s.p.evaluate(() => window.__suiteCopied)) {
       const handled = await s.p.evaluate(() => { const event = new KeyboardEvent('keydown', { key: 'C', code: 'KeyC', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }); document.activeElement?.dispatchEvent(event); return event.defaultPrevented; });
-      if (!handled) throw Error('The focused editor did not handle Copy as SuiteScript.');
+      if (!handled) throw Error('The focused editor did not handle Copy as text.');
     }
-    await s.p.waitForFunction(() => window.__suiteCopied?.startsWith('SuiteScript v1\n'));
-    const text = await s.p.evaluate(() => window.__suiteCopied);
-    if (!text.includes('Listen for the room number.')) throw Error('The focused task was not copied.');
-    await s.p.getByRole('status').filter({ hasText: 'SuiteScript copied' }).first().waitFor();
+    const copied = async (what) => { await s.p.waitForFunction(() => !!window.__suiteCopied); await s.p.getByRole('status').filter({ hasText: 'Copied as text' }).first().waitFor(); const text = await s.p.evaluate(() => window.__suiteCopied); if (what !== undefined && text !== what) throw Error(`Copied “${text}”`); await s.p.evaluate(() => { window.__suiteCopied = ''; }); return text; };
+    const text = await copied('Listen for the room number.');
     const instructionField = s.p.locator('.instr-editor').first();
     await instructionField.waitFor();
     await instructionField.focus();
-    await s.p.evaluate(() => { window.__suiteCopied = ''; });
-    await s.p.keyboard.press(process.platform === 'darwin' ? 'Control+Shift+C' : 'Control+Shift+C');
-    await s.p.waitForFunction(() => window.__suiteCopied?.startsWith('SuiteScript v1\n'));
-    console.log('Physical Ctrl+Shift+C copied the focused instruction editor: true');
-    await s.p.getByRole('status').filter({ hasText: 'SuiteScript copied' }).first().waitFor();
+    await s.p.keyboard.type('Work in pairs.');
+    await s.p.keyboard.press('Control+Shift+C');
+    await copied('Work in pairs.');
     await field.focus();
     await field.click({ button: 'right' });
-    await s.p.getByText('Copy as SuiteScript', { exact: true }).last().click();
-    await s.p.waitForFunction(() => window.__suiteCopied?.startsWith('SuiteScript v1\n'));
-    await s.p.getByRole('status').filter({ hasText: 'SuiteScript copied' }).first().waitFor();
+    await s.p.getByText('Copy as text', { exact: true }).last().click();
+    await copied(text);
     await s.p.keyboard.press(process.platform === 'darwin' ? 'Meta+C' : 'Control+C');
-    if (await s.p.evaluate(() => window.__suiteCopied) !== text) throw Error('Ordinary copy unexpectedly became SuiteScript.');
+    if (await s.p.evaluate(() => window.__suiteCopied)) throw Error('Ordinary copy went through Copy as text.');
     await field.focus();
     await field.evaluate(el => { const data = new DataTransfer(); data.setData('text/plain', 'SuiteScript v1\nA @bold("new") note.'); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); });
     await s.p.waitForFunction(() => document.querySelector('.task-editor .ProseMirror')?.textContent?.includes('A new note.'));
-    if (!await field.locator('strong').filter({ hasText: 'new' }).count()) throw Error('SuiteScript paste did not restore editable bold text.');
+    if (!await field.locator('strong').filter({ hasText: 'new' }).count()) throw Error('An older script did not paste as editable bold text.');
     await field.evaluate(el => { const data = new DataTransfer(); data.setData('text/plain', ' Ordinary prose.'); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); });
     await s.p.waitForFunction(() => document.querySelector('.task-editor .ProseMirror')?.textContent?.includes('Ordinary prose.'));
-    return s;
-  },
-  'Edit as SuiteScript updates the real task and worksheet': async b => {
-    const s = await session(b);
-    const demo = await s.p.evaluate(async () => {
-      const d = JSON.parse(localStorage.mockdemo);
-      const { addTask } = await import('/src/lib/tasks.ts');
-      d.taskId = await addTask(d.classId, d.itemId, 191, 'task', { title: 'SuiteScript source check', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Original sentence.' }] }] } });
-      return d;
-    });
-    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
-    await s.p.locator('.task-list').first().waitFor().then(()=>s.p.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
-    await s.p.getByRole('button', { name: 'SuiteScript source check', exact: false }).first().click();
-    const field = s.p.locator('.task-editor .ProseMirror').first();
-    await field.waitFor();
-    await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
-    await source.waitFor();
-    const sheetShows = text => s.p.waitForFunction(value => [...document.querySelectorAll('.sh-hit > div')].some(element => element.shadowRoot?.textContent?.includes(value)), text);
-    await source.fill('SuiteScript v1\nOriginal @bold("revised") sentence.');
-    await sheetShows('Original revised sentence.');
-    if (process.env.SUITESCRIPT_EDITOR_SCREENSHOT) await s.p.screenshot({ path: process.env.SUITESCRIPT_EDITOR_SCREENSHOT });
-    await source.fill('SuiteScript v1\nFirst valid sentence.');
-    await source.fill('SuiteScript v1\nSecond valid sentence.');
-    await source.fill('SuiteScript v1\nThird valid sentence.');
-    await sheetShows('Third valid sentence.');
-    const stored = async () => s.p.evaluate(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}), demo);
-    await s.p.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}).includes('Third valid sentence.'), demo);
-    if ((await stored()).includes('First valid sentence.') || (await stored()).includes('Second valid sentence.')) throw Error('An older edit overwrote the newest SuiteScript content.');
-    await source.press(process.platform === 'darwin' ? 'Meta+Z' : 'Control+Z');
-    await sheetShows('Second valid sentence.');
-    await s.p.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}).includes('Second valid sentence.'), demo);
-    await s.p.getByRole('button', { name: 'Format SuiteScript' }).click();
-    await sheetShows('Second valid sentence.');
-    await source.fill('SuiteScript v1\n@timeline(now: -1)');
-    await s.p.locator('.ss-source__gutter-error').first().waitFor();
-    await sheetShows('Second valid sentence.');
-    await s.p.waitForTimeout(450);
-    if (!(await stored()).includes('Second valid sentence.')) throw Error('Invalid SuiteScript persisted over the last valid edit.');
-    await source.fill('SuiteScript v1\nSuiteScript v1 @heading("Student B")');
-    await s.p.getByRole('button', { name: 'Explain error on line 2' }).click();
-    await s.p.locator('.ss-source__issue-detail').getByText('Extra SuiteScript v1 header.', { exact: false }).waitFor();
-    await s.p.getByRole('button', { name: 'Remove extra header' }).waitFor();
-    await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
-    await s.p.getByRole('dialog', { name: 'SuiteScript needs a correction' }).getByRole('button', { name: 'Close SuiteScript' }).click();
-    await field.getByText('Second valid sentence.').waitFor();
-    return s;
-  },
-  'SuiteScript close does not silently drop an edit awaiting apply': async b => {
-    const s = await session(b);
-    const demo = await s.p.evaluate(async () => {
-      const d = JSON.parse(localStorage.mockdemo);
-      const { addTask } = await import('/src/lib/tasks.ts');
-      d.taskId = await addTask(d.classId, d.itemId, 193, 'task', { title: 'SuiteScript close check', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Original text.' }] }] } });
-      return d;
-    });
-    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
-    await s.p.getByRole('button', { name: 'SuiteScript close check', exact: false }).first().click();
-    const field = s.p.locator('.task-editor .ProseMirror').first();
-    await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
-    await source.waitFor();
-    await source.fill('SuiteScript v1\nPending close text.');
-    await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
-    const confirm = s.p.getByRole('dialog', { name: 'Discard unfinished SuiteScript' });
-    if (await confirm.isVisible().catch(() => false)) {
-      await confirm.getByRole('button', { name: 'Keep editing' }).click();
-      await s.p.locator('.ss-source__status').getByText('No problems').waitFor();
-      await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
-    }
-    await s.p.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}).includes('Pending close text.'), demo);
-    await field.getByText('Pending close text.').waitFor();
-    return s;
-  },
-  'SuiteScript field editor has no separate learner preview': async b => {
-    const s = await session(b);
-    const demo = await s.p.evaluate(async () => {
-      const d = JSON.parse(localStorage.mockdemo);
-      const { addTask } = await import('/src/lib/tasks.ts');
-      const { default: catalog } = await import('/src/editor/suiteScriptStarterCatalog.json?import');
-      const starter = catalog.find(item => item.key === 'activity-cue').body;
-      const activity = JSON.parse(starter.slice(starter.indexOf('data: ') + 6, -1));
-      const first = structuredClone(activity.content[0]), second = structuredClone(activity.content[0]);
-      first.attrs.activityItemId = 'private-cue-a'; first.attrs.title = 'Private card A';
-      second.attrs.activityItemId = 'private-cue-b'; second.attrs.title = 'Private card B';
-      activity.content = [first, second];
-      d.taskId = await addTask(d.classId, d.itemId, 194, 'task', { title: 'SuiteScript preview privacy', content: { type: 'doc', content: [activity] } });
-      return d;
-    });
-    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
-    await s.p.getByRole('button', { name: 'SuiteScript preview privacy', exact: false }).first().click();
-    const field = s.p.locator('.task-editor .ProseMirror').first();
-    await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    await s.p.getByRole('textbox', { name: 'SuiteScript source' }).waitFor();
-    if (await s.p.locator('.ss-source__preview').count()) throw Error('Source editor still contains a separate learner preview.');
     return s;
   },
   'Teach live: a communicative activity starts by itself, and its editor has no “Play with”': async b => {
@@ -2134,7 +2022,7 @@ const J = {
   'PDF: a phone asks before it reads a scan, a changed scan is turned, and crooked words say why not': async b => { const s = await session(b); return scanEdges(s, BASE); },
   'PDF: the first click on a page leaves it where it is, with every tool': async b => { const s = await session(b); return firstClickStays(s, BASE); },
   'PDF: a text box is seen in the download, where it stands on the page': async b => { const s = await session(b); return boxDrawn(s, BASE); },
-  'SuiteScript PDF picker uses an authorised Organisation File': async b => {
+  'A task kept in the older text form: its PDF from Organisation Files pastes in': async b => {
     const s = await session(b);
     const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
     const pdf = await PDFDocument.create();
@@ -2152,7 +2040,7 @@ const J = {
       fs['orgs/suite-org'] = { name: 'Harbour School', plan: 'school', limitGb: 50, adminEmails: ['teacher@example.com'], teachers: { teacher1: { name: 'Arda', email: 'teacher@example.com' } } };
       fs['accounts/teacher1'] = { ...(fs['accounts/teacher1'] ?? {}), org: 'suite-org' };
       fs['sharedFolders/suite-folder'] = { owner: 'teacher1', ownerName: 'Harbour School', name: 'Worksheets', org: 'suite-org', memberIds: [], members: {}, access: { all: 'view', people: {} } };
-      fs['sharedDocs/suite-pdf'] = { owner: 'teacher1', ownerName: 'Arda', title: 'Class worksheet.pdf', kind: 'file', uploadStatus: 'ready', file: { name: 'Class worksheet.pdf', type: 'application/pdf', bytes: bytesLength, parts: 1 }, memberIds: [], members: {}, folder: 'suite-folder' };
+      fs['sharedDocs/suite-pdf'] = { suiteScriptRef: 'ELTSUITE-0001-0002-0003-0786', owner: 'teacher1', ownerName: 'Arda', title: 'Class worksheet.pdf', kind: 'file', uploadStatus: 'ready', file: { name: 'Class worksheet.pdf', type: 'application/pdf', bytes: bytesLength, parts: 1 }, memberIds: [], members: {}, folder: 'suite-folder' };
       fs['sharedDocs/suite-pdf/blob/p0'] = { part: 0, data: base64 };
       localStorage.setItem('mockfs', JSON.stringify(fs));
       return d;
@@ -2161,28 +2049,9 @@ const J = {
     await s.p.getByRole('button', { name: 'PDF picker check', exact: false }).first().click();
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
-    await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
-    await source.fill('SuiteScript v1\n@pdf("');
-    await s.p.getByRole('option', { name: 'Browse files' }).click();
-    const window = s.p.getByRole('dialog', { name: 'Choose a PDF' });
-    await window.getByRole('tab', { name: 'Organisation Files' }).click();
-    if (process.env.SUITESCRIPT_PDF_PICKER_SCREENSHOT) await s.p.screenshot({ path: process.env.SUITESCRIPT_PDF_PICKER_SCREENSHOT });
-    await window.getByRole('button', { name: 'Class worksheet.pdf' }).click();
-    await s.p.waitForFunction(() => document.querySelector('textarea[aria-label="SuiteScript source"]')?.value.includes('ELTSUITE-0001-0002-0003-0786'));
-    await s.p.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}).includes('pdfBlock'), demo);
-    if (!(await s.p.evaluate(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}).includes('media:'), demo))) throw Error('PDF task did not persist its Class media copy.');
-    if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('The authorised PDF reference produced a source error.');
-    const savedReference = (await source.inputValue()).match(/ELTSUITE-\d{4}-\d{4}-\d{4}-\d{4}/)?.[0];
-    if (!savedReference) throw Error('The selected Organisation PDF has no stable SuiteScript reference.');
-    await s.p.reload();
-    await s.p.getByRole('button', { name: 'PDF picker check', exact: false }).first().click();
-    await s.p.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    await s.p.waitForFunction(ref => document.querySelector('textarea[aria-label="SuiteScript source"]')?.value.includes(ref), savedReference);
-    if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('Reopening the copied Organisation PDF lost its reference.');
-    await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
+    await pasteInto(field, 'SuiteScript v1\n@pdf("ELTSUITE-0001-0002-0003-0786")');
+    // The class gets its own copy, so learners can open it.
+    await s.p.waitForFunction(({ classId, itemId, taskId }) => /"(?:src|media)":"/.test(JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {})), demo);
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
     await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     await s.p.goto(`${BASE}/learn/${demo.itemId}`);
@@ -2192,10 +2061,9 @@ const J = {
       return canvas instanceof HTMLCanvasElement && canvas.width > 0 && canvas.height > 0;
     });
     if (await s.p.locator('.frame-body .pdf-err').count()) throw Error('Learner could not open the copied PDF after reload.');
-    if (process.env.SUITESCRIPT_LEARNER_PDF_SCREENSHOT) await s.p.screenshot({ path: process.env.SUITESCRIPT_LEARNER_PDF_SCREENSHOT });
     return s;
   },
-  'SuiteScript image picker copies an Organisation File into the learner task': async b => {
+  'A task kept in the older text form: its picture from Organisation Files pastes in': async b => {
     const s = await session(b);
     const demo = await s.p.evaluate(async () => {
       const d = JSON.parse(localStorage.mockdemo);
@@ -2208,7 +2076,7 @@ const J = {
       fs['orgs/suite-org'] = { name: 'Harbour School', plan: 'school', limitGb: 50, adminEmails: ['teacher@example.com'], teachers: { teacher1: { name: 'Arda', email: 'teacher@example.com' } } };
       fs['accounts/teacher1'] = { ...(fs['accounts/teacher1'] ?? {}), org: 'suite-org' };
       fs['sharedFolders/suite-folder'] = { owner: 'teacher1', ownerName: 'Harbour School', name: 'Pictures', org: 'suite-org', memberIds: [], members: {}, access: { all: 'view', people: {} } };
-      fs['sharedDocs/suite-image'] = { owner: 'teacher1', ownerName: 'Arda', title: 'Front desk.png', kind: 'file', uploadStatus: 'ready', file: { name: 'Front desk.png', type: 'image/png', bytes: atob(base64).length, parts: 1 }, memberIds: [], members: {}, folder: 'suite-folder' };
+      fs['sharedDocs/suite-image'] = { suiteScriptRef: 'ELTSUITE-0001-0002-0003-0786', owner: 'teacher1', ownerName: 'Arda', title: 'Front desk.png', kind: 'file', uploadStatus: 'ready', file: { name: 'Front desk.png', type: 'image/png', bytes: atob(base64).length, parts: 1 }, memberIds: [], members: {}, folder: 'suite-folder' };
       fs['sharedDocs/stranger-image'] = { owner: 'teacher2', ownerName: 'Other teacher', title: 'Private staff photo.png', kind: 'file', uploadStatus: 'ready', file: { name: 'Private staff photo.png', type: 'image/png', bytes: atob(base64).length, parts: 1 }, memberIds: [], members: {}, folder: 'suite-folder' };
       fs['sharedDocs/suite-image/blob/p0'] = { part: 0, data: base64 };
       localStorage.setItem('mockfs', JSON.stringify(fs));
@@ -2218,27 +2086,9 @@ const J = {
     await s.p.getByRole('button', { name: 'Image picker check', exact: false }).first().click();
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
-    await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
-    await source.fill('SuiteScript v1\n@image("');
-    await s.p.getByRole('option', { name: 'Browse files' }).click();
-    const window = s.p.getByRole('dialog', { name: 'Choose an image' });
-    await window.getByRole('tab', { name: 'Organisation Files' }).click();
-    if (await window.getByRole('button', { name: 'Private staff photo.png' }).count()) throw Error('The picker offered a file the teacher cannot read.');
-    if (process.env.SUITESCRIPT_IMAGE_PICKER_SCREENSHOT) await s.p.screenshot({ path: process.env.SUITESCRIPT_IMAGE_PICKER_SCREENSHOT });
-    await window.getByRole('button', { name: 'Front desk.png' }).click();
-    await s.p.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}).includes('media:'), demo);
-    if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('The authorised picture reference produced a source error.');
-    const savedReference = (await source.inputValue()).match(/ELTSUITE-\d{4}-\d{4}-\d{4}-\d{4}/)?.[0];
-    if (!savedReference) throw Error('The selected Organisation picture has no stable SuiteScript reference.');
-    await s.p.reload();
-    await s.p.getByRole('button', { name: 'Image picker check', exact: false }).first().click();
-    await s.p.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    await s.p.waitForFunction(ref => document.querySelector('textarea[aria-label="SuiteScript source"]')?.value.includes(ref), savedReference);
-    if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('Reopening the copied Organisation picture lost its reference.');
-    await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
+    await pasteInto(field, 'SuiteScript v1\n@image("ELTSUITE-0001-0002-0003-0786")');
+    // The class gets its own copy, so learners can open it.
+    await s.p.waitForFunction(({ classId, itemId, taskId }) => /"(?:src|media)":"/.test(JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {})), demo);
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
     await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     await s.p.goto(`${BASE}/learn/${demo.itemId}`);
@@ -2247,10 +2097,9 @@ const J = {
       const image = document.querySelector('.frame-body .pic-rendered img');
       return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0;
     });
-    if (process.env.SUITESCRIPT_LEARNER_IMAGE_SCREENSHOT) await s.p.screenshot({ path: process.env.SUITESCRIPT_LEARNER_IMAGE_SCREENSHOT });
     return s;
   },
-  'SuiteScript audio picker makes an Organisation recording playable in Class': async b => {
+  'A task kept in the older text form: its recording from Organisation Files pastes in, and plays': async b => {
     const s = await session(b);
     const demo = await s.p.evaluate(async () => {
       const d = JSON.parse(localStorage.mockdemo);
@@ -2269,7 +2118,7 @@ const J = {
       fs['orgs/suite-org'] = { name: 'Harbour School', plan: 'school', limitGb: 50, adminEmails: ['teacher@example.com'], teachers: { teacher1: { name: 'Arda', email: 'teacher@example.com' } } };
       fs['accounts/teacher1'] = { ...(fs['accounts/teacher1'] ?? {}), org: 'suite-org' };
       fs['sharedFolders/suite-folder'] = { owner: 'teacher1', ownerName: 'Harbour School', name: 'Recordings', org: 'suite-org', memberIds: [], members: {}, access: { all: 'view', people: {} } };
-      fs['sharedDocs/suite-audio'] = { owner: 'teacher1', ownerName: 'Arda', title: 'Greeting.wav', kind: 'file', uploadStatus: 'ready', file: { name: 'Greeting.wav', type: 'audio/wav', bytes: bytes.length, parts: 1 }, memberIds: [], members: {}, folder: 'suite-folder' };
+      fs['sharedDocs/suite-audio'] = { suiteScriptRef: 'ELTSUITE-0001-0002-0003-0786', owner: 'teacher1', ownerName: 'Arda', title: 'Greeting.wav', kind: 'file', uploadStatus: 'ready', file: { name: 'Greeting.wav', type: 'audio/wav', bytes: bytes.length, parts: 1 }, memberIds: [], members: {}, folder: 'suite-folder' };
       fs['sharedDocs/suite-audio/blob/p0'] = { part: 0, data: btoa(binary) };
       localStorage.setItem('mockfs', JSON.stringify(fs));
       return d;
@@ -2278,24 +2127,9 @@ const J = {
     await s.p.getByRole('button', { name: 'Audio picker check', exact: false }).first().click();
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
-    await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
-    await source.fill('SuiteScript v1\n@audio("');
-    await s.p.getByRole('option', { name: 'Browse files' }).click();
-    const window = s.p.getByRole('dialog', { name: 'Choose a recording' });
-    await window.getByRole('tab', { name: 'Organisation Files' }).click();
-    await window.getByRole('button', { name: 'Greeting.wav' }).click();
-    await s.p.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}).includes('media'), demo);
-    const savedReference = (await source.inputValue()).match(/ELTSUITE-\d{4}-\d{4}-\d{4}-\d{4}/)?.[0];
-    if (!savedReference) throw Error('The selected Organisation recording has no stable SuiteScript reference.');
-    await s.p.reload();
-    await s.p.getByRole('button', { name: 'Audio picker check', exact: false }).first().click();
-    await s.p.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    await s.p.waitForFunction(ref => document.querySelector('textarea[aria-label="SuiteScript source"]')?.value.includes(ref), savedReference);
-    if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('Reopening the copied Organisation recording lost its reference.');
-    await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
+    await pasteInto(field, 'SuiteScript v1\n@audio("ELTSUITE-0001-0002-0003-0786")');
+    // The class gets its own copy, so learners can open it.
+    await s.p.waitForFunction(({ classId, itemId, taskId }) => /"(?:src|media)":"/.test(JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {})), demo);
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
     await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     await s.p.goto(`${BASE}/learn/${demo.itemId}`);
@@ -2314,7 +2148,7 @@ const J = {
     });
     return s;
   },
-  'SuiteScript inaccessible media never reaches a learner task': async b => {
+  'A task kept in the older text form: a recording the teacher can’t open is left out, and says why': async b => {
     const s = await session(b);
     const { suiteScriptId } = await import('../functions/suitescript/id.js');
     const hiddenId = suiteScriptId();
@@ -2331,62 +2165,27 @@ const J = {
     await s.p.getByRole('button', { name: 'Inaccessible reference check', exact: false }).first().click();
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
-    await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
-    await source.fill(`SuiteScript v1\n@audio("${hiddenId}")`);
-    await s.p.locator('.ss-source__status > span').first().hover();
-    await s.p.locator('.ss-source__status').getByText(/Audio unavailable here/).waitFor();
-    const saved = await s.p.evaluate(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}), demo);
-    if (!saved.includes('Keep this valid task.') || saved.includes('Audio unavailable') || saved.includes(hiddenId) || saved.includes('private-audio')) throw Error('An inaccessible file command replaced valid learner content.');
-    await source.fill(`SuiteScript v1\n@audio("${hiddenId.slice(0, -1)}${hiddenId.at(-1) === '0' ? '1' : '0'}")`);
-    await s.p.locator('.ss-source__gutter-error').waitFor();
-    await s.p.waitForTimeout(350);
-    const afterInvalid = await s.p.evaluate(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}), demo);
-    if (afterInvalid !== saved) throw Error('An invalid checksum replaced the last valid learner task.');
-    await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
-    await s.p.getByRole('dialog', { name: 'SuiteScript needs a correction' }).getByRole('button', { name: 'Close SuiteScript' }).click();
-    await field.evaluate((el, id) => { const data = new DataTransfer(); data.setData('text/plain', `SuiteScript v1\n@audio("${id}")`); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); }, hiddenId);
-    await s.p.waitForTimeout(350);
-    const afterPaste = await s.p.evaluate(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}), demo);
-    if (afterPaste !== saved) throw Error('An inaccessible plain-text SuiteScript paste replaced valid content.');
+    const stored = () => s.p.evaluate(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}), demo), saved = await stored();
+    for (const id of [hiddenId, `${hiddenId.slice(0, -1)}${hiddenId.at(-1) === '0' ? '1' : '0'}`]) {
+      await pasteInto(field, `SuiteScript v1\n@audio("${id}")`);
+      const said = s.p.getByRole('alertdialog').filter({ hasText: 'We couldn’t paste that here.' });
+      await said.waitFor();
+      await said.getByRole('button').last().click();
+      await s.p.waitForTimeout(700);
+      if (await stored() !== saved || !saved.includes('Keep this valid task.')) throw Error('A recording the teacher can’t open changed the task.');
+    }
     return s;
   },
-  'SuiteScript keeps existing standalone media in rich text when files are unavailable': async b => {
-    const s = await session(b);
-    const lessonId = 'suite-standalone-media';
-    const taskPath = `sharedDocs/${lessonId}/tasks/media-task`;
-    await s.p.evaluate(({ lessonId, taskPath }) => {
-      const fs = JSON.parse(localStorage.getItem('mockfs'));
-      fs[`sharedDocs/${lessonId}`] = { owner: 'teacher1', ownerName: 'Arda', title: 'Standalone media', kind: 'lesson', standaloneLesson: true, docKey: 'standalone-doc-key', members: {}, memberIds: [], createdAt: Date.now(), updatedAt: Date.now() };
-      fs[taskPath] = { order: 0, kind: 'task', title: 'Media task', instructions: '', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'picture', attrs: { src: 'media:existing-picture', alt: 'Existing picture' } }] }] } };
-      localStorage.setItem('mockfs', JSON.stringify(fs));
-    }, { lessonId, taskPath });
-    await s.p.goto(`${BASE}/doc/${lessonId}`);
-    const field = s.p.locator('.lesson-file-shell .frame-body .ProseMirror').first();
-    await field.waitFor();
-    await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    const unavailable = s.p.locator('.ss-source__unavailable');
-    await unavailable.getByText('File editing in SuiteScript is available in Classes only.', { exact: false }).waitFor();
-    if (process.env.SUITESCRIPT_STANDALONE_WARNING_SCREENSHOT) await s.p.screenshot({ path: process.env.SUITESCRIPT_STANDALONE_WARNING_SCREENSHOT });
-    if (await s.p.getByRole('textbox', { name: 'SuiteScript source' }).count()) throw Error('A failed media export opened an empty source that could overwrite the standalone task.');
-    await unavailable.getByRole('button', { name: 'Return to rich text editor' }).click();
-    await field.waitFor();
-    const saved = await s.p.evaluate(path => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[path]?.content ?? {}), taskPath);
-    if (!saved.includes('media:existing-picture')) throw Error('Returning to rich text changed the existing standalone picture.');
-    return s;
-  },
-  'Copy as SuiteScript physical shortcut works in Collab': async b => {
+  'Copy as text works in a Collab document': async b => {
     const s = await session(b);
     const d = await newFile(s, 'Collab document');
     const field = d.locator('.ProseMirror').first();
     await field.waitFor();
     await field.focus();
     await d.evaluate(() => { window.__suiteCopied = ''; navigator.clipboard.writeText = async value => { window.__suiteCopied = value; }; });
+    await d.keyboard.type('A sentence.');
     await d.keyboard.press('Control+Shift+C');
-    await d.waitForFunction(() => window.__suiteCopied?.startsWith('SuiteScript v1\n'));
-    console.log('Physical Ctrl+Shift+C copied the focused Collab editor: true');
+    await d.waitForFunction(() => window.__suiteCopied === 'A sentence.');
     return s;
   },
   'Signing out clears the teacher online tab': async b => {
@@ -2410,6 +2209,29 @@ const J = {
       };
     });
     if (result.sameGroup.join(',') !== 'intro,a,b,outro' || result.moved.join(',') !== 'intro,outro,a,b') throw Error('A/B drag moved or split its own group: ' + JSON.stringify(result));
+    return s;
+  },
+  'A lesson a colleague shared shows all of it, on a computer and a phone': async (b) => {
+    const s = await session(b);
+    await s.p.evaluate(() => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const line = (i) => ({ type: 'paragraph', content: [{ type: 'text', text: `Sentence ${i}: we have travelled by train, by bus and on foot.` }] });
+      fs['shares/long-lesson'] = { owner: 't-lena', ownerName: 'Lena Park', kind: 'lesson', title: 'Talking about travel', mode: 'people', people: ['teacher1'], src: {}, count: 1, at: Date.now(), updated: Date.now() };
+      fs['shares/long-lesson/tasks/t1'] = { order: 0, data: { kind: 'task', title: 'Read about the trip', instructions: '', content: { type: 'doc', content: Array.from({ length: 40 }, (_, i) => line(i + 1)) } } };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    });
+    for (const [width, height] of [[1366, 768], [390, 844]]) {
+      await s.p.setViewportSize({ width, height });
+      await s.p.goto(`${BASE}/s/long-lesson`);
+      const last = s.p.getByText('Sentence 40:');
+      await last.waitFor({ state: 'attached' });
+      const cut = await s.p.locator('.shell .sp').evaluate((e) => e.scrollHeight - e.clientHeight);
+      if (cut > 1) throw new Error(`A shared lesson is cut off at ${width} px: ${cut} px of it are hidden.`);
+      await s.p.mouse.move(width / 2, height / 2);
+      await s.p.mouse.wheel(0, 9000);
+      await s.p.waitForFunction((e) => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom <= innerHeight; }, await last.elementHandle(), { timeout: 8000 })
+        .catch(() => { throw new Error(`The end of a shared lesson can’t be reached by scrolling at ${width} px.`); });
+    }
     return s;
   },
   'Search removes edited, deleted and cleared message text': async b => {
@@ -4053,8 +3875,12 @@ const J = {
     if (await s.p.locator('.help-launch, .discovery-launch').count()) throw Error('Floating launchers still cover page content.');
     if (!await panel.getByText(/To record a lesson you teach online/).isVisible()) throw Error('The way to recording a lesson was lost.');
     await panel.getByRole('button', { name: 'Yes, this helped' }).click();
-    await panel.getByText('Feedback saved', { exact: true }).waitFor();
+    await panel.getByText('Thank you for telling us.', { exact: true }).waitFor();
+    // When the assistant can't be reached: the topics whose words fit, or, when none do, where to look.
     await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('FAIL_TEST');
+    await panel.getByRole('button', { name: 'Send help question' }).click();
+    await panel.getByText('These topics fit your question best.', { exact: true }).waitFor();
+    await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('zzqFAIL_TESTzzq');
     await panel.getByRole('button', { name: 'Send help question' }).click();
     await panel.getByRole('heading', { name: 'Let’s find another way' }).waitFor();
     await panel.getByRole('button', { name: 'Browse topics', exact: true }).click();
@@ -4283,7 +4109,7 @@ const J = {
     }
     if(errors.length)throw Error(errors.join('; '));return {ctx,errors};
   },
-  'Lesson editor: instructions take links and Refer to, both side panes hide, and SuiteScript opens a lesson with a board game and offers @ commands': async (b) => {
+  'Lesson editor: instructions take links and Refer to, both side panes hide, and the whole lesson copies as text with its board game': async (b) => {
     const s=await session(b);
     const demo=await s.p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());
     const p=s.p;
@@ -4314,30 +4140,15 @@ const J = {
     if(await width()<mid+150)throw Error('Hiding the task list did not widen the task');
     await p.getByRole('button',{name:'Show the task settings'}).click();await p.getByRole('button',{name:'Show the task list'}).click();
     await p.locator('.lesson-layout > .task-side').first().waitFor();
-    // SuiteScript: the whole lesson opens without a problem, even with a board game in it.
-    // Edit › SuiteScript › Edit the lesson as SuiteScript opens the whole lesson (the bar's SuiteScript button moved there).
+    // Edit › Copy as text › Copy the lesson as text: every task, with its title and its questions in brackets.
+    await p.evaluate(()=>{window.__suiteCopied='';navigator.clipboard.writeText=async t=>{window.__suiteCopied=t;};});
     await p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Edit',exact:true}).click();
-    await p.getByRole('menu',{name:'Edit',exact:true}).getByRole('menuitem',{name:'SuiteScript',exact:true}).click();
-    await p.getByRole('menu',{name:'SuiteScript',exact:true}).getByRole('menuitem',{name:'Edit the lesson as SuiteScript',exact:true}).click();
-    const code=p.locator('textarea.ss-source__textarea');await code.waitFor();await p.waitForTimeout(800);
-    // The problem window’s heading now says what went wrong (“We couldn’t read …”), so look for the window itself.
-    if(await p.getByRole('dialog',{name:'SuiteScript needs a correction'}).count())throw Error('SuiteScript says the lesson’s own code is wrong: '+(await p.locator('.ss-recovery, [role=dialog]').last().innerText()).slice(0,200));
-    const status=await p.locator('.ss-source__status button').first().innerText();
-    if(status!=='No problems')throw Error('SuiteScript opens with '+status);
-    // The code scrolls with its line numbers.
-    await code.click();await p.keyboard.press('Control+End');await p.waitForTimeout(300);
-    const [top,gutter]=await Promise.all([code.evaluate(e=>e.scrollTop),p.locator('.ss-source__gutter').first().evaluate(e=>e.scrollTop)]);
-    if(top<100||Math.abs(top-gutter)>2)throw Error(`The code (${top}) and its line numbers (${gutter}) scroll apart`);
-    // @ opens the command menu; Enter puts the first command in.
-    await p.keyboard.press('Enter');await p.keyboard.type('@');
-    const menu=p.getByRole('listbox',{name:'SuiteScript commands'});await menu.waitFor({timeout:3000}).catch(()=>{throw Error('Typing @ shows no command menu');});
-    const first=(await menu.getByRole('option').first().innerText()).trim();
-    if(!first.startsWith('@task'))throw Error('The lesson’s @ menu does not start with @task: '+first);
-    await p.keyboard.type('head');
-    if((await menu.getByRole('option').first().innerText()).trim()!=='@heading')throw Error('Typing after @ does not narrow the menu');
-    await p.keyboard.press('Enter');
-    if(await menu.isVisible())throw Error('The menu stays open after choosing');
-    if(!(await code.inputValue()).includes('@heading("‹Heading›")'))throw Error('Choosing @heading did not put it in');
+    await p.getByRole('menu',{name:'Edit',exact:true}).getByRole('menuitem',{name:'Copy as text',exact:true}).click();
+    await p.getByRole('menu',{name:'Copy as text',exact:true}).getByRole('menuitem',{name:'Copy the lesson as text',exact:true}).click();
+    await p.waitForFunction(()=>!!window.__suiteCopied);
+    const copied=await p.evaluate(()=>window.__suiteCopied),titles=copied.match(/^# .+$/gm)??[],rows=await p.locator('.task-list .task-row').count();
+    if(titles.length<rows)throw Error(`The copied lesson has ${titles.length} titles for ${rows} tasks`);
+    if(!/^\{board game:/m.test(copied)||/SuiteScript|"type"/.test(copied))throw Error('The board game is not in the copied lesson in its plain form');
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
@@ -5331,7 +5142,8 @@ const J = {
       if (Math.abs(lefts[0] - lefts[1]) > 1) throw Error(`${name}: the small line starts ${lefts[0] - lefts[1]} px from the name.`);
       if (main) {
         await p.getByRole('button', { name: main, exact: true }).first().waitFor();
-        const filled = await p.locator('main .btn.primary, .af .btn.primary, .shell > :not(.suite-topbar) .btn.primary').evaluateAll((l) => [...new Set(l)].filter((e) => e.offsetWidth).map((e) => e.innerText.trim()));
+        // The next lesson's own card has its main action too, Teach live: that one isn't the page's.
+        const filled = await p.locator('main .btn.primary, .af .btn.primary, .shell > :not(.suite-topbar) .btn.primary').evaluateAll((l) => [...new Set(l)].filter((e) => e.offsetWidth && !e.matches('.th-teach')).map((e) => e.innerText.trim()));
         if (filled.join('|') !== main) throw Error(`${name} should have one filled button, “${main}”: ${filled.join(', ')}`);
       }
     }
@@ -5671,7 +5483,7 @@ const J = {
     await p.mouse.move(third.x + 44, third.y + 14); await p.waitForTimeout(100);
     if (!/^Lock/.test(await focused())) throw Error('A menu opened from the keyboard should follow the mouse once it moves: ' + (await focused()) + JSON.stringify([third, await p.locator('[role="menu"] [role="menuitem"]').nth(2).boundingBox(), await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 200), [third.x + 44, third.y + 14])]));
     const has = await names();
-    const want = ['Set a date', 'Hide from learners', 'Lock', 'Move to topic…', 'Move up', 'Move down', 'Change type…', 'Results', 'Lesson recap…', 'PDF to send…', 'Duplicate', 'Copy as…', 'Copy to another class…', 'Share with colleagues…', 'Delete'];
+    const want = ['Set a date', 'Hide from learners', 'Lock', 'Move to topic…', 'Move up', 'Move down', 'Change type…', 'Results', 'Lesson recap…', 'PDF to send…', 'Copy…', 'Share with colleagues…', 'Delete'];
     if (has.join('|') !== want.join('|')) throw Error('A lesson’s ⋯ has ' + has.join(', '));
     await axe(p, 'Class page with a lesson’s menu', A11Y_FOUND);
     await choose('Hide from learners');
@@ -5701,9 +5513,9 @@ const J = {
     await until('items/cw-second', (i) => i.topicId === 'tp-empty', 'The lesson should move to Unit three');
     // The row is drawn again in its new topic, and the menu goes with the old one: wait for both.
     await p.locator('section[aria-label="Unit three"] #item-cw-second').waitFor(); await p.getByRole('menu').first().waitFor({ state: 'detached' });
-    await menu(); await choose('Duplicate');
+    await menu(); await choose('Copy…'); await choose('In this class');
     await p.locator('.cw-row', { hasText: 'Second lesson (copy)' }).waitFor({ timeout: 30000 });
-    await menu(); await choose('Copy to another class…');
+    await menu(); await choose('Copy…'); await choose('To another class…');
     await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').first().waitFor({ state: 'detached' });
     await menu(); await choose('Share with colleagues…');
     await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').first().waitFor({ state: 'detached' });
@@ -5761,8 +5573,8 @@ const J = {
       await p.waitForFunction(() => document.activeElement?.matches('.add-to-class input'));
       if (label === 'Online lesson') await axe(p, 'Add a lesson to a class', A11Y_FOUND);
       const title = 'New: ' + label;
-      if (kind === 'devices') await box.getByLabel(/^Date/).fill('2031-05-06T18:30');
-      if (kind === 'self') await box.getByLabel(/^Due/).fill('2031-05-06T18:30');
+      // The day and the time are two boxes.
+      if (kind === 'devices' || kind === 'self') { const when = kind === 'self' ? /^Due.*: / : /^Date.*: /; await box.getByLabel(new RegExp(when.source + 'day$')).fill('2031-05-06'); await box.getByLabel(new RegExp(when.source + 'time$')).fill('18:30'); }
       await box.getByLabel('Name', { exact: true }).fill(title); await p.keyboard.press('Enter');
       await p.waitForURL(/\/lesson\//);
       const it = await found(title);
@@ -5844,7 +5656,7 @@ const J = {
     if (!/^By /.test((await p.locator('#item-old-homework .cw-date').innerText()).trim())) throw Error('Older homework should keep its due date in the list.');
     await p.locator('#item-old-exam .kind-tile[data-kind="exam"]').waitFor();
     await p.getByRole('button', { name: 'More for Older exam', exact: true }).click();
-    await p.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
+    await p.getByRole('menuitem', { name: 'Copy…', exact: true }).click(); await p.getByRole('menuitem', { name: 'In this class', exact: true }).click();
     await p.locator('.cw-row:has-text("Older exam (copy)") .kind-tile[data-kind="self"]').waitFor({ timeout: 30000 });
     if (/\bhomework\b/i.test((await p.locator('.lessons').innerText()).replace('Older homework', ''))) throw Error('The class page still says homework.');
     // The learner: the homework opens and checks; the exam is handed in and its answers stay locked.
@@ -6195,7 +6007,7 @@ const J = {
     await newTopic.getByRole('button', { name: 'Add topic', exact: true }).click();
     await see(s.p, '.topic-name:has-text("Mobile audit topic")', 'the new mobile topic');
     await s.p.getByRole('button', { name: /^Learners/ }).click();
-    await s.p.getByRole('button', { name: '+ Add learners', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Add learners', exact: true }).click();
     const field = s.p.getByRole('textbox', { name: 'One name per line', exact: true });
     if (!await field.evaluate(el => el === document.activeElement)) throw new Error('Learner form did not receive focus');
     await field.fill('Audit Name\naudit name');
@@ -6816,6 +6628,44 @@ const J = {
     if (await s.p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw Error('Home is wider than a phone');
     return s;
   },
+  'Classes: a dash in Attendance writes nothing until there is a number, closing a new class asks first, and Discussion and the QR code can be read in the dark': async (b) => {
+    const s = await session(b); const p = s.p, C = s.demo.classId; await p.setViewportSize({ width: 1366, height: 860 });
+    const uid = await p.evaluate(async (C) => {
+      const { doc, setDoc } = await import('/test/mock/firestore.ts');
+      const fs = JSON.parse(localStorage.mockfs), who = Object.entries(fs).filter(([k, v]) => k.startsWith(`classes/${C}/learners/`) && v.authUid).map(([k, v]) => ({ id: k.split('/').pop(), ...v })), [a, z] = who, now = Date.now();
+      const item = Object.keys(fs).find((k) => new RegExp(`^classes/${C}/items/[^/]+$`).test(k)).split('/').pop();
+      await setDoc(doc({}, 'classes', C, 'attendance', `${item}_${a.authUid}`), { itemId: item, learnerId: a.id, uid: a.authUid, name: a.displayName, day: '2026-12-20', firstAt: now - 90e5, lastAt: now - 54e5, minutes: 58 });
+      const post = { body: 'Friday or Saturday?', by: 'teacher1', byName: 'Arda', teacher: true, at: now, lastAt: now, replyCount: 0, pinned: false, locked: false, hidden: false, approved: true, link: null, reactions: {}, mentions: [] };
+      await setDoc(doc({}, 'classes', C, 'threads', 'pinned'), { ...post, title: 'The class trip', pinned: true }); await setDoc(doc({}, 'classes', C, 'threads', 'waits'), { ...post, title: 'My film', by: z.authUid, byName: z.displayName, teacher: false, approved: false });
+      return z.authUid;
+    }, C);
+    const kept = () => p.evaluate((u) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => /\/attendance\//.test(k) && k.endsWith('_' + u)).map(([, v]) => v.minutes ?? v.corrected), uid);
+    // Attendance: the dash asks, an empty box leaves it alone, a number is kept, and Undo takes it back.
+    await p.goto(`${BASE}/class/${C}?tab=reports`); await p.getByRole('button', { name: 'Attendance', exact: true }).or(p.getByRole('tab', { name: 'Attendance', exact: true })).first().click();
+    const dash = p.locator('.rp-absent').first(), box = p.locator('.rp-min'); await dash.click(); await box.waitFor();
+    if (await box.inputValue()) throw Error('The box for minutes should start empty.');
+    await box.press('Enter'); await dash.waitFor(); if ((await p.evaluate(() => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => /\/attendance\//.test(k)).length)) !== 1) throw Error('Looking at a dash marked someone present.');
+    await dash.click(); await box.fill('45'); await box.press('Enter'); await p.getByText(/ marked present\./).waitFor(); await p.getByRole('button', { name: 'Undo', exact: true }).click(); await p.waitForFunction(() => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => /\/attendance\//.test(k)).length === 1);
+    if ((await kept()).length) throw Error('Undo left the attendance there.');
+    // In the dark: the labels in Discussion, and the buttons beside the QR code, which is always light.
+    await p.evaluate(() => localStorage.setItem('ll.theme', 'dark'));
+    const clear = (sel) => p.locator(sel).evaluateAll((els) => {
+      const cx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+      const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = [...cx.getImageData(0, 0, 1, 1).data]; return [d[0], d[1], d[2], d[3] / 255]; };
+      const lum = (c) => c.slice(0, 3).map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
+      return els.map((el) => { let bg = [0, 0, 0, 0]; for (let e = el; e && bg[3] < 1; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor), left = 1 - bg[3]; bg = [0, 1, 2].map((i) => bg[i] + c[i] * c[3] * left).concat(bg[3] + c[3] * left); } const a = lum(rgba(getComputedStyle(el).color)), z = lum(bg); return { words: el.innerText.trim(), x: (Math.max(a, z) + 0.05) / (Math.min(a, z) + 0.05) }; });
+    });
+    await p.goto(`${BASE}/class/${C}?tab=discussion`); await p.locator('.tag-pill').first().waitFor(); await p.locator('.pin-label').first().waitFor();
+    const labels = await clear('.tag-pill, .pin-label'); if (labels.length < 2 || labels.some((l) => l.x < 4.5)) throw Error('Labels in Discussion are hard to read: ' + JSON.stringify(labels));
+    if (await p.locator('.pin-label').first().evaluate((el) => { const r = el.getBoundingClientRect(), row = el.closest('.disc-row').getBoundingClientRect(); return r.left < row.left || r.right > row.right || getComputedStyle(el).position === 'absolute'; })) throw Error('Pinned hangs outside its card.');
+    await p.getByRole('button', { name: 'Invite learners', exact: true }).click(); await p.getByRole('button', { name: 'Show the QR code' }).click(); await p.locator('.join-projector-qr img').waitFor();
+    const buttons = await clear('.join-projector .btn'); if (buttons.length < 2 || buttons.some((l) => l.x < 4.5)) throw Error('The buttons beside the QR code are hard to read: ' + JSON.stringify(buttons));
+    // A new class that has been started isn't thrown away by Escape.
+    await p.goto(`${BASE}/classes`); await p.getByRole('button', { name: 'Make a class' }).first().click(); const name = p.getByRole('dialog').getByRole('textbox', { name: /name/i }).first(); await name.fill('Monday mornings'); await p.keyboard.press('Escape');
+    await p.getByRole('button', { name: 'Keep writing', exact: true }).click();
+    if (await name.inputValue() !== 'Monday mornings') throw Error('The name of the new class was lost.');
+    return s;
+  },
   'Class and learners': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/class/${s.demo.classId}`);
@@ -6842,7 +6692,7 @@ const J = {
       return Object.entries(fs).filter(([key,value])=>key.startsWith('users/teacher1/archive/')&&value.name==='Class chart').map(([,value])=>value.folder);
     },s.demo.classId);
     if(!classPictureFolder.includes('Classes/Demo class'))throw Error('A class picture was not saved in its Resources folder.');
-    const [learnerTab] = await Promise.all([s.ctx.waitForEvent('page'), s.p.getByRole('button', { name: 'View as Mia' }).click()]);
+    const [learnerTab] = await Promise.all([s.ctx.waitForEvent('page'), s.p.getByRole('button', { name: 'As Mia' }).click()]);
     await see(learnerTab, '.proxy-bar:has-text("Viewing as Mia Chan")', 'the student view in its own tab');
     await see(learnerTab, 'text=Demo class', 'the student class in the view-as tab');
     await learnerTab.goto(`${BASE}/learn/${s.demo.itemId}`);
@@ -7092,7 +6942,7 @@ const J = {
     await s.p.waitForFunction(({ classId, itemId }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}`]?.lockedTaskOutlines?.some(t => t.id === 'locked-activity'), s.demo);
     await s.p.goto(`${BASE}/class/${s.demo.classId}`);
     await s.p.click('nav.tabs button:has-text("Learners")');
-    const [learnerTab] = await Promise.all([s.ctx.waitForEvent('page'), s.p.getByRole('button', { name: 'View as Mia' }).click()]);
+    const [learnerTab] = await Promise.all([s.ctx.waitForEvent('page'), s.p.getByRole('button', { name: 'As Mia' }).click()]);
     await see(learnerTab, 'text=Demo class', 'the learner session');
     await learnerTab.goto(`${BASE}/learn/${s.demo.itemId}`);
     await see(learnerTab, 'nav[aria-label="Tasks"] .task-pick.is-locked:has-text("Coming up next")', 'the locked task title');
@@ -7685,7 +7535,7 @@ const J = {
   'Windows keep one size: tabs, searches and folds in a lesson and a class': async (b) => {
     const s = await session(b), { p, demo } = s;
     await p.setViewportSize({ width: 1280, height: 800 });
-    await keepsSize({ p, B: BASE, demo, names: ['Add to task', 'Add pictures', 'Sound or video', 'Import a task', 'Activity type', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
+    await keepsSize({ p, B: BASE, demo, names: ['Add to task', 'Add pictures', 'Sound or video', 'Import a task', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
     // A message about what was done goes beside the window. Where there is no room, it goes on the window's
     // title row, clear of Close, and never on its page or buttons.
     for (const [width, beside] of [[1720, true], [1280, false]]) {
@@ -7848,7 +7698,7 @@ const J = {
     await card.getByText('1 learner is waiting in the room').waitFor();
     await card.getByText('Mia', { exact: true }).waitFor();
     await card.getByRole('button', { name: /^(Make|Change)( the)? groups$/ }).click();
-    await s.p.getByRole('dialog', { name: 'Groupings' }).waitFor();
+    await s.p.getByRole('dialog', { name: 'Groups', exact: true }).waitFor();
     await s.p.keyboard.press('Escape');
     await card.waitFor();
     await s.p.waitForTimeout(400);

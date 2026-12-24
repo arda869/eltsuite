@@ -1,5 +1,5 @@
 // Calendar elements: the data, the dates and times, and how answers are checked.
-// Pure logic, shared by the editor, the learner view, print, SuiteScript and the answer key.
+// Pure logic, shared by the editor, the learner view, print, pasted text and the answer key.
 // No React or Firebase here: the communicative engine and the server bundle the question code.
 import { normalise } from './questions';
 

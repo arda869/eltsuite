@@ -187,12 +187,12 @@ jobs:
       - name: Figure and Classes visual regression checks
         run: node --test --test-concurrency=1 test/classes-picture-width.mjs test/classes-picture-zoom.mjs test/chart-legend.mjs test/map-symbol-semantics.mjs test/messages-settings-menu-phone.mjs
 
-      - name: December editor, activity and A4 regression checks
+      - name: Tasks as plain text, the older text form and December activity checks
         run: |
-          node --test test/a4-fit-model.test.mjs test/suite-script.test.mjs test/suite-script-apply.test.mjs test/suite-script-export.test.mjs test/suite-script-copy.test.mjs test/suite-script-resolve.test.mjs
+          node --test test/plain-text.test.mjs test/own-ai.test.mjs test/suite-script.test.mjs test/suite-script-multiline.test.mjs test/suite-script-versions.test.mjs test/suite-script-paste-anything.test.mjs test/suite-script-resolve.test.mjs
           node test/communicative-december.mjs
-          node test/a4-fit-ui.mjs
-          node test/suite-script-structure-ui.mjs
+          node test/plain-registry.mjs
+          node test/plain-paste-ui.mjs
 
       - name: Multi-page worksheet PDF exports
         run: node test/worksheet-multipage.mjs && node test/worksheet-picture-width.mjs

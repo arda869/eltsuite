@@ -186,13 +186,12 @@ jobs:
         run: npx --yes firebase-tools@14 emulators:exec --only firestore,auth --config firebase.information-gap.emulators.json --project demo-information-gap "node test/information-gap-rules.mjs && node scripts/test-information-gap.mjs"
       - name: Lesson and Collab PDF exports (Firebase simulated)
         run: node test/inline-pdf-audit.mjs
-      - name: December editor, activity and A4 regression checks
+      - name: Tasks as plain text, the older text form and December activity checks
         run: |
-          node --test test/a4-fit-model.test.mjs test/suite-script.test.mjs test/suite-script-apply.test.mjs test/suite-script-export.test.mjs test/suite-script-copy.test.mjs test/suite-script-resolve.test.mjs test/suite-script-own-ai.test.mjs test/live-answers-place.test.mjs
+          node --test test/plain-text.test.mjs test/own-ai.test.mjs test/suite-script.test.mjs test/suite-script-multiline.test.mjs test/suite-script-versions.test.mjs test/suite-script-paste-anything.test.mjs test/suite-script-resolve.test.mjs test/live-answers-place.test.mjs
           node test/communicative-december.mjs
-          node test/a4-fit-ui.mjs
-          node test/suite-script-structure-ui.mjs
-          node test/suitescript-popouts-ui.mjs
+          node test/plain-registry.mjs
+          node test/plain-paste-ui.mjs
 
       - name: Resource Hub fits each class, Adapt for my class and Hub ideas in tasks (Firebase and AI simulated)
         run: node test/hub-fit-ui.mjs
@@ -232,6 +231,8 @@ jobs:
         run: node test/collab-new-doc-ui.mjs
       - name: The pane at the right of a Collab document (Firebase simulated)
         run: node test/collab-pane-ui.mjs
+      - name: Emoji in lessons, documents, notes, chats and on paper (Firebase simulated)
+        run: node --test test/emoji.test.mjs && node test/emoji-ui.mjs
       - name: Shared windows (board 08) and the windows moved onto them (Firebase simulated)
         run: node test/windows-ui.mjs
       - name: The rest of board 08 (AI windows, copy, PDF, pictures, toast, find, map editor, live bar) (Firebase simulated)

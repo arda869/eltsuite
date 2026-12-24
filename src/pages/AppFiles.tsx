@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { FileLink, useOpenFile } from '../lib/openFile';
 import { TopBar } from '../components/TopBar';
+import { CopyDialog } from '../components/CopyDialog';
 import { MainNav } from './ColleaguesPage';
 import { Loader } from '../components/Loader';
 import { FileIcon, type FileKind } from '../components/FileIcon';
@@ -55,7 +56,7 @@ const CopyToClass = lazy(() => import('../lessons/LessonFile').then((m) => ({ de
 export type AppKey = 'lessons' | 'collab' | 'reading' | 'pdf' | 'media' | 'minigames';
 type Tab = 'recent' | 'mine' | 'shared' | 'library' | 'starred';
 type Sort = { by: 'name' | 'where' | 'length' | 'who' | 'at'; up: boolean };
-type Entry = { id: string; star: string; title: string; kind: FileKind; who: string; where?: string; at: number; to: string; doc?: SharedDoc; lesson?: KindKey; media?: Media };
+type Entry = { id: string; star: string; title: string; kind: FileKind; who: string; where?: string; at: number; to: string; doc?: SharedDoc; lesson?: KindKey; /** A lesson in a class of your own. */ inClass?: { classId: string; itemId: string }; media?: Media };
 // Media Editor's rows: a recording or a finished video (item), or a video being made (project).
 type Media = { is: 'audio' | 'video'; line: string; length: number; words: string; item?: ArchiveItem; project?: SavedProject };
 
@@ -97,7 +98,9 @@ export function AppFiles({ app }: { app: AppKey }) {
   // Documents and slides written inside a class's lessons live with the class, not in your files.
   const { lib } = useLibrary(app === 'collab' ? uid : undefined);
   // Lessons made in a class live with the class too.
-  const { list: inClass, withMe: classWithMe } = useClassLessons(app === 'lessons' ? uid : undefined);
+  const [copying, setCopying] = useState<Entry | null>(null);
+  const [copied, setCopied] = useState(0);
+  const { list: inClass, withMe: classWithMe } = useClassLessons(app === 'lessons' ? uid : undefined, copied);
   const org = useMyOrg();
   const drives = useDrive(org);
   const stars = useStars(uid);
@@ -121,7 +124,7 @@ export function AppFiles({ app }: { app: AppKey }) {
 
   const lists = useMemo(() => {
     const ofDoc = (d: SharedDoc): Entry => ({ id: d.id, star: d.id, title: d.title, kind: d.kind as FileKind, who: d.owner === uid ? '' : d.ownerName, at: ms(d), to: `/doc/${d.id}`, doc: d, ...(d.kind === 'lesson' ? { lesson: kindOfItem({ type: d.ltype, mode: d.mode }) } : {}) });
-    const ofLesson = (l: ClassLesson): Entry => ({ id: lessonStar(l.classId, l.itemId), star: lessonStar(l.classId, l.itemId), title: l.title, kind: 'lesson', who: l.owner ?? '', where: l.topic ? `${l.className}, ${l.topic}` : l.className, at: l.at, to: `/class/${l.classId}/lesson/${l.itemId}`, lesson: kindOfItem(l) });
+    const ofLesson = (l: ClassLesson): Entry => ({ id: lessonStar(l.classId, l.itemId), star: lessonStar(l.classId, l.itemId), title: l.title, kind: 'lesson', who: l.owner ?? '', where: l.topic ? `${l.className}, ${l.topic}` : l.className, at: l.at, to: `/class/${l.classId}/lesson/${l.itemId}`, lesson: kindOfItem(l), ...(l.shared ? {} : { inClass: { classId: l.classId, itemId: l.itemId } }) });
     const ofItem = (r: ArchiveItem): Entry => {
       const is = r.kind as 'audio' | 'video';
       return { id: 'a:' + r.id, star: 'a:' + r.id, title: r.name, kind: is, who: '', at: r.updatedAt ?? r.createdAt, to: !r.home || r.link ? `/my-files?show=files&q=${encodeURIComponent(r.name)}` : is === 'audio' ? `/media/recording/${r.id}` : `/media/video/file-${r.id}`, media: { is, line: lineOf(r), length: r.duration ?? 0, words: (r.script ?? []).map((l) => l.text).join(' '), item: r } };
@@ -269,6 +272,10 @@ export function AppFiles({ app }: { app: AppKey }) {
     return [
       { label: 'Open', icon: 'open', onClick: () => open(e.to) },
       { label: stars[e.star] ? 'Remove the star' : 'Star', icon: 'star', onClick: () => void setStar(uid, e.star, !stars[e.star]) },
+      ...(e.inClass ? [
+        { label: 'Go to the class', icon: 'classes', onClick: () => open(`/class/${e.inClass!.classId}`) },
+        { label: 'Copy to a class…', icon: 'copyall', onClick: () => setCopying(e) },
+      ] : []),
       ...(m?.item || m?.project ? [
         { label: 'Rename…', icon: 'rename', onClick: () => void renameMedia(e) },
         ...(m.item ? [{ label: m.item.link ? 'Open the link' : 'Download', icon: m.item.link ? 'link' : 'import', onClick: () => void downloadItem(m.item!).catch(() => void tell('We couldn’t download it just now. Check your connection and try again.')) }] : []),
@@ -440,8 +447,8 @@ export function AppFiles({ app }: { app: AppKey }) {
               <FileIcon kind={app === 'media' ? (show === 'video' ? 'video' : 'audio') : (a.kinds[0] as FileKind)} size={44} />
             </span>
             {app === 'media' ? <MediaEmpty tab={tab} show={show} searching={!!s} library={libName(org)} onNew={() => (show === 'all' ? setMaking('ask') : makeMedia(show === 'video' ? 'video' : 'recording'))} /> : <>
-            <strong>{s ? 'Nothing matches' : tab === 'starred' ? 'Nothing starred yet' : tab === 'shared' ? 'Nothing shared with you yet' : tab === 'library' ? 'Nothing in the library yet' : `No ${things} yet`}</strong>
-            <span className="hint">{s ? 'Try other words, or look in all your files with Search at the top.' : tab === 'starred' ? 'Star a file to find it here quickly.' : tab === 'shared' ? `When someone shares ${app === 'lessons' ? 'a lesson' : 'a file'} with you, it appears here.` : tab === 'library' ? 'What your organisation’s teachers add to it appears here.' : a.empty}</span>
+            <strong>{s ? 'Nothing matches' : tab === 'starred' ? 'Nothing starred yet' : tab === 'shared' ? 'Nothing shared with you yet' : tab === 'library' ? `Nothing in ${libName(org)} yet` : `No ${things} yet`}</strong>
+            <span className="hint">{s ? 'Try other words, or look in all your files with Search at the top.' : tab === 'starred' ? 'Star a file to find it here quickly.' : tab === 'shared' ? `When someone shares ${app === 'lessons' ? 'a lesson' : 'a file'} with you, it appears here.` : tab === 'library' ? 'What your organisation’s teachers add there appears here.' : a.empty}</span>
             </>}
           </div>
         )}
@@ -449,6 +456,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       {app === 'pdf' && <>{pdfs.inputs}<PdfDrop onDrop={pdfs.drop} />{pdfs.joining && <JoinPdfs key={pdfs.joining} photos={pdfs.joining === 'photos'} making={pdfs} onClose={() => pdfs.setJoining('')} />}</>}
       {browsing && starts && <TemplateBrowser list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} busy={busy} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
+      {copying?.inClass && <CopyDialog kind="lesson" fromClass={copying.inClass.classId} itemId={copying.inClass.itemId} title={copying.title} onClose={() => setCopying(null)} onDone={(said) => { setCopied((n) => n + 1); void tell(said); }} />}
       {adding && <Suspense fallback={null}><CopyToClass docId={adding.id} title={adding.title} type={adding.ltype} mode={adding.mode} onClose={() => setAdding(null)} /></Suspense>}
       {making === 'ask' && <NewMedia onPick={makeMedia} onClose={() => setMaking(null)} />}
       {making === 'together' && <Suspense fallback={null}><RecordTogether onClose={() => setMaking(null)} /></Suspense>}

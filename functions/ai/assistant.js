@@ -15,7 +15,6 @@ import { isLive, liveNote, liveStage } from './live.js';
 import { reviewNotes, takeNotes, withNotes } from './live-notes.js';
 import { showLessonChange, showLessonWork, showSources } from './live-lesson.js';
 import { resourceAdapt } from './resource-adapt.js';
-import { suiteScriptRepair } from './suite-script-repair.js';
 import { resourceHubImportDraft, resourceHubImportStatus } from './resource-import.js';
 import { generateChecked } from './recovery.js';
 import { taskMediaContext, taskMediaGuidance, checkTaskMediaPlan, prepareActivityAssets } from './task-media.js';
@@ -53,7 +52,6 @@ const criteria = 'objectives and evidence; coherence; level and context; linguis
 export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memory: '1GiB', maxInstances: 2, concurrency: 4, timeoutSeconds: 960 }, async req => {
   if (!req.auth || req.auth.token.proxyBy) throw new HttpsError('unauthenticated', 'Sign in with your own teacher account.');
   const db = getFirestore(), uid = req.auth.uid, d = req.data ?? {};
-  if (d.action === 'suiteScriptRepair') return suiteScriptRepair(req, { db, uid, model: model.value(), enabled: enabled.value() });
   if (d.action === 'resourceHubImportDraft') return resourceHubImportDraft(req, { db, uid, apiKey: undefined, model: model.value(), enabled: enabled.value() });
   if (d.action === 'resourceHubImportStatus') return resourceHubImportStatus(req, { db, uid });
   if (['fileTaskAiDraft', 'fileTaskAiStatus', 'fileTaskAiApply'].includes(d.action))

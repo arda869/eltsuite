@@ -9,14 +9,16 @@ import { sheetPictures, sheetSounds } from '../lib/sheetMedia';
 import { collectMedia, mediaNumbers, type Block, type WsItem } from '../lib/worksheet';
 import { inlineWorksheetHtml, plainCoverColours } from '../lib/worksheetHtml';
 import { linkOf } from '../minigames/share';
-import type { Pic, Sound, Ctx } from './units';
+import type { LessonStyle } from '../lib/lessonStyle';
+import type { CardLook } from './look';
+import type { Pic, Sound, Ctx } from './pieces';
 
 /** Files up to this go inside the slides, in bytes. Anything larger stays a link and a QR code. */
 export const MOST = { audio: 15e6, video: 40e6, all: 80e6 } as const;
 /** What PowerPoint plays on Windows and on a Mac. */
 const PLAYS: Record<string, string> = { 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/wave': 'wav', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'm4a', 'video/mp4': 'mp4', 'video/quicktime': 'mov' };
 
-export type Gathered = Pick<Ctx, 'pics' | 'sounds' | 'games' | 'draw'>;
+export type Gathered = Pick<Ctx, 'pics' | 'sounds' | 'games' | 'draw'> & { /** The small pictures in a task's head (inLesson.tsx). */ icons: Record<string, Pic> };
 const asData = (blob: Blob) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
 const loaded = (src: string) => new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => rej(Error('picture')); i.src = src; });
 
@@ -65,8 +67,9 @@ async function firstFrame(url: string, accent: string): Promise<string> {
 
 export type Place = { /** The class, or `user:` and a lesson file's owner: where its pictures and sounds are. */ space: string; classId: string; itemId: string };
 
-/** Everything the slides of these tasks need. accent: dark enough for white on it. tint: the colour of the sound's box. */
-export async function gather(at: Place, items: WsItem[], { accent, tint, back }: { accent: string; tint: string; back: string }): Promise<Gathered> {
+/** Everything the slides of these tasks need. look: the card of this lesson. */
+export async function gather(at: Place, items: WsItem[], look: CardLook, style: LessonStyle): Promise<Gathered> {
+  const { headIcons, lessonDrawer } = await import('./inLesson'), accent = look.strong;
   const linked = hasLessonCode(at.space), list = collectMedia(items), numbers = mediaNumbers(items);
   const [raw, info] = await Promise.all([sheetPictures(at.space, items), sheetSounds(at.space, items, accent, linked)]);
   const pics: Ctx['pics'] = {};
@@ -80,17 +83,18 @@ export async function gather(at: Place, items: WsItem[], { accent, tint, back }:
     if (!s) continue;
     const made: Sound = { title: s.title, label: labelOf(numbers[id], s.video), video: s.video, script: s.script, ...(s.url ? { url: s.url, qr: s.png } : {}) };
     try {
-      const m = await loadTeacherManifest(at.space, id), url = m && (await soundUrl(at.space, id, m)), blob = url && (await (await fetch(url)).blob());
-      const ext = blob && PLAYS[(blob.type || m.type || '').split(';')[0]];
-      if (blob && ext && blob.size <= (s.video ? MOST.video : MOST.audio) && blob.size <= room) {
+      // What is on another site stays a link: only our own sounds go inside.
+      const m = await loadTeacherManifest(at.space, id), url = !m ? '' : m.kind !== 'link' ? await soundUrl(at.space, id, m) : m.url?.startsWith('data:') ? m.url : '', blob = url ? await (await fetch(url)).blob() : null;
+      const ext = blob && PLAYS[(blob.type || m?.type || '').split(';')[0]];
+      if (blob?.size && ext && blob.size <= (s.video ? MOST.video : MOST.audio) && blob.size <= room) {
         room -= blob.size;
         const data = await asData(blob);
-        Object.assign(made, { data: data.replace(/^data:[^;,]*/, `data:${s.video ? 'video' : 'audio'}/${ext}`).replace(/^(data:[^;,]*)[^,]*,/, '$1;base64,'), ext, cover: s.video ? await firstFrame(url, accent) : playButton(accent, tint).toDataURL('image/png') });
+        Object.assign(made, { data: data.replace(/^data:[^;,]*/, `data:${s.video ? 'video' : 'audio'}/${ext}`).replace(/^(data:[^;,]*)[^,]*,/, '$1;base64,'), ext, cover: s.video ? await firstFrame(url, accent) : playButton(accent, look.card).toDataURL('image/png') });
       }
     } catch { /* it stays a link */ }
     sounds[id] = made;
   }
-  return { pics, sounds, games: await gamesOf(at, items), draw: drawer(pics, accent, back) };
+  return { pics, sounds, games: await gamesOf(at, items), icons: await headIcons(items, look, style), draw: drawer(lessonDrawer(look, style), (what, width) => onPaper(pics, look, what, width)) };
 }
 const labelOf = (n: ReturnType<typeof mediaNumbers>[string] | undefined, video: boolean) => (n as unknown as { label?: string } | undefined)?.label ?? (video ? 'Video' : 'Listening');
 
@@ -106,13 +110,15 @@ async function gamesOf(at: Place, items: WsItem[]): Promise<Ctx['games']> {
   return out;
 }
 
-/** A piece of the lesson drawn as it is on paper, larger, for a slide. */
-function drawer(pics: Ctx['pics'], accent: string, back: string): Ctx['draw'] {
+type Draw = Ctx['draw'];
+/** A piece of the lesson as it looks in the lesson, drawn once. What can't be (a board without its players and dice)
+ * is drawn as it is on paper. */
+function drawer(inLesson: Draw, onPaper: Draw): Draw {
   const drawnOnce = new Map<string, Promise<Pic | null>>();
   return (what, width) => {
     const key = JSON.stringify([what, width]);
     let made = drawnOnce.get(key);
-    if (!made) drawnOnce.set(key, (made = drawOne(pics, accent, back, what, width).catch(() => null)));
+    if (!made) drawnOnce.set(key, (made = inLesson(what, width).then((p) => p ?? onPaper(what, width)).catch(() => null)));
     return made;
   };
 }
@@ -121,10 +127,10 @@ const BOARD = `
 .pa-sq { font-size: var(--pt, 13px) !important; } .pa-up { padding: 25px 8px 5px !important; } .pa-up > .n { left: 8px !important; top: 6px !important; font-size: 17px !important; }
 .pa-counter-slot { width: 18px !important; height: 18px !important; right: 6px !important; top: 5px !important; } .pa-ring small { display: none !important; }`;
 function boardWords(d: Document) {
-  const root = d.documentElement, over = () => [...d.querySelectorAll('.pa-sq .pa-up')].some((x) => { const last = x.lastElementChild; return last && !last.matches('.n, i, svg') && (last.getBoundingClientRect().top < x.getBoundingClientRect().top + 25 || last.scrollWidth > last.clientWidth + 1); });
+  const root = d.documentElement, over = () => [...d.querySelectorAll('.pa-sq .pa-up')].some((x) => { const last = x.lastElementChild; return last && !last.matches('.n, i, svg') && (last.getBoundingClientRect().top < x.getBoundingClientRect().top + 25 || (!!last.clientWidth && last.scrollWidth > last.clientWidth + 1)); });
   for (let pt = 24; pt >= 11; pt -= 0.5) { root.style.setProperty('--pt', `${pt}px`); if (!over()) return; }
 }
-async function drawOne(pics: Ctx['pics'], accent: string, back: string, what: Parameters<Ctx['draw']>[0], width: number): Promise<Pic | null> {
+async function onPaper(pics: Ctx['pics'], look: CardLook, what: Parameters<Draw>[0], width: number): Promise<Pic | null> {
   const { paperPng } = await import('../collab/paperImage');
   let html = inlineWorksheetHtml({ title: '', instructions: '', blocks: 'block' in what ? [what.block] : [], answers: [] } as unknown as Parameters<typeof inlineWorksheetHtml>[0], pics);
   if ('activity' in what) {
@@ -133,14 +139,14 @@ async function drawOne(pics: Ctx['pics'], accent: string, back: string, what: Pa
     const pieces = printActivity(a, { media: pics }).filter((p) => !p.teacher && !p.cutout);
     html = `<div class="doc-worksheet">${pieces.slice(0, 1).map((p) => p.html).join('')}</div>`;
   }
-  const got = await paperPng(html, 'Fraunces', width, { accent, back, scale: Math.min(3, 2400 / width), ...(/pa-board|pa-ct/.test(html) ? { extra: BOARD, ready: boardWords } : {}) });
+  const got = await paperPng(html, 'Fraunces', width, { accent: look.strong, back: look.card, scale: Math.min(3, 2400 / width), ...(/pa-board|pa-ct/.test(html) ? { extra: BOARD, ready: boardWords } : {}) });
   if (!got) return null;
   return { data: 'data:image/png;base64,' + base64(got.png), w: got.w, h: got.h };
 }
 const base64 = (bytes: Uint8Array) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 
 /** The class's cover, cut to the top of the title slide. */
-export async function coverPic(cover: string | null | undefined, space: string, accent: string, w = 2000, h = 510): Promise<Pic | null> {
+export async function coverPic(cover: string | null | undefined, space: string, accent: string, w = 2044, h = 560): Promise<Pic | null> {
   try {
     const html = plainCoverColours(await coverMarkup(cover, space), accent), src = html.startsWith('<svg') ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(html.replace('width="100%" height="100%"', `width="${w}" height="${h}"`)) : /src="([^"]+)"/.exec(html)?.[1];
     if (!src) return null;

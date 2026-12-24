@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createLive } from '../../functions/ai/live-core.js';
 import { cleanDraft, tasksView, ideasView, editView, answersView } from '../../functions/ai/live-views.js';
 import { outlineView, planView, activitiesView } from '../../functions/ai/live-lesson.js';
-import { adaptView, analysisView, definitionView, dialogueView, flashcardsView, gameView, importView, kitView, lyricsView, scriptView, videoPlanView } from '../../functions/ai/live-jobs.js';
+import { adaptView, analysisView, definitionView, dialogueView, flashcardsView, gameView, importView, kitView, lyricsView, videoPlanView } from '../../functions/ai/live-jobs.js';
 import { applyChanges, changesBetween } from '../../functions/ai/live-delta.js';
 import { partialJson } from '../../functions/ai/partial-json.js';
 import { LONGEST_NOTE, findingNote, readingNotes, reviewNotes, takeNotes, teacherNote, withNotes } from '../../functions/ai/live-notes.js';
@@ -38,7 +38,6 @@ const jobs = {
   analysis: [analysisView, { observations: 'Both speakers pause.', alternatives: '', limitations: 'Only two lines.', annotations: [{ evidenceId: SECRET, span: 'you know', tag: 'filler', note: 'It holds the turn.', confidence: SECRET }] }, ['Both speakers pause.', '“you know”', 'filler: It holds the turn.']],
   adapt: [adaptView(sections), { title: SECRET, changeSummary: SECRET, changes: [{ path: '0/instructions', before: 'Ask your partner.', after: 'Ask two people.', why: SECRET }] }, ['Ask two people.', 'Where do you live?']],
   kit: [kitView, { title: 'Have you ever…?', changeSummary: SECRET, teacherNotes: SECRET, leadIn: 'Talk about a trip.', practiceA: [{ question: 'Have you ever ___ snow?', answer: SECRET }], practiceB: [{ question: 'Where were you?', targetNumber: 1 }], practiceC: {}, produce: {} }, ['Talk about a trip.', 'Have you ever ___ snow?']],
-  script: [scriptView(segments), { summary: SECRET, segments: [{ id: 's1', text: '@gap answer="is",\nShe ___ here.', why: SECRET }, { id: SECRET, text: SECRET }] }, ['Lines 4 to 5', '@gap answer="is",']],
 };
 for (const [name, [view, reply, shown]] of Object.entries(jobs)) test(`${name}: only the parts the view names reach the page, whole or half written`, () => {
   const json = JSON.stringify(reply), events = [];

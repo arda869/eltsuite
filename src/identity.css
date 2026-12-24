@@ -55,10 +55,9 @@ html:root .dp-bar { gap: var(--id-gap); padding-inline: var(--suite-gutter, 12px
 html:root .dp-bar > .dp-acts { margin-left: auto; gap: 8px; }
 html:root .dp-bar .dp-acts > .dp-slot { display: inline-flex; align-items: center; gap: 8px; }
 
-/* A lesson file: Saved, Actions, SuiteScript, ••• in that order */
+/* A lesson file: Saved, Actions, ••• in that order */
 html:root .dp.k-lesson .lf-header-controls > .save-state { order: 0; }
 html:root .dp.k-lesson .lf-header-controls > .lf-ai-tools { order: 1; }
-html:root .dp.k-lesson .lf-header-controls > .lesson-script-menu { order: 2; }
 html:root .dp.k-lesson .lf-header-controls > .lf-lesson-menu { order: 3; }
 
 /* The lesson's own buttons: the eye (As a learner), then Add to a class, beside comments and Share */
@@ -159,7 +158,7 @@ html:root[data-app-bar] .af-shell .af-tabs { align-items: center; }
 html:root[data-app-bar] .af-shell .af-tabs button { height: 36px; border-radius: 18px; padding: 0 16px; }
 html:root[data-app-bar] .af-shell .af-tabs button.on { background: var(--app-deep); color: #fff; }
 html:root[data-app-bar] .af-shell .af-tabs button.on::after { display: none; }
-html:root[data-app-bar] .af-shell .af-tabs button.on .af-n { background: rgba(255, 255, 255, .22); color: #fff; }
+html:root[data-app-bar] .af-shell .af-tabs button.on .af-n { background: rgba(0, 0, 0, .22); color: #fff; }
 
 @media (max-width: 700px) {
   /* A phone: Search becomes a round button; the place's name gives way before anything wraps */
@@ -332,7 +331,7 @@ html:root .ctx-menu.ctx-sheet { animation: ctx-rise .18s ease-out; }
 
 /* One highlight for "this one" in every menu and dropdown list: a faint ink pill, 8 px round, with the
    item's own colours. No accent bar, no app colour. The pill is also the keyboard focus mark. Dark
-   editors (Recording and Studio, Video, calls, SuiteScript) use the dark value. */
+   editors (Recording and Studio, Video, calls) use the dark value. */
 :root { --menu-hover-light: rgba(38, 36, 32, .06); --menu-hover-dark: rgba(255, 255, 255, .08); --menu-hover: var(--menu-hover-light); }
 :root[data-theme='dark'], body:has(.sx), .sx, .vx { --menu-hover: var(--menu-hover-dark); }
 /* One mark for "you are here" in every list at the side: the row takes the toolbar's tint. No bar on its left. */
@@ -341,9 +340,9 @@ html:root :is(
   .menu :is(button, a, [role^='menuitem']),
   :is(.ctx-menu, .sx-menu, .fm-menu, .lt-menu, .document-menu-popup, .block-menu) [role^='menuitem'],
   .ctx-item, .sel-o, .slash-item, .mention-item, .sp-row, .ms-hit, .add-result, .wpp-opt, .sm-o,
-  :is(.ks-menu, .vs-menu, .timer-menu, .lb-menu, .mp-speed-menu, .cd-dl-menu, .sl-menu, .ss-source__suggest-list) button,
+  :is(.ks-menu, .vs-menu, .timer-menu, .lb-menu, .mp-speed-menu, .cd-dl-menu, .sl-menu) button,
   .ma-add-menu > button, .help-menu-pop > :is(button, a), .tour-menu a
-):is(:hover, :focus-visible, .ctx-item:focus, .ctx-sub.open, .hi, .sel-o.on:not(:has(.sel-box)), .sm-o.on, .menu-status > .on, .slash-item.on, .mention-item.on, .ms-hit.on, .add-result.on, .ss-source__suggest-list button.on, [aria-selected='true']:is(.sp-row, .ms-hit, .slash-item, .mention-item, .add-result)):not(:disabled, [aria-disabled='true'], .off) {
+):is(:hover, :focus-visible, .ctx-item:focus, .ctx-sub.open, .hi, .sel-o.on:not(:has(.sel-box)), .sm-o.on, .menu-status > .on, .slash-item.on, .mention-item.on, .ms-hit.on, .add-result.on, [aria-selected='true']:is(.sp-row, .ms-hit, .slash-item, .mention-item, .add-result)):not(:disabled, [aria-disabled='true'], .off) {
   background: var(--menu-hover); border-radius: 8px; box-shadow: none; outline: none;
 }
 /* The pill sits 4 px from the menu's sides. A phone's action sheet, the apps grid and Messages' settings

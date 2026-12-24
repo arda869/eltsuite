@@ -190,6 +190,19 @@ for anything they were drawn from in that file, any prompt or any server code. W
 told, it can't repeat to a teacher. `test/ai/task-quality.test.mjs` checks this. Keep the principles
 short: a long checklist made tasks longer and worse.
 
+## Tasks as plain text
+
+A task can be pasted and copied as text: `# Title`, the instruction, an empty line, then the content, with elements in
+curly brackets (`{gap: booking / reservation}`). There is no editor for it: pasting makes the real elements in one step
+that Undo takes back. `src/lib/plain/` is the form and has no screens or Firebase: `forms*.ts` lists every element with
+its everyday name and example, `read.ts` and `write.ts` turn text into content and back, `task.ts` reads whole tasks,
+`guide.ts` is what “Use your own AI” copies. What an element can’t say in words is written `kept: <code>` and comes
+back from the same lesson (`kept.ts`). `src/editor/plainPaste.ts` pastes in an editor, `src/lessons/plainTasks.ts` in a
+lesson. In a document learners can open, right answers are left out of what is pasted. A new editor element needs a
+form there too: `test/plain-registry.mjs` checks every Add entry (`--write` updates its fixture) and
+`test/plain-text.test.mjs` the rest. The guide never names a source, publisher or product. SuiteScript, the older form,
+is only read (`src/lib/oldScript.ts`, `suiteScript*.ts`), and teachers don’t see its name.
+
 ## Importing a task
 
 Import (`src/materials/MaterialImport.tsx`, `functions/ai/materials.js`) only ever makes tasks. Every

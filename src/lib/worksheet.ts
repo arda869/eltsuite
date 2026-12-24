@@ -95,9 +95,12 @@ export type Run = {
   ans?: string; // what goes in this gap
   right?: number[]; // options or stack: the right ones
   hit?: boolean; // words learners should find in a text
+  drop?: boolean; // a gap a word is dragged into: a box on screen
+  many?: boolean; // more than one of the options can be chosen: squares on screen
 };
 export type BoxPiece = { kind: 'item' | 'result' | 'quote'; style: string; src: string; alt: string; n: number; noTitle?: boolean; contact?: string };
-export type Block =
+/** from, keyed only: the element a block was printed for, so a slide can give it the look it has on screen. */
+export type Block = { from?: JSONContent } & (
   | { kind: 'p'; runs: Run[]; n?: number; heading?: boolean; list?: 'bullet' | 'number'; mark?: string; align?: 'center' | 'right'; /** A line of a reading look (src/editor/readingLooks.ts): a name, an answer, a price. */ as?: string }
   | { kind: 'box'; words: string[]; label: string; rich?: (Run[] | null)[]; used?: string[]; /** Keyed: the word that is the answer. */ right?: number } // rich: each word with its marks, printed in place of the plain one; used: words an example has used, crossed out
   | { kind: 'match'; left: string[]; right: string[]; n: number; mine?: string[]; /** Keyed: the letter for each row. */ key?: string[]; leftRuns?: (Run[] | null)[]; rightRuns?: (Run[] | null)[] }
@@ -122,7 +125,7 @@ export type Block =
   | { kind: 'subtask'; letter: string; text: string; blocks: Block[]; runs?: Run[] }
   // Keyed only: an activity, a game or something that lives on a screen, where it stands in the task, with what
   // it prints as, its cards and its answers. Paper keeps these apart from the blocks.
-  | { kind: 'live'; type: string; attrs: Record<string, any>; blocks: Block[]; answers: WsTask['answers']; cards: CutCard[]; activity?: ActivityConfig };
+  | { kind: 'live'; type: string; attrs: Record<string, any>; blocks: Block[]; answers: WsTask['answers']; cards: CutCard[]; activity?: ActivityConfig });
 
 // Self-reflection, peer feedback and surveys on paper.
 // letters: a scored questionnaire's choices carry a, b, c, so learners can find their points in the key.
@@ -269,7 +272,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
             const picks = own(a.id)?.picks ?? [];
             const picked = printable.map((option, k) => (picks.includes(option.index) ? k : -1)).filter((k) => k >= 0);
             const chosen = { ...(picked.length ? { picked } : {}), ...keyed(a, { right: printable.flatMap((option, k) => (correct.includes(option.index) ? [k] : [])) }) };
-            if (a.display === 'radio') out.push({ num: n }, { stack: printable.map(option => `${LET[option.index]}  ${option.text}`), ...chosen });
+            if (a.display === 'radio') out.push({ num: n }, { stack: printable.map(option => `${LET[option.index]}  ${option.text}`), ...chosen, ...(t.keyed && a.multi ? { many: true } : {}) });
             else out.push({ num: n }, { options: printable.map(option => option.text), ...chosen });
             break;
           }
@@ -294,7 +297,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           answers.push({ n, text: a.answer ?? '' });
           const said = own(a.id)?.text;
           if (said) out.push({ num: n }, { t: said, italic: true, u: true, ex: true });
-          else out.push({ num: n }, { blank: GAP[String(t.print?.gap)] ?? averageGapWidth, ...keyed(a, { ans: String(a.answer ?? '') }) });
+          else out.push({ num: n }, { blank: GAP[String(t.print?.gap)] ?? averageGapWidth, ...keyed(a, { ans: String(a.answer ?? '') }), ...(t.keyed ? { drop: true } : {}) });
           break;
         }
         case 'inlineMedia':
@@ -700,7 +703,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           case 'crossword': {
             const rows: string[][] = Array.from({ length: pub.rows }, () => Array(pub.cols).fill('■'));
             pub.clues.forEach((c: { n: number; dir: string; row: number; col: number; len: number }) => {
-              for (let i = 0; i < c.len; i++) rows[c.dir === 'across' ? c.row : c.row + i][c.dir === 'across' ? c.col + i : c.col] = i === 0 ? String(c.n) : ' ';
+              // A word that crosses the start of another leaves its number there.
+              for (let i = 0; i < c.len; i++) { const row = rows[c.dir === 'across' ? c.row : c.row + i], at = c.dir === 'across' ? c.col + i : c.col; if (i === 0) row[at] = String(c.n); else if (row[at] === '■') row[at] = ' '; }
             });
             cur.push({ kind: 'p', runs: [pre, { t: 'Crossword', bold: true }] });
             // No words yet (a new crossword, or one whose answers have not arrived): no grid to draw.
@@ -983,8 +987,9 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
   };
   const walk = (node: JSONContent, list?: 'bullet' | 'number', mark?: string) => {
     const beforeAnswers = answers.length, beforeMarks = marks;
-    const live = t.keyed && LIVE.has(node.type ?? '') ? { at: cur.length, cut: cutouts.length, act: activities.length } : null;
+    const live = t.keyed && LIVE.has(node.type ?? '') ? { at: cur.length, cut: cutouts.length, act: activities.length } : null, first = cur.length;
     walkRaw(node, list, mark);
+    if (t.keyed) for (const b of cur.slice(first)) if (!b.from || node.type === 'blockquote') b.from = node;
     if (live) cur.push({ kind: 'live', type: node.type!, attrs: node.attrs ?? {}, blocks: cur.splice(live.at), answers: answers.slice(beforeAnswers), cards: cutouts.splice(live.cut).flatMap((x) => x.cards), ...(activities[live.act] ? { activity: activities[live.act] } : {}) });
     if (node.attrs?.noCorrectAnswer) { answers.splice(beforeAnswers); marks = beforeMarks; }
   };

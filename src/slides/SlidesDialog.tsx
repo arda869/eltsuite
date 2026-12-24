@@ -13,8 +13,9 @@ import { theme } from '../lib/themes';
 import { gatherLesson } from '../lib/transfer';
 import { flattenWithSections, saveBlob, type WsItem } from '../lib/worksheet';
 import { composeDeck, type Answers } from './compose';
-import { themeOf, type Deck, type LeftOut } from './deck';
+import type { Deck, LeftOut } from './deck';
 import { coverPic, gather, logoPic, type Gathered } from './gather';
+import { lookOnScreen, type CardLook } from './look';
 import { deckPptx } from './pptx';
 import { SlideView } from './SlideView';
 import './slides.css';
@@ -30,7 +31,7 @@ const WHY: Record<LeftOut['why'], string> = {
   print: 'Learners each need a printed part. Print it from the lesson’s Worksheet window.',
 };
 const NO_TASKS = 'This lesson has no tasks yet. Add a task and it’ll appear here as a slide.';
-type Ready = { title: string; items: WsItem[]; parts: Gathered; cover: Awaited<ReturnType<typeof coverPic>>; logo: Awaited<ReturnType<typeof logoPic>>; cls: ClassDoc | null };
+type Ready = { title: string; items: WsItem[]; parts: Gathered; cover: Awaited<ReturnType<typeof coverPic>>; logo: Awaited<ReturnType<typeof logoPic>>; cls: ClassDoc | null; look: CardLook; dense: boolean };
 
 /** A lesson as PowerPoint slides: what goes on them on the left, the slides themselves on the right. Made here, in the browser. */
 export function SlidesDialog({ classId, itemId, onClose }: { classId: string; itemId: string; onClose: () => void }) {
@@ -48,9 +49,9 @@ export function SlidesDialog({ classId, itemId, onClose }: { classId: string; it
       const space = file ? 'user:' + String(where.get('owner') ?? '') : classId;
       const tasks: ExportTask[] = lesson.tasks.map((t) => ({ ...t, keyed: true })), shown = new Set(tasks.flatMap((t, i) => (t.kind !== 'section' && !t.hidden && t.print?.show !== 'paper' ? [i] : [])));
       if (!shown.size) { if (!off) setEmpty(tasks.some((t) => t.kind !== 'section') ? 'Every task here is hidden from learners, so there’s nothing to show. Show a task first.' : NO_TASKS); return; }
-      const style = lessonStyleOf(cls), items = flattenWithSections(tasks, shown, style), look = themeOf(theme(cls?.themeColor).accent, style);
-      const [parts, cover, logo] = await Promise.all([gather({ space, classId, itemId }, items, look), coverPic(cls?.cover, space, theme(cls?.themeColor).accent), logoPic()]);
-      if (!off) setReady({ title: lesson.title, items, parts, cover, logo, cls });
+      const style = lessonStyleOf(cls), items = flattenWithSections(tasks, shown, style), look = await lookOnScreen(theme(cls?.themeColor).accent, style);
+      const [parts, cover, logo] = await Promise.all([gather({ space, classId, itemId }, items, look, style), coverPic(cls?.cover, space, theme(cls?.themeColor).accent), logoPic()]);
+      if (!off) setReady({ title: lesson.title, items, parts, cover, logo, cls, look, dense: lesson.density === 'dense' });
     })().catch((e) => { console.error(e); if (!off) setFailed(true); });
     return () => { off = true; };
   }, [classId, itemId, attempt]);
@@ -58,7 +59,7 @@ export function SlidesDialog({ classId, itemId, onClose }: { classId: string; it
   useEffect(() => {
     if (!ready) return;
     let off = false;
-    composeDeck(ready.items, { title: ready.title, className: ready.cls?.name, level: ready.cls?.level, accent: theme(ready.cls?.themeColor).accent, style: lessonStyleOf(ready.cls), answers, notes, version: version || undefined, cover: ready.cover, logo: ready.logo, ...ready.parts })
+    composeDeck(ready.items, { title: ready.title, className: ready.cls?.name, level: ready.cls?.level, accent: theme(ready.cls?.themeColor).accent, style: lessonStyleOf(ready.cls), look: ready.look, dense: ready.dense, answers, notes, version: version || undefined, cover: ready.cover, logo: ready.logo, ...ready.parts })
       .then((d) => {
         if (off) return;
         if (d.slides.some((s) => s.kind === 'task')) setDeck(d);

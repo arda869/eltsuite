@@ -14,13 +14,13 @@ import { type ClassDoc } from '../lib/classes';
 import { useNavigate } from 'react-router-dom';
 import { Avatar } from './avatars';
 import { useLearnerAvatars } from '../lib/avatars';
-import { MoreButton } from './LessonsTab';
 import { UiIcon } from './UiIcon';
 import { Window } from './Window';
 import type { Item } from '../lib/classes';
 import { isOnline, usePresence } from '../lib/presence';
 import { ago } from '../lib/activity';
 import { LearnerDetail } from './LearnerDetail';
+import { MoreButton } from './MoreButton';
 import { useAuth } from '../lib/auth';
 import { useMyOrg, useSuper } from '../lib/admin';
 import { openChat, sendMsg, type Chat } from '../lib/chat';
@@ -36,7 +36,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
   const [adding, setAdding] = useState(startAdding);
   const [names, setNames] = useState('');
   const [busy, setBusy] = useState('');
-  const [joined, setJoined] = useState<{ name: string; pin: string }[]>([]); // just added: how they sign in
+  const [joined, setJoined] = useState<{ id: string; name: string; pin: string }[]>([]); // just added: how they sign in
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [copied, setCopied] = useState(false);

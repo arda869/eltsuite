@@ -11,15 +11,13 @@ import { Toast } from '../components/Window';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { dropRowField, fieldUsesRow, setRowField, useRowVersion, useToolRow } from './toolRow';
 import { EditorContent, useEditor, type Editor, type EditorOptions, type JSONContent } from '@tiptap/react';
-import { isSuiteScript, parseSuiteScript, toSuiteScript } from '../lib/suiteScript';
+import { isOldScript, readOldScript } from '../lib/oldScript';
+import { asText, pastePlain } from './plainPaste';
 import { SUITE_TYPES, TOOL_FACE } from './TaskEditor';
 import { LessonLink, LINK_LABEL, LinkPop, type LinkPlace } from './LessonLink';
 import { useEditorKeys } from './editorKeys';
-import { resolveSuiteScriptContent } from '../lib/suiteScriptResolve';
-import { suiteScriptCopyNodes } from '../lib/suiteScriptCopy';
-import { auth } from '../lib/firebase';
+import { keyFor } from '../lib/shortcuts';
 import { openMenu } from '../components/ContextMenu';
-import { SuiteScriptSourceEditor } from './SuiteScriptSourceEditor';
 import { captureFieldSelection, editFieldClipboard } from '../lib/fieldClipboard';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
@@ -30,7 +28,6 @@ import { TextColor, TextColorTool } from './TextColor';
 import { Definition, DefinitionPop } from './Definition';
 import { Ipa, newIpa, type Accent } from './Ipa';
 import { Stress, newStress } from './Stress';
-import { TaskRenderer } from '../components/TaskRenderer';
 import { LANG_MARKS } from './langMarks';
 import { ProsodyTool } from './Prosody';
 import { SymNode, SymbolTool } from './Symbols';
@@ -38,8 +35,10 @@ import { useToolGate } from '../lib/toolbarPrefs';
 import { ElementBar } from './ElementBar';
 import { MarkClicks, useMarkPanels } from './markClicks';
 import type { InstrPictures } from './instrPictures';
+export { InstrView } from './InstrView';
 import { showUndo } from '../components/UndoToast';
 import { useQuickUnmount } from './quickUnmount';
+import { EmojiText } from '../emoji/EmojiText';
 
 // The task instruction as rich text: bold, colour, highlight, a definition on a word, IPA, word stress.
 // One line (Shift + Enter for a new line). The plain text is kept beside it for exports and search.
@@ -66,7 +65,7 @@ const signature = (doc?: JSONContent | null, text = '') => {
 // 'words' adds a definition and a link: the bar of every card field (src/communicative/CardEditor.tsx).
 // 'card' adds a Picture button too, for the fields that can hold a picture.
 // bar 'above' floats the bar over the field, as the cards and squares have it.
-export function InstrEditor({ places = [], doc, text, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSuiteScriptTask, tools = 'all', label = 'Instruction', autoFocus = false, onBlur, onFocus, bar = 'below', fieldAttrs, onKey, onPicture, pictureOn = false, onPastePictures, className = '', pictures }: { /** Other tasks in the lesson, for links. */ places?: LinkPlace[]; onSuiteScriptTask?: () => void; doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher'; tools?: 'all' | 'marks' | 'words' | 'card'; label?: string; autoFocus?: boolean | 'all' | 'end'; onBlur?: () => void; onFocus?: () => void;
+export function InstrEditor({ places = [], doc, text, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', onTasks, tools = 'all', label = 'Instruction', autoFocus = false, onBlur, onFocus, bar = 'below', fieldAttrs, onKey, onPicture, pictureOn = false, onPastePictures, className = '', pictures }: { /** Other tasks in the lesson, for links. */ places?: LinkPlace[]; /** The instruction of a lesson’s task: a whole task pasted here goes to the lesson. True when it takes it. */ onTasks?: (text: string, html: string) => boolean; doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; tools?: 'all' | 'marks' | 'words' | 'card'; label?: string; autoFocus?: boolean | 'all' | 'end'; onBlur?: () => void; onFocus?: () => void;
   bar?: 'below' | 'above';
   /** More attributes for the editable field itself (a table cell's place, for example). */
   fieldAttrs?: Record<string, string>;
@@ -88,7 +87,6 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
   onFocusRef.current = onFocus;
   const sent = useRef(signature(doc, text));
   const ctx=useEditorClass();
-  const [sourceMode, setSourceMode] = useState(false);
   const [copyToast, setCopyToast] = useState('');
   const teacherRef = useRef(false);
   teacherRef.current = useAuth().profile?.role === 'teacher';
@@ -103,8 +101,8 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
   const gate = useToolGate();
   // The editor's options stay the same object from one render to the next, so a re-render doesn't reset
   // the editor (setOptions lays the page out again, which is slow with a table full of fields).
-  const live = useRef({ givenClass, classId: ctx.classId, suiteScriptAudience });
-  live.current = { givenClass, classId: ctx.classId, suiteScriptAudience };
+  const live = useRef({ givenClass, classId: ctx.classId, onTasks });
+  live.current = { givenClass, classId: ctx.classId, onTasks };
   const [content] = useState(() => doc ?? plainDoc(text));
   const attrsKey = JSON.stringify(fieldAttrs ?? {});
   const overRef = useRef<() => void>(() => {});
@@ -128,6 +126,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
       Link.configure({ openOnClick: false, autolink: true, protocols: ['https'], HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer' } }),
       LessonLink,
       ActivityRefNode,
+      EmojiText,
       MarkClicks,
       // The task instruction can hold a picture in its line (pasted with Ctrl+V, as in the task).
       ...(all && pictures ? [pictures.node] : []),
@@ -144,28 +143,29 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
         take(files);
         return true;
       },
-      handlePaste: (_view, event) => {
+      handlePaste: (view, event) => {
         // A table took the paste already (many cells from a spreadsheet).
         if (event.defaultPrevented) return true;
         const pics = Array.from(event.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
         const take = pasteRef.current ?? (all && picturesRef.current ? ownPasteRef.current : undefined);
         if (pics.length && take) { event.preventDefault(); take(pics); return true; }
-        const plain = event.clipboardData?.getData('text/plain') ?? '';
-        if (!teacherRef.current || !isSuiteScript(plain)) return false;
-        event.preventDefault();
-        const result = parseSuiteScript(plain, SUITE_TYPES);
-        if (result.errors.length) { void tell(result.errors.join('\n')); return true; }
-        void (async () => {
-          try {
-            const { givenClass, classId: fromLesson, suiteScriptAudience } = live.current;
-            const classId = givenClass || fromLesson;
-            const resolved = await resolveSuiteScriptContent(instructionNodes(result.content), suiteScriptAudience === 'resourceHub' ? { mode: 'resourceHub' } : classId && !classId.startsWith('user:') ? { mode: 'class', classId } : { mode: 'private' });
-            if (resolved.warnings.length) { void tell(resolved.warnings.join('\n')); return; }
-            const inline = resolved.content.flatMap((node, index) => [...(index ? [{ type: 'hardBreak' }] : []), ...(node.content ?? [])]);
-            inline.forEach(node => editorRef.current?.schema.nodeFromJSON(node).check());
+        const plain = event.clipboardData?.getData('text/plain') ?? '', html = event.clipboardData?.getData('text/html') ?? '';
+        const input = (view as unknown as { input?: { shiftKey?: boolean; lastKeyCode?: number } }).input;
+        // Ctrl+Shift+V pastes the text as it is.
+        if (!teacherRef.current || !plain || (input?.shiftKey && input.lastKeyCode !== 45) || /data-pm-slice|data-lessonlit/.test(html)) return false;
+        const space = live.current.givenClass || live.current.classId;
+        if (live.current.onTasks?.(plain, html)) { event.preventDefault(); return true; }
+        if (isOldScript(plain)) {
+          event.preventDefault();
+          void readOldScript(plain, SUITE_TYPES, space).then((content) => {
+            const inline = instructionNodes(content).flatMap((node, index) => [...(index ? [{ type: 'hardBreak' }] : []), ...(node.content ?? [])]);
+            inline.forEach((node) => view.state.schema.nodeFromJSON(node).check());
             editorRef.current?.chain().focus().insertContent(inline).run();
-          } catch (error) { void tell(`SuiteScript could not be pasted into this instruction: ${error instanceof Error ? error.message : String(error)}`); }
-        })();
+          }).catch((error) => void tell(`We couldn’t paste that here. ${error instanceof Error ? error.message : ''}`));
+          return true;
+        }
+        if (!editorRef.current || !pastePlain(editorRef.current, plain, html, { space, field: true })) return false;
+        event.preventDefault();
         return true;
       },
       // One paragraph: Enter does nothing, Shift + Enter makes a line break.
@@ -259,21 +259,17 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
   // Focused before the row knew of it (the task's editor came after): act on it now.
   useEffect(() => { if (inRow && editor?.isFocused) rowFocusRef.current(); }, [inRow, editor]);
   useEffect(() => () => { if (editor) dropRowField(editor); }, [editor]);
+  const copyText = useRef(() => {});
+  copyText.current = () => {
+    if (!editor) return;
+    const nodes = editor.state.selection.empty ? editor.getJSON().content ?? [] : editor.state.selection.content().content.toJSON() as JSONContent[];
+    void navigator.clipboard.writeText(asText(nodes, givenClass || ctx.classId)).then(() => setCopyToast('Copied as text.'), () => void tell('Your browser didn’t let us copy. Allow clipboard access for this site and try again.'));
+  };
   useEffect(() => {
     if (!editor) return;
-    const copy = () => {
-      if (!teacherRef.current || !editor.isFocused) return;
-      const nodes = editor.state.selection.empty ? editor.getJSON().content ?? [] : editor.state.selection.content().content.toJSON() as JSONContent[];
-      void (async () => {
-        try {
-          const ready = auth.currentUser ? await suiteScriptCopyNodes(nodes, auth.currentUser.uid, givenClass || ctx.classId) : nodes;
-          await navigator.clipboard.writeText(toSuiteScript(ready, SUITE_TYPES));
-          setCopyToast('SuiteScript copied');
-        } catch (error) { void tell(error instanceof Error ? error.message : 'Your browser could not copy SuiteScript.'); }
-      })();
-    };
-    window.addEventListener('ll:copy-suitescript', copy);
-    return () => window.removeEventListener('ll:copy-suitescript', copy);
+    const copy = () => { if (teacherRef.current && editor.isFocused) copyText.current(); };
+    window.addEventListener('ll:copy-as-text', copy);
+    return () => window.removeEventListener('ll:copy-as-text', copy);
   }, [editor]);
   // useEditor destroys the editor itself when the field goes (and keeps it through React’s development double mount).
   // ⌘K links the selected words, as in the task itself.
@@ -317,26 +313,25 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
     watch.observe(wrap);
     return () => watch.disconnect();
   }, [wrapHost]);
-  const openSourceMenu = (event: React.MouseEvent) => {
+  const openFieldMenu = (event: React.MouseEvent) => {
     const field = (event.target as HTMLElement).closest('.instr-editor') as HTMLElement | null;
-    if (!suiteScriptEnabled || !teacherRef.current || !field) return;
+    if (!onTasks || !teacherRef.current || !field) return;
     const saved = captureFieldSelection(field);
     openMenu(event, [
       { label: 'Cut', icon: 'cut', hint: keyLabel('Mod+X'), disabled: !saved.text, onClick: () => void editFieldClipboard(field, 'cut', saved) },
       { label: 'Copy', icon: 'copyall', hint: keyLabel('Mod+C'), disabled: !saved.text, onClick: () => void editFieldClipboard(field, 'copy', saved) },
-      { label: 'Paste', icon: 'paste', hint: keyLabel('Mod+V'), onClick: () => { void navigator.clipboard.readText().then(value => { field.focus(); document.execCommand('insertText', false, value); }).catch(() => void tell('Use your normal Paste shortcut here.')); } },
+      { label: 'Paste', icon: 'paste', hint: keyLabel('Mod+V'), onClick: () => { void navigator.clipboard.readText().then(value => { field.focus(); if (!onTasks(value, '') && !pastePlain(editor, value, '', { space: givenClass || ctx.classId, field: true })) document.execCommand('insertText', false, value); }).catch(() => void tell('Use your normal Paste shortcut here.')); } },
       { label: 'Select all', icon: 'selectAll', hint: keyLabel('Mod+A'), onClick: () => editor.chain().focus().selectAll().run() },
       // In a lesson the instruction's own bar is the lesson's row; a video in its line is added from here.
       ...(inRow && all ? ['sep' as const, { label: 'Embed a video', icon: 'video', onClick: () => editor.chain().focus().insertContent(newInlineMedia()).run() }] : []),
       'sep',
-      ...(onSuiteScriptTask ? [{ label: 'Edit whole task as SuiteScript', icon: 'suiteScript', onClick: () => { setDefOpen(false); onSuiteScriptTask(); } }] : []),
-      { label: onSuiteScriptTask ? 'Edit this instruction as SuiteScript' : 'Edit as SuiteScript', icon: 'suiteScript', onClick: () => { setDefOpen(false); setSourceMode(true); } },
+      { label: 'Copy as text', icon: 'copyall', hint: keyLabel(keyFor('copy-suite-script')), onClick: () => copyText.current() },
     ]);
   };
   return (
-    <EditorClassContext.Provider value={{...ctx,classId:givenClass || ctx.classId,lessonId:givenLesson || ctx.lessonId}}><div className={'instr-wrap' + (inRow ? ' in-row' : '')} ref={setWrap} onFocus={overTaskBar} onContextMenu={openSourceMenu}>
-      <EditorContent editor={editor} className={'task-instr input' + (className ? ' ' + className : '')} style={sourceMode ? { display: 'none' } : undefined} />
-      {!inRow && <div className={'ne-bar instr-bar' + (bar === 'above' ? ' instr-bar-above' : '')} role="toolbar" aria-label={`${label} formatting`} style={sourceMode ? { display: 'none' } : undefined}>
+    <EditorClassContext.Provider value={{...ctx,classId:givenClass || ctx.classId,lessonId:givenLesson || ctx.lessonId}}><div className={'instr-wrap' + (inRow ? ' in-row' : '')} ref={setWrap} onFocus={overTaskBar} onContextMenu={openFieldMenu}>
+      <EditorContent editor={editor} className={'task-instr input' + (className ? ' ' + className : '')} />
+      {!inRow && <div className={'ne-bar instr-bar' + (bar === 'above' ? ' instr-bar-above' : '')} role="toolbar" aria-label={`${label} formatting`}>
         <ToolButton label="Bold" tip={commandTip('bold')} on={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()}><Glyph icon="bold" /></ToolButton>
         <ToolButton label="Italic" tip={commandTip('italic')} on={editor.isActive('italic')} onClick={() => editor.chain().focus().toggleItalic().run()}><Glyph icon="italic" /></ToolButton>
         <ToolButton label="Underline" tip={commandTip('underline')} on={editor.isActive('underline')} onClick={() => editor.chain().focus().toggleUnderline().run()}><Glyph icon="underline" /></ToolButton>
@@ -372,48 +367,9 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
         >{TOOL_FACE.link}</ToolButton>}
       </div>}
       <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />
-      {!sourceMode && <ElementBar editor={editor} host={wrapHost} space={givenClass || ctx.classId} />}
-      {!sourceMode && <LinkPop editor={editor} open={linkOpen} onClose={() => setLinkOpen(false)} places={places} />}
+      <ElementBar editor={editor} host={wrapHost} space={givenClass || ctx.classId} />
+      <LinkPop editor={editor} open={linkOpen} onClose={() => setLinkOpen(false)} places={places} />
       {copyToast && <Toast message={copyToast} onDismiss={() => setCopyToast('')} />}
-      {sourceMode && <SuiteScriptSourceEditor
-        editor={editor}
-        previewLearnerSeat={suiteScriptLearnerSeat}
-        previewAudience={suiteScriptPreviewAudience}
-        labels={SUITE_TYPES}
-        commands={[]}
-        textOnly
-        title="Instruction"
-        previewClassId={suiteScriptAudience === 'resourceHub' ? '' : givenClass || ctx.classId}
-        referenceDestination={suiteScriptAudience === 'resourceHub' ? { mode: 'resourceHub' } : givenClass || ctx.classId ? (givenClass || ctx.classId).startsWith('user:') ? { mode: 'private' } : { mode: 'class', classId: givenClass || ctx.classId } : { mode: 'private' }}
-        loadSource={async () => {
-          const uid = auth.currentUser?.uid;
-          if (!uid) throw new Error('Sign in before editing this instruction as SuiteScript.');
-          const ready = await suiteScriptCopyNodes(editor.getJSON().content ?? [], uid, givenClass || ctx.classId);
-          return toSuiteScript(ready, SUITE_TYPES);
-        }}
-        prepareContent={async (parsed) => {
-          const place = givenClass || ctx.classId;
-          const resolved = await resolveSuiteScriptContent(instructionNodes(parsed), suiteScriptAudience === 'resourceHub' ? { mode: 'resourceHub' } : place && !place.startsWith('user:') ? { mode: 'class', classId: place } : { mode: 'private' });
-          const inline = resolved.content.flatMap((node, index) => [...(index ? [{ type: 'hardBreak' }] : []), ...(node.content ?? [])]);
-          return { content: [{ type: 'paragraph', ...(inline.length ? { content: inline } : {}) }], warnings: resolved.warnings };
-        }}
-        applyContent={(prepared) => { editor.commands.setContent({ type: 'doc', content: prepared }, true); }}
-        onClose={() => { setSourceMode(false); window.requestAnimationFrame(() => editor.commands.focus()); }}
-        onWholeTask={onSuiteScriptTask ? () => { setSourceMode(false); onSuiteScriptTask(); } : undefined}
-      />}
     </div></EditorClassContext.Provider>
-  );
-}
-
-// The instruction as learners (and the teaching screen) see it.
-// A link to another task works here as in the task itself: give it onOpenTask (and taskState for learners).
-export function InstrView({ doc, text, classId: givenClass, onOpenTask, taskState }: { doc?: JSONContent | null; text: string; classId?:string; onOpenTask?: (taskId: string) => void; taskState?: (taskId: string) => 'open' | 'locked' | 'missing' }) {
-  const { classId } = useEditorClass();
-  const teacher=useAuth().profile?.role === 'teacher';
-  if (!doc) return text ? <p className="task-instr">{text}</p> : null;
-  return (
-    <div className="task-instr rich">
-      <TaskRenderer content={doc} responses={{}} classId={givenClass || classId} teacher={teacher} disabled onOpenTask={onOpenTask} taskState={taskState} />
-    </div>
   );
 }

@@ -1,11 +1,11 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Window } from '../components/Window';
-import { OWN_AI_CHATS, ownAiCopy, ownAiCopyLabel, ownAiFit, ownAiFixRequest, ownAiFoundText, readOwnAiAnswer, type OwnAiAnswer, type OwnAiSend } from '../lib/suiteScriptOwnAi';
-import type { SuiteScriptTypes } from '../lib/suiteScript';
+import { plainGuide } from '../lib/plain/guide';
+import { OWN_AI_CHATS, ownAiCopy, ownAiCopyLabel, ownAiFixRequest, ownAiFoundText, ownAiUseLabel, readOwnAiAnswer, withFormatting, type OwnAiFound, type OwnAiSend } from '../lib/ownAi';
 import './own-ai.css';
 
+export type { OwnAiFound, OwnAiSend };
 export type OwnAiOption = { send: OwnAiSend; label: string; detail: string; disabled?: boolean };
-export type OwnAiFound = Extract<OwnAiAnswer, { status: 'found' }>;
 
 const STEPS = ['Say what you want', 'Paste it into your AI', 'Bring the answer back'];
 
@@ -13,19 +13,17 @@ function Check() { return <svg viewBox="0 0 16 16" width="16" height="16" aria-h
 function Out() { return <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M9 3h4v4M13 3L7 9M11 9.5V13H3V5h3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>; }
 
 /**
- * “Use your own AI”: say what you want, copy it with the guide and the task, paste it into the AI chat
- * you already use, then paste its answer back. Nothing is sent anywhere by ELT Suite: the chats are plain
- * links and the copy goes to the teacher’s clipboard. The answer opens in the SuiteScript editor for
- * review, so nothing changes until the teacher uses it.
+ * “Use your own AI”: say what you want, copy it with the guide and the task, paste it into the AI chat you already
+ * use, then paste its answer back, here or straight into a task. Nothing is sent anywhere by ELT Suite: the chats are
+ * plain links and the copy goes to the teacher’s clipboard. What the answer changes, Undo takes back.
  */
-export function OwnAiWindow({ options, guide, load, title = '', labels, useLabel = 'Review in SuiteScript', onUse, onClose }: {
+export function OwnAiWindow({ options, load, title = '', about, onUse, onClose }: {
   options: OwnAiOption[];
-  guide: () => string;
-  /** The SuiteScript that goes with the request. Not called for “Nothing”. */
+  /** The text that goes with the request. Not called for “Nothing”. */
   load: (send: OwnAiSend) => Promise<string>;
   title?: string;
-  labels?: SuiteScriptTypes;
-  useLabel?: string;
+  /** What will happen with this answer, in one sentence. */
+  about?: (answer: OwnAiFound, send: OwnAiSend) => string;
   onUse: (answer: OwnAiFound, send: OwnAiSend) => void | Promise<void>;
   onClose: () => void;
 }) {
@@ -42,7 +40,7 @@ export function OwnAiWindow({ options, guide, load, title = '', labels, useLabel
   const [howOpen, setHowOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [useError, setUseError] = useState('');
-  const guideText = useMemo(guide, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const guideText = useMemo(plainGuide, []);
   // Load what goes with the request as soon as it is chosen, so Copy works in the same click.
   useEffect(() => {
     if (send === 'nothing' || material[send] !== undefined) return;
@@ -58,20 +56,22 @@ export function OwnAiWindow({ options, guide, load, title = '', labels, useLabel
     try { await navigator.clipboard.writeText(copy[part]); setCopied(part); }
     catch { setCopyError('Your browser didn’t let us copy. Allow clipboard access for this site and try again.'); }
   };
-  const answer = readOwnAiAnswer(answerText, labels);
-  const misfit = answer.status === 'found' ? ownAiFit(answer, send) : '';
+  const answer = useMemo(() => readOwnAiAnswer(answerText), [answerText]);
+  // What was found, and the button to use it, come into view.
+  const result = useRef<HTMLDivElement>(null);
+  useEffect(() => { result.current?.scrollIntoView({ block: 'nearest' }); }, [answer]);
   const fix = ownAiFixRequest(send);
   const step = answerText.trim() ? 3 : copied && copied !== 'first' ? 2 : 1;
   const use = async () => {
-    if (answer.status !== 'found' || misfit) return;
+    if (answer.status !== 'found') return;
     setBusy(true); setUseError('');
     try { await onUse(answer, send); onClose(); }
-    catch (cause) { setUseError(cause instanceof Error ? cause.message : 'We couldn’t open the answer just now. Your answer is still here.'); }
+    catch (cause) { setUseError(cause instanceof Error ? cause.message : 'We couldn’t put that in just now. Check your connection and try again. Your answer is still here.'); }
     finally { setBusy(false); }
   };
   const sent = options.find(option => option.send === send);
   return <Window steady title="Use your own AI" className="own-ai" backClassName="own-ai-back" bodyClassName="own-ai__body" initial="textarea" onClose={onClose}
-    sub={<>Change {send === 'lesson' ? 'this lesson' : send === 'text' ? 'this text' : send === 'nothing' ? 'a new task' : 'this task'} in ChatGPT, Claude, Gemini, Copilot or any AI chat. Copy what it needs, then paste its answer back here.</>}
+    sub={<>Change {send === 'lesson' ? 'this lesson' : send === 'text' ? 'this text' : send === 'nothing' ? 'a new task' : 'this task'} in ChatGPT, Claude, Gemini, Copilot or any AI chat. Copy what it needs, then paste its answer back.</>}
     note="Don’t paste learners’ names or answers into an AI chat."
     actions={<button type="button" className="btn" aria-expanded={howOpen} onClick={() => setHowOpen(open => !open)}>How it works</button>}>
         <section className={`own-ai__step${step === 1 ? ' is-on' : ' is-done'}`} aria-labelledby={`${id}-s1`}>
@@ -117,17 +117,26 @@ export function OwnAiWindow({ options, guide, load, title = '', labels, useLabel
           <span className="own-ai__n" aria-hidden="true">3</span>
           <div>
             <h3 id={`${id}-s3`}>{STEPS[2]}</h3>
-            <p className="own-ai__sub">Copy the AI’s whole answer and paste it here. We find the SuiteScript, even inside a code block.</p>
-            <textarea className="own-ai__answer" aria-label="Paste the AI’s whole answer here" value={answerText} rows={4} placeholder="Paste the AI’s whole answer here." onChange={event => { setAnswerText(event.target.value); setFixCopied(false); setUseError(''); }} />
-            {answer.status === 'found' && !misfit && <div className="own-ai__found" role="status">
-              <div><b><Check />{ownAiFoundText(answer)}</b><span>{answer.problems ? `${answer.problems === 1 ? 'One line needs' : `${answer.problems} lines need`} a correction. The editor marks ${answer.problems === 1 ? 'it' : 'them'}, and Fix with AI can help.` : 'Check it in the SuiteScript editor. Nothing changes until you use it.'}</span></div>
-              <button type="button" className="own-ai__b is-primary" disabled={busy} onClick={() => void use()}>{busy ? 'One moment…' : useLabel}</button>
-              <code>{answer.source.split('\n').slice(0, 4).join('\n')}{answer.source.split('\n').length > 4 ? '\n…' : ''}</code>
+            <p className="own-ai__sub">Copy the AI’s whole answer and paste it here, or straight into a task.</p>
+            <textarea data-emoji="off" className="own-ai__answer" aria-label="Paste the AI’s whole answer here" value={answerText} rows={4} placeholder="Paste the AI’s whole answer here."
+              onPaste={event => {
+                // Copied off the page, an answer loses its headings and lists: they come back from its formatting.
+                const text = event.clipboardData.getData('text/plain'), better = withFormatting(text, event.clipboardData.getData('text/html'));
+                if (better === text) return;
+                event.preventDefault();
+                const box = event.currentTarget;
+                setAnswerText(answerText.slice(0, box.selectionStart) + better + answerText.slice(box.selectionEnd)); setFixCopied(false); setUseError('');
+              }}
+              onChange={event => { setAnswerText(event.target.value); setFixCopied(false); setUseError(''); }} />
+            {answer.status === 'found' && <div ref={result} className="own-ai__found" role="status">
+              <div><b><Check />{ownAiFoundText(answer, send)}</b><span>{about?.(answer, send) ?? 'You can take it back with Undo.'}</span></div>
+              <button type="button" className="own-ai__b is-primary" disabled={busy} onClick={() => void use()}>{busy ? 'One moment…' : ownAiUseLabel(answer, send)}</button>
+              {answer.notes.length > 0 && <ul className="own-ai__notes">{answer.notes.slice(0, 4).map((n, i) => <li key={i}>{n.line > 0 && <b>Line {n.line} </b>}{n.text}</li>)}{answer.notes.length > 4 && <li>And {answer.notes.length - 4} more.</li>}</ul>}
             </div>}
-            {(answer.status === 'none' || misfit) && <div className="own-ai__err-box" role="status">
-              <b>{answer.status === 'none' && answer.asked ? 'Your AI asked some questions' : 'No SuiteScript we can use yet'}</b>
-              <p>{misfit || (answer.status === 'none' ? answer.reason : '')}</p>
-              {!(answer.status === 'none' && answer.asked) && <div className="own-ai__fix"><span>Ask your AI: “{fix}”</span><button type="button" className="own-ai__b is-small" onClick={() => void navigator.clipboard.writeText(fix).then(() => setFixCopied(true), () => setCopyError('Your browser didn’t let us copy. Allow clipboard access for this site and try again.'))}>{fixCopied ? <><Check />Copied</> : 'Copy this request'}</button></div>}
+            {answer.status === 'none' && <div ref={result} className="own-ai__err-box" role="status">
+              <b>{answer.asked ? 'Your AI asked some questions' : 'No task here yet'}</b>
+              <p>{answer.reason}</p>
+              {!answer.asked && <div className="own-ai__fix"><span>Ask your AI: “{fix}”</span><button type="button" className="own-ai__b is-small" onClick={() => void navigator.clipboard.writeText(fix).then(() => setFixCopied(true), () => setCopyError('Your browser didn’t let us copy. Allow clipboard access for this site and try again.'))}>{fixCopied ? <><Check />Copied</> : 'Copy this request'}</button></div>}
             </div>}
             {useError && <p className="own-ai__err" role="alert">{useError}</p>}
           </div>
@@ -137,7 +146,7 @@ export function OwnAiWindow({ options, guide, load, title = '', labels, useLabel
           <ol>
             <li><b>Copy from ELT Suite.</b> Open the task you want to change, or a new empty task. Write what you want: level, learners, aim and time help most. Choose “Copy for your AI”.</li>
             <li><b>Ask your AI.</b> Start a new chat in ChatGPT, Claude, Gemini, Copilot or the AI your school uses. Paste everything in one message and send it. If the AI asks questions, answer them. Ask for changes in plain words.</li>
-            <li><b>Bring it back.</b> Copy the AI’s whole answer. Paste it in step 3, or straight into a task. Check it in the SuiteScript editor, then use it. Read it before you teach with it. You know your learners best.</li>
+            <li><b>Bring it back.</b> Copy the AI’s whole answer. Paste it in step 3, or straight into a task. Its questions become real ones at once, and Undo takes them back. Read it before you teach with it. You know your learners best.</li>
           </ol>
           <p><b>Keep learners’ details safe.</b> Your AI chat isn’t part of ELT Suite. Don’t paste learners’ names, answers or other personal details into it. What this window copies is your {sent?.send === 'lesson' ? 'lesson' : 'task'} and the guide, not your class list. Your organisation may have rules about which AI you can use: follow them.</p>
         </section>}

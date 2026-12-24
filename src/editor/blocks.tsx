@@ -1,3 +1,4 @@
+import { justPasted } from './justPasted';
 import { RowRemove } from './rowKeys';
 import { NSelect } from '../components/Select';
 import { withRest } from './AtRest';
@@ -19,7 +20,7 @@ const LETTERS = 'abcdefghijklmnop';
 function DropGapView(p: NodeViewProps) {
   const { node, selected } = p;
   // Like a gap: the word is typed in the gap itself; a new one is ready to type in.
-  const [fresh, setFresh] = useState(!node.attrs.answer);
+  const [fresh, setFresh] = useState(!node.attrs.answer && !justPasted());
   const [focused, setFocused] = useState(false);
   const editing = selected || fresh || focused;
   const [value, setValue] = useState<string>(node.attrs.answer ?? '');

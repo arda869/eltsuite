@@ -87,6 +87,7 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
           {topics.length > 0 && (
             <div className="field"><span>Topic</span>
               <Select value={topicId} label="Topic" options={[...topics.map((t) => ({ v: t.id, label: t.name })), { v: '', label: 'Not in a topic' }]} onChange={setTopicId} />
+              {topics.find((t) => t.id === topicId)?.hidden && <span className="hint">Learners can’t see this topic yet.</span>}
             </div>
           )}
           <DateTimeField label={self ? 'Due (if you want a date)' : 'Date (if you know it)'} time={self ? '23:59' : undefined} value={at} onChange={setAt} />

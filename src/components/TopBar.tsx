@@ -1,4 +1,4 @@
-import { toolsMix } from '../lib/appTint';
+import { wearAppColour } from '../lib/appTint';
 import { HelpMenu } from '../help/HelpMenu';
 import { SearchLauncher, SearchPill } from '../search/SearchLauncher';
 import { strongAccent } from '../lib/lessonStyle';
@@ -381,19 +381,6 @@ export function useWindowColour(color: string) {
 // The app's colour for the bar and the start page's side list, on the page root so both can use it.
 // Learners, who have no apps, keep the plain bar.
 export function useAppColour(color: string | null) {
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    if (!color) return;
-    root.style.setProperty('--app-c', color);
-    root.style.setProperty('--app-deep', strongAccent(color));
-    // Every app's tools bar at the same strength (src/lib/appTint.ts).
-    root.style.setProperty('--tools-mix', `${(toolsMix(color) * 100).toFixed(1)}%`);
-    root.dataset.appBar = '';
-    return () => {
-      root.style.removeProperty('--app-c');
-      root.style.removeProperty('--app-deep');
-      root.style.removeProperty('--tools-mix');
-      delete root.dataset.appBar;
-    };
-  }, [color]);
+  // Every app's tools bar at the same strength.
+  useLayoutEffect(() => (color ? wearAppColour(color) : undefined), [color]);
 }

@@ -13,8 +13,8 @@ import { AnswerWindow } from './LivePanel';
 import { Loader } from './Loader';
 import { Window } from './Window';
 
-/** `start`: the piece to open first. The list is kept as it was when the window opened, so marking one never moves the others. */
-export function MarkWork({ c, pieces, answers, start, onClose }: { c: ClassDoc; pieces: Piece[]; answers: AnswerDoc[]; start?: Piece; onClose: () => void }) {
+/** `start`: the piece to open first. `reading`: opened from a result to read the answers, not from what waits to be marked. The list is kept as it was when the window opened, so marking one never moves the others. */
+export function MarkWork({ c, pieces, answers, start, reading, onClose }: { c: ClassDoc; pieces: Piece[]; answers: AnswerDoc[]; start?: Piece; reading?: boolean; onClose: () => void }) {
   const [list] = useState(pieces);
   const [at, setAt] = useState(() => Math.max(0, start ? list.findIndex((p) => pieceId(p) === pieceId(start)) : 0));
   const piece = list[at];
@@ -43,7 +43,7 @@ export function MarkWork({ c, pieces, answers, start, onClose }: { c: ClassDoc; 
     <button type="button" className="btn primary" onClick={() => (at + 1 < list.length ? setAt(at + 1) : onClose())}>{at + 1 < list.length ? 'Next' : 'Done'}</button>
   </> : <button type="button" className="btn primary" onClick={onClose}>Done</button>;
   const next = list.length > 1 && at + 1 < list.length ? 'Next' : 'Done';
-  const where = `${list.length > 1 ? `${at + 1} of ${list.length} · ` : ''}${piece.learner.displayName.split(' ')[0]} sees your mark when you press ${next}.`;
+  const where = reading ? (list.length > 1 ? `${at + 1} of ${list.length} tasks with answers` : '') : `${list.length > 1 ? `${at + 1} of ${list.length} · ` : ''}${piece.learner.displayName.split(' ')[0]} sees your mark when you press ${next}.`;
   if (error || loaded?.id !== piece.taskId) return (
     <Window steady title={piece.learner.displayName} label={piece.learner.displayName} size="lg" className="detail-dialog" onClose={onClose} contained note={where} actions={move}>
       {error ? <p role="alert">We couldn’t open this piece of work just now. The learner’s writing is safe. <button type="button" className="btn link" onClick={() => setAttempt((n) => n + 1)}>Try again</button></p> : <Loader label="Opening the work" />}

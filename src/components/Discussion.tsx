@@ -1,3 +1,4 @@
+import { UiIcon } from './UiIcon';
 import { NSelect } from './Select';
 import { useDraft } from '../lib/drafts';
 import { ask } from '../lib/ask';

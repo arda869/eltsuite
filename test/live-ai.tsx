@@ -9,7 +9,6 @@ import { AskAi } from '../src/flash/AiCards';
 import { QuizDraft } from '../src/quiz/QuizDraft';
 import { DefinitionAI } from '../src/editor/DefinitionAI';
 import { MakePicture } from '../src/editor/MakePicture';
-import { SuiteScriptRepair } from '../src/editor/SuiteScriptRepair';
 import { SongComposer } from '../src/media/SongComposer';
 import { SpeechComposer } from '../src/media/SpeechComposer';
 import { MaterialImport } from '../src/materials/MaterialImport';
@@ -33,7 +32,6 @@ import '../src/dark.css';
 const job = new URLSearchParams(location.search).get('job') ?? '';
 const { classId } = JSON.parse(localStorage.getItem('mockdemo') || '{}');
 const nothing = () => {};
-const SCRIPT = 'SuiteScript v1\n@task(title: "Past simple", hidden: no)\n@gap("went"\nYesterday I went to the market.\n@end';
 function Job() {
   const [open, setOpen] = useState(true);
   const close = () => setOpen(false);
@@ -43,7 +41,6 @@ function Job() {
   if (job === 'game') return <main style={{ maxWidth: 900, margin: '32px auto' }}><QuizDraft gameId="quiz" onApply={nothing} /></main>;
   if (job === 'definition') return <main style={{ maxWidth: 640, margin: '32px auto' }}><DefinitionAI word="bank" context="We sat on the river bank and watched the boats." onUse={nothing} /></main>;
   if (job === 'picture') return <main style={{ maxWidth: 640, margin: '32px auto' }}><MakePicture onUse={async () => {}} /></main>;
-  if (job === 'script') return <SuiteScriptRepair source={SCRIPT} problems={['Line 3: this command is still open.', 'Line 2: “no” isn’t a value SuiteScript knows.']} scope="task" destination={{ classId } as never} validate={nothing} onApply={nothing} onClose={close} />;
   if (job === 'song') return <SongComposer open head={0} onClose={close} onInsert={nothing} />;
   if (job === 'dialogue') return <SpeechComposer open head={0} onClose={close} onInsert={nothing} />;
   if (job === 'import') return <MaterialImport classId={classId} onClose={close} onDone={close} />;

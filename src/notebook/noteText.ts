@@ -12,7 +12,7 @@ export const NOTE_NODES: AnyExtension[] = DOC_NODES.filter((n) => !QUESTIONS.has
 
 export type Tag = 'important' | 'question' | 'homework' | 'word';
 export const TAGS: { k: Tag; label: string }[] = [
-  { k: 'important', label: 'Important' }, { k: 'question', label: 'Question' }, { k: 'homework', label: 'Homework' }, { k: 'word', label: 'New word' },
+  { k: 'important', label: 'Important' }, { k: 'question', label: 'Question' }, { k: 'homework', label: 'Self-practice' }, { k: 'word', label: 'New word' },
 ];
 /** A tag stands beside a line: notebook.css draws it. */
 export const NoteTags = Extension.create({
@@ -29,6 +29,7 @@ export function setTag(e: Editor, tag: Tag) {
 export const noteSync = (text: Y.XmlFragment, undo: Y.UndoManager) => Extension.create({
   name: 'noteSync',
   priority: 1000,
+  addStorage: () => ({ undo }),
   addCommands: () => ({
     undo: () => ({ tr, dispatch }: { tr: { setMeta: (k: string, v: unknown) => void }; dispatch?: unknown }) => { tr.setMeta('preventDispatch', true); if (dispatch) undo.undo(); return undo.canUndo() || !!dispatch; },
     redo: () => ({ tr, dispatch }: { tr: { setMeta: (k: string, v: unknown) => void }; dispatch?: unknown }) => { tr.setMeta('preventDispatch', true); if (dispatch) undo.redo(); return undo.canRedo() || !!dispatch; },

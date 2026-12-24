@@ -65,7 +65,7 @@ export function keyPack(kind: PackKind, made: Block[], pub: Data, key: Data): vo
       const p = paras[0], at = p?.runs.findIndex((r) => r.t?.includes(' [ '));
       if (!p || at === undefined || at < 0) return;
       const parts = String(p.runs[at].t).split(/ \[ (\d+) \] /);
-      p.runs.splice(at, 1, ...parts.flatMap((part, i): Run[] => (i % 2 ? [{ t: ' ' }, { num: Number(part) }, { blank: 6, ans: UP[key.map?.[Number(part) - 1]] ?? '' }, { t: ' ' }] : part ? [{ t: part }] : [])));
+      p.runs.splice(at, 1, ...parts.flatMap((part, i): Run[] => (i % 2 ? [{ t: ' ' }, { num: Number(part) }, { blank: 6, ans: UP[key.map?.[Number(part) - 1]] ?? '', drop: true }, { t: ' ' }] : part ? [{ t: part }] : [])));
       return;
     }
     case 'matching':

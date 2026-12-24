@@ -3,6 +3,7 @@ import { CoverArt } from './Covers';
 import { LessonStylePicker } from './LessonStylePicker';
 import { UiIcon } from './UiIcon';
 import { Window } from './Window';
+import { closeUnlessTyped } from '../lib/ask';
 import './class-windows.css';
 import { type LessonStyle } from '../lib/lessonStyle';
 import { TrainingProfileFields, profileFromClass, defaultTrainingProfile } from '../training/TrainingProfileFields';
@@ -54,13 +55,17 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
     }
   }
 
+  // Closing by mistake never throws away what was filled in.
+  const filled = JSON.stringify([name.trim(), start, end, course, trainingProfile, learningProfile]);
+  const [opened] = useState(filled);
+  const close = () => void closeUnlessTyped(filled !== opened, onClose);
   const training = kind === 'training', trainer = !trainingBlock(teacherId, account), colour = theme(themeColor);
   const pick = <ClassKindPicker kind={kind} onChange={setKind} uid={teacherId} />;
   return (
-    <Window title="Make a class" size="md" steady className="new-class" onClose={onClose} closeDisabled={busy} onSubmit={() => void submit()}
+    <Window title="Make a class" size="md" steady className="new-class" onClose={close} closeDisabled={busy} onSubmit={() => void submit()}
       note={error ? <span className="error" role="alert">{error}</span> : undefined}
       actions={<>
-        <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
+        <button type="button" className="btn" onClick={close} disabled={busy}>Cancel</button>
         <button type="submit" className="btn primary" disabled={busy || !name.trim()}>{busy ? 'Making the class…' : 'Make the class'}</button>
       </>}>
       {/* The class as it will look on the Classes page, as the teacher types. */}

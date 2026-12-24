@@ -78,7 +78,7 @@ try {
   await teacher.getByRole('dialog', { name: 'End the lesson?' }).getByRole('button', { name: 'End the lesson' }).click();
   await teacher.getByRole('heading', { name: 'Lesson finished' }).waitFor();
   await teacher.getByRole('link', { name: 'View results' }).click();
-  await teacher.getByRole('heading', { name: 'Previous live lessons' }).waitFor();
+  await teacher.getByRole('heading', { name: 'Teaching history' }).waitFor({ state: 'attached' });
   await teacher.getByRole('button', { name: /First task/ }).click();
   await teacher.getByText('Question 1').first().waitFor();
   if (screenshots) await teacher.screenshot({ path: `${screenshots}/live-lesson-teaching-history.png` });

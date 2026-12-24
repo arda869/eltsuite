@@ -24,9 +24,12 @@ function push(lesson: string, label: string, undo: () => Promise<void>) {
   set([...gone, entry].slice(-20));
   return entry.back;
 }
+/** Any other change to a lesson’s tasks that Undo takes back in one step. */
+export const taskStep = (classId: string, itemId: string, label: string, undo: () => Promise<void>) => push(lessonKey(classId, itemId), label, undo);
 const lessonKey = (classId: string, itemId: string) => `${classId}/${itemId}`;
 
-async function readTask(classId: string, itemId: string, id: string): Promise<[DocumentReference, DocumentData][]> {
+/** A task as it is saved: the task itself, its answers and its notes. */
+export async function readTask(classId: string, itemId: string, id: string): Promise<[DocumentReference, DocumentData][]> {
   const ref = taskRef(classId, itemId, id);
   const file = !!fileLessonOf(classId);
   const [task, own, notes] = await Promise.all([
