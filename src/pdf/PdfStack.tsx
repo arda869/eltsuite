@@ -211,7 +211,7 @@ function Page({ pdf: whole, n, size, words, src, classId, rev }: { pdf: PDFDocum
 // Boxes are laid out as on a page this wide, then drawn at the size the page is shown at: zooming never
 // moves a line of their text. Boxes from before keep the look they had at this width.
 export const BOX_W = 1280;
-export function PdfStack({ src, classId = '', pages, children, onDown, tool, first = 0, rev = 0 }: { src: string; classId?: string; pages: PageSize[]; children?: ReactNode; onDown?: (e: React.PointerEvent<HTMLDivElement>) => void; tool?: string; first?: number; rev?: number }) {
+export function PdfStack({ src, pics, classId = '', pages, children, onDown, tool, first = 0, rev = 0 }: { src: string; /** The pages as pictures, where the PDF itself isn’t at hand (a downloaded lesson). */ pics?: string[]; classId?: string; pages: PageSize[]; children?: ReactNode; onDown?: (e: React.PointerEvent<HTMLDivElement>) => void; tool?: string; first?: number; rev?: number }) {
   const { pdf, error } = usePdf(src, classId, rev);
   const spread = useSpread();
   // How wide the pages are drawn, for boxes that keep their size on the page (PdfNodes, BOX_W).
@@ -230,7 +230,7 @@ export function PdfStack({ src, classId = '', pages, children, onDown, tool, fir
   return (
     <div ref={ref} className={'pdf-stack' + (tool ? ' tool-' + tool : '') + (words ? ' with-words' : '') + (spread ? ' spread' : '')} onPointerDown={onDown}>
       <div className="pdf-pages" contentEditable={false} suppressContentEditableWarning>
-        {pages.map((p, i) => (pdf ? <Page key={i} pdf={pdf} n={i + first} size={p} words={words} src={src} classId={classId} rev={rev} /> : <span key={i} className="pdf-page pdf-wait" style={{ aspectRatio: `${p.w} / ${p.h}` }} />))}
+        {pages.map((p, i) => (pics ? <img key={i} className="pdf-page" src={pics[i]} alt={`Page ${i + first + 1}`} style={{ aspectRatio: `${p.w} / ${p.h}` }} /> : pdf ? <Page key={i} pdf={pdf} n={i + first} size={p} words={words} src={src} classId={classId} rev={rev} /> : <span key={i} className="pdf-page pdf-wait" style={{ aspectRatio: `${p.w} / ${p.h}` }} />))}
         {error && <span className="pdf-err">{error}</span>}
       </div>
       {children}

@@ -79,7 +79,8 @@ try {
     const { makeOfflineFile } = await import('/src/offline/export.ts');
     return makeOfflineFile({ doc: { ...JSON.parse(localStorage.getItem('mockfs'))['sharedDocs/trip'], id: 'trip' } });
   });
-  assert.deepEqual(file.warnings, ['Some flashcard pictures or recordings could not be downloaded.'], 'Offline: the missing picture is mentioned');
+  assert.equal(file.warnings.length, 1, 'Offline: only the missing picture is mentioned');
+  assert.match(file.warnings[0], /flashcard/i, 'Offline: the missing picture is mentioned');
   assert.ok(!/og-image\.png|missing\/picture/.test(file.html.slice(file.html.indexOf('Travel words'))) , 'Offline: a picture from the web is inside the file');
   const path = join(mkdtempSync(join(tmpdir(), 'flash-offline-')), 'lesson.html');
   writeFileSync(path, file.html);

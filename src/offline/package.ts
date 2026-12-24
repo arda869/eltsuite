@@ -1,0 +1,58 @@
+import type { Terms } from '../lib/terms';
+import type { ActivityIdentity } from '../lib/identity';
+import type { Density } from '../lib/worksheet';
+import type { LessonStyle } from '../lib/lessonStyle';
+import type { YoungIconSetting } from '../lessons/young';
+import type { JSONContent } from '@tiptap/react';
+
+// What a downloaded lesson carries (made in export.ts, read in player.tsx).
+
+export type OfflineTask = {
+  id: string;
+  kind: 'task' | 'section';
+  title: string;
+  instructions: string;
+  instrDoc?: JSONContent | null;
+  content: JSONContent;
+  layout?: 'single' | 'two' | 'two-wide' | 'media';
+  colScroll?: 'separate' | 'together';
+  ylIcon?: YoungIconSetting;
+  identity?: ActivityIdentity | null;
+  anchor?: string | null;
+  family?: string | null;
+  variant?: string | null;
+};
+
+/** One thing that needs the internet: the task it is in, what it is, and what to do without it. */
+export type OfflineGap = { task: string; what: string; say: string };
+
+export type OfflinePackage = {
+  /** Made for this file only: it remembers on this device that the note about whose work it is was closed. */
+  id: string;
+  title: string;
+  className?: string;
+  level?: string;
+  /** Downloaded on, as a plain date. */
+  made: string;
+  tasks: OfflineTask[];
+  lessonStyle: LessonStyle;
+  themeColor?: string;
+  density: Density;
+  /** The class's cover, as ready-made markup. */
+  cover: string;
+  /** Whose work it is: the words of the printed worksheet (src/lib/credit.ts). */
+  credit: { by: string; note: string };
+  gaps: OfflineGap[];
+  /** What the class calls its learners and teachers, where it has its own words. */
+  terms?: Terms;
+  /** A training class shows its own kinds of form. */
+  training?: boolean;
+  /** The picture each minigame in the lesson starts with, by game and look. */
+  games: Record<string, string>;
+  textScale?: number;
+  displayTheme?: 'light' | 'dark';
+  reading?: { font?: string; contrast?: boolean; focus?: boolean; letter?: number; line?: number };
+};
+
+/** Pictures and recordings stand in the file on their own, once each, and the lesson points at them. */
+export const ASSET = 'offline-file:';

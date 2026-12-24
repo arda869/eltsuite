@@ -1,7 +1,50 @@
-// JSON is data, never executable markup. Prevent closing the script element even in
-// a teacher's pasted text, and retain a CSP that blocks all network use after download.
-export function offlineHtml(title:string,data:unknown,js:string,css:string){
- const displayTheme=data&&typeof data==='object'&&'displayTheme' in data&&data.displayTheme==='dark'?'dark':'light';
- const esc=(s:string)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
- return `<!doctype html><html lang="en" data-theme="${displayTheme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src data: blob:; worker-src blob:"><title>${esc(title)} · ELT Suite</title><style>${css.replace(/<\/style/gi,'<\\/style')}</style></head><body><div id="offline-loading" role="status" aria-live="polite"><svg width="64" height="64" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#d98f63"/><path d="M17 14v20m0-20h17M17 24h13M17 34h17" fill="none" stroke="white" stroke-width="5" stroke-linecap="round"/></svg><strong>ELT Suite</strong><span id="offline-loading-message">Opening your lesson…</span><span class="offline-loading-track" aria-hidden="true"><i></i></span></div><style>#offline-loading{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#faf8f4;color:#33302c;font:16px Karla,system-ui,sans-serif}#offline-loading strong{font-size:30px;letter-spacing:-.03em}#offline-loading>span{color:#69645d}.offline-loading-track{width:160px;height:4px;border-radius:4px;background:#e8e2d9;overflow:hidden}.offline-loading-track i{display:block;height:100%;width:40%;border-radius:4px;background:#a36d48;animation:offline-loading 1.4s ease-in-out infinite}@keyframes offline-loading{0%{transform:translateX(-110%)}100%{transform:translateX(360%)}}@media(prefers-reduced-motion:reduce){.offline-loading-track i{animation:none;transform:translateX(75%)}}</style><div id="root" style="visibility:hidden" inert></div><script>window.__eltOfflineStarted=performance.now();window.addEventListener('error',function(){var m=document.getElementById('offline-loading-message');if(m)m.textContent='The lesson could not open. Please reopen the file or download it again.';});</script><noscript>Enable JavaScript to teach this ELT Suite offline file.</noscript><script id="offline-data" type="application/json">${JSON.stringify(data).replace(/</g,'\\u003c')}</script><script>${js.replace(/<\/script/gi,'<\\/script')}</script></body></html>`;
+import { COVER_CSS, coverHtml, escapeHtml, type Cover } from './cover';
+import { ASSET, type OfflinePackage } from './package';
+
+// The downloaded file, in the order the browser reads it: the cover first, with nothing before it but its own
+// few styles and letters, so it is on screen at once however large the file is. Then the lesson's styles, its
+// pictures and recordings one by one (the line at the foot of the cover follows them), the lesson, and last the
+// player. JSON is data, never markup that runs: anything that could close its element is written as text, even in
+// a teacher's pasted words. The policy at the top blocks all network use after the download.
+const POLICY = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src data: blob:; worker-src blob:";
+
+// How long the cover stays at least, unless someone clicks or presses a key, is in the player (MIN_COVER).
+const BOOT = `window.__eltOfflineStarted=performance.now();(function(){var c=document.getElementById('offline-loading'),b=document.getElementById('offline-loading-bar'),m=document.getElementById('offline-loading-message');
+window.__eltOffline={skip:false,open:false,step:function(n){if(b)b.style.transform='scaleX('+n+')'},go:null};
+function go(e){if(e&&e.type==='keydown'&&/^(Shift|Control|Alt|Meta|Tab)$/.test(e.key))return;window.__eltOffline.skip=true;if(window.__eltOffline.go)window.__eltOffline.go()}
+window.__eltOffline.stop=function(){removeEventListener('keydown',go,true);removeEventListener('pointerdown',go,true)};
+addEventListener('keydown',go,true);addEventListener('pointerdown',go,true);
+addEventListener('error',function(e){if(window.__eltOffline.open||!e.message)return;if(m)m.textContent='This lesson couldn’t open. Close this page and open the file again, or download it again from ELT Suite.';if(c)c.classList.add('has-failed')});})();`;
+
+const script = (body: string, attrs = '') => `<script${attrs}>${body.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--')}</script>`;
+const style = (css: string) => `<style>${css.replace(/<\/style/gi, '<\\/style')}</style>`;
+
+export function offlineHtml({ data, cover, assets, js, css, faces, moreFaces }: {
+  data: OfflinePackage;
+  cover: Cover;
+  /** Pictures and recordings, as data addresses, by the name the lesson uses for them. */
+  assets: [name: string, dataUrl: string][];
+  js: string;
+  css: string;
+  /** The letters of the cover, before it; and all the others, after it. */
+  faces: string;
+  moreFaces: string;
+}): string {
+  const total = assets.reduce((n, [, d]) => n + d.length, 0) || 1;
+  let read = 0;
+  const step = (n: number) => script(`__eltOffline.step(${n.toFixed(3)})`);
+  const who = data.credit.by, about = `${who}. ${data.credit.note}`;
+  return [
+    `<!doctype html><html lang="en" data-theme="${data.displayTheme === 'dark' ? 'dark' : 'light'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="${POLICY}"><meta name="color-scheme" content="${data.displayTheme === 'dark' ? 'dark' : 'light'}">`,
+    `<title>${escapeHtml(data.title)} · ELT Suite</title><meta name="author" content="${escapeHtml(cover.by.replace(/^Prepared by /, ''))}"><meta name="description" content="${escapeHtml(about)}"><meta name="generator" content="ELT Suite">`,
+    style(faces + COVER_CSS), '</head><body>',
+    coverHtml(cover),
+    `<noscript><style>.cv{display:none}</style><p style="font:18px/1.5 system-ui,sans-serif;max-width:32em;margin:48px auto;padding:0 24px">This lesson needs JavaScript. Turn it on in your browser’s settings, then open the file again.</p></noscript>`,
+    script(BOOT),
+    style(css + moreFaces), step(0.12),
+    ...assets.flatMap(([name, url]) => { read += url.length; return [`<script type="text/plain" id="${ASSET}${name}">${url}</script>`, step(0.12 + 0.62 * (read / total))]; }),
+    '<div id="root" inert></div>',
+    script(JSON.stringify(data).replace(/</g, '\\u003c'), ' id="offline-data" type="application/json"'), step(0.8),
+    script(js), '</body></html>',
+  ].join('');
 }

@@ -1,15 +1,77 @@
-.offline-shell{height:100dvh!important;min-height:0!important;display:flex;flex-direction:column;padding:0!important;overflow:hidden}
-.offline-topbar{min-height:66px;display:flex;align-items:center;gap:12px;padding:9px 24px;border-bottom:1px solid var(--hair);background:var(--card);font-family:var(--sans)}
-.offline-brand{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;background:#d98f63;color:#fff;font:800 24px/1 var(--sans);flex:none}
-.offline-suite{display:flex;flex-direction:column;line-height:1.05}.offline-suite small{font-size:10px;font-weight:700}.offline-suite strong{font:600 20px var(--serif)}
-.offline-breadcrumb{font-size:13px;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.offline-top-actions{margin-left:auto;display:flex;align-items:center;gap:12px;flex:none}.offline-status{font-size:12px;color:var(--soft)}
-.offline-note{padding:12px 24px;background:var(--surface);border-bottom:1px solid var(--hair);font:13px/1.45 var(--sans)}.offline-note p{margin:0}.offline-note ul{margin:8px 0 0}
-.offline-layout{flex:1;min-height:0;align-items:stretch;gap:0!important}.offline-task-list{flex:0 0 300px!important;width:300px!important;min-height:0;overflow:auto;padding:16px 8px;border-right:1px solid var(--hair);background:var(--surface)}
-.offline-lesson-title{margin:0 8px 18px;font:600 20px/1.25 var(--serif);color:var(--ink)}.offline-task-row{width:100%;min-height:42px;text-align:left;display:flex;align-items:center;gap:14px;padding:8px 16px;border:0;background:transparent;color:var(--ink);font:500 13px/1.45 var(--sans);cursor:pointer}.offline-task-row.on{background:var(--card);font-weight:700}.offline-task-row .n{color:var(--soft);font:400 14px var(--serif)}
-.offline-layout>.center-col{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;margin:0 16px 0 12px!important}.offline-teach-bar{flex:none;margin:12px 0 18px;min-height:62px;border:1px solid var(--hair);border-radius:18px;background:var(--card);padding:8px 12px;display:flex;align-items:center;gap:10px}.offline-teach-bar .tb-group{display:flex;align-items:center;gap:6px;border-right:1px solid var(--hair);padding-right:10px}.offline-teach-bar .tb-group:last-child{border-right:0}.offline-teach-bar button:disabled{opacity:.6;cursor:not-allowed}.offline-timer{border:0;background:none;color:var(--muted);font:600 13px var(--sans);cursor:pointer}.offline-menu-anchor{position:relative}.offline-menu-anchor .tb-menu{position:absolute;top:calc(100% + 8px);left:0;z-index:20;min-width:240px}.offline-menu-anchor .tb-menu p{padding:8px 12px;margin:0;font:13px/1.4 var(--sans)}
-.offline-slide{display:flex;flex:1;min-height:0;overflow:hidden}.offline-slide>.task-frame{display:flex;flex:1;min-height:0;margin:0}.offline-slide .frame-inner{min-height:0}.offline-slide .frame-body{min-height:0;overflow-y:auto;overscroll-behavior:contain}.offline-slide .task-columns.separate{height:100%;align-items:stretch;overflow:hidden}.offline-slide .task-columns.separate .col{height:100%;max-height:none;overflow-y:auto;overscroll-behavior:contain;padding-bottom:24px}.offline-slide .task-columns .col:first-child{padding-right:24px}.offline-foot{flex:none;min-height:64px;margin-bottom:12px;border:1px solid var(--hair);border-top:0;border-radius:0 0 16px 16px;background:var(--paper-soft);justify-content:space-between}.offline-foot .foot-acts{display:flex;align-items:center;gap:8px}.offline-foot .reveal-ctl{display:flex;align-items:center;gap:5px;border-right:1px solid var(--hair);padding-right:8px}.offline-empty{padding:24px}.offline-mobile-tasks{display:none}.offline-shell.is-full .offline-task-list,.offline-shell.is-full .offline-topbar{display:none}.offline-shell.is-full .offline-layout>.center-col{margin:0 12px!important}
-.offline-media{margin:0}.offline-media audio,.offline-media video{width:100%;max-width:100%}.offline-media figcaption{margin-bottom:8px}.offline-media .mp-script:empty{display:none}
-@media(max-width:900px){.offline-shell{height:100dvh!important;overflow:hidden!important}.offline-layout{display:flex;flex-direction:column!important}.offline-mobile-tasks{display:flex;align-items:center;justify-content:space-between;flex:none;margin:8px 12px}.offline-task-list{display:none}.offline-task-list.mobile-open{display:flex;position:absolute;top:116px;left:12px;right:12px;z-index:30;width:auto!important;max-height:min(60vh,420px);border:1px solid var(--hair);border-radius:12px;box-shadow:0 16px 30px #0002}.offline-layout>.center-col{flex:1;min-height:0;margin:0 8px!important}.offline-teach-bar{margin:0 0 8px;min-height:50px}.offline-slide .task-columns.separate{height:auto;overflow-y:auto;flex-direction:column}.offline-slide .task-columns.separate .col{height:auto;overflow:visible;border:0;padding:0}.offline-foot{min-height:58px;margin-bottom:4px}.offline-foot .hint{max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
-@media(max-width:600px){.offline-topbar{padding:7px 12px;min-height:54px}.offline-breadcrumb{display:none}.offline-top-actions{gap:6px}.offline-status{display:none}.offline-teach-bar .tb-group:first-child{display:none}.offline-foot .hint{display:none}.offline-foot .foot-acts{width:100%;justify-content:flex-end}.offline-slide .frame-head{padding:12px}.offline-slide .frame-body{padding:12px}}
-@media print{.offline-topbar,.offline-teach-bar,.offline-task-list,.offline-mobile-tasks,.offline-note,.offline-foot{display:none!important}.offline-shell,.offline-layout,.offline-layout>.center-col{display:block!important;height:auto!important;overflow:visible!important;margin:0!important}.offline-slide{display:block!important;overflow:visible!important;page-break-after:always}.offline-slide .task-frame{display:block!important;break-inside:auto;overflow:visible!important;border:0;box-shadow:none}.offline-slide .frame-body,.offline-slide .task-columns.separate,.offline-slide .task-columns.separate .col{overflow:visible!important;height:auto!important}.offline-slide .task-columns.separate .col{break-inside:avoid}}
-@media(max-width:900px){.offline-task-list.mobile-open{flex-direction:column;align-items:stretch;flex-basis:auto!important;min-height:auto}.offline-task-list.mobile-open>.offline-task-row{flex:none;min-height:44px}.offline-task-list.mobile-open>.offline-lesson-title{flex:none}}
+/* A downloaded lesson. The bar, the task list and the task are the lesson page's own (styles.css, identity.css,
+   page-frame.css, lessons/*.css); here is only what a file on its own needs: it fills the window, and the few
+   parts that are nowhere else (the note about whose work it is, About, and what needs the internet). */
+html, body { height: 100%; }
+html { overflow: hidden !important; scrollbar-gutter: auto !important; }
+#root { min-height: 0; }
+.offline-shell { height: 100dvh !important; min-height: 0 !important; display: flex; flex-direction: column; overflow: hidden; }
+.offline-shell > .topbar { flex: none; }
+.offline-shell .offline-layout { flex: 1; min-height: 0; }
+
+.offline-acts { display: flex; align-items: center; gap: 8px; }
+.offline-timer { position: relative; display: inline-flex; }
+.offline-timer > .timer-menu { position: absolute; top: calc(100% + 8px); right: 0; left: auto; z-index: 60; }
+html:root .offline-about-btn { height: 36px; min-height: 36px; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.offline-rows { display: contents; }
+
+/* A text and its questions side by side each scroll on their own, as when teaching live (styles.css). */
+@media (min-width: 901px) {
+  .offline-shell .frame-body:has(.task-columns.separate) { display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+  .offline-shell .task-columns.separate { flex: 1; min-height: 0; height: auto; align-items: stretch; overflow: hidden; }
+  .offline-shell .task-columns.separate > .col { min-width: 0; min-height: 0; height: auto; max-height: none; overflow: hidden auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
+}
+
+.offline-shell.is-full > .topbar, .offline-shell.is-full .task-list, .offline-shell.is-full .pane-resizer, .offline-shell.is-full .panel-toggles, .offline-shell.is-full .mobile-task-toggle { display: none !important; }
+
+/* What needs the internet: in its place in the task, in the lesson's own letters. */
+.offline-gap { display: grid; gap: 4px; margin: 12px 0; padding: 14px 16px; border: 1px solid var(--hair); border-radius: 12px; background: color-mix(in srgb, var(--accent) 5%, var(--card)); color: var(--ink); break-inside: avoid; }
+.offline-gap-k { display: inline-flex; align-items: center; gap: 6px; font: 700 calc(13px * var(--ts, 1))/1.4 var(--sans); color: var(--accent-text); }
+.offline-gap-t { font-weight: 600; font-size: 1.05em; line-height: 1.4; }
+.offline-gap-l { margin: 4px 0; padding-left: 20px; }
+.offline-gap-l > li { margin: 2px 0; }
+.offline-gap-s { margin: 0; font: 400 calc(14.5px * var(--ts, 1))/1.5 var(--sans); color: var(--muted); }
+.offline-gap-s a { color: var(--accent-text); font-weight: 600; text-underline-offset: 2px; }
+html[data-theme='dark'] .offline-gap :is(.offline-gap-k, .offline-gap-s a) { color: color-mix(in srgb, var(--accent) 80%, #fff); }
+
+/* Whose work it is: a small card at the side after the opening. */
+.offline-credit { position: fixed; left: 16px; bottom: 16px; z-index: 50; box-sizing: border-box; width: min(380px, calc(100vw - 32px)); display: grid; grid-template-columns: 52px 1fr; gap: 4px 14px; padding: 16px; border: 1px solid var(--hair); border-radius: 18px; background: var(--card); color: var(--ink); box-shadow: 0 2px 6px rgba(40, 30, 20, .06), 0 18px 48px rgba(40, 30, 20, .18); font-family: var(--sans); animation: offline-credit-in .5s cubic-bezier(.22, .8, .3, 1) .35s backwards; }
+html:not([data-open]) .offline-credit { display: none; }
+/* The last tasks in the list can be scrolled out from under it. */
+.offline-shell:has(> .offline-credit) .task-list { padding-bottom: 220px; }
+.offline-credit-art.cover { width: 52px; height: 52px; border-radius: 12px; overflow: hidden; display: block; }
+.offline-credit-art svg, .offline-credit-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.offline-credit-words strong { display: block; font: 700 14.5px/1.4 var(--sans); }
+.offline-credit-words p { margin: 4px 0 0; font: 400 13.5px/1.5 var(--sans); color: var(--muted); }
+.offline-credit > .btn { grid-column: 2; justify-self: end; margin-top: 8px; min-height: 36px; padding-inline: 18px; }
+.offline-credit.is-going { opacity: 0; transform: translateY(8px); transition: opacity .2s ease-in, transform .2s ease-in; }
+html[data-theme='dark'] .offline-credit { box-shadow: 0 18px 48px rgba(0, 0, 0, .5); }
+@keyframes offline-credit-in { from { opacity: 0; transform: translateY(16px); } }
+
+.offline-about section + section { margin-top: 8px; }
+.offline-about h3 { margin: 0 0 6px; font: 700 15px/1.4 var(--sans); color: var(--ink); }
+.offline-about p { margin: 0 0 4px; font: 400 15px/1.55 var(--sans); color: var(--ink); }
+.offline-about p + p { color: var(--muted); }
+.offline-about dl { margin: 0; }
+.offline-about dl > div { padding: 10px 0; border-top: 1px solid var(--hair); }
+.offline-about dt { font: 600 14.5px/1.45 var(--sans); }
+.offline-about dd { margin: 2px 0 0; font: 400 14px/1.5 var(--sans); color: var(--muted); }
+.offline-about dd b { font-weight: 600; color: var(--ink); }
+
+@media (max-width: 720px) {
+  .offline-about-long { display: none; }
+  html:root .offline-about-btn.btn { flex: none; width: 36px; min-width: 36px; padding: 0; justify-content: center; }
+  .offline-timer > .timer-menu { position: fixed; top: 60px; right: 12px; }
+  .offline-shell .frame-foot > .hint { display: none; }
+  .offline-shell .foot-acts { flex: 1 1 auto; justify-content: flex-end; }
+  .offline-shell .foot-reveal { flex-wrap: nowrap; margin-right: auto; padding: 0; border: 0; }
+  /* Above the arrows, which stay in reach. */
+  .offline-credit { left: 12px; right: 12px; bottom: 68px; width: auto; grid-template-columns: 48px 1fr; gap: 4px 12px; padding: 12px; }
+  .offline-credit-art.cover { width: 48px; height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .offline-credit { animation: none; } .offline-credit.is-going { transition: none; } }
+
+/* Printed from the browser: the task on screen. ELT Suite makes the worksheet. */
+@media print {
+  .offline-shell > .topbar, .offline-shell .task-list, .offline-shell .panel-toggles, .offline-shell .pane-resizer, .offline-shell .mobile-task-toggle, .offline-shell .frame-foot, .offline-credit, .timer-card { display: none !important; }
+  .offline-shell, .offline-shell .offline-layout, .offline-shell .center-col, .offline-shell .task-frame, .offline-shell .frame-inner, .offline-shell .frame-body { display: block !important; height: auto !important; max-height: none !important; overflow: visible !important; }
+}
