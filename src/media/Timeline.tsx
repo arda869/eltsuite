@@ -22,7 +22,7 @@ const Line = ({ d, w = 1.8 }: { d: string[]; w?: number }) => (
 
 export type TransportProps = {
   head: number;
-  total: number;
+  total: number | null; // null while a recording grows past its end
   playing: boolean;
   // The words on the round button while it plays: Stop goes back to where it was, Pause stays.
   stopWord?: string;
@@ -72,7 +72,7 @@ export function Transport({ head, total, playing, stopWord = 'Stop', nudgeKeys =
       </span>
       <span className="daw-lcd" aria-live="off">
         <b>{clock(head)}</b>
-        <span>/ {clock(total)}</span>
+        {total !== null && <span>/ {clock(total)}</span>}
         {record.note && <em className="rec">● {record.note}</em>}
       </span>
       {mic ?? <span className="daw-meter" aria-hidden="true" title="Level">
@@ -164,13 +164,13 @@ export function TrackHead({ name, onPick, onRename, onMenu, mute, solo, eye, gai
           </button>
         )}
         {mute && (
-          <button type="button" className={'sx-ms' + (mute.on ? ' on' : '')} onClick={(e) => act(e, mute.onClick)} aria-label={'Mute ' + name} aria-pressed={mute.on} data-tip="Mute (M)">
-            M
+          <button type="button" className={'sx-ms' + (mute.on ? ' on' : '')} onClick={(e) => act(e, mute.onClick)} aria-label={'Mute ' + name} aria-pressed={mute.on} data-tip={mute.on ? 'Hear this track again (M)' : 'Mute this track (M)'}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12.5 19V5L7.5 9.5z" />{mute.on ? <path d="M16.5 9.5l5 5M21.5 9.5l-5 5" /> : <path d="M16 9a4.2 4.2 0 0 1 0 6M18.8 6.5a8 8 0 0 1 0 11" />}</svg>
           </button>
         )}
         {solo && (
-          <button type="button" className={'sx-ms' + (solo.on ? ' on solo' : '')} onClick={(e) => act(e, solo.onClick)} aria-label={'Solo ' + name} aria-pressed={solo.on} data-tip="Solo (S)">
-            S
+          <button type="button" className={'sx-ms' + (solo.on ? ' on solo' : '')} onClick={(e) => act(e, solo.onClick)} aria-label={'Solo ' + name} aria-pressed={solo.on} data-tip={solo.on ? 'Hear every track (S)' : 'Hear only this track (S)'}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 15.5V13a8 8 0 0 1 16 0v2.5" /><rect x="3" y="14" width="4" height="6.5" rx="1.6" /><rect x="17" y="14" width="4" height="6.5" rx="1.6" /></svg>
           </button>
         )}
         {children}

@@ -17,7 +17,7 @@ const tools: [RegExp, string, string?][] = [
   [/^Undo$/, "videoUndo", "⌘/Ctrl Z"],
   [/^Redo$/, "videoRedo", "⌘/Ctrl Shift Z"],
   [/^Split/, "videoSplit", "⌘/Ctrl B"],
-  [/^Ripple/, "videoRipple", "Shift Delete"],
+  [/^Delete and close/, "videoRipple", "Shift Delete"],
   [/^Duplicate/, "copyall", "⌘/Ctrl D"],
   [/^Detach/, "videoDetach"],
   [/^Add caption$/, "videoCaptions", "C"],

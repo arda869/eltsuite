@@ -162,8 +162,8 @@ html:root .sx .recording-transcript :is(.speech-eyebrow, .recording-script-time,
 html:root .sx .recording-script-rows > div { background: #24221f; border-color: rgba(255, 255, 255, .12); color: #ece8e1; }
 html:root .sx .recording-script-rows > div.effect { background: #33271f; border-color: #6b4a35; }
 html:root .sx .recording-script-rows :is(textarea, input) { background: #171615; color: #ece8e1; border-color: rgba(255, 255, 255, .22); }
-html:root .sx .recording-transcript header .btn { background: rgba(255, 255, 255, .06); color: #ece8e1; border-color: rgba(255, 255, 255, .16); }
-html:root .sx .recording-transcript header .btn:hover { background: rgba(255, 255, 255, .12); }
+html:root .sx .recording-transcript header .win-x { color: #c2bcb4; }
+html:root .sx .recording-transcript header .win-x:hover { background: rgba(255, 255, 255, .12); color: #ece8e1; }
 html:root .sx > .sel-list { --menu-hover: var(--menu-hover-dark); border: 1px solid #61564c; --sel-bg: #292623; background: #292623; color: #ece8e1; }
 html:root .sx > .sel-list :is(.sel-o, .sel-tick) { color: #ece8e1; }
 

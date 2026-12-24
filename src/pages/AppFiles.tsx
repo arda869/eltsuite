@@ -46,6 +46,7 @@ import type { MakingApp } from '../startPages/types';
 import './app-files.css';
 const RecordTogether = lazy(() => import('./StudioSession').then((m) => ({ default: m.RecordTogether })));
 const ShareDialog = lazy(() => import('./DocPage').then((m) => ({ default: m.ShareDialog })));
+const ShareMedia = lazy(() => import('../components/ShareDialog').then((m) => ({ default: (p: { item: ArchiveItem; onClose: () => void }) => <m.ShareDialog what={m.shareOfMedia(p.item)} onClose={p.onClose} /> })));
 const CopyToClass = lazy(() => import('../lessons/LessonFile').then((m) => ({ default: m.CopyToClass })));
 
 // Lessons, Collab, Reading Journal, PDF and Media Editor as apps of their own, the way Docs and Slides are
@@ -72,6 +73,8 @@ const APP: Record<AppKey, { name: string; kinds: DocKind[]; color: string; empty
 const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', pdf: 'Filter these PDFs', minigames: 'Filter these minigames', media: 'Filter this list' };
 const MINE: Record<AppKey, string> = { lessons: 'My lessons', collab: 'My documents', reading: 'My journals', pdf: 'My PDFs', minigames: 'My minigames', media: 'My Files' };
 const MAKE: Record<MakingApp | 'media', string> = { lessons: 'Make a lesson', collab: 'Make a document', pdf: 'Start a PDF', minigames: 'Make a minigame', media: 'Make a recording or a video' };
+/** Media Editor's ways to start, in the New menu. */
+const WAY_ICON: Record<string, string> = { recording: 'mic', video: 'video', speech: 'announce', song: 'music', together: 'groups' };
 const ms = (d: SharedDoc) => d.updatedAt?.toMillis?.() ?? 0;
 const full = (t: number) => (t ? new Date(t).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '');
 /** Where a file is, when it isn't simply in the teacher's files. */
@@ -109,9 +112,10 @@ export function AppFiles({ app }: { app: AppKey }) {
   const [q, setQ] = useState('');
   // Newest change first until a heading is chosen; starred files keep the order they were starred in.
   const [sort, setSort] = useState<Sort | null>(null);
-  const { view } = useStartPrefs();
+  const { view, folded } = useStartPrefs();
   const [browsing, setBrowsing] = useState(false);
   const [sharing, setSharing] = useState<SharedDoc | null>(null);
+  const [sharingMedia, setSharingMedia] = useState<ArchiveItem | null>(null);
   const [adding, setAdding] = useState<SharedDoc | null>(null);
   const starter = useMake();
   const [making, setMaking] = useState<'ask' | 'together' | null>(null);
@@ -204,7 +208,8 @@ export function AppFiles({ app }: { app: AppKey }) {
           : app === 'minigames'
           ? [{ label: 'New minigame', menu: true, run: (el) => openMenuAt(el, miniGroups().flatMap((s, _, all) => s.games.map((g, i): MenuItem => ({ label: g.name, icon: 'minigames', group: i || all.length < 2 ? undefined : s.name, onClick: () => starter.blankMini(g.k) })))) }]
           : [
-              { label: 'New', run: () => setMaking('ask') },
+              // With the ways to start on the page, the button is the same list as a menu. Hidden, it asks what to make.
+              folded.media ? { label: 'New', run: () => setMaking('ask') } : { label: 'New', menu: true, run: (el) => openMenuAt(el, cards.map((c): MenuItem => ({ label: c.name, icon: WAY_ICON[c.id], onClick: () => c.onPick(el) }))) },
             ];
 
   const makeMedia = (k: NewKind) => {
@@ -218,7 +223,7 @@ export function AppFiles({ app }: { app: AppKey }) {
   const cards: MakeCard[] = app === 'media' ? [
     { id: 'recording', name: 'Blank recording', about: 'Record your voice or add sounds', art: <RecordingArt />, onPick: () => makeMedia('recording') },
     { id: 'video', name: 'Blank video', about: 'Pictures, video, sound and captions', art: <VideoArt />, onPick: () => makeMedia('video') },
-    { id: 'speech', name: 'Speech from a script', about: 'AI voices read your dialogue', art: <SpeechArt />, onPick: () => open('/media/recording/new?start=speech') },
+    { id: 'speech', name: 'Make speech', about: 'AI voices read your dialogue', art: <SpeechArt />, onPick: () => open('/media/recording/new?start=speech') },
     { id: 'song', name: 'Song', about: 'AI sings the words you choose', art: <SongArt />, onPick: () => open('/media/recording/new?start=song') },
     { id: 'together', name: 'Record together', about: 'On a call with colleagues', art: <TogetherArt />, onPick: () => makeMedia('together') },
   ] : !starts ? [] : starts === 'pdf' ? pdfs.cards : starts === 'minigames' ? [
@@ -277,6 +282,7 @@ export function AppFiles({ app }: { app: AppKey }) {
         { label: 'Copy to a class…', icon: 'copyall', onClick: () => setCopying(e) },
       ] : []),
       ...(m?.item || m?.project ? [
+        ...(m.item ? [{ label: 'Share…', icon: 'person', onClick: () => setSharingMedia(m.item!) }] : []),
         { label: 'Rename…', icon: 'rename', onClick: () => void renameMedia(e) },
         ...(m.item ? [{ label: m.item.link ? 'Open the link' : 'Download', icon: m.item.link ? 'link' : 'import', onClick: () => void downloadItem(m.item!).catch(() => void tell('We couldn’t download it just now. Check your connection and try again.')) }] : []),
         'sep' as const,
@@ -456,6 +462,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       {app === 'pdf' && <>{pdfs.inputs}<PdfDrop onDrop={pdfs.drop} />{pdfs.joining && <JoinPdfs key={pdfs.joining} photos={pdfs.joining === 'photos'} making={pdfs} onClose={() => pdfs.setJoining('')} />}</>}
       {browsing && starts && <TemplateBrowser list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} busy={busy} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
+      {sharingMedia && <Suspense fallback={null}><ShareMedia item={sharingMedia} onClose={() => setSharingMedia(null)} /></Suspense>}
       {copying?.inClass && <CopyDialog kind="lesson" fromClass={copying.inClass.classId} itemId={copying.inClass.itemId} title={copying.title} onClose={() => setCopying(null)} onDone={(said) => { setCopied((n) => n + 1); void tell(said); }} />}
       {adding && <Suspense fallback={null}><CopyToClass docId={adding.id} title={adding.title} type={adding.ltype} mode={adding.mode} onClose={() => setAdding(null)} /></Suspense>}
       {making === 'ask' && <NewMedia onPick={makeMedia} onClose={() => setMaking(null)} />}

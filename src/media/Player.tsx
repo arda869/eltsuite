@@ -651,8 +651,8 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
       if(!active)return;
       if(data.script?.length){setPrivateScript({key:scriptKey,lines:data.script});setScriptRecovery('');}
       else if(data.waitMs){setScriptRecovery('The script will appear shortly.');timer=setTimeout(()=>setScriptRetry(n=>n+1),Math.max(1000,data.waitMs));}
-      else setScriptRecovery('No transcript has been added to this recording.');
-    }).catch(()=>{if(active)setScriptRecovery('The script could not load. Try again.');});
+      else setScriptRecovery('');
+    }).catch(()=>{if(active)setScriptRecovery('We couldn’t load the script. Play it again to try once more.');});
     return()=>{active=false;if(timer)clearTimeout(timer);};
   },[teacher,classMedia,e.m,scriptMode,e.ends,scriptSession,scriptKey,privateScript?.key,scriptRetry,scriptAccess]);
   // Pause at the end of each line: for repeating after the speaker, or dictation.
@@ -739,7 +739,9 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   const showScript = lines.length > 0 && (scriptMode === 'karaoke' ? e.playing && !e.video : editing || ((teaching||scriptMode==='button'?open:null) ?? (scriptMode === 'after' && e.ends > 0)));
   const canToggleScript=!editing&&lines.length>0&&((teaching&&scriptMode!=='karaoke')||scriptMode==='button');
   const scriptMissing=!lines.length&&(editing||scriptMode==='karaoke'||scriptMode==='button'||open||(scriptMode==='after'&&e.ends>0));
-  const scriptStatus=scriptMissing?<span className="mp-note" role="status">{scriptRecovery||(e.video?(teacher?'No captions are kept with this video. Add captions in Media Editor, then finish it again.':'This video has no captions.'):teacher?'No script is attached to this recording. Add or transcribe it in Media Editor.':'No transcript has been added to this recording.')}{teacher&&scriptRecovery&&!scriptRecovery.startsWith('Restoring')&&<button type="button" className="btn small-btn" onClick={()=>setScriptRetry(n=>n+1)}>Retry script recovery</button>}</span>:null;
+  // A learner is told nothing when there is no script: it isn't theirs to add.
+  const noScript=!teacher?'':e.video?'This video has no captions yet. Add them in Media Editor, then finish it again.':'This recording has no script yet. Make one in Media Editor.';
+  const scriptStatus=scriptMissing&&(scriptRecovery||noScript)?<span className="mp-note" role="status">{scriptRecovery||noScript}{teacher&&scriptRecovery&&!scriptRecovery.startsWith('Loading')&&<button type="button" className="btn small-btn" onClick={()=>setScriptRetry(n=>n+1)}>Try again</button>}</span>:null;
   if (e.m === undefined) return inline ? <span className="mp mp-wait" /> : <div className="mp mp-wait" />;
   if (e.m === null) return inline ? <span className="mp mp-missing">This sound or video is no longer in this class.</span> : <div className="mp mp-missing">This sound or video is no longer in this class.</div>;
   const name = title || e.m.title || (e.video ? 'Video' : 'Listening');

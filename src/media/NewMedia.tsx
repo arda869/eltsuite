@@ -29,7 +29,6 @@ export function NewMedia({ onPick, onClose }: { onPick: (k: NewKind) => void; on
       sub="Both save to My Files, and either can go in any lesson."
       onClose={onClose}
       initial=".nm-choice"
-      note="Saves to My Files"
       actions={<button type="button" className="btn" onClick={onClose}>Cancel</button>}
     >
       <div className="nm" ref={box} onKeyDown={move}>

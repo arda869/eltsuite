@@ -22,7 +22,8 @@ try{
    if(role==='teaching'){await p.getByRole('button',{name:'Show the script',exact:true}).click();await p.getByText('Could you help me?',{exact:false}).waitFor();}
   }
   await p.getByLabel('View',{exact:true}).selectOption('editing');await p.getByLabel('Script setting').selectOption('karaoke');await p.locator('.kl,.im-script').waitFor({state:'hidden'});await p.getByRole('button',{name:'Play',exact:true}).click();await p.locator('.kl,.im-script').waitFor({state:'visible'});await p.locator('.kl,.im-script').waitFor({state:'hidden'});await p.getByLabel('View',{exact:true}).selectOption('learner');
-  await p.getByLabel('Recording',{exact:true}).selectOption('empty');await p.getByLabel('Script setting').selectOption('karaoke');await p.getByText('No transcript has been added to this recording.',{exact:true}).waitFor();
+  await p.getByLabel('Recording',{exact:true}).selectOption('empty');await p.getByLabel('Script setting').selectOption('karaoke');await p.getByLabel('View',{exact:true}).selectOption('teaching');await p.getByText('This recording has no script yet. Make one in Media Editor.',{exact:true}).waitFor();
+  await p.getByLabel('View',{exact:true}).selectOption('learner');await p.getByText('no script yet',{exact:false}).waitFor({state:'detached'});assert.equal(await p.locator('.mp-note').count(),0,'a learner is told nothing about a script that isn’t there');
   await p.getByLabel('Recording',{exact:true}).selectOption('spoken');await p.reload();
  }
  console.log('PASS: block and inline players; teacher and learner show/hide, only-while-playing, after-playback and hidden modes; playable WAV; missing-transcript guidance. Firebase simulated.');

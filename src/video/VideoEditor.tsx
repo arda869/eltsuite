@@ -46,7 +46,7 @@ type Props = {
 const MOD = isMac ? "⌘" : "Ctrl";
 const KEYS: KeyGroup[] = [
   ["Playing", [["Space", "Play or pause"], ["← →", "Move 0.1 second"], ["Shift ← →", "Move 1 second"], ["Home End", "Go to the start or the end"], ["L", "Loop the clip you picked, or the whole video"], ["+ −", "Zoom the timeline"], ["Z", "Zoom to the picked clip"]]],
-  ["Clips", [[`${MOD} B`, "Split at the playhead"], [`${MOD} D`, "Duplicate the clip"], [`${MOD} C X V`, "Copy, cut or paste a clip"], ["Delete", "Delete the clip"], ["Shift Delete", "Ripple delete: also close the gap on this track"]]],
+  ["Clips", [[`${MOD} B`, "Split at the playhead"], [`${MOD} D`, "Duplicate the clip"], [`${MOD} C X V`, "Copy, cut or paste a clip"], ["Delete", "Delete the clip"], ["Shift Delete", "Delete the clip and close the gap on its track"]]],
   ["Making", [["R", "Record a voice-over, and stop"], ["C", "Add a caption"], ["M", "Mute the track"], ["S", "Hear only this track"]]],
   ["This video", [[`${MOD} S`, "Save"], [`${MOD} E`, "Finish the video"], [`${MOD} Z`, "Undo"], [`${MOD} Y`, "Redo"], ["Alt /", "Search the menus"], ["?", "Every shortcut"]]],
 ];
@@ -812,7 +812,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       { label: "Detach the sound", icon: "videoDetach", disabled: locked || !canDetach, run: () => edit(detachAudio(p, selected)) },
       "sep",
       { label: "Delete", icon: "trash", hint: "Del", disabled: locked || !picked, run: remove },
-      { label: "Ripple delete", icon: "videoRipple", hint: "Shift+Del", keys: ["close the gap", "remove"], disabled: locked || !picked, run: ripple },
+      { label: "Delete and close the gap", icon: "videoRipple", hint: "Shift+Del", keys: ["ripple delete", "remove"], disabled: locked || !picked, run: ripple },
       "sep",
       { label: "Reset the panels", icon: "settings", keys: ["layout"], run: () => { panels.reset(); setShut(false); } },
     ] },
@@ -832,8 +832,8 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     <article key={a.id}>
       {a.description === "Finished video" ? <span className="vx-thumb"><UiIcon name="video" size={26} /></span> : <AssetPreview asset={a} />}
       <b>{a.name}</b>
-      <small>{a.kind === "image" ? "Still image · no motion" : `${KIND_NAMES[a.kind as "video"] ?? a.kind} · ${time(a.duration)}`}</small>
-      <VideoButton icon="none" disabled={locked} onClick={() => addAsset(a)}>{a.kind === "image" ? "Add still image" : "Add to timeline"}</VideoButton>
+      <small>{a.kind === "image" ? "Picture" : `${KIND_NAMES[a.kind as "video"] ?? a.kind} · ${time(a.duration)}`}</small>
+      <VideoButton icon="none" disabled={locked} onClick={() => addAsset(a)}>Add to the video</VideoButton>
       {a.owner === uid && (
         <VideoButton
           icon="none"
@@ -853,7 +853,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       <EditorBar
         mark={{
           kind: "video",
-          where: (onBack ? place : fromFile ? "My Files" : "Being made") + (simulated ? " · Test preview" : ""),
+          where: (onBack ? place : fromFile ? "My Files" : "Media Editor") + (simulated ? " · Test preview" : ""),
           saved: saving ? "Saving…" : dirty ? "Unsaved changes" : kept ? "Saved" : "Not saved yet",
           back: {
             to: from?.to ?? "/media",

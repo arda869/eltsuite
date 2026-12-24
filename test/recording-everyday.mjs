@@ -293,7 +293,7 @@ export async function atThePlayhead(s, base, axe, out, ai) {
   const added = async () => (await names(p)).filter((n) => !before.includes(n));
   const speak = async (words, where) => {
     await menu('Make speech'); await p.getByLabel('Dialogue line 1', { exact: true }).fill(words);
-    await button(p, 'Regenerate line 1').click(); await ai.review(p, 'Speech and dialogue'); await button(p, 'Listen to line 1').waitFor();
+    await button(p, 'Make the voice for line 1').click(); await ai.review(p, 'Speech and dialogue'); await button(p, 'Listen to line 1').waitFor();
     if (where) await p.getByRole('radio', { name: where }).check();
     await axe(p, 'Make speech: where it goes', out);
     await button(p, 'Add to timeline').click(); await p.getByRole('radio', { name: 'At the end' }).waitFor({ state: 'detached' });
