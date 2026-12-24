@@ -41,8 +41,8 @@ html:root .ed-top input.sx-name { height: 22px; font: 500 18px/20px var(--serif)
 /* Every row's icon in one colour, whichever set it is drawn from */
 .sx-menus .ctx-item:not(:disabled) .ctx-ic svg { color: var(--studio-dim); }
 
-/* ---- What it has to say: under the bar ---- */
-.vx-message { display: flex; align-items: center; gap: 12px; flex: none; min-height: 44px; padding: 4px 16px; border-bottom: 1px solid var(--studio-line); background: color-mix(in srgb, var(--accent) 10%, var(--paper)); color: var(--ink); font-size: 13px; }
+/* ---- What it has to say: under the bar, in the editor’s own colours (it is dark in both themes) ---- */
+.vx-message { display: flex; align-items: center; gap: 12px; flex: none; min-height: 44px; padding: 4px 16px; border-bottom: 1px solid var(--studio-line); background: var(--studio-field); color: var(--studio-ink); font-size: 13px; }
 .vx-message > a { color: #ffd6b9; font-weight: 600; }
 .vx-message > .sx-x { margin-left: auto; color: inherit; }
 .vx-message progress { width: 160px; accent-color: var(--accent); }

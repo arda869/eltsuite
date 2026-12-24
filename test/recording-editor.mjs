@@ -17,7 +17,7 @@ export async function reachable(p, locator, what) {
   assert.equal(covered, '', `${what} is covered by “${covered}”`);
 }
 // The colours on the screen, as a contrast ratio, with the ground looked up through see-through parents.
-const contrast = (locator) => locator.evaluate((e) => {
+export const contrast = (locator) => locator.evaluate((e) => {
   const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const px = (list) => { c.clearRect(0, 0, 1, 1); for (const x of list) { c.fillStyle = x; c.fillRect(0, 0, 1, 1); } return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
   const grounds = []; for (let n = e; n; n = n.parentElement) grounds.unshift(getComputedStyle(n).backgroundColor);

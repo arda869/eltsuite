@@ -1,7 +1,7 @@
 // Video mode in the Recordings look: saving, finishing, every feature, and recordings without video (SOW-018).
 import assert from 'node:assert/strict';
 import { film, project } from './video-media.mjs';
-import { savedSound } from './recording-editor.mjs';
+import { contrast, savedSound } from './recording-editor.mjs';
 
 const btn = (p, name) => p.getByRole('button', { name, exact: true });
 const line = (p) => p.locator('.ed-line');
@@ -173,6 +173,8 @@ export async function finishing(s, base, axe, out) {
   await size('720x1280'); await w.getByText('This size is another shape').waitFor(); await size('1920x1080'); assert.equal(await w.getByText('This size is another shape').count(), 0);
   await make(p); await p.getByText('Keep this tab open and in front until it’s ready.').waitFor(); await ready(p);
   await p.getByText('It’s in My Files, and the MP4 is in your downloads.').waitFor();
+  // The way on from here can be read, in both themes.
+  for (const theme of ['dark', 'light']) { await p.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme); for (const part of ['span', 'a', '.sx-x']) assert(await contrast(p.locator(`.vx-message > ${part}`)) >= 4.5, `${part} in ${theme}`); }
   // One file in My Files, one download, no second copy, and nothing left of the conversion.
   assert.equal(saveds.length, 1); assert.equal(saveds[0].suggestedFilename(), 'Our market trip.mp4');
   const after = await videos(p); assert.equal(after.length, files.length + 1); const film1 = after.find((v) => !files.some((f) => f.id === v.id));
