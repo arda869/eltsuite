@@ -1,4 +1,3 @@
-import { CountIn } from '../media/TakeCheck';
 import '../media/session-window.css';
 import { copyText } from '../lib/copyText';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -9,14 +8,15 @@ import { useAuth } from '../lib/auth';
 import { Loader } from '../components/Loader';
 import { UiIcon } from '../components/UiIcon';
 import { ask } from '../lib/ask';
-import { EditorMark } from '../media/EditorBar';
+import { EditorMark, EditorTool } from '../media/EditorBar';
+import '../media/recording-start.css';
 import { connectAudio, DEFAULT_STUDIO_MINUTES, endSession, joinSession, LIVE_RATE, loadTake, saveLive, sessionLink, setSession, uploadTake, watchLive, watchPeers, watchSession, watchStudioLimit, watchTakes, type Live, type Peer, type Session, type Take } from '../lib/studio';
 import { decodeSound } from '../lib/sound';
 import { SoundEditor, type SoundSource } from '../media/SoundEditor';
 import { openChat, sendMsg, setQuiet, type Chat, type Person } from '../lib/chat';
 import { createSession } from '../lib/studio';
 import { useDirectory } from '../lib/directory';
-import { PeoplePicker, Window, type PersonOption } from '../components/Window';
+import { Avatar, PeoplePicker, showToast, Window, type PersonOption } from '../components/Window';
 
 const ChatView = lazy(() => import('./MessagesPage').then((m) => ({ default: m.ChatView })));
 
@@ -46,7 +46,6 @@ export function StudioSession() {
   const [micError, setMicError] = useState('');
   const [cam, setCam] = useState<MediaStream | null>(null);
   const [camError, setCamError] = useState('');
-  const [phones, setPhones] = useState(false);
   const [chatOpen, setChatOpen] = useState(true);
   const offset = useRef(0);
   const [remote, setRemote] = useState<Record<string, MediaStream>>({});
@@ -216,7 +215,7 @@ export function StudioSession() {
         setStatus('Sending your track…');
         try {
           await uploadTake(id, me, rd, blob, start, (Date.now() + offset.current - start) / 1000, (p) => setStatus(`Sending your track… ${Math.round(p * 100)}%`));
-          setStatus('Your track is in. Everyone in the session can open it.');
+          setStatus('');
         } catch {
           setStatus('We couldn’t send your track. Check your connection and try again.');
         }
@@ -226,6 +225,7 @@ export function StudioSession() {
   }, [s?.state, s?.round, s?.startAt, mic, me]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const startRound = async () => {
+    setSaved(false);
     // Everyone starts at the same moment, three seconds from now on the shared clock.
     await setSession(id, { state: 'recording', round: round + 1, startAt: Date.now() + offset.current + 3200 });
     setStatus('');
@@ -235,7 +235,7 @@ export function StudioSession() {
   // Only the voices this round really has: someone who never recorded isn’t waited for.
   const expected = (s?.members ?? []).filter((u) => roundTakes.some((t) => t.uid === u) || live.some((l) => l.uid === u && l.round === round && l.peaks.length));
   const openEditor = async () => {
-    setStatus('Opening everyone’s tracks…');
+    setStatus('Opening the tracks…');
     try {
       const list = await Promise.all(roundTakes.map(async (t) => ({ t, buffer: await decodeSound(await loadTake(id, t)) })));
       if (!list.length) return setStatus('No tracks yet.');
@@ -262,7 +262,7 @@ export function StudioSession() {
     return onSnapshot(doc(db, 'chats', s.chatId), (d) => setChat(d.exists() ? ({ id: d.id, ...(d.data() as Omit<Chat, 'id'>) }) : null), () => setChat(null));
   }, [s?.chatId]);
 
-  if (s === undefined || !me) return <Loader label="Opening the studio" />;
+  if (s === undefined || !me) return <Loader label="Opening the session" />;
   if (s === null)
     return (
       <div className="studio">
@@ -276,38 +276,28 @@ export function StudioSession() {
     return (
       <div className="studio">
         <main className="studio-sound">
-          {saved ? (
-            <div className="studio-done">
-              <strong>Saved in My Files</strong>
-              <span className="hint">Each person’s voice is on its own track, and stays that way when you open it again. Everyone in the session can open the same tracks and save their own copy. The session’s chat carries on in Messages.</span>
-              <span className="pe-actions">
-                <button type="button" className="btn" onClick={() => (setEditing(null), setSaved(false))}>
-                  Back to the studio
-                </button>
-                {host && (
-                  <button type="button" className="btn primary" onClick={() => void endSession(id).then(() => (window.location.href = s.chatId ? `/people?c=${encodeURIComponent(s.chatId)}` : '/media'))}>
-                    Finish the session
-                  </button>
-                )}
-              </span>
-            </div>
-          ) : (
-            <SoundEditor rec={'together:' + id} source={editing} classId={'user:' + me.uid} backLabel="Back to the studio" onBack={() => setEditing(null)} onSaved={() => setSaved(true)} />
-          )}
+          <SoundEditor rec={'together:' + id} source={editing} classId={'user:' + me.uid} backLabel="Back to the session" onBack={() => setEditing(null)} onSaved={() => { setEditing(null); setSaved(true); }} />
         </main>
       </div>
     );
 
   const mmss = (ms: number) => { const t = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
-  const lcd = (ms: number) => { const t = Math.max(0, ms / 1000); return `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}.${Math.floor((t % 1) * 10)}`; };
+  const nameOf = (u: string) => s.names[u] ?? 'Colleague';
   const left = limitMs - elapsed;
   const lanes = s.members.map((u) => ({ u, l: live.find((x) => x.uid === u && x.round === round) }));
   const span = Math.max(LIVE_RATE * 30, ...lanes.map((x) => x.l?.peaks.length ?? 0), recording ? Math.ceil((elapsed / 1000) * LIVE_RATE) + LIVE_RATE * 5 : 0);
-  const ticks = Array.from({ length: Math.floor(span / LIVE_RATE / 5) + 1 }, (_, k) => k * 5);
-  const hereCount = s.members.filter((u) => u === me.uid || peers.some((p) => p.uid === u && Date.now() - p.seen < 15000)).length;
   const myLevel = levels[me.uid] ?? 0;
+  const stopped = s.state === 'stopped' && round > 0;
+  const missing = expected.filter((u) => u !== me.uid && !roundTakes.some((t) => t.uid === u)).map(nameOf);
+  const isHere = (u: string) => u === me.uid || peers.some((p) => p.uid === u && Date.now() - p.seen < 15000);
+  const end = async () => {
+    if (!(await ask('End the session? The tracks here go for everyone who hasn’t kept their own copy. You can’t undo this.', { ok: 'End the session', danger: true }))) return;
+    await endSession(id);
+    window.location.href = s.chatId ? `/people?c=${encodeURIComponent(s.chatId)}` : '/media';
+  };
+  const again = host && <button type="button" className="btn" onClick={() => void startRound()} disabled={!mic}>Record again</button>;
   return (
-    <div className={'rt' + (chatOpen && s.chatId ? ' with-chat' : '')}>
+    <div className="rt">
       <header className="sx-bar rt-bar">
         <EditorMark kind="audio" kindName="Record together" back={{ to: '/media', label: 'Back to Media Editor', onClick: (e) => {
           // Your voice is sent when the round stops, so leaving in the middle of one loses it.
@@ -316,64 +306,25 @@ export function StudioSession() {
           if (!recording) return navigate('/media');
           void ask('Leave while you’re recording? Your voice in this round goes. The others can carry on. You can’t undo this.', { ok: 'Leave the session', danger: true }).then((yes) => { if (yes) navigate('/media'); });
         } }}><b className="ed-title">{s.title || 'Recording session'}</b></EditorMark>
-        <span className="rt-session-time" aria-label="Recording time used and limit">{mmss(elapsed)} <small>/ {mmss(limitMs)}</small></span>
-        {host && recording && <button type="button" className="rt-session-stop" onClick={() => void stopRound()}><span aria-hidden="true">■</span> Stop</button>}
-        {recording && !count && <span className="rt-onair" role="status"><i aria-hidden="true" /> Recording</span>}
-        <span className="sx-acts">
-          <button type="button" className={'sx-act' + (cam ? ' on' : '')} aria-pressed={!!cam} onClick={() => void toggleCam()}><UiIcon name="video" size={18} /><span>{cam ? 'Camera on' : 'Camera off'}</span></button>
-          <button type="button" className="sx-act" onClick={() => void copyText(sessionLink(id)).then(() => setStatus('The link is copied. Send it to anyone invited.'))}><UiIcon name="link" size={18} /><span>Copy link</span></button>
-          {s.chatId && <button type="button" className={'sx-act' + (chatOpen ? ' on' : '')} aria-pressed={chatOpen} onClick={() => setChatOpen((v) => !v)}><UiIcon name="message" size={18} /><span>Chat</span></button>}
-          {s.state === 'stopped' && round > 0 && <button type="button" className="sx-act primary" onClick={() => void openEditor()} disabled={!roundTakes.length}><UiIcon name="edit" size={18} /><span>{roundTakes.length < expected.length ? `Open the tracks (${roundTakes.length} of ${expected.length})` : 'Open the tracks'}</span></button>}
-        </span>
+        <span className="sx-fill" />
+        <span className="sx-tools"><EditorTool icon="link" label="Copy link" tip="Copy the link for anyone invited" onClick={() => void copyText(sessionLink(id)).then(() => showToast('The link is copied. Send it to anyone invited.'))} /></span>
       </header>
-
-      <div className="daw-transport rt-transport">
-        {host ? (
-          recording ? (
-            <button type="button" className="rt-recbtn on" onClick={() => void stopRound()} aria-label="Stop recording"><span className="rt-stop" aria-hidden="true" /></button>
-          ) : (
-            <button type="button" className="rt-recbtn" onClick={() => void startRound()} disabled={!mic} aria-label={round ? 'Record another round' : 'Start recording'}><span className="rt-dot" aria-hidden="true" /></button>
-          )
-        ) : <span className={'rt-recbtn ghost' + (recording ? ' on' : '')} aria-hidden="true"><span className={recording ? 'rt-stop' : 'rt-dot'} /></span>}
-        <span className="daw-lcd rt-lcd" aria-label="Time recorded"><b>{count > 0 ? `−0:0${count}` : lcd(elapsed)}</b><span>/ {mmss(limitMs)}</span></span>
-        <span className="rt-say">
-          {micError ? <span className="rt-nomic" role="alert"><b>{micError}</b><button type="button" className="rt-pill ghost" onClick={() => setAskMic((n) => n + 1)}>Try again</button></span>
-            : count > 0 ? <CountIn words="Starting in" left={count} /> : recording ? <b>{mmss(left)} left · round {round}</b> : s.state === 'stopped' ? <b>Round {round} is done</b> : <b>{host ? 'Press record when everyone is here' : 'The host starts the recording'}</b>}
-          <span>{status || (micError ? 'Until then you can hear the others, but you can’t record.' : recording ? 'Each voice is recording on its own device, at full quality.' : s.state === 'stopped' ? 'Open the tracks to edit them. Everyone in the session can.' : `Everyone starts together after a three-second count. Up to ${limitMin} minutes.`)}</span>
-        </span>
-        <span className="rt-meter" title="Your microphone"><UiIcon name="mic" size={15} /><span className="daw-meter"><i style={{ width: `${Math.min(100, myLevel * 160)}%` }} /></span></span>
-        <span className="rt-here">{hereCount} of {s.members.length} here</span>
-      </div>
 
       <div className="rt-body">
         <main className="rt-main">
-          {(!phones || camError) && (
-            <div className="rt-notes">
-              {!phones && <div className="rt-note"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><rect x="3" y="14" width="4" height="7" rx="1.5" /><rect x="17" y="14" width="4" height="7" rx="1.5" /></svg><span><b>Put on headphones.</b> Each of you records on your own device, so with headphones every track keeps only its own voice.</span><button type="button" className="rt-pill" onClick={() => setPhones(true)}>I’m wearing them</button></div>}
-              {camError && <div className="rt-note warn"><UiIcon name="video" size={18} /><span>{camError}</span></div>}
-            </div>
-          )}
-
-          <section className="rt-call" aria-label="The call">
-            {s.members.map((u, i) => {
-              const p = peers.find((x) => x.uid === u);
-              const mine = u === me.uid;
-              const on = mine || (!!p && Date.now() - p.seen < 15000);
-              const st = mine ? cam : remote[u];
+          <section className={'rt-call n' + Math.min(4, s.members.length)} aria-label="The call">
+            {s.members.map((u) => {
+              const p = peers.find((x) => x.uid === u), mine = u === me.uid, on = isHere(u), st = mine ? cam : remote[u];
               const showVideo = mine ? !!cam : !!p?.video && !!st?.getVideoTracks().some((t) => t.readyState === 'live');
               const lv = levels[u] ?? 0;
               return (
-                <div key={u} className={'rt-tile c' + (i % 4) + (on ? ' on' : '') + (lv > 0.06 ? ' speaking' : '')}>
+                <div key={u} className={'rt-tile' + (on ? ' on' : '') + (lv > 0.06 ? ' speaking' : '')}>
                   {showVideo && st ? (
                     <video className={mine ? 'mirror' : ''} autoPlay playsInline muted ref={(el) => { if (el && el.srcObject !== st) el.srcObject = st; }} />
                   ) : (
-                    <span className="rt-face" style={{ ['--lv' as string]: Math.min(1, lv * 6) }}>{(s.names[u] ?? '?').slice(0, 1).toUpperCase()}</span>
+                    <span className="rt-face" style={{ ['--lv' as string]: Math.min(1, lv * 6) }}><Avatar name={nameOf(u)} seed={u} size={112} /></span>
                   )}
-                  <span className="rt-tag">
-                    <span className="rt-tag-lv" aria-hidden="true"><i style={{ height: `${20 + Math.min(80, lv * 300)}%` }} /><i style={{ height: `${20 + Math.min(80, lv * 220)}%` }} /><i style={{ height: `${20 + Math.min(80, lv * 260)}%` }} /></span>
-                    <b>{s.names[u] ?? 'Colleague'}{mine ? ' (you)' : ''}</b>
-                    <span>{u === s.host ? 'Host' : ''}{u === s.host && !on ? ' · ' : ''}{!on ? 'not here yet' : !mine && !remote[u] ? (u === s.host ? ' · ' : '') + 'connecting…' : ''}</span>
-                  </span>
+                  <span className="rt-tag"><b>{nameOf(u)}{mine ? ' (you)' : ''}</b>{!on ? <span>Not here yet</span> : !mine && !remote[u] ? <span>Connecting…</span> : null}</span>
                 </div>
               );
             })}
@@ -382,37 +333,55 @@ export function StudioSession() {
             <audio key={u} autoPlay ref={(el) => el && el.srcObject !== st && (el.srcObject = st)} />
           ))}
 
-          <section className="rt-tracks" aria-label={round ? `Round ${round}, as it records` : 'Tracks'}>
-            <div className="rt-ruler"><span className="rt-hcell">Tracks{round ? ` · round ${round}` : ''}</span><span className="rt-ticks">{ticks.map((t) => <span key={t} style={{ left: `${(t * LIVE_RATE / span) * 100}%` }}>{mmss(t * 1000)}</span>)}</span></div>
-            {lanes.map(({ u, l }, i) => {
-              const take = roundTakes.find((t) => t.uid === u);
-              const peaks = l?.peaks ?? [];
-              return (
-                <div key={u} className={'rt-lane c' + (i % 4)}>
-                  <span className="rt-hcell">
-                    <b>{s.names[u] ?? 'Colleague'}</b><span className="rt-lane-level" role="meter" aria-label={`${s.names[u] ?? 'Colleague'} microphone level`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(100,(levels[u] ?? 0) * 160))}><i style={{width:`${Math.min(100,(levels[u] ?? 0) * 160)}%`}}/></span>
-                    <span className={'rt-state' + (take ? ' in' : recording && peaks.length ? ' live' : '')}>{take ? 'Track in · full quality' : recording && peaks.length ? (u === me.uid ? 'Recording on this device' : 'Recording on their device') : recording ? 'Joining recording…' : s.state === 'stopped' && round ? (peaks.length ? 'Sending…' : 'Not in this round') : 'Own device · full quality'}</span>
-                  </span>
-                  <span className="rt-lane-area">
-                    {peaks.length > 0 && (
-                      <span className="rt-clip" style={{ width: `${(peaks.length / span) * 100}%` }}>
-                        <svg viewBox={`0 0 ${peaks.length} 100`} preserveAspectRatio="none" aria-hidden="true">
-                          <path d={'M0 50 ' + peaks.map((v, k) => `L${k} ${50 - (v / 255) * 46}`).join(' ') + ` L${peaks.length} 50 ` + peaks.map((_, k) => `L${peaks.length - 1 - k} ${50 + (peaks[peaks.length - 1 - k] / 255) * 46}`).join(' ') + ' Z'} />
-                        </svg>
-                        <span className="rt-clip-name">{s.names[u] ?? 'Colleague'}</span>
-                      </span>
-                    )}
-                  </span>
-                </div>
-              );
-            })}
-            {recording && <span className="rt-head" style={{ left: `calc(var(--rt-hw) + (100% - var(--rt-hw)) * ${Math.min(1, (elapsed / 1000) * LIVE_RATE / span)})` }} aria-hidden="true" />}
-            {!round && <p className="rt-empty">Each person’s track appears here as you record, live, for everyone in the session.</p>}
-          </section>
+          {round > 0 && (
+            <section className="rt-tracks" aria-label={`Round ${round}, as it records`}>
+              {lanes.map(({ u, l }, i) => {
+                const take = roundTakes.some((t) => t.uid === u), peaks = l?.peaks ?? [];
+                return (
+                  <div key={u} className={'rt-lane c' + (i % 4)}>
+                    <span className="rt-who"><b>{nameOf(u)}</b><span>{take ? 'Ready' : peaks.length ? (recording ? 'Recording' : 'Sending…') : recording ? 'Joining…' : 'Didn’t record'}</span></span>
+                    <span className="rt-lane-area">
+                      {peaks.length > 0 && (
+                        <span className="rt-clip" style={{ width: `${(peaks.length / span) * 100}%` }}>
+                          <svg viewBox={`0 0 ${peaks.length} 100`} preserveAspectRatio="none" aria-hidden="true">
+                            <path d={'M0 50 ' + peaks.map((v, k) => `L${k} ${50 - Math.max(2, (v / 255) * 46)}`).join(' ') + ` L${peaks.length} 50 ` + peaks.map((_, k) => `L${peaks.length - 1 - k} ${50 + Math.max(2, (peaks[peaks.length - 1 - k] / 255) * 46)}`).join(' ') + ' Z'} />
+                          </svg>
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                );
+              })}
+            </section>
+          )}
+
+          <footer className="rt-foot">
+            <div className="rt-say" role="status">
+              {micError ? <><b role="alert">{micError}</b><button type="button" className="btn" onClick={() => setAskMic((n) => n + 1)}>Try again</button></>
+                : count > 0 ? <><b className="rt-time">{count}</b><span>Everyone starts together</span></>
+                : recording ? <><b className="rt-time" role="timer" aria-live="off">{mmss(elapsed)}</b>{left < 60000 && <span>Stops by itself in {mmss(left)}</span>}</>
+                  : saved ? <><b>It’s in My Files</b><span>Each voice is on its own track. Everyone here can open the same tracks.</span></>
+                    : stopped ? <><b>{missing.length ? `Waiting for ${missing.join(' and ')}…` : 'Everyone’s voice is here'}</b>{status && <span>{status}</span>}</>
+                      : <><b>{host ? 'Press record when everyone is here' : `${nameOf(s.host)} starts the recording`}</b><span>{camError || status || 'Wear headphones, so each track has only one voice.'}</span></>}
+            </div>
+            <div className="rt-controls">
+              <button type="button" className={'rt-round' + (cam ? ' on' : '')} aria-pressed={!!cam} aria-label="Camera" data-tip={cam ? 'Turn your camera off' : 'Turn your camera on'} onClick={() => void toggleCam()}><UiIcon name="video" size={22} /></button>
+              {stopped ? (
+                <span className="rt-next">
+                  {again}
+                  {saved ? host && <button type="button" className="btn primary" onClick={() => void end()}>End the session</button>
+                    : <button type="button" className={'btn' + (missing.length ? '' : ' primary')} onClick={() => void openEditor()} disabled={!roundTakes.length}>{missing.length ? `Open without ${missing.map((n) => n.split(' ')[0]).join(' and ')}` : 'Open the tracks'}</button>}
+                </span>
+              ) : host ? (
+                <button type="button" className={'rs-rec rt-rec' + (recording ? ' on' : '')} disabled={!recording && !mic} onClick={() => void (recording ? stopRound() : startRound())} aria-label={recording ? 'Stop recording' : 'Start recording'}><i /></button>
+              ) : <span className="rt-mic" title="Your microphone"><UiIcon name="mic" size={18} /><span className="daw-meter"><span style={{ width: `${Math.min(100, myLevel * 160)}%` }} /></span></span>}
+              {s.chatId && <button type="button" className={'rt-round' + (chatOpen ? ' on' : '')} aria-pressed={chatOpen} aria-label="Chat" data-tip={chatOpen ? 'Close the chat' : 'Open the chat'} onClick={() => setChatOpen((v) => !v)}><UiIcon name="message" size={22} /></button>}
+            </div>
+          </footer>
         </main>
         {chatOpen && s.chatId && (
           <aside className="rt-chat" aria-label="Session chat">
-            <header><span><b>Chat</b><span>{recording ? 'Quiet while you record: no sounds or notifications' : `${s.members.length} people · it stays in People afterwards`}</span></span><a className="rt-pill ghost" href={`/people?c=${encodeURIComponent(s.chatId)}`} target="_blank" rel="noopener">Open in People</a></header>
+            <header><b>Chat</b><a className="sx-link" href={`/people?c=${encodeURIComponent(s.chatId)}`} target="_blank" rel="noopener">Open in People</a></header>
             <div className="rt-chat-body">{chat && dir ? <Suspense fallback={<Loader label="Opening the chat" />}><ChatView c={chat} me={dir.me} dir={dir} teacher onBack={() => setChatOpen(false)} /></Suspense> : <Loader label="Opening the chat" />}</div>
           </aside>
         )}
