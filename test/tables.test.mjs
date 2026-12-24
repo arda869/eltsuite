@@ -16,7 +16,7 @@ import { prosemirrorJSONToYDoc, yDocToProsemirrorJSON } from 'y-prosemirror';
 import JSZip from 'jszip';
 
 const built = await build({
-  stdin: { contents: "export * from './src/lib/tableModel.ts'; export * from './src/lib/tableDocx.ts'; export * as ops from './src/editor/tableOps.ts'; export { toSuiteScript, parseSuiteScript } from './src/lib/suiteScript.ts'; export { TABLE_NODES } from './src/editor/tableKit.ts'; export { exportLesson, importLesson } from './src/lib/textformat.ts'; export { hexOf } from './src/editor/pasteTable.ts';", resolveDir: new URL('..', import.meta.url).pathname, loader: 'ts' },
+  stdin: { contents: "export * from './src/lib/tableModel.ts'; export * from './src/lib/tableDocx.ts'; export * as ops from './src/editor/tableOps.ts'; export { parseSuiteScript } from './src/lib/suiteScript.ts'; export { toSuiteScript } from './test/old-suitescript.ts'; export { TABLE_NODES } from './src/editor/tableKit.ts'; export { exportLesson, importLesson } from './src/lib/textformat.ts'; export { hexOf } from './src/editor/pasteTable.ts';", resolveDir: new URL('..', import.meta.url).pathname, loader: 'ts' },
   bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, loader: { '.css': 'empty' },
 });
 const target = new URL('./.tables.mjs', import.meta.url);

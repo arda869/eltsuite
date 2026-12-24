@@ -14,11 +14,6 @@ export function validSuiteScriptReference(value: string): boolean {
   return String(BigInt(payload) % 9973n).padStart(4, '0') === match[4];
 }
 
-export async function ensureSuiteScriptReference(kind: SuiteScriptReferenceKind, id: string): Promise<string> {
-  const result = await callable({ action: 'ensure', kind, id });
-  return String(result.data.id);
-}
-
 export async function resolveSuiteScriptReference(id: string, destination: SuiteScriptDestination): Promise<ResolvedSuiteScriptReference> {
   if (!validSuiteScriptReference(id)) throw new Error('Reference has a missing digit or invalid checksum. Reselect the item.');
   const result = await callable({ action: 'resolve', id, destination });

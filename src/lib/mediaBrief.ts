@@ -1,10 +1,11 @@
 import { paperPlacement, type PaperPlacement } from './paperPlacement';
 // Assets still to be made. An AI author can mark a picture, a recording, a song or a sound effect that a
-// task needs but that does not exist yet, with a full brief. Pasting the SuiteScript never makes
+// task needs but that does not exist yet, with a full brief. Pasting the text never makes
 // anything or uses any AI allowance: the teacher sees a placeholder in the right spot, opens the brief,
 // and chooses Generate or Upload instead. Briefs are teacher-only (splitKey keeps them out of what
 // learners receive).
 //
+// The older text form:
 //   @make(kind: "image", style: "Suite Ink", size: "4:3", use: "print", alt: "…", scene: "…", absent: "…")
 //   @make(kind: "recording", title: "…", voices: [{ role: "A", voice: "…", accent: "…" }], lines: [{ role: "A", say: "…", direction: "…" }])
 //   @make(kind: "song", title: "…", genre: "…", tempo: "…", vocals: "…", seconds: 90, keep: ["…"], lyrics: [{ part: "Chorus", lines: ["…"] }], notes: "…")
@@ -39,7 +40,7 @@ export const IMAGE_SIZES = ['1:1', '4:3', '3:4', '16:9', '3:2', '2:3'];
 const str = (v: unknown, max = 2000) => String(v ?? '').slice(0, max);
 const list = <T,>(v: unknown, max: number, f: (x: Record<string, unknown>) => T): T[] => (Array.isArray(v) ? v.slice(0, max).map((x) => f((x && typeof x === 'object' ? x : { value: x }) as Record<string, unknown>)) : []);
 
-/** A brief from SuiteScript or a saved node, with every field present and nothing unexpected kept. */
+/** A brief from pasted text or a saved node, with every field present and nothing unexpected kept. */
 export function briefOf(raw: Record<string, unknown> | undefined): MediaBrief {
   const r = raw ?? {};
   const kind = BRIEF_KINDS.includes(r.kind as BriefKind) ? (r.kind as BriefKind) : 'image';
@@ -116,12 +117,6 @@ export function briefCost(b: MediaBrief): string {
   if (b.kind === 'recording') { const n = b.lines.filter((l) => l.say.trim()).length; return `Uses ${n} of your daily voice generations (one for each line).`; }
   if (b.kind === 'song') return 'Uses 1 of your daily songs.';
   return 'Uses no AI: ELT Suite makes this sound itself.';
-}
-
-/** The brief as a SuiteScript @make command (for copying a task back as SuiteScript). */
-export function makeCommand(b: MediaBrief): string {
-  const fields = Object.entries(b).filter(([, v]) => !(v === '' || (Array.isArray(v) && !v.length))).map(([k, v]) => `${k}: ${JSON.stringify(v)}`);
-  return `@make(${fields.join(', ')})`;
 }
 
 /** The node a brief becomes in a task: an inline placeholder (pictures sit in the text; recordings

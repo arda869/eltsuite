@@ -10,8 +10,7 @@ async function load(entry, name) {
   await writeFile(file, built.outputFiles[0].text);
   try { return await import(file.href); } finally { await unlink(file); }
 }
-const B = await load('src/lib/suiteScriptBundle.ts', 'suite-script-versions-bundle');
-const A = await load('src/lib/suiteScriptApply.ts', 'suite-script-versions-apply');
+const B = { ...await load('src/lib/suiteScriptBundle.ts', 'suite-script-versions-bundle'), ...await load('test/old-suitescript.ts', 'suite-script-versions-writer') };
 
 const task = (title, version, body = 'Talk to your partner.') => `@task(\n  title: ${JSON.stringify(title)},\n  kind: "task"${version ? `,\n  version: ${JSON.stringify(version)}` : ''}\n)\n@content()\n${body}\n@endtask()`;
 const activity = (...tasks) => `SuiteScript v1\n@activity(\n  title: "Hotel roleplay",\n  level: "B1"\n)\n${tasks.join('\n')}\n@endactivity()`;
@@ -36,7 +35,7 @@ test('unknown labels and too many versions are explained', () => {
   assert.deepEqual(B.suiteScriptVersionSets(five.bundle.activity.tasks), [[0, 1, 2, 3], [4]]);
 });
 
-test('versions round-trip through Copy as SuiteScript', () => {
+test('versions in a copied script read back', () => {
   const source = activity(task('Roleplay', 'A'), task('Roleplay', 'B'));
   const once = B.parseSuiteScriptBundle(source).bundle;
   const again = B.parseSuiteScriptBundle(B.toSuiteScriptBundle(once)).bundle;
@@ -48,24 +47,4 @@ test('a copied single version still parses and keeps its label', () => {
   const { bundle, errors } = B.parseSuiteScriptBundle(`SuiteScript v1\n${task('Roleplay', 'B')}`);
   assert.deepEqual(errors, []);
   assert.equal(bundle.task.version, 'B');
-});
-
-test('inserted versions share the main task’s place and later tasks follow on', () => {
-  const tasks = [{}, { version: 'A' }, { version: 'B' }, { version: 'C' }, {}, { version: 'B' }];
-  const placed = A.placeSuiteScriptVersions(tasks, 10);
-  assert.deepEqual(placed.map(p => p.order), [10, 11, 11, 11, 12, 13]);
-  assert.deepEqual(placed[1], { order: 11, main: 1, set: [1, 2, 3] });
-  assert.deepEqual(placed[3], { order: 11, main: 1 });
-  assert.deepEqual(placed[5], { order: 13 }); // a lone label is added as a plain task
-});
-
-test('the guide’s versions example is a valid script', async () => {
-  const G = await load('src/lib/suiteScriptGuide.ts', 'suite-script-versions-guide');
-  const guide = G.suiteScriptGuide([]);
-  const start = guide.indexOf('\nVersions: ');
-  assert.ok(start > 0, 'the guide has a Versions example');
-  const example = guide.slice(start + '\nVersions: '.length, guide.indexOf('\nWhole activity: ', start));
-  const { bundle, errors } = B.parseSuiteScriptBundle(example);
-  assert.deepEqual(errors, []);
-  assert.deepEqual(B.suiteScriptVersionSets(bundle.activity.tasks), [[0, 1]]);
 });

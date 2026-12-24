@@ -19,8 +19,8 @@ import { recordInto } from './MediaNode';
 // The lesson editor's menus, under the top bar as in Collab: the same menu bar (DocumentMenuBar),
 // and for the text the same commands, names, icons and shortcuts (lib/editorCommands). Every row
 // runs what the lesson already does somewhere else: the toolbar, the task list, the right pane. They sit
-// in the top bar, under the lesson's title (TopBar's `menus`), and hold what the bar's Actions, SuiteScript
-// and ••• menu held.
+// in the top bar, under the lesson's title (TopBar's `menus`), and hold what the bar's Actions and
+// ••• menu held.
 export type LessonMenuContext = {
   api: TaskEditorApi | null;
   canEdit: boolean;
@@ -44,8 +44,8 @@ export type LessonMenuContext = {
   offline?: () => void;
   recap?: () => void;
   duplicateTask: () => void;
-  suiteScriptLesson: () => void;
-  suiteScriptTask: () => void;
+  /** Copies the lesson, or its open task, as text an AI chat can read and that pastes back. */
+  copyAsText: (what: 'lesson' | 'task') => void;
   edit: () => void;
   asLearner: () => void;
   paper: (on: boolean) => void;
@@ -170,10 +170,10 @@ export function LessonMenus(c: LessonMenuContext) {
       { label: 'Duplicate task…', icon: 'copy', keys: ['copy to another lesson'], disabled: !c.canEdit || !c.hasTask, run: c.duplicateTask },
       ...(c.deleteTask ? [{ label: 'Delete task…', icon: 'trash', danger: true, disabled: !c.canEdit || !c.hasTask, run: c.deleteTask }] : []),
       'sep',
-      { label: 'SuiteScript', icon: 'code', disabled: !c.canEdit, items: [
-        { label: 'Edit the lesson as SuiteScript', icon: 'code', run: c.suiteScriptLesson },
-        { label: 'Edit this task as SuiteScript', icon: 'code', disabled: !c.hasTask, run: c.suiteScriptTask },
-        command('copySuiteScript', () => { ed?.commands.focus(); window.dispatchEvent(new Event('ll:copy-suitescript')); }, { disabled: !ed }),
+      { label: 'Copy as text', icon: 'copy', keys: ['copy for ai', 'plain text', 'brackets', 'suitescript', 'export as text'], disabled: !c.canEdit, items: [
+        { label: 'Copy this task as text', icon: 'copy', disabled: !c.hasTask, run: () => c.copyAsText('task') },
+        { label: 'Copy the lesson as text', icon: 'copy', run: () => c.copyAsText('lesson') },
+        { ...command('copyAsText', () => { ed?.commands.focus(); window.dispatchEvent(new Event('ll:copy-as-text')); }, { disabled: !ed || selEmpty }), label: 'Copy the selection as text' },
       ] },
     ] },
     { label: 'View', items: [

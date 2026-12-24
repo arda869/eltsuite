@@ -237,9 +237,6 @@ export type WindowProps = {
   /** Clicks in the window stay in it, for one opened from inside something that listens for them (a
    * card, a block in the lesson editor); 'keys': its keys too. */
   contained?: boolean | 'keys';
-  /** Drawn where it is written, not over the whole page: for an editor that can be popped out into a
-   * page of its own (SuiteScript). */
-  inPlace?: boolean;
   /** Drag the window by its header. */
   onHeadPointerDown?: (e: ReactPointerEvent<HTMLElement>) => void;
   /** Anything else for the window's own element (style, data-*, drop handlers). */
@@ -251,7 +248,7 @@ export type WindowProps = {
   children?: ReactNode;
 };
 
-export function Window({ title, kicker, sub, label, onClose, closeDisabled, size = 'md', steady, note, actions, footer, head, headActions, initial, hidden, outsideCloses = true, onOutsideClick, onSubmit, onPaste, bare, role = 'dialog', contained, inPlace, onHeadPointerDown, box: more, className = '', backClassName = '', bodyClassName = '', children }: WindowProps) {
+export function Window({ title, kicker, sub, label, onClose, closeDisabled, size = 'md', steady, note, actions, footer, head, headActions, initial, hidden, outsideCloses = true, onOutsideClick, onSubmit, onPaste, bare, role = 'dialog', contained, onHeadPointerDown, box: more, className = '', backClassName = '', bodyClassName = '', children }: WindowProps) {
   const box = useRef<HTMLElement | null>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const id = useId();
@@ -288,7 +285,7 @@ export function Window({ title, kicker, sub, label, onClose, closeDisabled, size
         : <section {...props}>{inner}</section>}
     </div>
   );
-  return inPlace ? frame : createPortal(frame, document.body);
+  return createPortal(frame, document.body);
 }
 
 // ------------------------------------------------------------------ the rail of sections or sources

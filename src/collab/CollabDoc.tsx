@@ -10,7 +10,7 @@ import { PaneResizer, usePaneWidths } from '../components/PaneResizer';
 import { PanelToggle, usePanels } from '../components/PanelToggles';
 import { TEXT_ALIGN, TextPane } from './TextPane';
 import { isOwn, SHORT_LIST, stylesOf } from './styles';
-import { setLayoutStep, undoLayout } from './word/paragraphStyle';
+import { setLayoutStep, undoLayout, undoOf } from './word/paragraphStyle';
 import { setHeadNumbers, listNow, setListStart, setNumbering, setBullet } from './word/listStyles';
 import { CrossRefDialog } from './word/RefPane';
 import { addCaption, markEntry } from './word/refNodes';
@@ -51,7 +51,6 @@ import { CommentThread, MarginComment, type Thread } from './Comments';
 import { colorOf } from './people';
 import { PersonFace } from '../components/avatars';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
-import { Fragment } from '@tiptap/pm/model';
 import Placeholder from '@tiptap/extension-placeholder';
 import { useEditorKeys } from '../editor/editorKeys';
 import { cleanPastedHTML } from '../editor/pasteClean';
@@ -76,10 +75,9 @@ import { PictureDialog } from '../editor/Picture';
 import { SlashMenu, useSlash, SUITE_TYPES } from '../editor/TaskEditor';
 import { questionFromWords } from '../editor/fromWords';
 import { clickOnPage } from './pageClick';
-import { isSuiteScript, parseSuiteScript, suiteScriptMessageSafe, toSuiteScript } from '../lib/suiteScript';
-import { suiteScriptCopyNodes } from '../lib/suiteScriptCopy';
-import { resolveSuiteScriptContent } from '../lib/suiteScriptResolve';
-import { SuiteScriptSourceEditor } from '../editor/SuiteScriptSourceEditor';
+import { isOldScript } from '../lib/oldScript';
+import { asText, pasteAnswer, pastePlain } from '../editor/plainPaste';
+import { OwnAiWindow } from '../editor/OwnAiWindow';
 import { SHAPES } from './objects/shapeDraw';
 import { insertEquation } from './math/Equation';
 import { insertShape } from './objects/Shape';
@@ -158,24 +156,6 @@ function withoutSuggestions(n: JSONContent): JSONContent {
   return { ...n, ...(n.marks ? { marks } : {}), ...(n.content ? { content } : {}) };
 }
 
-// Collab content is shared with learners. Source editing must not introduce a
-// private answer or teacher note into the shared document JSON.
-function assertSharedSuiteScriptSafe(nodes: JSONContent[]) {
-  const privateField = /^(correct|answer|answers|teacherOnly|answerKey|solution|private|generatedBrief|brief)$/i;
-  const populated = (value: unknown): boolean => value !== undefined && value !== null && value !== '' && value !== false && value !== -1 && (!Array.isArray(value) || value.length > 0) && (typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length > 0);
-  const scan = (value: unknown): void => {
-    if (!value || typeof value !== 'object') return;
-    if (Array.isArray(value)) return value.forEach(scan);
-    for (const [key, child] of Object.entries(value)) {
-      if (privateField.test(key) && populated(child)) throw new Error('Private answers and teacher notes cannot be added to a shared document.');
-      scan(child);
-    }
-  };
-  for (const node of nodes) {
-    if (['teacherNote', 'answerKey', 'mediaBrief'].includes(node.type ?? '')) throw new Error('Teacher-only content cannot be added to a shared document.');
-    scan(node);
-  }
-}
 type DocumentMenus = { label: string; items: DocumentMenuItem[] }[];
 type Heading = { level: number; text: string; pos: number; num?: string };
 const headingsOf = (d: PMNode, numbers: string | null | undefined) => {
@@ -251,8 +231,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   useEffect(() => watchFlags(docKey, setFlags, classId), [docKey, classId]);
   const locked = !!flags.lock && !teacher;
   const eff: CollabMode = locked ? 'view' : mode;
-  const suitePasteRef = useRef({ teacher, eff });
-  suitePasteRef.current = { teacher, eff };
+  const pasteRef = useRef({ teacher, eff, space: '' });
+  pasteRef.current = { teacher, eff, space: mediaSpace || classId };
   const live = useRef({ mode: eff, author });
   live.current = { mode: eff, author };
   const [synced, setSynced] = useState(false);
@@ -263,8 +243,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   });
   const choosePaper = (value: 'auto' | 'white' | 'black') => { setPaperAppearance(value); try { localStorage.setItem('ll.paperAppearance', value); } catch { /* optional preference */ } };
   const [gallery, setGallery] = useState<null | { query?: string }>(null);
-  const [sourceOpen, setSourceOpen] = useState(false);
-  const sourceScope = useRef<{ from: number; to: number; baseline: string; whole?: boolean } | null>(null);
+  // Use your own AI, with the text as it was when the window opened.
+  const [ownAi, setOwnAi] = useState<PMNode | null>(null);
   const [citationRequest, setCitationRequest] = useState(0);
   const [pageSetupRequest, setPageSetupRequest] = useState(0);
   const [wcOpen, setWcOpen] = useState(false);
@@ -370,18 +350,16 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         },
         handlePaste: (_v, e) => {
           const plain = e.clipboardData?.getData('text/plain') ?? '';
-          if (suitePasteRef.current.teacher && ['edit', 'suggest'].includes(suitePasteRef.current.eff) && isSuiteScript(plain)) {
-            e.preventDefault();
-            const result = parseSuiteScript(plain, SUITE_TYPES);
-            if (result.errors.length) { void tell(result.errors.join('\n')); return true; }
-            // A Collab document can be shared with learners. Keep private
-            // answers and version-specific content out of its shared body.
-            try {
-              const safe = suiteScriptMessageSafe(result.content);
-              safe.forEach(node => edRef.current?.schema.nodeFromJSON(node).check());
-              edRef.current?.chain().focus().insertContent(safe).run();
-            } catch (error) { void tell(`SuiteScript could not be pasted here: ${error instanceof Error ? error.message : String(error)}`); }
-            return true;
+          const { teacher: mine, eff: now, space } = pasteRef.current, ed = edRef.current;
+          if (mine && ed && ['edit', 'suggest'].includes(now)) {
+            const how = { space, shared: true, step: () => undoOf(ed)?.stopCapturing() };
+            if (isOldScript(plain)) {
+              e.preventDefault();
+              void pasteAnswer(ed, plain, { ...how, types: SUITE_TYPES }).catch((error) => void tell(`We couldn’t paste that here. ${error instanceof Error ? error.message : ''}`));
+              return true;
+            }
+            // Text with elements in curly brackets, from an AI chat or from “Copy as text”.
+            if (pastePlain(ed, plain, e.clipboardData?.getData('text/html') ?? '', how)) { e.preventDefault(); return true; }
           }
           // Cells copied from a spreadsheet come with a picture of themselves: the table is what was meant.
           if (/<table[\s>]/i.test(e.clipboardData?.getData('text/html') ?? '')) return false;
@@ -438,36 +416,19 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     editor.commands.focus('start', { scrollIntoView: false });
   }, [editor, synced]); // eslint-disable-line react-hooks/exhaustive-deps
   const edRef = useRef(editor);
-  // A CollabDoc component can be reused while navigating between documents.
-  // Never carry a source draft or its position into a different document.
-  useEffect(() => { sourceScope.current = null; setSourceOpen(false); }, [docKey, tabId]);
-  useEffect(() => { if (!teacher || eff !== 'edit') { sourceScope.current = null; setSourceOpen(false); } }, [teacher, eff]);
+  // The selection, or the open tab, as text an AI chat can read and that pastes back (lib/plain).
+  const plainText = () => {
+    const nodes = editor!.state.selection.empty ? editor!.getJSON().content ?? [] : editor!.state.selection.content().content.toJSON() as JSONContent[];
+    return asText(nodes.map(withoutSuggestions), mediaSpace || classId);
+  };
+  const copyAsText = () => { if (editor) void navigator.clipboard.writeText(plainText()).then(() => setCopyToast('Copied as text.'), () => void tell('We couldn’t copy that just now. Allow clipboard access for this site and try again.')); };
   useEffect(() => {
     if (!editor) return;
-    const copy = () => {
-      if (!teacher || !editor.isFocused || !['edit', 'suggest'].includes(eff)) return;
-      const nodes = editor.state.selection.empty ? editor.getJSON().content ?? [] : editor.state.selection.content().content.toJSON() as JSONContent[];
-      void suiteScriptCopyNodes(nodes, me.uid, mediaSpace || classId).then(ready => navigator.clipboard.writeText(toSuiteScript(ready, SUITE_TYPES))).then(() => setCopyToast('SuiteScript copied'), error => void tell(error instanceof Error ? error.message : 'Your browser could not copy SuiteScript.'));
-    };
-    window.addEventListener('ll:copy-suitescript', copy);
-    return () => window.removeEventListener('ll:copy-suitescript', copy);
+    const copy = () => { if (teacher && editor.isFocused) copyAsText(); };
+    window.addEventListener('ll:copy-as-text', copy);
+    return () => window.removeEventListener('ll:copy-as-text', copy);
   }, [editor, teacher, eff]);
   edRef.current = editor;
-  const editBlockAsSuiteScript = () => {
-    if (!teacher || eff !== 'edit' || !editor || !synced) return;
-    const { $from, $to } = editor.state.selection;
-    const from = $from.depth ? $from.before(1) : editor.state.selection.from;
-    const to = $to.depth ? $to.after(1) : editor.state.selection.to;
-    if (to <= from) return void tell('Select a document block to edit as SuiteScript.');
-    sourceScope.current = { from, to, baseline: JSON.stringify(editor.getJSON()) };
-    setSourceOpen(true);
-  };
-  // The whole document (or the open tab, when there are several) as SuiteScript, with every element.
-  const editDocumentAsSuiteScript = () => {
-    if (!teacher || eff !== 'edit' || !editor || !synced) return;
-    sourceScope.current = { from: 0, to: editor.state.doc.content.size, baseline: JSON.stringify(editor.getJSON()), whole: true };
-    setSourceOpen(true);
-  };
   useEffect(() => editor?.setEditable(eff !== 'view'), [editor, eff]);
   useEffect(() => undoLayout(editor, session.doc), [editor, session.doc]);
   useEffect(() => { if (editor && !editor.isDestroyed) setHeadNumbers(editor, layout.headNumbers ?? null); }, [editor, layout.headNumbers]);
@@ -1097,11 +1058,10 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           'sep',
           command('moveUp', () => { editor.commands.focus(); moveBlock(editor, -1); }, { disabled: eff !== 'edit' || locked }),
           command('moveDown', () => { editor.commands.focus(); moveBlock(editor, 1); }, { disabled: eff !== 'edit' || locked }),
-          ...(teacher ? ['sep' as const, { label: 'SuiteScript', icon: 'code', items: [
-            { label: tabs.length > 1 ? 'Edit this tab as SuiteScript' : 'Edit the document as SuiteScript', icon: 'code', disabled: eff !== 'edit' || locked || sourceOpen, run: editDocumentAsSuiteScript },
-            { label: 'Edit this block as SuiteScript', icon: 'code', disabled: eff !== 'edit' || locked || sourceOpen, run: editBlockAsSuiteScript },
-            command('copySuiteScript', () => { editor.commands.focus(); window.dispatchEvent(new Event('ll:copy-suitescript')); }, { disabled: viewing }),
-          ] }] : []),
+          ...(teacher ? ['sep' as const,
+            command('copyAsText', copyAsText),
+            { label: 'Use your own AI…', icon: 'ai', keys: ['chatgpt', 'claude', 'gemini', 'copilot', 'paste from an ai chat'], disabled: eff !== 'edit' || locked, run: () => setOwnAi(editor.state.doc) },
+          ] : []),
         ] },
         { label: 'View', items: [
           { label: 'Page layout', icon: 'pages', items: [
@@ -1256,6 +1216,20 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {charsOpen && <SpecialChars onPick={(c) => { writingIn.chain().focus().insertContent(c).run(); }} onClose={() => setCharsOpen(false)} />}
       {correctionsOpen && <CorrectionsWindow uid={me.uid} teacher={!!profileTeacher} value={corrections.value} save={corrections.save} onClose={() => setCorrectionsOpen(false)} />}
       {dictating && !viewing && <DictationBar editor={writingIn} onClose={() => { setDictating(false); writingIn.commands.focus(); }} />}
+      {ownAi && editor && <OwnAiWindow
+        title={title}
+        options={[
+          { send: 'text', label: editor.state.selection.empty ? tabs.length > 1 ? 'This tab' : 'This document' : 'The selected text', detail: 'Your AI changes it and gives it all back.' },
+          { send: 'nothing', label: 'Nothing', detail: 'Make something new.' },
+        ]}
+        load={async () => plainText()}
+        about={(_, send) => `${send === 'text' ? 'It takes the place of what you sent.' : 'It goes where your cursor is.'} Learners may be able to open this document, so right answers are left out. You can take it back with Undo.`}
+        onUse={(answer, send) => {
+          if (send === 'text' && !editor.state.doc.eq(ownAi)) throw new Error('Someone changed this document while this was open, so we didn’t replace it. Close this window and send the text again. Your answer is still here.');
+          return pasteAnswer(editor, answer.text, { space: mediaSpace || classId, types: SUITE_TYPES, replace: send === 'text' && editor.state.selection.empty, shared: true, step: () => undoOf(editor)?.stopCapturing() });
+        }}
+        onClose={() => { setOwnAi(null); window.requestAnimationFrame(() => editor.commands.focus()); }}
+      />}
       {copyToast && <Toast message={copyToast} onDismiss={() => setCopyToast('')} />}
       {refOpen && writing && <CrossRefDialog editor={editor} onClose={() => setRefOpen(false)} />}
         {personOpen && <PersonPicker anchor={personAnchor} people={Object.entries({ ...who, ...Object.fromEntries(people.filter(person => person.uid).map(person => [person.uid!, person])) }).map(([uid, person]) => ({ uid, name: person.name, color: person.color, online: people.some(current => current.uid === uid) }))} onPick={(person) => { setPersonOpen(false); const at = personTrigger.current; const insert = [{ type: 'personChip', attrs: { uid: person.uid, name: person.name, color: person.color } }, { type: 'text', text: ' ' }]; if (at !== null && at < editor.state.doc.content.size && editor.state.doc.textBetween(at, at + 1) === '@') editor.chain().focus().insertContentAt({ from: at, to: at + 1 }, insert).run(); else editor.chain().focus().insertContent(insert).run(); personTrigger.current = null; }} onClose={() => { setPersonOpen(false); personTrigger.current = null; editor.commands.focus(); }} />}
@@ -1326,7 +1300,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {inPanes(<div className={'cd-main' + (page && (docked || !showSide) ? ' no-side' : '') + (page ? ' has-nav' + (navCollapsed || narrow ? ' nav-collapsed' : '') : '')}>
         {narrow && navOver && <div className="cd-scrim" onClick={() => setNavOver(false)} />}
         {page && (!narrow || navOver) && <DocNav doc={session.doc} tabs={tabs} current={tabId} onTab={(id) => (openTab(id), setNavOver(false))} heads={heads} onHeading={(i) => (goHeading(heads[i], i), setNavOver(false))} bookmarks={bookmarksOf(editor.state.doc)} onBookmark={(id) => (goBookmark(id), setNavOver(false))} canEdit={eff === 'edit' && !locked} collapsed={!narrow && navCollapsed} onCollapse={(v) => (narrow ? setNavOver(!v) : setNavCollapsed(v))} />}
-        <div className={'cd-page' + (paged ? ' pg-on' : '') + (profileTeacher ? ' cd-teaching' : '')} onMouseDown={writing && !viewing && !sourceOpen && !inRunning ? (e) => clickOnPage(editor, e) : undefined}>
+        <div className={'cd-page' + (paged ? ' pg-on' : '') + (profileTeacher ? ' cd-teaching' : '')} onMouseDown={writing && !viewing && !inRunning ? (e) => clickOnPage(editor, e) : undefined}>
           {!page && <DocTabStrip tabs={tabs} current={tabId} onTab={openTab} />}
           {!page && heads.length > 0 && (
             <div className={'cd-toc' + (toc ? ' open' : '')}>
@@ -1350,12 +1324,12 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           <EditorClassContext.Provider value={{ classId: mediaSpace || classId, classmates: [] }}>
             {(() => {
               const hostEl = (
-                <div className={'editor-host' + (page ? ' cd-host' : '') + (paged ? ' pg-host' : '')} ref={setHost} hidden={viewing || sourceOpen} data-doc-styles={styleScope} data-reading={writing ? undefined : ''}>
+                <div className={'editor-host' + (page ? ' cd-host' : '') + (paged ? ' pg-host' : '')} ref={setHost} hidden={viewing} data-doc-styles={styleScope} data-reading={writing ? undefined : ''}>
                   <EditorContent editor={editor} className={page ? 'doc cd-doc' : undefined} />
-                  {writing && !sourceOpen && !inRunning && <BlockHandles editor={editor} host={host} space={classId} elements={(type) => hasElementBar(type, DOC_OWN_TOOLS)} />}
-                  {writing && !sourceOpen && !inRunning && <ElementBar editor={editor} host={host} space={classId} skip={DOC_OWN_TOOLS} />}
-                  {writing && !sourceOpen && !inRunning && <TableHandles editor={editor} host={host} />}
-                  {writing && !sourceOpen && !inRunning && <TableInsert editor={editor} host={host} />}
+                  {writing && !inRunning && <BlockHandles editor={editor} host={host} space={classId} elements={(type) => hasElementBar(type, DOC_OWN_TOOLS)} />}
+                  {writing && !inRunning && <ElementBar editor={editor} host={host} space={classId} skip={DOC_OWN_TOOLS} />}
+                  {writing && !inRunning && <TableHandles editor={editor} host={host} />}
+                  {writing && !inRunning && <TableInsert editor={editor} host={host} />}
                 </div>
               );
               const contents = <>
@@ -1363,38 +1337,6 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
                   <DocLook.Provider value={docLook}><TaskRenderer content={viewDoc} responses={viewResp} onChange={(id, r) => setViewResp((x) => ({ ...x, [id]: r }))} classId={classId} /></DocLook.Provider>
                 </div>}
                 {hostEl}
-                {sourceOpen && <SuiteScriptSourceEditor
-                  editor={editor}
-                  labels={SUITE_TYPES}
-                  commands={sourceScope.current?.whole ? docCmds : []}
-                  textOnly={!sourceScope.current?.whole}
-                  title={sourceScope.current?.whole ? (tabs.length > 1 ? 'This tab' : 'Whole document') : 'Document block'}
-                  referenceDestination={classId ? { mode: 'class', classId } : { mode: 'private' }}
-                  loadSource={async () => {
-                    const scope = sourceScope.current;
-                    if (!scope || scope.baseline !== JSON.stringify(editor.getJSON())) throw new Error('The document changed. Reopen this block to see the latest text.');
-                    const nodes = editor.state.doc.content.cut(scope.from, scope.to).toJSON() as JSONContent[];
-                    const ready = await suiteScriptCopyNodes(nodes, me.uid, mediaSpace || classId);
-                    if (scope.baseline !== JSON.stringify(editor.getJSON())) throw new Error('The document changed while SuiteScript was opening. Reopen this block.');
-                    return toSuiteScript(ready, SUITE_TYPES);
-                  }}
-                  prepareContent={async parsed => {
-                    assertSharedSuiteScriptSafe(parsed);
-                    const resolved = await resolveSuiteScriptContent(parsed, classId ? { mode: 'class', classId } : { mode: 'private' });
-                    assertSharedSuiteScriptSafe(resolved.content);
-                    return { content: resolved.content.length ? resolved.content : [{ type: 'paragraph' }], warnings: resolved.warnings };
-                  }}
-                  applyContent={content => {
-                    const scope = sourceScope.current;
-                    if (!scope || scope.baseline !== JSON.stringify(editor.getJSON())) throw new Error('Someone changed this document while you were editing. Copy your SuiteScript, reopen the block and try again.');
-                    const fragment = Fragment.fromArray(content.map(node => editor.schema.nodeFromJSON(node)));
-                    const transaction = editor.state.tr.replaceWith(scope.from, scope.to, fragment);
-                    transaction.doc.check();
-                    editor.view.dispatch(transaction);
-                    sourceScope.current = { from: scope.from, to: scope.from + fragment.size, baseline: JSON.stringify(editor.getJSON()) };
-                  }}
-                  onClose={() => { sourceScope.current = null; setSourceOpen(false); window.requestAnimationFrame(() => editor.commands.focus()); }}
-                />}
               </>;
               return (
                 <Paper hf={hf} sized={!!layout.sized && !phone} editor={editor} layout={layout} appearance={paperAppearance} paged={paged} ruler={showRuler} onMargins={eff === 'edit' && !locked ? (m) => stepLayout({ margin: m }) : undefined} onTabs={eff === 'edit' && !locked ? (t) => stepLayout({ tabs: t }) : undefined}>
@@ -1421,7 +1363,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />
       </EditorClassContext.Provider>
       <LinkPop editor={writingIn} open={linkOpen} onClose={() => setLinkOpen(false)} places={[]} />
-      {(page || teacher) && writing && !sourceOpen && (
+      {(page || teacher) && writing && (
         <EditorContextMenu
           editor={editor}
           host={host}
@@ -1447,14 +1389,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
               { label: 'Numbered list', icon: 'numberedList', hint: commandHint('numberedList'), run: () => editor.chain().focus().toggleOrderedList().run() },
               { label: 'Checklist', icon: 'checklist', hint: commandHint('checklist'), run: () => editor.chain().focus().toggleTaskList().run() },
             ] },
-            { label: 'SuiteScript', icon: 'code', show: !!teacher, items: [
-              { label: tabs.length > 1 ? 'Edit this tab as SuiteScript' : 'Edit the document as SuiteScript', icon: 'code', run: editDocumentAsSuiteScript, show: eff === 'edit' },
-              { label: 'Edit this block as SuiteScript', icon: 'code', run: editBlockAsSuiteScript, show: eff === 'edit' },
-              { label: 'Copy as SuiteScript', icon: 'copy', hint: keyLabel(keyFor('copy-suite-script')), run: () => {
-              const nodes = editor.state.selection.empty ? editor.getJSON().content ?? [] : editor.state.selection.content().content.toJSON() as JSONContent[];
-              void suiteScriptCopyNodes(nodes, me.uid, mediaSpace || classId).then(ready => navigator.clipboard.writeText(toSuiteScript(ready, SUITE_TYPES))).then(() => setCopyToast('SuiteScript copied'), error => void tell(error instanceof Error ? error.message : 'Your browser could not copy SuiteScript.'));
-            } },
-            ] },
+            { label: 'Copy as text', icon: 'copyall', show: !!teacher, hint: keyLabel(keyFor('copy-suite-script')), run: copyAsText },
             { label: 'Add…', icon: 'insert', hint: '/', run: () => setGallery({}) },
           ]}
         />

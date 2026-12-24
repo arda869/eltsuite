@@ -1,6 +1,5 @@
 // A new activity as Add makes it: its first cards, its starting settings and its example. Pure, with no
-// screen code, so the SuiteScript starters are made from the same place (scripts/sync-suitescript-starters.mjs)
-// and can't drift from what Add inserts.
+// screen code, so an activity pasted as text starts from the same place and can't drift from what Add inserts.
 import type { JSONContent } from '@tiptap/core';
 import type { ActivityKind } from './model';
 import { exampleCount, withExample } from './examples';

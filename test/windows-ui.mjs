@@ -128,10 +128,10 @@ try {
 
   const toastButton = p.getByRole('button', { name: 'Show a toast', exact: true });
   await toastButton.click();
-  await p.getByRole('status').filter({ hasText: 'SuiteScript copied' }).waitFor();
+  await p.getByRole('status').filter({ hasText: 'Copied as text' }).waitFor();
   assert.equal(await toastButton.evaluate((el) => el === document.activeElement), true, 'A toast never takes focus');
   await shot(p, '5.03-layout-toast');
-  await p.getByRole('status').filter({ hasText: 'SuiteScript copied' }).waitFor({ state: 'detached', timeout: 5000 });
+  await p.getByRole('status').filter({ hasText: 'Copied as text' }).waitFor({ state: 'detached', timeout: 5000 });
   pass('toast: heard, never takes focus, goes by itself');
 
   // 2. Share, on the shared window and people picker.

@@ -535,7 +535,6 @@ export const Picture = Node.create({
   addAttributes: () => ({
     src: { default: '' },
     // Keep the checked source while the class uses its own copy of the bytes.
-    // The reference is rechecked before a later SuiteScript copy/export.
     suiteRef: { default: '', renderHTML: () => ({}) },
     alt: { default: '' },
     // A picture only for decoration: screen readers skip it and the accessibility check accepts no description.

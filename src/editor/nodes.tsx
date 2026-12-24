@@ -1,3 +1,4 @@
+import { justPasted } from './justPasted';
 import { withRest } from './AtRest';
 import { BlockMenu } from './BlockMenu';
 import { useEditorClass } from './context';
@@ -190,7 +191,7 @@ function GapView(p: NodeViewProps) {
   const answers: string[] = node.attrs.answers ?? [];
   // A new gap is ready to type in at once. Afterwards a click selects it and its answers are typed
   // where they stand, in the gap; everything else is in Settings (GapPanel), from its bar.
-  const [fresh, setFresh] = useState(answers.length === 0 && !typedGaps.has(node.attrs.id));
+  const [fresh, setFresh] = useState(answers.length === 0 && !typedGaps.has(node.attrs.id) && !justPasted());
   const [focused, setFocused] = useState(false);
   // A letter gap shows lines, not its answer: chosen, it keeps them, and its answer is typed in its settings.
   const editing = fresh || focused || (selected && !node.attrs.letters);
@@ -470,7 +471,7 @@ function ChoiceView(p: NodeViewProps) {
   const filled = options.filter((o) => o.trim());
   // New choices are ready to type in. Afterwards a click selects them and puts the cursor in the
   // option clicked; the settings are in its bar and Settings (ChoicePanel).
-  const [fresh, setFresh] = useState(filled.length === 0);
+  const [fresh, setFresh] = useState(filled.length === 0 && !justPasted());
   const [focused, setFocused] = useState(false);
   const open = selected || fresh || focused;
   const inputs = useRef<(HTMLElement | null)[]>([]);

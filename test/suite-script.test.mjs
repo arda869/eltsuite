@@ -1,42 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Schema } from '@tiptap/pm/model';
-import { EditorState } from '@tiptap/pm/state';
 import { build } from 'esbuild';
 import { writeFile, unlink } from 'node:fs/promises';
 import { suiteScriptRawAssetPath } from '../src/lib/suiteScriptAssetScan.ts';
 import { suiteScriptChecksum, suiteScriptId, validSuiteScriptId } from '../functions/suitescript/id.js';
 
-const bundled = await build({ entryPoints: ['src/lib/suiteScriptDraft.ts'], bundle: true, packages: 'external', platform: 'node', format: 'esm', write: false });
-const testBundle = new URL('./.suite-script-draft-test-bundle.mjs', import.meta.url);
-await writeFile(testBundle, bundled.outputFiles[0].text);
-const { createSuiteScriptDraft } = await import(testBundle.href);
-await unlink(testBundle);
-const bundleBuilt = await build({ entryPoints: ['src/lib/suiteScriptBundle.ts'], bundle: true, packages: 'external', platform: 'node', format: 'esm', write: false });
-const bundleUrl = new URL('./.suite-script-bundle-test-bundle.mjs', import.meta.url);
-await writeFile(bundleUrl, bundleBuilt.outputFiles[0].text);
-const { parseSuiteScriptBundle, toSuiteScriptBundle } = await import(bundleUrl.href);
-await unlink(bundleUrl);
-const keyBuilt = await build({ entryPoints: ['src/lib/questions.ts'], bundle: true, packages: 'external', platform: 'node', format: 'esm', write: false });
-const keyUrl = new URL('./.suite-script-key-test-bundle.mjs', import.meta.url);
-await writeFile(keyUrl, keyBuilt.outputFiles[0].text);
-const { splitKey } = await import(keyUrl.href);
-await unlink(keyUrl);
-const hubBuilt = await build({ entryPoints: ['src/resourceHub/suiteScriptHubApply.ts'], bundle: true, packages: 'external', platform: 'node', format: 'esm', write: false });
-const hubUrl = new URL('./.suite-script-hub-test-bundle.mjs', import.meta.url);
-await writeFile(hubUrl, hubBuilt.outputFiles[0].text);
-const { applySuiteScriptBundleToHubDraft, hubSectionToSuiteScriptTask } = await import(hubUrl.href);
-await unlink(hubUrl);
-const parserBundle = await build({ entryPoints: ['src/lib/suiteScript.ts'], bundle: true, packages: 'external', platform: 'node', format: 'esm', write: false });
-const parserFile = new URL('./.suite-script-parser-test-bundle.mjs', import.meta.url);
-await writeFile(parserFile, parserBundle.outputFiles[0].text);
-const { parseSuiteScript, toSuiteScript, suiteScriptMessageSafe, SUITE_SCRIPT_MAX_CHARS } = await import(parserFile.href);
-await unlink(parserFile);
-const formatBuilt = await build({ entryPoints: ['src/lib/suiteScriptFormat.ts'], bundle: true, packages: 'external', platform: 'node', format: 'esm', write: false });
-const formatFile = new URL('./.suite-script-format-test-bundle.mjs', import.meta.url);
-await writeFile(formatFile, formatBuilt.outputFiles[0].text);
-const { formatSuiteScript } = await import(formatFile.href);
-await unlink(formatFile);
+// The older text form is only read now; test/old-suitescript.ts writes it as ELT Suite did.
+const load = async (contents, name) => {
+  const built = await build({ stdin: { contents, resolveDir: process.cwd() }, bundle: true, packages: 'external', platform: 'node', format: 'esm', write: false });
+  const file = new URL(`./.${name}.mjs`, import.meta.url);
+  await writeFile(file, built.outputFiles[0].text);
+  try { return await import(file.href); } finally { await unlink(file); }
+};
+const { parseSuiteScriptBundle, toSuiteScriptBundle, splitKey, parseSuiteScript, toSuiteScript, suiteScriptMessageSafe, SUITE_SCRIPT_MAX_CHARS, prettySuiteScript } = await load("export * from './src/lib/suiteScript'; export * from './src/lib/suiteScriptBundle'; export { splitKey } from './src/lib/questions'; export * from './test/old-suitescript';", 'suite-script-test-bundle');
 
 const labels = { gap: 'Gap fill', 'choice:radio': 'Multiple choice, as a list', 'choice:dropdown': 'Multiple choice in line' };
 const fixture = `SuiteScript v1
@@ -285,22 +261,6 @@ test('12 digit checksum detects single digit and adjacent swaps, preserving lead
   assert.equal(validSuiteScriptId(id.replace('0002', '0020')), false);
 });
 
-test('scoped SuiteScript draft validates preview and applies atomically only to its original version', () => {
-  const schema = new Schema({
-    nodes: { doc: { content: 'block+' }, paragraph: { group: 'block', content: 'inline*' }, text: { group: 'inline' } },
-    marks: { bold: {}, italic: {}, underline: {}, strike: {} },
-  });
-  let state = EditorState.create({ schema, doc: schema.nodeFromJSON({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Original' }] }] }) });
-  const editor = { schema, get state() { return state; }, getJSON: () => state.doc.toJSON(), view: { dispatch(tr) { state = state.apply(tr); } } };
-  const draft = createSuiteScriptDraft(editor, {}, 'field');
-  assert.deepEqual(draft.preview('SuiteScript v1\nNew @bold("text")').errors, []);
-  const applied = draft.apply('SuiteScript v1\nNew @bold("text")');
-  assert.equal(applied.applied, true, applied.errors.join('; '));
-  assert.equal(state.doc.textContent, 'New text');
-  assert.equal(draft.apply('SuiteScript v1\nOverwritten').applied, false);
-  assert.equal(state.doc.textContent, 'New text');
-});
-
 test('explicit whole-task and whole-activity drafts preserve instructions, private notes and question keys', () => {
   const task = {
     title: 'Welcome exchange',
@@ -345,72 +305,18 @@ test('long native elements open as folded multiline commands and keep nested dat
   assert.deepEqual(parsed.content, [nested]);
 });
 
-test('Format breaks dense native code into lines without changing content or task settings', () => {
+test('a script laid out over many lines reads the same as one on a single line', () => {
   const dense = 'SuiteScript v1\n@element(data: {"type":"table","attrs":{"striped":false,"lines":"all"},"content":[{"type":"tableRow","content":[{"type":"tableCell","content":[{"type":"paragraph","content":[{"type":"text","text":"A long table cell with a full sentence to help the teacher read the example."}]}]}]}]})';
   const before = parseSuiteScript(dense, labels);
   assert.deepEqual(before.errors, []);
-  const formatted = formatSuiteScript(dense, labels);
+  const formatted = prettySuiteScript(dense);
   assert.match(formatted, /@element\(\n  data: \{\n/);
   assert.deepEqual(parseSuiteScript(formatted, labels).content, before.content);
   const task = 'SuiteScript v1\n@task(title: "Welcome", kind: "task", layout: "two", afterCheck: "retry", showScore: true, audience: {"mode":"all"})\n@content()\nHello.\n@endtask()';
   const taskBefore = parseSuiteScriptBundle(task, labels);
   assert.deepEqual(taskBefore.errors, []);
-  const taskFormatted = formatSuiteScript(task, labels, 'task');
+  const taskFormatted = prettySuiteScript(task);
   assert.match(taskFormatted, /@task\(\n  title: "Welcome",\n/);
   assert.deepEqual(parseSuiteScriptBundle(taskFormatted, labels).bundle, taskBefore.bundle);
-  assert.throws(() => formatSuiteScript('SuiteScript v1\n@element(data: {broken})', labels), /Fix the script first/);
 });
 
-test('whole Hub activity carries metadata and teacher notes; selected A edit preserves B and version metadata', () => {
-  const task = { title: 'A', kind: 'task', layout: 'two', hidden: true, locked: true, paper: { gap: 'medium', lines: 3, show: 'both', icon: 'none' }, anchor: 'step-one', identity: { id: 'new', name: 'New', colour: '#bb5533', icon: 'spark' }, instructions: [{ type: 'paragraph', content: [{ type: 'text', text: 'Ask.' }] }], content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A answer' }] }], teacherNotes: [{ type: 'paragraph', content: [{ type: 'text', text: 'Private lead in' }] }], paperInstructions: [] };
-  const draft = { title: 'Old', level: 'B1', summary: 'Old summary', focus: 'Old focus', minutes: 20, sections: [
-    { id: 'a', title: 'Old A', audience: 'learner', kind: 'task', identity: { id: 'original', name: 'Original', colour: '#333333', icon: 'check' }, versionGroup: 'pair', versionLabel: 'Learner A', content: { type: 'doc', content: [{ type: 'paragraph' }] } },
-    { id: 'b', title: 'B', audience: 'learner', kind: 'task', versionGroup: 'pair', versionLabel: 'Learner B', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'B remains' }] }] } },
-  ] };
-  const changed = applySuiteScriptBundleToHubDraft(draft, { kind: 'task', task }, 'a');
-  assert.equal(changed.sections[0].versionGroup, 'pair');
-  assert.equal(changed.sections[0].versionLabel, 'Learner A');
-  assert.deepEqual(changed.sections[0].identity, draft.sections[0].identity);
-  assert.equal(changed.sections[0].suiteScriptTaskMeta.layout, 'two');
-  assert.deepEqual(hubSectionToSuiteScriptTask(changed.sections[0], changed.sections).paper, task.paper);
-  assert.equal(hubSectionToSuiteScriptTask(changed.sections[0], changed.sections).hidden, true);
-  assert.deepEqual(changed.sections.at(-1), draft.sections[1]);
-  assert.equal(changed.sections[1].audience, 'teacher');
-  assert.equal(changed.sections[1].content.content[0].content[0].text, 'Private lead in');
-  assert.equal(draft.sections.length, 2);
-  const activity = { title: 'Meeting people', level: 'A2', aim: 'Talk', minutes: 30, summary: 'Welcome', focus: 'Countries', tasks: [task] };
-  assert.throws(() => applySuiteScriptBundleToHubDraft(draft, { kind: 'activity', activity }), /Choose one learner version/);
-  assert.throws(() => applySuiteScriptBundleToHubDraft(draft, { kind: 'activity', activity }, undefined, ['a', 'b']), /exactly one learner version/);
-  const scoped = applySuiteScriptBundleToHubDraft(draft, { kind: 'activity', activity }, undefined, ['a']);
-  assert.equal(scoped.title, draft.title, 'shared metadata stays untouched in an A/B scope');
-  assert.equal(scoped.sections[0].versionLabel, 'Learner A');
-  assert.deepEqual(scoped.sections.at(-1), draft.sections[1], 'Learner B stays byte-for-byte intact');
-  assert.equal(scoped.sections[1].content.content[0].content[0].text, 'Private lead in');
-  const unversioned = { ...draft, sections: draft.sections.map(section => ({ ...section, versionGroup: undefined, versionLabel: undefined })) };
-  const whole = applySuiteScriptBundleToHubDraft(unversioned, { kind: 'activity', activity });
-  assert.equal(whole.title, activity.title);
-  assert.equal(whole.level, activity.level);
-  assert.equal(whole.summary, activity.summary);
-  assert.equal(whole.focus, activity.focus);
-  assert.equal(whole.aim, activity.aim);
-  assert.equal(whole.minutes, activity.minutes);
-  assert.equal(whole.sections.length, 2);
-  assert.deepEqual(draft.sections[1], changed.sections.at(-1));
-  assert.throws(() => applySuiteScriptBundleToHubDraft(draft, { kind: 'task', task: { ...task, kind: 'section' } }, 'a'), /no section-heading/);
-});
-
-test('whole Hub version scope requires every independent task and preserves sibling notes', () => {
-  const section = (id, versionGroup = undefined) => ({ id, title: id, audience: 'learner', kind: 'task', ...(versionGroup ? { versionGroup, versionLabel: id } : {}), content: { type: 'doc', content: [{ type: 'paragraph' }] } });
-  const siblingNotes = { id: 'b-notes', title: 'B notes', audience: 'teacher', kind: 'notes', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'B private answer' }] }] } };
-  const draft = { title: 'Shared title', sections: [section('a', 'pair'), section('b', 'pair'), siblingNotes, section('final')] };
-  const task = { title: 'Changed', kind: 'task', instructions: [], content: [{ type: 'paragraph', content: [{ type: 'text', text: 'New' }] }], teacherNotes: [], paperInstructions: [] };
-  const activity = { title: 'Different metadata', tasks: [task, { ...task, title: 'Changed final' }] };
-  assert.throws(() => applySuiteScriptBundleToHubDraft(draft, { kind: 'activity', activity }, undefined, ['a']), /Include every task/);
-  assert.throws(() => applySuiteScriptBundleToHubDraft(draft, { kind: 'activity', activity }, undefined, ['final', 'a']), /page order/);
-  assert.throws(() => applySuiteScriptBundleToHubDraft(draft, { kind: 'activity', activity: { ...activity, tasks: [task] } }, undefined, ['a', 'final']), /one task for each/);
-  const changed = applySuiteScriptBundleToHubDraft(draft, { kind: 'activity', activity }, undefined, ['a', 'final']);
-  assert.equal(changed.title, 'Shared title');
-  assert.deepEqual(changed.sections[1], draft.sections[1]);
-  assert.deepEqual(changed.sections[2], siblingNotes);
-  assert.equal(changed.sections.at(-1).title, 'Changed final');
-});

@@ -15,7 +15,7 @@ import { AttrWords } from '../communicative/richText';
 
 // Charts and maps as their own elements in a task, a lesson, a Collab document or a Resource Hub
 // resource. They are drawn by src/figures, so they are sharp on screen and on paper.
-// A chart and a map are two different elements, each with its own SuiteScript command.
+// A chart and a map are two different elements, each with its own name in text.
 
 export type ChartAttrs = { id: string; figure: ChartFigure; caption: string };
 export type MapAttrs = { id: string; figure: MapFigure; caption: string };

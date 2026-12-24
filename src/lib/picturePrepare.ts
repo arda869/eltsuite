@@ -1,4 +1,4 @@
-// Keep the picture preparation used by rich text and SuiteScript in one pure
+// Keep the picture preparation used by the editor and an older script in one pure
 // module. This avoids pulling editor UI into a file-reference resolution path.
 export type PicQuality = 'high' | 'standard' | 'small';
 export const PIC_QUALITY: { k: PicQuality; label: string; about: string; max: [number, number]; q: number; limit: number }[] = [

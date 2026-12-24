@@ -9335,11 +9335,11 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 .menu .ts-pop.ts-inline { position: static; display: grid; width: auto; margin: 4px 0 8px; box-shadow: none; border: 0; padding: 8px 12px; background: var(--surface, transparent); }
 /* Narrower: labels give way to icons (with the name as a tooltip) before anything wraps. */
 @media (max-width: 1439px) {
-  .dp.k-lesson .suite-topbar :is(.tbar-label, .lesson-script-label, .sp-launch-label, .sp-launch kbd) { display: none; }
+  .dp.k-lesson .suite-topbar :is(.tbar-label, .sp-launch-label, .sp-launch kbd) { display: none; }
   .dp.k-lesson .suite-topbar .sp-launch { width: 36px; padding: 0; justify-content: center; }
 }
 @media (max-width: 1179px) {
-  .suite-topbar :is(.tbar-label, .lesson-script-label, .sp-launch-label, .sp-launch kbd) { display: none; }
+  .suite-topbar :is(.tbar-label, .sp-launch-label, .sp-launch kbd) { display: none; }
   .suite-topbar .sp-launch { width: 36px; padding: 0; justify-content: center; }
 }
 /* 1.20 Teaching has one top bar (board 09): how many learners are in the lesson sits by its name, and Sync
@@ -9371,7 +9371,7 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
    tooltips) before the class and lesson name is cut short. Follow me keeps its words longest: they say
    who is following. */
 @media (max-width: 1199px) {
-  .suite-topbar:has(.tb-teach) :is(.tb-more .tbar-label, .lesson-script-label, .sp-launch-label, .sp-launch kbd) { display: none; }
+  .suite-topbar:has(.tb-teach) :is(.tb-more .tbar-label, .sp-launch-label, .sp-launch kbd) { display: none; }
   .suite-topbar:has(.tb-teach) .sp-launch { width: 36px; padding: 0; justify-content: center; }
   .suite-topbar .tb-teach .tb-more { padding: 0 10px; }
 }
