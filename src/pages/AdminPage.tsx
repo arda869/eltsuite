@@ -191,13 +191,14 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
     { k: 'ai-costs', label: 'AI costs', icon: 'poll', keys: 'money spend price budget' },
     { k: 'ai-routing', label: 'AI routing lab', icon: 'sync', keys: 'models providers keys compare' },
     { k: 'apps', label: 'Apps', icon: 'suite', keys: 'features switch on off product rooms video call groups lesson' },
-    { k: 'defaults', label: 'Sounds for everyone', icon: 'music', keys: 'quiz music voices studio minutes' },
-    { k: 'stock', label: 'Stock', icon: 'landscape', keys: 'stock pictures videos sounds music keys api pexels pixabay safe search' },
+    { k: 'defaults', label: 'Sounds for everyone', icon: 'music', keys: 'voices samples sound effects studio minutes' },
+    { k: 'keys', label: 'Keys', icon: 'key', keys: 'gif gifs giphy stock pictures videos keys api pexels pixabay safe search' },
     { k: 'brand', label: 'Brand kit', icon: 'picture', keys: 'logo colours fonts' },
   ];
-  const groupKeys: [string,string[]][] = [['People and access',['teachers','orgs','codes','supers']],['AI',['ai','ai-costs','ai-routing']],['Product',['apps','defaults','stock','brand']]];
+  const groupKeys: [string,string[]][] = [['People and access',['teachers','orgs','codes','supers']],['AI',['ai','ai-costs','ai-routing']],['Product',['apps','defaults','keys','brand']]];
   const groups: [string,NavItem[]][] = groupKeys.map(([label,keys])=>[label,keys.map(k=>items.find(i=>i.k===k)!)]);
-  const known = items.some((i) => i.k === tab) ? tab : 'overview';
+  // ?tab=stock is Keys with its stock part open.
+  const known = tab === 'stock' ? 'keys' : items.some((i) => i.k === tab) ? tab : 'overview';
   return (
     <Frame>
       <div className="hq">
@@ -224,7 +225,7 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
           {known === 'orgs' && <SuperOrgs d={d} go={go} params={params} />}
           {known === 'ai-costs' && <AiCosts />}
           {known === 'ai-routing' && <AiRoutingLab />}
-          {known === 'stock' && <StockKeys />}
+          {known === 'keys' && <StockKeys open={tab === 'stock'} onOpen={(v) => go({ tab: v ? 'stock' : 'keys', replace: true })} />}
           {known === 'ai' && <SuperAi teachers={teachers ?? []} loading={teachers === null} />}
           {known === 'apps' && <SuperApps d={d} />}
           {known === 'defaults' && <SuperDefaults />}

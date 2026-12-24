@@ -106,9 +106,9 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
     );
   const remove = async (c: InviteCode) => {
     if (!(await ask(`Delete the code ${c.code}? Nobody can use it any more. Accounts already made with it stay. You can’t undo this.`, { ok: 'Delete code', danger: true }))) return;
-    await deleteCode(c.code).then(() => say(`${c.code} is deleted.`), () => say('That didn’t work. Try again.'));
+    await deleteCode(c.code).then(() => say(`${c.code} is deleted.`), () => say('We couldn’t delete that just now. Check your connection and try again.'));
   };
-  const toggle = (c: InviteCode) => void setCodeOff(c.code, !c.off).then(() => say(c.off ? `${c.code} is on again.` : `${c.code} is turned off.`), () => say('That didn’t work. Try again.'));
+  const toggle = (c: InviteCode) => void setCodeOff(c.code, !c.off).then(() => say(c.off ? `${c.code} is on again.` : `${c.code} is turned off.`), () => say('We couldn’t change that code just now. Check your connection and try again.'));
   // Teachers who asked for an invitation on the public homepage (super admins only).
   const requests = useInvitationRequests(superView);
   const [requestAccess, setRequestAccess] = useState<Record<string, InviteAccess>>({});
@@ -121,13 +121,13 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
       const code = await inviteFromRequest(r, me, requestAccess[r.id]);
       say(`Code ${code} made for ${r.name}. We’ll usually email it to ${r.email} within five minutes.`);
     } catch {
-      say('That didn’t work. Try again.');
+      say('We couldn’t make the code just now. Check your connection and try again.');
     }
     setSending('');
   };
   const dismiss = async (r: InvitationRequest) => {
     if (!(await ask(`Delete the request from ${r.name}? They won’t hear from us about it. You can’t undo this.`, { ok: 'Delete request', danger: true }))) return;
-    await deleteInvitationRequest(r.id).then(() => say('Request deleted.'), () => say('That didn’t work. Try again.'));
+    await deleteInvitationRequest(r.id).then(() => say('Request deleted.'), () => say('We couldn’t delete that just now. Check your connection and try again.'));
   };
   const requestRow = (r: InvitationRequest) => (
     <li key={r.id} className={'ic-row' + (r.invited ? ' closed' : '')}>

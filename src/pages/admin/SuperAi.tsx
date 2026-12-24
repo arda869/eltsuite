@@ -24,7 +24,7 @@ export function SuperAi({ teachers, loading }: { teachers: Teacher[]; loading: b
     try {
       await setDoc(doc(db, 'aiPilot', teacher.uid), { enabled, updatedBy: user.uid, updatedAt: serverTimestamp() });
       setNote(`AI access turned ${enabled ? 'on' : 'off'} for ${teacher.name || teacher.email}.`);
-    } catch { setError('The access change was not saved. Please try again.'); }
+    } catch { setError('We couldn’t change that just now. Check your connection and try again.'); }
     finally { setBusy(null); }
   }
   const visible = teachers.filter(t => `${t.name} ${t.email}`.toLowerCase().includes(search.trim().toLowerCase()));
@@ -39,7 +39,7 @@ export function SuperAi({ teachers, loading }: { teachers: Teacher[]; loading: b
       <input className="hq-in" type="search" aria-label="Find a teacher" placeholder="Search by name or email" value={search} onChange={e => setSearch(e.target.value)} />
       {error && <p role="alert">{error}</p>}
       <p role="status">{note}</p>
-      {loading || grants === null ? <p>{error ? 'Access controls unavailable.' : 'Loading access settings…'}</p> : !visible.length ? <Empty title="No matching teachers" text="Try a different name or email." /> :
+      {loading || grants === null ? <p>{error ? 'We couldn’t load who has access. Reload the page to try again.' : 'One moment…'}</p> : !visible.length ? <Empty title="No matching teachers" text="Try a different name or email." /> :
         <ul className="hq-supers">{visible.map(t => <li key={t.uid}>
           <Who name={t.name || t.email} sub={t.email} />
           <button type="button" role="switch" aria-checked={grants[t.uid] === true} aria-label={`AI access for ${t.email}`} className={`btn ${grants[t.uid] ? 'primary' : ''}`} disabled={busy !== null} onClick={() => void toggle(t)}>

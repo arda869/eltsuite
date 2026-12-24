@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from '../../lib/firebase';
+import { Chevron } from '../../components/Chevron';
 import { NSelect } from '../../components/Select';
+import { UiIcon } from '../../components/UiIcon';
 import './ai-routing-lab.css';
 import { PageHead } from './ui';
 import { ask } from '../../lib/ask';
@@ -253,7 +255,7 @@ export function AiRoutingLab() {
     if (!settings) return null;
     const models = Object.entries(settings.models).filter(([, model]) => model.provider === provider || (key && model.requiredKey === key));
     if (!models.length) return null;
-    return <details className="routing-provider-models"><summary><span>{models.length} models</span><span>{models.filter(([, model]) => model.ready !== false).length} ready</span></summary>
+    return <details className="routing-provider-models"><summary><span>{models.length} models</span><span>{models.filter(([, model]) => model.ready !== false).length} ready</span><Chevron /></summary>
       <p>{models.some(([, model]) => model.canCheck || model.requiresCheck) ? 'A check makes a small paid request with sample content. It does not change your saved choices.' : 'These models use the saved provider connection above.'}</p>
       <div>{models.map(([id, model]) => {
         const keyMissing = !!(model.requiredKey && !hasKey(settings.credentials[model.requiredKey]));
@@ -272,7 +274,7 @@ export function AiRoutingLab() {
     <PageHead title="AI routing lab" lede="The right model for every teaching task." />
     {(error || conflict) && <div role="alert" className="routing-message routing-error"><span>{error || 'The AI settings changed in another session. Reload the current settings before saving.'}</span>{conflict && <button type="button" className="routing-link" disabled={!!busy} onClick={async () => { if (await ask('Reload the latest settings? Your unsaved model choices go.', { ok: 'Reload settings' })) void load(); }}>Reload latest settings</button>}</div>}
     {notice && <p role="status" className="routing-message routing-notice">{notice}</p>}
-    {!settings ? <div className="routing-loading"><span aria-hidden="true">✦</span><p role="status">{busy === 'load' ? 'Loading your AI settings…' : 'AI settings are unavailable.'}</p>{!busy && <button type="button" className="btn" onClick={() => void load()}>Try again</button>}</div> : <>
+    {!settings ? <div className="routing-loading"><p role="status">{busy === 'load' ? 'One moment…' : 'We couldn’t load the AI settings just now.'}</p>{!busy && <button type="button" className="btn" onClick={() => void load()}>Try again</button>}</div> : <>
       <div className="routing-summary">
         <span className="routing-summary-icon" aria-hidden="true">↗</span>
         <div><strong>Live model choices</strong><p>Browse providers, choose a model, then save. Changes apply to the next new request.</p></div>
@@ -285,7 +287,7 @@ export function AiRoutingLab() {
       </nav>
       <div className="routing-models">
         <div className="routing-models-head"><div><h2>{category === 'all' ? 'Model choices' : settings.groups.find(group => group.id === category)?.label}</h2></div>
-          <label className="routing-search"><span className="routing-sr">Search AI actions</span><span aria-hidden="true">⌕</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Find an action…" /></label>
+          <label className="routing-search"><span className="routing-sr">Search AI actions</span><UiIcon name="search" size={16} /><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Find an action…" /></label>
         </div>
         <div className="routing-columns" aria-hidden="true"><span>AI ACTION</span><span>PROVIDER</span><span>MODEL</span></div>
         {settings.groups.map(group => {
@@ -313,7 +315,7 @@ export function AiRoutingLab() {
                 <div className="routing-model-field"><label className="routing-field-label" htmlFor={'routing-model-' + action.id}>Model</label><NSelect id={'routing-model-' + action.id} value={browsing ? '' : draft[action.id] || ''} disabled={!!busy} aria-label={action.label + ' model'} aria-describedby={'routing-detail-' + action.id + ' routing-state-' + action.id} onChange={event => chooseModel(action, event.target.value)}>
                   {browsing ? <option value="" disabled>Browse models…</option> : !available && <option value={draft[action.id] || ''} disabled>{modelLabel(draft[action.id], settings.models) || 'Choose a model'}</option>}
                   {families.length > 1 ? families.map(family => <optgroup key={family} label={family}>{models.filter(id => (settings.models[id]?.family || 'Models') === family).map(renderOption)}</optgroup>) : models.map(renderOption)}
-                </NSelect>{!browsing && !!selected?.reasoningEfforts?.length && <div className="routing-thinking-field"><label htmlFor={'routing-thinking-' + action.id}>Thinking</label><NSelect id={'routing-thinking-' + action.id} value={selectedEffort} disabled={!!busy} aria-label={action.label + ' thinking effort'} aria-describedby={selected.reasoningNote ? 'routing-thinking-note-' + action.id : undefined} onChange={event => { setDraftThinking(previous => ({ ...previous, [action.id]: event.target.value })); setNotice(''); }}>{selected.reasoningEfforts.map(effort => <option key={effort} value={effort}>{effortLabels[effort] || effort}</option>)}</NSelect></div>}{!browsing && selected?.reasoningNote && <small className="routing-thinking-note" id={'routing-thinking-note-' + action.id}>{selected.reasoningNote}</small>}<span id={'routing-state-' + action.id} className={'routing-choice-state' + (selected?.ready === false ? ' needs-check' : '')}>{browsing ? 'Browsing only · choose a model to make a draft' : (changed ? 'Unsaved choice' : 'Saved choice') + (selected?.ready === false ? selected.status === 'key_required' ? ' · Add key first' : ' · Check model first' : '')}{(changed || browsing) && <span className="routing-current-model">{browsing && changed ? 'Draft: ' + modelLabel(draft[action.id], settings.models) + ' · ' : ''}Live: {modelLabel(settings.routes[action.id], settings.models)}{savedEffort ? ' · ' + (effortLabels[savedEffort] || savedEffort) + ' thinking' : ''}</span>}</span></div>
+                </NSelect>{!browsing && !!selected?.reasoningEfforts?.length && <div className="routing-thinking-field"><label htmlFor={'routing-thinking-' + action.id}>Thinking</label><NSelect id={'routing-thinking-' + action.id} value={selectedEffort} disabled={!!busy} aria-label={action.label + ' thinking effort'} aria-describedby={selected.reasoningNote ? 'routing-thinking-note-' + action.id : undefined} onChange={event => { setDraftThinking(previous => ({ ...previous, [action.id]: event.target.value })); setNotice(''); }}>{selected.reasoningEfforts.map(effort => <option key={effort} value={effort}>{effortLabels[effort] || effort}</option>)}</NSelect></div>}{!browsing && selected?.reasoningNote && <small className="routing-thinking-note" id={'routing-thinking-note-' + action.id}>{selected.reasoningNote}</small>}<span id={'routing-state-' + action.id} className={'routing-choice-state' + (selected?.ready === false ? ' needs-check' : '')}>{browsing ? 'Browsing only · choose a model to make a draft' : (changed ? 'Not in use yet' : 'In use') + (selected?.ready === false ? selected.status === 'key_required' ? ' · Add key first' : ' · Check model first' : '')}{(changed || browsing) && <span className="routing-current-model">{browsing && changed ? 'Draft: ' + modelLabel(draft[action.id], settings.models) + ' · ' : ''}Live: {modelLabel(settings.routes[action.id], settings.models)}{savedEffort ? ' · ' + (effortLabels[savedEffort] || savedEffort) + ' thinking' : ''}</span>}</span></div>
               </div>;
             })}
           </section>;
@@ -335,8 +337,8 @@ export function AiRoutingLab() {
         })}
       </section>}
       <div className={'routing-savebar' + (dirty ? ' has-changes' : '')}>
-        <div aria-live="polite"><strong>{dirty ? changes.length + (changes.length === 1 ? ' unsaved change' : ' unsaved changes') : 'All changes saved'}</strong><span>{needsCheck ? uncheckedModels.length + (uncheckedModels.length === 1 ? ' selected model needs attention: ' : ' selected models need attention: ') + uncheckedModels.map(id => modelLabel(id, settings.models)).join(', ') + '. See the checks above.' : dirty ? 'Ready to save. Save applies these choices to the next new request.' : settings.updatedAt ? 'Last saved ' + dateText(settings.updatedAt) : 'Saved choices apply to the next new request.'}</span></div>
-        <div className="routing-save-actions">{dirty && <button type="button" className="btn" disabled={!!busy} onClick={discard}>Discard</button>}<button type="button" className="btn primary" disabled={!!busy || !dirty || conflict || needsCheck} onClick={() => void save()}>{busy === 'save' ? 'Saving…' : 'Save changes'}</button></div>
+        <div aria-live="polite"><strong>{dirty ? changes.length + (changes.length === 1 ? ' unsaved change' : ' unsaved changes') : 'Nothing to change'}</strong><span>{needsCheck ? uncheckedModels.length + (uncheckedModels.length === 1 ? ' selected model needs attention: ' : ' selected models need attention: ') + uncheckedModels.map(id => modelLabel(id, settings.models)).join(', ') + '. See the checks above.' : dirty ? 'Ready to save. Save applies these choices to the next new request.' : settings.updatedAt ? 'Last changed ' + dateText(settings.updatedAt) : 'Your choices apply to the next new request.'}</span></div>
+        <div className="routing-save-actions">{dirty && <button type="button" className="btn" disabled={!!busy} onClick={discard}>Discard</button>}<button type="button" className="btn primary" disabled={!!busy || !dirty || conflict || needsCheck} onClick={() => void save()}>{busy === 'save' ? 'One moment…' : 'Save changes'}</button></div>
       </div>
       <section className="routing-connections" aria-labelledby="routing-connections-title">
         <header className="routing-section-head"><h2 id="routing-connections-title">AI providers</h2><p>Manage connections and saved keys.</p></header>
@@ -362,13 +364,13 @@ export function AiRoutingLab() {
               <p className="routing-key-help">{saved ? 'Your current key stays in place until the replacement passes its check.' : 'Checked before saving. Never displayed again.'}</p>
             </form> : <div className="routing-saved-key"><span className="routing-lock" aria-hidden="true">••••</span><div><strong>API key stored securely</strong><span>{credentialLabels[credential?.status || ''] || (credential?.connected ? 'Connection verified' : 'Not checked')}{credential?.checkedAt ? ' · ' + dateText(credential.checkedAt) : ''}</span></div><div className="routing-key-buttons"><button type="button" className="routing-link" disabled={!!busy} onClick={() => { setEditing(previous => ({ ...previous, [provider]: true })); setKeys(previous => ({ ...previous, [provider]: '' })); }}>Edit</button><button type="button" className="routing-link" disabled={!!busy} onClick={() => { setDeleteProvider(provider); setCredentialErrors(previous => ({ ...previous, [provider]: '' })); }}>Delete</button></div></div>}
             <p className="routing-provider-scope">{scope}</p>
-            {saved && !form && deleteProvider !== provider && <button type="button" className="routing-link routing-check" disabled={!!busy} onClick={() => void updateCredential(provider, 'check')}>{busy === provider ? 'Checking…' : 'Check connection'}<span aria-hidden="true">↗</span></button>}
+            {saved && !form && deleteProvider !== provider && <button type="button" className="routing-link routing-check" disabled={!!busy} onClick={() => void updateCredential(provider, 'check')}>{busy === provider ? 'Checking…' : 'Check connection'}</button>}
             {checkFeedback('provider:' + provider, saved && credential?.checkedAt ? { kind: credential.status === 'verified' ? 'success' : credential.status === 'permissions' ? 'warning' : 'error', message: credentialLabels[credential.status || ''] || 'Review this provider connection.', at: credential.checkedAt } : undefined)}
             {modelChecks(modelProvider || name, provider)}
           </article>;
         })}</div>
       </section>
-      {!!settings.nonRoutable?.length && <details className="routing-fixed"><summary><span>Other AI services</span><span>{settings.nonRoutable.length} services</span></summary><p>These existing services use fixed integrations. Model selection is not available.</p><div>{settings.nonRoutable.map(service => <article key={service.id}><h3>{service.label}</h3><strong>{service.model}</strong><p>{service.detail}</p></article>)}</div></details>}
+      {!!settings.nonRoutable?.length && <details className="routing-fixed"><summary><span>Other AI services</span><span>{settings.nonRoutable.length} services</span><Chevron /></summary><p>These existing services use fixed integrations. Model selection is not available.</p><div>{settings.nonRoutable.map(service => <article key={service.id}><h3>{service.label}</h3><strong>{service.model}</strong><p>{service.detail}</p></article>)}</div></details>}
     </>}
   </section>;
 }

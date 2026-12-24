@@ -3,7 +3,6 @@ import { DeleteAccountDialog } from '../../components/DeleteAccountDialog';
 import { saveRecordingSwitches, watchRecordingSwitches, type RecordingSwitches } from '../../lib/recordings';
 import { DEFAULT_STUDIO_MINUTES, setStudioLimit, watchStudioLimit } from '../../lib/studio';
 import { VoicePreviews } from './VoicePreviews';
-import { QuizMusic } from './QuizMusic';
 import { useEffect, useState } from 'react';
 import { Select } from '../../components/Select';
 import { UiIcon } from '../../components/UiIcon';
@@ -263,13 +262,13 @@ function SuperSwitch({ t }: { t: Teacher }) {
       if (!(await ask(self ? 'Stop being a super admin yourself? You’ll lose Super Admin straight away.' : `Stop ${name} being a super admin?`, { ok: 'Remove', danger: true }))) return;
       await removeSuperAdmin(email);
     } else {
-      if (!(await ask(`Make ${name} a super admin? They’ll see and change everything in ELT Suite: every teacher, organisation, ticket and switch, and they can make other super admins. They need a verified email (Google, or a confirmed one).`, { ok: 'Make them a super admin' }))) return;
+      if (!(await ask(`Make ${name} a super admin? They’ll see and change everything in ELT Suite: every teacher, organisation and switch, and they can make other super admins. They need a verified email (Google, or a confirmed one).`, { ok: 'Make them a super admin' }))) return;
       await addSuperAdmin(email, t.name ?? '', me);
     }
   };
   return (
     <DrawerPart title="Super admin">
-      <Setting title={on ? 'A super admin' : 'Not a super admin'} about={owner ? 'The owner of ELT Suite is always one.' : on ? 'They run all of ELT Suite with you.' : 'Super admins run all of ELT Suite: every teacher, organisation, ticket and switch.'}>
+      <Setting title={on ? 'A super admin' : 'Not a super admin'} about={owner ? 'The owner of ELT Suite is always one.' : on ? 'They run all of ELT Suite with you.' : 'Super admins run all of ELT Suite: every teacher, organisation and switch.'}>
         {!owner && <Switch on={on} onChange={() => void flip()} label={`${name} is a super admin`} />}
       </Setting>
     </DrawerPart>
@@ -278,8 +277,8 @@ function SuperSwitch({ t }: { t: Teacher }) {
 
 function TrainerAccess({t,account,org,go}:{t:Teacher;account:import('../../lib/admin').Account;org:import('../../lib/admin').Org|null;go:Go}) {
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState('');
- async function change(){setBusy(true);setError('');setSaved('');try{await saveAccount(t,{teacherTrainer:!account.teacherTrainer});setSaved(account.teacherTrainer?'Teacher-trainer access removed. Existing courses are kept.':'Teacher-trainer access enabled. They can now make teacher-training courses.');}catch{setError('Could not save teacher-trainer access. Try again.');}finally{setBusy(false);}}
- return <DrawerPart title="Teaching privileges">{account.org?<><p>Teacher-training access is managed by {org?.name||'their organisation'}.</p>{org&&<button type="button" className="btn small-btn" onClick={()=>go({org:org.id,tab:'teachers',t:t.uid})}>Open organisation permissions</button>}</>:<><p>Allow this independent teacher to make teacher-training courses. They keep their own account and plan.</p><p>Removing access stops new training courses; existing courses remain available.</p><button type="button" className={'btn small-btn'+(!account.teacherTrainer?' primary':'')} disabled={busy} onClick={()=>void change()}><UiIcon name="classes" size={16}/>{busy?'Saving…':account.teacherTrainer?'Remove teacher-trainer access':'Enable teacher-trainer access'}</button>{busy&&<p role="status">Saving this teacher’s access…</p>}{saved&&<p role="status">{saved}</p>}{error&&<p role="alert" className="error">{error}</p>}</>}</DrawerPart>;
+ async function change(){setBusy(true);setError('');setSaved('');try{await saveAccount(t,{teacherTrainer:!account.teacherTrainer});setSaved(account.teacherTrainer?'Teacher-trainer access removed. Existing courses are kept.':'Teacher-trainer access enabled. They can now make teacher-training courses.');}catch{setError('We couldn’t change that just now. Check your connection and try again.');}finally{setBusy(false);}}
+ return <DrawerPart title="Teaching privileges">{account.org?<><p>Teacher-training access is managed by {org?.name||'their organisation'}.</p>{org&&<button type="button" className="btn small-btn" onClick={()=>go({org:org.id,tab:'teachers',t:t.uid})}>Open organisation permissions</button>}</>:<><p>Allow this independent teacher to make teacher-training courses. They keep their own account and plan.</p><p>Removing access stops new training courses; existing courses remain available.</p><button type="button" className={'btn small-btn'+(!account.teacherTrainer?' primary':'')} disabled={busy} onClick={()=>void change()}><UiIcon name="classes" size={16}/>{busy?'One moment…':account.teacherTrainer?'Remove teacher-trainer access':'Enable teacher-trainer access'}</button>{saved&&<p role="status">{saved}</p>}{error&&<p role="alert" className="error">{error}</p>}</>}</DrawerPart>;
 }
 
 function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go; onClose: () => void }) {
@@ -578,10 +577,10 @@ function LessonScreenSwitch() {
   const on = useLessonScreen();
   const [note, setNote] = useState('');
   const change = async (v: boolean) => {
-    setNote('Saving…');
+    setNote('');
     try {
       await setLessonScreen(v);
-      setNote(v ? 'Saved. The call is inside the lesson again.' : 'Saved. Lessons use the call window. Calls that are on now carry on.');
+      if (!v) setNote('Calls that are on now carry on.');
     } catch {
       setNote('We couldn’t change that just now. Check your connection and try again.');
     }
@@ -598,10 +597,7 @@ export function SuperDefaults() {
   return (
     <div className="hq-page">
       <PageHead title="Sounds for everyone" lede="The sound effects and recordings every teacher gets, unless they add their own." />
-      <Panel title="Game music">
-        <QuizMusic />
-      </Panel>
-      <Panel title="Dialogue voice previews">
+      <Panel title="Voice samples">
         <VoicePreviews />
       </Panel>
       <Panel title="Sound effects">
@@ -648,8 +644,8 @@ function StudioLimit() {
   const n = Number(draft);
   const ok = Number.isInteger(n) && n >= 1 && n <= 180;
   const save = async () => {
-    setNote('Saving…');
-    try { await setStudioLimit(n); setNote(`Saved. Recordings now stop at ${n} minutes.`); }
+    setNote('');
+    try { await setStudioLimit(n); setNote(`Recordings stop at ${n === 1 ? '1 minute' : `${n} minutes`} now.`); }
     catch { setNote('We couldn’t save that just now. Check your connection and try again.'); }
   };
   return (

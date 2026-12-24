@@ -3949,9 +3949,14 @@ const J = {
   },
   'Help assistant: verified answers, browsing, fallback and phone layout': async (b) => {
     const s = await session(b);
+    const panel = s.p.getByRole('dialog', { name: 'Help', exact: true });
+    // The questions offered first are about the app you're in, and each is answered from the library.
+    await s.p.goto(BASE + '/resource-hub');
+    await openAssistant(s.p);
+    await panel.getByRole('button', { name: 'How do I add a Resource Hub activity to my class?', exact: true }).click();
+    await panel.getByRole('heading', { name: 'Teach, print or add a Resource Hub activity' }).waitFor();
     await s.p.goto(BASE + '/');
     await openAssistant(s.p);
-    const panel = s.p.getByRole('dialog', { name: 'Help', exact: true });
     // A question the library answers word for word is answered at once: recording a lesson has its own answer now.
     for (const q of ['How do I make a lesson?', 'How do I add learners?', 'How do I teach live?', 'How do I print a lesson?']) await panel.getByRole('button', { name: q, exact: true }).waitFor();
     await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('How do I record a lesson?');
@@ -5111,11 +5116,13 @@ const J = {
   'Speech: saved previews, line controls and reordering': async (b) => {
     const s=await session(b,{owner:true});
     await s.p.goto(BASE+'/admin?tab=defaults');
-    await see(s.p,'text=Dialogue voice previews','voice preview uploads');
+    await see(s.p,'h2:has-text("Voice samples")','the voice samples');
+    if (await s.p.getByText('Game music').count()) throw Error('Sounds for everyone still has the music of the old game');
     const wav=Buffer.alloc(44+48000*2);wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(24000,24);wav.writeUInt32LE(48000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(wav.length-44,40);
     for(let i=0;i<48000;i++)wav.writeInt16LE(Math.round(Math.sin(i*.1)*1500),44+i*2);
-    await s.p.getByLabel('Upload marin preview',{exact:true}).setInputFiles({name:'Marin sample.wav',mimeType:'audio/wav',buffer:wav});
-    await see(s.p,'text=marin preview saved.','saved preview',45000).catch(async e=>{throw Error(e.message+' '+(await s.p.locator('body').innerText()).slice(-2000)+' '+s.errors.join(';'));});
+    const [voiceFile]=await Promise.all([s.p.waitForEvent('filechooser'),s.p.getByRole('button',{name:'Add a sample for Marin',exact:true}).click()]);
+    await voiceFile.setFiles({name:'Marin sample.wav',mimeType:'audio/wav',buffer:wav});
+    await see(s.p,'.vp-row:has-text("Marin sample.wav") button:has-text("Listen")','the sample, with Listen',45000).catch(async e=>{throw Error(e.message+' '+(await s.p.locator('body').innerText()).slice(-2000)+' '+s.errors.join(';'));});
     await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');
     await openRecordingComposer(s.p, 'Make speech');
     await s.p.getByRole('button',{name:'Preview voice for Speaker A',exact:true}).click();
@@ -9047,7 +9054,7 @@ const J = {
     if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('Conflicted choices must not be saved');
     await p.getByRole('button', { name: 'Reload latest settings', exact: true }).click();
     await p.getByRole('dialog').filter({ hasText: 'Reload the latest settings?' }).getByRole('button', { name: 'Reload settings', exact: true }).click();
-    await see(p, '.routing-savebar:has-text("All changes saved")', 'conflict resolved from latest settings');
+    await see(p, '.routing-savebar:has-text("Nothing to change")', 'conflict resolved from latest settings');
     const eleven = p.locator('.routing-key-card').filter({ has: p.getByRole('heading', { name: 'ElevenLabs', exact: true }) });
     await eleven.getByRole('button', { name: 'Check connection' }).click();
     await see(p, '.routing-provider-error:has-text("permission to access voices")', 'precise ElevenLabs permission error');
@@ -9146,9 +9153,16 @@ const J = {
     // Found from the jump-to list by a service's name.
     await p.goto(`${BASE}/admin`);
     await p.getByRole('textbox', { name: 'Jump to a page in Super Admin' }).fill('pixabay');
-    await see(p, '.hq-nav-i:has-text("Stock")', 'the Stock page found by a service’s name');
+    await see(p, '.hq-nav-i:has-text("Keys")', 'the Keys page found by a service’s name');
     await p.getByRole('textbox', { name: 'Jump to a page in Super Admin' }).press('Enter');
-    await see(p, 'h1:has-text("Stock pictures, videos, sounds and music")', 'the Stock page');
+    await see(p, 'h1:has-text("Keys")', 'the Keys page');
+    // The key that works now is first: GIF search. Stock is folded away until teachers can use it.
+    const gif = p.locator('.hq-stock-row[data-service="gif"]');
+    await gif.getByText('No key yet. Until there is one, people can only send a GIF from their device.').waitFor();
+    await gif.getByRole('button', { name: 'Check and save', exact: true }).click();
+    await gif.getByRole('alert').filter({ hasText: 'Paste the key first.' }).waitFor();
+    if (await p.locator('.hq-stock-row').count() !== 1) throw Error('The stock keys show before the stock part is opened');
+    await p.locator('.hq-stock-fold > summary').click();
     // Status can't load: say so and offer Try again.
     await p.getByRole('alert').filter({ hasText: 'We couldn’t load the stock keys just now. Check your connection and try again.' }).waitFor();
     await p.evaluate(() => { localStorage.removeItem('mockStockStatusFails'); localStorage.setItem('mockStockStatusDelay', '1500'); });
@@ -9252,7 +9266,7 @@ const J = {
     await p.getByRole('button', { name: 'Search ELT Suite' }).click(); // the start page's Search pill
     const q = p.getByRole('combobox', { name: 'Search ELT Suite' });
     await q.fill('pexels key');
-    const hit = p.locator('.sp-row', { hasText: 'Stock' }).filter({ hasText: 'Super Admin' });
+    const hit = p.locator('.sp-row', { hasText: 'Keys' }).filter({ hasText: 'Super Admin' });
     await hit.first().waitFor();
     await q.press('Escape');
     // A remove that fails keeps the key shown, and focus on Remove.
@@ -9418,7 +9432,7 @@ const J = {
     await s.p.getByRole('option',{name:'Custom daily limit',exact:true}).click();
     await s.p.getByRole('spinbutton',{name:'Songs uses per day',exact:true}).fill('0');
     await s.p.getByRole('button',{name:'Save AI allowances',exact:true}).click();
-    await see(s.p,'text=AI allowances saved.','saved confirmation');
+    await see(s.p,'text=These allowances count from the next request.','saved confirmation');
     await s.p.reload();
     await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click();
     await s.p.getByRole('option').filter({hasText:'Allowance learner'}).click();
@@ -9431,7 +9445,7 @@ const J = {
     await see(s.p,'[role=alert]:has-text("Test save unavailable")','visible save failure');
     await s.p.getByRole('button',{name:'Songs allowance',exact:true}).click();await s.p.getByRole('option',{name:'Unlimited',exact:true}).click();
     await s.p.getByRole('button',{name:'Save AI allowances',exact:true}).click();
-    await see(s.p,'text=AI allowances saved.','unlimited saved');
+    await see(s.p,'text=These allowances count from the next request.','unlimited saved');
     await s.p.setViewportSize({width:390,height:844});
     await s.p.getByRole('button',{name:'Open it anyway',exact:true}).click();
     await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click();
