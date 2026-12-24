@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
+import { EmojiText } from '../emoji/EmojiText';
 import { Highlight, HighlightTool } from '../editor/Highlight';
 import { TextColor, TextColorTool } from '../editor/TextColor';
 import { Glyph } from './CommandIcons';
@@ -19,7 +20,7 @@ export function NoteEditor({ value, onChange, placeholder = 'Write the note', au
   changeRef.current = onChange;
   const [defOpen, setDefOpen] = useState(false);
   const editor = useEditor({
-    extensions: [StarterKit.configure({ heading: false, codeBlock: false, blockquote: false }), Underline, Highlight, TextColor, Definition, Ipa, Stress],
+    extensions: [StarterKit.configure({ heading: false, codeBlock: false, blockquote: false }), Underline, Highlight, TextColor, Definition, Ipa, Stress, EmojiText],
     content: value ?? { type: 'doc', content: [{ type: 'paragraph' }] },
     autofocus: autoFocus ? 'end' : false,
     editorProps: { attributes: { class: 'note-editor', 'data-placeholder': placeholder } },

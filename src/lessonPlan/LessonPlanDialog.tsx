@@ -1,3 +1,4 @@
+import { emojiHtml } from '../emoji/pictures';
 import { useEffect, useState } from 'react';
 import { Loader } from '../components/Loader';
 import { PdfPreview } from '../components/PdfPreview';
@@ -27,7 +28,7 @@ export function LessonPlanDialog({ lesson, onEdit, onClose }: { lesson: PlanLess
   useEffect(() => { coverMarkup(lesson.cls?.cover, lesson.media).then(setCover, () => setCover('')); }, [lesson.cls?.cover, lesson.media]);
 
   const look: PlanLook = { accent: lesson.accent, cover, origin: location.origin, mono, size, clear, comments };
-  const html = () => planHtml(page, look);
+  const html = () => emojiHtml(planHtml(page, look));
   const print = () => {
     const w = window.open('', '_blank');
     if (!w) return setFailed('Your browser blocked the print window. Allow pop-ups for this site.');

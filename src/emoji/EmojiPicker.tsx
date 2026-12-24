@@ -1,0 +1,139 @@
+import type { Editor } from '@tiptap/react';
+import { createPortal } from 'react-dom';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { Glyph } from '../components/CommandIcons';
+import { usePopPos } from '../editor/usePopPos';
+import { autoFocusOk } from '../lib/keys';
+import { useDismiss } from '../lib/useDismiss';
+import { bookNow, emojiBook, emojiTone, offered, recentEmoji, setEmojiTone, usedEmoji } from './book';
+import type { Emoji as Entry } from './data';
+import { Emoji } from './Emoji';
+import { insertEmoji } from './EmojiText';
+import { toned } from './parse';
+import './emoji.css';
+
+// The emoji picker: find one by name, or look through the groups. It is the same in every toolbar and for reactions.
+// Only the rows in sight are drawn, so the whole list opens at once.
+const COLS = 9, CAP = 28, ROW = 36, HIGH = 252;
+const FACE: Record<string, string> = { 'Recently used': '🕒', Faces: '🙂', People: '👋', 'Animals and nature': '🌿', 'Food and drink': '🍎', 'Travel and places': '🚗', Activities: '⚽', Things: '💡', Signs: '✅', Flags: '🚩' };
+const TONES = ['No skin tone', 'Light', 'Medium light', 'Medium', 'Medium dark', 'Dark'];
+type Row = { top: number; cap?: string; items: Entry[]; from: number };
+
+export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
+  const [data, setData] = useState(bookNow), [failed, setFailed] = useState(false), [q, setQ] = useState(''), [tone, setTone] = useState(emojiTone), [at, setAt] = useState(0), [top, setTop] = useState(0);
+  const [recent] = useState(recentEmoji), list = useRef<HTMLDivElement>(null), box = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (!data) emojiBook().then((d) => setData(d), () => setFailed(true)); }, [data]);
+  // Once the window is in its place: until then it is hidden, and can't take the focus.
+  useEffect(() => { if (!autoFocusOk) return; const f = requestAnimationFrame(() => box.current?.focus({ preventScroll: true })); return () => cancelAnimationFrame(f); }, []);
+  const { rows, all, high, groups } = useMemo(() => {
+    const rows: Row[] = [], all: Entry[] = [], groups: { name: string; top: number }[] = [];
+    let y = 0;
+    const add = (name: string, items: Entry[]) => {
+      if (!items.length) return;
+      if (name) { groups.push({ name, top: y }); rows.push({ top: y, cap: name, items: [], from: all.length }); y += CAP; }
+      for (let i = 0; i < items.length; i += COLS) { rows.push({ top: y, items: items.slice(i, i + COLS), from: all.length + i }); y += ROW; }
+      all.push(...items);
+    };
+    if (data && q.trim()) add('', data.searchEmoji(data.book, q).filter(offered));
+    else if (data) {
+      add('Recently used', recent.flatMap((c) => data.book.char.get(c) ?? []));
+      data.book.groups.forEach((name, g) => add(name, data.book.all.filter((e) => e.group === g && offered(e))));
+    }
+    return { rows, all, high: y, groups };
+  }, [data, q, recent]);
+  const show = (y: number) => { if (list.current) { list.current.scrollTop = y; setTop(list.current.scrollTop); } };
+  useLayoutEffect(() => { setAt(0); show(0); }, [q]);
+  const inTone = (e: Entry) => (e.tones ? toned(e.char, tone) : e.char), now = all[at];
+  const choose = (e: Entry) => { usedEmoji(e.char); onPick(inTone(e)); };
+  const go = (n: number) => {
+    const next = Math.max(0, Math.min(all.length - 1, n)), row = rows.find((r) => next >= r.from && next < r.from + r.items.length), el = list.current;
+    setAt(next);
+    if (!row || !el) return;
+    if (row.top - CAP < el.scrollTop) show(row.top - CAP); else if (row.top + ROW > el.scrollTop + HIGH) show(row.top + ROW - HIGH);
+  };
+  // Up and down keep to the same place in the row, also from one group to the next.
+  const upDown = (by: number) => {
+    const lines = rows.filter((r) => r.items.length), i = lines.findIndex((r) => at >= r.from && at < r.from + r.items.length), to = lines[Math.max(0, Math.min(lines.length - 1, i + by))];
+    if (to) go(to === lines[i] ? at : to.from + Math.min(at - lines[i].from, to.items.length - 1));
+  };
+  const keys = (e: KeyboardEvent<HTMLInputElement>) => {
+    const b = e.currentTarget, end = b.selectionStart === b.value.length && b.selectionEnd === b.value.length;
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === 'ArrowDown') upDown(1);
+    else if (e.key === 'ArrowUp') upDown(-1);
+    else if (e.key === 'PageDown') upDown(6);
+    else if (e.key === 'PageUp') upDown(-6);
+    else if (e.key === 'ArrowRight' && end) go(at + 1);
+    else if (e.key === 'ArrowLeft' && (at > 0 || !b.value)) go(at - 1);
+    else if (e.key === 'Enter') { if (now) choose(now); }
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const group = [...groups].reverse().find((g) => g.top <= top + 4)?.name, seen = rows.filter((r) => r.top + ROW > top - ROW && r.top < top + HIGH + ROW);
+  return (
+    <span className="em-pick" onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
+      <input ref={box} type="search" role="combobox" aria-expanded={!!all.length} aria-controls="em-list" aria-activedescendant={now ? 'em-' + at : undefined} aria-label="Find an emoji" placeholder="Find an emoji" autoComplete="off" spellCheck={false} data-spelling-ui="" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={keys} />
+      {!q.trim() && (
+        <span className="em-groups" role="group" aria-label="Groups">
+          {groups.map((g) => (
+            <button key={g.name} type="button" className={g.name === group ? 'on' : ''} aria-label={g.name} data-tip={g.name} aria-current={g.name === group || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => { show(g.top); setAt(rows.find((r) => r.cap === g.name)?.from ?? 0); }}>
+              <Emoji char={FACE[g.name]} size="18" />
+            </button>
+          ))}
+        </span>
+      )}
+      <span ref={list} className="em-list" id="em-list" role="listbox" aria-label="Emoji" style={{ display: 'block', height: q.trim() ? HIGH + 38 : HIGH }} onScroll={(e) => setTop(e.currentTarget.scrollTop)}>
+        <span className="em-in" role="presentation" style={{ height: high }}>
+          {seen.map((r) => r.cap ? <span key={r.cap} className="em-cap" role="presentation" style={{ top: r.top }}>{r.cap}</span> : (
+            <span key={r.top} className="em-row" role="presentation" style={{ top: r.top }}>
+              {r.items.map((e, i) => (
+                <span key={e.char} id={'em-' + (r.from + i)} role="option" aria-selected={r.from + i === at} aria-label={e.name} className={'em-cell' + (r.from + i === at ? ' at' : '')}
+                  onMouseDown={(ev) => ev.preventDefault()} onMouseMove={() => r.from + i !== at && setAt(r.from + i)} onClick={() => choose(e)}>
+                  <Emoji char={inTone(e)} size="25" />
+                </span>
+              ))}
+            </span>
+          ))}
+        </span>
+        {!all.length && <span className="em-none" role="status">{failed ? 'We couldn’t load the emoji. Check your connection and try again.' : !data ? 'One moment…' : 'No emoji with that name. Try another word.'}</span>}
+      </span>
+      <span className="em-foot">
+        <span className="em-name">{now?.name ?? ''}</span>
+        <span className="em-tones" role="radiogroup" aria-label="Skin tone">
+          {TONES.map((name, t) => (
+            <button key={name} type="button" className="em-tone" role="radio" aria-checked={t === tone} aria-label={name} data-tip={name} onMouseDown={(e) => e.preventDefault()} onClick={() => { setEmojiTone(t); setTone(t); }}>
+              <Emoji char={toned('✋', t)} size="18" />
+            </button>
+          ))}
+        </span>
+      </span>
+    </span>
+  );
+}
+
+/** The same picker beside a button that is in something small or scrolling: it stands over the page. */
+export function EmojiWindow({ anchor, onPick, onClose }: { anchor: RefObject<HTMLElement>; onPick: (emoji: string) => void; onClose: () => void }) {
+  const shut = () => { onClose(); anchor.current?.focus({ preventScroll: true }); };
+  const pop = useDismiss<HTMLDivElement>(true, () => (pop.current?.contains(document.activeElement) ? shut() : onClose())), style = usePopPos(anchor, true, 340, 6, pop);
+  const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
+  return createPortal(
+    <div className="hl-pop em-pop" role="dialog" aria-label="Emoji" ref={pop} style={style} onClick={stop} onPointerDown={stop} onTouchStart={stop} onTouchMove={stop} onTouchEnd={stop}>
+      <EmojiPicker onPick={(emoji) => { onPick(emoji); shut(); }} />
+    </div>,
+    anchor.current?.ownerDocument.body ?? document.body,
+  );
+}
+
+/** The toolbar's button: opens the picker and puts the emoji at the cursor. */
+export function EmojiTool({ editor }: { editor: Editor }) {
+  const [open, setOpen] = useState(false), pop = useRef<HTMLSpanElement>(null), ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false)), style = usePopPos(ref, open, 340, 6, pop);
+  return (
+    <span className="hl-tool" ref={ref}>
+      <button type="button" className="tool" data-tip="Emoji" aria-label="Emoji" aria-haspopup="dialog" aria-expanded={open} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
+        <Glyph icon="emoji" />
+      </button>
+      {open && <span className="hl-pop em-pop" role="dialog" aria-label="Emoji" ref={pop} style={style}><EmojiPicker onPick={(emoji) => { insertEmoji(editor, emoji); setOpen(false); }} /></span>}
+    </span>
+  );
+}

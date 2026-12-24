@@ -1,3 +1,4 @@
+import { emojiHtml } from '../emoji/pictures';
 import { Window } from '../components/Window';
 import { useMemo, useState } from 'react';
 import { addRows, plainOf, type Card, type CardValue, type FlashConfig } from '../lib/flash';
@@ -153,7 +154,7 @@ function writeCards(w: Window, cfg: FlashConfig, cards: Card[], title: string, h
   // Printed cut-out cards show their pictures, so the pictures' credits are printed with them.
   const credits = how === 'cards' ? [...new Set(cards.map((c) => c.credit).filter((c): c is string => !!c))] : [];
   if (credits.length) pages.push(`<section class="credits"><h2>Picture credits</h2>${credits.map((c) => `<p>${esc(c)}</p>`).join('')}</section>`);
-  w.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>
+  w.document.write(emojiHtml(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <style>
 @font-face{font-family:Fraunces;src:url('${location.origin}/fonts/Fraunces.ttf') format('truetype');font-weight:100 900;font-display:block}
 @font-face{font-family:Karla;src:url('${location.origin}/fonts/Karla.ttf') format('truetype');font-weight:200 800;font-display:block}
@@ -183,6 +184,6 @@ body{margin:0;font:10.2pt/1.5 Fraunces,Georgia,serif;color:#262420}
 .credits{width:210mm;padding:16mm 18mm;font:6.8pt/1.5 Karla,Arial,sans-serif;color:#66615b;overflow-wrap:anywhere}
 .credits h2{margin:0 0 3mm;font:800 7pt Karla,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:${accent}}.credits p{margin:0 0 1.5mm;break-inside:avoid}
 @media screen{body{background:#e6e4e0}.sheet,.list,.credits{margin:8mm auto;background:#fff;box-shadow:0 1mm 4mm rgba(0,0,0,.12)}}
-</style>${marks ? `<style>${marks.css}</style>` : ''}</head><body>${pages.join('')}<script>document.fonts.ready.then(()=>setTimeout(()=>print(),200))</script></body></html>`);
+</style>${marks ? `<style>${marks.css}</style>` : ''}</head><body>${pages.join('')}<script>document.fonts.ready.then(()=>setTimeout(()=>print(),200))</script></body></html>`));
   w.document.close();
 }

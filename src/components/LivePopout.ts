@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { emojiIn } from '../emoji/pictures';
 
 type Popout = { window: Window; target: HTMLElement; alwaysOnTop: boolean };
 type DocumentPictureInPicture = { requestWindow: (options: { width: number; height: number }) => Promise<Window> };
@@ -61,6 +62,7 @@ export function useLivePopout(sessionKey: string, { title = 'Live teaching contr
       const meta = doc.createElement('meta'); meta.name = 'viewport'; meta.content = 'width=device-width, initial-scale=1'; doc.head.appendChild(meta);
       const base = doc.createElement('base'); base.href = document.baseURI; doc.head.appendChild(base);
       document.head.querySelectorAll('link[rel="stylesheet"], style').forEach(style => doc.head.appendChild(style.cloneNode(true)));
+      emojiIn(doc);
       doc.title = title;
       doc.documentElement.lang = document.documentElement.lang || 'en-GB';
       doc.documentElement.dataset.theme = document.documentElement.dataset.theme ?? '';

@@ -118,7 +118,7 @@ export function OwnAiWindow({ options, guide, load, title = '', labels, useLabel
           <div>
             <h3 id={`${id}-s3`}>{STEPS[2]}</h3>
             <p className="own-ai__sub">Copy the AI’s whole answer and paste it here. We find the SuiteScript, even inside a code block.</p>
-            <textarea className="own-ai__answer" aria-label="Paste the AI’s whole answer here" value={answerText} rows={4} placeholder="Paste the AI’s whole answer here." onChange={event => { setAnswerText(event.target.value); setFixCopied(false); setUseError(''); }} />
+            <textarea data-emoji="off" className="own-ai__answer" aria-label="Paste the AI’s whole answer here" value={answerText} rows={4} placeholder="Paste the AI’s whole answer here." onChange={event => { setAnswerText(event.target.value); setFixCopied(false); setUseError(''); }} />
             {answer.status === 'found' && !misfit && <div className="own-ai__found" role="status">
               <div><b><Check />{ownAiFoundText(answer)}</b><span>{answer.problems ? `${answer.problems === 1 ? 'One line needs' : `${answer.problems} lines need`} a correction. The editor marks ${answer.problems === 1 ? 'it' : 'them'}, and Fix with AI can help.` : 'Check it in the SuiteScript editor. Nothing changes until you use it.'}</span></div>
               <button type="button" className="own-ai__b is-primary" disabled={busy} onClick={() => void use()}>{busy ? 'One moment…' : useLabel}</button>

@@ -1,11 +1,12 @@
 import { quietNow } from './status';
 import { useEffect, useMemo, useState } from 'react';
-import { addDoc, collection, doc, getDoc, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, arrayUnion, arrayRemove, increment, writeBatch, type DocumentData } from 'firebase/firestore';
+import { addDoc, collection, doc, FieldPath, getDoc, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, arrayUnion, arrayRemove, increment, writeBatch, type DocumentData } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import type { JSONContent } from '@tiptap/react';
 import { app, db, rtdb } from './firebase';
 import { onDisconnect, onValue, ref, remove, set } from 'firebase/database';
 import type { AnswerKey } from './questions';
+import { oldIcon } from '../emoji/icons';
 
 // Messages. Learners write to classmates and their teachers; teachers write to learners in
 // their classes and to colleagues. Chats are one to one or groups. A message is rich: the
@@ -183,6 +184,7 @@ export function plainOf(n?: JSONContent | null): string {
   if (n.type === 'text') return n.text ?? '';
   if (n.type === 'mention') return '@' + (n.attrs?.label ?? '');
   if (n.type === 'hardBreak') return ' ';
+  if (n.type === 'icon') return oldIcon(String(n.attrs?.name))?.[0] ?? '';
   const inner = (n.content ?? []).map(plainOf).join(n.type === 'doc' ? ' ' : '');
   return inner;
 }
@@ -242,13 +244,13 @@ export async function undoDelete(c: Chat, id: string) {
   await changeMessage(c, id, { ...u.data, deleted: false });
   undoable.delete(id);
 }
-// Quick reactions: a few of the app's own emoji, and any other from the full set.
+// Quick reactions, under the names the first ones had (src/emoji/icons.ts). Any other emoji is kept as itself.
 export const QUICK_REACTS = ['thumbsup', 'love', 'laugh', 'wow', 'think', 'sad'];
 // Older reactions were words.
 export const WORD_REACTS: Record<string, string> = { thanks: 'Thanks', gotit: 'Got it', great: 'Great', question: 'Question' };
 export function react(c: Chat, m: Msg, r: string, me: string) {
   const on = (m.reactions?.[r] ?? []).includes(me);
-  return updateDoc(doc(msgsCol(c.id), m.id), { [`reactions.${r}`]: on ? arrayRemove(me) : arrayUnion(me) });
+  return updateDoc(doc(msgsCol(c.id), m.id), new FieldPath('reactions', r), on ? arrayRemove(me) : arrayUnion(me)); // some emoji can't stand in a dotted path
 }
 
 export const isSelf = (c: Chat) => c.kind === 'dm' && c.members.length === 1;

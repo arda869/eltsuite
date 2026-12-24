@@ -202,7 +202,7 @@ export function LessonMenus(c: LessonMenuContext) {
       'sep',
       command('link', () => c.api?.link(), { disabled: noText }),
       { label: 'Definition…', icon: 'definition', disabled: noText, run: () => c.api?.definition() },
-      { label: 'Icon…', icon: 'emoji', keys: ['emoji'], disabled: noText, run: () => c.api?.tool('Add an icon') },
+      { label: 'Emoji…', icon: 'emoji', keys: ['emoji'], disabled: noText, run: () => c.api?.tool('Emoji') },
       command('special', c.specialCharacters, { disabled: noText }),
       'sep',
       command('pageBreak', () => c.api?.add('pagebreak'), { disabled: noText }),

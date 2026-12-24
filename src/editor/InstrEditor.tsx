@@ -40,6 +40,7 @@ import { MarkClicks, useMarkPanels } from './markClicks';
 import type { InstrPictures } from './instrPictures';
 import { showUndo } from '../components/UndoToast';
 import { useQuickUnmount } from './quickUnmount';
+import { EmojiText } from '../emoji/EmojiText';
 
 // The task instruction as rich text: bold, colour, highlight, a definition on a word, IPA, word stress.
 // One line (Shift + Enter for a new line). The plain text is kept beside it for exports and search.
@@ -128,6 +129,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
       Link.configure({ openOnClick: false, autolink: true, protocols: ['https'], HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer' } }),
       LessonLink,
       ActivityRefNode,
+      EmojiText,
       MarkClicks,
       // The task instruction can hold a picture in its line (pasted with Ctrl+V, as in the task).
       ...(all && pictures ? [pictures.node] : []),

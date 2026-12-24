@@ -2,12 +2,13 @@ import { useEffect, useRef } from 'react';
 import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
+import { EmojiText } from '../emoji/EmojiText';
 
 // A small rich-text box for long answers: bold, italics, underline and lists.
 export function RichAnswer({ value, onChange, disabled, spellcheck, label }: { value: JSONContent | null; onChange: (v: JSONContent) => void; disabled?: boolean; spellcheck?: boolean; label: string }) {
   const said = useRef(JSON.stringify(value ?? null)); // what this box last held
   const editor = useEditor({
-    extensions: [StarterKit.configure({ heading: false, codeBlock: false, code: false, blockquote: false, horizontalRule: false }), Underline],
+    extensions: [StarterKit.configure({ heading: false, codeBlock: false, code: false, blockquote: false, horizontalRule: false }), Underline, EmojiText],
     content: value ?? '',
     editable: !disabled,
     editorProps: { attributes: { ...(spellcheck===undefined?{}:{spellcheck:spellcheck ? 'true' : 'false'}), 'aria-label': label, class: 'rich-answer-doc' } },

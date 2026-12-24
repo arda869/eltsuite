@@ -98,7 +98,9 @@ import { useHeldHeight } from '../components/heldHeight';
 import { Glyph } from '../components/CommandIcons';
 import { ADD_TIP, commandTip } from '../lib/editorCommands';
 import { TextColor, TextColorTool } from './TextColor';
-import { IconNode, IconTool } from './Icons';
+import { IconNode } from './Icons';
+import { EmojiTool } from '../emoji/EmojiPicker';
+import { EmojiText } from '../emoji/EmojiText';
 import { SymNode, SymbolTool } from './Symbols';
 import { BoardNode, newBoard } from './BoardNode';
 import { DrawBoardNode, newDrawBoard } from './DrawBoard';
@@ -490,7 +492,7 @@ function lessonGoTo(editor: Editor, close: () => void, definition: () => void) {
     { id: 'a-new-task', run: lesson('a-new-task') },
     { id: 'make-a-task-with-ai', run: lesson('make-a-task-with-ai') },
     { id: 'symbols-and-grammar-labels', run: tool('Grammar') },
-    { id: 'emoji', run: tool('Add an icon') },
+    { id: 'emoji', run: tool('Emoji') },
     { id: 'definition-for-a-word', run: () => { close(); if (editor.state.selection.empty) void tell('Select a word or phrase first, then add its definition.'); else definition(); } },
   ];
 }
@@ -619,7 +621,7 @@ export function formatTools(editor: Editor, o: FormatOpts): [string, React.React
     ['sep', <span key="sep" className="tool-sep" />, false],
     ['pron', <ProsodyTool key="p" editor={editor} />, notes],
     ['symbols', <SymbolTool key="s" editor={editor} />, notes],
-    ['icons', <IconTool key="i" editor={editor} />, f],
+    ['icons', <EmojiTool key="i" editor={editor} />, f],
     ...(!o.textOnly ? ([['add', (
       <button key="add" type="button" className="tool tb-add tb-box" aria-haspopup="dialog" aria-expanded={o.add.open} data-tip={ADD_TIP} onMouseDown={(e) => e.preventDefault()} onClick={o.add.run}>
         <Glyph icon="add" size={14} />
@@ -807,6 +809,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       TextColor,
       FormatKeys,
       IconNode,
+      EmojiText,
       SymNode,
       BoardNode,
       DrawBoardNode,

@@ -11,7 +11,6 @@ const POPUPS = [
   '.def-card',
   '.hl-pop',
   '.sym-pop',
-  '.emo-pop',
   '.ctx-menu',
   '.va-menu',
   '.ts-pop',

@@ -1422,7 +1422,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       case 'board':
         return <Board key={key} attrs={node.attrs as BoardAttrs} me={boardMe} preview={!boardMe} />;
       case 'icon':
-        return <Icon key={key} name={node.attrs?.name} tone={node.attrs?.tone} />;
+        return <Icon key={key} name={node.attrs?.name} />;
       case 'sym':
         return <Sym key={key} text={node.attrs?.text ?? '+'} shape={node.attrs?.shape ?? 'box'} tone={node.attrs?.tone ?? 'ink'} />;
       case 'ipa':

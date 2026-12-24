@@ -1,5 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+// @ts-expect-error a plain script
+import { emojiWords } from '../scripts/emoji-vite.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -51,7 +53,7 @@ const harness = (): Plugin => ({
 export default defineConfig({
   cacheDir: process.env.ELT_TEST_CACHE_DIR || path.join(os.tmpdir(), 'eltsuite-vite-tests', String(process.pid)),
   root,
-  plugins: [react(), harness()],
+  plugins: [emojiWords(), react(), harness()],
   define: { __BUILD__: '"dev"', 'import.meta.env.VITE_ELT_AI_PILOT': '"true"' },
   resolve: { alias: { 'firebase-functions/v2/https': m('server-shims.ts'), 'firebase-admin/firestore': m('server-shims.ts'), 'firebase-admin/database': m('server-shims.ts'), 'firebase/functions': m('functions.ts'), 'firebase/app': m('app.ts'), 'firebase/auth': m('auth.ts'), 'firebase/database': m('database.ts'), 'firebase/firestore': m('firestore.ts') } },
   // Freeze dependency optimisation before browser navigation. Late discoveries otherwise reload

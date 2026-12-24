@@ -7,6 +7,7 @@ import Link from '@tiptap/extension-link';
 import Placeholder from '@tiptap/extension-placeholder';
 import { Highlight, HighlightTool } from './Highlight';
 import { Glyph } from '../components/CommandIcons';
+import { EmojiText } from '../emoji/EmojiText';
 import { ToolButton } from '../components/ToolButton';
 import { commandTip } from '../lib/editorCommands';
 import { dropRowField, rowOwner, setRowField, useRowVersion, useToolRow } from './toolRow';
@@ -19,7 +20,7 @@ export const textToDoc = (text: string): JSONContent => ({ type: 'doc', content:
 
 export function NotesEditor({ doc, text, onChange, placeholder, className = '', label = 'Notes' }: { doc?: JSONContent | null; text: string; onChange: (doc: JSONContent, text: string) => void; placeholder: string; className?: string; label?: string }) {
   const editor = useEditor({
-    extensions: [StarterKit.configure({ heading: { levels: [3, 4] }, codeBlock: false, code: false }), Underline, Highlight, TextColor, FormatKeys, Link.configure({ openOnClick: true, autolink: true }), Placeholder.configure({ placeholder })],
+    extensions: [StarterKit.configure({ heading: { levels: [3, 4] }, codeBlock: false, code: false }), Underline, Highlight, TextColor, FormatKeys, EmojiText, Link.configure({ openOnClick: true, autolink: true }), Placeholder.configure({ placeholder })],
     content: doc ?? textToDoc(text),
     editorProps: { attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': label } },
     onUpdate: ({ editor }) => onChange(editor.getJSON(), editor.getText({ blockSeparator: '\n' })),
@@ -84,7 +85,7 @@ export function NotesView({ doc, text }: { doc?: JSONContent | null; text: strin
   const editor = useEditor({
     editable: false,
     editorProps: { attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-readonly': 'true', 'aria-label': 'Notes' } },
-    extensions: [StarterKit.configure({ heading: { levels: [3, 4] }, codeBlock: false, code: false }), Underline, Highlight, TextColor, Link.configure({ openOnClick: true })],
+    extensions: [StarterKit.configure({ heading: { levels: [3, 4] }, codeBlock: false, code: false }), Underline, Highlight, TextColor, EmojiText, Link.configure({ openOnClick: true })],
     content: doc ?? textToDoc(text),
   });
   useEffect(() => {

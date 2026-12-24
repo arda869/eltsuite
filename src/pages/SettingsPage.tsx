@@ -34,7 +34,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { TOOL_FACE } from '../editor/TaskEditor';
 import { TextColorTool } from '../editor/TextColor';
 import { HighlightTool } from '../editor/Highlight';
-import { IconTool } from '../editor/Icons';
+import { EmojiTool } from '../emoji/EmojiPicker';
 import { SymbolTool } from '../editor/Symbols';
 import { ProsodyTool } from '../editor/Prosody';
 import { StorageCard } from '../components/StorageCard';
@@ -407,7 +407,7 @@ function ToolbarSettings() {
   const place = useToolbarPrefs();
   const ed = useEditor({ extensions: [StarterKit], content: '', editable: false });
   const face = (k: string) =>
-    !ed ? null : k === 'color' ? <TextColorTool editor={ed} /> : k === 'highlight' ? <HighlightTool editor={ed} /> : k === 'icons' ? <IconTool editor={ed} /> : k === 'symbols' ? <SymbolTool editor={ed} /> : k === 'pron' ? <ProsodyTool editor={ed} /> : <span className="tool">{TOOL_FACE[k]}</span>;
+    !ed ? null : k === 'color' ? <TextColorTool editor={ed} /> : k === 'highlight' ? <HighlightTool editor={ed} /> : k === 'icons' ? <EmojiTool editor={ed} /> : k === 'symbols' ? <SymbolTool editor={ed} /> : k === 'pron' ? <ProsodyTool editor={ed} /> : <span className="tool">{TOOL_FACE[k]}</span>;
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<ToolPlace | null>(null);
   const ORDER: ToolPlace[] = ['show', 'more', 'hide'];
