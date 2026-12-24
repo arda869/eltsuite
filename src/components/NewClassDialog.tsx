@@ -1,5 +1,8 @@
-import { ClassNameField, ClassAppearanceFields } from './ClassFields';
-import { SteadyDialog } from './Window';
+import { ClassNameField } from './ClassFields';
+import { CoverArt } from './Covers';
+import { LessonStylePicker } from './LessonStylePicker';
+import { UiIcon } from './UiIcon';
+import { Window } from './Window';
 import './class-windows.css';
 import { type LessonStyle } from '../lib/lessonStyle';
 import { TrainingProfileFields, profileFromClass, defaultTrainingProfile } from '../training/TrainingProfileFields';
@@ -10,11 +13,13 @@ import { LevelPicker } from './LevelPicker';
 import { SuggestionInput } from './SuggestionInput';
 import { useState } from 'react';
 import { createClass, TRAINING_ADDS, type ClassKind } from '../lib/classes';
-import { type ThemeKey } from '../lib/themes';
+import { theme, THEMES, type ThemeKey } from '../lib/themes';
+
+const COURSES = ['CELTA', 'CertTESOL', 'Delta Module 1', 'Delta Module 2', 'Delta Module 3', 'DipTESOL', 'TKT', 'In-service training', 'MA TESOL'];
 
 export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: string; onClose: () => void; onCreated: (id: string) => void }) {
   const account = useAccount(teacherId);
-  const [step,setStep] = useState(0);
+  const [more, setMore] = useState(false);
   const [trainingProfile,setTrainingProfile]=useState(defaultTrainingProfile);
   const [learningProfile,setLearningProfile]=useState(defaultProfile);
   const [name, setName] = useState('');
@@ -32,8 +37,8 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
 
 
   async function submit() {
-    if (!name.trim()) {setStep(0);return;}
-    if (start && end && end < start) {setStep(1);setError('The finish date must be on or after the start date.');return;}
+    if (!name.trim()) return;
+    if (start && end && end < start) {setMore(true);setError('The finish date must be on or after the start date.');return;}
     if (kind === 'training' && trainingBlock(teacherId, account)) { setError(trainingBlock(teacherId, account)); return; }
     setBusy(true);
     setError('');
@@ -49,40 +54,45 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
     }
   }
 
-  // The three steps keep their fields while you move between them (the shared steady dialog).
-  const go = (next: number) => { if (next === 0 || name.trim()) setStep(next); };
+  const training = kind === 'training', trainer = !trainingBlock(teacherId, account), colour = theme(themeColor);
+  const pick = <ClassKindPicker kind={kind} onChange={setKind} uid={teacherId} />;
   return (
-    <SteadyDialog title="Make a class" label="Make a class" size="lg" numbered railLabel="Steps" className="new-class-dialog"
-      onClose={onClose} closeDisabled={busy} onSubmit={() => void submit()}
-      section={String(step)} onSection={(k) => go(Number(k))}
-      note={error ? <span className="error" role="alert">{error}</span> : !name.trim() ? 'Enter a class name to continue. Dates and profile details are optional.' : `Step ${step + 1} of 3`}
+    <Window title="Make a class" size="md" steady className="new-class" onClose={onClose} closeDisabled={busy} onSubmit={() => void submit()}
+      note={error ? <span className="error" role="alert">{error}</span> : undefined}
       actions={<>
         <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
-        {step > 0 && <button type="button" className="btn" disabled={busy} onClick={() => setStep(step - 1)}>Back</button>}
-        {step < 2 && <button type="button" className="btn" disabled={busy || !name.trim()} onClick={() => setStep(step + 1)}>Next</button>}
-        <button type="submit" className="btn primary" disabled={busy || !name.trim()}>{busy ? 'Making…' : 'Make class'}</button>
-      </>}
-      sections={[
-        { k: '0', label: 'About the class', about: 'Name, kind and level', body: <section className="new-class-step" aria-label="About the class">
-        <ClassNameField value={name} onChange={setName} autoFocus/>
-        {onlyTraining ? <span className="hint">As a teacher trainer, you make teacher training classes. {currentOrg()?.name} makes the language classes.</span> : <ClassKindPicker kind={kind} onChange={setKind} uid={teacherId} />}
-        {kind === 'language' ? (
-          <LevelPicker value={level} onChange={setLevel} />
-        ) : (
-          <label className="field">
-            Course
-            <SuggestionInput value={course} onChange={(next) => {setCourse(next);setTrainingProfile(profileFromClass(null,next));}} suggestions={['CELTA', 'CertTESOL', 'Delta Module 1', 'Delta Module 2', 'Delta Module 3', 'DipTESOL', 'TKT', 'In-service training', 'MA TESOL']} placeholder="For example: CELTA, Delta Module 2, in-service training" aria-label="Course" />
-          </label>
-        )}
-</section> },
-        { k: '1', label: 'Dates and profile', about: 'Optional', disabled: !name.trim(), body: <section className="new-class-step" aria-label="Dates and profile"><p className="hint">These details are optional. You can add or change them in class settings.</p><details open={kind==='training'}><summary>{kind==='training'?'Training profile':'Learning profile'}</summary>{kind==='training'?<TrainingProfileFields value={trainingProfile} onChange={v=>{setTrainingProfile(v);setCourse(v.programme);}}/>:<ClassProfileFields value={learningProfile} onChange={setLearningProfile}/>}</details>
+        <button type="submit" className="btn primary" disabled={busy || !name.trim()}>{busy ? 'Making the class…' : 'Make the class'}</button>
+      </>}>
+      {/* The class as it will look on the Classes page, as the teacher types. */}
+      <div className="nc-look" style={{ ['--accent' as string]: colour.accent, ['--accent-text' as string]: colour.text }} aria-hidden="true">
+        <CoverArt cover={null} classId="" className="cw-cover-art" />
+        <span><b>{name.trim() || 'Your new class'}</b><small>{training ? course.trim() || 'Teacher training' : level}</small></span>
+      </div>
+      <ClassNameField value={name} onChange={setName} autoFocus />
+      {onlyTraining && <span className="hint">As a teacher trainer, you make teacher training classes. {currentOrg()?.name} makes the language classes.</span>}
+      {!onlyTraining && trainer && pick}
+      {!training ? <LevelPicker value={level} onChange={setLevel} /> : (
+        <label className="field">
+          Course
+          <SuggestionInput value={course} onChange={(next) => { setCourse(next); setTrainingProfile(profileFromClass(null, next)); }} suggestions={COURSES} />
+        </label>
+      )}
+      <div className="field"><span>Colour</span>
+        <div className="nc-colours" role="radiogroup" aria-label="Colour">
+          {THEMES.map((c) => <button type="button" key={c.key} role="radio" aria-checked={themeColor === c.key} aria-label={c.name} title={c.name} style={{ background: c.accent }} onClick={() => setThemeColor(c.key)} />)}
+        </div>
+      </div>
+      <button type="button" className="nc-more" aria-expanded={more} onClick={(e) => { const b = e.currentTarget; setMore(!more); if (!more) requestAnimationFrame(() => b.scrollIntoView({ block: 'start', behavior: 'smooth' })); }}>
+        <UiIcon name="next" size={16} />
+        <span><b>More details</b><small>Dates, about your learners and how lessons look. You can add them later.</small></span>
+      </button>
+      {more && <div className="nc-extra">
         <ClassDatesFields start={start} end={end} setStart={setStart} setEnd={setEnd} />
-        </section> },
-        { k: '2', label: 'Looks', about: 'Lesson style and colour', disabled: !name.trim(), body: <section className="new-class-step" aria-label="Looks"><p className="hint">Choose how lessons look to you and your learners. You can change this later.</p>
-        <ClassAppearanceFields style={lessonStyle} onStyle={setLessonStyle} theme={themeColor} onTheme={setThemeColor}/>
-        </section> },
-      ]}
-    />
+        <LessonStylePicker value={lessonStyle} onChange={setLessonStyle} />
+        {training ? <TrainingProfileFields value={trainingProfile} onChange={(v) => { setTrainingProfile(v); setCourse(v.programme); }} /> : <ClassProfileFields value={learningProfile} onChange={setLearningProfile} />}
+        {!onlyTraining && !trainer && pick}
+      </div>}
+    </Window>
   );
 }
 
@@ -90,7 +100,7 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
 export function trainingBlock(uid?: string, account?: Account | null): string {
   const org = currentOrg();
   if (!account) return 'Checking teacher-training access…';
-  if (!account.org) return account.teacherTrainer ? '' : 'Ask ELT Suite support to enable teacher-trainer access for your account. You do not need an organisation.';
+  if (!account.org) return account.teacherTrainer ? '' : 'Ask ELT Suite support to enable teacher-trainer access for your account. You don’t need an organisation.';
   if (!org || org.id !== account.org) return 'Loading your organisation’s teacher-training settings…';
   if (!org.allow?.trainers) return `${org.name} doesn’t have teacher training classes.`;
   if (!isTrainerIn(org, uid)) return `Ask an admin in ${org.name} to make you a teacher trainer.`;

@@ -43,11 +43,11 @@ function Cell({ v, late, status }: { v: number | null; late?: boolean; status: S
   return <span className={'rp-cell' + (v >= 80 ? ' good' : v < 50 ? ' low' : '')}>{v}%{late && <small>late</small>}</span>;
 }
 
-export function Reports({ c, items: all, learners, initialItem, onLearner }: { c: ClassDoc; items: Item[]; learners: Learner[]; initialItem?: Item | null; /** Opens a learner's own page; without it, their results open here. */ onLearner?: (id: string) => void }) {
+export function Reports({ c, items: all, learners, initialItem, start, onLearner }: { /** Opens on the work to mark (from the Classes page). */ start?: 'mark'; c: ClassDoc; items: Item[]; learners: Learner[]; initialItem?: Item | null; /** Opens a learner's own page; without it, their results open here. */ onLearner?: (id: string) => void }) {
   const answers = useClassAnswers(c.id);
   const attendance = useAttendance(c.id);
   const mistakes = useMistakes(c.id, undefined, true);
-  const [view, setView] = useState<'class' | 'mark' | 'learner' | 'item' | 'attendance' | 'mistakes' | 'discussion'>(initialItem ? 'item' : 'class');
+  const [view, setView] = useState<'class' | 'mark' | 'learner' | 'item' | 'attendance' | 'mistakes' | 'discussion'>(initialItem ? 'item' : start ?? 'class');
   const [learnerId, setLearnerId] = useState('');
   const [itemId, setItemId] = useState(initialItem?.id ?? '');
   const [type, setType] = useState<'' | Group>('');
