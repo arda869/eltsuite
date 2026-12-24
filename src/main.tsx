@@ -165,7 +165,7 @@ function RouteErrorBoundary({ children }: { children: React.ReactNode }) {
 function NoAccess() {
   const { signOutNow } = useAuth();
   return (
-    <div className="signin">
+    <main className="signin">
       <div className="card">
         <h1>You’re signed out of this class</h1>
         <span className="hint">Your teacher may have removed you from the class or reset your PIN.</span>
@@ -173,7 +173,7 @@ function NoAccess() {
           Back to sign in
         </button>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -273,7 +273,7 @@ function SignedIn({ children }: { children: JSX.Element }) {
   useKeepAddress(!!user, ready);
   if (!ready || (user && !profile)) return <Boot />;
   if (!user && onLearnSite() && !location.pathname.startsWith('/doc/')) return <Navigate to="/join" replace />;
-  if (!user && /^\/doc\/[A-Za-z0-9_-]{1,120}$/.test(location.pathname) && new URLSearchParams(location.search).has('share')) return <div className="dp-msg"><h1>Sign in to open this document</h1><p>People with this link can view the document after signing in to ELT Suite.</p><Link to="/signin" className="btn primary" onClick={() => { try { sessionStorage.setItem(AFTER_SIGN_IN, location.pathname + location.search); } catch { /* Sign-in still works without storage. */ } }}>Sign in</Link></div>;
+  if (!user && /^\/doc\/[A-Za-z0-9_-]{1,120}$/.test(location.pathname) && new URLSearchParams(location.search).has('share')) return <main className="dp-msg"><h1>Sign in to open this document</h1><p>People with this link can view the document after signing in to ELT Suite.</p><Link to="/signin" className="btn primary" onClick={() => { try { sessionStorage.setItem(AFTER_SIGN_IN, location.pathname + location.search); } catch { /* Sign-in still works without storage. */ } }}>Sign in</Link></main>;
   return user ? children : <PublicError restricted />;
 }
 

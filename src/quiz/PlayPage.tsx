@@ -4,6 +4,7 @@
 // At their own pace: the player moves through the questions themselves.
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Mark } from '../components/Wordmark';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { useAuth } from '../lib/auth';
 import type { AnswerKey, Responses } from '../lib/questions';
@@ -80,7 +81,7 @@ function JoinForm({ initialCode, runId, signedIn, onJoined }: { initialCode: str
   return (
     <Backdrop className="qz-phone">
       <main className="qz-join">
-        <p className="qz-brand">ELT Suite <b>Games</b></p>
+        <p className="qz-brand"><Mark size={28} /> ELT Suite</p>
         {step === 'code' ? (
           <form className="qz-form" onSubmit={(e) => (e.preventDefault(), code.length === 6 ? setStep('name') : setError('Type the 6-digit code from the screen.'))}>
             <label htmlFor="qz-code">Game code</label>
@@ -92,7 +93,7 @@ function JoinForm({ initialCode, runId, signedIn, onJoined }: { initialCode: str
         ) : (
           <form className="qz-form" onSubmit={(e) => (e.preventDefault(), void join(true))}>
             <label htmlFor="qz-name">Your nickname</label>
-            <input id="qz-name" className="qz-input" maxLength={20} autoComplete="nickname" placeholder="Your first name or a nickname" value={name} onChange={(e) => setName(e.target.value)} autoFocus={!signedIn} />
+            <input id="qz-name" className="qz-input" maxLength={20} autoComplete="nickname" placeholder="For example, Mia" value={name} onChange={(e) => setName(e.target.value)} autoFocus={!signedIn} />
             <button className="qz-btn qz-wide" disabled={busy || !name.trim()}>
               {busy ? 'Joining…' : 'Join'}
             </button>

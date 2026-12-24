@@ -22,7 +22,10 @@ try{
    if(role==='teaching'){await p.getByRole('button',{name:'Show the script',exact:true}).click();await p.getByText('Could you help me?',{exact:false}).waitFor();}
   }
   await p.getByLabel('View',{exact:true}).selectOption('editing');await p.getByLabel('Script setting').selectOption('karaoke');await p.locator('.kl,.im-script').waitFor({state:'hidden'});await p.getByRole('button',{name:'Play',exact:true}).click();await p.locator('.kl,.im-script').waitFor({state:'visible'});await p.locator('.kl,.im-script').waitFor({state:'hidden'});await p.getByLabel('View',{exact:true}).selectOption('learner');
-  await p.getByLabel('Recording',{exact:true}).selectOption('empty');await p.getByLabel('Script setting').selectOption('karaoke');await p.getByText('No transcript has been added to this recording.',{exact:true}).waitFor();
+  await p.getByLabel('Recording',{exact:true}).selectOption('empty');await p.getByLabel('Script setting').selectOption('karaoke');
+  // Only the teacher is told there is no script: a learner can't do anything about it.
+  await p.getByRole('button',{name:'Play',exact:true}).waitFor();assert.equal(await p.getByText(/^No (script is attached|transcript has been added)/).count(),0);
+  await p.getByLabel('View',{exact:true}).selectOption('teaching');await p.getByText('No script is attached to this recording.',{exact:false}).waitFor();
   await p.getByLabel('Recording',{exact:true}).selectOption('spoken');await p.reload();
  }
  console.log('PASS: block and inline players; teacher and learner show/hide, only-while-playing, after-playback and hidden modes; playable WAV; missing-transcript guidance. Firebase simulated.');

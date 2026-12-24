@@ -5,6 +5,7 @@ import { ADMIN_CAN, ADMIN_SEE, acceptInvite, useInvite, type OrgInvite } from '.
 import { AFTER_SIGN_IN } from './SharedPage';
 import { SignIn } from './SignIn';
 import { InvitationIntro, InvitationOver } from '../components/InvitationIntro';
+import { Chevron } from '../components/Chevron';
 import { Loader } from '../components/Loader';
 import { Wordmark } from '../components/Wordmark';
 import { isLearnerEmail } from '../lib/learners';
@@ -72,11 +73,15 @@ function What({ inv }: { inv: OrgInvite }) {
   );
 }
 
+function Details({ inv }: { inv: OrgInvite }) {
+  return <details className="inv-details"><summary>What {inv.orgName} can see and set <Chevron /></summary><What inv={inv} /></details>;
+}
+
 // Beside the sign-in form, for a teacher who is not signed in yet.
 function About({ inv }: { inv: OrgInvite }) {
   return (
     <InvitationIntro invitation={inv} organisation>
-      <details className="inv-details"><summary>What {inv.orgName} can see and set</summary><What inv={inv} /></details>
+      <Details inv={inv} />
     </InvitationIntro>
   );
 }
@@ -90,7 +95,7 @@ function Answer({ inv, me }: { inv: OrgInvite; me: { uid: string; email: string;
     return (
       <Frame inv={inv}>
         <h1>{inv.status === 'accepted' ? `You’re in ${inv.orgName}` : 'You said no to this invitation'}</h1>
-        <p className="hint">{inv.status === 'accepted' ? 'Its branding and rules are on your account now.' : `Ask ${inv.byName || 'the admin'} for a new one if you change your mind.`}</p>
+        <p className="hint">{inv.status === 'accepted' ? 'You can use its shared folders now, and its logo is on your worksheets.' : `Ask ${inv.byName || 'the admin'} for a new one if you change your mind.`}</p>
         <Link className="btn primary" to="/">
           Go to ELT Suite
         </Link>
@@ -129,7 +134,7 @@ function Answer({ inv, me }: { inv: OrgInvite; me: { uid: string; email: string;
         {inv.title ? `, as ${inv.title}` : ''}
         {inv.admin ? ', and to be one of its admins' : ''}. Sharing lessons and folders with your colleagues there takes one step, and your classes, lessons and files stay yours.
       </p>
-      <details className="inv-details"><summary>What {inv.orgName} can see and set</summary><What inv={inv} /></details>
+      <Details inv={inv} />
       {error && (
         <span className="error" role="alert">
           {error}

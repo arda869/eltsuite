@@ -190,6 +190,10 @@ body.ks-dragging, body.ks-dragging * { user-select: none !important; cursor: gra
 .kp-k { font: 700 11px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-text); }
 .kp-as { margin: 4px 0; font-size: 15px; }
 .kp-go { height: 48px; font-size: 16px; border-radius: 14px; margin-top: 4px; }
+/* A sound call has no camera: a small tile, not a picture. */
+.kp-lobby.is-sound { grid-template-columns: 240px minmax(280px, 400px); width: auto; }
+.kp-lobby.is-sound .kp-preview { aspect-ratio: 1; }
+@media (max-width: 800px) { .kp-lobby.is-sound { grid-template-columns: 1fr; width: 100%; } .kp-lobby.is-sound .kp-preview { width: 200px; margin: 0 auto; } }
 @media (max-width: 800px) { .kp-lobby { grid-template-columns: 1fr; gap: 20px; } .kp-join h1 { font-size: 26px; } }
 
 .ks .avatar-fallback { background: color-mix(in srgb, var(--accent) 60%, #1b1a18); color: #fff; }
