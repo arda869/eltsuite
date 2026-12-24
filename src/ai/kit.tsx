@@ -84,7 +84,7 @@ export function AiActions({ children, note }: { children: ReactNode; note?: Reac
 /** A generated result: marked as a draft, with its own actions. */
 export function AiDraft({ title, meta, children, actions, note = AI_DRAFT_NOTE, label = 'AI draft' }: { title?: ReactNode; meta?: ReactNode; children: ReactNode; actions?: ReactNode; note?: ReactNode; label?: string }) {
   const id = useId();
-  return <section className="aik-draft" aria-labelledby={title ? id : undefined} aria-label={title ? undefined : label}>
+  return <section className="aik-draft ai-reveal" aria-labelledby={title ? id : undefined} aria-label={title ? undefined : label}>
     <div className="aik-draft-head">
       <span className="aik-badge"><AiMark size={14} />{label}</span>
       {meta && <span className="aik-draft-meta">{meta}</span>}

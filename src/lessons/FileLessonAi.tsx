@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { getFunctions, httpsCallable } from 'firebase/functions';
 import type { JSONContent } from '@tiptap/react';
 import { AiButton, AiMark } from '../components/AiMark';
 import { AiSteps } from '../components/AiSteps';
+import { AiLive } from '../ai/live/AiLive';
+import { taskWork } from '../ai/live/words';
+import { liveCallable, useLiveAi, wasStopped } from '../ai/live/run';
 import { ActionsPanel, placeActionsMenu, type ActionTile } from '../ai/ActionsPanel';
 import { useAiPilot } from '../ai/pilot';
 import { TaskRenderer } from '../components/TaskRenderer';
@@ -14,7 +16,7 @@ import '../ai/review-windows.css';
 type Mode = 'next' | 'edit' | 'differentiate' | 'answers';
 type Draft = { title?: string; instructions?: string; content?: JSONContent; key?: AnswerKey; notes?: string; summary?: string; entries?: { taskId: string; questionId: string; key: unknown; reason: string }[]; issues?: string[] };
 type Reply = { status?: string; error?: string; requestId?: string; result?: Draft; applied?: boolean; taskId?: string };
-const call = httpsCallable<Record<string, unknown>, Reply>(getFunctions(undefined, 'us-central1'), 'lessonAssistant', { timeout: 930000 });
+const call = liveCallable<Record<string, unknown>, Reply>('lessonAssistant', { timeout: 930000 });
 const labels: Record<Mode, string> = { next: 'Make a task with AI', edit: 'Edit task with AI', differentiate: 'Differentiate task', answers: 'Fill missing answers' };
 const tileWhat: Record<Mode, string> = { next: 'Describe a task and we’ll make it for you to check.', edit: 'Change the selected task’s wording, instructions or questions.', differentiate: 'Make a version with more support or more challenge.', answers: 'Add missing answers. The answers you wrote stay.' };
 const tileIcons: Record<Mode, string> = { next: 'plus', edit: 'edit', differentiate: 'groups', answers: 'answers' };
@@ -24,6 +26,7 @@ export const FILE_AI_NEXT = 'elt:file-lesson-ai-next';
 // windows still open from here.
 export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied, onOwnAi, onTiles }: { fileId: string; selectedTaskId?: string; beforeOpen: () => Promise<void>; onApplied: (taskId: string) => void; onOwnAi?: () => void; onTiles?: (tiles: ActionTile[]) => void }) {
   const enabled = useAiPilot();
+  const live = useLiveAi();
   const menu = useRef<HTMLDetailsElement>(null);
   const [mode, setMode] = useState<Mode | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -79,11 +82,14 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied, on
       await beforeOpen();
       setRequestId(id);
       localStorage.setItem(storageKey, JSON.stringify({ requestId: id, mode }));
-      const reply = (await call({ action: 'fileTaskAiDraft', fileId, requestId: id, mode, taskId: mode === 'next' ? '' : selectedTaskId ?? '', direction, ...(minutes !== '0' ? { minutes: Number(minutes) } : {}), variantLabel })).data;
+      const reply = (await live.run(call, { action: 'fileTaskAiDraft', fileId, requestId: id, mode, taskId: mode === 'next' ? '' : selectedTaskId ?? '', direction, ...(minutes !== '0' ? { minutes: Number(minutes) } : {}), variantLabel })).data;
       if (reply.status === 'completed' && reply.result) setResult(reply.result);
       else if (reply.status === 'failed') { setDraftFailed(true); setError(reply.error || 'This draft did not finish. Your lesson is unchanged.'); }
       else if (reply.error) setError(reply.error);
-    } catch (cause) { setError((cause as Error).message); }
+    } catch (cause) {
+      // Stopped by the teacher: back to the request, as they left it.
+      if (wasStopped(cause)) { setRequestId(''); localStorage.removeItem(storageKey); } else setError((cause as Error).message);
+    }
     finally { setBusy(false); }
   };
   const apply = async () => {
@@ -97,6 +103,8 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied, on
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
   };
+  // The result waits until the last change has been shown, or the teacher asks for it.
+  const ready = live.showing ? null : result;
   const tiles: ActionTile[] = [
           ...(Object.keys(labels) as Mode[]).filter(key => key !== 'differentiate').map(key => ({ id: key, icon: tileIcons[key], name: labels[key], what: tileWhat[key], disabled: !enabled || busy || key !== 'next' && !selectedTaskId, why: !enabled ? 'AI needs to be switched on for your account.' : busy ? 'Wait for the draft you started to finish.' : key !== 'next' && !selectedTaskId ? 'Select a task first.' : undefined, onClick: () => open(key) })),
           ...(mode && requestId && !dialogOpen ? [{ id: 'resume', icon: 'history', name: 'Resume AI draft', what: 'Go back to the draft you started.', onClick: () => setDialogOpen(true) }] : []),
@@ -113,14 +121,14 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied, on
     </details>}
     {mode && dialogOpen && <AssistWindow kicker={<span className="ai-action-kicker"><AiMark size={14} />With AI</span>} title={labels[mode]} label={labels[mode]} onClose={close} outsideCloses={false}
       className="lesson-tool-dialog ai-action-window lf-ai-dialog"
-      seeLabel={result ? 'Review before applying' : 'Preview'}
-      note={busy ? (result ? 'Saving…' : 'Preparing…') : result ? 'Nothing changes until you apply.' : requestId ? 'Your draft is saved.' : mode === 'edit' && !direction.trim() ? 'Describe the changes you want to enable this.' : creditNote(1)}
+      seeLabel={ready ? 'Review before applying' : 'Preview'}
+      note={live.showing ? 'Nothing changes until you apply.' : busy ? (result ? 'Saving…' : 'Preparing…') : result ? 'Nothing changes until you apply.' : requestId ? 'Your draft is saved.' : mode === 'edit' && !direction.trim() ? 'Describe the changes you want to enable this.' : creditNote(1)}
       actions={<>
         {/* The one Start a new draft, for a failed draft or one the teacher no longer wants. */}
-        {requestId && !result && !busy && <button type="button" className="btn" onClick={() => { setRequestId(''); setError(''); setDraftFailed(false); localStorage.removeItem(storageKey); }}>Start a new draft</button>}
-        {result && <button type="button" className="btn" disabled={busy} onClick={() => { setResult(null); setRequestId(''); setError(''); setDraftFailed(false); localStorage.removeItem(storageKey); }}>Revise request or try again</button>}
+        {requestId && !result && !busy && !live.showing && <button type="button" className="btn" onClick={() => { setRequestId(''); setError(''); setDraftFailed(false); localStorage.removeItem(storageKey); }}>Start a new draft</button>}
+        {ready && <button type="button" className="btn" disabled={busy} onClick={() => { setResult(null); setRequestId(''); setError(''); setDraftFailed(false); localStorage.removeItem(storageKey); }}>Revise request or try again</button>}
         {!requestId && !result && <AiButton type="button" credits={1} className="btn primary" disabled={busy || mode === 'edit' && !direction.trim()} onClick={() => void draft()}>{busy ? 'Preparing…' : 'Generate draft'}</AiButton>}
-        {result && <button type="button" className="btn primary" disabled={busy || mode === 'answers' && !result.entries?.length} onClick={() => void apply()}>{busy ? 'Saving…' : mode === 'answers' ? 'Apply answer key' : mode === 'edit' ? 'Apply changes' : 'Add task to lesson'}</button>}
+        {ready && <button type="button" className="btn primary" disabled={busy || mode === 'answers' && !ready.entries?.length} onClick={() => void apply()}>{busy ? 'Saving…' : mode === 'answers' ? 'Apply answer key' : mode === 'edit' ? 'Apply changes' : 'Add task to lesson'}</button>}
       </>}
       ask={<>
         <label className="lf-ai-direction">What would you like? <span className="hint">{mode === 'edit' ? 'Required for editing' : 'Optional'}</span>
@@ -135,11 +143,12 @@ export function FileLessonAi({ fileId, selectedTaskId, beforeOpen, onApplied, on
       </>}
       see={<>
         {!requestId && !result && <p className="wn-see-empty">Your draft appears here. Nothing changes until you apply.</p>}
-        {requestId && !result && <AiSteps title={draftFailed ? 'This draft didn’t finish' : mode === 'answers' ? 'Filling in the answers…' : mode === 'edit' ? 'Making your changes…' : 'Making your task…'} state={draftFailed ? 'error' : 'working'}
+        {live.showing && <AiLive live={live} {...taskWork(mode)} detail="You can close this window and come back to it." classId={'user:' + fileId} />}
+        {requestId && !result && !live.showing && <AiSteps title={draftFailed ? 'This draft didn’t finish' : mode === 'answers' ? 'Filling in the answers…' : mode === 'edit' ? 'Making your changes…' : 'Making your task…'} state={draftFailed ? 'error' : 'working'}
           error={error || 'This draft didn’t finish. Your lesson is unchanged. Start a new draft to try again.'}
           detail={draftFailed ? undefined : error ? 'We couldn’t check on the draft just now. We’ll try again shortly. Your lesson is unchanged.' : 'It can take a few minutes. You can close this window and come back to it.'}
           steps={mode === 'answers' ? ['Reading the lesson', 'Solving each question', 'Checking the answers'] : ['Reading the lesson', mode === 'edit' ? 'Rewriting the task' : 'Writing the task', 'Checking it and solving the key']} step={1} />}
-        {result && <div className="lf-ai-review">
+        {ready && result && <div className="lf-ai-review ai-reveal">
           {result.title && <h3>{result.title}</h3>}
           {result.instructions && <p className="lf-ai-review__instr">{result.instructions}</p>}
           {result.summary && <p>{result.summary}</p>}

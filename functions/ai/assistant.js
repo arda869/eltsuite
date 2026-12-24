@@ -10,6 +10,7 @@ import { editUntilReady, editorialStandard } from './editorial.js';
 import { usageContext, chargeFeature } from './feature-usage.js';
 import { stageContract, allocateMinutes } from './sequence.js';
 import { rebuildMaterials } from './materials.js';
+import { stopJob } from './stop-job.js';
 import { resourceAdapt } from './resource-adapt.js';
 import { suiteScriptRepair } from './suite-script-repair.js';
 import { resourceHubImportDraft, resourceHubImportStatus } from './resource-import.js';
@@ -54,6 +55,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
   if (d.action === 'resourceHubImportStatus') return resourceHubImportStatus(req, { db, uid });
   if (['fileTaskAiDraft', 'fileTaskAiStatus', 'fileTaskAiApply'].includes(d.action))
     return fileTaskTools(req, { db, uid, apiKey: undefined, model: model.value(), enabled: enabled.value() });
+  if (d.action === 'stopJob') return stopJob({ db, uid, requestId: d.requestId });
   if (!id(d.classId)) fail('Choose a class.');
   const [profile, account, cls, pilot] = await Promise.all([
     db.doc(`users/${uid}`).get(), db.doc(`accounts/${uid}`).get(), db.doc(`classes/${d.classId}`).get(), db.doc(`aiPilot/${uid}`).get(),

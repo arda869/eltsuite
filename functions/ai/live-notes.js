@@ -61,3 +61,17 @@ export function readingNotes({ level, tasks = [], images = 0, recordings = 0, fi
   if (images || recordings) notes.push(`${[images && `${images} ${images === 1 ? 'picture' : 'pictures'}`, recordings && `${recordings} ${recordings === 1 ? 'recording' : 'recordings'}`].filter(Boolean).join(' and ')} from My Files could fit.`);
   return notes;
 }
+
+// A review a teacher is watching also says, in one plain line each, what it found. Asked for only then, so a
+// review nobody watches is the request it always was. The lines are taken out before the review is used or kept.
+const notesSchema = { type: 'array', minItems: 0, maxItems: 6, items: { type: 'string', minLength: 1, maxLength: LONGEST_NOTE } };
+const notesInstructions = '\nNOTES: Also return notes for the teacher who is watching: one short plain sentence for each thing that needs changing, as a colleague would say it, for example "Question 3 had two right answers." At most 120 characters each, in British English. Say learners, never students. Say only what you found in the material, never how you checked it or what you were told to check. Return [] when nothing needs changing.';
+export const withNotes = (args, watched) => !watched ? args : { ...args,
+  schema: { ...args.schema, properties: { ...args.schema.properties, notes: notesSchema }, required: [...args.schema.required, 'notes'] },
+  instructions: args.instructions + notesInstructions };
+/** Takes the lines out of a review’s reply, and gives the reply back as it is without them. */
+export function takeNotes(reply) {
+  if (!reply?.value || !Object.hasOwn(reply.value, 'notes')) return { reply, notes: [] };
+  const { notes, ...value } = reply.value;
+  return { reply: { ...reply, value }, notes: Array.isArray(notes) ? notes : [] };
+}

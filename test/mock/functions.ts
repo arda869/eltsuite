@@ -3,12 +3,18 @@ import { AI_FEATURES } from '../../functions/ai/features.js';
 import { AI_ACTIONS, AI_ACTION_GROUPS, ALL_MODELS } from '../../functions/ai/models.js';
 import { addDoc, collection, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
 import { ref, set } from 'firebase/database';
+import { streamOf } from './live';
 import { db, rtdb } from '../../src/lib/firebase';
 import { suiteScriptExcerpt, validateExcerptResult, spliceExcerpt, excerptChanges } from '../../functions/ai/suite-script-excerpt.js';
 // Test-only callable stand-in. Production builds never import this module.
 export const getFunctions = () => ({});
 const mediaScriptSessions = new Map<string,number>();
-export const httpsCallable = (_app: unknown, name: string) => async (d: any) => {
+// `.stream` answers the same way, with the work shown as it happens when a test asks for it (mock/live.ts).
+export const httpsCallable = (_app: unknown, name: string) => {
+  const call = callable(_app, name);
+  return Object.assign(call, localStorage.getItem('mockLive') === 'off' ? {} : { stream: streamOf(name, call as never) });
+};
+const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data: any }> => {
   // Resource Hub figures: only the daily totals teachers read for “Most used this month”.
   if (name === 'recordResourceHubMetric') {
     if (['download', 'copy', 'live'].includes(d.kind)) {

@@ -7,7 +7,9 @@ import { AiActions, AiDraft, AiExamples, AiField, AiMore, AiNotice, AiUses, AiWo
 import { creditNote } from '../components/Window';
 import { useAiActivity } from '../components/AiActivity';
 import { useEffect, useRef, useState } from 'react';
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { AiLive } from './live/AiLive';
+import { taskWork } from './live/words';
+import { liveCallable, useLiveAi, wasStopped } from './live/run';
 import type { JSONContent } from '@tiptap/react';
 import { splitKey, type AnswerKey } from '../lib/questions';
 import { collection, getDocs, query, where } from 'firebase/firestore';
@@ -27,7 +29,7 @@ type Result={ideas?:Idea[];entries?:{taskId:string;questionId:string;reason:stri
 type Media={id:string;title:string;status:string;error?:string};
 type Reply={status?:string;result?:Result;media?:Media[];error?:string;applied?:boolean;undone?:boolean;taskId?:string;requestId?:string};
 type Pending={id:string;mode:Mode;step:'ideas'|'generate';scope:string;direction?:string;minutes?:number;selected?:Idea|null;includeImage?:boolean};
-const call=httpsCallable<Record<string,unknown>,Reply>(getFunctions(undefined,'us-central1'),'lessonAssistant',{timeout:420000});
+const call=liveCallable<Record<string,unknown>,Reply>('lessonAssistant',{timeout:420000});
 const descriptions:Record<Mode,string>={answers:'Fill missing answers without replacing your existing answer key.',differentiate:'Make a supported or more challenging version of this activity.',next:'Suggest a purposeful activity that builds on this lesson.',edit:'Ask AI to revise the selected activity’s text, instructions and questions; review before applying.'};
 const labels:Record<Mode,string>={edit:'Edit with AI',answers:'Fill in the answer key',differentiate:'Differentiate activity',next:'Suggest next activity'};
 function LessonToolsPanel({classId,itemId,taskId,beforeOpen,onApplied}:{classId:string;itemId:string;taskId?:string;contextKey?:string;enabled?:boolean;beforeOpen:()=>Promise<void>;onApplied:(id:string)=>void}) {
@@ -39,7 +41,7 @@ function LessonToolDialogPanel({classId,itemId,taskId,mode,onClose,onApplied,onB
  const [pending,setPending]=useState<Pending|null>(()=>{try{return JSON.parse(localStorage.getItem(storageKey)??'null');}catch{return null;}});
  const [direction,setDirection]=useState(pending?.direction??''),[scope,setScope]=useState(pending?.scope??(mode==='answers'?'lesson':'activity')),[minutes,setMinutes]=useState(pending?.minutes??10);
  const [includeImage,setIncludeImage]=useState(pending?.includeImage??false);
- const [result,setResult]=useState<Result|null>(null),[media,setMedia]=useState<Media[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [made,setResult]=useState<Result|null>(null),[media,setMedia]=useState<Media[]>([]),[working,setBusy]=useState(false),[error,setError]=useState('');
  const [selected,setSelected]=useState<Idea|null>(pending?.selected??(mode==='differentiate'?{title:'Supported version',reason:'',direction:'Provide more support for this activity while keeping its learning aim.',kind:'support'}:null));
  const [originals,setOriginals]=useState<(TaskBody&{id:string;key:AnswerKey})[]>([]),[sourceError,setSourceError]=useState('');
  const [answerReviews,setAnswerReviews]=useState<Record<string,ReviewedAnswer>>({}),[appliedRequest,setAppliedRequest]=useState('');
@@ -47,6 +49,8 @@ function LessonToolDialogPanel({classId,itemId,taskId,mode,onClose,onApplied,onB
  const [evidence,setEvidence]=useState('');
  useEffect(()=>{let active=true;void getDocs(tasksCol(classId,itemId)).then(async snapshot=>{const rows=snapshot.docs.filter(row=>row.data().kind!=='section'&&(mode==='next'||mode==='answers'||row.id===taskId));const bodies=await Promise.all(rows.map(async row=>{const body=await lessonTaskBody({classId,itemId,taskId:row.id});if(!body)return null;const separated=splitKey(body.content,true);return {...body,id:row.id,key:separated.key,content:separated.content};}));if(active)setOriginals(bodies.filter((body):body is TaskBody&{id:string;key:AnswerKey}=>!!body));}).catch(()=>{if(active)setSourceError('Could not load the current activity for comparison. Close this window and try again.');});return()=>{active=false;};},[classId,itemId,taskId,mode]);
  useEffect(()=>{if(mode!=='next')return;let active=true;void getDocs(query(collection(db,'classes',classId,'learningReports'),where('itemId','==',itemId))).then(snapshot=>{const latest=snapshot.docs.filter(row=>row.data().status==='completed').sort((a,b)=>(b.data().createdAt?.toMillis?.()??0)-(a.data().createdAt?.toMillis?.()??0))[0];if(!latest||!active)return;try{const rows=JSON.parse(latest.data().reportsJson||'[]') as {observation?:string;summary?:{checkedTasks?:number;correct?:number;possible?:number}}[];setEvidence(`${rows.length} learners in the latest saved report. ${rows.reduce((total,row)=>total+(row.summary?.checkedTasks??0),0)} checked activity records. ${rows.slice(0,3).map(row=>row.observation||'').filter(Boolean).join(' ')}`.slice(0,1400));}catch{/* no usable saved report */}}).catch(()=>{});return()=>{active=false;};},[classId,itemId,mode]);
+ // The result waits until its last change has been shown, or the teacher asks for it.
+ const live=useLiveAi(),busy=working||live.showing,result=live.showing?null:made;
  const lastAction=useRef<'ideas'|'generate'|'recover'|'apply'>('generate');
  const remember=(p:Pending|null)=>{setPending(p);if(p)localStorage.setItem(storageKey,JSON.stringify(p));else localStorage.removeItem(storageKey);};
  const accept=(r:Reply)=>{if(r.status==='failed'){setError(r.error||'This request did not finish. Your lesson is unchanged.');remember(null);}else if(r.result){setResult(r.result);if(r.result.entries)setAnswerReviews(current=>Object.fromEntries(r.result!.entries!.map(entry=>{const id=entry.taskId+'/'+entry.questionId;return [id,current[id]??{accept:true,key:entry.key}];})));setMedia(r.media??[]);if(r.result.ideas)remember(null);}};
@@ -63,12 +67,12 @@ function LessonToolDialogPanel({classId,itemId,taskId,mode,onClose,onApplied,onB
   if(step==='generate'&&mode!=='answers'&&!selected&&!direction.trim()){setError('Choose an idea or describe the activity you want.');return;}
   setBusy(true);setError('');setResult(null);setMedia([]);setAnswerReviews({});setAppliedRequest('');
   if(mode==='next'&&step==='ideas'){
-   try{const r=(await call({action:'taskToolsIdeas',classId,itemId,minutes,direction:[direction,`Grouping: ${grouping}`,evidence?`Recorded learner evidence (source data): ${evidence}`:'No saved learner report is available.'].filter(Boolean).join('\n').slice(0,2500)})).data;if(r.status==='running'&&r.requestId)remember({id:r.requestId,mode,step,scope,direction,minutes,selected,includeImage});accept(r);}
-   catch(e){setError(e instanceof Error?e.message:'Could not prepare ideas. Please try again.');}
+   try{const r=(await live.run(call,{action:'taskToolsIdeas',classId,itemId,minutes,direction:[direction,`Grouping: ${grouping}`,evidence?`Recorded learner evidence (source data): ${evidence}`:'No saved learner report is available.'].filter(Boolean).join('\n').slice(0,2500)})).data;if(r.status==='running'&&r.requestId)remember({id:r.requestId,mode,step,scope,direction,minutes,selected,includeImage});accept(r);}
+   catch(e){if(!wasStopped(e))setError(e instanceof Error?e.message:'Could not prepare ideas. Please try again.');}
    finally{setBusy(false);}return;
   }
   const p:Pending={id:crypto.randomUUID(),mode,step,scope,direction,minutes,selected,includeImage};remember(p);
-  try{accept((await call({action:'taskTools',classId,itemId,taskId:taskId??'',requestId:p.id,mode,step,scope,minutes,includeImage:mode==='next'&&includeImage,direction:[selected?.direction,direction,mode==='differentiate'?`Keep unchanged: ${unchanged}`:'',mode==='next'?`Grouping: ${grouping}`:'',mode==='next'&&evidence?`Recorded learner evidence (source data): ${evidence}`:''].filter(Boolean).join('\n').slice(0,2500),variantLabel:selected?.kind==='challenge'?'Challenge':'Supported'})).data);}catch(e){try{const saved=(await call({action:'taskToolsStatus',classId,itemId,requestId:p.id})).data;accept(saved);if(saved.status==='running')setError('The request is still running. Use Check progress to check again.');}catch{setError('We could not confirm whether the draft finished. Your lesson is unchanged. Use Check progress to check before starting again.');}}finally{setBusy(false);}
+  try{accept((await live.run(call,{action:'taskTools',classId,itemId,taskId:taskId??'',requestId:p.id,mode,step,scope,minutes,includeImage:mode==='next'&&includeImage,direction:[selected?.direction,direction,mode==='differentiate'?`Keep unchanged: ${unchanged}`:'',mode==='next'?`Grouping: ${grouping}`:'',mode==='next'&&evidence?`Recorded learner evidence (source data): ${evidence}`:''].filter(Boolean).join('\n').slice(0,2500),variantLabel:selected?.kind==='challenge'?'Challenge':'Supported'})).data);}catch(e){if(wasStopped(e)){remember(null);return;}try{const saved=(await call({action:'taskToolsStatus',classId,itemId,requestId:p.id})).data;accept(saved);if(saved.status==='running')setError('The request is still running. Use Check progress to check again.');}catch{setError('We could not confirm whether the draft finished. Your lesson is unchanged. Use Check progress to check before starting again.');}}finally{setBusy(false);}
  };
  // Nothing is sent to the AI until the teacher presses a button: opening a tool only shows its form.
  const original=originals.find(task=>task.id===taskId)??originals[0];
@@ -93,7 +97,7 @@ function LessonToolDialogPanel({classId,itemId,taskId,mode,onClose,onApplied,onB
  </>;
  const jobSteps=mode==='answers'?['Reading the lesson','Solving each question','Checking the answers']:['Reading the lesson','Writing the activity','Checking it and solving the key'];
  const waiting=!busy&&!error&&!result&&!pending&&!appliedRequest;
- return <LocalActivityMode.Provider value={true}><AIActionWindow title={onBlank?'Make an activity':labels[mode]} lede={onBlank?'Start blank, import material, or get ideas for the next activity.':lede} onClose={onClose} onMinimise={activity.minimise} minimised={activity.minimised} closeDisabled={busy}
+ return <LocalActivityMode.Provider value={true}><AIActionWindow title={onBlank?'Make an activity':labels[mode]} lede={onBlank?'Start blank, import material, or get ideas for the next activity.':lede} onClose={onClose} onMinimise={activity.minimise} minimised={activity.minimised} closeDisabled={working}
   note={busy?'Working… Your lesson stays as it is until you apply the result.':ready?(appliedRequest?'Changes applied.':'Nothing changes until you apply.'):pending?'Your draft is saved.':startNote}
   actions={actions}
   seeLabel={ready?(mode==='answers'?'Answers to check':mode==='edit'?'Before and after':'Your draft'):result?.ideas?'Options':'Preview'}
@@ -118,7 +122,8 @@ function LessonToolDialogPanel({classId,itemId,taskId,mode,onClose,onApplied,onB
  {appliedRequest&&<AiNotice kind="info" action={()=>void undo()} actionLabel={busy?'Undoing…':'Undo changes'} actionDisabled={busy}>Changes applied. You can undo them here while the activity remains unchanged. The original is also in its saved versions.</AiNotice>}
  {waiting&&<p className="wn-see-empty">{mode==='answers'?'The answers we find appear here for you to check.':mode==='edit'?'Your changes appear here, beside the activity as it is now.':'Your draft appears here.'} Nothing changes until you apply.</p>}
  {result?.ideas&&!ready&&<div className="lesson-tool-ideas" role="group" aria-label="Suggested options">{result.ideas.map((idea,i)=><button key={i} type="button" aria-pressed={selected===idea} className={'lesson-tool-idea '+(selected===idea?'selected':'')} disabled={busy} onClick={()=>setSelected(idea)}><small>{idea.kind==='support'?'More support':idea.kind==='challenge'?'More challenge':'Option '+(i+1)}</small><strong>{idea.title}</strong><span>{idea.reason}</span><span className="lesson-tool-idea-direction">{idea.direction}</span></button>)}</div>}
- {busy&&<AiWorking title={result&&ready?'Saving your reviewed changes…':pending?.step==='ideas'||(!pending&&mode!=='answers'&&!selected&&!direction.trim())?'Thinking of options…':'Preparing your draft…'} detail="Your lesson stays unchanged until you apply the result. You can minimise this panel while you work." steps={jobSteps} step={1} />}
+ {live.showing&&<AiLive live={live} {...taskWork(mode,lastAction.current==='ideas'?'ideas':'generate')} detail="Your lesson stays as it is until you apply the result." classId={classId}/>}
+ {working&&!live.showing&&<AiWorking title={result&&ready?'Saving your reviewed changes…':pending?.step==='ideas'||(!pending&&mode!=='answers'&&!selected&&!direction.trim())?'Thinking of options…':'Preparing your draft…'} detail="Your lesson stays unchanged until you apply the result. You can minimise this panel while you work." steps={jobSteps} step={1} />}
  {pending&&!busy&&!result&&<AiNotice kind="info" action={()=>void recover()} actionLabel="Check progress">{pending.step==='ideas'?'Options are still being prepared in the background. This panel updates when they’re ready.':'Your draft is saved and still being prepared.'}</AiNotice>}
  {error&&!busy&&<AiSteps state="error" title="This didn’t finish" error={error} steps={jobSteps} step={1} onRetry={retry} />}
  {ready&&!busy&&!appliedRequest&&!error&&<AiSteps state="done" title="Your draft is ready" detail="Check it below. Nothing changes until you apply it." steps={jobSteps} />}
