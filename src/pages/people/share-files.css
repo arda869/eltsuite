@@ -1,0 +1,31 @@
+/* A file for a chat (ShareFiles.tsx): the shared file browser, with a file's own icon and a tick at the end of its row. */
+.wn.sf-win { --wn-h: 620px; }
+.sf-win .fb-items.list .fb-item { grid-template-columns: 36px minmax(0, 1fr) 24px; min-height: 52px; }
+.sf-win .fb-items.list .fb-item:hover { background: var(--menu-hover); }
+.sf-win .fb-items.list .fb-item.on { background: var(--row-on); box-shadow: none; }
+.sf-ic { display: grid; place-items: center; width: 36px; height: 36px; }
+.sf-thumb { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; }
+.sf-t { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.sf-tick { display: grid; place-items: center; width: 22px; height: 22px; box-sizing: border-box; border: 1.5px solid var(--field-line); border-radius: 50%; color: #fff; }
+.fb-item.on .sf-tick { border-color: transparent; background: color-mix(in srgb, var(--accent) 72%, #000); }
+/* In a message's menu and buttons (MessagesPage.tsx): three buttons, and the faces when React is pressed. */
+.bub-tools.is-few { gap: 2px; padding: 3px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); box-shadow: 0 4px 14px -6px rgba(0, 0, 0, .28); }
+:root .bub-tools.is-few .bt-i, :root .bub-tools.is-few .bub-emo button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0 !important; border-radius: 9px; color: var(--muted); }
+:root .bub-tools.is-few .bt-i:hover, :root .bub-tools.is-few .bt-i[aria-expanded="true"] { background: var(--menu-hover); color: var(--ink); }
+:root .bub-tools.is-few .bub-emo { gap: 2px; padding: 0; border: 0 !important; }
+:root .bub-tools.is-few .bub-emo button:hover { background: var(--menu-hover); transform: none; }
+/* The group's pane (PersonPane.tsx). */
+.pp-who .pp-rename { position: relative; max-width: calc(100% - 72px); margin-top: 8px; }
+.pp-who .pp-rename h2 { margin: 0; }
+.pp-who-edit { position: absolute; top: 50%; left: calc(100% + 4px); transform: translateY(-50%); display: grid; place-items: center; width: 30px; height: 30px; flex: none; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--muted); cursor: pointer; }
+.pp-who-edit:hover { background: var(--menu-hover); color: var(--ink); }
+.pp-thing-main > .pp-add-ic { display: grid; place-items: center; flex: none; width: 30px; height: 30px; box-sizing: border-box; border-radius: 50%; background: var(--row-on); color: var(--accent-text); }
+.pp-thing .mb, .pp-thing > .icon-btn { margin-left: auto; flex: none; }
+.pp-leave { margin: 16px 0 0; }
+/* The windows opened from People have its colour, as the page behind them does. */
+:root:has(.pp-shell:not(.is-learner)) .wn { --accent: var(--app-c, #7a4fa3); --accent-text: var(--app-deep, #5d3a80); --tint: color-mix(in srgb, var(--accent) 8%, var(--paper)); --tint-strong: color-mix(in srgb, var(--accent) 14%, var(--paper)); }
+/* New chat: a group and your own notes, side by side over the names. */
+.msg-starts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.msg-starts .msg-self-row { padding: 8px 12px; }
+.msg-starts .msg-self-row:hover { background: var(--menu-hover); border-color: var(--hair-strong); }
+@media (max-width: 520px) { .msg-starts { grid-template-columns: minmax(0, 1fr); } }

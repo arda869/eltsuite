@@ -998,6 +998,12 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
   // A custom predicate filters the supplied catalogue, so retain the standard commands too.
   const addHost: AddHost = classId.startsWith('chat:') ? 'message' : 'lesson';
   const [gallery, setGallery] = useState<null | { start?: AddGroupId; query?: string }>(null);
+  // “Question…” in a message's + menu opens the Add window at its questions.
+  useEffect(() => {
+    const open = (e: Event) => { const d = (e as CustomEvent<{ editor: Editor; start: AddGroupId }>).detail; if (d.editor === editorRef.current) setGallery({ start: d.start }); };
+    window.addEventListener('ll:add-open', open);
+    return () => window.removeEventListener('ll:add-open', open);
+  }, []);
   useEffect(() => { if (gallery) slash.leave(); }, [gallery]); // eslint-disable-line react-hooks/exhaustive-deps
   const slash = useSlash(editor, COMMANDS, textOnly, training, c=>!classId.startsWith('chat:')||!c.key.startsWith('activity-'), (query) => setGallery({ query }), addHost);
   const toolPlace = useToolGate();

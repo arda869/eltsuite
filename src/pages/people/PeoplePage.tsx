@@ -298,7 +298,7 @@ function People() {
   const hasPane = teacher && ((!!person && (person.role === 'teacher' || !!cls)) || cur?.kind === 'group');
   const paneName = cur?.kind === 'group' ? 'About this group' : `About ${firstOf(person?.name ?? '')}`;
   const aside = !hasPane ? null : cur?.kind === 'group' ? (
-    <GroupPane c={cur} me={me!.key} cls={classOf(cur.classId)} st={st} onPerson={openP} onClose={closePane} />
+    <GroupPane key={cur.id} c={cur} me={me!.key} dir={dir!} cls={classOf(cur.classId)} st={st} onPerson={openP} onLeft={back} onClose={closePane} />
   ) : mate ? (
     <ColleaguePane key={mate.id} m={mate} st={st[mate.id]} known={byId.has(mate.id)} org={org} uid={uid!} between={between(src, uid!, mate, (s) => setShareAccess(s.id, s.mode, (s.people ?? []).filter((x) => x !== mate.id)), (d) => unshare(d, mate.id))} onGone={() => goto({}, show, true)} onClose={closePane} />
   ) : (
@@ -361,7 +361,7 @@ function People() {
 
           <main className={'msg-main pp-main is-' + mid} ref={mainRef} aria-label={cur ? `Chat: ${chatTitle(cur, me.key)}` : undefined}>
             {chats === null && cid ? <Loader label="Opening your chats" /> : cur ? (
-              <ChatView key={cur.id + (params.get('m') ?? '')} c={cur} me={me} dir={dir!} teacher={teacher} onBack={back} page={{ face: faceOf(cur), sub: person && teacher ? about : undefined, more: more(cur), about: paneButton }} />
+              <ChatView key={cur.id + (params.get('m') ?? '')} c={cur} me={me} dir={dir!} teacher={teacher} onBack={back} page={{ face: faceOf(cur), sub: person && teacher ? about : undefined, more: more(cur), about: paneButton, pane: !!hasPane }} />
             ) : starting ? (
               <div className="chat">
                 <header className="chat-head">

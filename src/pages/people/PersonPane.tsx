@@ -5,7 +5,10 @@ import { FileIcon } from '../../components/FileIcon';
 import { UiIcon } from '../../components/UiIcon';
 import { useTeacherProfile, type Org } from '../../lib/admin';
 import { ask, tell } from '../../lib/ask';
-import { chatTitle, type Chat, type Person } from '../../lib/chat';
+import { MoreButton } from '../../components/MoreButton';
+import { canRemoveFrom, chatTitle, removeFromGroup, type Chat, type Person } from '../../lib/chat';
+import { whoLine, type Directory } from '../../lib/directory';
+import { AddToGroup, leaveTheGroup, renameTheGroup } from '../MessagesPage';
 import type { ClassDoc, Item } from '../../lib/classes';
 import { db } from '../../lib/firebase';
 import { hasReports, modeOfItem } from '../../lib/lessonMode';
@@ -21,13 +24,13 @@ import { groupLine } from './PeopleHome';
 
 export type Between = { theirs: Thing[]; mineTo: Thing[]; classes: Thing[]; loading: boolean };
 
-function Pane({ label, face, name, lines, onClose, children }: { label: string; face: ReactNode; name: string; lines: string[]; onClose: () => void; children: ReactNode }) {
+function Pane({ label, face, name, edit, lines, onClose, children }: { label: string; face: ReactNode; name: string; edit?: ReactNode; lines: string[]; onClose: () => void; children: ReactNode }) {
   return (
     <>
       <button type="button" className="icon-btn pp-pan-x" onClick={onClose} aria-label={`Close: ${label}`} data-tip="Close"><UiIcon name="close" size={18} /></button>
       <header className="pp-who">
         {face}
-        <h2>{name}</h2>
+        {edit ? <div className="pp-rename"><h2>{name}</h2>{edit}</div> : <h2>{name}</h2>}
         {lines.filter(Boolean).map((l) => <span key={l}>{l}</span>)}
       </header>
       {children}
@@ -167,24 +170,43 @@ export function LearnerPane({ p, cls, onClose }: { p: Person; cls?: ClassDoc; on
 }
 
 // A group: who is in it.
-export function GroupPane({ c, me, cls, st, onPerson, onClose }: { c: Chat; me: string; cls?: ClassDoc; st: Record<string, Status>; onPerson: (id: string) => void; onClose: () => void }) {
+// A group, looked after here: its name, who is in it, adding someone, and leaving.
+export function GroupPane({ c, me, dir, cls, st, onPerson, onLeft, onClose }: { c: Chat; me: string; dir: Directory; cls?: ClassDoc; st: Record<string, Status>; onPerson: (id: string) => void; onLeft: () => void; onClose: () => void }) {
+  const [adding, setAdding] = useState(false);
   const people = c.members.filter((k) => k !== me).sort((a, b) => (c.names[a] ?? '').localeCompare(c.names[b] ?? ''));
+  const mayRemove = canRemoveFrom(c, me);
+  const about = (k: string) => whoLine(dir, k, c.roles[k]).replace(/^(Teacher|Learner) · /, '');
+  const remove = async (k: string) => {
+    const name = c.names[k] ?? 'this person';
+    if (!(await ask(`Take ${name} out of “${chatTitle(c, me)}”? They stop getting its messages. What they wrote stays.`, { ok: 'Take out' }))) return;
+    await removeFromGroup(c, k).catch(() => tell(`We couldn’t take ${name} out just now. Check your connection and try again.`));
+  };
+  const rename = <button type="button" className="pp-who-edit" aria-label="Rename the group" data-tip="Rename the group" onClick={() => void renameTheGroup(c)}><UiIcon name="edit" size={15} /></button>;
   return (
-    <Pane label="About this group" face={<GroupFace c={c} cls={cls} me={me} size={72} />} name={chatTitle(c, me)} lines={[groupLine(c, me)]} onClose={onClose}>
+    <Pane label="About this group" face={<GroupFace c={c} cls={cls} me={me} size={72} />} name={chatTitle(c, me)} edit={rename} lines={[groupLine(c, me)]} onClose={onClose}>
       <section aria-labelledby="pp-p-in">
         <h3 className="pp-k" id="pp-p-in">In this group</h3>
         <ul className="pp-things">
+          <li className="pp-thing">
+            <button type="button" className="pp-thing-main" onClick={() => setAdding(true)}>
+              <span className="pp-add-ic"><UiIcon name="plus" size={16} /></span>
+              <span className="pp-thing-t"><b>Add people</b></span>
+            </button>
+          </li>
           {people.map((k) => (
             <li key={k} className="pp-thing">
               <button type="button" className="pp-thing-main" onClick={() => onPerson(k)}>
                 <Face m={{ id: k, name: c.names[k] ?? '?' }} size={30} st={st[k]} />
-                <span className="pp-thing-t"><b>{c.names[k] ?? 'Someone'}</b><span className="pp-thing-meta">{c.roles[k] === 'teacher' ? 'Teacher' : 'Learner'}</span></span>
+                <span className="pp-thing-t"><b>{c.names[k] ?? 'Someone'}</b><span className="pp-thing-meta">{about(k)}</span></span>
               </button>
+              {mayRemove && <MoreButton label={`More for ${c.names[k] ?? 'this person'}`} items={() => [{ label: 'Open the chat with them', icon: 'message', onClick: () => onPerson(k) }, { label: 'Take out of the group…', icon: 'signOut', onClick: () => void remove(k) }]} />}
             </li>
           ))}
         </ul>
         {cls && <Link className="pp-link" to={`/class/${cls.id}`}>Open {cls.name}</Link>}
+        <button type="button" className="pp-link pp-leave" onClick={() => void leaveTheGroup(c, me).then((gone) => gone && onLeft())}>Leave the group</button>
       </section>
+      {adding && <AddToGroup c={c} dir={dir} onClose={() => setAdding(false)} />}
     </Pane>
   );
 }

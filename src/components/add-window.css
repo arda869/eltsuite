@@ -76,4 +76,5 @@
 .aw-desc input { width: 280px; max-width: 100%; height: 36px; box-sizing: border-box; }
 .fb .fb-folder { flex-direction: row; justify-content: flex-start; align-items: center; text-align: left; }
 .fb .fb-folder > span { text-align: left; }
+.fb .fb-folder > .folder-ic { flex: none; }
 .fb .fb-folder > svg { flex: none; }
