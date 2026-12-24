@@ -484,7 +484,7 @@ function Week() {
             </span>
           </header>
           <div className="ttb-view" key={view}>
-            {classes && !everything.length && view !== 'schedule' && <p className="ttb-nothing">Nothing here yet. Click a time, or drag across the hours, to add a class or a meeting.</p>}
+            {classes && !everything.length && view !== 'schedule' && <p className="ttb-nothing">Nothing here yet. Choose a time, or drag across the hours, to add a class or a meeting.</p>}
             {view === 'day' || view === 'three-days' || view === 'week' ? (
               <TimeGrid days={days} evs={evs} reveal={reveal} pending={pending} hold={hold} picked={pickedKey} dir={dir} onCreate={onCreate} onPick={onPick} onChange={(ev, s, m) => void change(ev, s, m)} onDay={(d) => (jump(d), setView('day'))} />
             ) : view === 'month' ? (

@@ -1922,6 +1922,7 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .gd-opt:hover { background: var(--surface); }
 .gd-opt.on { background: rgba(217, 143, 99, 0.1); }
 .gd-opt input { margin-top: 3px; accent-color: var(--accent); }
+.gd-opt:has(.sel) input { margin-top: 10px; }
 .gd-opt > span { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; }
 .gd-opt-hint { flex-basis: 100%; font-size: 12px; }
 .gd-opt select { font: inherit; font-size: 13px; padding: 1px 4px; border: 1px solid var(--hair); border-radius: 6px; background: var(--paper); }

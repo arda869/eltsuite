@@ -5,7 +5,7 @@ import { ask, tell } from '../lib/ask';
 import { useAppOn } from '../lib/admin';
 import { openClassChat } from '../lib/chat';
 import { Loader } from '../components/Loader';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -114,6 +114,12 @@ export function ClassPage() {
   const secretState = useCollection<{ id: string; pin?: string; own?: boolean; kind?: string }>(['classes', classId, 'secrets'], ok);
   const topics = topicState.rows, items = itemState.rows, learners = learnerState.rows, secrets = secretState.rows;
   const contentReady = topicState.loaded && itemState.loaded && learnerState.loaded && (tab !== 'learners' || secretState.loaded);
+  // A phone's row of tabs scrolls: the open one is brought into view.
+  const tabRow = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const row = tabRow.current, on = row?.querySelector('.on');
+    if (row && on) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.clientWidth) / 2;
+  }, [tab, contentReady]);
   const contentError = topicState.error || itemState.error || learnerState.error || (tab === 'learners' && secretState.error);
   const pins = Object.fromEntries(secrets.filter((s) => !s.own).map((s) => [s.id, s.pin ?? '']));
   const ownSecret = Object.fromEntries(secrets.filter((s) => s.own).map((s) => [s.id, s.kind === 'password' ? 'password' : 'PIN']));
@@ -203,7 +209,7 @@ export function ClassPage() {
             </div>
           </header>
           <div className="cw-top">
-            <nav className="tabs cw-tabs" aria-label="Class sections">
+            <nav ref={tabRow} className="tabs cw-tabs" aria-label="Class sections">
               {([['lessons', 'Lessons'], ['learners', tr('Learners')], ['notebook', 'Class notebook'], ['discussion', 'Discussion'], ['reports', 'Reports']] as const).map(([k, label]) => (
                 <button key={k} type="button" className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => (k === 'learners' ? goLearners() : k === 'reports' ? (setResultsItem(null), setTab(k)) : setTab(k))}>
                   {label}{k === 'learners' && <> <span className="count">{learners.length}</span></>}
