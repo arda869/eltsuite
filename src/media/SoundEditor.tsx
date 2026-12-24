@@ -1,5 +1,5 @@
 import { FileName } from '../components/FileName';
-import './editor-pane.css';
+import { Choice, Do, Flip, Row } from './PaneRows';
 import { ReadArt, SongArt, SpeechArt, UploadArt } from './startCards';
 import { MicWindow, ReadWindow, StartScreen } from './RecordingStart';
 import { NewMedia, type NewKind } from './NewMedia';
@@ -51,7 +51,6 @@ import { EditorBusy, EditorNote } from './EditorNote';
 import { ClipBox, HEAD_W, Playhead, PlayIcon, PlusIcon, Ruler, short, TrackHead, Transport, zoomWheel } from './Timeline';
 
 import { openMenu, type MenuItem } from '../components/ContextMenu';
-import { UiIcon } from '../components/UiIcon';
 import { SuggestionInput } from '../components/SuggestionInput';
 
 // The Sound editor, laid out like audio software. Voice tracks hold clips: split them (Ctrl B),
@@ -77,7 +76,7 @@ const savedQ = (): SoundQuality => {
 // Whether the teacher keeps the script open: their last choice in this browser, '' until they have made one.
 const scriptChoice = (): 'open' | 'closed' | '' => { try { const v = localStorage.getItem('ll.scriptPanel'); return v === 'open' || v === 'closed' ? v : ''; } catch { return ''; } };
 type Progress = { stage: string; p: number };
-type Pick = { kind: 'clip'; track: string; id: string } | { kind: 'line'; id: string } | { kind: 'track'; id: string } | { kind: 'marker'; id: string } | null;
+type Picked = { kind: 'clip'; track: string; id: string } | { kind: 'line'; id: string } | { kind: 'track'; id: string } | { kind: 'marker'; id: string } | null;
 
 const newTrack = (name: string, kind: Track['kind'] = 'voice'): Track => ({ id: newId(), name, kind, clips: [], gain: 1, mute: false, solo: false, noise: 0, echo: 0 });
 
@@ -302,7 +301,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const recOn = useRef(false);
   const [head, setHead] = useState(0);
   const [sel, setSel] = useState<{ a: number; b: number } | null>(null);
-  const [pick, setPick] = useState<Pick>(null);
+  const [pick, setPick] = useState<Picked>(null);
   const [loop, setLoop] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [playing, setPlaying] = useState(false);
@@ -375,7 +374,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   };
 
   // ------------------------------------------------------------ editing actions
-  const found = (pk: Pick) => (pk?.kind === 'clip' ? p.tracks.find((t) => t.id === pk.track)?.clips.find((c) => c.id === pk.id) ?? null : null);
+  const found = (pk: Picked) => (pk?.kind === 'clip' ? p.tracks.find((t) => t.id === pk.track)?.clips.find((c) => c.id === pk.id) ?? null : null);
   const pickedClip = found(pick);
   const pickedTrack = pick?.kind === 'clip' || pick?.kind === 'track' ? p.tracks.find((t) => t.id === (pick.kind === 'clip' ? pick.track : pick.id)) ?? null : null;
   const pickedLine = pick?.kind === 'line' ? p.lines.find((l) => l.id === pick.id) ?? null : null;
@@ -1840,14 +1839,10 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     setHead(Math.min(...result.project.lines.slice(-rows.length).map(l => l.a)));
   };
   const off = !!rec || !!count.left || !!saving, noSound = off || !hasSound;
-  const row = (label: string, value: string, input: ReactNode) => <label className="sx-set"><span>{label}</span><b>{value}</b>{input}</label>;
-  const seg = (label: string, names: string[], value: number, set: (i: number) => void) => (
-    <div className="sx-set"><span>{label}</span>
-      <span className="seg small-seg" role="group" aria-label={label}>{names.map((l, i) => <button key={l} type="button" aria-pressed={value === i} className={value === i ? 'on' : ''} onClick={() => set(i)}>{l}</button>)}</span>
-    </div>
-  );
-  const flip = (label: string, on: boolean, set: (v: boolean) => void) => <label className="switch-row"><span>{label}</span><input type="checkbox" role="switch" checked={on} onChange={(e) => set(e.target.checked)} /></label>;
-  const act = (label: string, onClick: () => void, icon: ReactNode, o: { off?: boolean; danger?: boolean } = {}) => <button type="button" className={'sx-do' + (o.danger ? ' danger' : '')} disabled={o.off} onClick={onClick}>{typeof icon === 'string' ? <UiIcon name={icon} size={16} /> : icon}{label}</button>;
+  const row = (label: string, value: string, input: ReactNode) => <Row label={label} value={value}>{input}</Row>;
+  const seg = (label: string, names: string[], value: number, set: (i: number) => void) => <Choice label={label} names={names} value={value} onPick={set} />;
+  const flip = (label: string, on: boolean, set: (v: boolean) => void) => <Flip label={label} on={on} set={set} />;
+  const act = (label: string, onClick: () => void, icon: ReactNode, o: { off?: boolean; danger?: boolean } = {}) => <Do icon={icon} onClick={onClick} {...o}>{label}</Do>;
   const trackSettings = pickedTrack && (
     <>
       {seg('Background noise', ['Leave', 'Reduce', 'More'], pickedTrack.noise, (i) => setTrack(pickedTrack.id, { noise: i as 0 | 1 | 2 }))}

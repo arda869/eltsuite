@@ -1,13 +1,15 @@
 import './editor-note.css';
+import { WinCloseIcon } from '../components/Window';
 
 // What an editor has to say, on a small note over the foot of the timeline: only while there is something, never a strip.
-export function EditorNote({ text, busy, act }: { text: string; busy?: boolean; act?: { label: string; go: () => void } | null }) {
+export function EditorNote({ text, busy, act, onClose }: { text: string; busy?: boolean; act?: { label: string; go: () => void } | null; onClose?: () => void }) {
   if (!text) return null;
   return (
     <div className={'ed-note' + (busy ? ' is-busy' : '')}>
       {busy && <i aria-hidden="true" />}
       <span>{text}</span>
       {act && <button type="button" onClick={act.go}>{act.label}</button>}
+      {onClose && <button type="button" className="ed-note-x" aria-label="Close" onClick={onClose}><WinCloseIcon /></button>}
     </div>
   );
 }

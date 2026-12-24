@@ -124,7 +124,9 @@ export async function assetBlob(id: string) {
   if (id.startsWith("media:")) {
     const at = id.lastIndexOf("/"), space = id.slice(6, at), mediaId = id.slice(at + 1);
     const m = await loadManifest(space, mediaId);
-    if (!m || m.kind === "link") throw Error("A finished video in this project was deleted, so it can’t play here.");
+    if (!m || m.kind === "link") throw Error("A file in this video was deleted, so it can’t play here.");
+    const picture = (m as { data?: string }).data; // a picture is kept whole
+    if (picture) return new Blob([Uint8Array.from(atob(picture.slice(picture.indexOf(",") + 1)), (c) => c.charCodeAt(0))], { type: picture.slice(5, picture.indexOf(";")) });
     const r = await fetch(await soundUrl(space, mediaId, m));
     if (!r.ok) throw Error("We couldn’t open this video. Check your connection and try again.");
     return r.blob();

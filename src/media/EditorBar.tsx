@@ -128,7 +128,7 @@ type MarkProps = Omit<Parameters<typeof EditorMark>[0], 'children'>;
 // The one bar of the Recording editor and video mode, its zones always in this order: where you are with its menus
 // under the name (File, Edit, Add and Help), anything it has to say, this mode's tools, Save, then your things.
 // The shortcuts are in Help and open with ?. children: what opens under the bar.
-export function EditorBar({ mark, name, menus, menusLabel, status, keys, tools, save, children }: {
+export function EditorBar({ mark, name, menus, menusLabel, status, keys, tools, save, main, children }: {
   mark: MarkProps;
   name: ReactNode;
   menus: { label: string; items: DocumentMenuItem[] }[];
@@ -137,6 +137,7 @@ export function EditorBar({ mark, name, menus, menusLabel, status, keys, tools, 
   keys: { open: boolean; set: (f: (v: boolean) => boolean) => void; groups: KeyGroup[] };
   tools?: ReactNode;
   save?: { disabled?: boolean; tip?: string; onClick: () => void };
+  main?: { label: string; icon: string; tip: string; disabled?: boolean; onClick: () => void }; // comes last and is filled, in place of Save
   children?: ReactNode;
 }) {
   return (
@@ -146,7 +147,8 @@ export function EditorBar({ mark, name, menus, menusLabel, status, keys, tools, 
       {status}
       <span className="sx-tools">
         {tools}
-        {save && <EditorTool primary icon="check" label="Save" tip={save.tip} disabled={save.disabled} onClick={save.onClick} />}
+        {save && <EditorTool primary={!main} icon="check" label="Save" tip={save.tip} disabled={save.disabled} onClick={save.onClick} />}
+        {main && <EditorTool primary {...main} />}
       </span>
       <EditorBarYours />
       {keys.open && (

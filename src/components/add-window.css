@@ -60,6 +60,7 @@
 .fb-item:hover .fb-tick { opacity: 1; }
 .fb-item.on .fb-tick { opacity: 1; background: var(--accent-text); box-shadow: none; }
 .fb-kind { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; background: color-mix(in srgb, var(--accent-text) 10%, transparent); color: var(--accent-text); }
+.fb-kind img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .fb-name { font-size: 13.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fb-meta { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fb-items.pics .fb-name { padding: 0 2px; }
