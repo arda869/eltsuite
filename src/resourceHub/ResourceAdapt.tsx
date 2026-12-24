@@ -1,6 +1,7 @@
 import { AiButton } from '../components/AiMark';
 import { useEffect, useRef, useState } from 'react';
 import { WinActions, Window } from '../components/Window';
+import { UiIcon } from '../components/UiIcon';
 import { db } from '../lib/firebase';
 import { collection, getDocs } from 'firebase/firestore';
 import { Select } from '../components/Select';
@@ -133,7 +134,7 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
   };
 
   return <Window steady className="rh-dialog rh-adapt" size="xl" title="Adapt for my class" kicker={activity.title} sub="We’ll make an editable copy that fits your class. You see it before it’s added. The original stays as it is." onClose={onClose} closeDisabled={busy}>
-      {saved ? <div className="rh-copy-success"><div className="rh-success-mark" aria-hidden="true">✓</div><h3>Ready in {selectedClass?.name}</h3><p>{where === 'existing' ? `The adapted tasks are at the end of “${saved.title}”.` : `“${saved.title}” is ready to edit.`} The original activity is unchanged. Answer keys and teaching notes are in the private teacher area.</p><WinActions><button type="button" className="btn" onClick={onClose}>Done</button><a className="btn primary" href={`/class/${saved.classId}/lesson/${saved.itemId}`}>Open the lesson</a></WinActions></div> : <>
+      {saved ? <div className="rh-copy-success"><div className="rh-success-mark" aria-hidden="true"><UiIcon name="check" size={26} /></div><h3>It’s in {selectedClass?.name}</h3><p>{where === 'existing' ? `The adapted tasks are at the end of “${saved.title}”.` : `“${saved.title}” is a new lesson, and your learners can see it now.`} The Resource Hub’s activity stays as it is. The answers and your notes are in the lesson, where only teachers see them.</p><WinActions><button type="button" className="btn" onClick={onClose}>Done</button><a className="btn primary" href={`/class/${saved.classId}/lesson/${saved.itemId}`}>Open the lesson</a></WinActions></div> : <>
         <div className="rh-adapt-body">
           <div className="rh-adapt-setup">
             <h3>1 · Which class?</h3>
@@ -155,7 +156,7 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
           {review ? <div className="rh-adapt-review" ref={reviewBox}>
             <div className="rh-adapt-review-head"><span className="rh-eyebrow">Before and after</span><h3>{review.title || activity.title}</h3><p>{review.changeSummary || 'Check each change. Untick any you don’t want.'}</p></div>
             <HubAdaptReview sections={sections} review={review} kept={kept} disabled={busy || !!draftItemId} onToggle={path => setKept(current => { const next = new Set(current); if (next.has(path)) next.delete(path); else next.add(path); return next; })} />
-          </div> : live.showing ? <AiLive live={live} {...suiteWork.adapt} classId={classId} className="rh-adapt-live" /> : <div className="rh-adapt-placeholder"><span aria-hidden="true">✦</span><h3>Your original stays safe</h3><p>Choose a class and a change. We’ll suggest an editable version for you to check, one change at a time. Nothing is added to the class yet.</p><ul className="rh-adapt-parts">{sections.filter(section => section.audience === 'learner').map((section, index) => <li key={section.id ?? index}>{section.title || `Task ${index + 1}`}</li>)}</ul></div>}
+          </div> : live.showing ? <AiLive live={live} {...suiteWork.adapt} classId={classId} className="rh-adapt-live" /> : <div className="rh-adapt-placeholder"><span aria-hidden="true"><UiIcon name="ai" size={22} /></span><h3>Your original stays safe</h3><p>Choose a class and a change. We’ll suggest an editable version for you to check, one change at a time. Nothing is added to the class yet.</p><ul className="rh-adapt-parts">{sections.filter(section => section.audience === 'learner').map((section, index) => <li key={section.id ?? index}>{section.title || `Task ${index + 1}`}</li>)}</ul></div>}
         </div>
           <WinActions note={<>{!review && <span className="rh-adapt-cost">Uses 1 AI credit. Nothing runs until you press Suggest adaptation.</span>}<span className="rh-form-error" role="alert">{error || (!classId ? 'Choose a class to continue.' : where === 'existing' && !lessonId ? 'Choose the lesson it goes into.' : !changes.length && !instruction.trim() ? 'Choose a change or add an instruction.' : '')}</span></>}><button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>{review ? <><button type="button" className="btn" onClick={() => { setReview(null); setRequestId(''); }} disabled={busy || !!draftItemId}>Try another version</button><button type="button" className="btn primary" onClick={() => void save()} disabled={busy || !kept.size}>{busy ? 'Adding…' : draftItemId ? 'Finish adding it to the class' : 'Add it to the class'}</button></> : <AiButton type="button" credits={1} className="btn primary" onClick={() => void suggest()} disabled={busy || !classId || (where === 'existing' && !lessonId) || (!changes.length && !instruction.trim())}>{busy ? 'Preparing…' : 'Suggest adaptation'}</AiButton>}</WinActions>
       </>}

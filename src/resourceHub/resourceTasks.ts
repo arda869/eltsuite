@@ -47,7 +47,7 @@ export function publishedTasks(activity: HubActivity, selected: Set<string>): Im
 
 /** The parts of an activity a teacher can copy into a lesson: its learner sections. */
 export function learnerParts(activity: HubActivity): { id: string; title: string; detail: string }[] {
-  return (activity.editorSections ?? []).filter(section => section.audience === 'learner').map(section => ({ id: section.id, title: section.versionLabel ? `${section.title} · ${section.versionLabel}` : section.title, detail: section.instructions || 'Editable learner section' }));
+  return (activity.editorSections ?? []).filter(section => section.audience === 'learner').map(section => ({ id: section.id, title: section.versionLabel ? `${section.title} · ${section.versionLabel}` : section.title, detail: section.instructions || '' }));
 }
 
 /** The tasks to copy for the chosen parts, with teacher notes and keys kept private. */

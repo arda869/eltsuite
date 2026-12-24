@@ -273,7 +273,7 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     const a = await s.ctx.newPage(); await a.goto(`${BASE}/dev.html?as=teacher`); await a.waitForFunction(() => !!window.__mockReady); await a.goto(`${BASE}/admin?tab=apps`);
     const sw = a.getByRole('switch', { name: 'Call inside the lesson' }); await sw.waitFor(); need(await sw.getAttribute('aria-checked') === 'true', 'The new screen is not on to begin with');
     await axe(a, 'Rooms: the super admin switch', out);
-    await sw.click(); await a.getByText('Saved. Lessons use the call window.').waitFor();
+    await sw.click(); await a.getByText('Calls that are on now carry on.').waitFor();
     // The lesson that is open changes over by itself, in the same call, and the earlier group rooms work.
     await p.locator('.rm-pane').waitFor({ state: 'detached' }); await p.getByRole('button', { name: 'Leave the call' }).first().waitFor();
     need((await stats(p)).joins.length === 1, 'The switch dropped the call');
@@ -286,7 +286,7 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     const inRoom = (own) => l.waitForFunction((own) => { const m = JSON.parse(localStorage.mockcalls || '{}'); return Object.keys(m).some((r) => (r === 'mock:/class') !== own && Object.values(m[r]).some((x) => String(x.name).startsWith('Mia'))); }, own);
     await inRoom(true); await p.getByRole('button', { name: 'Group rooms open' }).click(); await p.getByRole('menuitem', { name: 'Bring everyone back' }).click(); await inRoom(false);
     const before = JSON.stringify((await stats(l)).joins);
-    await sw.click(); await a.getByText('Saved. The call is inside the lesson again.').waitFor();
+    await sw.click(); await a.locator('[role=switch][aria-label="Call inside the lesson"][aria-checked="true"]').waitFor();
     await p.locator('.rm-pane').waitFor(); await l.locator('.rm-strip').waitFor(); need(JSON.stringify((await stats(l)).joins) === before, 'The switch dropped the learner');
     return s;
   },

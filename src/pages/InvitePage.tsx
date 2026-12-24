@@ -119,7 +119,7 @@ function Answer({ inv, me }: { inv: OrgInvite; me: { uid: string; email: string;
       nav('/', { replace: true });
     } catch (e) {
       console.error(e);
-      setError('That didn’t work. Try again, or ask the admin to send a new invitation.');
+      setError('We couldn’t do that just now. Check your connection and try again, or ask the admin for a new invitation.');
       setBusy('');
     }
   };

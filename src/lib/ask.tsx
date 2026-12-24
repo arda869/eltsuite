@@ -64,8 +64,8 @@ export function tell(message: string) {
   return open({ kind: 'tell', message, ok: 'Got it', cancel: '', danger: false, value: '' }) as Promise<void>;
 }
 // Closing a window by a click outside it or Escape: if something was typed, ask first.
-export async function closeUnlessTyped(typed: boolean, close: () => void) {
-  if (!typed || (await ask('Discard what you typed?', { ok: 'Discard', cancel: 'Keep writing', danger: true }))) close();
+export async function closeUnlessTyped(typed: boolean, close: () => void, question = 'Discard what you typed?', o: Opts = { ok: 'Discard', cancel: 'Keep writing' }) {
+  if (!typed || (await ask(question, { danger: true, ...o }))) close();
 }
 // A click on the dark backdrop itself, not a text selection that ended there.
 export function onBackdrop(close: () => void) {

@@ -22,6 +22,7 @@ html:root .hm-h h2 { font: 600 20px/28px var(--serif); }
 
 /* The desk */
 .hm-cols { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 16px; }
+.hm-cols.is-one { grid-template-columns: minmax(0, 1fr); }
 .hm-desk { --cc: var(--app-c, #8f4a35); position: relative; overflow: hidden; border-radius: 16px; min-height: 304px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); background: color-mix(in srgb, var(--cc) 26%, var(--paper)); }
 .hm-desk.plain { background: var(--surface); }
 .hm-said { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 32px; min-width: 0; }

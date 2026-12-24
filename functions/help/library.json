@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-24.lesson-plan-slides.1",
+  "version": "2026-12-24.admin-hub-co-teachers.1",
   "articles": [
     {
       "id": "navigation",
@@ -274,8 +274,9 @@
       "benefit": "",
       "category": "Calls and Calendar",
       "questions": [
-        "Plan your week?",
-        "How do I plan my week?"
+        "How do I plan my week?",
+        "Where is the Timetable?",
+        "Where is my calendar?"
       ],
       "reviewedAt": "2026-12-24",
       "verification": "Source reviewed; availability depends on account and device."
@@ -322,7 +323,9 @@
       "app": "",
       "requiresPilot": false,
       "requiresAi": false,
-      "related": [],
+      "related": [
+        "org-limits"
+      ],
       "benefit": "",
       "category": "Account and access",
       "questions": [
@@ -1723,6 +1726,64 @@
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
+      "id": "hub-find",
+      "category": "Resource Hub",
+      "title": "Find an activity in the Resource Hub",
+      "questions": [
+        "How do I find an activity in the Resource Hub?",
+        "What is the Resource Hub?",
+        "Can I save an activity for later?"
+      ],
+      "keywords": "resource hub activities ready made lesson plan search level age language point collection saved",
+      "summary": "The Resource Hub has teaching activities that are ready to use, with what learners see, teacher’s notes and a paper version.",
+      "steps": [
+        "Open Resource Hub and type an activity or a language point in the search box, or browse the activities.",
+        "Use the filters above the list for level, time and more. If you choose a class, the ones that suit it are easier to see.",
+        "Open an activity to look at every part of it. Choose Save to keep it in Saved."
+      ],
+      "source": "src/resourceHub/ResourceHubPage.tsx; src/resourceHub/ResourceDetail.tsx",
+      "href": "/resource-hub",
+      "action": "Open Resource Hub",
+      "app": "",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "hub-use"
+      ],
+      "benefit": "",
+      "reviewedAt": "2026-12-24",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
+      "id": "hub-use",
+      "category": "Resource Hub",
+      "title": "Teach, print or add a Resource Hub activity",
+      "questions": [
+        "How do I add a Resource Hub activity to my class?",
+        "How do I teach a Resource Hub activity live?",
+        "How do I print a Resource Hub activity?"
+      ],
+      "keywords": "resource hub activity use teach live print pdf worksheet add to class copy adapt change",
+      "summary": "You can teach an activity live, print it, or add a copy to one of your classes. Your copy is yours to change.",
+      "steps": [
+        "Open Resource Hub and open the activity.",
+        "Choose Add to a class for a copy in that class, or Teach live to teach it now.",
+        "To print it, choose Paper, then Download PDF. You can print that file, or keep it."
+      ],
+      "source": "src/resourceHub/ResourceDetail.tsx; src/components/AddToClass.tsx; src/resourceHub/ResourcePrint.tsx",
+      "href": "/resource-hub",
+      "action": "Open Resource Hub",
+      "app": "",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "worksheet"
+      ],
+      "benefit": "",
+      "reviewedAt": "2026-12-24",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
       "id": "worksheet",
       "category": "Classes and lessons",
       "title": "Print or export a worksheet",
@@ -1867,6 +1928,35 @@
       ],
       "benefit": "",
       "reviewedAt": "2026-11-01",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
+      "id": "co-teachers",
+      "category": "Learners and teaching",
+      "title": "Share a class with another teacher",
+      "questions": [
+        "How do I share a class with another teacher?",
+        "How do I add a co-teacher?",
+        "Can another teacher see my class without changing it?"
+      ],
+      "keywords": "share class co-teacher coteacher viewer observer substitute cover teacher second teacher together",
+      "summary": "A class can have more than one teacher. A co-teacher can do everything you can, including teaching live. A viewer can only look.",
+      "steps": [
+        "Open the class, then Class settings, and choose People.",
+        "Under Teachers, type their email, choose Co-teacher or Viewer, then choose Invite. The class’s owner is the one who can do this.",
+        "They see the invitation on their Classes page when they sign in with that email. You can change what they can do, or remove them, in the same place."
+      ],
+      "source": "src/components/TeachersPanel.tsx; src/components/ClassSettingsDialog.tsx; src/pages/TeacherHome.tsx",
+      "href": "/classes",
+      "action": "Open Classes",
+      "app": "classes",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "resource-sharing"
+      ],
+      "benefit": "",
+      "reviewedAt": "2026-12-24",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
@@ -3064,7 +3154,7 @@
         "Can I set an end date for recurring sessions?",
         "How do I schedule an online lesson?"
       ],
-      "keywords": "create recurring timetable sessions how do i repeat a weekly class? can i set an end date for recurring sessions? how do i schedule an online lesson?",
+      "keywords": "calendar timetable recurring sessions repeat weekly class end date schedule online lesson",
       "summary": "A session in Calendar can repeat every day, week, month or year. It can be online or in person.",
       "steps": [
         "Open Calendar and choose New. Choose the class or the people, the day and the time.",
@@ -3125,7 +3215,7 @@
       "keywords": "fix camera, microphone and room problems why is my camera not working? why can i not join a video room? what if the class room is unavailable?",
       "summary": "Room access depends on class permissions, device permissions, connection and service/organisation limits.",
       "steps": [
-        "Open the correct class room and allow camera/microphone access in the browser. Check the selected input/output devices.",
+        "Open Calendar, find the class under Video rooms and choose Open. Allow microphone and camera access when your browser asks, and check that the right ones are chosen.",
         "Check that your browser or operating system has not blocked the device or reserved it for another app.",
         "If room access is limited or unavailable, read the message and ask the organisation admin or support to check it. Your own Zoom, Teams or Meet links are separate from ELT Suite’s video rooms."
       ],
@@ -3165,7 +3255,8 @@
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
-        "org-library"
+        "org-library",
+        "org-leave"
       ],
       "benefit": "",
       "reviewedAt": "2026-11-01",
@@ -3198,6 +3289,122 @@
       ],
       "benefit": "",
       "reviewedAt": "2026-11-01",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
+      "id": "org-leave",
+      "category": "Organisation administration",
+      "title": "Take a teacher out of your organisation",
+      "questions": [
+        "How do I take a teacher out of my organisation?",
+        "What happens when a teacher leaves our school?",
+        "Can I remove a teacher from our school?"
+      ],
+      "keywords": "remove teacher leaves left school organisation take out leaver account classes files",
+      "summary": "A teacher who leaves keeps their account, their classes and their files, and goes on the free plan. For now, only ELT Suite can take a teacher out.",
+      "steps": [
+        "Open Organisation admin, choose Teachers and open the teacher.",
+        "Choose Ask ELT Suite. We’ve started the email for you: check it, then send it.",
+        "After that, they can’t open your organisation’s library, and what they put in it stays. You still see the classes they made in your organisation."
+      ],
+      "source": "src/pages/admin/OrgPeople.tsx; src/pages/admin/askTakeOut.ts",
+      "href": "/org-admin",
+      "action": "Open Organisation admin",
+      "app": "",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "org-teachers"
+      ],
+      "benefit": "",
+      "reviewedAt": "2026-12-24",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
+      "id": "org-admins",
+      "category": "Organisation administration",
+      "title": "See and change your organisation’s admins",
+      "questions": [
+        "How do I add an admin to my organisation?",
+        "Who are the admins of my organisation?",
+        "What can an organisation admin see?"
+      ],
+      "keywords": "admins admin add remove change who runs organisation school permission access see",
+      "summary": "Admins are teachers with one more app, Organisation admin. For now, only ELT Suite can add or remove an admin.",
+      "steps": [
+        "Open Organisation admin and choose Admins to see who they are.",
+        "Admins see each teacher’s name, email, job title and profile, and the class lists. They can add learners, and see, change and print their PINs. They don’t see lessons, files or messages, unless a teacher shares them.",
+        "To add or take off an admin, choose Ask ELT Suite. We’ve started the email for you."
+      ],
+      "source": "src/pages/admin/OrgPeople.tsx; src/lib/admin.ts",
+      "href": "/org-admin",
+      "action": "Open Organisation admin",
+      "app": "",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "org-teachers"
+      ],
+      "benefit": "",
+      "reviewedAt": "2026-12-24",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
+      "id": "org-limits",
+      "category": "Organisation administration",
+      "title": "Check your organisation’s plan and limits",
+      "questions": [
+        "How do I see my organisation’s limits?",
+        "How much space does our school have?",
+        "How do I get more places for teachers?"
+      ],
+      "keywords": "organisation school plan limits space gb teachers classes learners call minutes raise more places full",
+      "summary": "Plan and limits shows how many teachers, classes, learners and call minutes your organisation has, how much space it uses, and what’s left.",
+      "steps": [
+        "Open Organisation admin and choose Plan and limits.",
+        "Look at each line to see what you use now. Call minutes are counted by the month.",
+        "If you need more, choose Ask ELT Suite there and tell us which limit and what to."
+      ],
+      "source": "src/pages/admin/OrgLimits.tsx",
+      "href": "/org-admin",
+      "action": "Open Organisation admin",
+      "app": "",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "org-teachers"
+      ],
+      "benefit": "",
+      "reviewedAt": "2026-12-24",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
+      "id": "org-branding",
+      "category": "Organisation administration",
+      "title": "Add your organisation’s logo",
+      "questions": [
+        "How do I add our school logo?",
+        "Where does our logo appear?",
+        "Can worksheets have our logo?"
+      ],
+      "keywords": "logo branding brand school organisation picture worksheets emails invitations top",
+      "summary": "Your logo shows at the top of each page for your teachers, and on worksheets, tests, emails and invitations.",
+      "steps": [
+        "Open Organisation admin and choose Branding.",
+        "Add a long logo, with the name beside the mark, or a square one. A PNG with a clear background looks best.",
+        "Look at the pictures on the same page to see how it looks at the top of a page, on paper and in an invitation."
+      ],
+      "source": "src/pages/admin/OrgSettings.tsx",
+      "href": "/org-admin",
+      "action": "Open Organisation admin",
+      "app": "",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "org-library"
+      ],
+      "benefit": "",
+      "reviewedAt": "2026-12-24",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {

@@ -7286,8 +7286,9 @@ input.dg-cell-label:focus { outline: none; }
 .lib-rule .sel, .lib-rule > :nth-child(2) { width: 100%; }
 .lib-who { display: inline-flex; align-items: center; gap: 8px; font: 500 14px var(--sans); color: var(--ink); min-width: 0; }
 .lib-who .ui-icon { color: var(--muted); }
-.lib-x { width: 28px; height: 28px; border: 0; border-radius: 8px; background: none; color: var(--soft); font-size: 18px; cursor: pointer; }
-.lib-x:hover { background: var(--paper); color: var(--ink); }
+.lib-x { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--soft); font-size: 18px; cursor: pointer; }
+.lib-x:hover:not(:disabled) { background: var(--menu-hover); color: var(--ink); }
+.lib-x:disabled { opacity: .4; cursor: default; }
 .lib-adds { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .lib-sum { font-size: 12.5px; }
 .lib-follow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface); font-size: 14px; }
@@ -8696,14 +8697,6 @@ p:has(> .node-picture ~ .node-picture) .pic-caption,p:has(> .pic-rendered ~ .pic
   .frame-head > .lib-save { top:8px; right:12px; }
   .frame-head:has(> .lib-save) > .task-title-row { padding-right:155px; }
 }
-
-/* Super Admin → Invitation codes: teachers already invited from a request */
-.ic-done { margin-top: 10px; }
-.ic-done summary { padding: 6px 0; color: var(--muted); font-weight: 600; cursor: pointer; }
-
-.ic-access { display: flex; flex-wrap: wrap; gap: 6px 16px; border: 0; padding: 0; margin: 8px 0; min-width: 0; }
-.ic-access legend { padding: 0; margin-bottom: 4px; }
-.ic-access label { display: inline-flex; align-items: baseline; gap: 5px; }
 
 /* Add menus: search keeps the groups beside a full-width grid; Questions is a grid of picture cards. */
 .gallery-found { padding: 6px 10px 8px; font-weight: 700; }

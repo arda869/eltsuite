@@ -9,6 +9,7 @@ import { useAuth } from './auth';
 // Teachers: each visit, every page they open and everything they click (what it was, never what
 // they typed). Learners: only when they came, nothing they do. Kept 90 days (scripts/space.mjs).
 // usage/{uid}: a summary (last visit, how many); usage/{uid}/visits/{id}: one visit.
+// The privacy notice (src/public/Trust.tsx) says what is in it: change both together.
 
 export type ActEv = { t: number; k: 'in' | 'page' | 'click'; p?: string; l?: string };
 export type Visit = { id: string; start: number; last: number; device: string; role: 'teacher' | 'learner'; events: ActEv[]; n: number };

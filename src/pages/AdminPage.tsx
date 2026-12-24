@@ -6,13 +6,14 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { TopBar } from '../components/TopBar';
 import { UiIcon } from '../components/UiIcon';
+import { Chevron } from '../components/Chevron';
 import { Loader } from '../components/Loader';
 import { Select } from '../components/Select';
 import { OrgOverview, SuperOverview } from './AdminOverview';
 import { useSuper, logOrg, useAccounts, useAllClasses, useAllInvites, useDrive, useOrgAccounts, useOrgClasses, useOrgInvites, useOrgLog, useOrgPictures, useOrgs, useTeachers, type Org } from '../lib/admin';
 import { codeState, useCodes } from '../lib/codes';
 import { WAIT_DAYS } from './admin/attention';
-import { daysSince, HqKicker, plural } from './admin/ui';
+import { daysSince, HqKicker, NotYours, plural } from './admin/ui';
 import type { OrgData, Go, SuperData } from './admin/types';
 import './admin.css';
 import './control.css';
@@ -67,7 +68,7 @@ export function AdminPage({ mode = 'super' }: { mode?: 'super' | 'org' }) {
       const o = to.org === undefined ? orgId : to.org;
       if (o && (owner || (orgs?.length ?? 0) > 1 || to.org)) n.set('org', o);
       if (to.tab && to.tab !== 'overview') n.set('tab', to.tab);
-      for (const [k, v] of Object.entries(to)) if (!['org', 'tab'].includes(k) && v) n.set(k, String(v));
+      for (const [k, v] of Object.entries(to)) if (!['org', 'tab', 'replace'].includes(k) && v) n.set(k, String(v));
       setParams(n, { replace: !!to.replace });
     },
     [orgId, owner, orgs?.length, setParams],
@@ -80,10 +81,7 @@ export function AdminPage({ mode = 'super' }: { mode?: 'super' | 'org' }) {
   if (user && mode === 'super' && !isOwner)
     return (
       <Frame>
-        <div className="hq-closed">
-          <strong>Super Admin is only for the super admins of ELT Suite</strong>
-          <span className="hint">You can run your own organisation from Organisation admin, if you’re one of its admins.</span>
-        </div>
+        <NotYours title="Super Admin is only for the super admins of ELT Suite" text="You can run your own organisation from Organisation admin, if you’re one of its admins." />
       </Frame>
     );
   if (!user) return <Loader full label={mode === 'super' ? 'Opening Super Admin' : 'Opening Organisation admin'} />;
@@ -93,10 +91,7 @@ export function AdminPage({ mode = 'super' }: { mode?: 'super' | 'org' }) {
   if (!owner && !orgs.length)
     return (
       <Frame>
-        <div className="hq-closed">
-          <strong>Organisation admin is for an organisation’s admins</strong>
-          <span className="hint">Ask the person who runs your organisation in ELT Suite to add you as an admin.</span>
-        </div>
+        <NotYours title="Organisation admin is for an organisation’s admins" text="Ask the person who runs your organisation in ELT Suite to add you as an admin." />
       </Frame>
     );
   if (org) return <OrgArea key={org.id} org={org} orgs={orgs} owner={owner} tab={tab} params={params} go={go} mainRef={mainRef} />;
@@ -145,7 +140,7 @@ function Nav({ label, items, groups, tab, go, top }: { label: string; items?: Na
       <label className="hq-jump">
         <UiIcon name="search" size={15} />
         <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Jump to…" aria-label={`Jump to a page in ${label}`} onKeyDown={(e) => { if (e.key === 'Escape') setFind(''); if (e.key === 'Enter' && found?.[0]) { setFind(''); go({ tab: found[0].k }); } }} />
-        {find && <button type="button" onClick={() => setFind('')} aria-label="Clear">×</button>}
+        {find && <button type="button" onClick={() => setFind('')} aria-label="Clear"><UiIcon name="close" size={13} /></button>}
       </label>
       <label className="hq-mobile-nav">Admin section<NSelect aria-label="Admin section" value={tab} onChange={e=>go({tab:e.target.value})}>{items?.map(i=><option key={i.k} value={i.k}>{i.label}</option>)}{groups.map(([g,list])=>g?<optgroup key={g} label={g}>{list.map(i=><option key={i.k} value={i.k}>{i.label}</option>)}</optgroup>:list.map(i=><option key={i.k} value={i.k}>{i.label}</option>))}</NSelect></label>
       <nav className="hq-nav" aria-label={label} ref={ref}>
@@ -196,13 +191,14 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
     { k: 'ai-costs', label: 'AI costs', icon: 'poll', keys: 'money spend price budget' },
     { k: 'ai-routing', label: 'AI routing lab', icon: 'sync', keys: 'models providers keys compare' },
     { k: 'apps', label: 'Apps', icon: 'suite', keys: 'features switch on off product rooms video call groups lesson' },
-    { k: 'defaults', label: 'Sounds for everyone', icon: 'music', keys: 'quiz music voices studio minutes' },
-    { k: 'stock', label: 'Stock', icon: 'landscape', keys: 'stock pictures videos sounds music keys api pexels pixabay safe search' },
+    { k: 'defaults', label: 'Sounds for everyone', icon: 'music', keys: 'voices samples sound effects studio minutes' },
+    { k: 'keys', label: 'Keys', icon: 'key', keys: 'gif gifs giphy stock pictures videos keys api pexels pixabay safe search' },
     { k: 'brand', label: 'Brand kit', icon: 'picture', keys: 'logo colours fonts' },
   ];
-  const groupKeys: [string,string[]][] = [['People and access',['teachers','orgs','codes','supers']],['AI',['ai','ai-costs','ai-routing']],['Product',['apps','defaults','stock','brand']]];
+  const groupKeys: [string,string[]][] = [['People and access',['teachers','orgs','codes','supers']],['AI',['ai','ai-costs','ai-routing']],['Product',['apps','defaults','keys','brand']]];
   const groups: [string,NavItem[]][] = groupKeys.map(([label,keys])=>[label,keys.map(k=>items.find(i=>i.k===k)!)]);
-  const known = items.some((i) => i.k === tab) ? tab : 'overview';
+  // ?tab=stock is Keys with its stock part open.
+  const known = tab === 'stock' ? 'keys' : items.some((i) => i.k === tab) ? tab : 'overview';
   return (
     <Frame>
       <div className="hq">
@@ -222,14 +218,14 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
         <main className="hq-main" ref={mainRef}>
           <HqKicker.Provider value={known === 'overview' ? '' : groupKeys.find(([, k]) => k.includes(known))?.[0] ?? ''}>
           <Suspense fallback={<Loader label="Opening this section" />}>
-          {orgs === null ? <div className="hq-page"><h1>Your admin workspace</h1><p role="status">Loading organisations and activity…</p></div> : known === 'overview' && <SuperOverview d={d} go={go} />}
+          {orgs === null ? <div className="hq-page"><h1 className="hq-title">Super Admin</h1><p role="status">Opening your organisations…</p></div> : known === 'overview' && <SuperOverview d={d} go={go} />}
           {orgs !== null && <>
           {known === 'teachers' && <SuperTeachers d={d} go={go} params={params} />}
           {known === 'codes' && <InviteCodes orgs={orgs} />}
           {known === 'orgs' && <SuperOrgs d={d} go={go} params={params} />}
           {known === 'ai-costs' && <AiCosts />}
           {known === 'ai-routing' && <AiRoutingLab />}
-          {known === 'stock' && <StockKeys />}
+          {known === 'keys' && <StockKeys open={tab === 'stock'} onOpen={(v) => go({ tab: v ? 'stock' : 'keys', replace: true })} />}
           {known === 'ai' && <SuperAi teachers={teachers ?? []} loading={teachers === null} />}
           {known === 'apps' && <SuperApps d={d} />}
           {known === 'defaults' && <SuperDefaults />}
@@ -310,13 +306,13 @@ function OrgArea({ org, orgs, owner, tab, params, go, mainRef }: { org: Org; org
             <>
               {owner && (
                 <Link to={{ search: '' }} className="hq-back" onClick={(e) => (e.preventDefault(), go({ org: '', tab: 'orgs' }))}>
-                  <span aria-hidden="true">‹</span> Super Admin
+                  <Chevron side size={12} className="hq-back-chev" /> Super Admin
                 </Link>
               )}
               <div className="hq-side-id">
                 {org.brand?.logo ? <img className="hq-side-logo" src={org.brand.logo} alt="" /> : <span className="hq-side-mark org" aria-hidden="true">{org.name.slice(0, 1)}</span>}
                 <span>
-                  <b>{org.name}</b>
+                  <b title={org.name}>{org.name}</b>
                   <span>{plural(Object.keys(org.teachers).length, 'teacher')}</span>
                 </span>
               </div>

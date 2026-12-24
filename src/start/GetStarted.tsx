@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth';
 import { ask } from '../lib/ask';
 import { UiIcon } from '../components/UiIcon';
 import { openSearch } from '../search/SearchLauncher';
+import { useAppOn } from '../lib/admin';
 import { GUIDE_EVENT, guideFor, markStep, setGuide, setStartHidden, STEPS, useStart, type StepId } from './steps';
 import './start.css';
 
@@ -13,14 +14,16 @@ import './start.css';
 export function GetStarted({ auto, addLearnersTo }: { auto: Partial<Record<StepId, boolean>>; addLearnersTo?: string }) {
   const { user } = useAuth();
   const s = useStart(user?.uid);
+  const appOn = useAppOn();
+  const list = STEPS.filter((x) => !x.app || appOn(x.app));
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [steps, setSteps] = useState(false);
   if (!s || s.hidden) return null;
   const done = (id: StepId) => !!s.done[id] || !!auto[id];
-  const n = STEPS.filter((x) => done(x.id)).length;
-  const all = n === STEPS.length;
-  const next = STEPS.find((x) => !done(x.id));
+  const n = list.filter((x) => done(x.id)).length;
+  const all = n === list.length;
+  const next = list.find((x) => !done(x.id));
   const open = (id: StepId, to: string) => {
     setGuide(id);
     if (id === 'search') { openSearch(); markStep('search'); return; }
@@ -35,7 +38,7 @@ export function GetStarted({ auto, addLearnersTo }: { auto: Partial<Record<StepI
   // One line at the foot of Home until the teacher asks for the steps: it never stands before their own work.
   if (!steps) return (
     <section className="gs-line" aria-label="Get started">
-      <span><b>{all ? 'You’ve done them all' : 'New here?'}</b> {all ? 'You know your way round ELT Suite now.' : <>{n} of {STEPS.length} steps done. Next: {next!.title[0].toLowerCase() + next!.title.slice(1)}.</>}</span>
+      <span><b>{all ? 'You’ve done them all' : 'New here?'}</b> {all ? 'You know your way round ELT Suite now.' : <>{n} of {list.length} steps done. Next: {next!.title[0].toLowerCase() + next!.title.slice(1)}.</>}</span>
       {next && <button type="button" className="btn" onClick={() => go(next.id, next.to)}>Show me</button>}
       {!all && <button type="button" className="btn quiet" aria-expanded={false} onClick={() => setSteps(true)}>All steps</button>}
       <button type="button" className="btn gs-line-x" disabled={busy} aria-label="Hide Get started" data-tip="Hide Get started" onClick={() => void hide()}><UiIcon name="close" size={16} /></button>
@@ -46,18 +49,18 @@ export function GetStarted({ auto, addLearnersTo }: { auto: Partial<Record<StepI
     <section className="gs" aria-labelledby="gs-h">
       <header className="gs-head">
         <span className="gs-ring" aria-hidden="true">
-          <svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r={r} className="gs-ring-bg" /><circle cx="20" cy="20" r={r} className="gs-ring-fg" strokeDasharray={c} strokeDashoffset={c * (1 - n / STEPS.length)} /></svg>
+          <svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r={r} className="gs-ring-bg" /><circle cx="20" cy="20" r={r} className="gs-ring-fg" strokeDasharray={c} strokeDashoffset={c * (1 - n / list.length)} /></svg>
           <b>{n}</b>
         </span>
         <span className="gs-titles">
           <h2 id="gs-h">{all ? 'You’ve done them all' : 'Get started'}</h2>
-          <span>{all ? 'You know your way round ELT Suite now.' : `${n} of ${STEPS.length} done${next ? ` · Next: ${next.title[0].toLowerCase() + next.title.slice(1)}` : ''}`}</span>
+          <span>{all ? 'You know your way round ELT Suite now.' : `${n} of ${list.length} done${next ? ` · Next: ${next.title[0].toLowerCase() + next.title.slice(1)}` : ''}`}</span>
         </span>
         <button type="button" className="gs-hide" onClick={() => setSteps(false)}>Show less</button>
         <button type="button" className={all ? 'gs-hide primary' : 'gs-hide'} disabled={busy} onClick={() => void hide()}>{all ? 'Hide this list' : 'Hide'}</button>
       </header>
       <ol className="gs-list">
-        {STEPS.map((x, i) => {
+        {list.map((x, i) => {
           const ok = done(x.id);
           return (
             <li key={x.id}>
