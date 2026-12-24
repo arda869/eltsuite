@@ -36,12 +36,12 @@ export class AppError extends Component<{ children: ReactNode }, { err: unknown 
   render() {
     if (!this.state.err) return this.props.children;
     const publicPage=['/','/pricing','/about','/signin','/contact','/privacy','/terms'].includes(window.location.pathname);
-    if(publicPage)return <div className="app-err" role="alert"><h1>This page isn’t available right now.</h1><p>We’re having trouble opening it. Please try again in a moment.</p><button className="btn primary" onClick={()=>window.location.reload()}>Try Again</button><a href="/">Return to Homepage</a></div>;
+    if(publicPage)return <div className="app-err" role="alert"><h1>This page isn’t available just now.</h1><p>We couldn’t open it. Try again in a moment.</p><button className="btn primary" onClick={()=>window.location.reload()}>Try again</button><a href="/">Go to the home page</a></div>;
     return (
       <div className="app-err" role="alert">
-        <strong>This page couldn’t load</strong>
-        <span className="hint">{isChunkError(this.state.err) ? 'ELT Suite has been updated. Reload the page to open the latest version.' : 'Try reloading the page. If the problem continues, return to teacher sign-in. Any unsaved changes may need to be entered again.'}</span>
-        <a className="btn" href="https://eltsuite.com/">Teacher sign-in</a>
+        <strong>We couldn’t open this page</strong>
+        <span className="hint">{isChunkError(this.state.err) ? 'There’s a new version of ELT Suite. Reload the page to open it.' : 'Your work is kept as you go. Reload the page. If it happens again, go to Home and open it from there.'}</span>
+        <a className="btn" href="/">Go to Home</a>
         <button type="button" className="btn primary" onClick={() => window.location.reload()}>
           Reload
         </button>

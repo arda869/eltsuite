@@ -27,6 +27,7 @@ export function AvatarPicker({ classIds, onClose }: { classIds: string[]; onClos
       .then((s) => setPhotosOk(s.data()?.profile?.photos === true))
       .catch(() => {});
   }, [profile]);
+  const teacher = profile?.role !== 'learner';
   const fileIn = useRef<HTMLInputElement>(null);
   const upload = async (f: File) => {
     if (!user) return;
@@ -56,10 +57,21 @@ export function AvatarPicker({ classIds, onClose }: { classIds: string[]; onClos
     }
   }
 
+  const photo = photosOk && (
+    <div className="av-photo-row">
+      <button type="button" className={'av-opt av-upload' + (mine?.startsWith('photo:') ? ' on' : '')} onClick={() => fileIn.current?.click()} disabled={!!busy}>
+        {mine?.startsWith('photo:') ? <Avatar k={mine} size={52} /> : <span className="av-plus">+</span>}
+        <span className="av-label">{busy === 'photo' ? 'Adding…' : mine?.startsWith('photo:') ? 'Change photo' : 'Your photo'}</span>
+      </button>
+      <span className="hint">Use a photo of yourself. It’s cropped to a circle{teacher ? '.' : ', and everyone in your class sees it.'}</span>
+      <input ref={fileIn} type="file" accept="image/*" hidden onChange={(e) => (e.target.files?.[0] && void upload(e.target.files[0]), (e.target.value = ''))} />
+    </div>
+  );
   return (
-    <Window steady title="Choose your picture" label="Choose a profile picture" sub="Everyone in your class has a different one." size="md" className="av-dialog" onClose={onClose} contained
-      actions={<button type="button" className="btn" onClick={onClose}>{mine ? 'Done' : 'Later'}</button>}>
+    <Window steady title="Choose your picture" label="Choose a profile picture" sub={teacher ? 'Colleagues and learners see this.' : 'Everyone in your class has a different one.'} size="md" className="av-dialog" onClose={onClose} contained
+      actions={<button type="button" className="btn" onClick={onClose}>{mine ? 'Done' : teacher ? 'Cancel' : 'Later'}</button>}>
       <Avatar k={mine} name={name} size={56} />
+      {teacher && photo}
       <div className="av-grid" role="radiogroup" aria-label="Pictures">
           {AVATARS.map((a) => {
             const t = taken[a.key];
@@ -71,16 +83,7 @@ export function AvatarPicker({ classIds, onClose }: { classIds: string[]; onClos
             );
           })}
         </div>
-        {photosOk && (
-          <div className="av-photo-row">
-            <button type="button" className={'av-opt av-upload' + (mine?.startsWith('photo:') ? ' on' : '')} onClick={() => fileIn.current?.click()} disabled={!!busy}>
-              {mine?.startsWith('photo:') ? <Avatar k={mine} size={52} /> : <span className="av-plus">+</span>}
-              <span className="av-label">{busy === 'photo' ? 'Adding…' : mine?.startsWith('photo:') ? 'Change photo' : 'Your photo'}</span>
-            </button>
-            <span className="hint">Use a photo of yourself. It’s cropped to a circle, and everyone in your class sees it.</span>
-            <input ref={fileIn} type="file" accept="image/*" hidden onChange={(e) => (e.target.files?.[0] && void upload(e.target.files[0]), (e.target.value = ''))} />
-          </div>
-        )}
+        {!teacher && photo}
         {err && <span className="error">{err}</span>}
     </Window>
   );

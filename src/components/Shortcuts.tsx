@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { keyLabel, typingIn } from '../lib/keys';
 import { COMMANDS, fullScreenOnly, useKeys } from '../lib/shortcuts';
+import { useAuth } from '../lib/auth';
 import { onPeople } from './messagesList';
 import { Window } from './Window';
 
@@ -106,8 +107,8 @@ const PLACES: Place[] = [
   },
   {
     id: 'sound',
-    title: 'Sound editor',
-    note: 'Press ? in the sound editor for all of its keys.',
+    title: 'Media Editor',
+    note: 'Press ? in the Media Editor for all of its keys.',
     rows: [
       [['Space'], 'Play or pause'],
       [['Mod+Z'], 'Undo'],
@@ -157,7 +158,7 @@ const PLACES: Place[] = [
       [['Space'], 'Turn the card over'],
       [['1', 'Left'], 'Still learning'],
       [['2', 'Right'], 'I know it'],
-      [['1', '2', '3', '4'], 'Choose an answer in Learn'],
+      [['1', '2', '3', '4'], 'Choose an answer in Practise'],
       [['Enter'], 'Check, or go on'],
     ],
   },
@@ -179,6 +180,11 @@ function changeable(keys: Record<string, string>): Place[] {
     { id: 'make', title: 'Making things', note: 'Press the keys one after the other.', rows: rows('Make') },
   ];
 }
+
+// Learners see what they can use: writing, messages, calls, videos and practising.
+const LEARNER_PLACES = ['writing', 'messages', 'menus', 'calls', 'video', 'flashcards', 'everywhere'];
+const bare = (rows: Row[]) => rows.map(([k, what]): Row => [k, what.replace(/ \((a lesson|lessons|in Messages).*\)$/, '')]);
+const forLearners = PLACES.filter((p) => LEARNER_PLACES.includes(p.id)).map((p): Place => ({ ...p, ...(p.id === 'writing' ? { note: 'Documents, notes and messages.' } : {}), rows: bare(p.rows) }));
 
 // A page can say which place to open on: <html data-keys="teaching">.
 function hereFirst(): string {
@@ -207,6 +213,7 @@ export function openShortcuts(place?: string) {
 export function ShortcutsHost() {
   const [open, setOpen] = useState<string | null>(null);
   const keys = useKeys();
+  const learner = useAuth().profile?.role === 'learner';
   const back = useRef<HTMLElement | null>(null);
   useEffect(() => {
     opener = (place) => {
@@ -241,12 +248,12 @@ export function ShortcutsHost() {
   };
   if (!open) return null;
   const menus: Place[] = (menuGroups?.() ?? []).filter((g) => g.rows.length).map((g) => ({ id: 'menu-' + g.title, title: g.title, rows: g.rows.map(([hint, what]): Row => [[hint], what]) }));
-  const all = [...changeable(keys), ...PLACES];
+  const all = learner ? forLearners : [...changeable(keys), ...PLACES];
   const first = all.find((p) => p.id === open);
   const order = menus.length && (open === 'menus' || open === 'writing' || open === 'documents') ? [...menus, ...all] : first ? [first, ...all.filter((p) => p !== first)] : all;
   return (
     <Window steady title="Keyboard shortcuts" size="xl" className="sc-panel" initial="window" onClose={close}
-      headActions={<a className="btn link small-btn" href="/settings#set-keyboard-shortcuts" onClick={() => setOpen(null)}>Change shortcuts</a>}>
+      headActions={!learner && <a className="btn link small-btn" href="/settings#set-keyboard-shortcuts" onClick={() => setOpen(null)}>Change shortcuts</a>}>
         <div className="sc-cols" tabIndex={0} aria-label="Shortcuts by place">
           {order.map((p) => (
             <section key={p.id} className="sc-place" aria-labelledby={'sc-' + p.id}>

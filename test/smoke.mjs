@@ -7912,9 +7912,10 @@ const J = {
     await s.p.goto(`${BASE}/settings`);
     await s.p.getByRole('button',{name:'Delete…',exact:true}).click();
     const dialog=s.p.getByRole('dialog',{name:'Delete account',exact:true});
-    const action=dialog.getByRole('button',{name:'Permanently delete account',exact:true});
+    const action=dialog.getByRole('button',{name:'Delete my account',exact:true});
     if(await action.isEnabled())throw Error('Blank confirmation enables deletion');
-    await dialog.getByText('Enter DELETE exactly to enable account deletion.').waitFor();
+    await dialog.getByText('Your classes, your learners’ accounts and work, and your files go for good.').waitFor();
+    if(await dialog.getByText(/super admin|only admin/).count())throw Error('A teacher who runs nothing is told about admins');
     await dialog.getByRole('textbox').fill('DELETE');
     await s.p.evaluate(()=>localStorage.setItem('mockDeleteError','Sign out and sign in again before deleting an account. Nothing has been deleted.'));
     await action.click();
@@ -9399,9 +9400,9 @@ const J = {
       // The SDK has caught the throw: only its logged assertion reaches the app.
       emitFirebaseLog({ level: 'error', type: '@firebase/firestore', message: 'Firestore (11.10.0): FIRESTORE (11.10.0) INTERNAL ASSERTION FAILED: Unexpected state (ID: b815)' });
     });
-    const recovery = s.p.getByRole('alertdialog', { name: 'Your account couldn’t finish loading' });
+    const recovery = s.p.getByRole('alertdialog', { name: 'We couldn’t open your work' });
     await recovery.waitFor();
-    await see(s.p, '#firestore-recovery-description:has-text("not been deleted")', 'clear device-work message');
+    await see(s.p, '#firestore-recovery-description:has-text("Nothing is lost")', 'clear device-work message');
     await axe(s.p, 'Firestore cache recovery', A11Y_FOUND);
     if (process.env.ELT_RECOVERY_SCREENSHOT) await s.p.screenshot({ path: process.env.ELT_RECOVERY_SCREENSHOT });
     await s.p.setViewportSize({ width: 390, height: 760 });
@@ -9410,13 +9411,13 @@ const J = {
     if (!fitsPhone) throw Error('Cache recovery dialog does not fit a phone');
     await axe(s.p, 'Firestore cache recovery on a dark phone', A11Y_FOUND);
     if (process.env.ELT_RECOVERY_PHONE_SCREENSHOT) await s.p.screenshot({ path: process.env.ELT_RECOVERY_PHONE_SCREENSHOT });
-    await recovery.getByRole('button', { name: 'Open with temporary connection' }).click();
+    await recovery.getByRole('button', { name: 'Continue online' }).click();
     await see(s.p, '.hm', 'teacher home after temporary restart');
-    await see(s.p, '.firestore-temporary:has-text("Temporary connection")', 'temporary connection reminder');
+    await see(s.p, '.firestore-temporary:has-text("You’re working online only")', 'temporary connection reminder');
     await axe(s.p, 'Firestore temporary connection', A11Y_FOUND);
     const preserved = await s.p.evaluate(() => ({ key: sessionStorage.getItem('ll.firestore-memory-recovery'), work: localStorage.getItem('recovery-work-sentinel') }));
     if (preserved.key !== '1' || preserved.work !== 'saved on device') throw Error('Recovery did not preserve the device cache marker');
-    await s.p.getByRole('button', { name: 'Try normal connection' }).click();
+    await s.p.getByRole('button', { name: 'Go back to normal' }).click();
     await see(s.p, '.hm', 'teacher home after returning to normal cache');
     if (await s.p.locator('.firestore-temporary').count()) throw Error('Temporary connection reminder remained after returning to normal');
     const restored = await s.p.evaluate(() => ({ key: sessionStorage.getItem('ll.firestore-memory-recovery'), work: localStorage.getItem('recovery-work-sentinel') }));
@@ -9432,12 +9433,12 @@ const J = {
       sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'get', path: 'users/teacher1', count: 1, delay: 30000 }]));
     });
     await s.p.reload();
-    await see(s.p, 'button:has-text("Open with temporary connection")', 'profile timeout offers temporary recovery', 25000);
+    await see(s.p, 'button:has-text("Continue online")', 'profile timeout offers temporary recovery', 25000);
     await axe(s.p, 'Profile timeout recovery', A11Y_FOUND);
     await s.p.setViewportSize({ width: 390, height: 760 });
     const phone = await s.p.locator('.signin .card').evaluate(el => {
       const r = el.getBoundingClientRect();
-      const action = [...el.querySelectorAll('button')].find(button => button.textContent?.includes('Open with temporary connection'));
+      const action = [...el.querySelectorAll('button')].find(button => button.textContent?.includes('Continue online'));
       const a = action?.getBoundingClientRect();
       return { fitsWidth: r.left >= 8 && r.right <= innerWidth - 8 && document.documentElement.scrollWidth <= innerWidth,
         recoveryVisible: !!a && a.left >= 8 && a.right <= innerWidth - 8 && a.width > 0 };
@@ -9445,9 +9446,9 @@ const J = {
     if (!phone.fitsWidth || !phone.recoveryVisible) throw Error('Profile recovery does not fit a phone');
     await axe(s.p, 'Profile timeout recovery on a phone', A11Y_FOUND);
     if (process.env.ELT_PROFILE_RECOVERY_SCREENSHOT) await s.p.screenshot({ path: process.env.ELT_PROFILE_RECOVERY_SCREENSHOT });
-    await s.p.getByRole('button', { name: 'Open with temporary connection' }).click();
+    await s.p.getByRole('button', { name: 'Continue online' }).click();
     await see(s.p, '.hm', 'real teacher account after temporary restart');
-    await see(s.p, '.firestore-temporary:has-text("Temporary connection")', 'temporary connection is identified');
+    await see(s.p, '.firestore-temporary:has-text("You’re working online only")', 'temporary connection is identified');
     const state = await s.p.evaluate(() => ({ key: sessionStorage.getItem('ll.firestore-memory-recovery'), work: localStorage.getItem('recovery-work-sentinel') }));
     if (state.key !== '1' || state.work !== 'saved on device') throw Error('Profile recovery discarded saved device work');
     return s;
