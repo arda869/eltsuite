@@ -2232,6 +2232,14 @@ const J = {
       await s.p.waitForFunction((e) => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom <= innerHeight; }, await last.elementHandle(), { timeout: 8000 })
         .catch(() => { throw new Error(`The end of a shared lesson can’t be reached by scrolling at ${width} px.`); });
     }
+    await see(s.p, '.suite-title:has-text("Shared with you")', 'the name of the page');
+    // Offline: the message is clear of the bar and its search box.
+    await s.p.setViewportSize({ width: 1366, height: 768 });
+    await s.ctx.setOffline(true);
+    await see(s.p, '.conn-banner:has-text("You’re offline. Your work is kept on this device.")', 'the offline message');
+    if (await s.p.evaluate(() => document.querySelector('.conn-banner').getBoundingClientRect().top < document.querySelector('.topbar').getBoundingClientRect().bottom)) throw Error('The offline message covers the top bar');
+    await s.ctx.setOffline(false);
+    await see(s.p, '.conn-banner:has-text("You’re back online.")', 'back online');
     return s;
   },
   'Search removes edited, deleted and cleared message text': async b => {
@@ -3774,11 +3782,11 @@ const J = {
     await see(s.p, '.hm', 'completed signup stays complete');
     await s.p.evaluate(id => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'get', path: 'users/' + id, count: 1, code: 'unavailable' }])), uid);
     await s.p.reload();
-    await see(s.p, 'button:has-text("Retry loading account")', 'profile loading can recover without a fabricated account');
-    await see(s.p, '[role="alert"]:has-text("load your account profile")', 'profile load error explains what failed');
+    await see(s.p, 'button:has-text("Try again")', 'profile loading can recover without a fabricated account');
+    await see(s.p, '[role="alert"]:has-text("Your work is safe. Check your connection and try again.")', 'profile load error explains what failed');
     if (await s.p.locator('.hm').count()) throw Error('Teacher content opened with an unconfirmed profile');
     await axe(s.p, 'Teacher account setup recovery', A11Y_FOUND);
-    await s.p.getByRole('button', { name: 'Retry loading account' }).click();
+    await s.p.getByRole('button', { name: 'Try again' }).click();
     await see(s.p, '.hm', 'retry reloads the real teacher profile');
     return s;
   },
@@ -4737,6 +4745,7 @@ const J = {
     // A link a colleague shared: Sign in opens the sign-in page, not the homepage.
     await p.goto(BASE+'/s/shared-lesson');
     await p.getByRole('heading',{name:'Sign in to open what a colleague shared'}).waitFor();
+    if(await p.locator('.suite-mark').innerText()!=='ELT Suite\nShared with you')throw Error('The top left of a shared link is not ELT Suite, Shared with you');
     await p.locator('.sp-empty').getByRole('button',{name:'Sign in',exact:true}).click();
     await see(p,'#teacher-sign-in','the sign-in form after a shared link');
 
@@ -9331,9 +9340,9 @@ const J = {
     await s.p.getByRole('textbox', { name: 'Email', exact: true }).fill('slow-teacher@example.com');
     await s.p.locator('input[type="password"]').fill('test-password-123');
     await s.p.getByRole('button', { name: 'Create my account', exact: true }).click();
-    await see(s.p, 'button:has-text("Retry loading account")', 'slow setup recovery', 25000);
+    await see(s.p, 'button:has-text("Try again")', 'slow setup recovery', 25000);
     if (await s.p.locator('.hm').count()) throw Error('A slow setup opened teacher content before its profile existed');
-    await s.p.getByRole('button', { name: 'Retry loading account' }).click();
+    await s.p.getByRole('button', { name: 'Try again' }).click();
     await see(s.p, '.hm', 'slow setup completed',60000).catch(async e=>{throw Error(e.message+' · '+(await s.p.locator('body').innerText()).slice(0,1200)+' · '+s.errors.slice(0,3).join('; '));});
     const uses = await s.p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))['inviteCodes/SLOW-AB23'].uses);
     if (uses !== 1) throw Error('Retry spent the invitation more than once');
@@ -9364,9 +9373,9 @@ const J = {
       // The SDK has caught the throw: only its logged assertion reaches the app.
       emitFirebaseLog({ level: 'error', type: '@firebase/firestore', message: 'Firestore (11.10.0): FIRESTORE (11.10.0) INTERNAL ASSERTION FAILED: Unexpected state (ID: b815)' });
     });
-    const recovery = s.p.getByRole('alertdialog', { name: 'Your account couldn’t finish loading' });
+    const recovery = s.p.getByRole('alertdialog', { name: 'We couldn’t open your work on this device' });
     await recovery.waitFor();
-    await see(s.p, '#firestore-recovery-description:has-text("not been deleted")', 'clear device-work message');
+    await see(s.p, '#firestore-recovery-description:has-text("Your work is safe. Nothing has been deleted.")', 'clear device-work message');
     await axe(s.p, 'Firestore cache recovery', A11Y_FOUND);
     if (process.env.ELT_RECOVERY_SCREENSHOT) await s.p.screenshot({ path: process.env.ELT_RECOVERY_SCREENSHOT });
     await s.p.setViewportSize({ width: 390, height: 760 });
@@ -9375,13 +9384,13 @@ const J = {
     if (!fitsPhone) throw Error('Cache recovery dialog does not fit a phone');
     await axe(s.p, 'Firestore cache recovery on a dark phone', A11Y_FOUND);
     if (process.env.ELT_RECOVERY_PHONE_SCREENSHOT) await s.p.screenshot({ path: process.env.ELT_RECOVERY_PHONE_SCREENSHOT });
-    await recovery.getByRole('button', { name: 'Open with temporary connection' }).click();
+    await recovery.getByRole('button', { name: 'Open without the copy on this device' }).click();
     await see(s.p, '.hm', 'teacher home after temporary restart');
-    await see(s.p, '.firestore-temporary:has-text("Temporary connection")', 'temporary connection reminder');
+    await see(s.p, '.firestore-temporary:has-text("Stay online until you’re done")', 'temporary connection reminder');
     await axe(s.p, 'Firestore temporary connection', A11Y_FOUND);
     const preserved = await s.p.evaluate(() => ({ key: sessionStorage.getItem('ll.firestore-memory-recovery'), work: localStorage.getItem('recovery-work-sentinel') }));
     if (preserved.key !== '1' || preserved.work !== 'saved on device') throw Error('Recovery did not preserve the device cache marker');
-    await s.p.getByRole('button', { name: 'Try normal connection' }).click();
+    await s.p.getByRole('button', { name: 'Open the usual way' }).click();
     await see(s.p, '.hm', 'teacher home after returning to normal cache');
     if (await s.p.locator('.firestore-temporary').count()) throw Error('Temporary connection reminder remained after returning to normal');
     const restored = await s.p.evaluate(() => ({ key: sessionStorage.getItem('ll.firestore-memory-recovery'), work: localStorage.getItem('recovery-work-sentinel') }));
@@ -9397,12 +9406,12 @@ const J = {
       sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'get', path: 'users/teacher1', count: 1, delay: 30000 }]));
     });
     await s.p.reload();
-    await see(s.p, 'button:has-text("Open with temporary connection")', 'profile timeout offers temporary recovery', 25000);
+    await see(s.p, 'button:has-text("Open without the copy on this device")', 'profile timeout offers temporary recovery', 25000);
     await axe(s.p, 'Profile timeout recovery', A11Y_FOUND);
     await s.p.setViewportSize({ width: 390, height: 760 });
     const phone = await s.p.locator('.signin .card').evaluate(el => {
       const r = el.getBoundingClientRect();
-      const action = [...el.querySelectorAll('button')].find(button => button.textContent?.includes('Open with temporary connection'));
+      const action = [...el.querySelectorAll('button')].find(button => button.textContent?.includes('Open without the copy on this device'));
       const a = action?.getBoundingClientRect();
       return { fitsWidth: r.left >= 8 && r.right <= innerWidth - 8 && document.documentElement.scrollWidth <= innerWidth,
         recoveryVisible: !!a && a.left >= 8 && a.right <= innerWidth - 8 && a.width > 0 };
@@ -9410,9 +9419,9 @@ const J = {
     if (!phone.fitsWidth || !phone.recoveryVisible) throw Error('Profile recovery does not fit a phone');
     await axe(s.p, 'Profile timeout recovery on a phone', A11Y_FOUND);
     if (process.env.ELT_PROFILE_RECOVERY_SCREENSHOT) await s.p.screenshot({ path: process.env.ELT_PROFILE_RECOVERY_SCREENSHOT });
-    await s.p.getByRole('button', { name: 'Open with temporary connection' }).click();
+    await s.p.getByRole('button', { name: 'Open without the copy on this device' }).click();
     await see(s.p, '.hm', 'real teacher account after temporary restart');
-    await see(s.p, '.firestore-temporary:has-text("Temporary connection")', 'temporary connection is identified');
+    await see(s.p, '.firestore-temporary:has-text("Stay online until you’re done")', 'temporary connection is identified');
     const state = await s.p.evaluate(() => ({ key: sessionStorage.getItem('ll.firestore-memory-recovery'), work: localStorage.getItem('recovery-work-sentinel') }));
     if (state.key !== '1' || state.work !== 'saved on device') throw Error('Profile recovery discarded saved device work');
     return s;

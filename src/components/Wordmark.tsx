@@ -1,31 +1,7 @@
 import { AppLogo } from './AppGrid';
+import { Mark } from './Mark';
 
-// ELT Suite: a rounded tile with an E drawn from lines (like the lines of a lesson),
-// then the name in Karla ExtraBold, as in the brand kit (Super Admin → Brand kit). The tile
-// is always terracotta and the name ink.
-export const MARK = (fill = '#d98f63') =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="${fill}"/><rect x="14" y="12" width="5.5" height="24" rx="2.75" fill="#fff"/><rect x="14" y="12" width="21" height="5.5" rx="2.75" fill="#fff"/><rect x="14" y="21.25" width="15" height="5.5" rx="2.75" fill="#fff"/><rect x="14" y="30.5" width="21" height="5.5" rx="2.75" fill="#fff"/></svg>`;
-
-export function Mark({ size = 26 }: { size?: number }) {
-  return (
-    <svg className="wm-mark" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
-      <rect width="48" height="48" rx="12" fill="#d98f63" />
-      <rect x="14" y="12" width="5.5" height="24" rx="2.75" fill="#fff" />
-      <rect x="14" y="12" width="21" height="5.5" rx="2.75" fill="#fff" />
-      <rect x="14" y="21.25" width="15" height="5.5" rx="2.75" fill="#fff" />
-      <rect x="14" y="30.5" width="21" height="5.5" rx="2.75" fill="#fff" />
-    </svg>
-  );
-}
-
-export function Wordmark({ big = false }: { big?: boolean }) {
-  return (
-    <span className={'wordmark' + (big ? ' big' : '')} role="img" aria-label="ELT Suite">
-      <Mark size={big ? 64 : 26} />
-      <span aria-hidden="true" className="wm-name">ELT Suite</span>
-    </span>
-  );
-}
+export { MARK, Mark, Wordmark } from './Mark';
 
 // The suite's mark with the app's name, for pages that open in their own tab: built as the top left of
 // every bar (TopBar's AppMark), with the way here (“ELT Suite”, or where it goes back to) above the name.

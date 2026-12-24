@@ -21,19 +21,19 @@ export function FirestoreRecovery() {
   if (failed) return (
     <div className="wn-back firestore-recovery-backdrop">
       <section className="wn wn-sm firestore-recovery" role="alertdialog" aria-modal="true" aria-labelledby="firestore-recovery-title" aria-describedby="firestore-recovery-description">
-        <WinHead id="firestore-recovery-title" title="Your account couldn’t finish loading" />
+        <WinHead id="firestore-recovery-title" title="We couldn’t open your work on this device" />
         <div className="wn-body">
-        <p id="firestore-recovery-description">This browser’s saved connection stopped working. Your locally saved work has not been deleted.</p>
-        <p>Open with a temporary connection to continue online. Your saved device cache will stay here, but it will not appear in the temporary session. Work entered while offline in that session may not survive a reload.</p>
-        {storageError && <p role="alert">This browser did not allow a temporary session. Please keep this tab open and try another browser while your saved work remains here.</p>}
+        <p id="firestore-recovery-description">Your work is safe. Nothing has been deleted. Try again first.</p>
+        <p>If that doesn’t help, open ELT Suite without the copy on this device. Stay online until you’re done: work you do offline this way can be lost. Work you did offline before stays here, and you’ll see it when you open ELT Suite the usual way.</p>
+        {storageError && <p role="alert">Your browser didn’t let us do that. Keep this tab open and open ELT Suite in another browser. Your work stays here.</p>}
         </div>
         <WinFoot>
-          <button type="button" className="btn" onClick={() => window.location.reload()}>Retry normal connection</button>
-          <button ref={first} type="button" className="btn primary" onClick={() => setStorageError(!openTemporaryFirestore())}>Open with temporary connection</button>
+          <button type="button" className="btn" onClick={() => setStorageError(!openTemporaryFirestore())}>Open without the copy on this device</button>
+          <button ref={first} type="button" className="btn primary" onClick={() => window.location.reload()}>Try again</button>
         </WinFoot>
       </section>
     </div>
   );
   if (!temporary) return null;
-  return <aside className="firestore-temporary" role="status"><strong>Temporary connection</strong><span>Your saved device cache is preserved and temporarily out of use. Keep this tab open if you work offline.</span><button type="button" className="btn" onClick={() => setStorageError(!retryPersistentFirestore())}>Try normal connection</button>{storageError && <span>Browser storage is unavailable; this connection will remain temporary until the tab closes.</span>}</aside>;
+  return <aside className="firestore-temporary" role="status"><strong>You’re not using the copy on this device</strong><span>Stay online until you’re done: work you do offline this way can be lost.</span><button type="button" className="btn" onClick={() => setStorageError(!retryPersistentFirestore())}>Open the usual way</button>{storageError && <span>Your browser didn’t let us do that. Close this tab, then open ELT Suite again.</span>}</aside>;
 }
