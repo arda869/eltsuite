@@ -47,12 +47,24 @@ async function learner(ctx, BASE, d, name, task, size) {
     window.__miniQuality = 0;
     // While the screens are compared, the clock stands still within a second, and moves on only between frames.
     // One function throughout: whoever keeps the clock keeps this one.
-    const raf = window.requestAnimationFrame.bind(window), real = Date.now.bind(Date); let at = 0, step = false, still = 0;
+    const raf = window.requestAnimationFrame.bind(window), clock = Date.now.bind(Date); let at = 0, step = false, still = 0, ahead = 0; const real = () => clock() + ahead;
     Date.now = () => still || (step && at) || real();
     window.requestAnimationFrame = (f) => raf((t) => { at = Math.floor(real() / 1000) * 1000; f(t); });
     window.stepped = (on) => { step = on; };
     // And quite still while a finger comes down, so what is pressed is what was aimed at.
-    window.hold = async (on) => { if (!on) { still = 0; return; } still = real(); for (let i = 0; i < 2; i++) await new Promise((r) => raf(r)); };
+    const drawn = async () => { for (let i = 0; i < 2; i++) await new Promise((r) => raf(r)); };
+    window.hold = async (on) => { if (!on) { if (still) ahead = Math.max(ahead, still - clock()); still = 0; return; } still = real(); await drawn(); };
+    // The answer may be down in the grass or past the edge just now. A machine that draws a frame a second would look
+    // for it only a few times in a minute, so the learner's clock goes on to the moment it can be pressed.
+    window.aim = async (label) => {
+      await window.hold(true);
+      for (let i = 0; i < 12; i++) {
+        const e = [...document.querySelectorAll('.mini-hit')].find((x) => x.getAttribute('aria-label') === label && x.dataset.point !== 'parcel');
+        if (e) { const r = e.getBoundingClientRect(), at = [r.left + r.width / 2, r.top + r.height / 2]; if (e.contains(document.elementFromPoint(...at))) return at; }
+        still += 900; await drawn();
+      }
+      return null;
+    };
   });
   await p.setViewportSize(size);
   await p.goto(`${BASE}/dev.html?as=${name}`);
@@ -67,11 +79,11 @@ const facts = (p) => p.locator('.mini-facts').innerText();
 const pane = (T) => T.locator('.live-panel').innerText();
 // Every answer that can be pressed now, and where it is in the frame. The word on the belt is not an answer.
 const hits = (p) => p.evaluate(() => { const all = [...document.querySelectorAll('.mini-hit')], f = document.querySelector('.mini-frame').getBoundingClientRect(); return all.filter((e) => e.dataset.point !== 'parcel').map((e) => { const r = e.getBoundingClientRect(); return { label: e.getAttribute('aria-label'), x: (r.left + r.width / 2 - f.left) / f.width, y: (r.top + r.height / 2 - f.top) / f.height, w: r.width, h: r.height }; }); });
-/** Presses an answer where it is at that moment, with a finger or the mouse. False when it isn't there now, or is
- * still past the edge or behind another one, where nobody could press it. */
+/** Presses an answer where it is, with a finger or the mouse, once it is where anyone could press it. False when it
+ * isn't there in a whole round. */
 const press = async (p, label, finger) => {
   try {
-    const at = await p.evaluate(async (label) => { await window.hold(true); const e = [...document.querySelectorAll('.mini-hit')].find((x) => x.getAttribute('aria-label') === label && x.dataset.point !== 'parcel'); if (!e) return null; const r = e.getBoundingClientRect(), at = [r.left + r.width / 2, r.top + r.height / 2]; return e.contains(document.elementFromPoint(...at)) ? at : null; }, label);
+    const at = await p.evaluate((label) => window.aim(label), label);
     if (!at) return false;
     if (!finger) await p.mouse.click(...at);
     else for (const [type, touchPoints] of [['touchStart', [{ x: at[0], y: at[1] }]], ['touchEnd', []]]) await finger.send('Input.dispatchTouchEvent', { type, touchPoints });
