@@ -1,6 +1,5 @@
 import './work-windows.css';
 import { copyText } from '../lib/copyText';
-import { Chevron } from './Chevron';
 import { Window } from './Window';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLearnerAvatars } from '../lib/avatars';
