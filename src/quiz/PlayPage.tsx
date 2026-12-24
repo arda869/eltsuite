@@ -12,6 +12,7 @@ import { AnswerPad, Cards, type Skin } from './Skins';
 import { Explanation, LeaderList, QuestionCard, RevealOptions, ResultBanner, Winners, kicker, placeLine } from './Screens';
 import { answeredCount, leaders, loadSeat, quizApi, saveSeat, useClock, useLive, type LiveSlide, type LiveState, type Seat } from './live';
 import { playSfx, warmSfx } from './sfx';
+import { CodeStep, JoinFrame, NameStep, codeKind, codeWords } from '../pages/JoinParts';
 import './quiz.css';
 
 export function QuizPlayPage() {
@@ -78,38 +79,11 @@ function JoinForm({ initialCode, runId, signedIn, onJoined }: { initialCode: str
     }
   }, [signedIn, step]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Backdrop className="qz-phone">
-      <main className="qz-join">
-        <p className="qz-brand">ELT Suite <b>Games</b></p>
-        {step === 'code' ? (
-          <form className="qz-form" onSubmit={(e) => (e.preventDefault(), code.length === 6 ? setStep('name') : setError('Type the 6-digit code from the screen.'))}>
-            <label htmlFor="qz-code">Game code</label>
-            <input id="qz-code" className="qz-input qz-input-code" inputMode="numeric" autoComplete="off" placeholder="123 456" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} autoFocus />
-            <button className="qz-btn qz-wide" disabled={code.length !== 6}>
-              Next
-            </button>
-          </form>
-        ) : (
-          <form className="qz-form" onSubmit={(e) => (e.preventDefault(), void join(true))}>
-            <label htmlFor="qz-name">Your nickname</label>
-            <input id="qz-name" className="qz-input" maxLength={20} autoComplete="nickname" placeholder="Your first name or a nickname" value={name} onChange={(e) => setName(e.target.value)} autoFocus={!signedIn} />
-            <button className="qz-btn qz-wide" disabled={busy || !name.trim()}>
-              {busy ? 'Joining…' : 'Join'}
-            </button>
-            {!runId && (
-              <button type="button" className="qz-link" onClick={() => (setStep('code'), setError(''))}>
-                Use a different code
-              </button>
-            )}
-          </form>
-        )}
-        {error && (
-          <p className="qz-error" role="alert">
-            {error}
-          </p>
-        )}
-      </main>
-    </Backdrop>
+    <JoinFrame teacher={false}>
+      {step === 'code'
+        ? <CodeStep value={code} onChange={(v) => { setCode(v); setError(''); }} error={error} onNext={(raw) => { if (codeKind(raw) === 'number') { setCode(raw); setError(''); setStep('name'); } else if (codeKind(raw) === 'class') window.location.assign(`/join?code=${codeWords(raw)}`); else setError('A code looks like ABC-123 or 123 456. Check it and try again.'); }} />
+        : <NameStep raw={runId ? '' : code} onChangeCode={() => { setStep('code'); setCode(''); setError(''); }} name={name} onName={(v) => setName(v.slice(0, 20))} onJoin={() => { if (name.trim()) void join(true); }} busy={busy} error={error} />}
+    </JoinFrame>
   );
 }
 

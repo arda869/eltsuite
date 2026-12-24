@@ -13,6 +13,7 @@ import { Icon } from '../editor/Icons';
 import { LiveDock, REACTIONS } from '../components/LiveExtras';
 import { joinLessonSession } from '../lib/lessonSession';
 import { lessonLiveApi, loadLessonSeat, saveLessonSeat, type LessonLearnerState, type LessonSeat } from './lessonLiveApi';
+import { CodeStep, JoinFrame, NameStep, codeKind, codeWords } from '../pages/JoinParts';
 import './resourceLessonLive.css';
 import './learner-live-bar.css';
 import { Chevron } from '../components/Chevron';
@@ -21,6 +22,7 @@ export function ResourceLessonLiveLearner() {
   const { code: routeCode = '' } = useParams();
   const [code, setCode] = useState(routeCode.replace(/\D/g, '').slice(0, 6));
   const [name, setName] = useState('');
+  const [asked, setAsked] = useState(code.length === 6);
   const [seat, setSeat] = useState<LessonSeat | null>(() => { const saved = loadLessonSeat(); return routeCode && saved?.code !== routeCode ? null : saved; });
   const [state, setState] = useState<LessonLearnerState | null>(null);
   const [responses, setResponses] = useState<Responses>({});
@@ -67,7 +69,7 @@ export function ResourceLessonLiveLearner() {
       setError('');
     } catch (cause) { setError((cause as Error).message); }
   };
-  if (!seat) return <div className="rll-learner-shell"><main className="rll-learner-wrap"><div className="rll-learner-brand"><span className="rll-brand-mark">E</span><span>ELT Suite <b>Live lesson</b></span></div><section className="rll-join-card"><span className="rll-kicker">JOIN YOUR TEACHER</span><h1>Ready to learn together?</h1><p>Enter the code on your teacher’s screen and the name you want them to see.</p><form onSubmit={event => { event.preventDefault(); void join(); }}><label htmlFor="rll-code">Lesson code</label><input id="rll-code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="123456" maxLength={6} /><label htmlFor="rll-name">Your name</label><input id="rll-name" autoComplete="nickname" value={name} onChange={event => setName(event.target.value)} placeholder="Your first name or nickname" maxLength={30} />{error && <p role="alert" className="rll-error">{error}</p>}<button type="submit" className="rll-primary" disabled={busy}>{busy ? 'Joining…' : 'Join lesson →'}</button></form></section></main></div>;
+  if (!seat) return <JoinFrame teacher={false}>{asked ? <NameStep raw={code} onChangeCode={() => { setAsked(false); setCode(''); setError(''); }} name={name} onName={setName} onJoin={() => void join()} busy={busy} error={error} /> : <CodeStep value={code} onChange={v => { setCode(v); setError(''); }} error={error} onNext={raw => { if (codeKind(raw) === 'number') { setError(''); setAsked(true); } else if (codeKind(raw) === 'class') window.location.assign(`/join?code=${codeWords(raw)}`); else setError('A code looks like ABC-123 or 123 456. Check it and try again.'); }} />}</JoinFrame>;
   const finished = state?.run.status === 'ended' || state?.run.expired;
   return <div className="shell wide lesson-shell rll-session">
     <header className="rll-compact-live-bar"><span className={'rll-live-state' + (finished ? ' ended' : '')}><i aria-hidden="true"/>{finished ? 'Ended' : 'Live'}</span><strong>{state?.run.title || 'Your lesson'}</strong><span className="rll-task-count">{task ? `Task ${(state?.tasks.findIndex(item => item.id === task.id) ?? -1) + 1} of ${state?.tasks.length || 0}` : 'Waiting for your teacher'}</span><span className="rll-session-user"><Avatar name={seat.name} size={26}/><span>{seat.name}</span><button type="button" className="btn small-btn" onClick={leave}>Leave lesson</button></span></header>
