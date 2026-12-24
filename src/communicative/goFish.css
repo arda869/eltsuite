@@ -89,7 +89,7 @@ button.gf-seat:hover:not(:disabled) .gf-tag { border-color: var(--accent-text); 
 .gf-sound { position: absolute; right: 16px; top: 16px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--hair); background: var(--paper); color: var(--ink); cursor: pointer; }
 
 /* ---------- Your hand ---------- */
-.gf-mine { position: relative; z-index: 1; margin-top: -16px; min-width: 0; }
+.gf-mine { position: relative; z-index: 1; margin-top: -16px; min-width: 0; pointer-events: none; } .gf-mine :is(.gf-card, button) { pointer-events: auto; } /* Only the cards take a click: the space around them lies over the buttons above. */
 .gf-hand { --cw: min(calc(96cqw / var(--n)), max(96px, 30cqh), 176px); list-style: none; margin: 0; padding: 0 0 18px; display: flex; justify-content: center; }
 .gf-hand li { --turn: calc((var(--i) - (var(--n) - 1) / 2)); position: relative; margin-inline: calc(var(--cw) * -.015); transform: translateY(calc(var(--turn) * var(--turn) * 36px / (var(--n) * var(--n)))) rotate(calc(var(--turn) * 8deg / var(--n))); transition: transform .22s cubic-bezier(.2,.8,.2,1); }
 .gf-card { display: block; padding: 0; border: 0; background: none; color: inherit; border-radius: calc(var(--cw) * .09); cursor: pointer; }
