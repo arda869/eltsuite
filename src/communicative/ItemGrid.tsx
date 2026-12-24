@@ -48,6 +48,8 @@ export function gridColumns(kind: ActivityKind): GridColumn[] {
     case 'passWrite': return [main('Opening line (optional)', 'The door was open when we arrived.')];
     case 'tiles': return [main('Word', 'go'), text('match', 'Matching word', 'went')];
     case 'snap': return [main('Card', 'look after'), { key: 'options', label: 'Cards that match it', width: '1.6fr', placeholder: 'take care of; mind', get: i => (i.options ?? []).join('; ') }];
+    case 'ships': return [main('Down the side', 'She'), text('match', 'Along the top', 'play tennis')];
+    case 'secretPicture': return [main('Up the side', 'A'), text('match', 'Along the bottom', '1')];
     case 'goFish': return [main('Word', 'an apple'), text('match', 'Family', 'Fruit')];
     case 'counters': return [main('Space', 'The language learners use there'), { key: 'special', label: 'Start or Finish', width: '150px', options: [{ value: '', label: 'Ordinary space' }, { value: 'start', label: 'Start' }, { value: 'finish', label: 'Finish' }], get: i => i.special === 'start' || i.special === 'finish' ? i.special : '' }];
     case 'speaking': return [{ key: 'title', label: 'Prompt title', placeholder: 'Optional, for example: Your last holiday', width: '1fr', get: titleOf }, { key: 'text', label: 'Prompt', width: '2fr', placeholder: 'What learners talk about', get: i => plainText(i.content) }];
@@ -61,6 +63,7 @@ export function gridColumns(kind: ActivityKind): GridColumn[] {
 const WORDS_MAIN: string[] = ['languageMaze', 'backToBoard', 'formFill', 'tiles'];
 const PAIRED = ['dominoes', 'memory', 'findPartner'];
 export function richColumns(kind: ActivityKind | 'pick', cols: GridColumn[]): GridColumn[] {
+  if (kind === 'ships' || kind === 'secretPicture') return cols; // headings are plain words: sentences are made from them
   return cols.map((col): GridColumn => {
     if (col.options || col.rich || col.key === 'move' || col.key === 'accepted') return col;
     if (col.key === 'title') {

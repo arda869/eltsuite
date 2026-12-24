@@ -51,12 +51,15 @@ const SHEETS: Record<ActivityKind, PaperKind & { cut?: boolean; stay?: boolean; 
   pairedCrossword: { form: 'halves', pair: true, ...PAIR },
   compareAccounts: { form: 'halves', pair: true, ...PAIR },
 
+  secretPicture: { form: 'halves', pair: true, ...PAIR },
+
   board: { form: 'landscape', ...GROUP },
   counters: { form: 'landscape', ...GROUP },
   passWrite: { form: 'portrait', ...SET },
   // Its role cards are cut out, so they are always a worksheet (cutPieces in worksheetHtml.ts).
   caseConference: { form: 'portrait', ...SET },
   sealedBids: { form: 'portrait', line: 'One for your team', each: 'One for each team' },
+  ships: { form: 'portrait', ...EACH },
   survey: { form: 'portrait', ...EACH },
   findSomeone: { form: 'portrait', ...EACH },
   guessChart: { form: 'portrait', ...EACH },

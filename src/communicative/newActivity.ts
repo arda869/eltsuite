@@ -3,7 +3,7 @@
 // and can't drift from what Add inserts.
 import type { JSONContent } from '@tiptap/core';
 import type { ActivityKind } from './model';
-import { withExample } from './examples';
+import { exampleCount, withExample } from './examples';
 import { DEFAULT_LIVES, isGameKind } from './gameModel';
 import { DEFAULT_BUDGET, isPairKind } from './pairModel';
 
@@ -43,7 +43,7 @@ function boardExample(ids: string[]): JSONContent[] {
   return [square(0, 'Start', { special: 'start' }), ...BOARD_EXAMPLE.map(([t, more], n) => square(n + 1, t, more)), square(ids.length - 1, 'Finish', { special: 'finish' })];
 }
 export function newCommunicativeActivity(kind: ActivityKind) {
-  const count = kind === 'goFish' ? 20 : kind === 'snap' ? 4 : kind === 'counters' ? 12 : kind === 'tiles' ? 12 : kind === 'passWrite' ? 1 : kind === 'languageMaze' ? 1 : kind === 'formFill' ? 4 : kind === 'spot' ? 2 : kind === 'board' ? 12 : kind === 'bingo' ? 18 : kind === 'findSomeone' || kind === 'guessChart' ? 6 : kind === 'ranking' ? 4 : ['opinion', 'speaking', 'cue'].includes(kind) ? 1 : 3;
+  const count = kind === 'goFish' ? 20 : kind === 'ships' || kind === 'secretPicture' ? exampleCount(kind) : kind === 'snap' ? 4 : kind === 'counters' ? 12 : kind === 'tiles' ? 12 : kind === 'passWrite' ? 1 : kind === 'languageMaze' ? 1 : kind === 'formFill' ? 4 : kind === 'spot' ? 2 : kind === 'board' ? 12 : kind === 'bingo' ? 18 : kind === 'findSomeone' || kind === 'guessChart' ? 6 : kind === 'ranking' ? 4 : ['opinion', 'speaking', 'cue'].includes(kind) ? 1 : 3;
   // No ready-made instruction: teachers write their own. The suggestion shows as a placeholder.
   const ids = Array.from({ length: count }, () => newId());
   return withExample(kind, pairNewActivity(kind, { type: 'communicativeActivity', attrs: { id: newId(), kind, instruction: '', settings: { ...(kind === 'formFill' ? { formColumns: 2 } : {}), ...(kind === 'passWrite' ? { passLines: 6 } : {}), ...(kind === 'tiles' ? { tileRows: 3, tileCols: 3 } : {}), ...(kind === 'snap' ? { snapPenalty: 'card' } : {}), ...(kind === 'counters' ? { counterCols: 4, counterLinks: 'touching', counterOccupied: 'block', counterWin: 'finish', counterCount: 1, counterAccept: 'most' } : {}), gridSize: 4, boardStyle: 'snake', seconds: 60, scoring: true, showNames: true, showCalls: false, nameOnce: false, layout: 'list', noCorrectAnswer: ['ranking', 'opinion', 'cue', 'survey', 'findSomeone', 'speaking', 'passWrite'].includes(kind) } }, content: (kind as string) === 'board' ? boardExample(ids) : Array.from({ length: count }, (_, n) => ({ type: 'pickCard', attrs: { title: (kind === 'board' || kind === 'counters') && n === 0 ? 'Start' : (kind === 'board' || kind === 'counters') && n === count - 1 ? 'Finish' : '', activityItemId: ids[n], ...((kind === 'board' || kind === 'counters') && (n === 0 || n === count - 1) ? { special: n === 0 ? 'start' : 'finish' } : {}) }, content: [{ type: 'paragraph' }] })) }));

@@ -1,6 +1,7 @@
 import { printMaze } from './mazePrint';
 import { passLines } from './passWrite';
 import { snapGroup, snapQuestion, snapRule } from './snap';
+import { paperPictures, printSecret, printShips } from './gridgame/gridPrint';
 import { FISH_HERE, fishHow, fishQuestion, fishSets, fishWords, setsInPlay } from './goFish';
 import { fishArt } from './fishPictures';
 import { counterCols, counterCount, counterLabel, counterLines, counterRules } from './counters';
@@ -201,6 +202,15 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
           `On your turn, ask one person for one of the small pictures on your cards${said ? `: ${said}` : ''}. They answer “${w.yes}” or “${w.no}”`,
           `If they have it, ask “Can I have it, please?” or “Can I have them, please?” They say “${FISH_HERE}” and give you the card. Then give them one of yours, so everyone keeps the same number.`,
           'One question a turn. Then it’s the turn of the person on the left.', 'The first to hold a whole family of four wins the round. Put it on the table, then deal again.')];
+    }
+    case 'ships':
+      return [piece(printShips(c, sheet), 'Battleships'),
+        how('Learners work in pairs. Each needs one worksheet and doesn’t show it.', 'They draw their ships on “My ships”, along the squares, not touching a crossed square. Ships can go across or down.',
+          'Take turns. Say the full sentence for a square. If the English isn’t right, try once more.', 'The other learner looks at their sea and answers. Mark a miss with a circle and a hit with a cross on “Their ships”.', 'The first to sink all the ships wins.')];
+    case 'secretPicture': {
+      const two = paperPictures(c, random);
+      return [...(['A', 'B'] as const).map((letter, n) => ({ ...piece(printSecret(c, two?.[n] ?? null, letter), 'Secret picture'), letter })),
+        how('Learners work in pairs and don’t show each other their half.', 'Take turns to say the next point of your picture. The other learner marks it on “Their picture” and joins it to the last one.', 'Guess at any time. A wrong guess costs a turn.', ...(two && !c.settings.gridDraw ? [`Learner A has ${two[0].name}. Learner B has ${two[1].name}.`] : []))];
     }
     case 'counters': {
       // The same squares and roads as a board game, joined the way the teacher joined them.

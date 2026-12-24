@@ -1737,6 +1737,82 @@ export const CARD_DATA: AddCardData[] = [
   ]
  },
  {
+  "id": "ships",
+  "group": "games",
+  "name": "Battleships",
+  "line": "Learners say a full sentence to fire at a square and find the other side’s ships.",
+  "who": "In pairs, in teams or against the computer",
+  "paper": "Paper: two grids for each learner",
+  "onPaper": "Two grids for each learner.",
+  "words": [
+   "ships",
+   "sea",
+   "grid",
+   "coordinates",
+   "people and verbs",
+   "tenses",
+   "present simple",
+   "past simple",
+   "present perfect",
+   "going to",
+   "questions",
+   "comparatives",
+   "collocations",
+   "make and do",
+   "prepositions",
+   "speaking",
+   "computer",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "activity-ships",
+    "name": "Battleships",
+    "line": "Say the sentence to fire. Sink every ship to win."
+   }
+  ]
+ },
+ {
+  "id": "secret-picture",
+  "group": "games",
+  "name": "Secret picture",
+  "line": "Learners say the points of a hidden picture, and the other side draws what they hear.",
+  "who": "In pairs, in teams or against the computer",
+  "paper": "Paper: one half for each learner",
+  "onPaper": "One half for each learner.",
+  "words": [
+   "grid",
+   "coordinates",
+   "letters",
+   "alphabet",
+   "spelling",
+   "numbers",
+   "dictation",
+   "draw",
+   "listen and draw",
+   "thirteen and thirty",
+   "prices",
+   "dates",
+   "times",
+   "information gap",
+   "listening",
+   "speaking",
+   "computer",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "activity-secretPicture",
+    "name": "Secret picture",
+    "line": "Say the next point. The other side draws it."
+   }
+  ]
+ },
+ {
   "id": "taboo",
   "group": "games",
   "name": "Taboo",

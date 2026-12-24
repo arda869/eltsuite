@@ -1,11 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
 import { NSelect } from '../components/Select';
-import { useEditorClass } from '../editor/context';
 import { COMPUTERS, computerCount } from './computerPlayer';
 import { FISH_EXAMPLES } from './examples';
 import { FISH_COMPUTERS, FISH_FORMS, FISH_SETS, fishForm, fishPlease, fishQuestion, fishSpoken, fullSets } from './goFish';
-import { makeSpoken } from '../lib/makeSpoken';
-import { keepLines, unrecorded } from '../lib/spokenLines';
+import { MakeVoices } from './MakeVoices';
 import type { ActivityConfig, ActivitySettings } from './model';
 import './goFishSettings.css';
 
@@ -27,27 +24,11 @@ export function GoFishSettings({ config: c, update, onExample }: { config: Activ
 
 /** Everyone on their own: how many computer players, whether learners can speak, and the voices. */
 export function GoFishComputer({ config: c, update }: { config: ActivityConfig; update: Update }) {
-  const { classId } = useEditorClass(), s = c.settings, count = computerCount(s.computers ?? FISH_COMPUTERS), texts = fishSpoken(c), ready = fullSets(c.items).length >= FISH_SETS.min;
-  const missing = unrecorded(s.sounds, texts, count).length, whole = texts.length * count;
-  const [busy, setBusy] = useState(false), [left, setLeft] = useState(0), [note, setNote] = useState(''), stop = useRef(false), latest = useRef(update);
-  latest.current = update;
-  useEffect(() => { stop.current = false; return () => { stop.current = true; }; }, []);
-  const make = async () => {
-    setBusy(true); setNote(''); setLeft(missing); stop.current = false;
-    try { await makeSpoken({ space: classId, texts, voices: count, have: s.sounds, stopped: () => stop.current, onMade: (sounds, more) => { latest.current({ sounds: keepLines(sounds, texts, count) }); setLeft(more); } }); setNote(''); }
-    catch (e) { setNote(`${(e as Error).message || 'We couldn’t make the voices just now.'} What’s made so far is kept.`); }
-    finally { setBusy(false); }
-  };
+  const s = c.settings, count = computerCount(s.computers ?? FISH_COMPUTERS);
   return <div className="gf-computer" role="group" aria-label="On their own">
     <p className="gfq-head">On their own, learners play the computer</p>
     <label className="ca-setting">Computer players<NSelect value={String(count)} onChange={e => update({ computers: Number(e.target.value) })}>{Array.from({ length: COMPUTERS.max }, (_, n) => <option key={n} value={n + 1}>{['One', 'Two', 'Three'][n]}</option>)}</NSelect></label>
     <label className="ca-switch"><input type="checkbox" checked={s.speaking !== false} onChange={e => update({ speaking: e.target.checked })} />Learners can ask by speaking</label>
-    <div className="gf-voices">
-      <p>{!missing ? `The computer players speak with recorded voices. ${whole} sentences are ready.` : missing < whole ? `${missing} of ${whole} sentences need a recording.` : 'Make natural voices for the computer players. Until then each device uses its own voice.'}</p>
-      {missing > 0 && (busy ? <p role="status">Making the voices… {left} to go. <button type="button" className="btn small-btn" onClick={() => { stop.current = true; }}>Stop</button></p>
-        : <button type="button" className="btn small-btn" disabled={!classId || !ready} onClick={() => void make()}>{missing < whole ? 'Make the missing voices' : 'Make the voices'}</button>)}
-      {!classId && missing > 0 && <small>Save the lesson in a class first.</small>}
-      {note && <p className="error small" role="alert">{note}</p>}
-    </div>
+    <MakeVoices sounds={s.sounds} texts={fishSpoken(c)} count={count} ready={fullSets(c.items).length >= FISH_SETS.min} onSounds={sounds => update({ sounds })} />
   </div>;
 }

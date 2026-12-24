@@ -30,6 +30,7 @@ import {pageWidths} from './page-widths.mjs';
 import { keepsSize, openers } from './window-size.mjs';
 import { readingLooksJourneys } from './reading-looks-journeys.mjs';
 import { goFishJourneys } from './go-fish-journeys.mjs';
+import { gridJourneys } from './grid-journeys.mjs';
 // Smoke tests: the journeys teachers and learners take most, run in a real browser against the
 // app with stand-ins for Firebase (test/vite.config.ts). Run with: npm run smoke
 // Each journey fails on a crash in the page, a missing screen, or something that does not stay.
@@ -10135,6 +10136,7 @@ const J = {
   ...roomsJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...lessonLiveJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...goFishJourneys({ session, axe, BASE, found: A11Y_FOUND }),
+  ...gridJourneys({ session, axe, BASE, found: A11Y_FOUND }),
   'An invitation that is gone': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/invite/nothing-here`);

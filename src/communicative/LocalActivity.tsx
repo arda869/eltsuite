@@ -11,7 +11,7 @@ export const LocalActivityMode=createContext(false);
 export const EditorRestMode=createContext(false);
 const ActivityAtRest=lazy(()=>import('./ActivityTyping'));
 // Kept in step with TYPED_KINDS in activityParts.ts by test/communicative-way.test.mjs; named here so learners' pages don't load the editor.
-export const REST_LOOK_KINDS=['bingo','taboo','dominoes','memory','findSomeone','survey','cue','strips','ranking','goFish'];
+export const REST_LOOK_KINDS=['bingo','taboo','dominoes','memory','findSomeone','survey','cue','strips','ranking','goFish','ships','secretPicture'];
 /** An editor learner preview can project one seat without exposing teacher controls. */
 export const LocalLearnerPreviewMode=createContext<number|null>(null);
 type LocalActivityProps={node:JSONContent;classId?:string;renderItem?:(item:ActivityItem)=>React.ReactNode};
@@ -25,8 +25,8 @@ export function LocalActivity(props:LocalActivityProps){
 }
 function PlayableLocalActivity({node,renderItem,classId=''}:LocalActivityProps) {
  const config=configFromNode(node),learnerSeat=useContext(LocalLearnerPreviewMode);
- // Go fish on your own is played with the computer: one learner, straight at the table.
- const alone=config.kind==='goFish'&&learnerSeat===null&&wayOfSettings(config.kind,config.settings)==='own';
+ // Go fish, Battleships and Secret picture on your own are played with the computer: one learner, straight into the game.
+ const alone=['goFish','ships','secretPicture'].includes(config.kind)&&learnerSeat===null&&wayOfSettings(config.kind,config.settings)==='own';
  const initialNames=Array.from({length:alone?1:Math.max(2,(learnerSeat??0)+1)},(_,i)=>`Learner ${String.fromCharCode(65+i)}`).join('\n');
  const [names,setNames]=useState(initialNames),[role,setRole]=useState(alone?'offline-0':learnerSeat===null?'teacher':`offline-${learnerSeat}`),[covered,setCovered]=useState(false),[error,setError]=useState('');
  const [state,setState]=useState(()=>{const ready=initialActivity(config,initialNames.split('\n').map((name,i)=>({id:`offline-${i}`,name})));if(learnerSeat===null&&!alone)return ready;try{return transition(config,ready,{type:'start'},{id:'teacher',teacher:true},Date.now());}catch{return ready;}});

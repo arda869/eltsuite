@@ -24,12 +24,12 @@ function laddersPieces(count) {
     out.push({ kind, g, lo, hi, from: a, to: b, a: { up: aUp, side: aSide ? -1 : 1 }, b: { up: bUp, side: bSide ? -1 : 1 } });
     return true;
   };
-  const want = (kind, most, spans, lines) => {
+  const want = (kind, most, spans, lines2) => {
     const sides = kind === "snake" ? [[-1, 0], [0, -1], [-1, -1], [0, 0]] : [[-1, 0], [0, -1], [0, 0], [-1, -1]];
     for (const [lo, hi] of spans) {
       if (out.filter((p) => p.kind === kind).length >= most) return;
-      const g = lines.find((line) => line >= 1 && line < cols && sides.some(([a, b]) => place(kind, lo, hi, line, a, b)));
-      if (g !== void 0) lines = [...lines.filter((q) => q !== g), g];
+      const g = lines2.find((line) => line >= 1 && line < cols && sides.some(([a, b]) => place(kind, lo, hi, line, a, b)));
+      if (g !== void 0) lines2 = [...lines2.filter((q) => q !== g), g];
     }
   };
   const top = rows - 1, many = rows >= 6 ? 3 : rows >= 4 ? 2 : 1, mid = Math.ceil(cols / 2);
@@ -49,10 +49,10 @@ var smooth = (pts) => {
   out.push(pts[pts.length - 1]);
   const len = [0];
   for (let i = 1; i < out.length; i++) len.push(len[i - 1] + Math.hypot(out[i].x - out[i - 1].x, out[i].y - out[i - 1].y));
-  const L = len[len.length - 1], N = Math.max(40, Math.round(L / 0.8));
+  const L2 = len[len.length - 1], N = Math.max(40, Math.round(L2 / 0.8));
   let j = 0;
-  return { L, pts: Array.from({ length: N + 1 }, (_, i) => {
-    const d = L * i / N;
+  return { L: L2, pts: Array.from({ length: N + 1 }, (_, i) => {
+    const d = L2 * i / N;
     while (j < len.length - 2 && len[j + 1] < d) j++;
     const t = (d - len[j]) / (len[j + 1] - len[j] || 1);
     return { x: out[j].x + (out[j + 1].x - out[j].x) * t, y: out[j].y + (out[j + 1].y - out[j].y) * t };
@@ -65,24 +65,24 @@ function snakeArt(p, W, H, rows, u) {
   const y0 = headY + u * 2.2, y1 = low + H - u * 2.5, n = Math.max(2, Math.round((y1 - y0) / (u * 3.6)));
   for (let i = 0; i <= n; i++) pts.push({ x: x + (i % 2 ? -1 : 1) * s * u * 0.3, y: y0 + (y1 - y0) * i / n });
   pts.push({ x: x + e * u * 0.9, y: y1 + u * 1.7 }, { x: x + e * u * 2.3, y: y1 + u * 1.75 }, { x: x + e * u * 2.75, y: y1 + u * 0.7 });
-  const { pts: P, L } = smooth(pts), N = P.length - 1;
+  const { pts: P2, L: L2 } = smooth(pts), N = P2.length - 1;
   const at = (i) => {
-    const a = P[Math.max(0, i - 1)], b = P[Math.min(N, i + 1)], l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    return { x: P[i].x, y: P[i].y, tx: (b.x - a.x) / l, ty: (b.y - a.y) / l };
+    const a = P2[Math.max(0, i - 1)], b = P2[Math.min(N, i + 1)], l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return { x: P2[i].x, y: P2[i].y, tx: (b.x - a.x) / l, ty: (b.y - a.y) / l };
   };
   const half = (k) => u / 2 * (k < 0.06 ? 0.74 + 0.26 * (k / 0.06) : 1) * Math.min(1, Math.pow((1 - k) / 0.3, 0.8) + 0.03);
-  const side = (q) => P.map((_, i) => {
+  const side = (q) => P2.map((_, i) => {
     const a = at(i), h = half(i / N);
     return `${f(a.x - a.ty * h * q)} ${f(a.y + a.tx * h * q)}`;
   });
   let marks = "";
-  const mm = N / L, step = u * 1.5 * mm;
+  const mm = N / L2, step = u * 1.5 * mm;
   for (let i = u * 2 * mm; i < N * 0.86; i += step) {
     const c = Math.round(i), a = at(c), w = half(c / N) * 0.56, l = Math.round(u * 0.46 * mm), A = at(Math.max(0, c - l)), B = at(Math.min(N, c + l));
     marks += `<path class="sn-mark" d="M${f(A.x)} ${f(A.y)}L${f(a.x - a.ty * w)} ${f(a.y + a.tx * w)}L${f(B.x)} ${f(B.y)}L${f(a.x + a.ty * w)} ${f(a.y - a.tx * w)}Z"/>`;
   }
   const h0 = at(0), ang = Math.atan2(-h0.ty, -h0.tx) * 180 / Math.PI, flip = -h0.tx > 0 ? 1 : -1;
-  const head = `<g transform="translate(${f(P[0].x)} ${f(P[0].y)}) rotate(${f(ang)}) scale(${f(u)} ${f(u * flip)})"><path class="sn-tongue" d="M1.12 .1C1.3 .1 1.4 .02 1.55 .04M1.55 .04L1.75 -.08M1.55 .04L1.74 .17"/><path class="sn-head" d="M-.3 -.37C-.05 -.4 .1 -.62 .48 -.6C.88 -.58 1.2 -.3 1.2 -.02C1.2 .3 .85 .5 .48 .52C.1 .54 -.05 .4 -.3 .37"/><path class="sn-smile" d="M1.17 .08C.98 .24 .78 .28 .6 .22"/><circle class="sn-eye" cx=".52" cy="-.2" r=".15"/><circle class="sn-pupil" cx=".57" cy="-.19" r=".07"/><circle class="sn-pupil" cx="1.02" cy="-.1" r=".035"/></g>`;
+  const head = `<g transform="translate(${f(P2[0].x)} ${f(P2[0].y)}) rotate(${f(ang)}) scale(${f(u)} ${f(u * flip)})"><path class="sn-tongue" d="M1.12 .1C1.3 .1 1.4 .02 1.55 .04M1.55 .04L1.75 -.08M1.55 .04L1.74 .17"/><path class="sn-head" d="M-.3 -.37C-.05 -.4 .1 -.62 .48 -.6C.88 -.58 1.2 -.3 1.2 -.02C1.2 .3 .85 .5 .48 .52C.1 .54 -.05 .4 -.3 .37"/><path class="sn-smile" d="M1.17 .08C.98 .24 .78 .28 .6 .22"/><circle class="sn-eye" cx=".52" cy="-.2" r=".15"/><circle class="sn-pupil" cx=".57" cy="-.19" r=".07"/><circle class="sn-pupil" cx="1.02" cy="-.1" r=".035"/></g>`;
   return `<g class="snake"><path class="sn-body" d="M${side(1).join("L")}L${side(-1).reverse().join("L")}Z"/>${marks}${head}</g>`;
 }
 function ladderArt(p, W, H, rows, u) {
@@ -90,12 +90,12 @@ function ladderArt(p, W, H, rows, u) {
   const ax = x + p.a.side * (lean ? W * 0.13 : u * 0.2), bx = x + p.b.side * (lean ? W * 0.13 : u * 0.2), ay = yOf(p.a.up) + H * (p.hi - p.lo > 1 ? 0.5 : 0.56), by = yOf(p.b.up) + H * (p.hi - p.lo > 1 ? 0.5 : 0.42);
   const len = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / len, uy = (by - ay) / len, nx = -uy, ny = ux, w = u * 0.5, r = u * 0.13;
   const bar = (q) => {
-    const P = (d, z) => `${f(ax + ux * d + nx * (q * w + z))} ${f(ay + uy * d + ny * (q * w + z))}`;
-    return `<path class="lad-rail" d="M${P(0, -r)}L${P(len, -r)}A${f(r)} ${f(r)} 0 0 1 ${P(len, r)}L${P(0, r)}A${f(r)} ${f(r)} 0 0 1 ${P(0, -r)}Z"/>`;
+    const P2 = (d, z) => `${f(ax + ux * d + nx * (q * w + z))} ${f(ay + uy * d + ny * (q * w + z))}`;
+    return `<path class="lad-rail" d="M${P2(0, -r)}L${P2(len, -r)}A${f(r)} ${f(r)} 0 0 1 ${P2(len, r)}L${P2(0, r)}A${f(r)} ${f(r)} 0 0 1 ${P2(0, -r)}Z"/>`;
   };
   const n = Math.max(3, Math.round(len / (u * 0.78))), rungs = Array.from({ length: n }, (_, i) => {
-    const d = len * (i + 0.5) / n, P = (z, o) => `${f(ax + ux * (d + o) + nx * z)} ${f(ay + uy * (d + o) + ny * z)}`;
-    return `<path class="lad-rung" d="M${P(-w, -r * 0.75)}L${P(w, -r * 0.75)}L${P(w, r * 0.75)}L${P(-w, r * 0.75)}Z"/>`;
+    const d = len * (i + 0.5) / n, P2 = (z, o) => `${f(ax + ux * (d + o) + nx * z)} ${f(ay + uy * (d + o) + ny * z)}`;
+    return `<path class="lad-rung" d="M${P2(-w, -r * 0.75)}L${P2(w, -r * 0.75)}L${P2(w, r * 0.75)}L${P2(-w, r * 0.75)}Z"/>`;
   }).join("");
   return `<g class="ladder"><path class="lad-gap" d="M${f(ax - nx * w)} ${f(ay - ny * w)}L${f(bx - nx * w)} ${f(by - ny * w)}L${f(bx + nx * w)} ${f(by + ny * w)}L${f(ax + nx * w)} ${f(ay + ny * w)}Z"/>${rungs}${bar(-1)}${bar(1)}</g>`;
 }
@@ -127,8 +127,8 @@ var norm = (text) => text.trim().normalize("NFKC").toLowerCase();
 function mazeSquareFit(rows, cols) {
   const width = 180 / cols, height = Math.min(width, 190 / rows);
   const perLine = Math.max(4, Math.floor((width - 5) / 1.85));
-  const lines = Math.max(1, Math.floor((height - 7) / 5.4));
-  return { perLine, lines };
+  const lines2 = Math.max(1, Math.floor((height - 7) / 5.4));
+  return { perLine, lines: lines2 };
 }
 function mazeProblems(l, o = {}) {
   const out = [];
@@ -190,11 +190,11 @@ function mazeProblems(l, o = {}) {
   }
   if (!out.length && edges.length !== active.length - 1) out.push({ check: "route", message: "There is more than one way through. Close an opening or choose another layout.", squares: [] });
   if (o.fit) {
-    const { perLine, lines } = mazeSquareFit(rows, cols);
+    const { perLine, lines: lines2 } = mazeSquareFit(rows, cols);
     for (const i of active) {
       const text = (o.label ?? ((k) => k))(cells[i]).trim();
       const longest = Math.max(...text.split(/\s+/).map((w) => w.length));
-      if (longest > perLine || text.length > perLine * lines) {
+      if (longest > perLine || text.length > perLine * lines2) {
         out.push({ check: "fit", message: `${word(i)} is too long for a square on paper. Use a shorter phrase${cols > 5 ? ", or choose Small for bigger squares" : ""}.`, squares: [i] });
         break;
       }
@@ -222,18 +222,18 @@ function seeded(seed) {
 var DECOYS = ["MY", "HELLO", "ARE", "THE", "BOOK", "NAME", "FROM", "AND", "HER", "YOU", "RED", "SUN", "BIG", "PEN", "CUP", "TOP", "DOG", "BUS", "MILK", "BLUE", "DESK", "TREE", "FISH", "LAMP"];
 var ODD = "BCDFGJKLMPQVXZ";
 function layoutSnake(items, decoys, seed) {
-  const words2 = items.map((x) => ({ word: clean(x.word), clue: String(x.clue ?? "") })).filter((x) => x.word.length > 1);
-  const uniq = words2.filter((w, i) => words2.findIndex((x) => x.word === w.word) === i);
+  const words3 = items.map((x) => ({ word: clean(x.word), clue: String(x.clue ?? "") })).filter((x) => x.word.length > 1);
+  const uniq = words3.filter((w, i) => words3.findIndex((x) => x.word === w.word) === i);
   const own = String(decoys ?? "").split(/[\s,;/|]+/).map(clean).filter((w) => w.length > 1);
   const safe = (d) => !uniq.some((w) => d.includes(w.word) || w.word.includes(d));
   const pool = (own.length ? own : DECOYS).filter(safe);
   for (let attempt = 0; attempt < 60; attempt++) {
     const rand = seeded(seed + ":" + attempt);
-    const pick2 = (list) => list[Math.floor(rand() * list.length)];
+    const pick2 = (list2) => list2[Math.floor(rand() * list2.length)];
     const order = uniq.map((w) => ({ w, r: rand() })).sort((a, b) => a.r - b.r).map((x) => x.w);
     const deck = pool.map((w) => ({ w, r: rand() })).sort((x, y) => x.r - y.r).map((x) => x.w);
     let used = -1;
-    let letters2 = "";
+    let letters3 = "";
     const placed2 = [];
     const filler = () => {
       if (attempt > 40 || !pool.length) return Array.from({ length: 1 + Math.floor(rand() * 3) }, () => pick2(ODD.split(""))).join("");
@@ -242,30 +242,30 @@ function layoutSnake(items, decoys, seed) {
       used = (used + 1) % deck.length;
       return deck[used];
     };
-    letters2 += filler();
+    letters3 += filler();
     for (const w of order) {
-      placed2.push({ start: letters2.length, word: w.word, clue: w.clue });
-      letters2 += w.word;
-      letters2 += filler();
-      if (rand() < 0.35) letters2 += filler();
+      placed2.push({ start: letters3.length, word: w.word, clue: w.clue });
+      letters3 += w.word;
+      letters3 += filler();
+      if (rand() < 0.35) letters3 += filler();
     }
-    if (placed2.every((p) => letters2.indexOf(p.word) === p.start && letters2.lastIndexOf(p.word) === p.start)) {
+    if (placed2.every((p) => letters3.indexOf(p.word) === p.start && letters3.lastIndexOf(p.word) === p.start)) {
       const back = items.map((x) => clean(x.word));
       placed2.sort((a, b) => back.indexOf(a.word) - back.indexOf(b.word));
-      return { letters: letters2, placed: placed2 };
+      return { letters: letters3, placed: placed2 };
     }
   }
-  let letters = "Q";
+  let letters2 = "Q";
   const placed = uniq.map((w) => {
-    const p = { start: letters.length, word: w.word, clue: w.clue };
-    letters += w.word + "Z";
+    const p = { start: letters2.length, word: w.word, clue: w.clue };
+    letters2 += w.word + "Z";
     return p;
   });
-  return { letters, placed };
+  return { letters: letters2, placed };
 }
 
 // src/lib/pack.ts
-function shuffle(list, seed) {
+function shuffle(list2, seed) {
   let h = 2166136261;
   for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   const rand = () => {
@@ -275,12 +275,12 @@ function shuffle(list, seed) {
     t ^= t + Math.imul(t ^ t >>> 7, t | 61);
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   };
-  const a = [...list];
+  const a = [...list2];
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
     [a[i], a[j]] = [a[j], a[i]];
   }
-  if (a.length > 1 && a.every((x, i) => x === list[i])) a.push(a.shift());
+  if (a.length > 1 && a.every((x, i) => x === list2[i])) a.push(a.shift());
   return a;
 }
 var norm2 = (s) => String(s ?? "").normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "").trim();
@@ -313,7 +313,7 @@ function layoutCrossword(items) {
     for (let i = 0; i < p.word.length; i++) grid.set((p.dir === "across" ? p.row : p.row + i) + "," + (p.dir === "across" ? p.col + i : p.col), p.word[i]);
     placed.push(p);
   };
-  const fits = (word, row, col, dir) => {
+  const fits2 = (word, row, col, dir) => {
     let crosses = 0;
     for (let i = 0; i < word.length; i++) {
       const r = dir === "across" ? row : row + i;
@@ -345,7 +345,7 @@ function layoutCrossword(items) {
           const dir = p.dir === "across" ? "down" : "across";
           const row = p.dir === "across" ? p.row - j : p.row + i;
           const col = p.dir === "across" ? p.col + i : p.col - j;
-          const sc = fits(w.word, row, col, dir);
+          const sc = fits2(w.word, row, col, dir);
           if (sc > bestScore) bestScore = sc, best = { word: w.word, clue: w.clue, row, col, dir };
         }
       }
@@ -423,8 +423,8 @@ function layoutWordSearch(items, seed) {
     for (let i = 0; i < grid.length; i++) if (!grid[i]) grid[i] = alphabet[Math.floor(rand() * 26)];
     return { grid, size: n, placed: all };
   }
-  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  for (let i = 0; i < cells.length; i++) if (!cells[i]) cells[i] = letters[Math.floor(rand() * 26)];
+  const letters2 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  for (let i = 0; i < cells.length; i++) if (!cells[i]) cells[i] = letters2[Math.floor(rand() * 26)];
   return { grid: cells, size, placed };
 }
 function highlightScript(text) {
@@ -510,8 +510,8 @@ function splitPack(t, d, id) {
       return { pub: { grid, size, clues: placed.map((p) => ({ clue: p.clue, len: p.word.length })) }, key: { placed: placed.map((p) => ({ row: p.row, col: p.col, dir: p.dir, word: p.word })) } };
     }
     case "snake": {
-      const { letters, placed } = layoutSnake(d.words ?? [], d.decoys ?? "", id);
-      return { pub: { letters, count: placed.length, clues: placed.some((p) => p.clue.trim()) ? placed.map((p) => ({ clue: p.clue, len: p.word.length })) : [] }, key: { placed: placed.map((p) => ({ start: p.start, word: p.word, clue: p.clue })), decoys: d.decoys ?? "" } };
+      const { letters: letters2, placed } = layoutSnake(d.words ?? [], d.decoys ?? "", id);
+      return { pub: { letters: letters2, count: placed.length, clues: placed.some((p) => p.clue.trim()) ? placed.map((p) => ({ clue: p.clue, len: p.word.length })) : [] }, key: { placed: placed.map((p) => ({ start: p.start, word: p.word, clue: p.clue })), decoys: d.decoys ?? "" } };
     }
   }
 }
@@ -933,7 +933,7 @@ var COUNTER_ACCEPT = [
   { v: "all", label: "Everyone in the group", rule: "The move counts when everyone in the group accepts it." },
   { v: "teacher", label: "The teacher", rule: "The move counts when your teacher accepts it." }
 ];
-var pick = (v, list, fallback) => list.some((x) => x.v === v) ? v : fallback;
+var pick = (v, list2, fallback) => list2.some((x) => x.v === v) ? v : fallback;
 var counterLinks = (c) => pick(c.settings.counterLinks, COUNTER_LINKS, "touching");
 var counterOccupied = (c) => pick(c.settings.counterOccupied, COUNTER_OCCUPIED, "block");
 var counterWin = (c) => pick(c.settings.counterWin, COUNTER_WIN, "finish");
@@ -955,10 +955,10 @@ var lineKey = (a, b) => a < b ? `${a}|${b}` : `${b}|${a}`;
 function counterLines(c) {
   const ids = c.items.map((i) => i.id), mode = counterLinks(c);
   if (mode === "own") {
-    const known = new Set(ids), out2 = /* @__PURE__ */ new Map();
+    const known2 = new Set(ids), out2 = /* @__PURE__ */ new Map();
     for (const line of c.settings.counterLines ?? []) {
       const [a, b] = String(line).split("|");
-      if (a && b && a !== b && known.has(a) && known.has(b)) out2.set(lineKey(a, b), [a, b]);
+      if (a && b && a !== b && known2.has(a) && known2.has(b)) out2.set(lineKey(a, b), [a, b]);
     }
     return [...out2.values()];
   }
@@ -1066,8 +1066,8 @@ function settleCounter(c, s, ok) {
   const owner = s.people.find((p) => p.id === move.by), scoreId = owner?.teamId ?? move.by;
   s.scores = { ...s.scores, [scoreId]: (s.scores[scoreId] ?? 0) + 1 };
   s.counterLast = { by: move.by, counter: move.counter, to: move.to, ok: true, ...bumped.length ? { bumped } : {} };
-  const finish = finishSpaces(c), win = counterWin(c);
-  const won2 = win === "points" ? s.scores[scoreId] >= counterTarget(c) : win === "all" ? countersOf(c, move.by).every((id) => finish.includes(places[id])) : finish.includes(move.to);
+  const finish = finishSpaces(c), win2 = counterWin(c);
+  const won2 = win2 === "points" ? s.scores[scoreId] >= counterTarget(c) : win2 === "all" ? countersOf(c, move.by).every((id) => finish.includes(places[id])) : finish.includes(move.to);
   if (won2) {
     s.counterWinner = move.by;
     s.phase = "ended";
@@ -1090,8 +1090,8 @@ var COMPUTERS = { min: 1, max: 3, standard: 2 };
 var computerCount = (wanted) => Math.max(COMPUTERS.min, Math.min(COMPUTERS.max, Math.round(Number(wanted ?? COMPUTERS.standard)) || COMPUTERS.standard));
 function computerPlayers(count, people = []) {
   const taken = new Set(people.map((p) => p.name.trim().split(/\s+/)[0]?.toLocaleLowerCase()));
-  const free = COMPUTER_NAMES.filter((name) => !taken.has(name.toLocaleLowerCase()));
-  return Array.from({ length: count }, (_, n) => ({ id: `computer-${n + 1}`, name: free[n] ?? `Player ${n + 2}` }));
+  const free2 = COMPUTER_NAMES.filter((name) => !taken.has(name.toLocaleLowerCase()));
+  return Array.from({ length: count }, (_, n) => ({ id: `computer-${n + 1}`, name: free2[n] ?? `Player ${n + 2}` }));
 }
 function chooseOne(moves, score, random = Math.random, wobble = 1) {
   let best, most = -Infinity;
@@ -1199,8 +1199,8 @@ function dealFish(c, s, now, random = Math.random) {
     hands = sizes.map((size) => cards.slice(from, from += size));
     if (!hands.some((h) => wholeSet(c, h))) break;
     if (tries === 199) {
-      const first = hands.map((h) => h[0]);
-      hands = hands.map((h, n) => [first[(n + 1) % hands.length], ...h.slice(1)]);
+      const first2 = hands.map((h) => h[0]);
+      hands = hands.map((h, n) => [first2[(n + 1) % hands.length], ...h.slice(1)]);
     }
   }
   f2.round++;
@@ -1384,6 +1384,275 @@ function fishItemsForLearner(c, s, learnerId, items) {
   return items.filter((i) => keys.has(norm5(i.match)) || spoken.has(i.id));
 }
 
+// src/communicative/gridgame/verbs.ts
+var IRREGULAR = Object.fromEntries(`be was been|beat beat beaten|become became become|begin began begun|bend bent bent|bet bet bet|bite bit bitten|blow blew blown|break broke broken|bring brought brought|build built built|burn burnt burnt|buy bought bought|catch caught caught|choose chose chosen|come came come|cost cost cost|cut cut cut|deal dealt dealt|dig dug dug|do did done|draw drew drawn|dream dreamt dreamt|drink drank drunk|drive drove driven|eat ate eaten|fall fell fallen|feed fed fed|feel felt felt|fight fought fought|find found found|fly flew flown|forget forgot forgotten|forgive forgave forgiven|freeze froze frozen|get got got|give gave given|go went gone|grow grew grown|hang hung hung|have had had|hear heard heard|hide hid hidden|hit hit hit|hold held held|hurt hurt hurt|keep kept kept|know knew known|lay laid laid|lead led led|learn learnt learnt|leave left left|lend lent lent|let let let|lie lay lain|light lit lit|lose lost lost|make made made|mean meant meant|meet met met|pay paid paid|put put put|read read read|ride rode ridden|ring rang rung|rise rose risen|run ran run|say said said|see saw seen|sell sold sold|send sent sent|set set set|sew sewed sewn|shake shook shaken|shine shone shone|shoot shot shot|show showed shown|shut shut shut|sing sang sung|sink sank sunk|sit sat sat|sleep slept slept|smell smelt smelt|speak spoke spoken|spell spelt spelt|spend spent spent|spill spilt spilt|stand stood stood|steal stole stolen|stick stuck stuck|sweep swept swept|swim swam swum|take took taken|teach taught taught|tear tore torn|tell told told|think thought thought|throw threw thrown|understand understood understood|wake woke woken|wear wore worn|win won won|withdraw withdrew withdrawn|write wrote written|overtake overtook overtaken|oversleep overslept overslept|rewrite rewrote rewritten|upset upset upset|babysit babysat babysat`.split("|").map((l) => {
+  const [b, p, d] = l.split(" ");
+  return [b, [p, d]];
+}));
+var OTHER_FORMS = { burnt: "burned", dreamt: "dreamed", learnt: "learned", smelt: "smelled", spelt: "spelled", spilt: "spilled" };
+var DOUBLED = new Set("admit ban beg chat chop clap commit control cut dig drag drop drum fit forget get grab grin hit hop hug jog knit let log mop nap nod occur pat permit pin plan plug pop prefer put refer regret rob rub run set shop shut sit skip slip snap stop swim swap tap tip travel trip upset wag wet win wrap zip cancel label model quarrel begin babysit format hum jam jet kidnap map mug pet pot rap ram refit rip rot sip spin spit split star step stir strip tag tan top transfer trim tug vet".split(" "));
+function ingOf(v) {
+  if (v === "be") return "being";
+  if (/ie$/.test(v)) return v.slice(0, -2) + "ying";
+  if (/(?:ee|oe|ye)$/.test(v)) return v + "ing";
+  if (/e$/.test(v)) return v.slice(0, -1) + "ing";
+  if (DOUBLED.has(v)) return v + v[v.length - 1] + "ing";
+  if (/c$/.test(v)) return v + "king";
+  return v + "ing";
+}
+function pastOf(v) {
+  const odd = IRREGULAR[v];
+  if (odd) return odd;
+  const p = /e$/.test(v) ? v + "d" : /[^aeiou]y$/.test(v) ? v.slice(0, -1) + "ied" : DOUBLED.has(v) ? v + v[v.length - 1] + "ed" : /c$/.test(v) ? v + "ked" : v + "ed";
+  return [p, p];
+}
+function sOf(v) {
+  if (v === "have") return "has";
+  if (v === "be") return "is";
+  if (/(?:s|x|z|ch|sh|o)$/.test(v)) return v + (/[^aeiou]z$/.test(v) || !/z$/.test(v) ? "es" : "zes");
+  if (/[^aeiou]y$/.test(v)) return v.slice(0, -1) + "ies";
+  return v + "s";
+}
+var PRONOUNS = { i: "I", you: "you", he: "he", she: "she", it: "it", we: "we", they: "they" };
+var MANY = new Set("people children men women police twins parents friends grandparents kids teachers learners everybody\u2019s".split(" "));
+var HER = /\b(?:mother|mum|sister|aunt|grandmother|grandma|gran|daughter|wife|girl|woman|queen|lady|niece|girlfriend)$/i;
+var HIS = /\b(?:father|dad|brother|uncle|grandfather|grandpa|grandad|son|husband|boy|man|king|nephew|boyfriend)$/i;
+var ANIMAL = /\b(?:dog|cat|bird|horse|fish|rabbit|cow|monkey|elephant|mouse|parrot|robot)$/i;
+var POSSESSIVE = { I: "my", you: "your", he: "his", she: "her", it: "its", we: "our", they: "their" };
+var SELF = { I: "myself", you: "yourself", he: "himself", she: "herself", it: "itself", we: "ourselves", they: "themselves" };
+function whoIs(heading, things = false) {
+  const told = /\s*\((he|she|it|they)\)\s*$/i.exec(heading), name = heading.replace(/\s*\([^)]*\)\s*$/, "").trim(), low = name.toLowerCase();
+  if (PRONOUNS[low]) return { name: low === "i" ? "I" : low, person: PRONOUNS[low], named: false, one: ["he", "she", "it"].includes(low) };
+  const last = low.split(/\s+/).pop() ?? "", withThe = /^(?:my|your|his|her|our|their|the|these|those|some|two|three|four|five|all)\s/.test(low);
+  const many = /\s(?:and|&)\s/.test(low) || MANY.has(last) || withThe && /[^s]s$/.test(last) || /^(?:these|those|two|three|four|five|all|both)\s/.test(low);
+  if (/\band (?:i|me)$|^i and /.test(low)) return { name, person: "we", named: false, one: false };
+  if (/^you and |\band you$/.test(low)) return { name, person: "you", named: false, one: false };
+  if (many) return { name, person: "they", named: false, one: false };
+  const said = told?.[1].toLowerCase(), thing = things || ANIMAL.test(low);
+  return { name, person: said ?? (HER.test(low) ? "she" : HIS.test(low) ? "he" : thing ? "it" : "they"), named: !said && !HER.test(low) && !HIS.test(low) && !thing, one: true };
+}
+var forWho = (rest, w) => rest.replace(/\byourself\b/g, SELF[w.person]).replace(/\byour\b/g, POSSESSIVE[w.person]);
+var beNow = (w) => w.person === "I" && !w.named ? "am" : w.one ? "is" : "are";
+var beThen = (w) => w.one || w.person === "I" ? "was" : "were";
+var haveNow = (w) => w.one ? "has" : "have";
+var doNow = (w) => w.one ? "does" : "do";
+function verbOf(heading) {
+  const words3 = heading.trim().replace(/^to\s+/i, "").split(/\s+/);
+  let v = (words3.shift() ?? "").toLowerCase();
+  if (v === "am" || v === "is" || v === "are") v = "be";
+  return { v, rest: words3.join(" ") };
+}
+
+// src/communicative/gridgame/sentences.ts
+var GRID_TENSES = { present: "Present simple", continuous: "Present continuous", past: "Past simple", pastContinuous: "Past continuous", perfect: "Present perfect", goingTo: "Going to", will: "Will", can: "Can", should: "Should", haveTo: "Have to", used: "Used to" };
+var GRID_PATTERNS = {
+  verbs: { label: "People and verbs", side: "People", top: "Verbs", eg: ["she", "play tennis"] },
+  compare: { label: "Comparatives", side: "Two things", top: "Adjectives", eg: ["a plane / a train", "fast"] },
+  collocation: { label: "Words that go together", side: "First words", top: "Second words", eg: ["make", "a mistake"] },
+  place: { label: "Prepositions of place", side: "Things", top: "Places", eg: ["the cat", "under the table"] },
+  own: { label: "Just the two headings", side: "Side", top: "Top", eg: ["A", "1"] }
+};
+var cellId = (r, c) => `${r}:${c}`;
+var cellAt = (id) => {
+  const [r, c] = id.split(":").map(Number);
+  return [r, c];
+};
+var cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+var tidy = (s) => s.replace(/\s+/g, " ").replace(/\s+([.,?!])/g, "$1").trim();
+var NOT = { do: "don\u2019t", does: "doesn\u2019t", did: "didn\u2019t", is: "isn\u2019t", are: "aren\u2019t", was: "wasn\u2019t", were: "weren\u2019t", has: "hasn\u2019t", have: "haven\u2019t", will: "won\u2019t", can: "can\u2019t", should: "shouldn\u2019t" };
+var notOf = (aux) => aux === "am" ? "am not" : NOT[aux];
+function parts(w, heading, tense) {
+  const { v, rest } = verbOf(heading), more = forWho(rest, w), be = v === "be", join = (x) => tidy(`${x} ${more}`);
+  switch (tense) {
+    case "present":
+      return be ? { aux: beNow(w), after: more } : { aux: doNow(w), after: join(v), bare: join(w.one ? sOf(v) : v) };
+    case "past":
+      return be ? { aux: beThen(w), after: more } : { aux: "did", after: join(v), bare: join(pastOf(v)[0]) };
+    case "continuous":
+      return { aux: beNow(w), after: join(ingOf(v)) };
+    case "pastContinuous":
+      return { aux: beThen(w), after: join(ingOf(v)) };
+    case "perfect":
+      return { aux: haveNow(w), after: join(pastOf(v)[1]) };
+    case "goingTo":
+      return { aux: beNow(w), after: join(`going to ${v}`) };
+    case "haveTo":
+      return { aux: doNow(w), after: join(`have to ${v}`), bare: join(`${w.one ? "has" : "have"} to ${v}`) };
+    case "used":
+      return { aux: "did", after: join(`use to ${v}`), bare: join(`used to ${v}`) };
+    default:
+      return { aux: tense, after: join(v) };
+  }
+}
+function comparative(adjective) {
+  const a = adjective.trim().toLowerCase(), odd = { good: "better", bad: "worse", far: "further", little: "less", much: "more", many: "more", fun: "more fun", ill: "worse" };
+  if (odd[a]) return odd[a];
+  if (/\s/.test(a)) return `more ${a}`;
+  const beats = (a.replace(/e$/, "").match(/[aeiouy]+/g) ?? []).length;
+  if (beats <= 1 && !["bored", "tired", "real", "right", "wrong", "like"].includes(a)) return /e$/.test(a) ? a + "r" : /[^aeiou][aeiou][bdgmnpt]$/.test(a) ? a + a[a.length - 1] + "er" : a + "er";
+  if (beats === 2 && /[^aeiou]y$/.test(a)) return a.slice(0, -1) + "ier";
+  if (beats === 2 && ["quiet", "narrow", "clever", "simple", "gentle", "shallow", "little"].includes(a)) return /e$/.test(a) ? a + "r" : a + "er";
+  return `more ${a}`;
+}
+var twoThings = (heading) => {
+  const [a, b] = heading.split(/\s*(?:\/|\||;|\bthan\b)\s*/);
+  return [(a ?? "").trim(), (b ?? "").trim()];
+};
+var GAP = /…|\.\.\.|_+/;
+var inFrame = (frame, a, b) => !GAP.test(frame) ? `${a} ${b}` : GAP.test(frame.replace(GAP, "")) ? frame.replace(GAP, a).replace(GAP, b) : frame.replace(GAP, `${a} ${b}`);
+var subjectOf = (g, side) => g.pattern === "verbs" ? whoIs(side) : whoIs(g.pattern === "compare" ? twoThings(side)[0] : side, true);
+function madeSentence(g, r, c) {
+  const side = (g.side[r] ?? "").trim(), top = (g.top[c] ?? "").trim();
+  if (!side || !top) return "";
+  if (g.pattern === "own") return tidy(g.topFirst ? inFrame(g.frame, top, side) : inFrame(g.frame, side, top));
+  if (g.pattern === "collocation") return tidy(inFrame(g.frame, side, top));
+  const end = g.form === "ask" ? "?" : ".", w = subjectOf(g, side), subject = w.name;
+  if (g.pattern === "verbs") {
+    const p = parts(w, top, g.tense);
+    if (g.form === "ask") return cap(tidy(`${p.aux} ${subject} ${p.after}`)) + end;
+    if (g.form === "not") return cap(tidy(`${subject} ${notOf(p.aux)} ${p.after}`)) + end;
+    return cap(tidy(`${subject} ${p.bare ?? `${p.aux} ${p.after}`}`)) + end;
+  }
+  const be = beNow(w), after = g.pattern === "compare" ? `${comparative(top)} than ${twoThings(side)[1]}` : top;
+  return cap(tidy(g.form === "ask" ? `${be} ${subject} ${after}` : `${subject} ${g.form === "not" ? notOf(be) : be} ${after}`)) + end;
+}
+var sentenceAt = (g, r, c) => g.own[cellId(r, c)]?.trim() || madeSentence(g, r, c);
+var goesTogether = (g, r, c) => !g.not.includes(cellId(r, c));
+function shortAnswer(g, r, c, yes) {
+  if (g.form !== "ask" || !["verbs", "compare", "place"].includes(g.pattern) || g.own[cellId(r, c)]?.trim()) return null;
+  const side = g.side[r] ?? "", w = subjectOf(g, side);
+  const back = w.person === "you" && !w.named ? { name: "I", person: "I", named: false, one: false } : w.person === "I" ? { name: "you", person: "you", named: false, one: false } : w;
+  const aux = g.pattern === "verbs" ? parts(back, g.top[c] ?? "", g.tense).aux : beNow(back), who = w.named ? w.name : back.person === "I" ? "I" : back.person;
+  if (yes) return `Yes, ${who} ${aux}.`;
+  return aux === "am" ? `No, ${who}\u2019m not.` : `No, ${who} ${NOT[aux]}.`;
+}
+function otherWays(g, r, c) {
+  const main = sentenceAt(g, r, c), out = [];
+  if (g.own[cellId(r, c)]?.trim()) return out;
+  if (g.pattern === "compare" && g.form !== "ask") {
+    const [a, b] = twoThings(g.side[r] ?? "");
+    if (a && b && g.form === "yes") out.push(main.replace(/^A (?=\w)/, "The "));
+  }
+  if (g.pattern === "verbs") {
+    if (g.tense === "perfect" && verbOf(g.top[c] ?? "").v === "go") out.push(main.replace(/\bgone\b/, "been"));
+    if (verbOf(g.top[c] ?? "").v === "get" && g.tense === "perfect") out.push(main.replace(/\bgot\b/, "gotten"));
+    if (g.tense === "used" && g.form !== "yes") out.push(main.replace(/\buse to\b/, "used to"));
+  }
+  return out.filter((x) => x !== main);
+}
+var L = (s) => s.split("|");
+var PEOPLE = L("I|you|he|she|we|they|Mia (she)|my friends");
+var letters = (a, b) => Array.from({ length: b.charCodeAt(0) - a.charCodeAt(0) + 1 }, (_, i) => String.fromCharCode(a.charCodeAt(0) + i));
+var S = (id, group, name, side, top, more = {}) => ({ id, group, name, words: { side, top, pattern: "verbs", ...more } });
+var FREE = L("play tennis|cook dinner|go swimming|read books|watch films|study English|ride a bike|listen to music");
+var numbers = (a, n) => Array.from({ length: n }, (_, i) => String(a + i));
+var GRID_SETS = [
+  S("present", "Verbs", "Present simple: free time", PEOPLE, FREE, { tense: "present" }),
+  S("present-not", "Verbs", "Present simple: what people don\u2019t do", PEOPLE, L("eat meat|drink coffee|get up early|like football|drive a car|speak French|do yoga|watch the news"), { tense: "present", form: "not" }),
+  S("present-ask", "Verbs", "Present simple questions", L("you|he|she|they|Leo (he)|your parents|your sister|we"), FREE, { tense: "present", form: "ask" }),
+  S("now", "Verbs", "Present continuous: happening now", PEOPLE, L("cook lunch|have a shower|make coffee|write an email|clean your room|sleep|wait for a bus|talk to a friend"), { tense: "continuous" }),
+  S("past", "Verbs", "Past simple: last weekend", PEOPLE, L("go to the beach|see a film|buy shoes|eat pizza|meet a friend|write a letter|stay at home|have a party"), { tense: "past" }),
+  S("past-ask", "Verbs", "Past simple questions", L("you|he|she|they|Leo (he)|your parents|your sister|we"), L("go out|sleep well|have breakfast|take a taxi|win the match|find your keys|call the doctor|do your homework"), { tense: "past", form: "ask" }),
+  S("perfect", "Verbs", "Present perfect: experiences", PEOPLE, L("be to Italy|eat sushi|ride a horse|lose your phone|meet a famous person|see a tiger|fly a kite|swim in the sea"), { tense: "perfect" }),
+  S("going", "Verbs", "Going to: plans", PEOPLE, L("visit Rome|learn to drive|move house|buy a dog|start a new job|paint the kitchen|have a rest|get married"), { tense: "goingTo" }),
+  S("was-ing", "Verbs", "Past continuous: at eight o\u2019clock", PEOPLE, L("have dinner|watch TV|drive home|do your homework|wash the dishes|run in the park|chat online|read"), { tense: "pastContinuous" }),
+  S("can", "Verbs", "Can: abilities", PEOPLE, L("swim|sing|play the piano|speak Spanish|cook|draw|ride a horse|dance"), { tense: "can" }),
+  S("have-to", "Verbs", "Have to: rules at work", PEOPLE, L("wear a uniform|start early|work at weekends|answer the phone|use a computer|travel|speak English|drive"), { tense: "haveTo" }),
+  S("compare", "Adjectives", "Comparatives: travel", L("a plane / a train|a bus / a taxi|a car / a bike|a boat / a ferry|the metro / the bus|a taxi / a tram|a train / a coach|walking / driving"), L("fast|cheap|comfortable|safe|noisy|exciting|slow|expensive"), { pattern: "compare" }),
+  S("compare-places", "Adjectives", "Comparatives: places", L("the city / the country|the beach / the pool|London / Rome|the park / the gym|the mountains / the sea|a caf\xE9 / a restaurant|the market / the shop|my street / your street"), L("quiet|busy|good|beautiful|dirty|big|interesting|healthy"), { pattern: "compare" }),
+  S("make-do", "Words that go together", "Make, do, have, take", PEOPLE, L("make a mistake|do the shopping|have a rest|take a photo|make a phone call|do your homework|have a shower|take a taxi"), { tense: "past" }),
+  S("meals", "Words that go together", "Food: what goes with what?", L("have|buy|order|make|eat|cook"), L("breakfast|a pizza|lunch|some soup|dinner|a sandwich|a coffee|a cup of tea"), { pattern: "collocation", frame: "Let\u2019s \u2026 .", not: ["4:6", "4:7", "5:5", "5:6", "5:7"] }),
+  S("verbs-nouns", "Words that go together", "Verbs and jobs at home", L("wash|clean|tidy|paint|move|look at"), L("the kitchen|the car|the bedroom|the windows|the desk|the bath|the garage|the toys"), { pattern: "collocation", frame: "Can you \u2026 , please?" }),
+  S("strong", "Words that go together", "Quite, very, really, too", L("quite|very|really|so|too|a bit"), L("tired|hungry|late|cold|busy|thirsty|bored|happy"), { pattern: "collocation", frame: "I\u2019m \u2026 ." }),
+  S("place", "Prepositions", "Where things are", L("the cat|the keys|my phone|the books|the ball|your bag|the shoes|the umbrella"), L("on the table|under the bed|next to the door|in the box|behind the sofa|between the chairs|in front of the window|on the shelf"), { pattern: "place" }),
+  S("place-ask", "Prepositions", "Is it there? Questions", L("the cat|the keys|my phone|the books|the ball|your bag|the shoes|the umbrella"), L("on the table|under the bed|next to the door|in the box|behind the sofa|between the chairs|in front of the window|on the shelf"), { pattern: "place", form: "ask" }),
+  S("a-m", "Letters and numbers", "Numbers 1 to 10, letters A to M", letters("A", "M"), numbers(1, 10), { pattern: "own", topFirst: true }),
+  S("n-z", "Letters and numbers", "Numbers 1 to 10, letters N to Z", letters("N", "Z"), numbers(1, 10), { pattern: "own", topFirst: true }),
+  S("mixed", "Letters and numbers", "Letters that are easy to mix up", L("A|E|I|Y|G|J|B|P|V|W|M|N|H"), numbers(1, 10), { pattern: "own", topFirst: true }),
+  S("teen", "Letters and numbers", "13 or 30, 14 or 40", L("A|E|I|G|J|B|V|M|N|R"), L("13|30|14|40|15|50|16|60|18|80"), { pattern: "own", topFirst: true }),
+  S("big", "Letters and numbers", "Big numbers", L("A|E|I|G|J|B|V|M|N|R"), L("110|250|365|480|999|1,000|2,500|10,000|75,000|1,000,000"), { pattern: "own", topFirst: true }),
+  S("years", "Letters and numbers", "Years", L("A|E|I|G|J|B|V|M|N|R"), L("1066|1492|1805|1918|1966|1984|1999|2000|2008|2012"), { pattern: "own", topFirst: true }),
+  S("ordinals", "Letters and numbers", "Dates: months and ordinals", L("January|February|March|April|May|June|July|August|September|October"), L("1st|2nd|3rd|5th|8th|12th|13th|20th|22nd|25th"), { pattern: "own", topFirst: true, frame: "the \u2026 of \u2026" }),
+  S("times", "Letters and numbers", "Days and times", L("Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday"), L("quarter past one|half past two|quarter to three|five past four|ten to five|twenty past six|half past seven|quarter to nine"), { pattern: "own", frame: "on \u2026 at \u2026" })
+];
+
+// src/communicative/gridgame/game.ts
+var GRID_KINDS = ["ships", "secretPicture"];
+var isGrid = (kind) => GRID_KINDS.includes(kind);
+var GRID = { min: 5, most: 8, side: 13, top: 10 };
+var GRID_WAIT = 45e3;
+var list = (all) => {
+  const out = all.map((x) => (x ?? "").trim());
+  while (out.length && !out[out.length - 1]) out.pop();
+  return out;
+};
+var gridHeadings = (c) => ({ side: list(c.items.map((i) => i.title)), top: list(c.items.map((i) => i.match)) });
+function gridWords(c) {
+  const s = c.settings, most = c.kind === "ships" ? s.gridSquares ?? 6 : 0, all = gridHeadings(c);
+  return { side: all.side.slice(0, most || GRID.side), top: all.top.slice(0, most || GRID.top), pattern: s.gridPattern && s.gridPattern in GRID_PATTERNS ? s.gridPattern : "verbs", tense: s.gridTense && s.gridTense in GRID_TENSES ? s.gridTense : "present", form: s.gridForm === "not" || s.gridForm === "ask" ? s.gridForm : "yes", frame: s.gridFrame ?? "", own: s.gridOwn ?? {}, not: Array.isArray(s.gridNot) ? s.gridNot : [], topFirst: s.gridTopFirst === true };
+}
+var lastFor = null;
+function sameWords(c) {
+  const g = gridWords(c), key = JSON.stringify(g);
+  if (lastFor?.key !== key) lastFor = { key, g };
+  return lastFor.g;
+}
+function validateGrid(c) {
+  const out = [], s = c.settings, need = c.kind === "ships" ? s.gridSquares ?? 6 : GRID.min, name = GRID_PATTERNS[gridWords(c).pattern], heads = gridHeadings(c);
+  for (const [field, all, label] of [["side", heads.side, "down the side"], ["top", heads.top, "along the top"]]) {
+    const used = c.kind === "ships" ? all.slice(0, need) : all, full = used.filter(Boolean);
+    if (full.length < need) out.push({ field, message: `Write ${need} headings ${label}. There ${full.length === 1 ? "is" : "are"} ${full.length || "none"} now.` });
+    else if (used.some((x) => !x)) out.push({ field, message: `One of the headings ${label} is empty.` });
+    else if (new Set(full.map((x) => x.toLowerCase())).size !== full.length) out.push({ field, message: `Two headings ${label} are the same. Every heading has to be different.` });
+  }
+  if (gridWords(c).pattern === "compare" && !out.length) {
+    const odd = gridWords(c).side.find((x) => !twoThings(x)[1]);
+    if (odd) out.push({ field: "side", message: `\u201C${odd}\u201D is one thing. Write two to compare, like \u201C${name.eg[0]}\u201D.` });
+  }
+  return out;
+}
+var SIDES = ["a", "b"];
+var across = (s) => s === "a" ? "b" : "a";
+var both = (make) => ({ a: make("a"), b: make("b") });
+var first = (name) => name.trim().split(/\s+/)[0] || name;
+var teamName = (people, n) => people.length === 1 ? people[0].name : people.length === 2 ? `${first(people[0].name)} and ${first(people[1].name)}` : `Team ${n + 1}`;
+function gridSides(people) {
+  if (people.length < 2) {
+    const [robot] = computerPlayers(1, people);
+    return { a: { id: "a", name: people[0]?.name ?? "You", who: people.map((p) => p.id) }, b: { id: "b", name: robot.name, who: [robot.id], computer: true } };
+  }
+  const half = Math.ceil(people.length / 2), teams = [people.slice(0, half), people.slice(half)];
+  return both((id) => ({ id, name: teamName(teams[id === "a" ? 0 : 1], id === "a" ? 0 : 1), who: teams[id === "a" ? 0 : 1].map((p) => p.id) }));
+}
+var newGrid = () => ({ step: "place", round: 0, n: 0, at: 0, turn: "a", sides: both((id) => ({ id, name: "", who: [] })), spoke: both(() => 0), slip: null, tries: 0, shown: null, log: [], wins: both(() => 0), winner: null, ends: null });
+var sideOf2 = (g, person) => g ? SIDES.find((id) => g.sides[id].who.includes(person)) ?? null : null;
+var speakerOf = (g, side) => {
+  const w = g.sides[side].who;
+  return w[g.spoke[side] % Math.max(1, w.length)];
+};
+var moverOf = (g) => {
+  if (!g || g.step === "place" || g.step === "won") return null;
+  if (g.step === "answer") return across(g.turn);
+  if (g.step === "tell") return g.sides[g.turn].computer && !g.secret?.told ? g.turn : g.sides[across(g.turn)].computer ? g.turn : across(g.turn);
+  return g.turn;
+};
+function follow2(s) {
+  const g = s.grid;
+  if (!g) return;
+  const at = s.people.findIndex((p) => p.id === speakerOf(g, g.turn));
+  if (at >= 0) s.turn = at;
+}
+var note = (g, x) => {
+  g.log = [...g.log, { n: g.n, ...x }].slice(-240);
+};
+function win(g, side) {
+  g.step = "won";
+  g.winner = side;
+  g.slip = null;
+  if (side !== "none") g.wins = { ...g.wins, [side]: g.wins[side] + 1 };
+}
+var longEnough = (g, now) => now - g.at >= GRID_WAIT;
+
 // src/communicative/interactionRules.ts
 var OTHERS = "needs other players.";
 var KIND_INTERACTION = {
@@ -1411,6 +1680,8 @@ var KIND_INTERACTION = {
   counters: { allowed: ["groups"], start: "groups", fixed: "Players take turns and judge each other, so it\u2019s always played in groups." },
   // On your own, computer players sit at the table (computerPlayer.ts).
   goFish: { allowed: ["own", "groups", "class"], start: "groups", size: 4, what: { own: "Each learner plays the computer.", groups: "Each group plays its own game. Nobody sees anyone else\u2019s cards.", class: "Everyone plays one game. In a big class, teams share a hand of cards." } },
+  ships: { allowed: ["own", "groups", "class"], start: "groups", size: 2, what: { own: "Each learner plays the computer.", groups: "Two learners play each other. In a bigger group, two teams take turns to speak.", class: "Two teams play one game and take turns to speak." } },
+  secretPicture: { allowed: ["own", "groups", "class"], start: "groups", size: 2, what: { own: "Each learner plays the computer.", groups: "Two learners play each other. In a bigger group, two teams take turns to speak.", class: "Two teams play one game and take turns to speak." } },
   sealedBids: { allowed: ["class"], start: "class", fixed: "Everyone bids in one auction, so it\u2019s always done as a class." },
   compareAccounts: { allowed: ["groups"], start: "groups", fixed: "Partners write apart, then compare, so it\u2019s always done in pairs or groups." },
   findPartner: { allowed: ["groups", "class"], start: "class", why: { own: "Learners need someone to find." } },
@@ -1443,32 +1714,32 @@ var dominoPlayFor = (way, saved) => {
   const play = saved ?? "chain";
   return DOMINO_PLAYS[way].includes(play) ? play : "solo";
 };
-function settingsForWay(kind, settings, way, known = true) {
+function settingsForWay(kind, settings, way, known2 = true) {
   const layout = layoutOf2(kind, way);
   const out = { ...settings, mode: MODE_OF[layout], way };
   if (kind === "dominoes") out.dominoPlay = dominoPlayFor(way, settings.dominoPlay);
   if (settings.teamScoring && layout !== "class") out.teamScoring = false;
   if (kind === "speaking") {
     const fromWay = way === "own" ? "individual" : way === "groups" ? "group" : "class";
-    out.timerFor = known ? fromWay : settings.timerFor ?? fromWay;
+    out.timerFor = known2 ? fromWay : settings.timerFor ?? fromWay;
   }
   return out;
 }
 var wayOfSettings = (kind, settings) => wayOf(kind, settings.way, settings.mode);
 function randomPairs(people, random = Math.random) {
-  const list = [...people];
-  for (let i = list.length - 1; i > 0; i--) {
+  const list2 = [...people];
+  for (let i = list2.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
-    [list[i], list[j]] = [list[j], list[i]];
+    [list2[i], list2[j]] = [list2[j], list2[i]];
   }
   const pairs = [];
-  for (let i = 0; i < list.length; i += 2) pairs.push(list.slice(i, i + 2));
+  for (let i = 0; i < list2.length; i += 2) pairs.push(list2.slice(i, i + 2));
   if (pairs.length > 1 && pairs.at(-1).length === 1) pairs.at(-2).push(pairs.pop()[0]);
   return pairs;
 }
 function randomGroups(people, size, random = Math.random) {
-  const list = randomPairs(people, random).flat(), count = Math.max(1, Math.round(list.length / size)), groups = Array.from({ length: count }, () => []);
-  list.forEach((p, n) => groups[n % count].push(p));
+  const list2 = randomPairs(people, random).flat(), count = Math.max(1, Math.round(list2.length / size)), groups = Array.from({ length: count }, () => []);
+  list2.forEach((p, n) => groups[n % count].push(p));
   return groups;
 }
 var groupSizeOf = (kind) => ruleOf(kind).size ?? 2;
@@ -1483,7 +1754,7 @@ function savedSettings(settings, saved) {
 }
 
 // src/communicative/model.ts
-var ACTIVITY_KINDS = ["board", "bingo", "dominoes", "memory", "strips", "cue", "survey", "findSomeone", "ranking", "opinion", "spot", "taboo", "speaking", "guessChart", "languageMaze", "logicGrid", "formFill", "passWrite", "tiles", "snap", "counters", "goFish", ...PAIR_KINDS];
+var ACTIVITY_KINDS = ["board", "bingo", "dominoes", "memory", "strips", "cue", "survey", "findSomeone", "ranking", "opinion", "spot", "taboo", "speaking", "guessChart", "languageMaze", "logicGrid", "formFill", "passWrite", "tiles", "snap", "counters", "goFish", "ships", "secretPicture", ...PAIR_KINDS];
 var RETIRED_KINDS = ["caseConference", "hangman"];
 var RETIRED_NOTE = "This activity is no longer offered. It still works in this lesson.";
 var TOOL_KINDS = ["speaking"];
@@ -1516,7 +1787,9 @@ var ACTIVITY_LABELS = {
   tiles: "Four-sided tiles",
   snap: "Snap",
   counters: "Counters on a board",
-  goFish: "Go fish"
+  goFish: "Go fish",
+  ships: "Battleships",
+  secretPicture: "Secret picture"
 };
 var ACTIVITY_COLOURS = [
   { v: "class", label: "Class colour" },
@@ -1534,7 +1807,7 @@ function validateActivity(c) {
   if (new Set(c.items.map((i) => i.id)).size !== c.items.length || c.items.some((i) => !i.id)) issue("items", "Give each item its own identifier.");
   c.items.forEach((i, n) => {
     const hasRichPicture = (nodes = []) => nodes.some((n2) => ["picture", "image"].includes(n2.type ?? "") && !!n2.attrs?.src || ["phonCard", "ipa"].includes(n2.type ?? "") && !!(n2.attrs?.sound || n2.attrs?.text) || hasRichPicture(n2.content));
-    if (c.kind !== "speaking" && c.kind !== "passWrite" && c.kind !== "snap" && c.kind !== "counters" && c.kind !== "goFish" && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, c.kind === "cue" ? c.items.length > 1 ? `Card ${versionLetter(n)} is empty. Add text or a picture to it, so each learner in a group has their own card.` : "The card is empty. Add text or a picture to it." : `Add text or a picture to item ${n + 1}.`);
+    if (c.kind !== "speaking" && c.kind !== "passWrite" && c.kind !== "snap" && c.kind !== "counters" && c.kind !== "goFish" && !isGrid(c.kind) && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, c.kind === "cue" ? c.items.length > 1 ? `Card ${versionLetter(n)} is empty. Add text or a picture to it, so each learner in a group has their own card.` : "The card is empty. Add text or a picture to it." : `Add text or a picture to item ${n + 1}.`);
     if (i.matchPicture?.src && !i.matchPicture.alt.trim()) issue(`items.${n}.matchPicture`, `Describe the matching picture in pair ${n + 1}.`);
     if (i.picture?.src && !i.picture.alt.trim() && c.kind !== "goFish") issue(`items.${n}.picture`, `Describe the picture in item ${n + 1}.`);
   });
@@ -1543,8 +1816,8 @@ function validateActivity(c) {
     if (item.special === "back" && (!Number.isInteger(item.move ?? 2) || (item.move ?? 2) < 1 || (item.move ?? 2) > 99)) issue(`items.${n}.move`, "Choose between 1 and 99 squares to move back.");
   });
   if (c.kind === "board") {
-    const { min, max, open } = boardSquares(c.settings.boardStyle);
-    if (c.items.length < min || c.items.length > (open ?? max)) issue("items", `This board style takes ${min} to ${max} squares. You have ${c.items.length}.`);
+    const { min, max, open: open2 } = boardSquares(c.settings.boardStyle);
+    if (c.items.length < min || c.items.length > (open2 ?? max)) issue("items", `This board style takes ${min} to ${max} squares. You have ${c.items.length}.`);
   }
   if (c.kind === "bingo") {
     const size = c.settings.gridSize ?? 4;
@@ -1621,6 +1894,7 @@ function validateActivity(c) {
   if (c.kind === "snap") out.push(...validateSnap(c));
   if (c.kind === "counters") out.push(...validateCounters(c));
   if (c.kind === "goFish") out.push(...validateFish(c));
+  if (isGrid(c.kind)) out.push(...validateGrid(c));
   return out;
 }
 var isBlankMaze = (c) => c.kind === "languageMaze" && !c.settings.maze && !c.settings.mazePath?.length && c.items.length <= 1 && c.items.every((i) => !i.title.trim());
@@ -1642,8 +1916,8 @@ function mazeLayoutOf(c) {
 function mazeGrid(c) {
   const m = c.settings.maze;
   if (m) {
-    const open = new Set(m.open ?? []);
-    return { rows: m.rows, cols: m.cols, cells: m.cells, walled: true, ways: (at) => neighbours(at, m.rows, m.cols).flatMap((to, h) => to >= 0 && m.cells[to] !== null && open.has(openKey(at, to)) ? [{ to, dx: [0, 1, 0, -1][h], dy: [-1, 0, 1, 0][h] }] : []) };
+    const open2 = new Set(m.open ?? []);
+    return { rows: m.rows, cols: m.cols, cells: m.cells, walled: true, ways: (at) => neighbours(at, m.rows, m.cols).flatMap((to, h) => to >= 0 && m.cells[to] !== null && open2.has(openKey(at, to)) ? [{ to, dx: [0, 1, 0, -1][h], dy: [-1, 0, 1, 0][h] }] : []) };
   }
   const cols = Math.max(1, c.settings.mazeCols ?? 5), rows = Math.ceil(c.items.length / cols), cells = c.items.map((i) => i.id);
   return { rows, cols, cells, walled: false, ways: (at) => {
@@ -1725,12 +1999,12 @@ function bingoClaim(card, marked, called, size, rule) {
   const calls = new Set(called), marks = new Set(marked);
   const uncalled = [...marks].filter((id) => id !== "__free__" && (!calls.has(id) || !card.includes(id)));
   const on = (n) => card[n] === "__free__" || marks.has(card[n]) && calls.has(card[n]);
-  let lines = 0;
-  for (let row = 0; row < size; row++) if (Array.from({ length: size }, (_, col) => on(row * size + col)).every(Boolean)) lines++;
-  for (let col = 0; col < size; col++) if (Array.from({ length: size }, (_, row) => on(row * size + col)).every(Boolean)) lines++;
-  if (Array.from({ length: size }, (_, n) => on(n * size + n)).every(Boolean)) lines++;
-  if (Array.from({ length: size }, (_, n) => on(n * size + size - n - 1)).every(Boolean)) lines++;
-  return { valid: !uncalled.length && (rule === "full" ? card.every((_, n) => on(n)) : lines >= (rule === "twoLines" ? 2 : 1)), lines, uncalled };
+  let lines2 = 0;
+  for (let row = 0; row < size; row++) if (Array.from({ length: size }, (_, col) => on(row * size + col)).every(Boolean)) lines2++;
+  for (let col = 0; col < size; col++) if (Array.from({ length: size }, (_, row) => on(row * size + col)).every(Boolean)) lines2++;
+  if (Array.from({ length: size }, (_, n) => on(n * size + n)).every(Boolean)) lines2++;
+  if (Array.from({ length: size }, (_, n) => on(n * size + size - n - 1)).every(Boolean)) lines2++;
+  return { valid: !uncalled.length && (rule === "full" ? card.every((_, n) => on(n)) : lines2 >= (rule === "twoLines" ? 2 : 1)), lines: lines2, uncalled };
 }
 function dominoTiles(items) {
   return items.map((item, n) => ({ id: item.id, left: item.match ?? "", leftPicture: item.matchPicture, rightPicture: items[(n + 1) % items.length]?.picture, right: items[(n + 1) % items.length]?.title ?? "", leftPair: item.id, rightPair: items[(n + 1) % items.length]?.id ?? "" }));
@@ -1822,11 +2096,11 @@ function calDays(a) {
   const start = parseDate(a.start);
   if (a.view === "month") {
     if (start) {
-      const first = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
-      const gridStart = addDays(first, -weekdayOf(first));
+      const first2 = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
+      const gridStart = addDays(first2, -weekdayOf(first2));
       return Array.from({ length: 42 }, (_, i) => {
         const d = addDays(gridStart, i);
-        return { label: `${WEEKDAYS[weekdayOf(d)]} ${d.getUTCDate()}`, short: String(d.getUTCDate()), date: d, outside: d.getUTCMonth() !== first.getUTCMonth() };
+        return { label: `${WEEKDAYS[weekdayOf(d)]} ${d.getUTCDate()}`, short: String(d.getUTCDate()), date: d, outside: d.getUTCMonth() !== first2.getUTCMonth() };
       });
     }
     return Array.from({ length: 35 }, (_, i) => ({ label: `Week ${Math.floor(i / 7) + 1}, ${WEEKDAYS[i % 7]}`, short: String(i + 1) }));
@@ -1883,7 +2157,7 @@ function sortedRich(rich) {
 }
 
 // src/lib/questions.ts
-function shuffle2(list, seed) {
+function shuffle2(list2, seed) {
   let h = 2166136261;
   for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   const rand = () => {
@@ -1893,7 +2167,7 @@ function shuffle2(list, seed) {
     t ^= t + Math.imul(t ^ t >>> 7, t | 61);
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   };
-  const a = [...list];
+  const a = [...list2];
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
     [a[i], a[j]] = [a[j], a[i]];
@@ -2048,7 +2322,7 @@ function guesserOrder(people) {
     teams.set(t, [...teams.get(t) ?? [], p.id]);
   }
   const lists = [...teams.values()], out = [];
-  for (let n = 0; n < Math.max(0, ...lists.map((l) => l.length)); n++) for (const list of lists) if (list[n]) out.push(list[n]);
+  for (let n = 0; n < Math.max(0, ...lists.map((l) => l.length)); n++) for (const list2 of lists) if (list2[n]) out.push(list2[n]);
   return out;
 }
 function nextGuesser(people, current) {
@@ -2060,19 +2334,19 @@ function cellsToFill(cw, role) {
   const mine = new Set(cw.slots.filter((s) => s.dir === sideOf(role)).flatMap(slotCells));
   return [...new Set(cw.slots.filter((s) => s.dir !== sideOf(role)).flatMap(slotCells))].filter((k) => !mine.has(k));
 }
-function givenCells(cw, role, words2) {
+function givenCells(cw, role, words3) {
   const out = {};
   for (const slot of cw.slots.filter((s) => s.dir === sideOf(role))) {
-    const letters = [...crosswordLetters(words2[slot.item] ?? "")];
+    const letters2 = [...crosswordLetters(words3[slot.item] ?? "")];
     slotCells(slot).forEach((k, i) => {
-      if (letters[i]) out[k] = letters[i];
+      if (letters2[i]) out[k] = letters2[i];
     });
   }
   return out;
 }
 function crosswordAnswer(c, cw) {
-  const words2 = wordsOf(c);
-  return { ...givenCells(cw, "a", words2), ...givenCells(cw, "b", words2) };
+  const words3 = wordsOf(c);
+  return { ...givenCells(cw, "a", words3), ...givenCells(cw, "b", words3) };
 }
 var sameLetter = (a = "", b = "") => !!a && !!b && (letterKey(a) || a) === (letterKey(b) || b);
 var wordsOf = (c) => Object.fromEntries(c.items.map((i) => [i.id, wordOf(i)]));
@@ -2184,9 +2458,9 @@ function gameTransition(c, state, s, a, actor) {
       if (!cw || !role) throw new Error("Wait for your teacher to give you your half.");
       if (act.type === "cwFill") {
         if (!act.cells || typeof act.cells !== "object" || Array.isArray(act.cells)) throw new Error("Type a letter in a square.");
-        const open = new Set(cellsToFill(cw, role)), cells = {};
+        const open2 = new Set(cellsToFill(cw, role)), cells = {};
         for (const [k, v] of Object.entries(act.cells)) {
-          if (!open.has(k)) continue;
+          if (!open2.has(k)) continue;
           const letter = typeof v === "string" ? v.normalize("NFC").toUpperCase().slice(0, 1) : "";
           if (/^[A-ZÀ-ÖØ-Þ]$/.test(letter)) cells[k] = letter;
         }
@@ -2347,10 +2621,10 @@ var teamOf = (s, personId) => {
   const p = s.people.find((x) => x.id === personId);
   return p ? p.teamId ?? p.id : "";
 };
-var teamName = (c, s, team) => c.settings.teamNames?.[team] ?? s.people.find((p) => p.id === team)?.name ?? "Team";
+var teamName2 = (c, s, team) => c.settings.teamNames?.[team] ?? s.people.find((p) => p.id === team)?.name ?? "Team";
 function auctionOutcome(c, s, lot, selfTeam = "") {
   if (!lot.winner) return "Nobody bought this sentence.";
-  const name = lot.winner === selfTeam ? "Your team" : teamName(c, s, lot.winner);
+  const name = lot.winner === selfTeam ? "Your team" : teamName2(c, s, lot.winner);
   return `${name} bought it for ${lot.paid}.${lot.tie.length > 1 ? ` A tie at ${lot.paid}. ${name} bid first.` : ""}`;
 }
 var teamsOf = (c, people) => {
@@ -2661,13 +2935,13 @@ function pairResult(c, s, person, title) {
   if (isGameKind(c.kind)) return gameResult(c, s, person, title);
   const details = [];
   let done = 0, total = 1, finished = false, correct = null;
-  const names = (ids) => ids.map((id) => s.people.find((p) => p.id === id)?.name ?? "Learner").join(", ");
+  const names2 = (ids) => ids.map((id) => s.people.find((p) => p.id === id)?.name ?? "Learner").join(", ");
   if (c.kind === "sealedBids") {
     const au = s.auction, team = teamOf(s, person);
     total = c.items.length || 1;
     done = au?.ledger.length ?? 0;
     finished = !!au?.done;
-    details.push({ label: "Team", value: teamName(c, s, team) });
+    details.push({ label: "Team", value: teamName2(c, s, team) });
     if (au?.balances[team]) details.push({ label: "Points left", value: String(au.balances[team].left) }, { label: "Stars", value: String(au.balances[team].stars) });
     for (const lot of au?.ledger ?? []) if (lot.winner === team) details.push({ label: title(lot.lot), value: `Bought for ${lot.paid}`, correct: lot.correct });
   }
@@ -2683,18 +2957,812 @@ function pairResult(c, s, person, title) {
     finished = !!m;
     correct = m ? !!m.correct : null;
     if (item && card) details.push({ label: "Card", value: card.side === "a" ? item.title || plainText(item.content) : item.match || item.matchPicture?.alt || "Picture" });
-    if (m) details.push({ label: "Partner", value: names(m.people.filter((id) => id !== person)), correct: !!m.correct });
+    if (m) details.push({ label: "Partner", value: names2(m.people.filter((id) => id !== person)), correct: !!m.correct });
   }
   if (c.kind === "caseConference") {
     done = Number(s.agreed.includes(person));
     finished = !!s.submitted;
     for (const id of s.assignments[person] ?? []) details.push({ label: "Role", value: title(id) });
-    if (s.caseRecord) details.push({ label: "Decision", value: s.caseRecord.decision }, { label: "Reasons", value: s.caseRecord.reasons }, { label: "Agreed", value: names(s.agreed) || "Nobody yet" });
+    if (s.caseRecord) details.push({ label: "Decision", value: s.caseRecord.decision }, { label: "Reasons", value: s.caseRecord.reasons }, { label: "Agreed", value: names2(s.agreed) || "Nobody yet" });
   }
   return { done, total, finished, correct, details };
 }
 var pairKindLabel = (kind) => PAIR_LABELS[kind];
 var lotText = (item) => item ? item.title || plainText(item.content) : "";
+
+// src/lib/spokenMatch.ts
+var NUMBERS = { "0": "zero", "1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight", "9": "nine", "10": "ten" };
+var SMALL = /* @__PURE__ */ new Set(["a", "an", "the", "some", "any", "of", "to"]);
+var spokenWords = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase().replace(/[’'`]s\b/g, "").replace(/[’'`]/g, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => NUMBERS[w] ?? w);
+var stem = (w) => w.length > 3 ? w.replace(/(ies)$/, "y").replace(/(?<=(?:s|x|z|ch|sh))es$/, "").replace(/(?<!s)s$/, "") : w;
+function apart(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, n) => n);
+  for (let i = 1; i <= a.length; i++) {
+    const next2 = [i];
+    for (let j = 1; j <= b.length; j++) next2[j] = Math.min(row[j] + 1, next2[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next2;
+  }
+  return row[b.length];
+}
+function alike(a, b) {
+  const x = stem(a), y = stem(b);
+  if (x === y) return 1;
+  const long = Math.max(x.length, y.length);
+  if (long < 4) return 0;
+  const close = 1 - apart(x, y) / long;
+  return close >= 0.6 ? close : 0;
+}
+function heardPart(said, part) {
+  const all = spokenWords(part), wanted = all.filter((w) => !SMALL.has(w)), list2 = wanted.length ? wanted : all;
+  if (!list2.length) return 0;
+  const pairs = said.slice(1).map((w, n) => said[n] + w);
+  const word = (w) => Math.max(0, ...said.map((h) => alike(h, w)), ...pairs.map((h) => alike(h, w)));
+  const each = list2.reduce((sum, w) => sum + word(w), 0) / list2.length;
+  const joined = list2.length > 1 ? Math.max(0, ...said.map((h) => alike(h, list2.join("")))) : 0;
+  return Math.max(each, joined);
+}
+var names = (part) => Array.isArray(part) ? part : [part];
+function inside(said, short, long) {
+  const full = (c) => c.parts.flatMap(names).filter((n) => said.some((v) => heardPart(v, n) >= 0.95)).map((n) => spokenWords(n).filter((w) => !SMALL.has(w)).map(stem));
+  const small = full(short);
+  return small.length > 0 && full(long).some((b) => small.every((a) => a.length < b.length && a.every((w) => b.includes(w))));
+}
+var SURE = 0.78;
+var CLEAR = 0.14;
+var POSSIBLE = 0.45;
+function matchSpoken(heard, choices, most = 3) {
+  const versions = (Array.isArray(heard) ? heard : [heard]).map(spokenWords).filter((v) => v.length);
+  if (!versions.length) return { maybe: [] };
+  const scored = choices.map((c) => ({ id: c.id, score: Math.max(...versions.map((v, n) => c.parts.reduce((sum, p) => sum + Math.max(...names(p).map((n2) => heardPart(v, n2))), 0) / Math.max(1, c.parts.length) - Math.min(0.12, n * 0.04))) })).sort((a, b) => b.score - a.score);
+  const [first2, second] = scored;
+  if (second && first2.score >= SURE && first2.score - second.score < CLEAR && first2.score - (scored[2]?.score ?? 0) >= CLEAR) {
+    const [a, b] = [first2, second].map((x) => choices.find((c) => c.id === x.id));
+    if (inside(versions, b, a)) return { sure: a.id, maybe: [a.id] };
+    if (inside(versions, a, b)) return { sure: b.id, maybe: [b.id] };
+  }
+  if (first2 && first2.score >= SURE && first2.score - (second?.score ?? 0) >= CLEAR) return { sure: first2.id, maybe: [first2.id] };
+  return { maybe: scored.filter((c) => c.score >= POSSIBLE && c.score >= first2.score - 0.35).slice(0, most).map((c) => c.id) };
+}
+var heardOf = (heard, wanted) => Math.max(0, ...(Array.isArray(heard) ? heard : [heard]).flatMap((v) => names(wanted).map((n) => heardPart(spokenWords(v), n))));
+
+// src/communicative/gridgame/hear.ts
+var SHORT2 = [[/\bcan'?t\b|\bcannot\b/g, "can not"], [/\bwon'?t\b/g, "will not"], [/\bshan'?t\b/g, "shall not"], [/n't\b/g, " not"], [/\b(do|does|did|is|are|was|were|has|have|should|would|could)nt\b/g, "$1 not"], [/'re\b/g, " are"], [/'ll\b/g, " will"], [/'ve\b/g, " have"], [/\bi'm\b|\bim\b/g, "i am"], [/\bgonna\b/g, "going to"], [/\bgotta\b/g, "have to"], [/\blet'?s\b/g, "let us"]];
+var open = (t) => SHORT2.reduce((s, [a, b]) => s.replace(a, b), t.toLocaleLowerCase().replace(/[’`]/g, "'"));
+var NUMBERS2 = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
+var TENS = "x x twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
+function inWords(n) {
+  if (n < 20) return NUMBERS2[n];
+  if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? " " + NUMBERS2[n % 10] : "");
+  if (n < 1e3) return `${NUMBERS2[Math.floor(n / 100)]} hundred${n % 100 ? " and " + inWords(n % 100) : ""}`;
+  if (n < 1e6) return `${inWords(Math.floor(n / 1e3))} thousand${n % 1e3 ? (n % 1e3 < 100 ? " and " : " ") + inWords(n % 1e3) : ""}`;
+  return `${inWords(Math.floor(n / 1e6))} million${n % 1e6 ? " " + inWords(n % 1e6) : ""}`;
+}
+var ORDINAL = { one: "first", two: "second", three: "third", five: "fifth", eight: "eighth", nine: "ninth", twelve: "twelfth" };
+var ordinal = (n) => {
+  const w = inWords(n).split(" "), last = w.pop();
+  return [...w, ORDINAL[last] ?? (/y$/.test(last) ? last.slice(0, -1) + "ieth" : last + "th")].join(" ");
+};
+var words2 = (t) => spokenWords(open(t));
+var readings = (t) => {
+  const o = open(t);
+  return (/'s\b/.test(o) ? [o.replace(/'s\b/g, " is"), o.replace(/'s\b/g, " has"), o] : [o]).map((x) => spokenWords(x));
+};
+var SAME = "their there|to too two|for four|write right|see sea|meet meat|by buy bye|wear where|hour our|son sun|no know|won one|flour flower|week weak|new knew|be bee|i eye|mail male|pair pear|plane plain|road rode|whether weather|wait weight|hole whole|piece peace|break brake|tail tale|here hear|steak stake|theatre theater|favourite favorite|colour color|centre center|grey gray|practise practice|programme program|tv television|taxi cab|mum mom|ok okay".split("|").map((x) => x.split(" "));
+var GRAMMAR = new Set("i you he she it we they my your his her its our their am is are was were be been being do does did have has had will would can could should not a an the to than more less in on at under over behind between next front this that these those going go goes gone went used use".split(" "));
+var ASKS = new Set("am is are was were do does did has have will can should".split(" "));
+var forms = (heading) => {
+  const { v } = verbOf(heading);
+  return /* @__PURE__ */ new Set([v, sOf(v), ingOf(v), ...pastOf(v), ...pastOf(v).map((x) => OTHER_FORMS[x] ?? x)]);
+};
+var lines = /* @__PURE__ */ new WeakMap();
+function sentences(g) {
+  let all = lines.get(g);
+  if (!all) lines.set(g, all = g.side.flatMap((side, r) => g.top.flatMap((top, c) => {
+    const main = sentenceAt(g, r, c);
+    if (!main || !goesTogether(g, r, c)) return [];
+    const name = side.replace(/\s*\([^)]*\)/, "").trim();
+    return [{ r, c, ways: [main, ...otherWays(g, r, c)].map(words2), verb: g.pattern === "verbs" ? forms(top) : /* @__PURE__ */ new Set(), names: new Set(/^[A-Z]/.test(name) && name !== "I" ? words2(name) : []) }];
+  })));
+  return all;
+}
+function pair(h, w, s) {
+  if (h === w || OTHER_FORMS[w] === h || SAME.some((x) => x.includes(h) && x.includes(w))) return "same";
+  if (s.verb.has(h) && s.verb.has(w)) return "ending";
+  if (GRAMMAR.has(h) || GRAMMAR.has(w)) return "other";
+  if (s.names.has(w)) return h.length > 1 && (h[0] === w[0] || alike(h, w) > 0) ? "same" : "other";
+  const near = alike(h, w);
+  if (near === 1) return s.verb.has(w) || w.replace(/e?s$/, "") === h || h.replace(/e?s$/, "") === w ? "ending" : "same";
+  return near >= 0.7 ? "same" : "other";
+}
+function fits(said, want, s) {
+  const whole = want.join("");
+  for (let a = 0; a < said.length; a++) for (let b = a + 1, t = said[a]; t.length <= whole.length; t += said[b++]) {
+    if (t === whole) return { ok: true, near: 1 };
+    if (b >= said.length) break;
+  }
+  for (let at = 0; at + want.length <= said.length; at++) if (want.every((w, i) => pair(said[at + i], w, s) === "same")) return { ok: true, near: 1 };
+  const n = said.length, m = want.length, cost = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) cost[i][j] = !i ? j : !j ? i * 0.6 : Math.min(cost[i - 1][j] + 0.6, cost[i][j - 1] + 1, cost[i - 1][j - 1] + { same: 0, ending: 0.4, other: 1.2 }[pair(said[i - 1], want[j - 1], s)]);
+  const told = (i) => said[i + 1] === "not" ? `${said[i]}n\u2019t` : said[i];
+  const missing = [], ending = [], other = [];
+  for (let i = n, j = m; i > 0 || j > 0; ) {
+    const how = i && j ? pair(said[i - 1], want[j - 1], s) : "other", by = i && j ? cost[i - 1][j - 1] + { same: 0, ending: 0.4, other: 1.2 }[how] : Infinity;
+    if (by <= cost[i][j] + 1e-9) {
+      if (how === "ending") ending.push(told(i - 1));
+      if (how === "other") other.push(told(i - 1));
+      i--;
+      j--;
+    } else if (j && cost[i][j - 1] + 1 <= cost[i][j] + 1e-9) {
+      missing.push(want[j - 1]);
+      j--;
+    } else {
+      if (i > 1) other.push(told(i - 1));
+      i--;
+    }
+  }
+  const near = Math.max(0, 1 - cost[n][m] / Math.max(1, m));
+  return { ok: false, near, slip: near < 0.5 ? { why: "again" } : ending.length ? { why: "ending", word: ending[0] } : other.length ? { why: "word", word: other[0] } : missing.length ? { why: "missing" } : { why: "again" } };
+}
+var bestFit = (versions, s) => {
+  let best = { ok: false, near: -1, slip: { why: "again" } };
+  for (const v of versions) for (const w of s.ways) {
+    const f2 = fits(v, w, s);
+    if (f2.ok) return f2;
+    if (f2.near > best.near) best = f2;
+  }
+  return best;
+};
+var versionsOf = (heard) => heard.slice(0, 6).flatMap((h) => readings(String(h).slice(0, 240))).filter((v) => v.length);
+function judge(heard, g, r, c) {
+  const s = sentences(g).find((x) => x.r === r && x.c === c), versions = versionsOf(heard);
+  if (!s || !versions.length) return { ok: false, why: "again" };
+  if (isPlain(g)) {
+    const p = hearSquare(heard, g);
+    return p.sure === cellId(r, c) || !p.sure && p.maybe.includes(cellId(r, c)) && p.maybe.length < 3 ? { ok: true } : { ok: false, why: p.sure ? "other" : "again" };
+  }
+  const f2 = bestFit(versions, s);
+  if (f2.ok) return { ok: true };
+  if (g.form === "ask" && g.pattern !== "collocation" && !versions.some((v) => v.slice(0, 2).some((w) => ASKS.has(w)))) return { ok: false, why: "question" };
+  if (sentences(g).some((x) => x !== s && bestFit(versions, x).ok)) return { ok: false, why: "other" };
+  return { ok: false, ...f2.slip };
+}
+var LETTERS = { a: "a ay eh hey", b: "b be bee", c: "c see sea", d: "d dee", e: "e ee", f: "f eff ef if", g: "g gee jee", h: "h aitch haitch age", i: "i eye aye", j: "j jay", k: "k kay ok", l: "l el elle ell hell", m: "m em am", n: "n en an and", o: "o oh owe", p: "p pee pea", q: "q queue cue", r: "r are our ar", s: "s ess as yes", t: "t tea tee", u: "u you", v: "v vee we", w: "w double-u double-you", x: "x ex eggs", y: "y why", z: "z zed zee said" };
+var isPlain = (g) => g.pattern === "own";
+var variants = /* @__PURE__ */ new Map();
+function waysToHear(heading) {
+  const had = variants.get(heading);
+  if (had) return had;
+  const h = heading.trim(), out = /* @__PURE__ */ new Set([words2(h).join(" ")]), num = /^[£$€]?(\d[\d,]*)(?:\.(\d\d?))?(st|nd|rd|th)?$/.exec(h);
+  if (/^[a-z]$/i.test(h)) for (const x of LETTERS[h.toLowerCase()].split(" ")) out.add(x.replace(/-/g, " "));
+  if (num) {
+    const n = Number(num[1].replace(/,/g, "")), full = inWords(n), plain = num[1].replace(/,/g, "");
+    if (num[3]) {
+      out.add(ordinal(n));
+      out.add(plain + num[3]);
+      out.add(plain);
+    } else {
+      for (const x of [plain, full, full.replace(/ and /g, " "), full.replace(/^one /, "a ")]) out.add(x);
+      if (n >= 1e3 && n < 2100) {
+        const a = Math.floor(n / 100), b = n % 100;
+        out.add(`${inWords(a)} ${b ? (b < 10 ? "oh " : "") + inWords(b) : "hundred"}`);
+        out.add(`${a} ${String(b).padStart(2, "0")}`);
+      }
+      if (num[2]) {
+        for (const x of [`${full} pounds ${inWords(Number(num[2]))}`, `${full} ${inWords(Number(num[2]))}`, `${plain} ${num[2]}`]) out.add(x);
+      } else if (/^[£$€]/.test(h)) for (const x of ["pounds", "dollars", "euros"]) {
+        out.add(`${plain} ${x}`);
+        out.add(`${full} ${x}`);
+      }
+    }
+    if (n < 10 && !num[3]) for (const x of { 1: ["won"], 2: ["to", "too"], 4: ["for"], 6: ["sick"], 8: ["ate"] }[n] ?? []) out.add(x);
+  }
+  const all = [...out].map((x) => x.trim()).filter(Boolean);
+  variants.set(heading, all);
+  return all;
+}
+function hearSquare(heard, g) {
+  const cells = g.side.flatMap((_, r) => g.top.map((_2, c) => cellId(r, c))).filter((id) => {
+    const [r, c] = id.split(":").map(Number);
+    return goesTogether(g, r, c);
+  });
+  if (!isPlain(g)) {
+    const versions = versionsOf(heard);
+    if (!versions.length) return { maybe: [] };
+    const right = sentences(g).filter((s) => bestFit(versions, s).ok).map((s) => cellId(s.r, s.c));
+    if (right.length === 1) return { sure: right[0], maybe: right };
+    const m = matchSpoken([...heard], cells.map((id) => {
+      const [r, c] = id.split(":").map(Number);
+      return { id, parts: [g.pattern === "compare" ? twoThings(g.side[r])[0] : g.side[r].replace(/\s*\([^)]*\)/, ""), g.top[c]] };
+    }));
+    return right.length ? { maybe: right } : m;
+  }
+  const fill = /\b(?:the|letter|number|of|on|at|point|square|and|um|er|please|it is|its|that is)\b/g, found = [];
+  for (const h of heard.slice(0, 6)) {
+    const said = " " + open(String(h).slice(0, 120)).replace(/(\d),(?=\d{3})/g, "$1").replace(/(\d)(?!st|nd|rd|th|\d|\s)/g, "$1 ").replace(/(st|nd|rd|th)(?=[a-z])/g, "$1").replace(/[^\p{L}\p{N}']+/gu, " ").trim() + " ";
+    const exact = said.trim(), loose = (t) => t.replace(fill, " ").replace(/\s+/g, " ").trim(), a = loose(said), here = [];
+    for (const id of cells) {
+      const [r, c] = id.split(":").map(Number), tops = waysToHear(g.top[c]), sides = waysToHear(g.side[r]);
+      const same = (x, y) => {
+        const j = `${x} ${y}`, k = loose(j);
+        return exact === j || a === k && !!k || a.replace(/ /g, "") === k.replace(/ /g, "");
+      };
+      if (tops.some((t) => sides.some((s) => same(t, s) || same(s, t)))) here.push(id);
+    }
+    if (here.length) found.push(here);
+  }
+  if (!found.length) {
+    const m = matchSpoken([...heard], cells.map((id) => {
+      const [r, c] = id.split(":").map(Number);
+      return { id, parts: [g.side[r], g.top[c]] };
+    }));
+    return g.side.some((x) => x.length < 3) || g.top.some((x) => x.length < 3) ? { maybe: [] } : m;
+  }
+  return found[0].length === 1 ? { sure: found[0][0], maybe: [found[0][0]] } : { maybe: found[0].slice(0, 3) };
+}
+
+// src/communicative/gridgame/ships.ts
+var KINDS = { ferry: "ferry", cargo: "cargo ship", yacht: "sailing boat", trawler: "fishing boat", tug: "tug", launch: "rowing boat" };
+var S2 = (id, long) => ({ id, long, name: KINDS[id] });
+var FLEETS = {
+  5: [S2("yacht", 3), S2("tug", 2), S2("launch", 2), S2("trawler", 3)],
+  6: [S2("cargo", 4), S2("yacht", 3), S2("tug", 2), S2("launch", 2), S2("trawler", 3)],
+  7: [S2("cargo", 4), S2("yacht", 3), S2("trawler", 3), S2("tug", 2), S2("launch", 2)],
+  8: [S2("ferry", 5), S2("cargo", 4), S2("yacht", 3), S2("trawler", 3), S2("tug", 2)]
+};
+var mostShips = (squares) => FLEETS[squares]?.length ?? 4;
+var usualShips = (squares) => squares <= 5 ? 3 : squares === 6 ? 4 : 5;
+function fleetOf(c) {
+  const size = c.settings.gridSquares ?? 6, n = Math.max(2, Math.min(mostShips(size), Math.round(Number(c.settings.gridShips ?? usualShips(size))) || 3));
+  return FLEETS[size].slice(0, n).sort((a, b) => b.long - a.long);
+}
+var shipCells = (ship, long) => {
+  const [r, c] = cellAt(ship.cell);
+  return Array.from({ length: long }, (_, i) => cellId(r + (ship.down ? i : 0), c + (ship.down ? 0 : i)));
+};
+var free = (w, cell) => {
+  const [r, c] = cellAt(cell);
+  return r >= 0 && c >= 0 && r < w.side.length && c < w.top.length && !w.not.includes(cell);
+};
+function badFleet(c, ships) {
+  const w = gridWords(c), kinds = fleetOf(c), used = /* @__PURE__ */ new Set();
+  if (ships.length !== kinds.length || kinds.some((k) => ships.filter((s) => s.id === k.id).length !== 1)) return "Put all your ships on the sea first.";
+  for (const s of ships) for (const cell of shipCells(s, kinds.find((k) => k.id === s.id).long)) {
+    if (!free(w, cell)) return "A ship can\u2019t lie there. Move it to free squares.";
+    if (used.has(cell)) return "Two ships are on the same square. Move one of them.";
+    used.add(cell);
+  }
+  return null;
+}
+function placesFor(c, long, taken) {
+  const w = gridWords(c), out = [];
+  for (const down of [false, true]) w.side.forEach((_, r) => w.top.forEach((_2, k) => {
+    const p = { cell: cellId(r, k), down };
+    if (shipCells({ id: "", ...p }, long).every((x) => free(w, x) && !taken.has(x))) out.push(p);
+  }));
+  return out;
+}
+function randomFleet(c, random = Math.random) {
+  const kinds = fleetOf(c);
+  for (let tries = 0; tries < 160; tries++) {
+    const taken = /* @__PURE__ */ new Set(), near = /* @__PURE__ */ new Set(), out = [];
+    for (const k of kinds) {
+      const all = placesFor(c, k.long, taken), clear = tries < 120 ? all.filter((p2) => shipCells({ id: "", ...p2 }, k.long).every((x) => !near.has(x))) : all;
+      if (!clear.length) break;
+      const p = clear[Math.floor(random() * clear.length)];
+      out.push({ id: k.id, ...p });
+      for (const x of shipCells({ id: "", ...p }, k.long)) {
+        taken.add(x);
+        const [r, q] = cellAt(x);
+        for (const [dr, dq] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) near.add(cellId(r + dr, q + dq));
+      }
+    }
+    if (out.length === kinds.length) return out;
+  }
+  return null;
+}
+var newShips = () => ({ fleet: both(() => []), ready: both(() => false), shots: both(() => ({})), sunk: both(() => []), pending: null, last: null, turns: both(() => 0) });
+function shotAt(c, s, side, cell) {
+  const kinds = fleetOf(c), ship = s.fleet[side].find((x) => shipCells(x, kinds.find((k) => k.id === x.id)?.long ?? 0).includes(cell));
+  if (!ship) return { is: "miss" };
+  const rest = shipCells(ship, kinds.find((k) => k.id === ship.id).long).filter((x) => x !== cell && s.shots[side][x] !== "hit");
+  return { is: rest.length ? "hit" : "sunk", ship };
+}
+function placeFleet(c, g, side, ships, now) {
+  const s = g.ships, bad = badFleet(c, ships);
+  if (bad) throw new Error(bad);
+  s.fleet = { ...s.fleet, [side]: ships.map((x) => ({ id: x.id, cell: x.cell, down: x.down === true })) };
+  s.ready = { ...s.ready, [side]: true };
+  if (s.ready.a && s.ready.b) {
+    g.step = "fire";
+    if (c.settings.gridMinutes) g.ends = now + c.settings.gridMinutes * 6e4;
+  }
+}
+function nextTurn(c, g) {
+  const s = g.ships, by = g.turn;
+  s.turns = { ...s.turns, [by]: s.turns[by] + 1 };
+  g.spoke = { ...g.spoke, [by]: g.spoke[by] + 1 };
+  g.slip = null;
+  g.tries = 0;
+  g.step = "fire";
+  g.turn = across(by);
+  const most = c.settings.gridTurns ?? 0;
+  if (most && s.turns.a >= most && s.turns.b >= most) endShips(g);
+}
+function endShips(g) {
+  const s = g.ships, score = (id) => s.sunk[across(id)].length * 100 + Object.values(s.shots[across(id)]).filter((x) => x === "hit").length;
+  win(g, score("a") === score("b") ? "none" : score("a") > score("b") ? "a" : "b");
+}
+function fireAt(g, cell) {
+  g.ships.pending = { by: g.turn, cell };
+  g.step = "answer";
+  g.slip = null;
+}
+function landed(c, g) {
+  const s = g.ships, { by, cell } = s.pending, at = across(by), { is, ship } = shotAt(c, s, at, cell);
+  s.shots = { ...s.shots, [at]: { ...s.shots[at], [cell]: is === "miss" ? "miss" : "hit" } };
+  if (is === "sunk") s.sunk = { ...s.sunk, [at]: [...s.sunk[at], ship.id] };
+  s.last = { by, cell, is, n: g.n + 1, ...is === "sunk" ? { ship: ship.id } : {} };
+  s.pending = null;
+  if (is !== "miss") g.log = g.log.map((x, i) => i === g.log.length - 1 && x.cell === cell ? { ...x, hit: true } : x);
+  if (s.sunk[at].length === s.fleet[at].length) {
+    win(g, by);
+    return;
+  }
+  if (is !== "miss" && c.settings.gridAgain) {
+    g.step = "fire";
+    g.slip = null;
+    g.tries = 0;
+    g.spoke = { ...g.spoke, [by]: g.spoke[by] + 1 };
+  } else nextTurn(c, g);
+}
+function computerShot(c, g, random) {
+  const w = gridWords(c), s = g.ships, at = across(g.turn), shots = s.shots[at], kinds = fleetOf(c);
+  const down = new Set(s.fleet[at].filter((x) => s.sunk[at].includes(x.id)).flatMap((x) => shipCells(x, kinds.find((k) => k.id === x.id).long)));
+  const open2 = w.side.flatMap((_, r) => w.top.map((_2, k) => cellId(r, k))).filter((x) => free(w, x) && !shots[x]);
+  const hit = (r, k) => shots[cellId(r, k)] === "hit" && !down.has(cellId(r, k)), careless = random() < 0.6;
+  return chooseOne(open2, (x) => {
+    if (careless) return 0;
+    const [r, k] = cellAt(x);
+    let score = (r + k) % 2 ? 0 : 0.4;
+    for (const [dr, dk] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) if (hit(r + dr, k + dk)) score += hit(r + 2 * dr, k + 2 * dk) ? 4 : 2;
+    return score;
+  }, random);
+}
+function shipsForLearner(g, out, mine) {
+  if (!g.ships || !out.ships || g.step === "won") return;
+  for (const id of ["a", "b"]) if (id !== mine) out.ships.fleet = { ...out.ships.fleet, [id]: g.ships.fleet[id].filter((x) => g.ships.sunk[id].includes(x.id)) };
+}
+function startShips(g) {
+  g.ships = newShips();
+  g.step = "place";
+  g.turn = g.round % 2 ? "b" : "a";
+}
+
+// src/communicative/gridgame/pictures.ts
+var pointsOf = (line) => line.trim().split(/\s+/).filter(Boolean).map((p) => p.split(",").map(Number));
+var sizeOfLine = (line) => {
+  const p = pointsOf(line);
+  return [Math.max(0, ...p.map((x) => x[0])) + 1, Math.max(0, ...p.map((x) => x[1])) + 1];
+};
+var P = (level, names2, line, more) => ({ id: names2.split("|")[0].replace(/\W+/g, "-").toLowerCase(), level, names: names2.split("|"), line, ...more ? { more: more.split(" / ") } : {} });
+var LINE_PICTURES = [
+  // Numbers, letters and shapes: five to eight points.
+  P(1, "the number seven|seven|7|a seven", "0,4 3,4 2,2 2,1 1,0"),
+  P(1, "the number four|four|4|a four", "3,0 3,4 1,2 0,1 4,1"),
+  P(1, "the number two|two|2|a two", "0,3 1,4 2,4 3,3 0,0 3,0"),
+  P(1, "the number three|three|3|a three", "0,4 3,4 1,2 3,2 3,1 2,0 0,0"),
+  P(1, "the number five|five|5|a five", "3,4 0,4 0,2 2,2 3,1 2,0 0,0"),
+  P(1, "the letter N|N|an N", "0,0 0,4 1,3 3,1 4,0 4,4"),
+  P(1, "the letter W|W|a W", "0,4 1,0 2,2 3,0 4,4"),
+  P(1, "the letter E|E|an E", "3,4 0,4 0,2 2,2 0,2 0,0 3,0"),
+  P(1, "the letter A|A|an A", "0,0 1,2 2,4 3,2 1,2 3,2 4,0"),
+  P(1, "the letter K|K|a K", "0,4 0,0 0,2 3,4 0,2 3,0"),
+  P(1, "the letter S|S|an S", "3,4 1,4 0,3 3,1 2,0 0,0"),
+  P(1, "a diamond|diamond", "2,0 0,3 1,4 3,4 4,3 2,0", "0,3 4,3 / 1,4 2,3 3,4"),
+  P(1, "a flag|flag", "0,0 0,4 4,4 3,3 4,2 0,2"),
+  P(1, "an envelope|envelope|a letter|letter|mail", "0,3 2,1 4,3 4,0 0,0 0,3 4,3"),
+  // Things: nine to twelve points.
+  P(2, "a house|house|home", "1,0 1,3 0,3 3,6 6,3 5,3 5,0 4,0 4,2 3,2 3,0 1,0", "1.6,2 1.6,2.7 2.4,2.7 2.4,2 1.6,2"),
+  P(2, "a boat|boat|a sailing boat|sailing boat|a ship|ship|a yacht|yacht", "3,2 3,6 0,3 3,3 3,2 0,2 1,0 5,0 6,2 3,2", "3.4,2.6 3.4,5 5.4,2.6 3.4,2.6"),
+  P(2, "a fish|fish", "6,1 4,3 2,4 0,2 2,0 4,1 6,3 6,1", "1.4,2.5 1.6,2.5 1.6,2.3 1.4,2.3 1.4,2.5 / 2.8,3 2.4,2 2.8,1"),
+  P(2, "a star|star", "1,0 3,6 5,0 0,4 6,4 1,0"),
+  P(2, "a cup|cup|a cup of tea|a mug|mug|a cup of coffee", "1,0 0,5 5,5 4,0 1,0 4,0 5,1 6,3 5,4", "1.5,5.6 1.8,6.1 1.4,6.6 1.8,7 / 3,5.6 3.3,6.1 2.9,6.6 3.3,7"),
+  P(2, "a key|key", "3,2 2,1 1,1 0,2 1,3 2,3 3,2 7,2 7,1 6,1 6,2", "1.3,2 1.6,2"),
+  P(2, "a heart|heart", "3,0 0,3 0,5 1,6 2,6 3,5 4,6 5,6 6,5 6,3 3,0"),
+  P(2, "a kite|kite", "3,2 1,5 3,7 5,5 3,2 4,1 3,0", "1,5 5,5 / 3,7 3,2"),
+  P(2, "a tree|tree|a Christmas tree", "3,0 3,1 0,1 2,3 1,3 3,6 5,3 4,3 6,1 3,1"),
+  P(2, "a crown|crown|a king|a queen", "1,0 0,4 2,2 3,5 4,2 6,4 5,0 1,0", "1.4,0.9 4.6,0.9"),
+  P(2, "a T-shirt|T-shirt|a shirt|shirt|a t shirt|t shirt|tee shirt", "1,0 1,3 0,3 0,5 2,6 3,5 4,6 6,5 6,3 5,3 5,0 1,0"),
+  P(2, "an arrow|arrow", "0,2 4,2 4,0 7,3 4,6 4,4 0,4 0,2"),
+  P(2, "a tent|tent", "0,0 3,5 4,5 7,0 4,0 3,2 2,0 0,0", "3,5 2.7,5.6 / 4,5 4.3,5.6"),
+  P(2, "a hat|hat", "0,1 1,1 2,5 5,5 6,1 7,1 6,0 1,0 0,1", "1.25,2 5.75,2"),
+  P(2, "a bell|bell", "1,1 2,2 2,4 3,6 4,6 5,4 5,2 6,1 4,1 3,0 3,1 1,1"),
+  // Animals and bigger things: thirteen points and more.
+  P(3, "a cat|cat|a kitten", "1,0 0,4 0,8 2,6 5,6 7,8 7,4 6,0 1,0", "2,4 2.4,4 / 4.6,4 5,4 / 3.2,2.9 3.8,2.9 3.5,2.4 3.2,2.9 / 3.5,2.4 2.8,1.8 / 3.5,2.4 4.2,1.8 / 0.6,2.6 2,2.6 / 5,2.6 6.4,2.6"),
+  P(3, "an umbrella|umbrella", "2,1 2,0 4,0 4,4 0,4 1,6 3,8 5,8 7,6 8,4 4,4", "4,8 4,8.7"),
+  P(3, "a rocket|rocket|a spaceship", "2,1 0,0 0,2 2,4 2,7 3,9 4,7 4,4 6,2 6,0 4,1 2,1", "2.6,6 3.4,6 3.4,5.2 2.6,5.2 2.6,6 / 2.6,0.6 3,-0.4 3.4,0.6"),
+  P(3, "a dog|dog|a puppy", "1,0 1,3 0,5 1,4 5,4 6,6 6,7 7,6 8,6 8,5 7,4 6,0 5,0 5,2 2,2 2,0 1,0", "6.8,5.5 7,5.5"),
+  P(3, "a duck|duck|a bird|bird", "3,0 1,1 0,4 2,3 5,3 5,5 6,6 7,6 8,5 9,5 8,4 7,3 7,1 5,0 3,0", "6.7,5.3 6.9,5.3 / 2.4,2.2 4.4,2.4 5.2,1.4 3.4,1.1"),
+  P(3, "a teapot|teapot|a pot of tea", "3,0 2,2 2,4 0,4 0,1 2,1 2,4 3,6 5,6 6,4 8,6 9,6 6,2 5,0 3,0", "4,6 4,6.8"),
+  P(3, "a whale|whale", "1,1 0,3 1,5 4,5 7,2 7,4 6,5 8,4 9,5 8,2 6,0 2,0 1,1", "1.6,3.2 1.9,3.2 / 2.5,5.6 2.5,6.4 1.9,7 / 2.5,6.4 3.1,7"),
+  P(3, "a rabbit|rabbit|a bunny", "2,0 1,2 2,4 1,8 2,8 3,5 4,5 5,8 6,8 5,4 6,2 5,0 2,0", "2.6,3 2.9,3 / 4.1,3 4.4,3 / 3.3,2.2 3.7,2.2 3.5,1.9 3.3,2.2"),
+  P(3, "a car|car", "0,1 0,3 2,3 3,5 6,5 7,3 9,3 9,1 8,1 7,0 6,1 3,1 2,0 1,1 0,1", "3.6,4.4 4.4,4.4 4.4,3.4 3,3.4 3.6,4.4 / 4.9,4.4 5.7,4.4 6.2,3.4 4.9,3.4 4.9,4.4"),
+  P(3, "a castle|castle", "0,0 0,7 1,7 1,6 2,6 2,7 3,7 3,4 5,4 5,7 6,7 6,6 7,6 7,7 8,7 8,0 5,0 5,2 3,2 3,0 0,0", "1.2,4.8 1.8,4.8 1.8,3.8 1.2,3.8 1.2,4.8 / 6.2,4.8 6.8,4.8 6.8,3.8 6.2,3.8 6.2,4.8"),
+  P(3, "an apple|apple", "4,6 3,7 1,7 0,5 1,1 3,0 5,0 7,1 8,5 7,7 5,7 4,6 5,8", "1.4,5.6 1.4,4 2,2.6")
+];
+function fitted(line, w, h) {
+  const [a, b] = sizeOfLine(line);
+  if (a > w || b > h || !pointsOf(line).length) return null;
+  const by = Math.max(1, Math.min(Math.floor((w - 1) / Math.max(1, a - 1)), Math.floor((h - 1) / Math.max(1, b - 1))));
+  const dx = Math.floor((w - 1 - (a - 1) * by) / 2), dy = Math.floor((h - 1 - (b - 1) * by) / 2);
+  return pointsOf(line).map(([x, y]) => [x * by + dx, y * by + dy]);
+}
+function fittedMore(p, w, h) {
+  const line = pointsOf(p.line), now = fitted(p.line, w, h);
+  if (!now || !p.more) return [];
+  const far = line.reduce((m, x, i) => x[0] !== line[0][0] && !m ? i : m, 0), by = (now[far][0] - now[0][0]) / (line[far][0] - line[0][0] || 1) || 1;
+  return p.more.map((m) => pointsOf(m).map(([x, y]) => [now[0][0] + (x - line[0][0]) * by, now[0][1] + (y - line[0][1]) * by]));
+}
+
+// src/communicative/gridgame/secret.ts
+var SECRET = { points: 4, most: 24, name: 40 };
+var cellOf = ([x, y]) => cellId(y, x);
+var bare = (name) => name.trim().replace(/^(?:a|an|the|my)\s+/i, "");
+function secretFrom(name, names2, points, more = []) {
+  return { name, names: [.../* @__PURE__ */ new Set([name, bare(name), ...names2])].filter(Boolean), cells: points.map(cellOf), more: more.map((l) => l.map((p) => p.map((v) => Math.round(v * 100) / 100).join(",")).join(" ")) };
+}
+function badDrawing(c, cells, name) {
+  const w = gridWords(c);
+  if (!Array.isArray(cells) || cells.length < SECRET.points) return `Draw at least ${SECRET.points} points.`;
+  if (cells.length > SECRET.most) return `That\u2019s a lot to say. Use ${SECRET.most} points at most.`;
+  if (cells.some((x, i) => {
+    const m = /^(\d+):(\d+)$/.exec(String(x));
+    return !m || +m[1] >= w.side.length || +m[2] >= w.top.length || w.not.includes(x) || cells[i - 1] === x;
+  })) return "Every point has to be on the grid, and in a new place.";
+  if (!name.trim()) return "Say what your picture is.";
+  return null;
+}
+function picturesFor(c) {
+  const w = gridWords(c), rows = w.side.length, cols = w.top.length, ok = (p) => p.cells.every((x) => !w.not.includes(x));
+  const make = (p) => {
+    const at2 = fitted(p.line, cols, rows), ours2 = "names" in p;
+    return at2 ? [{ id: p.id, level: ours2 ? p.level : 0, ...secretFrom(ours2 ? p.names[0] : p.name, ours2 ? p.names : [], at2, ours2 ? fittedMore(p, cols, rows) : []) }] : [];
+  };
+  const mine = (c.settings.gridMine ?? []).filter((p) => p.name?.trim() && p.line?.trim()).flatMap(make).filter((p) => ok(p) && p.cells.length >= SECRET.points);
+  if (mine.length >= 2) return mine;
+  const ours = LINE_PICTURES.flatMap(make).filter(ok), level = c.settings.gridLevel ?? 2, at = ours.filter((p) => p.level === level);
+  return [...mine, ...at.length >= 6 ? at : ours];
+}
+function twoPictures(c, used, random) {
+  const all = picturesFor(c), fresh = all.filter((p) => !used.includes(p.name)), from = fresh.length >= 2 ? fresh : all;
+  if (from.length < 2) return null;
+  const one = from[Math.floor(random() * from.length)], rest = from.filter((p) => p.name !== one.name).map((p) => ({ p, d: Math.abs(p.cells.length - one.cells.length) + random() * 2.5 })).sort((x, y) => x.d - y.d);
+  const clean3 = ({ name, names: names2, cells, more }) => ({ name, names: names2, cells, more });
+  return rest.length ? [clean3(one), clean3(rest[0].p)] : null;
+}
+function startSecret(c, g, random, now) {
+  const used = g.secret?.used ?? [], two = twoPictures(c, used, random);
+  g.secret = { pictures: both(() => null), marks: both(() => []), sizes: both(() => 0), wrong: null, told: null, waits: both(() => false), guess: null, misses: both(() => 0), stars: both(() => 0), done: both(() => false), used };
+  g.turn = g.round % 2 ? "b" : "a";
+  if (c.settings.gridDraw && !(g.sides.a.computer && g.sides.b.computer)) {
+    g.step = "place";
+    for (const id of ["a", "b"]) if (g.sides[id].computer && two) setPicture(c, g, id, two[1], now);
+    return;
+  }
+  if (!two) throw new Error("No picture fits this grid. Use more headings, or draw your own pictures.");
+  const [long, short] = [...two].sort((x, y) => y.cells.length - x.cells.length);
+  setPicture(c, g, g.turn, long, now);
+  setPicture(c, g, across(g.turn), short, now);
+}
+function setPicture(c, g, side, p, now) {
+  const s = g.secret;
+  s.pictures = { ...s.pictures, [side]: p };
+  s.sizes = { ...s.sizes, [side]: p.cells.length };
+  s.used = [...s.used, p.name].slice(-40);
+  if (s.pictures.a && s.pictures.b) {
+    g.step = "tell";
+    if (c.settings.gridMinutes) g.ends = now + c.settings.gridMinutes * 6e4;
+  }
+}
+var nextPoint = (s, side) => s.pictures[side]?.cells[s.marks[side].length];
+function pass(c, g) {
+  const s = g.secret, by = g.turn, to = across(by);
+  g.spoke = { ...g.spoke, [by]: g.spoke[by] + 1 };
+  g.slip = null;
+  g.tries = 0;
+  s.wrong = null;
+  s.told = null;
+  if (c.settings.gridWhole) return;
+  if (s.waits[by]) {
+    s.waits = { ...s.waits, [by]: false };
+    return;
+  }
+  g.turn = to;
+}
+function known(c, g, by, stars) {
+  const s = g.secret, of = across(by);
+  s.stars = { ...s.stars, [by]: Math.max(0, stars) };
+  s.done = { ...s.done, [of]: true };
+  s.wrong = null;
+  s.told = null;
+  g.slip = null;
+  g.tries = 0;
+  if (!c.settings.gridWhole) {
+    win(g, by);
+    return;
+  }
+  if (s.done.a && s.done.b) win(g, s.stars.a === s.stars.b ? "none" : s.stars.a > s.stars.b ? "a" : "b");
+  else g.turn = across(of);
+}
+function markAt(c, g, cell) {
+  const s = g.secret, by = g.turn;
+  if (nextPoint(s, by) !== cell) {
+    s.wrong = cell;
+    g.tries++;
+    return false;
+  }
+  s.marks = { ...s.marks, [by]: [...s.marks[by], cell] };
+  if (s.marks[by].length >= s.sizes[by]) known(c, g, across(by), 1 - Math.min(1, s.misses[across(by)]) * (c.settings.gridWhole ? 1 : 0));
+  else pass(c, g);
+  return true;
+}
+var starsNow = (s, by) => {
+  const of = across(by), part = s.marks[of].length / Math.max(1, s.sizes[of]);
+  return part < 0.5 ? 3 : part < 0.8 ? 2 : 1;
+};
+function isGuess(said, p) {
+  return said.some((v) => {
+    const t = spokenWords(v).join(" ").replace(/^(?:i think |maybe |um )?(?:it is|its|is it|is this|this is|it|is)? ?(?:the letter |the number |a |an |the )?/, "");
+    return p.names.some((n) => {
+      const want = spokenWords(n).join(" ").replace(/^(?:the letter |the number |a |an |the )/, "");
+      return t === want || (want.length < 3 || /^\d+$/.test(want) ? waysToHear(want).includes(t) : heardOf(t, want) >= 0.8 && spokenWords(t).length <= spokenWords(want).length + 2);
+    });
+  });
+}
+function guess(c, g, by, said) {
+  const s = g.secret, p = s.pictures[across(by)], right = isGuess(said, p);
+  s.guess = { by, name: right ? p.name : String(said[0] ?? "").slice(0, 60), right, n: g.n + 1 };
+  if (right) {
+    known(c, g, by, starsNow(s, by) - (c.settings.gridWhole ? Math.min(1, s.misses[by]) : 0));
+    return;
+  }
+  s.misses = { ...s.misses, [by]: s.misses[by] + 1 };
+  if (!c.settings.gridWhole) s.waits = { ...s.waits, [by]: true };
+}
+function computerGuess(c, g, by, random) {
+  const s = g.secret, of = across(by), part = s.marks[of].length / Math.max(1, s.sizes[of]), dice = random();
+  if (s.waits[by] || s.done[of] || part < 0.55) return null;
+  if (part >= 0.8 && dice < 0.2) return s.pictures[of].name;
+  if (part < 0.8 && dice < 0.12 && !s.misses[by]) {
+    const other = picturesFor(c).filter((p) => p.name !== s.pictures[of].name);
+    return other[Math.floor(random() * other.length)]?.name ?? null;
+  }
+  return null;
+}
+function endSecret(g) {
+  const s = g.secret, part = (id) => s.stars[id] * 10 + s.marks[across(id)].length / Math.max(1, s.sizes[across(id)]);
+  win(g, Math.abs(part("a") - part("b")) < 1e-3 ? "none" : part("a") > part("b") ? "a" : "b");
+}
+function secretForLearner(g, out, mine) {
+  if (!g.secret || !out.secret) return;
+  out.secret.used = [];
+  for (const id of ["a", "b"]) if (id !== mine && g.step !== "won") out.secret.pictures = { ...out.secret.pictures, [id]: null };
+}
+
+// src/communicative/gridgame/play.ts
+function startGrid(c, s, now, random = Math.random) {
+  if (!isGrid(c.kind)) return;
+  const was = s.grid ??= newGrid(), g = { ...newGrid(), round: was.round, n: was.n + 1, wins: was.wins, log: was.log, sides: gridSides(s.people), at: now, ...was.secret ? { secret: was.secret } : {} };
+  s.grid = g;
+  if (c.kind === "ships") {
+    startShips(g);
+    for (const id of SIDES) if (g.sides[id].computer) {
+      const ships = randomFleet(c, random);
+      if (!ships) throw new Error("The ships don\u2019t fit on this sea. Choose fewer ships or a larger sea.");
+      placeFleet(c, g, id, ships, now);
+    }
+  } else startSecret(c, g, random, now);
+  g.round++;
+  follow2(s);
+}
+function joinGrid(c, s, person, now, random = Math.random) {
+  const g = s.grid;
+  if (!isGrid(c.kind) || !g || s.phase !== "running" || sideOf2(g, person.id)) return;
+  if (SIDES.some((id2) => g.sides[id2].computer || !g.sides[id2].who.length)) {
+    s.grid = { ...g, log: [], wins: both(() => 0) };
+    startGrid(c, s, now, random);
+    return;
+  }
+  const id = g.sides.a.who.length <= g.sides.b.who.length ? "a" : "b", side = g.sides[id];
+  g.sides = { ...g.sides, [id]: { ...side, who: [...side.who, person.id], name: side.who.length === 1 ? `Team ${id === "a" ? 1 : 2}` : side.name } };
+  follow2(s);
+}
+var strings = (v) => (Array.isArray(v) ? v : [v]).filter((x) => typeof x === "string" && !!x.trim()).slice(0, 8).map((x) => x.slice(0, 240));
+function tellPoint(c, g, cell) {
+  const first2 = g.tries === 0, from = g.turn, who = speakerOf(g, from), to = speakerOf(g, across(from)), want = nextPoint(g.secret, from);
+  const ok = markAt(c, g, cell);
+  if (!g.sides[from].computer) note(g, { side: from, who, cell: want, ok, first: first2 });
+  if (!g.sides[across(from)].computer) note(g, { side: across(from), who: to, cell: want, ok, first: first2, heard: true });
+}
+function computerMove2(c, g, random) {
+  const me = moverOf(g);
+  if (g.step === "answer") return landed(c, g);
+  if (g.step === "fire") {
+    const cell = computerShot(c, g, random);
+    g.shown = null;
+    note(g, { side: me, who: speakerOf(g, me), cell, ok: true, first: true });
+    return fireAt(g, cell);
+  }
+  const s = g.secret, idea = c.settings.gridWhole ? null : computerGuess(c, g, me, random);
+  if (idea) {
+    guess(c, g, me, [idea]);
+    if (g.winner) return;
+  }
+  s.told = { cell: nextPoint(s, me), n: g.n + 1 };
+}
+function gridTransition(c, s, a, actor, now, random = Math.random) {
+  if (!a.type.startsWith("grid")) return false;
+  if (!isGrid(c.kind) || !s.grid) throw new Error("Use the controls for this activity.");
+  if (s.phase !== "running") throw new Error("Wait for your teacher to start.");
+  const act = a, g = s.grid, w = sameWords(c), mover = moverOf(g), mine = sideOf2(g, actor.id), secret = c.kind === "secretPicture";
+  if (g.ends && now >= g.ends && g.step !== "won") {
+    if (secret) endSecret(g);
+    else endShips(g);
+    g.n++;
+    g.at = now;
+    follow2(s);
+    return true;
+  }
+  const turn = (side) => {
+    if (g.sides[side].computer) throw new Error(`Wait for ${g.sides[side].name}.`);
+    if (!actor.teacher && actor.id !== speakerOf(g, side)) throw new Error(mine === side ? "It\u2019s somebody else\u2019s turn in your team." : "Wait for your turn.");
+  };
+  const at = (...steps) => {
+    if (!steps.includes(g.step)) throw new Error("Wait for the next step.");
+  };
+  switch (act.type) {
+    case "gridPlace":
+    case "gridDraw": {
+      at("place");
+      const side = mine ?? (actor.teacher ? SIDES.find((id) => !(secret ? g.secret.pictures[id] : g.ships.ready[id])) : null);
+      if (!side) throw new Error("Wait for your turn.");
+      if (act.type === "gridPlace") {
+        if (secret) throw new Error("Use the controls for this activity.");
+        if (g.ships.ready[side]) throw new Error("Your ships are already on the sea.");
+        placeFleet(c, g, side, Array.isArray(act.ships) ? act.ships : [], now);
+        break;
+      }
+      if (!secret) throw new Error("Use the controls for this activity.");
+      if (g.secret.pictures[side]) throw new Error("Your picture is ready.");
+      const cells = strings2(act.cells), name = String(act.name ?? "").trim().slice(0, 40), bad = badDrawing(c, cells, name);
+      if (bad) throw new Error(bad);
+      setPicture(c, g, side, { name, names: [name, name.replace(/^(?:a|an|the|my)\s+/i, "")], cells, more: [] }, now);
+      break;
+    }
+    case "gridSay": {
+      const said = strings(act.said);
+      if (!said.length) throw new Error("Say it or type it first.");
+      if (secret) {
+        at("tell");
+        turn(g.turn);
+        if (!g.sides[across(g.turn)].computer) throw new Error("Say it to them. They mark what they hear.");
+        const h = hearSquare(said, w), want = nextPoint(g.secret, g.turn);
+        const cell2 = h.sure ?? (h.maybe.includes(want) ? want : void 0);
+        if (!cell2) {
+          g.slip = { why: "again", cell: "", ...h.maybe.length ? { word: h.maybe.slice(0, 2).join(" ") } : {} };
+          break;
+        }
+        tellPoint(c, g, cell2);
+        break;
+      }
+      at("fire");
+      turn(g.turn);
+      const cell = String(act.cell ?? ""), [r, k] = cellAt(cell);
+      if (!/^\d+:\d+$/.test(cell) || r >= w.side.length || k >= w.top.length) throw new Error("Choose a square first.");
+      if (w.not.includes(cell)) throw new Error("We don\u2019t say that. Choose another square.");
+      if (g.ships.shots[across(g.turn)][cell]) throw new Error("You\u2019ve already fired there. Choose another square.");
+      const by = g.turn, who = speakerOf(g, by), j = judge(said, w, r, k), first2 = !g.slip;
+      g.shown = null;
+      if (j.ok) {
+        note(g, { side: by, who, cell, ok: true, first: first2 });
+        fireAt(g, cell);
+        break;
+      }
+      const free2 = j.why === "again" && !g.slip;
+      if (!free2) {
+        g.tries++;
+        note(g, { side: by, who, cell, ok: false, first: first2, said: said[0].slice(0, 120) });
+      }
+      g.slip = { why: j.why, cell, ...j.word ? { word: j.word } : {} };
+      if (g.tries >= 2) {
+        nextTurn(c, g);
+        g.shown = { by, cell, n: g.n + 1 };
+      }
+      break;
+    }
+    case "gridAnswer": {
+      at("answer");
+      turn(mover);
+      const { cell } = g.ships.pending, { is } = shotAt(c, g.ships, mover, cell), short = shortAnswer(w, ...cellAt(cell), true);
+      if (act.is !== is && !(short && is === "sunk" && act.is === "hit")) throw new Error(is === "miss" ? "Look at your sea again. There\u2019s no ship there." : is === "sunk" && act.is === "hit" ? "Look again. That was the last part of this ship." : is === "hit" && act.is === "sunk" ? "Look again. Part of this ship is still there." : "Look at your sea again. There\u2019s a ship there.");
+      landed(c, g);
+      break;
+    }
+    case "gridMark": {
+      if (!secret) throw new Error("Use the controls for this activity.");
+      at("tell");
+      turn(across(g.turn));
+      if (g.sides[g.turn].computer && !g.secret.told) throw new Error(`Wait for ${g.sides[g.turn].name}.`);
+      const cell = String(act.cell ?? "");
+      if (!/^\d+:\d+$/.test(cell)) throw new Error("Choose a point.");
+      g.secret.guess = null;
+      tellPoint(c, g, cell);
+      if (g.secret.told) g.secret.told = { ...g.secret.told, n: g.n + 1 };
+      break;
+    }
+    case "gridGuess": {
+      if (!secret) throw new Error("Use the controls for this activity.");
+      at("tell");
+      const side = mine ?? (actor.teacher ? across(g.turn) : null);
+      if (!side) throw new Error("Wait for your turn.");
+      if (c.settings.gridWhole && side === g.turn) throw new Error("Tell them your picture first.");
+      if (g.secret.waits[side]) throw new Error("Wait for the next point, then guess again.");
+      const said = strings(act.said);
+      if (!said.length) throw new Error("Say it or type it first.");
+      if (!g.secret.marks[across(side)].length) throw new Error("Wait until there is a line to look at.");
+      guess(c, g, side, said);
+      break;
+    }
+    case "gridComputer":
+      if (!mover || !g.sides[mover].computer || act.n !== g.n) throw new Error("Wait for the next turn.");
+      computerMove2(c, g, random);
+      break;
+    case "gridTime":
+      return true;
+    case "gridHelp":
+      if (g.step === "won" || act.n !== g.n || mover && g.sides[mover].computer) throw new Error("The game has moved on.");
+      if (!actor.teacher && !longEnough(g, now)) throw new Error("Give them a little longer.");
+      if (g.step === "place") {
+        for (const id of SIDES) if (secret ? !g.secret.pictures[id] : !g.ships.ready[id]) {
+          if (!secret) placeFleet(c, g, id, randomFleet(c, random), now);
+          else {
+            const all = picturesFor(c).filter((p2) => p2.name !== g.secret.pictures[across(id)]?.name), p = all[Math.floor(random() * all.length)];
+            if (!p) throw new Error("No picture fits this grid.");
+            setPicture(c, g, id, { name: p.name, names: p.names, cells: p.cells, more: p.more }, now);
+          }
+        }
+      } else if (g.step === "answer") landed(c, g);
+      else if (g.step === "fire") {
+        g.shown = null;
+        nextTurn(c, g);
+      } else {
+        const cell = nextPoint(g.secret, g.turn);
+        markAt(c, g, cell);
+      }
+      break;
+    case "gridNext":
+      if (!actor.teacher && (g.step !== "won" || !mine)) throw new Error("Finish this game first.");
+      startGrid(c, s, now, random);
+      return true;
+    default:
+      return false;
+  }
+  g.n++;
+  g.at = now;
+  follow2(s);
+  return true;
+}
+var strings2 = (v) => Array.isArray(v) ? v.map(String).slice(0, 60) : [];
+function gridForLearner(s, out, learnerId) {
+  const g = s.grid, o = out.grid;
+  if (!g || !o) return;
+  const mine = sideOf2(g, learnerId);
+  o.log = g.log.filter((x) => x.who === learnerId && (g.step === "won" || !x.heard || x.ok));
+  if (g.slip && mine !== g.turn) o.slip = null;
+  if (s.phase === "revealed") return;
+  shipsForLearner(g, o, mine);
+  secretForLearner(g, o, mine);
+}
 
 // src/communicative/state.ts
 function initialActivity(c, people, random = Math.random) {
@@ -2751,7 +3819,8 @@ function initialActivity(c, people, random = Math.random) {
     ...c.kind === "tiles" ? dealTiles(c, random) : {},
     ...c.kind === "snap" ? dealSnap(c, random) : {},
     ...c.kind === "counters" ? startCounters(c, people) : {},
-    ...c.kind === "goFish" ? { fish: newFish() } : {}
+    ...c.kind === "goFish" ? { fish: newFish() } : {},
+    ...isGrid(c.kind) ? { grid: newGrid() } : {}
   };
 }
 var currentPerson = (s) => s.people[s.turn % Math.max(1, s.people.length)];
@@ -2792,12 +3861,12 @@ function transition(c, state, a, actor, now, random = Math.random) {
       if (["speaking", "taboo"].includes(c.kind)) s.endsAt = now + (c.settings.seconds ?? 60) * 1e3;
       const play = c.settings.dominoPlay;
       if (c.kind === "dominoes" && (play === "hands" || play === "team" || play === "solo")) {
-        const ids = c.items.map((i) => i.id), first = ids[Math.floor(random() * ids.length)];
-        const rest = shuffled(ids.filter((id) => id !== first), random);
-        s.line = [first];
+        const ids = c.items.map((i) => i.id), first2 = ids[Math.floor(random() * ids.length)];
+        const rest = shuffled(ids.filter((id) => id !== first2), random);
+        s.line = [first2];
         s.finished = [];
         if (play === "solo") {
-          s.lines = Object.fromEntries(s.people.map((p) => [p.id, [first]]));
+          s.lines = Object.fromEntries(s.people.map((p) => [p.id, [first2]]));
           s.hands = Object.fromEntries(s.people.map((p) => [p.id, shuffled(rest, random)]));
         } else {
           s.hands = Object.fromEntries(s.people.map((p) => [p.id, []]));
@@ -2817,6 +3886,7 @@ function transition(c, state, a, actor, now, random = Math.random) {
       pairStart(c, s, random);
       if (c.kind === "passWrite") startPassWrite(c, s);
       if (c.kind === "goFish") startFish(c, s, now, random);
+      if (isGrid(c.kind)) startGrid(c, s, now, random);
       break;
     case "reset":
       teacherOnly();
@@ -2949,8 +4019,8 @@ function transition(c, state, a, actor, now, random = Math.random) {
       const line = play2 === "solo" ? s.lines?.[who] ?? [] : s.line;
       const n = c.items.findIndex((i) => i.id === a.tileId);
       const firstN = c.items.findIndex((i) => i.id === line[0]), lastN = c.items.findIndex((i) => i.id === line[line.length - 1]);
-      const fits = a.end === "end" ? n === (lastN + 1) % c.items.length : (n + 1) % c.items.length === firstN;
-      if (!fits) throw new Error("That tile doesn\u2019t fit there. Try the other end, or another tile.");
+      const fits2 = a.end === "end" ? n === (lastN + 1) % c.items.length : (n + 1) % c.items.length === firstN;
+      if (!fits2) throw new Error("That tile doesn\u2019t fit there. Try the other end, or another tile.");
       const next2 = a.end === "end" ? [...line, a.tileId] : [a.tileId, ...line];
       if (play2 === "solo") s.lines = { ...s.lines, [who]: next2 };
       else s.line = next2;
@@ -3281,7 +4351,7 @@ function transition(c, state, a, actor, now, random = Math.random) {
       advance();
       break;
     default:
-      if (!fishTransition(c, s, a, actor, now, random) && !pairTransition(c, state, s, a, actor)) throw new Error("Choose an available action.");
+      if (!fishTransition(c, s, a, actor, now, random) && !gridTransition(c, s, a, actor, now, random) && !pairTransition(c, state, s, a, actor)) throw new Error("Choose an available action.");
   }
   if (!actor.teacher) s.actorRevisions = { ...s.actorRevisions, [actor.id]: (state.actorRevisions?.[actor.id] ?? 0) + 1 };
   s.seq = state.seq + 1;
@@ -3325,6 +4395,7 @@ function stateForLearner(c, s, learnerId) {
   delete out.tileMap;
   if (c.kind === "snap") snapForLearner(out);
   if (c.kind === "goFish") fishForLearner(s, out, learnerId);
+  if (isGrid(c.kind)) gridForLearner(s, out, learnerId);
   if (c.kind === "bingo") {
     const visibility = learnerCallVisibility(c);
     out.currentCall = visibility === "current" ? s.currentCall : null;
@@ -3371,6 +4442,10 @@ function configForLearner(c, s, learnerId) {
   if (c.kind === "snap" && s.phase !== "revealed") out.items = [];
   if (c.kind === "goFish" && s.phase !== "revealed") out.items = fishItemsForLearner(c, s, learnerId, out.items);
   if (c.kind === "goFish" && !s.fish?.seats.some((x) => x.computer)) delete out.settings.sounds;
+  if (isGrid(c.kind)) {
+    delete out.settings.gridMine;
+    if (!s.grid?.sides.a.computer && !s.grid?.sides.b.computer) delete out.settings.sounds;
+  }
   if (c.kind === "strips" && s.phase !== "revealed") out.items = s.order.map((id) => out.items.find((item) => item.id === id)).filter(Boolean);
   pairConfigForLearner(c, s, learnerId, out);
   if (s.phase === "revealed") return out;
@@ -3424,11 +4499,11 @@ function opinionsShown(c, s, learnerId) {
 // src/lib/calendarPair.ts
 var PAIR_STALE = "The suggested time has changed. Check the new time.";
 var ROLES = ["A", "B"];
-var strings = (v) => Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+var strings3 = (v) => Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
 var isPair = (a) => !!a && a.mode === "slots" && !!a.pair && typeof a.pair === "object" && a.pair.off !== true;
 function pairFree(a) {
   const p = a?.pair ?? {};
-  return { A: strings(p.free?.A), B: strings(p.free?.B) };
+  return { A: strings3(p.free?.A), B: strings3(p.free?.B) };
 }
 var slotId = (day, time) => `${day}@${time}`;
 function parseSlot(id) {
@@ -3436,22 +4511,22 @@ function parseSlot(id) {
   return m ? { day: Number(m[1]), time: m[2] } : null;
 }
 var pairSlots = (a) => a.view === "month" ? [] : calDays(a).flatMap((_, d) => calTimes(a).map((t) => slotId(d, t)));
-var pairShared = (free) => free.A.filter((x) => free.B.includes(x));
+var pairShared = (free2) => free2.A.filter((x) => free2.B.includes(x));
 var pairGrid = (a) => ({ view: a.view, start: a.start, days: a.days, weekday: a.weekday, from: a.from, to: a.to, step: a.step === 30 ? 30 : 60 });
-var NUMBERS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
-function pairIssues(a, free = pairFree(a)) {
+var NUMBERS3 = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+function pairIssues(a, free2 = pairFree(a)) {
   if (a.view === "month") return ["Use a day or week view for Find a time together."];
   const slots = new Set(pairSlots(a));
   const out = [];
   for (const role of ROLES) {
-    const list = free[role];
-    if (list.some((x) => !slots.has(x))) out.push(`Learner ${role}\u2019s week has a free time outside the calendar. Choose the free times again.`);
-    else if (new Set(list).size !== list.length) out.push(`Learner ${role}\u2019s week lists a free time twice. Choose the free times again.`);
+    const list2 = free2[role];
+    if (list2.some((x) => !slots.has(x))) out.push(`Learner ${role}\u2019s week has a free time outside the calendar. Choose the free times again.`);
+    else if (new Set(list2).size !== list2.length) out.push(`Learner ${role}\u2019s week lists a free time twice. Choose the free times again.`);
   }
   if (out.length) return out;
-  const shared = pairShared(free).length;
+  const shared = pairShared(free2).length;
   if (shared === 0) return ["There is no time when both learners are free. Change one of the weeks."];
-  if (shared > 1) return [`There are ${NUMBERS[shared] ?? shared} possible times. Leave one time free for both learners.`];
+  if (shared > 1) return [`There are ${NUMBERS3[shared] ?? shared} possible times. Leave one time free for both learners.`];
   return [];
 }
 function pairSlotLabel(a, id) {
@@ -3467,33 +4542,33 @@ var newPairState = () => ({ revision: 0, offer: null, confirmed: [], done: false
 function pairState(v) {
   const s = v && typeof v === "object" ? v : {};
   const offer = s.offer && (s.offer.by === "A" || s.offer.by === "B") && typeof s.offer.slot === "string" ? { by: s.offer.by, slot: s.offer.slot } : null;
-  return { revision: Number.isInteger(s.revision) ? Number(s.revision) : 0, offer, confirmed: strings(s.confirmed).filter((r) => r === "A" || r === "B"), done: s.done === true, agreed: typeof s.agreed === "string" ? s.agreed : "" };
+  return { revision: Number.isInteger(s.revision) ? Number(s.revision) : 0, offer, confirmed: strings3(s.confirmed).filter((r) => r === "A" || r === "B"), done: s.done === true, agreed: typeof s.agreed === "string" ? s.agreed : "" };
 }
-function pairStep(state, free, role, step) {
+function pairStep(state, free2, role, step) {
   if (role !== "A" && role !== "B") throw new Error("This task isn\u2019t available to you.");
   const s = pairState(state);
   if (step.action === "confirm" && s.offer?.slot === step.slot && s.confirmed.includes(role) && step.revision === s.revision) return s;
   if (s.done) throw new Error("You\u2019ve already agreed a time.");
   if (step.revision !== s.revision) throw new Error(PAIR_STALE);
   if (step.action === "offer") {
-    if (!free[role].includes(step.slot)) throw new Error("Choose a time when you\u2019re free.");
+    if (!free2[role].includes(step.slot)) throw new Error("Choose a time when you\u2019re free.");
     return { ...s, offer: { by: role, slot: step.slot }, confirmed: [], revision: s.revision + 1 };
   }
   if (step.action === "confirm") {
     if (!s.offer || s.offer.slot !== step.slot) throw new Error(PAIR_STALE);
-    if (!free[role].includes(step.slot)) throw new Error("You\u2019re busy then. Suggest another time.");
+    if (!free2[role].includes(step.slot)) throw new Error("You\u2019re busy then. Suggest another time.");
     const confirmed = [...s.confirmed, role];
     const done = ROLES.every((r) => confirmed.includes(r));
     return { ...s, confirmed, done, agreed: done ? step.slot : "" };
   }
   throw new Error("Choose a time, then try again.");
 }
-function pairView(a, free, state, role, partner) {
+function pairView(a, free2, state, role, partner) {
   const s = pairState(state);
-  return { role, partner, free: [...free[role]], offer: s.offer, revision: s.revision, confirmed: [...s.confirmed], done: s.done, agreed: s.agreed, grid: pairGrid(a) };
+  return { role, partner, free: [...free2[role]], offer: s.offer, revision: s.revision, confirmed: [...s.confirmed], done: s.done, agreed: s.agreed, grid: pairGrid(a) };
 }
-function pairSignature(a, free) {
-  const text = JSON.stringify([pairGrid(a), free.A, free.B]);
+function pairSignature(a, free2) {
+  const text = JSON.stringify([pairGrid(a), free2.A, free2.B]);
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);
@@ -3557,6 +4632,7 @@ export {
   isBlankMaze,
   isPair,
   joinFish,
+  joinGrid,
   layoutOf2 as layoutOf,
   learnerCallVisibility,
   lotText,
@@ -3606,7 +4682,7 @@ export {
   slotId,
   stateForLearner,
   surveyCounts,
-  teamName,
+  teamName2 as teamName,
   teamOf,
   transition,
   unsealRoomState,

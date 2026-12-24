@@ -25,6 +25,8 @@ const RUNNING: Partial<Record<ActivityConfig['kind'], string>> = {
   formFill: 'Read the form and fill it in.',
   passWrite: 'Write your part. Then pass it on.',
   goFish: 'Ask one person for something you need. Get all four that go together to win.',
+  ships: 'Choose a square. Say its full sentence to fire.',
+  secretPicture: 'Say your next point. Mark what you hear. Guess their picture.',
   counters: 'Take turns. Move a counter and say the words on its new space.',
   sealedBids: 'Decide on your own. Then see what the others chose.',
   backToBoard: 'One of you can’t see the word. The others explain it without saying it.',

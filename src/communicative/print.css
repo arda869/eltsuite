@@ -323,6 +323,20 @@
 .pa-pair-agree { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2mm 8mm; } .pa-pair-agree li { display: flex; align-items: flex-end; gap: 2mm; }
 .pa-pair-name { flex: 1; min-width: 30mm; height: 6mm; border-bottom: var(--pa-thin) solid var(--pa-quiet); }
 
+/* ---------------------------------------------------------------- Battleships and Secret picture: grids for a pencil, no scissors. */
+.pa-gg { display: block; max-width: 100%; height: auto; overflow: visible; break-inside: avoid; }
+.pa-gg text { font-family: Fraunces, serif; font-weight: 600; fill: var(--ink); }
+.pa-gg :is(.r, .b, .l) { fill: none; } .pa-gg .r { stroke: #a9a49d; stroke-width: .18; } .pa-gg .b { stroke: var(--pa-edge); stroke-width: .5; }
+.pa-gg .d { fill: #a9a49d; } .pa-gg .l { stroke: var(--ink); stroke-width: .75; stroke-linejoin: round; stroke-linecap: round; } .pa-gg .p { fill: var(--ink); } .pa-gg .s { fill: none; stroke: var(--pa-edge); stroke-width: .5; }
+:is(.pa-gg-game, .pa-gg-half) h3 { margin: 0 0 1.2mm; font: 800 10pt/1.3 Karla, sans-serif; color: var(--pa-edge); break-after: avoid; }
+.pa-gg-game > section { margin: 0 0 4mm; break-inside: avoid; } .pa-gg-half { display: flex; justify-content: space-between; gap: 5mm; } .pa-gg-half > section { flex: 0 1 auto; min-width: 0; }
+.pa-gg-foot { display: flex; gap: 10mm; align-items: flex-start; break-inside: avoid; } .pa-gg-foot > * { flex: 1; min-width: 0; }
+:is(.pa-gg-list, .pa-gg-talk) > b { display: block; margin: 0 0 1mm; font: 800 9pt/1.3 Karla, sans-serif; color: var(--pa-edge); }
+.pa-gg-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.2mm; } .pa-gg-list li { display: flex; align-items: center; gap: 3mm; margin: 0; }
+.pa-gg-ship { display: inline-flex; min-width: 22mm; } .pa-gg-ship i { width: 4.2mm; height: 4.2mm; border: var(--pa-thin) solid var(--pa-edge); } .pa-gg-ship i + i { border-left: 0; } .pa-gg-ship i:first-child { border-radius: 2.1mm 0 0 2.1mm; } .pa-gg-ship i:last-child { border-radius: 0 2.1mm 2.1mm 0; }
+.pa-gg-talk dl { margin: 0; display: grid; gap: .4mm; } .pa-gg-talk dl > div { display: flex; gap: 2.4mm; } .pa-gg-talk dt { flex: none; width: 4mm; font: 800 9pt/1.6 Karla, sans-serif; color: var(--muted); } .pa-gg-talk dd { margin: 0; }
+.pa-gg-do { margin: 2mm 0 !important; } .pa-gg-do ~ .pa-gg-talk dl { grid-template-columns: 1fr 1fr; gap: 0 8mm; }
+
 /* ---------------------------------------------------------------- On a worksheet of its own: the page is filled. */
 .pa-sheet .pa-table small, .pa-sheet .pa-label { font-size: 10.4pt; }
 .pa-sheet .pa-fsw { height: min(calc(var(--pa-rows) * 24mm), calc(var(--pa-h) - 16mm)); } .pa-sheet .pa-fsw thead { height: 9mm; }

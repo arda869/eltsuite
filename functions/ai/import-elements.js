@@ -9,9 +9,11 @@ const communicativePicture=(src,alt)=>src?{src,alt:alt||'Activity picture'}:unde
 // Snap cards arrive as a card and the cards that match it (“;” between them); counters use the board card shape.
 const snapCards=cards=>cards.map(card=>[card.title,...String(card.match??'').split(';')].map(x=>String(x??'').trim()).filter(Boolean));
 const fishReady=cards=>{const sets={};for(const card of cards){const name=String(card.match??'').trim().toLowerCase();sets[name]=(sets[name]??0)+1;}return !sets['']&&Object.keys(sets).length>=4&&Object.values(sets).every(n=>n===4);};
+// Battleships and Secret picture: enough different headings down the side and along the top.
+const gridReady=cards=>['title','match'].every(f=>{const all=cards.map(card=>String(card[f]??'').trim().toLowerCase()).filter(Boolean);return all.length>=5&&new Set(all).size===all.length;});
 function communicativeCard(card,id,kind,index){
  if(kind==='snap')card={...card,options:String(card.match??'').split(';').map(x=>x.trim()).filter(Boolean),match:''};
- if(kind==='goFish')card={...card,text:''};
+ if(['goFish','ships','secretPicture'].includes(kind))card={...card,text:''};
  if(kind==='counters'){const {move,...rest}=card;card={...rest,special:['start','finish'].includes(card.special)?card.special:''};}
  const {title,text,picture,alt,matchPicture,matchAlt,...extra}=card;
  const content=[...paragraphs(text)];
@@ -72,9 +74,10 @@ export function importRequirements(elements=[]){
   if(e.kind.startsWith('ca-')){
    const kind=e.kind.slice(3),cards=d.cards??[];
    if(kind==='spot'&&(cards.length!==2||cards.some(card=>!card.picture)||!d.differences?.length))return [...explicit,'Spot the difference: add both pictures and mark differences before starting.'];
-   if(kind!=='passWrite'&&cards.some(card=>!card.title?.trim()&&!card.text?.trim()&&!card.picture))return [...explicit,'Complete the empty communicative cards before starting.'];
+   if(kind!=='passWrite'&&!['ships','secretPicture'].includes(kind)&&cards.some(card=>!card.title?.trim()&&!card.text?.trim()&&!card.picture))return [...explicit,'Complete the empty communicative cards before starting.'];
    if(kind==='snap'&&(snapCards(cards).flat().length<6||!snapCards(cards).some(group=>group.length>1)))return [...explicit,'Snap: add at least six cards, with at least two that match, before starting.'];
    if(kind==='goFish'&&!fishReady(cards))return [...explicit,'Go fish: use at least four families of four cards. Give the cards of a family the same family name.'];
+   if(['ships','secretPicture'].includes(kind)&&!gridReady(cards))return [...explicit,`${kind==='ships'?'Battleships':'Secret picture'}: write at least five different headings down the side and five along the top before starting.`];
    if(kind==='counters'&&(cards.length>36||!cards.some(card=>card.special==='start')||(d.counterWin!=='points'&&!cards.some(card=>card.special==='finish'))))return [...explicit,'Counters on a board: use up to 36 spaces, with a Start space and a Finish space, before starting.'];
    if(kind==='tiles'){const rows=d.tileRows??3,cols=d.tileCols??3,need=rows*(cols-1)+(rows-1)*cols;if(cards.length!==need||cards.some(card=>!card.title?.trim()||!card.match?.trim()))return [...explicit,`Four-sided tiles: a ${rows} × ${cols} grid needs ${need} complete pairs before starting.`];}
    if(['dominoes','memory','findPartner'].includes(kind)&&cards.some(card=>!card.match&&!card.matchPicture))return [...explicit,'Add the matching half of each pair before starting.'];
@@ -176,11 +179,12 @@ export function nativeImportedElements(elements=[],prefix='import',{addBank=true
   else if(e.kind==='speaking')nodes=[...paragraphs(e.prompt),{type:'speakingPractice',attrs:{id,...d,contextSeeded:true,contextApplied:true,feedbackMode:'task',focusOptions:[d.focus],lessonId:''}}];
   else if(e.kind.startsWith('ca-')){
    const kind=e.kind.slice(3),settings={...(kind==='compareAccounts'?{noCorrectAnswer:true}:{})};
-   for(const field of ['boardStyle','boardCentre','mover','learnerCalls','gridSize','layout','lowLabel','highLabel','seconds','timerDirection','timerFor','timerSize','colours','pinsVisible','pinMove','memoryLayout','mazeCols','mazeDiagonal','logicRows','logicColumns','logicSolution','formTitle','formColumns','budget','teamScoring','caseQuestion','caseOptions','lives','passLines','tileRows','tileCols','snapPenalty','counterCols','counterOccupied','counterWin','counterAccept'])if(d[field]!==undefined)settings[field]=d[field];
+   for(const field of ['boardStyle','boardCentre','mover','learnerCalls','gridSize','layout','lowLabel','highLabel','seconds','timerDirection','timerFor','timerSize','colours','pinsVisible','pinMove','memoryLayout','mazeCols','mazeDiagonal','logicRows','logicColumns','logicSolution','formTitle','formColumns','budget','teamScoring','caseQuestion','caseOptions','lives','passLines','tileRows','tileCols','snapPenalty','counterCols','counterOccupied','counterWin','counterAccept','gridPattern','gridTense','gridForm'])if(d[field]!==undefined)settings[field]=d[field];
    // Three board shapes are offered; a shape from before opens as the nearest one (boardStyleOf in src/communicative/model.ts).
    if(kind==='board'&&settings.boardStyle)settings.boardStyle=({spiral:'snake',path:'snake',track:'ring',circles:'ring',border:'ring'})[settings.boardStyle]??settings.boardStyle;
    // A new ring takes 8 to 24 squares; a longer or shorter game is a winding path.
    if(kind==='board'&&settings.boardStyle==='ring'&&(d.cards.length<8||d.cards.length>24))settings.boardStyle='snake';
+   if(kind==='ships')settings.gridSquares=Math.max(5,Math.min(8,...['title','match'].map(f=>d.cards.filter(card=>String(card[f]??'').trim()).length)));
    if(kind==='languageMaze')settings.mazePath=(d.mazePath??[]).map(n=>id+'_card'+n);
    if(kind==='spot')settings.differences=(d.differences??[]).map((difference,n)=>({id:id+'_difference'+n,...difference}));
    nodes=[...(FROM_RETIRED.has(e)?paragraphs(e.prompt):[]),{type:'communicativeActivity',attrs:{id,kind,instruction:d.instruction,settings},content:d.cards.map((card,n)=>communicativeCard(card,id,kind,n))}];

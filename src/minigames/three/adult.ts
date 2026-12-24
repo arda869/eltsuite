@@ -2,7 +2,9 @@ import * as T from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Kit, V3 } from './kit';
-import type { Stage } from './stage';
+import type { Stage as OneStage } from './stage';
+/** Any game's stage: the lights and the wet ground only need its scene and its parts. */
+type Stage = Pick<OneStage, 'kit' | 'scene'>;
 
 // What the grown-up worlds share: things that shine, lamps, metal, wet ground and real cutlery. Looks only.
 export const glowing = (kit: Kit, c: string, by: number) => kit.mat(c, { rough: 1, coat: 0, glow: c, glowBy: by });

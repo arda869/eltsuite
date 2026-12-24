@@ -6,10 +6,13 @@ import { PField, PHint } from '../editor/ElementPanel';
 import { preparePicture } from '../editor/PackNode';
 import { useEditorClass } from '../editor/context';
 import { useElementChoice, type ElementProps } from '../editor/elementKinds';
-import { applyGridAt, cardPos, fishRename, putFishSets, removeCardsAt, removeFishSet, setPictureAt } from './activityEdits';
+import { applyGridAt, cardPos, fishRename, putCards, putFishSets, removeCardsAt, removeFishSet, setPictureAt } from './activityEdits';
 import { FISH_EXAMPLES } from './examples';
 import { fishHow, FISH_SETS, fishSets } from './goFish';
 import { fishArt } from './fishPictures';
+import { isGrid } from './gridgame/game';
+import { GridComputer, GridSettings } from './gridgame/GridSettings';
+import { GRID_SETS, setCards, setSettings } from './gridgame/sentences';
 import { askedFor, howMany, type HowMany } from '../lib/nounPhrase';
 import { GoFishComputer, GoFishSettings } from './GoFishSettings';
 import { PictureDialog } from '../editor/Picture';
@@ -111,6 +114,7 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
         <div className="el-sec-body ca-panel-settings">
           <ActivitySettingsFields c={c} way={way} saved={node.attrs.settings} settings={set} updateAttributes={update} mazeOwnsItems={mazeOwnsItems} part="main" />
           {fish && <><GoFishSettings config={c} update={set} onExample={id => { const x = FISH_EXAMPLES.find(e => e.id === id); if (x) changeWithUndo(editor, `“${x.name}” is in place of your families.`, () => { putFishSets(editor, pos, x.cards); choosePart(c.id, null); }); }} /><GoFishComputer config={c} update={set} /></>}
+          {isGrid(c.kind) && <><GridSettings config={c} update={set} onExample={id => { const x = GRID_SETS.find(e => e.id === id); if (x) changeWithUndo(editor, `“${x.name}” is in place of your headings.`, () => { putCards(editor, pos, setCards(x), setSettings(x)); choosePart(c.id, null); }); }} /><GridComputer config={c} update={set} /></>}
           {!item && <PHint>Click any {noun} on the activity to type on it.</PHint>}
           {/* Everything on the small bar is here too, with no part chosen as well. */}
           {!item && choice(addPartLabel(c.kind)) && <div className="ca-panel-acts">{choice(addPartLabel(c.kind))}</div>}

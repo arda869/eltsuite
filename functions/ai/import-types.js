@@ -14,6 +14,8 @@ const records=list(obj({name:word,value:str}),0,30);
 // Communicative activities use rich pickCard content. A picture can refer to a
 // source illustration (picture:ref) or be left blank for the teacher to add.
 const cardBase={title:short,text:str,picture:short,alt:short};
+// The games on a grid: a card is a heading down the side (title) and one along the top (match).
+const grid={gridPattern:choice('verbs','compare','collocation','place','own'),gridTense:choice('present','continuous','past','pastContinuous','perfect','goingTo','will','can','should','haveTo','used'),gridForm:choice('yes','not','ask')};
 const communicativeFields={
  board:{cards:list(obj({...cardBase,special:choice('','start','finish','back','miss','again'),move:integer(1,99)}),4,100),boardStyle:choice('snake','ring','ladders'),boardCentre:text(0,60),mover:choice('die','coin')},
  bingo:{cards:list(obj({...cardBase,call:short}),10,50),gridSize:{...integer(3,5),enum:[3,4,5]},learnerCalls:choice('none','current','list')},
@@ -47,11 +49,13 @@ const communicativeFields={
  snap:{cards:list(obj({...cardBase,match:short}),4,24),snapPenalty:choice('card','wait','none')},
  // Go fish: four cards with the same match (the family’s name) make a family.
  goFish:{cards:list(obj({...cardBase,match:short}),4,32)},
+ ships:{cards:list(obj({...cardBase,match:short}),5,8),...grid},
+ secretPicture:{cards:list(obj({...cardBase,match:short}),5,13),...grid},
  counters:{cards:list(obj({...cardBase,special:choice('','start','finish','back','miss','again'),move:integer(1,99)}),4,100),counterCols:integer(2,6),counterOccupied:choice('block','share','bump'),counterWin:choice('finish','all','points'),counterAccept:choice('most','all','teacher')},
  // The timer has words of its own; last, so the activities above share one line of the instructions.
  speaking:{cards:list(obj(cardBase),1,30),seconds:integer(5,3600),timerDirection:choice('down','up'),timerFor:choice('class','individual','group'),timerSize:choice('large','inline')},
 };
-const communicativeLabels={board:'Board game',bingo:'Bingo',dominoes:'Dominoes',memory:'Pelmanism',strips:'Strip story',cue:'Cue cards',survey:'Communicative survey',findSomeone:'Find someone who',ranking:'Ranking',opinion:'Opinion line',spot:'Spot the difference',taboo:'Taboo cards',speaking:'Timer',guessChart:'Guess my answers',languageMaze:'Language maze',logicGrid:'Logic grid',formFill:'Real-world form completion',sealedBids:'Sealed bids',compareAccounts:'Compare two accounts',findPartner:'Find your partner',backToBoard:'Back to the board',pairedCrossword:'Paired crossword',passWrite:'Pass and write',tiles:'Four-sided tiles',snap:'Snap',counters:'Counters on a board',goFish:'Go fish'};
+const communicativeLabels={board:'Board game',bingo:'Bingo',dominoes:'Dominoes',memory:'Pelmanism',strips:'Strip story',cue:'Cue cards',survey:'Communicative survey',findSomeone:'Find someone who',ranking:'Ranking',opinion:'Opinion line',spot:'Spot the difference',taboo:'Taboo cards',speaking:'Timer',guessChart:'Guess my answers',languageMaze:'Language maze',logicGrid:'Logic grid',formFill:'Real-world form completion',sealedBids:'Sealed bids',compareAccounts:'Compare two accounts',findPartner:'Find your partner',backToBoard:'Back to the board',pairedCrossword:'Paired crossword',passWrite:'Pass and write',tiles:'Four-sided tiles',snap:'Snap',counters:'Counters on a board',goFish:'Go fish',ships:'Battleships',secretPicture:'Secret picture'};
 // The looks of a text box made for reading (src/editor/readingLooks.ts); how a source text is marked up for
 // them is in material-contract.js. They share the boxedText kind, so the complete schema stays in its budget.
 export const READING_LOOKS=['feature','cutting','interview','profiles','quiz','review','guide','postcard','ads','menu'];

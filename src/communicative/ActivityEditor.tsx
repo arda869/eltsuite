@@ -72,6 +72,7 @@ const defaults: Record<ActivityKind, string> = {
   ...PAIR_DEFAULTS,
   passWrite: 'Read the last line. Write the next one, then pass the story on.', tiles: 'Move and turn the tiles until every touching edge makes a pair.',
   goFish: 'Ask one person for something you need. Give them one of your cards. Get all four that go together to win.',
+  ships: 'Choose a square and say its full sentence to fire. Find all their ships.', secretPicture: 'Say the points of your picture. Mark the points you hear. What is their picture?',
   snap: 'Watch the cards turn over. When two cards match, be the first to tap Snap.', counters: 'Choose a counter and a space. Use the language on the space. Your group decides if the counter moves.',
 };
 

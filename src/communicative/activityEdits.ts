@@ -4,7 +4,7 @@ import { newId } from '../lib/tasks';
 import type { GridChange } from './ItemGrid';
 import { mainWords, ownTitle } from './richFields';
 import { FISH_SETS, fishSets, sameSet } from './goFish';
-import type { ActivityItem, ActivityKind } from './model';
+import type { ActivityItem, ActivityKind, ActivitySettings } from './model';
 
 // Changes to an activity's cards, each as one step so one undo takes it back. The lesson editor's activity
 // (ActivityEditor.tsx) and its edit window (ActivityPanel.tsx) both write through these.
@@ -106,12 +106,14 @@ export function addFishSet(editor: Editor, pos: number, items: readonly Activity
 }
 export const removeFishSet = (editor: Editor, pos: number, items: readonly ActivityItem[], row: number) => removeCardsAt(editor, pos, fishRows(items, row), FISH_SETS.cards);
 /** A ready set in place of the families that are there. One undo brings them back. */
-export function putFishSets(editor: Editor, pos: number, cards: { title: string; match?: unknown }[]) {
+export const putFishSets = (editor: Editor, pos: number, cards: { title: string; match?: unknown }[]) => putCards(editor, pos, cards);
+/** Other cards in place of the ones here, with the settings that go with them. What the computer said before goes too. */
+export function putCards(editor: Editor, pos: number, cards: { title: string; match?: unknown }[], settings: Partial<ActivitySettings> = {}) {
   editor.commands.command(({ tr, state }) => {
     const node = tr.doc.nodeAt(pos); if (!node) return false;
     const { pickCard, paragraph } = state.schema.nodes;
-    tr.setNodeMarkup(pos, undefined, { ...node.attrs, settings: { ...node.attrs.settings, sounds: [] } });
-    tr.replaceWith(pos + 1, pos + node.nodeSize - 1, cards.map(x => pickCard.create({ activityItemId: newId(), title: x.title, match: String(x.match ?? '') }, paragraph.create(null, state.schema.text(x.title)))));
+    tr.setNodeMarkup(pos, undefined, { ...node.attrs, settings: { ...node.attrs.settings, ...settings, sounds: [] } });
+    tr.replaceWith(pos + 1, pos + node.nodeSize - 1, cards.map(x => pickCard.create({ activityItemId: newId(), title: x.title, match: String(x.match ?? '') }, paragraph.create(null, x.title ? state.schema.text(x.title) : null))));
     return true;
   });
 }

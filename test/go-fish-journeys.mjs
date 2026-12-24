@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 const NAMES = ['Mia', 'Leo', 'Sara'];
 /** A browser with a stand-in for listening and for the device's voices. `hears`: 'yes', 'refused' or 'no'. */
-const speech = hears => `(() => {
+export const speech = hears => `(() => {
   window.__miniQuality = 0; window.__spoken = [];
   const voices = [{ name: 'One', lang: 'en-GB' }, { name: 'Two', lang: 'en-GB' }, { name: 'Three', lang: 'en-US' }];
   Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, value: class { constructor(text) { this.text = text; } } });
@@ -23,9 +23,9 @@ const speech = hears => `(() => {
   Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: Ear }); Object.defineProperty(window, 'webkitSpeechRecognition', { configurable: true, value: Ear });
 })()`;
 /** No 3D on this device. */
-const FLAT = `(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...x) { return /webgl/.test(kind) ? null : get.call(this, kind, ...x); }; })()`;
+export const FLAT = `(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...x) { return /webgl/.test(kind) ? null : get.call(this, kind, ...x); }; })()`;
 
-const stored = p => p.evaluate(() => JSON.parse(localStorage.getItem('mockfs')));
+export const stored = p => p.evaluate(() => JSON.parse(localStorage.getItem('mockfs')));
 /** The demo lesson with one Go fish task, played by three learners in one group, or by each on their own. */
 async function lesson(s, way) {
   s.ctx.setDefaultTimeout(60000);
@@ -43,12 +43,12 @@ async function lesson(s, way) {
     return d;
   }, { names: NAMES, way });
 }
-const openLesson = async (s, BASE, d) => { await s.p.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`); await s.p.locator('.mode-btn').waitFor(); };
-const teach = async p => { await p.locator('.mode-btn').click(); await p.getByRole('menuitemradio', { name: /Teaching/ }).click(); };
-const learner = async (s, BASE, d, name, scripts, size = { width: 1280, height: 800 }) => { const p = await s.ctx.newPage(); for (const x of scripts) await p.addInitScript(x); await p.setViewportSize(size); await p.goto(`${BASE}/learn/${d.itemId}?as=${name}`); return p; };
+export const openLesson = async (s, BASE, d) => { await s.p.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`); await s.p.locator('.mode-btn').waitFor(); };
+export const teach = async p => { await p.locator('.mode-btn').click(); await p.getByRole('menuitemradio', { name: /Teaching/ }).click(); };
+export const learner = async (s, BASE, d, name, scripts, size = { width: 1280, height: 800 }) => { const p = await s.ctx.newPage(); for (const x of scripts) await p.addInitScript(x); await p.setViewportSize(size); await p.goto(`${BASE}/learn/${d.itemId}?as=${name}`); return p; };
 const room = async p => Object.entries(await stored(p)).find(([k]) => /\/activities\/[^/]+\/rooms\//.test(k))?.[1];
 const until = async (p, what, test, arg) => { for (let n = 0; n < 240; n++) { const r = await room(p); if (r?.state?.fish && test(r.state.fish, arg)) return r; await p.waitForTimeout(250); } throw Error('Still waiting: ' + what + '. ' + JSON.stringify((await room(p))?.state?.fish)?.slice(0, 600)); };
-const press = async (p, role, name, scope = p) => { await p.bringToFront(); const b = scope.getByRole(role, { name, exact: typeof name === 'string' }).first(); await b.waitFor(); await b.click(); };
+export const press = async (p, role, name, scope = p) => { await p.bringToFront(); const b = scope.getByRole(role, { name, exact: typeof name === 'string' }).first(); await b.waitFor(); await b.click(); };
 /** Nothing in the game reaches past its frame, and the page does not scroll sideways. */
 async function fits(p, name) {
   const out = await p.evaluate(() => { const box = document.querySelector('.gft, .gf').getBoundingClientRect(); return [...document.querySelectorAll('.gft-hand button, .gft-acts button, .gft-seats button, .gft-top .mini-plate, .gft-bubble')].map(x => [x.getAttribute('aria-label') || x.textContent, x.getBoundingClientRect()]).filter(([, r]) => r.width && (r.left < box.left - 2 || r.right > box.right + 2 || r.top < box.top - 2 || r.bottom > box.bottom + 2)).map(([t]) => t).concat(document.documentElement.scrollWidth > innerWidth + 1 ? ['the page scrolls sideways'] : []); });

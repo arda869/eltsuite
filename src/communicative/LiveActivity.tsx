@@ -133,7 +133,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
     const many = rooms.length > 1, solo = room?.config.settings.mode === 'individual';
     const shareable = ['ranking', 'survey', 'strips', 'dominoes'].includes(config.kind);
     const stop = () => void setLive(classId, { spotlight: null });
-    const privateKind = !!room && ['cue', 'spot', 'taboo', 'goFish'].includes(config.kind) && room.state.phase !== 'revealed';
+    const privateKind = !!room && ['cue', 'spot', 'taboo', 'goFish', 'ships', 'secretPicture'].includes(config.kind) && room.state.phase !== 'revealed';
     const restart = () => { setRegroup(false); void request({ op: 'prepare', replace: true }); };
     const everyone = rooms.flatMap(r => r.state.people);
     const extras: PaneExtras | undefined = room && {
