@@ -6,11 +6,11 @@ type Dye = [string, string];
 export type Friend = 'fox' | 'bear' | 'rabbit' | 'frog' | 'cat' | 'owl';
 export const FRIENDS: Friend[] = ['fox', 'owl', 'rabbit', 'frog', 'bear', 'cat'];
 export const COAT: Record<Friend, [string, string, string]> = { fox: [C.peach, C.hot, C.cream], bear: [C.clay, C.brick, C.card], rabbit: [C.lilac, C.purple, C.cream], frog: [C.leaf, C.wood, C.moss], cat: [C.yellow, C.gold, C.card], owl: [C.teal, C.pine, C.card] };
-/** The head of a friend, about 60 to each side, and its shoulders under it. */
-export function friend(c: Cutter, who: Friend, shoulders = true) {
+/** The head of a friend, about 60 to each side, and its body under it, down to here. */
+export function friend(c: Cutter, who: Friend, foot = 260) {
   const [coat, dark, pale] = COAT[who];
   const both = (d: (k: 1 | -1) => void) => { d(-1); d(1); }, eye = (x: number, y: number, r = 6.5) => both((k) => c.disc(k * x, y, r, C.ink, 0).disc(k * x + r * 0.3, y - r * 0.35, r * 0.3, C.cream, 0));
-  if (shoulders) c.cut('M-54 34C-66 96-70 170-74 260H74C70 170 66 96 54 34Z', coat, 2).cut('M-32 58C-42 120-44 190-46 260H46C44 190 42 120 32 58Z', pale, 0);
+  if (foot) c.inside((g) => g.rect(-90, -200, 180, foot + 200), () => { c.cut('M-54 34C-66 96-70 170-74 280H74C70 170 66 96 54 34Z', coat, 2).cut('M-32 58C-42 120-44 190-46 280H46C44 190 42 120 32 58Z', pale, 0); });
   if (who === 'fox' || who === 'cat') both((k) => c.poly([[k * 60, -16], [k * 58, -86], [k * 12, -52]], coat, 1).poly([[k * 50, -34], [k * 50, -68], [k * 26, -48]], dark, 0));
   if (who === 'bear') both((k) => c.disc(k * 46, -46, 23, coat, 1).disc(k * 46, -46, 12, dark, 0));
   if (who === 'rabbit') both((k) => c.at(k * 25, -78, () => c.disc(0, 0, 17, coat, 1, 46).disc(0, 4, 8, dark, 0, 32), { turn: k * 0.16 }));
