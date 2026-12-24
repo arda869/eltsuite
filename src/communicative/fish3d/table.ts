@@ -65,7 +65,8 @@ function cardTable(stage: Stage<TableApi>, set: Setting): TableWorld {
     if (!l || !v) return [];
     if (zone === 'me') { const chosen = v.hand.indexOf(v.chosen); return handPlaces(l, n, chosen).map((p, i) => held(p.x, p.y, p.w, i === chosen ? 1.7 : 1.9 - i * 0.006, i === chosen ? 0 : -(i - (n - 1) / 2) * 0.012)); }
     if (zone === 'family') {
-      const w = Math.min(l.how === 'wide' ? 168 : 130, (l.w - 40) / 4.24, (l.talk.y + l.talk.h - l.plate.y - l.plate.h) / 1.75), y = l.talk.y + l.talk.h - w * 0.72;
+      if (l.how !== 'tall') return handPlaces(l, n, -1).map((p, i) => { const s = held(p.x, p.y, p.w, 1.9 - i * 0.004); s.q.multiply(turnOn(X, -0.1)); return s; });
+      const w = Math.min(130, (l.w - 40) / 4.24, (l.talk.y + l.talk.h - l.plate.y - l.plate.h) / 1.75), y = l.talk.y + l.talk.h - w * 0.72;
       return Array.from({ length: n }, (_, i) => { const s = held(l!.w / 2 + (i - (n - 1) / 2) * w * 1.07, y, w, 2.6 - i * 0.004); s.q.multiply(turnOn(X, -0.16)); return s; });
     }
     const who = players.get(zone); if (!who) return [];

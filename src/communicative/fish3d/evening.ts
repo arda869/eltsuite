@@ -90,8 +90,8 @@ export function eveningSetting(stage: Stage<TableApi>): Setting {
     },
     cheer: (p) => { party = 0; from.copy(p); api.sound('end'); },
     tick: (dt, now) => {
-      if (party < 3) { party += dt; gold.forEach((o) => { const [a, b, c, d] = o.userData.v as number[], q = Math.max(0, party - d); o.visible = q > 0 && q < 2.4; const e = 1 - Math.exp(-q * 1.7); o.position.set(from.x + a * e, from.y + b * e - q * q * 0.12 + Math.sin(q * 5 + a) * 0.04, from.z + c * e); }); warm.intensity = Math.max(0, Math.sin(Math.min(1, party / 2.6) * Math.PI)) * 46; }
-      if (api.calm) return; glims.forEach((g, i) => { g.intensity = 2 + Math.sin(now * 8 + i * 2) * 0.25; }); flames.forEach((f, i) => { f.scale.y = 0.07 + Math.sin(now * 9 + i * 2) * 0.008; });
+      if (party < 3) { party += dt; gold.forEach((o) => { const [a, b, c, d] = o.userData.v as number[], q = Math.max(0, party - d); o.visible = q > 0 && q < 2.4; const e = 1 - Math.exp(-q * 1.7); o.position.set(from.x + a * e, from.y + b * e - q * q * 0.12 + Math.sin(q * 5 + a) * 0.04, from.z + c * e); }); warm.intensity = Math.max(0, Math.sin(Math.min(1, party / 2.6) * Math.PI)) * 9; }
+      if (api.calm) return; glims.forEach((g, i) => { g.intensity = 1.3 + Math.sin(now * 8 + i * 2) * 0.16; }); flames.forEach((f, i) => { f.scale.y = 0.07 + Math.sin(now * 9 + i * 2) * 0.008; });
     },
   };
 }

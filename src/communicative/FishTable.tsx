@@ -42,9 +42,12 @@ function Load({ item, classId, onImage }: { item: ActivityItem; classId: string;
   return null;
 }
 
-export default function FishTable(p: Props) {
+export default function FishTable({ hand: held, ...rest }: Props) {
+  const [size, setSize] = useState({ w: 0, h: 0 }), laid = rest.family.length > 0 && size.w >= size.h * 0.95;
+  // A finished family has the front of the table to itself, so nobody's face is behind it. A phone held upright has room for both.
+  const p: Props = { ...rest, hand: held && laid ? [] : held };
   const root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), portraits = useRef<HTMLDivElement>(null), engine = useRef<Engine<TableWorld> | null>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 }), [ready, setReady] = useState(false), [places, setPlaces] = useState<Record<string, Box & { fx: number; fy: number }>>({}), [full, setFull] = useState(false);
+  const [ready, setReady] = useState(false), [places, setPlaces] = useState<Record<string, Box & { fx: number; fy: number }>>({}), [full, setFull] = useState(false);
   const images = useRef(new Map<string, HTMLImageElement>()), faces = useRef(new Map<string, HTMLImageElement>()), now = useRef(p); now.current = p;
   const sounds = useRef<Sounds | null>(null); sounds.current ??= new Sounds(p.sound); sounds.current.on = p.sound;
   useEffect(() => () => sounds.current?.close(), []);
@@ -53,7 +56,7 @@ export default function FishTable(p: Props) {
     const el = root.current!; const measure = () => { const w = el.clientWidth, h = el.clientHeight; if (w && h) setSize((s) => (s.w === w && s.h === h ? s : { w, h })); };
     measure(); const ro = new ResizeObserver(measure); ro.observe(el); return () => ro.disconnect();
   }, []);
-  const n = p.hand?.length ?? 0, chosenAt = p.hand?.findIndex((x) => x.item.id === p.chosen) ?? -1, cards = p.hand ? Math.max(1, n) : 0;
+  const n = p.hand?.length ?? 0, chosenAt = p.hand?.findIndex((x) => x.item.id === p.chosen) ?? -1, cards = laid ? p.family.length : p.hand ? Math.max(1, n) : 0;
   const l = useMemo(() => tableLayout(Math.max(size.w, 240), Math.max(size.h, 240), cards, chosenAt >= 0), [size, cards, chosenAt >= 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const face = useCallback((id: string): { key: string; face: Face } => {
