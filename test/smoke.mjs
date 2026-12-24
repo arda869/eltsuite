@@ -1552,6 +1552,7 @@ const J = {
       const doc = (id, words) => ({ type: 'doc', content: [1, 2, 3].map((n) => ({ type: 'paragraph', content: [tx(`${words} ${n}: she `), gap(id + n), tx(' home.')] })) });
       const key = (id) => Object.fromEntries([1, 2, 3].map((n) => [id + n, { kind: 'gap', answers: ['went'] }]));
       const put = (id, order, more) => { fs[R + id] = { kind: 'task', instructions: 'Complete the sentences.', order, hidden: false, locked: false, ...more }; fs[`${R}${id}/private/key`] = key(more.k); delete fs[R + id].k; };
+      fs[R + 'start'] = { kind: 'section', title: 'Warm-up', order: -1, hidden: false, locked: false };
       put('one', 0, { title: 'Yesterday', content: doc('g', 'Line'), k: 'g' });
       put('two', 1, { title: 'Partners', content: doc('a', 'Card A'), k: 'a', family: 'two', variant: 'A', variants: ['two-b'] });
       put('two-b', 1.5, { title: 'Partners', content: doc('b', 'Card B'), k: 'b', family: 'two', variant: 'B' });
@@ -1640,6 +1641,10 @@ const J = {
     await leo.waitForTimeout(800);
     const [m, l] = [await card(mia), await card(leo)];
     if (m.slice(0, 6) === l.slice(0, 6)) throw Error(`Partners should get different versions; both have ${m}.`);
+    // People says which task they are on, by its number in the list (no heading counts, and a version is its task).
+    await main('Yesterday'); await T.locator('.live-panel').getByRole('tab', { name: 'People', exact: true }).click();
+    for (const n of ['Mia', 'Leo']) await T.locator('.session-people .person', { hasText: n }).locator('.ptask', { hasText: /^Task 2$/ }).waitFor({ timeout: 10000 }).catch(async () => { throw Error(`${n} is on task 2; People says: ${await T.locator('.session-people').innerText()}`); });
+    await T.locator('.live-panel').getByRole('tab', { name: 'Task', exact: true }).click(); await main('Partners');
     await way('Whole class');
     for (const p of [mia, leo]) await p.locator('.task-frame').getByText(/Card A 1/).first().waitFor();
 
