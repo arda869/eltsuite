@@ -2412,6 +2412,29 @@ const J = {
     if (result.sameGroup.join(',') !== 'intro,a,b,outro' || result.moved.join(',') !== 'intro,outro,a,b') throw Error('A/B drag moved or split its own group: ' + JSON.stringify(result));
     return s;
   },
+  'A lesson a colleague shared shows all of it, on a computer and a phone': async (b) => {
+    const s = await session(b);
+    await s.p.evaluate(() => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const line = (i) => ({ type: 'paragraph', content: [{ type: 'text', text: `Sentence ${i}: we have travelled by train, by bus and on foot.` }] });
+      fs['shares/long-lesson'] = { owner: 't-lena', ownerName: 'Lena Park', kind: 'lesson', title: 'Talking about travel', mode: 'people', people: ['teacher1'], src: {}, count: 1, at: Date.now(), updated: Date.now() };
+      fs['shares/long-lesson/tasks/t1'] = { order: 0, data: { kind: 'task', title: 'Read about the trip', instructions: '', content: { type: 'doc', content: Array.from({ length: 40 }, (_, i) => line(i + 1)) } } };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    });
+    for (const [width, height] of [[1366, 768], [390, 844]]) {
+      await s.p.setViewportSize({ width, height });
+      await s.p.goto(`${BASE}/s/long-lesson`);
+      const last = s.p.getByText('Sentence 40:');
+      await last.waitFor({ state: 'attached' });
+      const cut = await s.p.locator('.shell .sp').evaluate((e) => e.scrollHeight - e.clientHeight);
+      if (cut > 1) throw new Error(`A shared lesson is cut off at ${width} px: ${cut} px of it are hidden.`);
+      await s.p.mouse.move(width / 2, height / 2);
+      await s.p.mouse.wheel(0, 9000);
+      await s.p.waitForFunction((e) => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom <= innerHeight; }, await last.elementHandle(), { timeout: 8000 })
+        .catch(() => { throw new Error(`The end of a shared lesson can’t be reached by scrolling at ${width} px.`); });
+    }
+    return s;
+  },
   'Search removes edited, deleted and cleared message text': async b => {
     const s = await session(b);
     const chat = { id: 'search-audit', members: ['teacher1', 'teacher2'], names: { teacher1: 'Arda', teacher2: 'Sofia' }, roles: { teacher1: 'teacher', teacher2: 'teacher' }, kind: 'dm', createdBy: 'teacher1', at: Date.now() - 2000, lastAt: Date.now() - 500, last: { id: 'keep', text: 'fennel', name: 'Sofia', by: 'teacher2' } };
