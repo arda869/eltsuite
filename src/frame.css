@@ -12,6 +12,21 @@ html:has(body .shell, body .dp), html:has(body .shell, body .dp) body { height: 
   box-sizing: border-box; height: calc(100dvh - var(--proxy-h, 0px) - var(--suite-dock-space, 0px)); min-height: 0 !important;
   overflow-x: clip; overflow-y: auto; overscroll-behavior: contain;
 }
+/* A lesson on a phone is one long page with its last rows held at the foot (controls.css), so there the page itself
+   scrolls. The same for a phone on its side, which can be wider than a small tablet but has no height to share. */
+@media (max-width: 900px), (max-height: 500px) {
+  html:has(body .shell.wide > .lesson-layout.learner), html:has(body .shell.wide > .lesson-layout.learner) body { height: auto; overflow: visible; }
+}
+@media (max-height: 500px) {
+  .shell.wide:has(> .lesson-layout.learner) { height: auto; overflow: visible; }
+  .shell.wide > .lesson-layout.learner { flex: none; }
+  .shell.wide > .lesson-layout.learner > .center-col > .task-frame { flex: none; overflow: clip; }
+  .shell.wide > .lesson-layout.learner .frame-body { overflow: visible; }
+  .lesson-layout.learner .frame-foot { position: sticky; z-index: 5; bottom: 0; background: var(--paper); }
+  /* Hand, stuck and reaction share the row with Previous and Next, so a phone on its side loses one row, not two. */
+  .lesson-layout.learner > .center-col:has(> .live-float:not(:has(.picked-banner))) .frame-foot { padding-block: 6px; padding-left: 164px; }
+  .lesson-layout.learner > .center-col > .live-float:not(:has(.picked-banner)) { position: sticky; inset: auto auto 0 0; z-index: 6; width: max-content; margin-top: -56px; padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); background: none; }
+}
 @media print {
   html:has(body .shell, body .dp), html:has(body .shell, body .dp) body { height: auto; overflow: visible; }
   .shell:not(.wide), .dp { height: auto !important; overflow: visible !important; }

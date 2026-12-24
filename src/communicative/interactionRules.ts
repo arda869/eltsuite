@@ -14,6 +14,10 @@ export type InteractionRule = {
   fixed?: string;
   /** Rooms for a way, when not the usual own → solo, groups → groups, class → class. */
   rooms?: Partial<Record<Interaction, RoomLayout>>;
+  /** How many play together when groups are made on the spot; pairs when not set. */
+  size?: number;
+  /** What learners experience each way, when the usual line doesn’t say it. */
+  what?: Partial<Record<Interaction, string>>;
 };
 const OTHERS = 'needs other players.';
 // A maze, a logic grid and a form are each learner's own, even in a pair or group: the group is who they talk
@@ -41,6 +45,8 @@ export const KIND_INTERACTION: Record<string, InteractionRule> = {
   tiles: { allowed: ['own', 'groups'], start: 'groups', why: { class: 'Tiles work best in small groups.' } },
   snap: { allowed: ['groups'], start: 'groups', fixed: 'Snap is a race between partners, so it’s always played in pairs or groups.' },
   counters: { allowed: ['groups'], start: 'groups', fixed: 'Players take turns and judge each other, so it’s always played in groups.' },
+  // On your own, computer players sit at the table (computerPlayer.ts).
+  goFish: { allowed: ['own', 'groups', 'class'], start: 'groups', size: 4, what: { own: 'Each learner plays the computer.', groups: 'Each group plays its own game. Nobody sees anyone else’s cards.', class: 'Everyone plays one game. In a big class, teams share a hand of cards.' } },
   sealedBids: { allowed: ['class'], start: 'class', fixed: 'Everyone bids in one auction, so it’s always done as a class.' },
   compareAccounts: { allowed: ['groups'], start: 'groups', fixed: 'Partners write apart, then compare, so it’s always done in pairs or groups.' },
   findPartner: { allowed: ['groups', 'class'], start: 'class', why: { own: 'Learners need someone to find.' } },

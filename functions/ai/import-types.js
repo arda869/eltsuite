@@ -32,7 +32,6 @@ const communicativeFields={
  logicGrid:{cards:list(obj(cardBase),1,30),logicRows:list(word,2,8),logicColumns:list(word,2,8),logicSolution:list(integer(0,7),0,8)},
  formFill:{cards:list(obj({...cardBase,fieldKind:choice('short','long','tick','choice','rating','date'),options:list(word,0,12),accepted:list(short,0,8),required:bool,fullWidth:bool,question:short}),1,30),formTitle:short,formColumns:{...integer(1,2),enum:[1,2]}},
  guessChart:{cards:list(obj({...cardBase,title:text(1,160)}),4,40)},
- speaking:{cards:list(obj(cardBase),1,30),seconds:integer(5,3600),timerDirection:choice('down','up'),timerFor:choice('class','individual','group'),timerSize:choice('large','inline')},
  // Pairs, groups and teams: a sentence auction, two accounts to compare and halves to match by mingling.
  sealedBids:{cards:list(obj({...cardBase,verdict:choice('correct','incorrect'),correction:short,note:short}),1,30),budget:integer(1,100000),teamScoring:bool},
  compareAccounts:{cards:list(obj(cardBase),1,20)},
@@ -46,9 +45,13 @@ const communicativeFields={
  // Snap and counters reuse the tiles and board card shapes, so the complete import schema stays in its budget.
  // Snap: each card is a group; match lists the other cards in it, separated by “;”. Counters: spaces in reading order.
  snap:{cards:list(obj({...cardBase,match:short}),4,24),snapPenalty:choice('card','wait','none')},
+ // Go fish: four cards with the same match (the family’s name) make a family.
+ goFish:{cards:list(obj({...cardBase,match:short}),4,32)},
  counters:{cards:list(obj({...cardBase,special:choice('','start','finish','back','miss','again'),move:integer(1,99)}),4,100),counterCols:integer(2,6),counterOccupied:choice('block','share','bump'),counterWin:choice('finish','all','points'),counterAccept:choice('most','all','teacher')},
+ // The timer has words of its own; last, so the activities above share one line of the instructions.
+ speaking:{cards:list(obj(cardBase),1,30),seconds:integer(5,3600),timerDirection:choice('down','up'),timerFor:choice('class','individual','group'),timerSize:choice('large','inline')},
 };
-const communicativeLabels={board:'Board game',bingo:'Bingo',dominoes:'Dominoes',memory:'Pelmanism',strips:'Strip story',cue:'Cue cards',survey:'Communicative survey',findSomeone:'Find someone who',ranking:'Ranking',opinion:'Opinion line',spot:'Spot the difference',taboo:'Taboo cards',speaking:'Timer',guessChart:'Guess my answers',languageMaze:'Language maze',logicGrid:'Logic grid',formFill:'Real-world form completion',sealedBids:'Sealed bids',compareAccounts:'Compare two accounts',findPartner:'Find your partner',backToBoard:'Back to the board',pairedCrossword:'Paired crossword',passWrite:'Pass and write',tiles:'Four-sided tiles',snap:'Snap',counters:'Counters on a board'};
+const communicativeLabels={board:'Board game',bingo:'Bingo',dominoes:'Dominoes',memory:'Pelmanism',strips:'Strip story',cue:'Cue cards',survey:'Communicative survey',findSomeone:'Find someone who',ranking:'Ranking',opinion:'Opinion line',spot:'Spot the difference',taboo:'Taboo cards',speaking:'Timer',guessChart:'Guess my answers',languageMaze:'Language maze',logicGrid:'Logic grid',formFill:'Real-world form completion',sealedBids:'Sealed bids',compareAccounts:'Compare two accounts',findPartner:'Find your partner',backToBoard:'Back to the board',pairedCrossword:'Paired crossword',passWrite:'Pass and write',tiles:'Four-sided tiles',snap:'Snap',counters:'Counters on a board',goFish:'Go fish'};
 // The looks of a text box made for reading (src/editor/readingLooks.ts); how a source text is marked up for
 // them is in material-contract.js. They share the boxedText kind, so the complete schema stays in its budget.
 export const READING_LOOKS=['feature','cutting','interview','profiles','quiz','review','guide','postcard','ads','menu'];
@@ -61,7 +64,7 @@ const entries=[
  ['shortAnswer','Short answer','Answer a question with a word, number or short phrase.',{answers}],
  ['lettergap','Letter gaps','A gap with one line per missing letter.',{answers,firstLetter:bool}],
  ['wordform','Word formation','Complete a gap using the supplied stem word.',{stem:word,answers}],
- ['radio','Multiple choice, as a list','Choose one of the supplied options displayed as a list.',{options,answer:text(0,200)}],
+ ['radio','Multiple choice, as a list','Choose one option from a list.',{options,answer:text(0,200)}],
  ['dropdown','Multiple choice in line','Choose an option inside a sentence, at ___.',{options,answer:text(0,200)}],
  ['multi','Multiple selection','Select every correct option, not just one.',{options,answers:list(word,0,12)}],
  ['truefalse','True or false','Judge the statement against the source.',{answer:choice('','True','False')}],
@@ -71,13 +74,13 @@ const entries=[
  ['bank','Word bank','One shared bank for drag-and-drop gaps; extras are distractors.',{extras}],
  ['order','Word order','Rearrange all words into a complete sentence.',{sentence:required}],
  ['writing','Written response','Teacher-reviewed open writing or extended composition. Preserve word count, genre and marking criteria when supplied; use zero limits when none are stated.',{model:str,minWords:integer(0,5000),maxWords:integer(0,10000),genre:short,rubric:choice('none','cambridge','custom'),criteria:list(obj({name:word,max:integer(1,100)}),0,12)}],
- ['reflect','Self-reflection','Learners rate or reflect on their own performance.',{title:short,items:list(obj({type:choice('stars','scale','faces','choice','checklist','text'),prompt:required,options:extras,points:integer(2,10),low:short,high:short}),1,20)}],
- ['peer','Peer feedback','Learners choose a classmate and give feedback.',{title:short,items:list(obj({type:choice('stars','scale','faces','choice','checklist','text'),prompt:required,options:extras,points:integer(2,10),low:short,high:short}),1,20)}],
- ['upload','File upload','Submit a document, picture, sound or video; do not create an upload for an ordinary short answer.',{kinds:list(choice('documents','pictures','audio','video'),1,4),maxFiles:integer(1,10),maxMB:integer(1,20),note:short}],
+ ['reflect','Self-reflection','Learners rate their own work.',{title:short,items:list(obj({type:choice('stars','scale','faces','choice','checklist','text'),prompt:required,options:extras,points:integer(2,10),low:short,high:short}),1,20)}],
+ ['peer','Peer feedback','Learners give a classmate feedback.',{title:short,items:list(obj({type:choice('stars','scale','faces','choice','checklist','text'),prompt:required,options:extras,points:integer(2,10),low:short,high:short}),1,20)}],
+ ['upload','File upload','Submit a document, picture, sound or video; not for an ordinary short answer.',{kinds:list(choice('documents','pictures','audio','video'),1,4),maxFiles:integer(1,10),maxMB:integer(1,20),note:short}],
  ['board','Message board','A classroom discussion where posts are shared.',{replies:bool,reactions:bool,anonymous:bool}],
  ['postits','Post-it wall','Collect short ideas on a shared wall.',{replies:bool,reactions:bool,anonymous:bool}],
  ['drawboard','Drawing board','Draw, annotate or sketch a response.',{}],
- ['collab','Shared document','Collaboratively write a shared text.',{title:short,start:str,scope:choice('class','group','solo')}],
+ ['collab','Shared document','Write a text together.',{title:short,start:str,scope:choice('class','group','solo')}],
  ['pq-fix','Find and fix the mistake','Select the wrong word(s), then supply a correction.',{sentence:required,wrong:word,fixes:answers}],
  ['pq-categorise','Categorise','Sort items into named categories.',{cats:list(obj({name:word,items:list(word,1,30)}),2,10)}],
  ['pq-transform','Key word transformation','Rewrite using a keyword, with before/after text and accepted gap answers.',{first:required,keyWord:word,before:short,after:short,answers,min:integer(0,50),max:integer(0,50)}],
@@ -93,13 +96,13 @@ const entries=[
  ['pq-crossword','Crossword','Recreate a crossword from its answer words and clues.',{words:list(obj({word,clue:required}),2,30),from:short}],
  ['pq-wordsearch','Word search','Recreate a word search from its target words and clues.',{words:list(obj({word,clue:required}),2,30),from:short}],
  ['pq-snake','Word snake','A line of letters (often wavy) with words hidden in it, e.g. “Find the question words in the puzzle”. Give only the words to find; clues are optional. decoys are the other words printed between them.',{words:list(obj({word,clue:short}),2,20),decoys:text(0,300),from:short}],
- ['survey','Survey','Ratings, emoji, thumbs, single/multiple choices, ranking and open survey responses.',{title:short,anonymous:bool,questions:list(obj({type:choice('scale','emoji','thumbs','single','multi','rank','text'),prompt:required,options:extras,max:integer(2,10),low:short,high:short}),1,20)}],
+ ['survey','Survey','Ratings, emoji, thumbs, choices, ranking and open answers.',{title:short,anonymous:bool,questions:list(obj({type:choice('scale','emoji','thumbs','single','multi','rank','text'),prompt:required,options:extras,max:integer(2,10),low:short,high:short}),1,20)}],
  ['survey-scored','Scored questionnaire','A quiz about the reader with points for each answer and a key to the totals. points: one per option, in order (scale: one per number up to max). results: each score range, its name and description. No points in the source: use survey.',{title:short,questions:list(obj({type:choice('single','multi','scale'),prompt:required,options:extras,points:list(integer(-99,99),0,20),max:integer(2,10),low:short,high:short}),1,20),results:list(obj({from:integer(-999,999),to:integer(-999,999),name:short,text:short}),1,8)}],
  ['flashdeck','Flashcards','Words and meanings as cards.',{cards:list(obj({front:word,back:required}),2,100)}],
   ['minigame','Minigame','Words and clues to play. bridge: spell. popup, maze, balloon, fruit: find it. sort: clue=group, 2-4. track: is | are | am (right first), clue She ... ill. safari: hear it, clue=similar words. drums: clue pho-TO-gra-pher. bugs: clue=with mistakes. Clue optional: noughts (question, answer), odd (ham, *cup, egg; why), missing (things to recall), potato (topic), train (order a sentence), echo (hear it). Least: safari, track 2, popup, balloon, fruit 3, maze, sort 4, missing 6.',{game:choice('bridge','popup','maze','balloon','fruit','sort','safari','drums','potato','train','bugs','echo','noughts','odd','missing','track'),title:short,items:list(obj({word,clue:short}),1,60)}],
- ...['drawcard','wheel','boxes'].map((kind,i)=>[kind,['Draw a card','Spin the wheel','Open a box'][i],'Randomly reveal supplied discussion prompts or role cards. Do not replace scored questions with plain cards.',{repeat:bool,cards:list(obj({title:short,text:required}),2,30)}]),
+ ...['drawcard','wheel','boxes'].map((kind,i)=>[kind,['Draw a card','Spin the wheel','Open a box'][i],'Randomly reveal supplied prompts or role cards, never scored questions.',{repeat:bool,cards:list(obj({title:short,text:required}),2,30)}]),
  ['speaking','AI conversation','A roleplay with a defined learner role, partner role and speaking focus; teacher setup is required before learners can start.',{title:text(1,120),scenario:text(1,1500),focus:text(1,1000),learnerRole:text(1,200),partnerRole:text(1,200),level:choice('Pre-A1','A1','A2','B1','B2','C1','C2'),seconds:{...integer(60,300),enum:[60,120,180,240,300]}}],
- ...Object.entries(communicativeFields).map(([kind,fields])=>['ca-'+kind,communicativeLabels[kind],kind==='speaking'?'A timer or stopwatch: a classroom tool, not a communicative activity. Set seconds, timerDirection and timerFor.':'Native communicative activity. Put supplied prompts, role text and picture references in cards. Instruction may be empty for teacher-written directions; never invent a source picture.',{instruction:str,...fields}]),
+ ...Object.entries(communicativeFields).map(([kind,fields])=>['ca-'+kind,communicativeLabels[kind],kind==='speaking'?'A timer or stopwatch, not a communicative activity.':'Native communicative activity. Put supplied prompts, role text and picture references in cards. Instruction may be empty; never invent a picture.',{instruction:str,...fields}]),
  ...['analysis','plan','observe','loop','rehearsal','exam','reflection'].map((kind,i)=>['tt-'+kind,['Language analysis','Lesson plan','Observation form','Loop input','Microteaching rehearsal','Exam practice debrief','Reflective inquiry'][i],'Teacher-training form only, not a language learner writing box. Preserve source prompts and use known native field names.',{title:required,mode:choice('model','complete'),fields:records}]),
  ['heading','Heading','A short heading inside the task, where the source has one between parts.',{text:text(1,200)}],
  ['list','List','A bulleted or numbered list that is not a set of questions. Keep the source order and numbering start.',{ordered:bool,start:integer(1,100),items:list(required,1,40)}],

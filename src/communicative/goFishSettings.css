@@ -1,0 +1,4 @@
+/* Go fish in the right-hand pane (GoFishSettings.tsx). */
+.gfq-head { margin: 0; font: 700 14px/1.35 var(--sans); }
+.gf-computer { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--hair); }
+.gf-voices { display: grid; gap: 8px; justify-items: start; } .gf-voices p { margin: 0; font: 500 14px/1.4 var(--sans); }

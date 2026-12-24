@@ -29,7 +29,7 @@ export const activitySchema = obj({ title: text, rationale: text, differentiatio
 // picture crops and invented external links are excluded; pictures use mediaPlan instead.
 // The clock, the scored questionnaire and minigames are import-only for now: the creation contract is within
 // 150 bytes of its request allowance (test/ai/compact-schema.test.mjs), and one more element kind does not fit.
-const IMPORT_ONLY = ['picture', 'linkcard', 'investigation', 'clock', 'survey-scored', 'ca-snap', 'ca-counters', 'calendar-pair', 'minigame'];
+const IMPORT_ONLY = ['picture', 'linkcard', 'investigation', 'clock', 'survey-scored', 'ca-snap', 'ca-counters', 'ca-goFish', 'calendar-pair', 'minigame'];
 export function taskCreationSchema(training = false) {
   const schema = structuredClone(activitySchema);
   const excluded = new Set(IMPORT_ONLY);

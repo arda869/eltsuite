@@ -6,6 +6,7 @@ import { pairPreviews } from '../communicative/pairGallery';
 import { AddWindow } from '../components/AddWindow';
 import { UiIcon } from '../components/UiIcon';
 import { REDRAWN } from './addPictures';
+import { fishDrawing } from '../communicative/fishPictures';
 import { MINI_GAMES, type MiniKind } from '../minigames/model';
 import { MiniStyle } from '../minigames/together';
 import { pictureOf } from '../minigames/worlds';
@@ -125,6 +126,10 @@ const PREVIEW: Record<string, () => ReactNode> = {
   'activity-formFill': () => <Box label="Booking form"><Sent>Name <Gap w={60} /></Sent><Sent>Date <Gap w={55} /></Sent></Box>,
   'activity-passWrite': () => <Box label="Pass and write · 4 of 6"><Sent><Gap w={90} /></Sent><Sent>…and that’s when the lights went out.</Sent><Sent><Chip on>Pass it on</Chip></Sent></Box>,
   'activity-tiles': () => <span className="gl-col"><Sent><Chip>go | went</Chip><Chip>eat | ate</Chip></Sent><Sent><Chip on>see | saw</Chip><Chip>↻ Turn</Chip></Sent></span>,
+  'activity-goFish': () => <svg className="gl-draw" viewBox="0 0 201 72" aria-hidden="true">
+    {([['apple', ['orange', 'lemon', 'grapes'], -9, 30], ['chocolate', ['sandwich', 'nuts', 'crisps'], 0, 66], ['milk', ['water', 'coffee', 'juice'], 9, 102]] as const).map(([card, rest, turn, x]) => <g key={card} transform={`rotate(${turn} ${x} 90)`}><rect x={x - 18} y="10" width="36" height="54" rx="4" fill="var(--paper)" stroke="var(--gl-rule)" /><image href={fishDrawing(card)} x={x - 14} y="13" width="28" height="30" /><path d={`M${x - 14} 47h28`} stroke="var(--gl-hair)" />{rest.map((r, n) => <image key={r} href={fishDrawing(r)} x={x - 15.500 + n * 10.500} y="50" width="10" height="10" />)}</g>)}
+    <path d="M132 14h58a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6h-46l-8 8v-8h-4a6 6 0 0 1-6-6V20a6 6 0 0 1 6-6z" fill="var(--gl-tint-2)" stroke="var(--gl-hair)" /><text x="161" y="26" textAnchor="middle" style={{ fontSize: 8.5 }}>Do you have</text><text x="161" y="38" textAnchor="middle" style={{ fontSize: 8.5 }}>an apple?</text>
+  </svg>,
   'activity-snap': () => <span className="gl-col"><Sent><Chip>big</Chip><Chip on>large</Chip></Sent><Sent><Chip on>Snap</Chip></Sent></span>,
   'activity-counters': () => <span className="gl-col"><Sent><Chip>Start</Chip> — <Chip on>I’d like…</Chip> — <Chip>Finish</Chip></Sent><Sent>Accept the move?</Sent></span>,
   'activity-strips': () => <span className="gl-col"><Sent><b>2</b> Buy a ticket. <span className="gl-arrows">↑</span></Sent><Sent><b>1</b> Choose a place. <span className="gl-arrows">↓</span></Sent><Sent><b>3</b> Enjoy the trip.</Sent></span>,

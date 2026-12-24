@@ -12,6 +12,7 @@ export const ABOUT: Record<string, string> = {
   'activity-passWrite': 'A story moves from learner to learner. Each reads only the last line and writes the next. You show the whole stories at the end.',
   'activity-tiles': 'Square tiles with a word on each edge. Learners move and turn them until every touching edge makes a pair.',
   'activity-snap': 'Cards turn over for everyone at once. The first learner to call Snap on a matching pair wins the pile. You group the cards and choose what a wrong call costs.',
+  'activity-goFish': 'Learners ask each other for what they need: “Do you have an apple?”, “Do you have any sugar?” The cards are pictures only, so they remember the words. The first to hold all four of a family wins. On their own, they play the computer.',
   'activity-counters': 'Learners move counters along the lines of a board. A counter moves only when the group accepts the language. You choose the lines, what happens on a full space and how to win.',
   'activity-board': 'Learners take turns rolling a die, moving along the board and answering the prompt on their square. Add text or pictures and choose special squares.',
   'activity-bingo': 'Each learner gets a different card from your shared set of items. Draw calls, let learners mark their squares and check a winning claim.',

@@ -20,7 +20,7 @@ import { ActivityPaperPreview } from './PaperPreview';
 import { ItemGrid, gridColumns, richColumns, type GridChange } from './ItemGrid';
 import { ItemCards } from './ItemCards';
 import { ownTitle } from './richFields';
-import { applyGridAt, setPictureAt } from './activityEdits';
+import { applyGridAt, fishRename, setPictureAt } from './activityEdits';
 import { ActivitySettingsFields } from './ActivitySettingsFields';
 import { ACTIVITY_LABELS, VERSIONED_KINDS, OFFERED_KINDS, RETIRED_KINDS, RETIRED_NOTE, versionLetter, BOARD_RULE, BOARD_SQUARES, boardSquares, boardMoverOf, configFromNode, isBlankMaze, plainText, sameActivityPictureFrame, validateActivity, type ActivityKind, type ActivitySettings, type ActivityItem, boardStyleOf } from './model';
 import { MazeMaker, mazeDraftOf, mazeSummary, type MazeDraft } from './MazeMaker';
@@ -52,7 +52,7 @@ export const ActivityCardAttributes = Extension.create({
     return [{ types: ['pickCard'], attributes: {
       activityItemId: { default: null }, match: { default: '' }, call: { default: '' }, useful: { default: '' }, taboo: { default: [] },
       picture: { default: null }, matchPicture: { default: null }, cardType: { default: 'character' }, special: { default: null }, move: { default: 2 }, rich: { default: null },
-      question: { default: '' }, followUp: { default: '' }, options: { default: [] }, fieldKind: { default: 'short' }, accepted: { default: [] }, required: { default: true }, fullWidth: { default: false },
+      question: { default: '' }, followUp: { default: '' }, options: { default: [] }, fieldKind: { default: 'short' }, howMany: { default: '' }, accepted: { default: [] }, required: { default: true }, fullWidth: { default: false },
     } }];
   },
 });
@@ -71,6 +71,7 @@ const defaults: Record<ActivityKind, string> = {
   guessChart: 'Write your answers in the shapes. Then swap charts with your partner and guess what their answers are about.',
   ...PAIR_DEFAULTS,
   passWrite: 'Read the last line. Write the next one, then pass the story on.', tiles: 'Move and turn the tiles until every touching edge makes a pair.',
+  goFish: 'Ask one person for something you need. Give them one of your cards. Get all four that go together to win.',
   snap: 'Watch the cards turn over. When two cards match, be the first to tap Snap.', counters: 'Choose a counter and a space. Use the language on the space. Your group decides if the counter moves.',
 };
 
@@ -314,7 +315,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
         <RestGuard fallback={<p className="hint">{ACTIVITY_LABELS[c.kind]}: {issues[0]?.message ?? 'Click to edit.'}</p>}>
           <ActivityTyping c={c} half={half && VERSIONED_KINDS.includes(c.kind) ? half : undefined} classId={classId} active={editor.isEditable} chosen={chosenPart} select={() => { setActive(true); select(); }}
             onChoose={part => choosePart(c.id, part)}
-            onText={(part, v) => applyGrid([{ row: part.row, key: part.key, value: v, ...(part.key === 'title' || part.key === 'text' ? { doc: plain(v) } : {}) }], 0)} />
+            onText={(part, v) => applyGrid(c.kind === 'goFish' && part.key === 'match' ? fishRename(c.items, part.row, v) : [{ row: part.row, key: part.key, value: v, ...(part.key === 'title' || part.key === 'text' ? { doc: plain(v) } : {}) }], 0)} />
         </RestGuard>
         {issues.length > 0 && <p className="hint ca-rest-missing">Still to do: {issues[0].message}</p>}
         {used && <p className="ca-hub-used" role="status"><span>{used.text}</span><button type="button" className="btn small-btn" onClick={undoIdea}>Undo</button></p>}

@@ -1,0 +1,29 @@
+import { useLayoutEffect, type RefObject } from 'react';
+
+/**
+ * The room a game has on a phone, upright or on its side, where a lesson is one long page (frame.css): from its top to
+ * the rows held at the foot of the screen. Where too little is left under the lesson's heading, the game takes the
+ * whole screen above those rows instead, and comes into view when it starts. Sets --room, which the styles use as the
+ * height. On a computer, and in a preview, useFitFrame does this.
+ */
+export function useRoom(ref: RefObject<HTMLElement | null>, playing: boolean) {
+  useLayoutEffect(() => {
+    const el = ref.current, layout = el?.closest<HTMLElement>('.lesson-layout.learner');
+    if (!el || !layout) return;
+    let shown = false, raf = 0;
+    const measure = () => {
+      raf = 0;
+      if (window.innerWidth > 900 && window.innerHeight > 500) { el.style.removeProperty('--room'); return; }
+      const scale = (el as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1, side = window.innerHeight <= 500;
+      const foot = layout.querySelector<HTMLElement>('.frame-foot')?.offsetHeight ?? 0, live = side ? 0 : layout.querySelector<HTMLElement>('.live-float')?.offsetHeight ?? 0;
+      const top = el.getBoundingClientRect().top + window.scrollY, whole = window.innerHeight - foot - live - 12, below = whole - top, fits = below >= 400;
+      el.style.setProperty('--room', `${Math.max(side ? 260 : 380, fits ? below : whole) / scale}px`);
+      if (!fits && playing && !shown) { shown = true; window.scrollTo({ top: Math.max(0, top - 6), behavior: 'auto' }); }
+    };
+    const ask = () => { if (!raf) raf = requestAnimationFrame(measure); };
+    measure();
+    const ro = new ResizeObserver(ask); ro.observe(layout);
+    window.addEventListener('resize', ask);
+    return () => { ro.disconnect(); window.removeEventListener('resize', ask); if (raf) cancelAnimationFrame(raf); };
+  }, [ref, playing]);
+}

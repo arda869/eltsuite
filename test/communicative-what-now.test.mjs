@@ -55,6 +55,7 @@ test('What to do says what learners really do', () => {
   // Snap is about calling Snap, a survey is answered for yourself, and a form is not always about a partner.
   // (Snap's deal needs a real shuffle, so its running state is given here.)
   assert.match(whatNow(configFromNode(communicativeFixture('snap'), 'groups'), { phase: 'running', people, completed: [] }, 'a').text, /Call Snap/);
+  assert.match(whatNow(configFromNode(communicativeFixture('goFish'), 'groups'), { phase: 'running', people, completed: [] }, 'a').text, /Ask one person for something you need/);
   assert.doesNotMatch(whatNow(run('survey').c, run('survey').s, 'a').text, /classmates|their answers/);
   assert.doesNotMatch(whatNow(run('formFill').c, run('formFill').s, 'a').text, /partner/);
   // Counters on a board moves counters along lines: nothing is covered.

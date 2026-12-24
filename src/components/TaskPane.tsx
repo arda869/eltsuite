@@ -122,7 +122,7 @@ const CHECKS: Choice<'reveal' | 'retry' | 'none'>[] = [
 /** The three ways to do a task, for its picker here and at the task's top right while teaching. */
 export const wayChoices = (content: JSONContent | null): Choice<Interaction>[] => {
   const rule = interactionRule(content);
-  return INTERACTIONS.map((w) => ({ v: w, name: INTERACTION_NAME[w], what: tr(INTERACTION_WHAT[w]), icon: ICON[w], off: rule.allowed.includes(w) ? undefined : tr(rule.why?.[w] ?? 'This task can’t be done this way.') }));
+  return INTERACTIONS.map((w) => ({ v: w, name: INTERACTION_NAME[w], what: tr(rule.what?.[w] ?? INTERACTION_WHAT[w]), icon: ICON[w], off: rule.allowed.includes(w) ? undefined : tr(rule.why?.[w] ?? 'This task can’t be done this way.') }));
 };
 
 export type TaskPaneProps = {
@@ -214,6 +214,8 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
   };
   const unused = parts.versions ? unusedVersions(d, fam, set) : [];
   const ownVersions = ownVersionsLine(content);
+  // An activity that is better with more than two starts with groups of about that many.
+  const many = (rule.size ?? 2) > 2, groupsOf = roster.length / Math.max(1, Math.round(roster.length / (rule.size ?? 2)));
   // Different versions in a group with more learners than versions: the letters come round again.
   const repeats = parts.versions && d.mode === 'role' && !!set && set.groups.some((g) => g.members.length > rolesOf(d, fam).length);
   const everyone = roomVersion(d, fam, { id: '', name: '', members: [] });
@@ -296,9 +298,9 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
                   <p className="tp-note">Groups are chosen when you add this lesson to a class.</p>
                 ) : !set ? (
                   <>
-                    <p className="tp-note">{roster.length < 2 ? tr('No learners to pair yet. Share your class code and they’ll appear here as they join.') : tr('No pairs yet. Make them now, or learners are put in pairs when the task opens.')}</p>
+                    <p className="tp-note">{roster.length < 2 ? many ? tr('No learners yet. Share your class code and they’ll appear here as they join.') : tr('No learners to pair yet. Share your class code and they’ll appear here as they join.') : many ? tr('No groups yet. Make them now, or learners are put in groups when the task opens.') : tr('No pairs yet. Make them now, or learners are put in pairs when the task opens.')}</p>
                     <div className="tp-acts">
-                      <button type="button" className="tp-btn" disabled={roster.length < 2} onClick={() => void addGroupSet(classId, { name: 'Pairs', groups: autoGroups(roster.map((r) => r.id), 2, 'Pair') }).then((ref) => pickGrouping(ref.id)).catch(failed)}>Make pairs</button>
+                      <button type="button" className="tp-btn" disabled={roster.length < 2} onClick={() => void addGroupSet(classId, many ? { name: 'Groups', groups: autoGroups(roster.map((r) => r.id), Math.floor(groupsOf), 'Group') } : { name: 'Pairs', groups: autoGroups(roster.map((r) => r.id), 2, 'Pair') }).then((ref) => pickGrouping(ref.id)).catch(failed)}>{many ? 'Make groups' : 'Make pairs'}</button>
                     </div>
                   </>
                 ) : (

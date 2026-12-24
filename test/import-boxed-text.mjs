@@ -19,7 +19,7 @@ const box = imported.content.find(node => node.type === 'textBox');
 assert.deepEqual({ style: box.attrs.style, tone: box.attrs.tone }, { style: 'box', tone: 'sky' });
 assert.equal(box.content.length, 2);
 assert.ok(JSON.stringify(box).includes('Recommend a place to live.'));
-const model = { kind: 'boxedText', prompt: boxed.prompt, selectionReason: boxed.reason,
+const model = { kind: 'boxedText', prompt: boxed.prompt, why: boxed.reason,
   feedback: '', example: false, needs: [], ...boxed.data };
 assert.deepEqual(fromImportModel({ tasks: [{ inlineElements: [model], subTasks: [] }] }).tasks[0].inlineElements[0], boxed);
 console.log('PASS: source writing prompt stays in an editable blue box with its surrounding instruction separate.');
