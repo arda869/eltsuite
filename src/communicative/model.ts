@@ -40,7 +40,7 @@ export type ActivityPicture = { src: string; alt: string; fit?: 'cover' | 'conta
 export type ActivityItem = {
   id: string; title: string; content?: JSONContent[]; picture?: ActivityPicture; matchPicture?: ActivityPicture;
   dominoRight?: {text:string;picture?:ActivityPicture}; match?: string; call?: string; useful?: string; taboo?: string[];
-  cardType?: 'character' | 'secret' | 'opinion' | 'problem' | 'evidence' | 'role';
+  cardType?: 'character' | 'information' | 'secret' | 'opinion' | 'problem' | 'evidence' | 'role';
   special?: 'start' | 'finish' | 'back' | 'miss' | 'again'; move?: number;
   question?: string; followUp?: string; options?: string[];
   fieldKind?: 'short' | 'long' | 'tick' | 'choice' | 'rating' | 'date'; accepted?: string[]; required?: boolean; fullWidth?: boolean;

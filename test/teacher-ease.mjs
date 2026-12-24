@@ -35,6 +35,26 @@ try {
     await p.keyboard.press('Control+z'); assert.match(await last(), /^They __?_?$/);
     await p.keyboard.press('Enter'); await p.keyboard.type('snake_case and a_b', { delay: 20 }); assert.equal(await last(), 'snake_case and a_b');
   });
+  await step('An information gap in one go: two different cards, A and B, from the slash menu', async () => {
+    await p.goto(`${B}/class/${classId}/lesson/${itemId}`);
+    await p.locator('.lesson-task-surface').first().waitFor();
+    if (await p.locator('.lesson-task-surface:not(.is-editing)').count()) await p.getByRole('button', { name: 'Edit task', exact: true }).click();
+    await p.locator('.lesson-task-surface.is-editing .ProseMirror').first().waitFor();
+    await p.evaluate(() => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, { type: 'paragraph' }).focus('end').run(); });
+    await p.waitForFunction(() => !!document.activeElement?.closest('.frame-body .ProseMirror'));
+    await p.keyboard.type('/information gap', { delay: 20 });
+    await p.waitForTimeout(900); await shot('gap-search'); await p.locator('.slash').getByText(/Information gap/i).first().waitFor({ timeout: 5000 });
+    await p.keyboard.press('Enter');
+    const text = () => p.locator('.frame-body .ProseMirror').first().innerText();
+    const card = p.locator('.frame-body .ProseMirror').getByText('The film', { exact: true }).first(); await card.waitFor();
+    assert.equal((await text()).split('The film\n').length, 2, 'a card says its title once');
+    await p.waitForFunction(() => { const f = document.querySelector('.frame-body'); const t = [...f.querySelectorAll('*')].find((x) => !x.children.length && x.textContent === 'The film'); const r = t?.getBoundingClientRect(); return !!r && r.top > 0 && document.elementFromPoint(r.left + 4, r.top + 4)?.closest('.frame-body'); }, null, { timeout: 5000 });
+    await shot('gap-cards');
+    const cards = await p.evaluate(() => { const out = []; document.querySelector('.frame-body .ProseMirror').editor.state.doc.descendants((n) => { if (n.type.name === 'pickCard') out.push([n.attrs.title, n.attrs.cardType]); }); return out; });
+    assert.deepEqual(cards.filter(([, t]) => t === 'information').map(([t]) => t), ['The film', 'The cinema'], 'two cards, each with its own facts');
+    await p.evaluate(() => document.querySelector('.frame-body .ProseMirror').editor.commands.undo());
+    await p.waitForFunction(() => !/The film/.test(document.querySelector('.frame-body .ProseMirror')?.innerText ?? ''));
+  });
   await step('The pronunciation panel stays while the next word is chosen, and goes when the teacher writes', async () => {
     const words = p.locator('.frame-body .ProseMirror p', { hasText: 'snake_case and a_b' });
     await words.click();

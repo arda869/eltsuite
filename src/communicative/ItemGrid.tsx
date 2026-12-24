@@ -27,7 +27,7 @@ export type GridChange = { row: number; key: string; value: string; doc?: JSONCo
 const titleOf = (i: ActivityItem) => i.title ?? '';
 const text = (key: string, label: string, placeholder = '', width = '1fr'): GridColumn => ({ key, label, placeholder, width, get: i => String((i as Record<string, unknown>)[key] ?? '') });
 const SPECIALS = [{ value: '', label: 'Ordinary square' }, { value: 'start', label: 'Start' }, { value: 'finish', label: 'Finish' }, { value: 'again', label: 'Roll again' }, { value: 'back', label: 'Go back' }, { value: 'miss', label: 'Miss a turn' }];
-const CARD_TYPES = [{ value: 'character', label: 'Character' }, { value: 'secret', label: 'Secret objective' }, { value: 'opinion', label: 'Opinion prompt' }, { value: 'problem', label: 'Problem' }];
+const CARD_TYPES = [{ value: 'character', label: 'Character' }, { value: 'information', label: 'Information' }, { value: 'secret', label: 'Secret objective' }, { value: 'opinion', label: 'Opinion prompt' }, { value: 'problem', label: 'Problem' }];
 
 export function gridColumns(kind: ActivityKind): GridColumn[] {
   const main = (label: string, placeholder: string): GridColumn => ({ key: 'title', label, placeholder, width: '1.4fr', get: titleOf });

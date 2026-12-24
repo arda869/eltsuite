@@ -53,7 +53,7 @@ function ItemPicture({ classId, item }: { classId: string; item: ActivityItem })
   return src ? <img className="ca-sum-pic" src={src} alt={item.picture?.alt ?? ''} style={{ objectFit: item.picture?.fit ?? 'cover', objectPosition: item.picture?.position ?? '50% 50%' }} /> : null;
 }
 
-const CARD_TYPES: Record<string, string> = { character: 'Character', secret: 'Secret objective', opinion: 'Opinion', problem: 'Problem' };
+const CARD_TYPES: Record<string, string> = { character: 'Character', information: 'Information', secret: 'Secret objective', opinion: 'Opinion', problem: 'Problem' };
 
 /** What learners will see, at rest (board 10, 3 and 4). Before there are any items, how to add them. */
 export function SummaryBody({ c, classId, ideas = 0, editable = true }: { c: ActivityConfig; classId: string; ideas?: number; editable?: boolean }) {

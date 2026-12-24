@@ -149,7 +149,7 @@ async function activityUnits(c: Ctx, b: Live, a: ActivityConfig): Promise<Unit[]
       return [...lettered(c, order.map(title)), writeOn(c, a.items.map((i) => letter(order.indexOf(i))).join('   '), { gap: 0.7, w: 8 })];
     }
     case 'cue': case 'caseConference': {
-      const kinds: Record<string, string> = { secret: 'Secret objective', opinion: 'Opinion', problem: 'Problem', character: '', role: '', evidence: 'Evidence' }, out: Unit[] = [];
+      const kinds: Record<string, string> = { information: 'Information', secret: 'Secret objective', opinion: 'Opinion', problem: 'Problem', character: '', role: '', evidence: 'Evidence' }, out: Unit[] = [];
       const cards = a.kind === 'cue' ? a.items : [...a.items.filter(isEvidence), ...a.items.filter((i) => !isEvidence(i))];
       let roles = 0;
       for (const i of cards) {
