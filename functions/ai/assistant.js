@@ -11,6 +11,9 @@ import { usageContext, chargeFeature } from './feature-usage.js';
 import { stageContract, allocateMinutes } from './sequence.js';
 import { rebuildMaterials } from './materials.js';
 import { stopJob } from './stop-job.js';
+import { isLive, liveNote, liveStage } from './live.js';
+import { reviewNotes, takeNotes, withNotes } from './live-notes.js';
+import { showLessonChange, showLessonWork, showSources } from './live-lesson.js';
 import { resourceAdapt } from './resource-adapt.js';
 import { suiteScriptRepair } from './suite-script-repair.js';
 import { resourceHubImportDraft, resourceHubImportStatus } from './resource-import.js';
@@ -219,6 +222,8 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
   const generationDeadline=Date.now()+510000;
   let phase = d.action;
   try {
+    const shownApproved=d.action==='plan'?d.outline:d.plan;
+    showLessonWork({action:d.action,approved:shownApproved,current:revision?.current??null,level:brief.level,evidence});
     const schema=generationSchema(d.action==='outline'?outlineSchema:d.action==='activities'?(cls.get('kind')==='training'?trainingActivitySchema:activitySchema):planSchema);
     const contract=stageContract(d.action,schema,d.action==='plan'?d.outline:d.plan);
     const reserveExtra = () => db.runTransaction(async tx => {
@@ -240,6 +245,8 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
       researchUsage.push(...research.usage);sources=revision?[...new Map([...sources,...research.sources].map(s=>[s.url,s])).values()].slice(0,3):research.sources;
     }
     payload.sourceEvidence=sources;
+    showSources(sources);
+    if(!resumed)liveStage(d.action==='outline'?'plan':'write');
     if(payload.approvedOutline){payload.approvedOutline={...payload.approvedOutline};delete payload.approvedOutline.sourceEvidence;}
     if(payload.approvedPlan){payload.approvedPlan={...payload.approvedPlan};delete payload.approvedPlan.sourceEvidence;}
     let revisionSummary=resumed?.revisionSummary??'';
@@ -264,6 +271,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
       },
       reserveRepair: reserveExtra
     });
+    if(revision)showLessonChange({action:d.action,approved:shownApproved,value:first.value,notes:[revisionSummary]});
     let result = { [d.action]: first.value, ...(revision?{revisionSummary}:{}), usage: [...researchUsage,...first.usage] };
     const saveReviewCheckpoint=async(value,reviewUsage=[],pendingReview=null)=>{
       const checkpointJson=encodeGenerationResult({...result,[d.action]:value,usage:[...result.usage,...reviewUsage],sourceEvidence:sources,pendingReview}).resultJson;
@@ -272,11 +280,17 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
     if(d.action==='plan'||d.action==='activities')await saveReviewCheckpoint(first.value,[],resumed?.pendingReview??null);
     if ((d.action === 'plan' || d.action === 'activities') && cls.get('kind')!=='training') {
       phase='review';
-      const checked=await editUntilReady({value:first.value,deadline:generationDeadline,reserve:reserveExtra,pendingReview:resumed?.pendingReview??null,checkpoint:({value,usage,pendingReview})=>saveReviewCheckpoint(value,usage,pendingReview),
-        review: (value,remaining) => generate({apiKey:undefined,model:model.value(),schema:reviewSchema,name:'review',timeoutMs:Math.min(120000,remaining),
+      let found=[];
+      const checked=await editUntilReady({changed:value=>showLessonChange({action:d.action,approved:shownApproved,value,notes:reviewNotes(found)}),value:first.value,deadline:generationDeadline,reserve:reserveExtra,pendingReview:resumed?.pendingReview??null,checkpoint:({value,usage,pendingReview})=>saveReviewCheckpoint(value,usage,pendingReview),
+        review: async (value,remaining) => {
+          liveStage('check');
+          const {reply,notes}=takeNotes(await generate(withNotes({apiKey:undefined,model:model.value(),schema:reviewSchema,name:'review',timeoutMs:Math.min(120000,remaining),
           input:{brief,creationType,classMedia:payload.classMedia,sourceEvidence:sources,classProfile: payload.classProfile,trainingProfile:payload.trainingProfile,...(revision?{requestedChanges:revision.instructions}:{}),[d.action]:value},
-          instructions:`${editorialStandard}\n${contentReviewStandard}\nReturn exactly one evidence-based check for each of these 11 criteria: ${criteria}. This is a pre-media review: planned assets must have complete specifications/scripts, but do not claim to have inspected generated files.`}),
+          instructions:`${editorialStandard}\n${contentReviewStandard}\nReturn exactly one evidence-based check for each of these 11 criteria: ${criteria}. This is a pre-media review: planned assets must have complete specifications/scripts, but do not claim to have inspected generated files.`},isLive())));
+          found=notes;return reply;
+        },
         repair: async (value,review,remaining) => {
+          liveStage('change');for(const line of reviewNotes(found))liveNote(line,'found');
           const revised=await generate({apiKey:undefined,model:model.value(),schema:revisionSchema,name:'editorial_repair',timeoutMs:Math.min(180000,remaining),
           input:{brief,creationType,classMedia:payload.classMedia,sourceEvidence:sources,classProfile:payload.classProfile,requestedChanges:revision?.instructions??'Repair every reported editorial defect while keeping all correct content.',currentDraft:value,editorialReview:review},
           instructions:editorialStandard+'\n'+mediaInstructions+'\n'+revisionInstructions+'\nRepair all reported defects and criteria below 4. Use targeted replacements. Preserve approved stage IDs, order, titles, aims, participation patterns and minutes. Preserve all correct content and source attributions. Fix dependent answer keys and scripts together. Do not merely claim a fix in notes.'});
@@ -298,12 +312,13 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
       result={...result,[d.action]:checked.value,review:checked.review,editorialRepairs:checked.repairs,usage:[...result.usage,...checked.usage]};
     }
     if(d.action==='plan' && cls.get('kind')==='training') {
-      phase='review';await reserveExtra();
+      phase='review';await reserveExtra();liveStage('check');
       const review=await generate({apiKey:undefined,model:model.value(),schema:reviewSchema,name:'review',timeoutMs:Math.max(1000,Math.min(120000,generationDeadline-Date.now())),input:{brief,trainingProfile:payload.trainingProfile,plan:result.plan},instructions:trainingInstructions+'\nReview the training plan against these 11 criteria: '+criteria+'. Cite evidence, flag critical errors and provide actionable suggestions. '+contentReviewStandard});
       result={...result,review:review.value,usage:[...result.usage,review.usage]};
     }
     if(d.action!=='activities' && sources.length) result[d.action].sourceEvidence=sources;
     phase = 'storage';
+    if(d.action==='activities'&&mediaRequests(result.activities).length)liveStage('pictures');
     await db.runTransaction(async tx => {
       const [b, j] = await Promise.all([tx.get(budget), tx.get(job)]);
       if (j.get('status') !== 'running') throw Error('This job was already settled.');

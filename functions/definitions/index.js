@@ -7,6 +7,8 @@ import {canPlan} from '../ai/contract.js';
 import {usageContext,chargeFeature} from '../ai/feature-usage.js';
 import {checkModel,reserveBudget,settleBudget} from '../ai/budget.js';
 import {definitionInput,definitionSchema,definitionInstructions,checkDefinition,plainText,levels,illustrationInstructions} from './contract.js';
+import {definitionView,showJob} from '../ai/live-jobs.js';
+import {liveStage} from '../ai/live.js';
 import {definitionStyle,prepareDefinitionPicture} from './pictures.js';
 export async function draftDefinition(req,{db=getFirestore(),apiKey,generateImpl=generate,generateImage}={}) {
  if(!req.auth||req.auth.token.proxyBy)throw new HttpsError('unauthenticated','Sign in with your own teacher account.');
@@ -39,9 +41,11 @@ export async function draftDefinition(req,{db=getFirestore(),apiKey,generateImpl
  });
  if(reservation.saved)return req.data.action==='picture'?prepareDefinitionPicture({db,job,policy,apiKey,result:reservation.saved,generateImage}):reservation.saved;
  try{
+  showJob('teaching_definition',definitionView(input.word),{read:[lesson?.title?`Reading how it’s used in “${lesson.title.slice(0,60)}”.`:input.context?'Reading the words around it.':'',`Writing for ${profile.level} learners.`]});
   const r=await generateImpl({apiKey,model:'gpt-6.1-sol',schema:definitionSchema,name:'teaching_definition',instructions:definitionInstructions+'\n'+illustrationInstructions,input:{word:input.word,surroundingText:input.context,teacherFocus:input.focus,learners:profile,lesson,translationLanguages:languages}});
   const value=checkDefinition(r.value,languages),result={...value,level:profile.level,ageGroup:profile.ageGroup,requestId:req.data.requestId,picture:{status:input.hasImage?'existing':!value.illustration.useful||value.needsContext?'not-needed':'pending',style:definitionStyle(profile,kind)}};
   await db.runTransaction(async tx=>{const b=await tx.get(budget);tx.set(budget,{committedMicroUsd:settleBudget(b.get('committedMicroUsd'),reservation.reserved,[r.usage]).balance});tx.update(job,{status:'complete',result});});
+  if(result.picture.status==='pending')liveStage('pictures');
   return await prepareDefinitionPicture({db,job,policy,apiKey,result,generateImage});
  }catch(e){await job.update({status:'failed'}).catch(()=>{});throw new HttpsError('unavailable','We couldn’t draft this definition. Your fields are kept. Check the context and try again, or contact support.');}
 }

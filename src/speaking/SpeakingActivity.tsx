@@ -1,11 +1,13 @@
 import { AiButton } from '../components/AiMark';
-import { AiProgress } from '../components/AiSteps';
+import { AiLive } from '../ai/live/AiLive';
+import { useLiveAi } from '../ai/live/run';
+import { suiteWork } from '../ai/live/words';
 import { useAiActivity } from '../components/AiActivity';
 import { useEffect, useRef, useState } from 'react';
 import { collection, doc, onSnapshot, query, where, limit, orderBy } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
-import { speakingCall } from './api';
+import { speakingCall, speakingFeedback } from './api';
 import type { SpeakingConfig, SpeakingFeedback, SpeakingSession, SpeakingTurn } from './types';
 import './speaking.css';
 import { AttrWords } from '../communicative/richText';
@@ -26,6 +28,7 @@ export function SpeakingActivity({ config: initialConfig, classId, teacher = fal
   const [focusChoice,setFocusChoice]=useState<number|null>(null),[chosenFocus,setChosenFocus]=useState(''),[lessonFocus,setLessonFocus]=useState(config.focus);
   const [sessions,setSessions]=useState<SpeakingSession[]>([]),[enabled,setEnabled]=useState(false);
   const [status,setStatus]=useState('ready'),[error,setError]=useState(''),[remaining,setRemaining]=useState(config.seconds),[help,setHelp]=useState(false),[muted,setMuted]=useState(false);
+  const live=useLiveAi();
   const [feedback,setFeedback]=useState<SpeakingFeedback|null>(null),[turns,setTurns]=useState<SpeakingTurn[]>([]),[selected,setSelected]=useState('');
   const pc=useRef<RTCPeerConnection|null>(null),stream=useRef<MediaStream|null>(null),dc=useRef<RTCDataChannel|null>(null),audio=useRef<HTMLAudioElement>(null);
   const sessionId=useRef(''),deadline=useRef(0),turnRef=useRef<SpeakingTurn[]>([]),running=useRef(false),wrapping=useRef(false),closing=useRef(false),responding=useRef(false),finishing=useRef(false),mounted=useRef(true),queue=useRef(Promise.resolve());
@@ -49,7 +52,7 @@ export function SpeakingActivity({ config: initialConfig, classId, teacher = fal
     liveStatus('feedback');setError('');
     // Let pending final transcription events arrive before closing the data channel.
     await new Promise(resolve=>window.setTimeout(resolve,1000));disconnect();
-    try {await queue.current;const r=await speakingCall<{feedback?:SpeakingFeedback}>({...base,action:'finish',sessionId:sessionId.current,turns:turnRef.current});if(mounted.current){if(r.feedback){setFeedback(r.feedback);liveStatus('complete');}else{liveStatus('ended');setError('Feedback is still being prepared. Try again in a moment.');}}}
+    try {await queue.current;const r=(await live.run(speakingFeedback,{...base,action:'finish',sessionId:sessionId.current,turns:turnRef.current})).data;if(mounted.current){if(r.feedback){setFeedback(r.feedback);liveStatus('complete');}else{liveStatus('ended');setError('Feedback is still being prepared. Try again in a moment.');}}}
     catch(e){if(mounted.current){setError((e as Error).message);liveStatus('ended');}}
     finally{finishing.current=false;}
   };
@@ -141,7 +144,7 @@ export function SpeakingActivity({ config: initialConfig, classId, teacher = fal
       <div className="speak-roles"><span>Your role: <b><Marked attrs={own} f="learnerRole" t={config.learnerRole}/></b></span><span>Your AI partner’s role: <b><Marked attrs={own} f="partnerRole" t={config.partnerRole}/></b></span></div>
       <p className="speak-task-time">This will take approximately {config.seconds/60} {config.seconds===60?'minute':'minutes'}.</p>
       {active?<div className={'speak-live'+(wrapping.current?' wrapping':'')}><div className="speak-orb" aria-hidden="true"><span/><span/><span/><span/><span/></div><div><strong>{status==='connecting'?'Connecting your microphone…':status==='wrapping-up'?'Bringing the conversation to a close':status==='speaking'?'Your turn — I’m listening':'Talk naturally with your partner'}</strong><p>{status==='connecting'?'A moment to get ready.':'A short pause lets your partner respond.'}</p></div><output aria-label="Time remaining">{remaining>0?clock(remaining):'Closing…'}</output></div>:null}
-      <div className="speak-controls">{!active&&status!=='feedback'?<AiButton type="button" className="speak-start" disabled={disabled||!enabled||(config.feedbackMode==='learner'&&focusChoice===null)} onClick={()=>void start()}>{sessions.length?'Practise again':'Start speaking'}</AiButton>:status==='feedback'?<AiProgress label="Preparing feedback for today’s focus…"/>:<>{!preview&&<button type="button" className="btn" disabled={status==='connecting'||closing.current} onClick={()=>{const next=!muted;stream.current?.getAudioTracks().forEach(t=>t.enabled=!next);setMuted(next);}}>{muted?'Unmute microphone':'Mute microphone'}</button>}<button type="button" className="btn" disabled={!sessionId.current} onClick={()=>{helpRef.current=!helpRef.current;setHelp(helpRef.current);progress();}}>{help?'Help requested':'Ask teacher for help'}</button><button type="button" className="btn" disabled={!sessionId.current} onClick={()=>void finish()}>Finish</button></>}
+      <div className="speak-controls">{!active&&status!=='feedback'?<AiButton type="button" className="speak-start" disabled={disabled||!enabled||(config.feedbackMode==='learner'&&focusChoice===null)} onClick={()=>void start()}>{sessions.length?'Practise again':'Start speaking'}</AiButton>:status==='feedback'?<AiLive live={live} {...suiteWork.feedback} stoppable={false}/>:<>{!preview&&<button type="button" className="btn" disabled={status==='connecting'||closing.current} onClick={()=>{const next=!muted;stream.current?.getAudioTracks().forEach(t=>t.enabled=!next);setMuted(next);}}>{muted?'Unmute microphone':'Mute microphone'}</button>}<button type="button" className="btn" disabled={!sessionId.current} onClick={()=>{helpRef.current=!helpRef.current;setHelp(helpRef.current);progress();}}>{help?'Help requested':'Ask teacher for help'}</button><button type="button" className="btn" disabled={!sessionId.current} onClick={()=>void finish()}>Finish</button></>}
       {status==='ended'&&<button type="button" className="btn" onClick={()=>void finish()}>Retry feedback</button>}</div>
       {preview&&active&&<form className="speak-preview-reply" onSubmit={e=>{e.preventDefault();if(!previewReply.trim()||closing.current||responding.current)return;append('learner',previewReply.trim());send({type:'conversation.item.create',item:{type:'message',role:'user',content:[{type:'input_text',text:previewReply.trim()}]}});send({type:'response.create'});setPreviewReply('');}}><label>Reply as the learner<input aria-label="Preview learner reply" value={previewReply} maxLength={2000} disabled={status==='connecting'||closing.current} onChange={e=>setPreviewReply(e.target.value)}/></label><button type="submit" className="btn" disabled={!previewReply.trim()||closing.current||partnerTalking}>{partnerTalking?'Partner speaking…':'Send reply'}</button></form>}
       <audio ref={audio} autoPlay playsInline />

@@ -1,5 +1,6 @@
 import { getFunctions, httpsCallable, type HttpsCallable } from 'firebase/functions';
 import { useMemo, useRef, useSyncExternalStore } from 'react';
+import '../../lib/firebase';
 import type { JSONContent } from '@tiptap/react';
 import type { AnswerKey } from '../../lib/questions';
 import { applyChanges, type LiveEdit } from '../../../functions/ai/live-delta.js';
@@ -56,6 +57,8 @@ export class LiveRun {
   private turn = 0;
   private requestId = '';
   private assistant = false;
+  /** Whether the job has said anything itself. When it hasn’t, a caller that can look the job up shows its steps. */
+  heard = false;
   subscribe = (f: () => void) => { this.listeners.add(f); return () => { this.listeners.delete(f); }; };
   getSnapshot = () => this.snapshot;
   private set(next: Partial<LiveSnapshot>) { this.snapshot = { ...this.snapshot, ...next }; this.listeners.forEach(f => f()); }
@@ -84,7 +87,7 @@ export class LiveRun {
     this.set({ notes: [...this.snapshot.notes, { id: ++this.count, text, kind }] });
   }
   /** Starts the card for work that isn’t one call (several calls, or a job on our side that is looked up). */
-  begin() { this.turn++; this.stopped = false; this.set({ ...EMPTY, showing: true, state: 'working', started: Date.now() }); return this.turn; }
+  begin() { this.turn++; this.stopped = false; this.heard = false; this.set({ ...EMPTY, showing: true, state: 'working', started: Date.now() }); return this.turn; }
   /** The work is done. The card finishes its last movement, then calls settle. */
   finish() { if (this.snapshot.state === 'idle') return; if (this.snapshot.page && this.snapshot.changes.length + this.snapshot.notes.length) this.set({ state: 'done' }); else this.settle(); }
   /** Shows the result now: the card is finished, or the teacher asked for it. */
@@ -121,7 +124,7 @@ export class LiveRun {
       const result = reply.data.finally(() => { settled = true; });
       result.catch(() => {});
       const reading = (async () => {
-        try { for await (const event of reply.stream) if (this.turn === turn && !abort.signal.aborted) this.event(event); } catch { /* the result says what went wrong */ }
+        try { for await (const event of reply.stream) if (this.turn === turn && !abort.signal.aborted) { this.heard = true; this.event(event); } } catch { /* the result says what went wrong */ }
         // Cut off before the result came: the job may still be going, so the caller looks it up.
         await new Promise(done => window.setTimeout(done, 500));
         if (!settled) throw Object.assign(new Error('We lost the connection before this finished.'), { code: 'functions/unavailable' });

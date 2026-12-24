@@ -8,3 +8,37 @@ export function taskWork(mode: 'answers' | 'differentiate' | 'next' | 'edit', st
   if (mode === 'edit') return { title: 'Making your changes…', doneTitle: 'Your changes are ready', expected: plain, words: { read: 'Reading your task', write: 'Rewriting the task' }, draftWord: 'Your task, being changed', waiting: undefined };
   return { title: mode === 'differentiate' ? 'Making the new version…' : 'Making your task…', doneTitle: 'Your draft is ready', expected: checked, words: { write: 'Writing the task', check: 'Reading it through and solving the key' }, draftWord: 'First draft', waiting: undefined };
 }
+
+/** The same for a whole lesson: the outline, the plan, then the activities. */
+export function lessonWork(action: string, training = false) {
+  const written: LiveStage[] = action === 'outline' ? ['read', 'plan'] : training && action === 'activities' ? ['read', 'write'] : ['read', 'write', 'check'];
+  const detail = `This can take up to ${action === 'outline' ? 'four' : 'nine'} minutes. Keep this page open.`;
+  if (action === 'outline') return { title: 'Shaping the outline…', doneTitle: 'Your outline is ready', expected: written, words: { read: 'Reading your class details', plan: 'Planning the stages' }, waiting: 'The stages appear here as they’re planned.', detail, slowAfter: 180 };
+  if (action === 'plan') return { title: 'Writing the teaching plan…', doneTitle: 'Your plan is ready', expected: written, words: { read: 'Reading your outline', write: 'Writing each stage' }, waiting: 'The plan appears here as it’s written.', detail, slowAfter: 180 };
+  return { title: 'Making the activities…', doneTitle: 'Your activities are ready', expected: written, words: { read: 'Reading your plan', write: 'Writing the activities', check: 'Reading them through and solving the keys' }, waiting: 'The activities appear here as they’re written.', detail, slowAfter: 180 };
+}
+
+export type Work = { title: string; doneTitle?: string; expected: LiveStage[]; words?: Partial<Record<LiveStage, string>>; paged?: boolean; draftWord?: string; waiting?: string; detail?: string; slowAfter?: number };
+const plain: LiveStage[] = ['read', 'write'];
+/** Every other AI job in the suite: the steps it really takes, and what stands on the page while it works. */
+export const suiteWork = {
+  flashcards: { title: 'Drafting the cards…', doneTitle: 'Your cards are ready to check', expected: plain, words: { read: 'Reading your request', write: 'Writing the cards' }, waiting: 'Your cards appear here as they’re written.', detail: 'Nothing is added until you tick it.' },
+  fillCards: { title: 'Getting suggestions…', doneTitle: 'Your suggestions are ready', expected: plain, words: { read: 'Reading your cards', write: 'Writing what’s missing' }, waiting: 'Suggestions appear here as they’re written.', detail: 'Your own words stay as they are.' },
+  game: { title: 'Writing your questions…', doneTitle: 'Your questions are ready', expected: plain, words: { read: 'Reading your description', write: 'Writing the questions' }, waiting: 'Your questions appear here as they’re written.', detail: 'Your existing questions stay as they are.' },
+  definition: { title: 'Drafting the definition…', doneTitle: 'Your definition is ready', expected: plain, words: { read: 'Reading the word in its place', write: 'Writing the definition', pictures: 'Making a picture' }, waiting: 'The definition appears here as it’s written.', detail: 'Your current fields are kept.', slowAfter: 180 },
+  lyrics: { title: 'Writing your lyrics…', doneTitle: 'Your lyrics are ready', expected: plain, words: { read: 'Reading your song’s settings', write: 'Writing the words' }, waiting: 'Your lyrics appear here as they’re written.', detail: 'Your words and settings are kept.' },
+  song: { title: 'Making your song…', expected: ['write'], paged: false, words: { write: 'Setting your words to music' }, detail: 'This can take a few minutes. Keep this window open. Your words and settings are kept.', slowAfter: 240 },
+  findSong: { title: 'Checking your last song…', expected: ['read'], paged: false, words: { read: 'Looking for the saved result' }, detail: 'This won’t start a new song.' },
+  dialogue: { title: 'Writing your dialogue…', doneTitle: 'Your dialogue is ready', expected: plain, words: { read: 'Reading your situation and speakers', write: 'Writing the lines' }, waiting: 'The lines appear here as they’re written.', detail: 'Your script is kept until the draft arrives.' },
+  videoPlan: { title: 'Drafting your scenes…', doneTitle: 'Your scenes are ready', expected: plain, words: { read: 'Reading your brief', write: 'Writing the scenes and script' }, waiting: 'Your scenes appear here as they’re written.', detail: 'You check the whole script before anything is made.' },
+  video: { title: 'Making your video…', expected: ['write', 'pictures'], paged: false, words: { write: 'Recording the script', pictures: 'Making the scenes', check: 'Putting it together' }, detail: 'You can carry on arranging the timeline. Keep this page open.', slowAfter: 600 },
+  character: { title: 'Making the character…', expected: ['pictures'], paged: false, words: { pictures: 'Drawing the character' }, detail: 'This can take a minute or two.' },
+  analysis: { title: 'Analysing your examples…', doneTitle: 'Your suggestions are ready', expected: plain, words: { read: 'Reading the examples you chose', write: 'Writing the suggestions' }, waiting: 'Suggestions appear here as they’re written.', detail: 'They’re tentative. You confirm each one yourself.' },
+  adapt: { title: 'Adapting it for your class…', doneTitle: 'Your changes are ready to check', expected: plain, words: { read: 'Reading the activity and your class', write: 'Changing the words' }, draftWord: 'Suggested changes', waiting: 'The activity appears here with each change.', detail: 'The original stays as it is. You choose which changes to keep.' },
+  script: { title: 'Making a fix…', doneTitle: 'The fix is ready to check', expected: plain, words: { read: 'Reading the lines with problems', write: 'Fixing them' }, draftWord: 'Your script, being fixed', waiting: 'The lines appear here with each fix.', detail: 'Only the lines with problems, and a little around them, are sent.' },
+  picture: { title: 'Making your picture…', expected: ['pictures'], paged: false, words: { pictures: 'Drawing it from your description' }, detail: 'It can take up to a minute. Your description is kept.' },
+  report: { title: 'Reading your learners’ work…', expected: ['read', 'write'], paged: false, words: { read: 'Collecting recent answers', write: 'Writing the report' }, detail: 'Minimise this window to keep working. Your report stays here when it’s ready.' },
+  help: { title: 'Finding the right help…', expected: ['read'], paged: false, words: { read: 'Looking through the help topics' }, detail: undefined },
+  feedback: { title: 'Getting your feedback ready…', expected: ['read', 'write'], paged: false, words: { read: 'Reading what you said', write: 'Writing your feedback' }, detail: 'Your talk is saved.' },
+  importing: { title: 'Making your task…', doneTitle: 'Your task is ready to check', expected: ['read', 'write', 'check'], words: { read: 'Reading your source', write: 'Writing the task', check: 'Checking it against your source', change: 'Putting it right', again: 'Checking it once more', pictures: 'Making the pictures' }, waiting: 'The task appears here as it’s written.', detail: 'Your original and your lessons stay as they are.', slowAfter: 180 },
+} satisfies Record<string, Work>;

@@ -7,6 +7,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { generate } from './provider.js';
 import { checkModel, reserveBudget, settleBudget } from './budget.js';
 import { usageContext, chargeFeature } from './feature-usage.js';
+import { showJob } from './live-jobs.js';
 import { JOB_MODEL } from './models.js';
 
 export const PAPER_LEVELS = ['Pre-A1', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -106,6 +107,7 @@ export async function writePaperInstruction(req, { db = getFirestore(), generate
     throw new HttpsError('resource-exhausted', 'AI is unavailable for this just now. You can still write the paper instruction yourself.');
   });
   try {
+    showJob('paper_instruction', null);
     const r = await generateImpl({
       apiKey: undefined,
       model,

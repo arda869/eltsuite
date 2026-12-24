@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import { app } from '../lib/firebase';
+import { AiLive } from '../ai/live/AiLive';
+import { liveCallable, useLiveAi, wasStopped } from '../ai/live/run';
+import { suiteWork } from '../ai/live/words';
 import { IMAGE_STYLES } from '../lib/mediaBrief';
 import { AiButton } from '../components/AiMark';
 import { useAiActivity } from '../components/AiActivity';
-import { AiActions, AiExamples, AiField, AiNotice, AiWorking } from '../ai/kit';
+import { AiActions, AiExamples, AiField, AiNotice } from '../ai/kit';
 import { teacherPanel } from '../ai/teacherPanel';
 import './make-picture.css';
 
@@ -15,7 +16,7 @@ import './make-picture.css';
 
 const LONGEST = 1500;
 const EXAMPLES = ['A busy street market on a sunny morning', 'Two friends cooking dinner in a small kitchen', 'A woman waiting for a bus in the rain'];
-const make = httpsCallable<{ brief: { style: string; scene: string; alt: string; size: string } }, { data: string }>(getFunctions(app, 'us-central1'), 'briefImage', { timeout: 250000 });
+const make = liveCallable<{ brief: { style: string; scene: string; alt: string; size: string } }, { data: string }>('briefImage', { timeout: 250000 });
 
 // What the server says about allowances and access is for the teacher to read; anything else gets our own words.
 function said(e: unknown) {
@@ -39,6 +40,7 @@ function MakePicturePanel({ onUse }: { onUse: (blob: Blob, alt: string) => Promi
   const [made, setMade] = useState<{ url: string; blob: Blob; alt: string } | null>(null);
   const id = useId();
   const use = useRef<HTMLButtonElement>(null);
+  const live = useLiveAi();
   const here = useRef(true);
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   useEffect(() => () => { if (made) URL.revokeObjectURL(made.url); }, [made]);
@@ -52,11 +54,11 @@ function MakePicturePanel({ onUse }: { onUse: (blob: Blob, alt: string) => Promi
     setError('');
     try {
       const alt = altFrom(scene);
-      const { data } = await make({ brief: { style: look, scene, alt, size: '4:3' } });
+      const { data } = await live.run(make, { brief: { style: look, scene, alt, size: '4:3' } });
       const blob = await (await fetch(data.data)).blob();
       if (here.current) setMade({ url: URL.createObjectURL(blob), blob, alt });
     } catch (e) {
-      if (here.current) setError(said(e));
+      if (here.current && !wasStopped(e)) setError(said(e));
     } finally {
       if (here.current) setBusy('');
     }
@@ -88,7 +90,7 @@ function MakePicturePanel({ onUse }: { onUse: (blob: Blob, alt: string) => Promi
           </figcaption>
         </figure>
       )}
-      {busy === 'making' && <AiWorking title="One moment…" detail="We’re making your picture. It can take up to a minute." />}
+      {busy === 'making' && <AiLive live={live} {...suiteWork.picture} />}
       {error && <AiNotice kind="error">{error}</AiNotice>}
       <AiField label="Describe the picture" hint="Say who or what is in it, where they are and what’s happening.">
         <textarea rows={3} maxLength={LONGEST} value={text} disabled={!!busy} placeholder="For example, a family having a picnic by a lake" onChange={(e) => { setText(e.target.value); setError(''); }} />

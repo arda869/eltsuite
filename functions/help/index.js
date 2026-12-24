@@ -3,6 +3,7 @@ import {HttpsError } from 'firebase-functions/v2/https';
 import {onCall} from '../costs/callable.js';
 import { defineString } from 'firebase-functions/params';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { showJob } from '../ai/live-jobs.js';
 import { generate } from '../ai/provider.js';
 import { checkModel, reserveBudget, settleBudget } from '../ai/budget.js';
 import { canUseHelp, helpInstructions, library, routingIndex, questionInput, selectedArticles, selectionSchema } from './core.js';
@@ -46,6 +47,7 @@ export const helpAssistant = onCall({ region: 'us-central1', secrets: [], maxIns
   }
   try {
     checkModel(model.value());
+    showJob('help_selection', null, { writes: false });
     const result = await generate({ apiKey: undefined, model: model.value(), schema: selectionSchema, name: 'help_selection', input: { ...input, approvedArticles: routingIndex }, instructions: helpInstructions });
     const articles = selectedArticles(result.value.articleIds);
     await db.runTransaction(async tx => {

@@ -1,11 +1,13 @@
 import { NSelect } from '../components/Select';
 import { AiButton } from '../components/AiMark';
-import { AI_ALLOWANCE, AiActions, AiDraft, AiField, AiHeader, AiMore, AiNotice, AiUses, AiWorking } from '../ai/kit';
+import { AI_ALLOWANCE, AiActions, AiDraft, AiField, AiHeader, AiMore, AiNotice, AiUses } from '../ai/kit';
 import { useAiActivity } from '../components/AiActivity';
 import {useEffect,useRef,useState} from 'react';
 import {doc,getDoc,setDoc,serverTimestamp} from 'firebase/firestore';
-import {getFunctions,httpsCallable} from 'firebase/functions';
-import {app,db} from '../lib/firebase';
+import {AiLive} from '../ai/live/AiLive';
+import {liveCallable,useLiveAi,wasStopped} from '../ai/live/run';
+import {suiteWork} from '../ai/live/words';
+import {db} from '../lib/firebase';
 import {useAuth} from '../lib/auth';
 import {isProxyTab} from '../lib/proxy';
 import {useEditorClass} from './context';
@@ -13,13 +15,14 @@ import {mediaDoc} from '../lib/media';
 import type {DefData} from './Definition';
 const levels=['Pre-A1','A1','A2','B1','B2','C1','C2'];
 type Draft={data:DefData;translations:{language:string;text:string}[];needsContext:boolean;note:string;level:string;ageGroup:string;requestId:string;illustration?:{useful:boolean;prompt:string;alt:string;reason:string};picture?:{status:string;style:string;data?:string;error?:string}};
-const call=httpsCallable<Record<string,unknown>,Draft>(getFunctions(app,'us-central1'),'teachingDefinition',{timeout:510000});
+const call=liveCallable<Record<string,unknown>,Draft>('teachingDefinition',{timeout:510000});
 export function DefinitionAI({word,context,existingImage='',onUse,onBusyChange}:{word:string;context:string;existingImage?:string;onUse:(update:(d:DefData)=>DefData)=>void;onBusyChange?:(busy:boolean)=>void}) {
  const {classId:editorClassId,lessonId:editorLessonId,taskContext,taskTitle}=useEditorClass();
  const classId=/^[\w-]{1,100}$/.test(editorClassId)?editorClassId:'';
  const lessonId=classId?editorLessonId:undefined;
  const {profile,user}=useAuth();
- const [level,setLevel]=useState('A2'),[classLevel,setClassLevel]=useState(''),[focus,setFocus]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[draft,setDraft]=useState<Draft|null>(null),[replace,setReplace]=useState(false),[usePicture,setUsePicture]=useState(true);
+ const [level,setLevel]=useState('A2'),[classLevel,setClassLevel]=useState(''),[focus,setFocus]=useState(''),[working,setBusy]=useState(false),[error,setError]=useState(''),[made,setDraft]=useState<Draft|null>(null),[replace,setReplace]=useState(false),[usePicture,setUsePicture]=useState(true);
+ const live=useLiveAi(),busy=working||live.showing,draft=live.showing?null:made;
  useAiActivity({active:busy,title:'Teaching definition',detail:'Preparing the definition and illustration…',error});
  const request=useRef<Record<string,unknown>|null>(null);
  const alive=useRef(true),lock=useRef(false),run=useRef(0);
@@ -31,9 +34,9 @@ export function DefinitionAI({word,context,existingImage='',onUse,onBusyChange}:
   try{
    const input=retryPicture&&request.current?{...request.current,action:'picture'}:{requestId:crypto.randomUUID(),word:word.trim(),classId,lessonId:lessonId||'',level:classLevel||level,context:[taskTitle,taskContext,context].filter(Boolean).join('\n').slice(0,4000),focus,hasImage:!!existingImage};
    if(!retryPicture){request.current=input;setUsePicture(true);}
-   const result=(await call(input)).data;
+   const result=(await live.run(call,input)).data;
    if(alive.current&&run.current===ticket)setDraft(result);
-  }catch(e){if(alive.current&&run.current===ticket)setError((e as Error).message||'The definition could not be drafted. Your fields are kept.');}
+  }catch(e){if(alive.current&&run.current===ticket&&!wasStopped(e))setError((e as Error).message||'The definition could not be drafted. Your fields are kept.');}
   finally{lock.current=false;if(alive.current){setBusy(false);onBusyChange?.(false);}}
  }
  async function apply(){
@@ -71,7 +74,7 @@ export function DefinitionAI({word,context,existingImage='',onUse,onBusyChange}:
    </AiMore>
    {!word.trim()&&<AiNotice kind="info">Enter or select a word or phrase first.</AiNotice>}
    {busy
-    ?<AiWorking title="Drafting the definition…" detail="The text comes first; a picture, when useful, can take a little longer. Your current fields are kept." steps={['Reading the context','Writing the explanation','Drawing a picture if it helps']} step={1}/>
+    ?<AiLive live={live} {...suiteWork.definition} classId={classId} className="is-small"/>
     :<AiActions note={<>{AI_ALLOWANCE} Pictures have an allowance of their own.</>}><AiButton type="button" className="btn primary small-btn" disabled={!word.trim()} onClick={()=>void suggest()}>Suggest definition</AiButton></AiActions>}
   </>}
   {error&&<AiNotice kind="error" action={()=>void suggest()} actionDisabled={busy||!word.trim()}>{error}</AiNotice>}

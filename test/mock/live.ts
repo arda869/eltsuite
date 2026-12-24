@@ -59,8 +59,8 @@ export async function taskScene(live: Live, signal?: AbortSignal, facts: Paramet
 }
 export { answersView, editView, ideasView, savedPart, tasksView };
 
-const SCENES: Record<string, (live: Live, d: any, signal?: AbortSignal) => Promise<unknown>> = {};
-export const scene = (job: string, play: (live: Live, d: any, signal?: AbortSignal) => Promise<unknown>) => { SCENES[job] = play; };
+const SCENES: Record<string, (live: Live, d: any, signal?: AbortSignal, answer?: () => Promise<any>) => Promise<unknown>> = {};
+export const scene = (job: string, play: (live: Live, d: any, signal?: AbortSignal, answer?: () => Promise<any>) => Promise<unknown>) => { SCENES[job] = play; };
 
 /** The stand-in’s `.stream`: the ordinary answer, with a scene played before it when one is asked for. */
 export const streamOf = (name: string, call: (d: any) => Promise<{ data: unknown }>) => async (d: any, options?: { signal?: AbortSignal }) => {
@@ -68,15 +68,18 @@ export const streamOf = (name: string, call: (d: any) => Promise<{ data: unknown
   const send: Send = event => { queue.push(JSON.parse(JSON.stringify(event))); wake(); };
   const log = (window as any).__liveCalls ??= []; log.push({ name, action: d?.action ?? '', streamed: true });
   const mode = localStorage.getItem('mockLive');
+  // A scene may need the ordinary answer to write it out: the job still runs once.
+  let once: Promise<{ data: unknown }> | undefined;
+  const answer = async () => (await (once ??= call(d))).data;
   const data = (async () => {
     try {
       if (mode) {
         await import('./live-scenes');
         const play = SCENES[`${name}:${d?.action ?? ''}`] ?? SCENES[name];
-        if (play) { const live = createLive(send as never); try { const reply = await play(live, d, options?.signal); if (reply !== undefined) return reply; } finally { live.close(); } }
+        if (play) { const live = createLive(send as never); try { const reply = await play(live, d, options?.signal, answer); if (reply !== undefined) return reply; } finally { live.close(); } }
       }
       if (mode === 'cut') { over = true; wake(); return await new Promise(() => {}); }
-      return (await call(d)).data;
+      return await answer();
     } finally { over = true; wake(); }
   })();
   data.catch(() => {});

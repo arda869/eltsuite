@@ -4,6 +4,7 @@ import { AiMark } from '../components/AiMark';
 import { RecordingTranscript } from './RecordingTranscript';
 import { effectCaption, recordingEditorUrl, recordingScript } from '../lib/recordingScript';
 import { expandSavedSongScript, songScriptLines } from '../lib/songScript';
+import { AiLiveLine } from '../ai/live/AiLive';
 import { transcribeRecording } from '../lib/speech';
 import { nextSpeaker, transcriptTimeline } from '../lib/transcriptTimeline';
 import { askDiscard, askLeave, useUnloadWarning } from './unsavedWork';
@@ -1861,7 +1862,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         } } }}
         name={<FileName className="sx-name" label="Name" least={18} value={title} onType={setTitle} placeholder="Name the recording" />}
         status={<>
-          {transcribing && <span className="sx-transcribing" role="status"><AiMark active size={18} /> Drafting an editable script…</span>}
+          {transcribing && <AiLiveLine className="sx-transcribing">Listening and writing the script…</AiLiveLine>}
           {error && <span className="hint warn">{error}</span>}
         </>}
         keys={{ open: keysOpen, set: setKeysOpen, groups: KEYS }}
@@ -2247,7 +2248,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
           <label className="check-row"><input type="checkbox" checked={autoScript} disabled={!!rec || transcribing} onChange={e => setAutoScript(e.target.checked)} /> Make a script after recording</label>
           <span className="hint">Audio is sent to our AI processing service for transcription. Scripted takes keep your existing script.</span>
           <button type="button" className="btn small-btn" disabled={!!rec || transcribing || !pickedClip || pickedTrack?.kind !== 'voice' || !!pickedTrack.music} onClick={() => pickedClip && void makeTranscript(pickedClip)}>Make a script for the selected clip</button>
-          {transcribing && <span className="hint" role="status">Transcribing and identifying speakers… Your audio is safe.</span>}
+          {transcribing && <AiLiveLine>Listening and writing the script… Your recording is safe.</AiLiveLine>}
           {(importBusy || recError) && <span className="hint">{importBusy || recError}</span>}
           {!rec && <span className="hint sx-phones">Recording over other tracks? Wear headphones, so they aren’t recorded again.</span>}
         </aside>}

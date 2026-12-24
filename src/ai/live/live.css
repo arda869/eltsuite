@@ -107,36 +107,49 @@
 @keyframes ai-live-thread { to { stroke-dashoffset: 0; } }
 @keyframes ai-live-callout { from { opacity: 0; transform: translateX(12px); } }
 
+/* On a page of its own (making a whole lesson) it takes most of the screen. */
+.ai-live-place { --ai-live-h: max(520px, calc(100dvh - 160px)); margin: 24px 0; scroll-margin-top: 72px; }
+
 /* A narrow place or a phone: the step happening now and the last note in a strip, then the page. */
 @container ai-live (max-width: 720px) {
   .ai-live-scroll { padding: 12px 8px 12px 12px; }
   .ai-live-sheet { padding: 20px 20px 48px; }
 }
+/* Here the reason stands in the strip, in place of the last note, while its change is on the page. */
+.ai-live[data-page][data-narrow] { display: flex; flex-direction: column-reverse; gap: 12px; height: var(--ai-live-h, max(480px, 78dvh)); }
+.ai-live[data-page][data-narrow] .ai-live-desk { flex: 1; }
+.ai-live[data-page][data-narrow] .ai-live-side { flex: none; overflow: visible; }
+.ai-live[data-page][data-narrow] .ai-live-side .ai-steps { padding: 0; }
+.ai-live[data-page][data-narrow] .ai-steps-text p { display: none; }
+.ai-live[data-page][data-narrow] .ai-steps-list { margin: 8px 0 0; }
+.ai-live[data-page][data-narrow] .ai-steps-list li:not([data-step=now]) { display: none; }
+.ai-live[data-page][data-narrow] .ai-steps-list li::after { display: none; }
+.ai-live[data-page][data-narrow] .ai-live-side .ai-steps { display: block; position: relative; }
+.ai-live[data-page][data-narrow] .ai-steps-notes, .ai-live[data-page][data-narrow] .ai-live-why { box-sizing: border-box; margin: 8px 0 0; height: 41px; }
+.ai-live[data-page][data-narrow] .ai-steps-notes li { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.ai-live[data-page][data-narrow] .ai-live-why { display: block; padding-left: 12px; border-left: 2px solid var(--accent-text); font: 14px/1.45 var(--serif); animation: ai-live-in .4s var(--ai-ease) both; }
+.ai-live[data-page][data-narrow] .ai-steps-notes:has(~ .ai-live-why) { display: none; }
+.ai-live[data-page][data-narrow] .ai-steps-notes li:not(:last-child) { display: none; }
+.ai-live[data-page][data-narrow] .ai-steps-actions, .ai-live[data-page][data-narrow] .ai-live-ready { position: absolute; right: 0; top: 34px; margin: 0; padding: 0; }
+.ai-live[data-page][data-narrow] .ai-steps-list li { padding-right: 72px; }
+.ai-live[data-narrow][data-stage=done] .ai-steps-list { height: 24px; }
+/* In a small window or beside other things. */
+.ai-live.is-small[data-page] { --ai-live-h: 440px; }
 @media (max-width: 900px) {
-  .ai-live[data-page] { display: flex; flex-direction: column-reverse; gap: 12px; height: var(--ai-live-h, max(480px, 78dvh)); }
-  .ai-live[data-page] .ai-live-desk { flex: 1; }
-  .ai-live[data-page] .ai-live-side { flex: none; overflow: visible; }
-  .ai-live[data-page] .ai-live-side .ai-steps { padding: 0; }
-  .ai-live[data-page] .ai-steps-text p { display: none; }
-  .ai-live[data-page] .ai-steps-list { margin: 8px 0 0; }
-  .ai-live[data-page] .ai-steps-list li:not([data-step=now]) { display: none; }
-  .ai-live[data-page] .ai-steps-list li::after { display: none; }
-  .ai-live[data-page] .ai-live-side .ai-steps { display: block; position: relative; }
-  .ai-live[data-page] .ai-steps-notes, .ai-live[data-page] .ai-live-why { box-sizing: border-box; margin: 8px 0 0; height: 41px; }
-  .ai-live[data-page] .ai-steps-notes li { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-  /* Here the reason stands in the strip, in place of the last note, while its change is on the page. */
-  .ai-live[data-page] .ai-live-why { display: block; padding-left: 12px; border-left: 2px solid var(--accent-text); font: 14px/1.45 var(--serif); animation: ai-live-in .4s var(--ai-ease) both; }
-  .ai-live[data-page] .ai-steps-notes:has(~ .ai-live-why) { display: none; }
-  .ai-live[data-page] .ai-steps-notes li:not(:last-child) { display: none; }
-  .ai-live[data-page] .ai-steps-actions, .ai-live[data-page] .ai-live-ready { position: absolute; right: 0; top: 34px; margin: 0; padding: 0; }
-  .ai-live[data-page] .ai-steps-list li { padding-right: 72px; }
-  .ai-live[data-stage=done] .ai-steps-list { height: 24px; }
   .wn-assist:has(.ai-live[data-page]) > .wn-ask { display: none; }
   .wn-see > .ai-live[data-page] { flex: none; height: max(420px, calc(100dvh - 168px)); }
 }
 
+/* A job of a few seconds: one line, the same mark and the same words. */
+.ai-live-line { display: flex; align-items: center; gap: 8px; min-height: 30px; font: 600 14px/1.4 var(--sans); color: var(--ink); }
+.ai-live-line .ai-mark { flex: none; color: var(--accent-text); }
+.ai-live-line > span { animation: ai-live-in .4s cubic-bezier(.22, .8, .3, 1) both; }
+/* Script lines keep the shape of a script; a page with no part headings starts at the top. */
+.ai-live-sheet[data-look=script] .ai-live-body .task-body { font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.ai-live-sheet[data-look=script] .ai-live-body .task-body p { margin: 0; white-space: pre-wrap; }
+
 /* Less movement: everything is simply there, and what changed is still marked. */
 @media (prefers-reduced-motion: reduce) {
-  .ai-live, .ai-reveal, .ai-live *, .ai-live *::before, .ai-live *::after, .ai-steps-notes li, .ai-reveal img, .wn-assist > .wn-ask { animation: none !important; transition: none !important; }
+  .ai-live, .ai-reveal, .ai-live-line > span, .ai-live *, .ai-live *::before, .ai-live *::after, .ai-steps-notes li, .ai-reveal img, .wn-assist > .wn-ask { animation: none !important; transition: none !important; }
   .ai-live-scan { display: none; }
 }

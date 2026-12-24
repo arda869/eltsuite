@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/react';
+import { AiMark } from '../../components/AiMark';
 import { AiSteps } from '../../components/AiSteps';
 import { TaskRenderer } from '../../components/TaskRenderer';
 import { useReducedMotion } from './motion';
@@ -26,6 +27,7 @@ export function AiLive({ live, title, doneTitle = 'Your draft is ready', detail 
 }) {
   const still = useReducedMotion();
   const box = useRef<HTMLDivElement>(null), scroller = useRef<HTMLDivElement>(null), sheet = useRef<HTMLDivElement>(null);
+  const narrow = useNarrow(box);
   const { shown, target, steps, played, active, changing } = useChanges(live, still);
   const stage = live.stage;
   const list = ORDER.filter(s => expected.includes(s) || live.seen.includes(s));
@@ -42,7 +44,7 @@ export function AiLive({ live, title, doneTitle = 'Your draft is ready', detail 
   const callout = useCallout(box, scroller, active?.id ?? '', !!note.length && !still);
   const state = finished ? 'Checked' : reading ? 'Being read through' : changing ? 'Being changed' : draftWord;
   const checked = live.seen.includes('check');
-  return <div ref={box} className={'ai-live ' + className} data-page={onPage ? '' : undefined} data-stage={finished ? 'done' : stage ?? 'start'}>
+  return <div ref={box} className={'ai-live ' + className} data-page={onPage ? '' : undefined} data-narrow={narrow ? '' : undefined} data-stage={finished ? 'done' : stage ?? 'start'}>
     {onPage && <div className="ai-live-desk">
       <div ref={scroller} className="ai-live-scroll" tabIndex={0} role="region" aria-label={draftWord + '. You can use it when it’s ready.'} aria-live="off" {...follow.bind}>
         <div ref={sheet} className="ai-live-sheet" data-look={live.page?.look}>
@@ -69,6 +71,25 @@ export function AiLive({ live, title, doneTitle = 'Your draft is ready', detail 
   </div>;
 }
 
+/** The same for a job of a few seconds: one line, where the teacher is looking. */
+export function AiLiveLine({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <p className={'ai-live-line ' + className} role="status"><AiMark active size={18} /><span key={typeof children === 'string' ? children : undefined}>{children}</span></p>;
+}
+/** Whether there is room for the page and the steps side by side. */
+function useNarrow(box: React.RefObject<HTMLDivElement | null>) {
+  const [narrow, setNarrow] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const look = () => { if (el.clientWidth) setNarrow(el.clientWidth < 760); };
+    look();
+    const watch = new ResizeObserver(look);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [box]);
+  return narrow;
+}
+
 // ------------------------------------------------------------------ the sheet
 
 function Sheet({ page, to, steps, played, active, pen, arrive, classId }: { page: LivePage; to: LivePage | null; steps: Step[]; played: ReadonlySet<string> | 'all'; active: string; pen: boolean; arrive: boolean; classId?: string }) {
@@ -93,12 +114,13 @@ const Part = memo(function Part({ index, many, part, to, steps, played, active, 
   const numberAs = useMemo(() => compared && Object.keys(compared.numberAs).length ? compared.numberAs : undefined, [compared]);
   const line = (name: 'title' | 'instructions') => <Line text={part[name] ?? ''} to={to ? to[name] ?? '' : undefined} place={place(name)} steps={steps} played={played} active={active} arrive={arrive} pen={pen && !part.content?.content?.length && (name === 'instructions' || !part.instructions)} />;
   const has = !!content?.content?.length;
+  const headed = many || !!part.title || !!to?.title || !!part.meta;
   return <section className="ai-live-part" data-part={index} data-many={many || undefined}>
-    <header className="ai-live-parthead">
+    {headed && <header className="ai-live-parthead">
       {many && <span className="ai-live-n" aria-hidden="true">{index + 1}</span>}
       <h4 className="task-title">{line('title')}</h4>
       {(to?.meta ?? part.meta) && <span className="ai-live-meta">{to?.meta ?? part.meta}</span>}
-    </header>
+    </header>}
     {(part.instructions || to?.instructions) && <p className="task-instr">{line('instructions')}</p>}
     {has && <div className="ai-live-body" {...{ inert: '' }}><TaskRenderer content={content} responses={{}} disabled teacher={!!part.key} revealed={part.key} reviewAllParts numberAs={numberAs} classId={classId} /></div>}
   </section>;

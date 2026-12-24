@@ -1,12 +1,14 @@
 import { NSelect } from '../components/Select';
 import { teacherPanel } from '../ai/teacherPanel';
-import { AiNotice, AiWorking } from './kit';
+import { AiNotice } from './kit';
 import { AiButton, AiMark } from '../components/AiMark';
 import { MARK_LABEL, ProgressMarkIcon, WinMinimiseIcon, Window, type ProgressMark } from '../components/Window';
 import { useAiActivity } from '../components/AiActivity';
 import {useEffect,useRef,useState} from 'react';
 import {collection,onSnapshot,query,where} from 'firebase/firestore';
-import {getFunctions,httpsCallable} from 'firebase/functions';
+import {AiLive} from './live/AiLive';
+import {liveCallable,useLiveAi} from './live/run';
+import {suiteWork} from './live/words';
 import {db} from '../lib/firebase';
 import './LessonTools.css';
 import './review-windows.css';
@@ -19,11 +21,15 @@ function LearnerInsightsPanel({classId,itemId,taskId,beforeOpen,isOpen,onOpenCha
  const [ownOpen,setOwnOpen]=useState(false),controlled=isOpen!==undefined,open=controlled?isOpen:ownOpen,setOpen=(next:boolean)=>{if(onOpenChange)onOpenChange(next);if(!controlled)setOwnOpen(next);};
  const [reports,setReports]=useState<Report[]>([]),[selected,setSelected]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  useEffect(()=>{if(!open)return;return onSnapshot(query(collection(db,'classes',classId,'learningReports'),where('itemId','==',itemId)),s=>setReports(s.docs.map(d=>({id:d.id,...d.data()} as Report)).sort((a,b)=>(b.createdAt?.toMillis?.()??0)-(a.createdAt?.toMillis?.()??0))),()=>setError('Could not load saved reports. Please reopen this window.'));},[open,classId,itemId]);
- const start=async(scope:'activity'|'lesson',sourceReportId?:string)=>{if(scope==='activity'&&!taskId){setError('Select an activity first.');return;}setBusy(true);setError('');try{await beforeOpen();const requestId=crypto.randomUUID();await httpsCallable(getFunctions(undefined,'us-central1'),'lessonAssistant')({action:'readiness',classId,itemId,taskId:scope==='activity'?taskId:'',requestId,...(sourceReportId?{sourceReportId}:{})});setSelected(requestId);}catch(e){setError(e instanceof Error?e.message:'Could not prepare the report.');}finally{setBusy(false);}};
+ const start=async(scope:'activity'|'lesson',sourceReportId?:string)=>{if(scope==='activity'&&!taskId){setError('Select an activity first.');return;}setBusy(true);setError('');try{await beforeOpen();const requestId=crypto.randomUUID();await liveCallable('lessonAssistant')({action:'readiness',classId,itemId,taskId:scope==='activity'?taskId:'',requestId,...(sourceReportId?{sourceReportId}:{})});setSelected(requestId);}catch(e){setError(e instanceof Error?e.message:'Could not prepare the report.');}finally{setBusy(false);}};
  const report=reports.find(r=>r.id===selected)??reports[0];let learners:LearnerReport[]=[];try{learners=JSON.parse(report?.reportsJson??'[]');}catch{}
  const activity=useAiActivity({inWindow:true,active:busy||!!report&&['queued','running'].includes(report.status),title:'How your learners are doing',detail:'Reading your learners’ recent work…',error,enabled:open});
  const needsReview=learners.filter(learner=>learner.records.some(record=>record.questions.some(question=>question.answered&&!question.marked))).length;
  const checking=busy||!!report&&['queued','running'].includes(report.status);
+ // The report is written on our side, so its steps come from its own record: what it has read, then the writing.
+ const live=useLiveAi(),read=learners.length,at=busy||report?.status==='queued'?'':report?.status??'';
+ useEffect(()=>{if(checking&&!live.showing){live.begin();live.setStage('read');}if(!checking&&live.showing)live.settle();},[checking]); // eslint-disable-line react-hooks/exhaustive-deps
+ useEffect(()=>{if(checking&&at==='running'&&read){live.note(`I’ve read the work of ${read} ${read===1?'learner':'learners'}.`,'read');live.setStage('write');}},[checking,at,read]); // eslint-disable-line react-hooks/exhaustive-deps
  // The grid (board 08, progress): a row for each learner, a column for each activity in the report.
  // Right and wrong only where the activity was checked; open answers are shown, not marked.
  const tasks:{id:string;title:string}[]=[];for(const learner of learners)for(const record of learner.records)if(!tasks.some(task=>task.id===record.taskId))tasks.push({id:record.taskId,title:record.title});
@@ -47,7 +53,7 @@ function LearnerInsightsPanel({classId,itemId,taskId,beforeOpen,isOpen,onOpenCha
   {learners.length>1&&<button type="button" className="wn-chip" aria-pressed={helpFirst} onClick={()=>setHelpFirst(value=>!value)}>Needs help first</button>}</div>
   {learners.length>0&&<div className="insights-counts" aria-label="Report overview"><div><strong>{learners.length}</strong><span>Learners in this report</span></div><div><strong>{learners.reduce((total,learner)=>total+learner.summary.checkedTasks,0)}</strong><span>Checked activity records</span></div><div><strong>{needsReview}</strong><span>With answers to review</span></div></div>}
   {error&&<AiNotice kind="error">{error}</AiNotice>}
-  {checking&&<AiWorking title={busy?'Starting your evidence review…':'Reading responses and preparing feedback…'} detail="Minimise this window to keep working. Your report stays here and updates when it is ready." steps={['Collecting recent responses','Reading each learner’s work','Writing the report']} step={busy?0:1}/>}
+  {checking&&<AiLive live={live} {...suiteWork.report}/>}
   {report?.error&&<p role="status">{report.error}</p>}{report?.aiStatus==='unavailable'&&!report.error&&<p>Recorded evidence is available. AI advice is not available for this report.</p>}
   {!reports.length&&!busy&&<p>No saved reports for this lesson yet. Choose Activity or Lesson to prepare one.</p>}{report?.status==='completed'&&!learners.length&&<p>There are no learner records available for this report.</p>}
   {learners.length>0&&tasks.length>0&&<div className="pgt-wrap"><table className="pgt"><caption className="sr-only">Each learner’s mark for each activity in this report</caption><thead><tr><th scope="col">Learner</th>{tasks.map(task=><th scope="col" key={task.id}>{task.title}</th>)}<th scope="col">Done</th></tr></thead><tbody>{ordered.map(learner=>{const marks=tasks.map(task=>markOf(learner.records.find(record=>record.taskId===task.id)));return <tr key={learner.learnerId}><th scope="row">{learner.name}</th>{tasks.map((task,index)=>{const record=learner.records.find(row=>row.taskId===task.id);return <td key={task.id}><button type="button" className="pgt-cell" aria-label={`${learner.name}, ${task.title}: ${MARK_LABEL[marks[index]]}${record?.checked&&record.total>0?`, ${record.score} of ${record.total}`:''}. See the evidence`} onClick={()=>show(learner.learnerId)}><ProgressMarkIcon mark={marks[index]}/></button></td>;})}<td><b>{marks.filter(mark=>mark!=='none').length} / {tasks.length}</b></td></tr>;})}</tbody></table><p className="pgt-legend"><span aria-hidden="true">✓</span> right · <span aria-hidden="true">~</span> partly right · <span aria-hidden="true">×</span> needs another look · <span aria-hidden="true">–</span> open answer, not marked · <span aria-hidden="true">·</span> not started. Choose a mark to see the evidence.</p></div>}
