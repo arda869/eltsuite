@@ -4459,6 +4459,10 @@ const J = {
       localStorage.setItem('mockfs',JSON.stringify(fs));});
     await p.goto(`${BASE}/resource-hub/admin`);
     if(await p.getByRole('button',{name:/New activity|New lesson/}).count())throw Error('The old Hub editor can still make drafts');
+    // The way to My Files from Link a lesson opens My Files.
+    await p.getByRole('button',{name:'Link a lesson',exact:true}).click();
+    await p.getByRole('dialog').getByRole('link',{name:'Open My Files',exact:true}).click();
+    await p.waitForURL('**/my-files');await p.locator('.lib-shell > .ma').waitFor();await p.goBack();
     await p.getByText(/1 draft from the old Hub editor/).waitFor();
     await p.getByRole('button',{name:'Delete old drafts',exact:true}).click();await p.getByRole('button',{name:'Delete draft',exact:true}).click();
     await p.waitForFunction(()=>!JSON.parse(localStorage.getItem('mockfs'))['resourceHubDrafts/old1'],null,{timeout:5000}).catch(()=>{throw Error('The old draft was not deleted')});
