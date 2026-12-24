@@ -23,9 +23,11 @@ html:root .mini[data-look='simple'] .mini-back.is-soft img { filter: blur(16px);
 .mini[data-look='simple'].is-tall, .mini[data-look='simple'].is-low { --pad: 8px; }
 
 .mini[data-look='simple'] .mini-dots { position: absolute; top: 0; left: 50%; display: flex; align-items: center; justify-content: center; gap: 12px; height: 44px; padding: 0 16px; border-radius: 13px; background: var(--m-cream); box-shadow: var(--m-lie); transform: translateX(-50%); }
+/* On a phone on its side the clue is in the middle of the top row, so the dots are under the buttons. */
+.mini[data-look='simple'].is-low .mini-dots { top: 50px; left: 0; height: 18px; gap: 8px; padding: 0 9px; border-radius: 9px; transform: none; }
 .mini[data-look='simple'].is-tall .mini-dots { top: 50px; height: 18px; gap: 8px; padding: 0 9px; border-radius: 9px; }
-.mini[data-look='simple'].is-tall .mini-dots i { width: 8px; height: 8px; }
-.mini[data-look='simple'].is-tall .mini-dots i.is-now { width: 11px; height: 11px; }
+.mini[data-look='simple']:is(.is-tall, .is-low) .mini-dots i { width: 8px; height: 8px; }
+.mini[data-look='simple']:is(.is-tall, .is-low) .mini-dots i.is-now { width: 11px; height: 11px; }
 .mini-dots i { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--m-off); }
 .mini-dots i.is-done { background: var(--m-solid); }
 .mini-dots i.is-now { width: 15px; height: 15px; background: var(--m-solid); }
