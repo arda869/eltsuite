@@ -79,7 +79,7 @@ function WordSetPage({ t }: { t: WordSetTemplate }) {
     <div className="mk-words">
       <img src={WORLDS[t.game]} alt="" />
       <p><b>{miniName(t.game)}</b><span>{t.level}</span></p>
-      <ul>{t.items.map((i) => <li key={i.w}><b>{i.w}</b><span>{i.c}</span></li>)}</ul>
+      <ul>{t.items.map((i, n) => <li key={n}><b>{i.w}</b>{i.c && <span>{i.c}</span>}</li>)}</ul>
     </div>
   );
 }

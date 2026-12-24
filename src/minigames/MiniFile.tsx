@@ -9,7 +9,7 @@ import { MiniOptions, MiniWords, miniNeeds } from './MiniFields';
 import { MiniLink } from './MiniLink';
 import { MiniPlayer } from './MiniPlayer';
 import { MiniSoundFields } from './MiniSoundFields';
-import { lookOf, MINI_SETTINGS, miniSection, newMini, playable, type MiniGame } from './model';
+import { lookOf, MINI_SETTINGS, miniTab, newMini, playable, type MiniGame } from './model';
 import { pictureOf } from './worlds';
 import './mini-file.css';
 
@@ -93,7 +93,7 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, onTitle, onRen
   if (!canEdit) return <div className="mini-file side-pane-shell">{stage}</div>;
   return (
     <div className="mini-file side-pane-shell">
-      <SidePaneLayout panels={panels} label="Game settings" tabs={[['words', miniSection(game.game)], ['game', 'Game'], ...(mine ? [['link', 'Link'] as [Tab, string]] : [])]} tab={tab} onTab={setTab}
+      <SidePaneLayout panels={panels} label="Game settings" tabs={[['words', miniTab(game.game)], ['game', 'Game'], ...(mine ? [['link', 'Link'] as [Tab, string]] : [])]} tab={tab} onTab={setTab}
         pane={tab === 'words' ? <><MiniWords game={game} onChange={change} space={space} /><MiniSoundFields game={game} onChange={change} space={space} /></> : tab === 'link' && mine ? <MiniLink place={{ docId: d.id }} uid={uid} title={title} game={game.game} needs={miniNeeds(game)} before={save} /> : (
           <MiniOptions game={game} onChange={change} first={onRename && (
             <div className="field"><span>Title</span><FileName className="mini-title" label="Title of the game" value={title} onType={onTitle} onSave={onRename} /></div>
