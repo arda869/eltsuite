@@ -45,7 +45,6 @@ import { AnnotationLayer } from './AnnotationLayer';
 import { Avatar } from './avatars';
 import { MoreButton } from './MoreButton';
 import type { MenuItem } from './ContextMenu';
-import { UiIcon } from './UiIcon';
 import { Window } from './Window';
 import './class-page.css';
 import { useLearnerAvatars } from '../lib/avatars';
