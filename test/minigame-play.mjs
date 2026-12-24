@@ -20,7 +20,7 @@ async function lesson(T, d, BASE, tasks) {
     fs[`${C}/groupSets/pairs`] = { name: 'Pairs', createdAt: 1, groups: [{ id: 'p1', name: 'Group 1', members: pair }, { id: 'p2', name: 'Group 2', members: rest }] };
     localStorage.mockfs = JSON.stringify(fs);
     for (const [n, t] of tasks.entries()) {
-      const mini = { game: t.game, title: '', items: words.map(([w, c]) => ({ w, c })), settings: { time: 0, lives: 3, shuffle: false, sound: false, rush: false, ...t.settings } };
+      const mini = { game: t.game, title: '', items: (t.words ?? words).map(([w, c]) => ({ w, c })), settings: { time: 0, lives: 3, shuffle: false, sound: false, rush: false, ...t.settings } };
       await addTask(d.classId, d.itemId, n, 'task', { title: t.title, instructions: 'Play the game.', content: { type: 'doc', content: [{ type: 'miniGame', attrs: { id: 'mini-' + t.id, mini, board: !!t.board } }] } }, { id: t.id });
       await setTaskFlags(d.classId, d.itemId, t.id, { interaction: t.way, ...(t.way === 'groups' ? { grouping: 'pairs' } : {}) });
     }
@@ -196,9 +196,33 @@ export async function oneGame({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   await until(L, 'the game does not go on for everyone', async () => (await L.getByRole('dialog', { name: 'Paused' }).count()) === 0);
 }
 
+/** The sentence games: what learners tried, in the teacher's pane, and one hunt on two screens. */
+export async function sentences({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
+  const tried = (text) => until(T, `the pane does not show “${text}”`, async () => (await T.locator('.lp-response .mini-answers .mini-tried').allInnerTexts()).some((x) => x.includes(text)));
+  await lesson(T, d, BASE, [{ id: 'st', title: 'Order it', game: 'train', way: 'own', words: [['She lives in Rome.', ''], ['I like tea.', '']] }]);
+  const M = await learner(ctx, BASE, d, 'Mia', 'st', { width: 1180, height: 820 }), word = (w) => M.locator('.mini-choices').getByRole('button', { name: w, exact: true });
+  await M.locator('.mini-go').click(); await word('she').click(); await word('in').click();
+  await T.locator('button.lg-cell.is-mini').first().waitFor(); await T.locator('button.lg-cell.is-mini').first().click(); await tried('she in');
+  await until(T, 'how far a sentence is does not reach the teacher', async () => /1 of 4 in place/.test(await T.locator('.lp-response .mini-answers li.is-now').innerText()));
+  for (const w of ['lives', 'in', 'Rome']) await word(w).click();
+  await until(T, 'the finished sentence does not reach the teacher', async () => /1 of 2 right/.test(await pane(T)));
+  if (shots) await T.screenshot({ path: `${shots}/train-pane.png` });
+  await M.close();
+  await lesson(T, d, BASE, [{ id: 'sb', title: 'Mend it', game: 'bugs', way: 'groups', words: [['My sister goes to school.', 'My sister go school.'], ['I am here.', 'I is here.']] }]);
+  const A = await learner(ctx, BASE, d, 'Mia', 'sb', { width: 1000, height: 720 }, { world: true }), L = await learner(ctx, BASE, d, 'Leo', 'sb', { width: 390, height: 844 }, { world: true }), mia = await uidOf(A);
+  await A.locator('.mini-go').click(); await hit(L, 'go').waitFor(); await hit(A, 'go').waitFor();
+  await until(L, 'Leo does not see what Mia points at', () => points(A, L, mia, 'sister'));
+  await hit(A, 'go').click(); await hit(L, 'goes').waitFor(); const wrong = (await hitsOf(L)).find((h) => h.id.startsWith('o') && h.label !== 'goes').label;
+  await hit(L, wrong).click(); await until(A, 'Leo’s wrong choice does not count for Mia', async () => (await A.locator('.mini-lives').getAttribute('aria-label')) === '2 of 3 tries left');
+  await T.locator('button.lg-cell.is-mini').first().click(); await tried(`go → ${wrong}`); if (shots) { await T.screenshot({ path: `${shots}/bugs-pane.png` }); await A.screenshot({ path: `${shots}/bugs-shared.png` }); }
+  await hit(A, 'goes').click(); await hit(L, 'school').click(); await hit(A, 'to school').waitFor(); await hit(A, 'to school').click();
+  for (const p of [A, L]) await until(p, 'the mended text does not count for both', async () => (await p.locator('.mini-facts').innerText()).includes('2 / 2'));
+}
+
 export const miniJourneys = {
   'Minigames: each word a learner answers reaches the teacher’s pane as it happens': liveAnswers,
   'Minigames: a group plays one game, on a desktop and a phone, and sees each other point': oneGame,
+  'Minigames: the sentence games show the teacher what was tried, and a hunt is one on two screens': sentences,
 };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
