@@ -50,9 +50,17 @@ function HelpChat() {
   const panel = useRef<HTMLElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const generation = useRef(0);
+  const askNow = useRef<(text: string) => unknown>(() => {});
   useEffect(() => () => { generation.current++; }, []);
   useEffect(() => {
-    const show = () => { setBrowse(false); setOpen(true); };
+    // From Search: a topic, or the words that found nothing there.
+    const show = (e: Event) => {
+      const { topic, ask: words } = ((e as CustomEvent).detail ?? {}) as { topic?: string; ask?: string };
+      const found = topic && topics.find(a => a.id === topic);
+      setBrowse(false); setOpen(true);
+      if (found) setTurns(old => [...old.slice(-19), { id: Date.now(), question: found.title, articleIds: [found.id] }]);
+      else if (words) void askNow.current(words);
+    };
     window.addEventListener('elt-open-help', show);
     return () => window.removeEventListener('elt-open-help', show);
   }, []);
@@ -89,6 +97,7 @@ function HelpChat() {
   useEffect(() => { if(busy&&phone)setOpen(false); },[busy,phone]);
   function close() { setOpen(false); requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-help-trigger]')?.focus()); }
   function clear() { generation.current++; setTurns([]); setBusy(false); setQuestion(''); setFeedbackNote(''); setShareQuestion(false); input.current?.focus(); }
+  askNow.current = ask;
   async function ask(text: string) {
     if (!text.trim() || busy) return;
     const ticket = ++generation.current;

@@ -19,6 +19,7 @@
 .sp-back kbd { font: 600 .72rem/1 inherit; padding: 4px 6px; border-radius: 6px; background: var(--sp-soft); color: var(--sp-muted); border: 1px solid var(--sp-line); }
 .sp-filters { flex: none; display: flex; gap: 6px; padding: 10px 18px; overflow-x: auto; border-bottom: 1px solid var(--sp-line); }
 .sp-filters button { flex: none; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--sp-line); background: transparent; color: var(--sp-muted); font: 600 .84rem/1 inherit; cursor: pointer; }
+.sp-filters button:not([aria-pressed="true"]):hover { background: var(--menu-hover); color: var(--sp-ink); }
 .sp-filters button[aria-pressed="true"] { background: var(--sp-ink); border-color: var(--sp-ink); color: var(--sp-card); }
 .sp-results { overflow-y: auto; scrollbar-gutter: stable; padding: 6px 8px 10px; flex: 1; min-height: 120px; }
 .sp-group h3 { font-family: inherit !important; display: flex; align-items: center; gap: 8px; margin: 12px 10px 4px; font: 700 .72rem/1 inherit; text-transform: uppercase; letter-spacing: .07em; color: var(--sp-muted); }
@@ -26,16 +27,20 @@
 .sp-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
 .sp-ico { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; background: var(--sp-soft); color: var(--sp-muted); }
 .sp-row[aria-selected="true"] .sp-ico { background: var(--sp-card); }
+.sp-ico.is-file, .sp-row[aria-selected="true"] .sp-ico.is-file { background: none; }
 .sp-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .sp-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-sub, .sp-snip { font-size: .84rem; color: var(--sp-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-snip { color: var(--sp-ink2); }
 .sp-back mark { background: var(--sp-mark); color: inherit; border-radius: 3px; padding: 0 1px; }
 .sp-when { flex: none; font-size: .78rem; color: var(--sp-muted); font-variant-numeric: tabular-nums; }
-.sp-more { margin: 2px 0 4px 52px; border: 0; background: none; color: var(--sp-accent); font: 600 .84rem/1.4 inherit; cursor: pointer; padding: 4px 0; }
+.sp-more { margin: 2px 0 4px 52px; border: 0; background: none; color: var(--accent-text); font: 600 .84rem/1.4 inherit; cursor: pointer; padding: 4px 0; }
+.sp-more:hover { text-decoration: underline; }
 .sp-hint { padding: 22px 16px; color: var(--sp-muted); line-height: 1.55; }
 .sp-hint p { margin: 0 0 10px; }
 .sp-tips kbd { margin-right: 3px; }
 .sp-foot { padding: 8px 18px; border-top: 1px solid var(--sp-line); font-size: .8rem; color: var(--sp-muted); min-height: 34px; box-sizing: border-box; }
-@media (max-width: 600px) { .sp-back { padding: 0; } .sp-back > .sp { height: 100%; border-radius: 0; } }
+.sp-back .sp-x { display: none; }
+/* A phone has no Esc: a cross closes it. */
+@media (max-width: 600px) { .sp-back { padding: 0; } .sp-back > .sp { height: 100%; border-radius: 0; } .sp-back .sp-esc, .sp-back .sp-tips { display: none; } .sp-back .sp-x { display: inline-flex; } }
 .bub-found .bub-box { outline: 3px solid #f0c64c; outline-offset: 2px; transition: outline-color .4s; }
