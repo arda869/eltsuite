@@ -4,7 +4,7 @@ import { UiIcon } from '../components/UiIcon';
 import { showUndo } from '../components/UndoToast';
 import { kindOf } from './kinds';
 import { MiniSentenceFields, MiniSentenceNotes } from './MiniSentenceFields';
-import { MINI_GAMES, miniGroup, miniGroups, miniLabels, playable, type MiniGame, type MiniItem } from './model';
+import { MINI_GAMES, miniGroup, miniGroups, miniLabels, playable, type MiniGame, type MiniItem, type MiniLook } from './model';
 import { WORLDS } from './worlds';
 import './mini-fields.css';
 
@@ -116,6 +116,9 @@ export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactN
         ))}
         <p className="hint" id={line}>{MINI_GAMES.find((g) => g.k === game.game)?.line}</p>
       </fieldset>
+      {MINI_GAMES.find((g) => g.k === game.game)?.looks && <label className="field"><span>Look</span>
+        <NSelect aria-label="Look" value={game.look ?? ''} onChange={(e) => { const { look, ...rest } = game; onChange(e.target.value ? { ...rest, look: e.target.value as MiniLook } : rest); }}><option value="">The same as the class</option><option value="young">Young learner</option><option value="adult">Adult</option></NSelect>
+      </label>}
       <label className="field"><span>Time</span>
         <NSelect aria-label="Time" value={s.time} onChange={(e) => set({ time: Number(e.target.value) })}>{listed(TIMES, s.time, (n) => `${n} seconds`).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NSelect>
       </label>

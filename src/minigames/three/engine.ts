@@ -6,7 +6,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import type { MiniKind } from '../model';
+import type { MiniKind, MiniLook } from '../model';
 import type { World, WorldApi } from '../world';
 import { Kit } from './kit';
 import { Stage } from './stage';
@@ -18,7 +18,7 @@ import { WORLDS } from './worlds';
 let fontOnce: Promise<Font> | null = null;
 const loadFont = () => (fontOnce ??= Promise.all([
   new TTFLoader().loadAsync('/fonts/lilita/LilitaOne-Regular.ttf').then((d) => new FontLoader().parse(d as unknown as FontData)),
-  document.fonts?.load('40px "Lilita One"').catch(() => null),
+  document.fonts?.load('40px "Lilita One"').catch(() => null), document.fonts?.load('700 40px Karla').catch(() => null), document.fonts?.load('500 40px Fraunces').catch(() => null),
 ]).then(([f]) => f).catch((e) => { fontOnce = null; throw e; }));
 
 /** The canvas, and where the 4 by 3 frame stands in it, in pixels. */
@@ -37,15 +37,15 @@ function firstLevel(): Level {
 }
 
 /** Starts a world on this canvas. Fails when the device has no WebGL, and the player shows its plain version. */
-export async function startEngine(canvas: HTMLCanvasElement, kind: MiniKind, api: WorldApi, room: Room, now: () => number, onLost: () => void): Promise<Engine> {
-  const file = WORLDS[kind];
+export async function startEngine(canvas: HTMLCanvasElement, kind: MiniKind, look: MiniLook, api: WorldApi, room: Room, now: () => number, onLost: () => void): Promise<Engine> {
+  const file = (look === 'adult' ? WORLDS[kind]?.adult : undefined) ?? WORLDS[kind];
   if (!file) throw new Error('No world for this game');
   const font = await loadFont();
   let level = firstLevel();
   const gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   gl.shadowMap.enabled = level > 0; gl.shadowMap.type = T.PCFSoftShadowMap;
   gl.toneMapping = T.NeutralToneMapping;
-  const kit = new Kit(font, level === 2), stage = new Stage(kit, api);
+  const kit = new Kit(font, level === 2, file === WORLDS[kind]?.adult ? 'adult' : 'young'), stage = new Stage(kit, api);
   const pm = new T.PMREMGenerator(gl), around = new RoomEnvironment(), env = pm.fromScene(around, 0.04);
   around.dispose(); pm.dispose();
   stage.scene.environment = env.texture; stage.scene.environmentIntensity = file.around;
