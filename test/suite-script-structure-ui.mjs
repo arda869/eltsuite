@@ -108,6 +108,7 @@ try {
   await page.getByRole('button', { name: 'Lead in', exact: false }).first().click();
   // The SuiteScript button opens the whole lesson; a single task opens from its editor’s menu.
   await page.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Edit whole task as SuiteScript' }).click();
   const inlineTask = page.getByRole('region', { name: 'Edit task as SuiteScript' });
   const inlineSource = inlineTask.getByRole('textbox', { name: 'SuiteScript source' });
@@ -127,6 +128,7 @@ try {
   assert.match(JSON.stringify(unchanged), /Worksheet updates live/, 'Closing SuiteScript flushes the latest valid source.');
   // The SuiteScript button opens the whole lesson; a single task opens from its editor’s menu.
   await page.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Edit whole task as SuiteScript' }).click();
   const audienceEditor = page.getByRole('region', { name: 'Edit task as SuiteScript' });
   const audienceSource = audienceEditor.getByRole('textbox', { name: 'SuiteScript source' });
@@ -146,7 +148,8 @@ try {
   const bField = page.locator('.task-editor .ProseMirror').first();
   await bField.waitFor();
   await bField.click({ button: 'right' });
-  await page.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
+  await page.getByRole('menuitem', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Edit this text as SuiteScript', exact: true }).click();
   await page.getByRole('textbox', { name: 'SuiteScript source' }).waitFor();
   assert.equal(await page.locator('.ss-source__preview').count(), 0, 'The field editor uses the whole code area; the lesson preview belongs outside it.');
   await page.getByRole('button', { name: 'Return to rich text editor' }).click();
@@ -159,6 +162,7 @@ try {
   await page.getByRole('button', { name: 'Private cue cards', exact: false }).first().click();
   // The SuiteScript button opens the whole lesson; a single task opens from its editor’s menu.
   await page.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Edit whole task as SuiteScript' }).click();
   const cueDialog = page.getByRole('region', { name: 'Edit task as SuiteScript' });
   await cueDialog.getByRole('textbox', { name: 'SuiteScript source' }).waitFor();
@@ -167,6 +171,7 @@ try {
   await page.getByRole('button', { name: 'Lead in', exact: false }).first().click();
   // The SuiteScript button opens the whole lesson; a single task opens from its editor’s menu.
   await page.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Edit whole task as SuiteScript' }).click();
   const staleDialog = page.getByRole('region', { name: 'Edit task as SuiteScript' });
   const staleSource = staleDialog.getByRole('textbox', { name: 'SuiteScript source' });

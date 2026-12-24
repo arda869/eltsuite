@@ -31,7 +31,7 @@ try {
     localStorage.setItem('fileAi.fixture', JSON.stringify({ result: { title: 'A new question', instructions: 'Choose the answer.', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'The answer is ' }, { type: 'gap', attrs: { id: 'new-gap', answers: [] } }] }] }, key: { 'new-gap': { kind: 'gap', answers: ['blue'] } }, notes: 'Ask why blue fits.' } }));
   });
   await page.goto(`${base}/doc/standalone-ai-file`);
-  await (await openTools(page)).getByRole('menuitem', { name: 'Make a task with AI', exact: true }).click();
+  await (await openTools(page)).getByRole('menuitem', { name: 'Make a task with AI…', exact: true }).click();
   await page.getByRole('dialog', { name: 'Make a task with AI' }).getByRole('button', { name: 'Generate draft' }).click();
   await page.getByRole('heading', { name: 'A new question' }).waitFor();
   assert.equal(await page.evaluate(() => Object.hasOwn(JSON.parse(localStorage.getItem('fileAi.request')), 'minutes')), false, 'default duration follows the teacher request, not a forced ten minutes');
@@ -72,7 +72,7 @@ try {
       notes: 'After checking the evidence, invite learners to compare their recommendations.',
     } }));
   });
-  await (await openTools(page)).getByRole('menuitem', { name: 'Make a task with AI', exact: true }).click();
+  await (await openTools(page)).getByRole('menuitem', { name: 'Make a task with AI…', exact: true }).click();
   const reviewDialog = page.getByRole('dialog', { name: 'Make a task with AI' });
   const request = 'A 60-minute IELTS Academic reading lesson, with a lead-in, True/False/Not Given tasks and final discussion.';
   await reviewDialog.getByRole('textbox', { name: /What would you like/ }).fill(request);
@@ -123,7 +123,7 @@ try {
   assert.ok(!(await page.locator('.lesson-file-shell .task-frame').innerText()).includes('visitor totals before and during the trial'), 'private exit model is absent from the learner page');
   await page.getByRole('button', { name: 'As a learner', exact: true }).click();
   await page.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'}))));
-  await (await openTools(page)).getByRole('menuitem', { name: 'Make a task with AI', exact: true }).click();
+  await (await openTools(page)).getByRole('menuitem', { name: 'Make a task with AI…', exact: true }).click();
   await reviewDialog.getByRole('textbox', { name: /What would you like/ }).fill(request);
   await reviewDialog.getByRole('button', { name: 'Duration' }).click();
   await page.getByRole('option', { name: '60 minutes', exact: true }).click();

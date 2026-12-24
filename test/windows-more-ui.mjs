@@ -67,7 +67,7 @@ try {
   await p.getByRole('textbox', { name: 'Task title', exact: true }).first().waitFor({ timeout: 60000 });
   const planning = p.locator('.lesson-support-tools');
   const openPlanning = async () => { if (await planning.getAttribute('open') === null) await planning.locator(':scope > summary').click(); };
-  for (const [name, file] of [['Fill in the answer key', 'fill-in-the-answer-key'], ['Suggest next activity', 'suggest-next-activity']]) {
+  for (const [name, file] of [['Fill in the answer key', 'fill-in-the-answer-key'], ['Suggest next task', 'suggest-next-task']]) {
     await openPlanning();
     const opener = p.getByRole('button', { name, exact: true });
     await opener.click();
@@ -88,6 +88,7 @@ try {
   await row.hover();
   const copyOpener = row.getByRole('button', { name: 'Copy task', exact: true });
   await copyOpener.click();
+  await p.getByRole('menuitem', { name: 'Copy to another lesson…', exact: true }).click();
   const copy = p.getByRole('dialog', { name: 'Copy to' });
   await copy.getByRole('button', { name: /Copy|Duplicate/ }).last().waitFor();
   await tabStaysInside(p, 10);
@@ -131,7 +132,7 @@ try {
   await field.waitFor();
   await p.evaluate(() => { window.__suiteCopied = ''; navigator.clipboard.writeText = async (text) => { window.__suiteCopied = text; }; });
   await field.click({ button: 'right' });
-  await p.getByText('Copy as SuiteScript', { exact: true }).last().click();
+  await p.getByRole('menuitem', { name: 'More', exact: true }).last().click(); await p.getByRole('menuitem', { name: 'Copy as SuiteScript', exact: true }).last().click();
   await p.waitForFunction(() => window.__suiteCopied?.startsWith('SuiteScript v1\n'));
   await p.locator('.wn-toast-wrap[role="status"] .wn-toast').filter({ hasText: 'SuiteScript copied' }).first().waitFor();
   await shot(p, '5.03-suitescript-copied-toast');
@@ -204,7 +205,7 @@ try {
   const openMap = async (page) => {
     const map = page.getByRole('dialog', { name: 'Edit map' });
     await page.getByRole('button', { name: 'Edit this map' }).first().click();
-    await map.waitFor({ timeout: 3000 }).catch(() => page.locator('.el-bar').getByRole('button', { name: 'Edit the map', exact: true }).click());
+    await map.waitFor({ timeout: 3000 }).catch(() => page.locator('.el-bar').getByRole('button', { name: 'Edit map', exact: true }).click());
     await map.getByRole('tab', { name: 'Symbols', exact: true }).waitFor();
     return map;
   };

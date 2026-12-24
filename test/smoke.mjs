@@ -1,7 +1,9 @@
 import { deleteHubResource, liveAnswerMemory } from './wishes-live.mjs';
 // The lesson's AI jobs (once the bar's Actions) are in its Tools menu, under the title in the top bar.
 async function openPlanning(p){const menu=p.getByRole('menu',{name:'Tools',exact:true});if(await menu.isVisible().catch(()=>false))return;await p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Tools',exact:true}).click();await menu.waitFor();}
-const aiJob=(p,name)=>p.getByRole('menu',{name:'Tools',exact:true}).getByRole('menuitem',{name,exact:true});
+const aiJob=(p,name)=>p.getByRole('menu',{name:'Tools',exact:true}).getByRole('menuitem',{name:name.endsWith('…')?name:name+'…',exact:true});
+// The rows for text as code sit together in the task’s right-click menu, under More.
+async function moreRow(p,name){await p.getByRole('menuitem',{name:'More',exact:true}).last().click();await p.getByRole('menuitem',{name,exact:true}).last().click();}
 async function blankTask(p){const gap=p.locator('.task-insert').last();await gap.locator('summary').click();await p.getByRole('dialog',{name:'Add a task'}).getByRole('button',{name:'New task',exact:true}).click();}
 import {seedPeople} from './people-seed.mjs';
 import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
@@ -841,7 +843,7 @@ const J = {
     await see(s.p, '.lesson-start', 'the ways to start a blank lesson', 30000);
     if (await s.p.getByText('Add the first task', { exact: true }).count()) throw Error('The old empty lesson screen still shows.');
     if (await s.p.locator('.task-list .task-row').count() !== 1) throw Error('A blank lesson does not open with exactly one task.');
-    for (const card of ['Paste from an AI chat', 'From another lesson', 'From the Resource Hub']) if (!await s.p.locator('.lesson-start__card').filter({ hasText: card }).count()) throw Error('Missing way to start: ' + card);
+    for (const card of ['Use your own AI', 'From another lesson', 'From the Resource Hub']) if (!await s.p.locator('.lesson-start__card').filter({ hasText: card }).count()) throw Error('Missing way to start: ' + card);
     for (const pill of ['Gap', 'Multiple choice', 'Matching', 'Reading text', 'Speaking prompt', 'Find someone who']) if (!await s.p.locator('.lesson-start__pill').filter({ hasText: pill }).count()) throw Error('Missing quick element: ' + pill);
     // The options sit right under the task, in the place it will fill.
     const [editor, start] = await Promise.all([s.p.locator('.frame-body .ProseMirror').first().boundingBox(), s.p.locator('.lesson-start').boundingBox()]);
@@ -889,7 +891,7 @@ const J = {
     if (await s.p.locator('.task-list .task-row').filter({ hasText: 'Untitled task' }).count()) throw Error('The empty task 1 stayed after the Hub activity was added.');
     // The same window is in Add a task, for any lesson.
     await s.p.locator('summary[aria-label="Add a task at the end"]').click();
-    await s.p.getByRole('tab', { name: 'Resource Hub' }).click();
+    await s.p.getByRole('tab', { name: 'From the Resource Hub' }).click();
     await see(s.p, '.library-task-row', 'From the Resource Hub in Add a task');
     return s;
   },
@@ -922,7 +924,7 @@ const J = {
     await see(s.p, '.lesson-start', 'the ways to start a blank lesson file', 30000);
     const title = await s.p.getByRole('textbox', { name: 'Task title' }).boundingBox();
     if (!title || title.width < 60) throw Error('The empty task title cannot be seen.');
-    if (!await s.p.locator('.lesson-start__card').filter({ hasText: 'Paste from an AI chat' }).count()) throw Error('The SuiteScript way to start is missing in lesson files.');
+    if (!await s.p.locator('.lesson-start__card').filter({ hasText: 'Use your own AI' }).count()) throw Error('The SuiteScript way to start is missing in lesson files.');
     await s.p.locator('.lesson-start__pill').filter({ hasText: /^Gap$/ }).click();
     await s.p.locator('.lesson-file-shell .frame-body .gap-node').first().waitFor();
     return s;
@@ -1306,7 +1308,7 @@ const J = {
     await s.p.getByRole('status').filter({ hasText: 'SuiteScript copied' }).first().waitFor();
     await field.focus();
     await field.click({ button: 'right' });
-    await s.p.getByText('Copy as SuiteScript', { exact: true }).last().click();
+    await moreRow(s.p, 'Copy as SuiteScript');
     await s.p.waitForFunction(() => window.__suiteCopied?.startsWith('SuiteScript v1\n'));
     await s.p.getByRole('status').filter({ hasText: 'SuiteScript copied' }).first().waitFor();
     await s.p.keyboard.press(process.platform === 'darwin' ? 'Meta+C' : 'Control+C');
@@ -1333,7 +1335,7 @@ const J = {
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
+    await moreRow(s.p, 'Edit this text as SuiteScript');
     const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
     await source.waitFor();
     const sheetShows = text => s.p.waitForFunction(value => [...document.querySelectorAll('.sh-hit > div')].some(element => element.shadowRoot?.textContent?.includes(value)), text);
@@ -1378,7 +1380,7 @@ const J = {
     await s.p.getByRole('button', { name: 'SuiteScript close check', exact: false }).first().click();
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
+    await moreRow(s.p, 'Edit this text as SuiteScript');
     const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
     await source.waitFor();
     await source.fill('SuiteScript v1\nPending close text.');
@@ -1412,7 +1414,7 @@ const J = {
     await s.p.getByRole('button', { name: 'SuiteScript preview privacy', exact: false }).first().click();
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
+    await moreRow(s.p, 'Edit this text as SuiteScript');
     await s.p.getByRole('textbox', { name: 'SuiteScript source' }).waitFor();
     if (await s.p.locator('.ss-source__preview').count()) throw Error('Source editor still contains a separate learner preview.');
     return s;
@@ -2162,7 +2164,7 @@ const J = {
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
+    await moreRow(s.p, 'Edit this text as SuiteScript');
     const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
     await source.fill('SuiteScript v1\n@pdf("');
     await s.p.getByRole('option', { name: 'Browse files' }).click();
@@ -2179,7 +2181,7 @@ const J = {
     await s.p.reload();
     await s.p.getByRole('button', { name: 'PDF picker check', exact: false }).first().click();
     await s.p.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
+    await moreRow(s.p, 'Edit this text as SuiteScript');
     await s.p.waitForFunction(ref => document.querySelector('textarea[aria-label="SuiteScript source"]')?.value.includes(ref), savedReference);
     if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('Reopening the copied Organisation PDF lost its reference.');
     await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
@@ -2219,7 +2221,7 @@ const J = {
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
+    await moreRow(s.p, 'Edit this text as SuiteScript');
     const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
     await source.fill('SuiteScript v1\n@image("');
     await s.p.getByRole('option', { name: 'Browse files' }).click();
@@ -2235,7 +2237,7 @@ const J = {
     await s.p.reload();
     await s.p.getByRole('button', { name: 'Image picker check', exact: false }).first().click();
     await s.p.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
+    await moreRow(s.p, 'Edit this text as SuiteScript');
     await s.p.waitForFunction(ref => document.querySelector('textarea[aria-label="SuiteScript source"]')?.value.includes(ref), savedReference);
     if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('Reopening the copied Organisation picture lost its reference.');
     await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
@@ -2279,7 +2281,7 @@ const J = {
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
+    await moreRow(s.p, 'Edit this text as SuiteScript');
     const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
     await source.fill('SuiteScript v1\n@audio("');
     await s.p.getByRole('option', { name: 'Browse files' }).click();
@@ -2292,7 +2294,7 @@ const J = {
     await s.p.reload();
     await s.p.getByRole('button', { name: 'Audio picker check', exact: false }).first().click();
     await s.p.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
+    await moreRow(s.p, 'Edit this text as SuiteScript');
     await s.p.waitForFunction(ref => document.querySelector('textarea[aria-label="SuiteScript source"]')?.value.includes(ref), savedReference);
     if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('Reopening the copied Organisation recording lost its reference.');
     await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
@@ -2332,7 +2334,7 @@ const J = {
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
+    await moreRow(s.p, 'Edit this text as SuiteScript');
     const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
     await source.fill(`SuiteScript v1\n@audio("${hiddenId}")`);
     await s.p.locator('.ss-source__status > span').first().hover();
@@ -2366,7 +2368,7 @@ const J = {
     const field = s.p.locator('.lesson-file-shell .frame-body .ProseMirror').first();
     await field.waitFor();
     await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
+    await moreRow(s.p, 'Edit this text as SuiteScript');
     const unavailable = s.p.locator('.ss-source__unavailable');
     await unavailable.getByText('File editing in SuiteScript is available in Classes only.', { exact: false }).waitFor();
     if (process.env.SUITESCRIPT_STANDALONE_WARNING_SCREENSHOT) await s.p.screenshot({ path: process.env.SUITESCRIPT_STANDALONE_WARNING_SCREENSHOT });
@@ -2503,7 +2505,7 @@ const J = {
     const title=s.p.getByRole('textbox',{name:'Task title',exact:true});
     await title.waitFor();
     await s.p.waitForTimeout(800);
-    if(await s.p.getByRole('dialog',{name:/Suggest next activity|Make an activity/}).count())throw Error('New task opened AI creation');
+    if(await s.p.getByRole('dialog',{name:/Suggest next task|Make a task with AI/}).count())throw Error('New task opened AI creation');
     if(await title.inputValue()!=='')throw Error('The empty lesson did not open a blank task');
     if(await s.p.locator('.task-list .task-row').count()!==1)throw Error('The empty lesson did not open with one task');
     await title.fill('Manual task regression');await title.blur();
@@ -2522,15 +2524,15 @@ const J = {
     await insert.locator('summary').click();
     const addTask=s.p.getByRole('dialog',{name:'Add a task'});
     await addTask.getByRole('button',{name:'New task',exact:true}).waitFor();
-    await addTask.getByRole('tab',{name:'Upload material'}).click();
+    await addTask.getByRole('tab',{name:'Import a task'}).click();
     await addTask.getByRole('button',{name:'Import a task',exact:true}).waitFor();
     await addTask.getByRole('button',{name:'Cancel',exact:true}).click();
     await openPlanning(s.p);
     await aiJob(s.p,'Make a task with AI').click();
-    const dialog=s.p.getByRole('dialog',{name:'Make an activity'});
+    const dialog=s.p.getByRole('dialog',{name:'Make a task with AI'});
     await dialog.getByRole('button',{name:'Start blank',exact:true}).waitFor();
     if(!await dialog.getByRole('button',{name:'Start blank',exact:true}).isEnabled())throw Error('Blank task choice was hidden or disabled');
-    await dialog.getByRole('button',{name:'Upload existing material',exact:true}).waitFor();
+    await dialog.getByRole('button',{name:'Import a task',exact:true}).waitFor();
     if(await s.p.getByRole('region',{name:'AI activity'}).getByText('AI is working').count())throw Error('Opening a blank task started AI without a choice');
     await dialog.getByRole('button',{name:'Start blank',exact:true}).click();
     await s.p.locator('.task-row.on').filter({hasText:'New task'}).waitFor();
@@ -2617,7 +2619,7 @@ const J = {
     await gallerySearch.fill('Picture');
     await gallery.getByRole('option',{name:'Add picture',exact:true}).first().click();
     const pictures=s.p.getByRole('dialog',{name:'Add pictures',exact:true});
-    await pictures.getByRole('textbox',{name:'Description shown below the picture'}).fill('The shapes are');
+    await pictures.getByRole('textbox',{name:'Caption'}).fill('The shapes are');
     await pictures.getByRole('tab',{name:'Upload',exact:true}).click();
     await pictures.locator('input[type=file]').setInputFiles('test/fixtures/import-shapes.jpg');
     await pictures.waitFor({state:'detached'});
@@ -2657,7 +2659,7 @@ const J = {
     if(await s.p.locator('.task-list .task-insert[open]').count()||await addWindow.count())throw Error('Escape did not close the task insertion menu');
     await endInsert.locator('summary').click();
     if(await s.p.locator('.task-list .task-insert[open]').count()!==1||!await endInsert.evaluate(el=>el.open))throw Error('More than one task insertion menu can open');
-    await addWindow.getByText('Destination: add at the end').waitFor();
+    await addWindow.getByText('Add at the end',{exact:true}).first().waitFor();
     await s.p.keyboard.press('Escape');
     // Clicking outside the task shows its preview; Edit task returns to the editor.
     await s.p.getByRole('button',{name:'Edit task',exact:true}).click();
@@ -2981,12 +2983,12 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await openPlanning(s.p);await aiJob(s.p,'How learners are doing…').click();
     let dialog=s.p.getByRole('dialog',{name:'How your learners are doing'});
-    await dialog.getByRole('radio',{name:'Activity',exact:true}).click();await dialog.getByRole('button',{name:'Check this activity',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
+    await dialog.getByRole('radio',{name:'This task',exact:true}).click();await dialog.getByRole('button',{name:'Check this task',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
     await dialog.getByText('Alex answered two of three assessed items correctly.',{exact:true}).waitFor();
-    await dialog.getByText('Not enough recorded history for a useful estimate.',{exact:true}).waitFor();
-    await dialog.getByText('View evidence (1 activities)',{exact:true}).click();
-    await dialog.getByText(/Timing not recorded/).waitFor();
-    await dialog.getByRole('radio',{name:'Lesson',exact:true}).click();await dialog.getByRole('button',{name:'Check this lesson',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
+    await dialog.getByText(/We need at least three checked tasks from two lessons to say more/).waitFor();
+    await dialog.getByText('See Alex’s answers',{exact:true}).click();
+    await dialog.getByText(/No time recorded/).waitFor();
+    await dialog.getByRole('radio',{name:'Whole lesson',exact:true}).click();await dialog.getByRole('button',{name:'Check this lesson',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
     await s.p.waitForFunction(()=>Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter(k=>k.includes('/learningReports/')).length===2);
     await dialog.getByRole('button',{name:'Close',exact:true}).click();
     await s.p.reload();
@@ -3030,7 +3032,7 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await s.p.locator('.mode-btn').click();
     await s.p.getByRole('menuitemradio', { name: /Teaching/ }).click();
-    const showAll = s.p.getByRole('button', { name: 'Show all answers (Shift + R)' });
+    const showAll = s.p.getByRole('button', { name: 'Show answers', exact: true });
     await showAll.waitFor();
     await showAll.click();
     const liveKey = `classes/${s.demo.classId}/live/state`;
@@ -3291,7 +3293,7 @@ const J = {
     await openPlanning(s.p);await aiJob(s.p,'Edit with AI').click();
     const dialog=s.p.getByRole('dialog',{name:'Edit with AI',exact:true});
     if(await dialog.getByRole('button',{name:'Preview changes',exact:true}).isEnabled())throw Error('Blank required direction should not submit');
-    await dialog.getByText('Describe the changes you want to preview.',{exact:true}).waitFor();
+    await dialog.getByText('Say what to change first.',{exact:true}).waitFor();
     await dialog.locator('textarea').fill('Change the title to A memorable day. Keep the rest.');
     await dialog.getByRole('button',{name:'Preview changes',exact:true}).click();await reviewAi(s.p,'Edit with AI');
     await dialog.getByRole('button',{name:'Apply changes',exact:true}).waitFor();
@@ -3328,15 +3330,15 @@ const J = {
     // A second version is one press: a copy of the task, with nothing to name.
     await teachMenu.getByRole('menuitem',{name:'Make Version B',exact:true}).click();
     await s.p.waitForFunction(({classId,itemId})=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('classes/'+classId+'/items/'+itemId+'/tasks/')&&v.family==='tool-source'&&v.variant==='B'),s.demo);
-    await openPlanning(s.p);await aiJob(s.p,'Suggest next activity').click();await reviewAi(s.p,'Suggest next activity');
-    dialog=s.p.getByRole('dialog',{name:'Suggest next activity'});
+    await openPlanning(s.p);await aiJob(s.p,'Suggest next task').click();await reviewAi(s.p,'Suggest next task');
+    dialog=s.p.getByRole('dialog',{name:'Suggest next task'});
     await dialog.getByRole('button',{name:'Suggest two options',exact:true}).click();
     await dialog.getByRole('button',{name:/Option 1 Plan a weekend/}).click();
-    await dialog.getByRole('button',{name:'Make the activity'}).click();await reviewAi(s.p,'Suggest next activity');
-    await dialog.getByRole('button',{name:/^(Add activity to lesson|Add after this task)$/}).click();
+    await dialog.getByRole('button',{name:'Make the task'}).click();await reviewAi(s.p,'Suggest next task');
+    await dialog.getByRole('button',{name:/^(Add to the lesson|Add after this task)$/}).click();
     await dialog.waitFor({state:'hidden'});
     await s.p.waitForFunction(({classId,itemId})=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('classes/'+classId+'/items/'+itemId+'/tasks/')&&v.title==='Our next plan'&&v.order===1),s.demo);
-    await s.p.reload();await openPlanning(s.p);await aiJob(s.p,'Suggest next activity').waitFor();await s.p.keyboard.press('Escape');
+    await s.p.reload();await openPlanning(s.p);await aiJob(s.p,'Suggest next task').waitFor();await s.p.keyboard.press('Escape');
     const added=await s.p.evaluate(({classId,itemId})=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k,v])=>k.startsWith('classes/'+classId+'/items/'+itemId+'/tasks/')&&v.title==='Our next plan').map(([,v])=>v),s.demo);
     if(added.length!==1||added[0].order!==1)throw Error('Next activity was not appended exactly once');
     await axe(s.p,'Lesson tools',A11Y_FOUND);return s;
@@ -3351,8 +3353,8 @@ const J = {
     },s.demo);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await openPlanning(s.p);
-    await aiJob(s.p,'Suggest next activity').click();
-    const dialog=s.p.getByRole('dialog',{name:'Suggest next activity'});
+    await aiJob(s.p,'Suggest next task').click();
+    const dialog=s.p.getByRole('dialog',{name:'Suggest next task'});
     await dialog.getByRole('button',{name:'Check progress'}).click();
     await dialog.getByRole('alert').getByText(/voice service has run out of credit/).waitFor();
     const retry=dialog.getByRole('button',{name:'Retry after credit is restored'});
@@ -3580,7 +3582,7 @@ const J = {
     await seedFigureTask(s);
     await design.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     const chart = await openFigure(s, 'chart');
-    await chart.getByRole('textbox', { name: 'Category 1' }).fill('Hong Kong');
+    await chart.getByRole('textbox', { name: 'Group 1' }).fill('Hong Kong');
     await chooseSelect(design, chart.getByRole('button', { name: 'Type', exact: true }), 'pie');
     await chart.getByLabel('Hong Kong slice colour').fill('#506a8f');
     await chooseSelect(design, chart.getByRole('button', { name: 'Type', exact: true }), 'bars');
@@ -3632,7 +3634,7 @@ const J = {
     if (!saved.some(f => f.kind === 'map' && f.items.some(item => item.icon === 'café' && item.iconStyle === 'plain' && item.iconColor === '#286c7d'))) throw Error('Map symbol drawer did not save the chosen plain colour');
     await design.reload();
     const again = await openFigure(s, 'chart');
-    if (await again.getByRole('textbox', { name: 'Category 1' }).inputValue() !== 'Hong Kong') throw Error('The chart reopened without its changes');
+    if (await again.getByRole('textbox', { name: 'Group 1' }).inputValue() !== 'Hong Kong') throw Error('The chart reopened without its changes');
     await again.getByRole('button', { name: 'Done' }).click();
     // On paper, both figures are drawn.
     const printed = await design.evaluate(async (figures) => {
@@ -4339,6 +4341,49 @@ const J = {
     if(await menu.isVisible())throw Error('The menu stays open after choosing');
     if(!(await code.inputValue()).includes('@heading("‹Heading›")'))throw Error('Choosing @heading did not put it in');
     if(s.errors.length)throw Error(s.errors.join('; '));
+    return s;
+  },
+  'Lesson editor: what you type goes in the Link window, lists stay in sight in a window, and no bar covers the symbol keys': async (b) => {
+    const s=await session(b);const p=s.p,demo=s.demo;
+    await p.evaluate(async(d)=>{
+      const fs=await import('/test/mock/firestore.ts'),{addTask}=await import('/src/lib/tasks.ts');
+      const prefix=`classes/${d.classId}/items/${d.itemId}/tasks/`,store=JSON.parse(localStorage.getItem('mockfs'));
+      for(const k of Object.keys(store))if(k.startsWith(prefix))await fs.deleteDoc(fs.doc({},k));
+      await addTask(d.classId,d.itemId,0,'task',{title:'Museum',instructions:'Read the text.',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Sam went to the museum.'}]}]}});
+      await fs.setDoc(fs.doc({},'aiPilot','teacher1'),{enabled:true});
+    },demo);
+    await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+    const text=p.locator('.task-editor .ProseMirror').first();await text.waitFor();await text.click();
+    // Ctrl+K on a word: the address goes in the window, never over the word.
+    await text.evaluate(el=>{const ed=el.editor;ed.chain().focus().setTextSelection({from:17,to:23}).run();});
+    await p.keyboard.press('Control+k');
+    const link=p.getByRole('dialog',{name:'Link'});await link.waitFor();
+    await p.waitForFunction(()=>!!document.activeElement?.closest('[role="dialog"]'));
+    await p.keyboard.type('www.example.com');
+    if(!/Sam went to the museum\./.test(await text.innerText()))throw Error('Typing in the Link window changed the text: '+await text.innerText());
+    await p.keyboard.press('Enter');await link.waitFor({state:'detached'});
+    if(await text.locator('a[href^="https://www.example.com"]').innerText()!=='museum')throw Error('The link is not on the word that was selected');
+    const add=async(find)=>{await p.locator('.lesson-tools-row .tb-add').first().click();const g=p.getByRole('dialog',{name:'Add to task',exact:true});await g.getByRole('searchbox',{name:'Search what you can add'}).fill(find);return g;};
+    // The symbol keyboard: nothing lies over its keys.
+    await(await add('IPA')).getByRole('option',{name:/IPA/}).first().click();
+    const keys=p.locator('.ipa-keys');await keys.waitFor();await p.waitForTimeout(500);
+    const covered=await keys.locator('.ipa-row button').evaluateAll(all=>all.filter(k=>{const r=k.getBoundingClientRect(),y=r.y+r.height/2;if(y<0||y>innerHeight||!r.width)return false;const at=document.elementFromPoint(r.x+r.width/2,y);return !!at?.closest('.el-bar');}).map(k=>k.textContent));
+    if(covered.length)throw Error('The item’s bar covers symbols: '+covered.join(' '));
+    await p.keyboard.press('Escape');
+    // Add a PDF: the search box is one line high and the list is under it.
+    await(await add('PDF')).getByRole('option',{name:/PDF/}).first().click();
+    const pdf=p.getByRole('dialog',{name:'Add a PDF'});await pdf.waitFor();
+    const find=await pdf.getByRole('searchbox').first().boundingBox();
+    if(!find||find.height>40)throw Error('The PDF search box is '+find?.height+' px high');
+    await pdf.getByText(/No PDFs in My Files yet/).waitFor();
+    await p.keyboard.press('Escape');await pdf.waitFor({state:'detached'});
+    // Use your own AI opens on its steps, with the guide to copy and a place to paste.
+    await p.locator('.task-insert').last().locator('summary').click();
+    const addTaskWin=p.getByRole('dialog',{name:'Add a task'});
+    await addTaskWin.getByRole('tab',{name:'Use your own AI'}).click();
+    await addTaskWin.getByRole('button',{name:'Use your own AI',exact:true}).click();
+    await p.getByRole('dialog',{name:'Use your own AI'}).getByText('Say what you want',{exact:true}).waitFor();
+    if(await p.getByRole('textbox',{name:'SuiteScript source'}).count())throw Error('Use your own AI opened a page of code');
     return s;
   },
   'Lesson editor: an instruction’s links use the task’s Link button and panel, learners follow them, and paper prints their words': async (b) => {
@@ -10221,6 +10266,10 @@ const J = {
     await p.waitForTimeout(500);
     await p.keyboard.type('Match the words');
     if (await p.getByRole('textbox', { name: 'Task title', exact: true }).inputValue() !== 'Match the words') throw Error('Typing did not name the new task');
+    // A name alone leaves the task empty, so the ways to start stay until it has something in it.
+    await p.waitForTimeout(800);
+    if (!await start.isVisible()) throw Error('Naming the task took the ways to start away');
+    await start.getByRole('button', { name: 'Matching', exact: true }).click();
     await start.waitFor({ state: 'detached' });
     return s;
   },

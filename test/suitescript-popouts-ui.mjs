@@ -51,6 +51,7 @@ try {
   // The SuiteScript button opens the whole lesson; a single task opens from its editor’s menu.
   { const edit = page.getByRole('button', { name: 'Edit task' }); if (await edit.isVisible().catch(() => false)) await edit.click(); }
   await page.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Edit whole task as SuiteScript' }).click();
   const editor = page.getByRole('region', { name: 'Edit task as SuiteScript' });
   const source = editor.getByRole('textbox', { name: 'SuiteScript source' });
@@ -218,7 +219,7 @@ try {
   }, scene, { timeout: 20000 });
   await page.getByRole('region', { name: 'Edit task as SuiteScript' }).getByRole('button', { name: 'Close SuiteScript' }).click();
 
-  // The right-click menu offers the same window, next to Copy as SuiteScript.
+  // The right-click menu offers the same window, after the SuiteScript rows, which sit together under More.
   const edit = page.getByRole('button', { name: 'Edit task' });
   if (await edit.isVisible().catch(() => false)) await edit.click();
   const body = page.locator('.task-editor .ProseMirror').first();
@@ -226,8 +227,8 @@ try {
   const menu = page.getByRole('menu');
   await menu.getByRole('menuitem', { name: /Use your own AI…/ }).waitFor();
   const items = await menu.getByRole('menuitem').allInnerTexts();
-  const copyAt = items.findIndex(item => item.startsWith('Copy as SuiteScript')), ownAt = items.findIndex(item => item.startsWith('Use your own AI…'));
-  assert.ok(copyAt >= 0 && ownAt === copyAt + 1, 'Use your own AI… sits beside Copy as SuiteScript');
+  const copyAt = items.findIndex(item => item.startsWith('More')), ownAt = items.findIndex(item => item.startsWith('Use your own AI…'));
+  assert.ok(copyAt >= 0 && ownAt === copyAt + 1, 'Use your own AI… comes after More');
   assert.equal(items.some(item => item.includes('Copy SuiteScript AI instructions')), false);
   await menu.getByRole('menuitem', { name: /^Use your own AI…/ }).click();
   await page.getByRole('dialog', { name: 'Use your own AI' }).waitFor();
@@ -302,6 +303,7 @@ try {
   // The SuiteScript button opens the whole lesson; a single task opens from its editor’s menu.
   { const edit = page.getByRole('button', { name: 'Edit task' }); if (await edit.isVisible().catch(() => false)) await edit.click(); }
   await page.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Edit whole task as SuiteScript' }).click();
   const paperEditor = page.getByRole('region', { name: 'Edit task as SuiteScript' });
   const paperSource = paperEditor.getByRole('textbox', { name: 'SuiteScript source' });
