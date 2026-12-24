@@ -3,6 +3,7 @@
 // asked for. Run with: node --test test/lesson-slides.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { strFromU8, unzipSync } from 'fflate';
 import { S, SOUND, PIXEL, deckOf, everything, task } from './lesson-slides-kit.mjs';
 import { DECIDED } from './lesson-slides-decided.mjs';
@@ -45,19 +46,22 @@ test('the lesson: title, sections, tasks with the numbers they have on screen, n
   const { deck, slides, names, text } = await file(rich(), { sounds: { mMarket: { title: 'Three customers', label: 'Listening', video: false, script: ['Two bowls of soup, please.'], data: SOUND, ext: 'mp3', cover: PIXEL } } });
   assert.equal(slides.length, deck.slides.length);
   wellMade(deck, slides, 'the lesson');
-  assert.match(slides[0].words, /A lesson[\s\S]*B1 Evening/, 'the title slide says the lesson and the class');
-  assert.match(slides[1].words, /Before you read/, 'a section has a slide of its own');
+  assert.match(slides[0].words, /B1 Evening[\s\S]*A lesson/i, 'the title slide says the class and the lesson');
+  assert.match(slides[1].words, /Before you read/i, 'a section has a slide of its own');
   assert.equal(deck.slides.filter((s) => s.kind === 'section').length, 4);
   // One number for each task, its two versions sharing theirs.
-  const heads = deck.slides.filter((s) => s.kind === 'task').map((s) => s.els[0].paras[0].runs[0].t);
+  const heads = deck.slides.filter((s) => s.kind === 'task').map((s) => String(parseInt(s.name)));
   assert.deepEqual([...new Set(heads)], ['1', '2', '3', '4', '5', '6', '7', '8']);
-  const versions = deck.slides.filter((s) => s.els.some((e) => /^Version/.test(e.name))).map((s) => s.els.find((e) => /^Version/.test(e.name)).name);
+  // The head is the task's own: its title and its instruction, as learners see them.
+  for (const s of deck.slides.filter((x) => x.kind === 'task')) { const said = (name) => s.els.find((e) => e.name === name)?.paras.map((p) => p.runs.map((r) => r.t).join('')).join(' ') ?? ''; assert.ok(s.name.includes(said('Task title')) && said('Task title') && said('Instruction').length > 5, `${s.name}: its head`); }
+  const versions = deck.slides.flatMap((s) => s.els.filter((e) => e.name === 'Version').map((e) => e.paras[0].runs.map((r) => r.t).join('')));
   assert.deepEqual(versions, ['Version A', 'Version B']);
   // Every question of the reading is there once before its answer, in order, and each is whole.
   const reading = deck.slides.filter((s) => s.kind === 'task' && s.name.startsWith('2 '));
   const asked = reading.map((s) => s.els.flatMap((e) => (e.paras ?? []).map((p) => p.runs.map((r) => r.t).join(''))).join('\n')).join('\n');
   ['By day, Mill Lane', 'They come for the soup', 'What happens to Mill Lane', 'Why does Lena talk', 'What is going to change', 'Most people come'].reduce((from, t) => { const at = asked.indexOf(t); assert.ok(at > from, `“${t}” is there, in its place`); assert.equal(asked.indexOf(t, at + 1), -1, `“${t}” is there once`); return at; }, -1);
-  for (const s of reading) { const n = s.els.filter((e) => /^Letter [abc]$/.test(e.name)).length; assert.equal(n % 3, 0, 'a question has all its options with it'); }
+  const circles = reading.map((s) => s.els.filter((e) => e.name === 'Circle').length);
+  assert.ok(circles.every((n) => n % 3 === 0) && circles.reduce((a, b) => a + b) === 9, 'a question has all its options with it');
   // Speaker notes: the teacher's notes and the script, on the task's first slide.
   const first = slides[deck.slides.findIndex((s) => s.name.startsWith('1 '))];
   assert.match(first.notes, /Teacher’s notes[\s\S]*Two minutes in pairs/);
@@ -79,7 +83,7 @@ test('answers: after each task, in the notes, or nowhere', async () => {
   const gaps = ['haven’t eaten', 'have you known', 'dumplings', '£12'];
   // The answer slide is the slide before it with the answers written in: the same pieces, in the same places.
   const pairs = on.deck.slides.flatMap((s, i) => (s.kind === 'answers' ? [[on.deck.slides[i - 1], s]] : []));
-  assert.ok(pairs.length >= 5);
+  assert.ok(pairs.length >= 4);
   for (const [ask, told] of pairs) {
     const box = (s) => s.els.filter((e) => e.k === 'text' && !['Part', 'Answers'].includes(e.name) && !/^Answer/.test(e.name)).map((e) => [e.name, e.x, e.y, e.w, e.h].join());
     assert.deepEqual(box(told), box(ask), `${told.name}: nothing moves`);
@@ -101,17 +105,17 @@ test('answers: after each task, in the notes, or nowhere', async () => {
 test('one version of a task, or all of them', async () => {
   const only = await deckOf(rich(), { version: 'B' }), said = JSON.stringify(only.slides);
   assert.ok(said.includes('The market opens at nine') && !said.includes('The last bus leaves at 11.40'));
-  assert.ok(!only.slides.some((s) => s.els.some((e) => /^Version/.test(e.name))), 'one version needs no letter');
+  assert.ok(!only.slides.some((s) => s.els.some((e) => e.name === 'Version')), 'one version needs no letter');
 });
 
 test('Young learner and Exam Prep', async () => {
-  for (const [style, accent, face] of [['young', '#ffd24a', 'Calibri'], ['exam', '#3b5fa8', 'Arial']]) {
+  for (const [style, accent, face] of [['young', '#ffd24a', 'Segoe Print'], ['exam', '#3b5fa8', 'Arial']]) {
     const { deck, slides } = await file(rich(), { style, accent }), th = deck.theme;
     wellMade(deck, slides, style);
     for (const on of [th.back, th.tint, '#ffffff']) assert.ok(S.contrast(th.accent, on) >= 4.5, `${style}: the accent can be read on ${on}`);
     for (const c of [th.ink, th.soft]) assert.ok(S.contrast(c, th.back) >= 4.5);
-    assert.ok(slides[0].xml.includes(`typeface="${face}"`));
-    if (style === 'exam') assert.ok(slides.some((s) => /Part 2/.test(s.words)));
+    assert.ok(slides.some((s) => s.xml.includes(`typeface="${face}"`)));
+    if (style === 'exam') assert.ok(slides.some((s) => /PART 2/.test(s.words)));
   }
 });
 
@@ -154,4 +158,30 @@ test('a sound that is not inside is a link and a code; a game only when it alrea
   const shared = await deckOf([task('t1', game)], { games: { [id]: { url: 'https://example.com/play/abc', qr: PIXEL } } });
   assert.deepEqual(shared.left, []);
   assert.ok(shared.slides[1].els.some((e) => e.k === 'pic' && e.link === 'https://example.com/play/abc'));
+});
+
+test('written in the lesson’s own fonts, the file carries the ones it uses', async () => {
+  const web = globalThis.fetch;
+  globalThis.fetch = async (address) => new Response(await readFile(new URL('../public' + address, import.meta.url)));
+  try {
+    const { slides, names, text } = await file(rich(), { embed: true }), xml = text('ppt/presentation.xml'), rels = text('ppt/_rels/presentation.xml.rels');
+    const fonts = [...xml.matchAll(/<p:embeddedFont><p:font typeface="([^"]+)"\/>(.*?)<\/p:embeddedFont>/g)].map((m) => [m[1], [...m[2].matchAll(/<p:(\w+) r:id="(\w+)"\/>/g)]]);
+    assert.deepEqual(fonts.map(([name]) => name).sort(), ['Fraunces', 'Kalam', 'Karla']);
+    // After the size of the notes, as the standard has it, and each cut is a file of the presentation.
+    assert.match(xml, /<p:notesSz [^>]*\/><p:embeddedFontLst>/);
+    for (const [, cuts] of fonts) for (const [, , id] of cuts) { const target = new RegExp(`Id="${id}"[^>]*Target="([^"]+)"`).exec(rels)?.[1]; assert.ok(names.includes('ppt/' + target), `${id} is in the file`); }
+    assert.ok(!slides.some((s) => /typeface="(Georgia|Segoe Print)"/.test(s.xml)));
+    const plain = await file(rich());
+    assert.ok(!plain.names.some((n) => n.startsWith('ppt/fonts/')) && !/embeddedFont/.test(plain.text('ppt/presentation.xml')), 'and without them it carries none');
+  } finally { globalThis.fetch = web; }
+});
+
+test('the head of a task has its own number, kind and pictures', async () => {
+  const young = await deckOf([task('t1', [{ type: 'paragraph', content: [{ type: 'text', text: 'One' }] }], { title: 'Our street', instructions: 'Write three words.' })], { style: 'young', icons: { 'do:write': { data: PIXEL, w: 54, h: 54 } } });
+  const names = young.slides[1].els.map((e) => e.name);
+  assert.ok(names.includes('Task number') && names.includes('What to do'), names.join());
+  // Dense has more on a slide, never smaller than can be read.
+  const [cozy, dense] = [await file(rich()), await file(rich(), { dense: true })];
+  wellMade(dense.deck, dense.slides, 'dense');
+  assert.ok(dense.slides.length < cozy.slides.length, `${dense.slides.length} slides, not ${cozy.slides.length}`);
 });

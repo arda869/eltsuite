@@ -3,7 +3,7 @@
 import type { Run } from '../lib/worksheet';
 import { refText } from '../lib/identity';
 import { hasGlyph, widthOf, type Face } from './metrics';
-import { mix, readable, type Para, type TR, type Theme } from './deck';
+import { LEAST, px, readable, type Frame, type Para, type TR, type Theme } from './deck';
 
 export type Mode = 'ask' | 'answers';
 /** How words look where they stand. gap: the width of a gap at one point, in inches (gapOf). */
@@ -12,7 +12,10 @@ export type Look = { theme: Theme; size: number; face: Face; color?: string; bol
 const NB = '\u00a0';
 /** PowerPoint sets some letters a hair wider than their widths say, so lines are measured a little full. */
 const SAFE = 1.025;
-export const widthTR = (r: Pick<TR, 't' | 'face' | 'size' | 'bold' | 'sup'>) => widthOf(r.t, r.face, r.size * (r.sup ? 0.66 : 1), r.bold) * SAFE;
+const measure = (r: Pick<TR, 't' | 'face' | 'size' | 'bold' | 'sup' | 'track'>, much: number) => widthOf(r.t, r.face, r.size * (r.sup ? RAISED : 1), r.bold) * much + ((r.track ?? 0) * [...r.t].length) / 72;
+export const widthTR = (r: Pick<TR, 't' | 'face' | 'size' | 'bold' | 'sup' | 'track'>) => measure(r, SAFE);
+/** Raised letters are drawn at this much of their size. */
+export const RAISED = 0.66;
 
 /** Text cut where the font has no letter for it: those are in Arial, which has the sounds of English. */
 function lettered(r: TR): TR[] {
@@ -26,6 +29,11 @@ function lettered(r: TR): TR[] {
   return out;
 }
 
+/** What a learner writes: their hand, in their pen. */
+export const hand = (th: Theme, size: number): Pick<TR, 'face' | 'size' | 'color'> => ({ face: th.hand, size: Math.max(LEAST, Math.round(size * th.handSize)), color: th.pen });
+/** A frame round some letters. */
+export const frame = (name: string, o: Omit<Frame, 'k' | 'name'>): Frame => ({ k: 'frame', name, ...o });
+
 const cssColour = (c: string | undefined, th: Theme, on: string): string | undefined => {
   if (!c) return undefined;
   if (/^#[0-9a-f]{6}$/i.test(c)) return readable(c, on);
@@ -34,8 +42,8 @@ const cssColour = (c: string | undefined, th: Theme, on: string): string | undef
 };
 const hlColour = (c: string | undefined, th: Theme) => (c && /^#[0-9a-f]{6}$/i.test(c) ? c : th.tint);
 
-/** Spaces that make this width, for the ends of a gap. */
-const spaces = (width: number, face: Face, size: number, least = 1) => NB.repeat(Math.max(least, Math.round(width / widthOf(NB, face, size))));
+/** Spaces that make exactly this width, for the ends of a gap: a little closer or wider than usual. */
+const spaces = (width: number, face: Face, size: number, least = 1): Pick<TR, 't' | 'track'> => { const one = widthTR({ t: NB, face, size }), n = Math.max(least, Math.round(width / one)), track = Math.round(((width - n * one) / n) * 7200) / 100; return { t: NB.repeat(n), ...(track && Math.abs(track) < size * 0.2 ? { track } : {}) }; };
 
 const ARROWS: Record<string, string> = { fall: '↘', rise: '↗', fallrise: '↘↗', risefall: '↗↘', level: '→' };
 
@@ -50,49 +58,64 @@ export function textOf(runs: Run[], look: Look, mode: Mode): TR[] {
     for (const r of lettered({ ...base, ...more, t, ...(br ? { br: true } : {}) })) out.push(r);
     br = false;
   };
-  const gap = (width: number, ans: string | undefined) => {
-    const f = th.label;
-    if (mode === 'answers' && ans) {
-      const w = widthOf(ans, f, size, true);
-      // An answer longer than any gap runs on like the words around it.
-      const side = Math.max(0, (width - w) / 2);
-      const said = w > width ? ans : ans.replace(/ /g, NB);
-      return put(spaces(side, f, size) + said + spaces(side, f, size), { face: f, bold: true, italic: false, u: true, uc: th.accent, color: th.accent });
-    }
-    put(spaces(width, f, size, 4), { face: f, bold: false, italic: false, u: true, uc: th.line });
+  const P = px(th, size), boxes = th.style !== 'adult';
+  /** drop: a word is put in it, so it is a box. Young learner and Exam Prep have a box for every gap. */
+  const gap = (width: number, ans: string | undefined, o: { drop?: boolean; n?: string; letter?: boolean } = {}) => {
+    const told = mode === 'answers' && !!ans, h = hand(th, size), box = o.drop || boxes;
+    const f: Frame | undefined = box ? frame('Gap', { high: th.style === 'young' ? 2.05 : th.style === 'exam' ? 1.6 : 1.42, radius: th.style === 'exam' ? 0 : (th.style === 'young' ? 14 : 8) * P, fill: th.card, line: th.style === 'exam' ? th.ink : th.style === 'young' ? readable(th.bright, th.card, 1.6) : th.line, lw: th.style === 'young' ? 2 : 1, dash: th.style !== 'exam' && !told }) : undefined;
+    const look: Partial<TR> = f ? { mark: f, bold: false, italic: false } : { u: true, uc: told ? th.soft : th.line, bold: false, italic: false };
+    const own: Partial<TR> = { ...h, ...look, ...(o.letter ? { bold: true } : {}) };
+    let left = width;
+    if (o.n) { const n: TR = { ...base, ...look, t: `${NB}${o.n}${NB}`, face: th.label, size: Math.max(LEAST, Math.round(size * 0.72)), color: th.soft }; put(n.t, n); left -= widthTR(n); }
+    const blank = (wide: number, least = 1) => { const { t, ...more } = spaces(wide, h.face, h.size, least); put(t, { ...own, ...more }); };
+    if (!told) return blank(left, 4);
+    const w = widthTR({ t: ans!, ...h, bold: !!o.letter }), side = Math.max(f ? 6 * P : 0, (left - w) / 2);
+    // An answer longer than any gap runs on like the words around it.
+    if (side > 0) blank(side);
+    put(w > left && !f ? ans! : ans!.replace(/ /g, NB), own);
+    if (side > 0) blank(side);
   };
-  const label = (t: string) => put(t, { face: th.label, bold: true, italic: false, color: th.accent });
+  /** A question's number, as the lesson writes it: small and raised, in a disc, or on the line for an exam. */
+  const label = (t: string) => {
+    if (th.style === 'exam') return put(`${t}${NB}`, { face: th.label, bold: true, italic: false, color: th.accent });
+    if (th.style === 'young') { const s = Math.max(LEAST, Math.round(size * 0.72)), look: Partial<TR> = { face: th.label, size: s, bold: true, italic: false, color: th.strong, mark: frame('Number ' + t, { high: 1.5, radius: 9, fill: th.tint2 }) }, side = spaces(Math.max(0.05, ((s * 1.5) / 72 - widthTR({ t, face: th.label, size: s, bold: true })) / 2), th.label, s); put(side.t, { ...look, track: side.track }); put(t, look); put(side.t, { ...look, track: side.track }); return put(NB, { size: s }); }
+    put(t, numberLook(th, size)); put(NB, { size: Math.max(LEAST, Math.round(size * 0.7)) });
+  };
   runs.forEach((r, i) => {
     const next = runs[i + 1];
     if (r.pic) return;
-    if (r.num !== undefined || r.ql) return label(`${r.ql ?? r.num}${NB}`);
+    // A gap for a letter, or for a sentence of a text, has its number inside it.
+    if ((r.num !== undefined || r.ql) && next?.blank && next.blank <= 6 && next.drop) return;
+    if (r.num !== undefined || r.ql) return label(String(r.ql ?? r.num));
     if (r.ol) return put(`${r.ol}${NB}${NB}`, { face: th.label, bold: true, color: th.soft });
-    if (r.blank) return gap(r.blank <= 6 ? size * 0.026 : size * (look.gap ?? 0.06), r.ans);
+    if (r.blank) { const before = runs[i - 1], short = r.blank <= 6; return gap(short ? (r.drop ? 62 : 30) * P : size * (look.gap ?? 0.06), r.ans, { drop: r.drop, letter: short && (r.ans?.length ?? 0) <= 1, ...(short && r.drop && before?.num !== undefined ? { n: String(before.num) } : {}) }); }
     if (r.letters) {
-      const want = [...(r.ans ?? '')];
+      const want = [...(r.ans ?? '')], h = hand(th, size), told = mode === 'answers', slot = 15 * P;
       [...r.letters].forEach((c, k) => {
-        if (c === ' ') return put(NB + NB + NB, { face: th.label });
-        if (c !== '_') return put(c, { face: th.label, bold: true });
-        if (mode === 'answers' && want[k]) put(want[k], { face: th.label, bold: true, u: true, uc: th.accent, color: th.accent });
-        else put(NB + NB + NB, { face: th.label, u: true, uc: th.line });
-        put(NB, { face: th.label });
+        if (c === ' ') return put(NB + NB + NB, h);
+        if (c !== '_') put(c, { bold: true });
+        else {
+          const w = told && want[k] ? widthTR({ t: want[k], ...h }) : 0, side = spaces(Math.max(0.01, (slot - w) / 2), h.face, h.size).t;
+          put(told && want[k] ? side + want[k] + side : side + side, { ...h, u: true, uc: th.soft });
+        }
+        put(NB, { ...h, size: LEAST });
       });
       return;
     }
     if (r.options) return r.options.forEach((o, k) => {
-      const on = mode === 'answers' && !!r.right?.includes(k);
-      if (k) put(' / ', { color: th.soft, bold: false });
-      put(o.replace(/ /g, NB), { bold: true, face: th.label, ...(on ? { color: th.accent, u: true, uc: th.accent } : mode === 'answers' && r.right?.length ? { color: th.soft } : {}) });
+      const on = mode === 'answers' && !!r.right?.includes(k), young = th.style === 'young', word = o.replace(/ /g, NB);
+      if (k) put(young ? `${NB}/${NB}` : `${NB}/${NB}`, { color: th.look.muted, bold: false });
+      const f: Frame | undefined = on || young ? frame('Choice', { high: young ? 1.75 : 1.36, radius: th.style === 'exam' ? 0 : 9, ...(on ? { fill: young ? th.tint2 : th.card, line: young ? th.bright : th.pen, lw: 1.25 } : { fill: th.card, line: th.line, lw: 1.5 }) }) : undefined;
+      put(`${NB}${word}${NB}`, { bold: young, ...(on ? { color: th.pen } : {}), ...(f ? { mark: f } : {}) });
     });
     if (r.stack) return;
     if (r.aref) return put(refText(r.aref), { bold: true, face: th.label, color: th.accent });
-    if (r.ipa) { if (r.ipa.show) put((r.ipa.accent === 'GA' ? 'US' : 'UK') + NB, { bold: true, face: th.label, color: th.soft }); return put(`/${r.ipa.text}/`, { face: 'arial', italic: false }); }
+    if (r.ipa) { if (r.ipa.show) put((r.ipa.accent === 'GA' ? 'US' : 'UK') + NB, { bold: true, face: th.label, color: th.soft }); return put(`/${r.ipa.text}/`, { face: 'arial', italic: false, color: look.color ?? th.soft }); }
     if (r.stress) return r.stress.syl.forEach((syl, k) => {
       const on = k === r.stress!.on;
-      if (k) put('·', { color: th.soft });
-      put(syl, on ? { bold: true, color: th.accent, mark: { k: 'dot', at: 'above', color: th.accent } } : {});
+      put(syl, on ? { mark: { k: 'square', at: 'above', color: th.accent } } : {});
     });
-    if (r.sym) return put(`${NB}${r.sym.text}${NB}`, { face: th.label, bold: true, italic: false, hl: r.sym.tone === 'accent' ? th.tint : mix(th.hair, '#ffffff', 0.5), color: r.sym.tone === 'accent' ? th.accent : th.ink });
+    if (r.sym) return put(`${NB}${r.sym.text}${NB}`, { face: th.label, bold: true, italic: false, hl: r.sym.tone === 'accent' ? th.tint2 : th.surface, color: r.sym.tone === 'accent' ? th.accent : th.ink });
     if (r.math) return put(r.math.source, { italic: true });
     if (r.icon) return;
     if (r.phon) return put(r.phon.type === 'phonCard' ? `/${String(r.phon.a.sound ?? '')}/` : '', { face: 'arial' });
@@ -102,32 +125,32 @@ export function textOf(runs: Run[], look: Look, mode: Mode): TR[] {
       if (['j', 'w', 'r'].includes(r.pl.k)) put(`/${r.pl.k}/`, { color: th.accent, face: 'arial', sup: true });
       return;
     }
-    if (r.subs) return put(` ${r.subs.join(' / ')} `, { hl: th.tint });
+    if (r.subs) { put(`${NB}|${NB}`, { color: th.bright }); put(r.subs.map((s) => s.replace(/ /g, NB)).join(`${NB}/ `)); return put(`${NB}|${NB}`, { color: th.bright }); }
     if (r.t === undefined) return;
     const more: Partial<TR> = {};
     if (r.bold || r.kw) more.bold = true;
-    if (r.kw && !r.stem) { more.face = th.label; more.color = th.accent; }
-    if (r.stem) { more.face = th.label; more.color = th.soft; }
+    // A key word, in its box; and the word to change, in a small grey tag.
+    if (r.kw && !r.stem) { more.face = th.label; more.track = size * 0.08; if (/^[^a-z]+$/.test(r.t)) more.mark = frame('Key word', { high: 1.5, radius: 4 * P, fill: th.card, line: th.ink, lw: 1.25 }); }
+    if (more.mark) return put(`${NB}${NB}${r.t.trim().replace(/ /g, NB)}${NB}${NB}`, more);
+    if (r.stem) return put(`${NB}${r.t.toUpperCase().replace(/ /g, NB)}${NB}`, { face: th.label, size: Math.max(LEAST, Math.round(size * 0.72)), bold: true, track: 1, color: th.soft, mark: frame('Word to change', { high: 1.3, radius: 4 * P, fill: th.surface }) });
     if (r.italic) more.italic = true;
     if (r.u) more.u = true;
     if (r.s) more.strike = true;
     if (r.hl) more.hl = hlColour(r.hl, th);
-    if (r.color) more.color = cssColour(r.color, th, r.hl ? hlColour(r.hl, th) : th.back);
+    if (r.color) more.color = cssColour(r.color, th, r.hl ? hlColour(r.hl, th) : th.card);
     if (r.def) { more.u = true; more.uc = th.line; }
     if (r.ex) { more.color = th.soft; more.italic = true; }
-    if (r.hit && mode === 'answers') { more.color = th.accent; more.bold = undefined; more.hl = th.tint; more.u = true; more.uc = th.accent; }
+    if (r.hit && mode === 'answers') more.hl = th.look.found;
     let after: (() => void) | null = null, tail = r.t;
     for (const w of r.wrap ?? []) {
       if (w.className === 'pr-ss') {
         const strong = w['data-l'] !== 'weak' && w['data-l'] !== 'second';
         if (w['data-l'] === 'weak') more.color = th.soft;
-        else more.mark = { k: strong ? 'dot' : 'ring', at: 'above', color: th.accent };
-        if (strong) more.bold = true;
+        else more.mark = { k: strong ? 'dot' : 'ring', at: 'above', color: th.bright };
       } else if (w.className === 'pr-it') {
         const arrow = ARROWS[String(w['data-t']).replace(/[^a-z]/g, '')] ?? '↘';
         // The arrow stands once, at the end of the words it goes with.
-        if (!('data-cont' in w) || !next?.wrap?.some((x) => x.className === 'pr-it')) after = () => put(NB + arrow, { color: th.accent, bold: true, face: 'calibri' });
-        more.u = true; more.uc = th.accent;
+        if (!('data-cont' in w) || !next?.wrap?.some((x) => x.className === 'pr-it')) more.mark = { k: 'tone', text: arrow, at: 'above', color: th.bright };
       } else if (w.className === 'pr-sd') {
         if (w['data-k'] === 'drop') { more.strike = true; more.color = th.soft; }
         else if (w['data-to'] || w['data-k'] === 'schwa') { const to = w['data-to'] || 'ə'; after = () => put(`/${to}/`, { color: th.accent, face: 'arial', sup: true }); more.u = true; more.uc = th.accent; }
@@ -144,22 +167,28 @@ export function textOf(runs: Run[], look: Look, mode: Mode): TR[] {
   return out;
 }
 
+export const numberLook = (th: Theme, size: number): Partial<TR> => ({ face: th.label, size: Math.round(Math.max(LEAST, size * 0.78) / RAISED), bold: true, italic: false, color: th.accent, sup: true });
+
 /** How wide the gaps of a task are, for one point of text: the longest answer, so no gap gives its own away. */
 export function gapOf(runs: Run[], th: Theme): number {
-  const widths = runs.flatMap((r) => (r.blank && r.blank > 6 && r.ans ? [widthOf(r.ans, th.label, 1, true)] : []));
+  // In a lesson a gap is about five letters wide, and longer when its answer is.
+  const widths = runs.flatMap((r) => (r.blank && r.blank > 6 && r.ans ? [widthOf(r.ans, th.hand, th.handSize)] : []));
   const usual = widths.filter((w) => w <= 0.17);
-  return Math.min(0.17, Math.max(0.062, (usual.length ? Math.max(...usual) : widths.length ? 0.17 : 0.08) + 0.014));
+  return Math.min(0.18, Math.max(0.085, (usual.length ? Math.max(...usual) : widths.length ? 0.17 : 0.08) + 0.016));
 }
 
 type Bit = { r: TR; x: number; w: number };
-export type Line = { bits: Bit[]; w: number };
+/** x and w of what is in a line are where the words really are. The line's own w has a little room to spare, for boxes
+ * and for where it is broken; real is without it, for words in the middle or at the right, and for what is drawn round them. */
+export type Line = { bits: Bit[]; w: number; real: number };
 /** Lines of a paragraph at a width, broken between words as PowerPoint does. */
 export function linesOf(p: Para, width: number): Line[] {
   const hang = p.hang ?? 0;
-  const lines: Line[] = [{ bits: [], w: 0 }];
-  let x = 0;
+  const lines: Line[] = [{ bits: [], w: 0, real: 0 }];
+  let x = 0, real = 0;
   const line = () => lines[lines.length - 1];
-  const start = () => { lines.push({ bits: [], w: 0 }); x = hang; };
+  const start = () => { lines.push({ bits: [], w: 0, real: 0 }); x = real = hang; };
+  const add = (r: TR, w: number, ends = true) => { const own = measure(r, 1); line().bits.push({ r, x: real, w: own }); x += w; real += own; if (ends) { line().w = x; line().real = real; } };
   // A word can be in several looks: it moves to the next line whole.
   let word: { r: TR; w: number }[] = [];
   const flush = () => {
@@ -168,17 +197,17 @@ export function linesOf(p: Para, width: number): Line[] {
     if (x + w > width + 0.001 && line().bits.some((b) => b.r.t.trim())) start();
     if (w > width - hang) {
       // Longer than a line: broken where it has to be, letter by letter.
-      for (const b of word) for (const c of b.r.t) { const one = { ...b.r, t: c }, cw = widthTR(one); if (x + cw > width && line().bits.length) start(); line().bits.push({ r: one, x, w: cw }); x += cw; line().w = x; }
-    } else for (const b of word) { line().bits.push({ r: b.r, x, w: b.w }); x += b.w; line().w = x; }
+      for (const b of word) for (const c of b.r.t) { const one = { ...b.r, t: c }, cw = widthTR(one); if (x + cw > width && line().bits.length) start(); add(one, cw); }
+    } else for (const b of word) add(b.r, b.w);
     word = [];
   };
   for (const r of p.runs) {
     if (r.br) { flush(); start(); }
-    if (r.t === '\t') { flush(); x = Math.max(x + 0.02, hang); continue; }
+    if (r.t === '\t') { flush(); x = Math.max(x + 0.02, hang); real = Math.max(real + 0.02, hang); continue; }
     for (const part of r.t.split(/( +)/)) {
       if (!part) continue;
       const one = { ...r, t: part, br: undefined };
-      if (part[0] === ' ') { flush(); const w = widthTR(one); line().bits.push({ r: one, x, w }); x += w; }
+      if (part[0] === ' ') { flush(); add(one, widthTR(one), false); }
       else word.push({ r: one, w: widthTR(one) });
     }
   }
@@ -188,8 +217,8 @@ export function linesOf(p: Para, width: number): Line[] {
 
 /** Room a mark above or below the words needs. */
 export const marksRoom = (runs: TR[]): Pick<Para, 'over' | 'under'> => {
-  const label = (at: 'above' | 'below') => runs.some((r) => r.mark?.k === 'label' && (r.mark.at === 'below') === (at === 'below')), dot = runs.find((r) => r.mark && r.mark.k !== 'label');
-  const over = label('above') ? 21 : dot ? Math.round(dot.size * 0.3) : 0;
+  const label = (at: 'above' | 'below') => runs.some((r) => r.mark?.k === 'label' && (r.mark.at === 'below') === (at === 'below')), dot = runs.find((r) => r.mark && r.mark.k !== 'label' && r.mark.k !== 'frame'), tone = runs.some((r) => r.mark?.k === 'tone');
+  const over = label('above') ? 21 : tone ? 15 : dot ? Math.round(dot.size * 0.34) : 0;
   return { ...(over ? { over } : {}), ...(label('below') ? { under: 21 } : {}) };
 };
 

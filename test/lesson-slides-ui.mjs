@@ -27,7 +27,7 @@ async function download() {
   const [file] = await Promise.all([page.waitForEvent('download'), win.getByRole('button', { name: 'Download' }).click()]);
   const zip = unzipSync(new Uint8Array(readFileSync(await file.path()))), names = Object.keys(zip);
   const said = (kind) => names.filter((n) => new RegExp(`^ppt/${kind}/[a-zA-Z]+\\d+\\.xml$`).test(n)).sort((a, b) => parseInt(a.replace(/\D/g, '')) - parseInt(b.replace(/\D/g, ''))).map((n) => [...strFromU8(zip[n]).matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]).join(' ').replace(/\u00a0/g, ' '));
-  return { name: file.suggestedFilename(), names, slides: said('slides'), notes: said('notesSlides') };
+  return { name: file.suggestedFilename(), names, zip, slides: said('slides'), notes: said('notesSlides') };
 }
 const shown = () => page.locator('.sld').count();
 
@@ -55,10 +55,14 @@ try {
   assert.equal(first.name, 'The street that wakes up at nine.pptx');
   assert.equal(first.slides.length, all);
   assert.match(first.slides[0], /The street that\s*wakes up at nine/);
+  // The slides are the lesson's card: its page and card, the task's title and its instruction in the class colour.
+  const card = await page.evaluate(() => { const s = document.querySelectorAll('.sld')[2], words = [...s.querySelectorAll('text')], fill = (t) => words.find((e) => e.textContent === t)?.getAttribute('fill'); return { boxes: s.querySelectorAll('rect').length, title: words.map((e) => e.textContent).join(' ').startsWith('The picture'), instr: fill('Look') }; });
+  assert.ok(card.boxes >= 2 && card.title, 'a card with the task’s title');
+  assert.equal(card.instr, '#975f40', 'the instruction is in the class colour');
   assert.match(first.slides.join('\n'), /have you known/);
   assert.match(first.notes.join('\n'), /Two minutes in pairs/);
   assert.match(first.notes.join('\n'), /Two bowls of soup/);
-  assert.ok(first.names.some((n) => /media.*\.wav$/.test(n)), 'the recording is inside');
+  assert.ok(first.names.some((n) => /media.*\.wav$/.test(n) && first.zip[n].length > 1000), 'the recording is inside, whole');
   assert.ok(first.names.filter((n) => /media.*\.png$/.test(n)).length >= 3, 'the cover, the picture and the board are inside');
   say('the file holds the slides, the notes, the recording and the pictures');
 
