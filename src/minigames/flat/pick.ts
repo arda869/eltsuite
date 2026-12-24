@@ -1,0 +1,68 @@
+import { kindOf } from '../kinds';
+import { FIELD, PICKS, SIGN, type Place } from '../more';
+import { choicesFor, wordsOf, type MiniMark } from '../rules';
+import type { Hit, World } from '../world';
+import { clamp, type How, type Sheet } from './sheet';
+
+// Balloon pop and Fruit catch, simple: words move past on cards, and the one that fits is picked. Where they are at each
+// moment is worked out in more.ts, the same as in the other looks (three/pick.ts); balloon.ts and fruit.ts draw them.
+
+/** One unit of more.ts's field, on the sheet. */
+export const U = 1000 / FIELD.w;
+export const onSheet = (p: Pick<Place, 'x' | 'y'>): [number, number] => [500 + p.x * U, 375 - p.y * U];
+export const CARD = { w: (SIGN.w - 0.12) * U, h: (SIGN.h - 0.12) * U };
+/** Where a card is as a hit; null when too little of it is in the frame to be pressed. */
+export function hitOn(p: Place): Pick<Hit, 'x' | 'y' | 'w' | 'h'> | null {
+  const w = (SIGN.w + 0.12) / FIELD.w, h = (SIGN.h + 0.12) / FIELD.h, x = 0.5 + p.x / FIELD.w, y = 0.5 - p.y / FIELD.h;
+  const wide = Math.min(1, x + w / 2) - Math.max(0, x - w / 2), high = Math.min(1, y + h / 2) - Math.max(0, y - h / 2);
+  if (wide < w * 0.55 || high < h * 0.65) return null;
+  // At the edge the place to press stays whole, just inside.
+  return { x: clamp(x, w / 2, 1 - w / 2), y: clamp(y, h / 2, 1 - h / 2), w, h };
+}
+/** Says the hits again only when they have moved enough to see. */
+export function teller(say: (list: Hit[]) => void) { let told = ''; return (list: Hit[]) => { const k = JSON.stringify(list.map((o) => [o.id, o.label, ...[o.x, o.y, o.w, o.h].map((v) => Math.round(v * 500))])); if (k !== told) { told = k; say(list); } }; }
+
+export type PickDress = {
+  at: (t: number, i: number, calm: boolean) => Place | null; gone: (from: Place, q: number) => Place;
+  /** One choice at its place, with its word. shown: 1 whole, 0 gone. */
+  draw: (i: number, word: string, p: Place, how: How, shown: number) => void;
+  /** The right one, q seconds after the word was over; it stood at `from`. right: it was picked, not given away. */
+  won: (i: number, word: string, from: Place, q: number, right: boolean) => void;
+  back?: (dt: number, now: number, state: { up: boolean; sad: number }) => void; fresh?: () => void; got: 'burst' | 'pop';
+};
+export function picking(s: Sheet, dress: PickDress): World {
+  const { api } = s, words = wordsOf(api.game), kind = kindOf(api.game.game), tell = teller(api.hits);
+  let index = -1, list: string[] = [], since = 0, last: (Place | null)[] = [], gone = new Map<string, number>(), end: { q: number; right: boolean } | null = null, sent = '', wait = 0, sad = 9;
+  const answer = () => kind.answer(words[index]), over = (m: MiniMark) => { if (!end && (m.r || m.x)) end = { q: 0, right: !!m.r }; };
+  return {
+    load: (i, from, mark) => { sent = ''; index = i; since = from; end = null; sad = 9; list = choicesFor(api.game, i, PICKS, api.seed); gone = new Map((mark.w ?? []).map((w) => [w, 99])); last = []; dress.fresh?.(); over(mark); },
+    change: (mark, before) => {
+      (mark.w ?? []).forEach((w) => { if (!gone.has(w) && list.includes(w)) gone.set(w, 0); });
+      if ((mark.n ?? 0) > (before.n ?? 0)) { api.sound('wrong'); sad = 0; }
+      if (mark.r && !before.r) api.sound(dress.got);
+      over(mark);
+    },
+    // A second tap on the same one, before the first has come back, is the same answer.
+    press: (id) => { const w = list[Number(id.replace('pick', ''))]; if (!w || end || gone.has(w) || (sent === w && wait > 0)) return; sent = w; wait = 1.5; if (w === answer()) api.right(); else api.wrong(w); },
+    tick: (dt, now) => {
+      wait -= dt; sad += dt; if (end) end.q += dt;
+      dress.back?.(dt, now, { up: !!end, sad }); if (index < 0) return;
+      const hits: Hit[] = [];
+      list.forEach((w, i) => {
+        const here = last[i] ?? null, q = gone.get(w);
+        if (end && w === answer()) return;
+        if (q !== undefined) gone.set(w, q + dt);
+        if (q !== undefined || end) {
+          const t = q ?? end!.q; if (!here || t >= 1.2) return;
+          // A wrong one says so for a moment before it goes.
+          const hold = q !== undefined ? 0.35 : 0, k = Math.max(0, t - hold), how: How = q !== undefined ? 'wrong' : 'faint';
+          if (api.calm) dress.draw(i, w, here, how, Math.max(0, 1 - k * 2.5)); else dress.draw(i, w, dress.gone(here, k), how, Math.max(0, 1 - k * 1.4)); return;
+        }
+        const p = last[i] = dress.at(Math.max(0, now - since), i, api.calm); if (!p) return;
+        dress.draw(i, w, p, 'plain', 1); const at = hitOn(p); if (at) hits.push({ id: 'pick' + i, label: w, key: String(i + 1), ...at });
+      });
+      if (end) { const i = list.indexOf(answer()); if (i >= 0) dress.won(i, list[i], last[i] ?? { ...dress.at(0, i, true)!, y: 0 }, end.right ? end.q : Math.max(0, end.q - 0.6), end.right); }
+      tell(end ? [] : hits);
+    },
+  };
+}

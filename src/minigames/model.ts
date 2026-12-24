@@ -8,8 +8,11 @@ import { beatsOf } from './soundRules';
 // p: its pictures, by their place in it (“media:…” or an address), in a game that shows some.
 export type MiniItem = { w: string; c: string; p?: string[] };
 export type MiniKind = 'bridge' | 'popup' | 'maze' | 'balloon' | 'fruit' | 'sort' | 'safari' | 'drums' | 'potato' | 'train' | 'bugs' | 'echo' | 'noughts' | 'odd' | 'missing' | 'track';
-/** How a game is dressed: a toy world for young learners, or a grown-up one. The class's lesson style decides unless the teacher does. */
-export type MiniLook = 'young' | 'adult';
+/** How a game is dressed: a toy world for young learners, a grown-up one, or simple: flat, on the lesson's own white paper. The class's
+ * lesson style decides between the first two unless the teacher does; simple is always the teacher's choice. */
+export type MiniLook = 'young' | 'adult' | 'simple';
+export const MINI_LOOKS: [MiniLook, string][] = [['young', 'Young learner'], ['adult', 'Adult'], ['simple', 'Simple']];
+export const isMiniLook = (v: unknown): v is MiniLook => MINI_LOOKS.some(([k]) => k === v);
 // rush: the game's own hurry (Word bridge crumbles), on unless the teacher turns it off.
 // time: seconds for the whole game, 0 for none. lives: 0 for as many tries as they like.
 // The rest belong to one game each, and are left out until a teacher changes them (classicRules.ts says what they start as).
@@ -40,7 +43,7 @@ export type MiniResult = { score: number; right: number; total: number; seconds:
 // labels: what the two columns are called, where they aren't a word and its clue. group: the part of the start
 // page and the settings a game stands in; one that says nothing is a word game. words: what else a teacher may
 // search for. about: what Add says about it, in two or three short sentences. optional: the second column can be left
-// empty. looks: it has a grown-up world too. one: it has one column only.
+// empty. looks: it has a grown-up world and a simple one too. one: it has one column only.
 // paper: what it prints as (paper.ts), where that is more than a line that says it is played on screen.
 export type MiniGroup = 'words' | 'classic' | 'sentences' | 'sounds';
 export const MINI_GROUPS: { k: MiniGroup; name: string }[] = [{ k: 'words', name: 'Words' }, { k: 'classic', name: 'Classroom games' }, { k: 'sentences', name: 'Sentences' }, { k: 'sounds', name: 'Sounds and speaking' }];

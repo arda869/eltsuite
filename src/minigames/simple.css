@@ -1,0 +1,89 @@
+/* The simple look: a game on the lesson's own white sheet. The same things in the same places as in the other looks (minigames.css), in
+   the app's paper, ink, hairlines and the class colour. What learners read is in Fraunces, labels are in Karla. */
+.mini[data-look='simple'] { --m-ink: var(--ink); --m-solid: var(--accent-text); color: var(--ink); background: var(--page, #f4f4f5); border-radius: 14px; font-family: var(--sans); font-size: 15px; font-weight: 600; letter-spacing: 0; box-shadow: inset 0 0 0 1px var(--hair); }
+.mini[data-look='simple'].is-full { border-radius: 0; }
+.mini[data-look='simple'] .mini-back { background: none; }
+.mini[data-look='simple'] :is(.mini-hit, .mini-round, .mini-go, .mini-other, .mini-hear, .mini-read, .mini-listen, .mini-choices button, .mini-grid button):focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; box-shadow: none; }
+.mini[data-look='simple'] .mini-hit { border-radius: 14px; }
+.mini[data-look='simple'] .mini-hit:focus-visible { outline-offset: -3px; }
+.mini[data-look='simple'] .mini-pill { height: 36px; padding: 0 12px; border-radius: 10px; gap: 6px; color: var(--ink); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; text-shadow: none; background: var(--paper); border: 1px solid var(--hair-strong); box-shadow: none; }
+.mini[data-look='simple'] .mini-pill.mini-round { width: 44px; height: 44px; padding: 0; }
+.mini[data-look='simple'] .mini-pill.mini-round:hover { background: var(--surface); }
+.mini[data-look='simple'] .mini-pill.mini-turn { color: var(--accent-text); border-color: var(--accent-text); background: var(--tint, var(--paper)); }
+.mini[data-look='simple'] .mini-facts { align-items: center; }
+.mini[data-look='simple'].is-wide .mini-facts { top: 16px; }
+.mini[data-look='simple'] path[fill='#ffd23e'], .mini[data-look='simple'] path[fill='#ff5470'], .mini[data-look='simple'] path[fill='#ffc53d'] { fill: var(--accent); }
+.mini[data-look='simple'] path[fill='#ffffff4d'], .mini[data-look='simple'] path[fill='#e5dccb'] { fill: var(--hair-strong); }
+.mini[data-look='simple'] .mini-steer .mini-pill.mini-round { background: color-mix(in srgb, var(--paper) 88%, transparent); }
+.mini[data-look='simple'].is-tall .mini-steer .mini-pill.mini-round { width: 60px; height: 60px; border-radius: 16px; }
+/* The question is only words on the page, like a task's instruction. */
+.mini[data-look='simple'] .mini-plate { padding: 4px 8px; color: var(--ink); font-family: var(--serif); font-weight: 500; background: none; border-radius: 0; box-shadow: none; }
+.mini[data-look='simple'] .mini-plate[data-long] { font-family: var(--serif); font-weight: 500; }
+.mini[data-look='simple'] .mini-hear { color: var(--paper); background: var(--m-solid); border-radius: 12px; margin: 0; }
+.mini[data-look='simple'] .mini-read { margin: 0; color: var(--ink); font: 700 15px var(--sans); background: var(--paper); border: 1px solid var(--hair-strong); border-radius: 12px; box-shadow: none; }
+.mini[data-look='simple'] .mini-time { height: 6px; padding: 0; border-radius: 3px; background: var(--track); box-shadow: none; }
+.mini[data-look='simple'] .mini-time i { border-radius: 3px; background: var(--accent); }
+
+.mini[data-look='simple'] .mini-cover { background: color-mix(in srgb, var(--page, #f4f4f5) 82%, transparent); }
+.mini[data-look='simple'] :is(.mini-card, .mini-ask) { color: var(--ink); background: var(--paper); border: 1px solid var(--hair-strong); border-radius: 16px; box-shadow: 0 8px 24px var(--shadow); }
+.mini[data-look='simple'] .mini-card { min-width: min(360px, 100%); }
+.mini-emblem { display: block; width: 100%; height: 100%; fill: none; stroke: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.mini-emblem .f { fill: var(--accent-text); }
+.mini-emblem .t { fill: color-mix(in srgb, var(--accent) 22%, var(--paper)); stroke: var(--accent-text); }
+.mini-emblem .l { stroke: var(--muted); stroke-width: 1.25; }
+.mini-emblem .d { stroke: var(--muted); stroke-width: 1.25; stroke-dasharray: 2.5 3; }
+.mini-emblem .c { fill: var(--paper); stroke: var(--muted); stroke-width: 1.25; }
+.mini-emblem .b { stroke: var(--ink); stroke-width: 2.5; }
+.mini-emblem .i { stroke: var(--ink); }
+.mini-emblem .x { stroke: var(--ink); stroke-width: 3.5; }
+.mini-emblem .o { stroke: var(--accent-text); stroke-width: 3.5; }
+.mini-drawn { display: grid; place-items: center; background: var(--paper); }
+.mini[data-look='simple'] .mini-card .mini-emblem { width: 148px; height: 92px; margin: 0 auto 12px; }
+.mini[data-look='simple'].is-low .mini-emblem { display: none; }
+.mini[data-look='simple'] .mini-card h3 { font: 500 28px/1.2 var(--serif); }
+.mini[data-look='simple'].is-low .mini-card h3 { font-size: 22px; }
+.mini[data-look='simple'] .mini-again h4 { font: 700 15px/1.3 var(--sans); }
+.mini[data-look='simple'] :is(.mini-card p, .mini-again li span) { color: var(--muted); font-weight: 500; }
+.mini[data-look='simple'] .mini-again li { font-family: var(--serif); font-size: 16px; }
+.mini[data-look='simple'] .mini-again li b { font-weight: 600; }
+.mini[data-look='simple'] .mini-row { gap: 8px; }
+.mini[data-look='simple'] :is(.mini-go, .mini-other) { height: 44px; padding: 0 20px; border-radius: 12px; font: 700 16px var(--sans); text-shadow: none; box-shadow: none; }
+.mini[data-look='simple'] .mini-go { color: var(--paper); background: var(--m-solid); }
+.mini[data-look='simple'] .mini-go:hover { background: color-mix(in srgb, var(--m-solid) 88%, var(--ink)); }
+.mini[data-look='simple'] .mini-other { color: var(--ink); background: var(--paper); border: 1px solid var(--hair-strong); }
+.mini[data-look='simple'] .mini-other:hover { background: var(--surface); }
+.mini[data-look='simple'] .mini-card .mini-pill { background: var(--paper); }
+.mini[data-look='simple'] .mini-wait { color: var(--muted); font-size: 16px; background: none; }
+.mini[data-look='simple'] .mini-board li { color: var(--ink); background: var(--surface); }
+.mini[data-look='simple'] .mini-board li.is-me { background: var(--tint-strong); }
+
+/* What is answered with. */
+.mini[data-look='simple'] :is(.mini-ask p, .mini-ask label) { font-weight: 600; }
+.mini[data-look='simple'] .mini-ask input { border: 1px solid var(--muted); border-radius: 10px; background: var(--paper); font: 500 18px var(--serif); }
+.mini[data-look='simple'] .mini-ask input:focus { outline: 3px solid var(--accent-text); outline-offset: 1px; }
+.mini[data-look='simple'] .mini-ask button:focus-visible { outline: 3px solid var(--accent-text); box-shadow: none; }
+.mini[data-look='simple'] .mini-ask .mini-go:disabled { color: var(--muted); background: var(--surface); }
+.mini[data-look='simple'] .mini-note { color: var(--ink); background: var(--paper); border: 1px solid var(--hair-strong); border-radius: 12px; }
+.mini[data-look='simple'] .mini-votes i { color: var(--paper); background: var(--m-solid); }
+.mini[data-look='simple'] .mini-choices button { color: var(--ink); font: 500 18px/1.25 var(--serif); background: var(--paper); border: 1px solid var(--hair-strong); border-radius: 12px; box-shadow: none; }
+.mini[data-look='simple'] .mini-choices button:hover:not(:disabled) { border-color: var(--muted); }
+.mini[data-look='simple'] .mini-choices.is-long button { font-size: 17px; }
+.mini[data-look='simple'] .mini-choices button.is-right { color: var(--right); font-weight: 600; background: color-mix(in srgb, var(--right) 10%, var(--paper)); border: 2px solid var(--right); }
+.mini[data-look='simple'] .mini-choices button.is-wrong { color: var(--wrong); border-color: var(--wrong); opacity: 1; }
+
+/* Without the drawing (reduced to words and buttons), and the leaderboard. */
+.mini[data-look='simple'] .mini-slots i { font-family: var(--serif); font-weight: 500; color: var(--ink); background: var(--paper); border: 1px dashed var(--muted); }
+.mini[data-look='simple'] .mini-slots i.in { border: 1px solid var(--accent-text); background: var(--tint, var(--paper)); }
+.mini[data-look='simple'] .mini-slots i.next { border: 2px solid var(--accent-text); }
+.mini[data-look='simple'] .mini-slots i.gap { border: 0; background: none; }
+.mini[data-look='simple'] :is(.mini-hurry, .mini-tell) { color: var(--ink); background: var(--paper); border: 1px solid var(--hair-strong); border-radius: 12px; }
+.mini[data-look='simple'] .mini-beats i { background: var(--hair-strong); }
+.mini[data-look='simple'] .mini-beats i.is-strong { background: var(--accent); }
+.mini[data-look='simple'] .mini-beats b { font: 500 20px var(--serif); background: var(--paper); border: 1px solid var(--hair-strong); }
+.mini[data-look='simple'] .mini-beats b.is-strong { font-size: 28px; color: var(--paper); background: var(--m-solid); border-color: transparent; }
+.mini[data-look='simple'] .mini-line { font-family: var(--serif); font-weight: 500; }
+.mini[data-look='simple'] .mini-line i { background: var(--m-solid); }
+.mini[data-look='simple'] .mini-choices.is-words button.is-new { color: var(--right); background: color-mix(in srgb, var(--right) 10%, var(--paper)); border-color: var(--right); }
+.mini[data-look='simple'] .mini-choices.is-words button.has-bug { border-color: var(--wrong); }
+.mini[data-look='simple'] .mini-choices.is-words button[aria-pressed='true'] { background: var(--tint-strong); border-color: var(--accent-text); }
+.mini[data-look='simple'] .mini-listen { min-height: 44px; border-radius: 12px; color: var(--paper); font: 700 16px var(--sans); background: var(--m-solid); box-shadow: none; }

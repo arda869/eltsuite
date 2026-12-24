@@ -12,7 +12,9 @@ import { MINI_WHOLE } from './together';
 import { canDraw } from '../lib/canDraw';
 import { pictureOf } from './worlds';
 import type { Engine } from './three/engine';
+import { Emblem } from './Emblem';
 import './minigames.css';
+import './simple.css';
 
 export type MiniPerson = { id: string; name: string; /** Helps, and is on no side. */ teacher?: boolean };
 export type MiniPlayerProps = {
@@ -58,7 +60,7 @@ const NOBODY: MiniPerson[] = [];
 
 export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPlay, seed: givenSeed, me = '', people = NOBODY, clock = Date.now, space, load, look: usual, fill = false, still = false, aside, place = '' }: MiniPlayerProps) {
   const [ownSeed] = useState(() => Math.random().toString(36).slice(2, 10));
-  const seed = givenSeed ?? ownSeed, words = useMemo(() => wordsOf(game), [game]), kind = kindOf(game.game), look = lookOf(game, usual), picture = pictureOf(game.game, look), held = !!onPlay, others = people.filter((p) => p.id !== me).length;
+  const seed = givenSeed ?? ownSeed, words = useMemo(() => wordsOf(game), [game]), kind = kindOf(game.game), look = lookOf(game, usual), flat = look === 'simple', picture = flat ? '' : pictureOf(game.game, look), held = !!onPlay, others = people.filter((p) => p.id !== me).length;
   const [own, setOwn] = useState<MiniPlay | null>(null);
   const play = held ? saved ?? null : own;
   const [inside, setInside] = useState(false), [state, setState] = useState<'out' | 'loading' | 'world' | 'plain'>('out'), [build, setBuild] = useState(0);
@@ -167,7 +169,7 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
     window.addEventListener('resize', look);
     return () => { watch.disconnect(); window.removeEventListener('resize', look); };
   }, [full, words.length]);
-  const upright = !!kind.tall && state !== 'plain', ear = !!kind.listen, word = useMemo(() => Math.max(0, ...words.flatMap((w) => kind.ask(w).split(/[\s-]+/).map((x) => x.length))), [words, kind.ask]), wants = useMemo(() => ({ upright, ear, word, under: kind.plain === 'classic' ? 84 : 0 }), [upright, ear, word, kind.plain]); // eslint-disable-line react-hooks/exhaustive-deps
+  const upright = !!kind.tall && state !== 'plain', ear = !!kind.listen, word = useMemo(() => Math.max(0, ...words.flatMap((w) => kind.ask(w).split(/[\s-]+/).map((x) => x.length))), [words, kind.ask]), wants = useMemo(() => ({ upright, ear, word, under: kind.plain === 'classic' ? 84 : 0, flat }), [upright, ear, word, kind.plain, flat]); // eslint-disable-line react-hooks/exhaustive-deps
   const shape: Shape = useMemo(() => shapeOf(Math.max(size.w, 200), Math.max(size.h, 200), letters, size.safe, wants), [size, letters, wants]);
   // Answers laid over the picture's foot don't hide it: the picture stands over them, smaller, in the same 4 by 3.
   const [covered, setCovered] = useState(0);
@@ -213,15 +215,17 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
       follow();
     };
     const plain = () => { close(); setState('plain'); ready(); };
-    if (!canDraw()) { plain(); return; }
+    const simple = now.current.look === 'simple';
+    if (!canDraw(simple)) { plain(); return; }
     close(); setHits([]); setBuild(turn); setState('loading');
     try {
-      const { startEngine } = await import('./three/engine');
+      // The simple look is drawn flat, and three.js is never fetched for it.
+      const open = simple ? (await import('./flat/engine')).startFlat : await import('./three/engine').then(({ startEngine }) => (c: HTMLCanvasElement, k: MiniGame['game'], ...rest: [WorldApi, Shape, () => number, () => void]) => startEngine(c, k, now.current.look, ...rest));
       // A canvas can hold only one picture's graphics, so each time it is a new one: wait until it is there.
       for (let i = 0; i < 200 && canvas.current?.dataset.build !== String(turn) && !off(); i++) await new Promise((r) => setTimeout(r, 10));
       const on = canvas.current; if (off() || !on) return;
       const p = now.current.play, next = !p || p.d ? newPlay(p?.k || seed, 0, p) : p;
-      const made = await startEngine(on, now.current.game.game, now.current.look, api(next), room.current, g, () => { if (!off()) plain(); });
+      const made = await open(on, now.current.game.game, api(next), room.current, g, () => { if (!off()) plain(); });
       if (off()) { made.dispose(); return; }
       engine.current = made; world.current = made.world; shown.current = null; built.current = next.go;
       made.resize(room.current); ready(); setState('world');
@@ -410,6 +414,7 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
           </div>
         </>}
         {!inside && !over && <div className="mini-cover"><div className="mini-card">
+          {flat && <Emblem game={game.game} />}
           <h3>{title}</h3>
           <p>{many(words.length, kind.noun)}{timeLeft(game, 0) ? ` · ${clockWords(game.settings.time)}` : ''}</p>
           <p className="mini-how">{kind.touch} <span className="mini-keys">{kind.keys}</span></p>
