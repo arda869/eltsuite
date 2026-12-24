@@ -39,13 +39,13 @@ export class Stage {
     }
     this.aim(look, from, d);
   }
-  light(sun: string, power: number, from: V3, up: string, down: string, sky: number, size: number) {
+  light(sun: string, power: number, from: V3, up: string, down: string, sky: number, size: number, /** A white light from behind, for the edges of toys. None in a grown-up world: a polished table or floor mirrors it as a glare. */ back = this.kit.look === 'adult' ? 0 : 0.55) {
     const d = new T.DirectionalLight(sun, power), c = d.shadow.camera;
     d.position.set(...from).multiplyScalar(1.6); d.castShadow = true; d.shadow.mapSize.setScalar(this.kit.fine ? 4096 : 1024);
     c.left = c.bottom = -size; c.right = c.top = size; c.near = 1; c.far = 60;
     d.shadow.bias = -0.0004; d.shadow.normalBias = 0.03; d.shadow.radius = this.kit.fine ? 5 : 2;
-    const rim = new T.DirectionalLight('#ffffff', 0.55); rim.position.set(-from[0], from[1] * 0.6, -from[2] * 1.4);
-    this.scene.add(d, d.target, new T.HemisphereLight(up, down, sky * 0.82), rim);
+    const rim = new T.DirectionalLight('#ffffff', back); rim.position.set(-from[0], from[1] * 0.6, -from[2] * 1.4);
+    this.scene.add(d, d.target, new T.HemisphereLight(up, down, sky * 0.82)); if (back) this.scene.add(rim);
     return d;
   }
 }
