@@ -1,4 +1,7 @@
-import { WinActions, Window } from './Window';
+import './portfolio.css';
+import { Link } from 'react-router-dom';
+import { Window } from './Window';
+import { MoreButton } from './MoreButton';
 import {PortfolioInvestigation} from '../linguistics/PortfolioInvestigation';
 import { useEffect, useState } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
@@ -8,10 +11,8 @@ import { classDates, type ClassDoc, type Item } from '../lib/classes';
 import type { Learner } from '../lib/learners';
 import { itemResult, useMyAnswers, type useClassAnswers } from '../lib/reports';
 import { currentOrg, levelsFor } from '../lib/admin';
-import { Bars, Tile } from '../pages/AdminOverview';
-import { Select } from './Select';
 import { UiIcon } from './UiIcon';
-import { ask } from '../lib/ask';
+import { ask, closeUnlessTyped } from '../lib/ask';
 import { PdfPreview } from './PdfPreview';
 import { pdfName } from '../lib/pdfMake';
 
@@ -20,7 +21,7 @@ import { pdfName } from '../lib/pdfMake';
 // teacher's summary. As a PDF for learners, parents or the organisation.
 
 export const SKILLS = ['Speaking', 'Listening', 'Reading', 'Writing', 'Grammar', 'Vocabulary', 'Pronunciation'];
-type Piece = { id: string; kind: 'piece'; learnerId: string; title: string; note: string; skill: string; at: number; by: string };
+type Piece = { id: string; kind: 'piece'; learnerId: string; title: string; note: string; skill: string; at: number; by: string; itemId?: string };
 type Profile = { kind: 'profile'; learnerId: string; summary?: string; skills?: Record<string, string> };
 type FileRec = { id: string; learnerId: string; name: string; type: string; size: number; at: number };
 
@@ -96,123 +97,87 @@ function LearnerPortfolio({ c, l, items, answers, docs, files, me, avg }: { c: C
       setBusy('We couldn’t make the PDF. Try again.');
     }
   };
+  const first = l.displayName.split(' ')[0];
+  const remove = (p: Piece) => void ask(`Take “${p.title}” out of ${first}’s portfolio? Your note goes with it. The work itself stays. You can’t undo this.`, { ok: 'Take it out' }).then((ok) => ok && deleteDoc(doc(col(c.id), p.id)));
+  const card = (t: (typeof timeline)[number]) => t.k === 'piece'
+    ? { kind: t.p.skill || 'Kept', title: t.p.title, note: t.p.note, from: items.find((x) => x.id === t.p.itemId) }
+    : t.k === 'file' ? { kind: 'Handed in', title: t.f.name, note: '', from: undefined } : { kind: 'Marked', title: t.m.title, note: t.m.comment, from: undefined };
   return (
-    <section className="pf-main" aria-label={`${l.displayName}'s portfolio`}>
-      <PortfolioInvestigation key={l.id} classId={c.id} pieces={pieces}/>
-      <header className="pf-head">
-        <button type="button" className="btn small-btn" onClick={() => setAdding(true)}>
-          <UiIcon name="plus" size={14} /> Keep a piece of work
-        </button>
-        <button type="button" className="btn small-btn primary" disabled={!!busy} onClick={() => void makePdf()}>
-          <UiIcon name="import" size={14} /> PDF
-        </button>
-      </header>
-      {busy && <span className="hint">{busy}</span>}
-      <div className="ov-tiles">
-        <Tile n={avg === null ? '–' : `${avg}%`} label="average" sub={results.length ? `over ${results.length} marked` : 'Nothing marked yet'} />
-        <Tile n={done} label="lessons completed" sub={`of ${items.length}`} />
-        <Tile n={pieces.length} label="pieces kept" />
-        <Tile n={files.length} label="handed in" />
+    <section className="pfo" aria-label={`${l.displayName}'s portfolio`}>
+      <div className="pfo-work">
+        <header>
+          <h2>{first}’s work</h2>
+          <button type="button" className="btn" disabled={!!busy} onClick={() => void makePdf()}><UiIcon name="import" size={16} />{busy || 'Download as a PDF'}</button>
+          <button type="button" className="btn primary" onClick={() => setAdding(true)}><UiIcon name="plus" size={16} />Add a piece of work</button>
+        </header>
+        {timeline.length ? <ul>
+          {timeline.map((t, n) => { const d = card(t); return (
+            <li key={n} className={'k-' + t.k}>
+              <small><b>{d.kind}</b>{when(t.at)}</small>
+              <h3>{d.from ? <Link to={`/class/${c.id}/lesson/${d.from.id}`}>{d.title}</Link> : d.title}</h3>
+              {d.note && <p>{d.note}</p>}
+              {t.k === 'mark' && t.m.score !== null && <span className="pfo-score">{t.m.score}</span>}
+              {t.k === 'piece' && <MoreButton label={`More for ${d.title}`} items={() => [{ label: 'Take it out of the portfolio', icon: 'trash', danger: true, onClick: () => remove(t.p) }]} />}
+            </li>); })}
+        </ul> : <div className="pfo-none">
+          <UiIcon name="notebook" size={28} />
+          <p><b>Nothing here yet</b>Marked writing and files {first} hands in appear by themselves. Add anything else you want to remember, like a talk or a first long text.</p>
+        </div>}
       </div>
-      <div className="ov-grid">
-        <section className="ov-card">
-          <header>
-            <h2>Results over the course</h2>
-          </header>
-          <Bars data={results.slice(-12).map(({ i, r }) => ({ label: i.title.slice(0, 14), n: r.pct ?? 0, tip: `${i.title}: ${r.pct}%` }))} unit="%" />
+      <aside>
+        <section>
+          <h2>Where {first} is now</h2>
+          {SKILLS.map((s) => { const at = levels.indexOf(profile?.skills?.[s] ?? ''); return (
+            <div key={s} className="pfo-skill" role="radiogroup" aria-label={`${s} level`}>
+              <span>{s}</span>
+              <span className="pfo-steps">{levels.map((x, n) => <button type="button" key={x} role="radio" aria-checked={n === at} aria-label={x} title={x} className={n <= at ? 'on' : ''} onClick={() => saveProfile({ skills: { ...(profile?.skills ?? {}), [s]: n === at ? '' : x } })} />)}</span>
+              <b>{at < 0 ? <i>Not set</i> : levels[at]}</b>
+            </div>); })}
         </section>
-        <section className="ov-card">
-          <header>
-            <h2>Skills</h2>
-            <span className="hint">The level you see now</span>
-          </header>
-          <div className="pf-skills">
-            {SKILLS.map((s) => (
-              <span key={s} className="pf-skill">
-                <span>{s}</span>
-                <Select value={profile?.skills?.[s] ?? ''} options={[{ v: '', label: 'Not set' }, ...levels.map((x) => ({ v: x, label: x }))]} onChange={(v) => saveProfile({ skills: { ...(profile?.skills ?? {}), [s]: v } })} label={`${s} level`} />
-              </span>
-            ))}
-          </div>
+        <section>
+          <h2>In your words</h2>
+          <textarea aria-label={`How ${first} is doing, what has improved and what to work on next.`} defaultValue={profile?.summary ?? ''} placeholder={`How is ${first} doing? What has improved, and what’s next?`} onBlur={(e) => e.target.value !== (profile?.summary ?? '') && saveProfile({ summary: e.target.value })} />
         </section>
-        <section className="ov-card wide">
-          <header>
-            <h2>From the teacher</h2>
-            <span className="hint">In the PDF, above the results</span>
-          </header>
-          <textarea aria-label={`How ${l.displayName.split(' ')[0]} is doing, what has improved and what to work on next.`} className="pf-summary" defaultValue={profile?.summary ?? ''} placeholder={`How ${l.displayName.split(' ')[0]} is doing, what has improved and what to work on next.`} rows={4} onBlur={(e) => e.target.value !== (profile?.summary ?? '') && saveProfile({ summary: e.target.value })} />
+        <section>
+          <h2>Results{avg !== null && <span>{avg}% on average</span>}</h2>
+          {results.length ? results.slice(-6).map(({ i, r }) => <div key={i.id} className="pfo-result"><span>{i.title}</span><i aria-hidden="true"><s style={{ width: `${r.pct}%` }} /></i><b>{r.pct}%</b></div>)
+            : <p>Nothing marked yet. Results appear here as {first} finishes lessons.</p>}
+          {results.length > 0 && <small>{done} of {items.length} lessons finished</small>}
         </section>
-        <section className="ov-card wide">
-          <header>
-            <h2>Over the course</h2>
-          </header>
-          {timeline.length ? (
-            <ol className="pf-time">
-              {timeline.map((t, i) => (
-                <li key={i} className={'k-' + t.k}>
-                  <span className="pf-dot" aria-hidden="true" />
-                  <span className="pf-when">{when(t.at)}</span>
-                  {t.k === 'piece' ? (
-                    <span className="pf-what">
-                      <b>{t.p.title}</b>
-                      <span className="hint">{t.p.skill ? `${t.p.skill} · ` : ''}kept by the teacher</span>
-                      {t.p.note && <span>{t.p.note}</span>}
-                      <button type="button" className="btn link small" onClick={() => void ask(`Remove “${t.p.title}” from the portfolio? The work itself stays. You can’t undo this.`, { ok: 'Remove from portfolio' }).then((ok) => ok && void deleteDoc(doc(col(c.id), t.p.id)))}>
-                        Remove
-                      </button>
-                    </span>
-                  ) : t.k === 'file' ? (
-                    <span className="pf-what">
-                      <b>{t.f.name}</b>
-                      <span className="hint">Handed in</span>
-                    </span>
-                  ) : (
-                    <span className="pf-what">
-                      <b>{t.m.title}</b>
-                      <span className="hint">Writing marked{t.m.score !== null ? ` · ${t.m.score}` : ''}</span>
-                      {t.m.comment && <span>{t.m.comment}</span>}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="hint">Work handed in, marked writing and pieces you keep show here as the course goes on.</p>
-          )}
-        </section>
-      </div>
-      {adding && <AddPiece onClose={() => setAdding(false)} onSave={(p) => void setDoc(doc(col(c.id)), { kind: 'piece', learnerId: l.id, learnerUid: l.authUid, by: me, at: Date.now(), createdAt: serverTimestamp(), ...p }).then(() => setAdding(false))} />}
+        <PortfolioInvestigation key={l.id} classId={c.id} pieces={pieces}/>
+      </aside>
+      {adding && <AddPiece first={first} works={items.map((i) => ({ i, r: itemResult(i, answers) })).filter((x) => x.r.tasksDone > 0).sort((a, b) => (b.r.submittedAt ?? 0) - (a.r.submittedAt ?? 0))} onClose={() => setAdding(false)} onSave={(p) => void setDoc(doc(col(c.id)), { kind: 'piece', learnerId: l.id, learnerUid: l.authUid, by: me, at: Date.now(), createdAt: serverTimestamp(), ...p }).then(() => setAdding(false))} />}
       {pdf && <PdfPreview bytes={pdf.bytes} name={pdf.name} onClose={() => setPdf(null)} />}
     </section>
   );
 }
 
-function AddPiece({ onClose, onSave }: { onClose: () => void; onSave: (p: { title: string; note: string; skill: string }) => void }) {
+function AddPiece({ first, works, onClose, onSave }: { first: string; works: { i: Item; r: ReturnType<typeof itemResult> }[]; onClose: () => void; onSave: (p: { title: string; note: string; skill: string; itemId?: string }) => void }) {
+  const [from, setFrom] = useState<Item | null>(null);
+  const [other, setOther] = useState(!works.length);
   const [title, setTitle] = useState('');
   const [note, setNote] = useState('');
   const [skill, setSkill] = useState('');
   return (
-    <Window title="Keep a piece of work" label="Keep a piece of work" size="sm" onClose={onClose}>
-      <label className="field">
-          What it is
-          <input aria-label="Title" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="For example: Presentation about a city" maxLength={100} />
-        </label>
-        <label className="field">
-          Skill
-          <Select value={skill} options={[{ v: '', label: 'No skill' }, ...SKILLS.map((s) => ({ v: s, label: s }))]} onChange={setSkill} label="Skill" />
-        </label>
-        <label className="field">
-          Your note
-          <textarea aria-label="What it shows, and what to work on next." value={note} onChange={(e) => setNote(e.target.value)} rows={4} placeholder="What it shows, and what to work on next." />
-        </label>
-        <WinActions>
-          <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="button" className="btn primary" disabled={!title.trim()} onClick={() => onSave({ title: title.trim(), note: note.trim(), skill })}>
-            Keep it
-          </button>
-        </WinActions>
+    <Window title="Add a piece of work" sub={`To ${first}’s portfolio`} label="Add a piece of work" size="md" steady className="pfo-add" onClose={() => void closeUnlessTyped(!!note.trim(), onClose)}
+      actions={<>
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn primary" disabled={!title.trim()} onClick={() => onSave({ title: title.trim(), note: note.trim(), skill, ...(from ? { itemId: from.id } : {}) })}>Add it</button>
+      </>}>
+      {works.length > 0 && <div role="radiogroup" aria-label={`${first}’s work`} className="pfo-pick">
+        {works.map(({ i, r }) => <button type="button" key={i.id} role="radio" aria-checked={from?.id === i.id} onClick={() => { setFrom(i); setOther(false); setTitle(i.title); }}>
+          <span><b>{i.title}</b><small>{r.submittedAt ? `Handed in ${when(r.submittedAt)}` : `${r.tasksDone} tasks done`}</small></span>
+          {r.pct !== null && <em>{r.pct}%</em>}
+        </button>)}
+        <button type="button" role="radio" aria-checked={other} onClick={() => { setFrom(null); setOther(true); setTitle(''); }}><span><b>Something else</b><small>A talk, a project, or work on paper</small></span></button>
+      </div>}
+      {other && <label className="field"><span>What is it?</span><input aria-label="Title" autoFocus={!!works.length} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="For example: A talk about my city" maxLength={100} /></label>}
+      {(from || other) && <>
+        <div className="field"><span className="wn-field-label">What does it show?</span>
+          <div className="pfo-chips" role="radiogroup" aria-label="Skill">{SKILLS.map((s) => <button type="button" key={s} role="radio" aria-checked={skill === s} onClick={() => setSkill(skill === s ? '' : s)}>{s}</button>)}</div>
+        </div>
+        <label className="field"><span>Your note</span><textarea aria-label="What it shows, and what to work on next." value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="What went well, and what to work on next." /></label>
+      </>}
     </Window>
   );
 }
