@@ -3,7 +3,8 @@ import { addDoc, collection, deleteDoc, deleteField, doc, onSnapshot, orderBy, q
 import { db } from './firebase';
 
 // Short announcements from the teacher. `to` is 'all' or a list of learnerIds.
-// sendAt: when learners may see it (a scheduled announcement has a sendAt in the future).
+// sendAt: when learners may see it (a scheduled announcement has a sendAt in the future). One sent now is kept
+// with an earlier time than it was sent, see AT_ONCE; useAnnouncements gives back the time it was really sent.
 // pinned: stays at the top of the class home screen until unpinned.
 // deck: a reminder about a flashcard set (its deck key), so its teacher's view can say when it was sent.
 export type AnnounceEmail = { subject: string; content: unknown; byUid: string; byName: string };
@@ -13,7 +14,7 @@ const col = (classId: string) => collection(db, 'classes', classId, 'announcemen
 
 export async function postAnnouncement(classId: string, a: Omit<Announcement, 'id' | 'at' | 'acks' | 'sendAt'> & { sendAt?: number }) {
   const clean = JSON.parse(JSON.stringify(a));
-  const r = await addDoc(col(classId), { ...clean, sendAt: a.sendAt ?? Date.now(), acks: {}, at: serverTimestamp() });
+  const r = await addDoc(col(classId), { ...clean, sendAt: a.sendAt ?? Date.now() - AT_ONCE, acks: {}, at: serverTimestamp() });
   // Sent by email too: the mail job (scripts/mail.mjs) picks it up from the outbox.
   if (a.email) await addDoc(collection(db, 'outbox'), { kind: 'announce', classId, annId: r.id, sendAt: a.sendAt ?? Date.now(), state: 'waiting', at: Date.now() });
   return r;
@@ -21,6 +22,10 @@ export async function postAnnouncement(classId: string, a: Omit<Announcement, 'i
 export const pinAnnouncement = (classId: string, id: string, pinned: boolean) => updateDoc(doc(col(classId), id), { pinned });
 export const cancelScheduled = (classId: string, id: string) => deleteDoc(doc(col(classId), id));
 export const SKEW = 60000; // learners ask for announcements due up to a minute ago, so clock differences never block the query
+// What learners are listening for was asked up to a minute ago, less SKEW. A message sent now is dated before that, so
+// it reaches everyone who has the page open at once, also where a device's clock is two minutes slow.
+const AT_ONCE = SKEW * 4;
+const whenSent = (a: Omit<Announcement, 'id'>) => { const at = a.at?.toMillis?.() ?? 0; return (a.sendAt ?? 0) >= at ? a.sendAt : Math.min(at, Date.now()); };
 export function acknowledge(classId: string, id: string, learnerId: string) {
   return updateDoc(doc(col(classId), id), { [`acks.${learnerId}`]: Date.now() });
 }
@@ -43,7 +48,7 @@ export function useAnnouncements(classId: string, learner = false) {
   useEffect(() => {
     if (!classId) return;
     const q = learner ? query(col(classId), where('sendAt', '<=', Date.now() - SKEW), orderBy('sendAt', 'desc')) : query(col(classId), orderBy('sendAt', 'desc'));
-    return onSnapshot(q, (s) => setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Announcement, 'id'>) }))), () => {});
+    return onSnapshot(q, (s) => setList(s.docs.map((d) => { const a = d.data({ serverTimestamps: 'estimate' }) as Omit<Announcement, 'id'>; return { ...a, id: d.id, sendAt: whenSent(a) }; }).sort((a, b) => b.sendAt - a.sendAt)), () => {});
   }, [classId, learner, tick]);
   return list;
 }

@@ -1531,6 +1531,10 @@ const J = {
     await way('Whole class');
     for (const p of [mia, leo]) await p.locator('.task-frame').getByText(/Card A 1/).first().waitFor();
 
+    // A message to the class is there at once, not a minute or two later.
+    const told = await T.evaluate(async (c) => { const { postAnnouncement } = await import('/src/lib/announce.ts'); await postAnnouncement(c, { text: 'You have two minutes left.', to: 'all', chime: false }); return Date.now(); }, classId);
+    for (const p of [mia, leo]) { const card = p.locator('.ann-card', { hasText: 'You have two minutes left.' }); await card.waitFor({ timeout: 10000 }).catch(() => { throw Error(`A message to the class wasn’t there ${Math.round((Date.now() - told) / 1000)} seconds later.`); }); await card.getByRole('button', { name: 'Got it' }).click(); await card.waitFor({ state: 'detached' }); }
+
     // The lesson ends: a learner with no answers of their own keeps what the class wrote.
     await box(leo, 0).click(); await leo.keyboard.type('went'); await has(T, 0, 'went', 'The teacher should see Leo’s answer.');
     await T.getByRole('button', { name: 'End the lesson' }).first().click();
