@@ -1,6 +1,7 @@
 /* Watching the AI work (src/ai/live): the page being written on the left, the steps and notes at the side.
    Spacing from 4, 8, 12, 16, 24, 32. Colour is the class accent, used for what is happening now. */
-.ai-live { --ai-c: var(--accent); --ai-ease: cubic-bezier(.22, .8, .3, 1); position: relative; container: ai-live / inline-size; box-sizing: border-box; min-width: 0; color: var(--ink); }
+/* The full width is said outright: a card that measures itself has no width of its own in a row. */
+.ai-live { --ai-c: var(--accent); --ai-ease: cubic-bezier(.22, .8, .3, 1); position: relative; container: ai-live / inline-size; box-sizing: border-box; width: 100%; min-width: 0; color: var(--ink); }
 .ai-live[data-page] { display: grid; grid-template-columns: minmax(0, 1fr) 304px; gap: 0; height: var(--ai-live-h, min(660px, 72dvh)); }
 .ai-live-side { min-width: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
 .ai-live[data-page] .ai-live-side .ai-steps { flex: 1 0 auto; display: flex; flex-direction: column; border: 0; background: none; padding: 8px 0 0 24px; margin: 0; }

@@ -165,6 +165,20 @@ const journeys = {
     await shot(page, 'phone');
     await context.close();
   },
+  async 'A learner sees the steps only, never words that are still being written'() {
+    const { context, page } = await open({ speed: 1 }), live = page.locator('.ai-live');
+    await page.goto(`${base}/test/speech/fixture.html?as=Mia&mode=learner&focus=choice&fakeRtc`);
+    await page.getByRole('radio', { name: 'Giving reasons', exact: true }).check();
+    await page.getByRole('button', { name: 'Start speaking', exact: true }).click();
+    await live.waitFor();
+    await inside(page, 'A learner’s feedback');
+    assert.ok(await live.evaluate(el => el.offsetWidth) > 280, 'the steps are wide enough to read');
+    assert.equal(await live.locator('.ai-live-sheet').count(), 0, 'no page');
+    assert.doesNotMatch(await live.innerText(), /first draft|You gave a reason|next step/i, 'no feedback before it is finished');
+    await shot(page, 'learner');
+    await page.locator('.speak-feedback').getByText('You gave a reason for your choice using because.').waitFor();
+    await context.close();
+  },
   async 'Every other AI feature shows its work in the same card'() {
     const { context, page } = await open({ speed: 4 });
     const live = page.locator('.ai-live'), go = async job => { await page.goto(`${base}/test/live-ai.html?job=${job}`); }, click = name => page.getByRole('button', { name }).first().click();
