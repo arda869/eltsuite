@@ -89,7 +89,7 @@ export function magicTableWorld(stage: Stage): World {
   const { scene, kit } = stage, F = -4.6;
   scene.background = new T.Color('#3a1b57'); scene.fog = new T.Fog('#3a1b57', 26, 60);
   stage.light('#fff0d8', 2.3, [-4, 9, 11], '#e9d7ff', '#7a4a8a', 1.15, 13); stage.aim(new T.Vector3(0, 0, 0), [0, 0.16, 1], 13.9);
-  const red = kit.mat('#d8324a', { rough: 0.85, coat: 0, sheen: '#ffb0a8', double: true }), deepRed = kit.mat('#a81f3c', { rough: 0.9, coat: 0, sheen: '#ff9a9a', double: true }), gold = kit.toy('#ffc53d'), set = new T.Group();
+  const red = kit.mat('#d8324a', { rough: 0.85, coat: 0, sheen: '#ffb0a8', double: true }), deepRed = kit.mat('#a81f3c', { rough: 0.9, coat: 0, sheen: '#ff9a9a', double: true }), gold = kit.toy('#ffc53d'), satin = kit.mat('#ffc53d', { rough: 0.8, coat: 0 }), set = new T.Group();
   // The stage: boards, a night backcloth, curtains drawn to the sides and a short one across the top.
   set.add(mesh(kit.box(60, 0.4, 18, 0.05), surfaced(kit, grain(kit, '#c98a52', '#6d3d1c', '#f3c48c'), { rough: 0.45, coat: 0.5, repeat: [1, 1] }), 0, F - 0.2, 0));
   const night = mesh(kit.box(60, 30, 0.2, 0.02), kit.mat('#4b2a7a', { rough: 1, coat: 0, glow: '#4b2a7a', glowBy: 0.35 }), 0, 4, -7); night.receiveShadow = false; set.add(night);
@@ -98,7 +98,7 @@ export function magicTableWorld(stage: Stage): World {
   const top = mesh(drape(kit, 44, 5.2, 34, 0.24), red, 0, 8.6, 0.2); set.add(top); for (let i = -17; i <= 17; i++) set.add(mesh(kit.sph, gold, i * 1.29, 5.98, 0.3, 0.13)); scene.add(set);
   // The table: steps in violet with a gold edge, and stars along the front.
   const violet = kit.mat('#7a45c9', { rough: 0.6, coat: 0.4, sheen: '#e6ccff' }), deepViolet = kit.mat('#5c2fa3', { rough: 0.7, coat: 0.3 }), sets = [2, 3].map((n) => {
-    const g = new T.Group(); for (let r = 0; r < n; r++) { const p = place(r, n), h = p.y - 0.2 - F; g.add(mesh(kit.box(12.1, h, 1.7, 0.1), r % 2 ? deepViolet : violet, 0, F + h / 2, p.z - 0.25), mesh(kit.box(12.3, 0.2, 1.9, 0.09), gold, 0, p.y - 0.14, p.z - 0.25)); }
+    const g = new T.Group(); for (let r = 0; r < n; r++) { const p = place(r, n), h = p.y - 0.2 - F; g.add(mesh(kit.box(12.1, h, 1.7, 0.1), r % 2 ? deepViolet : violet, 0, F + h / 2, p.z - 0.25), mesh(kit.box(12.3, 0.2, 1.9, 0.09), satin, 0, p.y - 0.14, p.z - 0.25)); }
     const front = place(n - 1, n); for (let i = -4; i <= 4; i++) { const s = kit.star(0.2, '#ffd23e', 0.3); s.position.set(i * 1.3, (front.y - 0.3 + F) / 2 + 0.1, front.z + 0.62); g.add(s); } scene.add(g); return { n, g };
   });
   function place(r: number, n: number) { return n > 2 ? { y: [1.05, -1.2, -3.4][r], z: [-1.6, 0, 1.6][r] } : { y: [0.15, -2.75][r], z: [-1.1, 1][r] }; }
