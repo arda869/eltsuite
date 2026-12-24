@@ -171,14 +171,11 @@ export function nextHolder(there: Person[], seed: string, from: string): string 
   const round = circle(there, seed), k = round.findIndex((p) => p.id === from);
   return round.length ? round[(k + 1) % round.length].id : from;
 }
-/** The one with the potato in the middle, and up to two on each side as it goes round. */
+/** Everyone in the picture, up to eight: first the one with the potato, then the others the way it goes round. `place`
+ * is where they sit (places.ts, picnic). Of more than eight, those it goes to next and those it has just been with. */
 export function seats(there: Person[], seed: string, at: string): { p: Person; place: number }[] {
-  const round = circle(there, seed), n = round.length, k = Math.max(0, round.findIndex((p) => p.id === at)), side = Math.min(2, Math.floor((n - 1) / 2)), out: { p: Person; place: number }[] = [];
-  if (!n) return out;
-  for (let d = -side; d <= side; d++) out.push({ p: round[(k + d + n * 3) % n], place: d + 0 });
-  if (n === 2) out.push({ p: round[(k + 1) % 2], place: 1 });
-  if (n === 4) out.push({ p: round[(k + 2) % 4], place: 2 });
-  return out;
+  const round = circle(there, seed), n = round.length, k = Math.max(0, round.findIndex((p) => p.id === at)), most = Math.min(8, n);
+  return Array.from({ length: most }, (_, i) => ({ p: round[(k + (i < 5 || n <= 8 ? i : n - most + i)) % n], place: i }));
 }
 
 /** What is steered: who it was passed to, and how many times it has been passed in this round. */

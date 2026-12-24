@@ -44,6 +44,8 @@ export type KindRules = {
   choices: number;
   /** How to play, on the start screen: one short line each for touch and for a keyboard. */
   touch: string; keys: string;
+  /** It also has a frame of 3 by 4 for a phone held upright, and its world stands differently in it (`shape`). */
+  tall?: true;
 };
 const USUAL: KindRules = { ask: (i) => i.c, answer: (i) => i.w, steps: () => [], listen: false, noun: ['word', 'words'], hold: () => 0, perWord: false, plain: 'choose', choices: 4, touch: 'Tap the right word.', keys: 'Tab to a word, then Enter.' };
 const KINDS: Partial<Record<MiniKind, Partial<KindRules>>> = {
@@ -52,8 +54,8 @@ const KINDS: Partial<Record<MiniKind, Partial<KindRules>>> = {
   popup: { touch: 'Tap the word that fits the clue.', keys: 'Or press the number of its burrow.' },
   maze: { touch: 'Swipe to run, or tap where to go.', keys: 'Or use the arrow keys.' },
   // It is over for a word when it has walked past too often, so one word never ends the game.
-  safari: { ask: () => 'Which word do you hear?', perWord: true, listen: true, among: (words, i, seed) => herd(words, i, 0, seed).signs, touch: 'Listen, then tap the animal that carries the word.', keys: 'Or press its number.' },
-  drums: { ask: (i) => i.w, perWord: true, listen: 'after', hold: () => 2.6, plain: 'drums', touch: 'One tap for each syllable: the small drum, or the big one for the strong syllable.', keys: 'Or press 1 for small and 2 for big.' },
-  potato: { ask: (i) => i.w + (i.c ? ` (${i.c}…)` : ''), noun: ['round', 'rounds'], talk: ['pass', 'passes'], ends: fuse, with: (seed, i, play, people) => holder(people.map((id) => ({ id, name: '' })), seed, i, passedTo(play.m)), hold: () => 1.4, plain: 'potato', touch: 'Say an answer aloud, then tap the potato to pass it on.', keys: 'Or press the space bar.' },
+  safari: { tall: true, ask: () => 'Which word do you hear?', perWord: true, listen: true, among: (words, i, seed) => herd(words, i, 0, seed).signs, touch: 'Listen, then tap the animal that carries the word.', keys: 'Or press its number.' },
+  drums: { tall: true, ask: (i) => i.w, perWord: true, listen: 'after', hold: () => 2.6, plain: 'drums', touch: 'One tap for each syllable: the small drum, or the big one for the strong syllable.', keys: 'Or press 1 for small and 2 for big.' },
+  potato: { tall: true, ask: (i) => i.w + (i.c ? ` (${i.c}…)` : ''), noun: ['round', 'rounds'], talk: ['pass', 'passes'], ends: fuse, with: (seed, i, play, people) => holder(people.map((id) => ({ id, name: '' })), seed, i, passedTo(play.m)), hold: () => 1.4, plain: 'potato', touch: 'Say an answer aloud, then tap the potato to pass it on.', keys: 'Or press the space bar.' },
 };
 export const kindOf = (k: MiniKind): KindRules => ({ ...USUAL, ...KINDS[k] });

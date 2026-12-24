@@ -108,10 +108,11 @@ test('potato: it goes off at its own time in each round, the same for everyone',
   assert.ok(Math.min(...all) >= 16 && Math.max(...all) <= 42 && Math.max(...all) - Math.min(...all) > 12);
 });
 test('potato: the holder sits in the middle, and nobody sits twice', () => {
-  for (let n = 1; n <= 5; n++) {
-    const there = people.slice(0, n), at = r.holder(there, 's', 0), s = r.seats(there, 's', at);
+  const more = [...people, ...['Max', 'Ida', 'Oluwaseun', 'Bo', 'Eve', 'Jin'].map((name) => ({ id: 'u-' + name, name }))];
+  for (let n = 1; n <= more.length; n++) {
+    const there = more.slice(0, n), at = r.holder(there, 's', 0), s = r.seats(there, 's', at);
     assert.equal(s.find((x) => x.place === 0).p.id, at);
-    assert.equal(new Set(s.map((x) => x.p.id)).size, s.length); assert.equal(s.length, n);
+    assert.equal(new Set(s.map((x) => x.p.id)).size, s.length); assert.equal(s.length, Math.min(8, n));
     if (n > 1) assert.equal(s.find((x) => x.place === 1).p.id, r.nextHolder(there, 's', at));
   }
 });
@@ -155,4 +156,75 @@ test('the end of a word stays longer where it is played back', () => {
   const end = (k, items) => { const g = gameOf(k, items), p = m.answerRight(g, m.newPlay('s', 0), 0, 5); return [6.9, 9.4, 9.8].map((t) => m.momentOf(g, p, t).ended); };
   assert.deepEqual(end('drums', [{ w: 'cat', c: 'cat' }, { w: 'about', c: 'a-BOUT' }]), [true, true, false]);
   assert.deepEqual(end('safari', words), [true, false, false]);
+});
+
+// Where things stand in the picture (places.ts), on the screens people have.
+const p3 = await build({ stdin: { contents: "export * from './src/minigames/places.ts'; export { shapeOf } from './src/minigames/shape.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' });
+const w = await import('data:text/javascript;base64,' + Buffer.from(p3.outputFiles[0].text).toString('base64'));
+const SCREENS = [[390, 844], [844, 390], [1440, 900], [320, 568], [667, 375], [768, 1024]];
+const meet = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b, inside = (a) => a.l >= 0 && a.r <= 1 && a.t >= 0 && a.b <= 1;
+const boxOf = (h) => ({ l: h.x - h.w / 2, r: h.x + h.w / 2, t: h.y - h.h / 2, b: h.y + h.h / 2 }), near = (a) => a.l >= -1e-9 && a.r <= 1 + 1e-9 && a.t >= -1e-9 && a.b <= 1 + 1e-9;
+const shapeFor = (game, [x, y]) => { const s = w.shapeOf(x, y, 24, undefined, { upright: !!m.kindOf(game).tall, ear: !!m.kindOf(game).listen }); return { ...s, tall: s.frame.h > s.frame.w }; };
+test('frames: upright on a phone held upright, 4 by 3 on its side and on a computer', () => {
+  for (const game of ['safari', 'drums', 'potato']) for (const size of SCREENS) {
+    const s = shapeFor(game, size), f = s.frame, where = `${game} ${size}`;
+    assert.equal(s.tall, size[1] > size[0], where); assert.ok(Math.abs(f.w / f.h - (s.tall ? 3 / 4 : 4 / 3)) < 0.01, where);
+    assert.ok(f.x >= 0 && f.y >= 0 && f.x + f.w <= size[0] && f.y + f.h <= size[1], where);
+    if (s.tall) assert.ok(f.h > (size[1] - 60 - s.plate.h - 74) * 0.78, `${where}: the frame is ${f.h} high`);
+    // On its side, the clue and the score stand left of the frame, where nothing can be pressed.
+    if (s.how === 'side') assert.ok(f.x >= s.col, `${where}: the frame is under the score`);
+  }
+  // The plate over the frame has room for the button to hear a word again.
+  assert.ok(shapeFor('safari', [320, 568]).plate.h >= 68);
+  // The other games keep their one frame.
+  const s = shapeFor('bridge', [390, 844]); assert.equal(s.tall, false);
+});
+test('potato: every name can be read, for 2 to 8 people, whoever has the potato', () => {
+  const names = ['Ana', 'Ken', 'Leo', 'Mia', 'Zoe', 'Maximilian', 'Oluwaseun', 'Ida'];
+  for (const size of SCREENS) {
+    const { tall, frame: f } = shapeFor('potato', size);
+    for (let seed = 0; seed < 60; seed++) for (let n = 2; n <= 8; n++) {
+      const there = names.slice(0, n).map((name) => ({ id: `u-${seed}-${name}`, name })), spots = w.picnic(n, tall); assert.equal(spots.length, n);
+      for (const has of there) {
+        const list = r.seats(there, `s${seed}`, has.id).map((x) => ({ who: x.p.name, z: w.seatAt(spots[x.place], tall).at[2], ...w.seatBoxes(spots[x.place], tall) })), where = `${size}, ${n} people, ${has.name} has it`;
+        assert.equal(new Set(list.map((x) => x.who)).size, n, where);
+        for (const a of list) {
+          assert.ok(inside(a.name), `${where}: ${a.who} is cut off`); assert.ok(inside(a.body), `${where}: ${a.who} is not all in the picture`);
+          assert.ok((a.name.r - a.name.l) * f.w >= 66 && (a.name.b - a.name.t) * f.h >= 22, `${where}: the name ${a.who} is ${(a.name.r - a.name.l) * f.w} by ${(a.name.b - a.name.t) * f.h}`);
+          for (const b of list) if (a !== b) {
+            assert.ok(!meet(a.name, b.name), `${where}: ${a.who} and ${b.who}`);
+            if (b.z > a.z) assert.ok(!meet(a.name, b.body), `${where}: ${b.who} hides the name ${a.who}`);
+          }
+        }
+      }
+    }
+  }
+});
+test('safari: signs stand in the frame, apart, and long enough to read; what is pressed never leaves the frame', () => {
+  for (const size of SCREENS) {
+    const { tall, frame: f } = shapeFor('safari', size);
+    for (let seed = 0; seed < 40; seed++) for (let i = 0; i < words.length; i++) {
+      const { signs, to } = r.herd(words, i, seed % 3, `s${seed}`), whole = signs.map(() => 0), where = `${size}, seed ${seed}, word ${i}`;
+      for (let s = 0; s < r.walkTime(signs.length); s += 0.1) {
+        const x = signs.map((_, k) => w.strollAt(k, s, to, tall)), boards = x.map((v, k) => w.signAt(k, v, tall)), from = w.safariPlan(tall).from;
+        boards.forEach((a, k) => {
+          if (a.r <= 0 || a.l >= 1) return;
+          assert.ok(a.t >= 0 && a.b <= 1, where); if (inside(a)) whole[k] += 0.1;
+          boards.forEach((b, j) => { if (j > k && b.r > 0 && b.l < 1) assert.ok(!meet(a, b), `${where}: the signs ${signs[k]} and ${signs[j]} at ${s}`); });
+          if (x[k] <= from || x[k] >= 1 - from) return;
+          const h = w.beastHit(k, x[k], tall); assert.ok(near(boxOf(h)), where); assert.ok(h.w * f.w >= 44 && h.h * f.h >= 44, `${where}: ${h.w * f.w} by ${h.h * f.h}`);
+        });
+      }
+      whole.forEach((t, k) => assert.ok(t > 3.5, `${where}: ${signs[k]} is whole for ${t} seconds`));
+    }
+  }
+  // Twice as large on a phone held upright as they were across the width of a wide frame.
+  const wide = (b) => b.r - b.l; assert.ok(wide(w.signAt(0, 0.5, true)) > 2 * wide(w.signAt(0, 0.5, false))); assert.ok(wide(w.signAt(1, 0.5, true)) > 2 * wide(w.signAt(1, 0.5, false)));
+});
+test('drums: both in the frame, side by side, and across the width of a phone held upright', () => {
+  for (const size of SCREENS) {
+    const { tall, frame: f } = shapeFor('drums', size), a = boxOf(w.drumHit(false, tall)), b = boxOf(w.drumHit(true, tall));
+    assert.ok(near(a) && near(b) && !meet(a, b), String(size)); for (const x of [a, b]) assert.ok((x.r - x.l) * f.w >= 88 && (x.b - x.t) * f.h >= 88, String(size));
+    if (tall) assert.ok(b.r - a.l > 0.94, `${size}: ${b.r - a.l}`);
+  }
 });
