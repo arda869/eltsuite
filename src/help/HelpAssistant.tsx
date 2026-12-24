@@ -157,7 +157,7 @@ function HelpChat() {
   }
   return <>
 
-    {open && <aside ref={panel} id="elt-help-panel" className="help-panel" role="dialog" aria-modal={phone || undefined} aria-labelledby="elt-help-title">
+    {open && <section ref={panel} id="elt-help-panel" className="help-panel" role="dialog" aria-modal={phone || undefined} aria-labelledby="elt-help-title">
       <header className="help-header"><span className="help-mark"><UiIcon name="help" size={23} /></span><h2 id="elt-help-title">Help</h2><button className="help-icon" onClick={close} aria-label="Close help"><WinCloseIcon /></button></header>
       <nav className="help-nav" aria-label="Help views"><button aria-pressed={!browse} onClick={() => setBrowse(false)}>Ask a question</button><button aria-pressed={browse} onClick={() => setBrowse(true)}>Browse topics</button><button className="help-reset" onClick={clear} disabled={!turns.length}>Clear chat</button></nav>
       <div className="help-scroll" ref={scroll}>
@@ -167,6 +167,6 @@ function HelpChat() {
         </>}
       </div>
       <footer className="help-footer">{!browse && <form onSubmit={e => { e.preventDefault(); void ask(question); }}><label className="help-sr" htmlFor="help-question">Ask how to use ELT Suite</label><input ref={input} id="help-question" value={question} onChange={e => setQuestion(e.target.value)} maxLength={1000} placeholder="Ask how to use ELT Suite…" disabled={busy} autoComplete="off" /><button type="submit" disabled={busy || !question.trim()} aria-label="Send" data-tip="Send"><UiIcon name="send" size={18} /></button></form>}<details className="help-data"><summary>Privacy<Chevron /></summary><p>Answers come from our help topics. If yours isn’t a question we already have, it goes to our AI provider to find the topics that fit. It doesn’t use your AI allowance. We don’t keep your chat, so please don’t write learners’ details in it. When you tell us if an answer helped, we keep the topic and what you said.</p><label><input type="checkbox" checked={shareQuestion} onChange={e => setShareQuestion(e.target.checked)} /> Send my question too when I say if an answer helped</label><a href={support}>Write to us</a></details><p className="help-feedback-note" role="status">{feedbackNote}</p></footer>
-    </aside>}
+    </section>}
   </>;
 }

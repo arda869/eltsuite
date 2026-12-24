@@ -263,6 +263,13 @@ textarea.hq-in { height: auto; padding: 10px 12px; line-height: 1.5; resize: ver
 
 .hq-panel .sfx-row.vp-row { grid-template-columns: auto minmax(90px, 160px) minmax(0, 1fr) auto; }
 .vp-row .hint { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .hq-panel .sfx-row.vp-row { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 0; }
+  .vp-row > :is(.btn, .sfx-acts) { grid-row: 1 / span 2; }
+  .vp-row > .btn { grid-column: 1; }
+  .vp-row > .sfx-l, .vp-row > .hint { grid-column: 2; }
+  .vp-row > .sfx-acts { grid-column: 3; }
+}
 .hq-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
 .hq-form > .field:first-child { grid-column: 1 / -1; }
 .hq-form.hq-two > .field:first-child { grid-column: auto; }
