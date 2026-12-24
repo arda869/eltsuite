@@ -2017,6 +2017,8 @@ const J = {
     if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
     await s.p.locator('.lesson-task-surface.is-editing').waitFor();
     await s.p.evaluate(() => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, { type: 'paragraph' }).focus('end').run(); });
+    // The cursor goes in a moment later: a teacher types once it is there.
+    await s.p.waitForFunction(() => !!document.activeElement?.closest('.frame-body .ProseMirror'));
     // Found by teachers' words, under its own name.
     for (const word of ['stopwatch', 'countdown']) {
       await s.p.keyboard.type('/' + word);

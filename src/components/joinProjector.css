@@ -54,7 +54,7 @@ button.lg-cell.open { background: color-mix(in srgb, var(--accent) 14%, transpar
 button.lg-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .lp-response { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--card, #fff); box-shadow: 0 8px 24px #302e2814; }
 .lp-response header { display: flex; align-items: center; gap: 10px; }
-.lp-response header > span { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.lp-response header > span:has(> b) { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .lp-response header b { font: 700 14px var(--sans); }
 .lp-response header small { color: var(--muted); font: 500 12px var(--sans); }
 .lp-response-x { width: 28px; height: 28px; }
@@ -70,3 +70,7 @@ button.lg-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
 html:root .live-popout-head .win-acts { flex-direction: row; gap: 6px; } html:root .live-popout-head .win-icon { display: grid; }
 
 .live-panel > .lgrid { flex-shrink: 0; }
+/* The table is on the pane, not on a card of its own: its heads have no patches, and its lines run the whole width. */
+.live-panel > .lgrid .lg-head { background: none; }
+.live-panel > .lgrid .lg-q { padding-left: 4px; }
+.live-panel > .lgrid .lg-cell { max-width: none; }
