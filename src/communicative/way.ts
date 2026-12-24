@@ -64,6 +64,15 @@ export function randomPairs<T>(people: readonly T[], random: () => number = Math
   return pairs;
 }
 
+/** Random groups of about `size`, for a game that is better with more than two. Sizes differ by one at most. */
+export function randomGroups<T>(people: readonly T[], size: number, random: () => number = Math.random): T[][] {
+  const list = randomPairs(people, random).flat(), count = Math.max(1, Math.round(list.length / size)), groups: T[][] = Array.from({ length: count }, () => []);
+  list.forEach((p, n) => groups[n % count].push(p));
+  return groups;
+}
+/** How many of a kind's players sit together when nobody has chosen the groups. */
+export const groupSizeOf = (kind: string): number => ruleOf(kind).size ?? 2;
+
 const WORKED_OUT = ['mode', 'way', 'dominoPlay', 'teamScoring', 'timerFor'] as const;
 /** Settings ready to save in the activity: what is worked out from the task (settingsForWay) goes back to what
  *  the activity itself holds, so a way is never saved as if the teacher had chosen it there. */

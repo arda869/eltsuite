@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 // A downloaded lesson plays its minigames in their plain version: the 3D engine and its pictures would add
 // far more to every download than they are worth there. The player shows the plain version when it can't load them.
 const plainGames={name:'plain-minigames',enforce:'pre',resolveId(id,from){
+  if(id==='./fish3d/open'&&/src\/communicative\//.test(from||''))return '\0mini-engine'; // Go fish has its plain table there
   if(!/src\/minigames\//.test(from||''))return null;
   return id==='./three/engine'?'\0mini-engine':id==='./worlds'?'\0mini-worlds':null;
 },load(id){return id==='\0mini-engine'?"const no=()=>{throw new Error('Not in a downloaded lesson.');};export const startEngine=no,openTable=no;":id==='\0mini-worlds'?'export const WORLDS={};export const pictureOf=()=>undefined;export const worldOf=()=>undefined;':null;}};

@@ -1,0 +1,197 @@
+// Go fish in the browser: a group of three plays a whole round (one with the 3D table, the others with the plain one,
+// as on a device with no 3D), the teacher's pane, a game against the computer by speaking, by typing and by tapping,
+// the teacher's own changes, and the cards on paper. Speech is a stand-in: what the learner "says" is `window.__say`.
+import assert from 'node:assert/strict';
+
+const NAMES = ['Mia', 'Leo', 'Sara'];
+/** A browser with a stand-in for listening and for the device's voices. `hears`: 'yes', 'refused' or 'no'. */
+export const speech = hears => `(() => {
+  window.__miniQuality = 0; window.__spoken = [];
+  const voices = [{ name: 'One', lang: 'en-GB' }, { name: 'Two', lang: 'en-GB' }, { name: 'Three', lang: 'en-US' }];
+  Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, value: class { constructor(text) { this.text = text; } } });
+  Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => voices, cancel() {}, speak(u) { if (u.text) window.__spoken.push([u.text, u.voice?.name]); setTimeout(() => u.onend?.(), 60); } } });
+  const Ear = ${hears === 'no'} ? undefined : class {
+    static available = async () => 'available';
+    start() { setTimeout(() => {
+      if (${hears === 'refused'}) { this.onerror?.({ error: 'not-allowed' }); this.onend?.(); return; }
+      const said = window.__say ?? [];
+      if (said.length) this.onresult?.({ results: [Object.assign(said.map(transcript => ({ transcript })), { isFinal: true })] });
+      setTimeout(() => this.onend?.(), 300);
+    }, 60); }
+    stop() { this.onend?.(); } abort() { this.onend?.(); }
+  };
+  Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: Ear }); Object.defineProperty(window, 'webkitSpeechRecognition', { configurable: true, value: Ear });
+})()`;
+/** No 3D on this device. */
+export const FLAT = 'window.__miniPlain = true';
+
+export const stored = p => p.evaluate(() => JSON.parse(localStorage.getItem('mockfs')));
+/** The demo lesson with one Go fish task, played by three learners in one group, or by each on their own. */
+async function lesson(s, way) {
+  s.ctx.setDefaultTimeout(60000);
+  return s.p.evaluate(async ({ names, way }) => {
+    const d = JSON.parse(localStorage.getItem('mockdemo')), fs = await import('/test/mock/firestore.ts'), { addTask, setTaskFlags } = await import('/src/lib/tasks.ts'), { newCommunicativeActivity } = await import('/src/communicative/newActivity.ts');
+    const prefix = `classes/${d.classId}/items/${d.itemId}/tasks/`, store = JSON.parse(localStorage.getItem('mockfs'));
+    for (const k of Object.keys(store)) if (k.startsWith(prefix)) await fs.deleteDoc(fs.doc({}, k));
+    const roster = Object.entries(store).filter(([k]) => k.startsWith(`classes/${d.classId}/learners/`)), kept = names.map(n => roster.find(([, v]) => String(v.displayName).startsWith(n)));
+    for (const [k] of roster) if (!kept.some(([x]) => x === k)) await fs.deleteDoc(fs.doc({}, k));
+    d.uids = Object.fromEntries(kept.map(([, v], n) => [names[n], String(v.authUid)]));
+    const node = newCommunicativeActivity('goFish'); node.attrs.id = 'fish'; node.attrs.settings = { ...node.attrs.settings, look: 'young' };
+    d.task = await addTask(d.classId, d.itemId, 0, 'task', { title: 'Ask for what you need', instructions: '', content: { type: 'doc', content: [node] } });
+    if (way === 'groups') await fs.setDoc(fs.doc({}, `classes/${d.classId}/groupSets/g1`), { name: 'Groups', groups: [{ id: 'g', name: 'Group 1', members: kept.map(([k]) => k.split('/').pop()) }] });
+    if (way) await setTaskFlags(d.classId, d.itemId, d.task, way === 'groups' ? { interaction: 'groups', grouping: 'g1' } : { interaction: 'own' });
+    return d;
+  }, { names: NAMES, way });
+}
+export const openLesson = async (s, BASE, d) => { await s.p.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`); await s.p.locator('.mode-btn').waitFor(); };
+export const teach = async p => { await p.locator('.mode-btn').click(); await p.getByRole('menuitemradio', { name: /Teaching/ }).click(); };
+export const learner = async (s, BASE, d, name, scripts, size = { width: 1280, height: 800 }) => { const p = await s.ctx.newPage(); for (const x of scripts) await p.addInitScript(x); await p.setViewportSize(size); await p.goto(`${BASE}/learn/${d.itemId}?as=${name}`); return p; };
+const room = async p => Object.entries(await stored(p)).find(([k]) => /\/activities\/[^/]+\/rooms\//.test(k))?.[1];
+const until = async (p, what, test, arg) => { for (let n = 0; n < 240; n++) { const r = await room(p); if (r?.state?.fish && test(r.state.fish, arg)) return r; await p.waitForTimeout(250); } throw Error('Still waiting: ' + what + '. ' + JSON.stringify((await room(p))?.state?.fish)?.slice(0, 600)); };
+export const press = async (p, role, name, scope = p) => { await p.bringToFront(); const b = scope.getByRole(role, { name, exact: typeof name === 'string' }).first(); await b.waitFor(); await b.click(); };
+/** Nothing in the game reaches past its frame, and the page does not scroll sideways. */
+async function fits(p, name) {
+  const out = await p.evaluate(() => { const box = document.querySelector('.gft, .gf').getBoundingClientRect(); return [...document.querySelectorAll('.gft-hand button, .gft-acts button, .gft-seats button, .gft-top .mini-plate, .gft-bubble')].map(x => [x.getAttribute('aria-label') || x.textContent, x.getBoundingClientRect()]).filter(([, r]) => r.width && (r.left < box.left - 2 || r.right > box.right + 2 || r.top < box.top - 2 || r.bottom > box.bottom + 2)).map(([t]) => t).concat(document.documentElement.scrollWidth > innerWidth + 1 ? ['the page scrolls sideways'] : []); });
+  assert.deepEqual(out, [], name);
+}
+
+async function group(s, BASE, axe) {
+  const d = await lesson(s, 'groups'); await openLesson(s, BASE, d);
+  const P = { Mia: await learner(s, BASE, d, 'Mia', [speech('no')]), Leo: await learner(s, BASE, d, 'Leo', [speech('no'), FLAT]), Sara: await learner(s, BASE, d, 'Sara', [speech('no'), FLAT], { width: 390, height: 844 }) };
+  await s.p.bringToFront(); await teach(s.p);
+  await until(s.p, 'the cards are dealt', f => f.step === 'ask');
+  await P.Mia.locator('.gft[data-ready]').waitFor({ timeout: 120000 }); await P.Leo.locator('.gf-hand').waitFor();
+  assert.equal(await P.Leo.locator('.gft').count(), 0, 'a device with no 3D has the plain table');
+  assert.equal(await P.Mia.locator('.talk-btn').count(), 0, 'people asking each other need no microphone');
+  const nameOf = Object.fromEntries(Object.entries(d.uids).map(([n, uid]) => [uid, n]));
+  // Each learner's device holds their own cards, and the pictures of families they have a card of.
+  const sealed = async () => { const all = await stored(s.p), state = (await room(s.p)).state; for (const [n, uid] of Object.entries(d.uids)) { const v = Object.entries(all).find(([k]) => k.endsWith(`/views/${uid}`))[1]; assert.deepEqual(Object.keys(v.state.fish.hands), [uid], `${n} is sent one hand`); assert.deepEqual(v.state.fish.hands[uid], state.fish.hands[uid]); assert.deepEqual(v.state.fish.log, []); } };
+  await sealed();
+  // The teacher sees them all, by family, in the right-hand pane.
+  await s.p.bringToFront(); const pane = s.p.locator('.gf-pane'); await pane.waitFor();
+  assert.equal(await pane.locator('.gf-pane-seats > li').count(), 3); assert.equal(await pane.locator('.gf-pane-turn').count(), 1);
+  const looks = async (p, name) => { await p.bringToFront(); await axe(p, name); };
+  await looks(s.p, 'Go fish: teaching, everyone’s cards'); await looks(P.Mia, 'Go fish: a learner at the 3D table'); await looks(P.Leo, 'Go fish: the plain table');
+  await fits(P.Mia, 'everything fits on a computer');
+
+  let swaps = 0, noes = 0;
+  for (let n = 0; n < 60; n++) {
+    const { state: { fish: f }, config } = await room(s.p); if (f.step === 'won') break;
+    const items = config.items, of = id => items.find(i => i.id === id), fam = id => of(id).match, me = f.step === 'answer' ? f.ask.to : f.seats[f.turn].id, p = P[nameOf[me]], hand = f.hands[me], flat = p !== P.Mia;
+    const hold = x => hand.filter(id => fam(id) === x).length;
+    if (f.step === 'ask') {
+      const need = items.filter(i => !hand.includes(i.id) && hold(i.match)).sort((a, b) => (hold(b.match) - hold(a.match)) * (swaps ? 1 : -1))[0], has = f.seats.find(x => f.hands[x.id].includes(need.id)).id, to = noes ? has : f.seats.find(x => x.id !== me && x.id !== has).id;
+      const mine = of(hand.find(id => fam(id) === need.match)).title, box = p.locator(flat ? '.gf-hand' : '.gft-hand');
+      await press(p, 'button', mine, box); const small = p.locator(flat ? '.gf-choices' : '.gft-minis').getByRole('button', { name: need.title, exact: true }); await small.waitFor(); if (await small.getAttribute('aria-pressed') !== 'true') await small.click();
+      await press(p, 'button', `Ask ${nameOf[to]}`); await p.locator(flat ? '.gf-go' : '.gft-acts .mini-go').first().click(); if (to !== has) noes++;
+    } else if (f.step === 'answer') {
+      // The wrong answer is not taken: the learner is told to look again.
+      const yes = hand.includes(f.ask.card); await press(p, 'button', yes ? 'No, sorry.' : 'Yes, here you are.'); await p.getByText('Look at your cards again.', { exact: false }).first().waitFor();
+      assert.equal((await room(s.p)).state.fish.n, f.n); await press(p, 'button', yes ? 'Yes, here you are.' : 'No, sorry.');
+    } else if (f.step === 'please') await press(p, 'button', /^Can I have (it|them), please\?$/);
+    else { const give = hand.filter(id => id !== f.last.card).sort((a, b) => hold(fam(a)) - hold(fam(b)))[0]; await press(p, 'button', of(give).title, p.locator(flat ? '.gf-hand' : '.gft-hand')); await press(p, 'button', 'Give this card'); swaps++; }
+    const next = (await until(s.p, `the move after “${f.step}”`, (x, n) => x.n > n, f.n)).state.fish;
+    if (!['give', 'won'].includes(next.step)) for (const x of next.seats) assert.equal(next.hands[x.id].length, next.sizes[x.id], 'everyone keeps the same number of cards');
+  }
+  const f = (await room(s.p)).state.fish; assert.equal(f.step, 'won'); assert.ok(swaps >= 1 && noes, `swaps ${swaps}, noes ${noes}`); await sealed();
+  const winner = nameOf[f.winner]; await P[winner].bringToFront(); await P[winner].getByText('You win this round').first().waitFor();
+  const other = NAMES.find(n => n !== winner && n !== 'Mia') ?? 'Mia'; await P[other].bringToFront(); await P[other].getByText(`${winner} wins this round`).first().waitFor();
+  await looks(P.Mia, 'Go fish: the end of a round');
+  await press(P[winner], 'button', 'Deal again'); await until(s.p, 'a new round', x => x.round === 2 && x.step === 'ask');
+  await s.p.bringToFront(); await pane.locator('.gf-wins').first().waitFor();
+  // Somebody has gone: the teacher takes them out, and the others are dealt new cards.
+  await pane.locator('.gf-pane-seats > li').filter({ hasText: 'Sara' }).getByRole('button', { name: 'Take out' }).click();
+  await until(s.p, 'two at the table', x => x.seats.length === 2); await pane.getByRole('button', { name: 'Bring back' }).click(); await until(s.p, 'three again', x => x.seats.length === 3);
+  return s;
+}
+
+/** One learner against the computer. */
+async function alone(s, BASE, axe) {
+  const d = await lesson(s, 'own'), p = await learner(s, BASE, d, 'Mia', [speech('yes')]), view = async () => Object.entries(await stored(p)).find(([k]) => k.includes('/rooms/solo-'))[1];
+  await p.locator('.gft[data-ready], .ca button').first().waitFor({ timeout: 120000 }); const start = p.getByRole('button', { name: /^(Start|Play)/ }); if (!await p.locator('.gft').count() && await start.count()) await start.first().click();
+  await p.locator('.gft[data-ready]').waitFor({ timeout: 120000 });
+  const uid = d.uids.Mia, say = words => p.evaluate(w => { window.__say = w; }, words), wait = async (what, test) => { for (let n = 0; n < 240; n++) { const r = await view(); if (test(r.state.fish)) return r; await p.waitForTimeout(250); } throw Error('Still waiting: ' + what); };
+  let r = await view(); assert.deepEqual(r.state.fish.seats.map(x => !!x.computer), [false, true, true, true]); assert.equal(await p.locator('.gft-seats li').count(), 3);
+  await axe(p, 'Go fish: against the computer');
+  // Pause stops the computer players, and carries on where it was.
+  await press(p, 'button', 'Pause'); await p.getByRole('dialog', { name: 'Paused' }).waitFor(); await press(p, 'button', 'Carry on');
+  const heard = () => p.evaluate(() => window.__spoken); let unsure = false, wrong = false, polite = false, typed = false, turns = 0;
+  for (let n = 0; n < 200; n++) {
+    r = await view(); const f = r.state.fish; if (f.step === 'won' || (turns >= 4 && polite)) break;
+    const me = f.step === 'answer' ? f.ask.to : f.seats[f.turn].id, items = r.config.items, of = id => items.find(i => i.id === id), hand = f.hands[uid];
+    if (me !== uid) { await wait('the computer moves by itself', x => x.n > f.n); continue; }
+    if (f.step === 'ask') {
+      turns++; const hold = x => hand.filter(id => of(id).match === x).length, need = items.filter(i => !hand.includes(i.id) && hold(i.match)).sort((a, b) => hold(b.match) - hold(a.match))[0], to = f.seats.find(x => f.hands[x.id].includes(need.id)), many = /s$/.test(need.title) || ['chocolate', 'milk', 'water', 'coffee', 'juice', 'toast', 'butter', 'jam', 'honey'].includes(need.title);
+      const talk = p.locator('.gft-acts .talk-btn');
+      if (!unsure) { // Words that could be nothing here: nothing is asked, and nothing is made up.
+        unsure = true; await say(['the weather is lovely today']); await talk.click(); await p.getByText('We couldn’t match that to a card.', { exact: false }).first().waitFor(); assert.equal((await view()).state.fish.n, f.n);
+      }
+      if (turns === 2 && !typed) { // Help, then typing instead.
+        typed = true; await press(p, 'button', of(hand.find(id => of(id).match === need.match)).title, p.locator('.gft-hand')); const small = p.locator('.gft-minis').getByRole('button', { name: need.title, exact: true }); if (await small.getAttribute('aria-pressed') !== 'true') await small.click();
+        await press(p, 'button', 'Help me'); await p.getByText('It starts like this:', { exact: false }).first().waitFor(); await press(p, 'button', 'Show me the question'); await p.locator('.gft-top').getByText('Do you have', { exact: false }).waitFor();
+        await press(p, 'button', `Ask ${to.name}`, p.locator('.gft-seats')); await press(p, 'button', 'Type instead'); await p.getByLabel('Type your question').fill(`Do you have ${need.title}?`); await press(p, 'button', 'Ask', p.locator('.gft-type'));
+      } else {
+        await talk.waitFor(); await say([`${to.name}, do you have ${many ? 'any' : 'a'} ${need.title}?`]); await talk.click();
+      }
+      await wait('the question is asked', x => x.n > f.n);
+    } else if (f.step === 'answer') {
+      const yes = hand.includes(f.ask.card), talk = p.locator('.gft-acts .talk-btn'); await talk.waitFor();
+      if (!wrong) { wrong = true; await say([yes ? 'no sorry' : 'yes here you are']); await talk.click(); await p.getByText('Look at your cards again.', { exact: false }).first().waitFor(); assert.equal((await view()).state.fish.n, f.n); }
+      await say([yes ? 'yes here you are' : 'no sorry']); await p.locator('.gft-acts .talk-btn:not([disabled])[aria-pressed="false"]').click(); await wait('the answer is given', x => x.n > f.n);
+    } else if (f.step === 'please') { polite = true; await say(['can I have it please']); await p.locator('.gft-acts .talk-btn').click(); await wait('the card crosses the table', x => x.n > f.n); }
+    else { await press(p, 'button', of(hand.find(id => id !== f.last.card)).title, p.locator('.gft-hand')); await press(p, 'button', 'Give this card'); await wait('a card goes back', x => x.n > f.n); }
+  }
+  assert.ok(unsure && turns >= 1 && ((await view()).state.fish.step === 'won' || polite), `turns ${turns}, polite ${polite}`);
+  const all = await heard(); assert.ok(all.some(([t]) => /^Do you have (a|an|any) /.test(t)), JSON.stringify(all.slice(0, 6))); assert.ok(new Set(all.map(([, v]) => v)).size >= 2, 'the computer players have different voices');
+  assert.ok(await p.evaluate(() => performance.getEntriesByType('resource').every(x => !/recordingSpeech/.test(x.name))), 'a learner’s game makes no recordings');
+  await p.close();
+
+  // No permission for the microphone, and a browser that can't listen: typing is there at once, and so is tapping.
+  for (const [who, hears] of [['Leo', 'refused'], ['Sara', 'no']]) {
+    const q = await learner(s, BASE, d, who, [speech(hears)], who === 'Sara' ? { width: 390, height: 844 } : { width: 844, height: 390 });
+    const own = async () => Object.entries(await stored(q)).find(([k, v]) => k.includes('/rooms/solo-') && v.state.people[0].id === d.uids[who])?.[1];
+    await q.locator('.gft[data-ready]').waitFor({ timeout: 120000 }); await fits(q, `${who}’s screen holds everything`);
+    let f = (await own()).state.fish; assert.equal(f.seats[f.turn].id, d.uids[who], 'the learner starts');
+    if (hears === 'refused') { await q.locator('.gft-acts .talk-btn').click(); }
+    await q.getByLabel('Type your question').waitFor(); await axe(q, `Go fish: ${hears === 'refused' ? 'microphone refused' : 'a browser that can’t listen'}`);
+    const items = (await own()).config.items, hand = f.hands[d.uids[who]], need = items.find(i => !hand.includes(i.id) && hand.some(id => items.find(x => x.id === id).match === i.match));
+    await q.getByLabel('Type your question').fill(`${f.seats[1].name}, have you got ${need.title}?`); await press(q, 'button', 'Ask', q.locator('.gft-type'));
+    for (let n = 0; n < 60 && (await own()).state.fish.n === f.n; n++) await q.waitForTimeout(250); assert.ok((await own()).state.fish.n > f.n, 'typed and asked'); await q.close();
+  }
+  return s;
+}
+
+async function editing(s, BASE, axe) {
+  const d = await lesson(s, ''), t = s.p; await openLesson(s, BASE, d); const sheet = t.locator('.gf-sheet').first(); await sheet.waitFor();
+  assert.equal(await t.locator('[data-fish-card]').count(), 20);
+  const pick = async (label, choice) => { await t.getByLabel(label, { exact: label === 'Look' }).first().click(); const all = t.getByRole('option'); await (typeof choice === 'number' ? all.nth(choice) : all.filter({ hasText: choice }).first()).click(); };
+  // A click chooses a card: nothing moves, and its settings are on the right.
+  const before = await sheet.boundingBox(); await t.locator('.ca-part[data-part="1:title"]').click(); await t.getByLabel('Learners ask for').waitFor(); const after = await sheet.boundingBox(); assert.ok(Math.abs(before.height - after.height) < 1 && Math.abs(before.width - after.width) < 1);
+  await pick('Learners ask for', 1); await pick('Learners ask for', 0);
+  await axe(t, 'Go fish: editing a card');
+  await t.locator('.ca-part[data-part="0:match"]').click(); const name = t.getByLabel('Name of its family'); await name.fill('Things from trees'); await name.press('Tab');
+  await t.locator('.gf-set-name', { hasText: 'Things from trees' }).waitFor(); assert.equal(await t.locator('.gf-set-name').count(), 5, 'all four cards changed together');
+  await t.getByRole('button', { name: 'Add a family' }).first().click(); await t.waitForFunction(() => document.querySelectorAll('[data-fish-card]').length === 24);
+  await t.getByRole('button', { name: 'Remove this family' }).click(); await t.waitForFunction(() => document.querySelectorAll('[data-fish-card]').length === 20);
+  await pick('What learners ask', 'Have you got'); await t.getByText('“Have you got', { exact: false }).first().waitFor();
+  await pick('Look', 'Adult'); await pick('Use a ready set', 'Animals'); await t.locator('.gf-set-name', { hasText: 'Pets' }).waitFor();
+  const kept = await (async () => { for (let n = 0; n < 60; n++) { const a = JSON.stringify(Object.entries(await stored(t)).filter(([k]) => k.includes(`/tasks/${d.task}`))).replaceAll('\\', ''); if (/"look":"adult"/.test(a) && /Pets/.test(a)) return a; await t.waitForTimeout(250); if (n === 59) return a; } })();
+  assert.match(kept, /"look":"adult"/); assert.match(kept, /Pets/); assert.match(kept, /"fishForm":"got"/, 'the changes are kept with the lesson');
+  // On paper: cards to cut out, all pictures and no words, and how to play only in the teacher's notes.
+  const paper = await t.evaluate(async () => {
+    const { printActivity } = await import('/src/communicative/print.ts'), { configFromNode } = await import('/src/communicative/model.ts'), { newCommunicativeActivity } = await import('/src/communicative/newActivity.ts');
+    const pieces = printActivity({ ...configFromNode(newCommunicativeActivity('goFish')), id: 'x' }), doc = new DOMParser().parseFromString(pieces[0].html, 'text/html');
+    return { cards: doc.querySelectorAll('.pa-fish').length, big: doc.querySelectorAll('.pa-fish-main img').length, small: doc.querySelectorAll('.pa-fish-rest img').length, words: doc.body.textContent.trim(), cut: pieces[0].cutout, notes: pieces.slice(1).map(x => [x.teacher, x.html]) };
+  });
+  assert.deepEqual([paper.cards, paper.big, paper.small, paper.words, paper.cut], [20, 20, 60, '', true]); assert.equal(paper.notes.length, 1); assert.equal(paper.notes[0][0], true); assert.match(paper.notes[0][1], /Do you have/);
+  return s;
+}
+
+export const goFishJourneys = ({ session, BASE, axe, found }) => {
+  const check = (p, name) => axe(p, name, found), run = play => async b => { const s = await session(b); await play(s, BASE, check); return s; };
+  return {
+    'Go fish: a group of three asks, swaps and wins, each hand is private, and the teacher sees them all': run(group),
+    'Go fish: on your own against the computer, by speaking, typing or tapping': run(alone),
+    'Go fish: made and changed in the right-hand pane, and printed as cards to cut out': run(editing),
+  };
+};

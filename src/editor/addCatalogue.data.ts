@@ -1703,6 +1703,116 @@ export const CARD_DATA: AddCardData[] = [
   ]
  },
  {
+  "id": "go-fish",
+  "group": "games",
+  "name": "Go fish",
+  "line": "Learners ask each other for what they need. The cards are pictures, so they remember the words.",
+  "who": "In groups or against the computer",
+  "paper": "Paper: cut-out cards",
+  "onPaper": "Cut-out cards.",
+  "words": [
+   "card game",
+   "cards",
+   "sets",
+   "families",
+   "happy families",
+   "do you have",
+   "a, an, any",
+   "countable and uncountable",
+   "food",
+   "have you got",
+   "asking questions",
+   "speaking",
+   "computer",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "activity-goFish",
+    "name": "Go fish",
+    "line": "Ask for a card. Get a family of four to win."
+   }
+  ]
+ },
+ {
+  "id": "ships",
+  "group": "games",
+  "name": "Battleships",
+  "line": "Learners say a full sentence to fire at a square and find the other side’s ships.",
+  "who": "In pairs, in teams or against the computer",
+  "paper": "Paper: two grids for each learner",
+  "onPaper": "Two grids for each learner.",
+  "words": [
+   "ships",
+   "sea",
+   "grid",
+   "coordinates",
+   "people and verbs",
+   "tenses",
+   "present simple",
+   "past simple",
+   "present perfect",
+   "going to",
+   "questions",
+   "comparatives",
+   "collocations",
+   "make and do",
+   "prepositions",
+   "speaking",
+   "computer",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "activity-ships",
+    "name": "Battleships",
+    "line": "Say the sentence to fire. Sink every ship to win."
+   }
+  ]
+ },
+ {
+  "id": "secret-picture",
+  "group": "games",
+  "name": "Secret picture",
+  "line": "Learners say the points of a hidden picture, and the other side draws what they hear.",
+  "who": "In pairs, in teams or against the computer",
+  "paper": "Paper: one half for each learner",
+  "onPaper": "One half for each learner.",
+  "words": [
+   "grid",
+   "coordinates",
+   "letters",
+   "alphabet",
+   "spelling",
+   "numbers",
+   "dictation",
+   "draw",
+   "listen and draw",
+   "thirteen and thirty",
+   "prices",
+   "dates",
+   "times",
+   "information gap",
+   "listening",
+   "speaking",
+   "computer",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "activity-secretPicture",
+    "name": "Secret picture",
+    "line": "Say the next point. The other side draws it."
+   }
+  ]
+ },
+ {
   "id": "taboo",
   "group": "games",
   "name": "Taboo",

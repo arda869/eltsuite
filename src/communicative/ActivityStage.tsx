@@ -26,6 +26,11 @@ import { PassWrite } from './PassWriteStage';
 import { Tiles } from './TileBoard';
 import { Snap } from './SnapStage';
 import { Counters } from './CountersStage';
+import { FishHands, GoFish } from './GoFishStage';
+import { isGrid } from './gridgame/game';
+import { GridPane } from './gridgame/GridPane';
+import { GridSheet } from './gridgame/GridSheet';
+import { GridStage } from './gridgame/GridStage';
 import { useImageSrc } from '../editor/PackNode';
 import { ACTIVITY_LABELS, boardMoverOf, boardStyleOf, boardSpecialLabel, configFromNode, dominoTiles, plainText, type ActivityConfig, type ActivityPicture, type ActivityItem, type Participant } from './model';
 import { GameBox, GameBoxOpening, GameBoxWaiting, useOpening } from './GameBox';
@@ -387,6 +392,10 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       inner = <Snap c={c} s={s} selfId={selfId} teacher={teacher} canAct={canAct} send={send} />; break;
     case 'counters':
       inner = <Counters c={c} s={s} selfId={selfId} teacher={teacher} canAct={canAct} send={send} />; break;
+    case 'goFish':
+      inner = <GoFish key={s.startedAt ?? 0} c={c} s={s} selfId={selfId} teacher={teacher} canAct={canAct} send={send} classId={classId} colours={colours} drive={!teacher || !pane} />; break;
+    case 'ships': case 'secretPicture':
+      inner = s.phase === 'revealed' && !s.grid?.sides.a.who.length ? <GridSheet c={c} /> : <GridStage key={s.startedAt ?? 0} c={c} s={s} selfId={selfId} teacher={teacher} canAct={canAct} send={send} classId={classId} drive={!teacher || !pane} />; break;
     case 'speaking':
       inner = <SimpleTimer config={c} teacher={teacher} />;
       break;
@@ -398,7 +407,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   if (c.kind === 'speaking') return <TimerTool config={c} teacher={teacher} />;
   // The teacher's commands: the one next step, then Reset and End. In a lesson taught live they sit in the
   // right-hand pane with the learners; in a preview, with no pane, they are under the activity.
-  const nextStep: PaneCommand | undefined = (c.kind === 'cue' && c.items.length < 2 && running) ? undefined : (!running||['cue','spot','opinion','strips','dominoes','memory','bingo','ranking','languageMaze','logicGrid','formFill','passWrite','tiles','snap'].includes(c.kind)||c.kind in PAIR_REVEAL_LABEL) ? { label: s.phase === 'ready' ? 'Start' : running ? (['cue','spot'].includes(c.kind)?'Compare versions':c.kind==='opinion'?'Reveal positions':['strips','dominoes'].includes(c.kind)?'Show correct order':c.kind==='memory'?'Reveal cards':c.kind==='bingo'?'Reveal calls':c.kind==='ranking'?'Compare rankings':c.kind==='passWrite'?'Show the stories':c.kind==='tiles'?'Show the answer':c.kind==='snap'?'Show the groups':PAIR_REVEAL_LABEL[c.kind as keyof typeof PAIR_REVEAL_LABEL]??'Show results') : 'Play again', disabled: busy, onClick: () => send({ type: s.phase === 'ready' ? 'start' : running ? 'reveal' : 'reset' }) } : undefined;
+  const nextStep: PaneCommand | undefined = (c.kind === 'cue' && c.items.length < 2 && running) ? undefined : (!running||['cue','spot','opinion','strips','dominoes','memory','bingo','ranking','languageMaze','logicGrid','formFill','passWrite','tiles','snap','goFish','ships','secretPicture'].includes(c.kind)||c.kind in PAIR_REVEAL_LABEL) ? { label: s.phase === 'ready' ? 'Start' : running ? (['cue','spot'].includes(c.kind)?'Compare versions':c.kind==='opinion'?'Reveal positions':['strips','dominoes'].includes(c.kind)?'Show correct order':c.kind==='memory'?'Reveal cards':c.kind==='bingo'?'Reveal calls':c.kind==='ranking'?'Compare rankings':c.kind==='passWrite'?'Show the stories':c.kind==='tiles'?'Show the answer':c.kind==='snap'?'Show the groups':c.kind==='goFish'?'Show all the sets':c.kind==='ships'?'Show both seas':c.kind==='secretPicture'?'Show both pictures':PAIR_REVEAL_LABEL[c.kind as keyof typeof PAIR_REVEAL_LABEL]??'Show results') : 'Play again', disabled: busy, onClick: () => send({ type: s.phase === 'ready' ? 'start' : running ? 'reveal' : 'reset' }) } : undefined;
   const commands: PaneCommand[] = [{ label: 'Reset', disabled: busy, onClick: () => send({ type: 'reset' }) }, ...(running ? [{ label: 'End', disabled: busy, onClick: () => send({ type: 'end' }) }] : []), ...(c.kind === 'taboo' && s.phase !== 'ready' ? [{ label: 'Swap roles', disabled: busy, onClick: () => send({ type: 'swap' }) }] : [])];
   // Nothing goes above the activity. A closed pane is opened again from the edge of the screen. Only where there
   // is no such pane at all (a preview) do the commands follow the activity, under it.
@@ -410,10 +419,12 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   </div> : null;
   // One shell for every kind: the activity itself, and beside it who is playing, what to do now and the one
   // main action. No line of labels and no turn strip above it. The board game draws its own side.
-  const isBoard = c.kind === 'board';
+  const isBoard = c.kind === 'board', grid = isGrid(c.kind);
+  // Go fish fills the room it has by itself, like the board; the sets shown afterwards are laid out like the others.
+  const ownRoom = isBoard || (c.kind === 'goFish' && s.phase !== 'revealed') || (grid && !!s.grid?.sides.a.who.length);
   const waiting = !teacher && s.phase === 'ready';
-  const showScores = Object.keys(s.scores).length > 0 && c.settings.scoring !== false && !['snap', 'counters', 'board'].includes(c.kind);
-  const withSide = !isBoard && !waiting && (!teacher || (takesTurns && !!active && s.phase !== 'ready'));
+  const showScores = Object.keys(s.scores).length > 0 && c.settings.scoring !== false && !['snap', 'counters', 'board', 'goFish', 'ships', 'secretPicture'].includes(c.kind);
+  const withSide = !isBoard && c.kind !== 'goFish' && !grid && !waiting && (!teacher || (takesTurns && !!active && s.phase !== 'ready'));
   const what = withSide ? whatNow(c, s, selfId, teacher) : null;
   const finished = s.completed?.includes(selfId);
   const sideRest = !running ? undefined : takesTurns && active ? (active.id === selfId ? <><b>Your turn</b></> : <><b>{firstName(active.name)}</b> is playing</>) : finished ? <>Wait for your teacher.</> : undefined;
@@ -425,15 +436,15 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
     card={<PromptCard kicker={what.kicker} quiet guide changeKey={what.text}><span>{what.text}</span>{showScores && <ul className="as-scores" aria-label="Scores">{Object.entries(s.scores).map(([id, score]) => <li key={id}><span>{s.people.find(p => p.id === id)?.name ?? c.settings.teamNames?.[id] ?? id}</span><b>{score}</b></li>)}</ul>}</PromptCard>}
     action={sideAction} /> : null;
   // Taught live, others see what a learner points at (src/lib/pointAt.ts), but not a choice they can't see yet.
-  const ownChoice = s.phase !== 'revealed' && (c.kind === 'opinion' ? c.settings.pinsVisible !== 'always' : ['survey', 'guessChart', 'sealedBids'].includes(c.kind));
+  const ownChoice = s.phase !== 'revealed' && (c.kind === 'opinion' ? c.settings.pinsVisible !== 'always' : ['survey', 'guessChart', 'sealedBids', 'ships', 'secretPicture'].includes(c.kind));
   return <MediaClass.Provider value={classId}><section ref={flipBox} data-point-own={ownChoice || undefined} className={`ca ca-kind-${c.kind} ca-pal-${c.settings.colours ?? 'class'}`} aria-label={ACTIVITY_LABELS[c.kind]}>
     {error && <p role="alert" className="ca-error">{error}</p>}
-    <div ref={progressRoot} className={'ca-fit-main' + (stageSide ? ' ca-with-side' : '')}><div className={'ca-stage-main gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={c} />}{waiting ? <GameBox config={c} note={emptyNote ? undefined : 'Keep this activity open. It will start here.'}><GameBoxWaiting>{emptyNote ?? 'Waiting for your teacher to start'}</GameBoxWaiting></GameBox> : isBoard ? inner : <FitBox on={fit} className={teacher ? 'fb-teacher' : 'fb-learner'}>{inner}</FitBox>}</div>{stageSide}{teacher && side && createPortal(<ProgressPanel config={c} state={s} selected={respondent} onSelect={setInspected} extras={{ ...pane, next: nextStep, menu: [{ items: commands }, ...(pane?.menu ?? [])] }} />, side)}</div>
+    <div ref={progressRoot} className={'ca-fit-main' + (stageSide ? ' ca-with-side' : '')}><div className={'ca-stage-main gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={c} />}{waiting ? <GameBox config={c} note={emptyNote ? undefined : 'Keep this activity open. It will start here.'}><GameBoxWaiting>{emptyNote ?? 'Waiting for your teacher to start'}</GameBoxWaiting></GameBox> : ownRoom ? inner : <FitBox on={fit} className={teacher ? 'fb-teacher' : 'fb-learner'}>{inner}</FitBox>}</div>{stageSide}{teacher && side && createPortal(<ProgressPanel config={c} state={s} selected={respondent} onSelect={setInspected} extras={{ ...pane, next: nextStep, menu: [{ items: commands }, ...(pane?.menu ?? [])], ...(grid ? { after: <><GridPane c={c} s={s} busy={busy} send={send} />{pane?.after}</> } : {}), ...(c.kind === 'goFish' ? { after: <><FishHands c={c} s={s} colours={colours} busy={busy} send={send} classId={classId} />{pane?.after}</> } : {}) }} />, side)}</div>
     {noPane && <div className="ca-run"><span className={`ca-state ${running ? 'live' : ''}`}><i aria-hidden="true" />{s.phase === 'ready' ? 'Ready' : running ? 'Running' : s.phase === 'revealed' ? 'Comparing' : 'Ended'}</span>{commands.filter(x => x.label !== 'Swap roles').map(x => <button type="button" className="btn small-btn" key={x.label} disabled={x.disabled} onClick={x.onClick}>{x.label}</button>)}{nextStep && <button type="button" className="btn primary ca-next" disabled={nextStep.disabled} onClick={nextStep.onClick}>{nextStep.label}</button>}{commands.filter(x => x.label === 'Swap roles').map(x => <button type="button" className="btn" key={x.label} disabled={x.disabled} onClick={x.onClick}>{x.label}</button>)}</div>}
     {paneHere}
     {s.phase === 'ended' && (isBoard || stageSide ? <p role="status" className="sr-only">This activity has ended.</p> : <p role="status" className="ca-ended">This activity has ended.</p>)}
     {showScores && !stageSide && <ul className="as-scores as-scores-foot" aria-label="Scores">{Object.entries(s.scores).map(([id, score]) => <li key={id}><span>{s.people.find(p => p.id === id)?.name ?? c.settings.teamNames?.[id] ?? id}</span><b>{score}</b></li>)}</ul>}
-    <span className="sr-only" aria-live="polite">{s.phase}. {active && !['passWrite', 'tiles'].includes(c.kind) ? `${active.name}’s turn.` : ''}{c.kind === 'board' && s.die !== null && active ? ` ${active.name} ${boardMoverOf(c.settings.mover) === 'coin' ? `got ${s.coin === 'tails' ? 'tails and moves 2' : 'heads and moves 1'}` : `rolled ${s.die}`}.` : ''}{s.submitted ? 'Everyone has agreed.' : ''}</span>
+    <span className="sr-only" aria-live="polite">{s.phase}. {active && !['passWrite', 'tiles', 'goFish', 'ships', 'secretPicture'].includes(c.kind) ? `${active.name}’s turn.` : ''}{c.kind === 'board' && s.die !== null && active ? ` ${active.name} ${boardMoverOf(c.settings.mover) === 'coin' ? `got ${s.coin === 'tails' ? 'tails and moves 2' : 'heads and moves 1'}` : `rolled ${s.die}`}.` : ''}{s.submitted ? 'Everyone has agreed.' : ''}</span>
 
   </section></MediaClass.Provider>;
 }

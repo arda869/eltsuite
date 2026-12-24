@@ -27,7 +27,7 @@ assert.deepEqual(imported.key.import_e0_gap2_0.answers, ["'m"]);
 assert.ok(!JSON.stringify(imported.content).includes('"answers":["am"]'));
 assert.throws(() => checkImportElements([{ ...dialogue, data: { ...dialogue.data, turns: dialogue.data.turns.map((turn, i) => i === 0 ? { ...turn, answers: [] } : turn) } }], false), /one answer for each/);
 
-const model = { kind: 'dialogue', prompt: dialogue.prompt, selectionReason: dialogue.reason,
+const model = { kind: 'dialogue', prompt: dialogue.prompt, why: dialogue.reason,
   feedback: '', example: false, needs: [], layout: 'stacked', turns: dialogue.data.turns };
 assert.deepEqual(fromImportModel({ tasks: [{ inlineElements: [model], subTasks: [] }] }).tasks[0].inlineElements[0], dialogue);
 

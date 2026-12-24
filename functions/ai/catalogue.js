@@ -25,6 +25,18 @@ export const taskCatalogue = [
     "description": "Cards turn over for everyone at once. The first learner to call Snap on a matching pair wins the pile. You group the cards and choose what a wrong call costs."
   },
   {
+    "key": "activity-goFish",
+    "description": "Learners ask each other for picture cards, one question at a time: “Do you have an apple?”, “Do you have any sugar?” The first to hold a family of four wins. On their own, they play the computer."
+  },
+  {
+    "key": "activity-ships",
+    "description": "Each side hides its ships on a grid with people down the side and verbs along the top. Learners say the full sentence for a square to fire at it. You choose the words and the language. On their own, they play the computer."
+  },
+  {
+    "key": "activity-secretPicture",
+    "description": "Each side has a secret picture on a grid. Learners say its points, one at a time, and the other side draws what they hear. Good for letters, numbers and full sentences. On their own, they play the computer."
+  },
+  {
     "key": "activity-counters",
     "description": "Learners move counters along the lines of a board. A counter moves only when the group accepts the language. You choose the lines, what happens on a full space and how to win."
   },

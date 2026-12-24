@@ -126,7 +126,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   const send = (action: ActivityAction) => {
     const state = teacher ? room?.state : view?.state, roomId = teacher ? room?.id : view?.roomId;
     if (state && roomId) {
-      const personal = !teacher && ['answer','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm','passLine','snap','counterVote',...PAIR_PERSONAL_COMMANDS].includes(action.type);
+      const personal = !teacher && ['answer','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm','passLine','snap','counterVote','gridPlace','gridDraw','gridGuess',...PAIR_PERSONAL_COMMANDS].includes(action.type);
       void request({ op: 'command', roomId, expectedSeq: state.seq, command: action,
         ...(personal ? {expectedStartedAt: state.startedAt, expectedActorRevision: state.actorRevisions?.[user?.uid ?? ''] ?? 0, ...(action.type==='agree' ? {expectedOrder: [...state.order]} : {})} : {}) });
     }
@@ -136,7 +136,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
     const many = rooms.length > 1, solo = room?.config.settings.mode === 'individual';
     const shareable = ['ranking', 'survey', 'strips', 'dominoes'].includes(config.kind);
     const stop = () => void setLive(classId, { spotlight: null });
-    const privateKind = !!room && ['cue', 'spot', 'taboo'].includes(config.kind) && room.state.phase !== 'revealed';
+    const privateKind = !!room && ['cue', 'spot', 'taboo', 'goFish', 'ships', 'secretPicture'].includes(config.kind) && room.state.phase !== 'revealed';
     const restart = () => { setRegroup(false); void request({ op: 'prepare', replace: true }); };
     const everyone = rooms.flatMap(r => r.state.people);
     const extras: PaneExtras | undefined = room && {

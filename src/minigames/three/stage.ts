@@ -6,12 +6,12 @@ import type { Kit, V3 } from './kit';
 /** What a world stands on: its scene and camera, the parts to build it from, and the way between the world and the
  * frame. The camera is the frame's own, 4 by 3 (or 3 by 4, `tall`): the engine shows more round it where the screen has room
  * (engine.ts). Places in the frame are fractions, 0 to 1 from the top left. */
-export class Stage {
+export class Stage<A = WorldApi> {
   readonly scene = new T.Scene();
   readonly cam = new T.PerspectiveCamera(36, 4 / 3, 0.1, 400);
   /** The frame is 3 by 4, for a phone held upright. Only in games that ask for it (`tall` in kinds.ts). */
   tall = false;
-  constructor(readonly kit: Kit, readonly api: WorldApi) {}
+  constructor(readonly kit: Kit, readonly api: A) {}
   /** Looks the way a plan in places.ts says. */
   see(c: Cam) { this.tall = c.tall; this.cam.aspect = aspectOf(c.tall); this.aim(new T.Vector3(...c.look), c.from, c.far); }
   private ray = new T.Raycaster();

@@ -7,7 +7,7 @@ const bundle = await build({ stdin: { contents: "export * from './src/communicat
 const { paperKind, placeChoice, canMove, boardJumps, ACTIVITY_KINDS } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const engine = await import('../functions/communicative/engine.js');
 
-const CUT = ['dominoes', 'memory', 'strips', 'taboo', 'snap', 'tiles', 'findPartner', 'bingo'];
+const CUT = ['dominoes', 'memory', 'strips', 'taboo', 'snap', 'goFish', 'tiles', 'findPartner', 'bingo'];
 const of = (kind, count = 4, settings = {}) => ({ kind, settings, items: Array.from({ length: count }, (_, n) => ({ id: 'i' + n, title: 'Item ' + n })) });
 const doc = c => ({ type: 'doc', content: [{ type: 'communicativeActivity', attrs: { id: 'x', kind: c.kind, settings: c.settings }, content: c.items.map(i => ({ type: 'pickCard', attrs: { activityItemId: i.id, title: i.title }, content: [{ type: 'paragraph' }] })) }] });
 

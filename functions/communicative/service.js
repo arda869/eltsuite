@@ -4,13 +4,13 @@ import { runCalendarPair } from './calendarPair.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 const randomInt = (min, max) => { if (max === undefined) { max = min; min = 0; } const range = max - min, limit = Math.floor(4294967296 / range) * range, buffer = new Uint32Array(1); do { globalThis.crypto.getRandomValues(buffer); } while (buffer[0] >= limit); return min + buffer[0] % range; };
-import { configFromNode, configForLearner, initialActivity, stateForLearner, transition, validateActivity, bingoCards, oppositePairs, withRoll, PAIR_PERSONAL_COMMANDS, pairJoin, pairShareBlocked, sealRoomState, unsealRoomState, hasSealedPart, layoutOf, wayOfSettings, randomPairs } from './engine.js';
+import { configFromNode, configForLearner, initialActivity, stateForLearner, transition, validateActivity, bingoCards, oppositePairs, withRoll, PAIR_PERSONAL_COMMANDS, pairJoin, pairShareBlocked, sealRoomState, unsealRoomState, hasSealedPart, layoutOf, wayOfSettings, randomPairs, randomGroups, groupSizeOf, joinFish, joinGrid } from './engine.js';
 
 const validId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(id);
 const teacherOf = (c, uid) => c.teacherId === uid || c.coTeachers?.[uid]?.role === 'co';
 const deny = () => new HttpsError('permission-denied', 'This activity is not available to you.');
 const clone = value => JSON.parse(JSON.stringify(value));
-const personalCommands = new Set(['answer','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm', 'passLine','snap','counterVote', ...PAIR_PERSONAL_COMMANDS]);
+const personalCommands = new Set(['answer','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm', 'passLine','snap','counterVote', 'gridPlace', 'gridDraw', 'gridGuess', ...PAIR_PERSONAL_COMMANDS]);
 const changed = () => new HttpsError('aborted', 'The activity changed. Wait for the update, then try again.');
 
 
@@ -72,15 +72,18 @@ async function chosenGroups(a, task, live, people, asked) {
 // A task done in pairs or groups in a class with no grouping: random pairs, made on the spot from the learners
 // who are in the lesson now (everyone on the roster when fewer than two are). They are kept as one of the
 // class's groupings and become the task's grouping, so the teacher sees and can change them.
-async function pairsOnTheSpot(a, people, now) {
+// A game that is better with more than two (Go fish) gets groups of about that many instead.
+async function pairsOnTheSpot(a, people, now, size = 2) {
   const [presence, sets] = await Promise.all([a.root.collection('presence').get(), a.root.collection('groupSets').get()]);
   const here = new Set(presence.docs.filter(d => d.get('itemId') === a.context.itemId && now - millis(d.get('at')) < 180000).map(d => d.id));
   if (!a.teacher) here.add(a.uid);
   const present = people.filter(p => here.has(p.id));
   const names = new Set(sets.docs.map(d => d.get('name')));
-  let name = 'Pairs';
-  for (let n = 2; names.has(name); n++) name = `Pairs ${n}`;
-  const groups = randomPairs(present.length >= 2 ? present : people, () => randomInt(1 << 30) / (1 << 30)).map((pair, n) => ({ id: `pair${n + 1}`, name: `Pair ${n + 1}`, members: pair.map(p => p.learnerId) }));
+  const many = size > 2 ? 'Groups' : 'Pairs', one = size > 2 ? 'Group' : 'Pair';
+  let name = many;
+  for (let n = 2; names.has(name); n++) name = `${many} ${n}`;
+  const who = present.length >= 2 ? present : people, random = () => randomInt(1 << 30) / (1 << 30);
+  const groups = (size > 2 ? randomGroups(who, size, random) : randomPairs(who, random)).map((pair, n) => ({ id: `pair${n + 1}`, name: `${one} ${n + 1}`, members: pair.map(p => p.learnerId) }));
   return { id: a.root.collection('groupSets').doc().id, name, groups, made: true };
 }
 
@@ -122,7 +125,7 @@ async function startRun(db, a, data, now, replace, only) {
   let rooms;
   if (only === 'basis' && layout === 'groups' && !set) return null;
   if (layout === 'groups') {
-    set ??= await pairsOnTheSpot(a, people, now);
+    set ??= await pairsOnTheSpot(a, people, now, groupSizeOf(config.kind));
     const used = new Set();
     rooms = set.groups.map(g => ({ id: g.id, name: String(g.name ?? 'Group'), people: people.filter(p => (g.members ?? []).includes(p.learnerId)).filter(p => { if (used.has(p.id)) return false; used.add(p.id); return true; }) })).filter(g => g.people.length);
   } else if (layout === 'solo') rooms = people.map(p => ({ id: `solo-${p.learnerId}`, name: p.name, people: [p] }));
@@ -220,6 +223,7 @@ async function joinRun(db, a, learnerUid, askedRoomId, now, byLearner = false) {
     if (room.config.kind === 'cue' && room.config.items.length) room.state.assignments[p.id] = [room.config.items[(room.state.people.length - 1) % room.config.items.length].id];
     if (room.config.kind === 'spot') room.state.assignments[p.id] = [String((room.state.people.length - 1) % 2)];
     pairJoin(room.config, room.state, p);
+    joinFish(room.config, room.state, now); joinGrid(room.config, room.state, person, now);
     room.state.seq++; writeRoom(tx, to.ref, a.run, roomId, room, a.context);
     // Pairs made on the spot keep the class's grouping true: the learner is added to the pair they joined.
     const changes = { unassigned: (meta.get('unassigned') ?? []).filter(p => p.id !== learnerUid), updatedAt: FieldValue.serverTimestamp() };
@@ -308,7 +312,7 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
         const selected=room.state.people.find(p=>p.id===data.learnerUid)??room.state.people[0];
         if (!selected) throw new HttpsError('failed-precondition','Choose a learner’s screen to share.');
         if(room.config.kind==='opinion'&&room.state.phase!=='revealed')throw new HttpsError('failed-precondition','Reveal the positions before sharing this screen.');
-        if(['cue','spot','taboo'].includes(room.config.kind)&&room.state.phase!=='revealed'&&data.confirmPrivate!==true)throw new HttpsError('failed-precondition','Use Share private screen to make this learner’s card visible to the class.');
+        if(['cue','spot','taboo','goFish','ships','secretPicture'].includes(room.config.kind)&&room.state.phase!=='revealed'&&data.confirmPrivate!==true)throw new HttpsError('failed-precondition','Use Share private screen to make this learner’s card visible to the class.');
         // A shared screen reaches every device, so it may not carry a bid, card, role, word or half that is still private.
         const privateStill=pairShareBlocked(room.config,room.state,selected.id);
         if(privateStill)throw new HttpsError('failed-precondition',privateStill);

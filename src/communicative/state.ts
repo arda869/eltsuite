@@ -3,6 +3,9 @@ import { pairConfigForLearner, pairStart, pairStateForLearner, pairTransition, t
 import { passWriteForLearner, passStoriesOn, startPassWrite, writeLine, type PassStory } from './passWrite';
 import { checkTiles, dealTiles, moveTile, solveTiles, tilesForLearner, turnTile } from './tiles';
 import { callSnap, dealSnap, snapForLearner, turnSnapCard, type SnapCall, type SnapCard } from './snap';
+import { startFish, fishForLearner, fishItemsForLearner, fishTransition, newFish, type FishAction, type FishState } from './goFish';
+import { newGrid, isGrid, type GridState } from './gridgame/game';
+import { gridForLearner, gridTransition, startGrid, type GridAction } from './gridgame/play';
 import { cancelCounter, proposeCounter, startCounters, voteCounter, type CounterMove, type CounterResult } from './counters';
 import { bingoCards, bingoClaim, checkDominoes, dominoTiles, shuffled, validateActivity, type ActivityConfig, type Participant, boardJumps, boardStyleOf, boardMoverOf, mazeStart, mazeFinish, mazeAdjacent, hasActivityKey } from './model';
 
@@ -46,6 +49,10 @@ export type ActivityState = {
   snapLast?: SnapCall | null; snapOut?: string[]; snapWrong?: Record<string, number>;
   // Counters on a board: where each counter is, the move waiting for the group, the last decision and the winner.
   counters?: Record<string, string>; counterMove?: CounterMove | null; counterLast?: CounterResult | null; counterWinner?: string | null;
+  // Go fish: who sits where, every hand (teacher only), the question being asked and the last answer.
+  fish?: FishState;
+  // Battleships and Secret picture: the two sides, what each has hidden (teacher only), and what has been said.
+  grid?: GridState;
 } & PairState;
 export type ActivityAction =
   | { type: 'start' | 'reveal' | 'end' | 'reset' | 'settle' | 'nextTurn' | 'claim' | 'agree' | 'check' | 'skip' | 'gotIt' | 'swap' | 'timerElapsed' }
@@ -77,6 +84,8 @@ export type ActivityAction =
   | { type: 'counterPropose'; counter: string; to: string }
   | { type: 'counterVote'; moveId: number; accept: boolean }
   | { type: 'counterCancel' | 'counterPass' }
+  | FishAction
+  | GridAction
   | PairAction;
 export type ActivityActor = { id: string; teacher: boolean };
 
@@ -95,6 +104,8 @@ export function initialActivity(c: ActivityConfig, people: Participant[], random
     ...(c.kind === 'tiles' ? dealTiles(c, random) : {}),
     ...(c.kind === 'snap' ? dealSnap(c, random) : {}),
     ...(c.kind === 'counters' ? startCounters(c, people) : {}),
+    ...(c.kind === 'goFish' ? { fish: newFish() } : {}),
+    ...(isGrid(c.kind) ? { grid: newGrid() } : {}),
   };
 }
 
@@ -159,6 +170,8 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       if (c.kind === 'spot') s.assignments = Object.fromEntries(s.people.map((p, n) => [p.id, [String(n % 2)]]));
       pairStart(c, s, random);
       if (c.kind === 'passWrite') startPassWrite(c, s);
+      if (c.kind === 'goFish') startFish(c, s, now, random);
+      if (isGrid(c.kind)) startGrid(c, s, now, random);
       break;
     case 'reset': teacherOnly(); s = initialActivity(c, s.people, random); break;
     case 'reveal': teacherOnly(); s.phase = 'revealed'; if(['strips','dominoes'].includes(c.kind)){s.order=c.items.map(i=>i.id);s.correct=true;s.checked=true;}if(c.kind==='memory')s.faceUp=[...s.deck];if(c.kind==='tiles')solveTiles(c,s);break;
@@ -449,7 +462,7 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       running(); if (c.kind !== 'counters') throw new Error('Use the controls for this activity.');
       ownTurn(); if (s.counterMove) throw new Error('Wait for the group to answer.'); advance(); break;
     default:
-      if (!pairTransition(c, state, s, a, actor)) throw new Error('Choose an available action.');
+      if (!fishTransition(c, s, a, actor, now, random) && !gridTransition(c, s, a, actor, now, random) && !pairTransition(c, state, s, a, actor)) throw new Error('Choose an available action.');
   }
   if (!actor.teacher) s.actorRevisions = { ...s.actorRevisions, [actor.id]: (state.actorRevisions?.[actor.id] ?? 0) + 1 };
   s.seq = state.seq + 1;
@@ -490,6 +503,8 @@ export function stateForLearner(c: ActivityConfig, s: ActivityState, learnerId: 
   if (c.kind === 'passWrite') passWriteForLearner(c, s, out, learnerId);
   delete out.tileMap;
   if (c.kind === 'snap') snapForLearner(out);
+  if (c.kind === 'goFish') fishForLearner(s, out, learnerId);
+  if (isGrid(c.kind)) gridForLearner(s, out, learnerId);
   if (c.kind === 'bingo') {
     const visibility = learnerCallVisibility(c);
     out.currentCall = visibility === 'current' ? s.currentCall : null;
@@ -526,6 +541,11 @@ export function configForLearner(c: ActivityConfig, s: ActivityState, learnerId:
   if (c.kind === 'passWrite' && s.phase !== 'revealed') out.items = [];
   // Snap: learners see the turned cards (in the state), never the groups, until the teacher shows them.
   if (c.kind === 'snap' && s.phase !== 'revealed') out.items = [];
+  // Go fish: the sets you hold a card of, and what was asked aloud. Whole sets for everyone when the teacher shows them.
+  if (c.kind === 'goFish' && s.phase !== 'revealed') out.items = fishItemsForLearner(c, s, learnerId, out.items);
+  if (c.kind === 'goFish' && !s.fish?.seats.some(x => x.computer)) delete out.settings.sounds;
+  // Battleships and Secret picture: the pictures the teacher drew are secret, and nobody needs a voice they won't hear.
+  if (isGrid(c.kind)) { delete out.settings.gridMine; if (!s.grid?.sides.a.computer && !s.grid?.sides.b.computer) delete out.settings.sounds; }
   if (c.kind==='strips'&&s.phase!=='revealed') out.items=s.order.map(id=>out.items.find(item=>item.id===id)!).filter(Boolean);
   pairConfigForLearner(c, s, learnerId, out);
   if (s.phase === 'revealed') return out;

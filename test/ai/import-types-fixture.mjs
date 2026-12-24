@@ -41,10 +41,12 @@ const data={
  'tt-custom':{title:'Observation notes',fields:[{label:'Evidence observed',kind:'long',hint:'Record what happened, not an interpretation.',value:''}]}
 };
 for(const kind of ['analysis','plan','observe','loop','rehearsal','exam','reflection'])data['tt-'+kind]={title:'Teacher development',mode:'complete',fields:[]};
-for(const kind of ['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','backToBoard','pairedCrossword','passWrite','tiles','snap','counters']){
+for(const kind of ['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','backToBoard','pairedCrossword','passWrite','tiles','snap','counters','goFish','ships','secretPicture']){
  const value=newImportElement('ca-'+kind).data;
  value.cards=value.cards.map((card,n)=>({...card,title:'Card '+(n+1),text:'Discuss this place.',...('match'in card?{match:'Matching place '+(n+1)}:{}),...('options'in card?{options:['Yes','No']}:{}),...('picture'in card&&kind==='spot'?{picture:'https://example.com/spot-'+n+'.png',alt:'Version '+(n+1)}:{})}));
  if(kind==='spot')value.differences=[{x:35,y:45,radius:5,label:'Changed sign'}];
+ if(['ships','secretPicture'].includes(kind))value.cards.forEach((card,n)=>{card.match='verb '+(n+1);});
+ if(kind==='goFish')value.cards.forEach((card,n)=>{card.match='Family '+(Math.floor(n/4)+1);});
  if(kind==='languageMaze')value.mazePath=[0,1,3];
  if(kind==='logicGrid')Object.assign(value,{logicRows:['Anna','Ben'],logicColumns:['Tea','Coffee'],logicSolution:[0,1]});
  if(kind==='formFill')value.formTitle='Hotel booking';
@@ -65,7 +67,7 @@ export function importLesson(elements=Object.values(importElements)){
 }
 // Test provider responses obey the compact model schema, not the saved compatibility shape.
 export function asImportModel(value){
- const convert=e=>({kind:e.kind,prompt:e.prompt,selectionReason:e.reason,feedback:e.feedback,example:e.example,needs:e.needs??[],...Object.fromEntries(Object.entries(e.data).map(([k,v])=>[k==='prompt'?'oralPrompt':k==='example'?'sampleSentence':k,v]))});
+ const convert=e=>({kind:e.kind,prompt:e.prompt,why:e.reason,feedback:e.feedback,example:e.example,needs:e.needs??[],...Object.fromEntries(Object.entries(e.data).map(([k,v])=>[k==='prompt'?'oralPrompt':k==='example'?'sampleSentence':k,v]))});
  const body=b=>({instructions:b.instructions,input:b.input,blocks:b.blocks??[],definitions:b.definitions??[],visuals:b.visuals??[],structures:b.structures??[],inlineElements:(b.inlineElements?.length?b.inlineElements:(b.questions??[]).map(q=>({...newImportElement('shortAnswer'),prompt:q.prompt,reason:'A short source answer.',feedback:q.explanation,data:{answers:[q.answer,...q.acceptedAnswers]}}))).map(convert)});
  return {title:value.title,rationale:value.rationale,differentiation:value.differentiation,recycling:value.recycling,warnings:value.warnings,tasks:value.tasks.map(t=>({stageId:t.stageId,title:t.title,minutes:t.minutes,layout:t.layout,...body(t),subTasks:(t.subTasks??[]).map(body),teacherOnlyInput:t.teacherOnlyInput,teacherNotes:t.teacherNotes,support:t.support,challenge:t.challenge}))};
 }

@@ -3,7 +3,7 @@ import test from 'node:test';
 import {fromImportModel} from '../functions/ai/import-model.js';
 import {nativeImportedElements} from '../functions/ai/import-elements.js';
 
-const modelElement=(answer)=>({kind:'shortAnswer',prompt:'Write two things the customer could say.',selectionReason:'A short worksheet answer.',feedback:'Check both are polite requests.',example:false,needs:[],answers:[answer]});
+const modelElement=(answer)=>({kind:'shortAnswer',prompt:'Write two things the customer could say.',why:'A short worksheet answer.',feedback:'Check both are polite requests.',example:false,needs:[],answers:[answer]});
 const convert=answer=>fromImportModel({tasks:[{inlineElements:[modelElement(answer)],subTasks:[]}]}).tasks[0].inlineElements[0];
 
 test('teacher-review labels produce an unscored written response, not a literal correct answer',()=>{

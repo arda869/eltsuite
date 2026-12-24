@@ -21,13 +21,13 @@ test('task creation exposes each native editor/import element except source-only
   const available = new Set(taskCreationSchema().$defs.importElement.anyOf.map(branch => branch.properties.kind.enum[0]));
   for (const type of IMPORT_TYPES) {
     // The clock and the scored questionnaire are import-only until the creation contract has room for them: it is within 150 bytes of its allowance.
-    if (['picture','linkcard','investigation','clock','survey-scored','ca-snap','ca-counters','calendar-pair','minigame'].includes(type.kind) || type.kind.startsWith('tt-')) continue;
+    if (['picture','linkcard','investigation','clock','survey-scored','ca-snap','ca-counters','ca-goFish','ca-ships','ca-secretPicture','calendar-pair','minigame'].includes(type.kind) || type.kind.startsWith('tt-')) continue;
     assert.ok(available.has(type.kind), type.kind);
   }
   assert.ok(!available.has('picture'), 'generated images must use the media preparation path');
   assert.ok(!available.has('clock'), 'the clock is imported, not yet created by AI');
   assert.ok(!available.has('survey-scored'), 'the scored questionnaire is imported, not yet created by AI');
-  assert.ok(!available.has('ca-snap') && !available.has('ca-counters'), 'Snap and Counters on a board are imported, not yet created by AI');
+  assert.ok(!available.has('ca-snap') && !available.has('ca-counters') && !available.has('ca-goFish') && !available.has('ca-ships') && !available.has('ca-secretPicture'), 'Snap, Counters on a board, Go fish and the grid games are imported, not yet created by AI');
   assert.ok(!available.has('calendar-pair'), 'Find a time together is imported, not yet created by AI');
   const wireSchema=compactSchema(generationSchema(taskCreationSchema()));
   assert.ok(wireSchema.$defs.importElement.anyOf.length>=available.size);

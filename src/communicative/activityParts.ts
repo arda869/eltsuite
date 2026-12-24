@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { gridColumns, type GridColumn } from './ItemGrid';
+import { isGrid } from './gridgame/game';
 import { configForLearner, currentPerson, initialActivity, stateForLearner, transition, type ActivityState } from './state';
 import type { ActivityConfig, ActivityKind } from './model';
 
@@ -9,7 +10,7 @@ import type { ActivityConfig, ActivityKind } from './model';
 // each part is on the screen.
 
 /** The kinds edited on their own look. The others still open the older form. */
-export const TYPED_KINDS: readonly ActivityKind[] = ['bingo', 'taboo', 'dominoes', 'memory', 'findSomeone', 'survey', 'cue', 'strips', 'ranking'];
+export const TYPED_KINDS: readonly ActivityKind[] = ['bingo', 'taboo', 'dominoes', 'memory', 'findSomeone', 'survey', 'cue', 'strips', 'ranking', 'goFish', 'ships', 'secretPicture'];
 export const isTypedKind = (kind: ActivityKind) => TYPED_KINDS.includes(kind);
 
 /** Kinds that show a learner one card at a time: the look shows the card that is chosen. */
@@ -20,12 +21,12 @@ const NOUNS: Partial<Record<ActivityKind, [string, string]>> = {
   bingo: ['word', 'words'], taboo: ['card', 'cards'], dominoes: ['pair', 'pairs'], memory: ['pair', 'pairs'], findPartner: ['pair', 'pairs'], tiles: ['pair', 'pairs'],
   findSomeone: ['prompt', 'prompts'], survey: ['question', 'questions'], cue: ['card', 'cards'], strips: ['strip', 'strips'], ranking: ['item', 'items'],
   opinion: ['statement', 'statements'], guessChart: ['prompt', 'prompts'], formFill: ['field', 'fields'], logicGrid: ['clue', 'clues'], counters: ['space', 'spaces'],
-  passWrite: ['opening line', 'opening lines'], snap: ['card', 'cards'], hangman: ['word', 'words'], backToBoard: ['word', 'words'], pairedCrossword: ['word', 'words'],
+  passWrite: ['opening line', 'opening lines'], snap: ['card', 'cards'], goFish: ['card', 'cards'], ships: ['heading', 'headings'], secretPicture: ['heading', 'headings'], hangman: ['word', 'words'], backToBoard: ['word', 'words'], pairedCrossword: ['word', 'words'],
 };
 export const partNoun = (kind: ActivityKind, many = false) => (NOUNS[kind] ?? ['item', 'items'])[many ? 1 : 0];
 
 /** The words on the button that adds one more part: “Add a card”, “Add an item”, “Add a version”. */
-export const addPartLabel = (kind: ActivityKind) => (kind === 'cue' ? 'Add a version' : `Add ${/^[aeiou]/.test(partNoun(kind)) ? 'an' : 'a'} ${partNoun(kind)}`);
+export const addPartLabel = (kind: ActivityKind) => (kind === 'goFish' ? 'Add a family' : kind === 'cue' ? 'Add a version' : `Add ${/^[aeiou]/.test(partNoun(kind)) ? 'an' : 'a'} ${partNoun(kind)}`);
 
 /** In the editor, an activity with nothing to show yet says how to begin (learners keep “Waiting for your teacher to start”). */
 export const emptyNote = (kind: ActivityKind) => `Nothing here yet. Add the first ${partNoun(kind)} on the right.`;
@@ -65,6 +66,9 @@ export function learnerLook(c: ActivityConfig, opts: { half?: 'A' | 'B'; row?: n
   let seed = 20261222;
   const random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   try { ready = initialActivity(c, LOOK_PEOPLE, random); } catch { return null; }
+  // Go fish: every set laid out, as everyone sees them after a game, finished or not.
+  // Battleships and Secret picture: the whole grid with its sentences.
+  if ((c.kind === 'goFish' || isGrid(c.kind)) && c.items.length) return { config: c, state: { ...ready, phase: 'revealed' }, selfId: opts.half === 'B' ? 'preview-b' : 'preview-a', teacher: false };
   try {
     const run = transition(c, ready, { type: 'start' }, { id: 'teacher', teacher: true }, Date.now(), random);
     const seat = opts.half === 'B' ? 'preview-b' : 'preview-a';
@@ -132,6 +136,14 @@ function roomFor(el: HTMLElement, tight: () => DOMRect, root: HTMLElement, words
 /** Finds where each part's words are drawn. A part whose words are not on the look (empty, or on another
  * learner's card) is not found: it is edited in the list. */
 export function locateParts(root: HTMLElement, wanted: Wanted[]): Found[] {
+  // A look that says itself whose words are where (data-typed), so an empty card can be typed on too.
+  const told = wanted.flatMap((w): Found[] => {
+    const words = w.i === undefined ? root.querySelector<HTMLElement>(`[data-typed="${w.row}:${w.key}"]`) : null; if (!words) return [];
+    const box = words.closest<HTMLElement>('[data-typed-box]') ?? words, rect = () => box.getBoundingClientRect();
+    const text = () => { const range = document.createRange(); range.selectNodeContents(words); const r = range.getBoundingClientRect(); return r.height ? r : words.getBoundingClientRect(); };
+    return [{ row: w.row, key: w.key, i: w.i, rect, room: rect, text, words }];
+  });
+  if (told.length) return told;
   const need = new Map<string, Wanted[]>();
   for (const w of wanted) { const t = norm(w.text); if (!t) continue; need.set(t, [...(need.get(t) ?? []), w]); }
   if (!need.size) return [];

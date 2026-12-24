@@ -3,10 +3,31 @@
 // spot the difference is its two pictures, a language maze opens its own maker, and a timer needs no prompt.
 // Words a B1 learner knows; the number of cards is the kind's own (newCommunicativeActivity).
 import type { JSONContent } from '@tiptap/react';
+import { GRID_SETS, setCards, setSettings } from './gridgame/sentences';
 
 type Card = { title: string; text?: string } & Record<string, unknown>;
 const words = (...list: string[]): Card[] => list.map((title) => ({ title }));
 const pairs = (...list: [string, string][]): Card[] => list.map(([title, match]) => ({ title, match }));
+
+/** Four cards for each family: the family's name, which only the teacher sees, then its four things. */
+const families = (...list: [string, string, string, string, string][]): Card[] => list.flatMap(([match, ...cards]) => cards.map((title) => ({ title, match })));
+
+/** Go fish has a few to choose from in its settings; a new one starts with the first. All have our own pictures. */
+export const FISH_EXAMPLES: { id: string; name: string; cards: Card[] }[] = [
+  { id: 'food', name: 'Food and drink', cards: families(
+    ['Fruit', 'orange', 'lemon', 'grapes', 'pears'], ['Snacks', 'sandwich', 'nuts', 'chocolate', 'crisps'], ['Vegetables', 'onion', 'carrots', 'mushrooms', 'potatoes'], ['Drinks', 'water', 'milk', 'coffee', 'juice'], ['For breakfast toast', 'toast', 'butter', 'jam', 'honey']) },
+  { id: 'clothes', name: 'Clothes', cards: families(
+    ['For cold days', 'coat', 'scarf', 'jumper', 'gloves'], ['For hot days', 'hat', 'sunglasses', 'shorts', 'sandals'], ['For a party', 'dress', 'shirt', 'tie', 'belt'], ['For every day', 'T-shirt', 'trousers', 'socks', 'trainers']) },
+  { id: 'classroom', name: 'Classroom things', cards: families(
+    ['In a pencil case', 'pen', 'pencil', 'rubber', 'ruler'], ['For making things', 'scissors', 'glue', 'paper', 'coloured pencils'], ['For work', 'book', 'notebook', 'laptop', 'calculator'], ['In the room', 'board', 'clock', 'desk', 'chair']) },
+  { id: 'house', name: 'In the house', cards: families(
+    ['Kitchen', 'cooker', 'fridge', 'kettle', 'sink'], ['Bathroom', 'mirror', 'shower', 'toothbrush', 'towel'], ['Bedroom', 'bed', 'lamp', 'pillow', 'wardrobe'], ['Living room', 'bookcase', 'carpet', 'sofa', 'television'], ['Garden', 'bench', 'flowers', 'gate', 'tree']) },
+  { id: 'animals', name: 'Animals', cards: families(
+    ['Pets', 'cat', 'dog', 'rabbit', 'parrot'], ['On a farm', 'cow', 'pig', 'sheep', 'hen'], ['In hot places', 'lion', 'elephant', 'monkey', 'snake'], ['In the sea', 'fish', 'whale', 'crab', 'octopus'], ['In the garden', 'bee', 'butterfly', 'snail', 'spider']) },
+];
+
+/** Battleships and Secret picture start with one of the ready sets their settings offer. */
+const gridExample = (id: string) => { const set = GRID_SETS.find((x) => x.id === id)!; return { cards: setCards(set) as Card[], settings: setSettings(set) }; };
 
 const EXAMPLES: Record<string, { cards: Card[]; settings?: Record<string, unknown> }> = {
   bingo: { cards: words('airport', 'beach', 'bridge', 'castle', 'cinema', 'farm', 'forest', 'garden', 'hospital', 'island', 'library', 'market', 'museum', 'park', 'restaurant', 'river', 'station', 'theatre') },
@@ -44,6 +65,8 @@ const EXAMPLES: Record<string, { cards: Card[]; settings?: Record<string, unknow
   passWrite: { cards: words('The door was open when we arrived.') },
   tiles: { cards: pairs(['go', 'went'], ['see', 'saw'], ['buy', 'bought'], ['take', 'took'], ['come', 'came'], ['eat', 'ate'], ['write', 'wrote'], ['give', 'gave'], ['find', 'found'], ['make', 'made'], ['drive', 'drove'], ['speak', 'spoke']) },
   snap: { cards: [{ title: 'big', options: ['large'] }, { title: 'happy', options: ['glad'] }, { title: 'start', options: ['begin'] }, { title: 'quick', options: ['fast'] }] },
+  goFish: { cards: FISH_EXAMPLES[0].cards },
+  ships: gridExample('present'), secretPicture: gridExample('a-m'),
   // The first and last spaces are Start and Finish.
   counters: { cards: words('', 'always', 'usually', 'often', 'sometimes', 'never', 'every day', 'at the weekend', 'once a week', 'in the evening', 'on Mondays', '') },
   sealedBids: { cards: [
@@ -74,6 +97,8 @@ const EXAMPLES: Record<string, { cards: Card[]; settings?: Record<string, unknow
 };
 
 /** The new activity with its example in it: the same cards, with their own ids, filled in. */
+/** How many cards the example of a kind has. */
+export const exampleCount = (kind: string) => EXAMPLES[kind]?.cards.length ?? 0;
 export function withExample<T extends { attrs: Record<string, unknown> & { settings: Record<string, unknown> }; content: unknown[] }>(kind: string, node: T): T {
   const example = Object.hasOwn(EXAMPLES, kind) ? EXAMPLES[kind] : null;
   if (!example) return node;

@@ -2,6 +2,8 @@ export * from './model';
 export * from './state';
 export * from './pairActivities';
 export * from './way';
+export { joinFish } from './goFish';
+export { joinGrid } from './gridgame/play';
 // Find a time together runs through the same service as the live activities.
 export * from '../lib/calendarPair';
 export { calAttrs } from '../lib/calendar';
