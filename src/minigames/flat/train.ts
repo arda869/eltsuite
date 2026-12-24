@@ -1,7 +1,7 @@
 import { complete, couple, endOf, layOut, lineIn, looseOf, sentenceOf, textOf, trainAt, trainLeaves, trainOf, trainPlan, tried, type Line } from '../sentences';
 import { wordsOf, type MiniMark } from '../rules';
 import type { Hit, World } from '../world';
-import { bloom, grass, house, WALLS } from './parts';
+import { bloom, clockAt, grass, house, WALLS } from './parts';
 import { C, clamp, ease, scatter, shake, type Cutter, type Sheet } from './sheet';
 import { alike, GIVEN, startsWith, strip, type Bit } from './written';
 
@@ -71,15 +71,6 @@ export function train(s: Sheet): World {
     for (const [wx, r] of [[62, 21], [14, 21], [-30, 15], [-62, 15]] as const) s.put(wheel(r), x + wx * k, y - r * k, { size: k, turn: roll / (r * k || 1) });
     if (!calm) s.put(s.piece('rod', [-30, -4, 30, 4], (c) => c.rect(-29, -3.5, 58, 7, C.off, 3, 1)), x + (38 + Math.cos(roll / (21 * k)) * 9) * k, y + (-21 + Math.sin(roll / (21 * k)) * 9) * k, { size: k });
   };
-  const clock = (left: number) => {
-    const P = plan().clock, R = (P.h * s.h) / 2 - 4, soon = left < 0.2 && !over, turn = !calm && soon ? Math.sin(now * 16) * 0.05 : 0;
-    s.at(P.x * s.w, P.y * s.h, () => {
-      s.put(s.piece('clock', [-R, -R, R, R], (c) => c.disc(0, 0, R, C.red, 3).disc(0, 0, R * 0.83, C.cream, 1)), 0, 0); const { g } = s, k = clamp(left, 0, 1);
-      g.fillStyle = soon ? C.peach : '#fbdf9b'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R * 0.72, -Math.PI / 2 - k * 6.2832, -Math.PI / 2); g.closePath(); g.fill();
-      s.put(s.piece('ticks', [-R, -R, R, R], (c) => { for (let i = 0; i < 12; i++) c.at(0, 0, () => c.rect(-1.6, -R * 0.76, 3.2, i % 3 ? 5 : 11, C.ink, 1, 0), { turn: (i * Math.PI) / 6 }); }), 0, 0);
-      s.put(s.piece('hand', [-6, -R, 6, 10], (c) => c.rect(-4, -R * 0.66, 8, R * 0.72, C.rust, 4, 1).disc(0, 0, 8, C.rust, 1)), 0, 0, { turn: -k * 6.2832 });
-    }, { turn });
-  };
   return {
     load, press,
     shape: () => { if (ready) load(index, from, mark); },
@@ -104,7 +95,7 @@ export function train(s: Sheet): World {
       // Steam goes up behind the strip.
       if (!calm && g > nextPuff) { nextPuff = g + (over === 'right' || over === 'late' ? 0.2 : left < 0.2 && RUSH ? 0.55 : 1.3); puff(x - 0.56 * one, line - 1.32 * one); }
       puffs = puffs.filter((p) => g - p.t < 1.9); for (const p of puffs) { const q = (g - p.t) / 1.9; if (q > 0) s.put(s.piece('puff', [-44, -36, 44, 36], (c) => c.disc(-20, 6, 21, C.cream, 1).disc(18, 8, 23, C.cream, 1).disc(0, -8, 26, C.cream, 0).disc(2, 10, 20, C.cream, 0)), p.x + q * 46, p.y - q * 130, { size: (0.3 + q * 0.85) * (H / 124), alpha: clamp((1 - q) * 2.6, 0, 1) }); }
-      const [b, whole] = bits(); strip(s, plan().board, b, whole); if (RUSH) clock(over ? (over === 'late' ? 0 : 1 - (since - from) / waits) : left);
+      const [b, whole] = bits(); strip(s, plan().board, b, whole); if (RUSH) { const q = plan().clock; clockAt(s, q.x * s.w, q.y * s.h, (q.h * s.h) / 2 - 4, over ? (over === 'late' ? 0 : 1 - (since - from) / waits) : left, !!over, g); }
       engine(x, line, fit, x);
       inOrder().forEach((c, i) => {
         const was = c.q; c.q += dt / (calm ? 0.2 : 0.6); const k = ease(c.q), up = Math.sin(k * Math.PI), X = out[i] - roll; c.at = { x: c.from.x + (X - c.from.x) * k, y: c.from.y + (line - c.from.y) * k - (calm ? 0 : up * 60), size: c.from.size + (fit - c.from.size) * k }; if (was < 1 && c.q >= 1 && !calm) joined.push({ q: 0, x: X, y: line - H * 0.4 });

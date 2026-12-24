@@ -1,4 +1,4 @@
-import { C, scatter, tilt, type Cutter } from './sheet';
+import { C, clamp, scatter, tilt, type Cutter, type Sheet } from './sheet';
 
 // What more than one game of the simple look is made with: animals, buildings, fruit and flowers, all cut from flat paper.
 
@@ -60,3 +60,13 @@ export function town(c: Cutter, y: number, s: number, seed: number) { const { l,
 export function high(c: Cutter, from: number) { for (let i = 0, y = from; y > c.all.t - 40; i++, y -= 120) c.cloud(500 + tilt(i + 3, 380), y, 0.7 + scatter(i) * 0.4); }
 /** A wooden table top seen from above. */
 export function boards(c: Cutter, fill = C.kraft, seam = '#c9a172', step = 130) { const { l, t, r, b } = c.all; c.fill(fill); for (let y = Math.floor(t / step) * step + 20; y < b; y += step) c.strip((g) => { g.moveTo(l - 5, y); g.lineTo(r + 5, y); }, seam, 3, 0); }
+/** A clock whose coloured part shrinks as the time goes. left: 1 to 0. */
+export function clockAt(s: Sheet, x: number, y: number, R: number, left: number, over: boolean, now: number) {
+  const soon = left < 0.22 && !over, k = clamp(left, 0, 1);
+  s.at(x, y, () => {
+    s.put(s.piece('clock' + R, [-R, -R, R, R], (c) => c.disc(0, 0, R, C.red, 3).disc(0, 0, R * 0.83, C.cream, 1)), 0, 0); const { g } = s;
+    g.fillStyle = soon ? C.peach : '#fbdf9b'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R * 0.72, -Math.PI / 2 - k * 6.2832, -Math.PI / 2); g.closePath(); g.fill();
+    s.put(s.piece('ticks' + R, [-R, -R, R, R], (c) => { for (let i = 0; i < 12; i++) c.at(0, 0, () => c.rect(-1.6, -R * 0.76, 3.2, i % 3 ? 5 : 11, C.ink, 1, 0), { turn: (i * Math.PI) / 6 }); }), 0, 0);
+    s.put(s.piece('hand' + R, [-6, -R, 6, 10], (c) => c.rect(-4, -R * 0.66, 8, R * 0.72, C.rust, 4, 1).disc(0, 0, 8, C.rust, 1)), 0, 0, { turn: -k * 6.2832 });
+  }, { turn: soon && !s.api.calm ? Math.sin(now * 16) * 0.05 : 0 });
+}

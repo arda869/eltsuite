@@ -32,7 +32,7 @@ export function potato(s: Sheet): World {
     if (next !== holding) { was = [...spud]; fly = jump ? 9 : 0; holding = next; }
   };
   const table = (c: Cutter) => {
-    const { l, t, r, b } = c.all, W = s.w, H = s.h; boards(c);
+    const { l, t, b } = c.all, W = s.w, H = s.h; boards(c);
     // The cloth, in checks, with its corners over the edges of the frame.
     c.at(W / 2, H / 2, () => {
       const w = W * 0.98, h = H * 0.95, cloth = (g: CanvasRenderingContext2D) => g.roundRect(-w / 2, -h / 2, w, h, 26); c.cut(cloth, C.cream, 3).inside(cloth, () => { c.g.globalAlpha = 0.3; for (let x = -10; x < 10; x += 2) c.rect(x * 58, -h, 58, h * 2, C.teal, 0, 0); for (let y = -10; y < 10; y += 2) c.rect(-w, y * 58, w * 2, 58, C.teal, 0, 0); c.g.globalAlpha = 1; }).strip((g) => g.roundRect(-w / 2 + 16, -h / 2 + 16, w - 32, h - 32, 14), C.teal, 5, 0);
