@@ -164,7 +164,9 @@ function FindReplace({ editor, canReplace, onClose, defaultFont, start }: { edit
     requestAnimationFrame(() => { field.focus(); const c = at + (code === '( )' ? 1 : text.length); field.setSelectionRange(c, c); });
   };
   const formatOn = hasFilter(filter);
-  const status = error ? error : query || font ? matches.length ? `${current + 1} of ${matches.length} matches` : 'No matches' : 'Enter text to search';
+  // The window keeps its size: a part that opens comes up into it, and the rest scrolls.
+  const showPart = (e: { currentTarget: HTMLDetailsElement }) => { if (e.currentTarget.open) e.currentTarget.scrollIntoView({ block: 'start' }); };
+  const status = error ? error : query || font ? matches.length ? `${current + 1} of ${matches.length} matches` : 'No matches' : 'Type what you’re looking for';
   // One small switch in the find row: a real checkbox under a 30 px tile, named by its label.
   const toggle = (label: string, mark: ReactNode, on: boolean, set: (v: boolean) => void, off = false) => <label className="document-find-toggle" data-tip={label}>
     <input type="checkbox" aria-label={label} checked={on} disabled={off} onChange={(e) => { set(e.target.checked); reset(); }} />
@@ -194,7 +196,7 @@ function FindReplace({ editor, canReplace, onClose, defaultFont, start }: { edit
       {!canReplace && <span className="document-find-preview">Switch to Editing to replace text.</span>}
       {canReplace && query && matches.length > 1 && <span className="document-find-preview">Replace all changes {matches.length} matches{scope ? ' in the selection' : ''}. You can undo it in one step.</span>}
     </div>
-    <details className="document-find-more"><summary><Chevron side />Formatting options{(formatOn || font) && <span className="document-find-on">On</span>}</summary>
+    <details className="document-find-more" onToggle={showPart}><summary><Chevron side />Formatting options{(formatOn || font) && <span className="document-find-on">On</span>}</summary>
     <div className="document-find-format" role="group" aria-label="Only text that is">
       <span>Only text that is</span>
       {([['bold', 'Bold'], ['italic', 'Italic'], ['underline', 'Underlined'], ['highlight', 'Highlighted']] as const).map(([k, label]) => <label key={k} className="document-find-chip"><input type="checkbox" checked={!!filter[k]} onChange={(e) => { setFilter((f) => ({ ...f, [k]: e.target.checked })); reset(); }} />{label}</label>)}
@@ -202,7 +204,7 @@ function FindReplace({ editor, canReplace, onClose, defaultFont, start }: { edit
     <label>Find font<NSelect aria-label="Find font" value={font} onChange={(e) => { setFont(e.target.value); setActive(0); }}><option value="">Any font</option>{PAGE_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}</NSelect></label>    <label>Change matching text to<NSelect aria-label="Replacement font" value={newFont} onChange={(e) => setNewFont(e.target.value)}><option value="">Choose a font</option>{PAGE_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}</NSelect></label>
     <button type="button" disabled={!canReplace || !newFont || !matches.length} onClick={replaceFont}>Change font for all matches</button>
     </details>
-    <details className="document-find-more"><summary><Chevron side />Special characters and wildcards</summary>
+    <details className="document-find-more" onToggle={showPart}><summary><Chevron side />Special characters and wildcards</summary>
       <p className="document-find-note">Choose one to put it where the cursor was, in Find or in Replace with.{wildcards ? '' : ' Turn on Use wildcards for the second list.'}</p>
       <div className="document-find-codes" role="group" aria-label="Special characters">
         {CODES.filter((c) => c.where !== 'wild').map((c) => <button key={c.code} type="button" onClick={() => putCode(c.code)}><code>{c.code}</code><span>{c.label}</span></button>)}

@@ -35,30 +35,30 @@ import type { Responses } from '../lib/tasks';
 // "Make my own copy". Opening a link signs you in first, then comes back here.
 
 import { AFTER_SIGN_IN } from '../lib/afterSignIn';
+import { useSignUpOpen } from '../lib/signup';
 export { AFTER_SIGN_IN };
 
 function SignInFirst({ what }: { what: string }) {
   const navigate = useNavigate();
+  // While sign-up is closed, a colleague without an account needs their invitation.
   const open = useSignUpOpen();
+  const go = (to: string) => {
+    try {
+      sessionStorage.setItem(AFTER_SIGN_IN, window.location.pathname);
+    } catch {
+      /* fine */
+    }
+    navigate(to);
+  };
   return (
     <div className="sp-empty">
       <UiIcon name="lock" size={26} />
       <h1 className="page-title">Sign in to open {what}</h1>
-      <p className="hint">Sign in, and you come straight back here. {open ? 'No account yet? You can make a free one on the next page.' : 'No account yet? You need an invitation for now.'}</p>
-      <button
-        type="button"
-        className="btn primary"
-        onClick={() => {
-          try {
-            sessionStorage.setItem(AFTER_SIGN_IN, window.location.pathname);
-          } catch {
-            /* fine */
-          }
-          navigate('/signin');
-        }}
-      >
-        Sign in
-      </button>
+      <p className="hint">Sign in, and you come straight back here.{open ? ' No account yet? You can make a free one on the next page.' : ''}</p>
+      <span className="sp-ways">
+        <button type="button" className="btn primary" onClick={() => go('/signin')}>Sign in</button>
+        {!open && <button type="button" className="btn" onClick={() => go('/signin?invite')}>I have an invitation</button>}
+      </span>
     </div>
   );
 }

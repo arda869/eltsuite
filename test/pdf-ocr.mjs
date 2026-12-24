@@ -58,6 +58,9 @@ const find = p.getByRole('searchbox', { name: 'Search the PDF' });
 await find.fill('lisbon');
 await p.locator('.pdff-find-n').filter({ hasText: '1 of 3' }).waitFor();
 await p.locator('.pdf-hit-on').first().waitFor();
+// Only the letters of the match are lit, not the line they are in.
+const lit = await p.evaluate(() => [...CSS.highlights.values()].flatMap((h) => [...h]).map((r) => r.toString()));
+assert.ok(lit.length && lit.every((t) => t.toLowerCase() === 'lisbon'), 'a match lights its own letters: ' + JSON.stringify(lit));
 await find.press('Enter');
 await find.press('Enter');
 await p.locator('.pdff-find-n').filter({ hasText: '2 of 3' }).waitFor();

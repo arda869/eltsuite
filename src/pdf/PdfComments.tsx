@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -71,10 +71,12 @@ export function PdfCommentPins({ fileId, pages, me, canWrite, canResolve, owner,
     onPlaced();
   };
   const pos = (s: { page: number; x: number; y: number }) => { const at = toStack(pages, s.page, s.x, s.y); return { left: `${at.left}%`, top: `${at.top}%` }; };
-  const composer = (onSend: () => void, label: string) => (
+  // Past the middle of the page a comment opens towards the left, so it never runs under the pane.
+  const side = (s: { page: number; x: number; y: number }) => 'pcm-pop' + (toStack(pages, s.page, s.x, s.y).left > 50 ? ' left' : '');
+  const composer = (onSend: () => void, label: string, cancel?: ReactNode) => (
     <span className="pcm-new">
       <textarea ref={area} rows={2} aria-label={label} placeholder={label} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend(); } if (e.key === 'Escape') { setOpen(null); setDraft(null); } }} />
-      <button type="button" className="btn small-btn primary" disabled={!text.trim()} onClick={onSend}>{label.startsWith('Reply') ? 'Reply' : 'Comment'}</button>
+      <span className="pcm-new-acts">{cancel}<button type="button" className="btn small-btn primary" disabled={!text.trim()} onClick={onSend}>{label.startsWith('Reply') ? 'Reply' : 'Comment'}</button></span>
     </span>
   );
   // Kept apart from the PDF's editor: clicks and typing here never reach it.
@@ -88,7 +90,7 @@ export function PdfCommentPins({ fileId, pages, me, canWrite, canResolve, owner,
           <span key={c.id} className={'pcm-pin' + (c.done ? ' done' : '') + (open === c.id ? ' on' : '')} style={pos(c.spot!)} data-pin={c.id}>
             <button type="button" className="pcm-dot" aria-label={`Comment ${i + 1} by ${c.name}${c.done ? ', done' : ''}`} aria-expanded={open === c.id} style={{ background: c.done ? undefined : colorOf(c.by) }} onClick={() => { setOpen(open === c.id ? null : c.id); setText(''); }}>{initials(c.name)}</button>
             {open === c.id && (
-              <span className="pcm-pop" role="dialog" aria-label={`Comment ${i + 1}`}>
+              <span className={side(c.spot!)} role="dialog" aria-label={`Comment ${i + 1}`}>
                 {[c, ...replies].map((m) => (
                   <span key={m.id} className="pcm-msg">
                     <span className="pcm-who"><b>{m.name}</b><span className="hint">{ago(m.at)}</span>{(m.by === me.uid || owner) && <button type="button" className="btn link small" onClick={() => void deleteDoc(doc(db, 'sharedDocs', fileId, 'comments', m.id))}>Delete</button>}</span>
@@ -108,9 +110,8 @@ export function PdfCommentPins({ fileId, pages, me, canWrite, canResolve, owner,
       {draft && open === 'new' && (
         <span className="pcm-pin on" style={pos(draft)}>
           <span className="pcm-dot new" aria-hidden="true">+</span>
-          <span className="pcm-pop" role="dialog" aria-label="New comment">
-            {composer(() => void send(draft), 'Write a comment')}
-            <span className="pcm-acts"><button type="button" className="btn link small" onClick={() => { setDraft(null); setOpen(null); }}>Cancel</button></span>
+          <span className={side(draft)} role="dialog" aria-label="New comment">
+            {composer(() => void send(draft), 'Write a comment', <button type="button" className="btn small-btn" onClick={() => { setDraft(null); setOpen(null); }}>Cancel</button>)}
           </span>
         </span>
       )}

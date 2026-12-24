@@ -51,14 +51,15 @@ export function LinkPop({ editor, open, onClose, places }: { editor: Editor; ope
   const existing = editor.isActive('lessonLink');
   const own = editor.state.selection.empty && !existing && !editor.isActive('link'); // nothing selected: the link brings its words
   const refs = !!targets && !!editor.schema.nodes.activityRef;
-  const tabs: [LinkTab, string][] = [...(places.length || targets ? [['task', 'Task'] as [LinkTab, string]] : []), ...(refs ? [['learner', 'Learner'] as [LinkTab, string]] : []), ['web', 'Web page'], ['notebook', 'Notebook'], ['suite', 'ELT Suite']];
+  const inClass = !!classId && !classId.includes(':'); // a file of the teacher's own has no Notebook
+  const tabs: [LinkTab, string][] = [...(places.length || targets ? [['task', 'Task'] as [LinkTab, string]] : []), ...(refs ? [['learner', 'Learner'] as [LinkTab, string]] : []), ['web', 'Web page'], ...(inClass || editor.getAttributes('lessonLink').kind === 'notebook' ? [['notebook', 'Notebook'] as [LinkTab, string]] : []), ['suite', 'ELT Suite']];
 
   useEffect(() => {
     if (open && existing) editor.chain().extendMarkRange('lessonLink').run();
     const web = editor.getAttributes('link').href as string | undefined;
     if (open && web) editor.chain().extendMarkRange('link').run();
     setUrl(web ?? ''); setWords('');
-    setTab(web ? 'web' : editor.getAttributes('lessonLink').kind === 'notebook' ? 'notebook' : places.length ? 'task' : 'suite');
+    setTab(web ? 'web' : editor.getAttributes('lessonLink').kind === 'notebook' ? 'notebook' : places.length ? 'task' : 'web');
     setQ('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);

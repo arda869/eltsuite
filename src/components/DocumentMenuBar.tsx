@@ -16,8 +16,9 @@ import { holdSelection } from '../editor/holdSelection';
 // `keys` are other words that find a command, and `shortcut` ("Mod+Shift+H") is a key the menu bar
 // itself runs the command on, checking `disabled` at that moment, as clicking it would.
 // note: a line under the label that says what the row does.
+// drawn: an icon of the row's own, in place of a named one.
 // tone: the row's icon sits on its own colour and stays there, so a setting that is on is ticked on the right.
-export type DocumentMenuCommand = { label: string; run: () => void; disabled?: boolean; checked?: boolean; hint?: string; icon?: string; tone?: string; danger?: boolean; keys?: string[]; shortcut?: string; note?: string };
+export type DocumentMenuCommand = { label: string; run: () => void; disabled?: boolean; checked?: boolean; hint?: string; icon?: string; drawn?: ReactNode; tone?: string; danger?: boolean; keys?: string[]; shortcut?: string; note?: string };
 // A sub-menu: opens to the side on hover, click or →, and closes with ← or Escape.
 // panel: what the sub-menu shows in place of its rows, where there is room for it (the table size picker).
 export type DocumentSubmenu = { label: string; icon?: string; items: DocumentMenuItem[]; disabled?: boolean; panel?: (close: () => void) => ReactNode };
@@ -34,6 +35,7 @@ const Chevron = () => <svg className="ctx-sub-chev" width="10" height="10" viewB
 // One icon for each row: a tick for a setting that is on, else the command's own drawn icon.
 export function ItemIcon({ item }: { item: DocumentMenuCommand | DocumentSubmenu }) {
   const checked = 'checked' in item ? item.checked : undefined;
+  if ('drawn' in item && item.drawn) return <>{item.drawn}</>;
   if ('tone' in item && item.tone && item.icon) return item.tone in KIND_LABEL ? <KindTile kind={item.tone as KindKey} size="sm" /> : <UiIcon name={item.icon} size={18} />;
   if (checked !== undefined) return <CommandIcon label={item.label} checked={checked} />;
   if (item.icon && hasCommandIcon(item.icon)) return <CommandIcon label={item.label} icon={item.icon} />;

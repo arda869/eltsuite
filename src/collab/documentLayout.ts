@@ -27,6 +27,12 @@ export function firstLayout(made: number | null | undefined, empty: boolean, sav
   return { ...rest, pt: chosen ?? made, sized: true };
 }
 export const LAYOUT_DEFAULT: Layout = { paged: false, size: 'a4', margins: 'normal', font: 'Georgia', pt: 12, orientation: 'portrait', lineSpacing: 1.5, columns: 1, header: '', footer: '', pageNumbers: false, pageNumberStart: 1 };
+// The font of a document that never had one saved is the one its page has always been drawn in: Fraunces when it opens
+// without pages, Georgia (LAYOUT_DEFAULT) when it opens with them. The font box, print and downloads say and use the same.
+export const PAGELESS_FONT = 'Fraunces';
+export const readLayout = (saved: Partial<Layout>): Layout => ({ ...LAYOUT_DEFAULT, ...saved, font: saved.font ?? (saved.paged ? LAYOUT_DEFAULT.font : PAGELESS_FONT) });
+/** What to save with a change: turning pages on or off keeps the font the text has now. */
+export const keepFont = (saved: Partial<Layout>, change: Partial<Layout>): Partial<Layout> => (change.paged !== undefined && !saved.font && !change.font ? { ...change, font: readLayout(saved).font } : change);
 // Every page is A4 now. Documents saved with Letter or A5 open and print on A4.
 const A4 = { label: 'A4 (21 × 29.7 cm)', w: 794, h: 1123, css: 'A4' };
 export const SIZES: Record<PageSize, { label: string; w: number; h: number; css: string }> = { a4: A4, letter: A4, a5: A4 };

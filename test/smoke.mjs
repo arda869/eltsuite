@@ -5836,6 +5836,12 @@ const J = {
     if (/\bwent\b/.test(await p.locator('body').innerText())) throw Error('An exam’s answers must stay locked until the teacher releases them.');
     const run = await p.evaluate((c) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k]) => k.startsWith(`classes/${c}/answers/old-exam-t_`))?.[1], classId);
     if (run?.checked) throw Error('An unreleased exam should not be checked for the learner.');
+    // Once the teacher shares the results, the learner opens the exam and sees what they wrote, with no reload.
+    await p.evaluate((c) => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs[`classes/${c}/items/old-exam`].examReleased = true; localStorage.setItem('mockfs', JSON.stringify(fs)); }, classId);
+    await p.goto(`${BASE}/learn/old-exam`);
+    const wrote = p.locator('.gap-result[data-qid="g"] .ans');
+    await wrote.waitFor({ timeout: 30000 });
+    if ((await wrote.innerText()).trim() !== 'go') throw Error('A learner’s exam answers should show as soon as the results are shared.');
     return s;
   },
   'Recording and Video editors: one top bar in board order, every control 36 px, one filled button, menus with the one chevron (SOW-002, 1.20)': async (b) => {
@@ -6284,7 +6290,7 @@ const J = {
     }));
     if (!pagesFit) throw new Error('A sound chart crosses a page boundary.');
     for (const colour of ['black', 'white']) {
-      await menuPick(d, 'View', 'Page colour', colour[0].toUpperCase() + colour.slice(1));
+      await menuPick(d, 'View', 'Page on screen', colour === 'black' ? 'Dark' : 'White');
       const colours = await d.locator('.ph-chart').first().evaluate((el) => ({ ink: getComputedStyle(el).color, paperInk: getComputedStyle(el.closest('.pg-paper')).color, background: getComputedStyle(el).backgroundImage }));
       if (colours.ink !== colours.paperInk || (colour === 'black' && colours.background.includes('255, 255, 255'))) throw new Error('Sound chart does not follow page appearance: ' + JSON.stringify(colours));
     }
@@ -6506,7 +6512,7 @@ const J = {
     }));
     if (!pagesFit) throw new Error('A sound chart crosses a page boundary.');
     for (const colour of ['black', 'white']) {
-      await menuPick(d, 'View', 'Page colour', colour[0].toUpperCase() + colour.slice(1));
+      await menuPick(d, 'View', 'Page on screen', colour === 'black' ? 'Dark' : 'White');
       const colours = await d.locator('.ph-chart').first().evaluate((el) => ({ ink: getComputedStyle(el).color, paperInk: getComputedStyle(el.closest('.pg-paper')).color, background: getComputedStyle(el).backgroundImage }));
       if (colours.ink !== colours.paperInk || (colour === 'black' && colours.background.includes('255, 255, 255'))) throw new Error('Sound chart does not follow page appearance: ' + JSON.stringify(colours));
     }
@@ -6720,7 +6726,7 @@ const J = {
       throw Error(e.message + ' · Formatting toolbar: ' + JSON.stringify(detail));
     });
     for (const [label, expected] of [['white', 'rgb(255, 255, 255)'], ['black', 'rgb(25, 24, 22)']]) {
-      await menuPick(d, 'View', 'Page colour', label[0].toUpperCase() + label.slice(1));
+      await menuPick(d, 'View', 'Page on screen', label === 'black' ? 'Dark' : 'White');
       const actual = await d.locator('.pg-sheet').first().evaluate((el) => getComputedStyle(el).backgroundColor);
       if (actual !== expected) throw new Error('Incorrect page colour: ' + actual);
     }
@@ -6994,6 +7000,12 @@ const J = {
         const wrong = await s.p.evaluate(async () => {
           const bar = document.querySelector('.live-float'), foot = document.querySelector('.frame-foot'), out = [];
           const scroller = document.scrollingElement;
+          // A picture that comes in late makes the page longer: measure once the page has kept its height for a while.
+          for (let high = -1, same = 0, tries = 0; same < 4 && tries < 60; tries++) {
+            const loading = [...document.querySelectorAll('.frame-body img')].some((x) => !x.complete);
+            same = !loading && scroller.scrollHeight === high ? same + 1 : 0; high = scroller.scrollHeight;
+            await new Promise((r) => setTimeout(r, 50));
+          }
           const meet = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
           for (const at of [0, 1e6]) {
             for (const el of [scroller, document.body]) el.scrollTop = at;

@@ -1,0 +1,77 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
+import type { DocumentMenuItem } from '../components/DocumentMenuBar';
+import { MoveDialog } from '../components/MoveDialog';
+import { showUndo } from '../components/UndoToast';
+import { leafOf, useArchive, useFolders } from '../lib/archive';
+import { tell } from '../lib/ask';
+import { copyBeside } from '../lib/copyFile';
+import { newSharedDoc, removeSharedDoc, restoreSharedDoc, setDocPath, useMyDocs, type SharedDoc } from '../lib/sharedDocs';
+
+// What the File menu of an open document or PDF does with the file itself: the same things as its menu in
+// My Files. `first` goes at the top of File and `last` at its end; `windows` is drawn by the page.
+export type FileRows = { first: DocumentMenuItem[]; last: DocumentMenuItem[] };
+
+export function useFileRows({ d, me, teacher, owner, canRename, share, take, leaveTo }: {
+  d: SharedDoc | null | undefined;
+  me: { uid: string; name: string };
+  /** A teacher's account: a learner has no files of their own to make. */
+  teacher: boolean;
+  owner: boolean;
+  canRename: boolean;
+  share: () => void;
+  /** Makes a copy of a colleague's file, which asks first. */
+  take?: () => void;
+  /** Where the page goes once its file is in the recycle bin. */
+  leaveTo: string;
+}): { rows: FileRows | undefined; windows: ReactNode } {
+  const go = useNavigate();
+  const [moving, setMoving] = useState(false), [busy, setBusy] = useState(false);
+  if (!d) return { rows: undefined, windows: null };
+  const work = (job: () => Promise<void>, sorry: string) => {
+    if (busy) return;
+    setBusy(true);
+    void job().catch((e) => { console.error(e); void tell(sorry); }).finally(() => setBusy(false));
+  };
+  const make = () => work(async () => go(`/doc/${await newSharedDoc(me, 'doc')}`), 'We couldn’t make the document just now. Check your connection and try again.');
+  const copy = () => (owner ? work(async () => { go(`/doc/${await copyBeside(d, me)}`); }, `We couldn’t make a copy of “${d.title}” just now. Check your connection and try again. Your file is as it was.`) : take?.());
+  const bin = () => work(async () => {
+    await removeSharedDoc(d.id);
+    go(leaveTo);
+    showUndo(`Moved “${d.title}” to the recycle bin.`, () => restoreSharedDoc(d));
+  }, `We couldn’t move “${d.title}” to the recycle bin just now. Check your connection and try again.`);
+  const move = (to: string) => {
+    setMoving(false);
+    const from = d.path ?? '';
+    if (to === from) return;
+    work(async () => {
+      await setDocPath(d.id, to);
+      showUndo(`Moved “${d.title}” to ${to ? `“${leafOf(to)}”` : 'My Files'}.`, () => setDocPath(d.id, from));
+    }, `We couldn’t move “${d.title}” just now. Check your connection and try again. It is where it was.`);
+  };
+  // The name is changed where it shows: in the bar.
+  const rename = () => window.setTimeout(() => document.querySelector<HTMLInputElement>('.dp-bar .file-name')?.focus(), 0);
+  const first: DocumentMenuItem[] = [
+    ...(teacher && d.kind === 'doc' ? [{ label: 'New document', icon: 'pages', keys: ['blank', 'make a document'], disabled: busy, run: make }] : []),
+    ...(owner || take ? [{ label: 'Make a copy', icon: 'copy', keys: ['duplicate', 'save as'], disabled: busy, run: copy }] : []),
+    ...(owner ? [{ label: 'Share…', icon: 'groups', keys: ['colleagues', 'link', 'send'], run: share }] : []),
+    'sep',
+    ...(canRename ? [{ label: 'Rename', icon: 'rename', keys: ['title', 'name'], run: rename }] : []),
+    // A file in the organisation library is moved there, not in My Files.
+    ...(owner && !d.folder ? [{ label: 'Move to…', icon: 'folder', keys: ['folder'], disabled: busy, run: () => setMoving(true) }] : []),
+  ];
+  const last: DocumentMenuItem[] = owner ? [{ label: 'Move to the recycle bin', icon: 'trash', danger: true, keys: ['delete', 'remove'], disabled: busy, run: bin }] : [];
+  return { rows: first.length > 1 || last.length ? { first, last } : undefined, windows: moving ? <MoveFile d={d} uid={me.uid} onClose={() => setMoving(false)} onMove={move} /> : null };
+}
+
+// Move to a folder, with the teacher's folders read only once it is open.
+function MoveFile({ d, uid, onClose, onMove }: { d: SharedDoc; uid: string; onClose: () => void; onMove: (to: string) => void }) {
+  const marks = useFolders(uid), { mine } = useMyDocs(uid), items = useArchive(uid);
+  const folders = useMemo(() => {
+    const all = new Set<string>();
+    for (const f of [...marks, ...(mine ?? []).map((x) => x.path ?? ''), ...(items ?? []).map((x) => x.folder ?? '')]) f.split('/').forEach((_, i, parts) => all.add(parts.slice(0, i + 1).join('/')));
+    // The folders of classes follow the classes.
+    return [...all].filter((f) => f && f !== 'Classes' && !f.startsWith('Classes/')).sort((a, b) => a.localeCompare(b));
+  }, [marks, mine, items]);
+  return <MoveDialog uid={uid} folders={folders} names={[d.title]} count={1} from={d.path ?? ''} onClose={onClose} onMove={onMove} />;
+}

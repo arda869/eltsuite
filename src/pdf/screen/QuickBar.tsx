@@ -20,14 +20,18 @@ const TOOLS: { k: PdfTool; label: string; icon: IconName; key: string; tip: stri
   { k: 'draw', label: 'Draw', icon: 'draw', key: 'D', tip: 'Draw on the page' },
   { k: 'text', label: 'Text box', icon: 'text', key: 'T', tip: 'Text box: click where it goes, then write' },
 ];
-export function addItems(editor: Editor, pick: Pick, art?: (k: 'pic' | 'qr') => void): MenuItem[] {
+export const questionItems = (pick: Pick) => pdfQuestions().map((q) => ({ label: q.label, icon: q.icon ?? 'question', onClick: () => pick('text', { question: q }) }));
+export function shapeItems(editor: Editor, pick: Pick) {
   const shape = (k: (typeof SHAPES)[number]['k']) => { pdfStore(editor).shape = k; pick('shape'); };
+  return SHAPES.map((s) => ({ label: s.label, drawn: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: s.icon }} />, onClick: () => shape(s.k) }));
+}
+// `short`: without the questions and shapes, for a menu that has them in menus of their own.
+export function addItems(editor: Editor, pick: Pick, art?: (k: 'pic' | 'qr') => void, short = false): MenuItem[] {
   return [
-    ...(art ? [{ label: 'Picture', icon: 'picture', onClick: () => art('pic') }, { label: 'Sound or video as a QR code', drawn: <Ic n="qr" size={16} />, onClick: () => art('qr') }, 'sep' as const] : []),
-    ...pdfQuestions().map((q): MenuItem => ({ label: q.label, icon: q.icon ?? 'question', onClick: () => pick('text', { question: q }) })),
-    ...(editor.schema.nodes.media ? ['sep' as const, { label: 'Recording or video', drawn: <Ic n="sound" size={16} />, onClick: () => pick('text', { question: RECORDING }) }] : []),
-    'sep',
-    ...SHAPES.map((s): MenuItem => ({ label: s.label, drawn: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: s.icon }} />, onClick: () => shape(s.k) })),
+    ...(art ? [{ label: 'Picture', icon: 'picture', onClick: () => art('pic') }, { label: 'Sound or video as a QR code', drawn: <Ic n="qr" size={16} />, onClick: () => art('qr') }, ...(short ? [] : ['sep' as const])] : []),
+    ...(short ? [] : questionItems(pick)),
+    ...(editor.schema.nodes.media ? [...(short ? [] : ['sep' as const]), { label: 'Recording or video', drawn: <Ic n="sound" size={16} />, onClick: () => pick('text', { question: RECORDING }) }] : []),
+    ...(short ? [] : ['sep' as const, ...shapeItems(editor, pick)]),
   ];
 }
 export function QuickBar({ editor, canEdit, canComment, pick, art, placing, busy, plain, undo, redo, finding, find, cur, count, go, zoom }: Props) {

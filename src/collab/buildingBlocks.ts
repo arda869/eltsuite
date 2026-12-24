@@ -6,7 +6,8 @@ export const h = (level: number, text: string): JSONContent => ({ type: 'heading
 export const p = (text = ''): JSONContent => (text ? { type: 'paragraph', content: [{ type: 'text', text }] } : { type: 'paragraph' });
 export const lab = (label: string, text = ''): JSONContent => ({ type: 'paragraph', content: [{ type: 'text', text: label + ': ', marks: [{ type: 'bold' }] }, ...(text ? [{ type: 'text', text }] : [])] });
 export const cell = (text: string, header = false): JSONContent => ({ type: header ? 'tableHeader' : 'tableCell', content: [p(text)] });
-export const table = (head: string[], rows: string[][]): JSONContent => ({ type: 'table', content: [{ type: 'tableRow', content: head.map((t) => cell(t, true)) }, ...rows.map((r) => ({ type: 'tableRow', content: r.map((t) => cell(t)) }))] });
+// As wide as the page and in the house look, like a table added by hand (editor/tableOps.ts), so it prints as it looks.
+export const table = (head: string[], rows: string[][]): JSONContent => ({ type: 'table', attrs: { fit: 'page', look: 'simple' }, content: [{ type: 'tableRow', content: head.map((t) => cell(t, true)) }, ...rows.map((r) => ({ type: 'tableRow', content: r.map((t) => cell(t)) }))] });
 export const checks = (items: string[]): JSONContent => ({ type: 'taskList', content: items.map((t) => ({ type: 'taskItem', attrs: { checked: false }, content: [p(t)] })) });
 
 export const BUILDING_BLOCKS: { key: string; label: string; about: string; content: () => JSONContent[] }[] = [

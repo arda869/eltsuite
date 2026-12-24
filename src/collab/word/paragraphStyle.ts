@@ -3,7 +3,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import type { Transaction } from '@tiptap/pm/state';
 import * as Y from 'yjs';
 import { ySyncPluginKey, yUndoPluginKey } from 'y-prosemirror';
-import type { DocStyles, Layout, TextStyle } from '../documentLayout';
+import { keepFont, type DocStyles, type Layout, type TextStyle } from '../documentLayout';
 import { isOwn, styleKey, type StyleKey } from '../styles';
 import { indentsOf } from '../DocumentStructure';
 import { fontNow, textBlocks } from '../textLook';
@@ -91,7 +91,7 @@ export function setLayoutStep(editor: Editor | null, doc: Y.Doc, patch: Partial<
   if (!together && !(keys === last.keys && now - last.at < 700)) undo?.stopCapturing();
   last = { keys, at: now };
   const m = doc.getMap('layout');
-  doc.transact(() => Object.entries(patch).forEach(([k, v]) => (v === undefined ? m.delete(k) : m.set(k, v))), ySyncPluginKey);
+  doc.transact(() => Object.entries(keepFont(m.toJSON() as Partial<Layout>, patch)).forEach(([k, v]) => (v === undefined ? m.delete(k) : m.set(k, v))), ySyncPluginKey);
   if (!together) window.setTimeout(() => { if (last.at === now) undo?.stopCapturing(); }, 700);
 }
 /** The style of the paragraph at the cursor becomes how that paragraph looks, for every paragraph of its style. */

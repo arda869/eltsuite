@@ -82,7 +82,7 @@ export function StyleColour({ label, value, set, none = 'Automatic' }: { label: 
   return (
     <div className="el-field"><span className="el-label">{label}</span>
       <span className="el-swatches"><span className="hl-swatches" role="radiogroup" aria-label={label}>
-        {TEXT_COLORS.map((t) => <button key={t.key} type="button" role="radio" aria-checked={value === t.key} title={t.label} aria-label={t.label} className={'tc-sw' + (value === t.key ? ' on' : '')} style={{ color: t.c }} onClick={() => set(t.key)}>A</button>)}
+        {TEXT_COLORS.map((t) => <button key={t.key} type="button" role="radio" aria-checked={value === t.key} title={t.label} aria-label={t.label} className={'tc-sw dot' + (value === t.key ? ' on' : '')} style={{ background: t.c }} onClick={() => set(t.key)} />)}
         <label className="custom-colour" title="Custom colour">Custom<input type="color" aria-label={`Custom ${label.toLowerCase()}`} value={/^#[0-9a-f]{6}$/i.test(value) ? value : '#2f5fa8'} onChange={(e) => set(e.target.value)} /></label>
         <button type="button" className="hl-none" title={none} aria-label={none} onClick={() => set(null)}>×</button>
       </span></span>

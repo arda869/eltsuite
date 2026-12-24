@@ -107,7 +107,7 @@ try {
   await d.waitForTimeout(800);
 
   // 3. The accessibility check passes, and the menu order is the one agreed.
-  assert.deepEqual(await d.locator('.document-menubar > span > [role=menuitem]').allInnerTexts(), ['File', 'Edit', 'View', 'Insert', 'Format', 'Language', 'Tools', 'Table', 'Window', 'Help']);
+  assert.deepEqual(await d.locator('.document-menubar > span > [role=menuitem]').allInnerTexts(), ['File', 'Edit', 'View', 'Insert', 'Format', 'Language', 'Tools', 'Table', 'Help']);
   await menuPick(d, 'Tools', 'Check accessibility…');
   const check = d.getByRole('dialog', { name: 'Accessibility check' });
   await check.getByText(/^Nothing to fix in this tab/).waitFor();
@@ -182,16 +182,16 @@ try {
   await d.getByRole('option', { name: /Editing/ }).click();
   await d.waitForFunction(() => document.querySelector('.ProseMirror')?.editor?.isEditable);
 
-  // 6. Search the menus finds “keep with next”, which opens Paragraph on its page breaks.
+  // 6. Search the menus finds “keep with next”, which brings the pane to its Paragraph settings.
   await d.keyboard.press('Alt+/');
   await d.keyboard.type('keep with next');
   await d.getByRole('option', { name: /Paragraph…/ }).first().waitFor();
   await d.keyboard.press('Enter');
-  const para = d.getByRole('dialog', { name: 'Paragraph' });
-  await para.getByRole('tab', { name: 'Line and page breaks' }).click();
-  await para.getByRole('checkbox', { name: /Keep with next/ }).waitFor();
+  await d.waitForFunction(() => document.activeElement?.closest('.text-pane section')?.getAttribute('aria-label') === 'Paragraph');
+  const flow = d.locator('.text-pane').getByRole('region', { name: 'Page flow' });
+  await flow.getByRole('checkbox', { name: /Keep with next/ }).waitFor();
   await shot(d, '5.01-paragraph-breaks');
-  await para.getByRole('button', { name: 'Cancel' }).click();
+  assert.equal(await d.getByRole('dialog', { name: 'Paragraph' }).count(), 0, 'the pane has these settings, so no window opens');
   // Everyday words find a command too: “read slowly” finds Line focus.
   await d.keyboard.press('Alt+/');
   await d.keyboard.type('read slowly');

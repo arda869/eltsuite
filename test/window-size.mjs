@@ -110,7 +110,8 @@ export function openers({ p, B, demo, menu }) {
     'Page setup': async () => { await doc(); await menu('File', /^Page setup/); await wn().waitFor(); return wn(); },
     'Version history (Collab)': async () => { await doc(); await menu('File', /^Version history/); const d = p.getByRole('dialog', { name: 'Version history' }); await d.waitFor(); return d; },
     'Find and replace': async () => { await doc(); await menu('Edit', /^Find and replace/); const d = p.getByRole('dialog', { name: 'Find and replace' }); await d.waitFor(); return d; },
-    'Paragraph': async () => { await doc(); await p.locator('.ProseMirror').first().click(); await menu('Format', /^Paragraph…/); await wn().waitFor(); return wn(); },
+    // Paragraph is a window only where the pane at the right doesn't fit.
+    'Paragraph': async () => { const v = p.viewportSize(); await p.setViewportSize({ width: 1080, height: v.height }); await doc(); await p.locator('.ProseMirror').first().click(); await menu('Format', /^Paragraph…/); await wn().waitFor(); await p.setViewportSize(v); await rest(p); return wn(); },
     'Share (Collab)': async () => { await doc(); await p.getByRole('button', { name: 'Share', exact: true }).click(); await wn().waitFor(); return wn(); },
     'Search the menus': async () => { await doc(); await p.keyboard.press('Alt+/'); const d = p.locator('.ms-dialog'); await d.waitFor(); return d; },
     'Class settings': () => classMenu('Class settings'),
