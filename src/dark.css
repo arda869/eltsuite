@@ -218,66 +218,13 @@
 :root[data-theme='dark'] .rh-glance-t small { color: var(--muted); }
 
 /* resourceHub/resourceLessonLive.css */
-:root[data-theme='dark'] .rll-shell,
-:root[data-theme='dark'] .rll-learner-shell { background: color-mix(in srgb, #f5f3ee 22%, var(--paper)); }
-:root[data-theme='dark'] .rll-topline a { color: color-mix(in srgb, #665f35 50%, #fff); }
-:root[data-theme='dark'] .rll-phase { background: color-mix(in srgb, #eaf0df 22%, var(--paper)); color: var(--muted); border-color: var(--hair); }
-:root[data-theme='dark'] .rll-phase.running { background: color-mix(in srgb, #e9ecff 22%, var(--paper)); color: color-mix(in srgb, #4958a0 55%, #fff); border-color: var(--hair); }
-:root[data-theme='dark'] .rll-phase.ended { background: var(--surface); color: var(--muted); border-color: var(--hair); }
-:root[data-theme='dark'] .rll-count { background: color-mix(in srgb, #f3f0e8 22%, var(--paper)); color: var(--muted); }
-:root[data-theme='dark'] .rll-lobby { background: color-mix(in srgb, #f7f6f1 22%, var(--paper)); }
-:root[data-theme='dark'] .rll-secondary { background: var(--paper); color: color-mix(in srgb, #79563d 55%, #fff); border-color: var(--hair); }
-:root[data-theme='dark'] .rll-secondary:hover { background: var(--selected); }
 :root[data-theme='dark'] .rll-error { background: color-mix(in srgb, #fff2ee 22%, var(--paper)); color: color-mix(in srgb, #9b382e 55%, #fff); border-color: var(--hair); }
-:root[data-theme='dark'] .rll-answer-row,
-:root[data-theme='dark'] .rll-result-person { background: var(--paper); border-color: var(--hair); }
-:root[data-theme='dark'] .rll-score { background: color-mix(in srgb, #eef2e9 22%, var(--paper)); color: var(--muted); }
-:root[data-theme='dark'] .rll-review { background: color-mix(in srgb, #fff1dc 22%, var(--paper)); color: color-mix(in srgb, #80633b 55%, #fff); }
-:root[data-theme='dark'] .rll-grade { background: var(--surface); color: var(--muted); }
-:root[data-theme='dark'] .rll-grade.correct { background: color-mix(in srgb, #e7f2e6 22%, var(--paper)); color: var(--muted); }
-:root[data-theme='dark'] .rll-grade.incorrect { background: color-mix(in srgb, #fbebe8 22%, var(--paper)); color: color-mix(in srgb, #a34033 55%, #fff); }
-:root[data-theme='dark'] .rll-grade.partial { background: color-mix(in srgb, #fff3da 22%, var(--paper)); color: color-mix(in srgb, #92681d 55%, #fff); }
-:root[data-theme='dark'] .rll-grade.ungraded { background: color-mix(in srgb, #e9ecfa 22%, var(--paper)); color: var(--muted); }
-:root[data-theme='dark'] .rll-task-display { background: var(--paper); border-color: var(--hair); }
-:root[data-theme='dark'] .rll-ended>span { background: color-mix(in srgb, #e8f0df 22%, var(--paper)); color: var(--muted); }
-:root[data-theme='dark'] .rll-history-run.active,
-:root[data-theme='dark'] .rll-history-run:hover { background: var(--selected); }
-:root[data-theme='dark'] .rll-task-tabs button { background: var(--paper); color: var(--muted); }
-:root[data-theme='dark'] .rll-learner-shell { background: var(--paper); }
-:root[data-theme='dark'] .rll-learner-brand { color: var(--muted); }
-:root[data-theme='dark'] .rll-join-card label { color: var(--muted); }
-:root[data-theme='dark'] .rll-join-card input { background: var(--paper); border-color: var(--hair); }
-:root[data-theme='dark'] .rll-joined-name { background: color-mix(in srgb, #f5f0e8 22%, var(--paper)); color: var(--muted); }
-:root[data-theme='dark'] .rll-task-progress span { background: var(--surface); color: var(--muted); }
-:root[data-theme='dark'] .rll-submit-bar { background: var(--paper); }
-:root[data-theme='dark'] .rll-submit-bar span { color: var(--muted); }
-:root[data-theme='dark'] .rll-signal { background: color-mix(in srgb, #f8ede5 22%, var(--paper)); color: color-mix(in srgb, #8b5236 55%, #fff); }
-
-/* resourceHub/standaloneLessonInvite.css */
-:root[data-theme='dark'] .rll-invite-dialog { background: var(--paper); color: var(--ink); border-color: var(--hair); }
-:root[data-theme='dark'] .rll-invite-head h2 { color: var(--ink); }
-:root[data-theme='dark'] .rll-invite-close { background: var(--paper); color: var(--muted); border-color: var(--hair); }
-:root[data-theme='dark'] .rll-invite-close:hover,
-:root[data-theme='dark'] .rll-invite-close:focus-visible { background: var(--selected); border-color: var(--hair-strong); }
-:root[data-theme='dark'] .rll-invite-body>p:first-child { color: var(--muted); }
-:root[data-theme='dark'] .rll-invite-code-card { background: var(--paper); border-color: var(--hair); }
-:root[data-theme='dark'] .rll-invite-code-card strong { color: var(--muted); }
-:root[data-theme='dark'] .rll-invite-link { background: var(--surface); color: var(--muted); border-color: var(--hair); }
-:root[data-theme='dark'] .rll-invite-copy-error { color: color-mix(in srgb, #a34239 50%, #fff) !important; }
-:root[data-theme='dark'] .rll-invite-secondary { background: var(--paper); color: var(--muted); border-color: var(--hair); }
-:root[data-theme='dark'] .rll-invite-secondary:hover,
-:root[data-theme='dark'] .rll-invite-secondary:focus-visible { background: var(--selected); }
-:root[data-theme='dark'] .rll-invite-steps { background: var(--paper); border-color: var(--hair); }
-:root[data-theme='dark'] .rll-invite-steps h3 { color: var(--muted); }
-:root[data-theme='dark'] .rll-invite-steps p { color: var(--muted); }
-:root[data-theme='dark'] .rll-invite-steps b { background: color-mix(in srgb, #f3e9dd 22%, var(--paper)); color: color-mix(in srgb, #9c6748 55%, #fff); }
-:root[data-theme='dark'] .rll-projector { background: var(--paper); color: var(--ink); }
-:root[data-theme='dark'] .rll-projector-meta { color: var(--muted); }
-:root[data-theme='dark'] .rll-projector-meta small { background: var(--surface); color: color-mix(in srgb, #9d6546 55%, #fff); border-color: var(--hair); }
-:root[data-theme='dark'] .rll-projector-body h1 { color: var(--ink); }
-:root[data-theme='dark'] .rll-projector-body p { color: var(--muted); }
-:root[data-theme='dark'] .rll-projector-code { color: var(--muted); }
-:root[data-theme='dark'] .rll-projector-foot { color: var(--muted); }
+:root[data-theme='dark'] .rll-score { background: color-mix(in srgb, #eef2e9 22%, var(--paper)); color: var(--ink); }
+:root[data-theme='dark'] .rll-grade { background: var(--surface); color: var(--ink); }
+:root[data-theme='dark'] .rll-grade.correct { background: color-mix(in srgb, #e7f2e6 22%, var(--paper)); color: var(--ink); }
+:root[data-theme='dark'] .rll-grade.incorrect { background: color-mix(in srgb, #fbebe8 22%, var(--paper)); color: color-mix(in srgb, #a34033 35%, #fff); }
+:root[data-theme='dark'] .rll-grade.partial { background: color-mix(in srgb, #fff3da 22%, var(--paper)); color: color-mix(in srgb, #92681d 35%, #fff); }
+:root[data-theme='dark'] .rll-grade.ungraded { background: color-mix(in srgb, #e9ecfa 22%, var(--paper)); color: var(--ink); }
 
 /* resourceHub/teachView.css */
 :root[data-theme='dark'] .rh-teach { background: var(--surface); color: var(--ink); }
@@ -336,7 +283,6 @@
 :root[data-theme='dark'] .sbf-who button { background: var(--paper); }
 :root[data-theme='dark'] .sbf-li { background: var(--paper); }
 :root[data-theme='dark'] .rt-head { background: var(--paper); }
-
 
 /* By hand: colours set from variables that have no dark value. */
 :root[data-theme='dark'] .rh-app-shell { --rh-olive: #b8bd7c; --app-ink: #c9cc93; }

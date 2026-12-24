@@ -177,18 +177,7 @@ try {
   await linkWin.waitFor({ state: 'detached' });
   pass('Link a lesson: the lesson picker, Tab inside, Escape');
 
-  // 8. Teaching a standalone lesson live: the slim live bar.
-  const live = (status) => p.evaluate((status) => localStorage.setItem('rll.fixture', JSON.stringify({ code: '482193', run: { runId: 'fixture-run', resourceId: 'fixture-resource', title: 'Standalone conversation lesson', edition: 1, status, currentTaskId: status === 'running' ? 'task-1' : null, taskIds: ['task-1'], taskTitles: { 'task-1': 'First task' }, startedAt: Date.now(), endedAt: null, participantCount: 2, joinOpen: true, expired: false }, participants: [{ id: 'p1', name: 'Mia', joinedAt: Date.now() }, { id: 'p2', name: 'Leo', joinedAt: Date.now() }], answers: [] })), status);
-  await live('running');
-  await p.goto(base + '/resource-hub/lesson/live/fixture-run');
-  const bar = p.locator('.rll-livebar');
-  await bar.waitFor();
-  await bar.getByText('482193').waitFor();
-  await bar.getByRole('link', { name: /Leave/ }).waitFor();
-  await shot(p, '5.03-live-bar');
-  pass('Live bar: state, title, code, who joined, Copy link and Leave in one slim bar');
-
-  // 9. Edit map, from a map in a lesson: a steady window with a slim rail of tools.
+  // 8. Edit map, from a map in a lesson: a steady window with a slim rail of tools.
   const design = await ctx.newPage(); // the lesson, in a tab of its own
   design.on('pageerror', (e) => errors.push(String(e)));
   await design.goto(base + '/classes');
@@ -220,7 +209,7 @@ try {
   await map.waitFor({ state: 'detached' });
   pass('Edit map: the rail of tools, arrows between them, Escape with nothing to save');
 
-  // 10. A phone: the map editor and the live bar fit the width.
+  // 9. A phone: the map editor fits the width.
   await design.setViewportSize({ width: 390, height: 844 });
   const phoneMap = await openMap(design);
   assert.equal(await fits(phoneMap), true, 'Edit map fits a phone');
@@ -229,10 +218,6 @@ try {
   await phoneMap.waitFor({ state: 'detached' });
   await design.close();
   await p.setViewportSize({ width: 390, height: 844 });
-  await p.goto(base + '/resource-hub/lesson/live/fixture-run');
-  await bar.waitFor();
-  assert.equal(await fits(bar), true, 'The live bar fits a phone');
-  await shot(p, '5.03-live-bar-phone');
   // The AI window on a phone: the request above, the preview under it, the whole width.
   await p.goto(base + '/test/windows-check.html');
   await p.getByRole('button', { name: 'Open assist', exact: true }).click();
@@ -242,7 +227,7 @@ try {
   await shot(p, '5.03-layout-ai-window-phone');
   await p.keyboard.press('Escape');
   await phoneAi.waitFor({ state: 'detached' });
-  pass('phone: Edit map, the live bar and the AI window fit');
+  pass('phone: Edit map and the AI window fit');
 
   assert.deepEqual(errors, [], 'No page errors');
   console.log('windows-more-ui: all passed');

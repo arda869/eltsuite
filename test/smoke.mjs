@@ -4691,11 +4691,11 @@ const J = {
     if(requests.length)throw Error('Public pages called a data or AI endpoint: '+requests.join(', '));
     if(errors.length)throw Error(errors.join('; '));return {ctx,errors};
   },
-  'Games: standalone entry is retired and active lesson links still open': async (b) => {
+  'Games: the old Games address opens Minigames, and a link with a code still opens': async (b) => {
     const ctx=await b.newContext(),p=await ctx.newPage(),errors=[];
     p.on('pageerror',e=>errors.push(e.message));
-    await p.goto(BASE+'/game?site=learn');
-    await p.getByRole('heading',{name:'Games are no longer offered'}).waitFor();
+    await p.goto(BASE+'/game');
+    await p.waitForURL('**/minigames');
     await p.goto(BASE+'/game/654321?site=main');
     await see(p,'#qz-name','nickname entry from a shared link');
     if(errors.length)throw Error(errors.join('; '));
