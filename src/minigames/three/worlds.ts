@@ -16,7 +16,7 @@ export const WORLDS: Partial<Record<MiniKind, WorldFile>> = {
   bridge: { make: bridgeWorld, glow: [0.16, 0.45, 0.98], around: 0.2 },
   safari: { make: streetWorld, glow: [0.5, 0.65, 0.82], around: 0.16 },
   drums: { make: studioWorld, glow: [0.42, 0.6, 0.85], around: 0.1 },
-  potato: { make: billWorld, glow: [0.36, 0.6, 0.86], around: 0.12 },
+  potato: { make: billWorld, glow: [0.26, 0.45, 3.2], around: 0.12 },
   popup: { make: popupWorld, glow: [0.16, 0.5, 0.95], around: 0.2 },
   maze: { make: mazeWorld, glow: [0.38, 0.45, 0.95], around: 0.1 },
 };

@@ -115,6 +115,42 @@ export function studioWorld(stage: Stage): World {
   };
 }
 
+// A real fork, knife or spoon: one silhouette with rounded edges, lying flat with its handle towards the person,
+// and bent as metal is (the neck rises, the end comes down again; a spoon's bowl is hollow).
+function cutlery(kind: 'fork' | 'knife' | 'spoon') {
+  const o = new T.Shape(), H = 0.6; // from the end of the handle (-H) to the tip
+  const side = (sx: number, back: boolean) => {
+    const pts: [number, number, number, number, number, number][] = [[0.05, -H, 0.062, -H + 0.05, 0.056, -H + 0.16], [0.045, -0.2, 0.026, -0.02, 0.026, 0.1]];
+    if (!back) for (const q of pts) o.bezierCurveTo(sx * q[0], q[1], sx * q[2], q[3], sx * q[4], q[5]);
+    else { o.bezierCurveTo(sx * 0.026, -0.02, sx * 0.045, -0.2, sx * 0.056, -H + 0.16); o.bezierCurveTo(sx * 0.062, -H + 0.05, sx * 0.05, -H, 0, -H); }
+  };
+  o.moveTo(0, -H); side(1, false);
+  if (kind === 'fork') {
+    const w = 0.105, root = 0.33, tip = 0.62, n = 4, gap = 0.024, tw = (2 * w - gap * (n - 1)) / n;
+    o.bezierCurveTo(0.03, 0.17, w, 0.17, w, 0.29); let x = w;
+    for (let t = 0; t < n; t++) { o.lineTo(x - tw * 0.12, tip - 0.03); o.quadraticCurveTo(x - tw / 2, tip + 0.03, x - tw * 0.88, tip - 0.03); x -= tw; if (t < n - 1) { o.lineTo(x, root + 0.015); o.quadraticCurveTo(x - gap / 2, root - 0.015, x - gap, root + 0.015); x -= gap; } }
+    o.lineTo(-w, 0.29); o.bezierCurveTo(-w, 0.17, -0.03, 0.17, -0.026, 0.1);
+  } else if (kind === 'knife') {
+    o.lineTo(0.04, 0.12); o.lineTo(0.05, 0.55); o.quadraticCurveTo(0.05, 0.69, 0.0, 0.71); o.bezierCurveTo(-0.075, 0.62, -0.085, 0.4, -0.072, 0.15); o.quadraticCurveTo(-0.06, 0.11, -0.026, 0.1);
+  } else {
+    o.bezierCurveTo(0.03, 0.16, 0.125, 0.2, 0.13, 0.38); o.bezierCurveTo(0.13, 0.52, 0.07, 0.61, 0, 0.61); o.bezierCurveTo(-0.07, 0.61, -0.13, 0.52, -0.13, 0.38); o.bezierCurveTo(-0.125, 0.2, -0.03, 0.16, -0.026, 0.1);
+  }
+  side(-1, true);
+  let g: T.BufferGeometry;
+  if (kind === 'spoon') {
+    // The handle and rim, with the bowl pressed into it.
+    const rim = new T.Path(); rim.absellipse(0, 0.385, 0.108, 0.195, 0, Math.PI * 2, true); o.holes.push(rim);
+    const flat = new T.ExtrudeGeometry(o, { depth: 0.018, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 3, curveSegments: 20 });
+    const bowl = new T.SphereGeometry(1, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2); bowl.rotateX(-Math.PI / 2); bowl.scale(0.112, 0.2, 0.05); bowl.translate(0, 0.385, 0.02);
+    // Seen from above, a bowl shows its inside: turn the faces in.
+    const f = bowl.index!.array as Uint16Array; for (let i = 0; i < f.length; i += 3) { const t = f[i]; f[i] = f[i + 2]; f[i + 2] = t; } const nn = bowl.attributes.normal.array as Float32Array; for (let i = 0; i < nn.length; i++) nn[i] = -nn[i];
+    const a = flat, b = bowl.toNonIndexed(), join = (name: 'position' | 'normal') => { const x = a.attributes[name].array, y = b.attributes[name].array, z = new Float32Array(x.length + y.length); z.set(x); z.set(y, x.length); return new T.BufferAttribute(z, 3); };
+    g = new T.BufferGeometry(); g.setAttribute('position', join('position')); g.setAttribute('normal', join('normal')); flat.dispose(); bowl.dispose(); b.dispose();
+  } else g = new T.ExtrudeGeometry(o, { depth: 0.014, bevelEnabled: true, bevelThickness: 0.009, bevelSize: 0.006, bevelSegments: 3, curveSegments: 14 });
+  if (kind !== 'knife') { const v = g.attributes.position; for (let i = 0; i < v.count; i++) { const y = v.getY(i); v.setZ(i, v.getZ(i) + 0.05 * Math.exp(-((y - 0.14) ** 2) / 0.03) + (kind === 'fork' && y > 0.3 ? 0.35 * (y - 0.3) ** 2 : 0)); } if (kind === 'fork') g.computeVertexNormals(); }
+  g.rotateX(-Math.PI / 2); return g;
+}
+
 export function billWorld(stage: Stage): World {
   const { scene, kit, api } = stage, F = -4.2, TOP = -1.35, R = 4.35;
   scene.background = new T.Color('#1a2c2a'); scene.fog = new T.Fog('#20332f', 22, 48);
@@ -135,14 +171,17 @@ export function billWorld(stage: Stage): World {
   for (const x of [-5, 0, 5]) lamp(stage, '#ffc080', 30, [x, F + 6.6, -6.8], 9);
   // The table and what is on it.
   const table = new T.Group(); table.add(mesh(kit.cyl(R, R, 0.12, 96), linen, 0, TOP - 0.06, 0), mesh(kit.cyl(R, R + 0.16, 1.5, 96), linen, 0, TOP - 0.85, 0), mesh(kit.cyl(1.3, 1.6, 1.2, 40), wood, 0, F + 0.6, 0)); scene.add(kit.bake(table));
+  const forkShape = kit.keep(cutlery('fork')), knifeShape = kit.keep(cutlery('knife')), spoonShape = kit.keep(cutlery('spoon'));
   const people = (api.people().length > 1 ? api.people().map((p) => p.name) : ['Ana', 'Leo', 'Mia', 'Ken', 'Zoe']).slice(0, 6), N = people.length;
   people.forEach((name, i) => {
     const a = Math.PI / 2 + (i / N) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), seat = new T.Group();
     // Chairs only where they do not stand in front of the table.
     if (s < 0.6) { const ch = new T.Group(), back = mesh(kit.box(1.75, 1.75, 0.34, 0.16), velvet, 0, 0.75, 0.62); back.rotation.x = 0.1; ch.add(back, mesh(kit.box(1.7, 0.34, 1.4, 0.15), velvet, 0, -0.3, 0)); for (const lx of [-0.68, 0.68]) ch.add(mesh(kit.cyl(0.06, 0.045, 1.9, 10), wood, lx, -1.35, 0.5)); const b = kit.bake(ch); b.position.set(c * (R + 0.85), TOP - 0.45, s * (R + 0.85)); b.rotation.y = Math.atan2(c, s); scene.add(b); }
     seat.add(mesh(kit.cyl(0.72, 0.5, 0.07, 56), china, 0, 0.05, 0), mesh(kit.ring(0.66, 0.012), brass, 0, 0.095, 0), mesh(kit.cyl(0.44, 0.42, 0.02, 48), kit.mat('#efe9dc', { rough: 0.3 }), 0, 0.09, 0)); seat.children[1].rotation.x = Math.PI / 2;
-    for (const [x, t] of [[-0.95, 0.03], [0.92, 0.04], [1.08, 0.03]]) { const k = mesh(kit.cap(t, 0.85, 8), silver, x, 0.04, 0); k.rotation.x = Math.PI / 2; k.scale.y = 1; seat.add(k); }
-    const g = group(mesh(kit.cyl(0.25, 0.2, 0.72, 28), glass, 0, 0.38, 0), mesh(kit.cyl(0.215, 0.185, 0.46, 28), water, 0, 0.27, 0), mesh(kit.cyl(0.12, 0.12, 0.03, 20), kit.mat('#f2cf4a', { rough: 0.4 }), 0.03, 0.51, 0.02)); g.children.forEach((o) => { o.castShadow = false; }); g.position.set(1.22, 0, 0.18); seat.add(g);
+    // A fork on its napkin, then the knife and the spoon, as a table is laid.
+    const napkin = mesh(kit.box(0.44, 0.025, 1.2, 0.01), kit.mat('#8f3f36', { rough: 0.95, coat: 0 }), -1.06, 0.015, 0); seat.add(napkin, mesh(kit.box(0.4, 0.02, 1.16, 0.01), kit.mat('#a04a3f', { rough: 0.95, coat: 0 }), -1.05, 0.035, 0.01));
+    for (const [what, x, y] of [[forkShape, -1.06, 0.07], [knifeShape, 0.94, 0.03], [spoonShape, 1.17, 0.03]] as const) { const m = new T.Mesh(what, silver); m.position.set(x, y, 0); m.castShadow = true; m.receiveShadow = true; seat.add(m); }
+    const g = group(mesh(kit.cyl(0.25, 0.2, 0.72, 28), glass, 0, 0.38, 0), mesh(kit.cyl(0.215, 0.185, 0.46, 28), water, 0, 0.27, 0), mesh(kit.cyl(0.12, 0.12, 0.03, 20), kit.mat('#f2cf4a', { rough: 0.4 }), 0.03, 0.51, 0.02)); g.children.forEach((o) => { o.castShadow = false; }); g.position.set(1.12, 0, -0.95); seat.add(g);
     seat.position.set(c * (R - 0.98), TOP, s * (R - 0.98)); seat.rotation.y = Math.atan2(c, s); scene.add(seat);
     // The name card always faces us, clear of the plate.
     const w = Math.max(1.25, name.length * 0.33), card = group(mesh(kit.box(w, 0.6, 0.05, 0.015), kit.mat('#fffaf0', { rough: 0.8, coat: 0 }))), word = kit.words(name, w / 0.6, i ? '#2a2320' : '#8a1f2b'); word.scale.setScalar(w); word.position.z = 0.03; card.add(word, mesh(kit.box(w, 0.035, 0.07, 0.01), brass, 0, -0.29, 0.01));
