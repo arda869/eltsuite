@@ -98,7 +98,7 @@ function LearnerPortfolio({ c, l, items, answers, docs, files, me, avg }: { c: C
     }
   };
   const first = l.displayName.split(' ')[0];
-  const remove = (p: Piece) => void ask(`Take “${p.title}” out of ${first}’s portfolio? Your note goes with it. The work itself stays. You can’t undo this.`, { ok: 'Take it out' }).then((ok) => ok && deleteDoc(doc(col(c.id), p.id)));
+  const remove = (p: Piece) => void ask(`Take “${p.title}” out of ${first}’s portfolio? Your note goes with it. The work itself stays. You can’t undo this.`, { ok: 'Take it out' }).then((ok) => { if (ok) void deleteDoc(doc(col(c.id), p.id)); });
   const card = (t: (typeof timeline)[number]) => t.k === 'piece'
     ? { kind: t.p.skill || 'Kept', title: t.p.title, note: t.p.note, from: items.find((x) => x.id === t.p.itemId) }
     : t.k === 'file' ? { kind: 'Handed in', title: t.f.name, note: '', from: undefined } : { kind: 'Marked', title: t.m.title, note: t.m.comment, from: undefined };

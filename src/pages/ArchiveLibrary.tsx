@@ -1,7 +1,11 @@
+import { Avatar } from '../components/avatars';
+import { MoreButton } from '../components/MoreButton';
+import { askFolderName } from '../lib/newFolder';
+import './shared-place.css';
 import { worldOf } from '../minigames/worlds';
 import { Window } from '../components/Window';
 import { FileName } from '../components/FileName';
-import { useOpenFile } from '../lib/openFile';
+import { useOpenFile, type Click } from '../lib/openFile';
 import { openDocPicture } from '../lib/pictures';
 import { copyText } from '../lib/copyText';
 import { NSelect } from '../components/Select';
@@ -12,9 +16,10 @@ import { KIND_LABEL, rolesFor, moveToFolder, newDocInFolder, newFolder, removeFo
 import { SharePeople } from './DocPage';
 import { useDirectory } from '../lib/directory';
 import { exportLesson } from '../lib/textformat';
-import { openMenu, type MenuItem } from '../components/ContextMenu';
-import { FileIcon, kindColour, type FileKind } from '../components/FileIcon';
-import { FolderTile, PickHow, TileGrid } from '../components/FileTile';
+import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
+import { newFileRows } from '../lib/newFileMenu';
+import { FileIcon, FolderIcon, kindColour, type FileKind } from '../components/FileIcon';
+import { FolderTile, TileGrid, type GridItem } from '../components/FileTile';
 import { usePicks } from '../lib/filePicks';
 import { FilePreview } from './FilesHome';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -25,8 +30,8 @@ import { allTeacherClasses, canEdit } from '../lib/coteach';
 import { theme } from '../lib/themes';
 import type { ClassDoc } from '../lib/classes';
 import { hasCollab } from '../lib/copy';
-import { GROUP_ONE, groupOf, kindLabel } from '../lib/itemKind';
-import { lessonModeOf, modeOfItem, MODE_LABEL } from '../lib/lessonMode';
+import { GROUP_ONE, groupOf } from '../lib/itemKind';
+import { lessonModeOf, modeOfItem, type LessonMode } from '../lib/lessonMode';
 import { Loader } from '../components/Loader';
 import { UiIcon } from '../components/UiIcon';
 import { CopyDialog } from '../components/CopyDialog';
@@ -267,18 +272,6 @@ function DocGrid({ docs, uid, from, folders, heading }: { docs: SharedDoc[]; uid
 // No line at the end of a menu, or two together.
 const tidy = (items: MenuItem[]) => items.filter((it, i, a) => it !== 'sep' || (i > 0 && i < a.length - 1 && a[i + 1] !== 'sep'));
 
-function NewButtons({ make }: { make: (k: DocKind) => void }) {
-  return (
-    <span className="fd-new">
-      {(['lesson', 'doc', 'flash', 'minigame', 'pd'] as DocKind[]).map((k) => (
-        <button key={k} type="button" className="btn" onClick={() => make(k)}>
-          + {k === 'lesson' ? 'Lesson' : k === 'doc' ? 'Collab document' : k === 'flash' ? 'Flashcards' : k === 'minigame' ? 'Minigame' : 'Reading Journal'}
-        </button>
-      ))}
-    </span>
-  );
-}
-
 function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string; onBack: () => void; folders: SharedFolder[] }) {
   const { user } = useAuth();
   const dir = useDirectory();
@@ -288,33 +281,31 @@ function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string;
   const own = f.owner === uid;
   const canAdd = own || f.members?.[uid]?.role === 'edit';
   const others = Object.keys(f.members ?? {}).length;
+  const add = (k: DocKind, mode?: LessonMode) => void newDocInFolder(f, { uid, name: user?.displayName || 'Teacher' }, k, { mode }).then((id) => open(`/doc/${id}`), () => tell('We couldn’t make the file just now. Check your connection and try again.'));
+  const people = Object.entries(f.members ?? {});
+  const drop = () => { const inside = docs ?? []; void Promise.all(inside.map((d) => moveToFolder(d, null))).then(() => removeFolder(f)).then(() => (onBack(), showUndo(`Deleted the folder “${f.name}”. Its files are still in My Files.`, () => restoreFolder(f, inside))), () => tell('We couldn’t delete the folder just now. Check your connection and try again.')); };
   return (
     <section className="fd">
-      <div className="fd-head">
-        <span className="fd-crumbs">
-          <button type="button" className="btn link" onClick={onBack}>
-            Your documents
-          </button>
-          <span aria-hidden="true">›</span>
-          {own ? <FileName className="fd-name" label="Folder name" value={f.name} onSave={(name) => renameFolder(f, name)} /> : <b className="fd-name">{f.name}</b>}
+      <div className="ma-head">
+        <div className="ma-head-text fd-title">
+          <button type="button" className="fd-up" onClick={onBack}>Shared</button>
+          {own ? <h1 className="page-title"><FileName className="fd-rename" label="Folder name" value={f.name} onSave={(name) => renameFolder(f, name)} /></h1> : <h1 className="page-title">{f.name}</h1>}
+        </div>
+        <span className="fd-acts">
+          <span className="fd-people">
+            {people.slice(0, 4).map(([k, m]) => <Avatar key={k} k={k} name={m.name} size={30} />)}
+            <span>{own ? (others ? `Shared with ${others} ${others === 1 ? 'person' : 'people'}` : 'Only you so far') : `${f.ownerName}’s folder`}</span>
+          </span>
+          {own && <button type="button" className="btn" onClick={() => setSharing(true)}>Share</button>}
+          {canAdd && <button type="button" className="btn primary" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newFileRows(add))}>+ New</button>}
+          {own && <MoreButton label="Folder actions" items={() => [{ label: 'Delete the folder', icon: 'trash', danger: true, onClick: drop }]} />}
         </span>
-        {own && (
-          <button type="button" className="btn primary" onClick={() => setSharing(true)}>
-            Share the folder
-          </button>
-        )}
       </div>
-      <span className="hint">
-        {own ? (others ? `Shared with ${others} ${others === 1 ? 'person' : 'people'}. ` : 'Only you so far. ') : `${f.ownerName}’s folder. `}
-        Everything in it is shared with everyone in it{own ? ', and uses your space' : `, and uses ${f.ownerName.split(' ')[0]}’s space`}.
-      </span>
-      {canAdd && <NewButtons make={(k) => void newDocInFolder(f, { uid, name: user?.displayName || 'Teacher' }, k).then((id) => open(`/doc/${id}`), () => tell('We couldn’t make the file just now. Check your connection and try again.'))} />}
-      {docs && docs.length > 0 ? <DocGrid docs={docs} uid={uid} from="Shared folders" folders={folders} /> : <span className="hint fd-none">{docs ? 'Nothing in this folder yet.' : ''}</span>}
-      {own && (
-        <button type="button" className="btn link small set-danger fd-del" onClick={() => { const inside = docs ?? []; void Promise.all(inside.map((d) => moveToFolder(d, null))).then(() => removeFolder(f)).then(() => (onBack(), showUndo(`Deleted the folder “${f.name}”. The files in it stay in your documents.`, () => restoreFolder(f, inside))), () => tell('We couldn’t delete that folder just now. Check your connection and try again.')); }}>
-          Delete the folder
-        </button>
+      <div className="ma-files fd-panel">
+      {docs && docs.length > 0 ? <DocGrid docs={docs} uid={uid} from="Shared" folders={folders} /> : docs && (
+        <div className="ma-empty fd-empty"><FolderIcon size={56} open /><strong>Nothing in here yet</strong><span className="hint">{canAdd ? 'Make something with + New. Everyone in the folder can open it.' : `What ${f.ownerName.split(' ')[0]} adds appears here.`}</span></div>
       )}
+      </div>
       {sharing && (
         <SharePeople
           roles={rolesFor('folder')}
@@ -339,39 +330,94 @@ function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string;
   );
 }
 
-export function FileDocs({ uid, mode }: { uid: string; mode: 'folders' | 'shared' }) {
+type ClassLesson = { classId: string; itemId: string; title: string; className: string; type?: string; mode?: unknown };
+const sharedOn = (t?: number) => (t ? when(t) : '');
+
+// Shared: what colleagues share with you, and what you share, in My Files’ own tiles. Folders first.
+export function SharedPlace({ uid, lessons, onOpenLesson }: { uid: string; lessons: ClassLesson[]; onOpenLesson: (l: ClassLesson, e?: Click) => void }) {
   const { user } = useAuth();
-  const { withMe } = useMyDocs(uid);
+  const { mine: myDocs, withMe: theirDocs } = useMyDocs(uid);
   const folders = useFolders(uid);
+  const inShares = useSharedWithMe(uid), outShares = useMyShares(uid);
+  const colleagues = useColleagues(uid);
   const [qs, setQs] = useSearchParams();
+  const byMe = qs.get('by') === 'me';
   const openId = qs.get('folder') ?? '';
+  const go = useOpenFile('Shared');
+  const [managing, setManaging] = useState<Share | null>(null);
   // The organisation's folders live in the Organisation library app, not here.
-  const allFolders = [...(folders.mine ?? []), ...(folders.withMe ?? [])].filter((f) => !(f as { org?: string }).org);
-  const open = allFolders.find((f) => f.id === openId);
+  const real = (l?: SharedFolder[] | null) => (l ?? []).filter((f) => !(f as { org?: string }).org);
+  const open = [...real(folders.mine), ...real(folders.withMe)].find((f) => f.id === openId);
   const setOpen = (id: string) => setQs((q) => (id ? q.set('folder', id) : q.delete('folder'), q), { replace: true });
-  const picks = usePicks(allFolders.map((f) => f.id), (k) => setOpen(k), mode === 'folders' && !open);
-  if (mode === 'shared') {
-    const list = (withMe ?? []).filter((d) => !d.folder);
-    return list.length ? (
-      <section className="fd">
-        <DocGrid docs={list} uid={uid} from="Shared with me" heading={<h2 className="fd-h">Files shared with you</h2>} />
-      </section>
-    ) : null;
-  }
+  const setBy = (me: boolean) => setQs((q) => (me ? q.set('by', 'me') : q.delete('by'), q), { replace: true });
+  const shown = real(byMe ? folders.mine : folders.withMe);
+  const picks = usePicks(shown.map((f) => f.id), (k) => setOpen(k), !open);
   if (open) return <FolderView f={open} uid={uid} onBack={() => setOpen('')} folders={folders.mine ?? []} />;
+
+  const docs = (byMe ? (myDocs ?? []).filter((d) => Object.keys(d.members ?? {}).length) : (theirDocs ?? []).filter((d) => d.owner !== uid)).filter((d) => !d.folder);
+  const shares = (byMe ? outShares : inShares) ?? [];
+  const nameOf = (id: string) => colleagues?.find((c) => c.id === id)?.name.split(' ')[0] ?? 'a colleague';
+  const waiting = byMe ? outShares === null || myDocs === null : inShares === null || theirDocs === null;
+  const withWhom = (names: string[]) => (names.length > 2 ? `With ${names[0]} and ${names.length - 1} more` : names.length ? `With ${names.join(' and ')}` : 'Not shared with anyone');
+  const items: (GridItem & { at: number })[] = [
+    ...(byMe ? [] : lessons).map((l) => ({
+      id: `l:${l.classId}/${l.itemId}`, at: Date.now(), name: l.title, to: `/class/${l.classId}/lesson/${l.itemId}`, icon: <FileIcon kind="lesson" size={20} sub={modeOfItem(l) ?? l.type} />,
+      preview: <FilePreview p={{ kind: 'lesson', title: l.title, colour: kindColour('lesson') }} />, note: `In ${l.className}, with you as a teacher`, open: (e?: Click) => onOpenLesson(l, e),
+    })),
+    ...docs.map((d) => ({
+      id: 'd:' + d.id, at: d.updatedAt?.toMillis?.() ?? 0, name: d.title, to: `/doc/${d.id}`,
+      icon: <FileIcon kind={d.kind as FileKind} size={20} sub={d.kind === 'lesson' ? modeOfItem(d) ?? undefined : undefined} />,
+      preview: <FilePreview p={{ kind: d.kind as FileKind, title: d.title, colour: kindColour(d.kind as FileKind), img: worldOf(d) }} />,
+      lead: byMe ? undefined : <Avatar k={d.owner} name={d.ownerName} size={22} />,
+      note: byMe ? withWhom(Object.values(d.members ?? {}).map((m) => m.name.split(' ')[0])) : d.ownerName,
+      open: (e?: Click) => { if (!openDocPicture(d, docs, e)) go(`/doc/${d.id}`, e); },
+      menu: (): MenuItem[] => [
+        { label: 'Open', icon: 'fullscreen', onClick: () => { if (!openDocPicture(d, docs)) go(`/doc/${d.id}`); } },
+        { label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/doc/${d.id}`, '_blank', 'noopener') },
+        { label: 'Copy the link', icon: 'link', onClick: () => void copyText(`${location.origin}/doc/${d.id}`).catch(() => {}) },
+      ],
+    })),
+    ...shares.map((x) => {
+      const kind = (x.kind ?? 'lesson') as FileKind, taught = kind === 'lesson' ? (x.item ? modeOfItem(x.item) : lessonModeOf({ mode: x.lessonMode })) : null;
+      return {
+        id: 's:' + x.id, at: x.updated ?? x.at ?? 0, name: x.title ?? 'No name', to: `/s/${x.id}`, icon: <FileIcon kind={kind} size={20} sub={taught ?? (x.item?.type as string | undefined)} />,
+        preview: <FilePreview p={{ kind, title: x.title ?? '', colour: kindColour(kind) }} />,
+        lead: byMe ? undefined : <Avatar k={(x as Share).owner} name={x.ownerName} size={22} />,
+        note: byMe ? ((x as Share).mode === 'link' ? 'Anyone with the link' : withWhom(((x as Share).people ?? []).map(nameOf))) : [x.ownerName, sharedOn(x.updated ?? x.at)].filter(Boolean).join(' · '),
+        open: (e?: Click) => go(`/s/${x.id}`, e),
+        menu: (): MenuItem[] => [
+          { label: 'Open', icon: 'fullscreen', onClick: () => go(`/s/${x.id}`) },
+          ...(byMe ? [{ label: 'Who can open it…', icon: 'person', onClick: () => setManaging(x as Share) } as MenuItem] : (x as Share).people?.includes(uid) ? [] : [{ label: 'Take it off this list', icon: 'close', onClick: () => void forgetShare(uid, x.id) } as MenuItem]),
+        ],
+      };
+    }),
+  ].sort((a, b) => b.at - a.at);
+  const addFolder = async () => {
+    const name = await askFolderName((n) => real(folders.mine).some((f) => f.name.toLocaleLowerCase() === n.toLocaleLowerCase()));
+    if (name) setOpen(await newFolder({ uid, name: user?.displayName || 'Teacher' }, name));
+  };
   return (
     <section className="fd">
-      <div className="fd-head">
-        <h1 className="page-title">Shared folders</h1>
+      <div className="ma-head">
+        <div className="ma-head-text"><h1 className="page-title">Shared</h1></div>
+        <button type="button" className="btn" onClick={() => void addFolder()}><UiIcon name="folder" size={16} /> New shared folder</button>
       </div>
-      <span className="hint">A shared folder is shared with everyone in it: colleagues, or learners for documents and slides. Everything in it uses the owner’s space.</span>
-      <PickHow />
-      <div className="fd-folders">
-        {allFolders.map((f) => <FolderTile key={f.id} id={f.id} name={f.name} picks={picks} note={f.owner === uid ? (Object.keys(f.members ?? {}).length ? `Shared with ${Object.keys(f.members).length}` : 'Only you') : `From ${f.ownerName}`} menu={() => [{ label: 'Open', icon: 'folder', onClick: () => setOpen(f.id) }]} />)}
-        <button type="button" className="fd-folder fd-folder-new" onClick={async () => setOpen(await newFolder({ uid, name: user?.displayName || 'Teacher' }, 'Shared folder'))}>
-          <span>+ New shared folder</span>
-        </button>
+      <span className="seg fd-by" role="tablist" aria-label="Whose files">
+        <button type="button" role="tab" aria-selected={!byMe} className={byMe ? '' : 'on'} onClick={() => setBy(false)}>With me</button>
+        <button type="button" role="tab" aria-selected={byMe} className={byMe ? 'on' : ''} onClick={() => setBy(true)}>By me</button>
+      </span>
+      <div className="ma-files fd-panel">
+        {waiting ? <Loader label="Opening what’s shared" /> : !items.length && !shown.length ? (
+          <div className="ma-empty fd-empty">
+            <strong>{byMe ? 'You haven’t shared anything yet' : 'Nothing shared with you yet'}</strong>
+            <span className="hint">{byMe ? 'Open a file and press Share, or make a shared folder for a team.' : 'When a colleague shares something with you, it appears here.'}</span>
+          </div>
+        ) : (<>
+          {shown.length > 0 && <section className="ma-group" aria-label="Folders"><h2 className="fh-kick">Folders</h2><div className="ftile-folders">{shown.map((f) => <FolderTile key={f.id} id={f.id} name={f.name} picks={picks} note={byMe ? (Object.keys(f.members ?? {}).length ? withWhom(Object.values(f.members ?? {}).map((m) => m.name.split(' ')[0])) : 'Only you') : `From ${f.ownerName}`} menu={() => [{ label: 'Open', icon: 'fullscreen', onClick: () => setOpen(f.id) }]} />)}</div></section>}
+          {items.length > 0 && <section className="ma-group" aria-label="Files"><TileGrid from="Shared" heading={<h2 className="fh-kick">Files</h2>} items={items} /></section>}
+        </>)}
       </div>
+      {managing && <ShareDialog what={{ kind: managing.kind, title: managing.title, src: managing.src, item: managing.item, archive: managing.archive }} onClose={() => setManaging(null)} />}
     </section>
   );
 }
@@ -451,85 +497,6 @@ export function ArchiveDocs({ uid }: { uid: string }) {
 }
 
 export const hasDocs = hasCollab;
-
-// Shared with me, and what I share
-const SKIND: Record<string, { label: string; icon: string }> = { lesson: { label: 'Lesson', icon: 'task' }, task: { label: 'Task', icon: 'edit' }, doc: { label: 'Shared document', icon: 'discuss' }, media: { label: 'Media', icon: 'picture' } };
-export function ArchiveShared({ uid }: { uid: string }) {
-  const withMe = useSharedWithMe(uid);
-  const mine = useMyShares(uid);
-  const colleagues = useColleagues(uid);
-  const [tab, setTab] = useState<'in' | 'out'>('in');
-  const [managing, setManaging] = useState<Share | null>(null);
-  const nameOf = (id: string) => colleagues?.find((c) => c.id === id)?.name.split(' ')[0] ?? 'a colleague';
-  const list = tab === 'in' ? withMe : mine;
-  return (
-    <>
-      <div className="ma-bar-row">
-        <span className="seg small-seg" role="tablist">
-          <button type="button" role="tab" aria-selected={tab === 'in'} className={tab === 'in' ? 'on' : ''} onClick={() => setTab('in')}>
-            Shared with me {withMe?.length ? `(${withMe.length})` : ''}
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'out'} className={tab === 'out' ? 'on' : ''} onClick={() => setTab('out')}>
-            Shared by me {mine?.length ? `(${mine.length})` : ''}
-          </button>
-        </span>
-      </div>
-      {list === null ? (
-        <Loader label="Opening" />
-      ) : list.length === 0 ? (
-        <div className="ma-empty">
-          <UiIcon name="link" size={28} />
-          <strong>{tab === 'in' ? 'Nothing shared with you yet' : 'You haven’t shared anything yet'}</strong>
-          <span className="hint">{tab === 'in' ? 'When a colleague shares a lesson, task, document or media with you, or you open a link they send, it shows here.' : 'Share a lesson from its menu on the class page, or a task, document or media from here in the archive.'}</span>
-        </div>
-      ) : (
-        <div className="al-list">
-          {list.map((s) => {
-            // A shared lesson says its type in its icon and in words, as My Files does.
-            const taught = (s.kind ?? 'lesson') === 'lesson' ? (s.item ? modeOfItem(s.item) : lessonModeOf({ mode: s.lessonMode })) : null;
-            return (
-            <div key={s.id} className="al-row" style={{ ['--cc' as string]: 'var(--accent)' }}>
-              <FileIcon kind={(s.kind ?? 'lesson') as FileKind} size={30} sub={taught ?? (s.item?.type as string | undefined)} />
-              <span className="al-main">
-                <Link to={`/s/${s.id}`} className="al-title">
-                  {s.title}
-                </Link>
-                <span className="al-meta">
-                  <span>{taught ? MODE_LABEL[taught] : (s.kind ?? 'lesson') === 'lesson' ? kindLabel(s.item) : SKIND[s.kind ?? 'lesson'].label}</span>
-                  {tab === 'in' ? (
-                    <span>from {s.ownerName}</span>
-                  ) : (
-                    <span>{(s as Share).mode === 'link' ? 'Anyone with the link' : `With ${((s as Share).people ?? []).map(nameOf).join(', ') || 'no one yet'}`}</span>
-                  )}
-                  <span className="ld-tag">Read-only</span>
-                </span>
-              </span>
-              <span className="al-when hint">{when(s.updated ?? s.at ?? 0)}</span>
-              <span className="al-acts">
-                <Link className="btn small-btn" to={`/s/${s.id}`}>
-                  Open
-                </Link>
-                {tab === 'out' ? (
-                  <button type="button" className="btn small-btn" onClick={() => setManaging(s as Share)}>
-                    Manage
-                  </button>
-                ) : (
-                  !(s as Share).people?.includes(uid) && (
-                    <button type="button" className="btn small-btn" onClick={() => forgetShare(uid, s.id)} data-tip="Take it off this list">
-                      Remove
-                    </button>
-                  )
-                )}
-              </span>
-            </div>
-            );
-          })}
-        </div>
-      )}
-      {managing && <ShareDialog what={{ kind: managing.kind, title: managing.title, src: managing.src, item: managing.item, archive: managing.archive }} onClose={() => setManaging(null)} />}
-    </>
-  );
-}
 
 export function ArchiveColleagues({ uid, me, inviteOnly }: { uid: string; me: { name: string; email: string }; inviteOnly?: boolean }) {
   const colleagues = useColleagues(uid);

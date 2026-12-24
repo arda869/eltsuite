@@ -91,7 +91,7 @@ export const BarButton = ({ icon, label, onClick, menu }: { icon: string; label:
     /* In a narrow bar only the icon shows, so its name is a tip. */ onPointerEnter={(e) => (e.currentTarget.offsetWidth < 40 ? e.currentTarget.setAttribute('data-tip', label) : e.currentTarget.removeAttribute('data-tip'))}><UiIcon name={icon} size={14} /> {label}</button>
 );
 
-export type GridItem = { id: string; name: string; icon: ReactNode; preview: ReactNode; note?: ReactNode; to?: string; open: (e?: Click) => void; menu?: () => MenuItem[] };
+export type GridItem = { id: string; name: string; icon: ReactNode; preview: ReactNode; lead?: ReactNode; note?: ReactNode; to?: string; open: (e?: Click) => void; menu?: () => MenuItem[] };
 /** A page's grid of files under its heading, with everything a grid of files does. */
 export function TileGrid({ items, heading, from, bar }: { items: GridItem[]; heading?: ReactNode; /** What the file's mark says it goes back to. */ from?: string; bar?: (chosen: Set<string>, picks: Picks) => ReactNode }) {
   const picks = usePicks(items.map((i) => i.id), (k, e) => items.find((i) => i.id === k)?.open(e));
@@ -108,7 +108,7 @@ export function TileGrid({ items, heading, from, bar }: { items: GridItem[]; hea
       </div>
       <PickHow />
       <div className="ftile-grid">
-        {items.map((i) => <FileTile key={i.id} id={i.id} name={i.name} picks={picks} icon={i.icon} preview={i.preview} note={i.note} to={i.to} label={from} menu={i.menu} />)}
+        {items.map((i) => <FileTile key={i.id} id={i.id} name={i.name} picks={picks} icon={i.icon} preview={i.preview} lead={i.lead} note={i.note} to={i.to} label={from} menu={i.menu} />)}
       </div>
     </>
   );
