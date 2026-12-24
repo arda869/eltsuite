@@ -23,7 +23,7 @@ async function lesson(s, kind, way, settings = {}, names = ['Mia', 'Leo']) {
 }
 /** What the server holds: every ship and both pictures. A learner on their own has a room on their own device. */
 const roomOf = async (p, uid = '') => Object.entries(await stored(p)).find(([k, v]) => /\/activities\/[^/]+\/rooms\//.test(k) && (!uid || (k.includes('/rooms/solo-') && v.state.people[0].id === uid)))?.[1];
-const until = async (p, what, test, uid) => { for (let n = 0; n < 240; n++) { const r = await roomOf(p, uid); if (r?.state?.grid && test(r.state.grid)) return r; await p.waitForTimeout(250); } throw Error(`Still waiting: ${what}. ${JSON.stringify((await roomOf(p, uid))?.state?.grid)?.slice(0, 700)}`); };
+const until = async (p, what, test, uid) => { for (let n = 0; n < 240; n++) { const r = await roomOf(p, uid); if (r?.state?.grid && test(r.state.grid)) return r; await p.waitForTimeout(250); } const seen = await Promise.all(p.context().pages().map(x => x.locator('.gg-tell, .gg-acts button, [role="alert"]').allInnerTexts().catch(() => []))); throw Error(`Still waiting: ${what}. On the screens: ${JSON.stringify(seen)}. ${JSON.stringify((await roomOf(p, uid))?.state?.grid)?.slice(0, 700)}`); };
 /** The sentence for a square, and what is on it. */
 const words = (p, config, cell) => p.evaluate(async ({ config, cell }) => { const { gridWords } = await import('/src/communicative/gridgame/game.ts'), { sentenceAt, cellAt } = await import('/src/communicative/gridgame/sentences.ts'); return sentenceAt(gridWords(config), ...cellAt(cell)); }, { config, cell });
 const cellsOf = (p, config, fleet) => p.evaluate(async ({ config, fleet }) => { const { fleetOf, shipCells } = await import('/src/communicative/gridgame/ships.ts'), all = fleetOf(config); return fleet.flatMap(x => shipCells(x, all.find(k => k.id === x.id).long)); }, { config, fleet });
@@ -38,13 +38,10 @@ async function fits(p, name) {
     const past = all.filter(([, r]) => r.left < box.left - 2 || r.right > box.right + 2 || r.top < box.top - 2 || r.bottom > box.bottom + 2).map(([n, r]) => `${n} reaches past: ${[r.left, r.top, r.right, r.bottom].map(Math.round)} in ${[box.left, box.top, box.right, box.bottom].map(Math.round)}`);
     const tap = all.filter(([, , x]) => x.matches('.gg-tools button, .gg-grid, .gg-swap, .gg-acts > *')), over = tap.flatMap(([a, r], i) => tap.slice(i + 1).filter(([, q]) => Math.min(r.right, q.right) - Math.max(r.left, q.left) > 3 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 3).map(([b]) => `${a} lies over ${b}`));
     const long = [...document.querySelectorAll('.gg-acts, .mini-plate')].filter(x => x.scrollHeight > x.clientHeight + 2).map(x => `${x.className} is too full (${x.scrollHeight} in ${x.clientHeight})`);
-    if (document.documentElement.scrollWidth > innerWidth + 1) {
-      // The deepest element without which it no longer does.
-      const d = document.documentElement, wide = () => d.scrollWidth > innerWidth + 1, blame = x => { for (const c of x.children) { const was = c.style.display; c.style.setProperty('display', 'none', 'important'); const off = !wide(); c.style.display = was; if (off) return blame(c); } return x; }, x = blame(document.body);
-      past.push(`the page scrolls sideways, ${d.scrollWidth} in ${innerWidth}: ${x.tagName}.${x.className} ${JSON.stringify(x.getBoundingClientRect())}`);
-    }
     return [...past, ...over, ...long];
   });
+  // A finger or a wheel can't push the page sideways. (Its bar is wider than the screen, and cut off there.)
+  await p.bringToFront(); await p.mouse.move(5, 5); await p.mouse.wheel(300, 0); await p.waitForTimeout(150); const moved = await p.evaluate(() => scrollX); if (moved) out.push(`the page scrolls sideways by ${moved}`);
   if (out.length && process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${name.replace(/\W+/g, '-')}.png` });
   assert.deepEqual(out, [], name);
 }
@@ -77,14 +74,14 @@ async function ships(s, BASE, axe) {
     const nameOf = Object.fromEntries(Object.entries(d.uids).map(([x, uid]) => [uid, x])), side = g.step === 'answer' ? (g.turn === 'a' ? 'b' : 'a') : g.turn, name = nameOf[g.sides[side].who[0]], p = P[name], them = side === 'a' ? 'b' : 'a';
     if (g.step === 'fire') {
       const on = await cellsOf(s.p, config, g.ships.fleet[them]), all = Array.from({ length: 25 }, (_, i) => `${Math.floor(i / 5)}:${i % 5}`), open = all.filter(x => !g.ships.shots[them][x]), cell = (name === 'Mia' && misses ? open.find(x => on.includes(x)) : open.find(x => !on.includes(x))) ?? open[0]; if (!on.includes(cell)) misses++;
-      await square(p, cell); const right = await words(s.p, config, cell);
+      await p.bringToFront(); await p.getByText('Your turn. Tap a square on their sea.').waitFor(); await square(p, cell); const right = await words(s.p, config, cell);
       if (!slips) { // Nothing is fired without the English: a hint, one more try, and then the sentence itself.
         slips++; await type(p, 'Type the sentence', 'the weather is lovely'); await p.locator('.gg-tell.is-slip').waitFor(); assert.deepEqual((await roomOf(s.p)).state.grid.ships.shots[them], {}); await fits(p, 'a hint'); await axe(p, 'Battleships: a hint');
-      } else if (slips === 1 && name !== nameOf[g.sides.a.who[0]]) { // Twice not right: both see the sentence, and the turn passes.
-        slips++; await type(p, 'Type the sentence', 'I am a banana'); await p.locator('.gg-tell.is-slip').waitFor(); await type(p, 'Type the sentence', 'I am a banana');
+      } else if (slips === 1 && name !== nameOf[g.sides.a.who[0]]) { // Something quite different is free once (it may be the microphone). Then twice not right: both see the sentence, and the turn passes.
+        slips++; for (let k = 1; k < 4; k++) { await type(p, 'Type the sentence', 'I am a banana'); await until(s.p, `try ${k}`, x => x.n >= g.n + k); await p.locator('.gg-tell.is-slip').waitFor({ state: k < 3 ? 'visible' : 'hidden' }); }
         const next = await until(s.p, 'the turn passes', x => x.turn !== g.turn); assert.equal(next.state.grid.shown.cell, cell); assert.deepEqual(next.state.grid.ships.shots[them], {}); for (const q of [P.Mia, P.Leo]) { await q.bringToFront(); await q.getByText(right).first().waitFor(); } given++; continue;
       }
-      await type(p, 'Type the sentence', right.toLowerCase().replace(/[.?]/g, '')); await until(s.p, 'the shot flies', x => x.n > g.n);
+      await type(p, 'Type the sentence', right.toLowerCase().replace(/[.?]/g, '')); await until(s.p, 'the shot flies', x => x.step === 'answer');
     } else {
       const { cell } = g.ships.pending, mine = await cellsOf(s.p, config, g.ships.fleet[side]), hit = mine.includes(cell); if (n < 4) await fits(p, 'answering');
       if (n < 4) { await press(p, 'button', hit ? 'Miss' : 'Hit', p.locator('.gg-answers')); await p.getByText('Look at your sea again.', { exact: false }).first().waitFor(); assert.equal((await roomOf(s.p)).state.grid.n, g.n); }

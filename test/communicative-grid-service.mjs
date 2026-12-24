@@ -43,7 +43,10 @@ try {
   const t = await task('ships', 'ships', { grouping: 'together', interaction: 'groups' }, { gridSquares: 5 }), d = strip(t), w = m.gridWords(t.c);
   await run(db, teacher, { ...d, op: 'prepare' }); if ((await state(d, 'one')).phase === 'ready') await act(d, 'one', teacher, { type: 'start' });
   let s = await state(d, 'one'); assert.equal(s.grid.step, 'place');
-  for (const uid of ['a', 'b']) await act(d, 'one', auth(uid), { type: 'gridPlace', ships: m.randomFleet(t.c) });
+  // Both press Start in the same moment, each on what their own device last saw: neither has to try again.
+  const seen = Object.fromEntries(await Promise.all(['a', 'b'].map(async uid => [uid, await view(d, uid)])));
+  for (const uid of ['a', 'b']) { const v = seen[uid]; await run(db, auth(uid), { ...d, op: 'command', roomId: v.roomId, expectedSeq: v.state.seq, expectedStartedAt: v.state.startedAt, expectedActorRevision: v.state.actorRevisions?.[uid] ?? 0, command: { type: 'gridPlace', ships: m.randomFleet(t.c) } }); }
+  assert.equal((await state(d, 'one')).grid.step, 'fire'); check('Both sides can start in the same moment');
   await shut(d, 'one', 'a', 'b'); await shut(d, 'one', 'b', 'a');
   const whole = await assertSucceeds(getDoc(doc(env.authenticatedContext('teacher', { email: 'teacher@example.test' }).firestore(), `${at(d)}/rooms/one`))); assert.ok(whole.data().state.grid.ships.fleet.a.length && whole.data().state.grid.ships.fleet.b.length);
   check('Rules: a learner reads their own sea only, can’t change it, and the teacher reads both');

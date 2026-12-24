@@ -126,7 +126,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   const send = (action: ActivityAction) => {
     const state = teacher ? room?.state : view?.state, roomId = teacher ? room?.id : view?.roomId;
     if (state && roomId) {
-      const personal = !teacher && ['answer','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm','passLine','snap','counterVote',...PAIR_PERSONAL_COMMANDS].includes(action.type);
+      const personal = !teacher && ['answer','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm','passLine','snap','counterVote','gridPlace','gridDraw','gridGuess',...PAIR_PERSONAL_COMMANDS].includes(action.type);
       void request({ op: 'command', roomId, expectedSeq: state.seq, command: action,
         ...(personal ? {expectedStartedAt: state.startedAt, expectedActorRevision: state.actorRevisions?.[user?.uid ?? ''] ?? 0, ...(action.type==='agree' ? {expectedOrder: [...state.order]} : {})} : {}) });
     }

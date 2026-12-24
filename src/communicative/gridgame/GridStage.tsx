@@ -166,7 +166,8 @@ export function GridStage(p: Props) {
     const won = g.winner === me && !watching;
     plate = s.phase === 'revealed' && g.step !== 'won' ? (ships ? 'Both seas' : 'Both pictures') : g.winner === 'none' ? 'It’s a draw' : won ? 'You win' : `${nameOf(g.winner ?? 'a')} ${g.sides[g.winner ?? 'a'].who.length > 1 ? 'win' : 'wins'}`;
     if (!ships) bubble = <div className="gg-said"><div>{(['a', 'b'] as const).map((id) => g.secret!.pictures[id] && <p key={id}><small>{nameOf(id) === 'You' ? 'Yours' : nameOf(id)}</small> {g.secret!.pictures[id]!.name}{g.secret!.stars[id] > 0 && <span className="gg-stars" role="img" aria-label={`${g.secret!.stars[id]} stars`}>{'★'.repeat(g.secret!.stars[id])}</span>}</p>)}</div></div>;
-    acts = <><p className="gg-tell">Tap the small one to look at it.</p>{s.phase === 'running' && <button type="button" className="mini-go" disabled={!canAct} onClick={() => { warm(); setClosed(''); send({ type: 'gridNext' }); }}>Play again</button>}{!watching && closed === key && <button type="button" className="mini-other" onClick={() => setClosed('')}>Look at my sentences</button>}</>;
+    // Behind the end card there is nothing else to press.
+    if (watching || closed === key || s.phase !== 'running') acts = <><p className="gg-tell">Tap the small one to look at it.</p>{s.phase === 'running' && <button type="button" className="mini-go" disabled={!canAct} onClick={() => { warm(); setClosed(''); send({ type: 'gridNext' }); }}>Play again</button>}{!watching && closed === key && <button type="button" className="mini-other" onClick={() => setClosed('')}>Look at my sentences</button>}</>;
   } else if (ships && g.step === 'fire') {
     bubble = shown ?? result;
     if (firing) {

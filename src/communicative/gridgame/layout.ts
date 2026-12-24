@@ -6,7 +6,7 @@ export type BoardBox = Box & { cell: number };
 export type GridLayout = {
   how: 'wide' | 'tall' | 'low'; w: number; h: number;
   /** The squares of each board, without the headings. */ big: BoardBox; small: BoardBox;
-  /** The headings: down the side, and along the top (or the bottom, when `foot`). */ side: Box; top: Box; /** Turned to read upwards: they don't fit across. */ turned: boolean; /** How large the headings along the top are written. */ topType: number; foot: boolean;
+  /** The headings: down the side, and along the top (or the bottom, when `foot`). */ side: Box; top: Box; /** Turned to read upwards: they don't fit across. */ turned: boolean; /** How large the headings along the top are written. */ topType: number; /** How large headings of three letters or fewer are written. */ few: number; foot: boolean;
   plate: Box; acts: Box; tools: Box;
 };
 /** A square is a little less high than wide, because the board leans away. */
@@ -21,7 +21,7 @@ export function gridLayout(w: number, h: number, rows: number, cols: number, sid
   const how = w < h * 0.95 ? 'tall' : h < 430 || w < 700 ? 'low' : 'wide', edge = how === 'wide' ? 14 : 8, letter = how === 'wide' ? 9.4 : 7.6, line = how === 'wide' ? 20 : 15;
   const s = longest(sideText), t = longest(topText), few = (all: readonly string[]) => all.every((x) => x.length <= 3), short = few(sideText), tiny = few(topText), type = how === 'wide' ? 17 : 13.5;
   // Two lines at most down the side.
-  const sideW = short ? (how === 'wide' ? 44 : 30) : clamp(Math.max(s.word, Math.ceil(s.all / 2) + 1) * letter + 14, 44, how === 'wide' ? 150 : how === 'tall' ? w * 0.26 : 96);
+  const big = how === 'wide' ? 24 : 17, sideW = short ? Math.max(how === 'wide' ? 44 : 30, s.all * 0.62 * big + 16) : clamp(Math.max(s.word, Math.ceil(s.all / 2) + 1) * letter + 14, 44, how === 'wide' ? 150 : how === 'tall' ? w * 0.26 : 96);
   const tools: Box = how === 'wide' ? { x: edge, y: 12, w: 100, h: 48 } : { x: edge, y: 6, w: 92, h: 44 };
   // The headings along the top get a little smaller before they are turned to read upwards.
   const fits = (cell: number) => Math.min(type, (cell - 17) / (t.word * 0.56));
@@ -31,12 +31,12 @@ export function gridLayout(w: number, h: number, rows: number, cols: number, sid
     const headH = (c: number, up: boolean) => (up ? clamp((c >= line * 2 + 4 ? Math.max(t.word, Math.ceil(t.all / 2) + 1) : t.all) * 0.57 * Math.max(10.5, Math.min(type, c * 0.36)) + 17, 40, how === 'wide' ? 140 : 96) : tiny ? line + 12 : line * 2 + 8);
     for (let i = 0; i < 3; i++) { cell = Math.min((roomW - sideW) / cols, (roomH - headH(cell, turned)) / (rows * LEAN)); turned = !across(cell); }
     cell = Math.min(cell, how === 'wide' ? 96 : 76);
-    return { cell, turned, head: headH(cell, turned), topType: tiny || turned ? type : fits(cell) };
+    return { cell, turned, few: Math.max(12, Math.min(big, cell * 0.52)), head: headH(cell, turned), topType: tiny || turned ? type : fits(cell) };
   };
   const place = (x: number, y: number, roomW: number, roomH: number, m: ReturnType<typeof make>, middle: number) => {
     const bw = m.cell * cols, bh = m.cell * rows * LEAN, left = x + (roomW - sideW - bw) / 2, up = y + (roomH - m.head - bh) * middle;
     const big = { x: left + sideW, y: foot ? up : up + m.head, w: bw, h: bh, cell: m.cell };
-    return { big, side: { x: left, y: big.y, w: sideW, h: bh }, top: { x: big.x, y: foot ? big.y + bh : up, w: bw, h: m.head }, turned: m.turned, topType: m.topType };
+    return { big, side: { x: left, y: big.y, w: sideW, h: bh }, top: { x: big.x, y: foot ? big.y + bh : up, w: bw, h: m.head }, turned: m.turned, topType: m.topType, few: m.few };
   };
   const little = (x: number, y: number, roomW: number, roomH: number): BoardBox => { const cell = Math.min(roomW / cols, roomH / (rows * LEAN)); return { x: x + (roomW - cell * cols) / 2, y: y + (roomH - cell * rows * LEAN) / 2, w: cell * cols, h: cell * rows * LEAN, cell }; };
   if (how === 'tall') {

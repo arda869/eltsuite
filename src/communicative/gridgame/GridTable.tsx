@@ -84,7 +84,7 @@ export default function GridTable(p: Props) {
     if (kind === 'side') { const a = grid[rowOf(i) * (cols + 1)], b = grid[(rowOf(i) + 1) * (cols + 1)]; return { left: Math.min(a.x, b.x) - l.side.w - 4, top: a.y, width: l.side.w, height: b.y - a.y }; }
     const row = foot ? rows : 0, a = grid[row * (cols + 1) + i], b = grid[row * (cols + 1) + i + 1]; return { left: a.x, top: foot ? a.y + 4 : a.y - l.top.h - 4, width: b.x - a.x, height: l.top.h };
   };
-  const cell = l.big.cell, letters = { ['--fs' as string]: `${Math.max(10.5, Math.min(l.how === 'wide' ? 17 : 13.5, cell * 0.36))}px`, ['--short' as string]: `${Math.max(12, Math.min(26, cell * 0.52))}px` }, short = (all: string[]) => all.every((x) => x.length <= 3);
+  const cell = l.big.cell, letters = { ['--fs' as string]: `${Math.max(10.5, Math.min(l.how === 'wide' ? 17 : 13.5, cell * 0.36))}px`, ['--short' as string]: `${l.few}px` }, short = (all: string[]) => all.every((x) => x.length <= 3);
   return <div className={`mini gg is-${l.how}${full ? ' is-full' : ''}${p.plain ? ' is-plain' : ''}`} style={letters} data-look={p.look} data-game={p.game} data-ready={ready || p.plain || undefined} data-big={big} ref={root} tabIndex={-1} onPointerDownCapture={() => { sounds.current?.warm(); p.onWarm(); }} onKeyDown={(e) => { if (e.key === 'Escape' && full) { e.stopPropagation(); setWhole(false); } }}>
     <div className="mini-back" aria-hidden="true" />
     {!p.plain && <canvas key={p.look} ref={canvas} className="mini-canvas" aria-hidden="true" />}
