@@ -9,6 +9,7 @@ import { LearnerTaskCard } from './ResourceLivePreview';
 import { useAiPilot } from '../ai/pilot';
 import { recordResourceMetric } from './usageMetrics';
 import { FitMark } from './ClassFitPanel';
+import { lessonLiveApi } from './lessonLiveApi';
 import { canAdaptActivity } from './hubAdapt';
 import { fitLine, type FitClass } from './classFit';
 import { Pages, TeacherPages, type Zoom } from './HubPrintedPages';
@@ -64,6 +65,14 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
   const learnerSections = (activity.editorSections ?? []).filter(section => section.audience === 'learner');
   // Lessons taught live from the Hub before Teach live made a copy in My Files keep their history here.
   const historyId = activity.kind === 'lesson' && activity.id.startsWith('lesson-') ? activity.id.slice('lesson-'.length) : '';
+  const [taughtBefore, setTaughtBefore] = useState(false);
+  useEffect(() => {
+    setTaughtBefore(false);
+    if (!historyId) return;
+    let on = true;
+    void lessonLiveApi<{ runs: unknown[] }>('history', { resourceId: historyId }).then(result => { if (on) setTaughtBefore(result.runs.length > 0); }, () => {});
+    return () => { on = false; };
+  }, [historyId]);
   const visit = useRef({ activityId: '', requestId: '' });
   useEffect(() => { setView('learner'); setDialog(null); setResponses({}); setPageCount(0); }, [activity.id]);
   useEffect(() => {
@@ -101,7 +110,7 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
           {(activity.description || activity.summary) && <p className="hb-pv-lead">{activity.description || activity.summary}</p>}
           <HubFacts activity={activity} />
           {activity.focus && <p className="hb-act-lang">Language: {activity.focus}</p>}
-          {fit && <p className={`hb-act-fit ${fit.tone}`}><FitMark tone={fit.tone} /><span>{fit.text}{fit.unchecked && <small> · Suitability not checked yet</small>}</span></p>}
+          {fit && <p className={`hb-act-fit ${fit.tone}`}><FitMark tone={fit.tone} /><span>{fit.text}</span></p>}
           <div className="hb-act-buttons">
             <button type="button" className="hb-btn primary wide" onClick={() => setDialog('copy')}><UiIcon name="plus" size={16} />Add to a class</button>
             <div className="hb-act-row">
@@ -112,7 +121,7 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
               {canAdapt && <button type="button" className="hb-btn" onClick={() => setDialog('adapt')}><UiIcon name="ai" size={15} />Adapt for my class</button>}
               {onSaveChange && <button type="button" className={'hb-btn hb-save' + (saved ? ' on' : '')} aria-pressed={saved} onClick={() => { if (!saved) recordResourceMetric(activity.id, 'save'); onSaveChange(); }}><UiIcon name="bookmark" size={16} />{saved ? 'Saved' : 'Save'}</button>}
             </div>
-            <p className="hb-pv-note">Teach live copies it to your files, so you can teach it again or change it.{historyId && <> <button type="button" className="hb-link" onClick={() => navigate(`/resource-hub/lesson/${encodeURIComponent(historyId)}/history`)}>Teaching history</button></>}</p>
+            <p className="hb-pv-note">Teach live copies it to your files, so you can teach it again or change it.{taughtBefore && <> <button type="button" className="hb-link" onClick={() => navigate(`/resource-hub/lesson/${encodeURIComponent(historyId)}/history`)}>Lessons you taught from here before</button></>}</p>
             {live.error?.id === activity.id && <p role="alert" className="rll-error">{live.error.text}</p>}
           </div>
           {(previous || next) && <nav className="hb-act-nav" aria-label="In this collection">

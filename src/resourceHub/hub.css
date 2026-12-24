@@ -23,7 +23,13 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .rh-app-shell .rh-content { flex:1; min-height:0; min-width:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; margin:0 0 0 calc(-1 * var(--suite-gutter)); padding:0 0 64px; }
 
 /* Shared by the Hub's windows (Add to a class, Download PDF, Adapt for my class). */
-.rh-kicker { color:var(--hb-accent, #975f40); font:800 11px var(--sans); letter-spacing:.14em; text-transform:uppercase; }
+.rh-dialog, .rh-app-shell, .rhe-shell { --rh-plum:#8b3d6b; --rh-word:#8b3d6b; --rh-chosen:#f8f0f5; }
+:root[data-theme='dark'] :is(.rh-dialog, .rh-app-shell, .rhe-shell) { --rh-word:color-mix(in srgb, #8b3d6b 45%, #fff); --rh-chosen:color-mix(in srgb, #8b3d6b 24%, var(--paper)); }
+/* One look for what is chosen, in every list and every row of choices. */
+.rh-dialog :is(.rh-class-card, .rh-adapt-chips button, .rh-adapt-where button):hover:not(:disabled) { background:var(--menu-hover); }
+.rh-dialog :is(.rh-class-card.selected, .rh-adapt-chips button[aria-pressed=true], .rh-adapt-where button.on) { border-color:var(--rh-word); background:var(--rh-chosen); box-shadow:inset 0 0 0 1px var(--rh-word); }
+.rh-dialog :is(.rh-class-card.selected, .rh-adapt-chips button[aria-pressed=true], .rh-adapt-where button.on):hover:not(:disabled) { background:color-mix(in srgb, var(--rh-chosen) 92%, var(--rh-word)); }
+.rh-kicker { color:var(--rh-word); font:700 12px var(--sans); }
 .rh-icon-button { display:grid; place-items:center; width:30px; height:30px; border:1px solid transparent; border-radius:8px; background:none; color:#6b665f; }
 .rh-icon-button:hover { border-color:#d6d3cd; background:#f4f2ee; color:#33302c; }
 .rh-primary { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:36px; padding:0 16px; border:1px solid #33302c; border-radius:10px; background:#33302c; color:#fff; font:700 14px var(--sans); white-space:nowrap; text-decoration:none; }
@@ -36,14 +42,14 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .rh-app-shell .hb-frame { padding:16px calc(var(--page-gutter) - var(--scroll-bar, 0px)) 24px var(--page-gutter); }
 .hb-panel { flex:1; min-width:0; padding:20px 24px 32px; border:1px solid rgba(51,48,44,.1); border-radius:16px; background:#fff; }
 .rh-app-shell h1, .rh-app-shell h2, .rh-app-shell h3 { margin:0; color:var(--hb-ink); font-family:var(--serif); font-weight:500; letter-spacing:-.01em; }
-.hb-kicker { display:block; color:var(--hb-olive-text); font:700 11px var(--sans); letter-spacing:.12em; text-transform:uppercase; }
+.hb-kicker { display:block; color:var(--hb-olive-text); font:600 12.5px var(--sans); }
 .hb-muted { margin:0; color:var(--hb-muted); font:400 14px/1.5 var(--sans); }
 .hb-loading { padding:48px 32px; color:var(--hb-muted); font:500 14px var(--sans); text-align:center; }
 .hb-disclosure { max-width:1200px; margin:16px auto 0; padding:8px 16px; border-radius:8px; background:#fbf3e9; color:#6b4a2f; font:500 13px var(--sans); }
 .hb-grow { flex:1; }
 .hb-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 
-/* The left menu: 34 px rows, the chosen place in solid olive, counts on the right. */
+/* The left menu: 34 px rows, the chosen place in solid plum, counts on the right. */
 .hb-side { position:sticky; top:16px; flex:none; width:236px; padding:12px; border:1px solid rgba(51,48,44,.1); border-radius:16px; background:#fff; }
 .hb-side ul { display:flex; flex-direction:column; gap:2px; margin:0; padding:0; list-style:none; }
 .hb-side li button { display:flex; align-items:center; gap:10px; width:100%; height:34px; padding:0 10px; border:0; border-radius:9px; background:none; color:var(--hb-ink); font:400 13.5px var(--sans); text-align:left; }
@@ -55,7 +61,7 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .hb-side li button.is-coll { height:44px; }
 .hb-side li button.is-coll img { flex:none; width:40px; height:26px; border-radius:6px; object-fit:cover; object-position:50% 4%; background:var(--hb-band); }
 .hb-side li button.is-coll span { white-space:normal; line-height:1.25; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
-.hb-side .hb-side-kick { margin:16px 10px 8px; color:var(--muted); font:700 11px var(--sans); letter-spacing:.12em; text-transform:uppercase; }
+.hb-side .hb-side-kick { margin:16px 10px 8px; color:var(--muted); font:600 12.5px var(--sans); }
 .hb-side-levels { display:flex; flex-wrap:wrap; gap:6px; padding:0 10px 4px; }
 .hb-side-levels button, .hb-level { display:inline-flex; align-items:center; height:22px; padding:0 8px; border:0; border-radius:11px; background:color-mix(in srgb, var(--lv) 16%, #fff); color:color-mix(in srgb, var(--lv) 55%, #000); font:700 12px var(--sans); letter-spacing:.02em; white-space:nowrap; }
 .hb-side-levels button { height:30px; padding:0 10px; border-radius:15px; }
@@ -84,6 +90,7 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .hb-link:hover { text-decoration:underline; }
 .hb-icon-btn { flex:none; display:grid; place-items:center; width:36px; height:36px; border:1px solid rgba(51,48,44,.12); border-radius:10px; background:#fff; color:var(--hb-ink); }
 .hb-icon-btn:hover { background:var(--hb-tint); }
+.hb-icon-btn.sm { width:30px; height:30px; border-radius:8px; color:var(--hb-olive); }
 
 /* The tools row: our 36 px filter buttons, the order and grid or list. */
 .hb-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:16px 0 24px; }
@@ -108,7 +115,7 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .hb-row.first { margin-top:0; }
 .hb-row-head { display:flex; align-items:baseline; gap:12px; }
 .hb-row-head .hb-link { margin-left:auto; }
-.hb-row .hb-row-head h2.hb-kicker { font:700 12px var(--sans); letter-spacing:.12em; }
+.hb-row .hb-row-head h2.hb-kicker, .hb-section-kicker { color:var(--hb-ink); font:700 14px var(--sans); letter-spacing:0; }
 .hb-row-sub { margin:-8px 0 12px; color:#66615b; font:500 12.5px var(--sans); }
 .hb-place-title { margin-bottom:12px !important; font:600 22px/28px var(--serif) !important; }
 .hb-two { display:grid; grid-template-columns:1.55fr 1fr; gap:24px; }
@@ -173,7 +180,6 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .hb-lrow-main > button { display:block; max-width:100%; padding:0; overflow:hidden; border:0; background:none; color:var(--hb-ink); font:600 13px var(--sans); text-align:left; white-space:nowrap; text-overflow:ellipsis; }
 .hb-lrow-main > button:hover { text-decoration:underline; }
 .hb-lrow-main small { display:block; overflow:hidden; color:#66615b; font:400 12px var(--sans); white-space:nowrap; text-overflow:ellipsis; }
-.hb-uses { flex:none; width:64px; color:#66615b; font:400 12px var(--sans); font-style:normal; text-align:right; }
 .hb-lrow-facts { flex:none; display:flex; gap:12px; width:180px; color:#4b4741; font:500 12px var(--sans); }
 .hb-lrow-facts span { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
 .hb-lrow-facts svg { color:#66615b; }
@@ -188,9 +194,9 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .hb-empty p { margin:8px 0 16px; color:var(--hb-text); font:400 14.5px/1.5 var(--sans); }
 
 /* A collection's header in the page */
-.hb-coll-head { display:flex; align-items:center; gap:16px; margin-bottom:16px; }
+.hb-coll-head { display:flex; align-items:center; gap:16px; min-width:0; }
 .hb-coll-head img { flex:none; width:160px; height:72px; border-radius:10px; object-fit:cover; object-position:50% 4%; background:var(--hb-band); }
-.hb-coll-head h2 { margin:2px 0 4px; font:600 22px/28px var(--serif); }
+.hb-coll-head h1 { margin:2px 0 4px; }
 .hb-coll-head p { margin:0; color:#4b4741; font:400 13.5px/1.45 var(--sans); }
 
 /* The facts and notes in the Preview window's side (hubPreview.css sizes them). */
@@ -198,7 +204,6 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .hb-act-fit { display:flex; align-items:flex-start; gap:8px; margin:16px 0 0; padding:10px 14px; border-radius:10px; background:#eef3e9; color:#3d6130; font:500 14px/1.45 var(--sans); }
 .hb-act-fit svg { flex:none; margin-top:2px; }
 .hb-act-fit.near, .hb-act-fit.no { background:#f6f0e6; color:#6b4a2f; }
-.hb-act-fit small { color:inherit; opacity:.85; font-size:12px; }
 .hb-act-buttons { display:flex; flex-direction:column; gap:8px; margin-top:20px; }
 .hb-act-row { display:flex; gap:8px; }
 .hb-act-row .hb-btn { flex:1 1 auto; }
@@ -228,17 +233,19 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
   .hb-head h1 { font-size:26px; line-height:32px; }
   .hb-side-admin { display:none; } /* Publishing is for a bigger screen */
   .hb-grid, .hb-grid.three { grid-template-columns:1fr; }
-  .hb-uses { display:none; }
 }
 
 /* Dark theme: the paper stays light (it is a page); the rest follows the theme. */
-:root[data-theme='dark'] .rh-app-shell { --hb-ink:var(--ink); --hb-text:var(--ink); --hb-muted:var(--muted); --hb-line:var(--hair); --hb-tint:color-mix(in srgb, var(--paper) 88%, #fff); --hb-accent:#e0a37f; --hb-dark:#f1eee8; --hb-olive-text:#c9cb86; }
+:root[data-theme='dark'] .rh-app-shell { --hb-ink:var(--ink); --hb-text:var(--ink); --hb-muted:var(--muted); --hb-line:var(--hair); --hb-tint:color-mix(in srgb, var(--paper) 88%, #fff); --hb-accent:#e0a37f; --hb-dark:#f1eee8; --hb-olive-text:color-mix(in srgb, #8b3d6b 45%, #fff); }
 :root[data-theme='dark'] .shell.rh-app-shell.hb-shell { background:var(--bg, var(--paper)); }
 :root[data-theme='dark'] .rh-app-shell :is(.hb-panel, .hb-side, .hb-card, .hb-rows, .hb-pick, .hb-btn, .hb-search, .hb-icon-btn, .hb-save-mark) { background:var(--paper); border-color:var(--hair); color:var(--ink); }
-:root[data-theme='dark'] .rh-app-shell :is(.hb-head p, .hb-pick-note, .hb-meta, .hb-card-do, .hb-lrow-main small, .hb-uses, .hb-coll-head p, .hb-row-sub, .hb-side li button em) { color:var(--muted); }
+:root[data-theme='dark'] .rh-app-shell :is(.hb-head p, .hb-pick-note, .hb-meta, .hb-card-do, .hb-lrow-main small, .hb-coll-head p, .hb-row-sub, .hb-side li button em) { color:var(--muted); }
 :root[data-theme='dark'] .rh-app-shell .hb-side li button { color:var(--ink); }
 :root[data-theme='dark'] .rh-app-shell :is(.hb-side-levels button, .hb-level) { background:color-mix(in srgb, var(--lv) 26%, var(--paper)); color:color-mix(in srgb, var(--lv) 45%, #fff); }
 :root[data-theme='dark'] .rh-app-shell .hb-side-levels button:hover { background:color-mix(in srgb, var(--lv) 38%, var(--paper)); }
 :root[data-theme='dark'] .rh-app-shell .hb-side-levels button.on { background:color-mix(in srgb, var(--lv) 70%, var(--paper)); color:#fff; }
 :root[data-theme='dark'] .rh-app-shell .hb-side li button.on, :root[data-theme='dark'] .rh-app-shell .hb-btn.primary { background:var(--hb-olive); border-color:var(--hb-olive); color:#fff; }
+:root[data-theme='dark'] .rh-app-shell .hb-side li button.on em { color:#fff; }
+:root[data-theme='dark'] .rh-app-shell :is(.hb-btn, .hb-icon-btn, .hb-save-mark):hover:not(:disabled) { background:var(--selected); }
+:root[data-theme='dark'] .rh-app-shell .hb-btn.primary:hover:not(:disabled) { background:color-mix(in srgb, var(--hb-olive) 85%, #000); }
 :root[data-theme='dark'] .rh-app-shell .hb-lrow { border-color:var(--hair); }

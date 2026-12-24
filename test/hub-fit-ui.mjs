@@ -106,8 +106,8 @@ try {
   const fitOn = async id => { await p.goto(`${base}/resource-hub?activity=${id}`); const line = p.locator('.hb-act-fit'); await line.waitFor(); return (await line.innerText()).replace(/\s+/g, ' ').trim(); };
   assert.equal(await fitOn('otg-063'), 'Fits Marta and B1 Tuesday');
   assert.equal(await fitOn('otg-061'), 'Marta: not for one-to-one · Fits B1 Tuesday and A2 Teens');
-  // An activity no editor has checked matches on the level only, and says so.
-  assert.equal(await fitOn('otg-064'), 'Fits Marta · Suitability not checked yet');
+  // An activity no editor has checked matches on the level only. That is our note, so a teacher isn't told.
+  assert.equal(await fitOn('otg-064'), 'Fits Marta');
   await shot(p.locator('.hb-act-side'), '3.06-activity-fit-line');
   await axe(p, '.hb-act-side', 'The fit line on an activity');
 

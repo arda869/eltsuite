@@ -112,7 +112,7 @@ try {
     await w.getByLabel(/teach it.*: day$/).fill('2099-05-04'); // the day is enough
     await shot('hub');
     await w.locator('.btn.primary').click();
-    await w.getByText('Ready to edit in').waitFor();
+    await w.getByText('It’s in ').first().waitFor();
     assert.match(await w.innerText(), /for Mon,? 4 May/);
     const at = await p.evaluate(() => Object.values(JSON.parse(localStorage.mockfs)).filter((d) => d?.schedule?.at).map((d) => new Date(d.schedule.at).getFullYear()));
     assert.ok(at.includes(2099), `no lesson is set for that day: ${at}`);

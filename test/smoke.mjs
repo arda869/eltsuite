@@ -4443,6 +4443,32 @@ const J = {
     await item.click();
     await p.getByRole('heading',{name:'Coming soon'}).waitFor({timeout:8000});
     if(!decodeURIComponent(await p.locator('.hb-coll-head img').getAttribute('src')).includes('cy="50" r="6.2"'))throw Error('Unstressed does not show its own artwork');
+    // Its name is the page's heading, and there is nothing to search or filter yet.
+    await p.getByRole('heading',{level:1,name:'Unstressed',exact:true}).waitFor();
+    if(await p.locator('.hb-tools, .hb-search').count())throw Error('An empty collection still has search and filters');
+    if(s.errors.length)throw Error(s.errors.join('; '));
+    return s;
+  },
+  'Resource Hub: Add to a class has one name, says when learners see it, and can wait': async (b) => {
+    const s=await session(b);const p=s.p;
+    await p.evaluate(async()=>(await import('/test/hub-pages-seed.ts')).seedPreparedHub());
+    const lesson=()=>p.evaluate(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k,v])=>/^classes\/[^/]+\/items\/[^/]+$/.test(k)&&/^When can we meet/.test(v.title??'')).map(([,v])=>`${v.title}|${!!v.hidden}|${v.taskCount}`).sort());
+    const add=async(now,title)=>{
+      await p.goto(`${BASE}/resource-hub?activity=upr-003`);
+      await p.locator('.hb-pv').getByRole('button',{name:'Add to a class',exact:true}).click();
+      const w=p.getByRole('dialog',{name:'Add to Demo class'});await w.waitFor({timeout:15000});
+      await w.getByLabel('New lesson name').fill(title);
+      const box=w.getByRole('checkbox',{name:'Show it to learners now'});
+      if(!await box.isChecked())throw Error('Showing it now is not the usual choice');
+      if(!now)await box.uncheck();
+      await w.getByText(now?'Your learners can open it as soon as you add it.':'Only you see it until you show it.',{exact:true}).waitFor();
+      await w.getByRole('button',{name:'Add to Demo class',exact:true}).click();
+      await w.getByRole('heading',{name:'It’s in Demo class'}).waitFor({timeout:15000});
+      await w.getByText(now?'Your learners can see it now.':/is hidden, so your learners can’t see it yet/).waitFor();
+    };
+    await add(true,'When can we meet?');await add(false,'When can we meet? Later');
+    const made=(await lesson()).join(' ');
+    if(made!=='When can we meet? Later|true|1 When can we meet?|false|1')throw Error('Made: '+made);
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
