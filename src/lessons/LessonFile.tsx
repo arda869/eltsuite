@@ -1,4 +1,5 @@
 import { showDone } from '../components/UndoToast';
+import type { ActionTile } from '../ai/ActionsPanel';
 import { canTeachLive, modeOfItem, storedModeOf, type LessonMode } from '../lib/lessonMode';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type { DocumentMenuItem } from '../components/DocumentMenuBar';
@@ -166,7 +167,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot, menuSlot, besideS
 // `onItems`: the lesson's menus show these rows (Teach and Format), so there's no ••• button; the
 // windows still open from here.
 export type FileMenuRows = { teach: DocumentMenuItem[]; format: DocumentMenuItem[] };
-export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, onItems, phone = false }: { /** On a phone the bar keeps the lesson's name: what stood in it is here. */ phone?: boolean; d: SharedDoc; canEdit: boolean; hasTasks: boolean; beforeLive: () => Promise<boolean>; onWorksheet?: () => void; onItems?: (rows: FileMenuRows) => void }) {
+export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, onItems, phone = false, ai = [] }: { /** On a phone the bar keeps the lesson's name: what stood in it is here, with what AI can do. */ phone?: boolean; ai?: ActionTile[]; d: SharedDoc; canEdit: boolean; hasTasks: boolean; beforeLive: () => Promise<boolean>; onWorksheet?: () => void; onItems?: (rows: FileMenuRows) => void }) {
   const navigate = useNavigate();
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveError, setLiveError] = useState('');
@@ -198,6 +199,7 @@ export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, 
       ...(standaloneLive && canTeachLive(modeOfItem(d)) ? [{ label: liveBusy ? 'Starting…' : 'Teach live', icon: 'present', hint: 'Learners join with a code', disabled: liveBusy || !hasTasks, onClick: () => void startLive() }, { label: 'Teaching history', icon: 'history', onClick: () => navigate(`/lesson-file/${encodeURIComponent(d.id)}/history`) }, 'sep' as const] : []),
       ...(onWorksheet ? [{ label: 'Worksheet…', icon: 'print', hint: 'Print, PDF or Word, with an answer key', disabled: !hasTasks, onClick: onWorksheet }] : []),
       { label: 'Lesson style…', icon: 'design', hint: { adult: 'Adult', exam: 'Exam Prep', young: 'Young learner' }[style], disabled: !canEdit, onClick: () => setStyling(true) },
+      ...(ai.length ? ['sep' as const, ...ai.map((t) => ({ label: t.name, icon: t.id === 'resume' ? 'history' : 'ai', disabled: t.disabled, onClick: () => t.onClick() }))] : []),
       ...(phone ? ['sep' as const, { label: 'Add to a class…', icon: 'classes', disabled: !hasTasks, onClick: () => setAdding(true) }, 'sep' as const, { label: 'Messages', icon: 'message', onClick: () => void beforeLive().then((ok) => { if (ok) navigate('/people'); }) }, { label: 'Help', icon: 'help', onClick: () => { window.dispatchEvent(new Event('elt-open-help')); } }] : []),
   ];
   // The same rows in the lesson's menus: going live and its history in Teach, the look in Format.

@@ -101,8 +101,7 @@ export function openers({ p, B, demo, menu }) {
     'Keyboard shortcuts': async () => { await editor(); await menu('Help', /shortcuts/i); await wn().waitFor(); return wn(); },
     'Worksheet': async () => {
       const print = async () => { await editor(); await menu('File', /^Print/); await p.getByRole('menuitem', { name: /^Worksheet/ }).last().click(); await wn().waitFor(); };
-      await print(); const f = p.getByRole('button', { name: 'Change it and print' });
-      if (await f.isVisible().catch(() => false)) { await f.click(); await p.locator('.ws-dialog').waitFor({ timeout: 4000 }).catch(print); }
+      await print();
       return p.locator('.ws-dialog');
     },
     'Special characters (lesson)': async () => { await editor(); await p.locator('.task-editor .ProseMirror').first().click(); await menu('Insert', /^Special characters/); await wn().waitFor(); return wn(); },

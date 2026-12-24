@@ -5521,8 +5521,8 @@ const J = {
     };
     const online = await open('Online lesson');
     await see(online, '.lf-topbar-actions button[aria-label="As a learner"]', 'As a learner in an online lesson');
-    // Paper is set by the lesson (no switch in the bar); the worksheet is in File › Print, and only a lesson
-    // that is printed opens it: an online lesson says it isn't printed and offers to switch instead.
+    // Paper is set by the lesson (no switch in the bar); the worksheet is in File › Print, in every
+    // lesson: printing an online lesson asks nothing and leaves its type alone.
     await online.locator('.task-list').first().waitFor().then(()=>online.evaluate(() => (localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
     const printWorksheet = async (tab) => {
       await tab.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click();
@@ -5530,10 +5530,10 @@ const J = {
       await tab.getByRole('menu', { name: 'Print', exact: true }).getByRole('menuitem', { name: /^Worksheet/ }).click();
     };
     await printWorksheet(online);
-    const notPrinted = online.getByRole('dialog').filter({ hasText: 'This is an online lesson, so it isn’t set up for paper' });
-    await notPrinted.waitFor();
-    if (await online.getByRole('dialog', { name: 'Worksheet' }).count()) throw new Error('An online lesson should not open the worksheet.');
-    await notPrinted.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await online.getByRole('dialog', { name: 'Worksheet' }).waitFor();
+    await online.keyboard.press('Escape');
+    await online.getByRole('dialog', { name: 'Worksheet' }).waitFor({ state: 'detached' });
+    await see(online, '.lf-topbar-actions button[aria-label="As a learner"]', 'an online lesson, still online after printing');
     await online.close();
     const f2f = await open('Face-to-face, with printouts');
     if (await f2f.locator('.lf-topbar-actions button[aria-label="As a learner"]').count()) throw new Error('A face-to-face lesson has no As a learner view.');
@@ -5589,16 +5589,15 @@ const J = {
     if (pictured.length !== 4 || pictured.includes(false)) throw new Error('Every lesson type should have its icon: ' + JSON.stringify(pictured));
     await ed.keyboard.press('Escape'); await ed.keyboard.press('Escape');
     if (/Online lesson|Change/.test(await ed.locator('.task-list').innerText())) throw new Error('The lesson type is back above the tasks.');
-    // An online lesson is not printed. File › Print › Worksheet… (once in •••) says so and offers to switch,
-    // rather than leaving the worksheet out unexplained.
+    // File › Print › Worksheet… (once in •••) opens in an online lesson too, asks nothing and leaves its type alone.
     const bar = ed.getByRole('menubar', { name: 'Lesson menus' });
     await bar.getByRole('menuitem', { name: 'File', exact: true }).click();
     await ed.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print', exact: true }).click();
     await ed.getByRole('menu', { name: 'Print', exact: true }).getByRole('menuitem', { name: /^Worksheet…/ }).click();
-    const notPrinted = ed.getByRole('dialog').filter({ hasText: 'This is an online lesson, so it isn’t set up for paper' });
-    await notPrinted.waitFor();
-    if (!/face-to-face/.test(await notPrinted.innerText())) throw new Error('In an online lesson Worksheet… should say to make the lesson face-to-face.');
-    await notPrinted.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await ed.getByRole('dialog', { name: 'Worksheet' }).waitFor();
+    if (await ed.evaluate(({ classId, itemId }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}`].mode, { classId, itemId })) throw new Error('Opening the worksheet changed the lesson’s type.');
+    await ed.keyboard.press('Escape');
+    await ed.getByRole('dialog', { name: 'Worksheet' }).waitFor({ state: 'detached' });
     // A greyed-out menu item looks greyed out (Edit › Undo, with nothing to undo).
     await bar.getByRole('menuitem', { name: 'Edit', exact: true }).click();
     const looks = await ed.getByRole('menu', { name: 'Edit', exact: true }).evaluate((menu) => { const items = [...menu.querySelectorAll('[role="menuitem"]')]; const off = items.find((b) => b.disabled); const on = items.find((b) => !b.disabled); return { off: getComputedStyle(off).color + ' ' + getComputedStyle(off).opacity, on: getComputedStyle(on).color + ' ' + getComputedStyle(on).opacity, cursor: getComputedStyle(off).cursor }; });
@@ -7362,8 +7361,10 @@ const J = {
     await picks.nth(1).waitFor();
     const list = () => p.evaluate(() => JSON.stringify([...document.querySelectorAll('.task-pick')].map((x) => x.textContent)));
     const saved = () => p.evaluate(({ classId, itemId }) => { const at = `classes/${classId}/items/${itemId}/tasks/`, all = JSON.parse(localStorage.getItem('mockfs')); return JSON.stringify(Object.keys(all).filter((k) => k.startsWith(at)).sort().map((k) => [k, all[k]])); }, s.demo);
+    // On its name: a row's buttons come up over its middle while it is pointed at.
+    const NAME = { x: 40, y: 12 };
     const remove = async () => {
-      await picks.nth(1).click();
+      await picks.nth(1).click({ position: NAME });
       await p.locator('.frame-inner .ProseMirror').first().waitFor();
       await picks.nth(1).focus();
       await p.keyboard.press('Delete');
@@ -7373,7 +7374,7 @@ const J = {
       await p.waitForFunction((n) => document.querySelectorAll('.task-pick').length < n, count);
     };
     const back = async (how) => { await p.waitForFunction((n) => document.querySelectorAll('.task-pick').length === n, count, { timeout: 10000 }).catch(() => { throw Error(`The task should come back ${how}.`); }); if (await list() !== before) throw Error(`The task came back ${how}, but not as it was.`); };
-    await picks.nth(1).click(); await p.waitForTimeout(500);
+    await picks.nth(1).click({ position: NAME }); await p.waitForTimeout(500);
     const count = await picks.count(), before = await list(), docs = await saved();
     if (docs === '[]') throw Error('The test found no saved tasks to compare.');
     await remove();
@@ -7386,7 +7387,7 @@ const J = {
     await p.getByRole('menuitem', { name: /^Bring back “/ }).click();
     await back('from the Edit menu');
     // A task moved goes back too.
-    await p.locator('.task-pick').nth(1).dragTo(p.locator('.task-pick').nth(0), { targetPosition: { x: 40, y: 2 } });
+    await p.locator('.task-pick').nth(1).dragTo(p.locator('.task-pick').nth(0), { sourcePosition: NAME, targetPosition: { x: 40, y: 2 } });
     await p.waitForFunction((was) => JSON.stringify([...document.querySelectorAll('.task-pick')].map((x) => x.textContent)) !== was, before).catch(() => { throw Error('Dragging a task should move it.'); });
     await p.keyboard.press('Control+z');
     await p.waitForFunction((was) => JSON.stringify([...document.querySelectorAll('.task-pick')].map((x) => x.textContent)) === was, before, { timeout: 10000 }).catch(() => { throw Error('Ctrl+Z should move the task back.'); });
@@ -7730,7 +7731,7 @@ const J = {
   'Windows keep one size: tabs, searches and folds in a lesson and a class': async (b) => {
     const s = await session(b), { p, demo } = s;
     await p.setViewportSize({ width: 1280, height: 800 });
-    await keepsSize({ p, B: BASE, demo, names: ['Add to task', 'Add pictures', 'Sound or video', 'Import a task', 'Activity type', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
+    await keepsSize({ p, B: BASE, demo, names: ['Add to task', 'Add pictures', 'Sound or video', 'Import a task', 'Label', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
     // A message about what was done goes beside the window. Where there is no room, it goes on the window's
     // title row, clear of Close, and never on its page or buttons.
     for (const [width, beside] of [[1720, true], [1280, false]]) {
@@ -9664,7 +9665,8 @@ const J = {
     const after = await names();
     if (after.indexOf('Notice the rule') <= after.indexOf('Practice')) throw Error(`Dragging a task in the list did not move it: ${before.join(', ')} → ${after.join(', ')}`);
     // The element bar's grip: drag matching above the first line.
-    await p.locator('.task-pick', { hasText: 'Practice' }).click();
+    // On its name: the row's buttons are over its middle while it is pointed at.
+    await p.locator('.task-pick', { hasText: 'Practice' }).click({ position: { x: 40, y: 12 } });
     await pm.locator('.node-match').waitFor();
     const order = () => pm.evaluate((e) => [...e.children].map((c) => (c.classList.contains('node-match') ? 'match' : c.tagName === 'P' && c.textContent.includes('Which sentence') ? 'choice' : 'other')).filter((k) => k !== 'other').join(','));
     if (await order() !== 'choice,match') throw Error('The practice task should start with its choice, then matching: ' + await order());
