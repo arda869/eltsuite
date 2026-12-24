@@ -7988,6 +7988,50 @@ const J = {
     await axe(s.p, 'Settings', A11Y_FOUND);
     return s;
   },
+  'Settings: messages, notifications and read receipts are together, text size has its own part, and the chosen group can be read': async (b) => {
+    const s = await session(b, { as: 'Mia' }); const p = s.p;
+    const reads = () => p.locator('.set-group.on .set-group-t b').evaluate((el) => {
+      const lum = (c) => { const [r, g, bl] = c.map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };
+      const px = (c) => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+      const a = lum(px(getComputedStyle(el).color)), c = lum(px(getComputedStyle(el.closest('a')).backgroundColor)); return (Math.max(a, c) + 0.05) / (Math.min(a, c) + 0.05);
+    });
+    await p.goto(BASE + '/settings'); await p.locator('.set-group.on').waitFor();
+    if (await reads() < 4.5) throw Error('A learner can’t read the group they chose in Settings.');
+    for (const name of ['Writing', 'Messages']) await p.locator('.set-group-h', { hasText: name }).waitFor();
+    await p.goto(`${BASE}/dev.html?as=teacher`); await p.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') === 'teacher1');
+    await p.goto(BASE + '/settings#set-messages'); const part = p.locator('#set-messages'); await part.getByText('Notifications on this device', { exact: true }).waitFor();
+    await part.getByRole('switch', { name: 'Read receipts' }).click();
+    await p.waitForFunction(() => JSON.parse(localStorage.mockfs)['users/teacher1'].msgPrefs?.receipts === false);
+    if (await reads() < 4.5) throw Error('A teacher can’t read the group they chose in Settings.');
+    // From your menu: the four sizes, and the rest in Settings, also when Settings is already open.
+    await p.locator('.suite-topbar .avatar').click(); await p.getByRole('menuitem', { name: 'Text size and reading' }).click(); await p.getByRole('menuitem', { name: 'More in Settings' }).click();
+    const reading = p.locator('#set-text-size-and-reading'); await reading.getByRole('switch', { name: 'High contrast' }).click(); await p.locator('html.rd-contrast').waitFor(); await reading.getByRole('switch', { name: 'High contrast' }).click();
+    await axe(p, 'Settings: look and feel', A11Y_FOUND);
+    return s;
+  },
+  'Search: a learner finds their lessons and discussions, a teacher finds help, and the window keeps to its width': async (b) => {
+    const s = await session(b); const p = s.p; const box = p.locator('.sp-input');
+    const open = async () => { await p.keyboard.press('Control+k'); await box.waitFor(); };
+    const found = (group, title) => p.locator(`.sp-group[aria-label="${group}"] .sp-row`, { hasText: title }).first();
+    await p.evaluate((d) => {
+      const fs = JSON.parse(localStorage.mockfs), at = `classes/${d.classId}/threads/`, t = { author: { uid: 'teacher1', name: 'Arda', role: 'teacher' }, createdAt: Date.now(), lastAt: Date.now(), taskId: null, replyCount: 0, text: '', body: '' };
+      fs[at + 'seen'] = { ...t, title: 'Where do penguins live', approved: true, hidden: false }; fs[at + 'unseen'] = { ...t, title: 'Hidden penguins', approved: true, hidden: true };
+      localStorage.mockfs = JSON.stringify(fs);
+    }, s.demo);
+    await p.goto(BASE + '/'); await p.locator('.suite-topbar .sp-pill').waitFor(); await open();
+    const w = await p.locator('.sp-back > .sp').boundingBox(); if (w.width > 760) throw Error(`The search window should be 760 px wide, not ${w.width}.`);
+    await box.fill('How do I print a worksheet?'); await found('Help', 'Print or export a worksheet').click();
+    await p.locator('.help-panel').getByRole('heading', { name: 'Print or export a worksheet' }).waitFor(); await p.keyboard.press('Escape');
+    await open(); await box.fill('zebra quartz'); await p.getByRole('button', { name: 'Ask Help: “zebra quartz”' }).waitFor();
+    for (const [q, row] of [['read receipts', 'Read receipts'], ['text size', 'Text size and reading']]) { await box.fill(q); await found('Settings', row).waitFor(); }
+    await p.keyboard.press('Escape');
+    await p.goto(`${BASE}/dev.html?as=Mia`); await p.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
+    await p.goto(BASE + '/messages'); await p.locator('.suite-topbar').waitFor(); await open();
+    const filters = (await p.locator('.sp-filters button').allInnerTexts()).join('|'); if (filters !== 'Everything|Lessons|Messages|Notebook') throw Error('A learner is offered teachers’ places to search: ' + filters);
+    await box.fill('penguins'); await found('Discussions', 'Where do penguins live').waitFor(); if (await found('Discussions', 'Hidden').count()) throw Error('Search shows a learner a hidden discussion.');
+    await box.fill('Pack'); await axe(p, 'Learner’s search', A11Y_FOUND); await found('Lessons', 'Pack test').click(); await p.waitForURL(/\/learn\//);
+    return s;
+  },
   'Settings name change retries a failed profile sync before claiming success': async b => {
     const s = await session(b);
     await s.p.goto(BASE + '/settings');

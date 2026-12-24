@@ -248,7 +248,7 @@ export function AccountMenu() {
               <UiIcon name="textSize" size={15} />
               Text size and reading
             </button>
-            {reading && <TextSizePanel inline />}
+            {reading && <TextSizePanel inline more={<Link role="menuitem" className="menu-link" to="/settings#set-text-size-and-reading" onClick={() => setOpen(false)}>More in Settings</Link>} />}
             {/* On a phone: put the app on the home screen, so it opens like any other app. */}
             {!isStandalone() && (
               <span className="show-phone">

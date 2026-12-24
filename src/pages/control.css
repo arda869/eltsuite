@@ -210,3 +210,7 @@
 .hq-nav-ic .ui-icon, .hq-figs-ic .ui-icon, .set-h-ic .ui-icon { width: 14px; height: 14px; stroke-width: 1.5; }
 .hq-ledger-ic .ui-icon, .hq-start-ic .ui-icon, .set-group-ic .ui-icon { width: 18px; height: 18px; stroke-width: 1.5; }
 .set-group-head-ic .ui-icon { width: 22px; height: 22px; stroke-width: 1.5; }
+
+/* Text size and reading: the same four sizes as in your menu, as wide as the other choices. */
+.set-sizes { width: 200px; }
+.set-sizes .ts-sizes button { height: 30px; cursor: pointer; }
