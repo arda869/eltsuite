@@ -1,4 +1,5 @@
-import { kindOf } from './kinds';
+import { kindOf, type Ctx } from './kinds';
+import { PlainClassic } from './PlainClassic';
 import type { MiniGame } from './model';
 import { choicesFor, markOf, nextSlot, slotsOf, traysOf, usedTiles, wordsOf, type MiniPlay } from './rules';
 import type { Sound } from './sound';
@@ -6,14 +7,16 @@ import { PlainDrums, PlainPotato } from './PlainSound';
 
 // The same words and the same rules with nothing drawn in 3D: for a device that can't show the worlds. Every game has
 // it: its letters are put in order, or its answers are chosen (kinds.ts). `hurry`: seconds a word may take.
-export function PlainGame({ game, play, moment, act, ready, hurry, sound, listen, me, people, now }: {
+export function PlainGame({ game, play, moment, act, ready, hurry, sound, listen, me, people, now, ctx, picture }: {
   game: MiniGame; play: MiniPlay; moment: { i: number; from: number; ended: boolean }; ready: boolean; hurry: number | null; sound: (n: Sound) => void;
-  act: { right: () => void; wrong: (said: string) => void; placed: (n: number) => void; steer: (v: unknown) => void };
+  act: { right: () => void; wrong: (said: string) => void; placed: (n: number) => void; steer: (v: unknown) => void; reply: (v: string) => void };
+  ctx: Ctx; picture: (src: string) => Promise<string>;
   /** Says the word again. */
   listen: () => void; me: string; people: { id: string; name: string }[]; now: () => number;
 }) {
-  const it = wordsOf(game)[moment.i], mark = markOf(play, moment.i), kind = kindOf(game.game), seed = `${play.k}:${play.go}:${moment.i}`, off = !ready || moment.ended;
+  const it = wordsOf(game, play)[moment.i], mark = markOf(play, moment.i), kind = kindOf(game.game), seed = `${play.k}:${play.go}:${moment.i}`, off = !ready || moment.ended;
   if (!it) return null;
+  if (kind.plain === 'classic') return <PlainClassic ctx={ctx} off={off} reply={act.reply} sound={sound} picture={picture} />;
   const rush = hurry !== null && !off && <p className="mini-hurry">{kind.rush?.name}: be quick</p>;
   if (kind.plain === 'letters') {
     const slots = slotsOf(it.w), placed = mark.p ?? 0, next = nextSlot(slots, placed), trays = traysOf(it.w, seed);

@@ -1,7 +1,19 @@
-import type { MiniItem, MiniKind } from './model';
+import { MISSING, NOUGHTS, ODD } from './classicKinds';
+import type { Here } from './classicRules';
+import type { MiniGame, MiniItem, MiniKind, MiniSettings } from './model';
 import type { MiniPlay } from './rules';
 import { fuse, herd, holder, passedTo } from './soundRules';
 import { bridgeEnds, lettersToPlace } from './spell';
+
+/** One moment of a play, for a game that works out more than a word and its answer: which item, since when, and who is there. */
+export type Ctx = { game: MiniGame; play: MiniPlay; words: MiniItem[]; i: number; from: number; g: number; ended: boolean; me: string; people: Here[] };
+/** What the player lays over the picture to answer with: answers to choose from, a box to type in, or something to say
+ * aloud and then judge. id: another one is a new question. can: this person may answer. v: what `reply` is given.
+ * votes: who has chosen it. show: what can be looked at after speaking; first: only then is it judged. */
+export type Panel = {
+  id: string; how: 'choose' | 'type' | 'say' | 'wait'; can: boolean; note?: string; long?: boolean;
+  options?: { v: string; label: string; votes?: string[]; tried?: boolean; got?: boolean }[]; frame?: [string, string]; show?: string; first?: boolean; yes?: string; no?: string;
+};
 
 // What the rules, the plain version and the teacher's live answers need to know about each game, with nothing drawn.
 // A game that is not listed here plays like Pop-ups: the clue is asked and a word is chosen.
@@ -14,8 +26,9 @@ export type KindRules = {
    * words of a sentence. `api.placed(n)` says how many are in, and the teacher sees it. Empty: it is one answer. */
   steps: (it: MiniItem) => string[];
   /** The game's own hurry. name: its switch in the settings. ends: how many seconds after a word begins it is lost,
-   * with this many parts in place. The world shows it coming. */
-  rush?: { name: string; hint: string; ends: (it: MiniItem, placed: number) => number };
+   * with this many parts in place. The world shows it coming.
+   * always: the time is there either way, and the switch only makes it shorter. n: how many items came before. */
+  rush?: { name: string; hint: string; always?: true; ends: (it: MiniItem, placed: number, n: number, s: MiniSettings) => number | null };
   /** It is listened to: each word is said when it begins (voice.ts, SAYS), and the plate has a button to hear it again.
    * 'after': only once somebody has had a try, because hearing it would give the answer away. */
   listen: boolean | 'after';
@@ -32,18 +45,39 @@ export type KindRules = {
   /** What the items are: one, and more than one. */
   noun: [string, string];
   /** Seconds more to show how an item ended, for one that is played back. */
-  hold: (it: MiniItem) => number;
+  hold: (it: MiniItem, at?: { game: MiniGame; play: MiniPlay; i: number }) => number;
   /** Whose turn it is when several people play together, from who is there (always in the same order) and the game so
    * far. Nobody else's answers count then. Left out: anyone may answer at any time. */
   turn?: (play: MiniPlay, people: string[]) => string | null;
   /** The tries are for each word, not for the whole game. */
   perWord: boolean;
   /** The plain version, for a device that can't draw the world: letters to put in order, or answers to choose from. */
-  plain: 'letters' | 'choose' | 'drums' | 'potato';
+  plain: 'letters' | 'choose' | 'drums' | 'potato' | 'classic';
   /** How many answers there are to choose from at once. */
   choices: number;
   /** How to play, on the start screen: one short line each for touch and for a keyboard. */
   touch: string; keys: string;
+  // For a game whose items aren't simply the teacher's words, one after another (classicKinds.ts). Each is optional.
+  /** What is asked, in order: the rounds or the turns. null: nobody has played yet. */
+  list?: (game: MiniGame, play: MiniPlay | null) => MiniItem[];
+  /** They are asked in that order, never shuffled. */
+  fixed?: true;
+  /** Settings that mean nothing here. */
+  hide?: ('time' | 'lives' | 'shuffle')[];
+  /** What the plate says now, what there is to answer with, and a line under the plate's question. */
+  plate?: (c: Ctx) => string; panel?: (c: Ctx) => Panel | null; note?: (c: Ctx) => string;
+  /** About how many letters the longest thing on the plate has. */
+  letters?: (game: MiniGame) => number;
+  /** Somebody did or chose something, in one short text: the play after it. */
+  reply?: (c: Ctx, v: string) => MiniPlay;
+  /** What happens by itself, the same whichever screen notices: the computer's go, the sides, what a group agreed. */
+  auto?: (c: Ctx) => MiniPlay;
+  /** Beside the score, and in its place when there are icons: whose turn it is and who has won what. */
+  facts?: (c: Ctx) => { text: string; icon?: 'x' | 'o'; now?: boolean }[];
+  /** How it ended. stars: null for none; left out: the usual ones. */
+  result?: (c: Ctx) => { title: string; line: string; stars?: number | null } | null;
+  /** The teacher's one line about it. */
+  progress?: (game: MiniGame, play: MiniPlay) => string;
 };
 const USUAL: KindRules = { ask: (i) => i.c, answer: (i) => i.w, steps: () => [], listen: false, noun: ['word', 'words'], hold: () => 0, perWord: false, plain: 'choose', choices: 4, touch: 'Tap the right word.', keys: 'Tab to a word, then Enter.' };
 const KINDS: Partial<Record<MiniKind, Partial<KindRules>>> = {
@@ -55,5 +89,6 @@ const KINDS: Partial<Record<MiniKind, Partial<KindRules>>> = {
   safari: { ask: () => 'Which word do you hear?', perWord: true, listen: true, among: (words, i, seed) => herd(words, i, 0, seed).signs, touch: 'Listen, then tap the animal that carries the word.', keys: 'Or press its number.' },
   drums: { ask: (i) => i.w, perWord: true, listen: 'after', hold: () => 2.6, plain: 'drums', touch: 'One tap for each syllable: the small drum, or the big one for the strong syllable.', keys: 'Or press 1 for small and 2 for big.' },
   potato: { ask: (i) => i.w + (i.c ? ` (${i.c}…)` : ''), noun: ['round', 'rounds'], talk: ['pass', 'passes'], ends: fuse, with: (seed, i, play, people) => holder(people.map((id) => ({ id, name: '' })), seed, i, passedTo(play.m)), hold: () => 1.4, plain: 'potato', touch: 'Say an answer aloud, then tap the potato to pass it on.', keys: 'Or press the space bar.' },
+  noughts: NOUGHTS, odd: ODD, missing: MISSING,
 };
 export const kindOf = (k: MiniKind): KindRules => ({ ...USUAL, ...KINDS[k] });

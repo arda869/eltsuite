@@ -238,7 +238,7 @@ export const taskCatalogue = [
   },
   {
     "key": "minigame",
-    "description": "A quick game learners play on screen from your words and clues: spell a word to cross a bridge, tap the word that fits, run to it through a maze, photograph the word they hear, tap a word’s stress on two drums, or say answers aloud and pass a hot potato."
+    "description": "A quick game learners play on screen from your words and clues: spell a word to cross a bridge, tap the word that fits, run to it through a maze, photograph the word they hear, tap a word’s stress on two drums, say answers aloud and pass a hot potato, win squares in noughts and crosses, find the odd one out, or remember what is missing."
   },
   {
     "key": "drawcard",

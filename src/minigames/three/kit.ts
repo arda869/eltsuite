@@ -225,6 +225,8 @@ function paint(text: string, aspect: number, ink: string, font: (n: number) => s
   const x = c.getContext('2d')!, parts = text.split(' ');
   const fit = (lines: string[]) => { x.font = font(100); const wide = Math.max(1, ...lines.map((l) => x.measureText(l).width)); return Math.min(((w * 0.93) / wide) * 100, (h * (lines.length > 1 ? 0.8 : 0.78)) / lines.length); };
   let best = [text], size = fit(best);
+  // Three lines only where the face is nearly as high as it is wide.
+  if (aspect < 2.4 && parts.length > 2 && parts.length < 14) for (let i = 1; i < parts.length - 1; i++) for (let k = i + 1; k < parts.length; k++) { const three = [parts.slice(0, i).join(' '), parts.slice(i, k).join(' '), parts.slice(k).join(' ')], s = fit(three); if (s > size * 1.12) { best = three; size = s; } }
   for (let i = 1; i < parts.length; i++) { const two = [parts.slice(0, i).join(' '), parts.slice(i).join(' ')], s = fit(two); if (s > size * 1.12) { best = two; size = s; } }
   x.font = font(size); x.fillStyle = ink; x.textAlign = 'center';
   best.forEach((l, i) => x.fillText(l, w / 2, h / 2 + size * 0.34 + (i - (best.length - 1) / 2) * size * 1.05));

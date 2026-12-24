@@ -4,7 +4,7 @@ import { newId } from '../lib/tasks';
 import { MiniOptions, MiniWords, miniNeeds } from '../minigames/MiniFields';
 import { MiniSoundFields } from '../minigames/MiniSoundFields';
 import { miniOf, MiniTask } from '../minigames/MiniTask';
-import { miniLabels, miniName, newMini, type MiniGame, type MiniKind } from '../minigames/model';
+import { miniName, miniSection, newMini, type MiniGame, type MiniKind } from '../minigames/model';
 import { PField, PSection } from './ElementPanel';
 import { useEditorClass } from './context';
 import { BAR_EDITORS, registerElement, type ElementProps } from './elementKinds';
@@ -15,11 +15,11 @@ import { withRest } from './AtRest';
 
 function Setup({ node, update }: Pick<ElementProps, 'node' | 'update'>) {
   const { classId } = useEditorClass(), game = miniOf(node.attrs), change = (mini: MiniGame) => update({ mini });
-  const [word, clue] = miniLabels(game.game), needs = miniNeeds(game);
+  const needs = miniNeeds(game);
   return <>
-    <PSection title={`${word}s and ${clue.toLowerCase()}s`}>
+    <PSection title={miniSection(game.game)}>
       {needs && <p className="hint">{needs}</p>}
-      <MiniWords game={game.items.length ? game : { ...game, items: newMini().items }} onChange={change} />
+      <MiniWords game={game.items.length ? game : { ...game, items: newMini().items }} onChange={change} space={classId} />
       <MiniSoundFields game={game} onChange={change} space={classId} />
     </PSection>
     <PSection title="Game">

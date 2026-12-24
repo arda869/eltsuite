@@ -9,7 +9,7 @@ export const until = async (p, what, f, ms = 40000) => { for (const end = Date.n
 const WORDS = [['airport', 'A place where planes land.'], ['ticket', 'You need it to travel.'], ['suitcase', 'You carry your clothes in it.'], ['passport', 'You show it at the border.']];
 
 /** The lesson of the stand-in class with these minigames in it, a task each, taught live. */
-async function lesson(T, d, BASE, tasks) {
+export async function lesson(T, d, BASE, tasks) {
   await T.setViewportSize({ width: 1440, height: 900 });
   await T.evaluate(async ({ d, tasks, words }) => {
     const { addTask, setTaskFlags } = await import('/src/lib/tasks.ts');
@@ -20,7 +20,7 @@ async function lesson(T, d, BASE, tasks) {
     fs[`${C}/groupSets/pairs`] = { name: 'Pairs', createdAt: 1, groups: [{ id: 'p1', name: 'Group 1', members: pair }, { id: 'p2', name: 'Group 2', members: rest }] };
     localStorage.mockfs = JSON.stringify(fs);
     for (const [n, t] of tasks.entries()) {
-      const mini = { game: t.game, title: '', items: words.map(([w, c]) => ({ w, c })), settings: { time: 0, lives: 3, shuffle: false, sound: false, rush: false, ...t.settings } };
+      const mini = { game: t.game, title: '', items: (t.words ?? words).map(([w, c]) => ({ w, c })), ...(t.look ? { look: t.look } : {}), settings: { time: 0, lives: 3, shuffle: false, sound: false, rush: false, ...t.settings } };
       await addTask(d.classId, d.itemId, n, 'task', { title: t.title, instructions: 'Play the game.', content: { type: 'doc', content: [{ type: 'miniGame', attrs: { id: 'mini-' + t.id, mini, board: !!t.board } }] } }, { id: t.id });
       await setTaskFlags(d.classId, d.itemId, t.id, { interaction: t.way, ...(t.way === 'groups' ? { grouping: 'pairs' } : {}) });
     }
@@ -31,7 +31,7 @@ async function lesson(T, d, BASE, tasks) {
   await T.locator('.live-panel').waitFor();
 }
 /** A learner's own page in the lesson. world: the drawn game; without it, the plain version, which plays the same. */
-async function learner(ctx, BASE, d, name, task, size, { world = false, touch = false } = {}) {
+export async function learner(ctx, BASE, d, name, task, size, { world = false, touch = false } = {}) {
   const p = await ctx.newPage();
   await p.addInitScript((world) => { window.__miniQuality = 0; window.__miniPlain = !world; }, world);
   await p.setViewportSize(size);
@@ -51,7 +51,7 @@ async function spell(p, { but = 0 } = {}) {
 }
 
 /** The game is all on the screen, with nothing to scroll in or round it. */
-const fits = async (p, what) => {
+export const fits = async (p, what) => {
   const r = await p.locator('.mini').first().evaluate((e) => {
     const b = e.getBoundingClientRect(); let top = 0, bottom = innerHeight;
     for (let x = e.parentElement; x; x = x.parentElement) if (!e.matches('.is-full') && getComputedStyle(x).overflowY !== 'visible' && x !== document.body && x !== document.documentElement) { const r = x.getBoundingClientRect(); top = Math.max(top, r.top); bottom = Math.min(bottom, r.bottom); }
@@ -59,7 +59,7 @@ const fits = async (p, what) => {
   });
   assert.ok(r.top >= -1 && r.bottom >= -1 && r.wide <= 0, `${what}: the game is not all on the screen ${JSON.stringify(r)}`);
 };
-const pane = (T) => T.locator('.live-panel').innerText();
+export const pane = (T) => T.locator('.live-panel').innerText();
 
 export async function liveAnswers({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   await lesson(T, d, BASE, [{ id: 'mb', title: 'Spell it', game: 'bridge', way: 'own' }, { id: 'mp', title: 'Find it', game: 'popup', way: 'own' }]);
@@ -201,7 +201,8 @@ export const miniJourneys = {
   'Minigames: a group plays one game, on a desktop and a phone, and sees each other point': oneGame,
 };
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+/** Runs these journeys against the test dev server. */
+export async function runJourneys(miniJourneys) {
   const { chromium } = await import('playwright');
   const BASE = process.env.BASE_URL ?? 'http://localhost:5197', shots = process.env.MINI_SHOTS, want = process.argv.slice(2);
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -220,3 +221,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   await browser.close(); if (bad) process.exit(1);
 }
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await runJourneys(miniJourneys);

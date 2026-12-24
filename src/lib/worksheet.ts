@@ -97,7 +97,7 @@ export type Block =
   | { kind: 'box'; words: string[]; label: string; rich?: (Run[] | null)[]; used?: string[] } // rich: each word with its marks, printed in place of the plain one; used: words an example has used, crossed out
   | { kind: 'match'; left: string[]; right: string[]; n: number; mine?: string[]; leftRuns?: (Run[] | null)[]; rightRuns?: (Run[] | null)[] }
   | { kind: 'lines'; n: number; count: number; prompt?: string; text?: string } // text: a learner's own answer, written on the lines
-  | { kind: 'table'; rows: string[][]; head?: boolean; structure?: { header: boolean; colspan: number; rowspan: number }[][]; cells?: Run[][][]; table?: TableLike }
+  | { kind: 'table'; rows: string[][]; head?: boolean; structure?: { header: boolean; colspan: number; rowspan: number }[][]; cells?: Run[][][]; table?: TableLike; /** A board to play on, this many squares across: square cells with lines all round. */ board?: number }
   | { kind: 'note'; text: string }
   | { kind: 'pagebreak' }
   | { kind: 'callout'; label: string; tone: string; symbol: string; style: string; blocks: Block[]; box?: Record<string, unknown>; labelRuns?: Run[]; /** One piece of a reading look: a person, a question, an ad. */ part?: BoxPiece }
@@ -776,8 +776,12 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         return;
       }
       case 'miniGame':
-        cur.push(minigameOnPaper(a));
+      {
+        const game = minigameOnPaper(a, n);
+        cur.push(...game.blocks); answers.push(...game.answers);
+        n += game.count; marks += game.count;
         return;
+      }
       case 'flashDeck': {
         // A flashcard set prints as cut-out cards: the front as the card's title, the back under it, with
         // their language marks (word and sentence stress, weak forms, linking…) as the lesson shows them.

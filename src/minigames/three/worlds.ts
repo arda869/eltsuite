@@ -3,6 +3,9 @@ import type { World } from '../world';
 import type { Stage } from './stage';
 import { bridgeWorld } from './bridge';
 import { drumsLook, drumsWorld } from './drums';
+import { cafeBoardWorld, gardenBoardWorld } from './noughts';
+import { hotelDeskWorld, magicTableWorld } from './missing';
+import { galleryWorld, toyShelfWorld } from './odd';
 import { potatoLook, potatoWorld } from './potato';
 import { safariLook, safariWorld } from './safari';
 import { mazeWorld } from './maze';
@@ -17,5 +20,8 @@ export const WORLDS: Partial<Record<MiniKind, WorldFile & { adult?: WorldFile }>
   maze: { make: mazeWorld, glow: [0.38, 0.45, 0.95], around: 0.1 },
   safari: { make: safariWorld, ...safariLook },
   drums: { make: drumsWorld, ...drumsLook },
+  noughts: { make: gardenBoardWorld, glow: [0.16, 0.45, 1.2], around: 0.2, adult: { make: cafeBoardWorld, glow: [0.35, 0.5, 1.6], around: 0.1 } },
+  missing: { make: magicTableWorld, glow: [0.16, 0.45, 1.2], around: 0.2, adult: { make: hotelDeskWorld, glow: [0.35, 0.5, 1.4], around: 0.1 } },
+  odd: { make: toyShelfWorld, glow: [0.16, 0.45, 1.2], around: 0.2, adult: { make: galleryWorld, glow: [0.35, 0.5, 1.4], around: 0.1 } },
   potato: { make: potatoWorld, ...potatoLook },
 };

@@ -1,0 +1,116 @@
+// Noughts and crosses, Odd one out and What’s missing in a lesson: played by learners, seen live in the teacher’s pane.
+//   BASE_URL=http://localhost:5197 node test/minigame-classic-play.mjs [part of a name…]
+import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+import { fits, learner, lesson, pane, runJourneys, until } from './minigame-play.mjs';
+
+const desk = { width: 1180, height: 820 }, phone = { width: 390, height: 844 };
+const plate = (p) => p.locator('.mini-plate').innerText();
+const ask = (p) => p.locator('.mini-ask');
+const openPane = async (T) => { await T.locator('button.lg-cell.is-mini').first().click(); const l = T.locator('.lp-response .mini-answers'); await l.waitFor(); return l; };
+const PAST = [['go', 'went'], ['see', 'saw'], ['buy', 'bought'], ['take', 'took|taked|taken'], ['make', 'made'], ['write', 'wrote'], ['come', 'came'], ['eat', 'ate'], ['think', 'thought']];
+/** Types or chooses an answer to what the chosen square asks. */
+async function answer(p, right = true) {
+  await ask(p).waitFor();
+  const word = (await plate(p)).trim(), said = right ? PAST.find((x) => x[0] === word)[1].split('|')[0] : 'taked';
+  if (await ask(p).locator('input').count()) { await ask(p).locator('input').fill(said); await ask(p).getByRole('button', { name: 'Check' }).click(); } else await ask(p).getByRole('button', { name: said, exact: true }).click();
+  return word;
+}
+const open = (p) => p.locator('.mini-grid button:not(.is-x):not(.is-o)');
+const mine = (p, words) => until(p, `“${words}” does not come`, async () => (await plate(p)).includes(words));
+
+/** One learner against the computer: turns, a wrong answer, a line, and all of it in the teacher’s pane. */
+export async function board({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
+  await lesson(T, d, BASE, [{ id: 'nx', title: 'Three in a row', game: 'noughts', way: 'own', words: PAST, settings: { level: 0 } }]);
+  const M = await learner(ctx, BASE, d, 'Mia', 'nx', desk);
+  await M.locator('.mini-go').click(); await mine(M, 'Your turn'); await fits(M, 'the board');
+  await open(M).nth(4).click(); const first = await answer(M);
+  await until(T, 'the first square does not reach the teacher', async () => /1 of 1 right/.test(await pane(T)));
+  const list = await openPane(T); assert.match(await list.innerText(), new RegExp(first));
+  assert.equal(await M.locator('.mini-grid .is-x').count(), 1);
+  await mine(M, 'The computer'); await mine(M, 'Your turn');
+  await until(T, 'the computer’s answer is not told apart from the learner’s', async () => /by the computer/.test(await list.innerText()));
+  const before = await open(M).count(), square = open(M).first(), n = await square.getAttribute('aria-label');
+  await square.click(); await answer(M, false); await mine(M, 'stays open');
+  assert.equal(await open(M).count(), before, 'a wrong answer takes the square'); assert.ok(await M.getByRole('button', { name: n, exact: true }).count());
+  await until(T, 'a wrong answer does not reach the teacher', async () => /taked/.test(await list.innerText()));
+  if (shots) await T.screenshot({ path: `${shots}/noughts-pane.png` });
+  for (let i = 0; i < 9 && !(await M.locator('.mini-stars').count()); i++) {
+    await until(M, 'the learner’s turn does not come', async () => (await M.locator('.mini-stars').count()) > 0 || /Your turn/.test(await plate(M)));
+    if (await M.locator('.mini-stars').count()) break;
+    await open(M).first().click(); await answer(M);
+    await M.waitForTimeout(500);
+  }
+  await M.locator('.mini-stars').waitFor();
+  await until(T, 'the end does not reach the teacher', async () => /Finished: Crosses \d, noughts \d/.test(await pane(T)));
+}
+/** Two learners, a side each, on one board. */
+export async function twoSides({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
+  await lesson(T, d, BASE, [{ id: 'ng', title: 'Two teams', game: 'noughts', way: 'groups', words: PAST }]);
+  const M = await learner(ctx, BASE, d, 'Mia', 'ng', desk), L = await learner(ctx, BASE, d, 'Leo', 'ng', phone);
+  await L.locator('.mini-go').waitFor(); await M.locator('.mini-go').click();
+  for (const p of [M, L]) { await until(p, 'whose turn it is isn’t said', async () => /it’s your turn|are choosing/.test(await plate(p))); await fits(p, 'a shared board'); }
+  const mia = /your turn/.test(await plate(M)), [A, B] = mia ? [M, L] : [L, M];
+  assert.match(await plate(B), /Crosses are choosing/, 'both sides have the turn');
+  await open(B).first().click({ force: true }).catch(() => {}); await B.waitForTimeout(400);
+  assert.equal(await ask(A).count(), 0, 'a side plays when it is not its turn');
+  await open(A).first().click(); await ask(B).waitFor(); assert.equal(await ask(B).locator('button, input').and(B.locator(':enabled')).count(), 0, 'the other side can answer');
+  await answer(A);
+  for (const p of [A, B]) await until(p, 'the mark is on one screen only', async () => (await p.locator('.mini-grid .is-x').count()) === 1);
+  await until(B, 'the turn does not pass', async () => /your turn/.test(await plate(B)));
+  await open(B).first().click(); await answer(B);
+  for (const p of [A, B]) await until(p, 'the second mark is on one screen only', async () => (await p.locator('.mini-grid .is-o').count()) === 1);
+  const list = await openPane(T);
+  await until(T, 'the pane does not say who answered', async () => { const t = await list.innerText(); return /by Mia/.test(t) && /by Leo/.test(t); });
+  if (shots) { await T.screenshot({ path: `${shots}/noughts-group-pane.png` }); await L.screenshot({ path: `${shots}/noughts-group-phone.png` }); }
+}
+const SETS = [['*carrot, apple, banana, pear', 'It’s a vegetable.'], ['*sofa, plate, cup, bowl', 'It’s furniture.'], ['*run, slow, quick, tall', 'It’s a verb.']];
+/** Finds the odd one, and why. */
+export async function oddOne({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
+  await lesson(T, d, BASE, [{ id: 'od', title: 'Odd one out', game: 'odd', way: 'own', words: SETS, settings: { each: 0, why: 1 } }]);
+  const M = await learner(ctx, BASE, d, 'Mia', 'od', desk);
+  const one = (w) => M.locator('.mini-choices button').filter({ hasText: w }).first(), odd = async (w) => { await one(w).click(); await mine(M, `Why is “${w}”`); };
+  await M.locator('.mini-go').click(); await one('carrot').waitFor(); await fits(M, 'the set');
+  await one('apple').click();
+  const list = await openPane(T);
+  await until(T, 'a wrong choice does not reach the teacher', async () => /apple/.test(await list.locator('.mini-tried').first().innerText()));
+  await odd('carrot'); assert.equal(await ask(M).getByRole('button').count(), 3, 'there are not three reasons');
+  await ask(M).getByRole('button', { name: 'It’s a vegetable.' }).click();
+  await until(T, 'the first set does not reach the teacher', async () => /1 of 3 right/.test(await pane(T)));
+  for (const [w, why] of [['sofa', 'It’s furniture.'], ['run', 'It’s a verb.']]) { await one(w).waitFor(); await odd(w); await ask(M).getByRole('button', { name: why }).click(); }
+  await M.locator('.mini-stars').waitFor();
+  await until(T, 'the end does not reach the teacher', async () => /Finished: 3 of 3 right/.test(await pane(T)));
+  assert.equal(await list.locator('li.is-later').count(), 1); if (shots) await T.screenshot({ path: `${shots}/odd-pane.png` });
+}
+const THINGS = ['a cup', 'a plate', 'an egg', 'some bread', 'a knife', 'some milk', 'a spoon'];
+/** Looks, and names what has gone. */
+export async function tray({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
+  await lesson(T, d, BASE, [{ id: 'mg', title: 'What’s missing', game: 'missing', way: 'own', words: THINGS.map((w) => [w, '']), settings: { rounds: 2, see: 3, by: 1, frame: 'There was … on the table.' } }]);
+  const M = await learner(ctx, BASE, d, 'Mia', 'mg', desk);
+  const seen = () => M.locator('.mini-tray li').allInnerTexts(), list = { l: null };
+  await M.locator('.mini-go').click();
+  for (let r = 0; r < 2; r++) {
+    await until(M, 'nothing is on the table', async () => /Look carefully/.test(await plate(M)) && (await seen()).filter(Boolean).length > 3);
+    const was = (await seen()).map((x) => x.trim()).filter(Boolean); await fits(M, 'the table');
+    await ask(M).waitFor(); const now = (await seen()).map((x) => x.trim()), gone = was.filter((x) => !now.includes(x));
+    assert.equal(gone.length, 1, 'one thing goes: ' + JSON.stringify([was, now]));
+    assert.match(await ask(M).innerText(), /There was[\s\S]*on the table/);
+    if (!r) {
+      await ask(M).locator('input').fill(now.find(Boolean)); await ask(M).getByRole('button', { name: 'Check' }).click();
+      list.l = await openPane(T); await until(T, 'a wrong answer does not reach the teacher', async () => (await list.l.locator('.mini-tried').count()) > 0);
+    }
+    await ask(M).locator('input').fill(gone[0]); await ask(M).getByRole('button', { name: 'Check' }).click();
+    await until(M, 'the whole sentence is not shown', async () => (await plate(M)).includes(`There was ${gone[0]} on the table.`));
+    await until(T, 'a round does not reach the teacher', async () => new RegExp(`${r + 1} of 2 right`).test(await pane(T)));
+  }
+  await M.locator('.mini-stars').waitFor(); if (shots) await T.screenshot({ path: `${shots}/missing-pane.png` });
+  await until(T, 'the end does not reach the teacher', async () => /Finished: 2 of 2 right/.test(await pane(T)));
+}
+
+export const classicJourneys = {
+  'Minigames: Noughts and crosses against the computer reaches the teacher’s pane': board,
+  'Minigames: Noughts and crosses between two learners keeps the turns': twoSides,
+  'Minigames: Odd one out, with the reason, reaches the teacher’s pane': oddOne,
+  'Minigames: What’s missing, typed in a sentence, reaches the teacher’s pane': tray,
+};
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await runJourneys(classicJourneys);

@@ -14,7 +14,7 @@ const PICTURES: Partial<Record<MiniKind, string>> = {
   bridge, popup, maze, safari, drums, potato,
 };
 const ADULT: Partial<Record<MiniKind, string>> = {};
-const SKY: Record<MiniGroup, string> = { words: toCome('#8ccff2', '#3d8fc4'), sentences: toCome('#a8e0c0', '#2f8a68'), sounds: toCome('#f4b6cf', '#a8487c') };
+const SKY: Record<MiniGroup, string> = { words: toCome('#8ccff2', '#3d8fc4'), classic: toCome('#d9c2f0', '#7a5aa8'), sentences: toCome('#a8e0c0', '#2f8a68'), sounds: toCome('#f4b6cf', '#a8487c') };
 export const WORLDS = Object.fromEntries(MINI_GAMES.map((g) => [g.k, PICTURES[g.k] ?? SKY[miniGroup(g.k)]])) as Record<MiniKind, string>;
 /** The game in this look: its grown-up world where it has a picture of one. */
 export const pictureOf = (k: MiniKind, look: MiniLook) => (look === 'adult' ? ADULT[k] : undefined) ?? WORLDS[k];
