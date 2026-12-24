@@ -4,6 +4,7 @@ import { saveBoards } from '../lib/copyStore';
 import { isLearnerCopy, readAnswers } from '../lib/copies';
 import type { Interaction } from '../lib/interaction';
 import type { TeachCopies } from '../lib/teachCopies';
+import { kindOf } from './kinds';
 import { miniName, type MiniGame } from './model';
 import { hasPlayed, playFrom, scoreOf } from './rules';
 import type { MiniPlace } from './together';
@@ -16,11 +17,13 @@ export function minisIn(content: JSONContent | null | undefined): JSONContent[] 
   if (!content) return [];
   return [...(content.type === 'miniGame' ? [content] : []), ...(content.content ?? []).flatMap(minisIn)];
 }
+/** Those with a score to put on a leaderboard: a game where people talk has none. */
+const scored = (n: JSONContent) => !kindOf((n.attrs?.mini as MiniGame | null)?.game ?? 'bridge').talk;
 export const withMini = (n: JSONContent, id: string, attrs: Record<string, unknown>): JSONContent =>
   n.type === 'miniGame' && n.attrs?.id === id ? { ...n, attrs: { ...n.attrs, ...attrs } } : n.content ? { ...n, content: n.content.map((c) => withMini(c, id, attrs)) } : n;
 
 export function MiniTools({ content, way, onChange }: { content: JSONContent; way: Interaction; onChange: (next: JSONContent) => void }) {
-  const all = minisIn(content);
+  const all = minisIn(content).filter(scored);
   if (way !== 'own' || !all.length) return null;
   return (
     <div className="pick-play">
@@ -40,7 +43,7 @@ export function MiniTools({ content, way, onChange }: { content: JSONContent; wa
 
 /** Keeps the leaderboards in the learners' copies in step with their games, while the teacher has the task open. */
 export function useMiniBoards({ classId, content, version, copies, on }: { classId: string; content: JSONContent | null | undefined; version: string; copies: TeachCopies; on: boolean }) {
-  const has = useMemo(() => minisIn(content).map((n) => ({ id: String(n.attrs?.id ?? ''), board: !!n.attrs?.board })), [content]);
+  const has = useMemo(() => minisIn(content).map((n) => ({ id: String(n.attrs?.id ?? ''), board: !!n.attrs?.board && scored(n) })), [content]);
   const task = copies.main?.id ?? '', own = copies.copies?.way === 'own';
   const boards = useMemo(() => {
     if (!on || !own || !has.length) return '';

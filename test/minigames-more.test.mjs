@@ -9,7 +9,7 @@ const m = await import('data:text/javascript;base64,' + Buffer.from(bundle.outpu
 const items = (...list) => list.map((x) => { const [w, c] = x.split('|'); return { w, c }; });
 
 test('the three games are in the list after the first three, and Speed sort names its columns', () => {
-  assert.deepEqual(m.MINI_GAMES.map((g) => g.k), ['bridge', 'popup', 'maze', 'balloon', 'fruit', 'sort']);
+  assert.deepEqual(m.MINI_GAMES.map((g) => g.k).slice(0, 6), ['bridge', 'popup', 'maze', 'balloon', 'fruit', 'sort']);
   assert.deepEqual(m.miniLabels('sort'), ['Word', 'Group']);
   assert.deepEqual(m.miniLabels('balloon'), ['Word', 'Clue']);
   for (const g of m.MINI_GAMES) assert.ok(g.line.endsWith('.') && g.about?.endsWith('.') && g.min >= 1, g.k);

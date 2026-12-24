@@ -30,6 +30,8 @@ export const newPlay = (seed: string, now: number, before?: MiniPlay | null): Mi
   const best = before ? Math.max(before.b ?? 0, rightCount(before)) : 0;
   return { k: seed, go: (before?.go ?? 0) + 1, a: {}, s: now, e: 0, ...(best ? { b: best } : {}) };
 };
+/** What everything in this play is worked out from. */
+export const seedOf = (play: MiniPlay) => `${play.k}:${play.go}`;
 const tenth = (n: number) => Math.round(n * 10) / 10;
 /** Game seconds at this server time: the same on every screen, and still while the game is paused. */
 export const gameTime = (play: MiniPlay, now: number) => Math.max(0, ((play.z ?? now) - play.s) / 1000);
@@ -38,7 +40,7 @@ export function goOn(play: MiniPlay, now: number): MiniPlay { if (!play.z) retur
 /** Someone comes back to a game nobody was in: it goes on from where it was, not from where it would be by now. */
 export const pickUp = (play: MiniPlay, now: number): MiniPlay => (play.d ? play : { ...play, s: now - play.e * 1000, z: now });
 
-export const wordsOf = (game: MiniGame): MiniItem[] => playable(game.items ?? []);
+export const wordsOf = (game: MiniGame): MiniItem[] => playable(game.items ?? [], game.game);
 export const orderOf = (game: MiniGame, play: MiniPlay): number[] => {
   const all = wordsOf(game).map((_, i) => i);
   return game.settings.shuffle ? mix(all, `${play.k}:${play.go}`) : all;
@@ -96,7 +98,10 @@ export function tidy(game: MiniGame, play: MiniPlay, g: number): MiniPlay {
   const i = currentWord(game, play);
   if (i === null) return { ...play, d: 1 };
   if (livesLeft(game, play, i) === 0) return settle(game, put(play, i, { x: 1, t: tenth(g) }), g);
-  const m = momentOf(game, play, g), ends = m && !m.ended ? rushEnds(game, play, m.i) : null;
+  const m = momentOf(game, play, g), done = m && !m.ended ? kindOf(game.game).ends?.(seedOf(play), m.i) : undefined;
+  // The same second on every screen, whichever of them notices.
+  if (done !== undefined && g >= m!.from + done) return answerRight(game, play, m!.i, m!.from + done);
+  const ends = m && !m.ended ? rushEnds(game, play, m.i) : null;
   return ends !== null && g >= m!.from + ends ? settle(game, put(play, m!.i, { x: 1, o: 1, t: tenth(g) }), g) : timeUp(game, play, g);
 }
 /** How long after it began the game's own hurry ends this word, or null when nothing does. */
@@ -115,7 +120,8 @@ export const HOLD = { right: 2, missed: 3.2 };
  * null: the result. */
 export function momentOf(game: MiniGame, play: MiniPlay, g: number): { i: number; from: number; ended: boolean } | null {
   let last: { i: number; t: number; hold: number } | null = null, before = 0;
-  const ends = Object.entries(play.a).filter(([, m]) => closed(m)).map(([i, m]) => ({ i: Number(i), t: m.t ?? 0, hold: m.r ? HOLD.right : HOLD.missed })).sort((a, b) => a.t - b.t);
+  const words = wordsOf(game), more = (i: number) => (words[i] ? kindOf(game.game).hold(words[i]) : 0);
+  const ends = Object.entries(play.a).filter(([, m]) => closed(m)).map(([i, m]) => ({ i: Number(i), t: m.t ?? 0, hold: (m.r ? HOLD.right : HOLD.missed) + more(Number(i)) })).sort((a, b) => a.t - b.t);
   for (const e of ends) { if (last) before = last.t + last.hold; last = e; }
   if (last && (g < last.t + last.hold && !(play.d && play.e > last.t + last.hold))) return { i: last.i, from: before, ended: true };
   const i = currentWord(game, play);
@@ -181,7 +187,8 @@ const same = (a: string, b: string) => a.normalize('NFC').toLocaleLowerCase('en'
 /** The right answer and others from the list to choose from, mixed. Never the same answer twice, and never the
  * answer to another item that asks the same thing: it would be right too. */
 export function choicesFor(game: MiniGame, i: number, most: number, seed: string): string[] {
-  const { ask, answer } = kindOf(game.game), words = wordsOf(game), it = words[i], out = [answer(it)];
+  const { ask, answer, among } = kindOf(game.game), words = wordsOf(game), it = words[i], out = [answer(it)];
+  if (among) return among(words, i, seed);
   const alsoRight = words.filter((o) => same(ask(o), ask(it))).map(answer);
   for (const o of mix(words, `${seed}:${i}:others`)) {
     if (out.length >= most) break;

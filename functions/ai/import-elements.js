@@ -84,9 +84,13 @@ export function importRequirements(elements=[]){
    if(kind==='pairedCrossword'&&cards.filter(card=>String(card.title??'').replace(/[^\p{L}]/gu,'').length>=2).length<2)return [...explicit,'Paired crossword: add at least two words that share a letter before starting.'];
   }
   if(e.kind==='minigame'){
-   const least={popup:3,maze:4,balloon:3,fruit:3,sort:4}[d.game]??1,words=(d.items??[]).filter(x=>/\p{L}/u.test(x.word));
-   if(words.length<least)return [...explicit,least===1?'Minigame: write a word before starting.':`Minigame: this game needs at least ${least} words before starting.`];
-   if(d.items.some(x=>!x.clue.trim()))return [...explicit,`Minigame: write a ${d.game==='sort'?'group':'clue'} for each word before starting.`];
+    const least={popup:3,maze:4,balloon:3,fruit:3,sort:4,safari:2}[d.game]??1,words=(d.items??[]).filter(x=>/\p{L}/u.test(x.word));
+    if(words.length<least)return [...explicit,least===1?'Minigame: write a word before starting.':`Minigame: this game needs at least ${least} words before starting.`];
+   // The same as beatsOf() in src/minigames/soundRules.ts: syllables with hyphens, the strong one in capitals.
+   if(d.game==='drums'&&words.some(x=>{const parts=x.clue.split(/[-·•.|/\s]+/).filter(Boolean);return !parts.length||parts.length>1&&!parts.some(p=>p===p.toLocaleUpperCase('en')&&p!==p.toLocaleLowerCase('en'));}))return [...explicit,'Minigame: write the syllables of each word with hyphens, and the strong one in capitals, before starting.'];
+   if(d.game==='safari'&&d.items.some(x=>!x.clue.trim()))return [...explicit,'Minigame: write a similar word for each word before starting.'];
+   // In Hot potato an example can be left out.
+   if(d.game!=='potato'&&d.items.some(x=>!x.clue.trim()))return [...explicit,`Minigame: write a ${d.game==='sort'?'group':'clue'} for each word before starting.`];
    // The same groups as groupsOf() in src/minigames/more.ts.
    if(d.game==='sort'){const groups=new Set(words.map(x=>x.clue.normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('en'))).size;if(groups<2||groups>4)return [...explicit,'Minigame: sort the words into two, three or four groups before starting.'];}
   }

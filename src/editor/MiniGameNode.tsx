@@ -2,9 +2,11 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { newId } from '../lib/tasks';
 import { MiniOptions, MiniWords, miniNeeds } from '../minigames/MiniFields';
+import { MiniSoundFields } from '../minigames/MiniSoundFields';
 import { miniOf, MiniTask } from '../minigames/MiniTask';
 import { miniLabels, miniName, newMini, type MiniGame, type MiniKind } from '../minigames/model';
 import { PField, PSection } from './ElementPanel';
+import { useEditorClass } from './context';
 import { BAR_EDITORS, registerElement, type ElementProps } from './elementKinds';
 import { withRest } from './AtRest';
 
@@ -12,12 +14,13 @@ import { withRest } from './AtRest';
 // is played are in its settings on the right (src/minigames/MiniFields.tsx, the same as in a minigame's own file).
 
 function Setup({ node, update }: Pick<ElementProps, 'node' | 'update'>) {
-  const game = miniOf(node.attrs), change = (mini: MiniGame) => update({ mini });
+  const { classId } = useEditorClass(), game = miniOf(node.attrs), change = (mini: MiniGame) => update({ mini });
   const [word, clue] = miniLabels(game.game), needs = miniNeeds(game);
   return <>
     <PSection title={`${word}s and ${clue.toLowerCase()}s`}>
       {needs && <p className="hint">{needs}</p>}
       <MiniWords game={game.items.length ? game : { ...game, items: newMini().items }} onChange={change} />
+      <MiniSoundFields game={game} onChange={change} space={classId} />
     </PSection>
     <PSection title="Game">
       <MiniOptions game={game} onChange={change} first={<PField label="Title" value={game.title} placeholder={miniName(game.game)} set={(title) => change({ ...game, title })} />} />
@@ -26,9 +29,10 @@ function Setup({ node, update }: Pick<ElementProps, 'node' | 'update'>) {
 }
 
 function MiniGameView({ node, editor, updateAttributes, selected }: NodeViewProps) {
+  const { classId } = useEditorClass();
   return (
     <NodeViewWrapper className={'block-node mini-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      {BAR_EDITORS.has(editor) ? <MiniTask attrs={node.attrs} value={null} still /> : <Setup node={node} update={updateAttributes} />}
+      {BAR_EDITORS.has(editor) ? <MiniTask attrs={node.attrs} space={classId} value={null} still /> : <Setup node={node} update={updateAttributes} />}
     </NodeViewWrapper>
   );
 }

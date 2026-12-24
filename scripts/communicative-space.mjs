@@ -48,3 +48,6 @@ export async function liveActivityBytes(classRef){
 
 /** The pictures and files on a class notebook's pages, and the pages' earlier versions. The rules check the size each one gives. */
 export const notebookBytes = async (ref) => (await Promise.all(['nbMedia', 'nbFiles', 'nbVersionData'].map((c) => ref.collection(c).select('size').get()))).flatMap((s) => s.docs).reduce((n, d) => n + (Number(d.get('size')) || 0), 0);
+
+/** Recordings kept for minigames (src/minigames/voiceMake.ts), as they are stored: the sound and a third. */
+export const gameSoundBytes = async (ref) => (await ref.collection('media').where('use', '==', 'minigame').select('size').get()).docs.reduce((n, d) => n + Math.ceil((Number(d.get('size')) || 0) * 4 / 3), 0);
