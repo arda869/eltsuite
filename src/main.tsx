@@ -8,7 +8,7 @@ import { AskHost } from './lib/ask';
 import { SearchHost } from './search/SearchLauncher';
 import { UndoHost } from './components/UndoToast';
 import { PasteNotesHost } from './components/PasteNotes';
-import { ToastHost } from './components/Window';
+import { showToast, ToastHost } from './components/Window';
 import { MenuHost } from './components/ContextMenu';
 import { startServiceWorker } from './lib/push';
 import { startTheme } from './lib/theme';
@@ -20,7 +20,7 @@ import { AFTER_SIGN_IN, canGoBackTo, forLearnersOnly, keepAddress, keptAddress }
 import { StrictMode, Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react';
 import './lib/leaveGuard'; // before the router, so an editor hears of Back first
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { UpdateBanner } from './components/UpdateBanner';
 import { ComputerOnly } from './components/ComputerOnly';
 import { ConnectionBanner } from './components/ConnectionBanner';
@@ -61,7 +61,6 @@ const ContactPage=lazy(()=>import('./public/ContactPage').then(m=>({default:m.Co
 const PricingPage=lazy(()=>import('./public/PricingPage').then(m=>({default:m.PricingPage})));
 const AboutPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignAbout})));
 const TourPage=lazy(()=>import('./public/TourPage').then(m=>({default:m.TourPage})));
-const LearningPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignLearning})));
 const SchoolsPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignSchools})));
 const HelpPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignHelp})));
 const AiPublicPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignAi})));
@@ -70,7 +69,6 @@ const AiPublicPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.De
 const QuizPlayPage = lazy(() => import('./quiz/PlayPage').then((m) => ({ default: m.QuizPlayPage })));
 const QuizHostPage = lazy(() => import('./quiz/HostPage').then((m) => ({ default: m.HostPage })));
 const QuizResultsPage = lazy(() => import('./quiz/ResultsPage').then((m) => ({ default: m.ResultsPage })));
-const GamesRetiredPage = lazy(() => import('./quiz/GamesRetiredPage').then((m) => ({ default: m.GamesRetiredPage })));
 const LearnerNotebookPage = lazy(() => import('./notebook/LearnerNotebookPage').then((m) => ({ default: m.LearnerNotebookPage })));
 const DocPage = lazy(() => import('./pages/DocPage').then((m) => ({ default: m.DocPage })));
 const TimetablePage = lazy(() => import('./pages/TimetablePage').then((m) => ({ default: m.TimetablePage })));
@@ -89,7 +87,6 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ de
 const VideoEditor = lazy(() => import('./video/VideoEditor').then(m => ({ default: m.VideoEditor })));
 const SoundStudio = lazy(() => import('./pages/Studio').then((m) => ({ default: m.SoundStudio })));
 const SoundUploadStudio = lazy(() => import('./pages/Studio').then((m) => ({ default: m.SoundUploadStudio })));
-const TaskStudio = lazy(() => import('./pages/Studio').then((m) => ({ default: m.TaskStudio })));
 const StudioSession = lazy(() => import('./pages/StudioSession').then((m) => ({ default: m.StudioSession })));
 const TrustPage = lazy(() => import('./public/Trust').then((m) => ({ default: m.TrustPage })));
 const TrustHub = lazy(() => import('./public/Trust').then((m) => ({ default: m.TrustHub })));
@@ -110,8 +107,7 @@ const PlayPage = lazy(() => import('./pages/PlayPage').then((m) => ({ default: m
 const MediaArchive = lazy(() => import('./pages/MediaArchive').then((m) => ({ default: m.MediaArchive })));
 const ResourceHubPage = lazy(() => import('./resourceHub/ResourceHubPage'));
 const ResourceHubAdminPage = lazy(() => import('./resourceHub/ResourceHubAdminPage'));
-const ResourceLessonLiveTeacher = lazy(() => import('./resourceHub/ResourceLessonLiveTeacher').then(m => ({ default: m.ResourceLessonLiveTeacher })));
-const ResourceLessonHistory = lazy(() => import('./resourceHub/ResourceLessonLiveTeacher').then(m => ({ default: m.ResourceLessonHistory })));
+const ResourceLessonHistory = lazy(() => import('./resourceHub/ResourceLessonHistory').then(m => ({ default: m.ResourceLessonHistory })));
 const ResourceLessonLiveLearner = lazy(() => import('./resourceHub/ResourceLessonLiveLearner').then(m => ({ default: m.ResourceLessonLiveLearner })));
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
 const LibraryPage = lazy(() => import('./pages/LibraryPage').then((m) => ({ default: m.LibraryPage })));
@@ -127,6 +123,28 @@ const FeatureDiscovery = lazy(() => import('./discovery/FeatureDiscovery').then(
 function OldFilesAddress() {
   const { search, hash } = useLocation();
   return <Navigate to={'/my-files' + search + hash} replace />;
+}
+
+// The address of an app we no longer have: on to where its work is now, saying once why (GoneNotice).
+const Gone = ({ says, to = '/' }: { says: string; to?: string }) => <Navigate to={to} replace state={{ gone: says }} />;
+function GoneNotice() {
+  const { ready } = useAuth();
+  const { state, pathname, search } = useLocation();
+  const go = useNavigate();
+  const says = (state as { gone?: string } | null)?.gone;
+  useEffect(() => {
+    if (!ready || !says) return;
+    showToast(says);
+    go(pathname + search, { replace: true });
+  }, [ready, says]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
+// The page about professional learning is retired: Reading Journals for teachers, the page for schools for everyone else.
+function OldLearningPage() {
+  const { user, profile, ready } = useAuth();
+  if (!ready) return <Boot />;
+  return <Navigate to={user && profile?.role === 'teacher' ? '/reading' : '/schools'} replace />;
 }
 
 // Rooms is part of the Timetable: old links keep what they pointed at (?history, ?call=…).
@@ -322,9 +340,9 @@ createRoot(document.getElementById('root')!).render(
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/linguistics" element={<SignedIn><AppliedLinguistics /></SignedIn>} />
-          <Route path="/observations" element={<Navigate to="/" replace />} />
-          <Route path="/development" element={<Navigate to="/" replace />} />
-          <Route path="/coach" element={<Navigate to="/" replace />} />
+          <Route path="/observations" element={<Gone says="Observations aren’t part of ELT Suite any more." />} />
+          <Route path="/development" element={<Gone says="Development isn’t part of ELT Suite any more." />} />
+          <Route path="/coach" element={<Gone says="Coach isn’t part of ELT Suite any more." />} />
           <Route path="/classes" element={<TeacherOnly><TeacherHome /></TeacherOnly>} />
           <Route path="/timetable" element={<TeacherOnly><TimetablePage /></TeacherOnly>} />
           <Route path="/rooms/*" element={<RoomsRedirect />} />
@@ -332,7 +350,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/explore" element={<Navigate to="/tour" replace />} />
           <Route path="/resources" element={<ResourcesPage />} />
           <Route path="/resources/:id" element={<PublicActivityPage />} />
-          <Route path="/professional-learning" element={<LearningPage />} />
+          <Route path="/professional-learning" element={<OldLearningPage />} />
           <Route path="/schools" element={<SchoolsPage />} />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/about" element={<AboutPage />} />
@@ -341,7 +359,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/signin" element={<PublicSignIn />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/welcome" element={<Navigate to="/" replace />} />
-          <Route path="/guide" element={<Navigate to="/" replace />} />
+          <Route path="/guide" element={<Gone says="The Guide isn’t part of ELT Suite any more." />} />
           <Route path="/auth/link" element={<EmailLinkFinish />} />
           <Route path="/join" element={<Join />} />
           <Route path="/invite/:id" element={<InvitePage />} />
@@ -365,7 +383,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/resource-hub" element={<TeacherOnly><ResourceHubPage /></TeacherOnly>} />
           <Route path="/resource-hub/admin" element={<TeacherOnly><ResourceHubAdminPage /></TeacherOnly>} />
           <Route path="/resource-hub/admin/:id" element={<TeacherOnly><ResourceHubAdminPage /></TeacherOnly>} />
-          <Route path="/resource-hub/lesson/live/:runId" element={<TeacherOnly><ResourceLessonLiveTeacher /></TeacherOnly>} />
+          <Route path="/resource-hub/lesson/live/:runId" element={<Navigate to="/resource-hub" replace />} />
           <Route path="/resource-hub/lesson/:resourceId/history" element={<TeacherOnly><ResourceLessonHistory /></TeacherOnly>} />
           <Route path="/lesson-file/:fileId/history" element={<TeacherOnly><ResourceLessonHistory /></TeacherOnly>} />
           <Route path="/lesson-join" element={<ResourceLessonLiveLearner />} />
@@ -383,8 +401,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/quiz-host/:runId" element={<TeacherOnly><QuizHostPage /></TeacherOnly>} />
           <Route path="/game-results/:runId" element={<TeacherOnly><QuizResultsPage /></TeacherOnly>} />
           <Route path="/quiz-results/:runId" element={<TeacherOnly><QuizResultsPage /></TeacherOnly>} />
-          <Route path="/games" element={<TeacherOnly><GamesRetiredPage /></TeacherOnly>} />
-          <Route path="/design" element={<Navigate to="/my-files" replace />} />
+          <Route path="/games" element={<Gone to="/minigames" says="Games aren’t part of ELT Suite any more. You can make a minigame here." />} />
+          <Route path="/design" element={<Gone to="/my-files" says="Design isn’t part of ELT Suite any more. Your files are here." />} />
           <Route path="/media" element={<TeacherOnly><AppFiles app="media" /></TeacherOnly>} />
           <Route path="/media/recording/new" element={<TeacherOnly><ComputerOnly what="Media Editor"><SoundUploadStudio /></ComputerOnly></TeacherOnly>} />
           <Route path="/media/recording/:id" element={<TeacherOnly><ComputerOnly what="Media Editor"><SoundStudio /></ComputerOnly></TeacherOnly>} />
@@ -395,7 +413,7 @@ createRoot(document.getElementById('root')!).render(
           {MEDIA_MOVED.map(([path, to]) => <Route key={path} path={path} element={<MediaMoved to={to} />} />)}
           <Route path="/s/:id" element={<SharedPage />} />
           <Route path="/call/:code" element={<CallPage />} />
-          <Route path="/studio/task/:id" element={<TeacherOnly><ComputerOnly what="The task editor"><TaskStudio /></ComputerOnly></TeacherOnly>} />
+          <Route path="/studio/task/:id" element={<Gone to="/my-files" says="Tasks are in lessons now. Make a lesson and add your tasks there." />} />
           <Route path="/doc/:id" element={<SignedIn><DocPage /></SignedIn>} />
           <Route path="/doc/k/:key" element={<SignedIn><DocPage /></SignedIn>} />
           <Route path="/settings" element={<SignedIn><SettingsPage /></SignedIn>} />
@@ -426,6 +444,7 @@ createRoot(document.getElementById('root')!).render(
         <UndoHost />
         <PasteNotesHost />
         <ToastHost />
+        <GoneNotice />
         <MenuHost />
         </ProxyGate>
       </BrowserRouter>

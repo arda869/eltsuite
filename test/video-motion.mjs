@@ -39,7 +39,7 @@ try {
   await image.getByText('Still image · no motion',{exact:true}).waitFor();
   assert.equal(await image.getByRole('button',{name:'Animate image',exact:true}).count(),0);
   assert.equal(await p.getByRole('tab',{name:'Make with AI',exact:true}).count(),0);
-  await image.getByRole('button',{name:'Add still image',exact:true}).click();
+  await image.getByRole('button',{name:'Add to the video',exact:true}).click();
   await p.getByRole('button',{name:'Save',exact:true}).click();
   await p.locator('.ed-line [role="status"]').filter({hasText:/· Saved$/}).waitFor();
   const saved=await p.evaluate(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k])=>k.startsWith('users/teacher1/videoProjects/')));

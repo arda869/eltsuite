@@ -1,7 +1,7 @@
 // Video mode in the Recordings look: saving, finishing, every feature, and recordings without video (SOW-018).
 import assert from 'node:assert/strict';
 import { film, project } from './video-media.mjs';
-import { savedSound } from './recording-editor.mjs';
+import { contrast, savedSound } from './recording-editor.mjs';
 
 const btn = (p, name) => p.getByRole('button', { name, exact: true });
 const line = (p) => p.locator('.ed-line');
@@ -74,7 +74,7 @@ export async function features(s, base, axe, out) {
   // The menus hold everything, with the mouse and with the keys alone.
   const items = async (m) => { const l = await (await menu(p, m)).getByRole('menuitem').evaluateAll((x) => x.map((e) => e.querySelector('.ctx-l').textContent)); await p.keyboard.press('Escape'); return l; };
   assert.deepEqual(await items('File'), ['New…', 'Open from the list…', 'Save', 'Save as a new video…', 'Video size and background…', 'Finish the video…', 'Discard changes']);
-  assert.deepEqual(await items('Edit'), ['Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Duplicate', 'Split at the playhead', 'Detach the sound', 'Delete', 'Ripple delete', 'Reset the panels']);
+  assert.deepEqual(await items('Edit'), ['Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Duplicate', 'Split at the playhead', 'Detach the sound', 'Delete', 'Delete and close the gap', 'Reset the panels']);
   assert.deepEqual(await items('Add'), ['Upload media…', 'Record a voice-over', 'Caption', 'Pause for a question', 'Video track', 'Sound track', 'Caption track']);
   assert.deepEqual(await items('Help'), ['Search the menus', 'Keyboard shortcuts']);
   await p.locator('.sx-menus').getByRole('menuitem', { name: 'File', exact: true }).focus(); await p.keyboard.press('ArrowDown'); await p.locator('.document-menu-popup[aria-label="File"]').waitFor(); await p.keyboard.press('ArrowRight'); await p.locator('.document-menu-popup[aria-label="Edit"]').waitFor(); await p.keyboard.press('Escape');
@@ -83,7 +83,7 @@ export async function features(s, base, axe, out) {
   // Split, undo, redo, duplicate, cut, copy, paste, delete, ripple delete (found by name in the menus).
   await pick('Market', 0); await seek(1.5); await p.keyboard.press('Control+b'); assert.equal((await now())['Video 1'], 2);
   await p.keyboard.press('Control+z'); assert.equal((await now())['Video 1'], 1); await p.keyboard.press('Control+y'); assert.equal((await now())['Video 1'], 2);
-  await pick('Market', 0); await p.keyboard.press('Alt+/'); await p.keyboard.type('Ripple delete'); await p.getByRole('option', { name: /Ripple delete/ }).or(p.locator('[role=menuitem]:has-text("Ripple delete")')).first().waitFor(); await p.keyboard.press('Enter');
+  await pick('Market', 0); await p.keyboard.press('Alt+/'); await p.keyboard.type('close the gap'); await p.getByRole('option', { name: /Delete and close the gap/ }).or(p.locator('[role=menuitem]:has-text("Delete and close the gap")')).first().waitFor(); await p.keyboard.press('Enter');
   await p.waitForFunction(() => document.querySelectorAll('.sx-row')[2].querySelectorAll('.sx-clip').length === 1); assert(await clips(p).filter({ hasText: 'Market' }).first().evaluate((e) => parseFloat(e.style.left) < 1), 'the gap closed');
   await pick('Market', 0); await p.keyboard.press('Control+d'); assert.equal((await now())['Video 1'], 2);
   await p.keyboard.press('Control+x'); assert.equal((await now())['Video 1'], 1); await p.keyboard.press('Control+v'); assert.equal((await now())['Video 1'], 2); await p.keyboard.press('Control+c'); await p.keyboard.press('Control+v'); assert.equal((await now())['Video 1'], 3);
@@ -114,7 +114,7 @@ export async function features(s, base, axe, out) {
   await btn(p, 'To the start').click(); await btn(p, 'Loop the clip').or(btn(p, 'Loop the video')).click(); await btn(p, 'Play').click(); await btn(p, 'Pause').waitFor(); await p.waitForFunction(() => parseFloat(document.querySelector('.daw-lcd b').textContent.split(':')[1]) > 0.3, null, { timeout: 30000 }); await p.keyboard.press('Space'); await btn(p, 'Play').waitFor();
   // Sharing a file with a colleague, and the keys sheet. Saved, it opens again as it was.
   await p.locator('.vx-asset-grid article').first().getByRole('button', { name: 'Share' }).click(); await p.getByRole('dialog', { name: /^Share / }).getByRole('button', { name: 'Cancel' }).click();
-  await p.keyboard.press('?'); await p.getByRole('dialog', { name: 'Shortcuts' }).getByText('Ripple delete').waitFor(); await p.keyboard.press('Escape');
+  await p.keyboard.press('?'); await p.getByRole('dialog', { name: 'Shortcuts' }).getByText('close the gap on its track').waitFor(); await p.keyboard.press('Escape');
   await p.keyboard.press('Control+s'); await saved(p, '· Saved'); const kept = (await projects(p)).trip; assert.equal(kept.width, 1920); assert.equal(kept.background, '#223344'); assert.equal(kept.tracks.find((t) => t.name === 'Narrator').gain, 0.5);
   // The same parts as the Recording editor.
   const parts = ['.sx-bar', '.daw-transport', '.daw-play', '.daw-lcd', '.daw-meter', '.daw-zoom', '.sx-ruler .sx-tick', '.sx-playhead', '.sx-head-cell .sx-tname', '.sx-ms', '.sx-tvol', '.sx-clip', '.sx-insp, .rt', '.daw-keys'];
@@ -123,6 +123,32 @@ export async function features(s, base, axe, out) {
   const { id: rec } = await savedSound(p, s.demo);
   await p.goto(`${base}/media/recording/${rec}`); await p.locator('.sx-tl').waitFor({ timeout: 60000 }); await p.locator('.sx-clip').first().waitFor();
   assert.deepEqual(await has(), []); assert.deepEqual(await look(), video);
+}
+
+// A voice-over: the video plays without its sound, and the take lands where the recording started.
+export async function voiceOver(s, base) {
+  const { p } = s;
+  await project(p, await seed(s, base));
+  await open(p, `${base}/media/video/trip`); await saved(p, 'Saved');
+  await p.locator('.vx-preview').click(); // sound needs a click first
+  await p.evaluate(() => {
+    const ctx = new AudioContext(), tone = ctx.createOscillator(), to = ctx.createMediaStreamDestination(); tone.connect(to); tone.start(); void ctx.resume();
+    navigator.mediaDevices.getUserMedia = async () => to.stream;
+    // What goes to the loudspeakers, as the video plays.
+    const set = AudioNode.prototype.connect; window.outs = []; AudioNode.prototype.connect = function (x, ...r) { if (x instanceof AudioDestinationNode) window.outs.push(this); return set.call(this, x, ...r); };
+  });
+  const at = () => p.evaluate(() => parseFloat(document.querySelector('.daw-lcd b').textContent.split(':')[1]));
+  const take = async () => { await btn(p, 'Stop recording').first().waitFor(); await p.waitForFunction(() => parseFloat(document.querySelector('.daw-lcd b').textContent.split(':')[1]) > 2.3, null, { timeout: 30000 }); };
+  await p.keyboard.press('Home'); await p.keyboard.press('Shift+ArrowRight'); await p.keyboard.press('Shift+ArrowRight'); assert.equal(await at(), 2);
+  await p.keyboard.press('r'); await take();
+  assert.deepEqual(await p.evaluate(() => window.outs.map((n) => n.gain?.value)), [0], 'the video’s own sound is off, so the microphone doesn’t hear it');
+  assert(await btn(p, 'Split').isDisabled(), 'nothing else changes while it records');
+  await p.keyboard.press('Space'); await p.getByText('Your voice-over is on the timeline.').waitFor({ timeout: 30000 });
+  const mine = await p.locator('.sx-row[data-vtrack]').evaluateAll((l) => l.filter((r) => r.querySelector('.sx-tname').textContent === 'Voice-over').flatMap((r) => [...r.querySelectorAll('.sx-clip')].map((c) => c.getAttribute('aria-label')))); assert.deepEqual(mine[1], 'Voice-over 1 at 0:02.0', mine.join(' | ')); await p.locator('.sx-clip.picked[aria-label^="Voice-over 1"]').waitFor();
+  // Heard again when it is played, saved with the project, and one step to undo.
+  await p.keyboard.press('Home'); await btn(p, 'Play').click(); await p.waitForFunction(() => parseFloat(document.querySelector('.daw-lcd b').textContent.split(':')[1]) > 0.2, null, { timeout: 30000 }); assert.equal(await p.evaluate(() => window.outs[0].gain.value), 1); await btn(p, 'Pause').click();
+  await p.keyboard.press('Control+s'); await saved(p, '· Saved'); const kept = (await projects(p)).trip.tracks.find((t) => t.name === 'Voice-over').clips; assert.equal(kept.length, 2); assert.equal(kept[1].at, 2); assert(kept[1].out > 0.2, `how long the take is: ${kept[1].out}`);
+  await p.keyboard.press('Control+z'); assert.equal(await clips(p).count(), 4);
 }
 
 const make = async (p, { download = true, library = true } = {}) => {
@@ -147,6 +173,8 @@ export async function finishing(s, base, axe, out) {
   await size('720x1280'); await w.getByText('This size is another shape').waitFor(); await size('1920x1080'); assert.equal(await w.getByText('This size is another shape').count(), 0);
   await make(p); await p.getByText('Keep this tab open and in front until it’s ready.').waitFor(); await ready(p);
   await p.getByText('It’s in My Files, and the MP4 is in your downloads.').waitFor();
+  // The way on from here can be read, in both themes.
+  for (const theme of ['dark', 'light']) { await p.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme); for (const part of ['span', 'a', '.sx-x']) assert(await contrast(p.locator(`.vx-message > ${part}`)) >= 4.5, `${part} in ${theme}`); }
   // One file in My Files, one download, no second copy, and nothing left of the conversion.
   assert.equal(saveds.length, 1); assert.equal(saveds[0].suggestedFilename(), 'Our market trip.mp4');
   const after = await videos(p); assert.equal(after.length, files.length + 1); const film1 = after.find((v) => !files.some((f) => f.id === v.id));
@@ -177,7 +205,7 @@ const inLesson = (p, demo, item) => p.evaluate(async ({ demo, item }) => {
 // The video in the lesson, as a learner gets it.
 async function learnerSees(p) {
   await p.getByText('Watch the market', { exact: true }).first().click(); const v = p.locator('.vs-host').first(); await v.waitFor({ timeout: 60000 });
-  assert.equal(await p.getByText('No script is attached to this recording').count(), 0);
+  assert.equal(await p.getByText('This recording has no script yet').count(), 0);
   await v.getByRole('button', { name: /^Captions (on|off)/ }).first().waitFor({ timeout: 30000 });
   await v.getByRole('button', { name: /^Play/ }).first().click(); await v.locator('.vs-cap', { hasText: 'Can I have some oranges, please?' }).waitFor({ timeout: 20000 });
   await v.getByRole('button', { name: /^Captions off/ }).click(); await v.locator('.vs-cap').waitFor({ state: 'detached' });

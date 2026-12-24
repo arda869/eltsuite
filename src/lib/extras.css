@@ -326,6 +326,8 @@ span[style*='font-size'] > .pr-gl:not([data-at='inline']) { line-height: 3.9; }
 .fc.s-classic .fc-face { border-radius: 18px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--fc-ink) 9%, transparent), 0 18px 36px -26px rgba(40, 30, 50, 0.5); }
 .fc.s-classic .fc-face::after { display: none; }
 .fc.s-classic.pic-top .fc-pic { height: 54%; }
+/* In the dark theme the plain cards are dark, as the page is. The other styles are a look, and stay. */
+@media screen { :root[data-theme='dark'] .fc:is(.s-classic, .s-minimal) { --fc-bg: color-mix(in srgb, var(--paper) 94%, #fff); --fc-ink: var(--ink); --fc-soft: var(--soft); --fc-line: var(--hair-strong); } }
 
 /* the word class on a card */
 .fc-text.f-pos { display: inline-block; padding: 1px 10px; border-radius: 999px; background: color-mix(in srgb, var(--fc-acc) 14%, transparent); font: 700 0.72em/1.7 var(--sans); }
@@ -343,6 +345,7 @@ span[style*='font-size'] > .pr-gl:not([data-at='inline']) { line-height: 3.9; }
 .fs-def { display: grid; grid-template-columns: 1fr 104px auto auto; gap: 6px; align-items: center; }
 .fs-def input, .fs-def select { padding: 6px 8px; border: 1px solid var(--hair); border-radius: 8px; font: 13px var(--sans); background: var(--paper); color: inherit; min-width: 0; }
 .fs-sides button { font-size: 12px; padding: 0 7px; }
+.fs-x { width: 30px; height: 30px; color: var(--muted); } .fs-x:hover { background: var(--menu-hover); color: var(--ink); }
 .fs-styles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .fs-style { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 4px; border: 0; border-radius: 10px; background: none; font: 12px var(--sans); color: inherit; cursor: pointer; }
 .fs-style .fc { --fc-w: 96px; --fc-h: 66px; pointer-events: none; }

@@ -62,7 +62,7 @@ export async function liveAnswerMemory(session, base) {
     return el.scrollTop;
   });
   assert.ok(saved>0, 'The response list must scroll in the short window');
-  await p.getByRole('button',{name:'Dock back',exact:true}).click();
+  await p.getByRole('button',{name:'Put it back in the lesson',exact:true}).click();
   await p.locator('.lp-response').waitFor();
   const reopened = await popOut();
   await reopened.locator('.lp-response').waitFor();
@@ -74,5 +74,5 @@ export async function liveAnswerMemory(session, base) {
     const panel = document.querySelector('aside.live-panel');
     return panel && Math.abs(panel.scrollTop - expected) <= 2;
   }, saved, { timeout: 5000 });
-  await p.getByRole('button',{name:'Dock back',exact:true}).click();
+  await p.getByRole('button',{name:'Put it back in the lesson',exact:true}).click();
 }

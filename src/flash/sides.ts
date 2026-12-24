@@ -66,6 +66,23 @@ export function findWords(line: string, words: string, at?: number): { start: nu
   return best;
 }
 
+// The expression in its example, also with a regular ending: “take off” in “Our flight takes off”, “plan” in “We’re
+// planning it”, never “plan” in “plane”. The list, the pane and every way to practise use this one guess, so the gap
+// a teacher sees is the gap learners get.
+export function findForm(line: string, words: string): { start: number; end: number } | null {
+  const exact = findWords(line, words);
+  if (exact) return exact;
+  const [first = '', ...rest] = words.trim().split(/\s+/);
+  if (first.length < 3) return null;
+  const w = esc(first), cut = esc(first.slice(0, -1)), last = esc(first.slice(-1));
+  const forms = /e$/i.test(first) ? `${w}[sd]|${cut}ing`
+    : /[^aeiou]y$/i.test(first) ? `${cut}ie[sd]|${w}ing`
+    : /^[^aeiou]*[aeiou][^aeiouwxy]$/i.test(first) ? `${w}${/[sz]$/i.test(first) ? 'es' : 's'}|${w}${last}(?:ed|ing)`
+    : `${w}${/([sxzo]|[cs]h)$/i.test(first) ? 'es' : 's'}|${w}(?:ed|ing)`;
+  const m = new RegExp(`(?<![\\p{L}\\p{N}])(?:${forms})${rest.map((r) => `\\s+${esc(r)}`).join('')}(?![\\p{L}\\p{N}])`, 'iu').exec(line);
+  return m && { start: m.index, end: m.index + m[0].length };
+}
+
 // The sentence with the words hidden (gap) or in bold (show), marks kept.
 export function cutDoc(v: CardValue | undefined, start: number, end: number, how: 'gap' | 'show'): JSONContent {
   const d = doc(v);
@@ -158,8 +175,8 @@ export function sidesOf(cfg: FlashConfig, card: Card): Sides {
   const exLine = r.example && has(r.example) ? lineOf(card.f[r.example]) : '';
   // The teacher's gap, or else the expression found in the example.
   const set = gapOf(card, r.example);
-  const found = !set && exLine && targetText ? findWords(exLine, targetText) : null;
-  const gap = set ?? (found && r.example ? { field: r.example, text: targetText, ...found } : null);
+  const found = !set && exLine && targetText ? findForm(exLine, targetText) : null;
+  const gap = set ?? (found && r.example ? { field: r.example, text: exLine.slice(found.start, found.end), ...found } : null);
 
   const exOnCard = !!r.example && (cfg.front.includes(r.example) || cfg.back.includes(r.example));
   const side = (ids: string[], which: 'front' | 'back') => {

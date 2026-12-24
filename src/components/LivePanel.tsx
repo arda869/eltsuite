@@ -11,6 +11,7 @@ import { db } from '../lib/firebase';
 import { learnersCol, type Learner } from '../lib/learners';
 import type { Signal } from '../lib/session';
 import { Icon } from '../editor/Icons';
+import { UiIcon } from './UiIcon';
 import { TaskRenderer } from './TaskRenderer';
 import { tell } from '../lib/ask';
 import { saveMark, setCorrection, type Correction, type Mark } from '../lib/tasks';
@@ -62,7 +63,8 @@ type Props = {
   only?: string[] | null; // learners who have this version (null = everyone)
   tagOf?: (learnerId: string) => string; // their role, level or version
   top?: React.ReactNode; // the class's tools: with them the pane has tabs
-  pane?: { tab: PaneTab; onTab: (t: PaneTab) => void; hand: boolean; note?: React.ReactNode; video?: React.ReactNode; task?: string };
+  /** `only`: in their own window, where the class's tools stay with the lesson. */
+  pane?: { only?: PaneTab[]; tab: PaneTab; onTab: (t: PaneTab) => void; hand: boolean; note?: React.ReactNode; video?: React.ReactNode; task?: string };
   onPopOut?: () => void;
   popoutBlocked?: boolean;
 };
@@ -230,9 +232,8 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
     return Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 4);
   }, [focus, answers, answerKey, nodes]);
 
+  const tabs: PaneTab[] | undefined = pane?.only ?? (pane && top ? ['people', 'task', 'tools'] : undefined);
   const nameOf = (uid: string) => allRoster.find((l) => l.authUid === uid)?.displayName.split(' ')[0] ?? '';
-  const started = answers.filter((a) => Object.values(a.responses ?? {}).some(isAnswered)).length;
-  const done = answers.filter((a) => a.checked).length;
   // Who has handed in, who is still working, who hasn't started: easy to scan, and a filter.
   const statusOf = (learnerId: string): Exclude<Status, 'all'> => { const a = byLearner[learnerId]; return a?.checked ? 'answered' : a && Object.values(a.responses ?? {}).some(isAnswered) ? 'working' : 'waiting'; };
   const counts = roster.reduce((c, l) => { c[statusOf(l.id)]++; return c; }, { answered: 0, working: 0, waiting: 0 } as Record<Exclude<Status, 'all'>, number>);
@@ -255,9 +256,9 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
   }, [open?.learnerId, open?.qid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <aside ref={panel} className="task-side live-panel" aria-label="Live answers" data-tab={pane && top ? pane.tab : undefined} onScroll={(e) => { const element = e.currentTarget, top = element.scrollTop, saved = PLACES.get(placeKey) ?? place; if (restoredPlace.current !== placeKey || element.ownerDocument.visibilityState === 'hidden' || closing.current) return; const available = Math.max(0, element.scrollHeight - element.clientHeight); if (saved.scroll > available && Math.abs(top - available) < 2) return; PLACES.set(placeKey, { ...saved, scroll: top }); }}>      <ActivitySideSlot />
+    <aside ref={panel} className="task-side live-panel" aria-label="Live answers" data-tab={tabs ? pane?.tab : undefined} onScroll={(e) => { const element = e.currentTarget, top = element.scrollTop, saved = PLACES.get(placeKey) ?? place; if (restoredPlace.current !== placeKey || element.ownerDocument.visibilityState === 'hidden' || closing.current) return; const available = Math.max(0, element.scrollHeight - element.clientHeight); if (saved.scroll > available && Math.abs(top - available) < 2) return; PLACES.set(placeKey, { ...saved, scroll: top }); }}>      <ActivitySideSlot />
 
-      {pane && top && <PaneTabs tabs={['people', 'task', 'tools']} tab={pane.tab} onTab={pane.onTab} names={pane.task ? { task: pane.task } : undefined} hand={pane.hand} note={pane.note} onPopOut={onPopOut} popLabel="Open in a separate window" />}
+      {pane && tabs && <PaneTabs tabs={tabs} tab={pane.tab} onTab={pane.onTab} names={pane.task ? { task: pane.task } : undefined} hand={pane.hand} note={pane.note} onPopOut={onPopOut} popLabel="Open in a separate window" />}
       {pane && top && pane.video && <div className="lp-video">{pane.video}</div>}
       {top}
       {onPopOut && (!pane || popoutBlocked) && <div className="lp-popout-control"><button type="button" className="btn small-btn lp-popout-btn" onClick={onPopOut}><WinPopOutIcon />Open in a separate window</button>{popoutBlocked && <span className="hint" role="alert">Your browser blocked the separate window. Allow pop-ups for ELT Suite, then try again. Your controls are still here.</span>}</div>}
@@ -300,9 +301,9 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
           </button>
         ))}
       </div>
-      <span className="hint lp-status-note">
-        {started} of {roster.length} started · {done} checked{only ? ' · learners with this version' : ''}{place.status !== 'all' && <> · <button type="button" className="btn link small" onClick={() => setPlace({ status: 'all' })}>Show everyone</button></>}
-      </span>
+      {(only || place.status !== 'all') && <span className="hint lp-status-note">
+        {only ? 'Learners with this version' : ''}{only && place.status !== 'all' ? ' · ' : ''}{place.status !== 'all' && <button type="button" className="btn link small" onClick={() => setPlace({ status: 'all' })}>Show everyone</button>}
+      </span>}
       </>}
 
       {qs.length === 0 && roster.some(wrote) ? (
@@ -357,8 +358,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
                   {g ? l.displayName : l.displayName.split(' ')[0]}
                   {!g && tagOf?.(l.id) && <span className="lg-tag">{tagOf(l.id)}</span>}
                   {signals[l.authUid]?.hand && <span className="lg-sig" title="Hand up"><Icon name="wave" size="13" /></span>}
-                  {signals[l.authUid]?.stuck && <span className="lg-sig stuck" title="Stuck"><Icon name="question" size="13" /></span>}
-                  {a?.checked && <span className="lg-checked">checked</span>}
+                  {signals[l.authUid]?.stuck && <span className="lg-sig stuck" title="Stuck"><UiIcon name="stuck" size={13} /></span>}
                   {!g && qs.some((q) => q.type === 'writing' && !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(a?.responses?.[q.id]) && a?.marks?.[q.id]?.score == null) && <span className="lg-tomark" title="Long answer to mark">to mark</span>}
                   {way && <span className="lg-count">{((n) => `${n.answered} of ${n.of}`)(answeredOf(content, a?.responses))}</span>}
                 </span>
@@ -369,7 +369,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
                   const s = !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(r) && k && k.kind !== 'writing' ? scoreQuestion(k, r) : null;
                   const state = !isAnswered(r) ? 'empty' : !s ? 'neutral' : s.got === s.max ? 'right' : 'wrong';
                   return (
-                    <button key={q.id} type="button" className={'lg-cell ' + state + (q.type === 'miniGame' && isAnswered(r) ? ' is-mini' : '') + (focus === q.id ? ' focus' : '') + (open?.learnerId === l.id && open?.qid === q.id ? ' open' : '')} title={text || (isAnswered(r) ? 'Answered' : 'No answer yet')} aria-label={`${l.displayName}, ${names[q.id].long.toLowerCase()}: ${text || (isAnswered(r) ? 'answered' : 'no answer yet')}. Open the response`} onClick={() => setPlace({ open: open?.learnerId === l.id && open?.qid === q.id ? null : { learnerId: l.id, qid: q.id } })}>
+                    <button key={q.id} type="button" className={'lg-cell ' + state + (q.type === 'miniGame' && isAnswered(r) ? ' is-mini' : '') + (focus === q.id ? ' focus' : '') + (open?.learnerId === l.id && open?.qid === q.id ? ' open' : '')} title={text || (isAnswered(r) ? 'Answered' : 'No answer yet')} aria-label={`${l.displayName}, ${names[q.id].long.toLowerCase()}: ${text || (isAnswered(r) ? 'answered' : 'no answer yet')}${state === 'right' ? ', correct' : state === 'wrong' ? ', not correct yet' : ''}. Open the response`} onClick={() => setPlace({ open: open?.learnerId === l.id && open?.qid === q.id ? null : { learnerId: l.id, qid: q.id } })}>
                       {q.type === 'miniGame' && isAnswered(r) ? <><MiniDots game={miniOf(nodes[q.id].attrs)} play={playFrom(r)} /><small>{text}</small></> : text || (isAnswered(r) ? 'Answered' : '·')}
                     </button>
                   );

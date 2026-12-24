@@ -176,7 +176,7 @@ export async function evenAndSlower(s, base, axe, out) {
   await p.locator('.sx-tname', { hasText: 'Tom' }).click(); assert(await p.getByRole('switch', { name: 'Even out this voice' }).isChecked()); await p.getByRole('switch', { name: 'Even out this voice' }).uncheck(); await tools(p); assert.equal(await even.isChecked(), false); await even.check();
   // The slower copy: a new recording beside this one, which stays as it was.
   const before = await media(p, demo.classId), first = before.find((m) => m.title === 'After the film');
-  await p.getByRole('group', { name: 'Speed' }).getByRole('button', { name: '90%' }).click(); await button(p, 'Make a slower version').click();
+  await button(p, 'Make a slower version…').click();
   const w = p.getByRole('dialog', { name: /Make a slower version/ }); await w.getByText('“After the film (slower, 90%)” · 0:24.4. Pause points move with the speech.').waitFor(); await axe(p, 'Recording editor: a slower version', out); await inside(p, w, 'Make a slower version');
   await w.getByRole('button', { name: 'Make a slower version' }).click(); await w.getByText(/Making a slower version… \d+%/).waitFor(); await says(p, /^Made “After the film \(slower, 90%\)”\. It’s in your recordings\./);
   const now = await media(p, demo.classId), slow = now.find((m) => m.title === 'After the film (slower, 90%)');

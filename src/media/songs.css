@@ -45,4 +45,13 @@ html:root .song-dialog .song-lesson { border-color: var(--hair); background: var
   html:root .song-dialog .song-steps > button[aria-current=step] > b { display: inline; }
   html:root .song-dialog .song-steps > button + button::before { width: 16px; }
 }
+/* These windows are Media Editor's, so what is chosen is in its colour. A song's step has no box of its own. */
+html:root .speech-dialog.speech-dialog { --accent: color-mix(in srgb, var(--wn-c) 82%, #000); --accent-text: color-mix(in srgb, var(--wn-c) 72%, #000); --song-border: color-mix(in srgb, var(--wn-c) 24%, var(--hair-strong)); --song-tint: color-mix(in srgb, var(--wn-c) 8%, var(--paper)); }
+html:root[data-theme='dark'] .speech-dialog.speech-dialog { --accent: color-mix(in srgb, var(--wn-c) 70%, #fff); --accent-text: color-mix(in srgb, var(--wn-c) 50%, #fff); }
+html:root[data-theme='dark'] .song-dialog.song-dialog :is(.song-step-panel, .song-length) { background: transparent; }
+/* The fold has the drawn chevron, turned when open, as every fold. */
+.song-ai > summary { display: flex; align-items: center; gap: 8px; list-style: none; }
+.song-ai > summary::-webkit-details-marker { display: none; }
+.song-ai > summary::after { content: ''; width: 12px; height: 12px; margin-left: auto; background: currentColor; -webkit-mask: var(--chevron-mask) center/contain no-repeat; mask: var(--chevron-mask) center/contain no-repeat; }
+.song-ai[open] > summary::after { transform: rotate(180deg); }
 .song-live{--ai-live-h:max(360px,calc(100dvh - 420px))}

@@ -22,7 +22,7 @@ export function PollDialog({ classId, poll, onClose }: { classId: string; poll?:
   const open = poll?.open;
   const launch = () => setLive(classId, { poll: { id: 'p' + newId(), q: { ...q, options: q.options?.filter((o) => o.trim()) }, anonymous, open: true, at: Date.now() } });
   return (
-    <Window steady title="Live poll" label="Live poll" size="sm" className="poll-dialog" onClose={onClose} contained>
+    <Window steady title="Poll" label="Poll" size="sm" className="poll-dialog" onClose={onClose} contained>
       {poll ? (
           <>
             <TeacherResults classId={classId} surveyId={poll.id} questions={[poll.q]} anonymous={poll.anonymous} title={poll.q.prompt || 'Poll'} />

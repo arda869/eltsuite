@@ -1,5 +1,6 @@
 import './work-windows.css';
 import { copyText } from '../lib/copyText';
+import { Chevron } from './Chevron';
 import { Window } from './Window';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLearnerAvatars } from '../lib/avatars';
@@ -41,7 +42,7 @@ export function RecapView({ r, learnerLinks, comment }: { r: Omit<Recap, 'uid' |
             <li key={t.id} className={t.done ? 'done' : ''}>
               <i aria-hidden="true">{t.done && <UiIcon name="check" size={14} />}</i>
               <span>{t.title || 'Task'}{t.done && !t.total && <span className="sr-only"> (done)</span>}</span>
-              {!!t.total && <b>{t.score} / {t.total}</b>}
+              {t.total ? <b>{t.score} / {t.total}</b> : !t.done && t.talk && <span className="recap-talk">in class</span>}
             </li>
           ))}
         </ul>
@@ -131,7 +132,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
     }
   };
   const first = cur?.name.split(' ')[0] ?? '', sent = !!cur && saved(cur)?.status === 'shared', noted = list.filter((r) => r.minutes !== null).length;
-  const doneOf = (r: Recap) => (r.tasks.length ? `${r.tasks.filter((t) => t.done).length} of ${r.tasks.length} tasks` : 'No tasks');
+  const doneOf = (r: Recap) => { const own = r.tasks.filter((t) => t.done || !t.talk); return own.length ? `${own.filter((t) => t.done).length} of ${own.length} tasks` : r.tasks.length ? 'Talked in class' : 'No tasks'; };
   return (
     <Window
       kicker={item.title} title="Lesson recap" label="Lesson recap" size="xl" steady className="recap-dialog" bodyClassName="wn-assist"

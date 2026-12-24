@@ -198,7 +198,7 @@ try {
   for (const kind of ['snap', 'counters']) {
     current = kind + '-editor';
     await e.getByRole('button', { name: new RegExp(TITLES[kind] + '(?:$|\\s)') }).first().click();
-    const edit = e.getByRole('button', { name: 'Edit', exact: true });
+    const edit = e.getByRole('button', { name: 'Edit the lesson', exact: true });
     await e.locator('.ca-editing-' + kind).or(edit).first().waitFor();
     if (await edit.isVisible()) await edit.click();
     await e.locator('.ca-editing-' + kind).waitFor(); await e.waitForTimeout(300);

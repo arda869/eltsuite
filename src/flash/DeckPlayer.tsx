@@ -182,9 +182,9 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
                 )}
               </span>
               <span className="hint">{rule.k === 'opened' ? 'A learner is done when they have opened the set.'
-                : rule.k === 'test' ? `A learner is done when they get ${rule.pct}% or more in “A short test”. The test has to ask about every card, or ten of them in a larger set.`
+                : rule.k === 'test' ? `A learner is done when they get ${rule.pct}% or more in Test. The test has to ask about every card, or ten of them in a larger set.`
                 : 'A learner is done when they have answered every card right twice in a row.'}</span>
-              {rule.k === 'known' && !answering && <span className="hint deck-warn" role="status">With the ways you chose, learners turn cards over and match them but never answer, so no one can finish. Add a way with answers, such as “Choose the meaning, then write it”, or choose “Opened it”.</span>}
+              {rule.k === 'known' && !answering && <span className="hint deck-warn" role="status">With the ways you chose, learners turn cards over and match them but never answer, so no one can finish. Add a way with answers, such as Learn, or choose “Opened it”.</span>}
             </fieldset>
           )}
           <label className="deck-goal-in">Goal for learners
@@ -260,7 +260,6 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher, previe
     if (teacher) return <div className="deck-play">{badge}{goal}{board}</div>;
     return (
       <div className="deck-play">
-        {badge}
         {goal}
         {gone}
         <p className="deck-note">{use.race ? 'Your teacher runs a race with these cards in class. When it starts, the questions come to your phone. You can turn the cards over here to get ready.' : 'Your teacher shows these cards to the class. Look at the board and answer together. You can turn the cards over here too.'}</p>
@@ -285,7 +284,8 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher, previe
       </div>
     );
   }
-  return <div className="deck-play">{badge}{goal}{gone}{note}{hub('learner')}<PictureCredits cards={deck.cards} /></div>;
+  // “Individual learners” is the teacher’s setting: a learner sees only what is said to them.
+  return <div className="deck-play">{goal}{gone}{note}{hub('learner')}<PictureCredits cards={deck.cards} /></div>;
 }
 
 function FlipOne({ cfg, card }: { cfg: FlashConfig; card: Card }) {

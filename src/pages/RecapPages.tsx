@@ -9,6 +9,7 @@ import type { ClassDoc } from '../lib/classes';
 import { theme } from '../lib/themes';
 import { Wordmark } from '../components/Wordmark';
 import { LearnerBar } from '../components/LearnerBar';
+import { NotHere } from '../components/NotHere';
 import { RecapView } from '../components/Recap';
 import { loadRecap, readShared, recapId, type Recap } from '../lib/recap';
 
@@ -33,7 +34,7 @@ export function LearnerRecap() {
     <div className="shell narrow" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
       <LearnerBar classId={classId} c={c} here="Recap" />
       <PageFrame kind="read" style={{ ['--read-width' as string]: '720px' }}>
-        {r === undefined ? <p className="hint" role="status">One moment…</p> : r === null || r.status !== 'shared' ? <p className="placeholder">This recap isn’t ready yet.</p> : <RecapView r={r} learnerLinks />}
+        {r === undefined ? <p className="hint" role="status">One moment…</p> : r === null || r.status !== 'shared' ? <NotHere title="Your recap isn’t ready yet" home>You’ll see it here when your teacher shares it.</NotHere> : <RecapView r={r} learnerLinks />}
       </PageFrame>
     </div>
   );

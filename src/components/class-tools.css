@@ -9,11 +9,12 @@
 .ct-tile svg { color: var(--accent-text); }
 .ct-tile:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--tint); }
 .ct-tile.on { border-color: var(--accent); background: var(--tint); color: var(--accent-text); font-weight: 600; }
-.ct-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-label { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.2; text-align: center; }
 .ct-label .timer-left { margin: 0; padding: 0; background: none; font: inherit; font-variant-numeric: tabular-nums; }
 :is(.class-tools, .lp-video) .vc-join { justify-content: center; width: 100%; height: 36px; }
 :root .classes-shell :is(.class-tools, .lp-video) .vc-soon { max-width: none; }
-.suite-topbar:has(.tb-teach) .class-tools .vc-soon, .suite-topbar:has(.tb-teach) .class-tools .vc-soon .vc-pending-label { display: inline-flex; }
+.vc-join[aria-disabled='true'], .vc-join[aria-disabled='true']:hover { border-color: var(--hair); background: none; color: var(--soft); box-shadow: none; cursor: default; }
+.suite-topbar:has(.tb-teach) .class-tools .vc-soon { display: inline-flex; }
 :is(.class-tools, .lp-video) .menu-anchor { display: block; }
 :is(.class-tools, .lp-video) .menu-anchor > .btn { justify-content: center; width: 100%; height: 36px; }
 :is(.class-tools, .lp-video) .menu-anchor > .menu { position: static; width: 100%; min-width: 0; margin-top: 8px; box-shadow: none; }
@@ -46,6 +47,19 @@
 .live-panel[data-tab] > .lp-people .person { gap: 8px; min-height: 36px; padding: 0 8px; border-radius: 10px; font-size: 13px; color: var(--ink); }
 .live-panel[data-tab] > .lp-people .person.away { color: var(--muted); }
 .live-panel[data-tab] > .lp-people .ptask { margin-left: auto; padding: 0; border: 0; font-size: 12px; color: var(--muted); }
+.lp-people .psig { display: flex; align-items: center; gap: 4px; color: var(--accent-text); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.live-panel[data-tab] > .lp-people .person:has(.psig) { padding-block: 6px; }
+.lp-people .ptask { white-space: nowrap; }
+.lp-people .person > .pseen { flex: none; margin-left: auto; }
+.lp-people .person > .ptask + .pseen { margin-left: 0; }
 .rm-tabs .timer-left { padding: 0; background: none; font: inherit; font-variant-numeric: tabular-nums; }
 .live-panel > .lp-video:empty { display: none; }
 .rm-body > .class-tools { padding: 0; border: 0; }
+/* Show the answers, under the task (ShowAnswers.tsx): one button, and its other ways in a menu that opens upwards. */
+.show-answers { display: inline-flex; margin-right: 8px; }
+.show-answers > .btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; white-space: nowrap; }
+.show-answers > .btn:first-child { border-radius: 8px 0 0 8px; }
+.show-answers > .sa-more { margin-left: -1px; padding: 0 8px; border-radius: 0 8px 8px 0; }
+.show-answers > .menu { top: auto; bottom: calc(100% + 8px); right: 0; }
+.show-answers .hint { display: block; font-size: 12px; }
+@media (max-width: 640px) { .show-answers { margin-right: 0; } .show-answers > .btn:first-child { padding-inline: 10px; font-size: 13px; } }

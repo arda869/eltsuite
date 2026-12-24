@@ -17,7 +17,7 @@ export async function reachable(p, locator, what) {
   assert.equal(covered, '', `${what} is covered by “${covered}”`);
 }
 // The colours on the screen, as a contrast ratio, with the ground looked up through see-through parents.
-const contrast = (locator) => locator.evaluate((e) => {
+export const contrast = (locator) => locator.evaluate((e) => {
   const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const px = (list) => { c.clearRect(0, 0, 1, 1); for (const x of list) { c.fillStyle = x; c.fillRect(0, 0, 1, 1); } return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
   const grounds = []; for (let n = e; n; n = n.parentElement) grounds.unshift(getComputedStyle(n).backgroundColor);
@@ -192,7 +192,7 @@ export async function controlsInReach(s, base, axe, out) {
   const name = p.locator('.ask-input'); await name.waitFor(); await name.fill('Anna'); await p.keyboard.press('Enter'); await name.waitFor({ state: 'detached' });
   await button(p, 'Back to the script').click(); await p.locator('.recording-transcript').getByText('Anna').first().waitFor();
   // Kept closed next time, once the teacher has closed it.
-  await button(p, 'Close script').click(); await p.locator('.sx-insp').waitFor();
+  await button(p, 'Close the script').click(); await p.locator('.sx-insp').waitFor();
   assert.equal(await p.evaluate(() => localStorage.getItem('ll.scriptPanel')), 'closed');
 
   // Zoomed out to All, a clip dragged far past the end stays under the pointer (Alt: no snapping).
@@ -228,13 +228,13 @@ export async function controlsInReach(s, base, axe, out) {
   const kept = () => p.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k]) => /_p\d+$/.test(k)).reduce((n, [, d]) => n + (d.data?.length ?? 0), 0));
   const [, n, unit] = /About ([\d.]+) ([KM])B/.exec(await p.locator('.sx-savepop').innerText()); const said = Number(n) * (unit === 'K' ? 1024 : 1048576), was = await kept();
   await p.locator('.sx-savepop').getByRole('button', { name: 'Save', exact: true }).click();
-  await p.locator('strong', { hasText: 'Recording saved' }).waitFor({ timeout: 60000 });
+  await p.locator('strong', { hasText: 'It’s in My Files' }).waitFor({ timeout: 60000 });
   const took = await kept() - was; assert.ok(Math.abs(said - took) / took <= 0.15, `the card said ${said} bytes and the save took ${took}`);
   assert.ok(await p.evaluate(() => localStorage.getItem('ll.soundQuality')), 'the quality is this browser’s from now on');
   // Saved: there is no draft to come back to. The next new recording saves at once with Ctrl S.
   await openReady(p, base, demo, { name: 'Second one', seconds: 4 });
   await p.keyboard.press('Control+s');
-  await p.locator('strong', { hasText: 'Recording saved' }).waitFor({ timeout: 60000 });
+  await p.locator('strong', { hasText: 'It’s in My Files' }).waitFor({ timeout: 60000 });
 }
 
 export async function replacing(s, base, axe, out) {
@@ -259,5 +259,5 @@ export async function replacing(s, base, axe, out) {
   await p.waitForFunction(() => /Save/.test(document.activeElement?.textContent ?? ''));
   await p.keyboard.press('Control+s'); await q.waitFor(); // the same choice again, no card
   await button(p, 'Replace everywhere').click();
-  await p.getByText('The linked lessons have the updated recording and script.').waitFor({ timeout: 60000 });
+  await p.getByText('The lessons that use it have the new sound and script.').waitFor({ timeout: 60000 });
 }

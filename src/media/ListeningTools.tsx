@@ -62,13 +62,12 @@ export function ListeningTools({ p, heard, rate, levels, onMarker, onOpenMarker,
   onEven: (on: boolean) => void;
   onRepeats: (how: 'line' | number) => void;
   onShorten: (pauses: Span[], keep: number) => void;
-  onSlower: (speed: number) => void;
+  onSlower: () => void;
 }) {
   const points = pausePoints(p), voices = p.tracks.filter((t) => canEven(t) && t.clips.some((c) => c.src !== 'silence'));
   const spoken = spokenLines(p).length > 0;
   const [gap, setGap] = useState('3');
   const [keep, setKeep] = useState(0.5);
-  const [speed, setSpeed] = useState(0.9);
   const voicesIn = useVoices(heard.project, heard.sources, rate);
   const pauses = useMemo(() => (voicesIn ? longPauses(heard.project, voicesIn, keep) : null), [heard.project, voicesIn, keep]);
   const evens = voices.filter((t) => t.even);
@@ -119,8 +118,7 @@ export function ListeningTools({ p, heard, rate, levels, onMarker, onOpenMarker,
       </Part>
       <Part title="A slower version">
         <span className="lt-row">
-          <Speeds value={speed} onChange={setSpeed} />
-          <button type="button" className="btn small-btn" aria-label="Make a slower version" onClick={() => onSlower(speed)}>Make</button>
+          <button type="button" className="btn small-btn" onClick={onSlower}>Make a slower version…</button>
         </span>
         <span className="hint">For a lower level. It is a new recording, and this one stays as it is.</span>
       </Part>
@@ -143,8 +141,8 @@ const Speeds = ({ value, onChange, disabled }: { value: number; onChange: (v: nu
   </span>
 );
 
-export function SlowerWindow({ p, title, speed: first, onMake, onClose }: { p: Project; title: string; speed: number; onMake: (speed: number, step: (p: number) => void, off: () => boolean) => Promise<void>; onClose: () => void }) {
-  const [speed, setSpeed] = useState(first);
+export function SlowerWindow({ p, title, onMake, onClose }: { p: Project; title: string; onMake: (speed: number, step: (p: number) => void, off: () => boolean) => Promise<void>; onClose: () => void }) {
+  const [speed, setSpeed] = useState(0.9);
   const [done, setDone] = useState<number | null>(null);
   const [error, setError] = useState('');
   const off = useRef(false);

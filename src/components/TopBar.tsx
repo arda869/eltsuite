@@ -69,7 +69,7 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
   // the same without Search (Ctrl+K still searches). Learners have a small Search button.
   const start = !!user && !!profile && teacher && !here.file;
   return (
-    <header className={'topbar suite-topbar' + (here.file ? ' is-file' : '') + (start ? ' is-start' : '') + (className ? ' ' + className : '')}>
+    <header className={'topbar suite-topbar' + (here.file ? ' is-file' : '') + (start ? ' is-start' : '') + (!teacher && children ? ' has-tabs' : '') + (className ? ' ' + className : '')}>
       {start ? (
         <div className="bar-left">
           <AppMark {...here} />

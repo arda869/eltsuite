@@ -320,7 +320,7 @@ try {
   // 10. Announcement: what you write on the left, how learners see it on the right.
   await classActions.click();
   await p.getByRole('menuitem', { name: 'Send an announcement', exact: true }).click();
-  const announce = p.getByRole('dialog', { name: 'Announcement' });
+  const announce = p.getByRole('dialog', { name: 'Tell your class' });
   await announce.getByRole('heading', { name: 'Tell your class' }).waitFor();
   assert.equal(await announce.getByRole('button', { name: 'Send', exact: true }).isDisabled(), true);
   await announce.getByRole('textbox', { name: 'Announcement' }).fill('No class on Thursday 18 December. See you on Monday.');
@@ -340,8 +340,7 @@ try {
   }, 'ardanurioglu@gmail.com');
   await p.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
   await p.getByRole('textbox', { name: 'Task title', exact: true }).waitFor({ timeout: 60000 });
-  await p.getByRole('button', { name: 'More: groups, export, shortcuts', exact: true }).click();
-  await p.getByRole('menuitem', { name: /recap/i }).click();
+  await menuPick(p, 'File', 'Print', 'Lesson recap…');
   const recap = p.getByRole('dialog', { name: 'Lesson recap' });
   await recap.getByRole('tab').first().waitFor();
   await recap.getByRole('region', { name: 'How the learner sees it' }).getByText('What we did').waitFor();
@@ -502,7 +501,7 @@ try {
   await phoneSettings.waitFor({ state: 'detached' });
   await q.getByRole('button', { name: 'Class actions', exact: true }).click();
   await q.getByRole('menuitem', { name: 'Send an announcement', exact: true }).click();
-  const phoneAnnounce = q.getByRole('dialog', { name: 'Announcement' });
+  const phoneAnnounce = q.getByRole('dialog', { name: 'Tell your class' });
   await phoneAnnounce.getByRole('textbox', { name: 'Announcement' }).fill('No class on Thursday 18 December.');
   assert.equal(await fits(phoneAnnounce), true, 'Announcement fits a phone');
   await shot(q, '5.03-announcement-phone');

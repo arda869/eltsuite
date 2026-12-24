@@ -1,8 +1,6 @@
 import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PublicLayout } from './PublicSite';
-import learning from './design-pages/learning.html?raw';
-import learningCss from './design-pages/learning.css?raw';
 import schools from './design-pages/schools.html?raw';
 import schoolsCss from './design-pages/schools.css?raw';
 import about from './design-pages/about.html?raw';
@@ -13,7 +11,6 @@ import ai from './design-pages/ai.html?raw';
 import aiCss from './design-pages/ai.css?raw';
 
 const PAGES = {
-  learning: [learning, learningCss],
   schools: [schools, schoolsCss], about: [about, aboutCss],
   help: [help, helpCss], ai: [ai, aiCss],
 } as const;
@@ -63,7 +60,6 @@ export function DesignPage({ page, lead, drop }: { page: DesignPageName; lead?: 
   return <PublicLayout><style>{css}</style><main ref={main} id="public-main" className={`pub-design pub-design-${page}`} onClick={followInternalLink}>{lead}<div className="pub-design-body" dangerouslySetInnerHTML={{ __html: html }} /></main></PublicLayout>;
 }
 
-export const DesignLearning = () => <DesignPage page="learning" />;
 export const DesignSchools = () => <DesignPage page="schools" />;
 export const DesignAbout = () => <DesignPage page="about" />;
 export const DesignHelp = () => <DesignPage page="help" />;

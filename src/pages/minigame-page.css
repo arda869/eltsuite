@@ -14,7 +14,7 @@ html:has(.mini-guest) { scrollbar-gutter: auto; }
 :root[data-theme='dark'] .mini-door p.mini-kind { color: color-mix(in srgb, #5856a8 45%, var(--ink)); }
 .mini-door label { margin-bottom: 4px; font: 600 15px/20px var(--sans); }
 html:root .mini-door input { box-sizing: border-box; width: 100%; height: 48px; margin: 0 0 8px; padding: 0 16px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); color: var(--ink); font: 17px var(--sans); }
-.mini-door #mini-wrong { min-height: 22px; margin: 4px 0; color: var(--bad, #a33b2b); font-weight: 600; }
+.mini-door #mini-wrong { min-height: 22px; margin: 4px 0; color: var(--wrong); font-weight: 600; }
 html:root .mini-door .btn.primary { width: 100%; height: 48px; min-height: 48px; justify-content: center; border-radius: 12px; background: var(--app-deep); border-color: var(--app-deep); color: #fff; font: 700 16px var(--sans); }
 .mini-guest.is-playing { height: 100dvh; padding: 0; place-items: stretch; }
 /* Round the simple look: the kraft paper of its own table, in place of the night sky. */

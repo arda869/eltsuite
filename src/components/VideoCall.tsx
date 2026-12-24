@@ -15,7 +15,7 @@ export async function joinClassVideo(c: Pick<ClassDoc, 'id' | 'name' | 'video'>,
 // The button that opens it: shown once the class has its room.
 export function VideoButton({ c, teacher }: { c: ClassDoc; name?: string; teacher?: boolean }) {
   const open = useOpenCall();
-  if (!c.video?.url) return teacher ? <span className="hint vc-soon" role="img" data-tip="A new class gets its video room within a few minutes. You can teach without it, and the button appears here when it’s ready." aria-label="Setting up this class’s video. It takes a few minutes, and you can teach without it."><UiIcon name="video" size={16}/><span className="vc-pending-label">Setting up video. It takes a few minutes.</span></span> : null;
+  if (!c.video?.url) return teacher ? <button type="button" className="btn small-btn vc-join" aria-disabled="true" data-tip="We’re making this class’s video room. It takes a few minutes. You can teach without it."><UiIcon name="video" size={15} /> Start video</button> : null;
   // The organisation has used its call minutes for this month: the room opens again on the 1st.
   if (c.video?.paused)
     return (

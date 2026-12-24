@@ -50,7 +50,7 @@ export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onCl
             ) : set ? (
               <SetEditor key={set.id} classId={classId} set={set} roster={roster} active={set.id === activeId} onActivate={onActivate} onDeleted={() => setSel(null)} />
             ) : (
-              <p className="hint">Make groups to start.</p>
+              <p className="hint">No groups yet. Press Make groups to split the class.</p>
             )}
           </div>
         </div>
@@ -209,7 +209,7 @@ function SetEditor({ classId, set, roster, active, onActivate, onDeleted }: { cl
   return (
     <div className="gd-edit">
       <div className="gd-edit-head">
-        <input className="gd-name" defaultValue={set.name} aria-label="Group set name" onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== set.name && saveGroupSet(classId, set.id, { name: e.target.value.trim() })} />
+        <input className="gd-name" defaultValue={set.name} aria-label="Name of these groups" onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== set.name && saveGroupSet(classId, set.id, { name: e.target.value.trim() })} />
         {onActivate && (
           <button type="button" className={'btn small-btn' + (active ? ' on-accent' : '')} onClick={() => onActivate(active ? null : set.id)}>
             {active ? 'In use · stop' : 'Use in this lesson'}

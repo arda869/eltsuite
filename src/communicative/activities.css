@@ -76,6 +76,8 @@
 /* Learner's main action: one big button at the bottom of the element */
 .ca-go { height: 48px; width: 100%; font-size: 15px; border-radius: 12px; }   /* with .btn.primary */
 .ca-kind-dominoes .ca-chain, .ca-kind-strips .ca-strips { margin-bottom: calc(14px * var(--dn-space, 1)); }
+/* The agreement and the check are two buttons: one main, and room between them. */
+.ca-kind-strips .ca-agreement-card { margin-bottom: 12px; }
 .ca-kind-dominoes .ca-go + [role="status"], .ca-kind-strips .ca-go + [role="status"] { margin: 10px 0 0; }
 
 /* ---------- Private content: hidden things are charcoal, like card backs ---------- */

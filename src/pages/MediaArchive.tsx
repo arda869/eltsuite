@@ -22,7 +22,7 @@ import { ArchiveDocs, SharedPlace, downloadTask, taskMd } from './ArchiveLibrary
 import { moveLibTasks, removeLibTask, restoreLibTask, renameLibTask, type LibTask } from '../lib/libtasks';
 import { ChainIcon, FolderDetail, TaskDetail, TaskWindow } from './LibraryParts';
 import { RecordTogether } from './StudioSession';
-import { ShareDialog } from '../components/ShareDialog';
+import { ShareDialog, shareOfMedia } from '../components/ShareDialog';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { newTab, useOpenFile, type Click } from '../lib/openFile';
 import { TopBar, initials } from '../components/TopBar';
@@ -1628,7 +1628,7 @@ function Detail({ uid, item, folders, shared, onOpen, onClose }: { uid: string; 
       </span>
       {sharing && (
         <ShareDialog
-          what={{ kind: 'media', title: item.name, src: { archiveId: item.id }, archive: Object.fromEntries(Object.entries({ kind: item.kind, name: item.name, tags: item.tags, size: item.size, link: item.link, home: item.home, thumb: item.thumb, script: item.script, duration: item.duration }).filter(([, v]) => v !== undefined)) }}
+          what={shareOfMedia(item)}
           onClose={() => setSharing(false)}
         />
       )}

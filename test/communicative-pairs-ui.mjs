@@ -119,7 +119,7 @@ try {
   // 4.09 Compare two accounts: separate answers, then both side by side with differences marked.
   await groups('pairs-ui');
   await open('compareAccounts');
-  const answer = async (p, values) => { const boxes = p.locator('.ca-pair-acc-form textarea'); for (const [n, v] of values.entries()) await boxes.nth(n).fill(v); await p.getByRole('button', { name: 'Hand in my account', exact: true }).click(); await stable(p); };
+  const answer = async (p, values) => { const boxes = p.locator('.ca-pair-acc-form textarea'); for (const [n, v] of values.entries()) await boxes.nth(n).fill(v); await p.getByRole('button', { name: 'Hand in', exact: true }).click(); await stable(p); };
   await answer(a, ['At half past seven.', 'The cinema on King Street.', 'Pizza with mushrooms.']);
   await a.getByText('Your account is handed in', { exact: false }).waitFor();
   await b.locator('.ca-pair-acc-form textarea').first().fill('At eight o’clock.');

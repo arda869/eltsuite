@@ -1,11 +1,11 @@
 // Flashcards worth paying for on their own (SOW-003, part 2), in the running app (the mock in test/mock):
 //   1 cards take the lesson's language marks, and show them in every way to study, on the classroom
 //     screen and on printed cards
-//   1b the marks show in Review and in Listen and write too
+//   1b the marks show in Review and in Spell too
 //   2 IPA first on a side is shown, never the answer to write
 //   3 the teacher hides words of the example as the gap and sees what learners get before saving;
 //     learners see the sentence with that gap and write the words
-//   4 Listen and write uses a recording or a voice, and is off with a reason the teacher can see
+//   4 Spell uses a recording or a voice, and is off with a reason the teacher can see
 //   5 after a set is copied into a class, the teacher previews the exact prompt, sound and answer
 // Run: node test/flash-cards.mjs              (starts Vite on FLASH_PORT, 5303 by default)
 //      node test/flash-cards.mjs --only=gap   (cases whose name includes the words)
@@ -309,7 +309,7 @@ const cases = {
     assert.equal((await s.p.locator('.st-fb strong').first().innerText()).trim(), 'Right');
   },
 
-  async '4 Listen and write is off with a reason without a voice or recording'(s) {
+  async '4 Spell is off with a reason without a voice or recording'(s) {
     const id = await seedSet(s.p, 'No sound', WORDS.slice(1).map((c) => ({ f: { word: c.f.word, meaning: c.f.meaning } })), FIELDS);
     await openSet(s.p, id);
     assert.ok(await tile(s.p, 'Spell').isDisabled(), 'Spell is off with nothing to hear');
@@ -318,7 +318,7 @@ const cases = {
     if (shots) { await s.p.setViewportSize({ width: 390, height: 844 }); await s.p.getByRole('note').filter({ hasText: 'Spell is off.' }).scrollIntoViewIfNeeded(); await shot(s.p, 'p1-listen-off-reason-phone'); await s.p.setViewportSize({ width: 1440, height: 900 }); }
     // Every card, where the teacher says what learners are asked, says the same.
     await s.p.getByRole('tab', { name: 'Every card', exact: true }).click();
-    await s.p.getByText('This device has no English voice, so Listen and write uses recordings only and is off for this set.').waitFor();
+    await s.p.getByText('This device has no English voice, so Spell uses recordings only and is off for this set.').waitFor();
     // One card with a recording: Spell is on for that card, and says the others are left out.
     await s.p.evaluate(async ({ id }) => {
       const { doc, updateDoc } = await import('/test/mock/firestore.ts');
@@ -331,7 +331,7 @@ const cases = {
     assert.equal(await s.p.locator('.st-learn-top .hint').innerText(), '1 of 1');
   },
 
-  async '1b marks show in Review and in Listen and write too'(s) {
+  async '1b marks show in Review and in Spell too'(s) {
     const id = await seedSet(s.p, 'Phrasal verbs', WORDS, FIELDS);
     await openSet(s.p, id);
     // Review: nothing is due in a new set, so the new cards are started. The prompt and the answer keep their marks.
@@ -351,7 +351,7 @@ const cases = {
     }
     assert.ok(asked + answered >= 2, 'the marked card keeps its marks in Review, asked and answered');
     assert.ok(answered, 'the answer side keeps its marks in Review');
-    // Listen and write: the voice reads the expression; the hint is the meaning, with its weak vowel marked.
+    // Spell: the voice reads the expression; the hint is the meaning, with its weak vowel marked.
     await s.p.getByRole('button', { name: 'All ways to study' }).click();
     await mode(s.p, 'Spell').click();
     let hinted = 0;
@@ -367,10 +367,10 @@ const cases = {
       assert.equal((await s.p.locator('.st-fb strong').first().innerText()).trim(), 'Right', `“${said}” is right: the answer is the plain words`);
       await s.p.getByRole('button', { name: 'Continue', exact: true }).click();
     }
-    assert.equal(hinted, 1, 'the hint keeps its mark in Listen and write');
+    assert.equal(hinted, 1, 'the hint keeps its mark in Spell');
   },
 
-  async '4b with an English voice, Listen and write reads every card'(s) {
+  async '4b with an English voice, Spell reads every card'(s) {
     const id = await seedSet(s.p, 'A voice', WORDS.slice(1).map((c) => ({ f: { word: c.f.word, meaning: c.f.meaning } })), FIELDS);
     await openSet(s.p, id);
     await s.p.waitForFunction(() => ![...document.querySelectorAll('.fl-way')].find((b) => b.textContent.trim() === 'Spell')?.disabled);
@@ -395,15 +395,15 @@ const cases = {
     await s.p.getByRole('button', { name: 'Preview what learners get' }).click();
     const dlg = s.p.getByRole('dialog', { name: 'What learners get' });
     await dlg.waitFor();
-    const write = dlg.locator('.deck-preview-w', { hasText: 'See the meaning, write the word' });
+    const write = dlg.locator('.deck-preview-w', { has: s.p.locator('strong', { hasText: /^Write$/ }) });
     assert.match(await write.locator('dd').first().innerText(), /^postpone/, 'the prompt is the meaning');
     await write.locator('.st-cue', { hasText: 'We had to ________ the trip.' }).waitFor();
     await write.locator('dd b', { hasText: 'put off' }).waitFor();
     assert.match(await write.innerText(), /Also right: postpone it/);
     assert.ok(!(await write.locator('.st-ipa').count()), 'no IPA in the prompt that asks for the expression');
-    const spell = dlg.locator('.deck-preview-w', { hasText: 'Listen and write' });
+    const spell = dlg.locator('.deck-preview-w', { has: s.p.locator('strong', { hasText: /^Spell$/ }) });
     assert.match(await spell.innerText(), /Left out: This card has no recording, and this device has no English voice/);
-    const flip = dlg.locator('.deck-preview-w', { hasText: 'I know it or still learning' });
+    const flip = dlg.locator('.deck-preview-w', { has: s.p.locator('strong', { hasText: /^Flashcards$/ }) });
     await flip.locator('.st-ipa').waitFor();
     await shot(s.p, 'p1-preview-after-copy');
   },

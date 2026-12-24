@@ -5,7 +5,7 @@ import { docHtml } from './docHtml';
 import { INK, WEIGHT, DASH } from './pageLook';
 import { PAGE_WORDS } from './pageWords';
 import { miniName, type MiniKind } from '../minigames/model';
-import { WORLDS } from '../minigames/worlds';
+import { newWorld } from '../minigames/worlds';
 import { A4, type DocTemplate, type LessonTemplate, type PageDrawing, type StartTemplate, type WordSetTemplate } from './types';
 
 // A template's first page, drawn small. A lesson is laid out by the print engine from the tasks the lesson
@@ -77,14 +77,14 @@ function PageArt({ d }: { d: PageDrawing }) {
 function WordSetPage({ t }: { t: WordSetTemplate }) {
   return (
     <div className="mk-words">
-      <img src={WORLDS[t.game]} alt="" />
+      <img src={newWorld(t.game)} alt="" />
       <p><b>{miniName(t.game)}</b><span>{t.level}</span></p>
       <ul>{t.items.map((i, n) => <li key={n}><b>{i.w}</b>{i.c && <span>{i.c}</span>}</li>)}</ul>
     </div>
   );
 }
 /** A game's world, filling its card: a new minigame. */
-export const GameWorld = ({ game }: { game: MiniKind }) => <span className="mk-world" data-light-ok="" aria-hidden="true"><img src={WORLDS[game]} alt="" /></span>;
+export const GameWorld = ({ game }: { game: MiniKind }) => <span className="mk-world" data-light-ok="" aria-hidden="true"><img src={newWorld(game)} alt="" /></span>;
 
 /** The first page at the width it is given. Decoration for a card whose name says what it is. */
 export function TemplatePage({ t }: { t: StartTemplate }) {

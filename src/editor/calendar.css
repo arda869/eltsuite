@@ -105,12 +105,14 @@ button.cal-free { cursor: pointer; }
 .cal-pair-len span { display: flex; align-items: center; height: 34px; color: var(--ink); font: 500 13px var(--sans); }
 @media (max-width: 600px) {
   /* A five-day week fits a 390 px phone without scrolling sideways; a seven-day week scrolls inside the grid. */
-  .cal-pair .cal-grid { grid-template-columns: 48px repeat(var(--cal-cols, 5), minmax(44px, 1fr)); }
-  .cal-pair .cal-time { padding: 8px 4px 0; font-size: 12px; }
+  .cal-pair .cal-grid { grid-template-columns: 40px repeat(var(--cal-cols, 5), minmax(44px, 1fr)); }
+  .cal-pair .cal-time { padding: 8px 2px 0; font-size: 12px; }
   .cal-pair .cal-dow { padding: 8px 4px; font-size: 12px; }
   .cal-pair .cal-pair-grid .cal-cell { padding: 4px 0; }
   .cal-pair .cal-free { padding: 4px; font-size: 12px; }
-  .cal-pair .cal-free small { font-size: 12px; letter-spacing: 0; }
+  .cal-pair .cal-free small { font: 600 12px var(--sans); letter-spacing: -.03em; }
+  .cal-pair .cal-free:has(small) { align-items: center; padding-inline: 0; }
+  .cal-pair .cal-free.offered { border-width: 0; outline: 1px dashed var(--accent); outline-offset: -1px; } /* room for the word inside the dashes */
 }
 /* The title in the card editor (src/editor/RichAttrField.tsx): the same quiet box as before. */
 .cf.cal-title-in:hover, .cf.cal-title-in:focus-within { border-color: var(--hair); background: var(--card, #fff); }

@@ -118,6 +118,7 @@
 
 /* In the editor's right-hand pane: the learner tracking sits above the task's settings. */
 /* Activity progress in the live teaching pane: built like the pane's live answers. */
+.live-panel[data-tab] > .rm-tabs { order: -2; } .live-panel[data-tab] > .lp-video { order: -1; } /* the tabs stay at the top, above a running activity */
 .ca-side-slot:empty { display: none; }
 .ca-side-slot { display: grid; gap: 12px; margin-bottom: 12px; }
 .ca-live-progress { display: grid; gap: 12px; padding: 0; border: 0; border-radius: 0; background: none; }

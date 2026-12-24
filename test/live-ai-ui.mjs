@@ -183,7 +183,7 @@ const journeys = {
     const { context, page } = await open({ speed: 4 });
     const live = page.locator('.ai-live'), go = async job => { await page.goto(`${base}/test/live-ai.html?job=${job}`); }, click = name => page.getByRole('button', { name }).first().click();
     const jobs = [
-      ['cards', 'pack a suitcase', async () => { await page.getByLabel('What should the cards teach?').fill('Travel'); await click('Draft the cards'); }],
+      ['cards', 'pack a suitcase', async () => { await page.getByLabel('What should the cards teach?').fill('Travel'); await click('Make the cards'); }],
       ['game', 'She ___ noodles', async () => { await click('Write questions with AI'); await page.getByRole('textbox').first().fill('Past simple'); await click('Write questions'); }],
       ['definition', 'We sat on the river bank.', async () => { await click('Suggest definition'); }],
       ['song', 'Every morning, here we go!', async () => { await page.getByText('Teenagers', { exact: true }).click(); await click(/^Next/); await page.getByText('Folk', { exact: true }).click(); await click(/^Next/); await page.getByText('Help me write the lyrics').click(); await page.getByLabel('Lyric ideas').fill('School mornings'); await click('Draft lyrics'); }],

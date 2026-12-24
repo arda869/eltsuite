@@ -287,25 +287,25 @@ const cases = {
   async '3 Ask AI: chunks from a short request, the cost on the button, nothing added until it is ticked'(s) {
     const searched = await commons(s.ctx);
     const id = await seedSet(s.p, 'A weekend away', []);
-    // Where AI isn't offered to a teacher, there is no Make with AI.
+    // Where AI isn't offered to a teacher, there is no Make cards with AI.
     await openSet(s.p, id);
     await s.p.locator('.fl-start-g button', { hasText: 'Paste a list' }).waitFor();
-    assert.equal(await s.p.locator('.fl-start-g button', { hasText: 'Make with AI' }).count(), 0);
+    assert.equal(await s.p.locator('.fl-start-g button', { hasText: 'Make cards with AI' }).count(), 0);
     await aiOn(s.p);
-    const start = s.p.locator('.fl-start-g button', { hasText: 'Make with AI' });
+    const start = s.p.locator('.fl-start-g button', { hasText: 'Make cards with AI' });
     await start.waitFor();
     assert.equal(await start.locator('.ai-credit').getAttribute('title'), 'Uses 1 AI credit', 'the cost shows where the teacher starts');
     await shot(s.p, 'ai-ask-start');
     await start.click();
-    const ask = s.p.getByRole('dialog', { name: 'Ask AI for cards' });
-    const go = ask.getByRole('button', { name: 'Draft the cards' });
+    const ask = s.p.getByRole('dialog', { name: 'Make cards with AI' });
+    const go = ask.getByRole('button', { name: 'Make the cards' });
     assert.ok(await go.isDisabled(), 'nothing to send yet');
     assert.equal(await go.locator('.ai-credit').getAttribute('title'), 'Uses 1 AI credit', 'the cost is on the button before it runs');
     assert.equal(await s.p.evaluate(() => localStorage.getItem('mockFlashcardRuns')), null, 'opening the window spends nothing');
     await ask.getByLabel('What should the cards teach?').fill('Travel phrases for a weekend away, with examples');
     await ask.getByRole('button', { name: 'How many cards', exact: true }).click();
   await s.p.getByRole('option', { name: '8', exact: true }).click();
-    await accessible(s.p, 'Ask AI for cards');
+    await accessible(s.p, 'Make cards with AI');
     await shot(s.p, 'ai-ask-cost-before-it-runs');
     await phoneShot(s.p, 'ai-ask-cost-before-it-runs-phone');
     await go.click();
@@ -384,7 +384,7 @@ const cases = {
     // Each suggestion sits beside the teacher's card; their own words are shown as they are.
     const decision = dlg.locator('.dr-row').nth(0), putOff = dlg.locator('.dr-row').nth(1), lookAfter = dlg.locator('.dr-row').nth(2);
     assert.match(await decision.locator('.dr-kicker').innerText(), /Your card/i);
-    assert.match(await decision.locator('.dr-note').innerText(), /Easier to learn as a chunk: make a decision\./, 'a single word gets a chunk to take or leave');
+    assert.match(await decision.locator('.dr-note').innerText(), /Easier to learn as a phrase: make a decision\./, 'a single word gets a chunk to take or leave');
     assert.equal(await decision.getByLabel('Expression').inputValue(), 'decision', 'the teacher’s word stays until they choose the chunk');
     assert.equal(await putOff.getByLabel(/^Meaning/).inputValue(), 'move to a later date', 'the teacher’s meaning, not AI’s');
     assert.equal(await putOff.locator('.dr-f', { hasText: 'Meaning' }).locator('.dr-ai').count(), 0);
@@ -392,7 +392,7 @@ const cases = {
     assert.equal(await lookAfter.getByLabel(/^Example/).inputValue(), 'Could you look after my plants in August?', 'the teacher’s example, not AI’s');
     await shot(s.p, 'ai-fill-suggestions-beside-cards');
     // Take the chunk and its suggestions; take the meaning for “look after”; leave “put off” alone.
-    await decision.getByRole('button', { name: 'Use the chunk' }).click();
+    await decision.getByRole('button', { name: 'Use the phrase' }).click();
     await decision.locator('input[type=checkbox]').check();
     await lookAfter.locator('input[type=checkbox]').check();
     assert.match(await dlg.locator('.dr-count').innerText(), /^2 of 3 ticked/);

@@ -93,6 +93,7 @@ button.st-count:focus-visible { outline: 2px solid var(--accent); outline-offset
 .st-fc-card.more1::before, .st-fc-card.more2::before { transform: translate(6px, 7px) rotate(1.4deg); }
 .st-fc-card.more2::after { z-index: -2; transform: translate(-7px, 12px) rotate(-2.2deg); }
 :root[data-theme='dark'] .st-fc-card.more1::before, :root[data-theme='dark'] .st-fc-card.more2::before, :root[data-theme='dark'] .st-fc-card.more2::after { background: linear-gradient(160deg, #e9e5dc, #d9d3c7); }
+:root[data-theme='dark'] .st-fc-card:has(.fc:is(.s-classic, .s-minimal)):is(.more1, .more2)::before, :root[data-theme='dark'] .st-fc-card:has(.fc:is(.s-classic, .s-minimal)).more2::after { background: var(--paper); box-shadow: 0 0 0 1px var(--hair-strong); }
 .st-fc-card.fly-l { animation: st-fly-l 0.26s ease-in forwards; }
 .st-fc-card.fly-r { animation: st-fly-r 0.26s ease-in forwards; }
 .st-fc-card.fly-l::before, .st-fc-card.fly-l::after, .st-fc-card.fly-r::before, .st-fc-card.fly-r::after { display: none; }
@@ -278,7 +279,9 @@ fieldset.deck-ways { display: grid; grid-template-columns: repeat(auto-fill, min
 .el-panel .deck-setup { padding-top: 12px; }
 .el-panel fieldset.deck-ways { grid-template-columns: 1fr; }
 .el-panel :is(.deck-who, .deck-ask) .seg { align-self: stretch; flex-wrap: wrap; height: auto; }
-.deck-play { display: flex; flex-direction: column; gap: 12px; }
+/* In a lesson the set keeps the app's own typeface for its buttons and labels; a card has its own. */
+.deck-play { display: flex; flex-direction: column; gap: 12px; font-family: var(--sans); }
+[data-lesson-style='young'] .deck-play { font-family: inherit; }
 .deck-badge { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font: 600 12px var(--sans); color: var(--accent-text); background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
 .deck-note { margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--surface); color: var(--ink); font: 15px/1.5 var(--sans); }
 .deck-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
@@ -372,6 +375,10 @@ fieldset.deck-ways { display: grid; grid-template-columns: repeat(auto-fill, min
 .fs-ce-alts { display: flex; flex-direction: column; gap: 4px; margin: -4px 0 0; }
 .fs-ce-alts label { display: flex; align-items: center; gap: 8px; font: 600 12px var(--sans); color: var(--muted); }
 .fs-ce-alts label > span { flex: none; }
+.fs-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.fs-chip { display: inline-flex; align-items: center; gap: 2px; min-width: 0; max-width: 100%; min-height: 28px; padding: 0 2px 0 10px; border-radius: 8px; background: var(--surface); color: var(--ink); font: 500 13px var(--sans); overflow-wrap: anywhere; }
+.fs-chip button { display: grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+.fs-chip button:hover { background: var(--menu-hover); color: var(--ink); }
 .fs-ce-alts .fs-in { flex: 1; min-width: 0; height: 30px; padding: 4px 8px; font-size: 13px; }
 .fs-ce-alts .hint { font-size: 12px; }
 

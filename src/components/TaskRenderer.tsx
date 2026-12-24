@@ -381,13 +381,15 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
   );
   const numBase = (id: string, offset = 0) => {
     const flagged = flags?.includes(id);
-    if (onToggleFlag && offset === 0 && !checkedId(id))
+    // The only question of a task has no number, so nothing to tap: an unseen button above the writing box marked it.
+    const alone = listed.has(id) && Object.keys(numbers).length === 1 && !flagged;
+    if (onToggleFlag && offset === 0 && !checkedId(id) && !alone)
       return (
         <button
           type="button"
           className={'q-num flag-btn' + (flagged ? ' flagged' : '') + (listed.has(id) ? ' listed' : '')}
-          title={flagged ? 'Remove flag' : 'Flag to come back later'}
-          aria-label={`Question ${numbers[id]}: ${flagged ? 'flagged, tap to remove the flag' : 'tap to flag it for later'}`}
+          title={flagged ? 'You marked this to look at again. Tap to take the mark away' : 'Mark it to look at again'}
+          aria-label={`Question ${numbers[id]}: ${flagged ? 'you marked it to look at again. Tap to take the mark away' : 'mark it to look at again'}`}
           aria-pressed={flagged}
           onClick={() => onToggleFlag(id)}
         >
@@ -475,7 +477,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     <span key={key} className="gap-result" data-qid={id}>
       {num(id)}
       <span className={right === null ? 'ans' : right ? 'ans right' : 'ans wrong'}>{shown || '—'}</span>
-      <span className="sr-only">{right === null ? 'No answer key yet. Your teacher can review this answer.' : right ? 'Correct.' : 'Not right.'}{right === false && !hideAnswers && fix ? ' The answer is' : ''}</span>
+      <span className="sr-only">{right === null ? 'Your teacher will check this one.' : right ? 'Correct.' : 'Not right.'}{right === false && !hideAnswers && fix ? ' The answer is' : ''}</span>
       {right === true ? TICK : right === false && !hideAnswers && fix && <span className="fix">{fix}</span>}
     </span>
   );
@@ -675,7 +677,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
                   {checkedId(id) ? (
                     <span className="gap-result">
                       <span className={unkeyed ? 'ans' : ok ? 'ans right' : 'ans wrong'}>{c >= 0 ? LETTERS[c] : '—'}</span>
-                      <span className="sr-only">{unkeyed ? 'No answer key yet. Your teacher can review this answer.' : ok ? 'Correct.' : 'Not right.'}{!ok && !hideAnswers && map[i] >= 0 ? ' The answer is' : ''}</span>
+                      <span className="sr-only">{unkeyed ? 'Your teacher will check this one.' : ok ? 'Correct.' : 'Not right.'}{!ok && !hideAnswers && map[i] >= 0 ? ' The answer is' : ''}</span>
                       {ok ? TICK : !hideAnswers && map[i] >= 0 && <span className="fix">{LETTERS[map[i]]}</span>}
                     </span>
                   ) : (
@@ -803,7 +805,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         <div key={key} className="order-q" data-qid={id}>
           {num(id)}
           <span className={score.max === 0 ? 'ans' : ok ? 'ans right' : 'ans wrong'}>{placed.join(' ') || '—'}</span>
-          <span className="sr-only">{score.max === 0 ? 'No answer key yet. Your teacher can review this answer.' : ok ? 'Correct.' : 'Not right.'}{!ok && score.max > 0 && !hideAnswers && entry?.kind === 'order' ? ' The answer is' : ''}</span>
+          <span className="sr-only">{score.max === 0 ? 'Your teacher will check this one.' : ok ? 'Correct.' : 'Not right.'}{!ok && score.max > 0 && !hideAnswers && entry?.kind === 'order' ? ' The answer is' : ''}</span>
           {ok ? TICK : score.max > 0 && !hideAnswers && entry?.kind === 'order' && <span className="fix">{entry.answer}</span>}
           {notesFor(node)}
         </div>
@@ -846,7 +848,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     const corr = writingReview?.corrections?.[id];
     const myAnns = (writingReview?.anns ?? []).filter((a) => a.target === 'answer' && a.qid === id);
     const fixing = corr?.status === 'open';
-    const wLocked = lockedId(id) && !fixing;
+    const wLocked = lockedId(id) && !fixing, handedIn = checkedId(id) && !fixing;
     return (
       <div key={key} className="writing-q">
         {num(id)}
@@ -884,11 +886,9 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             placeholder="Write your answer here"
           />
         )}
-        <span className={'word-count' + (under || over ? ' off' : '')}>
+        <span className={'word-count' + (!handedIn && (under || over) ? ' off' : '')}>
           {count} {count === 1 ? 'word' : 'words'}
-          {aim ? ` · ${aim}` : ''}
-          {under ? ' · keep going' : over ? ' · too long' : ''}
-          {checkedId(id) && !fixing ? ' · sent to your teacher' : ''}
+          {handedIn ? (writingReview ? '. Your teacher has it.' : '') : <>{aim ? ` · ${aim}` : ''}{under ? ' · keep going' : over ? ' · too long' : ''}</>}
         </span>
         {fixing && (
           <button type="button" className="btn small-btn primary" style={{ alignSelf: 'flex-start' }} onClick={() => writingReview?.onResubmit(id)}>
@@ -1274,7 +1274,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             </div>
             <div className="st-body">{kids()}</div>
             {(onCheckSubTask || checkedSubTasks) && partQs.length > 0 && <div className="st-check-row">
-              {partChecked ? <span className="st-check-result" role="status">Part {subLetter(i)} checked{partScore.max > 0 ? ` · ${Math.round(partScore.got * 10) / 10} of ${partScore.max} correct` : ' · sent to your teacher'}</span> :
+              {partChecked ? <span className="st-check-result" role="status">Part {subLetter(i)} checked{partScore.max > 0 ? ` · ${Math.round(partScore.got * 10) / 10} of ${partScore.max} correct` : ' · your teacher has it'}</span> :
                 <button type="button" className="btn primary" disabled={!!disabled || !!checkingSubTask || !partQs.some((q) => isAnswered(responses[q.id]))} onClick={() => onCheckSubTask?.(partId)}>{checkingSubTask === partId ? 'Checking…' : partQs.every((q) => q.type === 'writing' || q.type === 'reflect') ? `Hand in part ${subLetter(i)}` : `Check part ${subLetter(i)}`}</button>}
               {!partChecked && !partQs.some((q) => isAnswered(responses[q.id])) && <span className="hint">Answer a question in this part to check it.</span>}
             </div>}

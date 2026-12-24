@@ -84,7 +84,7 @@ export function AnnounceDialog({ classId, roster, live, onClose }: { classId: st
   const say = scheduled && later && laterAt <= Date.now() ? 'Choose a time that hasn’t passed yet.' : !okLink ? 'The link must start with https://' : '';
   const teacher = user?.displayName || 'Your teacher';
   return (
-    <Window steady title="Tell your class" label="Announcement" size="md" className="ann-dialog"
+    <Window steady title="Tell your class" label="Tell your class" size="md" className="ann-dialog"
       onClose={() => void closeUnlessTyped(!!(text.trim() || link.trim() || (byEmail && (subject.trim() || plainOf(body).trim()))), onClose)}
       note={err || say ? <span className="error" role="alert">{err || say}</span> : undefined}
       actions={<>

@@ -267,6 +267,7 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
       setBusy(false);
     }
   };
+  // A learner with nothing to read yet: what to do, and the button for it, in one place.
   return (
     <div className="disc">
       <div className="cw-head disc-head">
@@ -366,7 +367,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
     if (t) markSeen(c.id, tid);
   }, [t?.lastAt, c.id, tid]); // eslint-disable-line react-hooks/exhaustive-deps
   const peopleWithTeacher = useMemo(() => people, [people]);
-  if (live === null) return <p className="hint">This discussion was deleted.</p>;
+  if (live === null) return <p className="hint">This discussion isn’t here any more.</p>;
   if (!t) return <p className="hint">Loading…</p>;
   const canReply = canPost(c, me) && (!t.locked || me.teacher);
   const visiblePosts = posts.filter((p) => me.teacher || ((!p.hidden || p.by === me.uid) && (p.approved || p.by === me.uid)));
