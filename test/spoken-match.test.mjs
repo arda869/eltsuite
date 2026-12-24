@@ -32,3 +32,16 @@ test('yes and no', () => {
   for (const x of ['', 'maybe', 'yes no']) assert.equal(yesOrNo(x), null, x);
   assert.deepEqual(spokenWords('Omar’s 4 Café-bags'), ['omar', 'four', 'cafe', 'bags']);
 });
+
+test('other fair names are understood, and never taken from another card', async () => {
+  const { build } = await import('esbuild');
+  const b = await build({ stdin: { contents: "export * from './src/lib/otherNames.ts'; export * from './src/lib/spokenMatch.ts'; export { FISH_EXAMPLES } from './src/communicative/examples.ts'", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
+  const n = await import('data:text/javascript;base64,' + Buffer.from(b.outputFiles[0].text).toString('base64'));
+  const hears = (set, said) => { const words = n.FISH_EXAMPLES.find(e => e.id === set).cards.map(c => c.title); return n.matchSpoken(said, words.map(w => ({ id: w, parts: [n.namesFor(w, words)] }))).sure; };
+  for (const [set, said, word] of [['food', 'do you have any chips', 'crisps'], ['food', 'do you have any bread', 'toast'], ['food', 'do you have any orange juice', 'juice'], ['food', 'do you have an orange', 'orange'], ['food', 'do you have any peanuts', 'nuts'],
+    ['clothes', 'have you got a t-shirt', 'T-shirt'], ['clothes', 'have you got a shirt', 'shirt'], ['clothes', 'do you have a sweater', 'jumper'], ['clothes', 'do you have any glasses', 'sunglasses'], ['classroom', 'do you have an eraser', 'rubber'], ['classroom', 'do you have a pencil', 'pencil'],
+    ['classroom', 'do you have any coloured pencils', 'coloured pencils'], ['classroom', 'do you have a notebook', 'notebook'], ['classroom', 'do you have a book', 'book'], ['house', 'do you have a couch', 'sofa'], ['house', 'do you have a tv', 'television'], ['animals', 'do you have a chicken', 'hen']]) assert.equal(hears(set, said), word, said);
+  assert.deepEqual(n.namesFor('hen', ['hen', 'chicken']), ['hen'], 'a chicken of its own is only the chicken');
+  // Every word of every ready set is understood as itself.
+  for (const e of n.FISH_EXAMPLES) for (const c of e.cards) assert.equal(hears(e.id, `do you have ${c.title}`), c.title);
+});

@@ -3,6 +3,7 @@ import { TalkButton } from '../components/TalkButton';
 import { canHear } from '../lib/hear';
 import { firstLetters } from '../lib/nounPhrase';
 import { loadFrom, SayAloud } from '../lib/sayAloud';
+import { namesFor } from '../lib/otherNames';
 import { heardOf, matchSpoken, saidWell, yesOrNo } from '../lib/spokenMatch';
 import { computerNumber } from './computerPlayer';
 import { FishBack, FishCard, fishOthers, FishPicture, FishSheet } from './FishCard';
@@ -143,6 +144,8 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
   /** Understood: carry on, and show the right form with what was said if it was a little different. */
   const well = (said: string[], right: string[]) => setForm(saidWell(said, right) ? null : { n: f.n + 1, text: right[0] });
 
+  /** The word on a card and other fair words for its picture. */
+  const called = (i: ActivityItem) => namesFor(i.title, c.items.map(x => x.title));
   // Heard: a thing and a person, only when both are clear. The word itself is never given away.
   const meant = (card: string, who: string, said?: string[]) => {
     const i = item(card); if (!i) return;
@@ -150,17 +153,17 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
     if (hand.includes(card)) { setTell('You have that one already. Ask for something you need.'); return; }
     setPicked(hand.find(id => fishOthers(c.items, i).some(o => o.id === id)) ?? ''); setWant(card);
     if (!who) { setTell('Who are you asking? Tap a player.'); return; }
-    if (said) well(said, fishQuestions(c, i));
+    if (said) well(said, called(i).flatMap((title, n) => fishQuestions(c, n ? { title } : i)));
     setTo(who); ask(who, card);
   };
   const heardAsk = (said: string[]) => {
-    const known = c.items.filter(i => needs.includes(i) || hand.includes(i.id)), heard = matchSpoken(said, known.map(i => ({ id: i.id, parts: [i.title] })));
+    const known = c.items.filter(i => needs.includes(i) || hand.includes(i.id)), heard = matchSpoken(said, known.map(i => ({ id: i.id, parts: [called(i)] })));
     const who = matchSpoken(said, others.map(x => ({ id: x.id, parts: [firstName(x.name)] }))).sure ?? to;
     if (who) setTo(who);
     if (wanted) {
       // The picture is chosen, so the question is only whether this is its word.
-      if (heard.sure === want || (!heard.sure && heardOf(said, wanted.title) >= 0.78)) return meant(want, who, said);
-      setTell(heard.sure ? 'We heard the word for a different picture. Look again and try once more.' : heardOf(said, wanted.title) >= 0.45 ? 'Nearly. Try again, or tap “Help me”.' : 'We couldn’t match that to your picture. Try again, or tap “Help me”.');
+      if (heard.sure === want || (!heard.sure && heardOf(said, called(wanted)) >= 0.78)) return meant(want, who, said);
+      setTell(heard.sure ? 'We heard the word for a different picture. Look again and try once more.' : heardOf(said, called(wanted)) >= 0.45 ? 'Nearly. Try again, or tap “Help me”.' : 'We couldn’t match that to your picture. Try again, or tap “Help me”.');
       return;
     }
     if (heard.sure) return meant(heard.sure, who, said);

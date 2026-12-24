@@ -81,7 +81,7 @@ jobs:
           node test/communicative-spot-authoring.mjs
           node test/communicative-ungraded.mjs
           node --test test/maze.test.mjs test/activity-paper.test.mjs test/reading-looks.test.mjs
-          node --test test/communicative-pairs.test.mjs test/communicative-team-games.test.mjs test/go-fish.test.mjs functions/test/import-elements.mjs
+          node --test test/communicative-pairs.test.mjs test/communicative-team-games.test.mjs test/go-fish.test.mjs test/spoken-match.test.mjs functions/test/import-elements.mjs
           node --test test/communicative-writing-puzzles.mjs
           node --test test/communicative-games.mjs
           node --test test/calendar-pair.mjs
