@@ -1,6 +1,6 @@
 import { kindOf } from './kinds';
 import type { MiniGame } from './model';
-import { hasPlayed, rightCount, rowsOf, scoreOf, wordsOf, type MiniPlay, type MiniRow } from './rules';
+import { COMPUTER, hasPlayed, rightCount, rowsOf, scoreOf, wordsOf, type MiniPlay, type MiniRow } from './rules';
 import './mini-answers.css';
 
 // What was answered in a minigame, for a teacher while it is played and for anyone who looks back at it. It reads the
@@ -15,7 +15,8 @@ const lookOf = (r: MiniRow) => (r.state === 'right' && r.tries > 1 ? 'later' : r
 /** “5 of 8 · 90 points”: how far they are and what they have. */
 export function miniProgress(game: MiniGame, play: MiniPlay | null): string {
   if (!play || !hasPlayed({ mini: play })) return '';
-  const n = scoreOf(play), { talk, noun } = kindOf(game.game);
+  const n = scoreOf(play), { talk, noun, progress } = kindOf(game.game);
+  if (progress) return `${play.d ? 'Finished: ' : ''}${progress(game, play)}`;
   // People talk and nothing is right or wrong: how far they are, and how often it went round.
   if (talk) return `${play.d ? 'Finished: ' : ''}${rightCount(play)} of ${many(wordsOf(game).length, noun)} · ${many(rowsOf(game, play).reduce((s, r) => s + r.placed, 0), talk)}`;
   return `${play.d ? 'Finished: ' : ''}${rightCount(play)} of ${wordsOf(game).length} right · ${n} ${n === 1 ? 'point' : 'points'}`;
@@ -33,7 +34,7 @@ export function MiniAnswers({ game, play, who }: { game: MiniGame; play: MiniPla
     <div className="mini-answers">
       {said && <p className="mini-sum">{said}{play!.go > 1 ? ` · Game ${play!.go}` : ''}</p>}
       <ol>{rows.map((r, i) => {
-        const by = r.by && who?.(r.by);
+        const by = r.by === COMPUTER || r.saidBy.includes(COMPUTER) ? 'the computer' : r.by && who?.(r.by);
         const more = [
           talk && r.placed ? many(r.placed, talk) : '',
           r.state === 'now' && r.parts > 1 && r.placed ? `${r.placed} of ${r.parts} in place` : '',
@@ -45,9 +46,9 @@ export function MiniAnswers({ game, play, who }: { game: MiniGame; play: MiniPla
         return (
           <li key={i} className={'is-' + lookOf(r)}>
             <i className="mini-mark" role="img" aria-label={talk && r.state === 'right' ? 'Played' : STATE[r.state]}>{r.state === 'right' ? <Tick /> : r.state === 'wrong' ? <Cross /> : null}</i>
-            <span className="mini-word">{r.word}</span>
+            <span className="mini-word">{r.word || 'Choosing a square'}</span>
             {more && <span className="mini-more">{more}</span>}
-            {r.said.length > 0 && <span className="mini-tried">{r.said.map((w, k) => { const name = r.saidBy[k] && who?.(r.saidBy[k]); return <s key={k} title={name || undefined}>{w}{name ? <em> {name}</em> : null}</s>; })}</span>}
+            {r.said.length > 0 && <span className="mini-tried">{r.said.map((w, k) => { const name = r.saidBy[k] && r.saidBy[k] !== COMPUTER && who?.(r.saidBy[k]); return <s key={k} title={name || undefined}>{w}{name ? <em> {name}</em> : null}</s>; })}</span>}
           </li>
         );
       })}</ol>

@@ -36,7 +36,7 @@ export function PlainOrder({ game, play, moment, off, act, sound, read, now }: C
 }
 
 export function PlainMend({ it, play, moment, off, act, sound, read }: Common & { it: MiniItem }) {
-  const hunt = huntOf(it), mark = markOf(play, moment.i), f = mark.f ?? 0, all = (1 << hunt.bugs.length) - 1, seed = `${play.k}:${play.go}:${moment.i}`;
+  const hunt = huntOf(it), mark = markOf(play, moment.i), f = mark.d ?? 0, all = (1 << hunt.bugs.length) - 1, seed = `${play.k}:${play.go}:${moment.i}`;
   const open = (play.m && play.m.t >= moment.from ? (play.m.v as { open?: number } | null)?.open : undefined) ?? -1, on = open >= 0 && hunt.bugs[open] && !(f & (1 << open)) ? open : -1;
   const list = wordsNow(hunt, moment.ended ? all : f), bugs = moment.ended ? [] : crawlers(hunt, f, mark.w ?? [], seed).map((c) => c.word);
   useEffect(() => { if (f === all && !mark.r && !off) act.right(); }, [f]); // eslint-disable-line react-hooks/exhaustive-deps

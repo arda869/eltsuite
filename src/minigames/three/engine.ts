@@ -54,7 +54,7 @@ export async function startEngine(canvas: HTMLCanvasElement, kind: MiniKind, loo
   const world = file.make(stage);
   // The frame's camera, opened out to the whole canvas.
   const lens = stage.cam.clone();
-  let at = room;
+  let at = room, on = false, sized = false;
   let comp: EffectComposer | null = null;
   const dropComposer = () => { comp?.passes.forEach((p) => p.dispose()); comp?.dispose(); comp = null; };
   const size = () => {
@@ -68,19 +68,23 @@ export async function startEngine(canvas: HTMLCanvasElement, kind: MiniKind, loo
     }
     canvas.dataset.quality = String(level);
   };
+  // Where the frame stands now. It goes to its place in a moment when only that changes (answers opened under it).
+  let box = { ...room.frame };
   const setRoom = (r: Room) => {
     if (r.w < 2 || r.h < 2 || r.frame.w < 2) return;
-    at = r; if (upright(r) !== stage.tall) { stage.tall = upright(r); world.shape?.(); }
-    size();
+    const turned = upright(r) !== stage.tall, same = !!sized && !turned && r.w === at.w && r.h === at.h; at = r;
+    if (turned) { stage.tall = upright(r); world.shape?.(); }
+    if (same) { if (!on || api.calm) box = { ...r.frame }; return; }
+    box = { ...r.frame }; sized = true; size();
   };
   const lighter = () => {
     level = (level - 1) as Level;
     if (!level) { gl.shadowMap.enabled = false; stage.scene.traverse((o) => { if (o instanceof T.Mesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); }); }
     size();
   };
-  let on = false, raf = 0, last = 0, slow = 0, seen = 0, gone = false;
+  let raf = 0, last = 0, slow = 0, seen = 0, gone = false;
   const draw = () => {
-    const { w, h, frame: f } = at;
+    const { w, h } = at, f = box;
     lens.position.copy(stage.cam.position); lens.quaternion.copy(stage.cam.quaternion); lens.fov = stage.cam.fov; lens.aspect = f.w / f.h;
     lens.setViewOffset(f.w, f.h, -f.x, -f.y, w, h);
     if (comp) comp.render(); else gl.render(stage.scene, lens);
@@ -94,6 +98,7 @@ export async function startEngine(canvas: HTMLCanvasElement, kind: MiniKind, loo
       slow = gap > 0.034 ? slow + 1 : Math.max(0, slow - 0.5);
       if (slow > 24 || (gap > 0.15 && slow > 4)) { slow = seen = 0; lighter(); }
     }
+    const k = 1 - Math.exp(-Math.min(gap, 0.1) * 9); for (const x of ['x', 'y', 'w', 'h'] as const) box[x] = Math.abs(at.frame[x] - box[x]) < 0.5 ? at.frame[x] : box[x] + (at.frame[x] - box[x]) * k;
     world.tick(Math.min(gap, 0.1), now());
     if (!gone) draw();
   };

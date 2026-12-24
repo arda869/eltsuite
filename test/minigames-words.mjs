@@ -112,7 +112,7 @@ const journeys = {
     same(await places(ana), await places(mia), 'Where things are on the late screen');
     await press(ana, 'school'); await press(ken, 'to school');
     for (const p of [mia, ken, ana]) await until(p, async () => (await count(p)).includes('2 / 2'), 'the second text on every screen');
-    const kept = await ana.evaluate(() => window.miniPlay().a[0]); same([kept.r, kept.f, kept.p, kept.n ?? 0], [1, 7, 3, 0], 'What came of it');
+    const kept = await ana.evaluate(() => window.miniPlay().a[0]); same([kept.r, kept.d, kept.p, kept.n ?? 0], [1, 7, 3, 0], 'What came of it');
     await ctx.close();
   },
   'The plain versions': async () => {

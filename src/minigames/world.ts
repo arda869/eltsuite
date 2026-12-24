@@ -1,4 +1,5 @@
 import type { MiniGame } from './model';
+import type { Ctx } from './kinds';
 import type { MiniMark, MiniSteer } from './rules';
 import type { Sound } from './sound';
 
@@ -11,7 +12,8 @@ import type { Sound } from './sound';
 //    (listen; the sound is `s` on the item) and whose turn it is (turn).
 // 3. three/<game>.ts: one file with one function, (stage: Stage) => World. It builds its scene from the parts in
 //    three/kit.ts (creatures, signs, letter blocks, trees, confetti), and answers the calls below.
-// 4. three/worlds.ts: one line in WORLDS.
+// 4. three/worlds.ts: one line in WORLDS. A second world, for the grown-up look, is `adult` on the same line, and `looks` in model.ts:
+//    the teacher's choice, the class's lesson style and the frame's own dress (minigames.css, data-look) follow from that.
 // The start, pause and result screens, the plate with the clue, the lives, the score, the clock, sound, saving,
 // the teacher's live answers, how fine the drawing is, and the plain version all come with it (MiniPlayer.tsx).
 //
@@ -31,7 +33,7 @@ import type { Sound } from './sound';
 /** Something in the picture that can be pressed. The player lays a real button over it, so tapping, the keyboard, a
  * screen reader and other people's pointers all work the same way. x, y, w, h: its middle and size, as fractions of
  * the frame. `drag`: it can also be dragged. `key`: a key that presses it, such as "1". */
-export type Hit = { id: string; label: string; x: number; y: number; w: number; h: number; drag?: boolean; key?: string };
+export type Hit = { id: string; label: string; x: number; y: number; w: number; h: number; drag?: boolean; key?: string; /** Who has chosen it, in a game where people choose together. */ votes?: string[] };
 
 export type WorldApi = {
   game: MiniGame;
@@ -52,6 +54,10 @@ export type WorldApi = {
   caught: () => void;
   /** Something people steer together goes another way now: `v` is plain data. It comes back in `steer`. */
   steer: (v: unknown) => void;
+  /** What the learner did, in a game that works out the rest itself (kinds.ts, reply); and the moment it is in now. */
+  reply: (v: string) => void; now: () => Ctx | null;
+  /** A picture of the game's own, as an address that can be drawn. '' when it can't be had. */
+  picture: (src: string) => Promise<string>;
   /** Whether this screen gave the last `steer`. It is the one that says what came of it, so nothing counts twice
    * because of a slow connection; another screen may say it a moment later, if that one has gone. */
   mine: () => boolean;
@@ -61,6 +67,8 @@ export type WorldApi = {
   turn: () => string | null;
   /** Plays the sound of the item being asked. */
   listen: () => void;
+  /** Points gathered since the last answer, shown with the score until they are in it. */
+  tally: (n: number) => void;
   /** Read out by a screen reader. */
   say: (words: string) => void;
 };

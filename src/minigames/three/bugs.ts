@@ -148,20 +148,20 @@ function hunting(stage: Stage, dress: (stage: Stage, ground: Ground) => BugsSet)
 
   const load = (i: number, _from: number, mark: MiniMark) => {
     scene.remove(all, top); all = new T.Group(); top = new T.Group(); scene.add(all, top); leaves = []; bugs = []; picks = []; opened = -1;
-    index = i; hunt = huntOf(words[i]); mended = mark.f ?? 0; said = mark.w ?? []; over = mark.r ? 'right' : mark.x ? 'missed' : ''; since = mark.t ?? 0;
+    index = i; hunt = huntOf(words[i]); mended = mark.d ?? 0; said = mark.w ?? []; over = mark.r ? 'right' : mark.x ? 'missed' : ''; since = mark.t ?? 0;
     // One size of letter for the whole hunt, whatever is put in or taken out.
     size = Math.min(...Array.from({ length: 1 << hunt.bugs.length }, (_, m) => layOut(wordsNow(hunt, m).map((w) => w.text), P.room, P.pad, P.type).size));
     paint = new Map(crawlers(hunt, 0, [], `${api.seed}:${i}`).map((c, n) => [c.id, PAINT[n % PAINT.length]]));
     lay(true); settle(over ? [] : crawlers(hunt, mended, said, `${api.seed}:${i}`), true); say(); bear.arms('cheer'); tick(0, now);
   };
   const change = (mark: MiniMark, before: MiniMark) => {
-    mended = mark.f ?? 0; said = mark.w ?? [];
+    mended = mark.d ?? 0; said = mark.w ?? [];
     if ((mark.n ?? 0) > (before.n ?? 0)) {
       const last = said.at(-1) ?? '', p = picks.find((q) => opened >= 0 && chose(hunt, opened, q.text) === last), leaf = p ? null : leaves.find((q) => q.shake > 8 && bare(q.g.userData.text as string) === last);
       if (p) { p.shake = 0; p.off = true; } if (leaf) leaf.shake = 0;
       api.sound('wrong'); api.say(p ? `Not ${p.text}. Try another.` : `${last} is right. Look at the other words.`);
     }
-    if (mended !== (before.f ?? 0)) { if (opened >= 0 && mended & (1 << opened)) open(-1); lay(); api.sound('place'); if (allMended(hunt, mended) && !mark.r) { api.right(); return; } }
+    if (mended !== (before.d ?? 0)) { if (opened >= 0 && mended & (1 << opened)) open(-1); lay(); api.sound('place'); if (allMended(hunt, mended) && !mark.r) { api.right(); return; } }
     if (mark.r && !before.r) { over = 'right'; since = mark.t ?? now; open(-1); api.sound('word'); bear.arms('up'); confetti.at(0, 1.5, 3, 1.7); void api.read(sentenceOf(words[index].w)); }
     else if (mark.x && !before.x) { over = 'missed'; since = mark.t ?? now; open(-1); lay(); api.sound('lost'); bear.arms('down'); }
     settle(over ? [] : crawlers(hunt, mended, said, `${api.seed}:${index}`)); say();

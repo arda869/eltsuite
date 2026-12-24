@@ -315,7 +315,7 @@ function block(b: Block): string {
         return tableHtml(t, (_n, c) => runs(at.get(c)!), { className: 'grid' + (t.striped && !t.set ? ' striped' : '') + (t.lines !== 'all' && !t.set ? ` lines-${t.lines}` : '') });
       }
       const puzzle = !b.structure && b.rows.length > 1 && b.rows.slice(1).every((r) => r.every((c) => c.length <= 2));
-      return `<table class="${puzzle ? 'puzzle' : 'grid'}"><tbody>${b.rows
+      return `<table class="${b.board ? `grid board board-${b.board}` : puzzle ? 'puzzle' : 'grid'}"><tbody>${b.rows
         .map((r, ri) => (ri === 0 && puzzle ? '' : `<tr>${r.map((c, ci) => { const rich = b.cells?.[ri]?.[ci]; const inner = rich && !puzzle ? runs(rich) : esc(c); const cell = b.structure?.[ri]?.[ci]; if (cell) { const tag = cell.header ? 'th' : 'td'; return `<${tag} rowspan="${cell.rowspan}" colspan="${cell.colspan}">${inner}</${tag}>`; } return ri === 0 ? `<th>${inner}</th>` : c === '■' ? '<td class="blk"></td>' : `<td>${/^\d+$/.test(c) && puzzle ? `<i>${esc(c)}</i>` : inner}</td>`; }).join('')}</tr>`))
         .join('')}</tbody></table>`;
     }
@@ -660,6 +660,9 @@ table.grid th { text-align: left; font: 700 7.5pt Karla, sans-serif; letter-spac
 table.grid td { padding: 1.4mm 2mm; border-bottom: .5pt solid #bdb8b1; height: 7mm; }
 ${tableBaseCss('table.grid')}
 table.grid.striped tr:nth-child(even) > td { background-color: #f1f1ef; }
+table.grid.board { width: 126mm; max-width: 100%; table-layout: fixed; margin: 2mm 0 4mm; }
+table.grid.board td { height: 34mm; padding: 2mm; border: .9pt solid var(--ink); vertical-align: top; }
+table.grid.board-4 td { height: 28mm; font-size: .92em; }
 table.grid.lines-none :is(td, th) { border-bottom-color: transparent; }
 table.grid :is(td, th) { white-space: pre-line; }
 table.grid:is(.tbl-set, .tbl-sized, .tbl-content) :is(td, th) { vertical-align: top; }

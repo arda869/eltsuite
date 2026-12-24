@@ -20,7 +20,7 @@ function plateFor(letters: number, w: number, most: number, largest: number, wor
   }
 }
 /** What a game asks for. upright: its 3 by 4 frame. ear: room on the plate for the button to hear a word again. */
-export type Wants = { upright?: boolean; ear?: boolean; /** How long the longest word of the clues is. */ word?: number };
+export type Wants = { upright?: boolean; ear?: boolean; /** How long the longest word of the clues is. */ word?: number; /** Room for answers under the picture, on a narrow page. */ under?: number };
 /** The plate over the frame. */
 const overPlate = (letters: number, w: number, most: number, ear: boolean) => { const p = plateFor(letters, w - 16 - (ear ? 54 : 0), most, w < 400 ? 20 : 26); return { ...p, h: ear ? Math.max(68, p.h) : p.h }; };
 export function shapeOf(w: number, h: number, letters: number, safe: Edges = NONE, { upright = false, ear = false, word = 0 }: Wants = {}): Shape {
@@ -39,8 +39,8 @@ export function shapeOf(w: number, h: number, letters: number, safe: Edges = NON
   return { how, w, h, frame: { x, y, w: fw, h: fh }, plate: { w: p.w, h: p.h }, text: p.size, col, low: H < 330 };
 }
 /** How high a game stands in a page this wide, so all of it is on the screen at once. `room`: how high the part of the
- *  page it stands in is, when that part scrolls on its own (a lesson's task). */
-export function naturalHeight(w: number, letters: number, screen: number, room = 0, { upright = false, ear = false }: Wants = {}) {
-  if (w < 620) { const p = overPlate(letters, w, 130, ear); return Math.round(Math.min(w * (upright ? 4 / 3 : 3 / 4) + 60 + p.h + 14 + 60, room ? Math.max(260, room) : Math.max(300, screen - 24))); }
+ *  page it stands in is, when that part scrolls on its own (a lesson's task). `under`: room for answers under the picture, on a narrow one. */
+export function naturalHeight(w: number, letters: number, screen: number, room = 0, { upright = false, ear = false, under = 0 }: Wants = {}) {
+  if (w < 620) { const p = overPlate(letters, w, 130, ear); return Math.round(Math.min(w * (upright ? 4 / 3 : 3 / 4) + 60 + p.h + 14 + 60 + under * 2, room ? Math.max(260, room) : Math.max(300, screen - 24))); }
   return Math.round(clamp(w * 0.64, room ? 260 : 300, room ? Math.max(260, Math.min(760, room)) : Math.min(680, Math.max(300, screen - (screen < 500 ? 16 : 150)))));
 }

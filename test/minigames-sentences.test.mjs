@@ -176,8 +176,8 @@ const game = (kind, items, more = {}) => ({ game: kind, title: '', items: items.
 
 test('two people mend different mistakes at the same moment, and both count', () => {
   const start = R.newPlay('s', 0), mia = R.partMended(start, 0, 0, 2), ken = R.partMended(start, 0, 2, 2.1), both = R.mergePlays(start, ken, mia);
-  assert.deepEqual([both.a[0].f, both.a[0].p], [5, 2]);
-  assert.deepEqual(R.mergePlays(start, mia, both).a[0].f, 5, 'the same one twice is once');
+  assert.deepEqual([both.a[0].d, both.a[0].p], [5, 2]);
+  assert.deepEqual(R.mergePlays(start, mia, both).a[0].d, 5, 'the same one twice is once');
   assert.equal(R.partMended(both, 0, 2, 3), both, 'mended already');
 });
 
