@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { TopBar } from '../components/TopBar';
 import { Wordmark } from '../components/Wordmark';
+import { useAuth } from '../lib/auth';
 import { useSignUpOpen } from '../lib/signup';
 import './public.css';
 import './public-v2.css';
 
 export const publicLaunch = { checkout: false } as const;
 
-const TITLES: Record<string, string> = { '/': 'Everything you need to teach', '/tour': 'Tour', '/resources': 'Resource Hub', '/professional-learning': 'Professional learning', '/schools': 'For schools and teaching teams', '/pricing': 'Pricing', '/about': 'About', '/signin': 'Teacher sign in', '/contact': 'Contact', '/help': 'Help', '/ai-and-your-teaching': 'AI and your teaching', '/accessibility': 'Accessibility statement', '/cookies': 'Cookie policy', '/safeguarding': 'Safeguarding', '/privacy': 'Privacy notice', '/privacy/learners': 'Privacy for learners', '/terms': 'Terms of use', '/acceptable-use': 'Acceptable use', '/security': 'Security', '/services-we-use': 'Services we use', '/data-processing': 'For schools: how we handle data', '/trust': 'Trust and privacy' };
+const TITLES: Record<string, string> = { '/': 'Everything you need to teach', '/tour': 'Tour', '/resources': 'Resource Hub', '/schools': 'For schools and teaching teams', '/pricing': 'Pricing', '/about': 'About', '/signin': 'Teacher sign in', '/contact': 'Contact', '/help': 'Help', '/ai-and-your-teaching': 'AI and your teaching', '/accessibility': 'Accessibility statement', '/cookies': 'Cookie policy', '/safeguarding': 'Safeguarding', '/privacy': 'Privacy notice', '/privacy/learners': 'Privacy for learners', '/terms': 'Terms of use', '/acceptable-use': 'Acceptable use', '/security': 'Security', '/services-we-use': 'Services we use', '/data-processing': 'For schools: how we handle data', '/trust': 'Trust and privacy' };
 const DESCRIPTION = 'ELT Suite is a teaching space for ELT professionals. Plan lessons, teach them live, see every learner’s answer and grow as a teacher. Open by invitation.';
 const FOOTER: { heading: string; links: [string, string][] }[] = [
   { heading: 'Explore', links: [['/resources', 'Resource Hub'], ['/tour', 'Tour'], ['/pricing', 'Pricing']] },
@@ -28,7 +30,8 @@ export function MainButton({ className = '' }: { className?: string }) {
   return useSignUpOpen() ? <Link className={cls} to="/signin">Sign up free</Link> : <a className={cls} href={INVITATION_REQUEST}>Ask for an invitation</a>;
 }
 
-export function PublicLayout({ children }: { children: ReactNode }) {
+// title: what the browser tab says, when it isn't the name of a public page.
+export function PublicLayout({ children, title }: { children: ReactNode; title?: string }) {
   const [menu, setMenu] = useState(false);
   const location = useLocation();
   const toggle = useRef<HTMLButtonElement>(null);
@@ -39,7 +42,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
     else window.scrollTo(0, 0);
   }, [location.pathname, location.hash]);
   useEffect(() => {
-    document.title = (TITLES[location.pathname] ?? 'Page not found') + ' — ELT Suite';
+    document.title = (title ?? TITLES[location.pathname] ?? 'Page not found') + ' — ELT Suite';
     const url = 'https://eltsuite.com' + location.pathname;
     let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.append(canonical); }
@@ -51,7 +54,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       meta.content = value;
     }
     return () => { canonical?.remove(); document.head.querySelector('meta[name="robots"]')?.remove(); };
-  }, [location.pathname]);
+  }, [location.pathname, title]);
   return (
     <div className="pub pub-v2">
       <a className="pub-skip" href="#public-main">Skip to content</a>
@@ -150,6 +153,7 @@ export function AboutPage() {
 
 // ------------------------------------------------------------------ errors
 
+// Pages for people outside: someone signed in sees the same words under their own bar.
 export type PublicErrorKind = 'notFound' | 'recapGone' | 'restricted' | 'loadFailed' | 'auth' | 'unavailable';
 const ERRORS: Record<PublicErrorKind, { kicker: string; title: string; body: string; action: [string, string] }> = {
   notFound: { kicker: 'PAGE NOT FOUND', title: 'We couldn’t find that page.', body: 'The page may have moved, or the link may no longer be available.', action: ['/', 'Go to the homepage'] },
@@ -163,8 +167,21 @@ const ERRORS: Record<PublicErrorKind, { kicker: string; title: string; body: str
 export function PublicError({ restricted = false, kind }: { restricted?: boolean; kind?: PublicErrorKind }) {
   const e = ERRORS[kind ?? (restricted ? 'restricted' : 'notFound')];
   const [to, label] = e.action;
+  const { user, profile } = useAuth(), missing = !kind || kind === 'notFound';
+  const inside = !!user && !!profile && missing, name = restricted ? 'Not for this account' : 'Page not found';
+  useEffect(() => { if (inside) document.title = `${name} · ELT Suite`; }, [inside, name]);
+  if (inside) return (
+    <div className="shell">
+      <TopBar app="home" path={[]} title={name} />
+      <main className="dp-msg">
+        <h1>{restricted ? 'You can’t open this page' : 'We couldn’t find that page'}</h1>
+        <p>{restricted ? 'It’s for teachers.' : e.body}</p>
+        <Link className="btn primary" to="/">Go to Home</Link>
+      </main>
+    </div>
+  );
   return (
-    <PublicLayout>
+    <PublicLayout title={kind === 'restricted' || restricted ? 'Sign in' : undefined}>
       <main id="public-main" className="pub-page pub-error">
         <header className="pub-page-hero">
           <span className="pub-kicker">{e.kicker}</span>
