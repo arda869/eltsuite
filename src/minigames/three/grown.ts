@@ -127,10 +127,29 @@ export function theatre(stage: Stage, holes: [number, number][]) {
   holes.forEach(([x, z]) => { const p = new T.Mesh(flat, pool); p.rotation.x = -Math.PI / 2; p.position.set(x, 0.022, z + 0.1); scene.add(p); });
   lamp(stage, '#ffb070', 34, [-8, 5, -4.4], 13); lamp(stage, '#ffb070', 34, [8, 5, -4.4], 13);
 }
-/** What comes up through a trap: a lamp of coloured glass on a brass post. The board with the word hangs in front. */
-export function globe(kit: Kit, i: number): Pal {
-  const c = ['#8fd3ff', '#ffb36b', '#d7a8ff', '#8fe6b8', '#ffd977'][i % 5], brass = kit.mat('#d9a550', { rough: 0.25, coat: 1 });
-  return asPal(group(mesh(kit.cyl(0.07, 0.1, 1.1, 16), brass, 0, 0.35, -0.05), mesh(kit.cyl(0.2, 0.26, 0.1, 24), brass, 0, 0.72, -0.05), mesh(kit.sph, kit.mat(c, { rough: 0.25, coat: 1, glow: c, glowBy: 0.75 }), 0, 1.06, -0.05, 0.36), mesh(kit.cyl(0.06, 0.1, 0.1, 16), brass, 0, 1.44, -0.05)));
+/** What comes up through a trap: a stage lamp. A clear bulb with its wire glowing in it, a brass collar with its
+ * screw and a cap, on a stem. Each bulb's glass has a tint of its own. */
+export function stageLamp(kit: Kit, i: number): Pal {
+  const tint = ['#ffe9c4', '#ffd7a0', '#f6e3ff', '#d9f2ff', '#ffe08f'][i % 5], brass = kit.keep(new T.MeshPhysicalMaterial({ color: '#e0ab57', metalness: 1, roughness: 0.26, envMapIntensity: 4.5 })), wire = glow(kit, '#ffb14a', 3.2), stem = kit.mat('#4a3a2a', { rough: 0.4, coat: 0.6 });
+  const glass = kit.keep(new T.MeshPhysicalMaterial({ color: tint, transparent: true, opacity: 0.24, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 3, depthWrite: false, side: T.DoubleSide }));
+  // The bulb: round above, narrow where it goes into its collar.
+  const pear = kit.keep(new T.LatheGeometry([[0.14, 0], [0.15, 0.06], [0.2, 0.15], [0.3, 0.27], [0.355, 0.42], [0.345, 0.55], [0.28, 0.67], [0.17, 0.745], [0.07, 0.775], [0, 0.78]].map(([x, y]) => new T.Vector2(x, y)), 40));
+  const g = group(mesh(kit.cyl(0.06, 0.08, 0.7, 16), brass, 0, 0.28, 0), mesh(kit.cyl(0.21, 0.24, 0.06, 28), brass, 0, 0.6, 0), mesh(kit.cyl(0.16, 0.19, 0.17, 28), brass, 0, 0.72, 0));
+  for (const y of [0.67, 0.72, 0.77]) { const r = mesh(kit.ring(0.178, 0.018), brass, 0, y, 0); r.rotation.x = Math.PI / 2; g.add(r); }
+  g.add(mesh(kit.cyl(0.035, 0.06, 0.2, 12), stem, 0, 0.88, 0));
+  // Two posts, and the wire up and down between them.
+  const zig = Array.from({ length: 9 }, (_, k) => new T.Vector3(-0.17 + (k / 8) * 0.34, k % 2 ? 1.31 : 1.1, 0));
+  g.add(mesh(kit.keep(new T.TubeGeometry(new T.CatmullRomCurve3(zig, false, 'catmullrom', 0.35), 80, 0.017, 8)), wire));
+  for (const s of [-1, 1]) { const p = mesh(kit.cap(0.011, 0.24, 6), stem, s * 0.105, 0.99, 0); p.rotation.z = -s * 0.5; g.add(p); }
+  const bulb = mesh(pear, glass, 0, 0.79, 0); bulb.castShadow = false; bulb.renderOrder = 1;
+  g.add(bulb, mesh(kit.cyl(0.03, 0.05, 0.05, 12), brass, 0, 1.585, 0)); g.position.z = -0.05;
+  return asPal(group(g));
+}
+/** The lamp's light on the board below it: brightest at the top, in the middle. */
+export function litBy(kit: Kit, w: number, h: number) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 96; const x = c.getContext('2d')!; x.scale(1, 0.55); const r = x.createRadialGradient(128, 0, 4, 128, 0, 150); r.addColorStop(0, 'rgba(255,214,140,.62)'); r.addColorStop(0.5, 'rgba(255,196,110,.24)'); r.addColorStop(1, 'rgba(255,190,100,0)'); x.fillStyle = r; x.fillRect(0, 0, 256, 176);
+  const o = new T.Mesh(kit.keep(new T.PlaneGeometry(w, h)), kit.keep(new T.MeshBasicMaterial({ map: kit.keep(new T.CanvasTexture(c)), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, toneMapped: false })));
+  o.position.z = 0.106; o.renderOrder = 1; return o;
 }
 
 /** Maze run: the streets from above, at night. */
@@ -145,12 +164,13 @@ export function streets(stage: Stage, walls: [number, number][], ways: [number, 
     const o = mesh(road, black, x, 0, z); o.castShadow = false; still.add(o);
     if (open.has(`${x + 1},${z}`)) still.add(mesh(across, dash, x + 0.5, 0.034, z)); if (open.has(`${x},${z + 1}`)) still.add(mesh(line, dash, x, 0.034, z + 0.5));
   }
-  const pane = plain(kit, 0.17, 0.15, 0.02);
+  // Low enough that the car above a block is never behind it.
+  const pane = plain(kit, 0.18, 0.17, 0.02);
   walls.forEach(([x, z], i) => {
-    const h = 0.56 + ((i * 5) % 4) * 0.05, k = (i * 3) % 4;
+    const h = 0.32 + ((i * 5) % 4) * 0.025, k = (i * 3) % 4;
     still.add(mesh(kit.box(0.92, h, 0.92, 0.04), roofs[k], x, h / 2, z), mesh(kit.box(0.8, 0.06, 0.8, 0.02), tops[k], x, h + 0.01, z));
-    for (const px of [-0.28, 0, 0.28]) for (const y of [0.18, 0.4]) still.add(mesh(pane, kit.r() > 0.35 ? lit[i % 3] : off, x + px, y, z + 0.465));
-    if (i % 3) still.add(mesh(kit.box(0.2, 0.12, 0.2, 0.02), vent, x + kit.rr(-0.2, 0.2), h + 0.08, z + kit.rr(-0.2, 0.1))); else still.add(mesh(kit.cyl(0.13, 0.13, 0.12, 16), vent, x + 0.14, h + 0.08, z - 0.1));
+    for (const px of [-0.28, 0, 0.28]) still.add(mesh(pane, kit.r() > 0.3 ? lit[i % 3] : off, x + px, 0.18, z + 0.465));
+    if (i % 3) still.add(mesh(kit.box(0.2, 0.08, 0.2, 0.02), vent, x + kit.rr(-0.2, 0.2), h + 0.07, z + kit.rr(0, 0.2))); else still.add(mesh(kit.cyl(0.13, 0.13, 0.08, 16), vent, x + 0.14, h + 0.07, z + 0.1));
   });
   // The rest of the city, lower down and darker, as far as any screen shows.
   const town = new T.Group(), far = ['#262c4c', '#2c2a48', '#212f4a'].map((c) => kit.mat(c, { rough: 1, coat: 0 })), small = plain(kit, 0.3, 0.26, 0.02);

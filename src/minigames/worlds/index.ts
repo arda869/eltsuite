@@ -1,3 +1,6 @@
+import bridgeAdult from './bridge-adult.webp';
+import popupAdult from './popup-adult.webp';
+import mazeAdult from './maze-adult.webp';
 import { MINI_GAMES, miniGroup, type MiniGroup, type MiniKind, type MiniLook } from '../model';
 import bridge from './bridge.webp';
 import popup from './popup.webp';
@@ -13,7 +16,7 @@ const toCome = (top: string, foot: string) => 'data:image/svg+xml,' + encodeURIC
 const PICTURES: Partial<Record<MiniKind, string>> = {
   bridge, popup, maze, safari, drums, potato,
 };
-const ADULT: Partial<Record<MiniKind, string>> = {};
+const ADULT: Partial<Record<MiniKind, string>> = { bridge: bridgeAdult, popup: popupAdult, maze: mazeAdult };
 const SKY: Record<MiniGroup, string> = { words: toCome('#8ccff2', '#3d8fc4'), sentences: toCome('#a8e0c0', '#2f8a68'), sounds: toCome('#f4b6cf', '#a8487c') };
 export const WORLDS = Object.fromEntries(MINI_GAMES.map((g) => [g.k, PICTURES[g.k] ?? SKY[miniGroup(g.k)]])) as Record<MiniKind, string>;
 /** The game in this look: its grown-up world where it has a picture of one. */

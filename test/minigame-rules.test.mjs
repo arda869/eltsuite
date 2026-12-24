@@ -125,3 +125,13 @@ test('what is saved can be read back, and nothing in it is undefined', () => {
 test('a game of every kind has its name, line, fewest words and rules', () => {
   for (const g of m.MINI_GAMES) { assert.ok(g.name && g.line && g.min > 0, g.k); const k = m.kindOf(g.k); assert.ok(k.touch && k.keys, g.k); assert.equal(m.newMini(g.k).game, g.k); }
 });
+test('the look follows the class until the teacher chooses, and changes only what is seen', () => {
+  for (const kind of ['bridge', 'popup', 'maze']) {
+    const young = { ...gameOf(kind), look: 'young' }, adult = { ...gameOf(kind), look: 'adult' };
+    assert.equal(m.lookOf(gameOf(kind), 'young'), 'young'); assert.equal(m.lookOf(gameOf(kind), 'adult'), 'adult');
+    assert.equal(m.lookOf(young, 'adult'), 'young', 'the teacher’s choice wins'); assert.equal(m.lookOf(adult, 'young'), 'adult');
+    // The same words to choose from, in the same order.
+    if (kind !== 'bridge') assert.deepEqual(m.choicesFor(young, 0, 3, 's'), m.choicesFor(adult, 0, 3, 's'));
+    assert.deepEqual(m.wordsOf(young), m.wordsOf(adult));
+  }
+});

@@ -2,7 +2,7 @@ import * as T from 'three';
 import { kindOf } from '../kinds';
 import { choicesFor, mix, wordsOf, type MiniMark } from '../rules';
 import type { World } from '../world';
-import { globe, theatre } from './grown';
+import { litBy, stageLamp, theatre } from './grown';
 import { at, clamp, ease, group, mesh, type Pal, type PalLook, type Sign } from './kit';
 import type { Stage } from './stage';
 
@@ -59,12 +59,13 @@ export function popupWorld(stage: Stage): World {
   const { scene, kit, api } = stage, words = wordsOf(api.game), kind = kindOf(api.game.game), grown = kit.look === 'adult', high = grown ? () => 0 : hill;
   // Seen from far off, so the words at the back are nearly as large as those in front.
   stage.cam.fov = 17;
-  stage.frame([[-3.3, 1.75, -2.05], [3.3, 1.75, -2.05], [-3.35, -0.1, 3], [3.35, -0.1, 3]], [0, 0.74, 1], { left: 0.01, right: 0.99, top: 0.03, bottom: 0.985 });
+  stage.frame([[-3.3, 1.75, -2.05], [3.3, 1.75, -2.05], [-3.35, -0.1, 3], [3.35, -0.1, 3]], [0, 0.74, 1], { left: 0.025, right: 0.975, top: 0.03, bottom: 0.975 });
 
   const flies = grown ? (theatre(stage, HOLES), []) : garden(stage);
 
   const dens: Den[] = HOLES.map(([x, z], i) => {
-    const pal = grown ? globe(kit, i) : kit.pal(LOOKS[i]), sign = kit.sign(grown ? { w: 2.5, h: 0.8, wood: '#fbf6ea', edge: '#b98a3e', ink: '#241f1c' } : { w: 2.5, h: 0.8 }), y = high(x, z) - 0.08, g = group(pal, sign);
+    const pal = grown ? stageLamp(kit, i) : kit.pal(LOOKS[i]), sign = kit.sign(grown ? { w: 2.5, h: 0.8, wood: '#eee2cb', edge: '#b98a3e', ink: '#241f1c' } : { w: 2.5, h: 0.8 }), y = high(x, z) - 0.08, g = group(pal, sign);
+    if (grown) sign.add(litBy(kit, 2.5, 0.8));
     pal.scale.setScalar(1.36); pal.arms('hold'); pal.look(x > 0.1 ? -0.6 : x < -0.1 ? 0.6 : 0, 0);
     sign.position.set(0, 0.7, 0.86); sign.rotation.x = -0.3;
     g.position.set(x, y - 3.2, z + 0.05); g.rotation.x = -0.14; g.rotation.y = -x * 0.04; g.visible = false; scene.add(g);
