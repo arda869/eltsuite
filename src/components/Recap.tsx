@@ -100,7 +100,6 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
   const [comment, setComment] = useState('');
   const [msg, setMsg] = useState('');
   const [link, setLink] = useState('');
-  const [checkedAttendance,setCheckedAttendance] = useState(false);
   const [saving,setSaving] = useState(false);
   useEffect(() => {
     getDocs(query(tasksCol(c.id, item.id), orderBy('order'))).then((s) => setTasks(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Task, 'id'>) }))));
@@ -118,6 +117,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
   }, [cur?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const saved = (r: Recap) => existing[r.id];
   const shared = list.filter((r) => saved(r)?.status === 'shared').length;
+  const unseen = list.filter((r) => r.minutes === null).map((r) => r.name);
 
   const persist = async (rs: Recap[]) => saveRecaps(c.id, rs.map((r) => ({ ...r, comment: r.id === cur?.id ? comment : r.comment })));
   const keepComment = async () => {
@@ -187,7 +187,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
       </>}>
       <div className="wn-ask">
         {drafts && list.length > 0 && <div className="recap-overview"><span><strong>{list.filter(recap => recap.minutes !== null).length}</strong> with recorded attendance</span><span><strong>{list.filter(recap => recap.minutes === null).length}</strong> to check</span><span><strong>{list.length}</strong> recaps</span></div>}
-        {list.some(recap => recap.minutes === null) && <div className="recap-attendance-check"><p>No attendance was recorded for {list.filter(recap => recap.minutes === null).map(recap => recap.name).join(', ')}. They may have worked offline. Check before sharing.</p><label><input type="checkbox" checked={checkedAttendance} onChange={event => setCheckedAttendance(event.target.checked)}/>I’ve checked who attended</label></div>}
+        {unseen.length > 0 && <div className="recap-attendance-check"><p>No attendance was recorded for {new Intl.ListFormat('en-GB').format(unseen)}. “Share with everyone” sends a recap to {unseen.length === 1 ? 'them' : 'all of them'} too. To leave someone out, share with the others one by one.</p></div>}
         {!drafts ? (
           <span className="hint">Putting the recaps together…</span>
         ) : !list.length ? (
