@@ -86,7 +86,7 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     await call(p);
     const pane = p.locator('.rm-pane');
     need(!(await p.locator('.ks').count()), 'The floating call window is still there beside the docked call');
-    for (const t of ['People', 'Groups', 'Answers']) await pane.getByRole('tab', { name: t, exact: true }).waitFor();
+    for (const t of ['People', 'Groups', 'Task', 'Tools']) await pane.getByRole('tab', { name: t, exact: true }).waitFor();
     await pane.getByText('Not here yet').waitFor(); await pane.getByText('Microphone blocked').waitFor(); await pane.getByText('Weak connection').waitFor(); await pane.getByRole('button', { name: /^Call/  }).waitFor();
     await axe(p, 'Rooms: people', out);
     // The live bar and the call side by side: one Live chip, one End the lesson, nothing of the call in the bar, nothing off the screen.
@@ -292,14 +292,14 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     const pane = p.locator('.rm-pane');
     await p.getByRole('button', { name: /^Notebook/ }).first().click();
     await p.locator('.cnb-lesson .cnb-sheet').waitFor({ timeout: 60000 });
-    need(!(await pane.getByRole('tab', { name: 'Answers', exact: true }).count()), 'The task’s answers are offered while the notebook is open');
+    need(!(await pane.getByRole('tab', { name: 'Task', exact: true }).count()), 'The task’s answers are offered while the notebook is open');
     await pane.getByRole('tab', { name: 'Page', exact: true }).click();
     await pane.getByRole('heading', { name: 'This page' }).waitFor();
     await pane.getByRole('button', { name: 'Ruled lines' }).click(); await p.locator('.cnb-sheet.is-ruled').waitFor();
     await axe(p, 'Class notebook: the page’s settings in a call', out);
     if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/call-page.png` });
     await p.getByRole('button', { name: /^Notebook/ }).first().click();
-    await pane.getByRole('tab', { name: 'Answers', exact: true }).waitFor();
+    await pane.getByRole('tab', { name: 'Task', exact: true }).waitFor();
     need((await stats(p)).joins.length === 1, 'Opening the notebook joined the call again');
     return s;
   },

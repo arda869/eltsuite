@@ -5,8 +5,8 @@ import { LearnerVersionComparison } from '../communicative/VersionComparison';
 import { useLearningTime } from '../lib/learningTime';
 import { lessonStyleOf, miniLookOf } from '../lib/lessonStyle';
 import { LessonEnd } from '../lessons/LessonEnd';
-import { YoungBanner, YoungBuddy, YoungEffects, YoungInstr, YoungProgress, YoungScore, YoungSoundToggle } from '../lessons/young';
-import { ExamClock, ExamPartLine, ExamQuestionList } from '../lessons/examStyle';
+import { YoungBanner, YoungBuddy, YoungInstr, YoungProgress, YoungScore } from '../lessons/young';
+import { ExamPartLine } from '../lessons/examStyle';
 import { strongAccent } from '../lib/lessonStyle';
 import { questionCount } from '../components/TaskRenderer';
 import '../lessons/youngLesson.css';
@@ -100,6 +100,7 @@ import { assessCopy, assessTask, resubmitCorrection } from '../lib/assessment';
 import { ResponseSaveQueue } from '../lib/responseSaveQueue';
 import { readProxy } from '../lib/proxy';
 import { Chevron } from '../components/Chevron';
+import { CoverArt } from '../components/Covers';
 import { useCloseGuard } from '../components/SaveState';
 import { CopyCursors, Faces, facesIn } from '../components/Copies';
 import { useKeepShared, useLearnCopies } from '../lib/learnCopies';
@@ -709,9 +710,8 @@ export function LearnerLesson() {
   return (
     <ClassAvatarsContext.Provider value={classAvatars}>
     <RefsContext.Provider value={refsValue}>
-    <div className="shell wide lesson-shell" data-lesson-style={lessonStyleOf(c)} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
+    <div className="shell wide lesson-shell" data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
       <LearnerBar classId={classId} c={c} here={item?.title ?? '…'}>
-          {lessonStyleOf(c) === 'young' && <YoungSoundToggle />}
           {!session && hasVideoRoom(modeOfItem(item)) && c?.meeting?.url && c.meeting.visibility === 'always' && <IconLink icon="call" label="Join the call" href={c.meeting.url} />}
           {!session && <IconLink icon="discuss" label="Class discussion" to="/discuss" />}
           {canNotebook && <IconBtn icon="notebook" label={synced ? tr('Your teacher is moving the class') : nb.teacherThere && !nb.open ? 'Notebook: your teacher is there' : 'Notebook'} className={'cnb-open' + (nb.teacherThere && !nb.open ? ' cnb-there' : '')} active={nb.open} aria-pressed={nb.open} disabled={synced} onClick={nb.toggle} />}
@@ -790,12 +790,11 @@ export function LearnerLesson() {
                   </span>
                 )}
                 {task.identity && <div className="aid-row"><IdentityMark identity={task.identity} /></div>}
-                {lessonStyleOf(c) === 'young' && taskNo === 1 && item?.title && <YoungBanner kicker={[c?.name, c?.level].filter(Boolean).join(' · ')} title={item.title} />}
+                {lessonStyleOf(c) === 'young' && taskNo === 1 && item?.title && <YoungBanner kicker={[c?.name, c?.level].filter(Boolean).join(' · ')} title={item.title} art={<CoverArt cover={c?.cover} classId={classId} />} />}
                 {lessonStyleOf(c) === 'exam' && <ExamPartLine n={taskNo} count={questionCount(task.content)} />}
-                {lessonStyleOf(c) === 'exam' && scope && examState === 'running' && <ExamClock left={left} />}
                 <h1 className="task-title">{lessonStyleOf(c) === 'young' && <span className="yl-activity-number" aria-hidden="true">{taskNo}</span>}{task.title}</h1>
                 {lessonStyleOf(c) === 'young' && (task.instrDoc || task.instructions) ? (
-                  <YoungInstr content={task.content} icon={task.ylIcon} instructions={task.instructions} outOf={scope ? questionCount(task.content) : undefined}>
+                  <YoungInstr content={task.content} icon={task.ylIcon} instructions={task.instructions}>
                     <InstrView classId={classId} doc={task.instrDoc} text={task.instructions} onOpenTask={openLinkedTask} taskState={linkedTaskState} />
                   </YoungInstr>
                 ) : (
@@ -932,11 +931,8 @@ export function LearnerLesson() {
                 /></MiniTogether.Provider></MiniStyle.Provider></>
                 )}
               </div>
-              {lessonStyleOf(c) === 'young' && !neutralResult && <YoungEffects taskId={task.id} answered={answered} checked={checked} got={score} total={result.total} />}
               <div className="frame-foot">
-                {scope && examState === 'running' && lessonStyleOf(c) === 'exam' ? (
-                  <span className="foot-status x-foot"><ExamQuestionList qs={qs} answered={(id) => isAnswered(responses[id])} flags={flags} body={bodyRef} /><span className="x-count">{answered} of {qs.length} answered</span>{notSaved}</span>
-                ) : scope && examState === 'running' ? (
+                {scope && examState === 'running' ? (
                   <span className="foot-status"><span className={'exam-clock' + (left !== null && left < 60000 ? ' soon' : '')} role="timer">
                     {left !== null ? `${fmt(left)} left` : 'Exam'} · {answered} of {qs.length} answered
                   </span>{notSaved}</span>
@@ -944,17 +940,8 @@ export function LearnerLesson() {
                   <span className="hint">{tr('Handed in. Your teacher will share the results soon.')}</span>
                 ) : neutralResult ? (
                   <span className="hint" role="status">Your answers are saved for your teacher.</span>
-                ) : checked && key && showScore && lessonStyleOf(c) === 'young' && !result.hasWriting ? (
-                  <YoungScore got={score} total={result.total}>
-                    {result.total > 0 ? (
-                      <>
-                        <span className="big">{Math.round(score * 10) / 10}</span> of {result.total} correct
-                      </>
-                    ) : unmarked > 0 ? 'Your answers are saved for your teacher' : null}
-                    {result.total > 0 && unmarked > 0 && <span className="hint"> · Your teacher can review {unmarked === 1 ? '1 answer' : `${unmarked} answers`} without a key</span>}
-                  </YoungScore>
                 ) : checked && key && showScore ? (
-                  <span className="score">
+                  <YoungScore on={lessonStyleOf(c) === 'young'} got={score} total={result.total}>
                     {result.total > 0 ? (
                       <>
                         <span className="big">{Math.round(score * 10) / 10}</span> of {result.total} correct
@@ -962,7 +949,7 @@ export function LearnerLesson() {
                     ) : null}
                     {result.hasWriting && <span className="hint">{result.total > 0 ? ' · ' : ''}Your writing has gone to your teacher</span>}
                     {unmarked > 0 && <span className="hint">{result.total > 0 || result.hasWriting ? ' · ' : ''}Your teacher can review {unmarked === 1 ? '1 answer' : `${unmarked} answers`} without a key</span>}
-                  </span>
+                  </YoungScore>
                 ) : (
                   <span className="hint foot-status">
                     {lessonStyleOf(c) === 'young' && <YoungBuddy key={task.id} mood={qs.length > 0 && answered >= qs.length ? 'happy' : 'hello'} size={46} />}

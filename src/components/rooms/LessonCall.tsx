@@ -1,3 +1,4 @@
+import { PaneTabs, type PaneTab } from '../PaneTabs';
 import { RecordingNotice } from '../LessonRecording';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -30,7 +31,6 @@ import { ago, AnswerLine, answerText, Btn, CallControls, Ic, Menu, rightText, RT
 // drop it: if this screen stops, the call window takes over (see Safe in ./parts).
 
 export type Stage = 'task' | 'video' | 'board' | 'listen' | 'compare';
-type Tab = 'people' | 'groups' | 'answers';
 type Props = {
   c: ClassDoc;
   live: LiveState | null;
@@ -42,7 +42,7 @@ type Props = {
   presence: Presence[];
   signals: Record<string, Signal>;
   avatars: Record<string, string>;
-  answersName?: string; // what stands there instead, while the notebook is open
+  taskName?: string; // what the Task tab is called while the notebook is open
   answers: ReactNode; // the live answers grid
   sharing: boolean; // the page is on a shared screen, so nothing private is drawn on it
   pane: HTMLElement | null; // where the pane goes: beside the task, or its own window
@@ -56,6 +56,9 @@ type Props = {
   onAnnounce: () => void;
   onAddTime: () => void;
   onPopOut: () => void;
+  tools?: ReactNode; // the class's tools, in a tab of their own
+  toolsNote?: ReactNode; // the time left, beside that tab's name
+  openTools?: number; // goes up when a key opens one of them (T)
   record?: ReactNode; // the lesson recording button (src/components/LessonRecording.tsx)
 };
 
@@ -85,7 +88,9 @@ export function LessonCall(p: Props) {
   const note = useCallKeys(open, s);
   const [folded, setFolded] = useVideoFolded();
   const videoHost = useVideoHost(p.own);
-  const [tab, setTab] = useState<Tab>('people');
+  const [shownTab, setTab] = useState<PaneTab>('people');
+  const tab = shownTab === 'tools' && !p.tools ? 'people' : shownTab;
+  useEffect(() => { if (p.openTools) setTab('tools'); }, [p.openTools]);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 1000);
@@ -235,7 +240,7 @@ export function LessonCall(p: Props) {
       await endGroups(c.id, rooms);
       if (at) await joinClassVideo(c, true, undefined, { micOff: true });
       setStage('task');
-      setTab('answers');
+      setTab('task');
     }, 'We couldn’t bring everyone back just now. Check your connection and press it again.');
   // A group's room that won't open never costs the teacher the call: back to the main room.
   useEffect(() => {
@@ -681,7 +686,7 @@ export function LessonCall(p: Props) {
   // ---- answers
   const answersPane = (
     <>
-      {!p.answersName && shownGroups.length > 0 && (
+      {!p.taskName && shownGroups.length > 0 && (
         <section>
           <span className="rm-k">Groups’ answers · choose two</span>
           {shownGroups.map((g, i) => {
@@ -734,24 +739,16 @@ export function LessonCall(p: Props) {
   const pane = (
     <div className="rm-pane">
       {!p.strip && <RecordingNotice call={open} />}
-      <div className="rm-tabs">
-        <div className="rm-tablist" role="tablist" aria-label="In this lesson">
-        {([['people', 'People'], ['groups', 'Groups'], ['answers', 'Answers']] as const).map(([k, l]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{(k === 'answers' && p.answersName) || l}{k === 'people' && hands.length > 0 && <i role="img" aria-label="A hand is up" />}</button>
-        ))}
-        </div>
-        <span className="g" />
-        {!p.own && !p.strip && <button type="button" className="pop" aria-label="Open in its own window" data-tip="Open in its own window" onClick={p.onPopOut}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 5h6v6M19 5l-8 8M10 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4" /></svg></button>}
-      </div>
+      <PaneTabs tabs={p.tools ? ['people', 'groups', 'task', 'tools'] : ['people', 'groups', 'task']} tab={tab} onTab={setTab} names={p.taskName ? { task: p.taskName } : undefined} hand={hands.length > 0} note={p.toolsNote} onPopOut={!p.own && !p.strip ? p.onPopOut : undefined} />
       {s.lost && <div className="rm-note" role="alert"><span><Ic n="plug" s={18} /><span><b>Your connection has gone.</b> We’re trying to get it back. The lesson and answers are safe.</span></span></div>}
       {s.status === 'error' && !open.group && <div className="rm-note" role="alert"><span><Ic n="warn" s={18} /><span>{s.error || 'The call stopped.'}</span></span><span className="rm-acts"><Btn size="sm" primary onClick={() => void startEngine(open)}>Join again</Btn></span></div>}
       {s.status === 'joined' && (note || s.error) && <div className="rm-note" role="status"><span><span className="g">{note || s.error}</span>{s.error && !note && <button type="button" className="rm-link" onClick={clearError}>Close</button>}</span></div>}
       {showVideo && <VideoSlot host={videoHost} />}
-      <div className="rm-body" role="tabpanel" aria-label={tab === 'people' ? 'People' : tab === 'groups' ? 'Groups' : 'Answers'}>
+      <div className="rm-body" role="tabpanel" aria-label={tab === 'people' ? 'People' : tab === 'groups' ? 'Groups' : tab === 'tools' ? 'Tools' : p.taskName ?? 'Task'}>
         {s.status === 'joining' && !open.group && <span className="rm-soft" role="status">Joining the call…</span>}
-        {hide ? shareNote : tab === 'people' ? peoplePane : tab === 'groups' ? (running ? runPane : planPane) : answersPane}
+        {tab === 'tools' ? p.tools : hide ? shareNote : tab === 'people' ? peoplePane : tab === 'groups' ? (running ? runPane : planPane) : answersPane}
       </div>
-      {!hide && (tab === 'people' ? !running && micsRow : tab === 'groups' ? (running ? runFoot : planFoot) : next && !running && <div className="rm-foot"><Btn primary size="big" onClick={() => (setPicked([]), compare && stopCompare(), p.onNext(next.id))}>Next task: {next.title || 'Untitled task'}</Btn></div>)}
+      {!hide && (tab === 'people' ? !running && micsRow : tab === 'groups' ? (running ? runFoot : planFoot) : tab === 'task' && next && !running && <div className="rm-foot"><Btn primary size="big" onClick={() => (setPicked([]), compare && stopCompare(), p.onNext(next.id))}>Next task: {next.title || 'Untitled task'}</Btn></div>)}
       {!p.strip && controls(false)}
     </div>
   );

@@ -120,7 +120,7 @@ function Task({ f, i }: { f: (typeof prepared)[number]; i: number }) {
         </div>
         <div className="frame-foot">
           {checked && style === 'young' && !result.hasWriting ? (
-            <YoungScore got={result.score} total={result.total}>{result.total > 0 && <><span className="big">{result.score}</span> of {result.total} correct</>}</YoungScore>
+            <YoungScore on got={result.score} total={result.total}>{result.total > 0 && <><span className="big">{result.score}</span> of {result.total} correct</>}</YoungScore>
           ) : (
             <span className="hint foot-status">{style === 'young' && <YoungProgress done={answered} total={qs.length} />}<span className="foot-long">{answered} of {qs.length} answered</span></span>
           )}
