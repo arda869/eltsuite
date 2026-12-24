@@ -8,7 +8,7 @@ import { addGroupSet, autoGroups, familyOf, saveGroupSet, type Dist, type GroupS
 import { PickWhoDraws } from './PickPlay';
 import { INTERACTIONS, INTERACTION_NAME, INTERACTION_WHAT, interactionOf, interactionRule, ownVersionsLine, type Interaction } from '../lib/interaction';
 import { questionIds, questionAcceptsTypedAnswer, questionSpellingOverride, withQuestionSpellingOverride } from '../lib/questions';
-import { groupVersions, groupingPatch, groupingToFill, isPairs, namesLine, nextRoomVersion, nextSameVersion, roomVersion, rolesOf, shuffleGroups, swapRole, typedQuestions, unusedVersions, versionLetters, versionName, versionWayOf, type PaneParts, type VersionWay } from '../lib/taskPane';
+import { groupVersions, groupingPatch, groupingToFill, isPairs, namesLine, nextPick, nextRoomVersion, nextSameVersion, roomVersion, rolesOf, shuffleGroups, swapRole, typedQuestions, unpicked, unusedVersions, versionLetters, versionName, versionWayOf, type PaneParts, type VersionWay } from '../lib/taskPane';
 import { setTaskFlags, type Task } from '../lib/tasks';
 import { setTaskWay } from '../lib/teachCopies';
 import { tr } from '../lib/terms';
@@ -32,6 +32,7 @@ export const ICON = {
   class: svg(<><rect x="3" y="3.5" width="18" height="9" rx="1.8" /><circle cx="6.5" cy="17.5" r="1.7" /><circle cx="12" cy="17.5" r="1.7" /><circle cx="17.5" cy="17.5" r="1.7" /><path d="M7.5 8h9" /></>),
   different: svg(<><rect x="3.5" y="6.5" width="11" height="13" rx="2" /><path d="M9.5 6.5V5.5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-4" /><path d="M7 15.500l2-5 2 5M7.700 14h2.600" /></>),
   same: svg(<><rect x="5" y="4.5" width="14" height="15" rx="2" /><path d="M9.500 15.500l2.500-6.500 2.500 6.500M10.400 13.300h3.200" /></>),
+  pick: svg(<><circle cx="9" cy="8" r="3.4" /><path d="M3 19.500c.8-3.500 3-5.300 6-5.300 1.200 0 2.300.3 3.200.8" /><path d="M14.500 17l2.300 2.300 4.200-4.600" /></>),
   random: svg(<><path d="M3 7h3.500c3.500 0 5.500 10 9 10H21" /><path d="M3 17h3.500c1.300 0 2.400-1.400 3.400-3.200M14 8.600c.5-.9 1-1.600 1.500-1.600H21" /><path d="M18.500 4.500 21 7l-2.500 2.500M18.500 14.500 21 17l-2.500 2.500" /></>),
   show: svg(<path d="M5 12.5l4.500 4.500L19 7.500" />),
   retry: svg(<><path d="M19 12a7 7 0 1 1-2.100-5" /><path d="M19 4v4h-4" /></>),
@@ -204,6 +205,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
   const versionChoices: Choice<VersionWay>[] = [
     { v: 'role', name: 'Different versions', what: lettered ? `Partners get ${namesLine(fam.map((f) => letters[f.id]))}, so they have to talk to finish.` : 'Partners get different versions, so they have to talk to finish.', icon: ICON.different },
     { v: 'same', name: 'The same version', what: perPair ? (pairs ? 'Each pair works on one version.' : 'Each group works on one version.') : tr('Everyone works on one version.'), icon: ICON.same },
+    { v: 'pick', name: 'You choose', what: tr('You give each learner the version that suits them.'), icon: ICON.pick },
     { v: 'choose', name: tr('Learners choose'), what: tr('Each learner picks a version when they open the task.'), icon: ICON.own },
     { v: 'random', name: 'Mixed at random', what: tr('Each learner gets one version. The class is split evenly.'), icon: ICON.random },
   ];
@@ -282,6 +284,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
             ) : (
               <ChoicePicker label="Versions" value={share} onChange={(v) => void pickShare(v)} options={versionChoices} />
             ))}
+            {parts.versions && share === 'pick' && !file && !(inGroups && set) && <GiveVersions d={d} fam={fam} roster={roster} onChange={(next) => void setDist(next)} />}
             {parts.versions && share === 'same' && !(inGroups && set) && (
               <div className="tp-everyone">
                 <span>{tr('Everyone gets')}</span>
@@ -313,6 +316,9 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
                             <button key={m} type="button" className={tint(gets[m])} aria-label={`${nameOf(m)}: ${versionName(fam.find((f) => f.id === gets[m]) ?? main)}. Change it`} title={`${nameOf(m).split(' ')[0]}: click to change`}
                               onClick={() => { const next = swapRole(d, fam, g, m); if (next) void saveGroupSet(classId, set.id, { groups: set.groups.map((x) => (x.id === g.id ? { ...x, members: next } : x)) }).catch(failed); }}>{letters[gets[m]]}</button>
                           ));
+                        })() : share === 'pick' ? (() => {
+                          const gets = groupVersions(d, fam, g);
+                          return byName(g.members).map((m) => <PickChip key={m} name={nameOf(m)} fam={fam} gets={gets[m]} onClick={() => void setDist(nextPick(d, fam, m))} />);
                         })() : share === 'same' ? (() => {
                           const v = roomVersion(d, fam, g);
                           return <button type="button" className={tint(v)} aria-label={`${namesLine(g.members.map(nameOf))}: ${versionName(fam.find((f) => f.id === v) ?? main)}. Change it`} title="Click to change" onClick={() => void setDist(nextRoomVersion(d, fam, set, g.id))}>{letters[v]}</button>;
@@ -362,6 +368,31 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
         )}
         {parts.exam && exam && <section className="lesson-setting" data-setting="exam">{exam}</section>}
       </div>
+    </div>
+  );
+}
+
+// “You choose”: a learner's version, changed with a click.
+function PickChip({ name, fam, gets, onClick }: { name: string; fam: Task[]; gets: string; onClick: () => void }) {
+  const at = Math.max(0, fam.findIndex((f) => f.id === gets));
+  return <button type="button" className={'tp-v v' + (at % 4)} aria-label={`${name}: ${versionName(fam[at])}. Change it`} title={`${name.split(' ')[0]}: click to change`} onClick={onClick}>{versionLetters(fam)[fam[at].id]}</button>;
+}
+
+/** Every learner with the version the teacher gives them: a click on a letter moves on to the next one.
+ *  In the task pane and in “Who sees this”. */
+export function GiveVersions({ d, fam, roster, onChange }: { d: Dist; fam: Task[]; roster: Person[]; onChange: (next: Dist) => void }) {
+  const id = useId();
+  if (!roster.length) return <p className="tp-note">{tr('No learners yet. Share your class code and they’ll appear here as they join.')}</p>;
+  const people = [...roster].sort((x, y) => x.name.localeCompare(y.name)), none = unpicked(d, fam, roster.map((r) => r.id));
+  const gets = groupVersions(d, fam, { id: '', name: '', members: roster.map((r) => r.id) });
+  const names = none.map((v) => versionName(fam.find((f) => f.id === v)!));
+  return (
+    <div className="tp-who">
+      <div className="tp-who-head"><span id={id}>Who gets which</span></div>
+      <p className="tp-note">{none.length ? `Nobody has ${names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0]} yet. ` : ''}Click a letter to change it.</p>
+      <ul className="tp-groups" aria-labelledby={id}>
+        {people.map((p) => <GroupRow key={p.id} members={[p.id]} nameOf={() => p.name} chips={<PickChip name={p.name} fam={fam} gets={gets[p.id]} onClick={() => onChange(nextPick(d, fam, p.id))} />} />)}
+      </ul>
     </div>
   );
 }

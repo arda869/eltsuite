@@ -145,7 +145,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
     <div className="rp">
       {!c.session && <dl className="rp-month" aria-label="This month">
         <div><dt>{month.taught === 1 ? 'lesson' : 'lessons'} taught this month</dt><dd>{month.taught}</dd></div>
-        <div><dt>self-practice with a date this month</dt><dd>{month.set}</dd></div>
+        <div><dt>self-practice due this month</dt><dd>{month.set}</dd></div>
       </dl>}
       <div className="rp-bar">
         <span className="seg small-seg rp-views" role="tablist">

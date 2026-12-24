@@ -19,8 +19,8 @@ export { bodyRef } from './privateBodyRef';
 export type Group = { id: string; name: string; members: string[] };
 export type GroupSet = { id: string; name: string; groups: Group[]; createdAt?: unknown };
 export type Audience = { mode: 'all' | 'groups' | 'learners'; groupSetId?: string; groupIds?: string[]; learnerIds?: string[] };
-export type DistMode = 'same' | 'room' | 'role' | 'choose' | 'random';
-export type Dist = { mode: DistMode; groupSetId?: string; sameId?: string; roomMap?: Record<string, string>; roleMap?: string[]; sheets?: Record<string, number>; canChange?: boolean }; // sheets: a place in roleMap given to one learner by name (groups in a live lesson)
+export type DistMode = 'same' | 'room' | 'role' | 'pick' | 'choose' | 'random';
+export type Dist = { mode: DistMode; groupSetId?: string; sameId?: string; roomMap?: Record<string, string>; roleMap?: string[]; picks?: Record<string, string>; sheets?: Record<string, number>; canChange?: boolean }; // picks: the version the teacher gave each learner by name (the first version for anyone not in it). sheets: a place in roleMap given to one learner by name (groups in a live lesson)
 
 export const LEVELS = ['Easier', 'Standard', 'Challenge'];
 export const ROLE_NAMES = ['A', 'B', 'C', 'D'];
@@ -131,6 +131,7 @@ export function resolveAccess(tasks: Task[], sets: GroupSet[], roster: string[])
     const set = sets.find((s) => s.id === d.groupSetId);
     for (const lid of roster.filter(inAud)) {
       let to = d.mode === 'same' ? d.sameId ?? t.id : t.id;
+      if (d.mode === 'pick') to = d.picks?.[lid] ?? t.id;
       if (d.mode === 'room' && set) {
         const g = roomOf(set, lid);
         if (g && d.roomMap?.[g.id]) to = d.roomMap[g.id];
@@ -218,7 +219,7 @@ export async function unlinkVariant(classId: string, itemId: string, tasks: Task
   if (!main) return;
   const left = (main.variants ?? []).filter((id) => id !== v.id);
   const d = main.dist;
-  const clean = d ? { ...d, sameId: d.sameId === v.id ? main.id : d.sameId ?? null, roomMap: Object.fromEntries(Object.entries(d.roomMap ?? {}).filter(([, t]) => t !== v.id)), roleMap: (d.roleMap ?? []).map((t) => (t === v.id ? main.id : t)) } : null;
+  const clean = d ? { ...d, sameId: d.sameId === v.id ? main.id : d.sameId ?? null, roomMap: Object.fromEntries(Object.entries(d.roomMap ?? {}).filter(([, t]) => t !== v.id)), roleMap: (d.roleMap ?? []).map((t) => (t === v.id ? main.id : t)), ...(d.picks ? { picks: Object.fromEntries(Object.entries(d.picks).filter(([, t]) => t !== v.id)) } : {}) } : null;
   await updateDoc(taskRef(classId, itemId, main.id), left.length ? { variants: left, dist: clean } : { variants: [], family: null, variant: null, dist: null });
 }
 

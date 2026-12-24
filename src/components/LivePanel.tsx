@@ -268,7 +268,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
             Live answers
           </button>
           <button type="button" role="tab" aria-selected={tab === 'notes'} className={tab === 'notes' ? 'on' : ''} onClick={() => onTab?.('notes')} title="Shortcut: N">
-            Teacher notes{notes.trim() ? ' •' : ''}
+            Teacher’s notes{notes.trim() ? ' •' : ''}
           </button>
         </div>
       )}

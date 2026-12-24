@@ -4,6 +4,7 @@ import { familyOf, LEVELS, ROLE_NAMES, type Audience, type Dist, type GroupSet }
 import { definedFields } from '../lib/definedFields';
 import { setTaskFlags, type Task } from '../lib/tasks';
 import { Chevron } from './Chevron';
+import { GiveVersions } from './TaskPane';
 
 type Person = { id: string; name: string };
 
@@ -183,9 +184,11 @@ function TaskAudience({
             <option value="same">Same for everyone</option>
             <option value="room">Per room</option>
             <option value="role">Per person in each room (role cards)</option>
+            <option value="pick">You choose who gets which</option>
             <option value="choose">Learners choose{levels ? ' their level' : ''}</option>
             <option value="random">At random</option>
           </NSelect>
+          {d.mode === 'pick' && <GiveVersions d={d} fam={fam} roster={roster} onChange={(next) => void setD(next)} />}
           {d.mode === 'random' && (
             <span className="aud-random">
               {fam.length === 2 ? `Half the class, chosen at random, gets ${versionName(fam[1]).replace(/^Version /, 'version ')}.` : `The class is split at random between the ${fam.length} versions.`}

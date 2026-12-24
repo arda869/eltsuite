@@ -54,9 +54,9 @@ export function paneParts(o: { live: boolean; paper: boolean; content: JSONConte
 // Versions ----------------------------------------------------------------------------------------
 
 /** How versions are shared out, as the pane names it. “The same version” is one version for everyone
- *  (`same`) or one for each pair (`room`). */
-export type VersionWay = 'role' | 'same' | 'choose' | 'random';
-export const versionWayOf = (d: Dist | null | undefined): VersionWay => (d?.mode === 'role' ? 'role' : d?.mode === 'choose' ? 'choose' : d?.mode === 'random' ? 'random' : 'same');
+ *  (`same`) or one for each pair (`room`). “You choose” is the teacher giving each learner theirs (`pick`). */
+export type VersionWay = 'role' | 'pick' | 'same' | 'choose' | 'random';
+export const versionWayOf = (d: Dist | null | undefined): VersionWay => (d?.mode === 'role' ? 'role' : d?.mode === 'pick' ? 'pick' : d?.mode === 'choose' ? 'choose' : d?.mode === 'random' ? 'random' : 'same');
 
 type Version = { id: string; variant?: string | null };
 /** The full name of a version: “Version B”, “Challenge”, or the name the teacher gave it. */
@@ -82,6 +82,7 @@ export function groupVersions(d: Dist | null | undefined, fam: Version[], g: Gro
     const roles = rolesOf(d, fam);
     return Object.fromEntries(g.members.map((m, i) => [m, known(roles[i % roles.length])]));
   }
+  if (d?.mode === 'pick') return Object.fromEntries(g.members.map((m) => [m, known(d.picks?.[m])]));
   const one = d?.mode === 'room' ? known(d.roomMap?.[g.id]) : known(d?.sameId);
   return Object.fromEntries(g.members.map((m) => [m, one]));
 }
@@ -98,6 +99,18 @@ export function nextRoomVersion(d: Dist | null | undefined, fam: Version[], set:
   const now = Object.fromEntries(set.groups.map((g) => [g.id, roomVersion(d, fam, g)]));
   return { ...(d ?? {}), mode: 'room', groupSetId: set.id, roomMap: { ...now, [groupId]: after(fam, now[groupId] ?? fam[0].id) } };
 }
+/** A click on a learner's letter (“You choose”): that learner moves on to the next version. Only versions
+ *  other than the first are kept, so a learner who joins later starts with the first. */
+export function nextPick(d: Dist | null | undefined, fam: Version[], learnerId: string): Dist {
+  const now = d?.picks?.[learnerId], to = after(fam, now && fam.some((v) => v.id === now) ? now : fam[0].id);
+  const picks = Object.fromEntries(Object.entries(d?.picks ?? {}).filter(([id, v]) => id !== learnerId && fam.some((x) => x.id === v)));
+  return { ...(d ?? {}), mode: 'pick', picks: to === fam[0].id ? picks : { ...picks, [learnerId]: to } };
+}
+/** Versions no learner has been given yet (“You choose”). */
+export const unpicked = (d: Dist | null | undefined, fam: Version[], learners: string[]) => {
+  const got = new Set(learners.map((id) => d?.picks?.[id] ?? fam[0]?.id));
+  return fam.slice(1).filter((v) => !got.has(v.id)).map((v) => v.id);
+};
 /** A click on the one letter everyone has: everyone moves on to the next version. */
 export const nextSameVersion = (d: Dist | null | undefined, fam: Version[]): Dist => ({ ...(d ?? {}), mode: 'same', sameId: after(fam, d?.sameId && fam.some((v) => v.id === d.sameId) ? d.sameId : fam[0].id) });
 

@@ -3195,7 +3195,7 @@ const J = {
     await pane.getByRole('heading',{name:'Versions',exact:true}).waitFor();
     await pane.getByRole('button',{name:/^Versions:/}).click();
     const ways=pane.getByRole('listbox',{name:'Versions',exact:true});
-    for(const way of ['Different versions','The same version','Learners choose','Mixed at random'])await ways.getByRole('option',{name:new RegExp('^'+way)}).waitFor();
+    for(const way of ['Different versions','The same version','You choose','Learners choose','Mixed at random'])await ways.getByRole('option',{name:new RegExp('^'+way)}).waitFor();
     await ways.getByText('Partners get A and B, so they have to talk to finish.',{exact:true}).waitFor();
     await ways.getByRole('option',{name:/^Different versions/}).click();
     // Versions for partners keep each version's words apart; the task stays open, and so does a list.
@@ -5484,7 +5484,7 @@ const J = {
       await tab.getByRole('menu', { name: 'Print', exact: true }).getByRole('menuitem', { name: /^Worksheet/ }).click();
     };
     await printWorksheet(online);
-    const notPrinted = online.getByRole('dialog').filter({ hasText: 'Online lessons aren’t printed' });
+    const notPrinted = online.getByRole('dialog').filter({ hasText: 'This is an online lesson, so it isn’t set up for paper' });
     await notPrinted.waitFor();
     if (await online.getByRole('dialog', { name: 'Worksheet' }).count()) throw new Error('An online lesson should not open the worksheet.');
     await notPrinted.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -5549,7 +5549,7 @@ const J = {
     await bar.getByRole('menuitem', { name: 'File', exact: true }).click();
     await ed.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print', exact: true }).click();
     await ed.getByRole('menu', { name: 'Print', exact: true }).getByRole('menuitem', { name: /^Worksheet…/ }).click();
-    const notPrinted = ed.getByRole('dialog').filter({ hasText: 'Online lessons aren’t printed' });
+    const notPrinted = ed.getByRole('dialog').filter({ hasText: 'This is an online lesson, so it isn’t set up for paper' });
     await notPrinted.waitFor();
     if (!/face-to-face/.test(await notPrinted.innerText())) throw new Error('In an online lesson Worksheet… should say to make the lesson face-to-face.');
     await notPrinted.getByRole('button', { name: 'Cancel', exact: true }).click();

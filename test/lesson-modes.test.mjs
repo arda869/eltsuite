@@ -181,6 +181,7 @@ test('the class page: the next lesson, finished topics, dates and this month', (
   assert.equal(list.dateOnRow({ type: 'practice', due: null }, now), '');
   assert.equal(list.dateOnRow({ type: 'homework', due: now - 2 * day }, now), 'Was due Mon 11 January');
   assert.deepEqual(list.monthNumbers([lesson('a', -3), lesson('b', 3), { type: 'homework', due: now + day }, { type: 'practice' }], now), { taught: 1, set: 1 });
+  assert.equal(list.monthNumbers([{ type: 'homework', due: now + 40 * day }], now).set, 0, 'due next month is not due this month');
   const topics = [{ id: '1' }, { id: '2' }, { id: '3' }];
   assert.equal(list.topicForNew(topics, (t) => t.id === '3'), '2');
   assert.equal(list.topicForNew(topics, () => true), '3');

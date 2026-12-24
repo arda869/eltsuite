@@ -1418,8 +1418,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (!task || !draft) return;
     if (!(await flush())) return;
     const id = await makeVariant(classId, itemId, tasks, task, label, draft.content);
-    // In a class, a second version goes to half the class, chosen at random, until the teacher changes it.
-    if (!isFile && fam.length === 1 && !LEVELS.includes(label)) await setTaskFlags(classId, itemId, task.id, { dist: { mode: 'random' } });
+    // In a class nobody gets a second version by chance: everyone keeps the first until the teacher gives it out.
+    if (!isFile && fam.length === 1 && !LEVELS.includes(label)) await setTaskFlags(classId, itemId, task.id, { dist: { mode: 'pick', picks: {} } });
     setSelected(id);
   }
 
@@ -1546,7 +1546,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     <div className="aid-row">
                       {task.identity ? <IdentityMark identity={task.identity} onClick={viewer ? undefined : () => setIdOpen(true)} /> : !viewer && (
                         <button type="button" className="aid-add" onClick={() => setIdOpen(true)}>
-                          <span className="aid-add-ic" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span> Add an activity type
+                          <span className="aid-add-ic" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg></span> Add a label
                         </button>
                       )}
                     </div>
@@ -1890,7 +1890,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     taskVersions={task && task.kind !== 'section' ? fam.length > 1 ? { label: 'Versions…', run: () => setTaskDialog('versions') } : { label: 'Make Version B', run: () => void newVersion('B') } : undefined}
     afterCheck={task && task.kind !== 'section' && checksAnswers(lessonMode) ? { value: task.afterCheck ?? 'reveal', set: (afterCheck) => void setTaskFlags(classId, itemId, task.id, { afterCheck }) } : undefined}
     videoRoom={!isFile && videoHere && c?.video?.url && !c.video.paused ? () => void joinClassVideo(c, true) : undefined}
-    videoNote={isFile || !videoHere ? undefined : c && !c.video?.url ? 'Video room on its way' : c?.video?.paused ? 'Video paused until next month' : undefined}
+    videoNote={isFile || !videoHere ? undefined : c && !c.video?.url ? 'Setting up this class’s video…' : c?.video?.paused ? 'Video paused until next month' : undefined}
     ai={(isFile ? fileAiTiles : actionTiles.filter(t => t.id !== 'insights')).map(t => ({ label: t.name, icon: typeof t.icon === 'string' ? t.icon : undefined, keys: [t.what, 'ai', 'actions'], disabled: t.disabled, run: t.onClick }))}
     teachExtra={isFile ? fileRows.teach : undefined}
     formatExtra={isFile ? fileRows.format : undefined}

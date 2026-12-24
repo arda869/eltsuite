@@ -620,7 +620,7 @@ export function formatTools(editor: Editor, o: FormatOpts): [string, React.React
     ...(!o.textOnly ? ([['add', (
       <button key="add" type="button" className="tool tb-add tb-box" aria-haspopup="dialog" aria-expanded={o.add.open} data-tip={ADD_TIP} onMouseDown={(e) => e.preventDefault()} onClick={o.add.run}>
         <Glyph icon="add" size={14} />
-        Add
+        Add to task
       </button>
     ), f]] as [string, React.ReactNode, boolean][]) : []),
   ];

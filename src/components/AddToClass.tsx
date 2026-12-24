@@ -62,7 +62,7 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
       steady={self}
       kicker={`Add to ${c.name}`}
       title={topic ? 'New topic' : self ? SELF_PRACTICE : MODE_LABEL[what]}
-      sub={topic ? 'Topics group your lessons, like the units of a coursebook.' : self ? 'Learners do it in their own time, and can try again.' : `${MODE_ABOUT[what]}.`}
+      sub={topic ? 'Topics group your lessons, like the units of a coursebook.' : self ? 'Learners do it in their own time, and can try again.' : `${MODE_ABOUT[what]}. You can change this at any time, and your tasks stay as they are.`}
       onClose={onClose}
       onSubmit={() => void add()}
       outsideCloses={!name.trim() && !deck}

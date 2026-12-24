@@ -50,13 +50,13 @@ export function useRecorder(onFile: (f: File) => void) {
   return { rec, record };
 }
 
-export function MediaInput({ field, v, onSave }: { field: Field; v: CardValue; onSave: (v: CardValue) => void }) {
+export function MediaInput({ field, v, onSave, none = 'None' }: { field: Field; v: CardValue; onSave: (v: CardValue) => void; /** What stands here when there is nothing yet. */ none?: string }) {
   const ref = useRef<HTMLInputElement>(null);
   const pick = (f: File) => mediaValue(field.type, f).then((x) => x && onSave(x));
   const { rec, record } = useRecorder((f) => void pick(f));
   return (
     <span className="fs-media">
-      {v ? <Value field={field} v={v} /> : <span className="hint">None</span>}
+      {v ? <Value field={field} v={v} /> : none && <span className="hint">{none}</span>}
       {field.type === 'audio' && (
         <button type="button" className={'btn small-btn' + (rec ? ' snd-rec' : '')} onClick={() => void record()}>
           {rec ? 'Stop' : 'Record'}

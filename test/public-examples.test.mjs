@@ -180,7 +180,7 @@ test('the home page’s sentence is marked for grammar and for sound', () => {
   assert.deepEqual(s.links, [{ k: 'link', at: 4 }]);
   assert.ok(realLink(SSBE['it’s'], SSBE.a));
   assert.deepEqual(s.withMark('speechSound', (m) => m.attrs.k === 'schwa').map((r) => r.text), ['a']);
-  assert.equal(s.withMark('inton', (m) => m.attrs.t === 'rise').map((r) => r.text).join(''), 'good idea');
+  assert.equal(s.withMark('inton', (m) => m.attrs.t === 'fall').map((r) => r.text).join(''), 'good idea');
   const shots = readFileSync(new URL('../src/public/homeShots.ts', import.meta.url), 'utf8');
-  assert.match(shots, /In “It’s a good idea”, “good” is labelled Adj and “idea” N\. A link joins “It’s” and “a”, a schwa sits over “a” and an arrow rises over “idea”\./);
+  assert.match(shots, /In “It’s a good idea”, “good” is labelled Adj and “idea” N\. A link joins “It’s” and “a”, a schwa sits over “a” and an arrow falls over “idea”\./);
 });

@@ -38,6 +38,13 @@ test('partners with different versions stay in one group copy that has both vers
   assert.deepEqual(r.list[0].versions, ['t', 't2']);
   assert.deepEqual(r.list[1].versions, ['t']);
 });
+test('versions the teacher gives out: each learner’s copy has theirs, and anyone not given one has the first', () => {
+  const a = task({ interaction: 'own', variants: ['t2'], variant: 'A', dist: { mode: 'pick', picks: { ken: 't2' } } });
+  const b = task({ id: 't2', family: 't', variant: 'B' });
+  const got = c.copiesOf({ tasks: [a, b], task: a, sets: [], roster }).list;
+  assert.deepEqual(got.map((x) => [x.name, x.versions]), roster.map((p) => [p.name, [p.id === 'ken' ? 't2' : 't']]));
+});
+
 test('an exam is always on their own, and the call’s groups win over the saved ones', () => {
   assert.equal(of(task({ interaction: 'class' }), { exam: true }).way, 'own');
   const r = of(task(), { rooms: [{ id: 'r', name: 'Group 1', members: ['ken', 'ana'] }] });

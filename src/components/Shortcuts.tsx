@@ -76,7 +76,7 @@ const PLACES: Place[] = [
       [['Shift+H'], 'Hide or show this task'],
       [['L'], 'Lock or unlock this task'],
       [['C'], 'Show or hide the class panel'],
-      [['N'], 'Teacher notes'],
+      [['N'], 'Teacher’s notes'],
       [['T'], 'Start a timer, or stop it'],
       [['A'], 'New announcement'],
       [['F'], 'Full screen, or back'],

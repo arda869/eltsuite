@@ -100,8 +100,8 @@ export function LessonMenus(c: LessonMenuContext) {
   // type that is taught on screen and printed: nothing in the lesson changes.
   const printable = (run: () => void) => () => {
     if (c.canPrint) { run(); return; }
-    if (!c.canEdit || !c.type) { void tell('Online lessons aren’t printed. To print this one, make it face-to-face first.'); return; }
-    void ask('Online lessons aren’t printed. Make this lesson face-to-face, with devices, to print it? You can still teach it live, and nothing in it changes.', { ok: 'Make it face-to-face' }).then((ok) => { if (ok) { c.type!.set('devices'); window.setTimeout(run, 300); } });
+    if (!c.canEdit || !c.type) { void tell('This is an online lesson, so it isn’t set up for paper. To print it, ask its owner to change it to face-to-face.'); return; }
+    void ask('This is an online lesson, so it isn’t set up for paper. Change it to face-to-face, with devices, and print it? Every task stays as it is, you can still teach it live, and you can change it back at any time.', { ok: 'Change it and print' }).then((ok) => { if (ok) { c.type!.set('devices'); window.setTimeout(run, 300); } });
   };
   // A text box in a chosen style: added where the toolbar's Add puts one, then given the style.
   const addBox = (style: BoxStyle) => {
@@ -177,7 +177,7 @@ export function LessonMenus(c: LessonMenuContext) {
       'sep',
       { label: 'Task list', checked: c.view.taskList, run: c.toggleTaskList },
       { label: 'Task settings', checked: c.view.settings, disabled: c.view.noSettings, run: c.toggleSettings },
-      { label: 'Notes', checked: c.view.notes, keys: ['teacher’s notes'], run: c.toggleNotes },
+      { label: 'Teacher’s notes', checked: c.view.notes, keys: ['notes'], run: c.toggleNotes },
       'sep',
       command('fullscreen', fullScreen),
     ] },
