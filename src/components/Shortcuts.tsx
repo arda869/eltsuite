@@ -11,6 +11,23 @@ import { Window } from './Window';
 type Row = [keys: string[], what: string];
 type Place = { id: string; title: string; note?: string; rows: Row[] };
 
+// The Calendar's own keys. Its ? (pages/timetable/Pop.tsx) lists them on their own.
+export const CALENDAR_KEYS: Row[] = [
+  [['T'], 'Today'],
+  [['J', 'N'], 'Next day, week or month'],
+  [['K', 'P'], 'The one before'],
+  [['D'], 'Day view'],
+  [['3'], '3-day view'],
+  [['W'], 'Week view'],
+  [['M'], 'Month view'],
+  [['A'], 'Schedule view'],
+  [['C'], 'Add a class or meeting'],
+  [['E'], 'Edit the open session'],
+  [['Delete', 'Backspace'], 'Take out the open session'],
+  [['Esc'], 'Close'],
+  [['?'], 'These shortcuts'],
+];
+
 const PLACES: Place[] = [
   {
     id: 'writing',
@@ -95,6 +112,7 @@ const PLACES: Place[] = [
       [['A–Z'], 'Jump to an item, or type to find in long lists'],
     ],
   },
+  { id: 'calendar', title: 'Calendar', note: 'On the Calendar, when you’re not typing.', rows: CALENDAR_KEYS.slice(0, -2) },
   {
     id: 'calls',
     title: 'Calls',
@@ -188,6 +206,7 @@ function hereFirst(): string {
   if (p.includes('/lesson/')) return 'writing';
   if (onPeople(p)) return 'messages';
   if (p.startsWith('/doc/')) return 'documents';
+  if (p === '/timetable') return 'calendar';
   return 'go';
 }
 

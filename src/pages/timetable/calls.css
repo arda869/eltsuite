@@ -52,8 +52,6 @@
 .ttc-search input:focus { outline: 0; box-shadow: none; }
 
 /* Call history: the list, and one call in detail */
-.ttc-back { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--muted); text-decoration: none; }
-.ttc-back:hover { color: var(--accent-text); }
 .ttc-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface); }
 .ttc-seg button { height: 32px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-weight: 600; cursor: pointer; }
 .ttc-seg button:hover { color: var(--ink); }
