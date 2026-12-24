@@ -39,7 +39,7 @@ export async function documentSharing(s, base, axe, out) {
   await dialog.getByRole('button', { name: 'Who can open it with the link' }).click();
   await p.getByRole('option', { name: 'Harbour School' }).click();
   await dialog.getByRole('button', { name: 'What people with the link can do' }).click();
-  await p.getByRole('option', { name: 'Suggester' }).click();
+  await p.getByRole('option', { name: 'Can suggest' }).click();
   await p.waitForFunction(() => JSON.parse(localStorage.getItem('mockfs'))['sharedDocs/sd-plan'].link?.role === 'suggest');
   await p.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await dialog.getByRole('button', { name: 'Copy link' }).click();
