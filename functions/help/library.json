@@ -116,14 +116,14 @@
       "id": "calls",
       "title": "Join a video class",
       "keywords": "video call room rooms camera microphone teams zoom meet",
-      "summary": "The Timetable lists your class video rooms. You can also keep using your own Zoom, Teams or Meet link.",
+      "summary": "The Calendar lists your class video rooms. You can also keep using your own Zoom, Teams or Meet link.",
       "steps": [
-        "Open the Timetable and find the class under Video rooms, then choose Open.",
+        "Open the Calendar and find the class under Video rooms, then choose Open.",
         "Allow microphone and camera access when your browser asks.",
         "If you can’t connect, check your browser permissions and connection. An organisation’s call-minute limit can also pause its rooms."
       ],
       "href": "/timetable",
-      "action": "Open Timetable",
+      "action": "Open Calendar",
       "source": "src/pages/timetable/VideoRooms.tsx; src/components/LiveVideo.tsx",
       "app": "timetable",
       "requiresPilot": false,
@@ -132,7 +132,7 @@
         "live"
       ],
       "benefit": "Teach face to face online using your class’s built-in video room.",
-      "category": "Calls and timetable",
+      "category": "Calls and calendar",
       "questions": [
         "Join a video class?",
         "How do I join a video class?"
@@ -161,7 +161,7 @@
         "calls"
       ],
       "benefit": "Let learners who missed the lesson watch it later.",
-      "category": "Calls and timetable",
+      "category": "Calls and calendar",
       "questions": [
         "How do I record a lesson?",
         "Where are my lesson recordings?",
@@ -258,21 +258,21 @@
       "id": "timetable",
       "title": "Plan your week",
       "keywords": "timetable calendar schedule session recurring weekly meeting",
-      "summary": "Timetable shows class sessions and meetings. A weekly class session can repeat without being added again each week.",
+      "summary": "The Calendar shows class sessions and meetings. A weekly class session can repeat without being added again each week.",
       "steps": [
-        "Open Timetable to see your week.",
+        "Open the Calendar to see your week.",
         "Add a class session or meeting and choose its time.",
         "Open the class or video room from the session when it’s time to teach."
       ],
       "href": "/timetable",
-      "action": "Open Timetable",
+      "action": "Open Calendar",
       "source": "src/pages/TimetablePage.tsx",
       "app": "timetable",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [],
       "benefit": "",
-      "category": "Calls and timetable",
+      "category": "Calls and calendar",
       "questions": [
         "Plan your week?",
         "How do I plan my week?"
@@ -3056,23 +3056,23 @@
     },
     {
       "id": "calendar-repeat",
-      "category": "Calls and timetable",
-      "title": "Make recurring timetable sessions",
+      "category": "Calls and calendar",
+      "title": "Make sessions that repeat",
       "questions": [
         "How do I repeat a weekly class?",
         "Can I set an end date for recurring sessions?",
         "How do I schedule an online lesson?"
       ],
       "keywords": "create recurring timetable sessions how do i repeat a weekly class? can i set an end date for recurring sessions? how do i schedule an online lesson?",
-      "summary": "Timetable sessions can include recurrence, location and online-room details.",
+      "summary": "A session in the Calendar can repeat, and can have a place or a video link.",
       "steps": [
-        "Open Timetable and add a class session or meeting. Choose its date, time and available class/guest settings.",
+        "Open the Calendar and add a class session or meeting. Choose its date, time and available class/guest settings.",
         "Choose the location or video link. For repeating work, set how often, the relevant weekdays and when the series ends.",
         "Save and check the resulting sessions in the calendar. Read the scope offered when changing a repeated event so you edit the intended occurrence or series."
       ],
       "source": "src/pages/timetable/SessionDialog.tsx; src/pages/TimetablePage.tsx",
       "href": "/timetable",
-      "action": "Open Timetable",
+      "action": "Open Calendar",
       "app": "timetable",
       "requiresPilot": false,
       "requiresAi": false,
@@ -3085,7 +3085,7 @@
     },
     {
       "id": "calendar-connect",
-      "category": "Calls and timetable",
+      "category": "Calls and calendar",
       "title": "Connect an external calendar",
       "questions": [
         "Can I connect Google Calendar?",
@@ -3095,9 +3095,9 @@
       "keywords": "connect an external calendar can i connect google calendar? how do i connect microsoft outlook calendar? where are calendar settings?",
       "summary": "Calendar connections and visibility are managed through the calendar/settings controls.",
       "steps": [
-        "Open Settings → Calendar or the calendar settings offered from Timetable.",
+        "Open Settings → Calendar or the settings in the Calendar.",
         "Choose an available provider and follow its account-authorisation flow. Check the account and calendars selected.",
-        "Review the resulting timetable before relying on it. If synchronisation fails, keep the specific error and check the connection; do not share provider access tokens."
+        "Look at your calendar before you rely on it. If synchronisation fails, keep the specific error and check the connection; do not share provider access tokens."
       ],
       "source": "src/pages/timetable/CalendarSettings.tsx; src/pages/SettingsPage.tsx",
       "href": "/settings",
@@ -3126,11 +3126,11 @@
       "steps": [
         "Open the correct class room and allow camera/microphone access in the browser. Check the selected input/output devices.",
         "Check that your browser or operating system has not blocked the device or reserved it for another app.",
-        "If room access is limited or unavailable, read the message and ask the organisation admin or support to check it. Timetable links to external Zoom/Teams/Meet rooms are separate from ELT Suite’s built-in rooms."
+        "If room access is limited or unavailable, read the message and ask the organisation admin or support to check it. Links in the Calendar to Zoom, Teams or Meet rooms are separate from ELT Suite’s built-in rooms."
       ],
       "source": "src/pages/timetable/VideoRooms.tsx; src/components/LiveVideo.tsx; src/components/VideoCall.tsx",
       "href": "/timetable",
-      "action": "Open Timetable",
+      "action": "Open Calendar",
       "app": "timetable",
       "requiresPilot": false,
       "requiresAi": false,

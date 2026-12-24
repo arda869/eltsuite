@@ -254,7 +254,7 @@ async function axe(p, name, out) {
 
 async function openAssistant(p, section = 'help') {
   await p.getByRole('button', { name: 'Help', exact: true }).click();
-  await p.getByRole('menuitem', { name: section === 'help' ? /Ask ELT Suite/ : /Discover/ }).click();
+  await p.getByRole('menuitem', { name: section === 'help' ? /^Help/ : /^Feature tips/ }).click();
 }
 
 // ------------------------------------------------------------------ the journeys
@@ -3844,7 +3844,7 @@ const J = {
     await s.p.goto(BASE + '/');
     const launch = { click: () => openAssistant(s.p, 'discovery') };
     await launch.click();
-    await s.p.getByRole('button', { name: 'Browse features first →', exact: true }).click();
+    await s.p.getByRole('button', { name: 'See the features', exact: true }).click();
     const iconsCentered = await s.p.locator('.discovery-feature-icon').evaluateAll(icons => icons.every(icon => {
       const box = icon.getBoundingClientRect(), svg = icon.querySelector('svg').getBoundingClientRect();
       return Math.abs(box.left + box.width / 2 - svg.left - svg.width / 2) < 1 && Math.abs(box.top + box.height / 2 - svg.top - svg.height / 2) < 1;
@@ -3867,11 +3867,11 @@ const J = {
           if (await s.p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('Visual guide overflow at ' + width);
         }
       }
-      await s.p.getByRole('button', { name: 'Back to discovery', exact: true }).click();
+      await s.p.getByRole('button', { name: 'Back', exact: true }).click();
     }
     if (await s.p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mockfs') || '{}')).some(k => k.startsWith('featureDiscovery/')))) throw Error('Browsing a visual guide enabled tracking or wrote recommendation history');
     await s.p.getByRole('button', { name: 'For you', exact: true }).click();
-    await s.p.getByRole('button', { name: 'Personalise my suggestions', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Turn on tips', exact: true }).click();
     await s.p.getByRole('button', { name: 'Show me how', exact: true }).click();
     await see(s.p, '.discovery-steps', 'verified feature walkthrough');
     await s.p.getByRole('button', { name: 'Your features', exact: true }).click();
@@ -3896,7 +3896,7 @@ const J = {
         await frequency.press('Escape');
       }
     }
-    await s.p.getByRole('button', { name: 'Close feature discovery', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Close feature tips', exact: true }).click();
     const d = await newFile(s, 'Collab document');
     await see(d, '.ProseMirror', 'created Collab document');
     await d.close();
@@ -3916,14 +3916,18 @@ const J = {
     const s = await session(b);
     await s.p.goto(BASE + '/');
     await openAssistant(s.p);
-    const panel = s.p.getByRole('dialog', { name: 'ELT Suite assistant' });
+    const panel = s.p.getByRole('dialog', { name: 'Help', exact: true });
     // A question the library answers word for word is answered at once: recording a lesson has its own answer now.
-    await panel.getByRole('button', { name: 'How do I record a lesson?', exact: true }).click();
+    for (const q of ['How do I make a lesson?', 'How do I add learners?', 'How do I teach live?', 'How do I print a lesson?']) await panel.getByRole('button', { name: q, exact: true }).waitFor();
+    await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('How do I record a lesson?');
+    const send = panel.getByRole('button', { name: 'Send', exact: true });
+    if (await send.evaluate((b) => { const r = b.getBoundingClientRect(); return [...b.children].some((c) => { const x = c.getBoundingClientRect(); return x.left < r.left || x.right > r.right || x.width < 12; }); })) throw Error('The send button in Help cuts off its arrow.');
+    await send.click();
     await panel.getByRole('heading', { name: 'Record an online lesson' }).waitFor();
     if (!await panel.getByText(/It’s off until ELT Suite and your organisation’s admins turn it on/).isVisible()) throw Error('Help should say that recording a lesson is off until it is turned on.');
     await panel.getByRole('button', { name: 'Clear chat' }).click();
     await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('I want to record some listening');
-    await panel.getByRole('button', { name: 'Send help question' }).click();
+    await panel.getByRole('button', { name: 'Send', exact: true }).click();
     await panel.locator('.help-thinking .ai-mark.is-working').waitFor();
     await panel.getByRole('heading', { name: 'Make a listening recording' }).waitFor();
     await panel.getByRole('heading', { name: 'Turn a script into AI speech' }).waitFor();
@@ -3932,10 +3936,14 @@ const J = {
     if (await s.p.locator('.help-launch, .discovery-launch').count()) throw Error('Floating launchers still cover page content.');
     if (!await panel.getByText(/To record a lesson you teach online/).isVisible()) throw Error('The way to recording a lesson was lost.');
     await panel.getByRole('button', { name: 'Yes, this helped' }).click();
-    await panel.getByText('Feedback saved', { exact: true }).waitFor();
+    await panel.getByText('Thank you.', { exact: true }).waitFor();
     await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('FAIL_TEST');
-    await panel.getByRole('button', { name: 'Send help question' }).click();
-    await panel.getByRole('heading', { name: 'Let’s find another way' }).waitFor();
+    await panel.getByRole('button', { name: 'Send', exact: true }).click();
+    // Without AI, Help shows the topics that fit best; with none, it says so and how to go on.
+    await panel.getByText('These topics fit your question best.', { exact: true }).waitFor();
+    await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('Who won the football?');
+    await panel.getByRole('button', { name: 'Send', exact: true }).click();
+    await panel.getByRole('heading', { name: 'We don’t have an answer to that yet' }).waitFor();
     await panel.getByRole('button', { name: 'Browse topics', exact: true }).click();
     await panel.getByRole('searchbox').fill('files');
     await panel.locator('summary').filter({ hasText: 'Keep your resources together' }).click();

@@ -54,7 +54,7 @@ export const EDITOR_COMMANDS: Record<EditorCommandId, Def> = {
   fullscreen: { label: 'Full screen', icon: 'fullscreen', key: 'F11' },
   searchMenus: { label: 'Search the menus', icon: 'search', key: 'Alt+/', keys: ['find a command', 'command search'] },
   keyboardShortcuts: { label: 'Keyboard shortcuts', icon: 'keyboard', key: 'Mod+/', keys: ['keys'] },
-  help: { label: 'ELT Suite help', icon: 'help', keys: ['guide', 'how do i', 'support'] },
+  help: { label: 'Help', icon: 'help', keys: ['guide', 'how do i', 'support'] },
 };
 export const commandKeyOf = (id: EditorCommandId) => { const k = EDITOR_COMMANDS[id].key; return typeof k === 'function' ? k() : k; };
 // The shortcut as people read it on this computer ("Ctrl+Shift+H", "⌘⇧H").
