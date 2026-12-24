@@ -17,7 +17,7 @@ export function ForTeachers() {
   const t = theme(c?.themeColor);
   return (
     <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
-      <LearnerBar classId={classId} c={c} here="For teachers" />
+      <LearnerBar classId={classId} c={c} title="For teachers" />
       <PageFrame kind="plain">
         <div className="sp-empty">
           <h1 className="page-title">This page is for teachers</h1>

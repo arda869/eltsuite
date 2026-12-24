@@ -1762,13 +1762,8 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 @keyframes float-up { 0% { opacity: 0; transform: translateY(0) scale(0.7); } 15% { opacity: 1; transform: translateY(-30px) scale(1.1); } 100% { opacity: 0; transform: translateY(-320px) scale(1); } }
 .lg-sig { display: inline-flex; color: var(--accent-text); }
 .lg-sig.stuck { color: #8a6a3a; }
-.ann-stack { position: fixed; top: 64px; right: 16px; z-index: 85; display: flex; flex-direction: column; gap: 10px; width: min(320px, calc(100vw - 32px)); }
-.ann-card { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; background: var(--paper); border-radius: 14px; border: 1px solid rgba(0,0,0,0.07); box-shadow: 0 18px 36px -18px rgba(0,0,0,0.35); animation: toast-in 0.4s cubic-bezier(.2,.9,.3,1.2) both; }
-.ann-card::before { content: ''; position: absolute; }
 .ann-text { margin: 0; font: 15.5px/1.5 var(--serif); }
 .ann-link { font: 600 13px var(--sans); color: var(--accent-text); }
-.ann-card .btn { align-self: flex-end; }
-@media (max-width: 640px) { .ann-stack { top: auto; bottom: 16px; right: 16px; } }
 .ann-dialog { width: 520px; }
 .ann-input { min-height: 90px; border: 1px solid var(--field-line); border-radius: 10px; padding: 10px 12px; font: 15px var(--serif); resize: vertical; }
 .ann-link-input { height: 36px; border: 1px solid var(--field-line); border-radius: 8px; padding: 0 10px; font: 14px var(--sans); }
@@ -7280,17 +7275,6 @@ input.dg-cell-label:focus { outline: none; }
   .shell:has(.main-nav) .pml { display: initial; }
   .shell:has(.main-nav) .msg { height: calc(100dvh - 150px); }
 }
-/* The learner's start page on a phone: the mark, the three places and you, on one line. Messages is one
-   of the three, so it isn't there twice, and the class name is on the card below. */
-@media (max-width: 640px) {
-  .topbar.learner-bar { flex-wrap: nowrap; }
-  .topbar.learner-bar > .sub, .topbar.learner-bar .pml { display: none; }
-  .topbar.learner-bar nav.main-nav { order: 0; width: auto; margin: 0 0 0 auto; }
-  .topbar.learner-bar .main-nav .mn-tab { padding: 4px; }
-  .topbar.learner-bar > .icon-row { display: none; }
-  .topbar.learner-bar .right { margin-left: 0; }
-}
-@media (max-width: 359px) { .topbar.learner-bar .wm-name { display: none; } }
 
 .pv-pages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 24px 16px 48px; background: #e6e4e0; }
 :root[data-theme='dark'] :is(.pv-pages, .pv-frame) { background: color-mix(in srgb, var(--paper) 70%, #000); }
@@ -7572,7 +7556,6 @@ label > .nsel > .sel { width: 100%; min-height: 38px; }
 .lv-bar { position: sticky; top: 64px; z-index: 20; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px auto 0; width: min(900px, calc(100% - 32px)); padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 10%, var(--paper)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, var(--hair)); }
 .lv-bar > span:nth-child(2) { flex: 1; min-width: 0; }
 .lv-bar .btn { display: inline-flex; align-items: center; gap: 6px; }
-.lv-start-dot { width: 12px; height: 12px; flex: none; margin: 0 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); animation: ring-nudge 1.2s ease-in-out infinite; }
 .live-card.soon { box-shadow: inset 3px 0 0 var(--accent), 0 0 0 1px color-mix(in srgb, var(--accent) 35%, var(--hair)); }
 .ttb { width: 100%; box-sizing: border-box; }
 .app-err { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; background: var(--bg); }
@@ -9333,13 +9316,6 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 @media (max-width: 480px) { .nm { grid-template-columns: 1fr; } .nm-choice { flex-direction: row; align-items: center; } }
 html[data-theme='dark'] .live-chip { background: color-mix(in srgb, #c8402a 22%, var(--paper)); }
 html[data-theme='dark'] .live-chip b { color: #f0a998; }
-/* A learner's bar has the same 36px controls on every one of their pages. */
-.topbar.learner-top :is(.icon-tool, .account-anchor > .avatar) { width: 36px; min-width: 36px; height: 36px; }
-@media (min-width: 641px) { .topbar.learner-top nav.main-nav .mn-tab { height: 36px; box-sizing: border-box; } }
-@media (max-width: 640px) {
-  html:root .topbar.learner-top:not(.learner-bar) nav.crumbs { order: 0; flex: 1 1 0; }
-  html:root .topbar.learner-top .crumbs ~ .right .pml { display: inline-flex; }
-}
 /* Teaching on a phone: End the lesson says it is live, and Help waits until the lesson is over. */
 @media (max-width: 640px) {
   html:root .suite-topbar:has(.tb-teach) :is(.live-chip, .help-menu, .mode-btn .ui-chevron) { display: none; }

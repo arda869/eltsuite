@@ -28,7 +28,7 @@ import { IdentityMark, RefsContext, VersionName } from '../components/Identity';
 import { refTargets, versionLetter } from '../lib/identity';
 import { Loader } from '../components/Loader';
 import { UiIcon } from '../components/UiIcon';
-import { LiveWho } from '../components/LiveWho';
+import { LiveLine } from '../components/LiveWho';
 import { recordMistakes } from '../lib/mistakes';
 import { LearnerQuizBanner } from '../quiz/LearnerQuizBanner';
 import { RacePhone } from '../flash/RacePhone';
@@ -720,14 +720,12 @@ export function LearnerLesson() {
     <ClassAvatarsContext.Provider value={classAvatars}>
     <RefsContext.Provider value={refsValue}>
     <div className="shell wide lesson-shell" data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
-      <LearnerBar classId={classId} c={c} here={item?.title ?? '…'}>
+      <LearnerBar classId={classId} c={c} title={item?.title ?? '…'} note={liveHere ? <LiveLine classId={classId} itemId={itemId} teacherName={live?.teacherName} selfId={learnerId} /> : undefined}
+        noNotebook={!canNotebook} notebook={{ open: nb.open, there: nb.teacherThere, disabled: synced ? tr('Your teacher is moving the class') : undefined, toggle: nb.toggle }} print={printing.print ? () => setPrintOpen(true) : undefined}>
           {!session && hasVideoRoom(modeOfItem(item)) && c?.meeting?.url && c.meeting.visibility === 'always' && <IconLink icon="call" label="Join the call" href={c.meeting.url} />}
-          {!session && <IconLink icon="discuss" label="Class discussion" to="/discuss" />}
-          {canNotebook && <IconBtn icon="notebook" label={synced ? tr('Your teacher is moving the class') : nb.teacherThere && !nb.open ? 'Your teacher has the notebook open' : 'Notebook'} className={'cnb-open' + (nb.teacherThere && !nb.open ? ' cnb-there' : '')} active={nb.open} aria-pressed={nb.open} disabled={synced} onClick={nb.toggle} />}
-          {printing.print && <IconBtn icon="print" label="Print this lesson" onClick={() => setPrintOpen(true)} />}
       </LearnerBar>
 
-      <AnnouncementCards classId={classId} learnerId={learnerId} />
+      <AnnouncementCards classId={classId} learnerId={learnerId} exam={examState === 'running'} />
       {live?.liveQuiz && Date.now() - (live.liveQuiz.at || 0) < 4 * 3600 * 1000 && <LearnerQuizBanner quiz={live.liveQuiz} />}
       {item && !session && hasVideoRoom(modeOfItem(item)) && (callScreenOn && !callFailed && c && learnerId
         ? liveHere && <Safe onFail={() => { setCallFailed(true); setCallStrip(false); }}><LearnerCall c={c} live={live} itemId={itemId} uid={user?.uid} learnerId={learnerId} name={profile?.role === 'learner' ? profile.displayName : ''} openTask={(id) => { const t = entryFor(id); if (t && !t.locked) setCurrent(t.id); }} onStrip={setCallStrip} /></Safe>
@@ -772,7 +770,6 @@ export function LearnerLesson() {
         </nav>
 
         <div className="center-col">
-        {liveHere && !callStrip && <LiveWho classId={classId} itemId={itemId} teacherName={live?.teacherName} selfId={learnerId} />}
         <div className="panel-toggles">
           <PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" />
         </div>

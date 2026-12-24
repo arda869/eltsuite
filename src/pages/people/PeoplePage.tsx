@@ -18,7 +18,6 @@ import { unshare, useFolders, useMyDocs } from '../../lib/sharedDocs';
 import { setShareAccess, useColleagues, useMyLinks, useMyShares, useSharedWithMe } from '../../lib/sharing';
 import { statusOf, useStatus } from '../../lib/status';
 import { useMedia } from '../../lib/useMedia';
-import { LearnerNav } from '../ColleaguesPage';
 import { ChatView, MsgSettings, NewChat, PrivateMessages } from '../MessagesPage';
 import { answersOf, between, firstOf, isAround, lately, matchOf, shortStatus, since, useBook, useOrgProfiles, AROUND_ORDER, type Mate, type Sources } from './book';
 import { InvitePane } from './Invite';
@@ -320,7 +319,7 @@ function People() {
   const Side = onePane ? 'main' : 'aside';
   return (
     <div className={'shell pp-shell' + (teacher ? '' : ' is-learner')}>
-      <TopBar {...(teacher ? {} : { title: 'Messages' })}>{!teacher && <LearnerNav on="messages" />}</TopBar>
+      <TopBar {...(teacher ? {} : { title: 'Messages' })} />
       {!user || !me ? (
         <Loader label={teacher ? 'Opening People' : 'Opening your messages'} />
       ) : !teacher && dir?.mode === 'off' ? (

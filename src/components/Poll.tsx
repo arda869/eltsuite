@@ -1,4 +1,4 @@
-import { NSelect } from './Select';
+import { Select } from './Select';
 import { useEffect, useState } from 'react';
 import { downloadCsv, newQ, shareResults, summarise, toCsv, useResponses, useSharedResults, type SurveyQ } from '../lib/survey';
 import { setLive, type LiveState } from '../lib/live';
@@ -28,7 +28,7 @@ export function PollPane({ classId, poll, here }: { classId: string; poll?: Live
   return (
     <form className="poll-pane" aria-label="Poll" onSubmit={(e) => { e.preventDefault(); void start(); }}>
       <label className="field"><span>Question</span><textarea rows={2} value={q.prompt} placeholder="Ask the class something" onChange={(e) => setQ({ ...q, prompt: e.target.value })} /></label>
-      <label className="field"><span>Learners answer with</span><NSelect value={kind} search={false} onChange={(e) => pick(e.target.value)}>{KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</NSelect></label>
+      <label className="field"><span>Learners answer with</span><Select label="Learners answer with" search={false} value={kind} onChange={pick} options={KINDS.map((k) => ({ v: k.id, label: k.label }))} /></label>
       {listed(q) && <div className="pp-lines">
         {(q.options ?? []).map((o, k) => <input key={k} aria-label={`Answer ${k + 1}`} value={o} placeholder={`Answer ${k + 1}`} onChange={(e) => setQ({ ...q, options: (q.options ?? []).map((x, j) => (j === k ? e.target.value : x)) })} />)}
         <button type="button" className="btn link small" onClick={() => setQ({ ...q, options: [...(q.options ?? []), ''] })}>Add an answer</button>

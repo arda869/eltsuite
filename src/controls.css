@@ -64,7 +64,6 @@
   /* While the keyboard is open, both rows wait at the end of the lesson: what you type stays in view. */
   html[data-keyboard] .lesson-layout.learner .frame-foot, html[data-keyboard] .center-col > .live-float { position: static; }
   /* A message from the teacher sits above the two rows. */
-  .lesson-shell:has(.lesson-layout.learner) > .ann-stack { bottom: calc(136px + env(safe-area-inset-bottom)); }
   /* The page scrolls a focused box clear of the two rows. */
   .lesson-layout.learner .frame-body :is(input, textarea, button, select, [tabindex]) { scroll-margin-bottom: 136px; }
 }

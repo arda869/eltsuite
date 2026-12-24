@@ -13,8 +13,6 @@ import { useAuth } from '../lib/auth';
 import { AnnouncementBoard } from '../components/AnnouncementBoard';
 import { useMyRecaps } from '../lib/recap';
 import { LearnerBar } from '../components/LearnerBar';
-import { LearnerNav } from './ColleaguesPage';
-import { useUnread } from '../lib/chat';
 import { CoverArt } from '../components/Covers';
 import { isProxyTab } from '../lib/proxy';
 import { isUnread, readSeen, useThreads } from '../lib/discussion';
@@ -65,7 +63,6 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const [loadError, setLoadError] = useState(false);
   const topics = topicsData ?? [];
   const items = itemsData ?? [];
-  const unreadMsgs = useUnread(profile?.role === 'learner' ? profile.learnerId : undefined);
   // First visit: invite the learner to choose a picture.
   const [askPicture, setAskPicture] = useState(() => {
     if (isProxyTab()) return false; // a teacher viewing as the learner is not asked to choose their picture
@@ -162,7 +159,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
       <AnnouncementCards classId={classId} learnerId={profile?.role === 'learner' ? profile.learnerId : ''} />
       <NoticeToasts classId={classId} to={profile?.role === 'learner' ? profile.learnerId : ''} link={(i, tk) => (i === 'disc' ? `/discuss/${tk}` : `/learn/${i}?task=${tk}`)} />
-      <LearnerBar classId={classId} c={c} places={<LearnerNav on="home" unreadMsgs={unreadMsgs} unreadThreads={unreadThreads} />} />
+      <LearnerBar classId={classId} c={c} title="Home" on="home" />
       {profile && !profile.avatar && askPicture && <AvatarPicker classIds={[classId]} onClose={closePicture} />}
 
       {c === null || c?.status === 'deleted' ? (

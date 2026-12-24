@@ -32,7 +32,7 @@ export function LearnerRecap() {
   if (!user || profile?.role !== 'learner') return null;
   return (
     <div className="shell narrow" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
-      <LearnerBar classId={classId} c={c} here="Recap" />
+      <LearnerBar classId={classId} c={c} title="Recap" />
       <PageFrame kind="read" style={{ ['--read-width' as string]: '720px' }}>
         {r === undefined ? <p className="hint" role="status">One moment…</p> : r === null || r.status !== 'shared' ? <NotHere title="Your recap isn’t ready yet" home>You’ll see it here when your teacher shares it.</NotHere> : <RecapView r={r} learnerLinks />}
       </PageFrame>

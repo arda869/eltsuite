@@ -17,7 +17,9 @@ import { Fragment } from 'react';
 import { useAuth } from '../lib/auth';
 import { Mark } from './Wordmark';
 import { Avatar } from './avatars';
+import { LearnerBar } from './LearnerBar';
 import { MessagesButton } from './MessagesButton';
+import { onPeople } from './messagesList';
 import { UiIcon } from './UiIcon';
 import { Chevron } from './Chevron';
 import { TextSizePanel } from './TextSizeControl';
@@ -68,6 +70,8 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
   // Start pages and places: Search in the middle, then Messages, Help, the apps and you. Inside a file or lesson,
   // the same without Search (Ctrl+K still searches). Learners have a small Search button.
   const start = !!user && !!profile && teacher && !here.file;
+  // A learner's bar is the same on every page (LearnerBar.tsx).
+  if (user && profile?.role === 'learner') return <LearnerBar classId={profile.classId} title={here.title ?? app.name} on={onPeople(pathname) ? 'messages' : null}>{children}</LearnerBar>;
   return (
     <header className={'topbar suite-topbar' + (here.file ? ' is-file' : '') + (start ? ' is-start' : '') + (!teacher && children ? ' has-tabs' : '') + (className ? ' ' + className : '')}>
       {start ? (

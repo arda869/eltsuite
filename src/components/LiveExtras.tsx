@@ -1,4 +1,5 @@
 import { clockText } from '../lib/roomPlan';
+import { LearnerNews } from './LearnerNews';
 import { TaskRenderer } from './TaskRenderer';
 import { ActivityStage } from '../communicative/ActivityStage';
 import { IconBtn, UiIcon } from './UiIcon';
@@ -288,8 +289,9 @@ export function SignalBar({ classId, uid, name, learnerId, noHand }: { noHand?: 
   );
 }
 
-// Learner: announcement cards, top right, until "Got it".
-export function AnnouncementCards({ classId, learnerId }: { classId: string; learnerId: string }) {
+// Learner: a message from the teacher, on a line under the bar until “Got it”; the newest first. During an exam only
+// those sent with a sound show; the others wait until it is over.
+export function AnnouncementCards({ classId, learnerId, exam }: { classId: string; learnerId: string; exam?: boolean }) {
   const list = useAnnouncements(classId, true);
   const seen = useRef<Set<string>>(new Set());
   const first = useRef(true);
@@ -300,23 +302,15 @@ export function AnnouncementCards({ classId, learnerId }: { classId: string; lea
     if (!first.current && fresh.some((a) => a.chime)) chime();
     if (list.length) first.current = false;
   });
-  if (!mine.length) return null;
+  const now = exam ? mine.filter((a) => a.chime) : mine, a = now[0];
+  if (!a) return null;
   return (
-    <div className="ann-stack" aria-live="polite">
-      {mine.slice(0, 4).map((a) => (
-        <div key={a.id} className="ann-card">
-          <span className="eyebrow">From your teacher</span>
-          <p className="ann-text">{a.text}</p>
-          {a.link && /^https:\/\//.test(a.link) && (
-            <a className="ann-link" href={a.link} target="_blank" rel="noopener noreferrer">
-              Open the link ↗
-            </a>
-          )}
-          <button type="button" className="btn small-btn primary" onClick={() => acknowledge(classId, a.id, learnerId)}>
-            Got it
-          </button>
-        </div>
-      ))}
-    </div>
+    <LearnerNews label="From your teacher" mark={<UiIcon name="announce" size={18} />} actions={<>
+      {a.link && /^https:\/\//.test(a.link) && <a className="btn small-btn" href={a.link} target="_blank" rel="noopener noreferrer">Open the link</a>}
+      <button type="button" className="btn small-btn primary" onClick={() => acknowledge(classId, a.id, learnerId)}>Got it</button>
+    </>}>
+      <b>{a.text}</b>
+      {now.length > 1 && <span className="hint">{now.length - 1} more</span>}
+    </LearnerNews>
   );
 }

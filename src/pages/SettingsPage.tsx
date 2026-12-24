@@ -16,7 +16,7 @@ import { collection, doc, getDoc, onSnapshot, query, updateDoc, where } from 'fi
 import { auth, db, googleProvider } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { TopBar } from '../components/TopBar';
-import { MainNav, LearnerNav } from './ColleaguesPage';
+import { MainNav } from './ColleaguesPage';
 import { Avatar } from '../components/avatars';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { DeleteAccountDialog } from '../components/DeleteAccountDialog';
@@ -226,7 +226,7 @@ export function SettingsPage() {
 
   return (
     <div className="shell">
-      <TopBar>{teacher ? <MainNav on="" /> : <LearnerNav on={null} phoneOnly />}</TopBar>
+      <TopBar>{teacher && <MainNav on="" />}</TopBar>
       <PageFrame as="div" kind="read">
       <div className={'stg' + (asked || q.trim() ? ' is-open' : '')}>
       <SettingsNav group={group} setGroup={setGroup} q={q} setSearch={setSearch} me={

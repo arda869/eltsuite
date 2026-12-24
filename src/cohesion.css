@@ -269,4 +269,3 @@ html:root .suite-mark b, html:root .suite-mark b[style], html:root .suite-mark.d
 .lesson-shell > .topbar ~ .lesson-layout.learner { margin-top: 20px; }
 @media (max-width: 760px) { .lesson-shell > .topbar ~ .lesson-layout.learner { margin-top: 12px; } }
 /* The bar’s full-width line is drawn behind it. Its own border would be a second line 1 px away. */
-:root .topbar.learner-top { border-bottom-color: transparent; }

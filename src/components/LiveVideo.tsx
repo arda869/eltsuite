@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { LearnerNews } from './LearnerNews';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -163,29 +163,17 @@ export function LiveStartWatch() {
     }
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!shown || shown !== key || !item || loc.pathname.startsWith('/learn/' + item.id)) return null;
-  return createPortal(
-    <div className="ring lv-start" role="alertdialog" aria-label="The lesson has started">
-      <span className="lv-start-dot" aria-hidden="true" />
-      <span className="ring-t">
-        <b>{item.title}</b>
-        <span className="hint">{live?.teacherName || 'Your teacher'} started the lesson</span>
-      </span>
-      <button type="button" className="btn small-btn" onClick={() => setShown('')}>
-        Later
-      </button>
-      <button
-        type="button"
-        className="btn small-btn primary"
-        onClick={() => {
-          setShown('');
-          navigate(`/learn/${item.id}`);
-          if (c && live?.video && item.video) void joinClassVideo(c, false);
-        }}
-      >
-        Join
-      </button>
-    </div>,
-    document.body,
+  return (
+    <LearnerNews label="The lesson has started" mark={<span className="live-dot" />} actions={<>
+      <button type="button" className="btn small-btn" onClick={() => setShown('')}>Later</button>
+      <button type="button" className="btn small-btn primary" onClick={() => {
+        setShown('');
+        navigate(`/learn/${item.id}`);
+        if (c && live?.video && item.video) void joinClassVideo(c, false);
+      }}>Join</button>
+    </>}>
+      <b>{(live?.teacherName || 'Your teacher').split(' ')[0]} started “{item.title}”</b>
+    </LearnerNews>
   );
 }
 

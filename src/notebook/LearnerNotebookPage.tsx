@@ -9,7 +9,6 @@ import { theme } from '../lib/themes';
 import { LearnerBar } from '../components/LearnerBar';
 import { Loader } from '../components/Loader';
 import { PageFrame } from '../components/PageFrame';
-import { LearnerNav } from '../pages/ColleaguesPage';
 import { ClassNotebook } from './ClassNotebook';
 import { keepPlace, lessonsInOrder } from './lessons';
 
@@ -37,8 +36,7 @@ export function LearnerNotebookPage() {
   if (!user || profile?.role !== 'learner') return null;
   return (
     <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
-      <LearnerBar classId={classId} c={c} here="Notebook" />
-      <LearnerNav on="notebook" phoneOnly />
+      <LearnerBar classId={classId} c={c} title="Notebook" on="notebook" />
       <PageFrame kind="plain" className="cw-page is-notebook">
         <h1 className="sr-only">Class notebook</h1>
         {c ? <ClassNotebook classId={classId} me={{ uid: user.uid, name: profile.displayName, teacher: false }} lessons={lessons} lessonsReady={!!topics && !!items} archived={c.status !== 'active' || isProxyTab()}
