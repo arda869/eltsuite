@@ -170,7 +170,7 @@ export function CiteTool({ editor, openRequest = 0 }: { editor: Editor; openRequ
                 </button>
               ))}</span>))
             ) : (
-              <span className="hint cite-empty">{all.length ? 'Nothing matches.' : 'No sources yet. Add them in a Reading Journal file, in the resources library.'}</span>
+              <span className="hint cite-empty">{all.length ? 'Nothing matches.' : 'No sources yet. Add them in a Reading Journal in My Files, and they’ll appear here.'}</span>
             )}
           </span>
           <label className="cite-page">

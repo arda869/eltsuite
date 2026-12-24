@@ -34,13 +34,11 @@ export function ColorSwatches({ editor, onDone, compact, mixed }: { editor: Edit
           aria-checked={cur === t.key}
           title={t.label}
           aria-label={t.label}
-          className={'tc-sw' + (compact ? ' dot' : '') + (cur === t.key ? ' on' : '')}
-          style={compact ? { background: t.c, color: t.c } : { color: t.c }}
+          className={'tc-sw dot' + (cur === t.key ? ' on' : '')}
+          style={{ background: t.c }}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => (editor.chain().focus().setMark('textColor', { color: t.key }).run(), onDone?.())}
-        >
-          {compact ? null : 'A'}
-        </button>
+        />
       ))}
       {!compact && <label className="custom-colour" title="Custom colour">Custom<input type="color" aria-label="Custom text colour" value={/^#[0-9a-f]{6}$/i.test(cur) ? cur : '#2f5fa8'} onChange={(e) => editor.chain().focus().setMark('textColor', { color: e.target.value }).run()} /></label>}
       <button type="button" className="hl-none" title="Normal colour" onMouseDown={(e) => e.preventDefault()} onClick={() => (editor.chain().focus().unsetMark('textColor').run(), onDone?.())}>

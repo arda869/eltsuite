@@ -5,7 +5,7 @@
 @media (max-width: 1100px) {
   body .dp.k-doc .cd-main.has-nav.has-nav > .cd-page { grid-column: 2; }
   /* Comments beside the page, over its edge: there is no room for a third column. */
-  body .dp.k-doc .cd-main.has-nav.has-nav > .cd-side { position: fixed; z-index: 59; top: calc(var(--cd-bar-bottom, 150px) + 8px); right: 12px; bottom: 12px; width: 320px; max-height: none; margin: 0; padding: 12px; box-sizing: border-box; overflow-y: auto; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); box-shadow: 0 16px 40px -18px rgba(0, 0, 0, .35); }
+  body .dp.k-doc .cd-main.has-nav.has-nav > .cd-side { position: fixed; z-index: 56; top: calc(var(--cd-bar-bottom, 150px) + 8px); right: 12px; bottom: 12px; width: 320px; max-height: none; margin: 0; padding: 12px; box-sizing: border-box; overflow-y: auto; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); box-shadow: 0 16px 40px -18px rgba(0, 0, 0, .35); }
 }
 @media (max-width: 860px) {
   body .dp.k-doc .cd-main.has-nav.has-nav, body .dp.k-doc .cd-main.has-nav.has-nav.no-side { grid-template-columns: minmax(0, 1fr); }
@@ -58,7 +58,7 @@
   html:root .document-menu-one { height: 36px; min-height: 36px; padding: 0 12px; gap: 6px; display: inline-flex; align-items: center; font: 600 13.5px var(--sans); }
 
   /* The tools: one line, pushed sideways. What a tool opens is fixed to the screen, so the line doesn't cut it. */
-  html:root .dp.k-doc .ne-bar.cd-pagebar.single-toolbar { flex-wrap: nowrap; height: 44px; min-height: 44px; margin: 4px 0 0; padding: 0 8px; border-radius: 0; z-index: 58; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+  html:root .dp.k-doc .ne-bar.cd-pagebar.single-toolbar { flex-wrap: nowrap; height: 48px; min-height: 48px; margin: 0; padding: 4px 8px 0; box-sizing: border-box; border-radius: 0; z-index: 58; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
   html:root .dp.k-doc .ne-bar.cd-pagebar.single-toolbar::-webkit-scrollbar { display: none; }
   html:root .dp.k-doc .cd-pagebar.single-toolbar :is(.tool, .ne-btn, .hl-tool > .tool) { min-width: 36px; height: 36px; min-height: 36px; max-height: 36px; }
   html:root .dp.k-doc .cd-pagebar :is(.sm-list, .cd-wc) { position: fixed; top: calc(var(--suite-header-height) + 56px); left: 12px; right: 12px; width: auto; }

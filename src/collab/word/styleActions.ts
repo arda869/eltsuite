@@ -31,7 +31,7 @@ export function styleActions(editor: Editor, doc: Y.Doc, layout: Layout) {
       if (name) set({ ...styles, [k]: { ...styles?.[k], name: freeName(name, styles, k) } });
     },
     remove: async (k: StyleKey) => {
-      const label = styleLabel(k, styles), base = styles?.[k]?.base, as = base && base !== 'p' ? styleLabel(base, styles) : 'Body';
+      const label = styleLabel(k, styles), base = styles?.[k]?.base, as = base && base !== 'p' ? styleLabel(base, styles) : 'Normal text';
       if (!(await ask(`Delete the style “${label}”? Text that uses it stays, and becomes ${as}. Undo brings the style back.`, { ok: 'Delete style', danger: true }))) return false;
       const next = { ...styles };
       delete next[k];

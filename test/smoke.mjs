@@ -6308,7 +6308,7 @@ const J = {
     }));
     if (!pagesFit) throw new Error('A sound chart crosses a page boundary.');
     for (const colour of ['black', 'white']) {
-      await menuPick(d, 'View', 'Page colour', colour[0].toUpperCase() + colour.slice(1));
+      await menuPick(d, 'View', 'Page on screen', colour === 'black' ? 'Dark' : 'White');
       const colours = await d.locator('.ph-chart').first().evaluate((el) => ({ ink: getComputedStyle(el).color, paperInk: getComputedStyle(el.closest('.pg-paper')).color, background: getComputedStyle(el).backgroundImage }));
       if (colours.ink !== colours.paperInk || (colour === 'black' && colours.background.includes('255, 255, 255'))) throw new Error('Sound chart does not follow page appearance: ' + JSON.stringify(colours));
     }
@@ -6530,7 +6530,7 @@ const J = {
     }));
     if (!pagesFit) throw new Error('A sound chart crosses a page boundary.');
     for (const colour of ['black', 'white']) {
-      await menuPick(d, 'View', 'Page colour', colour[0].toUpperCase() + colour.slice(1));
+      await menuPick(d, 'View', 'Page on screen', colour === 'black' ? 'Dark' : 'White');
       const colours = await d.locator('.ph-chart').first().evaluate((el) => ({ ink: getComputedStyle(el).color, paperInk: getComputedStyle(el.closest('.pg-paper')).color, background: getComputedStyle(el).backgroundImage }));
       if (colours.ink !== colours.paperInk || (colour === 'black' && colours.background.includes('255, 255, 255'))) throw new Error('Sound chart does not follow page appearance: ' + JSON.stringify(colours));
     }
@@ -6744,7 +6744,7 @@ const J = {
       throw Error(e.message + ' · Formatting toolbar: ' + JSON.stringify(detail));
     });
     for (const [label, expected] of [['white', 'rgb(255, 255, 255)'], ['black', 'rgb(25, 24, 22)']]) {
-      await menuPick(d, 'View', 'Page colour', label[0].toUpperCase() + label.slice(1));
+      await menuPick(d, 'View', 'Page on screen', label === 'black' ? 'Dark' : 'White');
       const actual = await d.locator('.pg-sheet').first().evaluate((el) => getComputedStyle(el).backgroundColor);
       if (actual !== expected) throw new Error('Incorrect page colour: ' + actual);
     }

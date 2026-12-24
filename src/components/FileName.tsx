@@ -5,13 +5,15 @@ import { useEffect, useRef, useState } from 'react';
 import { tell } from '../lib/ask';
 import './file-name.css';
 
-export function FileName({ value, label, onSave, onType, className = 'dp-title', least = 6, placeholder, maxLength = 160, disabled }: {
+export function FileName({ value, label, onSave, onType, suggest, className = 'dp-title', least = 6, placeholder, maxLength = 160, disabled }: {
   value: string;
   label: string;
   /** Keeps the new name. Left out where every letter typed is already kept (`onType`). */
   onSave?: (name: string) => Promise<unknown> | void;
   /** Hears every letter, for a page that shows the name elsewhere too. */
   onType?: (name: string) => void;
+  /** A name to offer when it is clicked, for a file that has none of its own yet. Leaving keeps it; Escape doesn’t. */
+  suggest?: () => string;
   className?: string;
   /** The least width, in letters. */
   least?: number;
@@ -63,7 +65,13 @@ export function FileName({ value, label, onSave, onType, className = 'dp-title',
       spellCheck={false}
       autoComplete="off"
       onPointerDown={(e) => { fresh.current = document.activeElement !== e.currentTarget; }}
-      onFocus={(e) => { editing.current = true; was.current = value; now.current.draft = value; setDraft(value); e.currentTarget.select(); }}
+      onFocus={(e) => {
+        editing.current = true; was.current = value;
+        const el = e.currentTarget, offer = suggest?.() || value;
+        type(offer);
+        // The words offered are picked once they are in the box.
+        if (offer !== value) requestAnimationFrame(() => document.activeElement === el && el.select()); else el.select();
+      }}
       onMouseUp={(e) => {
         const el = e.currentTarget;
         // Dragging over part of the name keeps that part picked.

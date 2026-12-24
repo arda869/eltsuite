@@ -5,6 +5,11 @@ import { withDocument, until, P, H, T, LONG } from './collab-text-kit.mjs';
 
 await withDocument(async ({ d, editor, text, set, at, css, menu, shot, print, word }) => {
   await set([P('Market day'), P('A reading lesson for B1'), H(1, 'Before you read'), P(LONG), H(2, 'New words'), P('stall: a table where things are sold'), P('bargain: something you buy cheaply'), H(3, 'Practice'), P(LONG), P('Quotation from a stallholder')]);
+  // 0. A document that never had a font saved is in one font everywhere: the font box, the page as it opens, and print.
+  const look = (page, root) => page.evaluate((r) => Object.fromEntries(['h1', 'h2', 'h3', 'p'].map((t) => { const s = getComputedStyle([...document.querySelectorAll(r + ' ' + t)].find((e) => !e.matches('.doc-title'))); return [t, [s.fontFamily.split(',')[0].replace(/["']/g, ''), s.fontWeight].join(' ')]; })), root);
+  const onPage = await look(d, '.cd-host .ProseMirror'); assert.match(onPage.p, /^Fraunces/);
+  await text.getByRole('combobox', { name: 'Font', exact: true }).or(text.getByRole('button', { name: /^Font\b/ })).filter({ hasText: 'Fraunces' }).first().waitFor();
+  const flat = await print(); assert.deepEqual(await look(flat, 'body'), onPage, 'print has the page’s font, and headings as heavy as on the page'); await flat.close();
   await menu('View', 'Page layout', 'Pages'); await d.locator('.pg-paper').waitFor();
   const radio = (name) => text.getByRole('radio', { name, exact: true }), key = () => editor((e) => { const n = e.state.selection.$from.parent; return [n.type.name, n.attrs.level ?? null, n.attrs.pstyle]; });
 
@@ -71,10 +76,10 @@ await withDocument(async ({ d, editor, text, set, at, css, menu, shot, print, wo
   const zip = await word(), styles = await zip.file('word/styles.xml').async('string'), docx = await zip.file('word/document.xml').async('string');
   assert.match(styles, /w:styleId="Title"/); assert.match(styles, /w:name w:val="New word"/); assert.match(docx, /<w:pStyle w:val="Title"\/>/); assert.match(docx, /<w:pStyle w:val="Owns/);
 
-  // 6. Deleting one says what happens to its text; the text stays as Body, and Undo brings the style back.
+  // 6. Deleting one says what happens to its text; the text stays as Normal text, and Undo brings the style back.
   await at('stall:'); await text.getByRole('button', { name: 'Change New word' }).click(); await text.getByRole('button', { name: 'Delete style…' }).click();
-  await d.getByText('Text that uses it stays, and becomes Body.').waitFor(); await shot('styles-delete'); await d.getByRole('button', { name: 'Delete style', exact: true }).click();
-  await until(async () => (await radio('Body').getAttribute('aria-checked').catch(() => '')) === 'true', 'Body');
+  await d.getByText('Text that uses it stays, and becomes Normal text.').waitFor(); await shot('styles-delete'); await d.getByRole('button', { name: 'Delete style', exact: true }).click();
+  await until(async () => (await radio('Normal text').getAttribute('aria-checked').catch(() => '')) === 'true', 'Normal text');
   assert.equal(await css('.cd-host p[data-pstyle^=s-]', 'fontStyle'), 'normal');
   await d.waitForTimeout(800); await editor((e) => e.commands.focus()); await d.keyboard.press('Control+z');
   await radio('New word').waitFor();

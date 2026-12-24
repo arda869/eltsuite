@@ -64,7 +64,7 @@ try {
 
   // 2. It shows what the cursor is in, and changes it. Nothing on the page moves on a click.
   await para(1).click({ position: { x: 60, y: 8 } });
-  await until(async () => (await style('Body').getAttribute('aria-checked')) === 'true', 'body text');
+  await until(async () => (await style('Normal text').getAttribute('aria-checked')) === 'true', 'body text');
   assert.equal(await size.inputValue(), '10.5');
   await shot('pane-text');
   const still = await box(para(2));
@@ -190,6 +190,16 @@ try {
   assert.ok(await pane.isVisible());
   await until(async () => centred((await pane.boundingBox()).x), 'centred in a smaller window');
 
+  // What opens from the toolbar and the menus lies over the pane and the tabs: every row and button of it can be pressed.
+  const onTop = (popup) => popup.evaluate((el) => [...el.querySelectorAll('button, [role=menuitem], [role=menuitemradio]')].map((b) => b.getBoundingClientRect()).filter((r) => r.width && r.top >= 0 && r.bottom <= innerHeight).filter((r) => !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))).length);
+  await d.locator('.cd-pagebar').getByRole('button', { name: 'Word count', exact: true }).click();
+  const count = d.getByRole('dialog', { name: 'Word count' }).or(d.locator('.cd-wc')).first(); await count.waitFor();
+  assert.ok(await count.evaluate((el) => { const r = el.getBoundingClientRect(); return [0.05, 0.5, 0.95].every((x) => el.contains(document.elementFromPoint(r.x + r.width * x, r.y + r.height / 2))); }), 'the word count is over the pane');
+  await d.keyboard.press('Escape');
+  await d.locator('.cd-pagebar').getByRole('button', { name: 'Add an icon', exact: true }).click();
+  const icons = d.locator('.cd-pagebar .emo-pop'); await icons.waitFor();
+  assert.equal(await onTop(icons), 0, 'every icon can be pressed'); await d.keyboard.press('Escape');
+
   const zoomTo = async (name) => { await d.getByRole('button', { name: 'Zoom percentage', exact: true }).click(); await d.getByRole('option', { name, exact: true }).click(); };
   await zoomTo('150%');
   await d.waitForTimeout(400);
@@ -228,6 +238,13 @@ try {
   await d.setViewportSize({ width: 900, height: 800 });
   await until(async () => (await pane.count()) === 0, 'no docked pane');
   assert.equal(await d.locator('.panel-toggle').count(), 0);
+  // The tabs start folded, so they cover no text, and a menu opens over them when they are out.
+  const tabsAt = await d.locator('.dn').boundingBox(), textAt = await para(1).boundingBox();
+  assert.ok(!tabsAt || tabsAt.x + tabsAt.width <= textAt.x, 'the tabs don’t cover the text');
+  await menuPick('View', 'Show tabs and outline'); await d.locator('.dn').waitFor();
+  await d.getByRole('menuitem', { name: 'File', exact: true }).click(); await d.locator('.document-menu-popup').last().waitFor();
+  assert.equal(await onTop(d.locator('.document-menu-popup').last()), 0, 'every row of the menu can be pressed');
+  await d.keyboard.press('Escape'); await menuPick('View', 'Show tabs and outline');
   await d.getByRole('button', { name: 'Comments and suggestions', exact: true }).click();
   await d.locator('.cd-main > .cd-side').getByText('Could this be simpler?').waitFor();
 

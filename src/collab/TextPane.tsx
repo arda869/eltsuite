@@ -82,10 +82,11 @@ export function TextPane({ editor, layout, setLayout, canEdit, running, paged, s
         <CaptionSection editor={editor} />
         <ListSection editor={editor} layout={layout} setLayout={setLayout} canEdit={canEdit && !running} />
         <BoxSection editor={editor} />
-        {paged && !running && <PSection title="Page flow">
+        {/* On a page without pages these are for paper: they show when it is printed. */}
+        {!running && <PSection title="Page flow">
           {FLOW.map(([k, label]) => <PCheck key={k} on={!!now.flow[k]} mixed={now.flow[k] === undefined} set={(on) => setFlow(editor, { [k]: on })}>{label}</PCheck>)}
-          {!!layout.lineNumbers && <PCheck on={!!noLinesNow(editor)} mixed={noLinesNow(editor) === undefined} set={(on) => setNoLines(editor, on)}>Leave out of the line numbers</PCheck>}
-          {canEdit && <PSeg label="Columns" value={String(columns)} options={[['1', '1'], ['2', '2'], ['3', '3']]} set={(v) => { if (!sectionColumns(editor, Number(v))) setLayout({ columns: Number(v) }); }} />}
+          {paged && !!layout.lineNumbers && <PCheck on={!!noLinesNow(editor)} mixed={noLinesNow(editor) === undefined} set={(on) => setNoLines(editor, on)}>Leave out of the line numbers</PCheck>}
+          {paged && canEdit && <PSeg label="Columns" value={String(columns)} options={[['1', '1'], ['2', '2'], ['3', '3']]} set={(v) => { if (!sectionColumns(editor, Number(v))) setLayout({ columns: Number(v) }); }} />}
         </PSection>}
         </StyleSection>
       </div></div></div>

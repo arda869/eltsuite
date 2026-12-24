@@ -21,7 +21,7 @@ export function docHtml(nodes: JSONContent[] = []): string {
       case 'listItem': return `<li>${inside}</li>`;
       case 'taskList': return `<ul data-type="taskList">${inside}</ul>`;
       case 'taskItem': return `<li data-type="taskItem" data-checked="${!!n.attrs?.checked}"><label><input type="checkbox" tabindex="-1"><span></span></label><div>${inside}</div></li>`;
-      case 'table': return `<table><tbody>${inside}</tbody></table>`;
+      case 'table': return `<table${n.attrs?.fit ? ` data-fit="${n.attrs.fit}"` : ''}${n.attrs?.look ? ` data-look="${n.attrs.look}"` : ''}><tbody>${inside}</tbody></table>`;
       case 'tableRow': return `<tr>${inside}</tr>`;
       case 'tableHeader': return `<th${wide(n)}>${inside}</th>`;
       case 'tableCell': return `<td${wide(n)}>${inside}</td>`;

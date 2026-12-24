@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { MARGINS, PAGE_COLOURS, PX_PER_CM, SIZES, marginsOf, type Layout, type PageMargins } from './documentLayout';
 import { NSelect } from '../components/Select';
+import { PAGE_FONTS } from './pageFonts';
 import { linesAbout, LinesPart, marksAbout, MarksPart, useSheetSvg } from './word/PageExtras';
 import { SteadyDialog } from '../components/Window';
 import './document-windows.css';
 
-const FONTS = ['Georgia', 'Times New Roman', 'Arial', 'Calibri', 'Verdana', 'Trebuchet MS', 'Garamond', 'Courier New', 'Comic Sans MS', 'Helvetica', 'Palatino', 'Book Antiqua', 'Tahoma', 'Cambria', 'Candara', 'Consolas', 'system-ui'];
 const DEFAULT_KEY = 'cd.pageDefault';
 type Unit = 'cm' | 'in';
 const SIDES: (keyof PageMargins)[] = ['top', 'bottom', 'left', 'right'];
@@ -27,6 +27,8 @@ export function PageSetupDialog({ layout, onApply, onClose, onRunning }: { layou
   const [saved, setSaved] = useState(false);
   const [part, setPart] = useState<Part>('paper');
   const set = (p: Partial<Layout>) => (setD((x) => ({ ...x, ...p })), setSaved(false));
+  // Margins, a page colour, a border and columns need pages: changing one on a page without them turns Pages on.
+  const onPages = (p: Partial<Layout>) => set({ ...p, paged: true });
   const per = unit === 'cm' ? PX_PER_CM : 96;
   const show = (px: number) => String(Math.round((px / per) * 100) / 100);
   const [texts, setTexts] = useState<Record<string, string>>(() => Object.fromEntries(SIDES.map((k) => [k, show(marginsOf(layout)[k])])));
@@ -37,9 +39,9 @@ export function PageSetupDialog({ layout, onApply, onClose, onRunning }: { layou
     setTexts((t) => ({ ...t, [k]: v }));
     const n = Number(v.replace(',', '.'));
     if (!Number.isFinite(n) || n < 0) return;
-    set({ margin: { ...d.margin!, [k]: Math.min(n * per, (k === 'top' || k === 'bottom' ? height : width) / 2 - 24) } });
+    onPages({ margin: { ...d.margin!, [k]: Math.min(n * per, (k === 'top' || k === 'bottom' ? height : width) / 2 - 24) } });
   };
-  const preset = (k: keyof typeof MARGINS) => { const px = MARGINS[k].px; set({ margins: k, margin: { top: px, bottom: px, left: px, right: px } }); setTexts(Object.fromEntries(SIDES.map((s) => [s, show(px)]))); };
+  const preset = (k: keyof typeof MARGINS) => { const px = MARGINS[k].px; onPages({ margins: k, margin: { top: px, bottom: px, left: px, right: px } }); setTexts(Object.fromEntries(SIDES.map((s) => [s, show(px)]))); };
   const tooBig = d.margin!.left + d.margin!.right > width - 96 || d.margin!.top + d.margin!.bottom > height - 96;
   const ok = () => {
     if (tooBig) { setPart('margins'); return; }
@@ -64,6 +66,8 @@ export function PageSetupDialog({ layout, onApply, onClose, onRunning }: { layou
     </div>
   );
   const pageless = !d.paged;
+  // Said for as long as the window is open, so nothing moves when it turns true.
+  const needsPages = !layout.paged && <p className="ps-note ps-turns" role="status">{pageless ? 'This document has no pages yet. Change something here and pages turn on.' : 'Pages turn on when you apply.'}</p>;
   const colour = PAGE_COLOURS.find((c) => (d.pageColour || '') === c.v)?.label ?? 'White';
   return (
     <SteadyDialog<Part>
@@ -97,7 +101,7 @@ export function PageSetupDialog({ layout, onApply, onClose, onRunning }: { layou
             {pageless ? (
               <div className="ps-pageless">
                 <p>One long page that fits your screen, with no page breaks. Pictures and tables can be as wide as the window.</p>
-                <p className="ps-note">Choose Pages to set the paper size, margins, a page colour, headers and footers. Printing and PDFs always use pages.</p>
+                <p className="ps-note">Margins, a page colour, headers and footers need pages: they turn on when you change one. Printing and PDFs always use pages.</p>
               </div>
             ) : <>
               <fieldset className="ps-field">
@@ -112,8 +116,9 @@ export function PageSetupDialog({ layout, onApply, onClose, onRunning }: { layou
           </>,
         },
         {
-          k: 'margins', label: 'Margins', icon: 'fitPage', disabled: pageless, about: `${show(d.margin!.top)} ${unit} at the top`,
+          k: 'margins', label: 'Margins', icon: 'fitPage', about: `${show(d.margin!.top)} ${unit} at the top`,
           body: <>
+            {needsPages}
             <div className="ps-row ps-top">
               <div className="ps-field"><span id="ps-units-l">Units</span>
                 <span className="ps-units" role="radiogroup" aria-labelledby="ps-units-l">{(['cm', 'in'] as Unit[]).map((u) => <button key={u} type="button" role="radio" aria-checked={unit === u} className={unit === u ? 'on' : ''} onClick={() => setUnit(u)}>{u === 'cm' ? 'Centimetres' : 'Inches'}</button>)}</span>
@@ -131,12 +136,13 @@ export function PageSetupDialog({ layout, onApply, onClose, onRunning }: { layou
           </>,
         },
         {
-          k: 'colour', label: 'Page colour', icon: 'design', disabled: pageless, about: colour,
+          k: 'colour', label: 'Page colour', icon: 'design', about: colour,
           body: <>
+            {needsPages}
             <div className="ps-row ps-top">
               <div className="ps-field"><span id="ps-colour">Page colour</span>
                 <div className="ps-colours" role="radiogroup" aria-labelledby="ps-colour">
-                  {PAGE_COLOURS.map((c) => <button key={c.label} type="button" role="radio" aria-checked={(d.pageColour || '') === c.v} aria-label={c.label} title={c.label} className={'ps-swatch' + ((d.pageColour || '') === c.v ? ' on' : '')} style={{ background: c.v || '#fff' }} onClick={() => set({ pageColour: c.v })} />)}
+                  {PAGE_COLOURS.map((c) => <button key={c.label} type="button" role="radio" aria-checked={(d.pageColour || '') === c.v} aria-label={c.label} title={c.label} className={'ps-swatch' + ((d.pageColour || '') === c.v ? ' on' : '')} style={{ background: c.v || '#fff' }} onClick={() => onPages({ pageColour: c.v })} />)}
                 </div>
               </div>
               {mini}
@@ -144,21 +150,21 @@ export function PageSetupDialog({ layout, onApply, onClose, onRunning }: { layou
             <p className="ps-note">The colour shows on screen and prints. Light colours keep the text easy to read.</p>
           </>,
         },
-        { k: 'marks', label: 'Watermark and border', icon: 'watermark', disabled: pageless, about: marksAbout(d), body: <MarksPart d={d} set={set} mini={mini} /> },
+        { k: 'marks', label: 'Watermark and border', icon: 'watermark', about: marksAbout(d), body: <>{needsPages}<MarksPart d={d} set={onPages} mini={mini} /></> },
         { k: 'lines', label: 'Lines and language', icon: 'lineSpacing', about: linesAbout(d), body: <LinesPart d={d} set={set} /> },
         {
-          k: 'text', label: 'Text, header and footer', icon: 'headerFooter', disabled: pageless, about: `${d.font}, ${d.pt} pt${d.pageNumbers ? ', page numbers' : ''}`,
-          body: <div className="ps-grid">
-            <label className="ps-field"><span>Font</span><NSelect className="ps-sel" aria-label="Default font" value={d.font} onChange={(e) => set({ font: e.target.value })}>{FONTS.map((f) => <option key={f} value={f}>{f}</option>)}</NSelect></label>
+          k: 'text', label: 'Text, header and footer', icon: 'headerFooter', about: `${d.font}, ${d.pt} pt${d.pageNumbers ? ', page numbers' : ''}`,
+          body: <>{needsPages}<div className="ps-grid">
+            <label className="ps-field"><span>Font</span><NSelect className="ps-sel" aria-label="Default font" value={d.font} onChange={(e) => set({ font: e.target.value })}>{PAGE_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}</NSelect></label>
             <label className="ps-field"><span>Size</span><NSelect className="ps-sel" aria-label="Default font size" value={d.pt} onChange={(e) => set({ pt: Number(e.target.value) })}>{[...new Set([9, 10, 10.5, 11, 12, 14, 16, 18, d.pt])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n} pt</option>)}</NSelect></label>
             <label className="ps-field"><span>Line spacing</span><NSelect className="ps-sel" aria-label="Line spacing" value={d.lineSpacing} onChange={(e) => set({ lineSpacing: Number(e.target.value) })}>{[1, 1.15, 1.5, 2, 2.5, 3].map((n) => <option key={n} value={n}>{n === 1 ? 'Single' : n === 2 ? 'Double' : String(n)}</option>)}</NSelect></label>
-            <label className="ps-field"><span>Columns</span><NSelect className="ps-sel" aria-label="Document columns" value={d.columns} onChange={(e) => set({ columns: Number(e.target.value) })}>{[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</NSelect></label>
+            <label className="ps-field"><span>Columns</span><NSelect className="ps-sel" aria-label="Document columns" value={d.columns} onChange={(e) => onPages({ columns: Number(e.target.value) })}>{[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</NSelect></label>
             {/* Headers and footers are written on the page itself (Insert → Header and footer).
                 Only someone editing can write them. */}
             <div className="ps-field ps-wide ps-running"><span>Header and footer</span>{onRunning ? <button type="button" className="btn" onClick={() => { if (!tooBig) { ok(); onRunning(); } }}>Write them on the page</button> : <p className="ps-note">Change to Editing to write the header and footer.</p>}</div>
-            <label className="ps-check"><input type="checkbox" checked={d.pageNumbers} onChange={(e) => set({ pageNumbers: e.target.checked })} />Page numbers</label>
+            <label className="ps-check"><input type="checkbox" checked={d.pageNumbers} onChange={(e) => onPages({ pageNumbers: e.target.checked })} />Page numbers</label>
             {d.pageNumbers && <label className="ps-field"><span>Start at</span><input className="ps-num" type="number" min={1} max={9999} value={d.pageNumberStart} onChange={(e) => set({ pageNumberStart: Math.max(1, Math.min(9999, Number(e.target.value) || 1)) })} /></label>}
-          </div>,
+          </div></>,
         },
       ]}
     />
