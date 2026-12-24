@@ -119,7 +119,7 @@ version of a question type must keep to it. Change these rules only when the own
 
 ## Lesson styles
 
-A class's `lessonStyle` (Young learner, Exam Prep) dresses its lessons the same way in the editor, as a learner and on paper (`src/lessons/themeLayers.css`, `young.tsx`, `examStyle.tsx`; `youngWorksheet.ts`, `examWorksheet.ts`). Both use the class colour; white on it uses `strongAccent()` (`src/lib/lessonStyle.ts`), darkened to at least 4.5:1. Exam Prep keeps the accent for labels, part headings, numbers, box titles, the timer and the chosen answer; text and lines stay ink, reading passages are in Fraunces. Exam Prep only dresses exam mode (timer top right, the question list at the foot); it never turns it on. Task numbers are the same on screen and paper (“Part 2” is task 2). Young learner keeps Atkinson Hyperlegible and Kalam.
+A class's `lessonStyle` (Young learner, Exam Prep) dresses its lessons the same way in the editor, as a learner and on paper (`src/lessons/themeLayers.css`, `young.tsx`, `examStyle.tsx`; `youngWorksheet.ts`, `examWorksheet.ts`). Both use the class colour; white on it uses `strongAccent()` (`src/lib/lessonStyle.ts`), darkened to at least 4.5:1. Exam Prep keeps the accent for labels, part headings, numbers, box titles, the timer and the chosen answer; text and lines stay ink, reading passages are in Fraunces. Exam Prep only dresses exam mode (timer top right, the question list at the foot); it never turns it on. Task numbers are the same on screen and paper (“Part 2” is task 2). Young learner keeps Atkinson Hyperlegible and Kalam. Its page (a title strip, a number and a line of what to do, frames only around the content, full width) is in `test/LESSON_STYLES.md`; screen and paper change together.
 
 ## Super admins
 

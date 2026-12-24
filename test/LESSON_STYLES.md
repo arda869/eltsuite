@@ -49,6 +49,24 @@ style, and `YL_SIZES=phone,ipad-portrait` limits the sizes. The gallery itself i
 `/test/young-gallery.html`, with `?style=adult`, `&checked=1`, `&only=3`, `&theme=dark` and
 `?icons=1`.
 
+### Young learner page
+
+The layout is the last section of `youngLesson.css` (“Young learners, the page”) and, for paper, of
+`src/lib/youngWorksheet.ts`. Change the two together.
+
+- A strip across the page opens the lesson: the class cover, with the lesson's title on a plate from the left edge.
+- A task is its number, its title and one line with small pictures of what to do. It has no box, bar or rule;
+  white space separates tasks.
+- Frames belong to the content: each picture has its own, with the answer straight under it.
+- The word box is one strip. Choices, tables and pairs use the full width, unless the teacher set a table's width.
+- A speaker's name or a box's label sits on the frame's line, and a bubble is as wide as its words.
+- Only small things are solid (numbers, labels, the title plate, a table's head row). Everything else is an outline.
+- On paper in one column, a drawing has its writing beside it when only a few short lines follow (`drawBeside`).
+- On a phone on its side, the title and instruction share one line.
+
+`node test/young-paper.mjs` checks the paper: frames, table width, drawing and writing, numbers with their
+gaps, nothing cut off in one or two columns or in black and white, and none of it in the other styles.
+
 Run `test/lesson-style-rules.mjs` against a Firestore emulator started with the repository's
 `firestore.rules`, project `demo-lesson-style`, host `127.0.0.1`, port `8089`.
 `STYLE_FIRESTORE_EMULATOR=host:port` overrides the address. These are real emulator rule

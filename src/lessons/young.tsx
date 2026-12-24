@@ -264,14 +264,13 @@ export function YoungInstr({ content, icon, instructions, outOf, children }: { c
   );
 }
 
-// The lesson's banner, over its first task, like the opening of a unit in a coursebook.
-export function YoungBanner({ kicker, title }: { kicker?: string; title: string }) {
+// How a lesson opens, over its first task: a strip across the page with the class cover (art), and the
+// title on a plate that comes in from the edge. The worksheet's header band does the same on paper.
+export function YoungBanner({ kicker, title, art }: { kicker?: string; title: string; art?: React.ReactNode }) {
   return (
     <div className="yl-banner">
-      <span className="yl-banner-disc" aria-hidden="true">
-        <YoungArt action="read" size={30} />
-      </span>
-      <span className="yl-banner-text">
+      {art}
+      <span className="yl-banner-plate">
         {kicker && <span className="yl-banner-k">{kicker}</span>}
         <span className="yl-banner-t">{title}</span>
       </span>
