@@ -153,7 +153,7 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
                   </div>
                 );
               })}</div>
-              {filter === 'all' && all.length > PER_GROUP && more !== g && <button type="button" className="sp-more" onClick={() => setMore(g)}>Show all {all.length > 60 ? 'the first 60' : all.length} in {g}</button>}
+              {!!dq.trim() && filter === 'all' && all.length > PER_GROUP && more !== g && <button type="button" className="sp-more" onClick={() => setMore(g)}>Show all {all.length > 60 ? 'the first 60' : all.length} in {g}</button>}
             </section>
           ))}
         </div>
