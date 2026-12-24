@@ -84,7 +84,7 @@ export function AnnounceDialog({ classId, roster, onClose }: { classId: string; 
 
   const close = () => void closeUnlessTyped(!!(text.trim() || link.trim() || (byEmail && (subject.trim() || plainOf(body).trim()))), onClose);
   return (
-    <Window steady title="Tell your class" label="Announcement" size="lg" className="ann-dialog"
+    <Window steady title="Tell your class" label="Tell your class" size="lg" className="ann-dialog"
       onClose={close}
       note={err ? <span className="error" role="alert">{err}</span>
         : scheduled && later && laterAt <= Date.now() ? <span className="error">Choose a time in the future.</span>

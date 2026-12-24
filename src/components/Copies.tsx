@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Avatar } from './avatars';
 import { tr } from '../lib/terms';
+import { playerColour, playerColours } from '../communicative/players';
 import { movedTo } from '../lib/copies';
 import type { Here, Pointers, Say } from '../lib/copyStore';
 import { PointingLayer, usePointing } from './Pointing';
@@ -26,16 +27,10 @@ export const facesIn = (people: Record<string, Here>, self: string | undefined, 
   Object.entries(people).map(([id, p]) => ({ id, name: p.n, avatar: p.a ?? (p.l ? avatars[p.l] : undefined), you: id === self }));
 
 const firstName = (n: string) => n.split(' ')[0];
-/** A colour for each person, the same on every screen (the players' colours). */
-const tint = (uid: string) => {
-  let h = 0;
-  for (let i = 0; i < uid.length; i++) h = (h * 31 + uid.charCodeAt(i)) >>> 0;
-  return `var(--pp-${(h % 8) + 1})`;
-};
-
-const colourOf = (uid: string, teacher: boolean) => (teacher ? 'var(--accent-strong)' : tint(uid));
+/** A learner's colour is the one they have in every activity (communicative/players.tsx). */
+const colourOf = (uid: string, p: Pick<Here, 'l' | 'teacher'>) => (p.teacher ? 'var(--accent-strong)' : playerColour(playerColours([{ id: uid, name: '', learnerId: p.l ?? undefined }])[uid]));
 /** The name and colour a person has on the task: the same for their cursor and what they point at. */
-const look = (uid: string, p: Here) => ({ name: p.teacher ? p.n : firstName(p.n), tint: colourOf(uid, !!p.teacher) });
+const look = (uid: string, p: Here) => ({ name: p.teacher ? p.n : firstName(p.n), tint: colourOf(uid, p) });
 
 type TextBox = HTMLInputElement | HTMLTextAreaElement;
 const TYPED = 'input:not([type=radio]):not([type=checkbox]):not([type=range]):not([type=file]):not([type=button]), textarea, [contenteditable=true]';
@@ -82,7 +77,7 @@ function rectInBox(box: TextBox, at: number): DOMRect {
   return new DOMRect(b.left + Math.max(0, Math.min(b.width, start + width(box.value.slice(0, at)) - box.scrollLeft)), b.top, 0, b.height);
 }
 
-type Flag = { uid: string; name: string; teacher: boolean; x: number; y: number; h: number; ring?: { w: number; h: number } };
+type Flag = { uid: string; name: string; teacher: boolean; tint: string; x: number; y: number; h: number; ring?: { w: number; h: number } };
 
 /**
  * Lays everyone else's cursors over the task, and says where this person is. `version` is the version on
@@ -145,7 +140,7 @@ export function CopyCursors({ body, people, self, version, onMove, sig, point, p
       const box = typeof p.i === 'number' && p.i >= 0 ? boxesIn(q)[p.i] : undefined;
       const at = box ? p.s ?? 0 : 0;
       const r = !box ? q.getBoundingClientRect() : isBox(box) ? rectInBox(box, Math.min(at, box.value.length)) : rectIn(box, at);
-      next.push({ uid, name: look(uid, p).name, teacher: !!p.teacher, x: r.left - o.left, y: r.top - o.top, h: r.height, ...(box ? {} : { ring: { w: r.width, h: r.height } }) });
+      next.push({ uid, ...look(uid, p), teacher: !!p.teacher, x: r.left - o.left, y: r.top - o.top, h: r.height, ...(box ? {} : { ring: { w: r.width, h: r.height } }) });
     }
     setFlags((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
   }, [body, others]);
@@ -164,7 +159,7 @@ export function CopyCursors({ body, people, self, version, onMove, sig, point, p
     <div ref={layer} className="cp-cursors" aria-hidden="true">
       {flags.map((f) => (
         <span key={f.uid} className={'cp-cur' + (f.teacher ? ' is-teacher' : '') + (f.ring ? ' is-ring' : '') + (shown.includes(f.uid) ? ' is-pointing' : '')} data-who={f.uid}
-          style={{ ['--c' as string]: colourOf(f.uid, f.teacher), transform: `translate(${Math.round(f.x)}px, ${Math.round(f.y)}px)`, height: Math.round(f.h), width: f.ring ? Math.round(f.ring.w) : undefined }}>
+          style={{ ['--c' as string]: f.tint, transform: `translate(${Math.round(f.x)}px, ${Math.round(f.y)}px)`, height: Math.round(f.h), width: f.ring ? Math.round(f.ring.w) : undefined }}>
           <b>{f.name}</b>
         </span>
       ))}

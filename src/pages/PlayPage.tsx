@@ -5,6 +5,7 @@ import { app } from '../lib/firebase';
 import { useManifest } from '../lib/archive';
 import type { Credit } from '../lib/credit';
 import { MediaPlayer, type ScriptMode } from '../media/Player';
+import { NotHere } from '../components/NotHere';
 import { PlayShell } from './PlayShell';
 
 // The page a code for one sound or video opens (a Collab document's, a PDF's, an older worksheet's), with its
@@ -29,7 +30,7 @@ export function PlayPage() {
   return (
     <PlayShell accent={q.get('c') ?? ''} credit={page && m ? page.credit : undefined}>
       {m === null || page === null ? (
-        <p className="placeholder">This sound or video isn’t here any more. Ask your teacher.</p>
+        <NotHere title="This sound or video isn’t here any more">Ask your teacher for a new link.</NotHere>
       ) : m === undefined || page === undefined ? (
         <p className="placeholder" role="status">One moment…</p>
       ) : (

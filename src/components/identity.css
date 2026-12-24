@@ -40,13 +40,14 @@ button.aref:focus-visible { outline: 2px solid var(--accent); outline-offset: 2p
   box-sizing: border-box;
   border-radius: 50%;
   border: .09em solid var(--accent, var(--ink));
-  background: var(--accent, var(--ink));
-  color: var(--accent-on, #fff);
-  font: 800 .8em/1.42em var(--sans);
+  background: color-mix(in srgb, var(--accent, var(--ink)) 72%, #000);
+  color: #fff;
+  font: 800 max(11px, .8em)/1.42em var(--sans);
   text-align: center;
   vertical-align: .08em;
   text-decoration: none;
 }
+.vsign[data-v="A"] { border-color: color-mix(in srgb, var(--accent, var(--ink)) 72%, #000); }
 .vsign[data-v="B"] { background: var(--paper, #fff); color: var(--accent-text, var(--ink)); }
 .vsign:not([data-v="A"]):not([data-v="B"]) { background: var(--paper, #fff); color: var(--accent-text, var(--ink)); box-shadow: inset 0 0 0 .12em var(--paper, #fff), inset 0 0 0 .2em var(--accent, var(--ink)); }
 .vname { white-space: nowrap; }

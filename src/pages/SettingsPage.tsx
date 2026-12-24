@@ -70,13 +70,13 @@ const groupOf = (title: string) =>
   : /^(Messages|Feature tips)/.test(title) ? 'messages'
   : 'teaching';
 const GroupCtx = createContext('');
-function Section({ icon, title, id = slug(title), children }: { icon: string; title: string; id?: string; children: ReactNode }) {
+function Section({ icon, title, id = slug(title), group: own = groupOf(title), children }: { icon: string; title: string; id?: string; group?: string; children: ReactNode }) {
   const [open0, setOpen] = useState(() => !narrow() || title === 'Profile' || window.location.hash === '#' + id);
   const q = useContext(SearchCtx);
   const group = useContext(GroupCtx);
   const open = open0 || !!q;
   return (
-    <section className={'set-sec' + (open ? ' open' : '')} id={id} data-title={title} data-icon={icon} data-group={groupOf(title)} hidden={!q && !!group && groupOf(title) !== group}>
+    <section className={'set-sec' + (open ? ' open' : '')} id={id} data-title={title} data-icon={icon} data-group={own} hidden={!q && !!group && own !== group}>
       <h2 className="set-h">
         <button type="button" className="set-h-btn" onClick={() => narrow() && setOpen((o) => !o)} aria-expanded={open}>
           <span className="set-h-ic" aria-hidden="true"><UiIcon name={icon} size={16} /></span>
@@ -307,7 +307,8 @@ export function SettingsPage() {
             <Toggle label="Ways to start a blank lesson" on={!lessonStartHidden} onChange={(v) => setLessonStartHidden(!v)} />
           </Row>
         </Section>}
-        {user&&<Section icon="edit" title="Spelling"><SpellingSettings uid={user.uid} learner={!teacher} /></Section>}
+        {/* Learners have no Teaching group: theirs is with how things look and work. */}
+        {user&&<Section icon="edit" title="Spelling" group={teacher ? undefined : 'look'}><SpellingSettings uid={user.uid} learner={!teacher} /></Section>}
         <Section icon="message" title="Messages">
           <PushRow push={push} more={() => setAppOpen(true)} />
           <Row title="Enter to send" hint="Off: Enter starts a new line, and you send with the button">

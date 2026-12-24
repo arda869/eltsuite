@@ -70,7 +70,6 @@ const AiPublicPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.De
 const QuizPlayPage = lazy(() => import('./quiz/PlayPage').then((m) => ({ default: m.QuizPlayPage })));
 const QuizHostPage = lazy(() => import('./quiz/HostPage').then((m) => ({ default: m.HostPage })));
 const QuizResultsPage = lazy(() => import('./quiz/ResultsPage').then((m) => ({ default: m.ResultsPage })));
-const GamesRetiredPage = lazy(() => import('./quiz/GamesRetiredPage').then((m) => ({ default: m.GamesRetiredPage })));
 const LearnerNotebookPage = lazy(() => import('./notebook/LearnerNotebookPage').then((m) => ({ default: m.LearnerNotebookPage })));
 const DocPage = lazy(() => import('./pages/DocPage').then((m) => ({ default: m.DocPage })));
 const TimetablePage = lazy(() => import('./pages/TimetablePage').then((m) => ({ default: m.TimetablePage })));
@@ -110,8 +109,7 @@ const PlayPage = lazy(() => import('./pages/PlayPage').then((m) => ({ default: m
 const MediaArchive = lazy(() => import('./pages/MediaArchive').then((m) => ({ default: m.MediaArchive })));
 const ResourceHubPage = lazy(() => import('./resourceHub/ResourceHubPage'));
 const ResourceHubAdminPage = lazy(() => import('./resourceHub/ResourceHubAdminPage'));
-const ResourceLessonLiveTeacher = lazy(() => import('./resourceHub/ResourceLessonLiveTeacher').then(m => ({ default: m.ResourceLessonLiveTeacher })));
-const ResourceLessonHistory = lazy(() => import('./resourceHub/ResourceLessonLiveTeacher').then(m => ({ default: m.ResourceLessonHistory })));
+const ResourceLessonHistory = lazy(() => import('./resourceHub/ResourceLessonHistory').then(m => ({ default: m.ResourceLessonHistory })));
 const ResourceLessonLiveLearner = lazy(() => import('./resourceHub/ResourceLessonLiveLearner').then(m => ({ default: m.ResourceLessonLiveLearner })));
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
 const LibraryPage = lazy(() => import('./pages/LibraryPage').then((m) => ({ default: m.LibraryPage })));
@@ -365,7 +363,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/resource-hub" element={<TeacherOnly><ResourceHubPage /></TeacherOnly>} />
           <Route path="/resource-hub/admin" element={<TeacherOnly><ResourceHubAdminPage /></TeacherOnly>} />
           <Route path="/resource-hub/admin/:id" element={<TeacherOnly><ResourceHubAdminPage /></TeacherOnly>} />
-          <Route path="/resource-hub/lesson/live/:runId" element={<TeacherOnly><ResourceLessonLiveTeacher /></TeacherOnly>} />
+          <Route path="/resource-hub/lesson/live/:runId" element={<Navigate to="/resource-hub" replace />} />
           <Route path="/resource-hub/lesson/:resourceId/history" element={<TeacherOnly><ResourceLessonHistory /></TeacherOnly>} />
           <Route path="/lesson-file/:fileId/history" element={<TeacherOnly><ResourceLessonHistory /></TeacherOnly>} />
           <Route path="/lesson-join" element={<ResourceLessonLiveLearner />} />
@@ -383,7 +381,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/quiz-host/:runId" element={<TeacherOnly><QuizHostPage /></TeacherOnly>} />
           <Route path="/game-results/:runId" element={<TeacherOnly><QuizResultsPage /></TeacherOnly>} />
           <Route path="/quiz-results/:runId" element={<TeacherOnly><QuizResultsPage /></TeacherOnly>} />
-          <Route path="/games" element={<TeacherOnly><GamesRetiredPage /></TeacherOnly>} />
+          <Route path="/games" element={<Navigate to="/minigames" replace />} />
           <Route path="/design" element={<Navigate to="/my-files" replace />} />
           <Route path="/media" element={<TeacherOnly><AppFiles app="media" /></TeacherOnly>} />
           <Route path="/media/recording/new" element={<TeacherOnly><ComputerOnly what="Media Editor"><SoundUploadStudio /></ComputerOnly></TeacherOnly>} />

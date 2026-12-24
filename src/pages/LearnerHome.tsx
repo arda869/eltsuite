@@ -377,7 +377,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                 <i style={{ width: lessons.length ? `${(lessonsDone / lessons.length) * 100}%` : 0 }} />
               </div>
               <span className="hint">
-                {lessonsDone} of {lessons.length} {lessons.length === 1 ? 'lesson' : 'lessons'} started
+                You’ve started {lessonsDone} of {lessons.length} {lessons.length === 1 ? 'lesson' : 'lessons'}
               </span>
               {past.length > 0 && <>
                 <h3 className="lh-past-h">Work you’ve done</h3>

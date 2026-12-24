@@ -345,8 +345,8 @@ export function TeacherResults({ classId, surveyId, questions, anonymous, title,
         <button type="button" className={'btn small-btn' + (shared ? ' on-accent' : '')} onClick={() => shareResults(classId, surveyId, shared ? null : summary)}>
           {shared ? 'Shown to the class · hide' : 'Show results to the class'}
         </button>
-        <button type="button" className="btn small-btn" disabled={!responses.length} onClick={() => downloadCsv(title, toCsv(questions, responses, anonymous, profiles))}>
-          CSV
+        <button type="button" className="btn small-btn" disabled={!responses.length} onClick={() => downloadCsv(title, toCsv(questions, responses, anonymous, profiles))} data-tip="Opens in a spreadsheet">
+          Download the results
         </button>
       </span>
       <ResultsView

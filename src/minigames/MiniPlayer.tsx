@@ -155,7 +155,7 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
   }, [voiceNow]);
 
   // The shape of the screen.
-  const letters = useMemo(() => kind.letters?.(game) ?? Math.max(10, ...words.map((w) => kind.ask(w).length)), [words, kind.ask]); // eslint-disable-line react-hooks/exhaustive-deps
+  const letters = useMemo(() => kind.letters?.(game) ?? (kind.shown && state !== 'plain' ? 0 : Math.max(10, ...words.map((w) => kind.ask(w).length))), [words, kind.ask, state === 'plain']); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const o = outer.current, r = root.current;
     if (!o || !r) return;
@@ -406,7 +406,7 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
             {sound}
             {!fill && <button type="button" className="mini-pill mini-round" aria-label={full ? 'Leave full screen' : 'Full screen'} title={full ? 'Leave full screen' : 'Full screen'} onClick={() => setWhole(!full)}><Icon d={full ? SMALL : BIG} /></button>}
           </div>
-          {asked && <div className="mini-plate" data-long={plate.length > 60 || undefined}>
+          {asked && <div className={'mini-plate' + (kind.shown && state !== 'plain' ? ' mini-said' : '')} data-long={plate.length > 60 || undefined}>
             {hearing && (muted ? <button type="button" className="mini-hear" aria-label="Turn sound on" title="Turn sound on" onClick={hear}><Icon d={MUTE} /></button>
               : reading && kind.listen === true ? <button type="button" className="mini-hear" aria-label="Show the word again" title="Show the word again" onClick={listen}><Icon d={EYE} /></button>
                 : <button type="button" className="mini-hear" aria-label="Listen again" title="Listen again" onClick={listen}><Icon d={LOUD} /></button>)}

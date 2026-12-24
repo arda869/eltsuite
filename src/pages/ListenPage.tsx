@@ -5,6 +5,7 @@ import { app } from '../lib/firebase';
 import { useManifest } from '../lib/archive';
 import type { Credit } from '../lib/credit';
 import { MediaPlayer, type ScriptMode } from '../media/Player';
+import { NotHere } from '../components/NotHere';
 import { PlayShell } from './PlayShell';
 
 // The page a printed lesson's one QR code opens, on any phone, without signing in: a list of what the paper calls
@@ -47,7 +48,7 @@ export function ListenPage() {
   return (
     <PlayShell accent={lesson?.accent ?? ''} credit={state === 'ready' ? lesson?.credit : undefined}>
       {state === 'loading' && <p className="placeholder" role="status">One moment…</p>}
-      {state === 'gone' && <p className="placeholder">This page isn’t here any more. Ask your teacher.</p>}
+      {state === 'gone' && <NotHere title="This page isn’t here any more">Ask your teacher for a new link.</NotHere>}
       {state === 'error' && (
         <div className="play-error" role="alert">
           <p>We couldn’t open this page just now. Check your connection and try again.</p>

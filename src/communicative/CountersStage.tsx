@@ -4,7 +4,7 @@ import { currentPerson, type ActivityAction, type ActivityState } from './state'
 import { counterAccept, counterCols, counterLabel, counterLines, counterPlaces, counterRules, counterTargets, counterVoters, countersOf, ownerOf } from './counters';
 import { Picture } from './ActivityStage';
 import { CounterEnd, CounterRoad } from './startFinish';
-import { usePhone, usePinned } from './players';
+import { playerColour, playerColours, usePhone, usePinned } from './players';
 import { MainWords } from './richText';
 import './games.css';
 
@@ -25,7 +25,8 @@ export function Counters({ c, s, selfId, teacher, canAct, send }: Props) {
   useEffect(() => { setChosen(mine.length === 1 ? mine[0] : ''); }, [turn?.id, s.seq]); // eslint-disable-line react-hooks/exhaustive-deps
   const targets = chosen && myTurn ? counterTargets(c, s, chosen) : [];
   const nameOf = (id: string) => (id === selfId && !teacher ? 'You' : s.people.find(p => p.id === id)?.name ?? 'Someone');
-  const colourOf = (playerId: string) => `var(--team-${Math.max(0, s.people.findIndex(p => p.id === playerId)) % 6 + 1})`;
+  const colours = playerColours(s.people);
+  const colourOf = (playerId: string) => playerColour(colours[playerId]);
   const itemOf = (id: string) => c.items.find(i => i.id === id);
   const at = (n: number) => ({ x: (n % cols) + .5, y: Math.floor(n / cols) + .5 });
   const index = (id: string) => c.items.findIndex(i => i.id === id);
@@ -72,7 +73,7 @@ export function Counters({ c, s, selfId, teacher, canAct, send }: Props) {
         : <><p className="ct-q">Did {nameOf(move.by)} use the language well?</p><div className="ct-acts"><button type="button" className="btn primary" disabled={!canAct} onClick={() => send({ type: 'counterVote', moveId: move.id, accept: true })}>Accept</button><button type="button" className="btn" disabled={!canAct} onClick={() => send({ type: 'counterVote', moveId: move.id, accept: false })}>Not yet</button></div></>}
     </div>}
     {s.phase === 'running' && !move && turn && <div className="ct-ask">
-      <p><b>{myTurn ? (teacher ? `${turn.name}’s turn.` : 'Your turn.') : `${turn.name}’s turn.`}</b> {myTurn ? (chosen ? (targets.length ? 'Choose a space with a dashed ring.' : 'This counter can’t move. Choose another counter, or pass.') : 'Choose one of your counters.') : `Wait while ${turn.name} chooses a space.`}</p>
+      <p><b>{myTurn ? (teacher ? `${turn.name}’s turn.` : 'Your turn.') : `${turn.name}’s turn.`}</b> {myTurn ? (chosen ? (targets.length ? 'Tap one of the marked spaces.' : 'This counter can’t move. Choose another counter, or pass.') : 'Choose one of your counters.') : `Wait while ${turn.name} chooses a space.`}</p>
       {myTurn && <div className="ct-acts"><button type="button" className="btn" onClick={() => send({ type: 'counterPass' })}>{teacher ? `Pass ${turn.name}’s turn` : 'Pass my turn'}</button></div>}
     </div>}
     {lastText && <p className="ct-status" role="status">{lastText}</p>}

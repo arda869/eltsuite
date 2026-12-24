@@ -174,3 +174,10 @@ export function BoardTyping({ c, people, classId, active, select, onText, onSqua
     </div>
   );
 }
+
+const SEATS = [{ id: 'preview-a', name: 'Learner A' }, { id: 'preview-b', name: 'Learner B' }];
+const nothing = () => {};
+/** The same board while the task is at rest in the lesson editor: nothing can be clicked or typed. */
+export function BoardAtRest({ c, classId }: { c: ActivityConfig; classId: string }) {
+  return <div className="ca ca-board-typed"><BoardTyping c={c} people={SEATS} classId={classId} active={false} select={nothing} onText={nothing} onSquare={nothing} onPicture={nothing} /></div>;
+}

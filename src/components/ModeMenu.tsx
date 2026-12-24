@@ -78,7 +78,7 @@ export function ModeMenu({ mode, live, online = 0, onMode, viewAs, children, noE
               <UiIcon name="sync" />
               <span className="mode-text">
                 <span>Teaching</span>
-                <span className="hint">{live ? `Live${online ? ` · ${online} ${online === 1 ? 'learner' : 'learners'} online` : ''}` : 'Go live: learners follow you and you see their answers'}</span>
+                <span className="hint">{live ? `Live${online ? ` · ${online} ${online === 1 ? 'learner' : 'learners'} online` : ''}` : 'Go live and see your learners’ answers as they work'}</span>
               </span>
             </button>
             {/* Ending the lesson is a button of its own in the bar (LiveBar.tsx). */}

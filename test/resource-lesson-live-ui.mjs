@@ -34,10 +34,13 @@ try {
     await teacher.screenshot({ path: `${screenshots}/class-lesson-editor-1280.png` });
   }
   await teacher.evaluate(() => localStorage.setItem('rll.fixture', JSON.stringify({ code: '482193', run: { runId: 'fixture-run', resourceId: 'fixture-resource', title: 'Standalone conversation lesson', edition: 1, status: 'lobby', currentTaskId: null, taskIds: ['task-1'], taskTitles: { 'task-1': 'First task' }, startedAt: Date.now(), endedAt: null, participantCount: 0, joinOpen: true, expired: false }, participants: [], answers: [] })));
+  // The old page for teaching a Hub lesson live has gone: a Hub lesson goes live in the lesson editor.
   await teacher.goto(`${base}/resource-hub/lesson/live/fixture-run`);
-  await teacher.getByText('482193').waitFor();
-  assert.equal(await teacher.getByRole('img', { name: /QR code to join lesson/ }).count(), 1);
-  if (screenshots) await teacher.screenshot({ path: `${screenshots}/live-lesson-teacher-lobby.png` });
+  await teacher.waitForURL('**/resource-hub');
+  // Learners who joined a lesson of that kind keep their page; what they send, and the next task, are in the lesson's record.
+  const record = () => teacher.evaluate(() => JSON.parse(localStorage.getItem('rll.fixture')));
+  const until = async (what, test) => { for (let i = 0; i < 50; i++) { if (test(await record())) return; await new Promise(resolve => setTimeout(resolve, 200)); } throw new Error(what); };
+  const change = (run) => teacher.evaluate((run) => { const saved = JSON.parse(localStorage.getItem('rll.fixture')); saved.run = { ...saved.run, ...run }; localStorage.setItem('rll.fixture', JSON.stringify(saved)); }, run);
 
   const learner = await context.newPage();
   await learner.goto(`${base}/lesson-join/482193`);
@@ -48,15 +51,15 @@ try {
   await learner.getByRole('heading', { name: 'You’re in.' }).waitFor();
   assert.equal(await learner.getByRole('group', { name: 'Tell your teacher' }).getByRole('button').count(), 3);
   await learner.getByRole('button', { name: 'Raise your hand' }).click();
-  await teacher.getByText('Hand raised').waitFor({ timeout: 10000 });
+  await until('the raised hand is sent', saved => saved.participants[0]?.signal?.hand);
   await learner.getByRole('button', { name: 'I’m stuck: tell your teacher' }).click();
-  await teacher.getByText('Needs help').waitFor({ timeout: 10000 });
+  await until('“I’m stuck” is sent', saved => saved.participants[0]?.signal?.stuck);
   await learner.getByRole('button', { name: 'Send a reaction' }).click();
   await learner.getByRole('button', { name: 'Got it' }).click();
-  await teacher.getByText('Got it').waitFor({ timeout: 10000 });
+  await until('the reaction is sent', saved => saved.participants[0]?.signal?.reaction);
   if (screenshots) await learner.screenshot({ path: `${screenshots}/live-lesson-learner-waiting.png` });
-  await teacher.getByText('Mia').waitFor({ timeout: 10000 });
-  await teacher.getByRole('button', { name: 'Start first task' }).click();
+  assert.equal((await record()).participants[0].name, 'Mia');
+  await change({ status: 'running', currentTaskId: 'task-1' });
   await learner.getByRole('heading', { name: 'First task' }).waitFor({ timeout: 10000 });
   const spacing = await learner.evaluate(() => {
     const status = document.querySelector('.rll-compact-live-bar')?.getBoundingClientRect();
@@ -73,12 +76,10 @@ try {
   await learner.locator('#rll-task-list').waitFor({ timeout: 2000 });
   if (screenshots) await learner.screenshot({ path: `${screenshots}/live-lesson-learner-task.png` });
   await learner.getByRole('button', { name: 'Send answer' }).click();
-  await teacher.getByText('0 / 1').waitFor({ timeout: 10000 });
-  await teacher.getByRole('button', { name: 'End the lesson' }).click();
-  await teacher.getByRole('dialog', { name: 'End the lesson?' }).getByRole('button', { name: 'End the lesson' }).click();
-  await teacher.getByRole('heading', { name: 'Lesson finished' }).waitFor();
-  await teacher.getByRole('link', { name: 'View results' }).click();
-  await teacher.getByRole('heading', { name: 'Teaching history' }).waitFor({ state: 'attached' });
+  await until('the answer is sent', saved => saved.answers.length === 1);
+  await change({ status: 'ended', endedAt: Date.now() });
+  await teacher.goto(`${base}/resource-hub/lesson/fixture-resource/history?run=fixture-run`);
+  await teacher.getByRole('heading', { name: 'Teaching history' }).first().waitFor({ state: 'attached' });
   await teacher.getByRole('button', { name: /First task/ }).click();
   await teacher.getByText('Question 1').first().waitFor();
   if (screenshots) await teacher.screenshot({ path: `${screenshots}/live-lesson-teaching-history.png` });
