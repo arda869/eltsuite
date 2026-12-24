@@ -55,7 +55,15 @@ const measure = async (page) => {
 };
 /** Presses something in the picture that may be moving. */
 const held = async (page, run) => { await page.evaluate(() => window.hold(true)); try { return await run(); } finally { await page.evaluate(() => window.hold(false)); } };
-const press = async (page, name) => { for (let i = 0; i < 200; i++) { if (await held(page, async () => { const b = (await hit(page, name).count()) ? await hit(page, name).boundingBox({ timeout: 1000 }).catch(() => null) : null; if (b) await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); return !!b; })) return; await wait(100); } throw new Error(`${name} could not be pressed`); };
+const press = async (page, name) => {
+  for (let i = 0; i < 200; i++) {
+    // Where it is comes back with the clock already held: on a busy machine each question to the page can take a second.
+    const b = await page.evaluate(async (a) => { await window.hold(true); const e = [...document.querySelectorAll('.mini-hit')].find((x) => x.getAttribute('aria-label') === a), r = e?.getBoundingClientRect(); if (!r) window.hold(false); return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null; }, name);
+    if (b) { await page.mouse.click(b.x, b.y); await page.evaluate(() => window.hold(false)); return; }
+    await wait(100);
+  }
+  throw new Error(`${name} could not be pressed`);
+};
 const until = async (page, what, test) => { for (let i = 0; i < 200; i++) { if (await test()) return; await wait(100); } throw new Error(`Waited for: ${what}`); };
 const items = (words) => words.split('|').map((x) => { const [w, ...c] = x.split(':'); return { w, c: c.join(':') }; });
 
@@ -103,6 +111,19 @@ for (const kind of Object.keys(GAMES)) {
     await page.locator('.mini-lives[aria-label="2 of 3 tries left"]').waitFor(); await wait(800);
     assert.equal(await page.locator('.mini-lives').getAttribute('aria-label'), '2 of 3 tries left'); assert.equal((await log(page)).length, 1);
     await press(page, answer(0)); await until(page, 'the right answer', async () => (await log(page)).length === 2);
+  });
+  await check(`${kind}: the two looks are one game`, {}, async (page) => {
+    // The same moments in each look: the same words in the same places, and the same answers.
+    const seen = {};
+    for (const look of ['young', 'adult']) {
+      await page.addInitScript(() => { window.miniClock = 1e12; });
+      await open(page, kind, `&look=${look}`); assert.equal(await page.locator('.mini').getAttribute('data-look'), look);
+      const at = async (seconds) => { await page.evaluate((s) => { window.miniClock = 1e12 + s * 1000; }, seconds); let was = ''; for (let i = 0; i < 60; i++) { await wait(400); const now = JSON.stringify(await page.evaluate(() => { const f = document.querySelector('.mini-frame').getBoundingClientRect(); return [...document.querySelectorAll('.mini-hit')].map((e) => { const b = e.getBoundingClientRect(); return [e.getAttribute('aria-label'), e.dataset.point, ...[(b.x - f.x) / f.width, (b.y - f.y) / f.height, b.width / f.width, b.height / f.height].map((v) => Math.round(v * 200) / 200)]; }); })); if (now === was) return JSON.parse(now); was = now; } throw new Error('the picture does not settle'); };
+      const places = []; for (const s of [4, 5.5, 7, 9]) places.push(await at(s));
+      await hit(page, wrong).waitFor(); await hit(page, wrong).click({ force: true }); await until(page, 'the wrong answer', async () => (await log(page)).length === 1);
+      seen[look] = { places, log: await log(page), lives: await page.locator('.mini-lives').getAttribute('aria-label'), score: await page.locator('.mini-pill').filter({ hasText: 'Score' }).innerText() };
+    }
+    assert.ok(seen.young.places.flat().length > 6, 'there were things to press'); assert.deepEqual(seen.adult, seen.young);
   });
   await check(`${kind} with less motion holds still`, { w: 390, h: 844, calm: true }, async (page) => {
     await open(page, kind);
