@@ -468,7 +468,9 @@ export function useSlash(editor: Editor | null, extra: Cmd[] = [], textOnly = fa
     setState(null);
   };
 
-  return { state: items.length ? state : null, items, index, setIndex, choose, close: () => { if (editor && state && wordsHeld(editor)) clearSlash(editor, state.from, state.to); else dismissed.current = state?.from ?? -1; setState(null); } };
+  return { state: items.length ? state : null, items, index, setIndex, choose, close: () => { if (editor && state && wordsHeld(editor)) clearSlash(editor, state.from, state.to); else dismissed.current = state?.from ?? -1; setState(null); },
+    // The Add window opened over the menu: the menu goes, and so does the “/” that opened it.
+    leave: () => { if (!editor || !state || !items.length) return; clearSlash(editor, state.from, state.to); setState(null); } };
 }
 
 const ICON = (d: React.ReactNode) => (
@@ -997,6 +999,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
   // A custom predicate filters the supplied catalogue, so retain the standard commands too.
   const addHost: AddHost = classId.startsWith('chat:') ? 'message' : 'lesson';
   const [gallery, setGallery] = useState<null | { start?: AddGroupId; query?: string }>(null);
+  useEffect(() => { if (gallery) slash.leave(); }, [gallery]); // eslint-disable-line react-hooks/exhaustive-deps
   const slash = useSlash(editor, COMMANDS, textOnly, training, c=>!classId.startsWith('chat:')||!c.key.startsWith('activity-'), (query) => setGallery({ query }), addHost);
   const toolPlace = useToolGate();
   const [moreOpen, setMoreOpen] = useMoreOpen();

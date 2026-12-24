@@ -28,8 +28,10 @@ export function parseImport(text: string, sep: Sep, cardSep: CardSep, customSep 
   return cards.map((r) => r.replace(/\r?\n/g, cardSep === 'blank' ? ' ' : '\n').trim()).filter(Boolean).map((r) => splitOne(r).map((x) => x.trim()));
 }
 // Guess the separators from what was pasted.
-function guess(text: string): { sep: Sep; card: CardSep } {
+function guess(text: string): { sep: Sep; card: CardSep; cut?: string } {
   const lines = text.split(/\r?\n/).filter(Boolean);
+  // One line of words with commas between them is a list of words, not one card.
+  if (lines.length === 1 && text.split(',').length > 2 && !/[;\t]|\s[-–—]\s/.test(text)) return { sep: 'tab', card: 'custom', cut: ',' };
   const card: CardSep = lines.length <= 1 && text.includes(';') ? 'semicolon' : 'line';
   const rows = card === 'line' ? lines : text.split(';');
   const share = (re: RegExp) => rows.filter((l) => re.test(l)).length / Math.max(1, rows.length);
@@ -49,7 +51,7 @@ export function ImportCards({ set, cfg, count, onClose, quizlet }: { set: string
   // Columns go to the front fields, then the back fields, then the rest, in the set's order.
   const order = [...cfg.front, ...cfg.back, ...cfg.fields.map((f) => f.id)].filter((id, i, a) => a.indexOf(id) === i).filter((id) => ['text', 'rich', 'ipa', 'tag'].includes(cfg.fields.find((f) => f.id === id)?.type ?? ''));
   const names = order.map((id) => cfg.fields.find((f) => f.id === id)?.name ?? '');
-  const paste = (t: string) => { setText(t); if (!touched) { const g = guess(t); setSep(g.sep); setCardSep(g.card); } };
+  const paste = (t: string) => { setText(t); if (!touched) { const g = guess(t); setSep(g.sep); setCardSep(g.card); if (g.cut) setCustomCard(g.cut); } };
   const add = async () => {
     setBusy(true);
     const data = rows.map((r) => Object.fromEntries(order.map((id, i) => [id, (r[i] ?? '') as CardValue]).filter(([, v]) => v !== '')) as Record<string, CardValue>);

@@ -17,15 +17,17 @@ test('the groups, and Teacher development set apart', () => {
   assert.equal(ADD_GROUPS.at(-1).id, 'teacher');
 });
 
-// Teacher development holds lesson cards and document cards; no window shows more than twelve.
+// Teacher development holds lesson cards and document cards; no window shows more than twelve, except the
+// minigames: the owner chose sixteen, all alike and shown together.
 const DOC_ONLY = /^(studio-|block-|h[123]$|text$|checklist$|divider$|cite$|reflist$)/;
 test('no group holds more than twelve cards in a lesson or a document', () => {
   for (const g of ADD_GROUPS) {
+    const most = g.id === 'minigames' ? 16 : 12;
     const cards = ADD_CARDS.filter((c) => c.group === g.id);
     const lesson = cards.filter((c) => c.kinds.some((k) => !k.key || !DOC_ONLY.test(k.key))).length;
     const doc = cards.filter((c) => g.id !== 'teacher' || c.kinds.some((k) => DOC_ONLY.test(k.key ?? ''))).length;
-    assert.ok(lesson <= 12, `${g.name} has ${lesson} cards in a lesson`);
-    assert.ok(doc <= 12, `${g.name} has ${doc} cards in a document`);
+    assert.ok(lesson <= most, `${g.name} has ${lesson} cards in a lesson`);
+    assert.ok(doc <= most, `${g.name} has ${doc} cards in a document`);
   }
 });
 

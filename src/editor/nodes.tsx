@@ -1,7 +1,9 @@
 import { withRest } from './AtRest';
 import { BlockMenu } from './BlockMenu';
 import { useEditorClass } from './context';
-import { mergeAttributes, Node } from '@tiptap/core';
+import { InputRule, mergeAttributes, Node } from '@tiptap/core';
+import { Plugin } from '@tiptap/pm/state';
+import { closeHistory } from '@tiptap/pm/history';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
 import { newId } from '../lib/tasks';
@@ -180,12 +182,15 @@ export function Grip({ editor, getPos }: { editor: NodeViewProps['editor']; getP
 
 // Gap fill ---------------------------------------------------------------------
 
+// Gaps made by typing ___: the cursor stays in the sentence, so the teacher can finish it first.
+const typedGaps = new Set<string>();
+
 function GapView(p: NodeViewProps) {
   const { node, selected } = p;
   const answers: string[] = node.attrs.answers ?? [];
   // A new gap is ready to type in at once. Afterwards a click selects it and its answers are typed
   // where they stand, in the gap; everything else is in Settings (GapPanel), from its bar.
-  const [fresh, setFresh] = useState(answers.length === 0);
+  const [fresh, setFresh] = useState(answers.length === 0 && !typedGaps.has(node.attrs.id));
   const [focused, setFocused] = useState(false);
   // A letter gap shows lines, not its answer: chosen, it keeps them, and its answer is typed in its settings.
   const editing = fresh || focused || (selected && !node.attrs.letters);
@@ -326,6 +331,34 @@ export const Gap = Node.create({
   },
   addNodeView() {
     return ReactNodeViewRenderer(GapView);
+  },
+  // Three underscores make a gap, as teachers draw one by hand; any typed after them join it. Undo brings the
+  // underscores back.
+  addInputRules() {
+    return [
+      new InputRule({
+        find: /_$/,
+        handler: ({ state, range }) => {
+          const { nodeBefore, parent, parentOffset } = state.doc.resolve(range.from);
+          if (nodeBefore?.type === this.type) return null;
+          if (!parent.textBetween(0, parentOffset, undefined, '\ufffc').endsWith('__')) return null;
+          const $from = state.doc.resolve(range.from - 2);
+          if (!$from.parent.canReplaceWith($from.index(), $from.index(), this.type)) return null;
+          const id = newId();
+          typedGaps.add(id);
+          closeHistory(state.tr).replaceWith(range.from - 2, range.to, this.type.create({ id, answers: [] }));
+        },
+      }),
+    ];
+  },
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        props: {
+          handleTextInput: (view, from, _to, text) => text === '_' && typedGaps.has(view.state.doc.resolve(from).nodeBefore?.attrs.id),
+        },
+      }),
+    ];
   },
 });
 

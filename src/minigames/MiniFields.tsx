@@ -52,24 +52,32 @@ export function MiniWords({ game, onChange, space }: Fields & { space?: string }
     put(items.filter((_, k) => k !== i));
     if (gone.w.trim() || gone.c.trim()) showUndo(`Deleted “${gone.w.trim() || gone.c.trim()}”.`, () => put([...now.current.items.slice(0, i), gone, ...now.current.items.slice(i)]));
   };
+  // “ticket, platform, luggage” is a list of words, so each one gets its own line. Not where commas are the content.
+  const listed = (text: string) => (odd || prompts || track ? [] : text.split(',').map((x) => x.trim()).filter(Boolean));
   const key = (e: KeyboardEvent, i: number, part: 'w' | 'c') => {
     if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
     e.preventDefault();
+    const words = part === 'w' ? listed(items[i].w) : [];
+    if (words.length > 2) return fill(words.map((w) => [w]), i, 'w');
     if (part === 'w' && !one) focus(i, 'c');
     else if (i < items.length - 1) focus(i + 1, 'w');
     else if (items.length < MOST_WORDS) add();
   };
   // Rows from a spreadsheet, or a list of lines, fill the words from here on.
-  const paste = (e: ClipboardEvent, i: number, part: 'w' | 'c') => {
-    const rows = e.clipboardData.getData('text/plain').replace(/\r/g, '').split('\n').filter((l) => l.trim()).map((l) => l.split('\t').map((x) => x.trim()));
-    if (rows.length < 2 && (one || (rows[0]?.length ?? 0) < 2)) return;
-    e.preventDefault();
+  const fill = (rows: string[][], i: number, part: 'w' | 'c') => {
     const next = [...items];
     rows.forEach((r, k) => {
       const was = next[i + k] ?? { w: '', c: '' };
       next[i + k] = r.length > 1 && part === 'w' && !one ? { ...was, w: r[0].slice(0, most), c: r[1].slice(0, 160) } : { ...was, [part]: r[0].slice(0, part === 'w' ? most : 160) };
     });
     put(next);
+  };
+  const paste = (e: ClipboardEvent, i: number, part: 'w' | 'c') => {
+    const text = e.clipboardData.getData('text/plain'), words = part === 'w' && !text.trim().includes('\n') ? listed(text) : [];
+    const rows = words.length > 2 ? words.map((w) => [w]) : text.replace(/\r/g, '').split('\n').filter((l) => l.trim()).map((l) => l.split('\t').map((x) => x.trim()));
+    if (rows.length < 2 && (one || (rows[0]?.length ?? 0) < 2)) return;
+    e.preventDefault();
+    fill(rows, i, part);
   };
   return (
     <div className="mini-words">

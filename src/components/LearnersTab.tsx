@@ -1,4 +1,5 @@
 import { classJoinLink } from '../lib/site';
+import { copyText } from '../lib/copyText';
 import { HOW_LEARNERS_JOIN } from '../lib/joining';
 import { tr } from '../lib/terms';
 import { LimitError } from '../lib/limitError';
@@ -26,6 +27,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
   const [adding, setAdding] = useState(startAdding);
   const [names, setNames] = useState('');
   const [busy, setBusy] = useState('');
+  const [joined, setJoined] = useState<{ name: string; pin: string }[]>([]); // just added: how they sign in
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const { user, profile } = useAuth();
@@ -87,6 +89,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
           }
         }
       }
+      setJoined(added.filter((a) => !from[a.name]));
       setNames('');
       setPicked({});
       setAdding(false);
@@ -126,8 +129,8 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
     }
   }
 
-  function printCards() {
-    const rows = sorted
+  function printCards(list: Learner[] = sorted) {
+    const rows = list
       .map(
         (l) =>
           `<div class="pc"><div class="n">${l.displayName.replace(/</g, '&lt;')}</div><div class="k">Class code</div><div class="v">${c.classCode}</div><div class="k">PIN</div><div class="v">${pins[l.id] ?? '—'}</div><div class="u">${classJoinLink(c.classCode).replace(/^https?:\/\//, '')}</div></div>`,
@@ -153,7 +156,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
         <input className="search" type="search" placeholder={tr('Search learners')} aria-label={tr('Search learners')} value={search} onChange={(e) => setSearch(e.target.value)} />
         <div style={{ display: 'flex', gap: 8 }}>
           {learners.length > 0 && (
-            <button className="btn" onClick={printCards}>
+            <button className="btn" onClick={() => printCards()}>
               Print PIN cards
             </button>
           )}
@@ -164,6 +167,14 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
       </div>
 
       {error && !adding && learners.length > 0 && <span className="error" role="alert">{error}</span>}
+
+      {joined.length > 0 && (
+        <div className="lt-joined" role="status">
+          <span><b>{joined.length === 1 ? `${joined[0].name} is in the class.` : `${joined.length} learners are in the class.`}</b> {joined.length === 1 ? `They sign in at ${classJoinLink(c.classCode).replace(/^https?:\/\//, '')} with their name and the PIN ${joined[0].pin}.` : 'Each one signs in with the class link, their name and their PIN.'}</span>
+          <button type="button" className="btn" onClick={() => void copyText(joined.map((a) => howToJoin(c, a.name, a.pin)).join('\n\n')).then((ok) => { if (ok) setJoined([]); tell(ok ? 'Copied. Paste it into a message.' : 'We couldn’t copy that. Select the words and copy them yourself.'); })}>Copy how to sign in</button>
+          <button type="button" className="icon-btn" aria-label="Close" onClick={() => setJoined([])}>×</button>
+        </div>
+      )}
 
       <div className="learners-body">
         <div className="table-wrap">
@@ -239,6 +250,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
                         onClick={(e) =>
                           openMenu(e, [
                             { label: busy === l.id ? 'Working…' : 'Reset PIN', icon: 'lock', disabled: !!own[l.id], hint: own[l.id] ? 'They set their own' : undefined, onClick: () => void reset(l) },
+                            ...(pins[l.id] && !own[l.id] ? [{ label: 'Copy how to sign in', icon: 'copy', onClick: () => void copyText(howToJoin(c, l.displayName, pins[l.id])).then((ok) => tell(ok ? 'Copied. Paste it into a message.' : 'We couldn’t copy that. Press Show and copy the PIN yourself.')) }, { label: 'Print their PIN card', icon: 'print', onClick: () => printCards([l]) }] : []),
                             'sep',
                             { label: tr('Remove from the class'), icon: 'trash', danger: true, onClick: () => void remove(l) },
                           ])
@@ -304,6 +316,9 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
     </div>
   );
 }
+
+// What to send one learner so they can get in.
+const howToJoin = (c: ClassDoc, name: string, pin: string) => `Hello ${name}. This is how you get into ${c.name}:\n1. Open ${classJoinLink(c.classCode)}\n2. Choose your name: ${name}\n3. Type your PIN: ${pin}`;
 
 // The languages a learner speaks, as chips. Used for translations in dictionary entries.
 function LangChips({ classId, learner, all }: { classId: string; learner: Learner; all: Learner[] }) {

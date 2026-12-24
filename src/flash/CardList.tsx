@@ -147,7 +147,7 @@ function Row({ cfg, card, n, on, spot, canEdit, star, strength, drafted, fresh, 
     const words = plainOf(v);
     const ghost = part !== 'word' && !words ? drafted?.[part] : undefined;
     if (open && inRow(field, v) && (part !== 'example' || spot?.part === part || !words || ghost)) return <Text key={part + field.id} card={card} part={part} field={field} spot={spot?.part === part ? spot : null} ghost={ghost} onLive={part === 'word' ? setTyped : undefined} onKey={onKey} act={act} />;
-    const shown = !words ? <span className={'fl-empty' + (ghost ? ' fl-ghost' : '')}>{ghost ?? (part === 'word' ? (pic ? 'Picture card' : 'No word yet') : '')}</span> : part === 'example' ? <ExampleLine cfg={cfg} card={card} id={field.id} word={word} /> : <Words t={words} doc={isDoc(v) ? v : undefined} />;
+    const shown = !words ? <span className={'fl-empty' + (ghost ? ' fl-ghost' : '')}>{ghost ?? (part === 'word' ? (pic ? 'Picture card' : 'No word yet') : part === 'meaning' && canEdit ? 'Add a meaning' : '')}</span> : part === 'example' ? <ExampleLine cfg={cfg} card={card} id={field.id} word={word} /> : <Words t={words} doc={isDoc(v) ? v : undefined} />;
     const pick = (e: React.MouseEvent) => { e.stopPropagation(); act.choose(card.id, e.detail ? { part, x: e.clientX, y: e.clientY } : { part }); };
     // The word is the way in from the keyboard; Tab goes on from there.
     return part === 'word' ? <button type="button" className="fl-t is-word" aria-label={`${words || 'Card'}, card ${n}`} onClick={pick}>{shown}</button> : <span className={`fl-t is-${part}`} onClick={pick}>{shown}</span>;

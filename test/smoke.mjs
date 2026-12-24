@@ -5168,7 +5168,7 @@ const J = {
     await s.p.getByLabel('Dialogue line 3',{exact:true}).fill('See you there.');
     await s.p.getByLabel('Line 3 speaker',{exact:true}).click();
     await s.p.getByRole('option',{name:'Speaker C',exact:true}).click();
-    await s.p.getByRole('button',{name:'Make missing takes',exact:true}).click();await reviewAi(s.p,'Speech and dialogue');
+    await s.p.getByRole('button',{name:'Make the audio',exact:true}).click();await reviewAi(s.p,'Speech and dialogue');
     await s.p.getByRole('button',{name:'Add to timeline',exact:true}).waitFor({state:'visible'});
     await axe(s.p,'Dialogue composer',A11Y_FOUND);
     await s.p.getByRole('button',{name:'Add to timeline',exact:true}).click();
@@ -5688,7 +5688,8 @@ const J = {
     // The date, with its own video link for an online lesson.
     await menu(); await choose('Set a date');
     const when = p.getByRole('dialog', { name: 'When it happens' });
-    await when.getByLabel('Date and time').fill('2031-05-06T18:30');
+    await when.getByLabel('Date and time: day').fill('2031-05-06');
+    await when.getByLabel('Date and time: time').fill('18:30');
     await when.getByLabel(/^Video link/).fill('https://meet.example.com/abc');
     await when.getByRole('button', { name: 'Save', exact: true }).click();
     await when.waitFor({ state: 'detached' });

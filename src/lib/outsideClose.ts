@@ -28,7 +28,8 @@ export function startOutsideClose() {
       if (body && floats(body)) d.open = false;
     }
     for (const b of document.querySelectorAll<HTMLElement>('[aria-haspopup]:not([aria-haspopup=false])[aria-expanded=true]')) {
-      if (b.contains(t)) continue;
+      // A panel that stays while words are chosen in the text (Pronunciation) closes itself.
+      if (b.contains(t) || b.hasAttribute('data-closes-itself')) continue;
       const pop = popupOf(b);
       if (!pop || pop.contains(t)) continue;
       // Don't reach across dialogs: a menu in a page behind an open dialog stays as it is.

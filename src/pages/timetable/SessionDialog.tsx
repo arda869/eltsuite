@@ -238,7 +238,7 @@ function RepeatField({ rep, onChange, date, time, tz }: { rep: Repeat | null; on
   const kind = !rep ? 'none' : rep.freq === 'day' && rep.weekdays ? 'weekdays' : rep.freq;
   const pick = (k: string) => {
     if (k === 'none') return onChange(null);
-    const end = rep?.end ?? 'count';
+    const end = rep?.end ?? 'never'; // a class goes on until the teacher says when it stops
     const keep = { end, count: rep?.count ?? 10, until: rep?.until };
     if (k === 'weekdays') return onChange({ freq: 'day', every: 1, weekdays: true, ...keep });
     const f = k as Freq;

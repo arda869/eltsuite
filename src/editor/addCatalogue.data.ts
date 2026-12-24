@@ -1350,6 +1350,7 @@ export const CARD_DATA: AddCardData[] = [
   "words": [
    "role cards",
    "role play",
+   "speaking in pairs",
    "information cards",
    "information gap",
    "learner A and learner B",
@@ -1474,6 +1475,7 @@ export const CARD_DATA: AddCardData[] = [
   "words": [
    "information gap",
    "pictures",
+   "speaking in pairs",
    "describe",
    "communicative",
    "communicative activity"
@@ -1706,7 +1708,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "go-fish",
   "group": "games",
   "name": "Go fish",
-  "line": "Learners ask each other for what they need. The cards are pictures, so they remember the words.",
+  "line": "Learners ask each other for the picture cards they need.",
   "who": "In groups or against the computer",
   "paper": "Paper: cut-out cards",
   "onPaper": "Cut-out cards.",
@@ -1740,7 +1742,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "ships",
   "group": "games",
   "name": "Battleships",
-  "line": "Learners say a full sentence to fire at a square and find the other side’s ships.",
+  "line": "Learners say a full sentence to fire at hidden ships.",
   "who": "In pairs, in teams or against the computer",
   "paper": "Paper: two grids for each learner",
   "onPaper": "Two grids for each learner.",
@@ -1778,7 +1780,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "secret-picture",
   "group": "games",
   "name": "Secret picture",
-  "line": "Learners say the points of a hidden picture, and the other side draws what they hear.",
+  "line": "Learners say where the points are, and their partner draws.",
   "who": "In pairs, in teams or against the computer",
   "paper": "Paper: one half for each learner",
   "onPaper": "One half for each learner.",
@@ -1994,7 +1996,7 @@ export const CARD_DATA: AddCardData[] = [
  },
  {
   "id": "timer",
-  "group": "games",
+  "group": "speaking",
   "name": "Timer",
   "line": "A timer or stopwatch for the task, large or in the line.",
   "who": "",
