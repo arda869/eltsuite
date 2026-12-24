@@ -56,7 +56,6 @@ body:has(.ss-dock) .aw-back { z-index: 10010; }
 .ss-problems__count { min-width: 20px; padding: 1px 6px; border-radius: 99px; background: #2f3b46; color: #cbd5db; font: 700 11px var(--sans, Karla, Arial, sans-serif); text-align: center; }
 .ss-problems header button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #cbd5db; font: 650 12px var(--sans, Karla, Arial, sans-serif); cursor: pointer; }
 .ss-problems header .ss-problems__fix { margin-left: auto; border-color: #6f4d3b; background: #3a2c24; color: #f6d5bf; }
-.ss-problems header .ss-problems__fix .ai-credit { color: #f1c9ad; }
 .ss-problems header .ss-problems__close { margin-left: auto; min-width: 30px; padding: 0; justify-content: center; }
 .ss-problems header .ss-problems__fix + .ss-problems__close { margin-left: 0; }
 .ss-problems header button:hover, .ss-problems header button:focus-visible { border-color: #4b5a66; background: #31404e; color: #fff; outline: none; }
