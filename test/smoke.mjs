@@ -5836,6 +5836,12 @@ const J = {
     if (/\bwent\b/.test(await p.locator('body').innerText())) throw Error('An exam’s answers must stay locked until the teacher releases them.');
     const run = await p.evaluate((c) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k]) => k.startsWith(`classes/${c}/answers/old-exam-t_`))?.[1], classId);
     if (run?.checked) throw Error('An unreleased exam should not be checked for the learner.');
+    // Once the teacher shares the results, the learner opens the exam and sees what they wrote, with no reload.
+    await p.evaluate((c) => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs[`classes/${c}/items/old-exam`].examReleased = true; localStorage.setItem('mockfs', JSON.stringify(fs)); }, classId);
+    await p.goto(`${BASE}/learn/old-exam`);
+    const wrote = p.locator('.gap-result[data-qid="g"] .ans');
+    await wrote.waitFor({ timeout: 30000 });
+    if ((await wrote.innerText()).trim() !== 'go') throw Error('A learner’s exam answers should show as soon as the results are shared.');
     return s;
   },
   'Recording and Video editors: one top bar in board order, every control 36 px, one filled button, menus with the one chevron (SOW-002, 1.20)': async (b) => {
@@ -6994,6 +7000,12 @@ const J = {
         const wrong = await s.p.evaluate(async () => {
           const bar = document.querySelector('.live-float'), foot = document.querySelector('.frame-foot'), out = [];
           const scroller = document.scrollingElement;
+          // A picture that comes in late makes the page longer: measure once the page has kept its height for a while.
+          for (let high = -1, same = 0, tries = 0; same < 4 && tries < 60; tries++) {
+            const loading = [...document.querySelectorAll('.frame-body img')].some((x) => !x.complete);
+            same = !loading && scroller.scrollHeight === high ? same + 1 : 0; high = scroller.scrollHeight;
+            await new Promise((r) => setTimeout(r, 50));
+          }
           const meet = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
           for (const at of [0, 1e6]) {
             for (const el of [scroller, document.body]) el.scrollTop = at;
