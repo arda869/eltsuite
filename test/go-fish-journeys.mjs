@@ -164,18 +164,19 @@ async function alone(s, BASE, axe) {
 async function editing(s, BASE, axe) {
   const d = await lesson(s, ''), t = s.p; await openLesson(s, BASE, d); const sheet = t.locator('.gf-sheet').first(); await sheet.waitFor();
   assert.equal(await t.locator('[data-fish-card]').count(), 20);
+  const pick = async (label, choice) => { await t.getByLabel(label, { exact: label === 'Look' }).first().click(); const all = t.getByRole('option'); await (typeof choice === 'number' ? all.nth(choice) : all.filter({ hasText: choice }).first()).click(); };
   // A click chooses a card: nothing moves, and its settings are on the right.
   const before = await sheet.boundingBox(); await t.locator('.ca-part[data-part="1:title"]').click(); await t.getByLabel('Learners ask for').waitFor(); const after = await sheet.boundingBox(); assert.ok(Math.abs(before.height - after.height) < 1 && Math.abs(before.width - after.width) < 1);
-  assert.equal(await t.getByLabel('Learners ask for').inputValue(), 'one'); await t.getByLabel('Learners ask for').selectOption('mass'); await t.getByLabel('Learners ask for').selectOption('one');
+  await pick('Learners ask for', 1); await pick('Learners ask for', 0);
   await axe(t, 'Go fish: editing a card');
   await t.locator('.ca-part[data-part="0:match"]').click(); const name = t.getByLabel('Name of its family'); await name.fill('Things from trees'); await name.press('Tab');
   await t.locator('.gf-set-name', { hasText: 'Things from trees' }).waitFor(); assert.equal(await t.locator('.gf-set-name').count(), 5, 'all four cards changed together');
   await t.getByRole('button', { name: 'Add a family' }).first().click(); await t.waitForFunction(() => document.querySelectorAll('[data-fish-card]').length === 24);
   await t.getByRole('button', { name: 'Remove this family' }).click(); await t.waitForFunction(() => document.querySelectorAll('[data-fish-card]').length === 20);
-  await t.getByLabel('What learners ask', { exact: false }).first().selectOption('got'); await t.getByText('“Have you got', { exact: false }).first().waitFor();
-  await t.getByLabel('Look', { exact: true }).selectOption('adult'); await t.getByLabel('Use a ready set').selectOption('animals'); await t.locator('.gf-set-name', { hasText: 'Pets' }).waitFor();
-  const kept = await (async () => { for (let n = 0; n < 60; n++) { const x = Object.entries(await stored(t)).find(([k]) => k.endsWith(`/tasks/${d.task}`))?.[1]; const a = JSON.stringify(x?.content ?? x ?? ''); if (/"look":"adult"/.test(a) && /Pets/.test(a)) return a; await t.waitForTimeout(250); } return ''; })();
-  assert.match(kept, /"fishForm":"got"/, 'the changes are kept with the lesson');
+  await pick('What learners ask', 'Have you got'); await t.getByText('“Have you got', { exact: false }).first().waitFor();
+  await pick('Look', 'Adult'); await pick('Use a ready set', 'Animals'); await t.locator('.gf-set-name', { hasText: 'Pets' }).waitFor();
+  const kept = await (async () => { for (let n = 0; n < 60; n++) { const a = JSON.stringify(Object.entries(await stored(t)).filter(([k]) => k.includes(`/tasks/${d.task}`))).replaceAll('\\', ''); if (/"look":"adult"/.test(a) && /Pets/.test(a)) return a; await t.waitForTimeout(250); if (n === 59) return a; } })();
+  assert.match(kept, /"look":"adult"/); assert.match(kept, /Pets/); assert.match(kept, /"fishForm":"got"/, 'the changes are kept with the lesson');
   // On paper: cards to cut out, all pictures and no words, and how to play only in the teacher's notes.
   const paper = await t.evaluate(async () => {
     const { printActivity } = await import('/src/communicative/print.ts'), { configFromNode } = await import('/src/communicative/model.ts'), { newCommunicativeActivity } = await import('/src/communicative/newActivity.ts');
