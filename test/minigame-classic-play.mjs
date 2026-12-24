@@ -50,6 +50,8 @@ export async function twoSides({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   const M = await learner(ctx, BASE, d, 'Mia', 'ng', desk), L = await learner(ctx, BASE, d, 'Leo', 'ng', phone);
   await L.locator('.mini-go').waitFor(); await M.locator('.mini-go').click();
   for (const p of [M, L]) { await until(p, 'whose turn it is isn’t said', async () => /it’s your turn|are choosing/.test(await plate(p))); await fits(p, 'a shared board'); }
+  // (A device is told who else is playing a moment after it opens the game. Then one side has the turn, and never both.)
+  await until(M, 'both sides have the turn, or neither has', async () => /your turn/.test(await plate(M)) !== /your turn/.test(await plate(L)));
   const mia = /your turn/.test(await plate(M)), [A, B] = mia ? [M, L] : [L, M];
   assert.match(await plate(B), /Crosses are choosing/, 'both sides have the turn');
   await open(B).first().click({ force: true }).catch(() => {}); await B.waitForTimeout(400);

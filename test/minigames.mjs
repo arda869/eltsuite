@@ -20,6 +20,8 @@ export async function minigamesHome(s, base, axe, found) {
     for (const g of groups) {
     if (groups.length > 1) await p.getByRole('group', { name: 'Kinds of game' }).getByRole('button', { name: g.name, exact: true }).click();
     const games = g.games;
+    // Another kind's pictures are asked for when its tab opens.
+    await p.waitForFunction((n) => { const all = [...document.querySelectorAll('.mk-cards > li')].slice(0, n).map((e) => e.querySelector('img')); return all.length === n && all.every((i) => i?.naturalWidth); }, games.length, { timeout: 15000 }).catch(() => {});
     const tiles = await p.locator('.mk-cards > li').evaluateAll((l) => l.map((e) => ({ name: e.querySelector('b').textContent, pic: e.querySelector('img')?.naturalWidth ?? 0, shape: (() => { const r = e.querySelector('.mk-tile').getBoundingClientRect(); return r.width / r.height; })() })));
     if (tiles.slice(0, games.length).some((t, i) => t.name !== games[i] || !t.pic || Math.abs(t.shape - 4 / 3) > 0.03)) throw Error(`At ${width} px the tiles should be the games, with 4:3 pictures: ${JSON.stringify(tiles)}`);
     if (tiles.length < games.length) throw Error(`At ${width} px every game should be in the row: ${tiles.length} of ${games.length}.`);
