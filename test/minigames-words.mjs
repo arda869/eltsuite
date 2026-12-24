@@ -68,7 +68,7 @@ const journeys = {
     await until(p, async () => (await count(p)).includes('2 / 2'), 'the next sentence');
   },
   'Bug hunt: a wrong catch, a wrong choice, then every mistake mended': async () => {
-    const p = await open(BUGS); await play(p); await p.locator('.mini-plate', { hasText: 'Find 3 mistakes and mend them.' }).waitFor(); await hit(p, 'go').waitFor(); await axe(p, 'Bug hunt');
+    const p = await open(BUGS); await play(p); await p.locator('.mini-plate', { hasText: 'Find 3 mistakes and correct them.' }).waitFor(); await hit(p, 'go').waitFor(); await axe(p, 'Bug hunt');
     // Words without a mistake: one with a bug costs a try, one without costs nothing.
     let fine = ''; for (const w of ['My', 'sister', 'by', 'bus']) { await press(p, w); await p.waitForTimeout(250); if ((await lives(p)) === 2) { fine = w; break; } if (!(await p.locator('p.mini-said').innerText()).startsWith('No bug on ')) throw Error(`${w} says nothing.`); }
     if (!fine) throw Error('No bug sits on a word that is fine, so every bug gives a mistake away.');
@@ -78,7 +78,7 @@ const journeys = {
     await press(p, 'goes'); await until(p, async () => !(await hit(p, 'go').count()), 'the text to change');
     await press(p, 'the'); await press(p, 'Take it out'); await until(p, async () => !(await hit(p, 'the').count()), 'the extra word to go');
     await press(p, 'school'); await press(p, 'to school'); await says(p, 'Right. My sister goes to school by bus.');
-    await until(p, async () => (await count(p)).includes('2 / 2'), 'the second text'); await p.locator('.mini-plate', { hasText: 'Find the mistake and mend it.' }).waitFor();
+    await until(p, async () => (await count(p)).includes('2 / 2'), 'the second text'); await p.locator('.mini-plate', { hasText: 'Find the mistake and correct it.' }).waitFor();
     same(await log(p), [['My sister goes to school by bus.', fine, false], ['My sister goes to school by bus.', `go → ${wrong}`, false], ['My sister goes to school by bus.', 'My sister goes to school by bus.', true]], 'What the teacher reads');
   },
   'Echo cave: hear it once, then build it': async () => {

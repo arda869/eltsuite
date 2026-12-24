@@ -1,7 +1,7 @@
 import bridgeAdult from './bridge-adult.webp';
 import popupAdult from './popup-adult.webp';
 import mazeAdult from './maze-adult.webp';
-import type { MiniKind, MiniLook } from '../model';
+import { lookOf, type MiniKind, type MiniLook } from '../model';
 import bridge from './bridge.webp';
 import popup from './popup.webp';
 import maze from './maze.webp';
@@ -45,5 +45,7 @@ const ADULT: Record<MiniKind, string> = {
 };
 /** The game in this look: its grown-up world where it has a picture of one. */
 export const pictureOf = (k: MiniKind, look: MiniLook) => (look === 'adult' ? ADULT : WORLDS)[k];
-/** A minigame file's picture; nothing for any other file. */
-export const worldOf = (d?: { kind?: string; mini?: { game: MiniKind } }) => (d?.kind === 'minigame' ? WORLDS[d.mini?.game ?? 'bridge'] : undefined);
+/** A game as a new file shows it, before anyone has chosen a look. */
+export const newWorld = (game: MiniKind) => pictureOf(game, lookOf({ game }));
+/** A minigame file's picture, in the file's look; nothing for any other file. */
+export const worldOf = (d?: { kind?: string; mini?: { game: MiniKind; look?: MiniLook } }) => (d?.kind === 'minigame' ? pictureOf(d.mini?.game ?? 'bridge', lookOf(d.mini ?? { game: 'bridge' })) : undefined);
