@@ -112,8 +112,13 @@ const journeys = {
   'Stress drums: one person taps at a time': async () => {
     const ctx = await browser.newContext({ viewport: { width: 700, height: 560 } }), url = (me) => `${DRUMS}&share=drums&people=Mia,Ken&me=${me}`;
     const mia = await open(url('Mia'), { ctx }), ken = await open(url('Ken'), { ctx }); await play(mia); await ken.locator('.mini.is-on').waitFor();
-    await press(mia, SMALL); await until(ken, async () => (await ken.evaluate(() => window.miniPlay()?.m?.v?.taps?.length)) === 1, 'the tap to arrive');
-    await press(ken, SMALL); await press(mia, LARGE); await press(mia, SMALL);
+    // Both watches are held, and moved on by hand: a slow machine is not somebody who stopped tapping.
+    const start = await mia.evaluate(() => Date.now()), at = async (s) => { for (const p of [mia, ken]) await p.evaluate((t) => new Promise((done) => { window.miniClock = t; requestAnimationFrame(() => requestAnimationFrame(done)); }), start + s * 1000); };
+    const taps = (p) => p.evaluate(() => window.miniPlay()?.m?.v?.taps?.length ?? 0), tapped = async (n) => { for (const p of [mia, ken]) await until(p, async () => (await taps(p)) === n, `${n} beats to arrive`); };
+    await at(0.2); await press(mia, SMALL); await tapped(1);
+    await at(0.4); await press(ken, SMALL); await at(0.6); await tapped(1);
+    await press(mia, LARGE); await tapped(2); await at(1); await press(mia, SMALL); await tapped(3); await at(2);
+    for (const p of [mia, ken]) await p.evaluate(() => { delete window.miniClock; });
     for (const p of [mia, ken]) await plateIs(p, 'cat');
     const kept = await ken.evaluate(() => window.miniPlay().a[0]); same([kept.r, kept.u, kept.n ?? 0], [1, 'Mia', 0], 'What came of it');
     if ((await log(ken)).length) throw Error('Ken’s tap should have been let go.');
@@ -193,6 +198,8 @@ const journeys = {
     if (process.env.SHOTS) await a.screenshot({ path: process.env.SHOTS + '/lesson-potato.png' });
     const pass = game.locator('.mini-hits button').first(); await pass.waitFor(); await pass.dispatchEvent('click', { detail: 0 });
     await until(a, async () => (await game.locator('.mini-facts').innerText()).includes('1 pass'), 'one pass');
+    // The teacher's pane reads rounds and passes in it, and says of nobody that the potato went off with them.
+    same(await a.evaluate(async () => { const { miniProgress } = await import('/src/minigames/MiniAnswers.tsx'), game = { game: 'potato', title: '', items: [{ w: 'Animals', c: '' }, { w: 'Jobs', c: '' }], settings: { time: 0, lives: 3, shuffle: false, sound: true } }; return miniProgress(game, { k: '', go: 1, b: 1, s: 1, e: 30, a: { 0: { r: 1, t: 20, p: 5 }, 1: { p: 1 } } }); }), '1 of 2 rounds · 6 passes', 'What the teacher reads');
     if (/score/i.test(await game.locator('.mini-facts').innerText())) throw Error('Hot potato has no score.');
     await until(a, () => a.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))).includes('m-potato') && Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => !k.includes('/tasks/') && JSON.stringify(v).includes('"m-potato":{"mini"'))), 'the play to be kept with the learner’s answers');
   },
