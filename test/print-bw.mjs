@@ -19,8 +19,18 @@ try {
     const items = W.flattenWithSections(tasks);
     const base = { header: false, key: false, qr: false, paper: 'A4', columns: 1, accent: '#1f6aa5' };
     const colour = H.worksheetHtml('Test', items, { ...base, mono: false }), mono = H.worksheetHtml('Test', items, { ...base, mono: true });
+    // A text box in a colour: white with an ink line in black and white.
+    const boxed = W.flattenWithSections([{ id: 't3', title: 'Remember', instructions: 'Look.', content: { type: 'doc', content: (await import('/src/editor/coursebook.ts')).BLOCKS.find((x) => x.key === 'watch').make() } }]);
+    const paint = async (mono) => {
+      const f = document.createElement('iframe'); f.style.cssText = 'width:900px;height:1200px'; document.body.append(f);
+      f.srcdoc = H.worksheetHtml('Test', boxed, { ...base, mono });
+      for (let i = 0; i < 100 && !f.contentDocument?.querySelector('.tbox'); i++) await new Promise((ok) => setTimeout(ok, 100));
+      const c = f.contentWindow.getComputedStyle(f.contentDocument.querySelector('.tbox')); const said = [c.backgroundColor, c.boxShadow.match(/rgb\([^)]*\)/)?.[0]]; f.remove(); return said;
+    };
+    const boxMono = await paint(true), boxColour = await paint(false);
     const card = { id: 'c', kind: 'memory', instruction: 'Find pairs.', items: [{ id: 'i', title: 'Cat', match: 'Gato', picture: { src: 'https://example.org/cat.jpg', bw: 'https://example.org/cat-line.png', alt: 'Cat' } }], settings: { mode: 'class' } };
     return {
+      boxMono, boxColour,
       colourBw: colour.includes('line.png'), colourColour: colour.includes('colour.jpg'), monoBw: mono.includes('line.png') && mono.includes('bw-version'),
       collected: W.collectPictures(items).some((x) => x.src.endsWith('line.png')),
       cardsMono: P.printActivity(card, { mono: true }).map((x) => x.html).join('').includes('cat-line.png'),
@@ -33,6 +43,8 @@ try {
   assert.ok(r.monoBw, 'black-and-white print uses the black-and-white version');
   assert.ok(r.collected, 'the version is loaded with the other pictures');
   assert.ok(r.cardsMono && !r.cardsColour, 'activity cards use the version only in black and white');
+  assert.deepEqual(r.boxMono, ['rgb(255, 255, 255)', 'rgb(29, 27, 24)'], 'a coloured text box is white with an ink line in black and white');
+  assert.notEqual(r.boxColour[0], 'rgb(255, 255, 255)', 'and keeps its colour in a colour print');
   assert.ok(r.identity && r.ref && r.sign, 'activity types, references and the A sign print');
   console.log('PASS black-and-white picture versions and references on paper');
 } finally { await b.close(); }

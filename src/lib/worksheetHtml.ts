@@ -870,7 +870,7 @@ ${numberingCss(opts.lessonStyle)}
 ${boardShapesCss}
 ${printCss}
 ${opts.mono ? MONO_CSS : ''}
-${opts.mono && opts.lessonStyle === 'young' ? YOUNG_MONO_CSS : ''}
+${opts.mono && opts.lessonStyle === 'young' ? YOUNG_MONO_CSS : opts.mono ? BUBBLE_MONO_CSS : ''}
 ${opts.mono && opts.lessonStyle === 'exam' ? EXAM_MONO_CSS : ''}
 ${L.dense ? denseCss(opts) : ''}
 `;
@@ -948,11 +948,21 @@ img.bw-version { filter: grayscale(1); }
 .section h2:has(+ *), .section h2 { color: #1d1b18 !important; }
 .section h2::before { background: #fff !important; border: 1.2pt solid #1d1b18; }
 .ex-n { box-shadow: none !important; }
-.tbox.s-speech .speaker, .callout .c-label, .tbox.s-info .tbox-title { background: #fff !important; color: #1d1b18 !important; border: .9pt solid #1d1b18; }
+.callout .c-label { background: #fff !important; color: #1d1b18 !important; border: .9pt solid #1d1b18; }
+.tbox.s-speech .speaker, .tbox.s-info .tbox-title { color: #1d1b18 !important; }
 .wordbox span::before { background: #fff !important; border-right: .9pt solid #1d1b18; }
+/* Text boxes in a colour (Remember, Watch out, reading texts): white, their lines and words in ink. */
+.tbox { --tone: #fff !important; --tone-line: #1d1b18 !important; --tone-ink: #1d1b18 !important; --bx-page: #fff !important; --bx-deep: #1d1b18 !important; }
+.tbox.s-sticky { border: 1pt solid #1d1b18; box-shadow: none !important; }
 .unit table:not(.tbl-set) th, .unit table:not(.tbl-set) tr:first-child > td { background: #fff !important; }
 /* A styled table keeps its light and dark: greys in place of colours. */
 .unit table.tbl-set { filter: grayscale(1); }
+`;
+
+// Speech bubbles in black and white are outlined, without the point a fill would draw. (Young learner draws its own.)
+const BUBBLE_MONO_CSS = `
+.tbox.s-speech .bubble { background: #fff !important; border: 1pt solid #1d1b18; }
+.tbox.s-speech .bubble::after { display: none; }
 `;
 
 // Exam Prep in black and white: its labels, numbers and titles are ink too.
