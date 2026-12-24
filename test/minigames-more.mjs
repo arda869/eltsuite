@@ -112,10 +112,10 @@ for (const kind of Object.keys(GAMES)) {
     assert.equal(await page.locator('.mini-lives').getAttribute('aria-label'), '2 of 3 tries left'); assert.equal((await log(page)).length, 1);
     await press(page, answer(0)); await until(page, 'the right answer', async () => (await log(page)).length === 2);
   });
-  await check(`${kind}: the two looks are one game`, {}, async (page) => {
+  await check(`${kind}: the three looks are one game`, {}, async (page) => {
     // The same moments in each look: the same words in the same places, and the same answers.
     const seen = {};
-    for (const look of ['young', 'adult']) {
+    for (const look of ['young', 'adult', 'simple']) {
       await page.addInitScript(() => { window.miniClock = 1e12; });
       await open(page, kind, `&look=${look}`); assert.equal(await page.locator('.mini').getAttribute('data-look'), look);
       const at = async (seconds) => { await page.evaluate((s) => { window.miniClock = 1e12 + s * 1000; }, seconds); let was = ''; for (let i = 0; i < 60; i++) { await wait(400); const now = JSON.stringify(await page.evaluate(() => { const f = document.querySelector('.mini-frame').getBoundingClientRect(); return [...document.querySelectorAll('.mini-hit')].map((e) => { const b = e.getBoundingClientRect(); return [e.getAttribute('aria-label'), e.dataset.point, ...[(b.x - f.x) / f.width, (b.y - f.y) / f.height, b.width / f.width, b.height / f.height].map((v) => Math.round(v * 200) / 200)]; }); })); if (now === was) return JSON.parse(now); was = now; } throw new Error('the picture does not settle'); };
@@ -123,7 +123,7 @@ for (const kind of Object.keys(GAMES)) {
       await hit(page, wrong).waitFor(); await hit(page, wrong).click({ force: true }); await until(page, 'the wrong answer', async () => (await log(page)).length === 1);
       seen[look] = { places, log: await log(page), lives: await page.locator('.mini-lives').getAttribute('aria-label'), score: await page.locator('.mini-pill').filter({ hasText: 'Score' }).innerText() };
     }
-    assert.ok(seen.young.places.flat().length > 6, 'there were things to press'); assert.deepEqual(seen.adult, seen.young);
+    assert.ok(seen.young.places.flat().length > 6, 'there were things to press'); for (const look of ['adult', 'simple']) assert.deepEqual(seen[look], seen.young, look);
   });
   await check(`${kind} with less motion holds still`, { w: 390, h: 844, calm: true }, async (page) => {
     await open(page, kind);
@@ -137,6 +137,65 @@ for (const kind of Object.keys(GAMES)) {
     assert.deepEqual((await log(page)).map((x) => [x.said, x.ok]), [[wrong, false], [answer(0), true]]);
   });
 }
+// Every game in the simple look: it opens in paper without the 3D world, a wrong answer and a right one count, and the picture behind its start is its own.
+const PAST = { go: 'went', see: 'saw', buy: 'bought', take: 'took', make: 'made', write: 'wrote', come: 'came', eat: 'ate', think: 'thought' };
+const PETS = 'cat:It says miaow.|dog:It barks.|cow:It gives milk.|hen:It lays eggs.';
+/** Presses what is there under this name, wherever it has moved to. */
+const tap = async (page, name) => { const b = page.locator('.mini-hits button').and(page.getByRole('button', { name, exact: true })).first(); await b.waitFor({ timeout: 30000 }); await b.dispatchEvent('click', { detail: 0 }); };
+const oks = async (page) => (await log(page)).map((x) => x.ok), tries = async (page) => page.locator('.mini-lives').getAttribute('aria-label');
+const wrongThenRight = (w, r) => async (page) => { await tap(page, w); await until(page, 'the wrong answer', async () => (await oks(page)).at(-1) === false); await tap(page, r); await until(page, 'the right answer', async () => (await oks(page)).at(-1) === true); };
+const inTurn = (wrong, right) => async (page) => { await tap(page, wrong); await until(page, 'one try gone', async () => (await tries(page)) === '2 of 3 tries left'); for (const w of right) { await tap(page, w); await wait(350); } await until(page, 'the right answer', async () => (await oks(page)).at(-1) === true); };
+const say = async (page, word) => { const a = page.locator('.mini-ask'); await a.locator('input').fill(word); await a.getByRole('button', { name: 'Check' }).click(); };
+const EVERY = {
+  bridge: ['cat:It says miaow.', inTurn(/^a$/, [/^c$/, /^a$/, /^t$/])], popup: [PETS, wrongThenRight('dog', 'cat')], maze: [PETS, wrongThenRight('dog', 'cat')],
+  balloon: [PETS, wrongThenRight('dog', 'cat')], fruit: [PETS, wrongThenRight('dog', 'cat')], sort: ['chair:Thing|tall:Not a thing|desk:Thing|slow:Not a thing', wrongThenRight('Not a thing', 'Thing')],
+  safari: ['ship:sheep|cup:cap', wrongThenRight('sheep', 'ship'), '&recorded=ship|cup'],
+  drums: ['banana:ba-NA-na|cat:cat', async (page) => { for (const b of [/^Big/, /^Small/, /^Small/]) { await tap(page, b); await wait(350); } await until(page, 'the wrong rhythm', async () => (await oks(page)).at(-1) === false); await wait(2500); for (const b of [/^Small/, /^Big/, /^Small/]) { await tap(page, b); await wait(350); } await until(page, 'the right rhythm', async () => (await oks(page)).at(-1) === true); }],
+  potato: ['Name a fruit.:|Name a drink.:', async (page) => { await tap(page, 'Pass the potato'); await until(page, 'the pass', async () => /1 pass/.test(await page.locator('.mini-facts').innerText())); }],
+  train: ['I like tea.:', inTurn('tea', ['I', 'like', 'tea'])], echo: ['I like tea.:', async (page) => { await tap(page, 'Listen'); await inTurn('tea', ['I', 'like', 'tea'])(page); }],
+  // Some of the words that are right have a bug on them too: one of those costs a try.
+  bugs: ['My sister goes to school.:My sister go to school.', async (page) => { for (const w of ['My', 'sister', 'to', 'school']) { if ((await tries(page)) === '2 of 3 tries left') break; await tap(page, w); await wait(400); } await until(page, 'one try gone', async () => (await tries(page)) === '2 of 3 tries left'); await tap(page, 'go'); await tap(page, 'goes'); await until(page, 'the right answer', async () => (await oks(page)).at(-1) === true); }],
+  noughts: [Object.entries(PAST).map((x) => x.join(':')).join('|'), async (page) => { for (const right of [false, true]) { await until(page, 'your turn', async () => /Your turn/.test(await asked(page))); await tap(page, /^Square \d: \w+$/); await page.locator('.mini-ask input').waitFor(); const word = (await asked(page)).trim(); await say(page, right ? PAST[word] : 'taked'); await until(page, right ? 'the right answer' : 'the wrong answer', async () => (await oks(page)).at(-1) === right); } }],
+  odd: ['*carrot, apple, banana, pear:It’s a vegetable.|*sofa, plate, cup, bowl:It’s furniture.', wrongThenRight('apple', 'carrot'), '', { why: 0 }],
+  // What has gone is one of these; any number of tries here.
+  missing: ['a cup:|a plate:|an egg:|some bread:|a knife:|some milk:|a spoon:', async (page) => { await page.locator('.mini-ask input').waitFor({ timeout: 30000 }); await say(page, 'a lorry'); await until(page, 'the wrong answer', async () => (await oks(page)).at(-1) === false); for (const w of ['a cup', 'a plate', 'an egg', 'some bread', 'a knife', 'some milk', 'a spoon']) { const n = (await log(page)).length; await say(page, w); await until(page, 'an answer', async () => (await log(page)).length > n); if ((await oks(page)).at(-1)) return; } throw new Error('Nothing that was there is right.'); }, '', { lives: 0 }],
+  track: ['', async (page) => { await tap(page, 'are'); await until(page, 'the wrong answer', async () => (await oks(page)).at(-1) === false); await until(page, 'the next question', async () => /late/.test(await asked(page))); await tap(page, 'are'); await until(page, 'the right answer', async () => (await oks(page)).at(-1) === true); }, `&items=${encodeURIComponent(JSON.stringify([{ w: 'is | are | am', c: 'She … ill.' }, { w: 'are | is | am', c: 'We … late.' }]))}`],
+};
+for (const [kind, [words, run, more = '', keep = {}]] of Object.entries(EVERY)) await check(`simple look, ${kind}: opens in paper, and a wrong answer and a right one count`, {}, async (page) => {
+  const asks = []; page.on('request', (r) => /three\.module|deps\/three|\/three\/engine/.test(r.url()) && asks.push(r.url()));
+  await page.goto(`${BASE}?game=${kind}&look=simple&rush=0&shuffle=0&keep=${encodeURIComponent(JSON.stringify({ blocks: 0, pace: 0, level: 0, see: 3, by: 1, lives: 3, ...keep }))}&words=${encodeURIComponent(words)}${more}`);
+  assert.match(await page.locator('.mini-back img').getAttribute('src'), new RegExp(`${kind}-simple`), 'the picture behind the start');
+  await page.getByRole('button', { name: 'Play', exact: true }).click(); await page.locator('.mini.is-on').waitFor({ timeout: 60000 }); assert.equal(await page.locator('.mini').getAttribute('data-look'), 'simple'); await page.locator('canvas.mini-canvas').waitFor();
+  await run(page); assert.equal(await page.locator('canvas.mini-canvas').count(), 1, 'still in its world'); assert.deepEqual(asks, [], 'the 3D world is not fetched');
+});
+// The three games round a table and on a grid have the same look, in the same paper.
+const ROOT = BASE.replace('/test/minigames.html', ''), table = async (page, path) => {
+  const asks = []; page.on('request', (r) => /three\.module|deps\/three|\/three\/open|fish3d\/open/.test(r.url()) && asks.push(r.url()));
+  await page.goto(ROOT + path); await page.locator('.mini[data-look="simple"] canvas').waitFor({ timeout: 60000 }); return () => assert.deepEqual(asks, [], 'the 3D world is not fetched');
+};
+await check('simple look, Go fish: a card that isn’t there is not given, and one that is there is', {}, async (page) => {
+  for (const [who, seat, there] of [['Ken', 3, false], ['Sara', 2, true]]) {
+    const paper = await table(page, '/test/fish.html?look=simple'), fish = () => page.evaluate(() => { const f = window.fishState.fish; return { step: f.step, turn: f.seats[f.turn].id, hand: f.hands.Mia.length }; }), does = (type, as) => page.evaluate(([t, w]) => { window.fishDo({ type: t }, w); }, [type, as]);
+    await page.locator('.gft-hand li').first().waitFor(); assert.equal(await page.locator('.gft-hand li').count(), 5); assert.equal(await page.locator('.gft-seats li').count(), 3);
+    await page.locator('.gft-hand li:nth-child(3) button').click(); await page.locator('.gft-minis button:nth-child(2)').click(); await page.locator(`.gft-seats li:nth-child(${seat}) button`).click(); await page.locator('.gft .mini-go', { hasText: `Ask ${who}` }).click();
+    await until(page, 'the question', async () => (await fish()).step === 'answer'); await does('fishAnswer', who);
+    if (!there) { await until(page, 'the next turn', async () => (await fish()).turn === 'Leo'); assert.equal((await fish()).hand, 5); }
+    else { await until(page, 'please', async () => (await fish()).step === 'please'); await does('fishPlease', 'Mia'); await until(page, 'the lemon', async () => (await fish()).hand === 6); await until(page, 'the lemon in the hand', async () => (await page.locator('.gft-hand li').count()) === 6); }
+    await wait(900); paper();
+  }
+});
+await check('simple look, Battleships: a sentence with a slip is told, and the right one fires', {}, async (page) => {
+  const paper = await table(page, '/test/grid.html?kind=ships&look=simple'), write = async (words) => { const box = page.locator('.gg-type input'); if (!(await box.count())) await page.locator('.gg-acts').getByRole('button', { name: 'Type instead' }).click(); await box.fill(words); await page.locator('.gg-type .mini-go').click(); };
+  const square = page.locator('.gg-grid [data-cell="2:4"]'); await square.waitFor(); await wait(800); const b = await square.boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await write('He play tennis at the park'); await page.locator('.gg-tell.is-slip').waitFor(); assert.equal(await page.evaluate(() => window.gridState.grid.step), 'fire', 'nothing is fired yet');
+  const words = (await page.locator('.mini-plate').innerText()).replace(/\s+/g, ' ').split(' + '), third = /^(he|she|Mia)$/.test(words[0]) ? words[1].replace(/^(\S+)/, (v) => (/(ch|sh|s|x|o)$/.test(v) ? v + 'es' : /[^aeiou]y$/.test(v) ? v.slice(0, -1) + 'ies' : v + 's')) : words[1];
+  await write(`${words[0]} ${third}`); await until(page, 'the shot', async () => page.evaluate(() => window.gridState.grid.step === 'answer')); paper();
+});
+await check('simple look, Secret picture: a wrong point is shown, and the right one joins the line', {}, async (page) => {
+  const paper = await table(page, '/test/grid.html?kind=secretPicture&look=simple'); await page.locator('.gg-grid button').first().waitFor();
+  const next = await page.evaluate(() => { const g = window.gridState.grid; return g.secret.pictures.a.cells[g.secret.marks.a.length]; }), marks = () => page.evaluate(() => window.gridState.grid.secret.marks.a.length), was = await marks();
+  await page.evaluate((c) => { window.gridDo({ type: 'gridMark', cell: c }, 'Leo'); }, next === '0:0' ? '0:1' : '0:0'); await page.locator('.gg-tell.is-slip').waitFor(); assert.equal(await marks(), was);
+  await page.evaluate((c) => { window.gridDo({ type: 'gridMark', cell: c }, 'Leo'); }, next); await until(page, 'the point', async () => (await marks()) === was + 1); await wait(900); paper();
+});
 await check('sort: a word is dragged to its truck, and comes back when it is let go beside one', { w: 390, h: 844 }, async (page) => {
   await open(page, 'sort'); const p = hit(page, 'information'); await p.waitFor();
   const drag = async (to) => { let b; for (let i = 0; i < 100 && !(b = await p.boundingBox().catch(() => null)); i++) await wait(50); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2 + 20, b.y + b.height / 2 + 20, { steps: 3 }); await page.mouse.move(to.x, to.y, { steps: 8 }); await page.mouse.up(); };

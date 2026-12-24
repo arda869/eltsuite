@@ -87,6 +87,7 @@
 .gg[data-look='simple'] .gg-plate .mini-plate { max-width: 100%; padding: 6px 20px 8px; font-size: 23px; } .gg[data-look='simple'].is-tall .gg-plate .mini-plate { font-size: 18px; padding: 6px 14px 8px; } .gg[data-look='simple'].is-low .gg-plate .mini-plate { font-size: 17px; }
 .gg[data-look='simple'] .mini-plate i { opacity: 1; color: #6a5f4d; }
 .gg[data-look='simple'] :is(.gg-side, .gg-top) > span { color: #262420; } .gg[data-look='simple'] :is(.gg-side, .gg-top) b { background: #fffdf8; border-radius: 6px; box-shadow: 0 2px 3px rgba(43, 33, 24, 0.24); } .gg[data-look='simple'] [data-on] b { color: #262420; background: #f4bf4f; }
+.gg.is-tall[data-look='simple'] .gg-owner.is-foot { min-width: min-content; margin-left: 9px; padding-inline: 4px; }
 .gg[data-look='simple'] .gg-beam { border-radius: 4px; background: #f4bf4f4d; box-shadow: none; }
 .gg[data-look='simple'] :is(.gg-swap span, .gg-owner, .gg-clock) { color: #fffdf8; background: #4d5a66; border-radius: 6px; } .gg[data-look='simple'] .gg-swap:hover span { background: #262420; }
 .gg[data-look='simple'] .gg-said { color: #262420; background: #fffdf8; border-radius: 10px; box-shadow: 0 5px 11px rgba(43, 33, 24, 0.3); } .gg[data-look='simple'] .gg-said p { font-family: Fraunces, serif; font-weight: 600; } .gg[data-look='simple'] .gg-said small { color: #6a5f4d; }

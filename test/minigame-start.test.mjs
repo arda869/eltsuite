@@ -8,7 +8,7 @@ const m = await import('data:text/javascript;base64,' + Buffer.from(b.outputFile
 
 test('every picture the start page loads is in the project', () => {
   const files = [...readFileSync('src/minigames/worlds/index.ts', 'utf8').matchAll(/'\.\/([\w-]+\.webp)'/g)].map((x) => x[1]);
-  assert.ok(files.length >= m.MINI_GAMES.length * 2, 'two looks for every game');
+  assert.deepEqual(['', '-adult', '-simple'].flatMap((l) => m.MINI_GAMES.map((g) => g.k + l + '.webp')).filter((f) => !files.includes(f)), [], 'a picture in each look for every game');
   assert.deepEqual(files.filter((f) => !existsSync('src/minigames/worlds/' + f)), []);
 });
 test('two sets never share a name or an id, and every game has one', () => {

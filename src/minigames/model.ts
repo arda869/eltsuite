@@ -8,7 +8,7 @@ import { beatsOf } from './soundRules';
 // p: its pictures, by their place in it (“media:…” or an address), in a game that shows some.
 export type MiniItem = { w: string; c: string; p?: string[] };
 export type MiniKind = 'bridge' | 'popup' | 'maze' | 'balloon' | 'fruit' | 'sort' | 'safari' | 'drums' | 'potato' | 'train' | 'bugs' | 'echo' | 'noughts' | 'odd' | 'missing' | 'track';
-/** How a game is dressed: a toy world for young learners, a grown-up one, or simple: flat, on the lesson's own white paper. The class's
+/** How a game is dressed: a toy world for young learners, a grown-up one, or simple: cut paper in full colour (flat/). The class's
  * lesson style decides between the first two unless the teacher does; simple is always the teacher's choice. */
 export type MiniLook = 'young' | 'adult' | 'simple';
 export const MINI_LOOKS: [MiniLook, string][] = [['young', 'Young learner'], ['adult', 'Adult'], ['simple', 'Simple']];
