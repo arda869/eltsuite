@@ -14,7 +14,7 @@ const load = async (entry, name) => {
   try { return await import(file.href); } finally { await unlink(file); }
 };
 const { taskInstructionOnPaper, subTaskPaperInstruction, hubInstructionOnPaper, savedPaperInstruction, withoutPaperInstruction } = await load('src/lib/paperInstruction.ts', 'paper-instruction');
-const { projectSuiteScriptClassTask } = await load('src/lib/suiteScriptApply.ts', 'paper-instruction-suite');
+const { readOldTasks } = await load('src/lib/oldScript.ts', 'paper-instruction-old');
 
 const doc = (text, bold = false) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text, ...(bold ? { marks: [{ type: 'bold' }] } : {}) }] }] });
 const emptyDocs = [{ type: 'doc', content: [] }, { type: 'doc', content: [{ type: 'paragraph' }] }, { type: 'doc' }];
@@ -44,18 +44,20 @@ test('a task with no paper instruction prints its one instruction, with its form
   }
 });
 
-test('SuiteScript @paperInstructions() prints on paper, with or without a screen instruction', async () => {
-  const task = (instructions, paperInstructions) => projectSuiteScriptClassTask({ title: 'Welcome', kind: 'task', paper: { gap: 'medium' }, instructions, content: doc('Where do you live?'), notes: doc(''), paperInstructions }, 'sample-class');
-  const both = (await task(doc('Ask your partner.'), doc('Write the answer.'))).publicTask;
+test('an older script’s @paperInstructions() prints on paper, with or without a screen instruction', async () => {
+  const task = async (screen, paper) => {
+    const [t] = await readOldTasks(`SuiteScript v1\n@task(title: "Welcome", kind: "task", paper: { gap: "medium" })\n${screen ? `@instructions()\n${screen}\n` : ''}@content()\nWhere do you live?\n${paper ? `@paperInstructions()\n${paper}\n` : ''}@endtask()`, {}, 'class-1');
+    return { instructions: screen, instrDoc: { type: 'doc', content: t.instructions }, print: t.paper };
+  };
+  const both = await task('Ask your partner.', 'Write the answer.');
   assert.equal(taskInstructionOnPaper(both).instructions, 'Write the answer.');
   assert.match(JSON.stringify(taskInstructionOnPaper(both).instrDoc), /Write the answer\./);
   assert.equal(savedPaperInstruction(both.print), 'Write the answer.');
-  // No screen instruction: SuiteScript still stores an (empty) instruction document beside it.
-  const paperOnly = (await task({ type: 'doc', content: [] }, doc('Write the answer.'))).publicTask;
+  const paperOnly = await task('', 'Write the answer.');
   assert.equal(taskInstructionOnPaper(paperOnly).instructions, 'Write the answer.');
   assert.match(JSON.stringify(taskInstructionOnPaper(paperOnly).instrDoc), /Write the answer\./);
   // No @paperInstructions(): the one instruction prints, and the editor shows no paper line.
-  const one = (await task(doc('Ask your partner.'), { type: 'doc', content: [] })).publicTask;
+  const one = await task('Ask your partner.', '');
   assert.equal(taskInstructionOnPaper(one).instructions, 'Ask your partner.');
   assert.match(JSON.stringify(taskInstructionOnPaper(one).instrDoc), /Ask your partner\./);
   assert.equal(savedPaperInstruction(one.print), null);

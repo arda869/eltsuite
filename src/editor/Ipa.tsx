@@ -1,3 +1,4 @@
+import { justPasted } from './justPasted';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
@@ -209,7 +210,7 @@ function IpaView(p: NodeViewProps) {
   const listen = (node.attrs.listen ?? 'off') as Listen['mode'];
   // The transcription is typed between its slashes, in the sentence; the phonemic chart opens under it
   // as a keyboard while you type. Accent is in the bar, listening in Settings (IpaPanel).
-  const [fresh, setFresh] = useState(!text);
+  const [fresh, setFresh] = useState(!text && !justPasted());
   const [focused, setFocused] = useState(false);
   // Chosen, it keeps the look learners see. “Type the sounds” (its bar and settings) opens it here with the chart.
   const [typing, setTyping] = useState(false);

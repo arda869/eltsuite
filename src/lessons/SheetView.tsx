@@ -31,30 +31,6 @@ export type SheetParts = { css: string; band: string; foot: string; layout?: She
 const CODE_ID = 'lesson-code'; // the lesson's QR code, after its last task
 export type SheetBlock = { breakBefore?: PaperBreak | null; place?: PlaceChoice | null; measure?: string; note?: string; id: string; html?: string; node?: ReactNode; on?: boolean; onClick?: () => void; heading?: boolean; label?: string; onDelete?: () => void; deleteLabel?: string; title?: string };
 
-/** One task as it prints, scaled to fit its panel. The SuiteScript window shows it beside the code. */
-export function SheetTaskPreview({ parts, html }: { parts: SheetParts; html: string }) {
-  const css = useShadowCss(parts.css);
-  const box = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0.5);
-  const width = PAGE.w - 2 * PAGE.side;
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const fit = () => setScale(Math.max(0.2, Math.min(1, (el.clientWidth - 32) / width)));
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [width]);
-  return (
-    <div ref={box} className="sh-task-preview">
-      <div className="sh-task-preview__paper" style={{ width, zoom: scale }}>
-        <Piece css={css} html={html} />
-      </div>
-    </div>
-  );
-}
-
 // The activities' worksheets, after the lesson's pages: whole pages, laid out by the print's own function. A
 // landscape page stands the right way round, as wide as the pages above it. Click one to edit its task.
 // host: the lesson's own pages, whose lines say who takes which half.

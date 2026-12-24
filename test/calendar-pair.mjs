@@ -6,7 +6,7 @@ import { newImportElement } from '../functions/ai/import-types.js';
 import { nativeImportedElements } from '../functions/ai/import-elements.js';
 import { checkImportElements } from '../functions/ai/import-validation.js';
 
-const bundle = await build({ stdin: { contents: "export * from './src/lib/calendarPair.ts'; export * from './src/lib/calendar.ts'; export { splitKey, mergeKey, scoreQuestion, isAnswered, questionIds } from './src/lib/questions.ts'; export { toSuiteScript, parseSuiteScript } from './src/lib/suiteScript.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
+const bundle = await build({ stdin: { contents: "export * from './src/lib/calendarPair.ts'; export * from './src/lib/calendar.ts'; export { splitKey, mergeKey, scoreQuestion, isAnswered, questionIds } from './src/lib/questions.ts'; export { parseSuiteScript } from './src/lib/suiteScript.ts'; export { toSuiteScript } from './test/old-suitescript.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
 const m = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const { toSuiteScript, parseSuiteScript, calAttrs, pairIssues, pairSlots, pairShared, pairStep, pairView, newPairState, pairSlotLabel, pairSignature, PAIR_STALE, splitKey, mergeKey, scoreQuestion, isAnswered, questionIds } = m;
 

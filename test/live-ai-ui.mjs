@@ -186,7 +186,6 @@ const journeys = {
       ['cards', 'pack a suitcase', async () => { await page.getByLabel('What should the cards teach?').fill('Travel'); await click('Draft the cards'); }],
       ['game', 'She ___ noodles', async () => { await click('Write questions with AI'); await page.getByRole('textbox').first().fill('Past simple'); await click('Write questions'); }],
       ['definition', 'We sat on the river bank.', async () => { await click('Suggest definition'); }],
-      ['script', '@task(title', async () => {}],
       ['song', 'Every morning, here we go!', async () => { await page.getByText('Teenagers', { exact: true }).click(); await click(/^Next/); await page.getByText('Folk', { exact: true }).click(); await click(/^Next/); await page.getByText('Help me write the lyrics').click(); await page.getByLabel('Lyric ideas').fill('School mornings'); await click('Draft lyrics'); }],
       ['dialogue', 'Of course. I meant this Friday', async () => { await click('Draft with AI'); await page.getByLabel('Situation').fill('Two friends meet'); await click('Write dialogue'); }],
       ['import', 'Read the invitation', async () => { await page.getByLabel(/Or paste text/).fill('Would you like to come on Saturday? Which day?'); await click(/^Next/); await page.getByRole('checkbox').first().check(); await click('Make the task'); }],

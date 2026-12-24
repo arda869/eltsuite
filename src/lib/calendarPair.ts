@@ -1,6 +1,6 @@
 // Find a time together: a Calendar question in slots mode where two learners each have
 // their own week and agree one free time. Pure logic, shared by the editor, the learner view,
-// print, SuiteScript, import and the server (bundled into the communicative engine).
+// print, pasted text, import and the server (bundled into the communicative engine).
 // A slot is "day@HH:MM": Monday (or the first column) is day 0, with no time zone conversion.
 // The two weeks stay with the teacher's content; each learner only ever receives their own.
 import { calDays, calTimes, pad, timeLabel, type CalAttrs } from './calendar';

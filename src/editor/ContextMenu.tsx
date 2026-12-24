@@ -1,5 +1,6 @@
 import { selectedWords } from './fromWords';
 import {documentClipboard} from '../collab/documentClipboard';
+import { pasteFromClipboard } from './clipboard';
 import { tell } from '../lib/ask';
 import { keyLabel } from '../lib/keys';
 import type { Editor } from '@tiptap/react';
@@ -181,16 +182,7 @@ export function EditorContextMenu({
   const paste = async () => {
     editor.view.focus();
     try {
-      const items = await navigator.clipboard.read();
-      for (const it of items) {
-        if (it.types.includes('text/html')) {
-          const html = await (await it.getType('text/html')).text();
-          (editor.view as unknown as { pasteHTML: (h: string) => void }).pasteHTML(html);
-          return;
-        }
-      }
-      const text = await navigator.clipboard.readText();
-      (editor.view as unknown as { pasteText: (t: string) => void }).pasteText(text);
+      await pasteFromClipboard(editor.view.dom);
     } catch {
       void tell(`Your browser blocked pasting from this menu. Press ${keyLabel('Mod+V')} to paste.`);
     }

@@ -6,7 +6,7 @@ export { KEY_FIELDS, splitRichWords, wordKey } from '../lib/richWordsKey';
 // Words with their marks in an element's own fields (a hint, a model answer, a note for learners…),
 // typed in the one card editor (src/communicative/CardEditor.tsx). As in the activities' cards
 // (src/communicative/richFields.ts), each field keeps its plain words where they always were, so every
-// older reader still works (paper, import, SuiteScript, the answer check). With formatting, the same
+// older reader still works (paper, import, pasted text, the answer check). With formatting, the same
 // words with their marks also go in `richWords[field]`, a document of paragraphs.
 
 /** The elements with fields of their own that can hold formatting. */

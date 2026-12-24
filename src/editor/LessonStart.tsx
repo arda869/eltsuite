@@ -5,7 +5,7 @@ import { auth, db } from '../lib/firebase';
 import { AiMark } from '../components/AiMark';
 import { everyday, realKinds } from './addCatalogue';
 import { UiIcon } from '../components/UiIcon';
-import { SuiteScriptMark } from '../components/SuiteScriptMark';
+import { keyLabel } from '../lib/keys';
 import { COMMANDS } from './TaskEditor';
 
 // A blank lesson opens with task 1 ready to type in. Under it, and under every later empty task, a few ways to start.
@@ -64,7 +64,7 @@ const PILLS: { key: string; label: string }[] = everyday('lesson').map((c) => ({
 
 type Card = { key: string; title: string; detail: string; icon: ReactNode; run?: () => void };
 
-export function LessonStart({ lesson, task, blank, onAi, onImport, onSuiteScript, onLesson, onHub }: {
+export function LessonStart({ lesson, task, blank, onAi, onImport, onOwnAi, onLesson, onHub }: {
   /** Where this lesson (or a later task of it) lives, so “started” is remembered for it alone. */
   lesson: string;
   /** A later task of the lesson, not its first. */
@@ -73,7 +73,7 @@ export function LessonStart({ lesson, task, blank, onAi, onImport, onSuiteScript
   blank: boolean;
   onAi?: () => void;
   onImport?: () => void;
-  onSuiteScript?: () => void;
+  onOwnAi?: () => void;
   onLesson?: () => void;
   onHub?: () => void;
 }) {
@@ -98,7 +98,7 @@ export function LessonStart({ lesson, task, blank, onAi, onImport, onSuiteScript
   const cards: Card[] = ([
     { key: 'ai', title: 'Make a task with AI', detail: 'Describe it. We make it for you to check.', icon: <AiMark size={18} />, run: onAi },
     { key: 'import', title: 'Import a task', detail: 'From a file, a photo or text you paste.', icon: <UiIcon name="upload" size={18} />, run: onImport },
-    { key: 'suite', title: 'Paste from an AI chat', detail: 'Paste the whole answer, or write the task in SuiteScript.', icon: <SuiteScriptMark size={18} />, run: onSuiteScript },
+    { key: 'own', title: 'Paste a task', detail: `From an AI chat or anywhere else. Press ${keyLabel('Mod+V')}, or get our guide for your AI here.`, icon: <UiIcon name="paste" size={18} />, run: onOwnAi },
     { key: 'lesson', title: 'From another lesson', detail: 'Copy tasks you’ve already made.', icon: <UiIcon name="copyall" size={18} />, run: onLesson },
     { key: 'hub', title: 'From the Resource Hub', detail: 'Ready-made activities, chosen for this class.', icon: <UiIcon name="bank" size={18} />, run: onHub },
   ] as Card[]).filter(card => !!card.run);

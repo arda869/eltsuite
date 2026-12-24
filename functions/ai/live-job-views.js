@@ -110,13 +110,6 @@ export const kitView = value => text(value.title) ? { title: text(value.title, 1
   return content ? [{ title, content }] : [];
 }) } : null;
 
-/** The lines of a script with problems, as they are and then as the fix leaves them. */
-export const scriptView = segments => Object.assign((value, open) => ({ title: '', look: 'script', parts: segments.map((segment, i) => {
-  const fixed = list(value.segments).findIndex((s, n) => s.id === segment.id && typeof s.text === 'string' && !under(open, 'segments', n));
-  const now = fixed >= 0 ? value.segments[fixed].text : segment.text;
-  return { title: segment.from === segment.to ? `Line ${segment.from}` : `Lines ${segment.from} to ${segment.to}`, content: { type: 'doc', content: now.replace(/\n+$/, '').split('\n').map(row => line(words(row || ' '))) } };
-}) }), { edits: true });
-
 // ------------------------------------------------------------------ importing
 
 const known = body => ({ ...body, inlineElements: list(body.inlineElements).filter(e => IMPORT_TYPE_BY_KIND.has(e.kind)).map(e => ({ example: false, needs: [], ...e })) });

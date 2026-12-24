@@ -97,10 +97,6 @@ written('teachingDefinition', (j, d) => j.definitionView(d.word), () => ['Readin
 written('recordingLyrics', j => j.lyricsView, () => [], () => ({ lyrics: 'Every morning, here we go!\nTime to learn and time to grow!\n\nLamps are glowing, streets are bright,\nWe were cooking half the night!' }));
 written('recordingDialogue', (j, d) => j.dialogueView(d.speakers), d => [`Writing for ${d.level} learners.`]);
 written('videoStudio:plan', j => j.videoPlanView, d => [`Writing for ${d.brief?.level ?? d.level ?? 'A1'} learners.`], r => r.plan);
-written('lessonAssistant:suiteScriptRepair', (j, d) => j.scriptView(JSON.parse(localStorage.getItem('suiteRepair.request')!).excerpts), d => [`Looking at ${d.problems.length} ${d.problems.length === 1 ? 'problem' : 'problems'}.`], (r, d) => {
-  const segments = JSON.parse(localStorage.getItem('suiteRepair.request')!).excerpts, lines = r.suggestion.source.split('\n'); void d;
-  return { segments: segments.map((s: any) => ({ id: s.id, text: lines.slice(s.from - 1, s.to).join('\n') })) };
-});
 scene('lessonAssistant:resourceAdapt', async (live, d, signal, answer) => {
   const { adaptView } = await import('../../functions/ai/live-job-views.js'), { hubAdaptSections } = await import('../../functions/ai/hub-adapt.js');
   const { doc, getDoc } = await import('./firestore'), { db } = await import('../../src/lib/firebase');

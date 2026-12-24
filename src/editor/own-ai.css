@@ -39,9 +39,10 @@
 .own-ai__tips { display: flex; flex-direction: column; gap: 4px; margin: 12px 0 0; padding: 0; color: #4b4741; list-style: none; }
 .own-ai__tips li::before { content: '·'; margin-right: 8px; color: var(--accent, #c4643c); font-weight: 800; }
 .own-ai__found { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; margin-top: 12px; padding: 12px 16px; border: 1px solid #cfe0d2; border-radius: 12px; background: #f4f8f5; }
-.own-ai__found b { display: flex; align-items: center; gap: 8px; color: #3f5f46; font: 700 14px var(--sans, Karla, Arial, sans-serif); }
+.own-ai__found > div > b { display: flex; align-items: center; gap: 8px; color: #3f5f46; font: 700 14px var(--sans, Karla, Arial, sans-serif); }
 .own-ai__found span { display: block; color: #4b4741; font-size: 13px; }
-.own-ai__found code { grid-column: 1 / -1; display: block; overflow: hidden; padding: 8px 12px; border-radius: 8px; background: #fff; color: #4b4741; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; text-overflow: ellipsis; }
+.own-ai__notes { grid-column: 1 / -1; display: grid; gap: 4px; margin: 0; padding: 8px 0 0; border-top: 1px solid #cfe0d2; color: #4b4741; font-size: 13px; list-style: none; }
+.own-ai__notes li b { display: inline; margin-right: 4px; color: inherit; font-size: 13px; }
 .own-ai__err-box { margin-top: 12px; padding: 12px 16px; border: 1px solid #ecd2c8; border-radius: 12px; background: #fcf5f2; color: #6f3b28; }
 .own-ai__err-box b { display: block; margin-bottom: 4px; }
 .own-ai__err-box p { margin: 0; }
@@ -62,8 +63,9 @@
 :root[data-theme="dark"] .own-ai__n { background: var(--selected, #34302b); }
 :root[data-theme="dark"] .own-ai__tips { color: var(--ink, #eeeae4); }
 :root[data-theme="dark"] .own-ai__found { border-color: #3f5f46; background: #1f2b22; }
-:root[data-theme="dark"] .own-ai__found b, :root[data-theme="dark"] .own-ai__found span { color: #cfe3d4; }
-:root[data-theme="dark"] .own-ai__found code { background: #151a16; color: #dfe8e1; }
+:root[data-theme="dark"] .own-ai__found > div > b, :root[data-theme="dark"] .own-ai__found span { color: #cfe3d4; }
+:root[data-theme="dark"] .own-ai__notes { grid-column: 1 / -1; display: grid; gap: 4px; margin: 0; padding: 8px 0 0; border-top: 1px solid #cfe0d2; color: #4b4741; font-size: 13px; list-style: none; }
+.own-ai__notes li b { display: inline; margin-right: 4px; color: inherit; font-size: 13px; }
 :root[data-theme="dark"] .own-ai__err-box { border-color: #6f3b28; background: #2d1f1a; color: #f1d2c6; }
 /* The line above “Use your own AI…” at the end of AI tools. */
 .lesson-support-actions hr.lesson-support-sep { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--hair, #ecebe8); }

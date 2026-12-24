@@ -1,5 +1,5 @@
 // The clock: an analogue clock in a task. It shows a time, or learners set the hands.
-// Pure logic, shared by the editor, the learner view, print, SuiteScript and the answer key.
+// Pure logic, shared by the editor, the learner view, print, pasted text and the answer key.
 // No React or Firebase here: the server bundles the question code (functions/learning/question-core.js).
 
 export type ClockMode = 'show' | 'set';

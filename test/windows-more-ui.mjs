@@ -125,17 +125,17 @@ try {
   await pictures.waitFor({ state: 'detached' });
   pass('Add pictures: the picker, its sources down the left, Escape');
 
-  // 4. Copy as SuiteScript: the shared toast says so.
+  // 4. Copy as text: the shared toast says so.
   const field = p.locator('.task-editor .ProseMirror').first();
   await p.getByRole('button', { name: 'Room numbers' }).first().click();
   await field.waitFor();
   await p.evaluate(() => { window.__suiteCopied = ''; navigator.clipboard.writeText = async (text) => { window.__suiteCopied = text; }; });
   await field.click({ button: 'right' });
-  await p.getByText('Copy as SuiteScript', { exact: true }).last().click();
-  await p.waitForFunction(() => window.__suiteCopied?.startsWith('SuiteScript v1\n'));
-  await p.locator('.wn-toast-wrap[role="status"] .wn-toast').filter({ hasText: 'SuiteScript copied' }).first().waitFor();
-  await shot(p, '5.03-suitescript-copied-toast');
-  pass('SuiteScript copied: the shared toast');
+  await p.getByText('Copy as text', { exact: true }).last().click();
+  await p.waitForFunction(() => !!window.__suiteCopied);
+  await p.locator('.wn-toast-wrap[role="status"] .wn-toast').filter({ hasText: 'Copied as text' }).first().waitFor();
+  await shot(p, '5.03-copied-as-text-toast');
+  pass('Copied as text: the shared toast');
 
   // 5. Find and replace in a Collab document: the compact side window.
   await p.goto(base + '/doc/sd-plan');

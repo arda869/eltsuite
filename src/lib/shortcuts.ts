@@ -30,7 +30,8 @@ export const COMMANDS: Cmd[] = [
   { id: 'new-recording', group: 'Make', label: 'A new recording', def: 'N R', to: '/media/recording/new' },
   { id: 'new-video', group: 'Make', label: 'A new video', def: 'N V', to: '/media/video/new' },
   { id: 'search', group: 'Everywhere', label: 'Search ELT Suite', def: 'Mod+K' },
-  { id: 'copy-suite-script', group: 'Everywhere', label: 'Copy as SuiteScript', def: isMac ? 'Ctrl+Shift+C' : 'Mod+Shift+C' },
+  // The name is the one a teacher’s own keys are saved under, so it stays.
+  { id: 'copy-suite-script', group: 'Everywhere', label: 'Copy as text', def: isMac ? 'Ctrl+Shift+C' : 'Mod+Shift+C' },
 ];
 
 // Keys a browser keeps for itself: a page never sees them, or can't stop what they do.

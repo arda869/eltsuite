@@ -209,7 +209,7 @@ const imageModels = Object.keys(MEDIA_MODELS).filter(id => MEDIA_MODELS[id].moda
 export const MEDIA_ACTIONS = [
   ...[
     ['lesson_image', 'Lesson illustrations', 'Generate illustrations and fallback pictures for lessons.', 'gpt-image-2.5-flare'],
-    ['brief_image', 'SuiteScript pictures', 'Generate pictures from SuiteScript briefs.', 'gpt-image-2.5-sunburst'],
+    ['brief_image', 'Pictures for a task', 'Make the picture a task has a place for.', 'gpt-image-2.5-sunburst'],
     ['definition_image', 'Definition pictures', 'Generate visual examples for teaching definitions.', 'gpt-image-2.5-sunburst'],
     ['video_character_image', 'Video character pictures', 'Create character reference pictures for videos.', 'gpt-image-2.5-sunburst'],
     ['import_picture', 'Imported picture recreation', 'Recreate illustrations from imported source pages.', 'gpt-image-2.5-flare'],

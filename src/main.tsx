@@ -7,6 +7,7 @@ import { watchFirestoreCacheFailures } from './lib/firestoreRecovery';
 import { AskHost } from './lib/ask';
 import { SearchHost } from './search/SearchLauncher';
 import { UndoHost } from './components/UndoToast';
+import { PasteNotesHost } from './components/PasteNotes';
 import { ToastHost } from './components/Window';
 import { MenuHost } from './components/ContextMenu';
 import { startServiceWorker } from './lib/push';
@@ -396,6 +397,7 @@ createRoot(document.getElementById('root')!).render(
         <AskHost />
         <SearchHost />
         <UndoHost />
+        <PasteNotesHost />
         <ToastHost />
         <MenuHost />
         </ProxyGate>
