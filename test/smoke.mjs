@@ -5676,6 +5676,9 @@ const J = {
     await s.p.locator('.sp-input').fill('Present perfect experiences');
     const hit = `.sp-group:is([aria-label="Lessons"], [aria-label="In Classes"]) .sp-row:has-text("${title}")`;
     await see(s.p, `${hit} .sp-ico[data-icon="lessonOnline"]`, 'the online icon in search', 30000);
+    // Beside it is when it was made, which is just now, not a date long ago.
+    const made = await s.p.locator(`${hit} .sp-when`).innerText().catch(() => '');
+    if (!made || /\d{4}/.test(made)) throw new Error('Search should show when a lesson was made: ' + JSON.stringify(made));
     // Switch it in the editor, in another tab: one control, and nothing in the lesson changes.
     const [ed] = await Promise.all([s.ctx.waitForEvent('page'), s.p.evaluate((to) => void window.open(to, '_blank'), `/class/${classId}/lesson/${itemId}`)]);
     await ed.waitForLoadState();
