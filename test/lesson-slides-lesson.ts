@@ -7,7 +7,7 @@ type Marks = JSONContent['marks'];
 const t = (text: string, marks?: Marks): JSONContent => ({ type: 'text', text, ...(marks ? { marks } : {}) });
 const p = (...bits: (string | JSONContent)[]): JSONContent => ({ type: 'paragraph', content: bits.filter(Boolean).map((x) => (typeof x === 'string' ? t(x) : x)) });
 const gap = (id: string, ...answers: string[]): JSONContent => ({ type: 'gap', attrs: { id, answers, answer: answers[0] } });
-const pick = (id: string, options: string[], right: number, display = 'radio'): JSONContent => ({ type: 'choice', attrs: { id, options, correct: [right], display } });
+const pick = (id: string, options: string[], right: number, display = 'radio'): JSONContent => ({ type: 'choice', attrs: { id, options, correct: right, display } });
 const strong = (text: string, l = 'strong') => t(text, [{ type: 'sstress', attrs: { l, s: 'dot' } }]);
 const tuned = (text: string, tune: string) => t(text, [{ type: 'inton', attrs: { t: tune, s: 'arrow' } }]);
 const named = (text: string, name: string, tone = 'accent') => t(text, [{ type: 'glabel', attrs: { text: name, shape: 'circle', tone, at: 'above' } }]);

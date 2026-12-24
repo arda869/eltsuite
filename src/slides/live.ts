@@ -13,9 +13,10 @@ import { passLines } from '../communicative/passWrite';
 import { thingToWrite } from '../communicative/paperShapes';
 import { cueAttrs, cueField } from '../lib/cueCards';
 import { miniName, type MiniGame } from '../minigames/model';
-import { SLIDE, type El, type Para } from './deck';
-import { heightOf, widest } from './text';
-import { boxed, card, cardWords, choices, disc, drawArea, drawn, drawStack, gallery, gameUnit, letterGrid, matching, pills, plainRuns, say, scale, table, textEls, twoColumns, unitsOf, words, writeOn, type Ctx, type Marker, type Unit } from './units';
+import { mix, px, SLIDE, type El, type Para } from './deck';
+import { frame, heightOf, textOf, widest } from './text';
+import { boxed, card, choices, disc, drawArea, drawn, drawStack, gallery, gameUnit, gapH, kicker, letterGrid, matching, named, pills, plainRuns, say, scale, small, stackH, table, textEls, twoColumns, words, writeOn, type At, type Ctx, type Marker, type Unit } from './pieces';
+import { cardWords, unitsOf } from './units';
 
 type Live = Extract<Block, { kind: 'live' }>;
 /** last: the list's last number, so that every line starts at the same place. */
@@ -31,32 +32,49 @@ export function mixed<T>(list: readonly T[], seed: string): T[] {
 }
 const plainHtml = (html: string) => html.replace(/<(?:\/li|\/p|br|\/h\d|\/span|\/small)[^>]*>/g, '\n').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, '’').replace(/&nbsp;/g, ' ').split('\n').map((t) => t.trim()).filter(Boolean);
 
-/** A card with a name, on a slide of its own: read from anywhere in the room. */
-function bigCard(c: Ctx, o: { letter?: string; kicker?: Run[]; title?: Run[]; inner: Unit[]; pic?: Unit | null; note?: Run[] }): Unit {
-  const { th } = c, P = 0.45, L = o.letter ? 0.85 : 0;
-  const head: Unit[] = [...(o.kicker?.length ? [words(c, o.kicker, { label: true, bold: true, color: th.accent, scale: 0.85, keep: true, gap: 0 })] : []), ...(o.title?.length && plainRuns(o.title).trim() ? [{ ...words(c, o.title, { bold: true, scale: 1.3, keep: true, gap: 0.15 }) }] : [])];
-  const inner = [...head, ...o.inner.map((u, i) => (i || !head.length ? u : { ...u, gap: 0.6 })), ...(o.note?.length && plainRuns(o.note).trim() ? [words(c, o.note, { label: true, italic: true, color: th.soft, gap: 0.7 })] : [])];
-  const pw = o.pic ? 0.4 : 0, stack = (size: number, w: number) => inner.reduce((n, u, i) => n + u.h(size, w) + (i ? ((u.gap ?? 0.5) * size) / 72 : 0), 0);
-  const iw = (w: number) => (w - P * 2 - L) * (1 - pw) - (pw ? 0.3 : 0);
-  // A card with only a word on it has the word large, in the middle. One with a letter starts beside it.
-  const word = !o.inner.length && !o.pic && !o.letter && !o.kicker?.length && !o.note?.length;
-  if (word) inner.splice(0, inner.length, words(c, o.title ?? [], { bold: true, scale: 2, align: 'center' }));
+/** The card stock of a role or cue card. */
+const STOCK = { fill: '#fffdf6', line: '#ece7da' };
+type CardWords = { kicker?: Run[]; title?: Run[]; inner: Unit[]; pic?: Unit | null; note?: Run[]; n?: string };
+/** What is on a card: its small name and title over a dashed line, then the rest. */
+function onCard(c: Ctx, o: CardWords, big = false): Unit[] {
+  const { th } = c, tag = o.kicker?.length ? plainRuns(o.kicker) : '', named = !!o.title?.length && !!plainRuns(o.title).trim();
+  const top = (size: number): Para[] => [{ runs: [...(tag ? [{ ...kicker(th, `\u00a0${tag}\u00a0`, size).runs[0], mark: frame('Role', { high: 1.35, radius: 9, fill: mix(th.card, th.bright, 0.14) }) }, { t: named ? '\u00a0\u00a0' : '', face: th.read, size, color: th.ink }] : []), ...(named ? textOf(o.title!, { theme: th, size: Math.round(size * (big ? 1.5 : 1.12)), face: th.read, bold: true }, 'ask') : [])].filter((r) => r.t), lead: Math.round(size * (big ? 1.9 : 1.5)) }];
+  const head: Unit[] = tag || named ? [{ kind: 'text', gap: 0, keep: true, h: (size, w) => heightOf(top(size), w) + 9 * px(th, size), draw: (size, at) => [...textEls('Card name', top(size), at, th), ...(o.inner.length || o.pic ? [{ k: 'line' as const, name: 'Rule', x1: at.x, y1: at.y + at.h, x2: at.x + at.w, y2: at.y + at.h, color: mix(th.ink, STOCK.fill, 0.75), lw: 1, dash: true }] : [])] }] : [];
+  return [...head, ...o.inner.map((u, i) => (i || !head.length ? u : { ...u, gap: 0.45 })), ...(o.note?.length && plainRuns(o.note).trim() ? [words(c, o.note, { label: true, color: th.soft, scale: 0.84, gap: 0.6 })] : [])];
+}
+const cardEls = (c: Ctx, at: At, P: number, n?: string): El[] => {
+  const { th } = c, exam = th.style === 'exam', r = 10 * P;
+  return [{ k: 'shape', name: 'Card', shape: exam ? 'rect' : 'round', radius: r, ...at, ...(exam ? { fill: th.card, line: th.ink, lw: 1 } : { fill: STOCK.fill, line: STOCK.line, lw: 1, shadow: true }) }, ...(exam ? [] : [{ k: 'shape' as const, name: 'Card edge', shape: 'top' as const, radius: Math.min(r, 0.07), x: at.x, y: at.y, w: at.w, h: 0.075, fill: mix(th.bright, '#ffffff', 0.12) }]), ...(n ? textEls('Card number', [say(th, n, 18, { color: mix(th.soft, '#ffffff', 0.05), align: 'right' })], { x: at.x + at.w - 0.75, y: at.y + at.h - 0.42, w: 0.62, h: 0.38 }, th, { valign: 'middle' }) : [])];
+};
+/** Cards beside each other, as they lie in the lesson: as many in a row as can still be read. */
+function cardsOut(c: Ctx, list: CardWords[]): Unit[] {
+  const { th } = c, G = 0.3, WIDE = SLIDE.w - 1.5, all = list.map((o) => ({ o, inner: onCard(c, o) })), side = (size: number) => 18 * px(th, size), top = (size: number) => 17 * px(th, size), low = (size: number, n?: string) => (n ? 0.36 : 14 * px(th, size));
+  const tall = (x: (typeof all)[number], size: number, w: number) => top(size) + stackH(x.inner, size, w - side(size) * 2) + (x.o.pic ? 1.7 : 0) + low(size, x.o.n);
+  const wide = (cols: number, w: number, size: number) => (cols === 1 ? Math.min(w, 520 * px(th, size)) : (w - G * (cols - 1)) / cols);
+  const cols = [list.length === 4 ? 2 : Math.min(3, list.length), 2, 1].find((k) => k <= list.length && all.every((x) => tall(x, 22, wide(k, WIDE, 22)) <= 5)) ?? 1;
+  const row = (some: typeof all, from: number): Unit => ({
+    kind: 'block', seam: true, gap: 0.8, chars: some.reduce((n, x) => n + x.inner.reduce((m, u) => m + (u.chars ?? 20), 0), 0), most: 26, h: (size, w) => Math.max(...some.map((x) => tall(x, size, wide(cols, w, size)))), ...(some.some((x) => x.o.pic) ? { grow: () => 4.8 } : {}),
+    draw: (size, at, mode) => some.flatMap((x, k): El[] => {
+      const w = wide(cols, at.w, size), P = px(th, size), box = { x: at.x + k * (w + G), y: at.y, w, h: at.h }, ih = stackH(x.inner, size, w - side(size) * 2), room = at.h - top(size) - ih - low(size, x.o.n);
+      return [...cardEls(c, box, P, x.o.n), ...drawStack(x.inner, size, { x: box.x + side(size), y: at.y + top(size), w: w - side(size) * 2, h: ih }, mode, th), ...(x.o.pic ? x.o.pic.draw(size, { x: box.x + side(size), y: at.y + top(size) + ih + 0.12, w: w - side(size) * 2, h: Math.max(0.6, room - 0.16) }, mode) : [])];
+    }),
+    ...(some.length === 1 ? { split: (size: number, w: number, room: number) => {
+      const x = some[0], iw = wide(cols, w, size) - side(size) * 2;
+      let used = top(size) + low(size, x.o.n), k = 0;
+      for (; k < x.inner.length; k++) { const more = x.inner[k].h(size, iw) + (k ? gapH(x.inner[k], size) : 0); if (used + more > room) break; used += more; }
+      while (k > 0 && x.inner[k - 1].keep) k--;
+      return k > 0 && k < x.inner.length ? [row([{ o: { ...x.o, pic: undefined }, inner: x.inner.slice(0, k) }], from), row([{ o: x.o, inner: x.inner.slice(k) }], from)] as [Unit, Unit] : null;
+    } } : {}),
+  });
+  return Array.from({ length: Math.ceil(all.length / cols) }, (_, r) => row(all.slice(r * cols, r * cols + cols), r * cols));
+}
+
+/** One card for a game, on a slide of its own: read from anywhere in the room. */
+function bigCard(c: Ctx, o: CardWords): Unit {
+  const { th } = c, PAD = 0.45, word = !o.inner.length && !o.pic && !o.kicker?.length, inner = word ? [words(c, o.title ?? [], { bold: true, scale: 2.2, align: 'center' })] : onCard(c, o, true), pw = o.pic ? 0.42 : 0, iw = (w: number) => (w - PAD * 2) * (1 - pw) - (pw ? 0.3 : 0);
   return {
-    kind: 'block', alone: true, big: true, chars: inner.reduce((n, u) => n + (u.chars ?? 40), 0), h: (size, w) => Math.max(o.pic ? 3.4 : 1.6, stack(size, iw(w)) + P * 2), grow: () => (o.pic ? 5.2 : 4.6), most: 40,
-    draw: (size, at, mode) => {
-      const w = iw(at.w), h = stack(size, w), els: El[] = [{ k: 'shape', name: 'Card', shape: th.radius ? 'round' : 'rect', radius: th.radius * 1.6, ...at, fill: th.card, line: th.hair, lw: 1 }, { k: 'shape', name: 'Card edge', shape: 'rect', x: at.x + (th.radius ? 0.3 : 0), y: at.y, w: at.w - (th.radius ? 0.6 : 0), h: 0.08, fill: th.accent }];
-      if (o.letter) els.push(disc(th, o.letter, at.x + P + 0.25, at.y + P + 0.04 + (head.length ? (size * (o.kicker?.length ? 0.85 : 1.3) * 1.36) / 144 : 0.27), 0.62, true, 24));
-      els.push(...drawStack(inner, size, { x: at.x + P + L, y: at.y + (o.pic || o.letter ? P + (o.letter ? 0.04 : 0) : Math.max(P, (at.h - h) / (word ? 2 : 2.6))), w, h }, mode, th));
-      if (o.pic) els.push(...o.pic.draw(size, { x: at.x + P + L + w + 0.3, y: at.y + P, w: at.w - P * 2 - L - w - 0.3, h: at.h - P * 2 }, mode));
-      return els;
-    },
-    split: (size, w, room) => {
-      let used = P * 2, k = 0;
-      for (; k < inner.length; k++) { const more = inner[k].h(size, iw(w)) + (k ? ((inner[k].gap ?? 0.5) * size) / 72 : 0); if (used + more > room) break; used += more; }
-      while (k > 0 && inner[k - 1].keep) k--;
-      if (k <= head.length || k >= inner.length) return null;
-      return [bigCard(c, { ...o, inner: inner.slice(head.length, k), note: undefined }), bigCard(c, { ...o, inner: inner.slice(k), pic: undefined, note: undefined })];
-    },
+    kind: 'block', alone: true, chars: inner.reduce((n, u) => n + (u.chars ?? 20), 0), h: (size, w) => Math.max(o.pic ? 3.4 : 1.6, stackH(inner, size, iw(w)) + PAD * 2), grow: () => (o.pic ? 5 : 3.6),
+    draw: (size, at, mode) => { const w = iw(at.w), h = stackH(inner, size, w); return [...cardEls(c, at, px(th, size)), ...drawStack(inner, size, { x: at.x + PAD, y: at.y + (o.pic || !word ? PAD : (at.h - h) / 2), w, h }, mode, th), ...(o.pic ? o.pic.draw(size, { x: at.x + PAD + w + 0.3, y: at.y + PAD, w: at.w - PAD * 2 - w - 0.3, h: at.h - PAD * 2 }, mode) : [])]; },
   };
 }
 
@@ -83,7 +101,7 @@ function cardGrid(c: Ctx, cards: { front: Run[]; back?: Run[]; pic?: Unit | null
           return [
             ...card(`Card ${from + i + 1}`, paras, box, th, { pad: x.pic ? [ch - th2 - 0.12, pad, 0.1, pad] : [0.1, pad, 0.1, pad], ...(x.pic ? { valign: 'bottom' as const } : {}) }),
             ...(x.pic ? x.pic.draw(size, { x: box.x + 0.2, y: box.y + 0.12, w: cw - 0.4, h: Math.max(0.6, ch - th2 - 0.32) }, mode) : []),
-            ...(o.numbers || o.letters ? [disc(th, o.letters ? letter(from + i) : String(from + i + 1), box.x + 0.33, box.y + 0.33, 0.42, false)] : []),
+            ...(o.numbers || o.letters ? [disc(th, o.letters ? letter(from + i) : String(from + i + 1), box.x + 0.33, box.y + 0.33, 0.42, { line: th.line })] : []),
           ];
         });
       },
@@ -93,7 +111,7 @@ function cardGrid(c: Ctx, cards: { front: Run[]; back?: Run[]; pic?: Unit | null
 }
 
 const listed = (c: Ctx, list: Run[][], from = 1): Unit[] => list.map((runs, i) => words(c, runs, { kind: 'question', ...(list.length > 1 ? { marker: nth(from + i, from + list.length - 1) } : {}), gap: 0.62 }));
-const lettered = (c: Ctx, list: Run[][]): Unit[] => list.map((runs, i) => words(c, runs, { kind: 'question', marker: { text: letter(i), tone: 'accent', hang: 1.5 }, gap: 0.55 }));
+const inLetters = (c: Ctx, list: Run[][]): Unit[] => list.map((runs, i) => words(c, runs, { kind: 'question', marker: { text: letter(i), tone: 'accent', hang: 1.5 }, gap: 0.55 }));
 
 async function activityUnits(c: Ctx, b: Live, a: ActivityConfig): Promise<Unit[]> {
   const { th } = c, name = ACTIVITY_LABELS[a.kind], S = a.settings;
@@ -101,7 +119,7 @@ async function activityUnits(c: Ctx, b: Live, a: ActivityConfig): Promise<Unit[]
   const title = (i: ActivityItem): Run[] => runsOf(i, 'title', i.title.trim() || plainText(i.content));
   const pic = (p: ActivityItem['picture']) => (p?.src ? gallery(c, [{ src: p.src, size: 'l', label: '', alt: p.alt, caption: undefined }]) : null);
   const body = async (i: ActivityItem) => { const blocks = c.task.activityBlocks?.[i.id] ?? []; return plainText(i.content).trim() === i.title.trim() ? [] : unitsOf(c, blocks); };
-  const useful = (t?: string): Unit[] => (t?.trim() ? [boxed(c, [say(th, 'Useful language', 20, { bold: true, color: th.accent })], t.split('\n').filter((x) => x.trim()).map((x, i) => words(c, [{ t: x }], { gap: i ? 0.25 : 0 })))] : []);
+  const useful = (t?: string): Unit[] => (t?.trim() ? [boxed(c, (z) => [kicker(th, 'Useful language', z, th.soft)], t.split('\n').filter((x) => x.trim()).map((x, i) => words(c, [{ t: x }], { gap: i ? 0.25 : 0 })))] : []);
   // How to play, the words to call and the answers go in the speaker notes, as they do in the teacher's notes on paper.
   try { for (const p of printActivity(a, { sheet: true, renderItem: () => '' })) if (p.teacher) c.say(p.label, plainHtml(p.html).filter((t) => t !== p.label)); } catch { /* an activity that isn't finished has no notes */ }
   if (b.answers.length) c.say('Answers', b.answers.map((x) => [x.label, x.text].filter(Boolean).join(': ')));
@@ -146,22 +164,23 @@ async function activityUnits(c: Ctx, b: Live, a: ActivityConfig): Promise<Unit[]
     }
     case 'strips': {
       const order = mixed(a.items, a.id);
-      return [...lettered(c, order.map(title)), writeOn(c, a.items.map((i) => letter(order.indexOf(i))).join('   '), { gap: 0.7, w: 8 })];
+      return [...inLetters(c, order.map(title)), writeOn(c, a.items.map((i) => letter(order.indexOf(i))).join('   '), { gap: 0.7, w: 8 })];
     }
     case 'cue': case 'caseConference': {
       const kinds: Record<string, string> = { information: 'Information', secret: 'Secret objective', opinion: 'Opinion', problem: 'Problem', character: '', role: '', evidence: 'Evidence' }, out: Unit[] = [];
       const cards = a.kind === 'cue' ? a.items : [...a.items.filter(isEvidence), ...a.items.filter((i) => !isEvidence(i))];
-      let roles = 0;
-      for (const i of cards) {
-        const proof = a.kind === 'caseConference' && isEvidence(i), more = kinds[i.cardType ?? ''] ?? '';
-        out.push(bigCard(c, { ...(proof || cards.length === 1 ? {} : { letter: letter(roles++) }), ...(more ? { kicker: [{ t: more }] } : {}), title: i.title.trim() ? runsOf(i, 'title', i.title) : [], pic: pic(i.picture), inner: [...(await body(i)), ...useful(i.useful || (a.kind === 'cue' ? S.useful : ''))] }));
+      const made: CardWords[] = [];
+      for (const [n, i] of cards.entries()) {
+        const more = kinds[i.cardType ?? ''] ?? '';
+        made.push({ ...(cards.length > 1 ? { n: String(n + 1) } : {}), ...(more ? { kicker: [{ t: more }] } : {}), title: i.title.trim() ? runsOf(i, 'title', i.title) : [], pic: pic(i.picture), inner: [...(await body(i)), ...useful(i.useful || (a.kind === 'cue' ? S.useful : ''))] });
       }
+      out.push(...cardsOut(c, made));
       if (a.kind === 'caseConference' && (S.caseQuestion?.trim() || S.caseOptions?.length)) out.push({ ...words(c, [{ t: S.caseQuestion?.trim() || 'What do you decide?' }], { kind: 'question', bold: true, keep: !!S.caseOptions?.length }), page: true }, ...(S.caseOptions?.length ? [choices(c, S.caseOptions.map((t, i) => ({ letter: letter(i), runs: [{ t }] })), [])] : []));
       return out;
     }
     case 'taboo': return a.items.map((i): Unit => bigCard(c, { title: title(i), pic: pic(i.picture), inner: [...(i.taboo?.length ? [words(c, [{ t: 'Don’t say' }], { label: true, bold: true, color: th.accent, keep: true }), ...i.taboo.filter((t) => t.trim()).map((t, n) => words(c, runsOf(i, `taboo.${n}`, t), { gap: 0.25, marker: { text: '×', tone: 'soft', hang: 1.1 } }))] : [])] }));
-    case 'backToBoard': return a.items.map((i): Unit => bigCard(c, { title: [{ t: wordOf(i) }], pic: pic(i.picture), inner: [] })).map((u) => ({ ...u, most: 44 }));
-    case 'survey': return (await Promise.all(a.items.map(async (i, n): Promise<Unit[]> => { const p = pic(i.picture); return [{ ...words(c, title(i), { kind: 'question', bold: true, ...(a.items.length > 1 ? { marker: nth(n + 1) } : {}), keep: true, gap: 0.9 }) }, ...(p ? [p] : []), ...(i.options?.length ? [choices(c, i.options.map((t, k) => ({ letter: letter(k, false), runs: runsOf(i, `options.${k}`, t) })), [], { indent: a.items.length > 1 ? 0.45 : 0 })] : [])]; }))).flat();
+    case 'backToBoard': return a.items.map((i): Unit => bigCard(c, { title: [{ t: wordOf(i) }], pic: pic(i.picture), inner: [] }));
+    case 'survey': return (await Promise.all(a.items.map(async (i, n): Promise<Unit[]> => { const p = pic(i.picture); return [{ ...words(c, title(i), { kind: 'question', bold: true, ...(a.items.length > 1 ? { marker: nth(n + 1) } : {}), keep: true, gap: 0.9 }) }, ...(p ? [p] : []), ...(i.options?.length ? [choices(c, i.options.map((t, k) => ({ letter: letter(k, false), runs: runsOf(i, `options.${k}`, t) })), [], {})] : [])]; }))).flat();
     case 'findSomeone': return [words(c, [{ t: 'Find someone who …' }], { label: true, bold: true, color: th.accent, keep: true }), ...a.items.map((i, n) => words(c, runsOf(i, 'title', i.title).map((r, k) => (k ? r : { ...r, t: (r.t ?? '').replace(/^\s*find someone who\s*(?:…|\.\.\.)?\s*/i, '') })), { kind: 'question', marker: nth(n + 1), gap: 0.45 })), ...useful(S.useful)];
     case 'ranking': return [...cardGrid(c, mixed(a.items, a.id).map((i) => ({ front: title(i), pic: pic(i.picture) })), { letters: true }), ...useful(S.useful)];
     case 'opinion': return a.items.flatMap((i): Unit[] => { const p = pic(i.picture); return [{ ...words(c, title(i), { kind: 'question', bold: true, scale: 1.15, keep: true, gap: 0.9 }), seam: true }, ...(p ? [{ ...p, keep: true }] : []), { ...scale(c, 5, S.lowLabel || 'Strongly disagree', S.highLabel || 'Strongly agree', false), gap: 0.8, keep: !!S.askReason }, ...(S.askReason ? [words(c, [{ t: 'Because …' }], { italic: true, color: th.soft })] : [])]; });
@@ -195,7 +214,7 @@ async function activityUnits(c: Ctx, b: Live, a: ActivityConfig): Promise<Unit[]
       c.leave(name, 'print');
       return rows ? [letterGrid(c, { kind: 'table', rows: cells, fill })] : [];
     }
-    case 'hangman': return a.items.map((i): Unit => bigCard(c, { inner: [words(c, [{ letters: hangmanPattern(wordOf(i), []).map((ch) => ch || '_').join(''), ans: wordOf(i) }], { align: 'center', kind: 'question', scale: 1.7 }), ...(i.question?.trim() ? [words(c, [{ t: i.question }], { align: 'center', color: th.soft, italic: true, gap: 1.2 })] : [])] })).map((u) => ({ ...u, most: 44 }));
+    case 'hangman': return a.items.map((i): Unit => bigCard(c, { inner: [words(c, [{ letters: hangmanPattern(wordOf(i), []).map((ch) => ch || '_').join(''), ans: wordOf(i) }], { align: 'center', kind: 'question', scale: 1.8 }), ...(i.question?.trim() ? [words(c, [{ t: i.question }], { align: 'center', color: th.soft, italic: true, gap: 1.2 })] : [])] }));
     case 'ships': case 'secretPicture': {
       // What a pair needs is private, so each has a printed sheet. The slide has the words for every square.
       c.leave(name, 'print');
@@ -244,19 +263,24 @@ export async function liveUnits(c: Ctx, b: Live): Promise<Unit[]> {
     }
     case 'cueCards': {
       const cue = cueAttrs(a), rich = (id: string, f: 'kicker' | 'title' | 'close' | 'note', plain: string): Run[] => (b.blocks.find((x): x is Extract<Block, { kind: 'cue' }> => x.kind === 'cue')?.rich?.[cueField(id, f)] ?? [{ t: plain }]);
-      return cue.cards.filter((x) => x.title || x.text || x.points.some(Boolean)).map((x) => bigCard(c, {
+      const some = cue.cards.filter((x) => x.title || x.text || x.points.some(Boolean));
+      return cardsOut(c, some.map((x, n) => ({ ...(some.length > 1 ? { n: String(n + 1) } : {}),
         kicker: x.kicker ? rich(x.id, 'kicker', x.kicker) : [], title: rich(x.id, 'title', x.title), note: rich(x.id, 'note', x.note),
-        inner: [...x.text.split('\n').filter((t) => t.trim()).map((t, i) => words(c, [{ t }], { gap: i ? 0.35 : 0.6 })), ...x.points.filter((t) => t.trim()).map((t) => words(c, [{ t }], { marker: { text: '•', tone: 'accent', hang: 1 }, gap: 0.3 })), ...(x.close.trim() ? [words(c, rich(x.id, 'close', x.close), { gap: 0.4 })] : [])],
-      }));
+        inner: [...x.text.split('\n').filter((t) => t.trim()).map((t, i) => words(c, [{ t }], { bold: true, gap: i ? 0.35 : 0.6 })), ...x.points.filter((t) => t.trim()).map((t) => words(c, [{ t }], { marker: { text: '•', tone: 'accent', hang: 1 }, gap: 0.3 })), ...(x.close.trim() ? [words(c, rich(x.id, 'close', x.close), { gap: 0.4, italic: true })] : [])],
+      })));
     }
     case 'randomPick': return cardsOf(c, b.cards, a.mode === 'wheel' || a.mode === 'cards' || a.mode === 'boxes');
     case 'flashDeck': return cardGrid(c, b.cards.map((x) => ({ front: cardWords(x), back: x.blocks.flatMap((y) => (y.kind === 'p' ? y.runs : [])) })));
     case 'speakingPractice': {
       c.leave('Speaking practice with AI', 'live');
-      const roles = ([['learnerRole', 'You'], ['partnerRole', 'Your partner']] as const).filter(([k]) => String(a[k] ?? '').trim());
-      return [...(a.title ? [words(c, [{ t: String(a.title) }], { kind: 'heading', bold: true, scale: 1.1, keep: true })] : []), ...(a.scenario ? [words(c, [{ t: String(a.scenario) }])] : []), ...(a.focus ? [words(c, [{ t: String(a.focus) }], { label: true, color: th.soft })] : []), ...roles.map(([k, who]) => boxed(c, [say(th, who, 22, { bold: true, color: th.accent })], [words(c, [{ t: String(a[k]) }])], { fill: th.card, line: th.hair }))];
+      const roles = ([['learnerRole', 'Your role'], ['partnerRole', 'Your partner']] as const).filter(([k]) => String(a[k] ?? '').trim()), dark = '#173e36', green = '#487263', line = (who: string, t: string, gap = 0.4) => words(c, [{ t: who + ': ', bold: true }, { t }], { gap });
+      return [boxed(c, (z) => [kicker(th, 'Speaking practice', z, green)], [...(a.title ? [words(c, [{ t: String(a.title) }], { bold: true, scale: 1.4, color: dark, keep: true, gap: 0.2 })] : []), ...(a.scenario ? [line('Your task', String(a.scenario))] : []), ...roles.map(([k, who]) => line(who, String(a[k]))), ...(a.focus ? [boxed(c, (z) => [kicker(th, 'Today’s focus', z, green)], [words(c, [{ t: String(a.focus) }], { bold: true })], { fill: '#f9fcfa', bar: '#5f9b86', radius: 4, pad: [10, 14] })] : [])], { fill: '#f2f8f4', line: '#cbded3', radius: 18, pad: [22, 24] })];
     }
-    case 'board': if (!String(a.prompt ?? '').trim()) { c.leave('Message board', 'live'); return []; } c.leave('Message board', 'live'); return [words(c, [{ t: String(a.prompt) }], { kind: 'question', bold: true })];
+    case 'board': {
+      const name = a.mode === 'postits' ? 'Post-it wall' : 'Message board';
+      c.leave(name, 'live');
+      return String(a.prompt ?? '').trim() ? [named(c, name), words(c, [{ t: String(a.prompt) }], { kind: 'question', bold: true, keep: true, gap: 0.3 }), { ...drawArea(c), gap: 0.5 }] : [];
+    }
     case 'drawBoard': return [...(a.prompt ? [words(c, [{ t: String(a.prompt) }], { kind: 'question', bold: true, keep: true })] : []), drawArea(c)];
     case 'upload': c.leave('File upload', 'live'); return a.note ? [words(c, b.blocks[0]?.kind === 'p' ? b.blocks[0].runs.slice(0, -1) : [{ t: String(a.note) }])] : [];
     case 'collab': c.leave(a.title ? `Shared document “${String(a.title)}”` : 'Shared document', 'live'); return [];
@@ -274,12 +298,12 @@ export async function liveUnits(c: Ctx, b: Live): Promise<Unit[]> {
 async function cardsOf(c: Ctx, cards: CutCard[], numbers: boolean): Promise<Unit[]> {
   // Cards with their own words, or with only a name.
   const full = await Promise.all(cards.map(async (x, i) => { const named = !/^Card \d+$/.test(x.title) || !x.blocks.length; return { x, named, inner: await unitsOf(c, x.blocks), text: x.blocks.flatMap((y, k) => (y.kind === 'p' ? [...(k ? [{ t: ' ' }] : []), ...y.runs] : [])), i }; }));
-  if (full.every((f) => f.x.blocks.length <= 1 && f.x.blocks.every((y) => y.kind === 'p' && !y.runs.some((r) => r.pic || r.stack)) && plainRuns(f.text).length < 130)) return cardGrid(c, full.map((f) => ({ front: f.named ? [...cardWords(f.x).map((r) => (f.text.length ? { ...r, bold: true, kw: true } : r)), ...(f.text.length ? [{ t: '\n' }, ...f.text] : [])] : f.text })), { numbers });
-  return full.map((f) => bigCard(c, { letter: String(f.i + 1), title: f.named ? cardWords(f.x) : [], inner: f.inner }));
+  if (full.every((f) => f.x.blocks.length <= 1 && f.x.blocks.every((y) => y.kind === 'p' && !y.runs.some((r) => r.pic || r.stack)) && plainRuns(f.text).length < 130)) return cardGrid(c, full.map((f) => ({ front: f.named ? [...cardWords(f.x).map((r) => (f.text.length ? { ...r, bold: true } : r)), ...(f.text.length ? [{ t: '\n' }, ...f.text] : [])] : f.text })), { numbers });
+  return cardsOut(c, full.map((f) => ({ ...(full.length > 1 ? { n: String(f.i + 1) } : {}), title: f.named ? cardWords(f.x) : [], inner: f.inner })));
 }
 
 function linkUnit(c: Ctx, title: string, url: string, note: string): Unit {
-  const { th } = c;
-  const paras = (size: number): Para[] => [{ runs: say(th, title, size, { bold: true, color: th.accent, u: true, link: url }).runs, lead: Math.round(size * 1.28) }, ...(title === url ? [] : [say(th, url.replace(/^https?:\/\//, ''), 20, { color: th.soft, before: 2 })]), ...(note ? [say(th, note, Math.min(size, 24), { face: th.read, before: 6 })] : [])];
-  return { kind: 'block', gap: 0.5, h: (size, w) => heightOf(paras(size), w - 0.6) + 0.4, draw: (size, at) => card('Link', paras(size), { ...at, w: Math.min(at.w, Math.max(5, widest(paras(size)) + 0.7)) }, th, { pad: [0.2, 0.3, 0.2, 0.3] }) };
+  const { th } = c, where = url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, '');
+  const paras = (size: number): Para[] => [kicker(th, 'Web page', size), { runs: say(th, title === url ? where : title, Math.round(size * 1.06), { face: th.read, bold: true, link: url }).runs, lead: Math.round(size * 1.4) }, ...(note ? [say(th, note, small(size, 0.8), { color: th.soft })] : []), say(th, `${where} ↗`, small(size, 0.76), { color: th.soft, link: url })];
+  return { kind: 'block', gap: 0.7, h: (size, w) => heightOf(paras(size), Math.min(w, 560 * px(th, size)) - 32 * px(th, size)) + 28 * px(th, size), draw: (size, at) => { const P = px(th, size); return card('Link', paras(size), { ...at, w: Math.min(at.w, 560 * P) }, th, { radius: 14 * P, shadow: true, pad: [14 * P, 16 * P, 14 * P, 16 * P] }); } };
 }

@@ -100,9 +100,11 @@ function boxesOf(stage: HTMLElement) {
 function Lines({ kind, id, stage, n, lay }: { kind: DgKind; id: string; stage: React.RefObject<HTMLDivElement>; n: number; lay?: Layout }) {
   const shapeKey = lay?.deep ? JSON.stringify([lay.parent, lay.places.map((pl) => pl.side)]) : '';
   const [shape, setShape] = useState<{ w: number; h: number; d: ReactNode } | null>(null);
+  // The first time, the lines are here before the box they are drawn in: they wait for it.
+  const [there, setThere] = useState(false);
   useLayoutEffect(() => {
     const st = stage.current;
-    if (!st) return;
+    if (!st) return setThere(true);
     let raf = 0;
     const draw = () => {
       raf = 0;
@@ -221,7 +223,7 @@ function Lines({ kind, id, stage, n, lay }: { kind: DgKind; id: string; stage: R
     later();
     return () => (ro.disconnect(), mo.disconnect(), cancelAnimationFrame(raf));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, id, stage, n, shapeKey]);
+  }, [kind, id, stage, n, shapeKey, there]);
   if (!shape) return null;
   return (
     <svg className="dg-lines" width={shape.w} height={shape.h} viewBox={`0 0 ${shape.w} ${shape.h}`}  aria-hidden="true">
