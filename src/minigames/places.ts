@@ -66,6 +66,13 @@ export function signAt(n: number, x: number, tall: boolean): Box {
   const { cam, board } = safariPlan(tall), { at, by } = beastAt(n, x, tall);
   return boxAt(cam, [at[0], at[1] + board * by, at[2] + 0.3 * by], (SAFARI.sign.w + 0.12) * by, (SAFARI.sign.h + 0.12) * by);
 }
+/** How far its sign is up, from 0 to 1. In a wide frame the clue can stand beside it, so a sign is never past the edge. */
+export function signUp(n: number, x: number, tall: boolean): number {
+  const edge = Math.min(x, 1 - x), b = signAt(n, x, tall), half = (b.r - b.l) / 2, t = Math.max(0, Math.min(1, tall ? (edge + 0.1) / 0.16 : (edge / half - 0.72) / 0.4));
+  return t * t * (3 - 2 * t);
+}
+/** How large the sign is when it is that far up. */
+export const signSize = (up: number) => 0.3 + 0.7 * up;
 /** What can be pressed of it: from the top of its sign to its feet, or to the sign of the row in front. */
 export function beastHit(n: number, x: number, tall: boolean): { x: number; y: number; w: number; h: number } {
   const p = safariPlan(tall), { at } = beastAt(n, x, tall), sign = signAt(n, x, tall), mid = (sign.l + sign.r) / 2, t = Math.max(0, sign.t), feet = seenAt(p.cam, at).y + 0.01, b = p.lanes.length > 1 && n % p.lanes.length ? Math.min(feet, signAt(0, x, tall).t) : feet;

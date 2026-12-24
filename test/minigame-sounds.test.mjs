@@ -255,6 +255,13 @@ test('safari: signs stand in the frame, apart, and long enough to read; what is 
   // Twice as large on a phone held upright as they were across the width of a wide frame.
   const wide = (b) => b.r - b.l; assert.ok(wide(w.signAt(0, 0.5, true)) > 2 * wide(w.signAt(0, 0.5, false))); assert.ok(wide(w.signAt(1, 0.5, true)) > 2 * wide(w.signAt(1, 0.5, false)));
 });
+test('safari: in a wide frame a sign that is up is never behind the clue beside it', () => {
+  for (const n of [0, 1, 2, 3]) for (let x = -0.2; x <= 1.2; x += 0.005) {
+    const up = w.signUp(n, x, false), a = w.signAt(n, x, false), half = ((a.r - a.l) / 2) * w.signSize(up), mid = (a.l + a.r) / 2;
+    if (up > 0.02) assert.ok(mid - half >= -0.004 && mid + half <= 1.004, `animal ${n} at ${x}: ${mid - half} to ${mid + half}`);
+  }
+  assert.equal(w.signUp(0, 0.5, false), 1); assert.equal(w.signUp(0, 0.5, true), 1);
+});
 test('drums: both in the frame, side by side, and across the width of a phone held upright', () => {
   for (const size of SCREENS) {
     const { tall, frame: f } = shapeFor('drums', size), a = boxOf(w.drumHit(false, tall)), b = boxOf(w.drumHit(true, tall));

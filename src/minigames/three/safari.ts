@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { wordsOf, type MiniMark } from '../rules';
 import { herd, walkTime, WALK } from '../soundRules';
-import { beastAt, beastHit, SAFARI, safariPlan, strollAt } from '../places';
+import { beastAt, beastHit, SAFARI, safariPlan, signSize, signUp, strollAt } from '../places';
 import type { Hit, World } from '../world';
 import { at, ease, group, mesh, type Kit, type Sign, type V3 } from './kit';
 import type { Stage } from './stage';
@@ -188,7 +188,7 @@ export function safariWorld(stage: Stage): World {
       const x = strollAt(i, now - start, to, stage.tall), b = beastAt(i, x, stage.tall);
       w.x = x; Object.assign(w.hit, beastHit(i, x, stage.tall)); w.g.position.set(...b.at); w.g.scale.setScalar(b.by); w.g.visible = x > -1.4 && x < 2.4;
       // The sign goes up as its animal comes in, and down as it leaves: outside the frame there is nothing to read.
-      const up = ease((Math.min(x, 1 - x) + 0.1) / 0.16); w.board.visible = up > 0.02; w.board.scale.setScalar(0.3 + 0.7 * up); w.rise = up;
+      const up = signUp(i, x, stage.tall); w.board.visible = up > 0.02; w.board.scale.setScalar(signSize(up)); w.rise = up;
     });
   };
   const showPhoto = (kind: 'right' | 'missed') => {
