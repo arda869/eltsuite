@@ -348,9 +348,9 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/collab" element={<TeacherOnly><AppFiles app="collab" /></TeacherOnly>} />
           <Route path="/reading" element={<TeacherOnly><AppFiles app="reading" /></TeacherOnly>} />
           <Route path="/pdf" element={<TeacherOnly><AppFiles app="pdf" /></TeacherOnly>} />
-          <Route path="/game" element={<GamesRetiredPage />} />
+          <Route path="/game" element={<QuizPlayPage />} />
           <Route path="/game/:code" element={<QuizPlayPage />} />
-          <Route path="/quiz" element={<GamesRetiredPage />} />
+          <Route path="/quiz" element={<QuizPlayPage />} />
           <Route path="/quiz/:code" element={<QuizPlayPage />} />
           <Route path="/game-host/:runId" element={<TeacherOnly><QuizHostPage /></TeacherOnly>} />
           <Route path="/quiz-host/:runId" element={<TeacherOnly><QuizHostPage /></TeacherOnly>} />
