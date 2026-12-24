@@ -70,6 +70,21 @@ try{
  assert.deepEqual(await q.locator('button:visible:disabled').evaluateAll(all=>all.map(b=>b.getAttribute('aria-label'))),['Next task']);
  assert.equal(await q.getByText(/follow me/i).count(),0);
  await q.setViewportSize({width:390,height:844});assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.ok(await q.locator('.offline-acts > *, .offline-acts button').evaluateAll(all=>all.every(b=>{const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;})),'the bar’s buttons stay on a phone’s screen');await q.getByRole('button',{name:/^Tasks/}).click();await q.locator('.task-pick',{hasText:'Two gaps'}).click();await q.getByRole('heading',{name:'Two gaps'}).waitFor();
+ // Every kind of game starts: two boards of cards, one in cut paper, and one with a clue nobody wrote.
+ const games=await source.evaluate(async()=>{
+  const {doc,setDoc}=await import('/test/mock/firestore.ts'),{db}=await import('/src/lib/firebase.ts'),{makeOfflineFile}=await import('/src/offline/export.ts'),{newCommunicativeActivity}=await import('/src/communicative/newActivity.ts');
+  const root='classes/offline-games/items/lesson',mini=(game,look,items)=>({type:'miniGame',attrs:{id:'mg-'+game,board:false,mini:{game,look,title:'',items,settings:{time:0,lives:3,shuffle:false,sound:false}}}});
+  await setDoc(doc(db,'classes/offline-games'),{name:'B1 Evening',lessonStyle:'adult'});await setDoc(doc(db,root),{type:'lesson',title:'Games'});let order=0;
+  for(const [title,node] of [['Ships',newCommunicativeActivity('ships')],['Picture',newCommunicativeActivity('secretPicture')],['Odd',mini('odd','simple',[{w:'apple, pear, *carrot, banana',c:'A vegetable'}])],['Balloons',mini('balloon','simple',[{w:'stall'},{w:'coin',c:'money'},{w:'bag',c:'you carry it'}])]])await setDoc(doc(db,root+'/tasks/g'+order),{kind:'task',title,instructions:'',order:order++,content:{type:'doc',content:[node]}});
+  return (await makeOfflineFile({lesson:{classId:'offline-games',itemId:'lesson',className:'B1 Evening',title:'Games',topic:'',at:0,editors:{}}})).html;
+ });
+ const gamesFile=resolve('outputs/friday/offline-games.html');writeFileSync(gamesFile,games);const g=await context.newPage();g.setDefaultTimeout(30000);g.on('pageerror',e=>errors.push(e.message));
+ await g.goto(pathToFileURL(gamesFile).href,{waitUntil:'commit'});await g.locator('#offline-loading').waitFor();await g.locator('#offline-loading').waitFor({state:'detached'});
+ for(const [title,begin,then] of [['Ships','Start the activity','They’re hiding their ships'],['Picture','Start the activity','Learner A speaks'],['Odd','Play','Which is the odd one out?'],['Balloons','Play','money']]){
+  const task=g.locator('.task-frame');await task.getByRole('heading',{name:title,exact:true}).waitFor();await task.getByRole('button',{name:begin,exact:true}).click();
+  await task.getByText(then).first().waitFor({state:'attached'});if(title!=='Balloons')await g.getByRole('button',{name:'Next task',exact:true}).click();
+ }
+ await g.close();
  assert.deepEqual(errors,[]);assert.deepEqual(remote,[]);
  console.log('PASS the opening before any script, a key goes in, whose work it is and About, Dense, answers one by one, timer, full screen, task list, no dead button, phone width, no network.');
 }finally{await browser?.close();try{process.kill(-server.pid,'SIGTERM');}catch{}}

@@ -2,7 +2,7 @@ import { lazy, Suspense, useContext, useEffect, useMemo } from 'react';
 import type { JSONContent } from '@tiptap/core';
 import { serverNow, watchServerTime } from '../lib/serverTime';
 import { MiniAnswers } from './MiniAnswers';
-import { MINI_SETTINGS, miniName, newMini, type MiniGame } from './model';
+import { MINI_SETTINGS, miniName, newMini, wholeItems, type MiniGame } from './model';
 import { asAnswer, hasPlayed, playFrom, type MiniPlay } from './rules';
 import { MiniFace, MiniStyle, MiniTogether, type MiniPlace } from './together';
 
@@ -11,7 +11,7 @@ import { MiniFace, MiniStyle, MiniTogether, type MiniPlace } from './together';
 
 const Player = lazy(() => import('./MiniPlayer'));
 /** Whatever an element holds, made whole. */
-export const miniOf = (attrs: JSONContent['attrs']): MiniGame => { const m = (attrs?.mini ?? {}) as Partial<MiniGame>; return { ...newMini(), items: [], ...m, settings: { ...MINI_SETTINGS, ...m.settings } }; };
+export const miniOf = (attrs: JSONContent['attrs']): MiniGame => { const m = (attrs?.mini ?? {}) as Partial<MiniGame>; return { ...newMini(), ...m, items: wholeItems(m.items), settings: { ...MINI_SETTINGS, ...m.settings } }; };
 
 export function MiniTask({ attrs, value, onChange, locked, still, space }: { attrs: JSONContent['attrs']; value: unknown; /** Where the recordings of its words are kept (media.ts). */ space?: string; onChange?: (v: unknown) => void; /** Its answers can't be changed: they are shown. */ locked?: boolean; /** In the editor, or while the answers load: to look at only. */ still?: boolean }) {
   const together = useContext(MiniTogether), look = useContext(MiniStyle), face = useContext(MiniFace), id = String(attrs?.id ?? ''), json = JSON.stringify(attrs?.mini ?? null);

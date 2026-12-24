@@ -76,6 +76,8 @@ export const miniGroup = (k: string): MiniGroup => MINI_GAMES.find((g) => g.k ==
 // The groups that have a game, each with its games.
 export const miniGroups = () => MINI_GROUPS.map((g) => ({ ...g, games: MINI_GAMES.filter((x) => miniGroup(x.k) === g.k) })).filter((g) => g.games.length);
 export const miniName = (k: string) => MINI_GAMES.find((g) => g.k === k)?.name ?? 'Minigame';
+/** Lines as they were saved, with an empty word or clue where one was never written, so one missing never stops a lesson. */
+export const wholeItems = (items?: Partial<MiniItem>[] | null): MiniItem[] => (items ?? []).map((i) => ({ ...i, w: String(i?.w ?? ''), c: String(i?.c ?? '') }));
 export const newMini = (game: MiniKind = 'bridge'): MiniGame => ({ game, title: '', items: [{ w: '', c: '' }, { w: '', c: '' }, { w: '', c: '' }, { w: '', c: '' }], settings: { ...MINI_SETTINGS } });
 const WORDS: MiniKind[] = ['bridge', 'popup', 'maze', 'safari', 'drums'];
 // The words that can be played: a word and its clue, both written. `game` says which game they are for: in some the
