@@ -29,7 +29,7 @@ html:root .dp.k-doc .cd.has-pane > .document-find.document-find { right: calc(va
 /* Comments and suggestions, in their tab. */
 html:root .dp.k-doc .cd-panes .cd-side { position: static; flex: 1 1 auto; min-height: 0; max-height: none; box-sizing: border-box; width: auto; margin: 0; padding: 12px 16px 16px; gap: 8px; border: 0; border-radius: 0; background: none; box-shadow: none; overflow-y: auto; overscroll-behavior: contain; }
 /* Version history and the accessibility check take the pane until they are closed. */
-html:root .dp.k-doc .cd-panes .task-side > .document-find.document-find { position: static; flex: 1 1 auto; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; gap: 12px; width: 100%; max-width: none; height: auto; min-height: 0; max-height: none; padding: 12px 16px 16px; border: 0; border-radius: 0; background: none; box-shadow: none; overflow-y: auto; animation: none; }
-html:root .cd-panes .task-side > .document-find > :is(p, form) { margin: 0; }
+html:root :is(.dp.k-doc .cd-panes, .lesson-editor-shell) .task-side > .document-find.document-find { position: static; flex: 1 1 auto; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; gap: 12px; width: 100%; max-width: none; height: auto; min-height: 0; max-height: none; padding: 12px 16px 16px; border: 0; border-radius: 0; background: none; box-shadow: none; overflow-y: auto; animation: none; }
+html:root :is(.cd-panes, .lesson-editor-shell) .task-side > .document-find > :is(p, form) { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .cd-panes.panels-moving, .cd-panes.panels-moving > .panel-toggles { transition: none; } }
 @media print { .cd-panes.lesson-layout { padding-right: 0; } .cd-panes > :is(.task-side, .pane-resizer, .panel-toggles) { display: none; } }

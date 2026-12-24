@@ -15,7 +15,7 @@ const menuHost = (trigger: HTMLElement | null) =>
   trigger?.closest('dialog, [role="dialog"]') ?? trigger?.closest('.dz, .vx, .sx') ?? document.body;
 
 // search: type to narrow the list (a combobox); on by default for long lists.
-export function Select<T extends string>({ value, options: all, onChange, label, placeholder = 'Choose…', className = '', disabled, search, id, triggerProps, caption }: { value: T; options: Option<T>[]; onChange: (v: T) => void; label: string; placeholder?: string; className?: string; disabled?: boolean; search?: boolean; id?: string; triggerProps?: React.ButtonHTMLAttributes<HTMLButtonElement>; /** Shown on the button in place of the chosen value (a small bar's “Size”). The list still marks the chosen one. */ caption?: string }) {
+export function Select<T extends string>({ value, options: all, onChange, label, placeholder = 'Choose…', className = '', disabled, search, id, triggerProps, caption, listWidth = 200 }: { value: T; options: Option<T>[]; onChange: (v: T) => void; label: string; placeholder?: string; className?: string; disabled?: boolean; search?: boolean; id?: string; triggerProps?: React.ButtonHTMLAttributes<HTMLButtonElement>; /** The list’s least width, for long words under a narrow button. */ listWidth?: number; /** Shown on the button in place of the chosen value (a small bar's “Size”). The list still marks the chosen one. */ caption?: string }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const typing = search ?? all.length > 7;
@@ -34,7 +34,7 @@ export function Select<T extends string>({ value, options: all, onChange, label,
     const r = btn.current.getBoundingClientRect();
     const h = list.current?.offsetHeight ?? 200;
     const up = r.bottom + 6 + h > window.innerHeight - 8 && r.top > h + 14;
-    const width = Math.min(Math.max(r.width, 200), window.innerWidth - 16);
+    const width = Math.min(Math.max(r.width, listWidth), window.innerWidth - 16);
     // Opening upwards, the list keeps its bottom by the button, so typing to find does not leave it floating.
     setAt({ left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)), top: up ? r.top - 6 - h : r.bottom + 6, width, up, bottom: window.innerHeight - r.top + 6 });
   }, [open]);
@@ -47,7 +47,7 @@ export function Select<T extends string>({ value, options: all, onChange, label,
       if(e&&list.current?.contains(e.target as Node))return;
       const r=btn.current?.getBoundingClientRect();if(!r)return;
       if(r.bottom<0||r.top>window.innerHeight)return setOpen(false);
-      const h=list.current?.offsetHeight??200,width=Math.min(Math.max(r.width,200),window.innerWidth-16);
+      const h=list.current?.offsetHeight??200,width=Math.min(Math.max(r.width,listWidth),window.innerWidth-16);
       const up=r.bottom+6+h>window.innerHeight-8&&r.top>h+14;
       setAt({left:Math.max(8,Math.min(r.left,window.innerWidth-width-8)),top:up?r.top-6-h:r.bottom+6,width,up,bottom:window.innerHeight-r.top+6});
     };

@@ -21,7 +21,8 @@ export function groupLine(c: Chat, me: string) {
 export function PeopleHome({ first, waiting, mates, st, me, chatOf, lately, groups, classOf, org, nudge, canInvite, onOpen, onWrite, onChat, onInvite, onBack }: {
   first: string; waiting: number; mates: Mate[] | null; st: Record<string, Status>; me: Person; chatOf: (id: string) => Chat | undefined;
   lately: Thing[]; groups: Chat[]; classOf: (id?: string | null) => ClassDoc | undefined; org: Org | null; nudge: boolean; canInvite: boolean;
-  onOpen: (id: string) => void; onWrite: (p: Person) => void; onChat: (id: string) => void; onInvite: () => void; onBack: () => void;
+  onOpen: (id: string) => void; onWrite?: (p: Person) => void; // no onWrite: Messages is off, so nobody is written to or called here
+  onChat: (id: string) => void; onInvite: () => void; onBack: () => void;
 }) {
   const around = (mates ?? []).filter((m) => isAround(st[m.id])).sort((a, b) => AROUND_ORDER.indexOf(statusOf(st[a.id]).dot) - AROUND_ORDER.indexOf(statusOf(st[b.id]).dot) || a.name.localeCompare(b.name));
   const names = new Map((mates ?? []).map((m) => [m.id, m.name]));
@@ -57,7 +58,7 @@ export function PeopleHome({ first, waiting, mates, st, me, chatOf, lately, grou
                   <b>{m.name}</b>
                   <span>{statusOf(st[m.id]).label}</span>
                 </button>
-                <Reach them={{ key: m.id, name: m.name, role: 'teacher' }} me={me} chat={chatOf(m.id)} onMessage={() => onWrite({ key: m.id, name: m.name, role: 'teacher' })} />
+                {onWrite && <Reach them={{ key: m.id, name: m.name, role: 'teacher' }} me={me} chat={chatOf(m.id)} onMessage={() => onWrite({ key: m.id, name: m.name, role: 'teacher' })} />}
               </li>
             ))}
             {canInvite && (

@@ -105,7 +105,7 @@ function ExtraWords({ editor }: { editor: ElementProps['editor'] }) {
 }
 
 registerElement('dropgap', {
-  name: 'Drag-and-drop gap',
+  name: 'Gap',
   example: true,
   noAnswer: true,
   Panel: ({ editor, node, update }) => (
@@ -284,7 +284,7 @@ function OrderView(props: NodeViewProps) {
 }
 
 registerElement('order', {
-  name: 'Word order',
+  name: 'Put in order',
   example: true,
   noAnswer: true,
   Panel: ({ node, update }) => <ElementPanel help={<PNotes attrs={node.attrs} update={update} />} />,
@@ -299,7 +299,7 @@ export const Order = Node.create({
   addAttributes: () => ({ id: { default: null }, sentence: { default: '' }, hint: { default: '' }, feedback: { default: '' }, example: { default: false } }),
   parseHTML: () => [{ tag: 'div[data-order]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-order': '' })],
-  addNodeView: () => ReactNodeViewRenderer(withRest(OrderView, 'Word order')),
+  addNodeView: () => ReactNodeViewRenderer(withRest(OrderView, 'Put in order')),
 });
 
 // Long answer ------------------------------------------------------------------------------
@@ -389,7 +389,7 @@ function WritingView(props: NodeViewProps) {
 }
 
 // Long answers are always marked by you, so they don't offer “No correct answer”.
-registerElement('writing', { name: 'Long answer', example: true, noAnswer: (n) => !!n.attrs.noCorrectAnswer });
+registerElement('writing', { name: 'Writing', example: true, noAnswer: (n) => !!n.attrs.noCorrectAnswer });
 
 export const Writing = Node.create({
   name: 'writing',
@@ -400,7 +400,7 @@ export const Writing = Node.create({
   addAttributes: () => ({ id: { default: null }, minWords: { default: null }, maxWords: { default: null }, model: { default: '' }, rich: { default: false }, spellcheck: { default: false }, points: { default: 5 }, genre: { default: '' }, rubric: { default: 'none' }, criteria: { default: [] }, example: { default: false } }),
   parseHTML: () => [{ tag: 'div[data-writing]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-writing': '' })],
-  addNodeView: () => ReactNodeViewRenderer(withRest(WritingView, 'Long answer')),
+  addNodeView: () => ReactNodeViewRenderer(withRest(WritingView, 'Writing')),
 });
 
 // Column break (for two-column layouts) ------------------------------------------------------

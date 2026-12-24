@@ -7,6 +7,7 @@ import { removePublicCard, visitorFlagsOf, writePublicCard } from './hubPublicSh
 import { cleanSuits } from './classFit';
 
 /** Draft and public editions live in different collections. Public reads never expose draft text. */
+/** 'in-review' is only on drafts from before Publish did it all: they're drafts like the others. */
 export type HubEditorState = 'draft' | 'in-review';
 export type HubResourceType = 'activity' | 'lesson';
 export type HubEditorSection = { id: string; title: string; audience: 'learner' | 'teacher'; kind: 'task' | 'notes' | 'answer-key'; instructions: string; instrDoc?: JSONContent | null; printInstructions?: string; printInstrDoc?: JSONContent | null; versionGroup?: string; versionLabel?: string; identity?: import('../lib/identity').ActivityIdentity | null; suiteScriptTaskMeta?: Pick<import('../lib/suiteScriptBundle').SuiteScriptTaskDraft, 'layout' | 'afterCheck' | 'showScore' | 'hidden' | 'locked' | 'colScroll' | 'paper' | 'anchor'>; content: JSONContent };
@@ -100,7 +101,7 @@ export function validateResource(draft: HubResourceDraft): string[] {
   if (draft.sections.some(section => section.content.type !== 'doc')) errors.push('A section has invalid editor content. Reopen it and save again.');
   if (draft.sections.some(section => textLength(section.content) > 300_000)) errors.push('One section is too large. Split it before saving.');
   if (draft.sections.length > 40) errors.push('Use at most 40 sections in one activity.');
-  if (draft.sourceReview && !draft.sourceReview.rightsConfirmed) errors.push('Confirm source adaptation permission before review.');
+  if (draft.sourceReview && !draft.sourceReview.rightsConfirmed) errors.push('Confirm that you may adapt the source before publishing.');
   return errors;
 }
 export async function createResourceDraft(uid: string, collectionId: HubCollectionId = 'upr', initial?: Partial<Pick<HubResourceDraft, 'resourceType' | 'number' | 'title' | 'summary' | 'focus' | 'aim' | 'level' | 'minutes' | 'interaction' | 'prep' | 'mode' | 'energy' | 'lessonStyle' | 'description' | 'leadIn' | 'sections' | 'sourceReview' | 'sourceFile'>>) {
@@ -119,40 +120,27 @@ export function subscribeResourceDrafts(onValue: (drafts: HubResourceDraft[]) =>
 export function subscribePublishedResources(onValue: (editions: HubResourceEdition[]) => void, onError: (error: Error) => void): Unsubscribe {
   return onSnapshot(collection(db, 'resourceHubPublished'), snapshot => onValue(snapshot.docs.map(item => item.data() as HubResourceEdition).sort((a, b) => b.publishedAt - a.publishedAt)), onError);
 }
+/** The numbers that published activities hold, to say one is taken before Publish is pressed. */
+export type HubNumberClaim = { resourceId: string; collectionId: HubCollectionId; number: string };
+export function subscribeNumberClaims(onValue: (claims: HubNumberClaim[]) => void): Unsubscribe {
+  return onSnapshot(collection(db, 'resourceHubNumberClaims'), snapshot => onValue(snapshot.docs.map(item => item.data() as HubNumberClaim)), () => onValue([]));
+}
 export async function saveResourceDraft(next: HubResourceDraft, expectedRevision: number): Promise<HubResourceDraft> {
   if (JSON.stringify(next).length > 850_000) throw new Error('This activity is too large for one draft. Split it into smaller resources.');
   return runTransaction(db, async tx => {
     const ref = draftRef(next.id), current = await tx.get(ref);
-    if (!current.exists()) throw new Error('This draft has been removed. Reload the editor.');
-    if (current.data().revision !== expectedRevision) throw new Error('Someone changed this draft. Reload it before saving your edits.');
+    if (!current.exists()) throw new Error('This draft has been deleted.');
+    if (current.data().revision !== expectedRevision) throw new Error('Someone else changed this draft. Open it again to see how it is now.');
     const saved = { ...next, state: 'draft' as const, revision: expectedRevision + 1, updatedAt: Date.now() };
     tx.set(ref, saved);
     return saved;
   });
 }
-export async function sendResourceForReview(id: string, expectedRevision: number) {
-  return runTransaction(db, async tx => {
-    const ref = draftRef(id), current = await tx.get(ref);
-    if (!current.exists() || current.data().revision !== expectedRevision) throw new Error('Reload this draft before sending it for review.');
-    const draft = current.data() as HubResourceDraft;
-    const errors = validateResource(draft);
-    if (errors.length) throw new Error(errors.join(' '));
-    tx.update(ref, { state: 'in-review', revision: expectedRevision + 1, updatedAt: Date.now() });
-  });
-}
-export async function returnResourceToDraft(id: string, expectedRevision: number) {
-  return runTransaction(db, async tx => {
-    const ref = draftRef(id), current = await tx.get(ref);
-    if (!current.exists() || current.data().revision !== expectedRevision) throw new Error('Reload this resource before editing it.');
-    tx.update(ref, { state: 'draft', revision: expectedRevision + 1, updatedAt: Date.now() });
-  });
-}
 export async function publishResource(id: string, expectedRevision: number, uid: string): Promise<HubResourceEdition> {
   return runTransaction(db, async tx => {
     const ref = draftRef(id), current = await tx.get(ref);
-    if (!current.exists() || current.data().revision !== expectedRevision) throw new Error('Reload this resource before publishing.');
+    if (!current.exists() || current.data().revision !== expectedRevision) throw new Error('Someone else changed this draft. Open it again before you publish.');
     const draft = current.data() as HubResourceDraft;
-    if (draft.state !== 'in-review') throw new Error('Send the saved draft for review before publishing.');
     const errors = validateResource(draft);
     if (errors.length) throw new Error(errors.join(' '));
     const claimRef = draft.resourceType === 'lesson' ? null : numberRef(draft.collectionId, draft.number);
@@ -188,11 +176,9 @@ export async function deleteResource(id: string): Promise<void> {
     if (draft.exists()) tx.delete(draftRef(id));
   });
 }
-export async function createCollectionDraft(uid: string, id: HubCollectionId, initial: Pick<HubCollectionDraft, 'title' | 'promise' | 'cover' | 'accent'>): Promise<HubCollectionDraft> {
-  const draft: HubCollectionDraft = { id, ...initial, paperAccent: initial.accent, headerImage: '', visible: true, state: 'draft', revision: 1, publishedRevision: null, publishedAt: null, updatedAt: Date.now(), authorUid: uid };
-  await setDoc(collectionDraftRef(id), draft);
-  return draft;
-}
+/** A collection's look before anyone has changed it here. Nothing is saved until something changes (revision 0). */
+export const collectionDraftFrom = (uid: string, id: HubCollectionId, look: Pick<HubCollectionDraft, 'title' | 'promise' | 'cover' | 'accent'>): HubCollectionDraft =>
+  ({ id, ...look, paperAccent: look.accent, headerImage: '', visible: true, state: 'draft', revision: 0, publishedRevision: null, publishedAt: null, updatedAt: 0, authorUid: uid });
 export async function getCollectionDraft(id: HubCollectionId): Promise<HubCollectionDraft | null> {
   const snapshot = await getDoc(collectionDraftRef(id));
   return snapshot.exists() ? snapshot.data() as HubCollectionDraft : null;
@@ -201,40 +187,32 @@ export async function saveCollectionDraft(next: HubCollectionDraft, expectedRevi
   if (JSON.stringify(next).length > 850_000) throw new Error('These images are too large for one collection edition. Upload smaller images.');
   return runTransaction(db, async tx => {
     const ref = collectionDraftRef(next.id), current = await tx.get(ref);
-    if (!current.exists() || current.data().revision !== expectedRevision) throw new Error('Reload this collection before saving.');
+    if ((current.exists() ? current.data().revision : 0) !== expectedRevision) throw new Error('Someone else changed this collection. Open it again to see how it is now.');
     const saved = { ...next, state: 'draft' as const, revision: expectedRevision + 1, updatedAt: Date.now() };
     tx.set(ref, saved); return saved;
   });
 }
-export async function sendCollectionForReview(id: HubCollectionId, expectedRevision: number) {
-  return runTransaction(db, async tx => {
-    const ref = collectionDraftRef(id), current = await tx.get(ref);
-    if (!current.exists() || current.data().revision !== expectedRevision) throw new Error('Reload this collection before review.');
-    const draft = current.data() as HubCollectionDraft;
-    if (!draft.title.trim() || !draft.promise.trim() || !/^#[0-9a-fA-F]{6}$/.test(draft.accent) || !/^#[0-9a-fA-F]{6}$/.test(draft.paperAccent)) throw new Error('Add a name, promise and valid accent colours first.');
-    if (!/^(https?:\/\/|\/|data:image\/jpeg;base64,)/i.test(draft.cover) || (draft.headerImage && !/^(https?:\/\/|\/|data:image\/jpeg;base64,)/i.test(draft.headerImage))) throw new Error('Use a valid uploaded image or image URL.');
-    tx.update(ref, { state: 'in-review', revision: expectedRevision + 1, updatedAt: Date.now() });
-  });
+/** A collection's own cover is a drawing (collectionArt in catalog.ts); one that was added is a JPEG. */
+const PICTURE = /^(https?:\/\/|\/|data:image\/jpeg;base64,)/i;
+function checkCollectionPictures(draft: Pick<HubCollectionDraft, 'cover' | 'headerImage'>) {
+  if (!PICTURE.test(draft.cover) && !draft.cover.startsWith('data:image/svg+xml;charset=utf-8,')) throw new Error('Choose a cover: a JPG, PNG or WebP picture.');
+  if (draft.headerImage && !PICTURE.test(draft.headerImage)) throw new Error('Choose another page header: a JPG, PNG or WebP picture.');
 }
-export async function returnCollectionToDraft(id: HubCollectionId, expectedRevision: number) {
+/** What teachers see of a collection from now on: its name, promise, pictures, colours and whether it shows. The
+ * draft may never have been saved (revision 0), when the look is published as it came with the app. */
+export async function publishCollection(draft: HubCollectionDraft, uid: string): Promise<HubCollectionDraft> {
+  if (!draft.title.trim() || !draft.promise.trim()) throw new Error('Add a name and a promise first.');
+  if (!/^#[0-9a-fA-F]{6}$/.test(draft.accent) || !/^#[0-9a-fA-F]{6}$/.test(draft.paperAccent)) throw new Error('Choose the two colours again.');
+  checkCollectionPictures(draft);
   return runTransaction(db, async tx => {
-    const ref = collectionDraftRef(id), current = await tx.get(ref);
-    if (!current.exists() || current.data().revision !== expectedRevision) throw new Error('Reload this collection before editing it.');
-    tx.update(ref, { state: 'draft', revision: expectedRevision + 1, updatedAt: Date.now() });
-  });
-}
-export async function publishCollection(id: HubCollectionId, expectedRevision: number, uid: string) {
-  return runTransaction(db, async tx => {
-    const ref = collectionDraftRef(id), current = await tx.get(ref);
-    if (!current.exists() || current.data().revision !== expectedRevision) throw new Error('Reload this collection before publishing.');
-    const draft = current.data() as HubCollectionDraft;
-    if (draft.state !== 'in-review') throw new Error('Send the collection for review before publishing.');
-    if (!draft.title.trim() || !draft.promise.trim() || !/^#[0-9a-fA-F]{6}$/.test(draft.accent) || !/^#[0-9a-fA-F]{6}$/.test(draft.paperAccent)) throw new Error('Add a name, promise and valid accent colours first.');
-    if (!/^(https?:\/\/|\/|data:image\/jpeg;base64,)/i.test(draft.cover) || (draft.headerImage && !/^(https?:\/\/|\/|data:image\/jpeg;base64,)/i.test(draft.headerImage))) throw new Error('Use a valid uploaded image or image URL.');
-    const publishedAt = Date.now();
-    const edition = { id, title: draft.title, promise: draft.promise, cover: draft.cover, accent: draft.accent, paperAccent: draft.paperAccent, headerImage: draft.headerImage, visible: draft.visible !== false, edition: draft.revision, publishedAt, publishedBy: uid };
-    tx.set(collectionPublicRef(id), edition);
-    tx.set(doc(collectionPublicRef(id), 'editions', String(draft.revision)), edition);
-    tx.update(ref, { publishedRevision: draft.revision, publishedAt, state: 'draft', revision: draft.revision + 1, updatedAt: publishedAt });
+    const ref = collectionDraftRef(draft.id), current = await tx.get(ref);
+    if ((current.exists() ? current.data().revision : 0) !== draft.revision) throw new Error('Someone else changed this collection. Open it again before you publish.');
+    const publishedAt = Date.now(), revision = draft.revision || 1;
+    const edition = { id: draft.id, title: draft.title, promise: draft.promise, cover: draft.cover, accent: draft.accent, paperAccent: draft.paperAccent, headerImage: draft.headerImage, visible: draft.visible !== false, edition: revision, publishedAt, publishedBy: uid };
+    const after: HubCollectionDraft = { ...draft, publishedRevision: revision, publishedAt, state: 'draft', revision: revision + 1, updatedAt: publishedAt };
+    tx.set(collectionPublicRef(draft.id), edition);
+    tx.set(doc(collectionPublicRef(draft.id), 'editions', String(revision)), edition);
+    tx.set(ref, after);
+    return after;
   });
 }

@@ -17,6 +17,8 @@ import { SUITE_TYPES, TOOL_FACE } from './TaskEditor';
 import { LessonLink, LINK_LABEL, LinkPop, type LinkPlace } from './LessonLink';
 import { useEditorKeys } from './editorKeys';
 import { keyFor } from '../lib/shortcuts';
+import { NO_WORD, takeWord } from './fromWords';
+import { showToast } from '../components/Window';
 import { openMenu } from '../components/ContextMenu';
 import { captureFieldSelection, editFieldClipboard } from '../lib/fieldClipboard';
 import StarterKit from '@tiptap/starter-kit';
@@ -248,8 +250,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
       editor,
       tools,
       definition: withWords ? () => {
-        if (editor.state.selection.empty && !editor.isActive('definition')) return void tell('Select a word or phrase first, then add its definition.');
-        setDefOpen(true);
+        if (takeWord(editor)) setDefOpen(true); else showToast(NO_WORD);
       } : undefined,
       link: withWords ? () => {
         setLinkOpen(true);
@@ -344,8 +345,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
           tip={editor.isActive('definition') ? 'Edit the definition' : 'Definition: select a word, then add its meaning'}
           on={editor.isActive('definition')}
           onClick={() => {
-            if (editor.state.selection.empty && !editor.isActive('definition')) return void tell('Select a word or phrase first, then add its definition.');
-            setDefOpen(true);
+            if (takeWord(editor)) setDefOpen(true); else showToast(NO_WORD);
           }}
         ><Glyph icon="definition" /></ToolButton>}
         {/* Pronunciation adds both of these; on their own only where that tool is hidden. */}

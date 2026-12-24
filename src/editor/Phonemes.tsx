@@ -307,7 +307,7 @@ registerElement('phonChart', {
   choices: ({ node, update }) => [
     ACCENT_CHOICE(node, update),
     {
-      type: 'seg',
+      type: 'select',
       label: 'Which sounds',
       value: node.attrs.part ?? 'all',
       options: [

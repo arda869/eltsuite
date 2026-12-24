@@ -13,7 +13,7 @@ export type Plan = 'free' | 'teacher' | 'school';
 export const PLANS: { k: Plan; label: string; gb: number; about: string }[] = [
   { k: 'free', label: 'Free', gb: 1, about: '1 GB, every app' },
   { k: 'teacher', label: 'Teacher', gb: 10, about: '10 GB, for one teacher' },
-  { k: 'school', label: 'School', gb: 50, about: '50 GB a teacher, through an organisation' },
+  { k: 'school', label: 'School', gb: 50, about: '50 GB for the organisation, shared by its teachers' },
 ];
 export type Account = {
   teacherTrainer?: boolean; // Super Admin grant for independent teacher-training courses.
@@ -107,7 +107,8 @@ export function levelsFor(o: Org | null | undefined): string[] {
   return list.length ? [...list, 'Mixed'] : [...CEFR, 'Mixed'];
 }
 // The organisation library's name: the admins' choice, or the organisation's name.
-export const libName = (o: Org | null | undefined) => (o ? o.libraryName?.trim() || `${o.name} Files` : 'Organisation Files');
+export const libDefault = (o: Org) => `${o.name} Files`;
+export const libName = (o: Org | null | undefined) => (o ? o.libraryName?.trim() || libDefault(o) : 'Organisation Files');
 export const isOwnerEmail = (e?: string | null) => lower(e) === OWNER_EMAIL;
 
 // Super admins: the owner, always, and every account a super admin has made one
@@ -163,8 +164,9 @@ export function useAccount(uid?: string) {
 }
 export const limitBytes = (a: Account | null) => (a?.limitGb ?? PLANS.find((p) => p.k === (a?.plan ?? 'free'))?.gb ?? 1) * 1024 * 1024 * 1024;
 
-export function useFeatures() {
-  const [f, setF] = useState<Record<string, boolean>>({});
+// The switches for everyone; null until they have loaded.
+function useFeatureDoc() {
+  const [f, setF] = useState<Record<string, boolean> | null>(null);
   useEffect(
     () =>
       onSnapshot(
@@ -176,28 +178,43 @@ export function useFeatures() {
   );
   return f;
 }
-// Whether an app is on for this teacher: their own switch, then the one for everyone.
+const NO_FEATURES: Record<string, boolean> = {};
+export const useFeatures = () => useFeatureDoc() ?? NO_FEATURES;
 // Apps still early: off for everyone unless a super admin turns them on, for a teacher, an organisation
 // or everyone.
 export const EARLY_APPS = new Set<string>();
 export const appDefault = (k: string) => !EARLY_APPS.has(k);
 
-export function useAppOn() {
+// Which switch decides for a teacher, and what it says. The owner's switch for one teacher decides first; then
+// what the owner allows the organisation, then what the organisation allows its teachers; otherwise the switch
+// for everyone. The pages (AppGate), the apps grid, search and Super Admin all ask this one.
+export type AppSwitch = { on: boolean; from: 'teacher' | 'org' | 'everyone' };
+export function appSwitch(k: string, x: { features?: Record<string, boolean>; org?: Pick<Org, 'allow' | 'policy'> | null; everyone?: Record<string, boolean> | null }): AppSwitch {
+  if (x.features?.[k] !== undefined) return { on: x.features[k], from: 'teacher' };
+  if (x.org?.allow?.apps?.[k] === false || x.org?.policy?.apps?.[k] === false) return { on: false, from: 'org' };
+  if (x.org?.allow?.apps?.[k] === true) return { on: true, from: 'org' };
+  return { on: x.everyone?.[k] ?? appDefault(k), from: 'everyone' };
+}
+
+// The same for the person signed in. `ready` is false until every switch has loaded.
+export function useAppSwitches() {
   const { user } = useAuth();
   const acc = useAccount(user?.uid);
-  const all = useFeatures();
+  const everyone = useFeatureDoc();
   const org = useMyOrg();
   const isSuper = useSuper();
-  // The owner's switch for one teacher decides first; then what the owner allows the organisation,
-  // then what the organisation allows its teachers; otherwise the switch for everyone.
-  return (k: string) => {
-    if (isSuper) return true;
-    if (acc?.features?.[k] !== undefined) return acc.features[k];
-    if (org?.allow?.apps?.[k] === false || org?.policy?.apps?.[k] === false) return false;
-    if (org?.allow?.apps?.[k] === true) return true;
-    return all[k] ?? appDefault(k);
+  return {
+    ready: !!acc && !!everyone && isSuper !== null && (!acc.org || !!org),
+    org,
+    of: (k: string): AppSwitch => (isSuper ? { on: true, from: 'teacher' } : appSwitch(k, { features: acc?.features, org, everyone })),
   };
 }
+export function useAppOn() {
+  const { of } = useAppSwitches();
+  return (k: string) => of(k).on;
+}
+// One teacher's own switch for an app; null takes it away, so the usual one counts again.
+export const setTeacherApp = (t: Teacher, k: string, on: boolean | null) => setDoc(doc(db, 'accounts', t.uid), { features: { [k]: on ?? deleteField() }, name: t.name, email: t.email }, { merge: true });
 export const setFeature = (k: string, on: boolean) => setDoc(doc(db, 'admin', 'features'), { apps: { [k]: on } }, { merge: true });
 
 // ------------------------------------------------------------------ the owner's lists
@@ -267,10 +284,13 @@ export async function setTeacherOrg(t: Teacher, org: Org | null, from?: Org | nu
   const wasAdmin = !!email && !!from?.adminEmails.includes(email);
   if (from && from.id !== org?.id) await updateDoc(doc(db, 'orgs', from.id), { [`teachers.${t.uid}`]: deleteField(), ...(wasAdmin ? { adminEmails: arrayRemove(email) } : {}) });
   if (org) await updateDoc(doc(db, 'orgs', org.id), { [`teachers.${t.uid}`]: { name: t.name, email: t.email }, ...(wasAdmin && from?.id !== org.id ? { adminEmails: arrayUnion(email) } : {}) });
-  await saveAccount(t, org ? { org: org.id, plan: org.plan, limitGb: org.limitGb } : { org: null });
+  await saveAccount(t, org ? { org: org.id, plan: org.plan, limitGb: org.limitGb } : ON_THEIR_OWN());
 }
+// Out of an organisation: its plan and space stay with it. Nothing is deleted: a teacher over the free plan's
+// space keeps every file and can't add more until there is room (scripts/space.mjs, useSpaceLimit).
+const ON_THEIR_OWN = () => ({ org: null, plan: 'free', limitGb: deleteField() }) as unknown as Partial<Account>;
 export const removeOrg = async (o: Org) => {
-  await Promise.all(Object.keys(o.teachers).map((uid) => setDoc(doc(db, 'accounts', uid), { org: null }, { merge: true })));
+  await Promise.all(Object.keys(o.teachers).map((uid) => setDoc(doc(db, 'accounts', uid), ON_THEIR_OWN(), { merge: true })));
   const { deleteDoc } = await import('firebase/firestore');
   await deleteDoc(doc(db, 'orgs', o.id));
 };
@@ -477,6 +497,14 @@ export async function driveUse(folderIds: string[]) {
   }
   return n;
 }
+// Deleting a library folder: its files leave the library and go to the recycle bin of the admin who made
+// it, for 30 days. Lessons teachers copied are their own. Files belong to that admin, so only they can.
+const driveFiles = (f: DriveFolder) => getDocs(query(collection(db, 'sharedDocs'), where('owner', '==', f.owner ?? ''), where('folder', '==', f.id))).then((s) => s.docs.filter((d) => !d.data().deletedAt));
+export const countDriveFiles = async (list: DriveFolder[]) => (await Promise.all(list.map(driveFiles))).reduce((n, l) => n + l.length, 0);
+export async function deleteDriveFolder(f: DriveFolder) {
+  for (const d of await driveFiles(f)) await updateDoc(d.ref, { deletedAt: Date.now(), folder: deleteField(), members: {}, memberIds: [], updatedAt: serverTimestamp() });
+  await deleteDoc(doc(db, 'sharedFolders', f.id));
+}
 
 // ------------------------------------------------------------------ invitations
 // An admin adds teachers by name and email; each gets an email (scripts/mail.mjs) with a link to
@@ -490,7 +518,7 @@ export const ADMIN_CAN = [
   'Which shared folders you can view or change',
   'Your job title, and whether you’re a teacher trainer',
 ];
-export const ADMIN_SEE = 'Your name, email, job title and the profile you write, if they ask for one, and the class lists of your classes. Not your lessons, files or messages, unless you share them.';
+export const ADMIN_SEE = 'Your name, email, job title and the profile you write, if they ask for one, and the class lists of your classes. They can add learners to your classes, and see, change and print their PINs. Not your lessons, files or messages, unless you share them.';
 
 export async function inviteTeachers(o: Org, rows: { name: string; email: string; title?: string; admin?: boolean }[], by: { uid: string; name: string }) {
   let n = 0;
@@ -650,9 +678,11 @@ export const orgHasRoom = (o: Org | null | undefined, k: LimitKey) => {
   const l = orgLimit(o, k);
   return !o || l === null || orgUsed(o, k) < l;
 };
-export const limitMessage = (o: Org, k: LimitKey) => {
+// `to`: who reads it. A teacher asks an admin, an admin asks ELT Suite, a super admin raises it.
+export const limitMessage = (o: Org, k: LimitKey, to: 'teacher' | 'admin' | 'super' = 'teacher') => {
   const l = orgLimit(o, k) ?? 0;
   const what = LIMITS.find((x) => x.k === k)!;
+  if (k !== 'callMinutes' && to !== 'teacher') return `${o.name} has ${orgUsed(o, k)} ${what.unit} and its limit is ${l}. ${to === 'super' ? 'Raise the limit in Plan and limits.' : k === 'teachers' ? 'Ask ELT Suite for more, or take a teacher out first.' : 'Ask ELT Suite for more.'}`;
   return k === 'callMinutes'
     ? `${o.name} has used its ${l} call minutes for this month. Calls open again on the 1st, or when ELT Suite raises the limit.`
     : `${o.name} has reached its limit of ${l} ${what.unit}. Ask an admin of ${o.name} to raise it with ELT Suite.`;

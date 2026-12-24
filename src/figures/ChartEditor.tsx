@@ -16,13 +16,16 @@ function ChartValueInput({name,value,onChange}:{name:string;value:number;onChang
     onBlur={()=>{setEditing(false);if(draft.trim()==='')onChange(0);else if(!Number.isFinite(Number(draft)))setDraft(String(value));}}/>;
 }
 
-export function ChartEditor({figure:f,onSave,onClose}:{figure:ChartFigure;onSave:(figure:ChartFigure)=>void;onClose:()=>void}){
+export function ChartEditor({figure:f,onSave,onClose}:{figure:ChartFigure;onSave:(figure:ChartFigure)=>void;/** kept: closed with Done. */onClose:(kept?:boolean)=>void}){
+  // The chart in the task follows each change; Cancel puts it back as it was when the window opened.
+  const start=useRef(f);
+  const cancel=()=>{if(f!==start.current)onSave(start.current);onClose();};
   const patch=(v:Partial<ChartFigure>)=>onSave({...f,...v});
   const cell=(row:number,col:number,v:number)=>{const series=f.series.map((s,i)=>i===col?{...s,values:f.categories.map((_,r)=>r===row?v:s.values[r]||0)}:s);patch({series});};
   const renameSeries=(i:number,name:string)=>patch({series:f.series.map((s,j)=>i===j?{...s,name}:s)});
   const preview=useRef<HTMLCanvasElement>(null);
   useEffect(()=>{const g=preview.current?.getContext('2d');if(g)drawFigure(g,f,800,560);},[f]);
-  return <Window title="Edit chart" sub="Change the figures and see the finished chart beside them." steady className="dz-chart-window" bodyClassName="dz-figure-work" contained="keys" outsideCloses={false} onClose={onClose} actions={<button type="button" className="btn primary" onClick={onClose}>Done</button>}>
+  return <Window title="Edit chart" steady className="dz-chart-window" bodyClassName="dz-figure-work" contained="keys" outsideCloses={false} onClose={()=>onClose()} actions={<><button type="button" className="btn" onClick={cancel}>Cancel</button><button type="button" className="btn primary" onClick={()=>onClose(true)}>Done</button></>}>
     <div className="dz-figure-controls">
       <div className="dz-figure-formrow"><Field name="Title" value={f.title} onChange={title=>patch({title})}/><label className="dz-field"><span>Type</span><NSelect value={f.chart} onChange={ev=>patch({chart:ev.target.value as ChartFigure['chart']})}><option value="bars">Bar chart</option><option value="lines">Line graph</option><option value="pie">Pie chart</option><option value="table">Table</option></NSelect></label></div>
       {f.chart==='bars'&&<label className="dz-figure-check"><input type="checkbox" checked={!!f.horizontal} onChange={ev=>patch({horizontal:ev.target.checked})}/> Horizontal bars</label>}
@@ -32,9 +35,9 @@ export function ChartEditor({figure:f,onSave,onClose}:{figure:ChartFigure;onSave
       <h3>{f.chart==='pie'?'Slice colours':'Colours'}</h3>
       {f.chart==='pie'&&f.categories.map((category,i)=><label key={i} className="dz-figure-series"><input type="color" aria-label={`${category} slice colour`} value={f.palette?.[i]||CHART_PALETTE[i%CHART_PALETTE.length]} onChange={ev=>patch({palette:f.categories.map((_,j)=>j===i?ev.target.value:f.palette?.[j]||CHART_PALETTE[j%CHART_PALETTE.length])})}/><span>{category}</span></label>)}
       {f.series.map((s,i)=><div key={i} className="dz-figure-series">{f.chart!=='pie'&&<input type="color" aria-label={`${s.name} colour`} value={s.color} onChange={ev=>patch({series:f.series.map((x,j)=>j===i?{...x,color:ev.target.value}:x)})}/>}<span>{s.name}</span>{f.chart==='lines'&&<label><input type="checkbox" checked={!!s.dashed} onChange={ev=>patch({series:f.series.map((x,j)=>j===i?{...x,dashed:ev.target.checked}:x)})}/> Dashed</label>}<button type="button" disabled={f.series.length===1} onClick={()=>patch({series:f.series.filter((_,j)=>i!==j)})} aria-label={`Remove ${s.name}`}><UiIcon name="close" size={14}/></button></div>)}
-      {f.chart!=='pie'&&f.chart!=='table'&&<><h3>Axes</h3><div className="dz-figure-formrow"><NumberField name="Minimum" value={f.min} onChange={min=>patch({min})}/><NumberField name="Maximum" value={f.max} onChange={max=>patch({max})}/><NumberField name="Step" value={f.step} onChange={step=>patch({step})}/></div><div className="dz-figure-formrow"><Field name="Horizontal axis" value={f.xLabel||''} onChange={xLabel=>patch({xLabel})}/><Field name="Vertical axis" value={f.yLabel||''} onChange={yLabel=>patch({yLabel})}/></div><label className="dz-figure-check"><input type="checkbox" checked={!!f.showValues} onChange={ev=>patch({showValues:ev.target.checked})}/> Show values on chart</label></>}
+      {f.chart!=='pie'&&f.chart!=='table'&&<><h3>Axes</h3><div className="dz-figure-formrow"><NumberField name="Minimum" value={f.min} onChange={min=>patch({min})}/><NumberField name="Maximum" value={f.max} onChange={max=>patch({max})}/><NumberField name="A line every" value={f.step} onChange={step=>patch({step})}/></div><div className="dz-figure-formrow"><Field name="Horizontal axis" value={f.xLabel||''} onChange={xLabel=>patch({xLabel})}/><Field name="Vertical axis" value={f.yLabel||''} onChange={yLabel=>patch({yLabel})}/></div><label className="dz-figure-check"><input type="checkbox" checked={!!f.showValues} onChange={ev=>patch({showValues:ev.target.checked})}/> Show values on chart</label></>}
       <div className="dz-figure-formrow"><Field name="Unit or suffix" value={f.unit||''} onChange={unit=>patch({unit})} placeholder="%, £m, millions…"/><Field name="Footnote" value={f.footnote||''} onChange={footnote=>patch({footnote})}/></div>
-    </div><div className="dz-figure-live"><p>Live preview</p><canvas ref={preview} width={800} height={560}/></div>
+    </div><div className="dz-figure-live"><p>Your chart</p><canvas ref={preview} width={800} height={560}/></div>
   </Window>;
 }
 

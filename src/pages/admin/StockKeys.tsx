@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import { app } from '../../lib/firebase';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { app, db } from '../../lib/firebase';
 import { ask } from '../../lib/ask';
+import { Chevron } from '../../components/Chevron';
 import { UiIcon } from '../../components/UiIcon';
 import { PageHead, Panel, useNote } from './ui';
 
-// Super Admin → Stock: a key for each stock service (functions/stock/services.js).
-// Keys go to the adminStockKeys callable, which checks one with a small safe search and keeps it in
+// Super Admin → Keys: the key GIF search uses (admin/gif, read by every browser that searches), then,
+// folded away until teachers can use it, a key for each stock service (functions/stock/services.js).
+// Stock keys go to the adminStockKeys callable, which checks one with a small safe search and keeps it in
 // the server's key store. This page never gets a key back: only whether one is set, its last four
-// characters and when it was checked. Nothing here is kept in the browser.
+// characters and when it was checked. No stock key is kept in the browser.
 
 // store: 'ready'; 'unreachable' (the key store didn't answer just now); 'unavailable' (set-up
 // hasn't finished: functions/stock/keys.js, storeProblem).
@@ -55,7 +58,8 @@ const storeNote = (service: Service) =>
       ? 'We couldn’t reach the server’s key store just now, so this row may be out of date. Reload the page in a few minutes.'
       : '';
 
-export function StockKeys() {
+// `open`: the stock part is unfolded (?tab=stock).
+export function StockKeys({ open, onOpen }: { open: boolean; onOpen: (v: boolean) => void }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [failed, setFailed] = useState<'' | 'load' | 'denied'>('');
   const [note, say] = useNote();
@@ -73,7 +77,20 @@ export function StockKeys() {
   const update = (next: Service) => setStatus((s) => s && { ...s, services: s.services.map((x) => (x.id === next.id ? { ...x, ...next } : x)) });
   return (
     <div className="hq-page hq-stock">
-      <PageHead title="Stock pictures, videos, sounds and music" lede="Each service needs its own key. Teachers see stock only for the services with a key." />
+      <PageHead title="Keys" lede="Some things teachers search for come from other services. Each one needs a key from that service." />
+      <Panel className="hq-stock-panel">
+        <GifKeyRow say={say} />
+      </Panel>
+      <details className="hq-stock-fold" open={open}>
+        <summary onClick={(e) => (e.preventDefault(), onOpen(!open))}>
+          <span>
+            <b>Stock pictures, videos, sounds and music</b>
+            <span className="hint">Not switched on for teachers yet</span>
+          </span>
+          <Chevron />
+        </summary>
+        {open && <div className="hq-stock-body">
+      <p className="hint">Each service needs its own key. Teachers see stock only for the services with a key.</p>
       <p className="hq-stock-soon">
         <UiIcon name="info" size={16} />
         <span>{NOT_FOR_TEACHERS_YET}</span>
@@ -105,8 +122,81 @@ export function StockKeys() {
           </p>
         </Panel>
       )}
+        </div>}
+      </details>
       {note}
     </div>
+  );
+}
+
+// The key GIF search in chats uses. A key is checked with one search before it is kept.
+function GifKeyRow({ say }: { say: (s: string) => void }) {
+  const [now, setNow] = useState<{ key: string; old: boolean } | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const id = useId();
+  useEffect(() => onSnapshot(doc(db, 'admin', 'gif'), (s) => setNow({ key: String(s.data()?.giphyKey ?? '').trim(), old: !!s.data()?.tenorKey }), () => setNow({ key: '', old: false })), []);
+  const save = async () => {
+    if (busy) return;
+    if (!value.trim()) return setProblem('Paste the key first.');
+    setBusy(true);
+    setProblem('');
+    try {
+      const { saveGifKey } = await import('../../components/GifPicker');
+      await saveGifKey(value.trim());
+      setValue('');
+      setEditing(false);
+      say('Everyone can search for GIFs now.');
+    } catch {
+      setProblem('This key couldn’t load GIFs. Check that it’s a Web SDK key and try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="hq-stock-row" aria-labelledby={id + 'h'} data-service="gif">
+      <div className="hq-stock-about">
+        <h2 id={id + 'h'}>GIFs in chats</h2>
+        <p>Teachers and learners search G-rated GIFs from GIPHY.</p>
+        <a href="https://developers.giphy.com/dashboard/" target="_blank" rel="noreferrer noopener">
+          Get a Web SDK key from GIPHY<span className="hq-sr"> (opens in a new tab)</span>
+        </a>
+      </div>
+      <div className="hq-stock-key">
+        {now === null ? null : now.key && !editing ? (
+          <div className="hq-stock-line">
+            <span className="hq-stock-dots">
+              <span className="hq-sr">Key ending in </span>
+              <span aria-hidden="true">•••• ••••</span> <code>{now.key.slice(-4)}</code>
+            </span>
+            <button type="button" className="btn" aria-label="Change the GIPHY key" onClick={() => setEditing(true)}>
+              Change
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="hq-stock-line">
+              <label className="hq-sr" htmlFor={id + 'k'}>GIPHY Web SDK key</label>
+              <span className="hq-stock-field">
+                <input id={id + 'k'} className="hq-in" value={value} placeholder="Paste the key" autoComplete="off" spellCheck={false} autoFocus={editing} aria-invalid={problem ? true : undefined} aria-describedby={problem ? id + 'p' : undefined} onChange={(e) => { setValue(e.target.value); setProblem(''); }} onKeyDown={(e) => e.key === 'Enter' && void save()} />
+              </span>
+              <button type="button" className="btn primary" aria-disabled={busy || undefined} onClick={() => void save()}>
+                {busy ? 'Checking…' : 'Check and save'}
+              </button>
+              {editing && (
+                <button type="button" className="btn" onClick={() => (setEditing(false), setValue(''), setProblem(''))}>
+                  Cancel
+                </button>
+              )}
+            </div>
+            {!problem && !editing && <p className="hq-stock-meta">{now.old ? 'GIF search works with an older key. Add a GIPHY key to replace it.' : 'No key yet. Until there is one, people can only send a GIF from their device.'}</p>}
+          </>
+        )}
+        {problem && <p className="hq-stock-problem" id={id + 'p'} role="alert">{problem}</p>}
+      </div>
+    </section>
   );
 }
 

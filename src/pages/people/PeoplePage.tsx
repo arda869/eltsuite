@@ -57,16 +57,19 @@ export default function PeoplePage() {
 }
 
 const NONE: Mate[] = [];
+const NO_CHATS: Chat[] = [];
 function People() {
   const { user, profile } = useAuth();
   const teacher = profile?.role === 'teacher';
   const uid = teacher ? user?.uid : undefined;
   const dir = useDirectory();
   const me = dir?.me;
-  const raw = useChats(me?.key);
-  const chats = useMemo(() => withShownNames(raw, dir?.nameFor), [raw, dir]);
   const appOn = useAppOn();
   const withColleagues = teacher && appOn('colleagues');
+  // With Messages off for a teacher, People is their colleagues only: no chats, and nobody to write to.
+  const withChats = !teacher || appOn('messages');
+  const raw = useChats(withChats ? me?.key : undefined);
+  const chats = useMemo(() => (withChats ? withShownNames(raw, dir?.nameFor) : NO_CHATS), [raw, dir, withChats]);
 
   // Colleagues, who is around and what is between you: teachers only.
   const org = useOrgColleagues();
@@ -94,7 +97,7 @@ function People() {
   const onePane = useMedia(ONE_PANE);
   const wide = useMedia(THREE_PANES);
   const asked = params.get('show') as Show;
-  const show: Show = teacher && SHOWS.includes(asked) && (asked !== 'colleagues' || withColleagues) ? asked : 'all';
+  const show: Show = !withChats ? 'colleagues' : teacher && SHOWS.includes(asked) && (asked !== 'colleagues' || withColleagues) ? asked : 'all';
   const goto = (p: Record<string, string>, s: Show = show, replace = false) => setParams({ ...(s === 'all' ? {} : { show: s }), ...p }, { replace, state: { people: true } });
   const back = () => ((loc.state as { people?: boolean } | null)?.people && onePane ? navigate(-1) : goto({}, show, true));
 
@@ -281,9 +284,8 @@ function People() {
 
   const plusRef = useRef<HTMLButtonElement>(null); // a window opened from the menu gives the focus back here
   const plus: MenuItem[] = [
-    { label: 'New chat', icon: 'message', onClick: () => (plusRef.current?.focus(), setCreating('chat')) },
-    { label: 'New group', icon: 'groups', onClick: () => (plusRef.current?.focus(), setCreating('group')) },
-    ...(canInvite ? ['sep' as const, { label: 'Invite a colleague…', icon: 'link', onClick: () => goto({ invite: '' }) }] : []),
+    ...(withChats ? [{ label: 'New chat', icon: 'message', onClick: () => (plusRef.current?.focus(), setCreating('chat')) }, { label: 'New group', icon: 'groups', onClick: () => (plusRef.current?.focus(), setCreating('group')) }] : []),
+    ...(canInvite ? [...(withChats ? ['sep' as const] : []), { label: 'Invite a colleague…', icon: 'link', onClick: () => goto({ invite: '' }) }] : []),
   ];
 
   // ------------------------------------------------------------------ the person
@@ -335,18 +337,18 @@ function People() {
             <div className="pp-find">
               <label className="pp-search">
                 <UiIcon name="search" size={16} />
-                <input ref={find} type="search" value={q} aria-label={teacher ? 'Find a person, group or message' : 'Find a chat or a person'} placeholder={teacher ? (onePane ? 'Find a person or message' : 'Find a person, group or message') : 'Find a chat or a person'} onChange={(e) => (setQ(e.target.value), setError(''))} onKeyDown={(e) => {
+                <input ref={find} type="search" value={q} aria-label={!withChats ? 'Find a colleague' : teacher ? 'Find a person, group or message' : 'Find a chat or a person'} placeholder={!withChats ? 'Find a colleague' : teacher ? (onePane ? 'Find a person or message' : 'Find a person, group or message') : 'Find a chat or a person'} onChange={(e) => (setQ(e.target.value), setError(''))} onKeyDown={(e) => {
                   if (e.key === 'Escape') setQ('');
                   if (e.key === 'ArrowDown') (e.preventDefault(), document.querySelector<HTMLElement>('.pp-list .pp-row')?.focus());
                 }} />
               </label>
               {!teacher && <MsgSettings uid="" />}
-              <button ref={plusRef} type="button" className="pp-plus" aria-label="New" data-tip={canInvite ? 'New chat, group or colleague' : 'New chat or group'} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, plus)}><UiIcon name="plus" size={18} /></button>
+              {plus.length > 0 && <button ref={plusRef} type="button" className="pp-plus" aria-label="New" data-tip={!withChats ? 'Invite a colleague' : canInvite ? 'New chat, group or colleague' : 'New chat or group'} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, plus)}><UiIcon name="plus" size={18} /></button>}
             </div>
             {teacher && (
               <div className="pp-bar">
                 <span className="pp-chips" role="group" aria-label="Show">
-                  {SHOWS.filter((s) => s !== 'colleagues' || withColleagues).map((s) => (
+                  {SHOWS.filter((s) => (s === 'colleagues' ? withColleagues : withChats)).map((s) => (
                     <button key={s} type="button" aria-pressed={show === s} className={show === s ? 'on' : ''} onClick={() => (setQ(''), goto(Object.fromEntries([...params].filter(([k]) => ['c', 'p'].includes(k))), s, true))}>{SHOW_LABEL[s]}</button>
                   ))}
                 </span>
@@ -370,20 +372,20 @@ function People() {
                   <Face m={mate ?? { id: person!.key, name: person!.name }} size={40} st={mate && st[mate.id]} />
                   <span className="chat-head-t"><b>{person!.name}</b><span className="hint">{about}</span></span>
                   <span className="chat-acts">
-                    <Reach them={person!} me={me} />
+                    {withChats && <Reach them={person!} me={me} />}
                     {paneButton && <button type="button" className={'icon-btn chat-about' + (pane ? ' on' : '')} onClick={paneButton.toggle} aria-expanded={pane} aria-label={paneName} data-tip={paneName}><UiIcon name="info" size={18} /></button>}
                   </span>
                 </header>
                 <div className="msg-empty">
-                  <strong>You haven’t written to {firstOf(person!.name)} yet</strong>
-                  <span className="hint">{person!.role === 'teacher' ? 'Send a message, a file or a lesson to copy.' : 'Send a message, or a question they can answer in the chat.'}</span>
-                  <button type="button" className="btn primary" disabled={!!busy} onClick={() => void write(person!)}>{busy ? 'Opening the chat…' : `Write to ${firstOf(person!.name)}`}</button>
+                  <strong>{withChats ? `You haven’t written to ${firstOf(person!.name)} yet` : 'Messages are off for you'}</strong>
+                  <span className="hint">{!withChats ? 'Your chats are kept. If you need them, ask the person who runs your account or your organisation.' : person!.role === 'teacher' ? 'Send a message, a file or a lesson to copy.' : 'Send a message, or a question they can answer in the chat.'}</span>
+                  {withChats && <button type="button" className="btn primary" disabled={!!busy} onClick={() => void write(person!)}>{busy ? 'Opening the chat…' : `Write to ${firstOf(person!.name)}`}</button>}
                 </div>
               </div>
             ) : inviting ? (
               <InvitePane uid={user.uid} me={{ name, email: user.email ?? '' }} org={org} links={links} admin={admin} onBack={back} />
             ) : teacher ? (
-              <PeopleHome first={firstOf(name)} waiting={waiting} mates={colleaguesNow} st={st} me={me} chatOf={(id) => dms.get(id)} lately={withColleagues ? lately(src, uid!, byId) : []} groups={(chats ?? []).filter((c) => c.kind === 'group').slice(0, 8)} classOf={classOf} org={org} nudge={nudge && withColleagues} canInvite={canInvite} onOpen={openP} onWrite={(p) => void write(p)} onChat={openC} onInvite={() => goto({ invite: '' })} onBack={back} />
+              <PeopleHome first={firstOf(name)} waiting={waiting} mates={colleaguesNow} st={st} me={me} chatOf={(id) => dms.get(id)} lately={withColleagues ? lately(src, uid!, byId) : []} groups={(chats ?? []).filter((c) => c.kind === 'group').slice(0, 8)} classOf={classOf} org={org} nudge={nudge && withColleagues} canInvite={canInvite} onOpen={openP} onWrite={withChats ? (p) => void write(p) : undefined} onChat={openC} onInvite={() => goto({ invite: '' })} onBack={back} />
             ) : (
               <div className="msg-empty">
                 <UiIcon name="message" size={30} />

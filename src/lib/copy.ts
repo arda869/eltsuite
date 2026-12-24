@@ -1,6 +1,6 @@
 import { collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, writeBatch, type DocumentData } from 'firebase/firestore';
 import { db } from './firebase';
-import { keyRef, notesRef, tasksCol } from './tasks';
+import { activityContentRef, fileLessonOf, keyRef, notesRef, tasksCol } from './tasks';
 import { carryMedia, remap } from './fullcopy';
 import { newId } from './tasks';
 import { copyOfTask, NEW_SELF_PRACTICE, withoutExam } from './itemKind';
@@ -62,6 +62,40 @@ export async function copyTask(fromClass: string, fromItem: string, taskId: stri
   await batch.commit();
   await copyStage([fromClass, fromItem, taskId], [toClass, toItem, ref.id]);
   return ref.id;
+}
+
+// A copy of a task in its own lesson, with all its versions: `ids` is the task and then its versions. The copies are
+// added at the end; the lesson then puts them under the task. Gives the new ids, in the same order.
+export async function duplicateTask(classId: string, itemId: string, ids: string[]): Promise<string[]> {
+  const file = !!fileLessonOf(classId); // a lesson file keeps its answers in the content
+  const existing = await getDocs(tasksCol(classId, itemId));
+  let order = existing.docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;
+  const refs = ids.map(() => doc(tasksCol(classId, itemId)));
+  const renew = (v: unknown): unknown => typeof v === 'string' ? (ids.includes(v) ? refs[ids.indexOf(v)].id : v)
+    : Array.isArray(v) ? v.map(renew) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, renew(x)])) : v;
+  const batch = writeBatch(db);
+  for (const [i, id] of ids.entries()) {
+    const [t, k, a, n] = await Promise.all([
+      getDoc(doc(tasksCol(classId, itemId), id)),
+      file ? null : getDoc(keyRef(classId, itemId, id)),
+      file ? null : getDoc(activityContentRef(classId, itemId, id)).catch(() => null),
+      getDoc(notesRef(classId, itemId, id)).catch(() => null),
+    ]);
+    if (!t.exists()) throw new Error('missing');
+    const data = copyOfTask(t.data()) as DocumentData;
+    batch.set(refs[i], {
+      ...data,
+      ...Object.fromEntries(['family', 'variants', 'dist'].filter((f) => data[f] !== undefined).map((f) => [f, renew(data[f])])),
+      content: await rewriteCollab(data.content, 'copy'),
+      title: `${data.title ?? ''} (copy)`, anchor: refs[i].id, order: order++, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    });
+    if (k) batch.set(keyRef(classId, itemId, refs[i].id), k.exists() ? k.data() : {});
+    if (a?.exists()) batch.set(activityContentRef(classId, itemId, refs[i].id), a.data());
+    if (n?.exists()) batch.set(notesRef(classId, itemId, refs[i].id), n.data());
+  }
+  await batch.commit();
+  for (const [i, id] of ids.entries()) await copyStage([classId, itemId, id], [classId, itemId, refs[i].id]).catch(() => {});
+  return refs.map((r) => r.id);
 }
 
 // Copies a whole lesson with all its tasks into a class (the same one for "Duplicate").

@@ -70,7 +70,7 @@ export function BrandKit() {
     }
   };
   return (
-    <>
+    <div className="hq-page">
       <PageHead
         title="Brand kit"
         lede="ELT Suite’s logos, colours and fonts. Download what you need, or everything at once."
@@ -135,6 +135,6 @@ export function BrandKit() {
           </a>
         </Panel>
       </div>
-    </>
+    </div>
   );
 }

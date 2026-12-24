@@ -6,8 +6,6 @@ import { AiMark } from '../components/AiMark';
 import { AiSteps } from '../components/AiSteps';
 import './kit.css';
 
-/** The one sentence about allowances, used wherever generation is charged. */
-export const AI_ALLOWANCE = 'Uses your AI allowance. Opening saved results doesn’t.';
 /** The one sentence that marks AI output as a draft to check. */
 export const AI_DRAFT_NOTE = 'An AI draft. Check it before you use it with learners.';
 
@@ -31,7 +29,7 @@ export function AiHeader({ kicker = 'With AI', title, lede, children, onClose, o
 }
 
 /** What the AI will read for this request, so teachers never type what ELT Suite already knows. */
-export function AiUses({ items, label = 'Reads' }: { items: (string | false | null | undefined)[]; label?: string }) {
+export function AiUses({ items, label = 'Looks at' }: { items: (string | false | null | undefined)[]; label?: string }) {
   const shown = items.filter(Boolean) as string[];
   if (!shown.length) return null;
   return <p className="aik-uses"><span className="aik-uses-label">{label}</span>{shown.map(i => <span className="aik-chip" key={i}>{i}</span>)}</p>;

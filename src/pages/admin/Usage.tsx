@@ -49,6 +49,14 @@ const PAGES: [RegExp, string][] = [
   [/^\/classes/, 'Classes'],
   [/^\/class\/[^/]+\/lesson\//, 'A lesson (editing)'],
   [/^\/class\//, 'A class'],
+  [/^\/my-files/, 'My Files'],
+  [/^\/lessons/, 'Lessons'],
+  [/^\/resource-hub\/admin/, 'Publishing'],
+  [/^\/resource-hub/, 'Resource Hub'],
+  [/^\/(minigames|g\/)/, 'Minigames'],
+  [/^\/play\//, 'A sound or video'],
+  [/^\/linguistics/, 'Linguistics'],
+  [/^\/invite/, 'An invitation'],
   [/^\/timetable/, 'Calendar'],
   [/^\/rooms/, 'Calendar'], // where Rooms was
   [/^\/call\//, 'A call'],
@@ -68,7 +76,7 @@ const PAGES: [RegExp, string][] = [
 ];
 const pageName = (p = '') => {
   const [path, tab] = p.split('?');
-  const n = PAGES.find(([r]) => r.test(path))?.[1] ?? path;
+  const n = PAGES.find(([r]) => r.test(path))?.[1] ?? 'Another page';
   return tab ? `${n} · ${tab}` : n;
 };
 const clock = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
@@ -94,7 +102,7 @@ export function SuperUsage({ teachers }: { teachers: Teacher[] }) {
   const cur = (sums ?? []).find((s) => s.uid === sel) ?? null;
   const today = (sums ?? []).filter((s) => Date.now() - s.last < 864e5);
   return (
-    <>
+    <div className="hq-page">
       <PageHead
         title="Activity"
         lede={
@@ -131,7 +139,7 @@ export function SuperUsage({ teachers }: { teachers: Teacher[] }) {
           {cur ? <Visits uid={cur.uid} name={nameOf(cur)} role={cur.role} /> : <Empty title="Choose someone" text="Their visits appear here, newest first, with what they did in each." />}
         </section>
       </div>
-    </>
+    </div>
   );
 }
 

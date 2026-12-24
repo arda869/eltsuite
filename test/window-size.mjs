@@ -93,16 +93,15 @@ export function openers({ p, B, demo, menu }) {
   return {
     'Add to task': () => add(),
     'Add pictures': () => add('Picture'),
-    'Sound or video': async () => { await insert('Sound or video'); await p.getByText('YouTube or link', { exact: true }).first().click(); await wn().waitFor(); return wn(); },
+    'Sound or video': async () => { await insert('Sound or video'); await wn().waitFor(); return wn(); },
     'Label': async () => { await editor(); await p.getByRole('button', { name: 'Add a label' }).first().click(); await wn().waitFor(); return wn(); },
     'Announcement': async () => { await go(cls); await p.getByRole('button', { name: 'Class actions' }).first().click(); await p.getByRole('menuitem', { name: 'Send an announcement' }).click(); await wn().waitFor(); return wn(); },
-    'Chart': async () => { await insert('Chart'); await p.getByRole('button', { name: 'Edit this chart' }).last().click(); await wn().waitFor(); return wn(); },
+    'Chart': async () => { await insert('Chart'); await wn().waitFor(); return wn(); },
     'Import a task': async () => { await aiOn(); await editor(); await p.locator('.task-insert').last().locator('summary').click(); await wn().getByText('New task', { exact: true }).click(); await p.getByRole('button', { name: 'Import a task' }).last().click(); await rest(p, 500); return wn(); },
     'Keyboard shortcuts': async () => { await editor(); await menu('Help', /shortcuts/i); await wn().waitFor(); return wn(); },
     'Worksheet': async () => {
       const print = async () => { await editor(); await menu('File', /^Print/); await p.getByRole('menuitem', { name: /^Worksheet/ }).last().click(); await wn().waitFor(); };
-      await print(); const f = p.getByRole('button', { name: 'Change it and print' });
-      if (await f.isVisible().catch(() => false)) { await f.click(); await p.locator('.ws-dialog').waitFor({ timeout: 4000 }).catch(print); }
+      await print();
       return p.locator('.ws-dialog');
     },
     'Special characters (lesson)': async () => { await editor(); await p.locator('.task-editor .ProseMirror').first().click(); await menu('Insert', /^Special characters/); await wn().waitFor(); return wn(); },

@@ -82,11 +82,12 @@ const full = (t: number) => (t ? new Date(t).toLocaleString('en-GB', { dateStyle
 const whereOf = (e: Entry) => e.where ?? (e.doc?.path ? e.doc.path.split('/').at(-1)! : '');
 const words = new Intl.Collator('en-GB', { sensitivity: 'base', numeric: true });
 
+const NO_LESSONS: ClassLesson[] = [];
+
 export function AppFiles({ app }: { app: AppKey }) {
   const { user } = useAuth();
   const uid = user?.uid ?? '';
   const a = APP[app];
-  const appOn = useAppOn();
   const { mine, withMe, failed, retry } = useMyDocs(uid || undefined);
   const archive = useArchive(app === 'media' ? uid : null, true);
   const projects = useVideoProjects(app === 'media' ? uid : null);
@@ -101,10 +102,12 @@ export function AppFiles({ app }: { app: AppKey }) {
   };
   // Documents and slides written inside a class's lessons live with the class, not in your files.
   const { lib } = useLibrary(app === 'collab' ? uid : undefined);
-  // Lessons made in a class live with the class too.
+  // Lessons made in a class live with the class too, and go with it while Classes is off for this teacher.
+  const withClasses = useAppOn()('classes');
   const [copying, setCopying] = useState<Entry | null>(null);
   const [copied, setCopied] = useState(0);
-  const { list: inClass, withMe: classWithMe } = useClassLessons(app === 'lessons' ? uid : undefined, copied);
+  const fromClasses = useClassLessons(app === 'lessons' ? uid : undefined, copied);
+  const inClass = withClasses ? fromClasses.list : NO_LESSONS, classWithMe = withClasses ? fromClasses.withMe : NO_LESSONS;
   const org = useMyOrg();
   const drives = useDrive(org);
   const stars = useStars(uid);
@@ -294,7 +297,7 @@ export function AppFiles({ app }: { app: AppKey }) {
         { label: 'Rename…', icon: 'rename', onClick: () => void rename(d) },
       ] : []),
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),
-      ...(own && d.kind === 'lesson' ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAdding(d) }] : []),
+      ...(own && withClasses && d.kind === 'lesson' ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAdding(d) }] : []),
       ...(own && !inLibrary ? [
         { label: 'Show in My Files', icon: 'folder', onClick: () => open(`/my-files?show=files${d.path ? '&in=' + encodeURIComponent(d.path) : ''}`) },
         'sep' as const,
@@ -310,19 +313,6 @@ export function AppFiles({ app }: { app: AppKey }) {
   const whereText = (e: Entry) => whereOf(e) || (e.doc && e.doc.owner === uid ? 'My Files' : '');
   const people = (d?: SharedDoc) => (d && d.owner === uid && d.memberIds?.length ? `Shared with ${d.memberIds.length}` : '');
 
-  // An app that isn't turned on for this teacher.
-  if (!appOn(app === 'reading' ? 'files' : app))
-    return (
-      <div className="shell af-shell" style={{ ['--app' as string]: a.color }}>
-        <TopBar {...(app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>
-        <PageFrame className="af" label={a.name}>
-          <div className="af-empty">
-            <strong>{a.name} isn’t turned on for you yet</strong>
-            <span className="hint">It’s new, and only some teachers have it for now.</span>
-          </div>
-        </PageFrame>
-      </div>
-    );
   const buttons = news.map((n, i) => (
     <button key={n.label} type="button" ref={app === 'media' ? backToNew : undefined} className={'btn ' + (i < news.length - 1 ? 'ghost' : 'primary')} disabled={!!busy} aria-haspopup={n.menu ? 'menu' : undefined} onClick={(e) => n.run(e.currentTarget)}>
       {/^New/.test(n.label) ? '+ ' : ''}{n.label}

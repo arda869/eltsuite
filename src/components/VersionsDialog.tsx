@@ -6,11 +6,13 @@ import { listVersions, splitKey, type Version } from '../lib/tasks';
 import { TaskRenderer } from './TaskRenderer';
 
 /** Earlier versions of anything: a list by time, the one chosen beside it, and a button that brings it back. */
-export function VersionsWindow({ rows, none, chosen, onChoose, onClose, onRestore, foot, children }: { rows: { id: string; when: string; by: string }[] | null; none: string; chosen: string | null; onChoose: (id: string) => void; onClose: () => void; onRestore: () => Promise<void>; /** Beside the buttons. */ foot?: ReactNode; children: ReactNode }) {
+export function VersionsWindow({ rows, title = 'Version history', failed, none, chosen, onChoose, onClose, onRestore, foot, children }: { rows: { id: string; when: string; by: string }[] | null; title?: string; /** They couldn't be loaded: said in place of “none”. */ failed?: string; none: string; chosen: string | null; onChoose: (id: string) => void; onClose: () => void; onRestore: () => Promise<void>; /** Beside the buttons. */ foot?: ReactNode; children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   return (
-    <Window steady title="Version history" label="Version history" size="lg" className="versions-dialog" onClose={onClose} contained>
-      {rows === null ? (
+    <Window steady title={title} label={title} size="lg" className="versions-dialog" onClose={onClose} contained>
+      {failed ? (
+          <span className="hint" role="alert">{failed}</span>
+        ) : rows === null ? (
           <span className="hint">One moment…</span>
         ) : rows.length === 0 ? (
           <span className="hint">{none}</span>
@@ -50,17 +52,18 @@ export function VersionsWindow({ rows, none, chosen, onChoose, onClose, onRestor
 }
 
 // Earlier versions of a task: preview any of them and restore it.
-export function VersionsDialog({ classId, itemId, taskId, onClose, onRestore }: { classId: string; itemId: string; taskId: string; onClose: () => void; onRestore: (v: Version) => Promise<void> }) {
+export function VersionsDialog({ classId, itemId, taskId, title, onClose, onRestore }: { classId: string; itemId: string; taskId: string; title: string; onClose: () => void; onRestore: (v: Version) => Promise<void> }) {
   const [list, setList] = useState<Version[] | null>(null);
   const [sel, setSel] = useState<Version | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     listVersions(classId, itemId, taskId)
       .then((l) => (setList(l), setSel(l[0] ?? null)))
-      .catch(() => setList([]));
+      .catch(() => setFailed(true));
   }, [classId, itemId, taskId]);
   const when = (v: Version) => (v.at?.toMillis ? new Date(v.at.toMillis()).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : 'Just now');
   return (
-    <VersionsWindow rows={list && list.map((v) => ({ id: v.id, when: when(v), by: v.by ?? '' }))} none="No earlier versions yet. A version is kept every few minutes while you edit." chosen={sel?.id ?? null}
+    <VersionsWindow title={`Earlier versions of “${title || 'Untitled task'}”`} failed={failed ? 'We couldn’t load the earlier versions just now. Check your connection and try again.' : undefined} rows={list && list.map((v) => ({ id: v.id, when: when(v), by: v.by ?? '' }))} none="No earlier versions yet. A version is kept every few minutes while you edit." chosen={sel?.id ?? null}
       onChoose={(id) => setSel(list?.find((v) => v.id === id) ?? null)} onClose={onClose} onRestore={async () => { if (sel) await onRestore(sel); }}>
       {sel && (
         <>

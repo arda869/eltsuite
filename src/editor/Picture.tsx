@@ -720,8 +720,8 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
         {segOf(PIC_MARKS, mark, setMark, 'Label in the corner')}
       </div>
       <label className="field aw-desc">
-        <span>Description</span>
-        <input aria-label="Description shown below the picture" value={alt} placeholder="Optional, shown under the picture" onChange={(e) => setAlt(e.target.value)} />
+        <span>Caption</span>
+        <input aria-label="Caption" value={alt} placeholder="Shown under the picture" onChange={(e) => setAlt(e.target.value)} />
       </label>
     </>
   );

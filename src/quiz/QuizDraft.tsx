@@ -10,7 +10,7 @@ import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { AiButton } from '../components/AiMark';
 import { useAiActivity } from '../components/AiActivity';
-import { AI_ALLOWANCE, AiActions, AiDraft, AiExamples, AiField, AiFootnote, AiHeader, AiMore, AiNotice, AiUses } from '../ai/kit';
+import { AiActions, AiDraft, AiExamples, AiField, AiFootnote, AiHeader, AiMore, AiNotice, AiUses } from '../ai/kit';
 import { NSelect } from '../components/Select';
 type GameRound = { id: string; prompt: string; answer: string; choices: string[] };
 
@@ -81,7 +81,7 @@ function QuizDraftPanel({ gameId, existingCount = 0, onApply }: { gameId: string
       </div>
       {busy
         ? <AiLive live={live} {...suiteWork.game} classId={classId || undefined} className="is-small" />
-        : <AiActions note={description.trim()?AI_ALLOWANCE:"Describe the questions or choose an example to begin."}><AiButton type="button" className="btn primary" disabled={!description.trim()} credits={1} onClick={() => void create()}>Write questions</AiButton></AiActions>}
+        : <AiActions note={description.trim()?undefined:"Describe the questions or choose an example to begin."}><AiButton type="button" className="btn primary" disabled={!description.trim()} credits={1} onClick={() => void create()}>Write questions</AiButton></AiActions>}
       {error && <AiNotice kind="error" action={() => void create()} actionDisabled={busy || !description.trim()}>{error} Your description is still here.</AiNotice>}
     </>}
     {draft && <AiDraft title={`${draft.length} questions`} meta={description.slice(0, 80)} actions={<>

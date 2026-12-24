@@ -5,6 +5,7 @@ import { AccessRow, AddPeople, GeneralAccess, RoleMenu, ShareShell } from '../co
 import { HelpMenu } from '../help/HelpMenu';
 import { MessagesButton } from '../components/MessagesButton';
 import { AccountMenu, AppMark, TopBar, AppsGridButton } from '../components/TopBar';
+import { usePhone } from '../lib/useMedia';
 import { tell } from '../lib/ask';
 import { OrgLogo } from '../components/OrgLook';
 import { PdfFile } from '../pdf/PdfFile';
@@ -65,6 +66,7 @@ export function DocPage() {
   const [menuSlot, setMenuSlot] = useState<HTMLSpanElement | null>(null);
   const [besideSlot, setBesideSlot] = useState<HTMLSpanElement | null>(null);
   const [lessonViewSlot, setLessonViewSlot] = useState<HTMLSpanElement | null>(null);
+  const phone = usePhone();
   // Sharing a flashcard set with a class: the window is the set's own (FlashSet).
   const [classShare, setClassShare] = useState(false);
   const { user, profile } = useAuth();
@@ -167,7 +169,7 @@ export function DocPage() {
   return (
     <div className={'dp k-' + kind}>
       {kind === 'lesson' ? (
-        <TopBar file app={home.k} path={lesson ? [] : [{ label: home.name, to: home.to }]} note={note} menus={role === 'edit' ? <span ref={setMenuSlot} className="suite-slot" /> : undefined} beside={role === 'edit' ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
+        <TopBar file short={phone && profile?.role === 'teacher'} app={home.k} path={lesson ? [] : [{ label: home.name, to: home.to }]} note={note} menus={role === 'edit' ? <span ref={setMenuSlot} className="suite-slot" /> : undefined} beside={role === 'edit' ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
             <FileName label="Title" value={title} onType={setTitle} onSave={(name) => renameDoc(d!.id, name)} />
           ) : (
             <span className="dp-title ro">{title || (KIND_LABEL[kind] ?? 'File')}</span>

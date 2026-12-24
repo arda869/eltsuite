@@ -78,4 +78,4 @@ export const LinkCard = Node.create({
   addNodeView: () => ReactNodeViewRenderer(EditView),
 });
 
-registerElement('linkCard', { name: 'Link card' });
+registerElement('linkCard', { name: 'Web link' });

@@ -97,6 +97,7 @@ import { newIpa } from '../editor/Ipa';
 import { EmojiTool } from '../emoji/EmojiPicker';
 import { SymbolTool } from '../editor/Symbols';
 import { EditorClassContext } from '../editor/context';
+import { COMMENT_HOLD, heldRange, holdSelection } from '../editor/holdSelection';
 import { ProsodyTool } from '../editor/Prosody';
 import { useToolGate } from '../lib/toolbarPrefs';
 import { newId } from '../lib/tasks';
@@ -532,6 +533,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const [paragraphOpen, setParagraphOpen] = useState<false | 'indents' | 'breaks'>(false);
   // Comments: clicking highlighted words opens their thread; Ctrl+Alt+M (⌘⌥M) comments on the selection.
   const commentNow = useRef<() => void>(() => {}), notesNow = useRef<() => void>(() => {});
+  // The words stay marked while the comment about them is being written.
+  useEffect(() => (draft && editor ? holdSelection(editor, COMMENT_HOLD) : undefined), [draft]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!editor) return;
     const dom = editor.view.dom as HTMLElement;
@@ -641,8 +644,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     const text = draftText.trim();
     if (!text || !draft) return;
     const id = newId();
-    editor
-      .chain()
+    const words = heldRange(editor, COMMENT_HOLD);
+    (words ? editor.chain().setTextSelection(words) : editor.chain())
       .command(({ tr }) => (tr.setMeta('collab-ok', true), true))
       .setMark('comment', { id })
       .run();

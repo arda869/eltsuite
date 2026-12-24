@@ -33,9 +33,9 @@ try{
  await p.getByRole('heading',{name:'AI costs',exact:true}).waitFor();
  await p.getByLabel('Proposed credits: Songs',{exact:true}).waitFor();assert.equal(await p.locator('tbody').first().locator('tr').count(),AI_FEATURES.length);
  // All proposals optional and blank: save, refresh, reload remains valid.
- await p.getByRole('button',{name:'Save proposals and safeguards'}).click();await p.getByText(/Proposals and safeguards saved/).waitFor();await p.reload();await p.getByLabel('Proposed credits: Songs',{exact:true}).waitFor();assert.equal(await p.getByLabel('Proposed credits: Songs',{exact:true}).inputValue(),'');
+ await p.getByRole('button',{name:'Save proposals and safeguards'}).click();await p.getByText(/No credits will be deducted/).waitFor();await p.reload();await p.getByLabel('Proposed credits: Songs',{exact:true}).waitFor();assert.equal(await p.getByLabel('Proposed credits: Songs',{exact:true}).inputValue(),'');
  const field=p.getByLabel('Proposed credits: Songs',{exact:true});await field.fill('1.5');await p.getByText('Enter whole credits from 0 to 1,000,000, or leave blank for no proposal.',{exact:true}).waitFor();assert.equal(await p.getByRole('button',{name:'Save proposals and safeguards'}).isDisabled(),true);
- await field.fill('32');await p.getByRole('button',{name:'Save proposals and safeguards'}).click();await p.getByText(/Proposals and safeguards saved/).waitFor();await p.getByRole('button',{name:'Refresh report'}).click();await p.getByText('on target',{exact:true}).waitFor();await p.getByText('75.0%',{exact:true}).waitFor();
+ await field.fill('32');await p.getByRole('button',{name:'Save proposals and safeguards'}).click();await p.getByText(/No credits will be deducted/).waitFor();await p.getByRole('button',{name:'Refresh report'}).click();await p.getByText('on target',{exact:true}).waitFor();await p.getByText('75.0%',{exact:true}).waitFor();
  await p.getByText('Latest 100 provider calls and teacher attribution',{exact:true}).click();await p.getByText('→ teacher-1',{exact:true}).waitFor();
  await p.getByRole('heading',{name:'Costs by model',exact:true}).waitFor();
  await p.getByRole('heading',{name:'Costs by ai action',exact:true}).waitFor();

@@ -88,7 +88,7 @@
 .cw-step p { margin: 4px 0 0; color: var(--muted); }
 
 /* + Add's window and Invite learners. */
-.atc-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.atc-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(272px, 100%), 1fr)); gap: 16px; }
 .atc-seg { align-self: flex-start; }
 .inv-first { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .inv-first p { margin: 0; color: var(--muted); }

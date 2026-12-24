@@ -10,12 +10,15 @@ import './document-windows.css';
 // Tools → Check accessibility: the checks (accessibilityCheck.ts) in a side window, each with Go to
 // and a suggested fix. Anyone who can open the document can see the checks; only people who can
 // edit can make the fixes, and that is checked again when a fix is chosen.
-export function useAccessibilityCheck(editor: Editor | null, canFix: () => boolean, page: { colour?: string; pt?: number }) {
+// A lesson has a text for each task: the open one is checked here with its fixes, the others are counted, each with
+// a button that opens it.
+export type OtherTasks = { list: { id: string; title: string; content: unknown }[]; open: (id: string) => void };
+export function useAccessibilityCheck(editor: Editor | null, canFix: () => boolean, page: { colour?: string; pt?: number }, lesson?: OtherTasks) {
   const [open, setOpen] = useState(false);
   return {
     open: () => setOpen(true),
     close: () => setOpen(false),
-    panel: open && editor && <AccessibilityPanel editor={editor} canFix={canFix} page={page} onClose={() => { setOpen(false); editor.commands.focus(); }} />,
+    panel: open && editor && <AccessibilityPanel editor={editor} canFix={canFix} page={page} lesson={lesson} onClose={() => { setOpen(false); editor.commands.focus(); }} />,
   };
 }
 
@@ -27,7 +30,7 @@ function resolve(c: string | undefined, el: Element): string | null {
   return getComputedStyle(el).getPropertyValue(v[1]).trim() || null;
 }
 
-function AccessibilityPanel({ editor, canFix, page, onClose }: { editor: Editor; canFix: () => boolean; page: { colour?: string; pt?: number }; onClose: () => void }) {
+function AccessibilityPanel({ editor, canFix, page, lesson, onClose }: { editor: Editor; canFix: () => boolean; page: { colour?: string; pt?: number }; lesson?: OtherTasks; onClose: () => void }) {
   const [revision, setRevision] = useState(0);
   const [writing, setWriting] = useState<{ id: string; text: string } | null>(null);
   const [done, setDone] = useState('');
@@ -38,16 +41,22 @@ function AccessibilityPanel({ editor, canFix, page, onClose }: { editor: Editor;
     return () => { editor.off('update', update); };
   }, [editor]);
   useEffect(() => { box.current?.querySelector<HTMLElement>('button, [tabindex]')?.focus(); }, []);
-  const issues = useMemo<Issue[]>(() => {
+  const check = (doc: unknown) => {
     const dom = editor.view.dom;
-    return reviewBlocks(checkBlocks(editor.state.doc as never, {
+    return reviewBlocks(checkBlocks(doc as never, {
       colour: (k) => resolve(textColor(k), dom),
       highlight: (k) => resolve(highlightBg(k), dom),
       page: page.colour && /^#[0-9a-f]{6}$/i.test(page.colour) ? page.colour : '#ffffff',
       pt: page.pt,
     }));
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const issues = useMemo<Issue[]>(() => check(editor.state.doc), [editor, revision, page.colour, page.pt]);
+  const others = useMemo(() => (lesson?.list ?? []).flatMap((t) => {
+    try { const n = check(editor.schema.nodeFromJSON(t.content)).length; return n ? [{ id: t.id, title: t.title, n }] : []; } catch { return []; } // a task this editor can't read is left out
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editor, revision, page.colour, page.pt]);
+  }), [editor, lesson?.list]);
+  const where = lesson ? 'task' : 'tab';
   const editable = canFix();
   const goTo = (i: Issue) => {
     if (i.from === undefined) return;
@@ -58,7 +67,7 @@ function AccessibilityPanel({ editor, canFix, page, onClose }: { editor: Editor;
   };
   // Every fix is one step to undo, and checked against who can edit when it is chosen.
   const fix = (change: () => boolean | void, said: string) => {
-    if (!canFix() || !editor.isEditable) { setDone('Only people who can edit this document can make changes.'); return; }
+    if (!canFix() || !editor.isEditable) { setDone(`Only people who can edit this ${lesson ? 'lesson' : 'document'} can make changes.`); return; }
     const undo = yUndoPluginKey.getState(editor.state)?.undoManager;
     undo?.stopCapturing();
     if (change() !== false) setDone(said);
@@ -86,7 +95,7 @@ function AccessibilityPanel({ editor, canFix, page, onClose }: { editor: Editor;
   const count = issues.length;
   return <section ref={box} className="document-find document-check" role="dialog" aria-label="Accessibility check" onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest('input')) { e.preventDefault(); onClose(); } }}>
     <div className="document-find-heading"><strong>Accessibility check</strong><button type="button" className="win-x" aria-label="Close accessibility check" data-tip="Close" onClick={onClose}><WinCloseIcon /></button></div>
-    <p className="document-check-summary" role="status">{count ? `${count} ${count === 1 ? 'thing' : 'things'} to check in this tab.` : 'Nothing to fix in this tab. Pictures are described, headings go in order, links say where they go, tables have headings and text is easy to read.'}</p>
+    <p className="document-check-summary" role="status">{count ? `${count} ${count === 1 ? 'thing' : 'things'} to check in this ${where}.` : `Nothing to fix in this ${where}. Pictures are described, headings go in order, links say where they go, tables have headings and text is easy to read.`}</p>
     {!editable && count > 0 && <p className="document-check-note">You can see what to check. Only people who can edit can make the changes.</p>}
     {done && <p className="document-check-done" role="status">{done}</p>}
     <ul className="document-check-list">
@@ -113,5 +122,10 @@ function AccessibilityPanel({ editor, canFix, page, onClose }: { editor: Editor;
         </li>
       ))}
     </ul>
+    {lesson && <div className="document-check-others">
+      <strong>The other tasks</strong>
+      {others.length ? <ul className="document-check-list">{others.map((t) => <li key={t.id} className="document-check-item"><strong>{t.title || 'Untitled task'}</strong><span>{t.n} {t.n === 1 ? 'thing' : 'things'} to check.</span><span className="document-check-actions"><button type="button" onClick={() => lesson.open(t.id)}>Open this task</button></span></li>)}</ul>
+        : <p className="document-check-summary">Nothing to fix in the other tasks.</p>}
+    </div>}
   </section>;
 }

@@ -1,7 +1,9 @@
 import { deleteHubResource, liveAnswerMemory } from './wishes-live.mjs';
 // The lesson's AI jobs (once the bar's Actions) are in its Tools menu, under the title in the top bar.
 async function openPlanning(p){const menu=p.getByRole('menu',{name:'Tools',exact:true});if(await menu.isVisible().catch(()=>false))return;await p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Tools',exact:true}).click();await menu.waitFor();}
-const aiJob=(p,name)=>p.getByRole('menu',{name:'Tools',exact:true}).getByRole('menuitem',{name,exact:true});
+const aiJob=(p,name)=>p.getByRole('menu',{name:'Tools',exact:true}).getByRole('menuitem',{name:name.endsWith('…')?name:name+'…',exact:true});
+// The rows for text as code sit together in the task’s right-click menu, under More.
+async function moreRow(p,name){await p.getByRole('menuitem',{name:'More',exact:true}).last().click();await p.getByRole('menuitem',{name,exact:true}).last().click();}
 async function blankTask(p){const gap=p.locator('.task-insert').last();await gap.locator('summary').click();await p.getByRole('dialog',{name:'Add a task'}).getByRole('button',{name:'New task',exact:true}).click();}
 import {seedPeople} from './people-seed.mjs';
 import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
@@ -904,7 +906,7 @@ const J = {
     if (await s.p.locator('.task-list .task-row').filter({ hasText: 'Untitled task' }).count()) throw Error('The empty task 1 stayed after the Hub activity was added.');
     // The same window is in Add a task, for any lesson.
     await s.p.locator('summary[aria-label="Add a task at the end"]').click();
-    await s.p.getByRole('tab', { name: 'Resource Hub' }).click();
+    await s.p.getByRole('tab', { name: 'From the Resource Hub' }).click();
     await see(s.p, '.library-task-row', 'From the Resource Hub in Add a task');
     return s;
   },
@@ -2369,7 +2371,7 @@ const J = {
     const title=s.p.getByRole('textbox',{name:'Task title',exact:true});
     await title.waitFor();
     await s.p.waitForTimeout(800);
-    if(await s.p.getByRole('dialog',{name:/Suggest next activity|Make an activity/}).count())throw Error('New task opened AI creation');
+    if(await s.p.getByRole('dialog',{name:/Suggest next task|Make a task with AI/}).count())throw Error('New task opened AI creation');
     if(await title.inputValue()!=='')throw Error('The empty lesson did not open a blank task');
     if(await s.p.locator('.task-list .task-row').count()!==1)throw Error('The empty lesson did not open with one task');
     await title.fill('Manual task regression');await title.blur();
@@ -2388,15 +2390,15 @@ const J = {
     await insert.locator('summary').click();
     const addTask=s.p.getByRole('dialog',{name:'Add a task'});
     await addTask.getByRole('button',{name:'New task',exact:true}).waitFor();
-    await addTask.getByRole('tab',{name:'Upload material'}).click();
+    await addTask.getByRole('tab',{name:'Import a task'}).click();
     await addTask.getByRole('button',{name:'Import a task',exact:true}).waitFor();
     await addTask.getByRole('button',{name:'Cancel',exact:true}).click();
     await openPlanning(s.p);
     await aiJob(s.p,'Make a task with AI').click();
-    const dialog=s.p.getByRole('dialog',{name:'Make an activity'});
+    const dialog=s.p.getByRole('dialog',{name:'Make a task with AI'});
     await dialog.getByRole('button',{name:'Start blank',exact:true}).waitFor();
     if(!await dialog.getByRole('button',{name:'Start blank',exact:true}).isEnabled())throw Error('Blank task choice was hidden or disabled');
-    await dialog.getByRole('button',{name:'Upload existing material',exact:true}).waitFor();
+    await dialog.getByRole('button',{name:'Import a task',exact:true}).waitFor();
     if(await s.p.getByRole('region',{name:'AI activity'}).getByText('AI is working').count())throw Error('Opening a blank task started AI without a choice');
     await dialog.getByRole('button',{name:'Start blank',exact:true}).click();
     await s.p.locator('.task-row.on').filter({hasText:'New task'}).waitFor();
@@ -2483,7 +2485,7 @@ const J = {
     await gallerySearch.fill('Picture');
     await gallery.getByRole('option',{name:'Add picture',exact:true}).first().click();
     const pictures=s.p.getByRole('dialog',{name:'Add pictures',exact:true});
-    await pictures.getByRole('textbox',{name:'Description shown below the picture'}).fill('The shapes are');
+    await pictures.getByRole('textbox',{name:'Caption'}).fill('The shapes are');
     await pictures.getByRole('tab',{name:'Upload',exact:true}).click();
     await pictures.locator('input[type=file]').setInputFiles('test/fixtures/import-shapes.jpg');
     await pictures.waitFor({state:'detached'});
@@ -2523,7 +2525,7 @@ const J = {
     if(await s.p.locator('.task-list .task-insert[open]').count()||await addWindow.count())throw Error('Escape did not close the task insertion menu');
     await endInsert.locator('summary').click();
     if(await s.p.locator('.task-list .task-insert[open]').count()!==1||!await endInsert.evaluate(el=>el.open))throw Error('More than one task insertion menu can open');
-    await addWindow.getByText('Destination: add at the end').waitFor();
+    await addWindow.getByText('Add at the end',{exact:true}).first().waitFor();
     await s.p.keyboard.press('Escape');
     // Clicking outside the task shows its preview; Edit task returns to the editor.
     await s.p.getByRole('button',{name:'Edit task',exact:true}).click();
@@ -2904,12 +2906,12 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await openPlanning(s.p);await aiJob(s.p,'How learners are doing…').click();
     let dialog=s.p.getByRole('dialog',{name:'How your learners are doing'});
-    await dialog.getByRole('radio',{name:'Activity',exact:true}).click();await dialog.getByRole('button',{name:'Check this activity',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
+    await dialog.getByRole('radio',{name:'This task',exact:true}).click();await dialog.getByRole('button',{name:'Check this task',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
     await dialog.getByText('Alex answered two of three assessed items correctly.',{exact:true}).waitFor();
-    await dialog.getByText('Not enough recorded history for a useful estimate.',{exact:true}).waitFor();
-    await dialog.getByText('View evidence (1 activities)',{exact:true}).click();
-    await dialog.getByText(/Timing not recorded/).waitFor();
-    await dialog.getByRole('radio',{name:'Lesson',exact:true}).click();await dialog.getByRole('button',{name:'Check this lesson',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
+    await dialog.getByText(/We need at least three checked tasks from two lessons to say more/).waitFor();
+    await dialog.getByText('See Alex’s answers',{exact:true}).click();
+    await dialog.getByText(/No time recorded/).waitFor();
+    await dialog.getByRole('radio',{name:'Whole lesson',exact:true}).click();await dialog.getByRole('button',{name:'Check this lesson',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
     await s.p.waitForFunction(()=>Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter(k=>k.includes('/learningReports/')).length===2);
     await dialog.getByRole('button',{name:'Close',exact:true}).click();
     await s.p.reload();
@@ -3214,7 +3216,7 @@ const J = {
     await openPlanning(s.p);await aiJob(s.p,'Edit with AI').click();
     const dialog=s.p.getByRole('dialog',{name:'Edit with AI',exact:true});
     if(await dialog.getByRole('button',{name:'Preview changes',exact:true}).isEnabled())throw Error('Blank required direction should not submit');
-    await dialog.getByText('Describe the changes you want to preview.',{exact:true}).waitFor();
+    await dialog.getByText('Say what to change first.',{exact:true}).waitFor();
     await dialog.locator('textarea').fill('Change the title to A memorable day. Keep the rest.');
     await dialog.getByRole('button',{name:'Preview changes',exact:true}).click();await reviewAi(s.p,'Edit with AI');
     await dialog.getByRole('button',{name:'Apply changes',exact:true}).waitFor();
@@ -3251,15 +3253,15 @@ const J = {
     // A second version is one press: a copy of the task, with nothing to name.
     await teachMenu.getByRole('menuitem',{name:'Make Version B',exact:true}).click();
     await s.p.waitForFunction(({classId,itemId})=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('classes/'+classId+'/items/'+itemId+'/tasks/')&&v.family==='tool-source'&&v.variant==='B'),s.demo);
-    await openPlanning(s.p);await aiJob(s.p,'Suggest next activity').click();await reviewAi(s.p,'Suggest next activity');
-    dialog=s.p.getByRole('dialog',{name:'Suggest next activity'});
+    await openPlanning(s.p);await aiJob(s.p,'Suggest next task').click();await reviewAi(s.p,'Suggest next task');
+    dialog=s.p.getByRole('dialog',{name:'Suggest next task'});
     await dialog.getByRole('button',{name:'Suggest two options',exact:true}).click();
     await dialog.getByRole('button',{name:/Option 1 Plan a weekend/}).click();
-    await dialog.getByRole('button',{name:'Make the activity'}).click();await reviewAi(s.p,'Suggest next activity');
-    await dialog.getByRole('button',{name:/^(Add activity to lesson|Add after this task)$/}).click();
+    await dialog.getByRole('button',{name:'Make the task'}).click();await reviewAi(s.p,'Suggest next task');
+    await dialog.getByRole('button',{name:/^(Add to the lesson|Add after this task)$/}).click();
     await dialog.waitFor({state:'hidden'});
     await s.p.waitForFunction(({classId,itemId})=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('classes/'+classId+'/items/'+itemId+'/tasks/')&&v.title==='Our next plan'&&v.order===1),s.demo);
-    await s.p.reload();await openPlanning(s.p);await aiJob(s.p,'Suggest next activity').waitFor();await s.p.keyboard.press('Escape');
+    await s.p.reload();await openPlanning(s.p);await aiJob(s.p,'Suggest next task').waitFor();await s.p.keyboard.press('Escape');
     const added=await s.p.evaluate(({classId,itemId})=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k,v])=>k.startsWith('classes/'+classId+'/items/'+itemId+'/tasks/')&&v.title==='Our next plan').map(([,v])=>v),s.demo);
     if(added.length!==1||added[0].order!==1)throw Error('Next activity was not appended exactly once');
     await axe(s.p,'Lesson tools',A11Y_FOUND);return s;
@@ -3274,8 +3276,8 @@ const J = {
     },s.demo);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await openPlanning(s.p);
-    await aiJob(s.p,'Suggest next activity').click();
-    const dialog=s.p.getByRole('dialog',{name:'Suggest next activity'});
+    await aiJob(s.p,'Suggest next task').click();
+    const dialog=s.p.getByRole('dialog',{name:'Suggest next task'});
     await dialog.getByRole('button',{name:'Check progress'}).click();
     await dialog.getByRole('alert').getByText(/voice service has run out of credit/).waitFor();
     const retry=dialog.getByRole('button',{name:'Retry after credit is restored'});
@@ -3958,9 +3960,14 @@ const J = {
   },
   'Help assistant: verified answers, browsing, fallback and phone layout': async (b) => {
     const s = await session(b);
+    const panel = s.p.getByRole('dialog', { name: 'Help', exact: true });
+    // The questions offered first are about the app you're in, and each is answered from the library.
+    await s.p.goto(BASE + '/resource-hub');
+    await openAssistant(s.p);
+    await panel.getByRole('button', { name: 'How do I add a Resource Hub activity to my class?', exact: true }).click();
+    await panel.getByRole('heading', { name: 'Teach, print or add a Resource Hub activity' }).waitFor();
     await s.p.goto(BASE + '/');
     await openAssistant(s.p);
-    const panel = s.p.getByRole('dialog', { name: 'Help', exact: true });
     // A question the library answers word for word is answered at once: recording a lesson has its own answer now.
     for (const q of ['How do I make a lesson?', 'How do I add learners?', 'How do I teach live?', 'How do I print a lesson?']) await panel.getByRole('button', { name: q, exact: true }).waitFor();
     await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('How do I record a lesson?');
@@ -4262,6 +4269,49 @@ const J = {
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
+  'Lesson editor: what you type goes in the Link window, lists stay in sight in a window, and no bar covers the symbol keys': async (b) => {
+    const s=await session(b);const p=s.p,demo=s.demo;
+    await p.evaluate(async(d)=>{
+      const fs=await import('/test/mock/firestore.ts'),{addTask}=await import('/src/lib/tasks.ts');
+      const prefix=`classes/${d.classId}/items/${d.itemId}/tasks/`,store=JSON.parse(localStorage.getItem('mockfs'));
+      for(const k of Object.keys(store))if(k.startsWith(prefix))await fs.deleteDoc(fs.doc({},k));
+      await addTask(d.classId,d.itemId,0,'task',{title:'Museum',instructions:'Read the text.',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Sam went to the museum.'}]}]}});
+      await fs.setDoc(fs.doc({},'aiPilot','teacher1'),{enabled:true});
+    },demo);
+    await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+    const text=p.locator('.task-editor .ProseMirror').first();await text.waitFor();await text.click();
+    // Ctrl+K on a word: the address goes in the window, never over the word.
+    await text.evaluate(el=>{const ed=el.editor;ed.chain().focus().setTextSelection({from:17,to:23}).run();});
+    await p.keyboard.press('Control+k');
+    const link=p.getByRole('dialog',{name:'Link'});await link.waitFor();
+    await p.waitForFunction(()=>!!document.activeElement?.closest('[role="dialog"]'));
+    await p.keyboard.type('www.example.com');
+    if(!/Sam went to the museum\./.test(await text.innerText()))throw Error('Typing in the Link window changed the text: '+await text.innerText());
+    await p.keyboard.press('Enter');await link.waitFor({state:'detached'});
+    if(await text.locator('a[href^="https://www.example.com"]').innerText()!=='museum')throw Error('The link is not on the word that was selected');
+    const add=async(find)=>{await p.locator('.lesson-tools-row .tb-add').first().click();const g=p.getByRole('dialog',{name:'Add to task',exact:true});await g.getByRole('searchbox',{name:'Search what you can add'}).fill(find);return g;};
+    // The symbol keyboard: nothing lies over its keys.
+    await(await add('IPA')).getByRole('option',{name:/IPA/}).first().click();
+    const keys=p.locator('.ipa-keys');await keys.waitFor();await p.waitForTimeout(500);
+    const covered=await keys.locator('.ipa-row button').evaluateAll(all=>all.filter(k=>{const r=k.getBoundingClientRect(),y=r.y+r.height/2;if(y<0||y>innerHeight||!r.width)return false;const at=document.elementFromPoint(r.x+r.width/2,y);return !!at?.closest('.el-bar');}).map(k=>k.textContent));
+    if(covered.length)throw Error('The item’s bar covers symbols: '+covered.join(' '));
+    await p.keyboard.press('Escape');
+    // Add a PDF: the search box is one line high and the list is under it.
+    await(await add('PDF')).getByRole('option',{name:/PDF/}).first().click();
+    const pdf=p.getByRole('dialog',{name:'Add a PDF'});await pdf.waitFor();
+    const find=await pdf.getByRole('searchbox').first().boundingBox();
+    if(!find||find.height>40)throw Error('The PDF search box is '+find?.height+' px high');
+    await pdf.getByText(/No PDFs in My Files yet/).waitFor();
+    await p.keyboard.press('Escape');await pdf.waitFor({state:'detached'});
+    // Use your own AI opens on its steps, with the guide to copy and a place to paste.
+    await p.locator('.task-insert').last().locator('summary').click();
+    const addTaskWin=p.getByRole('dialog',{name:'Add a task'});
+    await addTaskWin.getByRole('tab',{name:'Use your own AI'}).click();
+    await addTaskWin.getByRole('button',{name:'Use your own AI',exact:true}).click();
+    await p.getByRole('dialog',{name:'Use your own AI'}).getByText('Say what you want',{exact:true}).waitFor();
+    if(await p.getByRole('textbox',{name:'SuiteScript source'}).count())throw Error('Use your own AI opened a page of code');
+    return s;
+  },
   'Lesson editor: an instruction’s links use the task’s Link button and panel, learners follow them, and paper prints their words': async (b) => {
     const s=await session(b);const p=s.p,demo=s.demo;
     const ids=await p.evaluate(async(d)=>{
@@ -4361,7 +4411,7 @@ const J = {
     await p.getByRole('checkbox',{name:/Open to visitors/}).check();
     await p.getByRole('checkbox',{name:/Show on the homepage/}).check();
     await p.getByText(/In “New in the Resource Hub” since/).waitFor();
-    await p.getByRole('button',{name:'Save',exact:true}).click();
+    // The details keep themselves: there is no Save button.
     await p.waitForFunction(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('resourceHubDrafts/')&&v.openToVisitors===true&&v.onHomeAt>0),null,{timeout:8000}).catch(()=>{throw Error('The tick boxes were not saved with the draft')});
     await p.evaluate(async()=>(await import('/test/public-hub-seed.ts')).seedPublicHub());
     await p.goto(`${BASE}/classes`);await p.getByRole('button',{name:'Account',exact:true}).click();await p.getByRole('menuitem',{name:'Sign out',exact:true}).click();
@@ -4451,7 +4501,50 @@ const J = {
     await item.click();
     await p.getByRole('heading',{name:'Coming soon'}).waitFor({timeout:8000});
     if(!decodeURIComponent(await p.locator('.hb-coll-head img').getAttribute('src')).includes('cy="50" r="6.2"'))throw Error('Unstressed does not show its own artwork');
+    // Its name is the page's heading, and there is nothing to search or filter yet.
+    await p.getByRole('heading',{level:1,name:'Unstressed',exact:true}).waitFor();
+    if(await p.locator('.hb-tools, .hb-search').count())throw Error('An empty collection still has search and filters');
     if(s.errors.length)throw Error(s.errors.join('; '));
+    return s;
+  },
+  'Resource Hub: Add to a class has one name, says when learners see it, and can wait': async (b) => {
+    const s=await session(b);const p=s.p;
+    await p.evaluate(async()=>(await import('/test/hub-pages-seed.ts')).seedPreparedHub());
+    const lesson=()=>p.evaluate(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k,v])=>/^classes\/[^/]+\/items\/[^/]+$/.test(k)&&/^When can we meet/.test(v.title??'')).map(([,v])=>`${v.title}|${!!v.hidden}|${v.taskCount}`).sort());
+    const add=async(now,title)=>{
+      await p.goto(`${BASE}/resource-hub?activity=upr-003`);
+      await p.locator('.hb-pv').getByRole('button',{name:'Add to a class',exact:true}).click();
+      const w=p.getByRole('dialog',{name:'Add to Demo class'});await w.waitFor({timeout:15000});
+      await w.getByLabel('New lesson name').fill(title);
+      const box=w.getByRole('checkbox',{name:'Show it to learners now'});
+      if(!await box.isChecked())throw Error('Showing it now is not the usual choice');
+      if(!now)await box.uncheck();
+      await w.getByText(now?'Your learners can open it as soon as you add it.':'Only you see it until you show it.',{exact:true}).waitFor();
+      await w.getByRole('button',{name:'Add to Demo class',exact:true}).click();
+      await w.getByRole('heading',{name:'It’s in Demo class'}).waitFor({timeout:15000});
+      await w.getByText(now?'Your learners can see it now.':/is hidden, so your learners can’t see it yet/).waitFor();
+    };
+    await add(true,'When can we meet?');await add(false,'When can we meet? Later');
+    const made=(await lesson()).join(' ');
+    if(made!=='When can we meet? Later|true|1 When can we meet?|false|1')throw Error('Made: '+made);
+    if(s.errors.length)throw Error(s.errors.join('; '));
+    return s;
+  },
+  'Resource Hub publishing: a collection is published with its own cover, and a new promise reaches teachers': async (b) => {
+    const s=await session(b);const p=s.p;
+    await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs['superAdmins/teacher@example.com']={name:'Arda',by:'x',byName:'The owner',at:Date.now()};localStorage.setItem('mockfs',JSON.stringify(fs));});
+    await p.goto(`${BASE}/resource-hub/admin?collection=otg`);
+    // It opens on the form, and Publish is the one button: with nothing changed there is nothing to publish.
+    const publish=p.getByRole('button',{name:'Publish',exact:true});await publish.waitFor();
+    if(await publish.isEnabled())throw Error('An unchanged collection can be published');
+    await p.getByRole('textbox',{name:/^Promise/}).fill('A gap-fill that turns into a conversation.');
+    await publish.click();
+    await p.getByText('Published. Teachers see it in the Resource Hub now.',{exact:true}).waitFor();
+    await p.waitForFunction(()=>JSON.parse(localStorage.getItem('mockfs'))['resourceHubCollectionsPublished/otg']?.promise==='A gap-fill that turns into a conversation.',null,{timeout:8000}).catch(async()=>{throw Error('The collection was not published: '+(await p.locator('.rhe-error').allInnerTexts()).join(' '))});
+    await p.goto(`${BASE}/resource-hub`);
+    await p.locator('.hb-side button.is-coll',{hasText:'Outside the gap'}).click();
+    await p.locator('.hb-coll-head').getByText('A gap-fill that turns into a conversation.').waitFor();
+    if(!(await p.locator('.hb-coll-head img').getAttribute('src')).startsWith('data:image/svg+xml'))throw Error('The collection lost its own cover');
     return s;
   },
   'Resource Hub: a super admin links a lesson from My Files, publishes its tasks and notes with the Hub details, sees when it changes, and clears old drafts': async (b) => {
@@ -4467,6 +4560,10 @@ const J = {
       localStorage.setItem('mockfs',JSON.stringify(fs));});
     await p.goto(`${BASE}/resource-hub/admin`);
     if(await p.getByRole('button',{name:/New activity|New lesson/}).count())throw Error('The old Hub editor can still make drafts');
+    // The way to My Files from Link a lesson opens My Files.
+    await p.getByRole('button',{name:'Link a lesson',exact:true}).click();
+    await p.getByRole('dialog').getByRole('link',{name:'Open My Files',exact:true}).click();
+    await p.waitForURL('**/my-files');await p.locator('.lib-shell > .ma').waitFor();await p.goBack();
     await p.getByText(/1 draft from the old Hub editor/).waitFor();
     await p.getByRole('button',{name:'Delete old drafts',exact:true}).click();await p.getByRole('button',{name:'Delete draft',exact:true}).click();
     await p.waitForFunction(()=>!JSON.parse(localStorage.getItem('mockfs'))['resourceHubDrafts/old1'],null,{timeout:5000}).catch(()=>{throw Error('The old draft was not deleted')});
@@ -4485,6 +4582,11 @@ const J = {
     await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs['sharedDocs/hubl/tasks/t2'].title='Talk more';localStorage.setItem('mockfs',JSON.stringify(fs));});
     await p.getByRole('button',{name:'Check the lesson again',exact:true}).click();
     await p.getByText(/The lesson has changed since you published it/).waitFor();
+    // Leaving straight after a change keeps it, and the copy teachers see stays as it was published.
+    await p.getByLabel('Title',{exact:true}).fill('Talk about your plans');
+    await p.getByRole('link',{name:'Publishing',exact:true}).click();
+    await p.waitForFunction(id=>JSON.parse(localStorage.getItem('mockfs'))[`resourceHubDrafts/${id}`].title==='Talk about your plans',pub[0].id,{timeout:5000}).catch(()=>{throw Error('A change made just before leaving was lost')});
+    if(await p.evaluate(id=>JSON.parse(localStorage.getItem('mockfs'))[`resourceHubPublished/${id}`].title,pub[0].id)!=='Talk about plans')throw Error('A change to the details reached teachers without Publish');
     // Teachers see the lead in on the printed teacher's notes.
     await p.goto(`${BASE}/resource-hub?activity=lesson-${pub[0].id}`);
     await p.getByRole('tab',{name:'Teacher’s notes'}).click();
@@ -4540,6 +4642,24 @@ const J = {
     await p.getByText(/Published\. Teachers see this copy/).waitFor({timeout:30000}).catch(async()=>{throw Error('Publishing failed: '+(await p.locator('.rhe-error').allInnerTexts()).join(' '))});
     const pub=await p.evaluate(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k])=>/^resourceHubPublished\/[^/]+$/.test(k)).map(([,v])=>v.sections.map(x=>[x.audience,x.title,x.versionLabel??'',x.versionGroup?'set':''].join(':'))));
     if(pub.length!==1||pub[0].join('|')!=='learner:When can we meet?:Learner A:set|learner:When can we meet?:Learner B:set|teacher:Notes · When can we meet?::')throw Error('Published: '+JSON.stringify(pub));
+    // Loading the same file again asks first. The second copy says its number is taken, and offers the next free one.
+    await p.getByRole('link',{name:'Publishing',exact:true}).click();
+    await p.locator('.rad-table-scroll').getByRole('link',{name:'When can we meet?',exact:true}).waitFor();
+    const again=async button=>{await p.getByLabel('Prepared lesson file').setInputFiles('resource-hub/prepared/uncontrolled-practice-003-when-can-we-meet.json');await p.getByRole('dialog',{name:'Load “When can we meet?” again?'}).getByRole('button',{name:button,exact:true}).click();};
+    const held=await count();
+    await again('Cancel');
+    await p.getByRole('button',{name:'Load a prepared lesson',exact:true}).waitFor();
+    if(await count()!==held)throw Error('Cancel still made a second copy');
+    await again('Load it again');
+    await p.waitForURL(/\/resource-hub\/admin\/[^/?]+$/,{timeout:15000});
+    await p.getByText('Number 003 already belongs to another activity in Uncontrolled practice.').waitFor();
+    if(await p.getByRole('button',{name:'Publish',exact:true}).isEnabled())throw Error('An activity whose number is taken can be published');
+    await p.getByRole('button',{name:'Use 004, the next free number',exact:true}).click();
+    await p.getByText('Ready to publish.').waitFor();
+    // As a learner shows each task whole: the window scrolls, a card is never cut.
+    await p.goto(`${BASE}/resource-hub?activity=upr-003`);
+    await p.getByRole('radio',{name:'As a learner'}).click();
+    await p.waitForFunction(()=>{const cards=[...document.querySelectorAll('.hb-pv-stage.is-screen > *')];return cards.some(x=>x.offsetHeight>400)&&cards.every(x=>x.scrollHeight<=x.clientHeight+2);},null,{timeout:15000}).catch(async()=>{throw Error('A task is cut in As a learner: '+JSON.stringify(await p.locator('.hb-pv-stage.is-screen > *').evaluateAll(l=>l.map(x=>[x.className,x.clientHeight,x.scrollHeight]))))});
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
@@ -4718,6 +4838,8 @@ const J = {
       });
       if(images.length)throw Error(path+' has broken images: '+images.join(', '));
       if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error(path+' overflows horizontally');
+      // What src/lib/usage.ts records about a visit is on the page that says what we keep, with who can see it and for how long.
+      if(path==='/privacy')for(const says of ['A record of your visits','Only ELT Suite’s super admins can see the record of your visits','each visit goes after 90 days'])await p.getByText(says).first().waitFor();
     }
     // Pricing: Free, Teacher at £10 a month and Schools by email, prices only, the 13th month and the questions.
     await p.goto(BASE+'/pricing');
@@ -5046,11 +5168,13 @@ const J = {
   'Speech: saved previews, line controls and reordering': async (b) => {
     const s=await session(b,{owner:true});
     await s.p.goto(BASE+'/admin?tab=defaults');
-    await see(s.p,'text=Dialogue voice previews','voice preview uploads');
+    await see(s.p,'h2:has-text("Voice samples")','the voice samples');
+    if (await s.p.getByText('Game music').count()) throw Error('Sounds for everyone still has the music of the old game');
     const wav=Buffer.alloc(44+48000*2);wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(24000,24);wav.writeUInt32LE(48000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(wav.length-44,40);
     for(let i=0;i<48000;i++)wav.writeInt16LE(Math.round(Math.sin(i*.1)*1500),44+i*2);
-    await s.p.getByLabel('Upload marin preview',{exact:true}).setInputFiles({name:'Marin sample.wav',mimeType:'audio/wav',buffer:wav});
-    await see(s.p,'text=marin preview saved.','saved preview',45000).catch(async e=>{throw Error(e.message+' '+(await s.p.locator('body').innerText()).slice(-2000)+' '+s.errors.join(';'));});
+    const [voiceFile]=await Promise.all([s.p.waitForEvent('filechooser'),s.p.getByRole('button',{name:'Add a sample for Marin',exact:true}).click()]);
+    await voiceFile.setFiles({name:'Marin sample.wav',mimeType:'audio/wav',buffer:wav});
+    await see(s.p,'.vp-row:has-text("Marin sample.wav") button:has-text("Listen")','the sample, with Listen',45000).catch(async e=>{throw Error(e.message+' '+(await s.p.locator('body').innerText()).slice(-2000)+' '+s.errors.join(';'));});
     await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');
     await openRecordingComposer(s.p, 'Make speech');
     await s.p.getByRole('button',{name:'Preview voice for Speaker A',exact:true}).click();
@@ -5476,8 +5600,8 @@ const J = {
     };
     const online = await open('Online lesson');
     await see(online, '.lf-topbar-actions button[aria-label="As a learner"]', 'As a learner in an online lesson');
-    // Paper is set by the lesson (no switch in the bar); the worksheet is in File › Print, and only a lesson
-    // that is printed opens it: an online lesson says it isn't printed and offers to switch instead.
+    // Paper is set by the lesson (no switch in the bar); the worksheet is in File › Print, in every
+    // lesson: printing an online lesson asks nothing and leaves its type alone.
     await online.locator('.task-list').first().waitFor().then(()=>online.evaluate(() => (localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
     const printWorksheet = async (tab) => {
       await tab.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click();
@@ -5485,10 +5609,10 @@ const J = {
       await tab.getByRole('menu', { name: 'Print', exact: true }).getByRole('menuitem', { name: /^Worksheet/ }).click();
     };
     await printWorksheet(online);
-    const notPrinted = online.getByRole('dialog').filter({ hasText: 'This is an online lesson, so it isn’t set up for paper' });
-    await notPrinted.waitFor();
-    if (await online.getByRole('dialog', { name: 'Worksheet' }).count()) throw new Error('An online lesson should not open the worksheet.');
-    await notPrinted.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await online.getByRole('dialog', { name: 'Worksheet' }).waitFor();
+    await online.keyboard.press('Escape');
+    await online.getByRole('dialog', { name: 'Worksheet' }).waitFor({ state: 'detached' });
+    await see(online, '.lf-topbar-actions button[aria-label="As a learner"]', 'an online lesson, still online after printing');
     await online.close();
     const f2f = await open('Face-to-face, with printouts');
     if (await f2f.locator('.lf-topbar-actions button[aria-label="As a learner"]').count()) throw new Error('A face-to-face lesson has no As a learner view.');
@@ -5547,16 +5671,15 @@ const J = {
     if (pictured.length !== 4 || pictured.includes(false)) throw new Error('Every lesson type should have its icon: ' + JSON.stringify(pictured));
     await ed.keyboard.press('Escape'); await ed.keyboard.press('Escape');
     if (/Online lesson|Change/.test(await ed.locator('.task-list').innerText())) throw new Error('The lesson type is back above the tasks.');
-    // An online lesson is not printed. File › Print › Worksheet… (once in •••) says so and offers to switch,
-    // rather than leaving the worksheet out unexplained.
+    // File › Print › Worksheet… (once in •••) opens in an online lesson too, asks nothing and leaves its type alone.
     const bar = ed.getByRole('menubar', { name: 'Lesson menus' });
     await bar.getByRole('menuitem', { name: 'File', exact: true }).click();
     await ed.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print', exact: true }).click();
     await ed.getByRole('menu', { name: 'Print', exact: true }).getByRole('menuitem', { name: /^Worksheet…/ }).click();
-    const notPrinted = ed.getByRole('dialog').filter({ hasText: 'This is an online lesson, so it isn’t set up for paper' });
-    await notPrinted.waitFor();
-    if (!/face-to-face/.test(await notPrinted.innerText())) throw new Error('In an online lesson Worksheet… should say to make the lesson face-to-face.');
-    await notPrinted.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await ed.getByRole('dialog', { name: 'Worksheet' }).waitFor();
+    if (await ed.evaluate(({ classId, itemId }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}`].mode, { classId, itemId })) throw new Error('Opening the worksheet changed the lesson’s type.');
+    await ed.keyboard.press('Escape');
+    await ed.getByRole('dialog', { name: 'Worksheet' }).waitFor({ state: 'detached' });
     // A greyed-out menu item looks greyed out (Edit › Undo, with nothing to undo).
     await bar.getByRole('menuitem', { name: 'Edit', exact: true }).click();
     const looks = await ed.getByRole('menu', { name: 'Edit', exact: true }).evaluate((menu) => { const items = [...menu.querySelectorAll('[role="menuitem"]')]; const off = items.find((b) => b.disabled); const on = items.find((b) => !b.disabled); return { off: getComputedStyle(off).color + ' ' + getComputedStyle(off).opacity, on: getComputedStyle(on).color + ' ' + getComputedStyle(on).opacity, cursor: getComputedStyle(off).cursor }; });
@@ -7390,8 +7513,10 @@ const J = {
     await picks.nth(1).waitFor();
     const list = () => p.evaluate(() => JSON.stringify([...document.querySelectorAll('.task-pick')].map((x) => x.textContent)));
     const saved = () => p.evaluate(({ classId, itemId }) => { const at = `classes/${classId}/items/${itemId}/tasks/`, all = JSON.parse(localStorage.getItem('mockfs')); return JSON.stringify(Object.keys(all).filter((k) => k.startsWith(at)).sort().map((k) => [k, all[k]])); }, s.demo);
+    // On its name: a row's buttons come up over its middle while it is pointed at.
+    const NAME = { x: 40, y: 12 };
     const remove = async () => {
-      await picks.nth(1).click();
+      await picks.nth(1).click({ position: NAME });
       await p.locator('.frame-inner .ProseMirror').first().waitFor();
       await picks.nth(1).focus();
       await p.keyboard.press('Delete');
@@ -7401,7 +7526,7 @@ const J = {
       await p.waitForFunction((n) => document.querySelectorAll('.task-pick').length < n, count);
     };
     const back = async (how) => { await p.waitForFunction((n) => document.querySelectorAll('.task-pick').length === n, count, { timeout: 10000 }).catch(() => { throw Error(`The task should come back ${how}.`); }); if (await list() !== before) throw Error(`The task came back ${how}, but not as it was.`); };
-    await picks.nth(1).click(); await p.waitForTimeout(500);
+    await picks.nth(1).click({ position: NAME }); await p.waitForTimeout(500);
     const count = await picks.count(), before = await list(), docs = await saved();
     if (docs === '[]') throw Error('The test found no saved tasks to compare.');
     await remove();
@@ -7414,7 +7539,7 @@ const J = {
     await p.getByRole('menuitem', { name: /^Bring back “/ }).click();
     await back('from the Edit menu');
     // A task moved goes back too.
-    await p.locator('.task-pick').nth(1).dragTo(p.locator('.task-pick').nth(0), { targetPosition: { x: 40, y: 2 } });
+    await p.locator('.task-pick').nth(1).dragTo(p.locator('.task-pick').nth(0), { sourcePosition: NAME, targetPosition: { x: 40, y: 2 } });
     await p.waitForFunction((was) => JSON.stringify([...document.querySelectorAll('.task-pick')].map((x) => x.textContent)) !== was, before).catch(() => { throw Error('Dragging a task should move it.'); });
     await p.keyboard.press('Control+z');
     await p.waitForFunction((was) => JSON.stringify([...document.querySelectorAll('.task-pick')].map((x) => x.textContent)) === was, before, { timeout: 10000 }).catch(() => { throw Error('Ctrl+Z should move the task back.'); });
@@ -7758,7 +7883,7 @@ const J = {
   'Windows keep one size: tabs, searches and folds in a lesson and a class': async (b) => {
     const s = await session(b), { p, demo } = s;
     await p.setViewportSize({ width: 1280, height: 800 });
-    await keepsSize({ p, B: BASE, demo, names: ['Add to task', 'Add pictures', 'Sound or video', 'Import a task', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
+    await keepsSize({ p, B: BASE, demo, names: ['Add to task', 'Add pictures', 'Sound or video', 'Import a task', 'Label', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
     // A message about what was done goes beside the window. Where there is no room, it goes on the window's
     // title row, clear of Close, and never on its page or buttons.
     for (const [width, beside] of [[1720, true], [1280, false]]) {
@@ -8508,6 +8633,70 @@ const J = {
     await see(s.p, '.hq-sheet:has-text("Invite teachers")', 'the invitation form');
     return s;
   },
+  'Organisation admin: deleting a library folder, a list pasted from an email, space and taking a teacher out': async (b) => {
+    const s = await session(b);
+    await s.p.evaluate(() => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const GB = 1024 ** 3;
+      fs['superAdmins/teacher@example.com'] = { email: 'teacher@example.com' };
+      fs['users/teacher2'] = { role: 'teacher', displayName: 'Sofia Rossi', email: 'sofia@school.example' };
+      fs['accounts/teacher2'] = { org: 'o1', usedBytes: 4 * GB };
+      fs['accounts/teacher1'] = { ...(fs['accounts/teacher1'] ?? {}), org: 'o1' };
+      fs['orgs/o1'] = { name: 'Harbour School', plan: 'school', limitGb: 50, perTeacherGb: 5, adminEmails: ['teacher@example.com'], limits: { teachers: 2 }, teachers: { teacher1: { name: 'Arda', email: 'teacher@example.com' }, teacher2: { name: 'Sofia Rossi', email: 'sofia@school.example' } }, drives: { main: { name: 'General', quotaGb: 5 }, d2: { name: 'Exams', quotaGb: 2 } } };
+      fs['classes/sofias'] = { name: 'B2 Evening', level: 'B2', teacherId: 'teacher2', org: 'o1', status: 'active', learnerCount: 6, classCode: 'SOFIA1' };
+      const folder = (name, owner, drive) => ({ name, owner, ownerName: 'Harbour School', org: 'o1', drive, access: { all: 'view' }, members: {}, memberIds: ['teacher1', 'teacher2'] });
+      fs['sharedFolders/mine'] = folder('Old papers', 'teacher1', 'd2');
+      fs['sharedFolders/hers'] = folder('Sofia’s papers', 'teacher2', 'main');
+      fs['sharedDocs/paper'] = { title: 'Paper 1', kind: 'lesson', owner: 'teacher1', folder: 'mine', members: { teacher2: 'view' }, memberIds: ['teacher2'], size: 100 };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    });
+    const db = () => s.p.evaluate(() => JSON.parse(localStorage.getItem('mockfs')));
+    await s.p.goto(`${BASE}/admin?org=o1&tab=library`);
+    // A folder another admin made: its files are in that admin's space, so the page says who can delete it.
+    await s.p.getByRole('button', { name: 'More for Sofia’s papers' }).click();
+    await s.p.getByRole('menuitem', { name: 'Delete the folder' }).click();
+    await s.p.getByText(/^Sofia Rossi made “Sofia’s papers”, so only they can delete it/).waitFor();
+    await s.p.getByRole('button', { name: 'Got it' }).click();
+    if (await s.p.getByRole('button', { name: 'More for General' }).count()) throw Error('The library’s first section can be deleted');
+    // A section, with its folder and its file.
+    await s.p.getByRole('button', { name: 'More for Exams' }).click();
+    await s.p.getByRole('menuitem', { name: 'Delete the section' }).click();
+    await s.p.getByText('Delete the section “Exams” and its 1 folder?').waitFor();
+    await s.p.getByText(/Its 1 file goes to the recycle bin in your My Files for 30 days/).waitFor();
+    await s.p.getByRole('button', { name: 'Delete section' }).click();
+    await s.p.getByRole('button', { name: 'More for Exams' }).waitFor({ state: 'detached' });
+    const after = await db();
+    if (after['sharedFolders/mine'] || after['orgs/o1'].drives.d2) throw Error('The section or its folder is still there');
+    const paper = after['sharedDocs/paper'];
+    if (!paper?.deletedAt || paper.folder || paper.memberIds?.length) throw Error(`The file isn’t in its owner’s recycle bin: ${JSON.stringify(paper)}`);
+    // Full, so the words are for the person who can raise the limit; names pasted from an email are read.
+    await s.p.goto(`${BASE}/admin?org=o1&tab=invites&new=1`);
+    await s.p.getByText(/Harbour School has 2 teachers and its limit is 2\. Raise the limit in Plan and limits\./).waitFor();
+    await s.p.getByRole('radio', { name: 'From a list' }).click();
+    await s.p.getByLabel('Teachers to invite, one a line').fill('Ayşe Kaya <ayse@school.example>\nTom Reed tom@school.example');
+    await s.p.getByText('2 teachers ready').waitFor();
+    await s.p.keyboard.press('Escape');
+    await s.p.getByText('Close without inviting them?').waitFor();
+    await s.p.getByRole('button', { name: 'Keep writing' }).click();
+    if (!(await s.p.getByLabel('Teachers to invite, one a line').inputValue()).includes('Ayşe')) throw Error('The pasted names went');
+    // Less space for each teacher: what it means for those who already use more.
+    await s.p.goto(`${BASE}/admin?org=o1&tab=space`);
+    await s.p.locator('.hq-spaceline', { hasText: '4.0 GB used of 50 GB' }).waitFor();
+    const each = s.p.getByLabel('Space for each teacher in GB');
+    await each.fill('3');
+    await each.press('Tab');
+    await s.p.getByText('1 teacher uses more than 3 GB. They keep their files but can’t add more.').waitFor();
+    // Taking a teacher out says what goes with them.
+    await s.p.goto(`${BASE}/admin?org=o1&tab=teachers&t=teacher2`);
+    await s.p.getByRole('button', { name: 'Take out of Harbour School' }).click();
+    await s.p.getByText('Take Sofia Rossi out of Harbour School?').waitFor();
+    const said = await s.p.getByText(/They keep their account, their files and their 1 class with 6 learners\./).innerText();
+    for (const words of ['free plan, with 1 GB', 'They use 4.0 GB, so they can’t add files until they make room', 'They can’t open Harbour School Files any more']) if (!said.includes(words)) throw Error(`The question doesn’t say “${words}”: ${said}`);
+    await s.p.getByRole('button', { name: 'Take out', exact: true }).click();
+    await s.p.waitForFunction(() => !JSON.parse(localStorage.getItem('mockfs'))['orgs/o1'].teachers.teacher2);
+    if ((await db())['classes/sofias'].teacherId !== 'teacher2') throw Error('Taking a teacher out changed their class');
+    return s;
+  },
   'Organisation admin: teachers, invitations and classes': async (b) => {
     const s = await session(b);
     await s.p.evaluate(() => {
@@ -8545,6 +8734,9 @@ const J = {
     await s.p.click('.hq-table tbody tr:has-text("Sofia Rossi") .hq-row-open');
     await see(s.p, '.hq-drawer:has-text("Senior teacher"), .hq-drawer input[value="Senior teacher"]', 'Sofia in the side panel');
     await axe(s.p, 'Organisation admin: a teacher', A11Y_FOUND);
+    // Only ELT Suite can take a teacher out: the button that asks starts the email, with the names in it.
+    const asks = decodeURIComponent(await s.p.locator('.hq-drawer').getByRole('link', { name: 'Ask ELT Suite', exact: true }).getAttribute('href') ?? '');
+    if (!asks.startsWith('mailto:') || !asks.includes('Sofia Rossi (sofia@school.org)') || !asks.includes('Harbour School')) throw Error(`The email that asks to take Sofia out doesn’t name her and the organisation: ${asks}`);
     const tags = s.p.getByRole('button', { name: 'Tags for Sofia Rossi' });
     await tags.focus();
     await s.p.keyboard.press('ArrowDown');
@@ -8642,6 +8834,99 @@ const J = {
     });
     await s.p.goto(`${BASE}/admin`);
     await see(s.p, '.hq-nav-i:has-text("Super admins")', 'Super Admin, for a super admin');
+    // Sounds for everyone: a sound they add is for every teacher, and what only the owner can change has no buttons.
+    await s.p.goto(`${BASE}/admin?tab=defaults`);
+    await s.p.getByRole('textbox', { name: 'Name of the sound for everyone', exact: true }).fill('Classroom applause');
+    const [file] = await Promise.all([s.p.waitForEvent('filechooser'), s.p.getByRole('button', { name: 'Add a sound for everyone', exact: true }).click()]);
+    const wav = Buffer.alloc(44 + 8000); wav.write('RIFF', 0); wav.writeUInt32LE(36 + 8000, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write('data', 36); wav.writeUInt32LE(8000, 40); wav.fill(128, 44);
+    await file.setFiles({ name: 'applause.wav', mimeType: 'audio/wav', buffer: wav });
+    await s.p.waitForFunction(() => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => k.startsWith('teacherSfx/') && v.everyone === true && v.label === 'Classroom applause'), null, { timeout: 8000 }).catch(() => { throw Error('A super admin’s sound was not added for everyone'); });
+    await s.p.getByRole('button', { name: 'Show the sounds', exact: true }).click();
+    await s.p.getByText('Only the owner of ELT Suite can change these.').waitFor();
+    if (await s.p.locator('.snd-row').getByRole('button', { name: 'Record', exact: true }).count()) throw Error('A super admin who isn’t the owner is offered Record for the set only the owner can change');
+    return s;
+  },
+  'An app turned off is closed, a page already open stays, and a lesson being taught still opens': async (b) => {
+    const s = await session(b), { p } = s, { classId, itemId } = s.demo;
+    const turn = (on) => p.evaluate(async (on) => { const { setFeature } = await import('/src/lib/admin.ts'); await setFeature('classes', on); }, on);
+    const closed = p.getByRole('heading', { level: 1, name: 'Classes is off for now' });
+    // Turned off while a teacher has the class open: the page stays, so nothing half written goes.
+    await p.goto(`${BASE}/class/${classId}`);
+    await p.getByRole('heading', { name: 'Demo class' }).first().waitFor();
+    await turn(false);
+    await p.waitForTimeout(600);
+    if (await closed.count()) throw Error('The class closed while the teacher was in it');
+    for (const at of ['/classes', `/class/${classId}`, `/class/${classId}/lesson/${itemId}`]) { await p.goto(BASE + at); await closed.waitFor(); }
+    await axe(p, 'An app that is off', A11Y_FOUND);
+    await p.getByRole('link', { name: 'Go to Home', exact: true }).click();
+    await p.locator('.hm-sheet').waitFor();
+    if (await p.locator('.hm-cards, a[href^="/class"]').count()) throw Error('Home still leads to Classes');
+    // Its learners are in the lesson now: it opens again, and Home leads back to it.
+    await p.evaluate(({ classId, itemId }) => { const fs = JSON.parse(localStorage.mockfs); fs[`classes/${classId}/live/state`] = { teaching: true, itemId, taskId: '', teacherName: 'Arda', teacherUid: 'teacher1' }; localStorage.mockfs = JSON.stringify(fs); }, { classId, itemId });
+    await p.goto(BASE + '/');
+    await p.getByRole('link', { name: 'Go to the lesson', exact: true }).click();
+    await p.getByRole('button', { name: 'End the lesson' }).first().waitFor();
+    await turn(true);
+    await p.goto(`${BASE}/classes`);
+    await p.getByRole('button', { name: 'Make a class', exact: true }).first().waitFor();
+    return s;
+  },
+  'Super Admin: a teacher out of an organisation goes back to the free plan and its space, whether taken out or the organisation is deleted': async (b) => {
+    const s = await session(b, { owner: true }), { p } = s;
+    await p.evaluate(() => {
+      const fs = JSON.parse(localStorage.mockfs), people = { teacher2: { name: 'Sofia Rossi', email: 'sofia@school.org' }, teacher3: { name: 'Tom Becker', email: 'tom@school.org' } };
+      for (const [id, t] of Object.entries(people)) { fs['users/' + id] = { role: 'teacher', displayName: t.name, email: t.email, createdAt: { __ts: Date.now() } }; fs['accounts/' + id] = { org: 'o9', plan: 'school', limitGb: 50, usedBytes: 4 * 1024 ** 3 }; }
+      fs['orgs/o9'] = { name: 'Hill School', plan: 'school', limitGb: 50, adminEmails: [], teachers: people };
+      localStorage.mockfs = JSON.stringify(fs);
+    });
+    const free = async (id) => { const a = await p.evaluate((id) => JSON.parse(localStorage.mockfs)['accounts/' + id], id); if (a.org || a.plan !== 'free' || 'limitGb' in a) throw Error(`${id} is not on the free plan: ${JSON.stringify(a)}`); };
+    await p.goto(`${BASE}/admin?tab=teachers&t=teacher2`);
+    await p.locator('.hq-drawer').getByRole('button', { name: 'Organisation', exact: true }).click();
+    await p.getByRole('option', { name: /None: on their own/ }).click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Take out', exact: true }).click();
+    await p.locator('.hq-drawer').getByRole('button', { name: 'Plan', exact: true }).waitFor();
+    await free('teacher2');
+    await p.goto(`${BASE}/admin?org=o9&tab=space`);
+    await p.locator('.hq-danger button').click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Delete organisation', exact: true }).click();
+    await p.waitForFunction(() => !JSON.parse(localStorage.mockfs)['orgs/o9']);
+    await free('teacher3');
+    return s;
+  },
+  'Super Admin: a teacher’s app switches show what they have and why, and one set for them can go back to the usual setting': async (b) => {
+    const s = await session(b, { owner: true }), { p } = s;
+    await p.evaluate(() => {
+      const fs = JSON.parse(localStorage.mockfs);
+      fs['users/teacher2'] = { role: 'teacher', displayName: 'Sofia Rossi', email: 'sofia@school.org', createdAt: { __ts: Date.now() } };
+      fs['accounts/teacher2'] = { org: 'o9' };
+      fs['orgs/o9'] = { name: 'Hill School', plan: 'school', limitGb: 50, adminEmails: [], teachers: { teacher2: { name: 'Sofia Rossi', email: 'sofia@school.org' } }, policy: { apps: { lessons: false } } };
+      fs['admin/features'] = { apps: { classes: false } };
+      localStorage.mockfs = JSON.stringify(fs);
+    });
+    await p.goto(`${BASE}/admin?tab=teachers&t=teacher2`);
+    await p.locator('.hq-drawer summary', { hasText: 'Apps available to this teacher' }).click();
+    const row = (name) => p.locator('.hq-drawer .hq-set').filter({ has: p.getByRole('switch', { name: `${name} for Sofia Rossi`, exact: true }) });
+    const is = async (name, on, why) => { await row(name).filter({ hasText: why }).waitFor({ timeout: 5000 }).catch(async () => { throw Error(`${name} should say “${why}”: ${await row(name).innerText()}`); }); if (await row(name).getByRole('switch').getAttribute('aria-checked') !== String(on)) throw Error(`${name} should show ${on ? 'on' : 'off'}`); };
+    await is('Classes', false, 'Off for everyone');
+    await is('Lessons', false, 'Off in Hill School');
+    await row('Classes').getByRole('switch').click();
+    await is('Classes', true, 'Set for this teacher');
+    await row('Classes').getByRole('button', { name: 'Use the usual setting for Classes' }).click();
+    await is('Classes', false, 'Off for everyone');
+    const own = await p.evaluate(() => JSON.parse(localStorage.mockfs)['accounts/teacher2'].features ?? {});
+    if ('classes' in own) throw Error('The teacher’s own switch was kept: ' + JSON.stringify(own));
+    await axe(p, 'Super Admin: a teacher’s apps', A11Y_FOUND);
+    // Turning an app off for everyone asks first, and says how many teachers it touches.
+    await p.goto(`${BASE}/admin?tab=apps`);
+    const files = p.getByRole('switch', { name: 'My Files for everyone', exact: true }), off = () => p.evaluate(() => JSON.parse(localStorage.mockfs)['admin/features'].apps.files === false);
+    await files.click();
+    await p.getByRole('dialog').getByText(/^They can’t open it until you turn it on again\. Nothing is deleted/).waitFor();
+    await p.getByRole('dialog', { name: /^Turn My Files off for \d+ teachers?\?$/ }).waitFor();
+    await p.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+    if (await off()) throw Error('Cancel turned the app off');
+    await files.click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Turn My Files off', exact: true }).click();
+    await p.waitForFunction(() => JSON.parse(localStorage.mockfs)['admin/features'].apps.files === false, null, { timeout: 5000 });
     return s;
   },
   'Super Admin AI routing saves model choices and manages keys safely': async (b) => {
@@ -8849,7 +9134,7 @@ const J = {
     if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('Conflicted choices must not be saved');
     await p.getByRole('button', { name: 'Reload latest settings', exact: true }).click();
     await p.getByRole('dialog').filter({ hasText: 'Reload the latest settings?' }).getByRole('button', { name: 'Reload settings', exact: true }).click();
-    await see(p, '.routing-savebar:has-text("All changes saved")', 'conflict resolved from latest settings');
+    await see(p, '.routing-savebar:has-text("Nothing to change")', 'conflict resolved from latest settings');
     const eleven = p.locator('.routing-key-card').filter({ has: p.getByRole('heading', { name: 'ElevenLabs', exact: true }) });
     await eleven.getByRole('button', { name: 'Check connection' }).click();
     await see(p, '.routing-provider-error:has-text("permission to access voices")', 'precise ElevenLabs permission error');
@@ -8948,9 +9233,16 @@ const J = {
     // Found from the jump-to list by a service's name.
     await p.goto(`${BASE}/admin`);
     await p.getByRole('textbox', { name: 'Jump to a page in Super Admin' }).fill('pixabay');
-    await see(p, '.hq-nav-i:has-text("Stock")', 'the Stock page found by a service’s name');
+    await see(p, '.hq-nav-i:has-text("Keys")', 'the Keys page found by a service’s name');
     await p.getByRole('textbox', { name: 'Jump to a page in Super Admin' }).press('Enter');
-    await see(p, 'h1:has-text("Stock pictures, videos, sounds and music")', 'the Stock page');
+    await see(p, 'h1:has-text("Keys")', 'the Keys page');
+    // The key that works now is first: GIF search. Stock is folded away until teachers can use it.
+    const gif = p.locator('.hq-stock-row[data-service="gif"]');
+    await gif.getByText('No key yet. Until there is one, people can only send a GIF from their device.').waitFor();
+    await gif.getByRole('button', { name: 'Check and save', exact: true }).click();
+    await gif.getByRole('alert').filter({ hasText: 'Paste the key first.' }).waitFor();
+    if (await p.locator('.hq-stock-row').count() !== 1) throw Error('The stock keys show before the stock part is opened');
+    await p.locator('.hq-stock-fold > summary').click();
     // Status can't load: say so and offer Try again.
     await p.getByRole('alert').filter({ hasText: 'We couldn’t load the stock keys just now. Check your connection and try again.' }).waitFor();
     await p.evaluate(() => { localStorage.removeItem('mockStockStatusFails'); localStorage.setItem('mockStockStatusDelay', '1500'); });
@@ -9054,7 +9346,7 @@ const J = {
     await p.getByRole('button', { name: 'Search ELT Suite' }).click(); // the start page's Search pill
     const q = p.getByRole('combobox', { name: 'Search ELT Suite' });
     await q.fill('pexels key');
-    const hit = p.locator('.sp-row', { hasText: 'Stock' }).filter({ hasText: 'Super Admin' });
+    const hit = p.locator('.sp-row', { hasText: 'Keys' }).filter({ hasText: 'Super Admin' });
     await hit.first().waitFor();
     await q.press('Escape');
     // A remove that fails keeps the key shown, and focus on Remove.
@@ -9133,6 +9425,9 @@ const J = {
     await s.p.click('button:has-text("Make code")');
     await see(s.p, '.ic-code.big', 'the new code');
     await see(s.p, '.ic-list .ic-row', 'the code in the list');
+    // A row like the other lists: no bullet, the code, what it is and its buttons side by side with space between them.
+    const drawn = await s.p.locator('.ic-list .ic-row').first().evaluate((li) => { const box = (q) => li.querySelector(q).getBoundingClientRect(), links = [...li.querySelectorAll('.btn.link')].map((x) => x.getBoundingClientRect()); return { list: getComputedStyle(li).listStyleType, order: box('.ic-main').right <= box('.ic-about').left && box('.ic-about').right <= box('.hq-reg-acts').left, gap: links[1].left - links[0].right }; });
+    if (drawn.list !== 'none' || !drawn.order || drawn.gap < 8) throw Error('An invitation code is not drawn as a row: ' + JSON.stringify(drawn));
     await axe(s.p, 'Super Admin: invitation codes', A11Y_FOUND);
     return s;
   },
@@ -9193,8 +9488,20 @@ const J = {
     await s.p.evaluate(() => {const fs=JSON.parse(localStorage.getItem('mockfs')||'{}');fs['users/allowance-user']={role:'learner',displayName:'Allowance learner',email:'allowance@example.test'};localStorage.setItem('mockfs',JSON.stringify(fs));});
     await s.p.goto(BASE+'/admin?tab=ai');
     await chooseSelect(s.p, s.p.getByRole('button',{name:'Songs release state',exact:true}), 'testing');
-    await s.p.getByRole('button',{name:'Save feature states',exact:true}).click();
-    await s.p.getByText('Feature states saved. New requests use these settings.',{exact:true}).waitFor();
+    // Each choice counts as it is made, and Off asks first.
+    const states=()=>s.p.evaluate(()=>JSON.parse(localStorage.mockfs)['aiFeatureReleases/settings']?.states??{});
+    const release=s.p.getByRole('button',{name:'Songs release state',exact:true}),shows=(w)=>release.filter({hasText:w}).waitFor({timeout:8000});
+    await shows('Testing');
+    if(await s.p.getByRole('button',{name:'Save feature states',exact:true}).count())throw Error('A release state still needs a Save button');
+    const definitions=s.p.getByRole('button',{name:'Teaching definitions release state',exact:true});
+    await chooseSelect(s.p,definitions,'off');
+    await s.p.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
+    await definitions.filter({hasText:'Live'}).waitFor();
+    await chooseSelect(s.p,definitions,'off');
+    await s.p.getByRole('dialog').getByRole('button',{name:'Turn Teaching definitions off',exact:true}).click();
+    await definitions.filter({hasText:'Off'}).waitFor();
+    await chooseSelect(s.p,definitions,'live');
+    await definitions.filter({hasText:'Live'}).waitFor();
     await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click({timeout:15000}).catch(async e=>{throw Error(e.message+'\n'+s.errors.join('\n')+'\n'+await s.p.locator('body').innerText());});
     await s.p.getByRole('option').filter({hasText:'Allowance learner'}).click();
     await see(s.p,'.ai-usage-row','per-feature allowances');
@@ -9205,7 +9512,7 @@ const J = {
     await s.p.getByRole('option',{name:'Custom daily limit',exact:true}).click();
     await s.p.getByRole('spinbutton',{name:'Songs uses per day',exact:true}).fill('0');
     await s.p.getByRole('button',{name:'Save AI allowances',exact:true}).click();
-    await see(s.p,'text=AI allowances saved.','saved confirmation');
+    await see(s.p,'text=These allowances count from the next request.','saved confirmation');
     await s.p.reload();
     await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click();
     await s.p.getByRole('option').filter({hasText:'Allowance learner'}).click();
@@ -9218,7 +9525,7 @@ const J = {
     await see(s.p,'[role=alert]:has-text("Test save unavailable")','visible save failure');
     await s.p.getByRole('button',{name:'Songs allowance',exact:true}).click();await s.p.getByRole('option',{name:'Unlimited',exact:true}).click();
     await s.p.getByRole('button',{name:'Save AI allowances',exact:true}).click();
-    await see(s.p,'text=AI allowances saved.','unlimited saved');
+    await see(s.p,'text=These allowances count from the next request.','unlimited saved');
     await s.p.setViewportSize({width:390,height:844});
     await s.p.getByRole('button',{name:'Open it anyway',exact:true}).click();
     await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click();
@@ -9764,7 +10071,8 @@ const J = {
     const after = await names();
     if (after.indexOf('Notice the rule') <= after.indexOf('Practice')) throw Error(`Dragging a task in the list did not move it: ${before.join(', ')} → ${after.join(', ')}`);
     // The element bar's grip: drag matching above the first line.
-    await p.locator('.task-pick', { hasText: 'Practice' }).click();
+    // On its name: the row's buttons are over its middle while it is pointed at.
+    await p.locator('.task-pick', { hasText: 'Practice' }).click({ position: { x: 40, y: 12 } });
     await pm.locator('.node-match').waitFor();
     const order = () => pm.evaluate((e) => [...e.children].map((c) => (c.classList.contains('node-match') ? 'match' : c.tagName === 'P' && c.textContent.includes('Which sentence') ? 'choice' : 'other')).filter((k) => k !== 'other').join(','));
     if (await order() !== 'choice,match') throw Error('The practice task should start with its choice, then matching: ' + await order());
@@ -10366,6 +10674,10 @@ const J = {
     await p.waitForTimeout(500);
     await p.keyboard.type('Match the words');
     if (await p.getByRole('textbox', { name: 'Task title', exact: true }).inputValue() !== 'Match the words') throw Error('Typing did not name the new task');
+    // A name alone leaves the task empty, so the ways to start stay until it has something in it.
+    await p.waitForTimeout(800);
+    if (!await start.isVisible()) throw Error('Naming the task took the ways to start away');
+    await start.getByRole('button', { name: 'Matching', exact: true }).click();
     await start.waitFor({ state: 'detached' });
     return s;
   },

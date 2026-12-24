@@ -7,6 +7,7 @@ import { useEditorClass } from './context';
 import { RefChip, useRefs } from '../components/Identity';
 import { refSnap, resolveRef, type RefAttrs } from '../lib/identity';
 import { leaveSelection } from './fromWords';
+import { holdSelection } from './holdSelection';
 
 // A link inside the text that takes learners to another place in the lesson.
 // "kind" leaves room for notebook pages and other places later.
@@ -34,35 +35,49 @@ export const LINK_ICON = (
 
 export const LINK_LABEL = 'Link to a task, a learner or a web page';
 type LinkTab = 'task' | 'learner' | 'web' | 'notebook' | 'suite';
-const isWeb = (u: string) => /^https:\/\//i.test(u.trim());
+// What a teacher types or pastes for a web page: “https://…”, “www.…” or just “bbc.co.uk/learningenglish”.
+const looksWeb = (u: string) => /^(https?:\/\/|www\.)\S/i.test(u.trim()) || /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}([/?#:]\S*)?$/i.test(u.trim());
+/** The address a link keeps: always https, added when it is missing. '' while there is no address yet. */
+export const webAddress = (u: string) => { const t = u.trim(); return /^https:\/\/\S+$/i.test(t) ? t : looksWeb(t) && !/^http:/i.test(t) ? 'https://' + t : ''; };
 
 // One window for every link. With words selected, the words become the link. With none, the link
 // brings its own: the task's number (“Task 2”), “Learner A”, or the page's title.
 export function LinkPop({ editor, open, onClose, places }: { editor: Editor; open: boolean; onClose: () => void; places: LinkPlace[] }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ top: 0, left: 0 });
+  // One box finds a task (or a notebook page) and takes a web address: typing or pasting an address opens Web page.
   const [q, setQ] = useState('');
   const [tab, setTab] = useState<LinkTab>('task');
+  const boxRef = useRef<HTMLInputElement>(null);
   const { classId } = useEditorClass();
   const { targets, versions } = useRefs();
   const pages = useBankPages(classId, open);
-  const [url, setUrl] = useState(''), [words, setWords] = useState('');
+  const [words, setWords] = useState('');
+  const url = tab === 'web' ? webAddress(q) : '';
   const current = editor.getAttributes('lessonLink').taskId as string | undefined;
   const existing = editor.isActive('lessonLink');
   const own = editor.state.selection.empty && !existing && !editor.isActive('link'); // nothing selected: the link brings its words
   const refs = !!targets && !!editor.schema.nodes.activityRef;
   const inClass = !!classId && !classId.includes(':'); // a file of the teacher's own has no Notebook
-  const tabs: [LinkTab, string][] = [...(places.length || targets ? [['task', 'Task'] as [LinkTab, string]] : []), ...(refs ? [['learner', 'Learner'] as [LinkTab, string]] : []), ['web', 'Web page'], ...(inClass || editor.getAttributes('lessonLink').kind === 'notebook' ? [['notebook', 'Notebook'] as [LinkTab, string]] : []), ['suite', 'ELT Suite']];
+  // Teacher’s notes hold links to web pages only: no tasks, learners or notebook pages.
+  const inLesson = !!editor.schema.marks.lessonLink;
+  const tabs: [LinkTab, string][] = [...(inLesson && (places.length || targets) ? [['task', 'Task'] as [LinkTab, string]] : []), ...(refs ? [['learner', 'Learner'] as [LinkTab, string]] : []), ['web', 'Web page'], ...(inLesson && (inClass || editor.getAttributes('lessonLink').kind === 'notebook') ? [['notebook', 'Notebook'] as [LinkTab, string]] : []), ['suite', 'ELT Suite']];
 
   useEffect(() => {
     if (open && existing) editor.chain().extendMarkRange('lessonLink').run();
     const web = editor.getAttributes('link').href as string | undefined;
     if (open && web) editor.chain().extendMarkRange('link').run();
-    setUrl(web ?? ''); setWords('');
+    setWords('');
     setTab(web ? 'web' : editor.getAttributes('lessonLink').kind === 'notebook' ? 'notebook' : places.length ? 'task' : 'web');
-    setQ('');
+    setQ(web ?? '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // The cursor goes into the box, so typing never lands in the task, and the words stay marked behind the window.
+  useEffect(() => (open ? holdSelection(editor) : undefined), [open, editor]);
+  useEffect(() => { if (open && (tab === 'task' || tab === 'web')) boxRef.current?.focus(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const type = (v: string) => { setQ(v); if (tab !== 'web' && looksWeb(v)) setTab('web'); };
+  const toTab = (k: LinkTab) => { if (k !== tab && !(k === 'web' && looksWeb(q))) setQ(''); setTab(k); if (k === 'task' || k === 'web') window.requestAnimationFrame(() => boxRef.current?.focus()); };
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -78,15 +93,16 @@ export function LinkPop({ editor, open, onClose, places }: { editor: Editor; ope
     onClose();
   };
   const web = () => {
-    const u = url.trim();
+    const u = url;
     if (own) editor.chain().focus().insertContent([{ type: 'text', text: words.trim() || u.replace(/^https:\/\/(www\.)?/i, '').replace(/\/$/, ''), marks: [{ type: 'link', attrs: { href: u } }] }]).run();
-    else editor.chain().extendMarkRange('lessonLink').unsetMark('lessonLink').setLink({ href: u }).run();
+    else if (inLesson) editor.chain().extendMarkRange('lessonLink').unsetMark('lessonLink').setLink({ href: u }).run();
+    else editor.chain().setLink({ href: u }).run();
   };
 
   useEffect(() => {
     if (!open) return;
     // A web address typed but not added yet is kept when the panel closes.
-    const keepWeb = () => { if (tab === 'web' && isWeb(url) && url.trim() !== (editor.getAttributes('link').href ?? '')) web(); };
+    const keepWeb = () => { if (tab === 'web' && url && url !== (editor.getAttributes('link').href ?? '')) web(); };
     const down = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && !(e.target as Element).closest?.('.sel-list') && (keepWeb(), onClose());
     // Escape closes this panel only, keeps the address, and the cursor goes back to the text.
     const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.preventDefault(), e.stopPropagation(), keepWeb(), onClose(), editor.commands.focus());
@@ -105,7 +121,18 @@ export function LinkPop({ editor, open, onClose, places }: { editor: Editor; ope
     onClose();
   };
   const refOf = (id: string): RefAttrs | null => { const t = refs && own ? targets!.find((x) => x.id === id) : undefined; return t ? { kind: 'activity', anchor: t.anchor, version: '' } : null; };
-  const list = places.filter((p) => (p.title || '').toLowerCase().includes(q.trim().toLowerCase()));
+  const find = q.trim().toLowerCase();
+  const list = places.filter((p) => (p.title || 'Untitled task').toLowerCase().includes(find));
+  const found = pages.filter((p) => p.title.toLowerCase().includes(find));
+  const pick = (p: LinkPlace) => { const r = refOf(p.id); if (r) refer(r); else mark({ kind: 'task', taskId: p.id, entryId: '' }, p.title || 'Untitled task'); };
+  const pickPage = (p: (typeof pages)[number]) => mark({ kind: 'notebook', entryId: p.id, taskId: '' }, p.title);
+  // Enter in the box: the address becomes the link, or the first thing found is chosen.
+  const enter = () => {
+    if (tab === 'web') { if (url) { web(); editor.commands.focus(); onClose(); } }
+    else if (find && tab === 'task' && list[0]) pick(list[0]);
+    else if (find && tab === 'notebook' && found[0]) pickPage(found[0]);
+  };
+  const boxName = tab === 'web' ? 'Web address' : tab === 'notebook' ? 'Find a page or type a web address' : 'Find a task or type a web address';
   const remove = (type: 'lessonLink' | 'link') => (
     <button type="button" className="btn link small link-remove" onClick={() => { const c = editor.chain().focus().extendMarkRange(type); (type === 'link' ? c.unsetLink() : c.unsetMark(type)).run(); onClose(); }}>
       Delete link
@@ -116,19 +143,21 @@ export function LinkPop({ editor, open, onClose, places }: { editor: Editor; ope
     <div ref={ref} className="def-pop link-pop" style={{ position: 'fixed', top: pos.top, left: pos.left }} role="dialog" aria-label="Link">
       <span className="pop-type">Link to</span>
       <div className="seg small-seg" role="tablist" aria-label="Link to">
-        {tabs.map(([k, name]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{name}</button>)}
+        {tabs.map(([k, name]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => toTab(k)}>{name}</button>)}
       </div>
-      <div className="link-body" role="tabpanel" aria-label={tabs.find(([k]) => k === tab)?.[1]}>
+      <form className="link-body" role="tabpanel" aria-label={tabs.find(([k]) => k === tab)?.[1]} onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); enter(); }}>
+        {(tab === 'task' || tab === 'web' || tab === 'notebook') && (
+          <input ref={boxRef} className="link-search" aria-label={boxName} type="text" inputMode={tab === 'web' ? 'url' : undefined} autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint={tab === 'web' ? 'go' : 'search'} value={q} placeholder={tab === 'web' ? 'For example, bbc.co.uk/learningenglish' : tab === 'notebook' ? 'Find a page, or paste a web address' : 'Find a task, or paste a web address'} onChange={(e) => type(e.target.value)} />
+        )}
         {tab === 'task' && (
           <>
             <span className="hint">{own ? 'Adds the task’s number at your cursor. Learners tap it to go there.' : 'Learners tap your words to go to the task.'}</span>
-            {places.length > 6 && <input className="link-search" type="search" aria-label="Find a task" enterKeyHint="search" autoFocus value={q} placeholder="Find a task" onChange={(e) => setQ(e.target.value)} />}
             <div className="link-list">
-              {list.length === 0 && <span className="hint">{q.trim() ? 'No task has that in its title.' : 'No other tasks in this lesson yet.'}</span>}
+              {list.length === 0 && <span className="hint">{find ? 'No task has that in its title.' : 'No other tasks in this lesson yet.'}</span>}
               {list.map((p) => {
                 const r = refOf(p.id);
                 return (
-                  <button key={p.id} type="button" className={'link-item' + (current === p.id ? ' on' : '')} onClick={() => (r ? refer(r) : mark({ kind: 'task', taskId: p.id, entryId: '' }, p.title || 'Untitled task'))}>
+                  <button key={p.id} type="button" className={'link-item' + (current === p.id ? ' on' : '')} onClick={() => pick(p)}>
                     {r ? <span className="link-ref"><RefChip view={resolveRef(r, targets)} /></span> : <span className="n">{p.n}</span>}
                     <span>{p.title || 'Untitled task'}</span>
                   </button>
@@ -150,29 +179,28 @@ export function LinkPop({ editor, open, onClose, places }: { editor: Editor; ope
           </>
         )}
         {tab === 'web' && (
-          <form className="link-web" onSubmit={(e) => { e.preventDefault(); if (!isWeb(url)) return; web(); editor.commands.focus(); onClose(); }}>
-            <input autoFocus className="link-search" aria-label="Web address" type="url" inputMode="url" autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint="go" value={url} placeholder="https://…" onChange={(e) => setUrl(e.target.value)} />
-            {own && <input className="link-search" aria-label="Words to show" value={words} placeholder="Words to show" onChange={(e) => setWords(e.target.value)} />}
-            {url.trim() && !isWeb(url) && <span className="error">The link must start with https://</span>}
-            <span style={{ display: 'flex', gap: 8 }}>
-              <button type="submit" className="btn small-btn primary" disabled={!isWeb(url)}>Add link</button>
+          <>
+            {own && <input className="link-search" aria-label="Words to show" value={words} placeholder="Words to show, if you like" onChange={(e) => setWords(e.target.value)} />}
+            {/^http:/i.test(q.trim()) && <span className="error">Use an address that starts with https://</span>}
+            <span className="link-acts">
+              <button type="submit" className="btn small-btn primary" disabled={!url}>Add link</button>
               {editor.isActive('link') && remove('link')}
             </span>
-          </form>
+          </>
         )}
         {tab === 'notebook' && (
           <div className="link-list">
-            {pages.length === 0 && <span className="hint">No grammar or vocabulary pages yet. Add them in the class Notebook.</span>}
-            {pages.map((p) => (
-              <button key={p.id} type="button" className={'link-item' + (editor.getAttributes('lessonLink').entryId === p.id ? ' on' : '')} onClick={() => mark({ kind: 'notebook', entryId: p.id, taskId: '' }, p.title)}>
+            {found.length === 0 && <span className="hint">{pages.length ? 'No page has that in its title.' : 'No grammar or vocabulary pages yet. Add them in the class Notebook.'}</span>}
+            {found.map((p) => (
+              <button key={p.id} type="button" className={'link-item' + (editor.getAttributes('lessonLink').entryId === p.id ? ' on' : '')} onClick={() => pickPage(p)}>
                 <span className="n">{p.bank === 'vocab' ? 'V' : 'G'}</span>
                 <span>{p.title}</span>
               </button>
             ))}
           </div>
         )}
-        {tab === 'suite' && <InternalLinks onPick={(url, title) => { const chain = editor.chain().focus().unsetMark('lessonLink').setLink({ href: url }); if (editor.state.selection.empty) chain.insertContent(title); chain.run(); onClose(); }} />}
-      </div>
+        {tab === 'suite' && <InternalLinks onPick={(url, title) => { const chain = (inLesson ? editor.chain().focus().unsetMark('lessonLink') : editor.chain().focus()).setLink({ href: url }); if (editor.state.selection.empty) chain.insertContent(title); chain.run(); onClose(); }} />}
+      </form>
       {existing && (tab === 'task' || tab === 'notebook') && remove('lessonLink')}
     </div>
   );

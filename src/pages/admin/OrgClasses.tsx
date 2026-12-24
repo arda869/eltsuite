@@ -5,6 +5,7 @@ import { LimitError } from '../../lib/limitError';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { MultiSelect, Select } from '../../components/Select';
+import { Chevron } from '../../components/Chevron';
 import { UiIcon } from '../../components/UiIcon';
 import { LearnersTab } from '../../components/LearnersTab';
 import type { Learner } from '../../lib/learners';
@@ -131,7 +132,7 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
                     </td>
                     <td data-label="Dates">{c.dates?.start || c.dates?.end ? <span className="hq-quiet">{[fmtDay(c.dates?.start), fmtDay(c.dates?.end)].filter(Boolean).join(' to ')}</span> : <span className="hq-quiet">Not set</span>}</td>
                     <td className="hq-c-go" aria-hidden="true">
-                      ›
+                      <Chevron side size={12} />
                     </td>
                   </tr>
                 );
@@ -190,7 +191,7 @@ function NewClass({ d, onClose, onMade }: { d: OrgData; onClose: () => void; onM
       onMade(`${name.trim()} is ready for ${[who, ...cos].map((u) => org.teachers[u]?.name || 'a teacher').join(' and ')}.`, String(id ?? ''));
     } catch (e) {
       console.error(e);
-      setErr(e instanceof LimitError ? e.message : 'We couldn’t make the class. Try again.');
+      setErr(e instanceof LimitError ? e.message : 'We couldn’t make the class just now. Check your connection and try again.');
     } finally {
       setBusy(false);
     }
@@ -279,7 +280,7 @@ function ClassView({ d, c, onBack }: { d: OrgData; c: OrgClass; onBack: () => vo
     ['Class code', c.classCode],
     ['Learners', String(c.learnerCount ?? learners.length)],
     ['Dates', [fmtDay(c.dates?.start), fmtDay(c.dates?.end)].filter(Boolean).join(' to ') || 'Not set'],
-    ['Created', dateStr(millis(c.createdAt)) || 'Not known'],
+    ['Made on', dateStr(millis(c.createdAt)) || 'Not known'],
     ['Status', c.status === 'archived' ? 'Archived' : classEnded(c) ? 'Past its finish date' : 'Active'],
   ];
   return (
@@ -287,7 +288,7 @@ function ClassView({ d, c, onBack }: { d: OrgData; c: OrgClass; onBack: () => vo
       <PageHead
         crumb={
           <button type="button" className="hq-crumb-b" onClick={onBack}>
-            ‹ Classes
+            <Chevron side size={12} className="hq-back-chev" /> Classes
           </button>
         }
         title={c.name}

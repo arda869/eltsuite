@@ -106,11 +106,11 @@ function MakePicturePanel({ onUse }: { onUse: (blob: Blob, alt: string) => Promi
         ))}
       </fieldset>
       {!made && busy !== 'making' && (
-        <AiActions note="Uses your AI allowance.">
+        <AiActions>
           <AiButton type="button" className="btn primary" credits={1} disabled={!text.trim()} onClick={() => void run()}>Make the picture</AiButton>
         </AiActions>
       )}
-      {made && busy !== 'making' && <p className="aik-actions-note">Change the description or the look, then choose Try again for a new picture. Each picture uses your AI allowance.</p>}
+      {made && busy !== 'making' && <p className="aik-actions-note">Change the description or the look, then choose Try again for a new picture.</p>}
     </section>
   );
 }

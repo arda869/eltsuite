@@ -1,6 +1,7 @@
 import { Window } from '../../components/Window';
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
 import { Avatar } from '../../components/avatars';
 import { UiIcon } from '../../components/UiIcon';
 
@@ -51,6 +52,19 @@ export function PageHead({ title, lede, actions, crumb }: { title: ReactNode; le
       </div>
       {actions && <div className="hq-head-acts">{actions}</div>}
     </header>
+  );
+}
+
+// A page that isn't this person's to open: what it is, and a way on.
+export function NotYours({ title, text, to = '/', go = 'Go home' }: { title: string; text: string; to?: string; go?: string }) {
+  return (
+    <div className="hq-closed">
+      <h1>{title}</h1>
+      <p>{text}</p>
+      <Link className="btn primary" to={to}>
+        {go}
+      </Link>
+    </div>
   );
 }
 

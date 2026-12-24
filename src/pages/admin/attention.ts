@@ -40,8 +40,8 @@ export function orgAttention(org: Org, classes: OrgClass[], accounts: Record<str
 // Setting up a new organisation, step by step. Gone when every step is done.
 export function orgSetup(org: Org, folders: number, invites: OrgInvite[]) {
   return [
-    { k: 'brand', done: !!(org.brand?.logo || org.brand?.wide), label: 'Add your logo', tab: 'brand' },
     { k: 'teachers', done: Object.keys(org.teachers).length > 1 || invites.length > 0, label: 'Invite your teachers', tab: 'invites' },
+    { k: 'brand', done: !!(org.brand?.logo || org.brand?.wide), label: 'Add your logo', tab: 'brand' },
     { k: 'rules', done: !!org.policy && Object.keys(org.policy).length > 0, label: 'Choose the rules for classes and learners', tab: 'rules' },
     { k: 'library', done: folders > 0, label: 'Make a folder in the library', tab: 'library' },
   ];

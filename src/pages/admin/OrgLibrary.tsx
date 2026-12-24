@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Select } from '../../components/Select';
 import { FolderIcon } from '../../components/FileIcon';
 import { UiIcon } from '../../components/UiIcon';
-import { ask } from '../../lib/ask';
+import { openMenuAt } from '../../components/ContextMenu';
+import { ask, tell } from '../../lib/ask';
 import { askFolderName } from '../../lib/newFolder';
-import { DRIVE_ROLES, driveUse, libName, newDriveFolder, roleFor, saveDriveAccess, saveDrives, saveOrg, syncDrive, type DriveAccess, type DriveFolder, type DriveRole, type Org } from '../../lib/admin';
+import { DRIVE_ROLES, countDriveFiles, deleteDriveFolder, driveUse, libDefault, libName, newDriveFolder, roleFor, saveDriveAccess, saveDrives, saveOrg, syncDrive, type DriveAccess, type DriveFolder, type DriveRole, type Org } from '../../lib/admin';
 import { Empty, GbInput, PageHead, Panel, fmtBytes, plural } from './ui';
 import type { OrgData } from './types';
 
@@ -34,14 +35,41 @@ export function OrgDrives({ d }: { d: OrgData }) {
     const id = 'd' + Date.now().toString(36);
     void saveDrives(org, { ...drives, [id]: { name: n, quotaGb: 5, access: { all: 'view', tags: {}, people: {} } } }).then(() => (setNewDrive(null), d.note('Added a library section', n)));
   };
+  // Only the admin who made a folder can put its files in the bin: they are in that admin's space.
+  const others = (list: DriveFolder[]) => [...new Set(list.filter((f) => f.owner !== me.uid).map((f) => org.teachers[f.owner ?? '']?.name || org.teachers[f.owner ?? '']?.email || 'Another admin'))];
+  const binned = (n: number) => (n ? ` ${n === 1 ? 'Its 1 file goes' : `Its ${n} files go`} to the recycle bin in your My Files for 30 days. Lessons teachers have copied stay.` : ' It has no files in it.');
+  const removeFolder = async (f: DriveFolder) => {
+    const [who] = others([f]);
+    if (who) return void tell(`${who} made “${f.name}”, so only they can delete it. To take it away from teachers now, open Who can see it and choose Hidden.`);
+    const n = await countDriveFiles([f]).catch(() => null);
+    if (n === null) return void tell('We couldn’t open that folder just now. Check your connection and try again.');
+    if (!(await ask(`Delete “${f.name}” from the library?${binned(n)} You can’t undo this.`, { ok: 'Delete folder', danger: true }))) return;
+    await deleteDriveFolder(f).then(() => d.note('Deleted a library folder', f.name), () => tell('We couldn’t delete all of that folder just now. Check your connection and try again. Its files are safe.'));
+  };
+  const removeSection = async (k: string, x: Drive, list: DriveFolder[]) => {
+    const who = others(list);
+    if (who.length) return void tell(`${who.join(' and ')} made some of the folders in “${x.name}”, so only they can delete those. Once they’re gone, you can delete the section.`);
+    const n = await countDriveFiles(list).catch(() => null);
+    if (n === null) return void tell('We couldn’t open that section just now. Check your connection and try again.');
+    if (!(await ask(`Delete the section “${x.name}”${list.length ? ` and its ${plural(list.length, 'folder')}` : ''}?${binned(n)} You can’t undo this.`, { ok: 'Delete section', danger: true }))) return;
+    const { [k]: _, ...rest } = drives;
+    void _;
+    try {
+      for (const f of list) await deleteDriveFolder(f);
+      await saveDrives(org, rest);
+      d.note('Deleted a library section', x.name);
+    } catch {
+      void tell('We couldn’t delete all of that section just now. Check your connection and try again. Its files are safe.');
+    }
+  };
   return (
     <div className="hq-page">
       <PageHead
         title="Library"
         lede={
           <>
-            Lessons and files for the whole of {org.name}, which teachers copy into their classes. Add them in the{' '}
-            <a href="/library">{libName(org)}</a> app; here you decide who sees what.
+            Lessons and files for the whole of {org.name}, which teachers copy into their classes. Add them in {libName(org)}, in My Files. Here you decide who sees what.{' '}
+            <a href="/library">Open it in My Files</a>
           </>
         }
       />
@@ -67,6 +95,11 @@ export function OrgDrives({ d }: { d: OrgData }) {
                 <span className="hint">{fmtBytes(use[k] ?? 0)} of</span>
                 <GbInput value={x.quotaGb} onSave={(gb) => saveDrive(k, { ...x, quotaGb: gb }, `${x.name}: ${gb} GB`)} max={org.limitGb} label={`Space for ${x.name} in GB`} />
               </span>
+              {k !== 'main' && (
+                <button type="button" className="lib-x" aria-haspopup="menu" aria-label={`More for ${x.name}`} data-tip="More" onClick={(e) => openMenuAt(e.currentTarget, [{ label: 'Delete the section', icon: 'trash', danger: true, onClick: () => void removeSection(k, x, list) }])}>
+                  <UiIcon name="more" size={16} />
+                </button>
+              )}
             </header>
             <div className="lib-block">
               <h3>Who can see this section</h3>
@@ -77,11 +110,11 @@ export function OrgDrives({ d }: { d: OrgData }) {
               {list.length ? (
                 <div className="lib-folders">
                   {list.map((f) => (
-                    <DriveFolderRow key={f.id} d={d} f={f} driveAccess={access} open={open === f.id} onToggle={() => setOpen(open === f.id ? '' : f.id)} />
+                    <DriveFolderRow key={f.id} d={d} f={f} driveAccess={access} open={open === f.id} onToggle={() => setOpen(open === f.id ? '' : f.id)} onDelete={() => void removeFolder(f)} />
                   ))}
                 </div>
               ) : (
-                <p className="hint">No folders yet. Add one, then put lessons in it from the {libName(org)} app.</p>
+                <p className="hint">No folders yet. Add one, then put lessons in it from My Files.</p>
               )}
               <NewFolder onMake={(name) => void newDriveFolder({ ...org, drives }, { uid: me.uid }, name, 'drive', k).then(() => d.note('Added a library folder', `${name}, in ${x.name}`))} />
             </div>
@@ -107,18 +140,18 @@ export function OrgDrives({ d }: { d: OrgData }) {
   );
 }
 
-// What the library is called in the apps menu and at the top of its pages.
+// What the library is called: in My Files at the left, and at the top of its pages.
 function LibNameRow({ d }: { d: OrgData }) {
   const { org } = d;
   const [v, setV] = useState(org.libraryName ?? '');
   return (
     <div className="hq-set">
       <span className="hq-set-t">
-        <b>What teachers see in the apps menu</b>
-        <span>Leave it empty for “{org.name} library”.</span>
+        <b>What teachers see in My Files, at the left</b>
+        <span>Leave it empty for “{libDefault(org)}”.</span>
       </span>
       <span className="hq-set-c">
-        <input className="hq-in" value={v} placeholder={`${org.name} library`} maxLength={40} aria-label="Name of the library" onChange={(e) => setV(e.target.value)} onBlur={() => v.trim() !== (org.libraryName ?? '') && void saveOrg(org.id, { libraryName: v.trim() }).then(() => d.note('Renamed the library', v.trim() || `${org.name} library`))} />
+        <input className="hq-in" value={v} placeholder={libDefault(org)} maxLength={40} aria-label="Name of the library" onChange={(e) => setV(e.target.value)} onBlur={() => v.trim() !== (org.libraryName ?? '') && void saveOrg(org.id, { libraryName: v.trim() }).then(() => d.note('Renamed the library', v.trim() || libDefault(org)))} />
       </span>
     </div>
   );
@@ -172,7 +205,7 @@ function AccessEditor({ org, access, onSave, inherit }: { org: Org; access: Driv
           </span>
           <Select value={r} options={DRIVE_ROLES} onChange={(v) => setTag(id, v)} label={`Teachers tagged ${org.tags?.[id]?.name}`} />
           <button type="button" className="lib-x" aria-label="Back to everyone’s setting" onClick={() => setTag(id, '')}>
-            ×
+            <UiIcon name="close" size={14} />
           </button>
         </span>
       ))}
@@ -183,7 +216,7 @@ function AccessEditor({ org, access, onSave, inherit }: { org: Org; access: Driv
           </span>
           <Select value={r} options={DRIVE_ROLES} onChange={(v) => setPerson(uid, v)} label={org.teachers[uid].name || org.teachers[uid].email} />
           <button type="button" className="lib-x" aria-label="Back to their tags and everyone’s setting" onClick={() => setPerson(uid, '')}>
-            ×
+            <UiIcon name="close" size={14} />
           </button>
         </span>
       ))}
@@ -206,11 +239,11 @@ function AccessEditor({ org, access, onSave, inherit }: { org: Org; access: Driv
       <span className="lib-adds">
         {tags.length > 0 && tagRows.length < tags.length && (
           <button type="button" className="btn small-btn" onClick={() => setAdding('tag')}>
-            + A different setting for a tag
+            <UiIcon name="plus" size={13} /> A different setting for a tag
           </button>
         )}
         <button type="button" className="btn small-btn" onClick={() => setAdding('person')}>
-          + A different setting for one teacher
+          <UiIcon name="plus" size={13} /> A different setting for one teacher
         </button>
         {inherit && (
           <button type="button" className="btn link small" onClick={() => inherit.set(true)}>
@@ -239,7 +272,7 @@ function NewFolder({ onMake }: { onMake: (name: string) => void }) {
   );
 }
 
-function DriveFolderRow({ d, f, driveAccess, open, onToggle }: { d: OrgData; f: DriveFolder; driveAccess: DriveAccess; open: boolean; onToggle: () => void }) {
+function DriveFolderRow({ d, f, driveAccess, open, onToggle, onDelete }: { d: OrgData; f: DriveFolder; driveAccess: DriveAccess; open: boolean; onToggle: () => void; onDelete: () => void }) {
   const { org, me } = d;
   const own = !!f.own;
   const access = own ? f.access : driveAccess;
@@ -256,6 +289,9 @@ function DriveFolderRow({ d, f, driveAccess, open, onToggle }: { d: OrgData; f: 
         </a>
         <button type="button" className="btn small-btn" aria-expanded={open} onClick={onToggle}>
           {open ? 'Done' : 'Who can see it'}
+        </button>
+        <button type="button" className="lib-x" aria-haspopup="menu" aria-label={`More for ${f.name}`} data-tip="More" onClick={(e) => openMenuAt(e.currentTarget, [{ label: 'Delete the folder', icon: 'trash', danger: true, onClick: onDelete }])}>
+          <UiIcon name="more" size={16} />
         </button>
       </span>
       {open && (
@@ -309,10 +345,10 @@ export function OrgForms({ d }: { d: OrgData }) {
   const starters = (
     <span className="lib-adds">
       <button type="button" className="btn small-btn" onClick={() => add('feedback')}>
-        + Feedback form
+        <UiIcon name="plus" size={13} /> Feedback form
       </button>
       <button type="button" className="btn small-btn" onClick={() => add('blank')}>
-        + Blank form
+        <UiIcon name="plus" size={13} /> Blank form
       </button>
     </span>
   );
@@ -374,20 +410,20 @@ function FormEditor({ f, onSave, onDelete }: { f: FForm; onSave: (f: FForm) => v
             <input className="hq-in" defaultValue={y.label} aria-label={`Question ${i + 1}`} onBlur={(e) => e.target.value.trim() && e.target.value !== y.label && field(i, { label: e.target.value.trim().slice(0, 120) })} />
             <Select value={y.kind} options={FIELD_KINDS} onChange={(v) => field(i, { kind: v })} label={`Answer for question ${i + 1}`} />
             <button type="button" className="lib-x" aria-label={`Move question ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}>
-              ↑
+              <UiIcon name="moveUp" size={14} />
             </button>
             <button type="button" className="lib-x" aria-label={`Move question ${i + 1} down`} disabled={i === x.fields.length - 1} onClick={() => move(i, 1)}>
-              ↓
+              <UiIcon name="moveDown" size={14} />
             </button>
             <button type="button" className="lib-x" aria-label={`Remove question ${i + 1}`} onClick={() => put({ ...x, fields: x.fields.filter((_, j) => j !== i) })}>
-              ×
+              <UiIcon name="close" size={14} />
             </button>
           </li>
         ))}
       </ol>
       <span className="lib-adds">
         <button type="button" className="btn small-btn" onClick={() => put({ ...x, fields: [...x.fields, { id: 'q' + Date.now().toString(36), label: 'New question', kind: 'short' }] })}>
-          + Question
+          <UiIcon name="plus" size={13} /> Question
         </button>
         <span style={{ flex: 1 }} />
         <button type="button" className="btn small-btn danger" onClick={onDelete}>

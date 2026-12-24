@@ -11,7 +11,7 @@ export function DateTimeField({ label, value, onChange, time = '09:00', focus, c
       <span id={id}>{label}</span>
       <span className="dt-row">
         <input type="date" max="2099-12-31" aria-label={`${label}: day`} data-autofocus={focus || undefined} value={day} onChange={(e) => onChange(e.target.value ? `${e.target.value}T${at || time}` : '')} />
-        <input type="time" aria-label={`${label}: time`} disabled={!day} value={day ? at : ''} onChange={(e) => onChange(`${day}T${e.target.value || time}`)} />
+        {day && <input type="time" aria-label={`${label}: time`} value={at} onChange={(e) => onChange(`${day}T${e.target.value || time}`)} />}
       </span>
     </div>
   );

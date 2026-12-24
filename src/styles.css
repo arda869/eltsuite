@@ -262,7 +262,10 @@ a.btn.primary { color: #ffffff; }
 .task-instr { margin: 0; font-size: 16px; font-weight: 600; line-height: calc(1.5 * var(--dn-line, 1)); }
 .input { border: 0; padding: 0; background: transparent; width: 100%; }
 .input:focus { outline: none; }
-.input::placeholder { color: #b0b0b0; font-weight: 400; }
+.input::placeholder { color: var(--muted); font-weight: 400; }
+/* A box to type in or choose from in a window. (The task's title and instruction are written on the page: no box.) */
+:where(input, select).input:where(:not(.task-title)) { box-sizing: border-box; height: 36px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--paper); color: var(--ink); font-size: 14px; }
+:where(input, select).input:where(:not(.task-title)):focus { border-color: var(--accent); }
 .frame-body { flex: 1; overflow: auto; padding: calc(16px * var(--dn-space, 1)) 24px calc(24px * var(--dn-space, 1)); }
 .frame-foot { display: flex; align-items: center; gap: 10px; padding: 10px 24px; border-top: 1px solid var(--hair); }
 .foot-short { display: none; }
@@ -1057,7 +1060,7 @@ a.btn.primary { color: #ffffff; }
 .dc-v { flex: 1; }
 .dc-mistake { flex-direction: row; gap: 10px; font-size: 13px; }
 .dc-mistake .dc-k { color: var(--wrong); }
-.def-pop { position: absolute; z-index: 40; width: 380px; max-height: 70vh; overflow: auto; background: var(--paper); border: 1px solid rgba(0,0,0,0.08); border-radius: 14px; box-shadow: 0 18px 40px -14px rgba(0,0,0,0.25); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; font-family: var(--sans); }
+.def-pop { position: absolute; z-index: 40; width: 380px; max-height: 70vh; overflow: auto; background: var(--paper); border: 1px solid var(--hair-strong); border-radius: 14px; box-shadow: 0 18px 40px -14px var(--shadow, rgba(0,0,0,0.25)); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; font-family: var(--sans); }
 /* Over the settings beside what was clicked (.el-win, 61). */
 .def-pop.def-pop { z-index: 62; }
 .def-pop:not(.link-pop) { height: min(560px, 70vh); scrollbar-gutter: stable; }
@@ -1149,18 +1152,19 @@ a.btn.primary { color: #ffffff; }
 .lesson-link:disabled { cursor: default; }
 .doc .ProseMirror .lesson-link { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
 .doc .ProseMirror .lesson-link::after { content: '→'; font-size: 0.8em; margin-left: 2px; }
-.link-pop { z-index: 62; width: min(380px, calc(100vw - 16px)); height: min(400px, 70vh); gap: 8px; }
+.link-pop { z-index: 62; width: min(380px, calc(100vw - 16px)); height: min(336px, 70vh); gap: 8px; }
 /* One size whichever tab is open. */
 .link-body { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; margin: -4px; padding: 4px; overflow: auto; scrollbar-gutter: stable; }
 .link-body .link-list { max-height: none; }
-.link-web { display: flex; flex-direction: column; gap: 12px; }
+.link-acts { display: flex; align-items: center; gap: 8px; }
 .link-remove { align-self: flex-start; }
 .link-item .link-ref { min-width: 72px; }
 .link-item .aref { pointer-events: none; }
 .link-pop [role=tablist] { display: flex; flex-wrap: wrap; max-width: 100%; }
 .internal-links { display: grid; gap: 12px; padding: 12px; }
 .internal-links label { display: grid; gap: 6px; }
-.link-search { border: 0; border-bottom: 1px solid var(--hair-strong); padding: 4px 0; font: 14px var(--sans); outline: none; }
+.link-search { box-sizing: border-box; flex: none; width: calc(100% - 4px); height: 36px; margin: 2px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--paper); color: var(--ink); font: 14px var(--sans); }
+.link-search::placeholder { color: var(--soft); opacity: 1; }
 .link-pop .link-list { flex: 1 1 0; min-height: 0; max-height: none; scrollbar-gutter: stable; }
 .link-list { display: flex; flex-direction: column; max-height: 260px; overflow: auto; }
 .link-item { display: flex; gap: 10px; align-items: baseline; border: 0; background: transparent; text-align: left; padding: 6px 8px; border-radius: 8px; font: 14px var(--sans); color: var(--ink); cursor: pointer; }
@@ -1288,7 +1292,7 @@ mark.hl { color: inherit; padding: 0.05em 0.15em; margin: 0 -0.05em; border-radi
 .hl-tool { position: relative; display: inline-flex; align-items: center; }
 .hl-bar { width: 12px; height: 4px; border-radius: 2px; margin-left: -4px; align-self: flex-end; }
 .hl-more { padding: 0 4px; font-size: 12px; color: var(--soft); }
-.hl-pop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 50; background: var(--paper); border: 1px solid rgba(0,0,0,0.08); border-radius: 10px; box-shadow: 0 12px 28px -10px rgba(0,0,0,0.25); padding: 8px; }
+.hl-pop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 50; background: var(--paper); border: 1px solid var(--hair-strong); border-radius: 10px; box-shadow: 0 12px 30px var(--shadow); padding: 8px; }
 .hl-swatches { display: inline-flex; align-items: center; gap: 6px; }
 .hl-sw { width: 22px; height: 22px; border-radius: 50%; cursor: pointer; padding: 0; }
 .hl-sw:hover { transform: scale(1.1); }
@@ -1585,6 +1589,8 @@ body:has(.dock-bar .dock-win, .dock-faces) .toasts { top: calc(var(--suite-heade
 .panel-toggles { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
 /* Arrow tabs on the dividers, halfway down */
 .panel-toggle { position: absolute; top: min(50%, 50vh); transform: translateY(-50%); pointer-events: auto; width: 16px; height: 44px; padding: 0; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--card, #fff); color: var(--soft); display: grid; place-items: center; cursor: pointer; box-shadow: 0 1px 4px rgba(51, 48, 44, 0.08); transition: color .12s, border-color .12s, background .12s; }
+/* Wider to press than it looks: 24 px. */
+.panel-toggle::before { content: ''; position: absolute; inset: 0 -5px; }
 .panel-toggle:hover { color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: var(--tint); }
 .panel-toggle::before { content: ''; position: absolute; inset: 0 -5px; } /* 24 px to press, in the narrow gap between the panes */
 .panel-toggle.left { left: -19px; }
@@ -1644,9 +1650,9 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .lc-audio audio { width: 100%; }
 .lc-empty { color: var(--soft); font: 13px var(--sans); justify-content: center; padding: 18px; border-style: dashed; box-shadow: none; }
 .lc-node { margin: 14px 0; padding: 10px 0 12px 14px; border-left: 2px solid var(--hair-strong); display: flex; flex-direction: column; gap: 8px; }
-.lc-fields { display: flex; flex-direction: column; gap: 6px; }
-.lc-fields input { border: 0; border-bottom: 1px solid var(--hair-strong); padding: 4px 0; font: 14px var(--sans); outline: none; background: transparent; }
-.lc-fields input:focus { border-bottom-color: var(--accent); }
+.lc-fields { display: flex; flex-direction: column; gap: 8px; }
+.lc-fields input { box-sizing: border-box; width: 100%; height: 36px; border: 1px solid var(--field-line); border-radius: 8px; padding: 0 12px; font: 14px var(--sans); outline: none; background: var(--paper); color: var(--ink); }
+.lc-fields input:focus { border-color: var(--accent); }
 @media (max-width: 560px) { .lc { flex-direction: column; } .lc-thumb { flex: none; } }
 .web-link, .doc .ProseMirror a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .link-web { display: flex; flex-direction: column; gap: 8px; }
@@ -4594,7 +4600,7 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 .bm-turn button { height: 26px; padding: 0 9px; border: 1px solid var(--hair-strong); border-radius: 99px; background: var(--paper); font: 600 12px var(--sans); color: var(--muted); cursor: pointer; }
 .bm-turn button.on, .bm-turn button:hover { border-color: var(--accent); color: var(--accent-text); }
 .bm-sep { height: 1px; margin: 4px 6px; background: var(--hair); }
-.bm-arrow, .bm-cut { font-size: 14px; line-height: 1; }
+.bm-arrow { font-size: 14px; line-height: 1; }
 .bm-sel { width: 12px; height: 12px; border: 1.5px dashed currentColor; border-radius: 3px; }
 .tbl-handle { position: absolute; z-index: 4; display: grid; place-items: center; border-radius: 6px; color: var(--soft); padding: 0; border: 0; cursor: grab; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); touch-action: none; }
 .tbl-handle.row { width: 16px; height: 22px; margin-top: -11px; }
@@ -7225,8 +7231,9 @@ input.dg-cell-label:focus { outline: none; }
 .lib-rule .sel, .lib-rule > :nth-child(2) { width: 100%; }
 .lib-who { display: inline-flex; align-items: center; gap: 8px; font: 500 14px var(--sans); color: var(--ink); min-width: 0; }
 .lib-who .ui-icon { color: var(--muted); }
-.lib-x { width: 28px; height: 28px; border: 0; border-radius: 8px; background: none; color: var(--soft); font-size: 18px; cursor: pointer; }
-.lib-x:hover { background: var(--paper); color: var(--ink); }
+.lib-x { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--soft); font-size: 18px; cursor: pointer; }
+.lib-x:hover:not(:disabled) { background: var(--menu-hover); color: var(--ink); }
+.lib-x:disabled { opacity: .4; cursor: default; }
 .lib-adds { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .lib-sum { font-size: 12.5px; }
 .lib-follow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface); font-size: 14px; }
@@ -7598,7 +7605,7 @@ label > .nsel > .sel { width: 100%; min-height: 38px; }
 
 /* ===== Typing: focus, menus and the shortcuts panel (inputs and editors) ===== */
 /* Fields drawn as a bare line had no sign of focus: an accent underline, as the other fields have. */
-:is(.input, .mcq-prompt, .mcq-option input, .inline-field input, .inline-field textarea, .match-row input, .box-input, .pick-card-title, .r-mini input, .r-opt input, .reveal-label-input, .opt-fb, .link-search, .topic-input, .notes-input, .notes-drawer textarea):focus-visible { box-shadow: 0 1.5px 0 var(--accent); }
+:is(.input, .mcq-prompt, .mcq-option input, .inline-field input, .inline-field textarea, .match-row input, .box-input, .pick-card-title, .r-mini input, .r-opt input, .reveal-label-input, .opt-fb, .topic-input, .notes-input, .notes-drawer textarea):focus-visible { box-shadow: 0 1.5px 0 var(--accent); }
 .bd-compose:focus-within { box-shadow: 0 1.5px 0 var(--accent); }
 /* Menus take the focus so the keys work; the item shows it, not the box. */
 .ctx-menu:focus, .sel-list:focus, .slash-float:focus { outline: none; }
@@ -7947,6 +7954,8 @@ html:root .is-sized :is(.ProseMirror, .cd-view, .pg-hf) table:is(.look-simple, :
 /* Worksheet view, side by side: the printed page on the left, the task's editor (as in Digital) on the right */
 .sh-split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, var(--sh-w, 45%)) 10px minmax(0, 1fr); }
 .sh-left { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #e6e4e0; }
+:root[data-theme='dark'] .sh-left { background: #141311; }
+:root[data-theme='dark'] .sh-left-bar { border-bottom-color: var(--hair); }
 .sh-left-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid rgba(51, 48, 44, .08); }
 .sh-left-bar .hint { font-size: 12px; }
 .sh-left .sh-desk { flex: 1; min-height: 0; overflow: auto; border-radius: 0; padding: 16px; background: none; }
@@ -8539,6 +8548,9 @@ html:has(.msg), body:has(.msg) { overflow: hidden; overscroll-behavior: none; he
 .task-insert[open]{height:auto}
 .task-insert-menu{position:relative;z-index:3;margin:8px 0}
 
+/* Under a section heading the + is a little smaller, so it stays clear of the heading's name. */
+.task-row:has(.section-row) + .task-insert > summary span { width: 20px; height: 20px; font-size: 15px; }
+
 /* Match the teaching list's row spacing while the insert menu is closed. */
 @media (min-width:901px) and (hover:hover) and (pointer:fine) {
   /* The list is close together: 2px between tasks. The + floats over the edge between two of them. */
@@ -8623,14 +8635,6 @@ p:has(> .node-picture ~ .node-picture) .pic-caption,p:has(> .pic-rendered ~ .pic
   .frame-head > .lib-save { top:8px; right:12px; }
   .frame-head:has(> .lib-save) > .task-title-row { padding-right:155px; }
 }
-
-/* Super Admin → Invitation codes: teachers already invited from a request */
-.ic-done { margin-top: 10px; }
-.ic-done summary { padding: 6px 0; color: var(--muted); font-weight: 600; cursor: pointer; }
-
-.ic-access { display: flex; flex-wrap: wrap; gap: 6px 16px; border: 0; padding: 0; margin: 8px 0; min-width: 0; }
-.ic-access legend { padding: 0; margin-bottom: 4px; }
-.ic-access label { display: inline-flex; align-items: baseline; gap: 5px; }
 
 /* Add menus: search keeps the groups beside a full-width grid; Questions is a grid of picture cards. */
 .gallery-found { padding: 6px 10px 8px; font-weight: 700; }
@@ -9080,11 +9084,16 @@ body .dp .cd-main.has-nav.has-nav .dn { padding-left: 16px; }
 .ui-chevron.is-open { transform: rotate(180deg); }
 .ui-chevron.is-side { transform: rotate(-90deg); }
 .ui-chevron.is-side.is-open { transform: none; }
+/* A fold drawn by <details>: our chevron in place of the browser's own arrow. */
+summary.has-chevron { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; }
+summary.has-chevron::-webkit-details-marker { display: none; }
+details[open] > summary.has-chevron > .ui-chevron.is-side { transform: none; }
 :root { --chevron-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 .chevron-after::after { content: ''; display: inline-block; width: 12px; height: 12px; background: currentColor; -webkit-mask: var(--chevron-mask) center / contain no-repeat; mask: var(--chevron-mask) center / contain no-repeat; transition: transform 0.15s ease; }
 details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 
 /* A selection held while a menu has the focus (src/editor/holdSelection.ts): the same colour as ::selection. */
+.ann-mark.k-writing { mix-blend-mode: normal; background: color-mix(in srgb, var(--accent, #d98f63) 30%, transparent); }
 .ProseMirror .pm-held-sel { background: color-mix(in srgb, var(--accent, #d98f63) 30%, transparent); }
 /* An empty name, title or time field in a text box is only there while you work in the box: clicking
    out leaves the box as learners see it. */

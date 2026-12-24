@@ -80,6 +80,7 @@ html:root :is(.mention-head, .document-find) .win-x { width: 30px; height: 30px;
 .document-check-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .document-find.document-check .document-check-actions button { min-height: 30px; height: 30px; padding: 0 8px; font-size: 12px; }
 .document-find.document-check .document-check-actions button.primary { background: var(--accent, #c8764a); border-color: var(--accent, #c8764a); color: var(--on-accent, #fff); }
+.document-check-others { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; font-size: 13px; }
 .document-check-write { display: flex; flex-direction: column; gap: 4px; }
 .document-find.document-check .document-check-write label { margin: 0; font-size: 12px; }
 .document-find.document-check .document-check-write input { height: 30px; min-height: 30px; }

@@ -75,7 +75,7 @@ export function ImportTasksDialog({ classId, itemId, onClose, onDone }: { classI
   }
 
   return (
-    <Window steady title="Copy tasks in" label="Copy tasks in" size="md" className="it-dialog" onClose={onClose} contained>
+    <Window steady title="From another lesson" label="From another lesson" size="md" className="it-dialog" onClose={onClose} contained>
       <span className="hint">From any lesson or self-practice in your classes. Pictures, sounds and answer keys come with them.</span>
         <div className="it-pick">
           <label className="field">
@@ -110,7 +110,7 @@ export function ImportTasksDialog({ classId, itemId, onClose, onDone }: { classI
             <>
               <label className="it-row it-all">
                 <input type="checkbox" checked={picked.length === tasks.length} onChange={(e) => setPicked(e.target.checked ? tasks.map((t) => t.id) : [])} />
-                <span>All {tasks.length} tasks</span>
+                <span>All tasks</span>
               </label>
               {tasks.map((t, i) => (
                 <label key={t.id} className={'it-row' + (picked.includes(t.id) ? ' on' : '')}>

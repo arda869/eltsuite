@@ -1,7 +1,7 @@
 import { NSelect } from '../components/Select';
 import { useAiActivity } from '../components/AiActivity';
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { AiLiveLine } from '../ai/live/AiLive';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from '../lib/firebase';
@@ -16,13 +16,25 @@ import { WinCloseIcon } from '../components/Window';
 import { UiIcon } from '../components/UiIcon';
 import data from '../../functions/help/library.json';
 import {exactArticles, searchArticles} from '../../functions/help/search.js';
+import { mail } from '../public/EmailLink';
 import './help.css';
 
 type Article = typeof data.articles[number];
 type Turn = { id: number; question: string; articleIds: string[]; unavailable?: boolean; rating?: string };
 const call = httpsCallable<Record<string, unknown>, { articleIds?: string[]; version?: string }>(getFunctions(app, 'us-central1'), 'helpAssistant', { timeout: 210000 });
 const topics = data.articles;
-const support = 'mailto:arda@eltsuite.com?subject=ELT%20Suite%20help';
+// The questions offered first, for the app you’re in. Each is one the library answers by itself.
+const STARTERS: [RegExp, string[]][] = [
+  [/^\/org-admin/, ['How do I invite teachers to my school?', 'How do I see my organisation’s limits?', 'How do I manage a school library?', 'What happens when a teacher leaves our school?', 'How do I add our school logo?']],
+  [/^\/resource-hub/, ['How do I find an activity in the Resource Hub?', 'How do I add a Resource Hub activity to my class?', 'How do I teach a Resource Hub activity live?', 'How do I print a Resource Hub activity?']],
+  [/^\/timetable/, ['How do I plan my week?', 'How do I repeat a weekly class?', 'How do I join a video class?', 'Can I connect Google Calendar?']],
+  [/^\/media/, ['How do I record my voice?', 'How do I cut an audio recording?', 'How do I edit a video?', 'How do I put a recording into a lesson?']],
+  [/^\/(my-files|collab)/, ['How do I upload files?', 'How do I share a folder?', 'How do I create a collaborative document?', 'How do I restore a deleted file?']],
+  [/^\/pdf/, ['How do I write on a PDF?', 'How do I make gaps in a PDF?', 'How do I straighten a scanned page?', 'How do I edit the text in a PDF?']],
+  [/^\/people/, ['How do I add a colleague?', 'How do I message a learner?', 'How do I start a group chat?', 'How do I share a class with another teacher?']],
+];
+const EVERYWHERE = ['How do I make a lesson?', 'How do I add learners?', 'How do I teach live?', 'How do I print a lesson?'];
+const support = mail('ELT Suite help');
 
 export function HelpAssistant() {
   const { user, profile } = useAuth();
@@ -34,6 +46,7 @@ function HelpChat() {
   const appOn = useAppOn();
   const aiPilot = useAiPilot();
   const { user } = useAuth();
+  const { pathname } = useLocation();
   const account = useAccount(user?.uid);
   const phone = useMedia('(max-width: 700px)');
   const [open, setOpen] = useState(false);
@@ -144,16 +157,16 @@ function HelpChat() {
   }
   return <>
 
-    {open && <aside ref={panel} id="elt-help-panel" className="help-panel" role="dialog" aria-modal={phone || undefined} aria-labelledby="elt-help-title">
+    {open && <section ref={panel} id="elt-help-panel" className="help-panel" role="dialog" aria-modal={phone || undefined} aria-labelledby="elt-help-title">
       <header className="help-header"><span className="help-mark"><UiIcon name="help" size={23} /></span><h2 id="elt-help-title">Help</h2><button className="help-icon" onClick={close} aria-label="Close help"><WinCloseIcon /></button></header>
       <nav className="help-nav" aria-label="Help views"><button aria-pressed={!browse} onClick={() => setBrowse(false)}>Ask a question</button><button aria-pressed={browse} onClick={() => setBrowse(true)}>Browse topics</button><button className="help-reset" onClick={clear} disabled={!turns.length}>Clear chat</button></nav>
       <div className="help-scroll" ref={scroll}>
         {browse ? <><label className="help-search">Find a help topic<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Try images, songs, answer keys or sharing" /></label><label className="help-search">Category<NSelect value={category} onChange={e=>setCategory(e.target.value)}><option>All topics</option>{categories.map(c=><option key={c}>{c}</option>)}</NSelect></label><p className="help-privacy" role="status">{matches.length} {matches.length === 1 ? 'topic' : 'topics'}</p><div className="help-topics">{matches.map(a => <details key={a.id}><summary>{a.title}<Chevron /></summary>{article(a)}</details>)}</div>{!matches.length && <p>Nothing matches that. Try other words, or <a href={support}>write to us</a>.</p>}</> : <>
-          {!turns.length && <div className="help-welcome"><h3>How can I help?</h3><div className="help-starters">{['How do I make a lesson?', 'How do I add learners?', 'How do I teach live?', 'How do I print a lesson?'].map(q => <button key={q} onClick={() => void ask(q)}>{q}<UiIcon name="next" size={16} /></button>)}</div></div>}
+          {!turns.length && <div className="help-welcome"><h3>How can I help?</h3><div className="help-starters">{(STARTERS.find(([at]) => at.test(pathname))?.[1] ?? EVERYWHERE).map(q => <button key={q} onClick={() => void ask(q)}>{q}<UiIcon name="next" size={16} /></button>)}</div></div>}
           <div className="help-transcript" role="log" aria-label="Help conversation" aria-live="polite" aria-relevant="additions text">{turns.map((t, i) => <div className="help-turn" key={t.id}><p className="help-question"><span className="help-sr">You asked: </span>{t.question}</p>{busy && i === turns.length - 1 ? <AiLiveLine className="help-thinking">Looking through the help topics…</AiLiveLine> : <><div className="help-answer">{t.unavailable && t.articleIds.length > 0 && <p className="help-privacy">These topics fit your question best.</p>}{t.articleIds.length ? t.articleIds.map(id => article(topics.find(a => a.id === id)!)) : <div className="help-unknown"><h3>{t.unavailable ? 'We couldn’t look that up just now' : 'We don’t have an answer to that yet'}</h3><p>{t.unavailable ? 'Try again in a moment, or look through the help topics.' : 'Try other words, or write to us.'}</p><button className="help-feature" onClick={() => setBrowse(true)}>See all topics</button><a href={support}>Write to us</a></div>}</div>{t.articleIds.length > 0 && suggestions(t.articleIds)}<div className="help-rating">{t.rating ? <span>Thank you.</span> : <><span>Did this help?</span><button onClick={() => void rate(t, 'yes')} aria-label="Yes, this helped">Yes</button><button onClick={() => void rate(t, t.articleIds.length ? 'no' : 'unresolved')} aria-label="No, I still need help">Not yet</button></>}</div></>}</div>)}</div>
         </>}
       </div>
       <footer className="help-footer">{!browse && <form onSubmit={e => { e.preventDefault(); void ask(question); }}><label className="help-sr" htmlFor="help-question">Ask how to use ELT Suite</label><input ref={input} id="help-question" value={question} onChange={e => setQuestion(e.target.value)} maxLength={1000} placeholder="Ask how to use ELT Suite…" disabled={busy} autoComplete="off" /><button type="submit" disabled={busy || !question.trim()} aria-label="Send" data-tip="Send"><UiIcon name="send" size={18} /></button></form>}<details className="help-data"><summary>Privacy<Chevron /></summary><p>Answers come from our help topics. If yours isn’t a question we already have, it goes to our AI provider to find the topics that fit. It doesn’t use your AI allowance. We don’t keep your chat, so please don’t write learners’ details in it. When you tell us if an answer helped, we keep the topic and what you said.</p><label><input type="checkbox" checked={shareQuestion} onChange={e => setShareQuestion(e.target.checked)} /> Send my question too when I say if an answer helped</label><a href={support}>Write to us</a></details><p className="help-feedback-note" role="status">{feedbackNote}</p></footer>
-    </aside>}
+    </section>}
   </>;
 }
