@@ -1,6 +1,6 @@
 // What a player without an account is given of a minigame. Plain code with nothing of the server in it, so the
 // browser tests' stand-in (test/mock/functions.ts) runs the same.
-const MOST_ITEMS = 60;
+export const MOST_ITEMS = 60;
 export const isId = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
 export const text = (value, most) => (typeof value === 'string' ? value.normalize('NFC').trim().replace(/\s+/g, ' ').slice(0, most) : '');
 

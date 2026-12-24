@@ -9,7 +9,7 @@ import { createHash, randomInt } from 'node:crypto';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { cleanName } from '../quiz/engine.js';
 import { isCode, newCode } from '../media/lesson-code.js';
-import { forGuest, gameIn, isId, text } from './play.js';
+import { MOST_ITEMS, forGuest, gameIn, isId, text } from './play.js';
 import { accountGone } from '../media/public-media.js';
 import { teachesIn } from '../media/places.js';
 
@@ -140,7 +140,7 @@ export function cleanResult(result, play) {
   const words = new Set(play.items.flatMap(i => [i.w, ...i.w.split(/\s*[|/]\s*/), ...i.w.split(/\s*,\s*/).map(x => x.replace(/^\*/, ''))]).filter(Boolean)), total = whole(result.total, play.items.length * 4);
   return {
     score: whole(result.score, 1_000_000), right: Math.min(total, whole(result.right, play.items.length * 4)), total, seconds: whole(result.seconds, 6 * 60 * 60),
-    missed: [...new Set((Array.isArray(result.missed) ? result.missed.slice(0, 200) : []).map(w => text(w, 200)).filter(w => words.has(w)))].slice(0, MOST_ITEMS),
+    missed: [...new Set((Array.isArray(result.missed) ? result.missed.slice(0, 200) : []).map(w => text(w, 600)).filter(w => words.has(w)))].slice(0, MOST_ITEMS),
   };
 }
 
