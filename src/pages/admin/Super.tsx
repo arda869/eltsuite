@@ -18,6 +18,7 @@ import { OWNER_EMAIL } from '../../lib/phonAudio';
 import { GB, BulkBar, Check, Drawer, DrawerPart, Empty, GbInput, Meter, PageHead, Panel, Pills, Search, Setting, Sheet, Switch, Who, ago, dateStr, daysSince, fmtBytes, fmtGb, plural, useNote, useSelection } from './ui';
 import { setLessonScreen, useLessonScreen } from '../../lib/roomsSwitch';
 import { WAIT_DAYS, givenGb, limitGbOf, teachesIn, usedOf } from './attention';
+import { askAppOff } from './askAppOff';
 import { saveSuperWorkbook } from './sheets';
 import type { Go, SuperData } from './types';
 
@@ -534,6 +535,13 @@ function NewOrg({ onClose, onMade }: { onClose: () => void; onMade: (id: string)
 // ------------------------------------------------------------------ apps for everyone
 export function SuperApps({ d }: { d: SuperData }) {
   const f = useFeatures();
+  // Turning an app off is asked about first, with how many teachers have it because it is on for everyone.
+  const change = async (k: { k: string; name: string }, v: boolean) => {
+    const orgOf = (t: Teacher) => d.orgs.find((o) => o.id === d.accounts[t.uid]?.org) ?? null;
+    const n = v ? 0 : d.teachers.filter((t) => { const s = appSwitch(k.k, { features: d.accounts[t.uid]?.features, org: orgOf(t), everyone: f }); return s.on && s.from === 'everyone'; }).length;
+    if (n && !(await askAppOff(k.name, plural(n, 'teacher')))) return;
+    await setFeature(k.k, v);
+  };
   return (
     <div className="hq-page">
       <PageHead title="Apps" lede="Turn an app off for everyone. An organisation’s plan, or a teacher’s own switch, can turn it back on for them." />
@@ -544,7 +552,7 @@ export function SuperApps({ d }: { d: SuperData }) {
           const notes = [own ? `${plural(own, 'teacher')} with their own switch` : '', offIn.length ? `off in ${offIn.map((o) => o.name).join(', ')}` : ''].filter(Boolean).join('; ');
           return (
             <Setting key={k.k} title={k.name} about={notes ? `${k.about}. ${notes.charAt(0).toUpperCase() + notes.slice(1)}.` : k.about}>
-              <Switch on={f[k.k] ?? appDefault(k.k)} onChange={(v) => void setFeature(k.k, v)} label={`${k.name} for everyone`} />
+              <Switch on={f[k.k] ?? appDefault(k.k)} onChange={(v) => void change(k, v)} label={`${k.name} for everyone`} />
             </Setting>
           );
         })}

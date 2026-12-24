@@ -8709,6 +8709,17 @@ const J = {
     const own = await p.evaluate(() => JSON.parse(localStorage.mockfs)['accounts/teacher2'].features ?? {});
     if ('classes' in own) throw Error('The teacher’s own switch was kept: ' + JSON.stringify(own));
     await axe(p, 'Super Admin: a teacher’s apps', A11Y_FOUND);
+    // Turning an app off for everyone asks first, and says how many teachers it touches.
+    await p.goto(`${BASE}/admin?tab=apps`);
+    const files = p.getByRole('switch', { name: 'My Files for everyone', exact: true }), off = () => p.evaluate(() => JSON.parse(localStorage.mockfs)['admin/features'].apps.files === false);
+    await files.click();
+    await p.getByRole('dialog').getByText(/^They can’t open it until you turn it on again\. Nothing is deleted/).waitFor();
+    await p.getByRole('dialog', { name: /^Turn My Files off for \d+ teachers?\?$/ }).waitFor();
+    await p.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+    if (await off()) throw Error('Cancel turned the app off');
+    await files.click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Turn My Files off', exact: true }).click();
+    await p.waitForFunction(() => JSON.parse(localStorage.mockfs)['admin/features'].apps.files === false, null, { timeout: 5000 });
     return s;
   },
   'Super Admin AI routing saves model choices and manages keys safely': async (b) => {

@@ -30,6 +30,7 @@ import {
 import { RECORDING_DAYS, watchRecordingSwitches } from '../../lib/recordings';
 import { GB, GbInput, Meter, PageHead, Panel, Setting, Switch, fmtBytes, fmtGb, plural } from './ui';
 import { givenGb, orgGbOf } from './attention';
+import { askAppOff } from './askAppOff';
 import type { Go, OrgData } from './types';
 
 // ------------------------------------------------------------------ rules
@@ -42,6 +43,11 @@ export function OrgRules({ d }: { d: OrgData }) {
   useEffect(() => watchRecordingSwitches((s) => setRecording(s.on === true)), []);
   const set = (x: OrgPolicy, what: string) => void savePolicy(org, x).then(() => d.note('Changed a rule', what));
   const on = (v: boolean) => (v ? 'on' : 'off');
+  const teachers = Object.keys(org.teachers).length;
+  const changeApp = async (k: { k: string; name: string }, v: boolean) => {
+    if (!v && teachers && !(await askAppOff(k.name, `${plural(teachers, 'teacher')} in ${org.name}`))) return;
+    set({ apps: { ...(p.apps ?? {}), [k.k]: v } }, `${k.name}: ${on(v)}`);
+  };
   return (
     <div className="hq-page">
       <PageHead title="Rules" lede={`What teachers in ${org.name} can do, and the settings their new classes start with. Classes keep the settings they already have.`} />
@@ -95,7 +101,7 @@ export function OrgRules({ d }: { d: OrgData }) {
           const off = org.allow?.apps?.[k.k] === false ? 'Not part of your plan' : org.allow?.apps?.[k.k] !== true && !(everyone[k.k] ?? appDefault(k.k)) ? 'Off in ELT Suite for now' : '';
           return (
             <Setting key={k.k} title={k.name} about={off || k.about}>
-              <Switch on={!off && (p.apps?.[k.k] ?? true)} disabled={!!off} onChange={(v) => set({ apps: { ...(p.apps ?? {}), [k.k]: v } }, `${k.name}: ${on(v)}`)} label={k.name} />
+              <Switch on={!off && (p.apps?.[k.k] ?? true)} disabled={!!off} onChange={(v) => void changeApp(k, v)} label={k.name} />
             </Setting>
           );
         })}
