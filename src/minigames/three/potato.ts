@@ -12,6 +12,12 @@ import type { Stage } from './stage';
 // at the front. Nobody hides anybody else's name (places.ts, picnic). Nothing here listens to anyone
 // or checks what they say. When it goes off everybody gets mash on their head, and nobody has lost.
 
+/** Real steam: one soft white spot, with no edge. */
+function mistOf(kit: Stage['kit'], opacity: number) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d')!, g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(0.45, '#ffffff66'); g.addColorStop(1, '#ffffff00'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  return kit.keep(new T.SpriteMaterial({ map: kit.keep(new T.CanvasTexture(c)), transparent: true, depthWrite: false, opacity }));
+}
 // Everyone sits on a cushion this high, so their name stands clear of the ground.
 const FLOOR = PICNIC.floor, DEEP = 0.46;
 const LOOKS = [['#ff8a4c', '#fff0dc', 'cat'], ['#8a6be0', '#e3d8ff', 'bear'], ['#ffc2d2', '#ffffff', 'bunny'], ['#3fbf8f', '#dff8e8', 'horn'], ['#4aa8f0', '#dff1ff', 'cat'], ['#ffc83d', '#fff4cf', 'bear'], ['#ff7f8f', '#ffe6e6', 'horn'], ['#b8a0f5', '#f2ecff', 'bunny']] as const;
@@ -29,7 +35,7 @@ export type PotatoSet = {
   hands: (w: number) => V3;
   /** Everybody has their place now. */
   placed: (goals: Pose[]) => void;
-  potato: T.Object3D; size: number; steam: number; cream: T.Material; puff: string;
+  potato: T.Object3D; size: number; /** Its steam: how thick, and how large. */ steam: [number, number]; cream: T.Material; puff: string;
   /** It turns over in the air, and people hop. */
   lively: boolean; tick: (now: number, calm: boolean) => void;
 };
@@ -96,7 +102,7 @@ function hillside(stage: Stage): PotatoSet {
   for (const s of [-1, 1]) body.add(mesh(kit.sph, ink, s * 0.2, 0.12, 0.52, [0.085, 0.115, 0.05]), mesh(kit.ball, glint, s * 0.2 + 0.03, 0.165, 0.565, 0.03), mesh(kit.ball, kit.mat('#ff6a5a', { opacity: 0.7 }), s * 0.36, -0.06, 0.45, [0.1, 0.06, 0.04]));
   const mouth = mesh(kit.ball, kit.mat('#7a2a30'), 0, -0.1, 0.545, [0.09, 0.11, 0.03]); body.add(mouth);
   return {
-    cam: PICNIC.cam, seat: seatAt, stand, guest, hands: () => [0, 0.67, 0.8], potato: kit.bake(body), size: 0.39, steam: 0.55, cream, puff: '#fff6dc', lively: true,
+    cam: PICNIC.cam, seat: seatAt, stand, guest, hands: () => [0, 0.67, 0.8], potato: kit.bake(body), size: 0.39, steam: [0.55, 1], cream, puff: '#fff6dc', lively: true,
     board: (o, w) => o.position.set(0, PICNIC.board.top - (PICNIC.board.h * w) / 2, PICNIC.board.on),
     placed: (goals) => {
       if (lunch) lunch.visible = goals.length !== 2;
@@ -118,7 +124,7 @@ export function potatoWorld(stage: Stage): World {
     return { ...o, id: p.id, now: pose(), from: pose(), to: pose(), q: 1, gone: false };
   };
   // The potato, with a curl of steam.
-  const potato = new T.Group(), hot = set.potato, steam = Array.from({ length: 6 }, () => { const o = mesh(kit.ball, kit.mat('#ffffff', { rough: 1, coat: 0, glow: '#ffffff', glowBy: 0.4, opacity: set.steam }), 0, 0, 0, 0.1); o.castShadow = false; return o; });
+  const potato = new T.Group(), hot = set.potato, mist = set.lively ? null : mistOf(kit, set.steam[0]), steam = Array.from({ length: 6 }, (): T.Object3D => { if (mist) return new T.Sprite(mist); const o = mesh(kit.ball, kit.mat('#ffffff', { rough: 1, coat: 0, glow: '#ffffff', glowBy: 0.4, opacity: set.steam[0] }), 0, 0, 0, 0.1); o.castShadow = false; return o; });
   potato.add(hot, ...steam); potato.scale.setScalar(0.86); scene.add(potato);
   const lumps = Array.from({ length: 22 }, (_, i) => { const o = mesh(kit.ball, cream, 0, 0, 0, kit.rr(0.12, 0.34)); o.visible = false; o.userData.v = [kit.rr(-5, 5), kit.rr(3, 8.5), kit.rr(-3, 3), i]; scene.add(o); return o; });
   const puff = kit.cloud(kit.cloudMat(set.puff, 0.4), 1.6, 9); puff.visible = false; scene.add(puff);
@@ -198,7 +204,7 @@ export function potatoWorld(stage: Stage): World {
         const goal = hands(h), k = ease(fly), up = fly < 1 ? Math.sin(k * Math.PI) * (calm ? 0.4 : 2.1) : 0;
         potato.position.lerpVectors(was, goal, k); potato.position.y += up + (calm || fly < 1 ? 0 : Math.abs(Math.sin(now * 5.2)) * (set.lively ? 0.1 : 0.04));
         potato.scale.setScalar(set.size * h.g.scale.x); potato.rotation.z = calm || !set.lively ? 0 : fly < 1 ? k * 6.283 : Math.sin(now * 5.2) * 0.12;
-        steam.forEach((o, i) => { const q = (now * 0.7 + i / steam.length) % 1; const side = i % 2 ? 1 : -1; o.position.set(side * (0.5 + q * 0.75) + Math.sin(i * 2.4 + q * 6) * 0.1, 0.35 + q * 1.35, 0.1); o.scale.setScalar(0.05 + q * 0.11 * (1 - q) * 4); });
+        steam.forEach((o, i) => { const q = (now * 0.7 + i / steam.length) % 1; const side = i % 2 ? 1 : -1; o.position.set(side * (0.5 + q * 0.75) + Math.sin(i * 2.4 + q * 6) * 0.1, 0.35 + q * 1.35, 0.1); o.scale.setScalar((0.05 + q * 0.11 * (1 - q) * 4) * set.steam[1]); });
       }
       if (over) {
         done += dt; const k = Math.min(1, done / 0.8);

@@ -32,7 +32,7 @@ const axe = async (p, where) => {
   const r = await p.evaluate(() => window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }));
   if (r.violations.length) throw Error(`${where}: ${r.violations.map((v) => `${v.id} (${v.nodes.map((n) => n.target).join(', ')})`).join('; ')}`);
 };
-const SAFARI = 'game=safari&words=ship:sheep|cup:cap|bed:bad,bird&recorded=ship|sheep|cup|bed', DRUMS = 'game=drums&words=banana:ba-NA-na|cat:cat|photographer:pho-TO-gra-pher&recorded=banana|cat|photographer', POTATO = 'game=potato&words=Things in a kitchen:a spoon|Jobs:';
+const SAFARI = 'game=safari&look=young&words=ship:sheep|cup:cap|bed:bad,bird&recorded=ship|sheep|cup|bed', DRUMS = 'game=drums&look=young&words=banana:ba-NA-na|cat:cat|photographer:pho-TO-gra-pher&recorded=banana|cat|photographer', POTATO = 'game=potato&look=young&words=Things in a kitchen:a spoon|Jobs:';
 const SMALL = 'Small drum: a light beat', LARGE = 'Big drum: the strong beat';
 
 const journeys = {
@@ -164,6 +164,27 @@ const journeys = {
         for (const h of hits) if (h.l < f.x - 1.5 || h.r > f.x + f.width + 1.5 || h.t < f.y - 1.5 || h.b > f.y + f.height + 1.5) throw Error(`${where}: turned, something to press has left the frame: ${JSON.stringify([h, f])}`);
       }
       await p.context().close();
+    }
+  },
+  'The grown-up look: the same game': async () => {
+    for (const [query, name] of [[SAFARI, 'ship'], [DRUMS, SMALL], [POTATO, 'Pass the potato']]) for (const size of [[390, 844], [1200, 800]]) {
+      const where = `${query.slice(5, 11)} at ${size.join(' by ')}`, seen = {};
+      for (const look of ['young', 'adult']) {
+        const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, reducedMotion: 'reduce' }); await ctx.addInitScript(() => { window.miniClock = 1.8e12; });
+        const p = await open(query.replace('look=young', 'look=' + look), { ctx });
+        if (await p.locator('.mini').getAttribute('data-look') !== look) throw Error(`${where}: it doesn’t look ${look}.`);
+        if ((await p.locator('.mini-back img').getAttribute('src')).includes('-adult') !== (look === 'adult')) throw Error(`${where}: another look’s picture is behind the start.`);
+        await play(p); await p.evaluate(() => { window.miniClock = 1.8e12 + 9000; }); await p.locator('.mini-hits').getByRole('button', { name, exact: true }).waitFor(); await p.waitForTimeout(400);
+        seen[look] = await p.evaluate(() => ({ plate: document.querySelector('.mini-plate > span').textContent, facts: document.querySelector('.mini-facts').textContent, hits: [...document.querySelectorAll('.mini-hit')].map((e) => { const b = e.getBoundingClientRect(); return [e.getAttribute('aria-label') ?? e.textContent, ...[b.left, b.top, b.width, b.height].map(Math.round)]; }) }));
+        if (look === 'adult') {
+          if (size[0] > 900) await axe(p, `${where}, grown up`);
+          await press(p, name);
+          if (name === 'ship') await until(p, async () => (await log(p)).some((x) => x.ok), 'the photo to count');
+          if (name === 'Pass the potato') await until(p, async () => (await p.locator('.mini-facts').innerText()).includes('1 pass'), 'the pass to count');
+        }
+        await ctx.close();
+      }
+      same(seen.adult, seen.young, `${where}: what is asked and where it is pressed`);
     }
   },
   'What the teacher sets': async () => {

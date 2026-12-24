@@ -123,7 +123,7 @@ export function seatBoxes(p: Spot, tall: boolean): { name: Box; body: Box } {
 export const CAFE = { top: -1.35, tilt: -0.62, cam: (tall: boolean): Cam => ({ look: [0, -0.55, -0.1], from: [0, 1.15, 1], far: 13.9, tall }) };
 export function cafeAt(p: Spot, tall: boolean): { at: V3; size: number; wide: number } {
   const { name, body } = seatBoxes(p, tall), cam = CAFE.cam(tall), on = standAt(cam, (name.l + name.r) / 2, name.b, () => CAFE.top), high = seenAt(cam, on).high, across = high * aspectOf(tall), size = ((body.r - body.l) * across) / PICNIC.broad;
-  return { at: on, size, wide: ((name.r - name.l) * across) / (PICNIC.board.w * size) };
+  return { at: on, size, wide: (0.95 * (name.r - name.l) * across) / (PICNIC.board.w * size) };
 }
 /** What a card covers in the frame, and the plate behind it. */
 export function cafeBoxes(p: Spot, tall: boolean): { name: Box; plate: Box } {

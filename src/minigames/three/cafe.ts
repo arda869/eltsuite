@@ -32,7 +32,7 @@ export function cafe(stage: Stage): PotatoSet {
     }
     const tube = mesh(kit.box(15.6, 0.04, 0.06, 0.01), glowing(kit, '#ffb566', 1.4), 0, y - 0.16, -10); tube.castShadow = false; scene.add(tube);
   }
-  for (const x of [-5, 5]) lamp(stage, '#ffc080', 26, [x, F + 6.8, -8.6], 9);
+  for (const x of [-5, 5]) lamp(stage, '#ffc080', 15, [x, F + 6.8, -8.6], 9);
   for (let i = -4; i <= 4; i++) { const x = i * 2.5, back = mesh(kit.box(1.7, 1.7, 0.3, 0.15), velvet, x, TOP + 0.35, -7.5); back.rotation.x = -0.08; room.add(back, mesh(kit.box(1.65, 0.32, 1.3, 0.14), velvet, x, TOP - 1, -6.9)); }
   // The table: long boards that go on past the frame, on every screen.
   const board = kit.box(23, 0.16, 0.96, 0.02);
@@ -41,7 +41,7 @@ export function cafe(stage: Stage): PotatoSet {
   const strip = kit.box(23, 0.012, 1.15, 0.005), run = mesh(strip, kit.mat('#3c5a52', { rough: 1, coat: 0 }), 0, TOP + 0.007, -1.75), hem = kit.box(23, 0.006, 0.05, 0.002); run.castShadow = false;
   room.add(run, mesh(hem, kit.mat('#c9a566', { rough: 0.9, coat: 0 }), 0, TOP + 0.015, -2.24), mesh(hem, kit.mat('#c9a566', { rough: 0.9, coat: 0 }), 0, TOP + 0.015, -1.26)); scene.add(kit.bake(room));
   const lights = new T.Group(), cup = kit.keep(new T.MeshPhysicalMaterial({ color: '#ffffff', transparent: true, opacity: 0.28, roughness: 0.05, clearcoat: 1, envMapIntensity: 5 })), flames: T.Mesh[] = [];
-  for (const x of [-7.6, -2.1, 2.1, 7.6]) { const g = mesh(kit.cyl(0.17, 0.14, 0.24, 28), cup, x, TOP + 0.13, -1.75), f = mesh(kit.sph, glowing(kit, '#ffcf7a', 2.6), x, TOP + 0.22, -1.75, [0.035, 0.08, 0.035]); g.castShadow = f.castShadow = false; flames.push(f); lights.add(g, mesh(kit.cyl(0.12, 0.12, 0.1, 24), china, x, TOP + 0.07, -1.75), f); }
+  for (const x of [-7.6, -0.55, 0, 0.55, 7.6]) { const g = mesh(kit.cyl(0.17, 0.14, 0.24, 28), cup, x, TOP + 0.13, -1.75), f = mesh(kit.sph, glowing(kit, '#ffcf7a', 2.6), x, TOP + 0.22, -1.75, [0.035, 0.08, 0.035]); g.castShadow = f.castShadow = false; flames.push(f); lights.add(g, mesh(kit.cyl(0.12, 0.12, 0.1, 24), china, x, TOP + 0.07, -1.75), f); }
   scene.add(lights);
 
   const forkShape = kit.keep(cutlery('fork')), knifeShape = kit.keep(cutlery('knife')), spoonShape = kit.keep(cutlery('spoon')), cream = kit.mat('#fbeec2', { rough: 0.7, coat: 0.25, sheen: '#ffffff' }), butter = kit.mat('#f5cd55', { rough: 0.35, coat: 0.6 });
@@ -60,7 +60,7 @@ export function cafe(stage: Stage): PotatoSet {
   for (let i = 0; i < 12; i++) dish.add(mesh(kit.ball, parsley, kit.rr(-0.4, 0.4), 0.885, kit.rr(-0.1, 0.1), [0.03, 0.012, 0.022]));
 
   return {
-    cam: CAFE.cam, seat: cafeAt, stand: () => { lights.visible = !stage.tall; }, placed: () => {}, potato: kit.bake(dish), size: 0.54, steam: 0.2, cream, puff: '#fff3d6', lively: false, tick: (now, calm) => flames.forEach((f, i) => { f.scale.y = 0.08 + (calm ? 0 : Math.sin(now * 8 + i * 2) * 0.008); }),
+    cam: CAFE.cam, seat: cafeAt, stand: () => { lights.visible = !stage.tall; }, placed: () => {}, potato: kit.bake(dish), size: 0.54, steam: [0.3, 5], cream, puff: '#fff3d6', lively: false, tick: (now, calm) => flames.forEach((f, i) => { f.scale.y = 0.08 + (calm ? 0 : Math.sin(now * 8 + i * 2) * 0.008); }),
     hands: (w) => [0, 0.05, plateBack(w)],
     guest: (p) => {
       const place = new T.Group(), mash = new T.Group(), figure = new T.Group() as unknown as ReturnType<PotatoSet['guest']>['figure'], ink = NAPKINS[count++ % NAPKINS.length];

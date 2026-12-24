@@ -147,7 +147,7 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
     window.addEventListener('resize', look);
     return () => { watch.disconnect(); window.removeEventListener('resize', look); };
   }, [full, words.length]);
-  const upright = !!kind.tall && state !== 'plain', ear = !!kind.listen, wants = useMemo(() => ({ upright, ear }), [upright, ear]);
+  const upright = !!kind.tall && state !== 'plain', ear = !!kind.listen, word = useMemo(() => Math.max(0, ...words.flatMap((w) => kind.ask(w).split(/[\s-]+/).map((x) => x.length))), [words, kind.ask]), wants = useMemo(() => ({ upright, ear, word }), [upright, ear, word]); // eslint-disable-line react-hooks/exhaustive-deps
   const shape: Shape = useMemo(() => shapeOf(Math.max(size.w, 200), Math.max(size.h, 200), letters, size.safe, wants), [size, letters, wants]);
   const room = useRef(shape); room.current = shape;
   useEffect(() => { engine.current?.resize(shape); }, [shape]);

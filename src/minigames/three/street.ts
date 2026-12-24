@@ -33,7 +33,7 @@ function tram(kit: Kit, coat: string, trim: string): Beast {
 }
 
 export function street(stage: Stage): SafariSet {
-  const { scene, kit } = stage;
+  const { scene, kit } = stage; stage.cam.layers.enable(1);
   scene.add(kit.sky('#0b1230', '#2c3a72', '#c9785c', { dir: [0.2, 0.02, -1], color: '#ff9a62', power: 0.35 })); scene.fog = new T.Fog('#2a3360', 26, 90);
   stage.light('#b4c4ff', 1.15, [-5, 9, 9], '#8c9ae6', '#2a2440', 1, 14);
   wet(stage, 90, 26, F, 4, '#141a2c', 0.66);
@@ -69,8 +69,8 @@ export function street(stage: Stage): SafariSet {
   const post = kit.cyl(0.045, 0.045, 1.5, 10), wood = kit.box(SAFARI.sign.w + 0.12, SAFARI.sign.h + 0.12, 0.14, 0.05), face = kit.box(SAFARI.sign.w - 0.08, SAFARI.sign.h - 0.08, 0.05, 0.03);
   return {
     beasts: COATS.map(([a, b]) => tram(kit, a, b)), size: (_i, tall) => (tall ? 0.98 : 1.12),
-    // The board on the roof: a lit face in a dark frame.
-    sign: () => { const word = kit.words('', SAFARI.sign.w / SAFARI.sign.h, '#1d1a26'), sign = group(mesh(wood, kit.mat('#2a2433', { rough: 0.5 })), mesh(face, glowing(kit, '#fff0d2', 0.32), 0, 0, 0.06), word) as Sign; word.scale.setScalar(SAFARI.sign.w); word.position.z = 0.1; word.renderOrder = 2; sign.say = (s, i) => word.set(s, i); sign.size = [SAFARI.sign.w, SAFARI.sign.h]; return group(sign, mesh(post, grey, -0.95, -0.9, -0.12), mesh(post, grey, 0.95, -0.9, -0.12)); },
+    // The board on the roof: a lit face in a dark frame. The wet street doesn't show it: a word upside down would be in the way.
+    sign: () => { const word = kit.words('', SAFARI.sign.w / SAFARI.sign.h, '#1d1a26'), sign = group(mesh(wood, kit.mat('#2a2433', { rough: 0.5 })), mesh(face, glowing(kit, '#fff0d2', 0.32), 0, 0, 0.06), word) as Sign; word.scale.setScalar(SAFARI.sign.w); word.position.z = 0.1; word.renderOrder = 2; sign.say = (s, i) => word.set(s, i); sign.size = [SAFARI.sign.w, SAFARI.sign.h]; sign.traverse((o) => o.layers.set(1)); return group(sign, mesh(post, grey, -0.95, -0.9, -0.12), mesh(post, grey, 0.95, -0.9, -0.12)); },
     faded: '#a99e8f', yaw: -0.5, confetti: ['#f0c27c', '#f3e2c4', '#d98f63', '#6fb0b8'],
     photo: { paper: '#faf7f0', back: '#2c3a72', ground: '#3b4260', light: '#ffd9a0', ink: '#241f1c' },
     stand: () => { const { tall } = stage, f = stage.point(tall ? 0.15 : 0.115, 0.95, { z: 3.4 }); arches.visible = tall; guide.position.copy(f); guide.scale.setScalar(tall ? 0.95 : 1.3); },

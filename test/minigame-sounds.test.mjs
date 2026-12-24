@@ -5,7 +5,7 @@ import { build } from 'esbuild';
 // The rules of the sound games: Sound safari, Stress drums and Hot potato.
 const b = await build({ entryPoints: ['src/minigames/soundRules.ts'], bundle: true, write: false, format: 'esm', logLevel: 'error' });
 const r = await import('data:text/javascript;base64,' + Buffer.from(b.outputFiles[0].text).toString('base64'));
-const p2 = await build({ stdin: { contents: "export * from './src/minigames/rules.ts'; export { kindOf } from './src/minigames/kinds.ts'; export { newMini, playable, MINI_GAMES } from './src/minigames/model.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' });
+const p2 = await build({ stdin: { contents: "export * from './src/minigames/rules.ts'; export { kindOf } from './src/minigames/kinds.ts'; export { lookOf, newMini, playable, MINI_GAMES } from './src/minigames/model.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' });
 const m = await import('data:text/javascript;base64,' + Buffer.from(p2.outputFiles[0].text).toString('base64'));
 const words = [{ w: 'ship', c: 'sheep, chip' }, { w: 'cup', c: 'cap' }, { w: 'bed', c: 'bad; bird, BAD, bed' }, { w: 'live', c: 'leave' }];
 
@@ -200,6 +200,27 @@ test('potato: every name can be read, for 2 to 8 people, whoever has the potato'
     }
   }
 });
+test('café: the grown-up look has every name where the picnic has it, and the potato hides none', () => {
+  for (const tall of [false, true]) for (let n = 2; n <= 8; n++) {
+    const all = w.picnic(n, tall).map((q) => ({ z: w.cafeAt(q, tall).at[2], was: w.seatBoxes(q, tall).name, ...w.cafeBoxes(q, tall) })), where = `${n} people, ${tall ? 'upright' : 'wide'}`;
+    all.forEach((a, i) => {
+      assert.ok(inside(a.name), `${where}: name ${i} is cut off`);
+      for (const k of ['l', 'r', 't', 'b']) assert.ok(Math.abs(a.name[k] - a.was[k]) < 0.022, `${where}: name ${i}, ${k}: ${a.name[k]}, not ${a.was[k]}`);
+      assert.ok(a.plate.b <= a.name.t + 0.04, `${where}: plate ${i} is behind its card`);
+      all.forEach((b, j) => { if (i !== j) assert.ok(!meet(a.name, b.name), `${where}: names ${i} and ${j}`); });
+    });
+    // Plates lie flat, so they can't stand in front of a card. The potato on its dish is the one high thing.
+    const { at: [x, y, z], size, wide } = w.cafeAt(w.picnic(n, tall)[0], tall), back = z + w.plateBack(wide) * size, cam = w.CAFE.cam(tall), pts = [-0.5, 0.5].flatMap((i) => [[0, -0.5], [0, 0.5], [0.53, -0.2], [0.53, 0.2]].map(([up, k]) => w.seenAt(cam, [x + i * size, y + up * size, back + k * size])));
+    const dish = { l: Math.min(...pts.map((q) => q.x)), r: Math.max(...pts.map((q) => q.x)), t: Math.min(...pts.map((q) => q.y)), b: Math.max(...pts.map((q) => q.y)) };
+    all.slice(1).forEach((a, i) => assert.ok(!meet(a.name, dish), `${where}: the potato covers name ${i + 1}`));
+  }
+});
+test('the look comes from the class, unless the teacher chooses one', () => {
+  for (const game of ['safari', 'drums', 'potato']) {
+    assert.equal(m.lookOf({ game }, 'young'), 'young'); assert.equal(m.lookOf({ game }, 'adult'), 'adult');
+    assert.equal(m.lookOf({ game, look: 'young' }, 'adult'), 'young'); assert.equal(m.lookOf({ game, look: 'adult' }, 'young'), 'adult');
+  }
+});
 test('safari: signs stand in the frame, apart, and long enough to read; what is pressed never leaves the frame', () => {
   for (const size of SCREENS) {
     const { tall, frame: f } = shapeFor('safari', size);
@@ -227,4 +248,8 @@ test('drums: both in the frame, side by side, and across the width of a phone he
     assert.ok(near(a) && near(b) && !meet(a, b), String(size)); for (const x of [a, b]) assert.ok((x.r - x.l) * f.w >= 88 && (x.b - x.t) * f.h >= 88, String(size));
     if (tall) assert.ok(b.r - a.l > 0.94, `${size}: ${b.r - a.l}`);
   }
+});
+test('beside a low screen a long word is made smaller, never broken in two', () => {
+  for (const [x, y] of [[844, 390], [667, 375], [568, 320]]) { const s = w.shapeOf(x, y, 24, undefined, { word: 12 }); assert.equal(s.how, 'side'); assert.ok(12 * 0.62 * s.text <= s.plate.w - 34 || s.text === 14, `${x}×${y}: ${s.text}px in ${s.plate.w}px`); }
+  assert.ok(w.shapeOf(844, 390, 24, undefined, { word: 5 }).text > w.shapeOf(844, 390, 24, undefined, { word: 12 }).text, 'short words stay large');
 });

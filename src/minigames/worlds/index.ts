@@ -5,6 +5,9 @@ import maze from './maze.webp';
 import safari from './safari.webp';
 import drums from './drums.webp';
 import potato from './potato.webp';
+import safariAdult from './safari-adult.webp';
+import drumsAdult from './drums-adult.webp';
+import potatoAdult from './potato-adult.webp';
 
 // A picture of each game's world, 4:3 (960 by 720) like the game's own frame, without its score and clue: on the start page, in My Files and
 // behind a game that isn't ready to play yet. A game whose picture isn't made yet has a plain sky and the
@@ -13,7 +16,9 @@ const toCome = (top: string, foot: string) => 'data:image/svg+xml,' + encodeURIC
 const PICTURES: Partial<Record<MiniKind, string>> = {
   bridge, popup, maze, safari, drums, potato,
 };
-const ADULT: Partial<Record<MiniKind, string>> = {};
+const ADULT: Partial<Record<MiniKind, string>> = {
+  safari: safariAdult, drums: drumsAdult, potato: potatoAdult,
+};
 const SKY: Record<MiniGroup, string> = { words: toCome('#8ccff2', '#3d8fc4'), sentences: toCome('#a8e0c0', '#2f8a68'), sounds: toCome('#f4b6cf', '#a8487c') };
 export const WORLDS = Object.fromEntries(MINI_GAMES.map((g) => [g.k, PICTURES[g.k] ?? SKY[miniGroup(g.k)]])) as Record<MiniKind, string>;
 /** The game in this look: its grown-up world where it has a picture of one. */
