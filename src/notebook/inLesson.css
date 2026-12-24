@@ -11,3 +11,5 @@
 /* The teacher is in the notebook, and this learner isn't. */
 .icon-btn.cnb-there { position: relative; }
 .icon-btn.cnb-there::after { content: ''; position: absolute; right: 5px; top: 5px; width: 8px; height: 8px; border: 2px solid var(--paper); border-radius: 50%; background: var(--accent); }
+/* On a phone on its side the page itself scrolls (frame.css), so the notebook keeps a height of its own and scrolls inside. */
+@media (max-height: 500px) { .shell.wide .center-col > .cnb-lesson { height: calc(100dvh - 24px); min-height: 300px; flex: none; } }

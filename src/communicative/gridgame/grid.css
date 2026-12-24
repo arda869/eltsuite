@@ -32,8 +32,8 @@
 .gg.is-plain .gg-beam { background: #1d4e8926; box-shadow: inset 0 0 0 1.5px #1d4e8980; } .gg.is-plain .gg-grid button:focus-visible { outline-color: #1d4e89; box-shadow: 0 0 0 4px #fff; }
 
 .gg .gg-swap { position: absolute; z-index: 1; margin: 0; padding: 0; border: 0; border-radius: 12px; background: none; box-shadow: none; cursor: pointer; font: inherit; }
-.gg-swap span { position: absolute; left: 50%; bottom: calc(100% - 4px); transform: translateX(-50%); padding: 3px 10px 4px; border-radius: 11px; white-space: nowrap; font: 800 13px/1.15 Karla, sans-serif; letter-spacing: 0; color: #fff; background: #1c1b4ac7; text-shadow: none; }
-.gg-owner { position: absolute; z-index: 1; width: max-content; transform: translate(-100%, -100%); padding: 3px 6px 4px; border-radius: 10px; font: 800 13px/1.15 Karla, sans-serif; letter-spacing: 0; text-align: center; color: #fff; background: #1c1b4ac7; pointer-events: none; } .gg-owner.is-foot { transform: translate(-100%, 0); }
+.gg-swap span { position: absolute; left: 50%; bottom: calc(100% - 4px); transform: translateX(-50%); padding: 3px 10px 4px; border-radius: 11px; white-space: nowrap; font: 800 14px/1.15 Karla, sans-serif; letter-spacing: 0; color: #fff; background: #1c1b4ac7; text-shadow: none; }
+.gg-owner { position: absolute; z-index: 1; width: max-content; transform: translate(-100%, -100%); padding: 3px 6px 4px; border-radius: 10px; font: 800 14px/1.15 Karla, sans-serif; letter-spacing: 0; text-align: center; color: #fff; background: #1c1b4ac7; pointer-events: none; } .gg-owner.is-foot { transform: translate(-100%, 0); }
 .gg-swap:hover span { background: #1c1b4a; } .gg-swap:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px #1c1b4acc; }
 .gg[data-look='adult'] :is(.gg-swap span, .gg-owner, .gg-clock) { background: #120f0ed9; box-shadow: inset 0 0 0 1px #ffffff2e; }
 
@@ -42,7 +42,7 @@
 .gg .gg-acts :is(.mini-go, .mini-other), .gg .gg-type .mini-go { justify-content: center; height: auto; min-height: 48px; padding: 7px 14px 9px; font-size: 19px; line-height: 1.15; text-align: center; border-radius: 24px; }
 .gg .gg-acts .mini-other { min-height: 44px; font-size: 17px; } .gg .gg-acts button:disabled { opacity: .55; cursor: default; }
 .gg-said { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 14px; border-radius: 18px; color: #43264a; background: #fff; box-shadow: inset 0 -3px 0 #e2e6f4, 0 8px 20px #0a083830; text-shadow: none; animation: gg-in .24s ease-out; } .gg-said > div { flex: 1; min-width: 0; }
-.gg-said small { display: block; font: 700 13px/1.2 Karla, sans-serif; letter-spacing: 0; color: #6d5a74; } .mini .gg-said p { margin: 0; font-size: 20px; line-height: 1.18; text-wrap: balance; } .gg-said p small { display: inline; } .gg-stars { margin-left: 6px; color: #8a5a00; letter-spacing: 1px; }
+.gg-said small { display: block; font: 700 14px/1.2 Karla, sans-serif; letter-spacing: 0; color: #6d5a74; } .mini .gg-said p { margin: 0; font-size: 20px; line-height: 1.18; text-wrap: balance; } .gg-said p small { display: inline; } .gg-stars { margin-left: 6px; color: #8a5a00; letter-spacing: 1px; }
 @keyframes gg-in { from { opacity: 0; transform: translateY(6px); } }
 .gg-hear { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; color: #fff; background: #57396a; cursor: pointer; }
 .mini .gg-tell, .mini .gg-useful { margin: 0; padding: 8px 12px; border-radius: 14px; text-align: center; text-wrap: balance; font: 700 15px/1.3 Karla, sans-serif; letter-spacing: 0; text-shadow: none; color: #43264a; background: #fffdf8f5; box-shadow: 0 4px 12px #0a083826; } .gg-tell small { display: block; font: 700 13px/1.3 Karla, sans-serif; opacity: .8; } .mini .gg-useful { background: #e9f3ff; }
@@ -56,7 +56,7 @@
 .gg.is-tall .talk-words, .gg.is-low .talk-words { font-size: 14px; } .is-low .gg-acts { gap: 5px; } .is-low .gg-said { min-height: 0; padding: 5px 10px; } .mini.is-low .gg-said p { font-size: 16px; } .mini.is-tall .gg-said p { font-size: 17px; } .is-low .gg-acts :is(.mini-go, .mini-other), .is-low .gg .talk-btn { min-height: 44px; } .mini.is-low .gg-tell { padding: 5px 9px; font-size: 14px; }
 .gg.is-low .talk-btn { min-height: 46px; font-size: 17px; } .gg.is-low .gg-said + .gg-tell { display: none; } .gg.is-low .gg-said + .gg-tell.is-slip { display: block; }
 .gg.is-low .gg-useful, .gg.is-tall .gg-useful { display: none; }
-.gg-plain { position: absolute; left: 12px; bottom: 6px; z-index: 2; padding: 6px 12px; border: 0; border-radius: 12px; font: 700 13px/1.2 Karla, sans-serif; color: #fff; background: #1c1b4ae6; } .gg-plain:not(:focus-visible) { clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; padding: 0; white-space: nowrap; } .gg-plain:focus-visible { outline: 3px solid #fff; }
+.gg-plain { position: absolute; left: 12px; bottom: 6px; z-index: 2; padding: 6px 12px; border: 0; border-radius: 12px; font: 700 14px/1.2 Karla, sans-serif; color: #fff; background: #1c1b4ae6; } .gg-plain:not(:focus-visible) { clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; padding: 0; white-space: nowrap; } .gg-plain:focus-visible { outline: 3px solid #fff; }
 .is-plain .gg-plain, .gg.is-plain .gg-plain:not(:focus-visible) { clip-path: none; }
 
 /* The end of the game. */

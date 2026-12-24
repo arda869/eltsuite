@@ -23,7 +23,7 @@ export const isFew = (all: readonly string[], foot: boolean) => all.every((x) =>
 export const turnsOver = (w: number, h: number, sideText: readonly string[], topText: readonly string[]) => w > 0 && (w < 700 || h < 430) && longest(topText).all > longest(sideText).all;
 export function gridLayout(w: number, h: number, rows: number, cols: number, sideText: readonly string[], topText: readonly string[], foot = false, even = false): GridLayout {
   const how = w < h * 0.95 ? 'tall' : h < 430 || w < 700 ? 'low' : 'wide', edge = how === 'wide' ? 14 : 8, letter = how === 'wide' ? 9.4 : 7.6, line = how === 'wide' ? 20 : 15;
-  const s = longest(sideText), t = longest(topText), few = (all: readonly string[]) => isFew(all, foot), short = few(sideText), tiny = few(topText), type = how === 'wide' ? 17 : 13.5;
+  const s = longest(sideText), t = longest(topText), few = (all: readonly string[]) => isFew(all, foot), short = few(sideText), tiny = few(topText), type = how === 'wide' ? 17 : 14;
   // Two lines at most down the side.
   const big = how === 'wide' ? 24 : 17, sideW = short ? Math.max(how === 'wide' ? 44 : 30, s.all * 0.62 * big + 16) : clamp(Math.max(s.word, Math.ceil(s.all / 2) + 1) * letter + 14, 44, how === 'wide' ? 150 : how === 'tall' ? w * 0.26 : 96);
   const tools: Box = how === 'wide' ? { x: edge, y: 12, w: 100, h: 48 } : { x: edge, y: 6, w: 92, h: 44 };

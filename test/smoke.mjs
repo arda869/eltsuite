@@ -1701,8 +1701,10 @@ const J = {
       }
       const frame = ca.closest('.frame-body')?.getBoundingClientRect(), box = ca.getBoundingClientRect();
       if (frame && box.bottom > frame.bottom + 1) out.push(`the activity reaches ${Math.round(box.bottom - frame.bottom)} px below its frame`);
-      if (who === 'learner' && ca.matches('.ca') && !ca.querySelector('.fb')) out.push('the activity has not started on the learner’s screen');
-      if (who === 'learner' && ca.matches('.ca') && !ca.querySelector('.as-side .pl-row')) out.push('the learner has no side with the players');
+      // Go fish, Battleships and Secret picture are played at a table of their own, with the players' names on it.
+      const table = ['goFish', 'ships', 'secretPicture'].includes(kind);
+      if (who === 'learner' && ca.matches('.ca') && !ca.querySelector(table ? '.gft, .gf, .gg' : '.fb')) out.push('the activity has not started on the learner’s screen');
+      if (who === 'learner' && ca.matches('.ca') && !ca.querySelector(table ? '.gft-seats > li, .gg-owner' : '.as-side .pl-row')) out.push('the learner has no side with the players');
       return out;
     }, { kind, who });
     for (const { kind, title } of demo.kinds) {
