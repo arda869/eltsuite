@@ -4,12 +4,16 @@ import { COLLAB_ACCENT } from '../lib/paperPieces';
 // can't hold as text keep their printed look. The print engine draws it in a hidden frame, in the
 // document's font, at the width of the page's writing area.
 
-let css: Promise<string> | null = null;
-function sheetStyles() {
-  css ??= import('../lib/worksheetHtml').then(({ sheetCss }) =>
-    sheetCss({ header: false, key: false, qr: true, paper: 'A4', columns: 1, origin: location.origin, accent: COLLAB_ACCENT }).replace(/@page[^}]*}/g, ''),
-  );
-  return css;
+const css = new Map<string, Promise<string>>();
+function sheetStyles(accent: string) {
+  let made = css.get(accent);
+  if (!made) {
+    made = import('../lib/worksheetHtml').then(({ sheetCss }) =>
+      sheetCss({ header: false, key: false, qr: true, paper: 'A4', columns: 1, origin: location.origin, accent }).replace(/@page[^}]*}/g, ''),
+    );
+    css.set(accent, made);
+  }
+  return made;
 }
 
 /** The reading looks before they are drawn: their headline letters loaded, and each photo cut to its place, as
@@ -32,8 +36,8 @@ async function readyReading(d: Document) {
   }));
 }
 
-export async function paperPng(html: string, font: string, widthPx: number): Promise<{ png: Uint8Array; w: number; h: number } | null> {
-  const [style, { default: html2canvas }, { plainColours }] = await Promise.all([sheetStyles(), import('html2canvas'), import('../lib/pdfMake')]);
+export async function paperPng(html: string, font: string, widthPx: number, { accent = COLLAB_ACCENT, scale = 2, extra = '', back = '#ffffff', ready }: { accent?: string; scale?: number; extra?: string; back?: string; ready?: (d: Document) => void } = {}): Promise<{ png: Uint8Array; w: number; h: number } | null> {
+  const [style, { default: html2canvas }, { plainColours }] = await Promise.all([sheetStyles(accent), import('html2canvas'), import('../lib/pdfMake')]);
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
   frame.tabIndex = -1;
@@ -44,24 +48,25 @@ export async function paperPng(html: string, font: string, widthPx: number): Pro
     const family = JSON.stringify(font);
     d.open();
     d.write(`<!doctype html><html><head><meta charset="utf-8"><style>${html.includes('class="eq') ? equationCss() : ''}${style.replace(/@font-face[^}]*Fraunces[^}]*}/g, '').replace(/\bFraunces\b/g, family.slice(1, -1))}
-html, body { background: #fff !important; padding: 0 !important; margin: 0 !important; width: ${widthPx}px; }
+html, body { background: ${back} !important; padding: 0 !important; margin: 0 !important; width: ${widthPx}px; }
 body { font-family: ${family}, Georgia, serif; }
 .doc-worksheet { padding: 2px 0; display: flow-root; }
 .bx *::first-letter { float: none !important; font: inherit !important; color: inherit !important; padding: 0 !important; margin: 0 !important; }
 .doc-worksheet:has(.bx-wrap) { padding: 2px 4px 2px 1px; }
-.bx .bx-strips { display: none !important; }</style></head><body>${html}</body></html>`);
+.bx .bx-strips { display: none !important; }${extra}</style></head><body>${html}</body></html>`);
     d.close();
     await d.fonts?.ready;
     await new Promise((r) => setTimeout(r, 30));
     if (html.includes('class="eq')) await (await import('./math/equationCss')).equationPictures(d);
     if (html.includes('bx-wrap')) await readyReading(d);
+    ready?.(d);
     plainColours(d);
     const el = d.querySelector<HTMLElement>('.doc-worksheet') ?? d.body;
-    const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', logging: false, useCORS: true, windowWidth: widthPx });
+    const canvas = await html2canvas(el, { scale, backgroundColor: back, logging: false, useCORS: true, windowWidth: widthPx });
     if (!canvas.width || !canvas.height) return null;
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'));
     if (!blob) return null;
-    return { png: new Uint8Array(await blob.arrayBuffer()), w: canvas.width / 2, h: canvas.height / 2 };
+    return { png: new Uint8Array(await blob.arrayBuffer()), w: canvas.width / scale, h: canvas.height / scale };
   } catch {
     return null;
   } finally {

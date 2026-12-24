@@ -220,6 +220,7 @@ const TRASH = svg(<><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"
 type Draft = { title: string; instructions: string; instrDoc?: JSONContent | null; content: JSONContent };
 // The check before cards are made from the lesson (src/flash/DraftReview.tsx), loaded when it opens.
 const DraftReview = lazy(() => import('../flash/DraftReview'));
+const SlidesDialog = lazy(() => import('../slides/SlidesDialog').then((m) => ({ default: m.SlidesDialog })));
 
 // In the lesson's menu once this teacher may record, or the class has recordings.
 function RecordingsItem({ classId, onOpen, role = 'menuitem' }: { classId: string; onOpen: () => void; role?: 'menuitem' }) {
@@ -722,6 +723,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [exportOpen, setExportOpen] = useState(false);
   const [offlineBusy, setOfflineBusy] = useState(false);
   const [worksheet, setWorksheet] = useState(false);
+  const [slides, setSlides] = useState(false);
   // Worksheet view: how big the page is shown, and how much of the screen it takes (remembered here).
   const [sheetZoom, setSheetZoomState] = useState<Zoom>(() => {
     try {
@@ -1911,6 +1913,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     newTask={() => void insertAt(null, 'blank')}
     type={isFile ? (lessonMode ? { value: lessonMode, inClass: false, set: (to) => to !== 'self' && changeMyType(to) } : undefined) : { value: kindOfItem(item), inClass: true, set: (to) => to === 'self' || !lessonMode ? void changeKind(classId, item, to).catch(typeFailed) : changeMyType(to) }}
     worksheet={() => void flush().then(ok => { if (ok !== false) setWorksheet(true); })}
+    slides={() => void flush().then(ok => { if (ok !== false) setSlides(true); })}
     offline={!isFile ? () => void downloadOffline() : undefined}
     recap={!isFile && item.type === 'lesson' && c && hasReports(lessonMode) ? () => setRecapOpen(true) : undefined}
     duplicateTask={() => task && setCopyTask(task)}
@@ -2518,6 +2521,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {announcing && <AnnounceDialog classId={classId} roster={classmates} onClose={() => setAnnouncing(false)} />}
       {planPrint && planLesson && <LessonPlanDialog lesson={planLesson} onClose={() => setPlanPrint(false)} />}
       {worksheet && <WorksheetDialog classId={classId} itemId={itemId} onClose={() => setWorksheet(false)} />}
+      {slides && <Suspense fallback={null}><SlidesDialog classId={classId} itemId={itemId} onClose={() => setSlides(false)} /></Suspense>}
       {recordingsOpen && <LessonRecordingsDialog classId={classId} itemId={itemId} onClose={() => setRecordingsOpen(false)} />}
       {recapOpen && c && item && <RecapDialog c={c} item={item} items={nbItems} onClose={() => setRecapOpen(false)} />}
       {cardDrafts && (

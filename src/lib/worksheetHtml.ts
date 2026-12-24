@@ -113,7 +113,7 @@ const hexMix = (hex: string, t: number) => {
   const c = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
   return '#' + c.map((v) => Math.round(v * t + 255 * (1 - t)).toString(16).padStart(2, '0')).join('');
 };
-const plainColours = (svg: string, accent: string) =>
+export const plainCoverColours = (svg: string, accent: string) =>
   svg.replace(/color-mix\(in srgb,\s*var\(--accent\)\s*(\d+)%,\s*(?:white|#fff(?:fff)?)\)/g, (_m, p) => hexMix(accent, Number(p) / 100)).replace(/var\(--accent\)/g, accent);
 
 // A card's words with their marks (bold, colour, IPA, word stress…), printed in place of its plain words.
@@ -245,6 +245,8 @@ function diagramHtml(b: Extract<Block, { kind: 'diagram' }>): string {
 function block(b: Block): string {
   if (b.kind === 'pagebreak') return '<div class="ws-pb"></div>';
   switch (b.kind) {
+    // Only slides read these: paper has their activity, cards and answers in places of their own.
+    case 'live': return '';
     case 'form':
       return `<div class="form">${b.title ? `<p class="form-t">${esc(b.title)}</p>` : ''}${b.peer ? '<p class="form-name">Classmate’s name <span class="line"></span></p>' : ''}${b.items.map(formItem).join('')}${b.score ? scorePaperHtml(b.score) : ''}</div>`;
     case 'draw':
@@ -1187,7 +1189,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
         <div class="band-title">${collectionName && !pack ? `<span class="collection-name">${esc(collectionName)}</span>` : ''}${head ? `<p class="wsh"><span class="wsh-no">${esc(head.chip)}<i></i></span>${head.letter ? versionSignHtml(head.letter) : ''}<span>${esc(head.line)}</span></p>` : ''}<h1${head && heading.length > 40 ? ' class="long"' : ''}>${esc(heading)}${letter ? ` ${versionSignHtml(letter)}` : ''}</h1></div>
       </div>${QR}
       <div class="band-right">
-        <div class="band-cover">${collectionArt || plainColours(opts.cover ?? '', accent)}</div>
+        <div class="band-cover">${collectionArt || plainCoverColours(opts.cover ?? '', accent)}</div>
         ${packChip || `<div class="brand">${collectionName && level ? `<span class="collection-level">${esc(level)}</span>` : ''}${brandLogo ? `<img class="org-logo" src="${brandLogo}" alt="${esc(brandName)}">` : logo(opts.mono ? '#1d1b18' : accent)}<span class="kicker">${esc(kicker || 'Worksheet')}</span></div>`}
       </div>
     </header>`;

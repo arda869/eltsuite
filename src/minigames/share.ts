@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, getDocs, onSnapshot, query, where } from 'firebase/firestore';
 import { app, db } from '../lib/firebase';
 import { drawCode } from '../lib/lessonCode';
 import { learnOrigin } from '../lib/site';
@@ -23,6 +23,13 @@ const keyOf = (p: MiniPlace) => ('classId' in p ? ['class', p.classId, p.itemId,
 export const linkOn = (p: MiniPlace) => call<object, { code: string }>('minigameLink', { action: 'on', ...p }).then((r) => r.code);
 export const linkOff = (p: MiniPlace) => call('minigameLink', { action: 'off', ...p });
 export const clearScores = (p: MiniPlace) => call('minigameLink', { action: 'clear', ...p });
+
+/** The address of a game that already has a link. Reading it never turns one on. */
+export async function linkOf(p: MiniPlace, uid: string): Promise<string | null> {
+  const s = await getDocs(query(collection(db, 'miniShares'), where('owner', '==', uid), where('key', '==', keyOf(p))));
+  const code = s.docs[0]?.data().code as string | null | undefined;
+  return code ? miniAddress(code) : null;
+}
 
 /** The game's link and its scores, as they come in. undefined while it is being read. */
 export function useMiniLink(p: MiniPlace, uid: string) {

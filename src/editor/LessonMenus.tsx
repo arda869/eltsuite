@@ -40,6 +40,7 @@ export type LessonMenuContext = {
   // What it is: one of the three lesson types or, in a class, self-practice.
   type?: { value: KindKey; inClass: boolean; set: (to: LessonMode | 'self') => void };
   worksheet: () => void;
+  slides?: () => void;
   offline?: () => void;
   recap?: () => void;
   duplicateTask: () => void;
@@ -139,6 +140,7 @@ export function LessonMenus(c: LessonMenuContext) {
       { label: 'Download', icon: 'download', items: [
         { label: 'Worksheet as PDF or Word…', icon: 'pdf', run: c.canSendPdf ? c.worksheet : printable(c.worksheet) },
         ...(c.plan ? [{ label: 'Lesson plan as PDF or Word…', icon: 'pdf', keys: ['observation', 'procedure', 'aims'], run: c.plan.print }] : []),
+        ...(c.slides ? [{ label: 'PowerPoint…', icon: 'present', keys: ['slides', 'pptx', 'presentation', 'projector'], run: c.slides }] : []),
         ...(c.offline ? [{ label: 'Offline lesson', icon: 'download', keys: ['html', 'without internet'], run: printable(c.offline) }] : []),
       ] },
       { label: 'Print', icon: 'print', items: [

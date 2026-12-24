@@ -115,6 +115,7 @@ export const pdfName = (...parts: (string | undefined | false)[]) =>
 // html2canvas cannot read colours written as color(srgb …), which is how browsers report
 // color-mix(). Before the picture is taken, every such colour is written out as rgb().
 const PROPS = ['color', 'background-color', 'background-image', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color', 'outline-color', 'box-shadow', 'text-shadow', 'fill', 'stroke', 'text-decoration-color', 'column-rule-color', 'caret-color'];
+const CORNERS = ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius'];
 const toRgb = (v: string) =>
   v.replace(/color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.e-]+%?))?\)/g, (_m, r, g, b, a) => {
     const c = (x: string) => Math.round(Math.max(0, Math.min(1, Number(x))) * 255);
@@ -124,11 +125,30 @@ const toRgb = (v: string) =>
 export function plainColours(doc: Document) {
   const win = doc.defaultView;
   if (!win) return;
+  const rules: string[] = [];
   for (const el of Array.from(doc.querySelectorAll<HTMLElement | SVGElement>('*'))) {
     const cs = win.getComputedStyle(el);
     for (const p of PROPS) {
       const v = cs.getPropertyValue(p);
       if (v && v.includes('color(')) el.style.setProperty(p, toRgb(v), 'important');
     }
+    // Corners written as a sum (“min(14px, 16%)”) can't be read either: they're worked out for the box's size.
+    for (const p of CORNERS) {
+      const v = cs.getPropertyValue(p);
+      if (!v.includes('(')) continue;
+      const box = el.getBoundingClientRect(), side = Math.min(box.width, box.height);
+      const parts = [...v.matchAll(/([\d.]+)(px|%)/g)].map(([, n, unit]) => (unit === '%' ? (side * Number(n)) / 100 : Number(n)));
+      el.style.setProperty(p, `${parts.length ? Math.min(...parts) : 0}px`, 'important');
+    }
+    // What a style draws before and after an element (a board's arrows) has no style of its own to write on: it gets a rule.
+    for (const side of ['::before', '::after']) {
+      const drawn = win.getComputedStyle(el, side);
+      if (drawn.content === 'none' || drawn.content === 'normal') continue;
+      const own = PROPS.flatMap((p) => { const v = drawn.getPropertyValue(p); return v.includes('color(') ? [`${p}:${toRgb(v)} !important`] : []; });
+      if (!own.length) continue;
+      if (!el.dataset.plain) el.dataset.plain = String(rules.length + 1);
+      rules.push(`[data-plain="${el.dataset.plain}"][data-plain]${side}{${own.join(';')}}`);
+    }
   }
+  if (rules.length) { const sheet = doc.createElement('style'); sheet.textContent = rules.join('\n'); doc.head.append(sheet); }
 }
