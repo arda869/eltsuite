@@ -81,7 +81,7 @@ export function jettySetting(stage: Stage<TableApi>): Setting {
   for (const s of [-1, 1]) flags.add(mesh(kit.cyl(0.08, 0.1, 5.6, 12), post, s * 6.1, DECK + 2.8, -4.6), mesh(kit.ball, kit.toy('#ffd23e'), s * 6.1, DECK + 5.7, -4.6, 0.17));
   const sag = (x: number) => DECK + 4.45 + (x / 6.1) ** 2 * 1.05; for (let i = -11; i <= 11; i++) { const x = i * 0.53, f = mesh(flag, kit.mat(COLOURS[(i + 14) % 7], { rough: 0.8 }), x, sag(x), -4.6); f.rotation.z = Math.atan((2 * 1.05 * x) / 37); flags.add(f); if (i < 11) { const p = new T.Vector3(x, sag(x), -4.6), q = new T.Vector3(x + 0.53, sag(x + 0.53), -4.6), o = mesh(kit.cap(0.014, p.distanceTo(q), 5), rope); o.position.copy(p).lerp(q, 0.5); o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), q.sub(p).normalize()); flags.add(o); } }
   scene.add(kit.bake(flags));
-  const party = kit.confetti(46); scene.add(party);
+  const party = kit.confetti(90); scene.add(party);
 
   return {
     ring: 4.35, face: 1.28, top: 2.45, wide: 1.25, bend: 0.16, lit: 0.2,
