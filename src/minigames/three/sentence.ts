@@ -8,15 +8,18 @@ import type { World } from '../world';
 // The parts the sentence games share: words painted all at one size, and a board the sentence is written on as it
 // grows. Both use our own typeface, and are always flat to the reader.
 
-const FONT = '"Lilita One", Karla, sans-serif';
+// The grown-up look has our own sans in place of the rounded letters. It is wider, so it is painted a little smaller and a word
+// takes the same room in both looks.
+type Face = 'young' | 'adult';
+const SMALLER = 0.9, face = (look: Face, n: number) => (look === 'adult' ? `700 ${n * SMALLER}px Karla, sans-serif` : `${n}px "Lilita One", Karla, sans-serif`);
 const pen = document.createElement('canvas').getContext('2d')!;
-const measure = (s: string) => { pen.font = `100px ${FONT}`; return pen.measureText(s).width / 100; };
+const width = (look: Face, s: string) => { pen.font = face(look, 100); return pen.measureText(s).width / 100; };
 
 /** A word painted on one line. Its letters are `size` high (in the group's own units) unless that is wider than `room`. */
 export function line(kit: Kit, text: string, size: number, room: number, ink: string): T.Mesh {
-  const w = Math.max(0.2, measure(text)), k = Math.min(size, room / w), c = document.createElement('canvas'), px = 112;
+  const w = Math.max(0.2, width(kit.look, text)), k = Math.min(size, room / w), c = document.createElement('canvas'), px = 112;
   c.width = Math.ceil((w + 0.16) * px); c.height = Math.ceil(px * 1.3);
-  const x = c.getContext('2d')!; x.font = `${px}px ${FONT}`; x.fillStyle = ink; x.textAlign = 'center'; x.fillText(text, c.width / 2, px * 0.98);
+  const x = c.getContext('2d')!; x.font = face(kit.look, px); x.fillStyle = ink; x.textAlign = 'center'; x.fillText(text, c.width / 2, px * 0.98);
   const t = kit.keep(new T.CanvasTexture(c)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
   const m = kit.keep(new T.MeshBasicMaterial({ map: t, transparent: true, fog: false, toneMapped: false, depthWrite: false }));
   const o = new T.Mesh(kit.keep(new T.PlaneGeometry((c.width / px) * k, (c.height / px) * k)), m); o.renderOrder = 3;
@@ -27,15 +30,14 @@ export function line(kit: Kit, text: string, size: number, room: number, ink: st
 export type Piece = { text: string; ink?: string; gap?: boolean; line?: string };
 export type Board = T.Group & { write: (pieces: Piece[], like?: string) => void; size: [number, number] };
 /** A board of this size with room for two lines. `like`: the longest it will have to hold, so the letters keep one size. */
-export function board(kit: Kit, w: number, h: number, { face = '#24524a', edge = '#8a5a34', ink = '#fff6e0', gap = '#ffd23e', frame = true } = {}): Board {
+export type BoardLook = { face?: string; edge?: string; ink?: string; gap?: string; square?: boolean };
+export function board(kit: Kit, w: number, h: number, { face: front0 = '#24524a', edge = '#8a5a34', ink = '#fff6e0', gap = '#ffd23e', square = false }: BoardLook = {}): Board {
   const c = document.createElement('canvas'), W = 1280, H = Math.round((W * h) / w); c.width = W; c.height = H;
   const x = c.getContext('2d')!, t = kit.keep(new T.CanvasTexture(c)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
   const m = kit.keep(new T.MeshBasicMaterial({ map: t, transparent: true, fog: false, toneMapped: false, depthWrite: false }));
   const words = new T.Mesh(kit.keep(new T.PlaneGeometry(w, h)), m), g = new T.Group() as Board;
-  if (frame) {
-    const back = new T.Mesh(kit.box(w + 0.3, h + 0.3, 0.2, 0.12), kit.mat(edge)), front = new T.Mesh(kit.box(w, h, 0.24, 0.1), kit.mat(face, { rough: 0.85, coat: 0 }));
-    back.castShadow = back.receiveShadow = front.receiveShadow = true; g.add(back, front); words.position.z = 0.135;
-  }
+  const back = new T.Mesh(kit.box(w + 0.3, h + 0.3, 0.2, square ? 0.035 : 0.12), kit.mat(edge)), front = new T.Mesh(kit.box(w, h, 0.24, square ? 0.025 : 0.1), kit.mat(front0, { rough: 0.85, coat: 0 })), measure = (s: string) => width(kit.look, s);
+  back.castShadow = back.receiveShadow = front.receiveShadow = true; g.add(back, front); words.position.z = 0.135;
   words.renderOrder = 3; g.add(words); g.size = [w, h];
   const wrap = (pieces: Piece[], size: number) => {
     const rows: Piece[][] = [[]]; let at = 0;
@@ -48,7 +50,7 @@ export function board(kit: Kit, w: number, h: number, { face = '#24524a', edge =
     const longest = [...like.split(' ').filter(Boolean).map((text) => ({ text }))];
     const fits = (list: Piece[]) => { const r = wrap(list, size); return r.length * size * 1.16 <= H * 0.98 && r.every((q) => measure(q.map((p) => p.text).join(' ')) * size <= W * 0.95); };
     while (size > 24 && !(fits(longest) && fits(pieces))) size -= 3;
-    x.clearRect(0, 0, W, H); x.font = `${size}px ${FONT}`; x.textBaseline = 'alphabetic';
+    x.clearRect(0, 0, W, H); x.font = face(kit.look, size); x.textBaseline = 'alphabetic';
     const rows = wrap(pieces, size), sp = measure(' ') * size;
     rows.forEach((row, r) => {
       const wide = row.reduce((n, p, i) => n + (p.gap ? 1.6 : measure(p.text)) * size + (i && !/^[.,!?;:…]/.test(p.text) ? sp : 0), 0), y = H / 2 + (r - (rows.length - 1) / 2) * size * 1.16 + size * 0.34;

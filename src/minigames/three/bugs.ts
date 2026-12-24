@@ -3,7 +3,8 @@ import { allMended, bare, bugOn, bugsPlan, chose, crawl, crawlers, huntOf, layOu
 import { mix } from '../spell';
 import { wordsOf, type MiniMark } from '../rules';
 import type { Hit, World } from '../world';
-import { at, clamp, ease, group, mesh } from './kit';
+import { glasshouseSet } from './adultSentences';
+import { at, clamp, ease, group, mesh, type Pal } from './kit';
 import { bothFrames, line, near, spot } from './sentence';
 import type { Stage } from './stage';
 
@@ -16,15 +17,27 @@ const PAGE_Z = 0, PICK_Z = 5.5;
 type Leaf = { id: string; g: T.Group; text: T.Mesh; to: T.Vector3; w: number; hit: Hit; shake: number; was: number; card: T.Mesh; gone: number; fresh: boolean };
 type Insect = { id: string; g: T.Group; wings: T.Object3D[]; legs: T.Object3D[]; word: number; from: T.Vector3; q: number; away: number; mistake: number; wake: number };
 
-export const bugsWorld = (stage: Stage) => bothFrames(stage, (tall) => ({ look: [0, 0, 0], from: [0, 0.1, 1], far: 17, tall }), garden);
+const world = (dress: (stage: Stage, ground: Ground) => BugsSet) => (stage: Stage) => bothFrames(stage, (tall) => ({ look: [0, 0, 0], from: [0, 0.1, 1], far: 17, tall }), (s) => hunting(s, dress));
+export const bugsWorld = world(gardenSet);
+export const glasshouseWorld = world(glasshouseSet);
 
-function garden(stage: Stage): World {
-  const { scene, kit, api } = stage, words = wordsOf(api.game), still = api.calm ? 0 : 1, tall = stage.tall;
-  const P = bugsPlan(tall), { top: TOP, h: PAGE } = P.page, PICK = P.pick, near0 = tall ? 0.46 : 1; // what grows beside the page stands closer in a narrow frame
+/** What the game looks like: the page, its words' cards, the bugs and the choices. */
+export type BugsSet = {
+  page: (w: number, h: number) => T.Group; keeper: Pal; paints: string[]; party: number; ink: string;
+  /** One bug, seen from above on the page, its head to the right. About 1.2 long. */
+  makeBug: (c: string) => { g: T.Group; legs: T.Object3D[]; wings: T.Object3D[] };
+  cards: { plain: T.Material; lit: T.Material; good: T.Material; shown: T.Material };
+  pick: (w: number, h: number) => T.Group;
+};
+/** floor: how high the ground is. near: what grows beside the page stands closer in a narrow frame. */
+type Ground = { floor: number; near: number };
+
+/** The young look: our garden. */
+function gardenSet(stage: Stage, { floor, near }: Ground): BugsSet {
+  const { scene, kit, tall } = stage;
   scene.add(kit.sky('#3aa0ea', '#b4e6ff', '#e4f4cf', { dir: [0.6, 0.35, -0.7], color: '#fff0b8', power: 0.8 }));
   scene.fog = new T.Fog('#c6ecd9', 26, 90);
   stage.light('#fff3d8', 3, [5, 11, 10], '#d8f1ff', '#7fae5a', 1.15, 13);
-  const floor = stage.point(0.5, 0.84, { z: 0 }).y;
 
   // The garden: grass, giant flowers, mushrooms and a fence, going on past the frame on every side.
   const yard = new T.Group(), lawn = kit.mat('#7ccb52', { rough: 0.95, coat: 0, sheen: '#e9ffb0' });
@@ -38,8 +51,8 @@ function garden(stage: Stage): World {
     head.add(mesh(kit.sph, kit.mat('#ffb52e', { rough: 0.8 }), 0, 0, s * 0.1, [s * 0.46, s * 0.46, s * 0.24])); head.position.y = h; head.rotation.x = -0.1; g.add(head); return g;
   };
   const shroom = (c: string, s: number) => { const g = group(mesh(kit.cyl(0.24, 0.32, 0.9, 20), kit.mat('#fff4e2', { rough: 0.8 }), 0, 0.42, 0), mesh(kit.keep(new T.SphereGeometry(0.8, 28, 16, 0, 6.3, 0, 1.65)), kit.toy(c), 0, 0.72, 0, [1, 0.82, 1])); for (const [a, b] of [[0, 0.5], [1.1, 0.8], [2.3, 0.62], [3.6, 0.8], [5, 0.75], [4.2, 0.35]]) { const q = Math.sin(b * 1.5) * 0.8; g.add(mesh(kit.ball, kit.mat('#fff8ec', { rough: 0.7 }), Math.cos(a) * q, 0.72 + Math.cos(b * 1.5) * 0.66, Math.sin(a) * q, [0.13, 0.07, 0.13])); } g.scale.setScalar(s); return g; };
-  for (const [x, z, c, h, s] of [[-7.9, -1.2, '#ff7aa8', 6.4, 1.15], [8.1, -1.4, '#a98bff', 5.8, 1.1], [-10.6, -2.8, '#ffd23e', 8, 1.3], [10.9, -2.6, '#ff8a4c', 8.4, 1.35], [-13.6, -3, '#ffffff', 6, 1.2], [14, -3.4, '#ff7aa8', 6.6, 1.2], [-4.6, -5, '#ffffff', 9.8, 1.2], [4.4, -5.4, '#ff9fc4', 10.4, 1.3], [0.4, -6, '#ffd23e', 11.6, 1.3], [-17.5, -4, '#a98bff', 8, 1.3], [18, -4, '#ffd23e', 7.6, 1.3]] as const) yard.add(at(big(c, tall ? h * 0.62 : h, tall ? s * 0.8 : s), x * near0, floor, z, -x * 0.02));
-  for (const [x, z, c, s] of [[-6.9, 2.6, '#ef5350', 1.15], [-5.7, 3.4, '#ff8a4c', 0.7], [7, 2.4, '#ef5350', 1], [-12, 0.5, '#7f8cff', 1.4], [12.2, 0.8, '#ff8a4c', 1.5], [16.5, 0, '#ef5350', 1.8], [-17, 0, '#ef5350', 1.8]] as const) yard.add(at(shroom(c, s), x * near0, floor, z));
+  for (const [x, z, c, h, s] of [[-7.9, -1.2, '#ff7aa8', 6.4, 1.15], [8.1, -1.4, '#a98bff', 5.8, 1.1], [-10.6, -2.8, '#ffd23e', 8, 1.3], [10.9, -2.6, '#ff8a4c', 8.4, 1.35], [-13.6, -3, '#ffffff', 6, 1.2], [14, -3.4, '#ff7aa8', 6.6, 1.2], [-4.6, -5, '#ffffff', 9.8, 1.2], [4.4, -5.4, '#ff9fc4', 10.4, 1.3], [0.4, -6, '#ffd23e', 11.6, 1.3], [-17.5, -4, '#a98bff', 8, 1.3], [18, -4, '#ffd23e', 7.6, 1.3]] as const) yard.add(at(big(c, tall ? h * 0.62 : h, tall ? s * 0.8 : s), x * near, floor, z, -x * 0.02));
+  for (const [x, z, c, s] of [[-6.9, 2.6, '#ef5350', 1.15], [-5.7, 3.4, '#ff8a4c', 0.7], [7, 2.4, '#ef5350', 1], [-12, 0.5, '#7f8cff', 1.4], [12.2, 0.8, '#ff8a4c', 1.5], [16.5, 0, '#ef5350', 1.8], [-17, 0, '#ef5350', 1.8]] as const) yard.add(at(shroom(c, s), x * near, floor, z));
   for (let i = 0; i < 60; i++) yard.add(mesh(kit.box(0.5, 2.6, 0.14, 0.12), kit.mat(i % 2 ? '#ffffff' : '#fff3e0', { rough: 0.8 }), (i - 30) * 0.86, floor + 1.2, -8.5));
   yard.add(mesh(kit.box(56, 0.2, 0.12, 0.04), kit.mat('#fff3e0', { rough: 0.8 }), 0, floor + 0.8, -8.4), mesh(kit.box(56, 0.2, 0.12, 0.04), kit.mat('#fff3e0', { rough: 0.8 }), 0, floor + 1.8, -8.4));
   for (let i = 0; i < 70; i++) yard.add(at(kit.flower(['#ff7aa8', '#ffffff', '#ffd23e', '#a98bff', '#ff8a4c'][i % 5], kit.rr(1.2, 2.3)), kit.rr(-20, 20), floor, kit.rr(0.6, 4.4)));
@@ -51,18 +64,17 @@ function garden(stage: Stage): World {
   scene.add(kit.grass(1100, () => [kit.rr(-17, 17), floor, kit.rr(-3, 4.8)], '#6cc04a'));
 
   // The page, on two posts with vines.
-  const page = spot(stage, 0.5, TOP + PAGE / 2, P.page.w, PAGE, PAGE_Z), pg = new T.Group(), paperM = kit.mat('#fffaec', { rough: 0.9, coat: 0 });
-  pg.add(mesh(kit.box(page.w, page.h, 0.22, 0.1), kit.mat('#c98d56', { rough: 0.8 }), 0, 0, -0.2), mesh(kit.box(page.w - 0.18, page.h - 0.18, 0.16, 0.1), paperM, 0, 0, -0.1));
-  for (const s of [-1, 1]) { pg.add(mesh(kit.cyl(0.16, 0.18, 12, 16), kit.mat('#b27a48', { rough: 0.9 }), s * (page.w / 2 - 0.9), -page.h / 2 - 4, -0.5)); for (let i = 0; i < 9; i++) { const l = mesh(kit.sph, kit.mat(i % 2 ? '#58b84e' : '#6fca55', { rough: 0.8, coat: 0 }), s * (page.w / 2 - 0.9) + (i % 2 ? 0.24 : -0.24), -page.h / 2 - 0.2 - i * 0.42, -0.35, [0.27, 0.13, 0.1]); l.rotation.z = i % 2 ? 0.6 : -0.6; pg.add(l); } }
-  pg.position.copy(page.at); scene.add(kit.bake(pg));
+  const paperM = kit.mat('#fffaec', { rough: 0.9, coat: 0 }), page = (w: number, h: number) => {
+    const pg = new T.Group(); pg.add(mesh(kit.box(w, h, 0.22, 0.1), kit.mat('#c98d56', { rough: 0.8 }), 0, 0, -0.2), mesh(kit.box(w - 0.18, h - 0.18, 0.16, 0.1), paperM, 0, 0, -0.1));
+    for (const s of [-1, 1]) { pg.add(mesh(kit.cyl(0.16, 0.18, 12, 16), kit.mat('#b27a48', { rough: 0.9 }), s * (w / 2 - 0.9), -h / 2 - 4, -0.5)); for (let i = 0; i < 9; i++) { const l = mesh(kit.sph, kit.mat(i % 2 ? '#58b84e' : '#6fca55', { rough: 0.8, coat: 0 }), s * (w / 2 - 0.9) + (i % 2 ? 0.24 : -0.24), -h / 2 - 0.2 - i * 0.42, -0.35, [0.27, 0.13, 0.1]); l.rotation.z = i % 2 ? 0.6 : -0.6; pg.add(l); } }
+    return pg;
+  };
 
   // Our bear, who keeps the garden and waves the bugs off.
   const bear = kit.pal({ body: '#b9794a', belly: '#ffe3c0', ears: 'bear', scarf: '#35c26b' }), hat = kit.bake(group(mesh(kit.cyl(0.62, 0.66, 0.06, 32), kit.mat('#ffd97a', { rough: 0.9 }), 0, 0, 0), mesh(kit.sph, kit.mat('#ffd97a', { rough: 0.9 }), 0, 0.06, 0, [0.38, 0.3, 0.38]), mesh(kit.cyl(0.385, 0.385, 0.09, 32), kit.toy('#ef5350'), 0, 0.09, 0)));
-  hat.position.set(0, 1.2, 0); hat.rotation.z = 0.08; bear.add(hat); const home = stage.point(0.5, tall ? 0.95 : 0.965, { z: 1.6 }); bear.scale.setScalar(tall ? 1.9 : 1.55); scene.add(bear);
-  const confetti = kit.confetti(api.calm ? 0 : 34); scene.add(confetti);
+  hat.position.set(0, 1.2, 0); hat.rotation.z = 0.08; bear.add(hat);
 
-  // One bug: seen from above on the page, its head to the right.
-  const PAINT = mix(['#ff5f6d', '#ffa62b', '#35b8c2', '#a066ff', '#ff6fb5', '#4f8dff', '#57c04a'], api.seed), dark = kit.toy('#2b2533'), eye = kit.mat('#ffffff', { rough: 0.3 }), glass = kit.mat('#eaf7ff', { rough: 0.2, opacity: 0.6, double: true });
+  const dark = kit.toy('#2b2533'), eye = kit.mat('#ffffff', { rough: 0.3 }), glass = kit.mat('#eaf7ff', { rough: 0.2, opacity: 0.6, double: true });
   const makeBug = (c: string) => {
     const g = new T.Group(), shell = kit.toy(c);
     const body = kit.bake(group(mesh(kit.sph, shell, -0.06, 0, 0.1, [0.44, 0.36, 0.26]), mesh(kit.box(0.8, 0.03, 0.02, 0.01), dark, -0.08, 0, 0.352), mesh(kit.sph, dark, 0.38, 0, 0.1, [0.2, 0.23, 0.18]), ...[[-0.24, 0.17], [0.06, 0.2], [-0.24, -0.17], [0.06, -0.2]].map(([x, y]) => mesh(kit.ball, dark, x, y, 0.27, [0.075, 0.075, 0.045])),
@@ -72,12 +84,26 @@ function garden(stage: Stage): World {
     const wings = [-1, 1].map((s) => { const w = group(mesh(kit.sph, glass, -0.3, s * 0.34, 0, [0.44, 0.24, 0.03])); w.position.set(0.05, s * 0.08, 0.32); w.visible = false; g.add(w); return w as T.Object3D; });
     return { g, legs, wings };
   };
+  return {
+    page, keeper: bear, paints: ['#ff5f6d', '#ffa62b', '#35b8c2', '#a066ff', '#ff6fb5', '#4f8dff', '#57c04a'], party: 34, ink: '#3a2430', makeBug,
+    cards: { plain: kit.mat('#fff0cc', { rough: 0.9, coat: 0 }), lit: kit.mat('#ffd76a', { rough: 0.6, coat: 0.2 }), good: kit.mat('#c9efb4', { rough: 0.8, coat: 0 }), shown: kit.mat('#ffe39a', { rough: 0.8, coat: 0 }) },
+    pick: (w, h) => group(mesh(kit.box(w, h, 0.3, 0.14), kit.toy('#2f9d57')), mesh(kit.box(w - 0.24, h - 0.24, 0.32, 0.1), kit.mat('#3bb067', { rough: 0.6, coat: 0.2 }))),
+  };
+}
+
+
+function hunting(stage: Stage, dress: (stage: Stage, ground: Ground) => BugsSet): World {
+  const { scene, kit, api } = stage, words = wordsOf(api.game), still = api.calm ? 0 : 1, tall = stage.tall;
+  const P = bugsPlan(tall), { top: TOP, h: PAGE } = P.page, PICK = P.pick;
+  const floor = stage.point(0.5, 0.84, { z: 0 }).y, set = dress(stage, { floor, near: tall ? 0.46 : 1 }), { makeBug } = set, { plain, lit, good, shown } = set.cards, PAINT = mix(set.paints, api.seed);
+  const page = spot(stage, 0.5, TOP + PAGE / 2, P.page.w, PAGE, PAGE_Z), sheet = set.page(page.w, page.h); sheet.position.copy(page.at); scene.add(kit.bake(sheet));
+  const bear = set.keeper, home = stage.point(0.5, tall ? 0.95 : 0.965, { z: 1.6 }); bear.scale.setScalar(tall ? 1.9 : 1.55); scene.add(bear);
+  const confetti = kit.confetti(api.calm ? 0 : set.party); scene.add(confetti);
 
   let hunt: Hunt = { words: [], bugs: [] }, leaves: Leaf[] = [], bugs: Insect[] = [], picks: { g: T.Group; hit: Hit; ok: boolean; text: string; to: T.Vector3; shake: number; off: boolean }[] = [];
   let index = 0, mended = 0, said: string[] = [], over: '' | 'right' | 'missed' = '', opened = -1, now = 0, size = 0.05, all = new T.Group(), top = new T.Group(), paint = new Map<string, string>(), since = 0;
   scene.add(all, top);
   const W = spot(stage, 0.5, 0.3, 1, 1, PAGE_Z).w, H = spot(stage, 0.5, 0.3, 1, 1, PAGE_Z).h, rowH = P.high;
-  const plain = kit.mat('#fff0cc', { rough: 0.9, coat: 0 }), lit = kit.mat('#ffd76a', { rough: 0.6, coat: 0.2 }), good = kit.mat('#c9efb4', { rough: 0.8, coat: 0 }), shown = kit.mat('#ffe39a', { rough: 0.8, coat: 0 });
 
   /** Every word where it stands now. A word that stays moves there; a new one lands. */
   const lay = (first = false) => {
@@ -88,7 +114,7 @@ function garden(stage: Stage): World {
         const w = l.wide[i], cx = x + w / 2, s = spot(stage, cx, y, w, rowH, PAGE_Z), it = list[i], had = old.get(it.id); x += w;
         const hit: Hit = { id: it.id, label: bare(it.text), x: cx, y, w, h: rowH };
         if (had && had.w === w && (had.g.userData.text as string) === it.text) { had.to = s.at; had.hit = hit; old.delete(it.id); return had; }
-        const card = mesh(kit.box(s.w * 0.95, s.h * 0.9, 0.1, 0.05), plain, 0, 0, 0.02), text = line(kit, it.text, size * W, s.w * 0.9, '#3a2430'); text.position.set(0, -s.h * 0.155, 0.09);
+        const card = mesh(kit.box(s.w * 0.95, s.h * 0.9, 0.1, 0.05), plain, 0, 0, 0.02), text = line(kit, it.text, size * W, s.w * 0.9, set.ink); text.position.set(0, -s.h * 0.155, 0.09);
         const g = group(card, text); g.userData.text = it.text; g.position.copy(had ? had.g.position : s.at); if (!had && !first) g.position.z += 1.4; all.add(g);
         return { id: it.id, g, text, card, to: s.at, w, hit, shake: 9, was: it.was, gone: 0, fresh: it.was < 0 };
       });
@@ -111,7 +137,7 @@ function garden(stage: Stage): World {
     opened = k; picks.forEach((p) => top.remove(p.g)); picks = [];
     if (k >= 0) mends(hunt, k, `${api.seed}:${index}`).forEach((m, i) => {
       const x = 0.5 + (i % 2 ? PICK.dx : -PICK.dx), y = PICK.y[Math.floor(i / 2)], s = spot(stage, x, y, PICK.w, PICK.h, PICK_Z), h = s.h * 0.86;
-      const text = line(kit, m.text, s.w * PICK.type, s.w * 0.9, '#ffffff'), leafy = kit.bake(group(mesh(kit.box(s.w, h, 0.3, 0.14), kit.toy('#2f9d57')), mesh(kit.box(s.w - 0.24, h - 0.24, 0.32, 0.1), kit.mat('#3bb067', { rough: 0.6, coat: 0.2 }))));
+      const text = line(kit, m.text, s.w * PICK.type, s.w * 0.9, '#ffffff'), leafy = kit.bake(set.pick(s.w, h));
       text.position.z = 0.19; const g = group(leafy, text); g.position.copy(s.at); g.position.y -= api.calm ? 0 : 4 + i * 0.4; top.add(g);
       const off = said.includes(chose(hunt, k, m.text)); g.visible = !off;
       picks.push({ g, ok: m.ok, text: m.text, to: s.at, shake: 9, off, hit: { id: 'o' + i, label: m.text, x, y, w: PICK.w, h: PICK.h, key: String(i + 1) } });

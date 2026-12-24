@@ -1,9 +1,9 @@
 import type { MiniKind } from '../model';
 import type { World } from '../world';
 import type { Stage } from './stage';
-import { bugsWorld } from './bugs';
-import { echoWorld } from './echo';
-import { trainWorld } from './train';
+import { bugsWorld, glasshouseWorld } from './bugs';
+import { echoWorld, grottoWorld } from './echo';
+import { trainWorld, yardWorld } from './train';
 import { bridgeWorld } from './bridge';
 import { mazeWorld } from './maze';
 import { popupWorld } from './popup';
@@ -21,7 +21,7 @@ export const WORLDS: Partial<Record<MiniKind, WorldFile & { adult?: WorldFile }>
   safari: { make: safariWorld, ...safariLook },
   drums: { make: drumsWorld, ...drumsLook },
   potato: { make: potatoWorld, ...potatoLook },
-  train: { make: trainWorld, glow: [0.15, 0.4, 0.99], around: 0.2 },
-  bugs: { make: bugsWorld, glow: [0.14, 0.4, 0.99], around: 0.2 },
-  echo: { make: echoWorld, glow: [0.32, 0.5, 0.9], around: 0.2 },
+  train: { make: trainWorld, glow: [0.15, 0.4, 0.99], around: 0.2, adult: { make: yardWorld, glow: [0.4, 0.55, 1.1], around: 0.14 } },
+  bugs: { make: bugsWorld, glow: [0.14, 0.4, 0.99], around: 0.2, adult: { make: glasshouseWorld, glow: [0.12, 0.4, 1.2], around: 0.18 } },
+  echo: { make: echoWorld, glow: [0.32, 0.5, 0.9], around: 0.2, adult: { make: grottoWorld, glow: [0.22, 0.5, 1.5], around: 0.1 } },
 };
