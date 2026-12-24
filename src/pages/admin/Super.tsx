@@ -12,7 +12,7 @@ import { SfxSettings } from '../../components/SfxSettings';
 import { SoundRecordings } from '../../components/SoundRecordings';
 import { ask, tell } from '../../lib/ask';
 import { openAsUser } from '../../lib/proxy';
-import { APP_LIST, appDefault, PLANS, addSuperAdmin, newOrg, removeOrgAdmin, removeSuperAdmin, saveAccount, saveAccountNote, setFeature, setTeacherOrg, useFeatures, useSuperAdmins, type Plan, type Teacher } from '../../lib/admin';
+import { APP_LIST, appDefault, appSwitch, PLANS, addSuperAdmin, newOrg, removeOrgAdmin, removeSuperAdmin, saveAccount, saveAccountNote, setFeature, setTeacherApp, setTeacherOrg, useFeatures, useSuperAdmins, type Plan, type Teacher } from '../../lib/admin';
 import { useAuth } from '../../lib/auth';
 import { OWNER_EMAIL } from '../../lib/phonAudio';
 import { GB, BulkBar, Check, Drawer, DrawerPart, Empty, GbInput, Meter, PageHead, Panel, Pills, Search, Setting, Sheet, Switch, Who, ago, dateStr, daysSince, fmtBytes, fmtGb, plural, useNote, useSelection } from './ui';
@@ -280,6 +280,7 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
   const [deleting, setDeleting] = useState(false);
   const a = d.accounts[t.uid] ?? {};
   const org = d.orgs.find((o) => o.id === a.org) ?? null;
+  const everyone = useFeatures();
   const mine = d.classes.filter((c) => teachesIn(c, t.uid));
   const used = usedOf(a, t);
   const of = limitGbOf(a, d.orgs, t.uid);
@@ -360,10 +361,16 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
       <details className="hq-sensitive"><summary>Apps available to this teacher</summary><DrawerPart title="Apps">
         <p className="hint">Their own switch comes before their organisation’s and everyone’s.</p>
         {APP_LIST.map((k) => {
-          const on = a.features?.[k.k] ?? appDefault(k.k);
+          const { on, from } = appSwitch(k.k, { features: a.features, org, everyone });
+          const why = from === 'teacher' ? 'Set for this teacher' : from === 'org' ? `${on ? 'On' : 'Off'} in ${org?.name}` : on ? '' : 'Off for everyone';
           return (
-            <Setting key={k.k} title={k.name} sub>
-              <Switch on={on} onChange={(v) => void saveAccount(t, { features: { ...(a.features ?? {}), [k.k]: v } })} label={`${k.name} for ${name}`} />
+            <Setting key={k.k} title={k.name} about={why} sub>
+              {from === 'teacher' && (
+                <button type="button" className="btn link small" aria-label={`Use the usual setting for ${k.name}`} onClick={() => void setTeacherApp(t, k.k, null)}>
+                  Use the usual setting
+                </button>
+              )}
+              <Switch on={on} onChange={(v) => void setTeacherApp(t, k.k, v)} label={`${k.name} for ${name}`} />
             </Setting>
           );
         })}

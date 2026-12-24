@@ -212,6 +212,8 @@ export function useAppOn() {
   const { of } = useAppSwitches();
   return (k: string) => of(k).on;
 }
+// One teacher's own switch for an app; null takes it away, so the usual one counts again.
+export const setTeacherApp = (t: Teacher, k: string, on: boolean | null) => setDoc(doc(db, 'accounts', t.uid), { features: { [k]: on ?? deleteField() }, name: t.name, email: t.email }, { merge: true });
 export const setFeature = (k: string, on: boolean) => setDoc(doc(db, 'admin', 'features'), { apps: { [k]: on } }, { merge: true });
 
 // ------------------------------------------------------------------ the owner's lists

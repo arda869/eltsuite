@@ -8686,6 +8686,31 @@ const J = {
     await free('teacher3');
     return s;
   },
+  'Super Admin: a teacher’s app switches show what they have and why, and one set for them can go back to the usual setting': async (b) => {
+    const s = await session(b, { owner: true }), { p } = s;
+    await p.evaluate(() => {
+      const fs = JSON.parse(localStorage.mockfs);
+      fs['users/teacher2'] = { role: 'teacher', displayName: 'Sofia Rossi', email: 'sofia@school.org', createdAt: { __ts: Date.now() } };
+      fs['accounts/teacher2'] = { org: 'o9' };
+      fs['orgs/o9'] = { name: 'Hill School', plan: 'school', limitGb: 50, adminEmails: [], teachers: { teacher2: { name: 'Sofia Rossi', email: 'sofia@school.org' } }, policy: { apps: { lessons: false } } };
+      fs['admin/features'] = { apps: { classes: false } };
+      localStorage.mockfs = JSON.stringify(fs);
+    });
+    await p.goto(`${BASE}/admin?tab=teachers&t=teacher2`);
+    await p.locator('.hq-drawer summary', { hasText: 'Apps available to this teacher' }).click();
+    const row = (name) => p.locator('.hq-drawer .hq-set').filter({ has: p.getByRole('switch', { name: `${name} for Sofia Rossi`, exact: true }) });
+    const is = async (name, on, why) => { await row(name).filter({ hasText: why }).waitFor({ timeout: 5000 }).catch(async () => { throw Error(`${name} should say “${why}”: ${await row(name).innerText()}`); }); if (await row(name).getByRole('switch').getAttribute('aria-checked') !== String(on)) throw Error(`${name} should show ${on ? 'on' : 'off'}`); };
+    await is('Classes', false, 'Off for everyone');
+    await is('Lessons', false, 'Off in Hill School');
+    await row('Classes').getByRole('switch').click();
+    await is('Classes', true, 'Set for this teacher');
+    await row('Classes').getByRole('button', { name: 'Use the usual setting for Classes' }).click();
+    await is('Classes', false, 'Off for everyone');
+    const own = await p.evaluate(() => JSON.parse(localStorage.mockfs)['accounts/teacher2'].features ?? {});
+    if ('classes' in own) throw Error('The teacher’s own switch was kept: ' + JSON.stringify(own));
+    await axe(p, 'Super Admin: a teacher’s apps', A11Y_FOUND);
+    return s;
+  },
   'Super Admin AI routing saves model choices and manages keys safely': async (b) => {
     const s = await session(b);
     const p = s.p;

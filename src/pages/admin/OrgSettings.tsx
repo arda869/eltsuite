@@ -11,6 +11,7 @@ import {
   EMAIL_CHOICES,
   NAME_CHOICES,
   PLANS,
+  appDefault,
   emailChoicesOf,
   logoToData,
   nameChoicesOf,
@@ -21,6 +22,7 @@ import {
   saveOutside,
   savePerTeacher,
   savePolicy,
+  useFeatures,
   type OrgPolicy,
   type Plan,
   type ProfileField,
@@ -34,6 +36,7 @@ import type { Go, OrgData } from './types';
 export function OrgRules({ d }: { d: OrgData }) {
   const { org } = d;
   const p = org.policy ?? {};
+  const everyone = useFeatures();
   // Offered once a super admin has turned recording on.
   const [recording, setRecording] = useState(false);
   useEffect(() => watchRecordingSwitches((s) => setRecording(s.on === true)), []);
@@ -89,10 +92,10 @@ export function OrgRules({ d }: { d: OrgData }) {
       <Panel title="Apps">
         <p className="hint">The apps your teachers have. Anything not in your plan shows as off.</p>
         {APP_LIST.filter((k) => !EARLY_APPS.has(k.k) || org.allow?.apps?.[k.k] === true).map((k) => {
-          const blocked = org.allow?.apps?.[k.k] === false;
+          const off = org.allow?.apps?.[k.k] === false ? 'Not part of your plan' : org.allow?.apps?.[k.k] !== true && !(everyone[k.k] ?? appDefault(k.k)) ? 'Off in ELT Suite for now' : '';
           return (
-            <Setting key={k.k} title={k.name} about={blocked ? 'Not part of your plan' : k.about}>
-              <Switch on={!blocked && (p.apps?.[k.k] ?? true)} disabled={blocked} onChange={(v) => set({ apps: { ...(p.apps ?? {}), [k.k]: v } }, `${k.name}: ${on(v)}`)} label={k.name} />
+            <Setting key={k.k} title={k.name} about={off || k.about}>
+              <Switch on={!off && (p.apps?.[k.k] ?? true)} disabled={!!off} onChange={(v) => set({ apps: { ...(p.apps ?? {}), [k.k]: v } }, `${k.name}: ${on(v)}`)} label={k.name} />
             </Setting>
           );
         })}
