@@ -32,7 +32,7 @@ export function forGuest(game, title, look) {
   const settings = Object.fromEntries(Object.entries(game.settings ?? {}).filter(([k, v]) => /^[a-z]{1,20}$/i.test(k) && (typeof v === 'boolean' || Number.isFinite(v))).slice(0, 20));
   // The one setting that is words: the sentence a missing thing goes into.
   if (game.game === 'missing' && text(game.settings?.frame, 120)) settings.frame = text(game.settings.frame, 120);
-  const dressed = [game.look, look].find(l => l === 'young' || l === 'adult');
+  const dressed = [game.look, look].find(l => l === 'young' || l === 'adult' || l === 'simple');
   const said = new Set(items.flatMap(i => [i.w, i.c]));
   const sounds = (Array.isArray(game.sounds) ? game.sounds : []).filter(s => isId(s?.audioId) && said.has(wordKey(s.say))).map(s => ({ say: wordKey(s.say), audioId: s.audioId, by: s.by === 'own' ? 'own' : 'voice' })).slice(0, MOST_ITEMS * 2);
   return { game: text(game.game, 20), title: text(title, 120), items, settings, ...(dressed ? { look: dressed } : {}), ...(sounds.length ? { sounds } : {}) };

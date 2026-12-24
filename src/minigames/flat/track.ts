@@ -49,7 +49,7 @@ export function track(s: Sheet): World {
   };
   type Up = { z: number; draw: () => void };
   /** A sheet of paper that stands on the street here. Its foot is at 0, and 110 is a metre. */
-  const stand = (p: ReturnType<Sheet['piece']>, x: number, y: number, z: number, lie0: { turn?: number; sx?: number; size?: number } = {}) => { const [X, Y, k] = see(x, y, z), fade = clamp((z - FAR) / 14, 0, 1); s.put(p, X, Y, { ...lie0, size: (k / M) * (lie0.size ?? 1), alpha: fade }); };
+  const stand = (p: ReturnType<Sheet['piece']>, x: number, y: number, z: number, lie0: { turn?: number; sx?: number; size?: number; alpha?: number } = {}) => { const [X, Y, k] = see(x, y, z), fade = clamp((z - FAR) / 14, 0, 1) * (lie0.alpha ?? 1); s.put(p, X, Y, { ...lie0, size: (k / M) * (lie0.size ?? 1), alpha: fade }); };
   const sides = (list: Up[]) => {
     const first = Math.floor(far / PACE); for (let k = 0; k < 9; k++) for (const d of [-1, 1]) {
       const n = first + k, z = -(k * PACE) + (far % PACE) + 1, id = ((n * 7 + (d > 0 ? 3 : 0)) % 12 + 12) % 12, w = 440 + scatter(id) * 120, h = 380 + scatter(id + 20) * 260; if (z > 4.5 || z < FAR) continue;
@@ -117,7 +117,8 @@ export function track(s: Sheet): World {
         const born = calm ? 1 : ease((g - q.born) / 0.45), at0 = (t: number) => (q === ahead ? (t - g) * -q.leg.v : zAt(t));
         for (const x of q.things) {
           const z = at0(x.t), lane = (x.lane - 1) * WIDE; if (x.hit >= 0) { const v = g - x.hit, side = x.lane === 1 ? (x.t % 2 > 1 ? 1 : -1) : x.lane - 1; if (v < 0.95) list.push({ z: 0.4, draw: () => stand(thing(x.kind), lane + side * v * 5, 5.5 * v - 8 * v * v, -v * 3, { turn: side * v * 3.4 }) }); continue; }
-          if (z > -SEE && z < 4.6) list.push({ z, draw: () => stand(thing(x.kind), lane, 0, z, { size: Math.max(0.01, born) }) });
+          // Once it has gone by it fades, so it never hides whoever runs.
+          const gone = 1 - ease((z - 0.05) / 0.9); if (z > -SEE && gone > 0) list.push({ z, draw: () => stand(thing(x.kind), lane, 0, z, { size: Math.max(0.01, born), alpha: gone }) });
         }
         for (const x of q.coins) {
           const z = at0(x.t); if (z < -SEE || z > 4.6 || (x.got >= 0 && g - x.got >= 0.35)) continue; const v = x.got < 0 ? 0 : (g - x.got) / 0.35, spin = calm ? 1 : Math.cos(g * 3.2 + x.c.t * 2); list.push({ z: x.got < 0 ? z : 0.2, draw: () => stand(star(), (x.c.lane - 1) * WIDE, x.c.up + v * 1.6, x.got < 0 ? z : -0.2, { sx: Math.abs(spin) < 0.1 ? 0.1 : spin, size: born * 0.95 * (1 + v * 0.6 - v * v * 1.5) }) });

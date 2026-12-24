@@ -81,3 +81,18 @@
 .gg[data-even]:not(.is-tall) .gg-tap { display: none; }
 .gg-owner.is-over { padding: 3px 10px 4px; transform: translate(-50%, calc(-100% + 6px)); }
 .gg[data-game='secretPicture'] .gg-top.is-short b { min-width: 0; padding-inline: 2px; }
+
+/* The simple look: paper boards on paper scenes (paper/boards.ts), and strips of the same paper for all that is read and pressed (minigames/simple.css). */
+.gg.mini[data-look='simple'], .gg[data-look='simple'] .mini-back { background: #7fc4d0; } .gg.mini[data-game='secretPicture'][data-look='simple'], .gg[data-game='secretPicture'][data-look='simple'] .mini-back { background: #cdbdea; }
+.gg[data-look='simple'] .gg-plate .mini-plate { max-width: 100%; padding: 6px 20px 8px; font-size: 23px; } .gg[data-look='simple'].is-tall .gg-plate .mini-plate { font-size: 18px; padding: 6px 14px 8px; } .gg[data-look='simple'].is-low .gg-plate .mini-plate { font-size: 17px; }
+.gg[data-look='simple'] .mini-plate i { opacity: 1; color: #6a5f4d; }
+.gg[data-look='simple'] :is(.gg-side, .gg-top) > span { color: #262420; } .gg[data-look='simple'] :is(.gg-side, .gg-top) b { background: #fffdf8; border-radius: 6px; box-shadow: 0 2px 3px rgba(43, 33, 24, 0.24); } .gg[data-look='simple'] [data-on] b { color: #262420; background: #f4bf4f; }
+.gg[data-look='simple'] .gg-beam { border-radius: 4px; background: #f4bf4f4d; box-shadow: none; }
+.gg[data-look='simple'] :is(.gg-swap span, .gg-owner, .gg-clock) { color: #fffdf8; background: #4d5a66; border-radius: 6px; } .gg[data-look='simple'] .gg-swap:hover span { background: #262420; }
+.gg[data-look='simple'] .gg-said { color: #262420; background: #fffdf8; border-radius: 10px; box-shadow: 0 5px 11px rgba(43, 33, 24, 0.3); } .gg[data-look='simple'] .gg-said p { font-family: Fraunces, serif; font-weight: 600; } .gg[data-look='simple'] .gg-said small { color: #6a5f4d; }
+.gg[data-look='simple'] :is(.gg-hear, .talk-btn) { background: var(--m-solid); } .gg[data-look='simple'] .talk-btn { border-radius: 13px; font: 800 18px Karla, sans-serif; box-shadow: var(--m-lie); } .gg[data-look='simple'] .talk-mic { color: #262420; }
+.gg[data-look='simple'] .gg-acts :is(.mini-go, .mini-other), .gg[data-look='simple'] .gg-type .mini-go { font-size: 18px; border-radius: 13px; } .gg[data-look='simple'] .gg-acts .mini-other { background: #fff1d6; box-shadow: var(--m-lie); }
+.gg[data-look='simple'] :is(.gg-tell, .gg-useful, .talk-words:not(:empty), .talk-note:not(:empty), .talk-ask:not(:empty)) { color: #262420; background: #fffdf8; border-radius: 10px; box-shadow: var(--m-lie); } .gg[data-look='simple'] .gg-tell.is-slip { background: #fbdf9b; } .gg[data-look='simple'] .gg-tell small { opacity: 1; color: #6a5f4d; }
+.gg[data-look='simple'] :is(.gg-type input, .gg-name) { border: 2px solid #8a7d69; border-radius: 10px; color: #262420; }
+.gg[data-look='simple'] .gg-link { color: #262420; text-shadow: none; background: #fffdf8; border-radius: 10px; box-shadow: var(--m-lie); min-height: 44px; margin: 0; }
+.gg[data-look='simple'] .gg-grid button:focus-visible, .gg[data-look='simple'] :is(.gg-swap, .gg-acts button, .gg-acts input):focus-visible { outline: 3px solid #262420; outline-offset: 1px; box-shadow: 0 0 0 6px #fffdf8; } .gg[data-look='simple'] .gg-grid button:focus-visible { outline-offset: -3px; box-shadow: inset 0 0 0 6px #fffdf8; }

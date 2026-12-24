@@ -6,13 +6,13 @@ import { fonts, Sheet } from './sheet';
 
 export type FlatWorld = { tick: (dt: number, now: number) => void; shape?: () => void; dispose?: () => void };
 
-export async function openFlat<A extends { calm: boolean }, W extends FlatWorld>(canvas: HTMLCanvasElement, make: (sheet: Sheet<A>) => W, api: A, room: Room, now: () => number): Promise<Engine<W>> {
+export async function openFlat<A extends { calm: boolean }, W extends FlatWorld>(canvas: HTMLCanvasElement, make: (sheet: Sheet<A>) => W, api: A, room: Room, now: () => number, /** Laid out in the room's own pixels, as the card and grid games are, and not in a frame of 1000 by 750. */ own = false): Promise<Engine<W>> {
   await fonts();
   const g = canvas.getContext('2d', { alpha: false }); if (!g) throw new Error('No canvas');
   const s = new Sheet<A>(g, api), upright = (r: Room) => r.frame.h > r.frame.w;
   let at = room, box = { ...room.frame }, ratio = 1, sized = false, on = false, gone = false, raf = 0, last = 0;
-  const frame = (tall: boolean) => { s.tall = tall; s.w = tall ? 750 : 1000; s.h = tall ? 1000 : 750; };
-  frame(upright(room));
+  const frame = (r: Room) => { s.tall = upright(r); s.w = own ? r.w : s.tall ? 750 : 1000; s.h = own ? r.h : s.tall ? 1000 : 750; };
+  frame(room);
   const world = make(s);
   const draw = (dt: number) => {
     const { w, h } = at, k = box.w / s.w;
@@ -24,7 +24,7 @@ export async function openFlat<A extends { calm: boolean }, W extends FlatWorld>
   const setRoom = (r: Room) => {
     if (r.w < 2 || r.h < 2 || r.frame.w < 2) return;
     const turned = upright(r) !== s.tall, same = sized && !turned && r.w === at.w && r.h === at.h; at = r;
-    if (turned) { frame(upright(r)); world.shape?.(); }
+    if (turned || own) { frame(r); if (turned) world.shape?.(); }
     if (same) { if (!on || api.calm) box = { ...r.frame }; return; }
     box = { ...r.frame }; sized = true; ratio = Math.min(window.devicePixelRatio || 1, 2); canvas.width = Math.round(at.w * ratio); canvas.height = Math.round(at.h * ratio);
   };
