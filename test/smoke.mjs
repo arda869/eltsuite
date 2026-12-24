@@ -8637,6 +8637,16 @@ const J = {
     });
     await s.p.goto(`${BASE}/admin`);
     await see(s.p, '.hq-nav-i:has-text("Super admins")', 'Super Admin, for a super admin');
+    // Sounds for everyone: a sound they add is for every teacher, and what only the owner can change has no buttons.
+    await s.p.goto(`${BASE}/admin?tab=defaults`);
+    await s.p.getByRole('textbox', { name: 'Name of the sound for everyone', exact: true }).fill('Classroom applause');
+    const [file] = await Promise.all([s.p.waitForEvent('filechooser'), s.p.getByRole('button', { name: 'Add a sound for everyone', exact: true }).click()]);
+    const wav = Buffer.alloc(44 + 8000); wav.write('RIFF', 0); wav.writeUInt32LE(36 + 8000, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write('data', 36); wav.writeUInt32LE(8000, 40); wav.fill(128, 44);
+    await file.setFiles({ name: 'applause.wav', mimeType: 'audio/wav', buffer: wav });
+    await s.p.waitForFunction(() => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => k.startsWith('teacherSfx/') && v.everyone === true && v.label === 'Classroom applause'), null, { timeout: 8000 }).catch(() => { throw Error('A super admin’s sound was not added for everyone'); });
+    await s.p.getByRole('button', { name: 'Show the sounds', exact: true }).click();
+    await s.p.getByText('Only the owner of ELT Suite can change these.').waitFor();
+    if (await s.p.locator('.snd-row').getByRole('button', { name: 'Record', exact: true }).count()) throw Error('A super admin who isn’t the owner is offered Record for the set only the owner can change');
     return s;
   },
   'An app turned off is closed, a page already open stays, and a lesson being taught still opens': async (b) => {

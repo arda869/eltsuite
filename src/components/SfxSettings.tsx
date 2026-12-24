@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SFX, synth } from '../lib/mix';
 import { isOwner } from '../lib/phonAudio';
 import { addMySfx, defaultSfx, removeDefaultSfx, removeMySfx, saveDefaultSfx, useMySfx } from '../lib/sfxAudio';
+import { auth } from '../lib/firebase';
 import { tell } from '../lib/ask';
 
 // Sound effects for the sound editor: the set everyone uses, and your own.
@@ -48,9 +49,11 @@ function DefaultRow({ k, label, dur, owner }: { k: string; label: string; dur: n
   );
 }
 
-export function SfxSettings() {
+/** everyone: on Super Admin's page, the sounds every teacher gets. Without it, a teacher's own, in Settings. */
+export function SfxSettings({ everyone = false }: { everyone?: boolean }) {
   const mine = useMySfx();
-  const owner = isOwner();
+  // The rules let any super admin add a sound for everyone, and only the owner replace one that comes with the app.
+  const owner = everyone && isOwner();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const ref = useRef<HTMLInputElement>(null);
@@ -76,9 +79,8 @@ export function SfxSettings() {
   );
   return (
     <div className="snd">
-      {/* The owner keeps the set for everyone, so has no sounds of their own here. */}
-      {owner ? (
-        <p className="hint snd-intro">The Media Editor comes with {SFX.length} sound effects. What you add or record here is for every teacher.</p>
+      {everyone ? (
+        <p className="hint snd-intro">The Media Editor comes with {SFX.length} sound effects. What you add here is for every teacher.</p>
       ) : (
         <>
       <p className="hint snd-intro">The Media Editor comes with {SFX.length} sound effects for everyone. Add your own here: they appear under “Your sounds” when you add an effect, in your projects only.</p>
@@ -91,16 +93,16 @@ export function SfxSettings() {
           </div>
         </>
       )}
-      {!owner && own.length > 0 && (
+      {!everyone && own.length > 0 && (
         <div className="snd-group">
           <span className="snd-h">Your sounds</span>
           {own.map((s) => row(s, true))}
         </div>
       )}
-      {(owner || forAll.length > 0) && (
+      {(everyone || forAll.length > 0) && (
         <div className="snd-group">
           <span className="snd-h">Added for everyone</span>
-          {owner && (
+          {everyone && (
             <div className="sfx-add">
               <input value={allName} onChange={(e) => setAllName(e.target.value)} placeholder="Name, for example: Classroom applause" maxLength={40} aria-label="Name of the sound for everyone" />
               <button type="button" className="btn small-btn primary" onClick={() => allRef.current?.click()}>
@@ -109,8 +111,8 @@ export function SfxSettings() {
               <input ref={allRef} type="file" accept="audio/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void addMySfx(allName || f.name.replace(/\.[^.]+$/, ''), f, true).then(() => setAllName('')).catch(() => tell('That file is too big. Keep sound effects under 650 KB, a few seconds long.')); }} />
             </div>
           )}
-          {forAll.map((s) => row(s, owner))}
-          {owner && !forAll.length && <span className="hint">Every teacher finds these under More sounds when they add an effect.</span>}
+          {forAll.map((s) => row(s, everyone && s.by === auth.currentUser?.uid))}
+          {everyone && !forAll.length && <span className="hint">Every teacher finds these under More sounds when they add an effect.</span>}
         </div>
       )}
       <button type="button" className="btn small-btn" onClick={() => setOpen((o) => !o)} style={{ alignSelf: 'flex-start' }}>
@@ -118,7 +120,7 @@ export function SfxSettings() {
       </button>
       {open && (
         <div className="snd-group">
-          {owner && <span className="hint">You keep this set: what you upload replaces the sound the app makes, for every teacher.</span>}
+          {everyone && <span className="hint">{owner ? 'You keep this set: what you upload replaces the sound the app makes, for every teacher.' : 'Only the owner of ELT Suite can replace these.'}</span>}
           {SFX.map((s) => (
             <DefaultRow key={s.k} k={s.k} label={s.label} dur={s.dur} owner={owner} />
           ))}

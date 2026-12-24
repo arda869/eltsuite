@@ -10,7 +10,7 @@ import { tell } from '../lib/ask';
 
 type State = { mine: string | null; def: string | null };
 
-function SoundRow({ p, accent, target }: { p: Phoneme; accent: Accent; target: 'mine' | 'default' }) {
+function SoundRow({ p, accent, target, canChange }: { p: Phoneme; accent: Accent; target: 'mine' | 'default'; canChange: boolean }) {
   const [st, setSt] = useState<State | null>(null);
   const [rec, setRec] = useState(false);
   const recRef = useRef<MediaRecorder | null>(null);
@@ -59,13 +59,17 @@ function SoundRow({ p, accent, target }: { p: Phoneme; accent: Accent; target: '
         <button type="button" className="btn small-btn" disabled={!(have || st?.def)} onClick={() => play(target === 'mine' ? st?.mine ?? st?.def : st?.def)}>
           Play
         </button>
-        <button type="button" className={'btn small-btn' + (rec ? ' snd-rec' : '')} onClick={() => void record()}>
-          {rec ? 'Stop' : 'Record'}
-        </button>
-        <button type="button" className="btn small-btn" onClick={() => fileRef.current?.click()}>
-          Upload
-        </button>
-        {have && (
+        {canChange && (
+          <>
+            <button type="button" className={'btn small-btn' + (rec ? ' snd-rec' : '')} onClick={() => void record()}>
+              {rec ? 'Stop' : 'Record'}
+            </button>
+            <button type="button" className="btn small-btn" onClick={() => fileRef.current?.click()}>
+              Upload
+            </button>
+          </>
+        )}
+        {canChange && have && (
           <button type="button" className="btn link small" onClick={() => void removeSound(target, accent, p.id).then(load)}>
             {target === 'mine' ? 'Use the default' : 'Remove'}
           </button>
@@ -76,9 +80,12 @@ function SoundRow({ p, accent, target }: { p: Phoneme; accent: Accent; target: '
   );
 }
 
-export function SoundRecordings() {
+/** everyone: on Super Admin's page, the set every teacher starts with. Without it, a teacher's own, in Settings. */
+export function SoundRecordings({ everyone = false }: { everyone?: boolean }) {
   const [accent, setAccent] = useState<Accent>('RP');
-  const [target, setTarget] = useState<'mine' | 'default'>('mine');
+  const [target, setTarget] = useState<'mine' | 'default'>(everyone ? 'default' : 'mine');
+  // The rules let only the owner change the set for everyone; other super admins can listen to it.
+  const owner = everyone && isOwner();
   const [open, setOpen] = useState(false);
   const ch = CHARTS[accent];
   const groups: [string, Phoneme[]][] = [
@@ -89,7 +96,9 @@ export function SoundRecordings() {
   return (
     <div className="snd">
       <p className="hint snd-intro">
-        English has many accents, and no single correct way to say each sound. ELT Suite comes with a recording of every sound, and you can replace any of them with your own: your accent, a colleague, or the variety your learners need. Your learners hear your recordings in your charts and sound cards. Sounds you do not record use the default.
+        {everyone
+          ? `The recordings in every teacher’s charts and sound cards, until they add their own in Settings.${owner ? '' : ' Only the owner of ELT Suite can change these. Your own recordings are in Settings.'}`
+          : 'English has many accents, and no single correct way to say each sound. ELT Suite comes with a recording of every sound, and you can replace any of them with your own: your accent, a colleague, or the variety your learners need. Your learners hear your recordings in your charts and sound cards. Sounds you do not record use the default.'}
       </p>
       <div className="snd-bar">
         <span className="seg small-seg" role="radiogroup" aria-label="Accent">
@@ -99,13 +108,13 @@ export function SoundRecordings() {
             </button>
           ))}
         </span>
-        {isOwner() && (
+        {owner && (
           <span className="seg small-seg" role="radiogroup" aria-label="Whose recordings">
-            <button type="button" role="radio" aria-checked={target === 'mine'} className={target === 'mine' ? 'on' : ''} onClick={() => setTarget('mine')}>
-              My recordings
-            </button>
             <button type="button" role="radio" aria-checked={target === 'default'} className={target === 'default' ? 'on' : ''} onClick={() => setTarget('default')}>
               The default set, for everyone
+            </button>
+            <button type="button" role="radio" aria-checked={target === 'mine'} className={target === 'mine' ? 'on' : ''} onClick={() => setTarget('mine')}>
+              My recordings
             </button>
           </span>
         )}
@@ -118,7 +127,7 @@ export function SoundRecordings() {
           <div key={g} className="snd-group">
             <span className="snd-h">{g}</span>
             {list.map((p) => (
-              <SoundRow key={accent + p.id + target} p={p} accent={accent} target={target} />
+              <SoundRow key={accent + p.id + target} p={p} accent={accent} target={target} canChange={target === 'mine' || owner} />
             ))}
           </div>
         ))}

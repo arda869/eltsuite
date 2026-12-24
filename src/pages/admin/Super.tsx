@@ -599,10 +599,10 @@ export function SuperDefaults() {
         <VoicePreviews />
       </Panel>
       <Panel title="Sound effects">
-        <SfxSettings />
+        <SfxSettings everyone />
       </Panel>
       <Panel title="Sounds of English">
-        <SoundRecordings />
+        <SoundRecordings everyone />
       </Panel>
       <Panel title="Recording together">
         <StudioLimit />
