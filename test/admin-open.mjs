@@ -16,7 +16,7 @@ try {
   });
   await page.goto(`${base}/admin`);
   await page.getByRole('navigation', { name: 'Super Admin' }).waitFor({ timeout: 10000 });
-  assert(await page.getByText('Loading organisations and activity…').isVisible());
+  assert(await page.getByText('Opening your organisations…').isVisible());
   assert(!(await page.locator('body').innerText()).includes('Opening Super Admin…'));
   console.log('PASS Super Admin navigation opens while data is loading');
   await page.getByRole('heading', { name: 'What do you need to do?' }).waitFor();
