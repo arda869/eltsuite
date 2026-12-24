@@ -247,7 +247,7 @@ export async function inTheEditor({ ctx, p: T, demo: d }, BASE, { shots } = {}) 
   await T.locator('.mode-btn').click(); await T.getByRole('menuitemradio', { name: /Editing/ }).click();
   await editTask(T);
   await T.locator('.task-editor .ProseMirror').first().evaluate((el) => { el.editor.commands.setContent({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Words for a journey.' }] }, { type: 'paragraph' }] }, true); el.editor.commands.focus('end'); });
-  const trigger = T.locator('.lesson-tools-row .tb-add').first(), add = T.getByRole('dialog', { name: 'Add to the task' }), find = add.getByRole('searchbox', { name: 'Search what you can add' });
+  const trigger = T.locator('.lesson-tools-row .tb-add').first(), add = T.getByRole('dialog', { name: 'Add to task' }), find = add.getByRole('searchbox', { name: 'Search what you can add' });
   await trigger.click(); if (!await add.isVisible()) await trigger.click();
   // A group of their own, apart from the communicative activities; Hangman is no longer there, and its name finds the game that does its job.
   const groups = add.getByRole('tab', { name: 'Minigames' }).or(add.getByRole('button', { name: 'Minigames', exact: true })).first();

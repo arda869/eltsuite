@@ -96,11 +96,11 @@ export function spanTitle(view: View, anchor: number, short = false) {
   if (view === 'day') return f(anchor, short ? { weekday: 'short', day: 'numeric', month: 'short', ...year } : { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   if (view === 'month') return f(anchor, { month: 'long', year: 'numeric' });
   const last = addDays(to, -1);
-  return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', ...year }).formatRange(new Date(from), new Date(last));
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: short ? 'short' : 'long', ...year }).formatRange(new Date(from), new Date(last));
 }
 export const longDay = (t: number) => f(t, { weekday: 'long', day: 'numeric', month: 'long' });
 export const shortDay = (t: number) => f(t, { weekday: 'short', day: 'numeric', month: 'short' });
-const tf = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+const tf = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
 export const clock = (t: number) => tf.format(new Date(t));
 export const clockRange = (a: number, b: number) => tf.formatRange(new Date(a), new Date(b));
 export const hourLabel = (h: number) => new Date(2020, 0, 1, h).toLocaleTimeString('en-GB', { hour: 'numeric' });

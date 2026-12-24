@@ -25,7 +25,7 @@
 .sss-scope-menu { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 13px; background: #2a2433; border-bottom: 1px solid #54435f; color: #eee8f4; }
 .sss-scope-menu label { display: flex; align-items: center; gap: 8px; font: 12px var(--sans); }
 .sss-scope-menu .sel { min-height: 32px; padding: 5px 8px; border: 1px solid #71617e; border-radius: 6px; background: #31283a; color: #eee8f4; }
-.sss-scope-menu p { width: 100%; margin: 2px 0 0; font: 11px/1.4 var(--sans); color: #bdb0ca; }
+.sss-scope-menu p { width: 100%; margin: 2px 0 0; font: 12px/1.4 var(--sans); color: #bdb0ca; }
 .sss-fit { flex: 1; min-height: 0; overflow: auto; background: var(--paper); }
 .sss-workbench .ss-source__codebox.is-nowrap .sss-line-measure { white-space: pre; }
 /* The problem window and the suggested fix: the shared window, over the editor. */

@@ -1,5 +1,5 @@
 import { NSelect } from './Select';
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import type { ClassDoc, Item } from '../lib/classes';
 import type { Learner } from '../lib/learners';
 import { addAttendance, correctAttendance, itemResult, minutesOf, STATUS_LABEL, useAttendance, useClassAnswers, type Status } from '../lib/reports';
@@ -11,6 +11,11 @@ import type { Report } from '../lib/reportFiles';
 import { GROUP_LABEL, GROUP_ONE, groupOf, type Group } from '../lib/itemKind';
 import { hasReports, modeOfItem } from '../lib/lessonMode';
 import { monthNumbers } from '../lib/classList';
+import { pieceId, piecesToMark, type Piece } from '../lib/markWork';
+import { textOf } from '../lib/tasks';
+import { useAuth } from '../lib/auth';
+
+const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkWork })));
 
 // Reports for the teacher: the class across every item, one learner across everything,
 // one item across the class, attendance, and the mistake areas. Scores are percentages so
@@ -35,7 +40,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
   const answers = useClassAnswers(c.id);
   const attendance = useAttendance(c.id);
   const mistakes = useMistakes(c.id, undefined, true);
-  const [view, setView] = useState<'class' | 'learner' | 'item' | 'attendance' | 'mistakes' | 'discussion'>(initialItem ? 'item' : 'class');
+  const [view, setView] = useState<'class' | 'mark' | 'learner' | 'item' | 'attendance' | 'mistakes' | 'discussion'>(initialItem ? 'item' : 'class');
   const [learnerId, setLearnerId] = useState('');
   const [itemId, setItemId] = useState(initialItem?.id ?? '');
   const [type, setType] = useState<'' | Group>('');
@@ -48,6 +53,11 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
     const rs = list.map((i) => itemResult(i, byLearner(uid))).filter((r) => r.pct !== null);
     return rs.length ? Math.round(rs.reduce((s, r) => s + (r.pct ?? 0), 0) / rs.length) : null;
   };
+  // Writing that waits to be read, for the teachers who can mark in this class.
+  const { user } = useAuth();
+  const canMark = !!user && (c.teacherId === user.uid || c.coTeachers?.[user.uid]?.role === 'co');
+  const pieces = useMemo(() => (canMark ? piecesToMark(answers, all, learners) : []), [canMark, answers, all, learners]);
+  const [marking, setMarking] = useState<Piece | null>(null);
   const attendanceOf = (uid: string) => attendance.filter((a) => a.uid === uid);
   const liveItems = items.filter((i) => attendance.some((a) => a.itemId === i.id)).sort((a, b) => a.order - b.order);
 
@@ -158,6 +168,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
           {(
             [
               ['class', 'Class'],
+              ...(canMark ? [['mark', pieces.length ? `To mark (${pieces.length})` : 'To mark'] as const] : []),
               ['learner', 'One learner'],
               ['item', 'One item'],
               ['attendance', 'Attendance'],
@@ -233,6 +244,25 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
         </>
       )}
 
+      {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={answers} start={marking} onClose={() => setMarking(null)} /></Suspense>}
+      {view === 'mark' && (pieces.length ? (
+        <ul className="rp-marks">
+          {pieces.map((p) => {
+            const words = Object.values(p.answer.responses ?? {}).map(textOf).sort((x, y) => y.length - x.length)[0] ?? '';
+            return (
+              <li key={pieceId(p)}>
+                <button type="button" onClick={() => setMarking(p)}>
+                  <b>{p.learner.displayName}</b>
+                  <span className="rp-marks-what"><span>{p.item.title}</span><span className="hint">{words}</span></span>
+                  <span className="hint">{p.again ? 'Corrected and sent back' : when(p.answer.submittedAt)}</span>
+                  <span className="rp-marks-go">{p.again ? 'Look at it' : 'Mark'}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : <p className="rp-empty">Nothing to mark. When a learner hands in writing, it appears here for you to read, mark and send back.</p>)}
+
       {view === 'learner' && (
         <>
           <NSelect value={learnerId} onChange={(e) => setLearnerId(e.target.value)} aria-label="Learner" className="rp-pick">
@@ -275,7 +305,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
                     return (
                       <tr key={i.id}>
                         <td>
-                          <span className="rp-type">{typeName(i)}</span> {i.title}
+                          <span className="rp-type">{typeName(i)}</span> <button type="button" className="rp-name" onClick={() => (setItemId(i.id), setView('item'))}>{i.title}</button>
                         </td>
                         <td>
                           <StatusTag s={r.status} late={r.late} />

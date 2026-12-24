@@ -58,7 +58,7 @@ export function VersionsDialog({ classId, itemId, taskId, onClose, onRestore }: 
       .then((l) => (setList(l), setSel(l[0] ?? null)))
       .catch(() => setList([]));
   }, [classId, itemId, taskId]);
-  const when = (v: Version) => (v.at?.toMillis ? new Date(v.at.toMillis()).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Just now');
+  const when = (v: Version) => (v.at?.toMillis ? new Date(v.at.toMillis()).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : 'Just now');
   return (
     <VersionsWindow rows={list && list.map((v) => ({ id: v.id, when: when(v), by: v.by ?? '' }))} none="No earlier versions yet. A version is kept every few minutes while you edit." chosen={sel?.id ?? null}
       onChoose={(id) => setSel(list?.find((v) => v.id === id) ?? null)} onClose={onClose} onRestore={async () => { if (sel) await onRestore(sel); }}>

@@ -96,7 +96,7 @@ html:root .cd-save-status.error { color: var(--wrong); background: color-mix(in 
 .wn-foot .btn.primary { background: var(--wn-deep); border-color: var(--wn-deep); color: #fff; }
 .wn-foot .btn.primary:not(:disabled):hover { background: color-mix(in srgb, var(--wn-deep) 88%, #000); }
 .wn-foot .btn.primary:disabled { opacity: .5; }
-.wn-label { margin: 0; font: 800 10.5px/1.3 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.wn-label { margin: 0; font: 800 11px/1.3 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .wn-body .field > span:first-child, .wn-field-label { font: 600 13.5px/1.3 var(--sans); color: var(--ink); }
 
 /* Dark: the main button in a light shade of the app's colour with dark words, as buttons are everywhere. */
@@ -149,7 +149,7 @@ html:root .wn-back.ask-scrim { z-index: 1460; }
 .wn-rail-slim { width: 76px; padding: 8px; }
 .wn-rail-slim .wn-ri { flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; text-align: center; }
 .wn-rail-slim .wn-ri-ic { width: 24px; height: 24px; margin: 0; }
-.wn-rail-slim .wn-ri-t b { font: 600 11.5px/1.2 var(--sans); }
+.wn-rail-slim .wn-ri-t b { font: 600 12px/1.2 var(--sans); }
 .wn-rail-slim .wn-ri.on { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); box-shadow: none; color: var(--accent-text); }
 .wn-pages { flex: 1; min-width: 0; min-height: 0; display: grid; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; }
 .wn-page { grid-area: 1 / 1; min-width: 0; padding: 16px 14px 24px 24px; display: flex; flex-direction: column; gap: 16px; }
@@ -187,7 +187,7 @@ html:root .wn-back.ask-scrim { z-index: 1460; }
 .wpp-grp + .wpp-grp { margin-top: 16px; }
 .wpp-grp-all { margin-left: auto; height: 24px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--accent-text); font: 700 12px var(--sans); letter-spacing: 0; text-transform: none; cursor: pointer; }
 .wpp-grp-all:hover { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
-.wpp-grp-h { display: flex; align-items: center; gap: 8px; padding: 0 12px 12px; font: 800 10.5px/1.3 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.wpp-grp-h { display: flex; align-items: center; gap: 8px; padding: 0 12px 12px; font: 800 11px/1.3 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .wpp-opt { border-bottom: 1px solid var(--hair); cursor: pointer; }
 .wpp-pop .wpp-opt { border-bottom: 0; border-radius: 8px; }
 .wpp-opt:last-child { border-bottom: 0; }
@@ -215,7 +215,7 @@ html:root .wn-back.ask-scrim { z-index: 1460; }
 .pgt-wrap { flex: none; display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow-x: auto; }
 .pgt { width: 100%; border-collapse: collapse; font: 13.5px/1.35 var(--sans); }
 .pgt th, .pgt td { padding: 8px; border-bottom: 1px solid var(--hair); text-align: center; vertical-align: middle; }
-.pgt thead th { font: 700 11.5px/1.3 var(--sans); letter-spacing: 0; text-transform: none; color: var(--muted); max-width: 140px; }
+.pgt thead th { font: 700 12px/1.3 var(--sans); letter-spacing: 0; text-transform: none; color: var(--muted); max-width: 140px; }
 .pgt th:first-child, .pgt td:first-child { text-align: left; }
 .pgt tbody th { font: 600 13.5px/1.35 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink); white-space: nowrap; }
 .pgt-cell { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; }

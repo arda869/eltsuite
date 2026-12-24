@@ -106,7 +106,7 @@ export function LessonMenus(c: LessonMenuContext) {
   const printable = (run: () => void) => () => {
     if (c.canPrint) { run(); return; }
     if (!c.canEdit || !c.type) { void tell('This is an online lesson, so it isn’t set up for paper. To print it, ask its owner to change it to face-to-face.'); return; }
-    void ask('This is an online lesson, so it isn’t set up for paper. Change it to face-to-face, with devices, and print it? Every task stays as it is, you can still teach it live, and you can change it back at any time.', { ok: 'Change it and print' }).then((ok) => { if (ok) { c.type!.set('devices'); window.setTimeout(run, 300); } });
+    void ask('This is an online lesson, so it isn’t set up for paper. Make it face-to-face, with devices, and print it? Your tasks stay the same and you can still teach it live.', { ok: 'Change it and print' }).then((ok) => { if (ok) { c.type!.set('devices'); window.setTimeout(run, 300); } });
   };
   // A text box in a chosen style: added where the toolbar's Add puts one, then given the style.
   const addBox = (style: BoxStyle) => {

@@ -29,7 +29,7 @@ export function AnnouncementBoard({ classId, learnerId }: { classId: string; lea
     }
   }, [open, key, list.length]);
   if (!list.length) return null;
-  const when = (a: Announcement) => new Date(a.sendAt ?? a.at?.toMillis?.() ?? Date.now()).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const when = (a: Announcement) => new Date(a.sendAt ?? a.at?.toMillis?.() ?? Date.now()).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   const Row = ({ a }: { a: Announcement }) => (
     <li className={'board-row' + ((a.sendAt ?? 0) > seenAt ? ' unread' : '') + (a.pinned ? ' pinned' : '')}>
       <span className="board-text">{a.text}</span>

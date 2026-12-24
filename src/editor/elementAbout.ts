@@ -41,7 +41,7 @@ export const ABOUT: Record<string, string> = {
   'dg-quad': 'Two lines across each other with a label at each end, and a box in each square: formal or informal, spoken or written.',
   'dg-steps': 'A flow chart down the page, as in reading exams: sentences in boxes, an arrow between each one. Gaps in the boxes are numbered in order.',
   'dg-pyramid': 'Three to five levels from the top down: from word to paragraph, a ranking, most to least.',
-  gap: 'A blank inside a sentence. Learners type the missing word. Accept several answers with |; case can matter if you want.',
+  gap: 'A blank inside a sentence. Type your sentence first, choose the word to hide, then press Gap. Learners type the missing word.',
   lettergap: 'A gap with one short line for each letter, so learners know how long the word is. Works for a single word or a whole sentence; you can show the first letters.',
   wordform: 'A gap with the stem word in capitals next to it: “She is a famous ____ (WRITE)”.',
   dropdown: 'Options inside the sentence, like go / goes / going. Learners circle one. Can have more than one right answer.',

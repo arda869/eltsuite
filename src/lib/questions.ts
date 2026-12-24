@@ -411,3 +411,18 @@ export function scoreTask(qs: QRef[], key: AnswerKey, responses: Responses) {
   }
   return { score: got, total: max, hasWriting: qs.some((q) => q.type === 'writing' || q.type === 'reflect' || q.type === 'upload') };
 }
+
+/** A piece of writing that is clearly shorter than its teacher asked for (under four fifths), if there is one. */
+export function shortWriting(content: JSONContent | null | undefined, responses: Record<string, Response>): { words: number; min: number } | null {
+  let found: { words: number; min: number } | null = null;
+  const walk = (n: JSONContent) => {
+    const min = Number(n.attrs?.minWords) || 0;
+    if (!found && n.type === 'writing' && min) {
+      const words = splitWords(textOf(responses[n.attrs!.id as string])).length;
+      if (words && words < min * 0.8) found = { words, min };
+    }
+    n.content?.forEach(walk);
+  };
+  if (content) walk(content);
+  return found;
+}

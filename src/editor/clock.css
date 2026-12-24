@@ -37,7 +37,7 @@
 .ck-edit { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 24px; }
 .ck-edit .ck-wrap { width: 200px; }
 .ck-settings { display: grid; gap: 8px; min-width: 200px; flex: 1; align-content: start; }
-.ck-settings label { display: grid; gap: 4px; color: var(--muted); font: 600 11.5px var(--sans); }
+.ck-settings label { display: grid; gap: 4px; color: var(--muted); font: 600 12px var(--sans); }
 .ck-settings label.check-row { display: flex; align-items: center; gap: 8px; height: 30px; color: var(--ink); font-size: 13px; }
 .ck-time-in { width: 96px; height: 36px; padding: 0 12px; border: 1px solid var(--hair); border-radius: 8px; background: var(--card, #fff); color: var(--ink); font: 700 16px var(--sans); font-variant-numeric: tabular-nums; box-sizing: border-box; }
 .ck-time-in:focus { outline: none; border-color: var(--accent); }

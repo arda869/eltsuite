@@ -10,6 +10,7 @@
 .cw-acts .btn, .cw-add, .cw-next-acts .btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; min-height: 36px; }
 .cw-more { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
 .cw-more:is(:hover, .on) { background: var(--surface); color: var(--ink); }
+.cw-acts .cw-more:is(:hover, .on) { background: linear-gradient(var(--menu-hover), var(--menu-hover)), var(--paper); }
 .cw-acts .cw-more { border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); }
 .cw-bar-more { margin-left: auto; }
 .cw-archived { display: flex; align-items: center; gap: 8px; margin: 0 auto; padding: 8px 16px; border-radius: 12px; background: var(--surface); color: var(--muted); }
@@ -34,7 +35,7 @@
 .cw-next-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
 
 /* What waits for the teacher. */
-.cw-needs { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 16px; box-sizing: border-box; border-radius: 12px; background: color-mix(in srgb, var(--accent) 11%, var(--paper)); color: var(--ink); text-decoration: none; }
+.cw-needs { width: 100%; border: 0; font: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 16px; box-sizing: border-box; border-radius: 12px; background: color-mix(in srgb, var(--accent) 11%, var(--paper)); color: var(--ink); text-decoration: none; }
 .cw-needs:hover { background: color-mix(in srgb, var(--accent) 17%, var(--paper)); }
 .cw-needs b { flex: none; display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 8px; box-sizing: border-box; border-radius: 999px; background: var(--accent-text); color: var(--paper); font: 700 13px/1 var(--sans); }
 .cw-needs > span:not(.cw-needs-go) { flex: 1; min-width: 0; }
@@ -48,11 +49,15 @@
 .cw-topic-head .topic-name { flex: 0 1 auto; min-width: 0; font: 700 15px/1.35 var(--sans); cursor: inherit; }
 .cw-topic-head .topic-input { flex: 1; min-width: 0; height: 36px; font: 700 15px var(--sans); }
 .cw-fold { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 48px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.cw-fold:hover > :is(b, h2, h3, span:first-of-type) { text-decoration: underline; text-decoration-color: var(--field-line); text-underline-offset: 4px; }
 .cw-fold .ui-chevron { flex: none; color: var(--muted); }
 .cw-fold .cw-date { margin-left: auto; }
 .cw-items { list-style: none; margin: 0; padding: 0; }
-.cw-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 16px; box-sizing: border-box; border-top: 1px solid var(--hair); }
+/* The whole row opens the lesson; its note and its menu keep their own click. */
+.cw-row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 16px; box-sizing: border-box; border-top: 1px solid var(--hair); }
 .cw-topic > .cw-items:first-child > .cw-row:first-child { border-top: 0; }
+.cw-row .title::after { content: ''; position: absolute; inset: 0; }
+.cw-row :is(a.cw-note, .icon-btn, button) { position: relative; z-index: 1; }
 .cw-row:hover { background: color-mix(in srgb, var(--accent) 5%, var(--paper)); }
 .cw-row:last-child { border-radius: 0 0 15px 15px; }
 .cw-what { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }

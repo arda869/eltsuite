@@ -70,7 +70,7 @@ export function RaceSetup({ classId, itemId, decks, people, onClose, onStarted }
     <Window title="Flashcards race" size="md" className="race-setup" onClose={onClose}>
       {!decks.length ? (
           <>
-            <p className="hint">There are no flashcards in this lesson yet. In the lesson editor, choose Add to the task, then Flashcards race under Flashcards, and choose a set. Then start the race here.</p>
+            <p className="hint">There are no flashcards in this lesson yet. In the lesson editor, press Add to task, then Flashcards race under Flashcards, and choose a set. Then start the race here.</p>
             
           </>
         ) : (

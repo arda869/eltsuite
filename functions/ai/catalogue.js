@@ -61,6 +61,10 @@ export const taskCatalogue = [
     "description": "Add a story in its correct order. Learners see shuffled strips and move them into a sequence before checking."
   },
   {
+    "key": "activity-cue-pair",
+    "description": "Two cue cards with different facts. Learner A and Learner B each have what the other needs, so they have to ask."
+  },
+  {
     "key": "activity-cue",
     "description": "Give learners private roles, information or goals. They talk to their partners while keeping their own cards hidden until you reveal them."
   },
@@ -138,7 +142,7 @@ export const taskCatalogue = [
   },
   {
     "key": "gap",
-    "description": "A blank inside a sentence. Learners type the missing word. Accept several answers with |; case can matter if you want."
+    "description": "A blank inside a sentence. Type your sentence first, choose the word to hide, then press Gap. Learners type the missing word."
   },
   {
     "key": "lettergap",

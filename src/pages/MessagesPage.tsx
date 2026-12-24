@@ -73,7 +73,7 @@ function ChatPeople({ dir, picked, onToggle, exclude = [] }: { dir: Directory; p
         placeholder="Search a name or class…"
         options={options}
         picked={chosen}
-        groupToggle
+        groupToggle={{ only: (o) => byKey.get(o.key)?.role === 'learner', label: 'All learners' }}
         autoFocus
         loading={dir.loading}
         onPick={(o) => { const p = byKey.get(o.key); if (p && !picked.some((x) => x.key === p.key)) onToggle(p); }}
@@ -95,11 +95,14 @@ export function NewChat({ dir, onClose, onOpen, group = false }: { dir: Director
   const toggle = (p: Person) => setPicked((x) => (x.some((y) => y.key === p.key) ? x.filter((y) => y.key !== p.key) : [...x, p]));
   // Learners from one class only in a chat, so their teachers can look after it.
   const classes = new Set(picked.filter((p) => p.role === 'learner').map((p) => p.classId));
+  // Everyone in one class: the chat takes the class's name unless the teacher types another.
+  const whole = dir.groups.find((g) => { const ls = g.people.filter((p) => p.role === 'learner'); return ls.length > 1 && ls.every((l) => picked.some((p) => p.key === l.key)); })?.label;
+  const usual = whole ?? picked.map((p) => p.name.split(' ')[0]).join(', ');
   const go = async () => {
     setBusy(true);
     setErr('');
     try {
-      onOpen(await openChat(dir.me, picked, title));
+      onOpen(await openChat(dir.me, picked, title.trim() || whole || ''));
     } catch (e) {
       console.error(e);
       setErr('We couldn’t start the chat. Try again.');
@@ -132,7 +135,7 @@ export function NewChat({ dir, onClose, onOpen, group = false }: { dir: Director
       {(group || picked.length > 1) && (
         <label className="field">
           <span>Group name</span>
-          <input aria-label={picked.map((p) => p.name.split(' ')[0]).join(', ') || 'Group name'} value={title} placeholder={picked.map((p) => p.name.split(' ')[0]).join(', ')} onChange={(e) => setTitle(e.target.value)} />
+          <input aria-label="Group name" value={title} placeholder={usual} onChange={(e) => setTitle(e.target.value)} />
         </label>
       )}
       {classes.size > 1 && <span className="error" role="alert">Put learners from one class in a chat at a time.</span>}
@@ -317,7 +320,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     days[days.length - 1][1].push(m);
   }
   const title = chatTitle(c, me.key);
-  const hint = isSelf(c) ? 'Write a note…' : c.kind === 'group' ? 'Write to the group…' : `Write to ${title.split(' ')[0]}…`;
+  const hint = isSelf(c) ? 'Write a note…' : c.kind === 'group' ? 'Write to the group…' : `Write to ${title === 'Your teacher' ? 'your teacher' : title.split(' ')[0]}…`;
   // The + in the writing box: what else can go in a message.
   const adds: MenuItem[] = [
     ...(teacher && colleaguesHere.length ? [

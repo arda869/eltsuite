@@ -91,7 +91,7 @@ export function openers({ p, B, demo, menu }) {
     await go(`${B}/doc/${set}`); await p.locator('.fl-tools').waitFor({ timeout: 30000 }); if (p.viewportSize().width < 700) { await p.getByRole('menuitem', { name: 'Menu', exact: true }).or(p.getByRole('button', { name: 'Menu', exact: true })).first().click(); await p.getByRole('menuitem', { name: top, exact: true }).last().click(); await p.getByRole('menuitem', { name: item }).last().click(); } else await menu(top, item); if (sub) await p.getByRole('menuitem', { name: sub }).last().click(); await wn().waitFor(); return wn();
   };
   return {
-    'Add to the task': () => add(),
+    'Add to task': () => add(),
     'Add pictures': () => add('Picture'),
     'Sound or video': async () => { await insert('Sound or video'); await p.getByText('YouTube or link', { exact: true }).first().click(); await wn().waitFor(); return wn(); },
     'Label': async () => { await editor(); await p.getByRole('button', { name: 'Add a label' }).first().click(); await wn().waitFor(); return wn(); },

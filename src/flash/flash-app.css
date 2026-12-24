@@ -78,11 +78,11 @@ html:root .fl .fl-t .instr-bar { display: none; }
 .fl-t.is-word .fl-empty { font-style: normal; }
 .fl-ghost { color: color-mix(in srgb, var(--accent-text) 62%, var(--paper)); }
 .fl-row:not(.on) .fl-ghost { color: color-mix(in srgb, var(--accent-text) 42%, var(--paper)); }
-.fl-tab { display: inline-block; margin-left: 8px; padding: 0 6px; height: 18px; border: 0; border-radius: 5px; background: color-mix(in srgb, var(--accent) 18%, var(--paper)); color: var(--accent-text); font: 700 11px/18px var(--sans); vertical-align: 1px; cursor: pointer; pointer-events: auto; }
+.fl-tab { display: inline-block; margin-left: 8px; padding: 0 6px; height: 18px; border: 0; border-radius: 5px; background: color-mix(in srgb, var(--accent) 18%, var(--paper)); color: var(--accent-text); font: 700 12px/18px var(--sans); vertical-align: 1px; cursor: pointer; pointer-events: auto; }
 .fl-tab:hover { background: color-mix(in srgb, var(--accent) 30%, var(--paper)); }
 .fl-note { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 22px; }
 .fl-ipa { padding: 0; border: 0; background: none; font: 15px/20px var(--fl-ipa); color: var(--muted); }
-.fl-kind { padding: 0 7px; border: 0; border-radius: 6px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, var(--paper)); background: none; color: var(--accent-text); font: 700 11.5px/20px var(--sans); }
+.fl-kind { padding: 0 7px; border: 0; border-radius: 6px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, var(--paper)); background: none; color: var(--accent-text); font: 700 12px/20px var(--sans); }
 .fl-sug { color: var(--accent-text); animation: fl-sug-in 0.2s ease; }
 @keyframes fl-sug-in { from { transform: translateX(-4px); } }
 button.fl-sug { cursor: pointer; } button.fl-sug:hover { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }

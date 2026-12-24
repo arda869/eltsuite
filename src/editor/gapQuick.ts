@@ -15,6 +15,15 @@ export function addGapAfter(editor: Editor, pos: number, node: PMNode) {
   editor.view.dispatch(tr.scrollIntoView());
 }
 
+/** A whole sentence typed as a gap's answer goes into the text instead, selected, ready to hide one word of it. */
+export const looksLikeSentence = (answer: string) => answer.trim().split(/\s+/).length > 5;
+export function gapToText(editor: Editor, pos: number, node: PMNode) {
+  const text = String((node.attrs.answers as string[] | undefined)?.[0] ?? '').trim();
+  if (!text) return;
+  editor.view.dispatch(editor.state.tr.replaceWith(pos, pos + node.nodeSize, editor.schema.text(text)).scrollIntoView());
+  editor.commands.focus(pos + text.length);
+}
+
 const WORD_BOX = 'Word box';
 /** The task's word box: the one that is there is chosen; with none, one is made above the first gap,
  * holding each gap's first answer in alphabetical order. */

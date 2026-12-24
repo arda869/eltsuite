@@ -5,11 +5,11 @@
 .cp-face + .cp-face { margin-left: -6px; }
 .cp-face.is-away > * { opacity: .45; }
 .cp-face.is-away > .avatar-fallback { opacity: 1; background: var(--paper); box-shadow: inset 0 0 0 1px var(--hair); }
-.cp-more { align-items: center; justify-content: center; background: var(--track); color: var(--ink); font: 700 11px/1 var(--sans); }
+.cp-more { align-items: center; justify-content: center; background: var(--track); color: var(--ink); font: 700 12px/1 var(--sans); }
 
 .cp-cursors { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
 .cp-cur { position: absolute; left: 0; top: 0; width: 0; border-left: 2px solid var(--c); transition: transform .12s ease-out; }
-.cp-cur b { position: absolute; bottom: calc(100% - 4px); left: -2px; padding: 0 6px; border-radius: 6px 6px 6px 0; background: var(--c); color: #fff; font: 700 11px/16px var(--sans); white-space: nowrap; }
+.cp-cur b { position: absolute; bottom: calc(100% - 4px); left: -2px; padding: 0 6px; border-radius: 6px 6px 6px 0; background: var(--c); color: #fff; font: 700 12px/16px var(--sans); white-space: nowrap; }
 .cp-cur.is-teacher { border-left-width: 3px; }
 .cp-cur.is-teacher b { left: -3px; padding: 0 8px; font-size: 13px; line-height: 20px; }
 .cp-cur.is-ring { box-sizing: border-box; border: 2px solid var(--c); border-radius: 8px; }
@@ -18,7 +18,7 @@
 
 .copy-row .task-pick { gap: 8px; min-height: 32px; padding-top: 0; padding-bottom: 0; }
 .copy-row .variant-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-letters { flex: none; color: var(--muted); font: 700 11px/1 var(--sans); }
+.cp-letters { flex: none; color: var(--muted); font: 700 12px/1 var(--sans); }
 
 /* Top right of the task: how it is done, the version, Edit, and everyone in this copy. */
 .frame-head { position: relative; }

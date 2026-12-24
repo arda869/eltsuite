@@ -17,7 +17,7 @@
 .is-spot .pt-arrow, .is-spot .pt-one.is-teacher .pt-arrow { left: -3px; top: -2px; }
 .is-spot .pt-one.is-teacher .pt-arrow { filter: drop-shadow(0 0 6px var(--c)) drop-shadow(0 1px 2px rgba(0, 0, 0, .35)); }
 .pt-tags { position: absolute; left: 0; top: 0; display: flex; align-items: flex-end; gap: 4px; width: max-content; }
-.pt-tags b { overflow: hidden; max-width: 160px; padding: 0 6px; border-radius: 6px; background: var(--c); color: #fff; font: 700 11px/16px var(--sans); text-overflow: ellipsis; white-space: nowrap; }
+.pt-tags b { overflow: hidden; max-width: 160px; padding: 0 6px; border-radius: 6px; background: var(--c); color: #fff; font: 700 12px/16px var(--sans); text-overflow: ellipsis; white-space: nowrap; }
 .pt-tags b.is-teacher { padding: 0 8px; font-size: 14px; line-height: 24px; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); }
 /* Words somebody has selected: shaded line by line, the teacher's a little stronger and underlined. */
 .pt-text { --shade: 26%; position: absolute; inset: 0; z-index: 0; }

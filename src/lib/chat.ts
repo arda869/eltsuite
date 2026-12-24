@@ -1,6 +1,6 @@
 import { quietNow } from './status';
 import { useEffect, useMemo, useState } from 'react';
-import { addDoc, collection, doc, getDoc, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, arrayUnion, arrayRemove, increment, writeBatch, type DocumentData } from 'firebase/firestore';
+import { addDoc, collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, arrayUnion, arrayRemove, increment, writeBatch, type DocumentData } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import type { JSONContent } from '@tiptap/react';
 import { app, db, rtdb } from './firebase';
@@ -137,6 +137,15 @@ export async function openChat(me: Person, others: Person[], title = ''): Promis
   }
   const r = await addDoc(col, { ...base, kind: 'group', title: title.trim() || people.map((p) => p.name.split(' ')[0]).join(', ') });
   return r.id;
+}
+/** The class's own chat, named after it, with its learners: the one already there (with anyone who joined since), or a new one. */
+export async function openClassChat(me: Person, c: { id: string; name: string }, learners: Person[]): Promise<string> {
+  const mine = await getDocs(query(col, where('members', 'array-contains', me.key)));
+  const there = mine.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Chat, 'id'>) })).find((x) => x.kind === 'group' && x.classId === c.id && x.title === c.name);
+  if (!there) return openChat(me, learners, c.name);
+  const joined = learners.filter((l) => !there.members.includes(l.key));
+  if (joined.length) await addToGroup(there, joined);
+  return there.id;
 }
 export async function addToGroup(c: Chat, people: Person[]) {
   const patch: DocumentData = { members: arrayUnion(...people.map((p) => p.key)) };

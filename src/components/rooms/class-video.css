@@ -18,7 +18,7 @@
 @media (max-height: 760px) {
   .cv-body { max-height: 128px; }
   .cv-body .rm-grid, .cv-body .rm-grid.few { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-  .cv-body .rm-name { font-size: 11px; }
+  .cv-body .rm-name { font-size: 12px; }
   .cv-body .rm-off { place-items: start center; padding-top: 5px; }
   .cv-body .rm-off > * { scale: 0.8; transform-origin: top; }
   .rm-pane .rm-tabs { padding-bottom: 6px; }

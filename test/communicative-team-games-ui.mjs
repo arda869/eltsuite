@@ -337,7 +337,7 @@ try {
   await t.getByRole('button', { name: 'Add a game here', exact: false }).first().click();
   await t.locator('.task-editor').first().waitFor(); await t.waitForLoadState('networkidle');
   await t.locator('.task-editor .ProseMirror').first().focus();
-  const trigger = t.locator('.lesson-tools-row .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
+  const trigger = t.locator('.lesson-tools-row .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to task' });
   // 4.13 The Crossword element has the paired option: it adds a Paired crossword with the same words and clues.
   await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
   await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill('Crossword');

@@ -431,7 +431,7 @@ function Week() {
           <GcalStatus sync={sync} />
         </aside>
         {drawer && <div className="ttb-drawer-scrim" onClick={() => setDrawer(false)} aria-hidden="true" />}
-        <section className="ttb-main" aria-label="Timetable">
+        <section className="ttb-main" aria-label="Calendar">
           {narrow && rooms.find((r) => r.hot) && <OnNow room={rooms.find((r) => r.hot)!} />}
           <header className="ttb-bar">
             <IconBtn icon="calendar" label={narrow ? 'Days and calendars' : side ? 'Hide the side panel' : 'Show the side panel'} onClick={toggleSide} className="ttb-sidebtn" aria-expanded={narrow ? drawer : side} />

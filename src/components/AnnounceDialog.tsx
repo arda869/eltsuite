@@ -53,7 +53,7 @@ export function AnnounceDialog({ classId, roster, onClose }: { classId: string; 
   };
   const list = useAnnouncements(classId).filter((a) => a.to === 'all' || (Array.isArray(a.to) && a.to.length));
   const laterAt = scheduled && later ? new Date(later).getTime() : 0;
-  const toLocal = (ms: number) => new Date(ms).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const toLocal = (ms: number) => new Date(ms).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   const nameOf = (id: string) => roster.find((r) => r.id === id)?.name.split(' ')[0] ?? 'A learner';
   const okLink = !link.trim() || /^https:\/\//.test(link.trim());
 

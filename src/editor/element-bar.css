@@ -20,7 +20,7 @@
 .el-more { margin-left: auto; font-size: 16px !important; letter-spacing: .04em; }
 .el-win .el-toggle.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-text, var(--accent)); }
 /* A block's six dots: a small rail in the margin, outside the lifted ring. */
-.el-rail { position: fixed; z-index: 60; width: 16px; display: grid; place-items: center; border-radius: 8px; background: var(--accent); color: #fff; box-shadow: 0 2px 6px rgba(30, 26, 20, .18); }
+.el-rail { position: fixed; z-index: 60; width: 16px; display: grid; place-items: center; border-radius: 8px; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; box-shadow: 0 2px 6px rgba(30, 26, 20, .18); }
 .el-rail .el-grip { width: 16px; height: 100%; color: #fff; border-radius: 8px; }
 .el-rail .el-grip:hover, .el-rail .el-grip:focus-visible { background: color-mix(in srgb, #000 12%, var(--accent)); }
 /* An element in a line has its dots on its own left edge: grey while you point at it, the class colour when chosen. */
@@ -50,6 +50,8 @@
 .el-seg { box-sizing: border-box; display: flex; gap: 2px; height: 36px; padding: 2px; border-radius: 8px; background: var(--surface); }
 .el-seg button { flex: 1 1 auto; min-width: 0; height: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font: 500 12px var(--sans); color: var(--muted); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .el-seg button.on { background: var(--paper); color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px rgba(51, 48, 44, .12); }
+.el-warn { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; border-radius: 10px; background: color-mix(in srgb, #d39a2c 14%, var(--paper)); }
+.el-warn p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink); }
 .el-hint { margin: 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
 .el-panel .error { font-size: 12px; }
 
@@ -131,7 +133,7 @@
 .choice-chip.is-editing .c-opt-in-wrap { min-width: 1ch; }
 .choice-chip.is-editing .cf.c-opt-in { min-width: 1ch; padding: 0; border: 0; box-shadow: 0 1px 0 var(--hair-strong); }
 .choice-chip.is-editing .cf.c-opt-in:focus-within { box-shadow: 0 1px 0 var(--accent); }
-.choice-chip.is-editing .c-mark { width: 18px; height: 18px; border: 1.5px solid var(--hair-strong); background: none; font: 600 10px var(--sans); color: #696969; box-sizing: border-box; }
+.choice-chip.is-editing .c-mark { width: 18px; height: 18px; border: 1.5px solid var(--hair-strong); background: none; font: 600 12px var(--sans); color: #696969; box-sizing: border-box; }
 .choice-chip.is-editing .c-mark.right { background: #7f9c84; border-color: #7f9c84; color: #fff; }
 .choice-node.d-radio .choice-chip.is-editing .c-mark { display: inline-flex; width: auto; height: auto; border: 0; background: none; }
 

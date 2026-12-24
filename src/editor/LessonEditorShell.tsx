@@ -98,6 +98,12 @@ export function LessonTaskSurface({ children, after, content, classId = '', clas
     return () => document.removeEventListener('pointerdown', outside);
   }, [editing]);
   const answerView = splitKey(content, true);
+  // Words selected before the task came to rest can't be seen now, so a tool pressed on the way back never changes them.
+  const letGo = () => {
+    const dom = host.current?.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]') as (HTMLElement & { editor?: { view?: EditorView } }) | null;
+    const view = dom?.editor?.view;
+    if (view && view.state.selection instanceof TextSelection && !view.state.selection.empty) view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, view.state.selection.to)));
+  };
   // Back to editing: the caret goes where the teacher clicked, else into the task, without scrolling the page.
   const start = (point?: { x: number; y: number }) => {
     setEditing(true);
@@ -122,7 +128,7 @@ export function LessonTaskSurface({ children, after, content, classId = '', clas
     {error && <p role="alert">{error}</p>}
     {/* The formatting bar stays where it is while the task shows its answers, so nothing on the page moves.
         Using the bar, or clicking the task, goes straight back to editing. */}
-    <div className="lesson-task-surface__editor" onPointerDownCapture={editing ? undefined : () => { if (rowField()?.tools !== 'notes') setEditing(true); }}>{children}</div>
+    <div className="lesson-task-surface__editor" onPointerDownCapture={editing ? undefined : () => { if (rowField()?.tools !== 'notes') { letGo(); setEditing(true); } }}>{children}</div>
     {!editing && <div className="lesson-task-surface__preview" onClickCapture={event => { event.preventDefault(); event.stopPropagation(); if (!(event.target as Element).closest('.lesson-task-surface__edit')) markEditPoint(event.clientX, event.clientY); start((event.target as Element).closest('.lesson-task-surface__edit') ? undefined : { x: event.clientX, y: event.clientY }); }}>
       <button type="button" className="lesson-task-surface__edit" onClick={() => start()}>Edit task</button>
       <EditorRestMode.Provider value={true}><LocalActivityMode.Provider value={true}><TaskRenderer content={answerView.content} responses={{}} revealed={answerView.key} disabled teacher reviewAllParts layout={layout} colScroll={colScroll} classId={classId} classmates={classmates} /></LocalActivityMode.Provider></EditorRestMode.Provider>

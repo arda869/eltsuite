@@ -297,7 +297,7 @@ export function TeacherHome() {
                     Continue editing
                   </Link>
                   {(featured.isLive || canTeachLive(modeOfItem(featured.item))) && (
-                    <Link className="btn th-teach" to={`/class/${featured.c.id}/lesson/${featured.item.id}?teach=1`}>
+                    <Link className="btn primary th-teach" to={`/class/${featured.c.id}/lesson/${featured.item.id}?teach=1`}>
                       {featured.isLive ? 'Back to lesson' : 'Teach live'}
                     </Link>
                   )}
@@ -368,11 +368,9 @@ export function TeacherHome() {
                         </Link>
                       ))}
                       {needs.map((a) => <Link key={a.title} to={a.to} className="th-need">{a.title}</Link>)}
-                      {!waits.length && !needs.length && <span className="th-need calm">Nothing needs you</span>}
                     </span>
                     <span className="code">{shared ? (c.coTeachers?.[user?.uid ?? '']?.role === 'viewer' ? 'Viewer · shared with you' : 'Co-teacher · shared with you') : `Class code ${c.classCode}`}</span>
                     <span className="th-card-actions">
-                      <Link className="btn small-btn" to={`/class/${c.id}`}>Open class</Link>
                       {!shared && <button type="button" className="btn small-btn link" onClick={() => void navigator.clipboard?.writeText(c.classCode).then(() => setCopied(c.id), () => {})}>{copied === c.id ? 'Code copied' : 'Copy the code'}</button>}
                     </span>
                   </div>

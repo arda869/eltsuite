@@ -924,6 +924,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
                     e.stopPropagation();
                     // Enter posts, Shift+Enter makes a new line, as in Messages.
                     if (e.key === 'Enter' && !e.shiftKey) (e.preventDefault(), draftText.trim() && postComment());
+                    // Escape closes an empty comment; words already typed stay until Cancel.
+                    if (e.key === 'Escape' && !draftText.trim()) (e.preventDefault(), setDraft(null), editor?.commands.focus());
                   }} />
                   <span className="cd-card-btns">
                     <button type="button" className="btn small-btn" onClick={() => setDraft(null)}>
@@ -1080,7 +1082,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           ] },
           { label: tabs.length > 1 ? 'Print (all tabs)' : 'Print', icon: 'print', disabled: !(teacher || canDownload), run: () => printDoc(wholeDoc(), title, exportForRole({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, !!teacher), editor.view.dom) },
           'sep',
-          { label: 'Document details…', icon: 'info', run: () => { const s = documentStats(editor.getJSON()); void tell(`${s.words} words, ${s.characters} characters (${s.charactersNoSpaces} without spaces), ${s.paragraphs} paragraphs. About ${s.readingMinutes} minutes to read. ${tabs.length} ${tabs.length === 1 ? 'tab' : 'tabs'}. Reference list excluded.`); } },
+          { label: 'Document details…', icon: 'info', run: () => { const s = documentStats(editor.getJSON()); void tell(`${s.words} words, ${s.characters} characters (${s.charactersNoSpaces} without spaces), ${s.paragraphs} paragraphs. About ${s.readingMinutes} ${s.readingMinutes === 1 ? 'minute' : 'minutes'} to read. ${tabs.length} ${tabs.length === 1 ? 'tab' : 'tabs'}. Reference list excluded.`); } },
         ] },
         ...((editor: Editor): DocumentMenus => [{ label: 'Edit', items: [
           command('undo', () => { editor.chain().focus().undo().run(); }, { disabled: !writing || !editor.can().undo() }),
@@ -1224,7 +1226,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         // As in a lesson: each row is there when its tool is, and opens the same panel.
         ...(languageRows.length && !inRunning ? [{ label: 'Language', items: languageRows }] : []),
         { label: 'Tools', items: [
-          { label: 'Word count', icon: 'wordCount', run: () => { const s = documentStats(editor.getJSON()); void tell(`Document: ${s.words} words. Selection: ${selWords} words. ${s.characters} characters (${s.charactersNoSpaces} without spaces), ${s.paragraphs} paragraphs. About ${s.readingMinutes} minutes to read. Reference list excluded.`); } },
+          { label: 'Word count', icon: 'wordCount', run: () => { const s = documentStats(editor.getJSON()); void tell(`Document: ${s.words} words. ${selWords ? `Selection: ${selWords} ${selWords === 1 ? 'word' : 'words'}. ` : ''}${s.characters} characters (${s.charactersNoSpaces} without spaces), ${s.paragraphs} paragraphs. About ${s.readingMinutes} ${s.readingMinutes === 1 ? 'minute' : 'minutes'} to read. Reference list excluded.`); } },
           ...(profileTeacher ? [{ label: 'Dictate', icon: 'dictate', checked: dictating || undefined, disabled: !writing && !dictating, keys: ['voice', 'speech to text', 'microphone', 'type by voice', 'speak'], run: () => setDictating(true) }] : []),
           { label: isReading() ? 'Stop reading aloud' : 'Read aloud', icon: 'readAloud', run: () => { if (!readAloud(editor)) void tell('Select some text, or put the cursor where reading should start.'); } },
           'sep',

@@ -126,7 +126,7 @@ html[data-theme='dark'] .cnb-scroll.has-colour { --cnb-paper: color-mix(in srgb,
 .cnb-note:is(:hover, .is-active, .is-selected) > .cnb-grip, .cnb-grip:focus-visible { opacity: 1; }
 .cnb-side { position: absolute; right: -6px; top: 0; bottom: 0; width: 11px; cursor: ew-resize; touch-action: none; }
 .cnb-note:is(:hover, .is-active) > .cnb-side::after { content: ''; position: absolute; left: 3px; top: calc(50% - 10px); width: 4px; height: 20px; max-height: 80%; border-radius: 4px; background: var(--muted); opacity: .55; }
-.cnb-who { position: absolute; right: -1px; top: -19px; z-index: 3; max-width: 100%; overflow: hidden; padding: 0 6px; border-radius: 6px; background: var(--who); color: #fff; font: 700 11px/18px var(--sans); text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.cnb-who { position: absolute; right: -1px; top: -19px; z-index: 3; max-width: 100%; overflow: hidden; padding: 0 6px; border-radius: 6px; background: var(--who); color: #fff; font: 700 12px/18px var(--sans); text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 /* Their cursor says their name already. */
 .cnb-note:not(:hover):has(.cnb-caret) > .cnb-who { display: none; }
 .cnb .cnb-host { min-height: 0; padding: 0; }
@@ -174,7 +174,7 @@ html[data-theme='dark'] .cnb-text [data-cnb-tag]::before { background: color-mix
 .cnb-file-name { flex: 1; min-width: 0; } .cnb-file-name b, .cnb-file-name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cnb-file-name b { font-weight: 600; } .cnb-file-name small { color: var(--muted); font-size: 12.5px; }
 .cnb-file .icon-btn { flex: none; width: 36px; height: 36px; color: var(--ink); }
 .cnb-pic-wait { display: grid; place-items: center; height: 100%; padding: 8px; border-radius: 4px; background: var(--surface); color: var(--muted); font-size: 13px; text-align: center; }
-.cnb-credit { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; padding: 2px 8px; border-radius: 0 0 4px 4px; background: rgba(38, 36, 32, .62); color: #fff; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; opacity: 0; }
+.cnb-credit { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; padding: 2px 8px; border-radius: 0 0 4px 4px; background: rgba(38, 36, 32, .62); color: #fff; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; opacity: 0; }
 .cnb-pic:hover .cnb-credit { opacity: 1; }
 .cnb-ink { position: absolute; inset: 0; z-index: 4; overflow: visible; pointer-events: none; }
 .cnb-ink.is-marks { z-index: 3; opacity: .8; mix-blend-mode: multiply; }

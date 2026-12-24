@@ -36,7 +36,7 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .rh-app-shell .hb-frame { padding:16px calc(var(--page-gutter) - var(--scroll-bar, 0px)) 24px var(--page-gutter); }
 .hb-panel { flex:1; min-width:0; padding:20px 24px 32px; border:1px solid rgba(51,48,44,.1); border-radius:16px; background:#fff; }
 .rh-app-shell h1, .rh-app-shell h2, .rh-app-shell h3 { margin:0; color:var(--hb-ink); font-family:var(--serif); font-weight:500; letter-spacing:-.01em; }
-.hb-kicker { display:block; color:var(--hb-olive-text); font:700 10.5px var(--sans); letter-spacing:.12em; text-transform:uppercase; }
+.hb-kicker { display:block; color:var(--hb-olive-text); font:700 11px var(--sans); letter-spacing:.12em; text-transform:uppercase; }
 .hb-muted { margin:0; color:var(--hb-muted); font:400 14px/1.5 var(--sans); }
 .hb-loading { padding:48px 32px; color:var(--hb-muted); font:500 14px var(--sans); text-align:center; }
 .hb-disclosure { max-width:1200px; margin:16px auto 0; padding:8px 16px; border-radius:8px; background:#fbf3e9; color:#6b4a2f; font:500 13px var(--sans); }
@@ -55,9 +55,9 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .hb-side li button.is-coll { height:44px; }
 .hb-side li button.is-coll img { flex:none; width:40px; height:26px; border-radius:6px; object-fit:cover; object-position:50% 4%; background:var(--hb-band); }
 .hb-side li button.is-coll span { white-space:normal; line-height:1.25; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
-.hb-side .hb-side-kick { margin:16px 10px 8px; color:var(--muted); font:700 10.5px var(--sans); letter-spacing:.12em; text-transform:uppercase; }
+.hb-side .hb-side-kick { margin:16px 10px 8px; color:var(--muted); font:700 11px var(--sans); letter-spacing:.12em; text-transform:uppercase; }
 .hb-side-levels { display:flex; flex-wrap:wrap; gap:6px; padding:0 10px 4px; }
-.hb-side-levels button, .hb-level { display:inline-flex; align-items:center; height:22px; padding:0 8px; border:0; border-radius:11px; background:color-mix(in srgb, var(--lv) 16%, #fff); color:color-mix(in srgb, var(--lv) 55%, #000); font:700 11.5px var(--sans); letter-spacing:.02em; white-space:nowrap; }
+.hb-side-levels button, .hb-level { display:inline-flex; align-items:center; height:22px; padding:0 8px; border:0; border-radius:11px; background:color-mix(in srgb, var(--lv) 16%, #fff); color:color-mix(in srgb, var(--lv) 55%, #000); font:700 12px var(--sans); letter-spacing:.02em; white-space:nowrap; }
 .hb-side-levels button { height:30px; padding:0 10px; border-radius:15px; }
 .hb-side-levels button:hover { background:color-mix(in srgb, var(--lv) 26%, #fff); }
 .hb-side-levels button.on { background:color-mix(in srgb, var(--lv) 60%, #1f1d1a); color:#fff; }
@@ -108,7 +108,7 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .hb-row.first { margin-top:0; }
 .hb-row-head { display:flex; align-items:baseline; gap:12px; }
 .hb-row-head .hb-link { margin-left:auto; }
-.hb-row .hb-row-head h2.hb-kicker { font:700 10.5px var(--sans); letter-spacing:.12em; }
+.hb-row .hb-row-head h2.hb-kicker { font:700 12px var(--sans); letter-spacing:.12em; }
 .hb-row-sub { margin:-8px 0 12px; color:#66615b; font:500 12.5px var(--sans); }
 .hb-place-title { margin-bottom:12px !important; font:600 22px/28px var(--serif) !important; }
 .hb-two { display:grid; grid-template-columns:1.55fr 1fr; gap:24px; }
@@ -153,7 +153,7 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .hb-save-mark.saved { color:var(--hb-olive); }
 .hb-save-mark.saved svg path { fill:currentColor; }
 .hb-card-body { display:flex; flex-direction:column; flex:1; padding:10px 12px 12px; }
-.hb-card-body .hb-kicker { overflow:hidden; color:var(--hb-olive-text); font-size:10px; white-space:nowrap; text-overflow:ellipsis; }
+.hb-card-body .hb-kicker { overflow:hidden; color:var(--hb-olive-text); font-size:12px; white-space:nowrap; text-overflow:ellipsis; }
 .hb-card h3 { margin:3px 0 4px; font:600 14.5px/19px var(--serif); }
 .hb-card h3 button { padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; }
 .hb-card h3 button::after { position:absolute; inset:0; content:''; } /* the whole card opens the Preview */
@@ -172,7 +172,7 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .hb-lrow-main { flex:1; min-width:0; }
 .hb-lrow-main > button { display:block; max-width:100%; padding:0; overflow:hidden; border:0; background:none; color:var(--hb-ink); font:600 13px var(--sans); text-align:left; white-space:nowrap; text-overflow:ellipsis; }
 .hb-lrow-main > button:hover { text-decoration:underline; }
-.hb-lrow-main small { display:block; overflow:hidden; color:#66615b; font:400 11.5px var(--sans); white-space:nowrap; text-overflow:ellipsis; }
+.hb-lrow-main small { display:block; overflow:hidden; color:#66615b; font:400 12px var(--sans); white-space:nowrap; text-overflow:ellipsis; }
 .hb-uses { flex:none; width:64px; color:#66615b; font:400 12px var(--sans); font-style:normal; text-align:right; }
 .hb-lrow-facts { flex:none; display:flex; gap:12px; width:180px; color:#4b4741; font:500 12px var(--sans); }
 .hb-lrow-facts span { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }

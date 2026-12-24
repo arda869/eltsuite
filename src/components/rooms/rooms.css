@@ -52,7 +52,7 @@
 .rm-list button.line { margin-top: 6px; box-shadow: 0 -4px 0 -3px #eeeae5; }
 
 /* Words */
-.rm-k { font: 700 10.5px/1.5 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.rm-k { font: 700 11px/1.5 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
 .rm-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .rm-soft { display: block; color: var(--muted); font-size: 12.5px; font-weight: 400; line-height: 1.45; }
 .rm-soft.c { text-align: center; }
@@ -79,7 +79,7 @@
 .rm-tile .ks-v { position: absolute; inset: 0; width: 100%; height: 100%; }
 .rm-off { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--accent) 16%, #2c2a27), #2c2a27 70%); }
 .rm-off img { border-radius: 50%; }
-.rm-name { position: absolute; left: 5px; bottom: 5px; max-width: calc(100% - 10px); display: flex; gap: 4px; align-items: center; padding: 2px 7px; border-radius: 7px; background: rgba(0, 0, 0, 0.62); color: #fff; font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.rm-name { position: absolute; left: 5px; bottom: 5px; max-width: calc(100% - 10px); display: flex; gap: 4px; align-items: center; padding: 2px 7px; border-radius: 7px; background: rgba(0, 0, 0, 0.62); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; }
 .rm-name svg { flex: none; display: block; }
 .rm-name > span { display: grid; }
 .rm-hand { position: absolute; left: 5px; top: 5px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-strong, var(--accent)); color: #fff; display: grid; place-items: center; }

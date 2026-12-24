@@ -109,7 +109,7 @@ export function changeWithUndo(editor: Editor | undefined, message: string, chan
   const before = editor.state.doc;
   change();
   if (editor.state.doc.eq(before)) return; // it could not go: a list has a fewest
-  showUndo(message, () => { editor.chain().focus().undo().run(); });
+  showUndo(message, () => { editor.chain().focus().undo().run(); }, true);
 }
 
 /** The × that takes a row away, in every list of rows. name: “pair”, “option”. */

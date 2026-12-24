@@ -52,7 +52,7 @@
 .add-chip { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; box-sizing: border-box; border: 1px solid var(--hair-strong); border-radius: 999px; background: var(--paper); font: 13px var(--sans); color: var(--ink); cursor: pointer; }
 .add-chip:hover { border-color: var(--accent-text); color: var(--accent-text); }
 .add-shelf { display: flex; flex-direction: column; gap: 8px; }
-.add-shelf h3 { margin: 0; font: 800 10.5px/1.3 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.add-shelf h3 { margin: 0; font: 800 11px/1.3 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .add-shelf h3 small { margin-left: 8px; font: 12.5px var(--sans); letter-spacing: 0; text-transform: none; }
 .add-pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .add-pill { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; box-sizing: border-box; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); font: 600 13.5px var(--sans); color: var(--ink); cursor: pointer; }
@@ -73,9 +73,9 @@
 .gl-fit > .gl-draw { max-height: 72px; }
 .add-grid .gallery-title { display: flex; align-items: center; gap: 8px; padding: 0 4px; font: 600 14px/1.3 var(--sans); color: var(--ink); }
 .add-grid .gallery-about { padding: 0 4px; font: 12.5px/1.4 var(--sans); color: var(--muted); }
-.add-usual { font: 700 10.5px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
+.add-usual { font: 700 11px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
 .add-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-right: 4px; vertical-align: 1px; }
-.add-tag { display: inline-block; padding: 0 6px; border-radius: 6px; background: var(--surface); font: 600 11px/18px var(--sans); color: var(--muted); }
+.add-tag { display: inline-block; padding: 0 6px; border-radius: 6px; background: var(--surface); font: 600 12px/18px var(--sans); color: var(--muted); }
 .add-grid .gallery-cell.no .gallery-card { opacity: .55; cursor: default; }
 .add-grid .gallery-cell.no .gallery-card:hover { border-color: var(--hair); box-shadow: none; }
 .add-grid .has-kinds .gallery-card { padding-bottom: 52px; }

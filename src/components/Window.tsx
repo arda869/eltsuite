@@ -463,7 +463,8 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
   max?: number;
   initialQuery?: string;
   /** Everyone (or None) beside each group's heading: a whole class at once. */
-  groupToggle?: boolean;
+  /** Everyone or None beside each group's name; `only` leaves some rows out where others are there (“All learners”). */
+  groupToggle?: boolean | { only: (o: PersonOption) => boolean; label: string };
 }) {
   const [q, setQ] = useState(initialQuery);
   const [hi, setHi] = useState(0);
@@ -514,9 +515,10 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
             <span className="wpp-grp-h">
               <span aria-hidden="true">{g.name}</span>
               {groupToggle && !single && !popup && g.rows.filter((r) => !r.disabled).length > 1 && (() => {
-                const rows = g.rows.filter((r) => !r.disabled);
+                const free = g.rows.filter((r) => !r.disabled), some = typeof groupToggle === 'object' ? free.filter(groupToggle.only) : free;
+                const rows = some.length ? some : free, word = typeof groupToggle === 'object' && some.length && some.length < free.length ? groupToggle.label : 'Everyone';
                 const all = rows.every((r) => chosen.has(r.key));
-                return <button type="button" className="wpp-grp-all" onClick={() => rows.forEach((r) => (all ? onUnpick?.(r.key) : !chosen.has(r.key) && onPick(r)))} aria-label={`${all ? 'Choose no one in' : 'Choose everyone in'} ${g.name}`}>{all ? 'None' : 'Everyone'}</button>;
+                return <button type="button" className="wpp-grp-all" onClick={() => rows.forEach((r) => (all ? onUnpick?.(r.key) : !chosen.has(r.key) && onPick(r)))} aria-label={`${all ? 'Choose no one in' : word === 'Everyone' ? 'Choose everyone in' : `${word} in`} ${g.name}`}>{all ? 'None' : word}</button>;
               })()}
             </span>
           )}

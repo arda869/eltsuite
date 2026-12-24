@@ -594,7 +594,7 @@ const cases = {
     await s.p.locator('.lesson-tools-row .tb-add').first().click();
     // The Add window (SOW-016): Flashcards is one card in Words and pronunciation. Its ways are
     // ways to start it (Start as in its bar), so only the race is a kind of its own.
-    const add = s.p.getByRole('dialog', { name: 'Add to the task', exact: true });
+    const add = s.p.getByRole('dialog', { name: 'Add to task', exact: true });
     await add.getByRole('tab', { name: 'Words and pronunciation', exact: true }).click();
     await add.getByRole('button', { name: 'Flashcards: choose from 2 kinds', exact: true }).click();
     const titles = await add.locator('.gallery-card').evaluateAll((cards) => cards.map((c) => c.getAttribute('aria-label')));

@@ -616,7 +616,7 @@ function OrgProfile({ uid }: { uid: string }) {
   return (
     <Section icon="person" title={`Your profile in ${org.name}`}>
       <div className="set-pf-wrap">
-        <p className="hint set-pf-intro">Teachers in {org.name} see this on your page in Colleagues.</p>
+        <p className="hint set-pf-intro">Teachers in {org.name} see this on your page in People.</p>
         {mine === undefined ? (
           <span className="hint">Opening your profile…</span>
         ) : (

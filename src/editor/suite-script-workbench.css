@@ -13,7 +13,7 @@ body:has(.ss-dock) .aw-back { z-index: 10010; }
 .ss-identity { display: inline-flex; align-items: center; gap: 8px; min-width: 0; margin-right: 8px; }
 .ss-identity__mark { display: grid; flex: 0 0 28px; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #2b3640, #1b232b); box-shadow: inset 0 0 0 1px #4b5a66; color: #e8a477; font: 800 16px/1 var(--sans, Karla, Arial, sans-serif); }
 .ss-identity__text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
-.ss-identity__text small { color: #8d9ba6; font: 700 9px/1.2 var(--sans, Karla, Arial, sans-serif); letter-spacing: .12em; text-transform: uppercase; }
+.ss-identity__text small { color: #8d9ba6; font: 700 11px/1.2 var(--sans, Karla, Arial, sans-serif); letter-spacing: .12em; text-transform: uppercase; }
 .ss-identity__text strong { overflow: hidden; max-width: 260px; color: #eef2f3; font: 700 13px/1.2 var(--sans, Karla, Arial, sans-serif); text-overflow: ellipsis; white-space: nowrap; }
 
 /* The toolbar is quiet icons with tooltips; the window controls sit top right. */
@@ -52,7 +52,7 @@ body:has(.ss-dock) .aw-back { z-index: 10010; }
 /* Problems panel */
 .ss-problems { display: flex; flex-direction: column; flex: 0 0 auto; max-height: 34%; min-height: 96px; border-top: 1px solid #35404b; background: #1b222a; }
 .ss-problems header { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 8px 0 16px; border-bottom: 1px solid #2a343e; }
-.ss-problems header strong { color: #eef2f3; font: 800 10px var(--sans, Karla, Arial, sans-serif); letter-spacing: .14em; text-transform: uppercase; }
+.ss-problems header strong { color: #eef2f3; font: 800 11px var(--sans, Karla, Arial, sans-serif); letter-spacing: .14em; text-transform: uppercase; }
 .ss-problems__count { min-width: 20px; padding: 1px 6px; border-radius: 99px; background: #2f3b46; color: #cbd5db; font: 700 11px var(--sans, Karla, Arial, sans-serif); text-align: center; }
 .ss-problems header button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #cbd5db; font: 650 12px var(--sans, Karla, Arial, sans-serif); cursor: pointer; }
 .ss-problems header .ss-problems__fix { margin-left: auto; border-color: #6f4d3b; background: #3a2c24; color: #f6d5bf; }

@@ -21,7 +21,7 @@ html:root .suite-back { position: absolute; inset: 0; display: grid; place-items
 html:root :is(.suite-icon.can-back:is(:hover, :focus-visible), a:is(:hover, :focus-visible) > .suite-mark .suite-icon.can-back) .suite-back { opacity: 1; }
 html:root .suite-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 html:root .suite-names { display: flex; flex-direction: column; justify-content: center; gap: 0; min-width: 0; }
-html:root .suite-path { display: flex; align-items: center; gap: 4px; min-width: 0; height: 14px; font: 600 11.5px/14px var(--sans); letter-spacing: .01em; color: var(--muted); white-space: nowrap; overflow: hidden; }
+html:root .suite-path { display: flex; align-items: center; gap: 4px; min-width: 0; height: 14px; font: 600 12px/14px var(--sans); letter-spacing: .01em; color: var(--muted); white-space: nowrap; overflow: hidden; }
 /* The way here sits close over the name, as one label. The name keeps its full line, so no letter is cut. */
 html:root .suite-path + b.suite-title { margin-top: -4px; }
 html:root .suite-path :is(a, .suite-k) { padding: 0; margin: 0; font: inherit; letter-spacing: inherit; text-transform: none; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
@@ -85,7 +85,7 @@ html:root .ed-names { display: flex; flex-direction: column; justify-content: ce
 /* The title and the small line: one above the other, or side by side where the menus are under them. */
 html:root .ed-stack { display: contents; }
 html:root .ed-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
-html:root .ed-line { display: flex; min-width: 0; height: 14px; font: 600 11.5px/14px var(--sans); letter-spacing: .01em; color: var(--ed-dim); white-space: nowrap; }
+html:root .ed-line { display: flex; min-width: 0; height: 14px; font: 600 12px/14px var(--sans); letter-spacing: .01em; color: var(--ed-dim); white-space: nowrap; }
 html:root .ed-line > span:first-child { overflow: hidden; text-overflow: ellipsis; }
 html:root .ed-line > [role='status'] { flex: none; white-space: pre; }
 html:root .ed-names input.sx-name { height: 26px; min-height: 0; margin: 0 0 0 -7px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; box-shadow: none; font: 500 20px/24px var(--serif); letter-spacing: -.01em; }

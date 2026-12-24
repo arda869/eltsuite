@@ -60,7 +60,7 @@
 .ai-activity-item strong { min-width:0; overflow-wrap:anywhere; }
 .ai-activity-item p { margin:7px 0 10px; color:var(--muted); font-size:13px; overflow-wrap:anywhere; }
 .ai-activity-item.has-error p { color:var(--ink); }
-.ai-activity-state { margin-left:auto; font-size:11px; color:var(--muted); white-space:nowrap; }
+.ai-activity-state { margin-left:auto; font-size:12px; color:var(--muted); white-space:nowrap; }
 .ai-activity-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
 .ai-activity-dock .btn { color:var(--ink); background:var(--paper); }
 .ai-activity-dock .btn:hover { background:var(--surface); }
@@ -85,7 +85,7 @@
 :root .wordmark .wm-name { font:800 22px/1 var(--sans); letter-spacing:.005em; color:var(--ink); }
 :root .wordmark.big .wm-name { font-size:52px; letter-spacing:0; }
 :root .topbar .wordmark .wm-name { font-size:20px; }
-:root .suite-k { font:800 11.5px/1.15 var(--sans); letter-spacing:.005em; text-transform:none; color:var(--ink); }
+:root .suite-k { font:800 12px/1.15 var(--sans); letter-spacing:.005em; text-transform:none; color:var(--ink); }
 :root .suite-mark.dark .suite-k { color:var(--studio-ink, #f3f1ed); }
 :root .pub .wordmark .wm-name { color:var(--ink); }
 @media (max-width:700px) { :root .wordmark.big .wm-name { font-size:clamp(34px, 11vw, 52px); } }
@@ -127,7 +127,7 @@ html { touch-action:manipulation; }
 :root .shell.shell.wide:has(> .lesson-layout) { gap:8px; padding-bottom:12px; }
 :root .shell.wide .task-row { width:100%; position:relative; }
 :root .shell.wide .task-row .task-pick { width:100%; min-width:0; flex:1 1 auto; }
-:root .shell.wide .task-row .row-actions { position:absolute; right:2px; top:50%; transform:translateY(-50%) scale(.8); transform-origin:right center; z-index:2; padding:2px; border-radius:9px; background:var(--paper); box-shadow:-8px 0 12px var(--paper); }
+:root .shell.wide .task-row .row-actions { position:absolute; right:2px; top:50%; transform:translateY(-50%); z-index:2; padding:0 2px; border-radius:9px; background:var(--paper); box-shadow:-8px 0 12px var(--paper); }
 :root .shell.wide .task-row:focus-within .row-actions,:root .shell.wide .task-row:hover .row-actions { opacity:1; pointer-events:auto; }
 :root .shell.wide .lesson-support-tools { position:relative; flex:none; margin:0; padding:0; border:0; border-radius:0; }
 :root .shell.wide .lesson-support-tools>summary { box-sizing:border-box; display:flex; align-items:center; gap:7px; min-height:36px; padding:0 12px; border:1px solid var(--hair-strong); border-radius:9px; background:var(--paper); color:var(--ink); font:500 13px var(--sans); white-space:nowrap; }
@@ -150,12 +150,12 @@ html { touch-action:manipulation; }
 }
 .question-spelling-toggle { display:flex; align-items:center; gap:9px; min-height:34px; padding:5px 3px; font-size:13px; cursor:pointer; }
 .question-spelling-toggle input { flex:none; width:15px; height:15px; margin:0; accent-color:var(--accent-text); }
-.question-spelling-toggle small { color:var(--muted); font-size:11px; }
+.question-spelling-toggle small { color:var(--muted); font-size:12px; }
 @media(max-width:900px) { :root .shell.wide .task-row .row-actions { display:none; } }
 :root .apps-pop { box-sizing:border-box; display:flex; flex-direction:column; z-index:80; width:min(450px,calc(100vw - 24px)); max-height:min(760px,calc(100dvh - 88px)); gap:0; padding:0; overflow:hidden; overscroll-behavior:contain; border:1px solid var(--hair-strong); border-radius:20px; background:var(--paper); color:var(--ink); box-shadow:0 24px 70px #0004; }
 .apps-pop-head { flex:none; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:19px 20px 13px; background:var(--paper); }
 .apps-pop-head h2 { margin:3px 0 0; font:600 24px/1.1 var(--serif); letter-spacing:-.025em; }
-.apps-eyebrow { font:700 10px/1 var(--sans); letter-spacing:.13em; text-transform:uppercase; color:var(--muted); }
+.apps-eyebrow { font:700 11px/1 var(--sans); letter-spacing:.13em; text-transform:uppercase; color:var(--muted); }
 .apps-close { display:grid; place-items:center; flex:none; width:32px; height:32px; border:1px solid var(--hair); border-radius:10px; background:var(--surface); color:var(--muted); font:26px/1 var(--sans); cursor:pointer; }
 .apps-close:hover { color:var(--ink); background:var(--selected); }
 :root .apps-search { flex:none; display:flex; align-items:center; gap:10px; min-width:0; margin:0 16px; padding:0 12px; border:1px solid var(--hair-strong); border-radius:11px; background:var(--surface); color:var(--muted); }
@@ -262,7 +262,7 @@ html:root .shell > .topbar.suite-topbar { width:calc(100% + 2 * var(--suite-gutt
 html:root :is(.topbar.suite-topbar, .sx-bar, .dp-bar, .studio-bar, .rhe-top) > .suite-mark,
 html:root :is(.topbar.suite-topbar, .sx-bar, .dp-bar, .studio-bar, .rhe-top) > a > .suite-mark { margin:0; padding:0; border:0; gap:10px; flex:none; }
 html:root .suite-mark > :is(.app-logo, svg:first-child) { width:28px !important; height:28px !important; flex:none; }
-html:root .suite-mark .suite-k { font:800 9.5px/1 var(--sans); letter-spacing:.14em; }
+html:root .suite-mark .suite-k { font:800 12px/1 var(--sans); letter-spacing:.14em; }
 html:root .suite-mark b, html:root .suite-mark b[style], html:root .suite-mark.dark b { font:500 20px/1.05 var(--serif); letter-spacing:-.01em; }
 @media (max-width:700px) { html:root .suite-mark b, html:root .suite-mark b[style], html:root .suite-mark.dark b { font-size:17px; } }
 

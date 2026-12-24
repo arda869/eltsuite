@@ -23,7 +23,7 @@ try {
  await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})))));
  await p.getByRole('button',{name:/1 A walk by the river/}).click();
  await p.locator('.task-editor .tb-add').click();
- const gallery=p.getByRole('dialog',{name:'Add to the task',exact:true});await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('Definition card');
+ const gallery=p.getByRole('dialog',{name:'Add to task',exact:true});await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('Definition card');
  await gallery.getByRole('option',{name:'Add definition card',exact:true}).click();
  // A new card opens the same definition panel as a defined word, in its Settings.
  const card=p.getByRole('dialog',{name:'Definition card settings',exact:true});await card.getByLabel('Headword',{exact:true}).fill('bank');

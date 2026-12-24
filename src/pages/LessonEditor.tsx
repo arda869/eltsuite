@@ -344,7 +344,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         const list = s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Task, 'id'>) }));
         setTasks(list);
         setLoadedTaskScope(`${classId}:${itemId}`);
-        setSelected((cur) => (cur && list.some((t) => t.id === cur && t.kind !== 'section') ? cur : list.find((t) => t.kind !== 'section')?.id ?? ''));
+        // It opens on the first task learners see: a page only the teacher sees (a Hub lesson's notes) comes after it.
+        const open = list.filter((t) => t.kind !== 'section');
+        setSelected((cur) => (cur && open.some((t) => t.id === cur) ? cur : (open.find((t) => !t.hidden) ?? open[0])?.id ?? ''));
       }),
     [classId, itemId],
   );
@@ -1959,7 +1961,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     taskVersions={task && task.kind !== 'section' ? fam.length > 1 ? { label: 'Versions…', run: () => setTaskDialog('versions') } : { label: 'Make Version B', run: () => void newVersion('B') } : undefined}
     afterCheck={task && task.kind !== 'section' && checksAnswers(lessonMode) ? { value: task.afterCheck ?? 'reveal', set: (afterCheck) => void setTaskFlags(classId, itemId, task.id, { afterCheck }) } : undefined}
     videoRoom={!isFile && videoHere && c?.video?.url && !c.video.paused ? () => void joinClassVideo(c, true) : undefined}
-    videoNote={isFile || !videoHere ? undefined : c && !c.video?.url ? 'Setting up this class’s video…' : c?.video?.paused ? 'Video paused until next month' : undefined}
+    videoNote={isFile || !videoHere ? undefined : c && !c.video?.url ? 'Video room: ready in a few minutes' : c?.video?.paused ? 'Video paused until next month' : undefined}
     ai={(isFile ? fileAiTiles : actionTiles.filter(t => t.id !== 'insights')).map(t => ({ label: t.name, icon: typeof t.icon === 'string' ? t.icon : undefined, keys: [t.what, 'ai', 'actions'], disabled: t.disabled, run: t.onClick }))}
     teachExtra={isFile ? fileRows.teach : undefined}
     formatExtra={isFile ? fileRows.format : undefined}

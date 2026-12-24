@@ -4,7 +4,7 @@
 // its answer key and its notes. Learners' answers are kept apart from the task and are never deleted with it.
 import { useSyncExternalStore } from 'react';
 import { collection, deleteField, doc, getDoc, getDocs, writeBatch, type DocumentData, type DocumentReference } from 'firebase/firestore';
-import { showUndo } from '../components/UndoToast';
+import { showUndo, undone } from '../components/UndoToast';
 import { db } from './firebase';
 import { unlinkVariant } from './groups';
 import { deleteTask, fileLessonOf, notesRef, taskRef, type Task } from './tasks';
@@ -19,6 +19,7 @@ function push(lesson: string, label: string, undo: () => Promise<void>) {
     if (!gone.includes(entry)) return;
     await undo();
     set(gone.filter((g) => g !== entry));
+    undone(entry.back);
   } };
   set([...gone, entry].slice(-20));
   return entry.back;

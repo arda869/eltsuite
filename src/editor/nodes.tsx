@@ -16,7 +16,7 @@ import { ElementPanel, PCheck, PField, PHint, PNotes, PRich } from './ElementPan
 import { RichAttrField } from './RichAttrField';
 import { shiftRichList } from './richWords';
 import { AttrWords } from '../communicative/richText';
-import { addGapAfter, wordBoxForGaps } from './gapQuick';
+import { addGapAfter, gapToText, looksLikeSentence, wordBoxForGaps } from './gapQuick';
 
 const LETTERS = 'abcdefghij';
 
@@ -269,7 +269,7 @@ function GapView(p: NodeViewProps) {
 }
 
 // A gap's Settings: the answer rules, help, and word formation under More.
-export function GapPanel({ node, update }: ElementProps) {
+export function GapPanel({ editor, node, pos, update }: ElementProps) {
   const first = () => ((node.attrs.answers ?? []) as string[])[0] ?? '';
   return (
     <ElementPanel
@@ -278,6 +278,7 @@ export function GapPanel({ node, update }: ElementProps) {
           {node.attrs.letters
             ? <PField label="Right answers" value={((node.attrs.answers ?? []) as string[]).join(' | ')} placeholder="answer | other answer" aria="Right answers, separated by |" set={(v) => { const list = v.split('|').map((x) => x.trim()).filter(Boolean); update({ answers: list, pattern: makePattern(list[0] ?? '', !!node.attrs.firstLetter) }); }} />
             : <PHint>Type the answers in the gap. Put | between other accepted answers.</PHint>}
+          {!node.attrs.letters && looksLikeSentence(first()) && <div className="el-warn" role="status"><p>This looks like a whole sentence. Learners would have to type all of it. Put it in the text, then choose the word to hide and press Gap.</p><button type="button" className="btn small-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => gapToText(editor, pos, node)}>Put it in the text</button></div>}
           {node.attrs.letters && <PHint>Put | between other accepted answers. The lines follow the first one.</PHint>}
           <PCheck on={!!node.attrs.caseSensitive} set={(v) => update({ caseSensitive: v })}>Capital letters must match</PCheck>
           <PCheck on={!!node.attrs.letters} set={(v) => update({ letters: v, pattern: v ? makePattern(first(), !!node.attrs.firstLetter) : '' })}>One line for each letter</PCheck>

@@ -3,7 +3,7 @@
    on the right; general access is one more row. */
 .wn.s2 { --wn-w: 600px; --wn-h: 580px; }
 .wn-body.s2-body { gap: 16px; }
-.s2-body h3 { margin: 0 0 4px; font: 800 10.5px/1.3 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.s2-body h3 { margin: 0 0 4px; font: 800 11px/1.3 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 /* While the search is in use its list opens in place, so it is never cut off by the window. */
 .s2-body .wpp-pop { position: static; max-height: 280px; margin-top: 4px; }
 

@@ -134,7 +134,7 @@ try {
     await taskButton(t, n).click();
     await t.locator('.task-editor').first().waitFor(); await t.waitForLoadState('networkidle');
     await t.locator('.task-editor .ProseMirror').first().evaluate(el => el.editor.commands.focus('end'));
-    const trigger = t.locator('.lesson-tools-row .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
+    const trigger = t.locator('.lesson-tools-row .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to task' });
     await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
     await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill(label);
     if (retired) {

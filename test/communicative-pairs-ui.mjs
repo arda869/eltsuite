@@ -212,7 +212,7 @@ try {
   await t.getByRole('button', { name: 'Mingle warm-up', exact: false }).first().click();
   await t.locator('.task-editor').first().waitFor(); await t.waitForLoadState('networkidle');
   await t.locator('.task-editor .ProseMirror').first().focus();
-  const trigger = t.locator('.lesson-tools-row .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
+  const trigger = t.locator('.lesson-tools-row .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to task' });
   await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
   // Case conference is no longer offered; the one in this lesson is an older one, and still plays and prints above.
   await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill('Case conference');

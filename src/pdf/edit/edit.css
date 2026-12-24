@@ -17,7 +17,7 @@
 .pte-block.locked { cursor: not-allowed; }
 .pte-block.locked:hover, .pte-block.locked:focus-visible { background: rgba(90, 86, 80, .08); box-shadow: 0 0 0 1.5px rgba(90, 86, 80, .55); }
 .pte-block.busy { cursor: default; background: rgba(43, 76, 158, .06); box-shadow: 0 0 0 1.5px #2b4c9e; }
-.pte-who { position: absolute; left: -1px; bottom: 100%; padding: 2px 8px; border-radius: 6px 6px 6px 0; background: #2b4c9e; color: #fff; font: 600 11.5px/1.4 var(--sans); white-space: nowrap; }
+.pte-who { position: absolute; left: -1px; bottom: 100%; padding: 2px 8px; border-radius: 6px 6px 6px 0; background: #2b4c9e; color: #fff; font: 600 12px/1.4 var(--sans); white-space: nowrap; }
 @media (hover: none) { .pte-block:not(.busy) { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent); } }
 
 .pte-open { position: absolute; z-index: 3; }
@@ -26,7 +26,7 @@
 .pte-box { outline: 0; white-space: pre-wrap; overflow-wrap: break-word; caret-color: var(--accent); font-kerning: none; font-variant-ligatures: none; user-select: text; -webkit-user-select: text; cursor: text; }
 .pte-frame { position: absolute; inset: -5px -7px; border: 2px solid var(--accent); border-radius: 8px; pointer-events: none; }
 .pte-move, .pte-wide { position: absolute; display: grid; place-items: center; padding: 0; border: 0; touch-action: none; }
-.pte-move { left: -21px; top: -21px; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; cursor: move; }
+.pte-move { left: -21px; top: -21px; width: 30px; height: 30px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; cursor: move; }
 .pte-wide { right: -21px; top: 0; bottom: 0; width: 28px; background: none; cursor: ew-resize; }
 .pte-wide::after { content: ''; width: 8px; height: 24px; max-height: 100%; border: 2px solid var(--accent); border-radius: 6px; background: #fff; }
 .pte-move:focus-visible, .pte-wide:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }

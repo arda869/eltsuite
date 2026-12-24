@@ -490,12 +490,12 @@
 [data-lesson-style='young'] .yl-pick-btn:hover { transform: scale(1.06) rotate(-3deg); }
 [data-lesson-style='young'] .yl-pick-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 [data-lesson-style='young'] .yl-pick-btn.none { width: 54px; height: 54px; border-radius: 16px; background: none; box-shadow: inset 0 0 0 2px var(--hair-strong); color: var(--muted); }
-.yl-pick-off { font: 700 10.5px/1.1 var(--sans); padding: 0 4px; }
+.yl-pick-off { font: 700 12px/1.1 var(--sans); padding: 0 4px; }
 .yl-pick-dot { position: absolute; top: -3px; right: -3px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--paper); }
 .yl-pick-pop { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; width: min(440px, 86vw); padding: 14px; border-radius: 16px; background: var(--paper); border: 1px solid var(--hair); box-shadow: 0 18px 40px rgba(0, 0, 0, .16); animation: yl-land .18s ease-out; }
 .yl-pick-h { margin: 0 0 8px; font: 700 13px var(--sans); color: var(--ink); }
 .yl-pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
-.yl-pick-opt { display: grid; justify-items: center; gap: 4px; padding: 8px 4px; border: 1px solid transparent; border-radius: 12px; background: none; cursor: pointer; font: 600 11.5px/1.2 var(--sans); color: var(--ink); text-align: center; }
+.yl-pick-opt { display: grid; justify-items: center; gap: 4px; padding: 8px 4px; border: 1px solid transparent; border-radius: 12px; background: none; cursor: pointer; font: 600 12px/1.2 var(--sans); color: var(--ink); text-align: center; }
 .yl-pick-opt:hover { background: var(--surface); }
 .yl-pick-opt.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--paper)); }
 [data-lesson-style='young'] .yl-pick-opt .yl-cue { width: 42px; height: 42px; border-radius: 12px; }

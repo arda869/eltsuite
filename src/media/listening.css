@@ -18,7 +18,7 @@
 .lt-levels dt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lt-levels dd { margin: 0; flex: none; font-variant-numeric: tabular-nums; color: var(--studio-ink); }
 
-.sx-flag { position: absolute; top: 2px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px 0 3px; border: 0; border-left: 2px solid #e9a77d; border-radius: 0 5px 5px 0; background: #4a3628; color: #ffe9da; font: 600 11px var(--sans); cursor: grab; overflow: hidden; white-space: nowrap; }
+.sx-flag { position: absolute; top: 2px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px 0 3px; border: 0; border-left: 2px solid #e9a77d; border-radius: 0 5px 5px 0; background: #4a3628; color: #ffe9da; font: 600 12px var(--sans); cursor: grab; overflow: hidden; white-space: nowrap; }
 .sx-flag svg { flex: none; stroke: currentColor; stroke-width: 1.5; fill: currentColor; }
 .sx-flag span { min-width: 0; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .sx-flag.pause { background: #a5563a; color: #fff; }
@@ -51,5 +51,5 @@
 
 .sx-dip { position: absolute; left: 0; top: 0; height: 100%; pointer-events: none; }
 .sx-dip path { fill: none; stroke: #ffd9a8; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.sx-dip-l { position: absolute; right: 8px; bottom: 3px; font: 600 10.5px var(--sans); color: #ffe3c2; pointer-events: none; }
+.sx-dip-l { position: absolute; right: 8px; bottom: 3px; font: 600 12px var(--sans); color: #ffe3c2; pointer-events: none; }
 .sx-card .sel { height: 36px; background: var(--studio-field); color: #ece7e1; border-color: var(--studio-edge); }

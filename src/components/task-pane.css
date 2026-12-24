@@ -48,7 +48,7 @@
 .tp-face + .tp-face { margin-left: -8px; }
 .tp-names { flex: 1; min-width: 0; overflow: hidden; font: 500 13.5px/1.3 var(--sans); color: var(--ink); white-space: nowrap; text-overflow: ellipsis; }
 .tp-vs { display: inline-flex; flex: none; gap: 4px; }
-.tp-v { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--hair-strong); border-radius: 6px; background: var(--paper); font: 800 11px/1 var(--sans); color: var(--ink); cursor: pointer; }
+.tp-v { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--hair-strong); border-radius: 6px; background: var(--paper); font: 800 12px/1 var(--sans); color: var(--ink); cursor: pointer; }
 .tp-v.v1 { border-color: color-mix(in srgb, var(--accent) 45%, var(--paper)); background: color-mix(in srgb, var(--accent) 18%, var(--paper)); color: color-mix(in srgb, var(--accent-text) 80%, var(--ink)); }
 .tp-v.v2 { border-color: var(--hair-strong); background: var(--track); }
 .tp-v.v3 { border-color: var(--ink); background: var(--ink); color: var(--paper); }

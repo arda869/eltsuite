@@ -32,7 +32,7 @@ try {
  const taskTitle = 'Present perfect practice';
  await p.getByRole('textbox',{name:'Task title',exact:true}).fill(taskTitle);
  await p.locator('.lesson-tools-row .tb-add').first().click();
- const gallery = p.getByRole('dialog',{name:'Add to the task',exact:true});
+ const gallery = p.getByRole('dialog',{name:'Add to task',exact:true});
  await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('Language analysis');
  await gallery.getByRole('option',{name:/^Add language analysis/}).click();
  const target = p.getByRole('textbox',{name:'Target language',exact:true});

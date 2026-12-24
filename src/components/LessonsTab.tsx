@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { HOW_LEARNERS_JOIN } from '../lib/joining';
 import { canPrint, canSendPdf, canTeachLive, canTrack, hasReports, hasVideoRoom, modeOfItem } from '../lib/lessonMode';
@@ -14,6 +14,7 @@ import { useAuth } from '../lib/auth';
 import { itemProgress, useClassAnswers } from '../lib/reports';
 import { isOnline, usePresence, type Presence } from '../lib/presence';
 import { classNeeds, itemNeeds } from '../lib/needs';
+import { piecesToMark, type Piece } from '../lib/markWork';
 import { useWaitingInStep } from '../lib/waitingSync';
 import type { AnswerDoc } from '../lib/tasks';
 import { AddToClassWindow, openAddMenu, type Adding } from './AddToClass';
@@ -29,7 +30,9 @@ import { WorksheetDialog } from './WorksheetDialog';
 import { UiIcon } from './UiIcon';
 import './class-page.css';
 
-type RowData = { answers: AnswerDoc[]; byLearner: Map<string, AnswerDoc[]>; learnerIds: string[]; online: Presence[] };
+const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkWork })));
+
+type RowData = { onMark?: (item: Item) => boolean; answers: AnswerDoc[]; byLearner: Map<string, AnswerDoc[]>; learnerIds: string[]; online: Presence[] };
 const countOf = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const failed = (what: string) => void tell(`We couldn’t ${what} just now. Check your connection and try again. Nothing has changed.`);
 
@@ -114,7 +117,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
   const progress = item.type === 'lesson' || item.type === 'flashcards' ? null : itemProgress(item, data.byLearner, data.learnerIds);
   const waits = `${open}${need.taskId ? `?task=${encodeURIComponent(need.taskId)}` : ''}`;
   const note: ReactNode = here.length ? <span className="cw-note" data-note="here"><span className="online-dot" aria-hidden="true" />{here.length} in it now<span className="sr-only">: {here.map((p) => p.name).join(', ')}</span></span>
-    : need.mark || need.corrections ? <Link className="cw-note wait" data-note="wait" to={waits}>{need.mark ? `${need.mark} to mark` : countOf(need.corrections, 'correction')}</Link>
+    : need.mark || need.corrections ? <Link className="cw-note wait" data-note="wait" to={waits} onClick={(e) => { if (!data.onMark || e.ctrlKey || e.metaKey || e.shiftKey) return; if (data.onMark(item)) e.preventDefault(); }}>{need.mark ? `${need.mark} to mark` : countOf(need.corrections, 'correction')}</Link>
     : item.hidden ? <span className="cw-note" data-note="hidden">Hidden</span>
     : item.locked ? <span className="cw-note" data-note="locked">Locked</span>
     : progress && progress.of > 0 ? <span className="cw-note" data-note="done">{progress.done} of {progress.of} done</span>
@@ -213,7 +216,10 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   // learner who has gone (no heartbeat, no new snapshot) drops off without a reload.
   const online = presence.filter(isOnline);
   const onlineKey = online.map((p) => `${p.id}:${p.itemId}`).join(',');
-  const data = useMemo<RowData>(() => ({ ...work, online }), [work, onlineKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Work to mark opens in a window of its own, for the teachers who can mark in this class.
+  const pieces = useMemo(() => (teaches ? piecesToMark(answers, items, learners ?? []) : []), [teaches, answers, items, learners]);
+  const [marking, setMarking] = useState<Piece | null>(null);
+  const data = useMemo<RowData>(() => ({ ...work, online, onMark: (item) => { const p = pieces.find((x) => x.item.id === item.id); if (p) setMarking(p); return !!p; } }), [work, onlineKey, pieces]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = (b: HTMLElement, topicId?: string) => openAddMenu(b, c, topicId ?? topicForNew(sortedTopics, folded), setAdding, navigate, topicId !== undefined);
   // A new lesson, or self-practice made of tasks, opens straight away, ready to write in. A topic and a
@@ -248,7 +254,8 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
     <div className="lessons">
       {(nothing || !learners?.length) && <FirstSteps learners={learners?.length ?? 0} lessons={items.length} onLearners={() => onTab?.('learners', true)} onAdd={(b) => add(b)} />}
       <NextLesson c={c} items={items} />
-      <NeedsLine classId={c.id} answers={answers} items={items} />
+      <NeedsLine classId={c.id} answers={answers} items={items} onMark={pieces.length ? () => setMarking(pieces[0]) : null} />
+      {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={answers} start={marking} onClose={() => setMarking(null)} /></Suspense>}
       {!nothing && (
         <>
           <div className="cw-head">
@@ -329,19 +336,20 @@ function NextLesson({ c, items }: { c: ClassDoc; items: Item[] }) {
 }
 
 // The one line for what waits for the teacher: answers to mark, corrections to look at, or both. It
-// opens the first lesson with something waiting, at the task. No line when nothing waits.
-function NeedsLine({ classId, answers, items }: { classId: string; answers: AnswerDoc[]; items: Item[] }) {
+// opens the first piece of work, ready to mark; a handed-in exam opens its lesson. No line when nothing waits.
+function NeedsLine({ classId, answers, items, onMark }: { classId: string; answers: AnswerDoc[]; items: Item[]; onMark: (() => void) | null }) {
   const all = classNeeds(answers, items);
   if (!all.mark && !all.corrections) return null;
   const waiting = [...items].sort((a, b) => a.order - b.order).map((i) => ({ i, n: itemNeeds(answers, i) })).filter(({ n }) => n.mark || n.corrections);
   const first = waiting[0];
   const where = waiting.length === 1 ? `in “${first.i.title}”` : `in ${waiting.length} places`;
   const mark = all.mark === 1 ? 'answer to mark' : 'answers to mark', fix = all.corrections === 1 ? 'correction waiting' : 'corrections waiting';
-  return (
-    <Link className="cw-needs" to={`/class/${classId}/lesson/${first.i.id}${first.n.taskId ? `?task=${encodeURIComponent(first.n.taskId)}` : ''}`}>
-      <b>{all.mark || all.corrections}</b>{' '}
-      <span>{all.mark ? mark : fix}{all.mark && all.corrections ? ` and ${all.corrections} ${fix}` : ''} {where}</span>
-      <span className="cw-needs-go">{all.mark ? 'Mark them' : 'Look at them'}</span>
-    </Link>
-  );
+  const words = <>
+    <b>{all.mark || all.corrections}</b>{' '}
+    <span>{all.mark ? mark : fix}{all.mark && all.corrections ? ` and ${all.corrections} ${fix}` : ''} {where}</span>
+    <span className="cw-needs-go">{all.mark ? 'Mark them' : 'Look at them'}</span>
+  </>;
+  return onMark
+    ? <button type="button" className="cw-needs" onClick={onMark}>{words}</button>
+    : <Link className="cw-needs" to={`/class/${classId}/lesson/${first.i.id}${first.n.taskId ? `?task=${encodeURIComponent(first.n.taskId)}` : ''}`}>{words}</Link>;
 }

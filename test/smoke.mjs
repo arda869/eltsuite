@@ -2593,7 +2593,7 @@ const J = {
     // One Add button: questions are the first group in its window, not a second button beside it.
     if(await s.p.locator('.lesson-tools-row').getByRole('button',{name:/^Questions/}).count())throw Error('Questions is a second button for the Add window');
     await s.p.locator('.lesson-tools-row .tb-add').first().click();
-    const questions=s.p.getByRole('dialog',{name:'Add to the task',exact:true});
+    const questions=s.p.getByRole('dialog',{name:'Add to task',exact:true});
     await questions.waitFor();
     const questionSearch=questions.getByRole('searchbox',{name:'Search what you can add',exact:true});
     const qOutline=await questionSearch.evaluate(el=>({width:getComputedStyle(el).outlineWidth,style:getComputedStyle(el).outlineStyle,focus:document.activeElement===el}));
@@ -2610,7 +2610,7 @@ const J = {
     await questions.getByRole('option',{name:'Add gap',exact:true}).click();
     await s.p.locator('.task-editor .gap-node').first().waitFor();
     await s.p.locator('.lesson-tools-row .tb-add').first().click();
-    const gallery=s.p.getByRole('dialog',{name:'Add to the task',exact:true});
+    const gallery=s.p.getByRole('dialog',{name:'Add to task',exact:true});
     const gallerySearch=gallery.getByRole('searchbox',{name:'Search what you can add',exact:true});
     await gallerySearch.fill('Dialogue');
     await gallery.getByRole('option',{name:/^Add dialogue/}).first().waitFor();
@@ -2629,7 +2629,7 @@ const J = {
     await s.p.keyboard.press('ControlOrMeta+b');await s.p.keyboard.type(' a blue square');await s.p.keyboard.press('ControlOrMeta+b');
     await caption.locator('strong').filter({hasText:'a blue square'}).waitFor();
     await s.p.locator('.lesson-tools-row .tb-add').first().click();
-    const inlineQuestions=s.p.getByRole('dialog',{name:'Add to the task',exact:true});
+    const inlineQuestions=s.p.getByRole('dialog',{name:'Add to task',exact:true});
     await inlineQuestions.getByRole('searchbox',{name:'Search what you can add',exact:true}).fill('Gap fill');
     await inlineQuestions.getByRole('option',{name:'Add gap',exact:true}).click();
     await caption.locator('.gap-node').waitFor();
@@ -3409,7 +3409,7 @@ const J = {
     await s.p.locator('.lesson-task-surface').first().waitFor();
     if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
     await s.p.locator('.lesson-tools-row .tb-add').first().click();
-    const gallery = s.p.getByRole('dialog', { name: 'Add to the task', exact: true });
+    const gallery = s.p.getByRole('dialog', { name: 'Add to task', exact: true });
     await gallery.getByRole('searchbox', { name: 'Search what you can add', exact: true }).fill('AI picture');
     await gallery.getByRole('option', { name: 'Add picture', exact: true }).first().click();
     const lessonWords = 'A family having a picnic by a lake';
@@ -3831,7 +3831,7 @@ const J = {
     await s.p.locator('.task-insert').last().waitFor();
     await blankTask(s.p);
     await s.p.locator('.lesson-tools-row .tb-add').first().click();
-    const gallery = s.p.getByRole('dialog', { name: 'Add to the task' });
+    const gallery = s.p.getByRole('dialog', { name: 'Add to task' });
     await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('picture');
     await gallery.getByRole('option', { name: 'Add picture', exact: true }).first().click();
     const pictures = s.p.getByRole('dialog', { name: 'Add pictures' });
@@ -7685,7 +7685,7 @@ const J = {
   'Windows keep one size: tabs, searches and folds in a lesson and a class': async (b) => {
     const s = await session(b), { p, demo } = s;
     await p.setViewportSize({ width: 1280, height: 800 });
-    await keepsSize({ p, B: BASE, demo, names: ['Add to the task', 'Add pictures', 'Sound or video', 'Import a task', 'Activity type', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
+    await keepsSize({ p, B: BASE, demo, names: ['Add to task', 'Add pictures', 'Sound or video', 'Import a task', 'Activity type', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
     // A message about what was done goes beside the window. Where there is no room, it goes on the window's
     // title row, clear of Close, and never on its page or buttons.
     for (const [width, beside] of [[1720, true], [1280, false]]) {
@@ -9663,7 +9663,7 @@ const J = {
     await p.locator('.task-pick', { hasText: 'Your experiences' }).click();
     await p.locator('.task-editor .ProseMirror').first().focus();
     await p.locator('.lesson-tools-row .tb-add').first().click();
-    const add = p.getByRole('dialog', { name: 'Add to the task' });
+    const add = p.getByRole('dialog', { name: 'Add to task' });
     await add.getByRole('searchbox', { name: 'Search what you can add' }).fill('find someone who');
     await add.getByRole('option', { name: 'Add find someone who', exact: true }).click();
     // The activity is its own look now; its table is “See all … as a list” in the edit window beside it.

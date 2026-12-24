@@ -1,0 +1,53 @@
+// Marking away from a live lesson: the writing learners have handed in, one piece after another, in the
+// same window a teacher has while teaching (AnswerWindow in LivePanel.tsx). It opens from what waits on
+// the class page and from Reports → To mark.
+import { useEffect, useMemo, useState } from 'react';
+import { getDoc } from 'firebase/firestore';
+import type { JSONContent } from '@tiptap/react';
+import type { ClassDoc } from '../lib/classes';
+import { pieceId, type Piece } from '../lib/markWork';
+import { loadKey, splitKey, taskRef, type AnswerDoc, type AnswerKey } from '../lib/tasks';
+import { bodyRef } from '../lib/privateBodyRef';
+import { DEFAULT_CODES, useAnnotations } from '../lib/annotations';
+import { AnswerWindow } from './LivePanel';
+import { Loader } from './Loader';
+import { Window } from './Window';
+
+/** `start`: the piece to open first. The list is kept as it was when the window opened, so marking one never moves the others. */
+export function MarkWork({ c, pieces, answers, start, onClose }: { c: ClassDoc; pieces: Piece[]; answers: AnswerDoc[]; start?: Piece; onClose: () => void }) {
+  const [list] = useState(pieces);
+  const [at, setAt] = useState(() => Math.max(0, start ? list.findIndex((p) => pieceId(p) === pieceId(start)) : 0));
+  const piece = list[at];
+  const [loaded, setLoaded] = useState<{ id: string; title: string; asks: string; content: JSONContent; key: AnswerKey } | null>(null);
+  const [error, setError] = useState(false), [attempt, setAttempt] = useState(0);
+  const notes = useAnnotations(c.id, piece?.taskId ?? '', { teacher: true });
+  useEffect(() => {
+    if (!piece) return;
+    let on = true;
+    setError(false);
+    void (async () => {
+      const [task, key] = await Promise.all([getDoc(taskRef(c.id, piece.item.id, piece.taskId)), loadKey(c.id, piece.item.id, piece.taskId)]);
+      const data = task.data() as { title?: string; instructions?: string; content?: JSONContent; restricted?: boolean } | undefined;
+      const content = (data?.restricted ? ((await getDoc(bodyRef(c.id, piece.item.id, piece.taskId))).data()?.content as JSONContent | undefined) : undefined) ?? data?.content;
+      if (!content) throw new Error('The task has gone');
+      // Anything still in the task's own words comes out here too, so the page shows it as learners see it.
+      const split = splitKey(content, true);
+      if (on) setLoaded({ id: piece.taskId, title: data?.title ?? '', asks: data?.instructions ?? '', content: split.content, key: { ...split.key, ...key } });
+    })().catch((e) => { console.error(e); if (on) setError(true); });
+    return () => { on = false; };
+  }, [c.id, piece?.item.id, piece?.taskId, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const answer = useMemo(() => piece && (answers.find((a) => a.taskId === piece.taskId && a.learnerUid === piece.learner.authUid) ?? piece.answer), [answers, piece]);
+  if (!piece || !answer) return null;
+  const move = list.length > 1 ? <>
+    <button type="button" className="btn" disabled={at === 0} onClick={() => setAt(at - 1)}>Back</button>
+    <button type="button" className="btn primary" onClick={() => (at + 1 < list.length ? setAt(at + 1) : onClose())}>{at + 1 < list.length ? 'Next' : 'Done'}</button>
+  </> : <button type="button" className="btn primary" onClick={onClose}>Done</button>;
+  const next = list.length > 1 && at + 1 < list.length ? 'Next' : 'Done';
+  const where = `${list.length > 1 ? `${at + 1} of ${list.length} · ` : ''}${piece.learner.displayName.split(' ')[0]} sees your mark when you press ${next}.`;
+  if (error || loaded?.id !== piece.taskId) return (
+    <Window steady title={piece.learner.displayName} label={piece.learner.displayName} size="lg" className="detail-dialog" onClose={onClose} contained note={where} actions={move}>
+      {error ? <p role="alert">We couldn’t open this piece of work just now. The learner’s writing is safe. <button type="button" className="btn link" onClick={() => setAttempt((n) => n + 1)}>Try again</button></p> : <Loader label="Opening the work" />}
+    </Window>
+  );
+  return <AnswerWindow key={pieceId(piece)} classId={c.id} taskId={piece.taskId} learner={piece.learner} answer={answer} content={loaded.content} answerKey={loaded.key} codes={c.codes ?? DEFAULT_CODES} annotations={notes} about={[loaded.title, piece.item.title].filter(Boolean).join(' · ')} task={loaded.asks} note={where} actions={move} onClose={onClose} />;
+}

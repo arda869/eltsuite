@@ -24,7 +24,7 @@ export function TablePicker({ onPick, action = 'Insert', what = 'table' }: { onP
   };
   const go = (r: number, c: number) => { const n: [number, number] = [Math.max(1, Math.min(ROWS, r)), Math.max(1, Math.min(COLS, c))]; setAt(n); grid.current?.querySelector<HTMLElement>(`[data-sz="${n[0]} ${n[1]}"]`)?.focus({ preventScroll: true }); };
   return (
-    <div className="tp-pick" onKeyDown={(e) => { if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation(); }} onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('input')) e.preventDefault(); }}>
+    <div className="tbl-pick" onKeyDown={(e) => { if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation(); }} onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('input')) e.preventDefault(); }}>
       <div className="tp-grid" ref={grid} role="group" aria-label={`Size of the ${what}`} onPointerMove={(e) => { const s = under(e); if (s) setAt(s); }} onPointerUp={(e) => { const s = under(e); if (s && e.button === 0) { e.preventDefault(); onPick(...s); } }}
         onKeyDown={(e) => {
           const [r, c] = at, step = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] }[e.key];

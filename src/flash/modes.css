@@ -184,7 +184,7 @@ button.st-count:focus-visible { outline: 2px solid var(--accent); outline-offset
 /* spell */
 .st-spell, .st-learn, .st-review { display: flex; flex-direction: column; gap: 16px; }
 .st-spell-play { display: flex; align-items: center; gap: 12px; }
-.st-big-say { display: grid; place-items: center; width: 64px; height: 64px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; cursor: pointer; }
+.st-big-say { display: grid; place-items: center; width: 64px; height: 64px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; cursor: pointer; }
 .st-big-say:hover { background: color-mix(in srgb, var(--accent) 85%, #000); }
 .st-spell-play .btn.on { background: var(--selected); }
 .st-spell-hint { display: flex; align-items: center; gap: 12px; font: 16px var(--serif); color: var(--muted); }
@@ -370,7 +370,7 @@ fieldset.deck-ways { display: grid; grid-template-columns: repeat(auto-fill, min
   .fsx-check-l li { flex-direction: column; align-items: stretch; }
 }
 .fs-ce-alts { display: flex; flex-direction: column; gap: 4px; margin: -4px 0 0; }
-.fs-ce-alts label { display: flex; align-items: center; gap: 8px; font: 600 11.5px var(--sans); color: var(--muted); }
+.fs-ce-alts label { display: flex; align-items: center; gap: 8px; font: 600 12px var(--sans); color: var(--muted); }
 .fs-ce-alts label > span { flex: none; }
 .fs-ce-alts .fs-in { flex: 1; min-width: 0; height: 30px; padding: 4px 8px; font-size: 13px; }
 .fs-ce-alts .hint { font-size: 12px; }
@@ -422,7 +422,7 @@ fieldset.deck-ways { display: grid; grid-template-columns: repeat(auto-fill, min
 .deck-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .deck-table tbody th.deck-name { white-space: normal; overflow: visible; max-width: 200px; padding-top: 8px; padding-bottom: 8px; }
 .deck-name-n { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.deck-status { display: inline-flex; align-items: center; height: 20px; margin-top: 4px; padding: 0 8px; border-radius: 999px; font: 700 11px var(--sans); white-space: nowrap; }
+.deck-status { display: inline-flex; align-items: center; height: 20px; margin-top: 4px; padding: 0 8px; border-radius: 999px; font: 700 12px var(--sans); white-space: nowrap; }
 .deck-status.done { background: color-mix(in srgb, var(--right) 16%, var(--paper)); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--right) 55%, transparent); }
 .deck-status.started { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); color: var(--accent-text); }
 .deck-status.none { background: var(--surface); color: var(--muted); box-shadow: inset 0 0 0 1px var(--hair-strong); }
@@ -500,7 +500,7 @@ fieldset.deck-ways { display: grid; grid-template-columns: repeat(auto-fill, min
 .fs-gap { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; border: 1px dashed var(--hair-strong); border-radius: 10px; background: var(--paper); font: 400 13px/1.4 var(--sans); color: var(--ink); }
 .fs-gap-see { display: flex; flex-direction: column; gap: 4px; }
 .fs-gap-line { font: 400 16px/1.45 var(--serif); }
-.fs-gap-words { display: flex; flex-direction: column; gap: 4px; font: 600 11.5px var(--sans); color: var(--muted); }
+.fs-gap-words { display: flex; flex-direction: column; gap: 4px; font: 600 12px var(--sans); color: var(--muted); }
 .fs-gap-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 /* Design the cards: what learners are asked. */
@@ -565,7 +565,7 @@ fieldset.deck-ways { display: grid; grid-template-columns: repeat(auto-fill, min
 .ai-want legend { padding: 0; margin-bottom: 4px; font: 600 12px var(--sans); color: var(--muted); }
 .ai-want .check { display: flex; align-items: center; gap: 8px; font: 400 14px var(--sans); color: var(--ink); }
 .dr-f > span { display: flex; flex-direction: column; gap: 2px; }
-.dr-ai { font: 700 10.5px/1.2 var(--sans); font-style: normal; letter-spacing: 0.03em; text-transform: uppercase; color: var(--accent-text); }
+.dr-ai { font: 700 11px/1.2 var(--sans); font-style: normal; letter-spacing: 0.03em; text-transform: uppercase; color: var(--accent-text); }
 .dr-pics { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: 112px; }
 .dr-pics .hint { flex-basis: 100%; }
 .dr-pic-c { padding: 0; border: 0; border-radius: 8px; background: none; box-shadow: 0 0 0 1px var(--hair); cursor: pointer; overflow: hidden; line-height: 0; }

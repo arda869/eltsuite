@@ -9,7 +9,7 @@
 .insights-learners .lesson-tool-preview { margin-top: 0; padding: 16px; }
 .insights-learners article > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .insights-learners h3 { margin: 0; font-size: 16px; }
-.insights-status { padding: 4px 8px; font: 500 11px var(--sans); border-radius: 20px; background: #e8f1eb; color: #315b42; }
+.insights-status { padding: 4px 8px; font: 500 12px var(--sans); border-radius: 20px; background: #e8f1eb; color: #315b42; }
 .insights-status.review { background: #faecd7; color: #775124; }
 .insights-learners p,.insights-learners li { font-size: 14px; line-height: 1.5; }
 .insights-learners details { margin-top: 10px; font-size: 13px; }

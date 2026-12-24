@@ -18,7 +18,7 @@
 .ttc-card-h h2 { margin: 0; font: 500 19px/1.2 var(--serif); color: var(--ink); }
 .ttc-none { margin: 2px 0 8px; font-size: 13.5px; color: var(--muted); }
 .ttc-none a { color: var(--accent-text); font-weight: 600; }
-.ttc-label { margin: 10px 0 0; font: 700 10.5px var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.ttc-label { margin: 10px 0 0; font: 700 11px var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 
 /* Rows of people and calls */
 .ttc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
@@ -33,7 +33,7 @@
 .ttc-group { width: 38px; height: 38px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--track); color: var(--muted); }
 .ttc-pair { display: inline-flex; gap: 6px; flex: none; }
 .ttc-ic { width: 38px; height: 38px; border: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--surface); color: var(--ink); cursor: pointer; transition: background .15s, color .15s, transform .15s; }
-.ttc-ic:hover:not(:disabled) { background: var(--accent); color: #fff; transform: translateY(-1px); }
+.ttc-ic:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; transform: translateY(-1px); }
 .ttc-ic:disabled { opacity: 0.45; cursor: default; }
 
 /* The card that opens from “Call a person” */
@@ -74,7 +74,7 @@
 .ttc-dk .vc-live { background: var(--tl); }
 .ttc-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
 .ttc-stat { display: flex; flex-direction: column; gap: 2px; padding: 16px 18px; border-radius: 18px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); }
-.ttc-stat-k { font: 700 10.5px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.ttc-stat-k { font: 700 11px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
 .ttc-stat b { font: 500 30px/1.15 var(--serif); letter-spacing: -0.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
 
 .ttc-legend { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; font-size: 12.5px; color: var(--muted); }
@@ -83,7 +83,7 @@
 .ttc-legend .lg-cam { background: var(--tl); }
 .ttc-legend .lg-mic { height: 3px; background: var(--ink); }
 .ttc-tl-axis, .ttc-tl-row { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; align-items: center; }
-.ttc-tl-ticks { position: relative; height: 18px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ttc-tl-ticks { position: relative; height: 18px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ttc-tl-ticks span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
 .ttc-tl-ticks span:first-child { transform: none; }
 .ttc-tl-ticks span:last-child { transform: translateX(-100%); }
@@ -101,7 +101,7 @@
 .ttc-table-wrap { overflow-x: auto; margin: 0 -4px; padding: 0 4px; border-radius: 10px; }
 .ttc-table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .ttc-table th, .ttc-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--hair); white-space: nowrap; }
-.ttc-table thead th { font: 700 10.5px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); border-bottom-color: var(--hair-strong); }
+.ttc-table thead th { font: 700 11px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); border-bottom-color: var(--hair-strong); }
 .ttc-table tbody tr:last-child > * { border-bottom: 0; }
 .ttc-table th[scope=row] { font: 400 13.5px var(--sans); letter-spacing: normal; text-transform: none; color: var(--ink); }
 .ttc-table th[scope=row] b { display: block; font-size: 14px; font-weight: 600; color: var(--ink); }

@@ -32,7 +32,7 @@ const invoke = async <T,>(data: unknown): Promise<T> =>
   (await httpsCallable<unknown, T>(getFunctions(app, 'us-central1'), 'adminAiRoutingLab', { timeout: 160000 })(data)).data;
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'The request could not be completed. Please try again.';
 const hasKey = (credential?: Credential) => credential?.stored === true || (credential?.stored !== false && credential?.connected === true);
-const dateText = (date?: number | null) => date ? new Date(date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '';
+const dateText = (date?: number | null) => date ? new Date(date).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '';
 const modelLabel = (id: string, models: Record<string, Model>) => models[id]?.label || id;
 const optionLabel = (id: string, models: Record<string, Model>) => {
   const model = models[id];
@@ -246,7 +246,7 @@ export function AiRoutingLab() {
     return <div className={'routing-check-result is-' + (pending ? 'pending' : result!.kind)} data-check-id={id} role={!pending && result?.kind === 'error' ? 'alert' : 'status'} aria-busy={pending}>
       <strong>{pending ? 'Checking connection…' : result!.kind === 'success' ? 'Check passed' : result!.kind === 'warning' ? 'Check incomplete' : 'Check failed'}</strong>
       <p>{pending ? id.startsWith('provider:') ? 'Contacting the provider. The result will appear here.' : 'Running a small sample request. Audio and music checks can take up to two minutes. The result will appear here.' : result!.message}</p>
-      {!pending && validDate && <time dateTime={validDate.toISOString()}>Checked {validDate.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })}</time>}
+      {!pending && validDate && <time dateTime={validDate.toISOString()}>Checked {validDate.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'medium' })}</time>}
     </div>;
   }
   function modelChecks(provider: string, key?: ProviderId) {

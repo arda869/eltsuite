@@ -12,7 +12,7 @@ import { useNotebook } from '../lib/notebook';
 import { useAttendance, useClassAnswers } from '../lib/reports';
 import { buildRecaps, parentLink, revokeParentLink, rosterWithUids, saveComment, saveRecaps, shareRecap, useRecaps, type Recap } from '../lib/recap';
 
-const dateText = (ms: number) => new Date(ms).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const dateText = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 // The recap itself, as the learner or a parent sees it.
 export function RecapView({ r, learnerLinks }: { r: Omit<Recap, 'uid' | 'learnerId' | 'token'>; learnerLinks?: boolean }) {
@@ -76,7 +76,7 @@ export function RecapView({ r, learnerLinks }: { r: Omit<Recap, 'uid' | 'learner
             {r.homework.map((h) => (
               <li key={h.id}>
                 {learnerLinks ? <Link to={`/learn/${h.id}`}>{h.title}</Link> : <span>{h.title}</span>}
-                {h.due && <span className="hint"> · due {new Date(h.due).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>}
+                {h.due && <span className="hint"> · due {new Date(h.due).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>}
               </li>
             ))}
           </ul>

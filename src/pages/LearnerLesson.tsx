@@ -62,7 +62,7 @@ import {
   scoreQuestion,
   scoreTask,
   loadKey,
-  questionIds,
+  questionIds, shortWriting,
   saveResponses,
   tasksCol,
   type AnswerDoc,
@@ -535,6 +535,8 @@ export function LearnerLesson() {
   }
   async function check() {
     if (!base || busy) return;
+    const short = shortWriting(task?.content, responses);
+    if (short && !(await ask(`You wrote ${short.words} ${short.words === 1 ? 'word' : 'words'}. Your teacher asked for ${short.min} or more. Hand it in now?`, { ok: 'Hand in now', cancel: 'Keep writing', danger: false }))) return;
     setBusy(true);setCheckError('');
     if (copies.shared) {
       // Checking closes the copy for the whole group; the key comes to each of them (useLearnCopies).
@@ -947,7 +949,7 @@ export function LearnerLesson() {
                         <span className="big">{Math.round(score * 10) / 10}</span> of {result.total} correct
                       </>
                     ) : null}
-                    {result.hasWriting && <span className="hint">{result.total > 0 ? ' · ' : ''}Your writing has gone to your teacher</span>}
+                    {result.hasWriting && <span className="hint">{result.total > 0 ? ' · ' : ''}{result.total > 0 ? 'writing sent to your teacher' : 'Writing sent to your teacher'}</span>}
                     {unmarked > 0 && <span className="hint">{result.total > 0 || result.hasWriting ? ' · ' : ''}Your teacher can review {unmarked === 1 ? '1 answer' : `${unmarked} answers`} without a key</span>}
                   </YoungScore>
                 ) : (

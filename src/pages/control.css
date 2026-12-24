@@ -34,7 +34,7 @@
 
 .hq-nav { gap: 2px; }
 .hq-nav-g { gap: 2px; }
-.hq-nav-h { padding: 16px 8px 4px; font: 700 11.5px var(--sans); letter-spacing: .04em; color: var(--muted); }
+.hq-nav-h { padding: 16px 8px 4px; font: 700 12px var(--sans); letter-spacing: .04em; color: var(--muted); }
 .hq-nav-i { gap: 12px; min-height: 36px; padding: 4px 8px 4px 4px; border-radius: 12px; font-size: 14px;  }
 .hq-nav-i:hover { background: var(--surface); }
 /* The open item, as on every start page: the app's deeper shade. */
@@ -94,7 +94,7 @@
 .hq-ledger li.low .hq-ledger-ic { background: var(--surface); color: var(--muted); }
 .hq-ledger-n { display: none; }
 .hq-ledger.calm { padding: 24px; background: var(--cc-wash); }
-.hq-ledger-ok { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; }
+.hq-ledger-ok { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; }
 
 /* ------------------------------------------------------------------ overview: ways to start */
 .hq-start { padding: 24px; background: var(--paper); }
@@ -157,7 +157,7 @@
 
 .set-group-head { position: relative; isolation: isolate; display: flex; align-items: center; gap: 16px; margin: 0; padding: 16px 24px; border: 1px solid var(--hair); border-radius: 24px; background: var(--cc-wash); overflow: hidden; box-shadow: var(--cc-lift); }
 .set-group-head::after { content: ''; position: absolute; z-index: -1; inset: 0 0 0 auto; width: 46%; background-image: radial-gradient(color-mix(in srgb, var(--accent) 32%, transparent) 1.2px, transparent 1.6px); background-size: 16px 16px; -webkit-mask-image: linear-gradient(105deg, transparent 10%, #000 70%); mask-image: linear-gradient(105deg, transparent 10%, #000 70%); opacity: .55; pointer-events: none; }
-.set-group-head-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--accent); color: #fff; box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--accent) 90%, transparent); }
+.set-group-head-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--accent) 90%, transparent); }
 .set-kicker { display: block; margin-bottom: 4px; color: var(--accent-text); font: 700 12.5px var(--sans); letter-spacing: .03em; }
 .set-group-head h2 { font-size: 24px; line-height: 1.2; letter-spacing: -0.02em; }
 .set-group-head p { margin-top: 2px; font-size: 14px; }
