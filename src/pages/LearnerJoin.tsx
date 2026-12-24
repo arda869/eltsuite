@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -41,8 +41,10 @@ export function LearnerJoin({ home = false }: { home?: boolean }) {
   const passwordRef = useRef<HTMLInputElement>(null);
   // What is still missing, said beside each box once the learner has pressed the button.
   const [tried, setTried] = useState(false);
-  const gaps = {
-    code: !code ? 'Type your class code.' : !/^[A-Z]{3}-\d{3}$/.test(code) ? 'A class code has 3 letters and 3 numbers, like ABC-123.' : '',
+  // Six numbers are the code of a live lesson or of a quiz. Each has a page of its own.
+  const sixNumbers = /^\d{6}$/.test(code);
+  const gaps: Record<'code' | 'name' | 'secret', ReactNode> = {
+    code: sixNumbers ? <>Six numbers are for a live lesson or a quiz. <Link to={`/lesson-join/${code}`}>Join the lesson</Link> or <Link to={`/game/${code}`}>join the quiz</Link></> : !code ? 'Type your class code.' : !/^[A-Z]{3}-\d{3}$/.test(code) ? 'A class code has 3 letters and 3 numbers, like ABC-123.' : '',
     name: name.trim().length < 2 ? 'Type your name.' : '',
     secret: usePassword ? (password.length < 8 ? 'Type your password. It has 8 letters or numbers, or more.' : '') : secret.length < 4 ? 'Type the 4 numbers of your PIN.' : '',
   };
@@ -103,7 +105,7 @@ export function LearnerJoin({ home = false }: { home?: boolean }) {
   }
 
   return (
-    <div className="signin learner-entry">
+    <main className="signin learner-entry">
       <div className="intro lj-intro">
         <Wordmark big />
         {home && <span className="lj-kicker">For learners</span>}
@@ -196,10 +198,10 @@ export function LearnerJoin({ home = false }: { home?: boolean }) {
           {busy ? 'Joining…' : 'Join class'}
         </button>
         <div className="row-between small">
-          <span className="hint">Forgot your PIN? Ask your teacher (unless you chose your own).</span>
+          <span className="hint">Forgot your {usePassword ? 'password' : 'PIN'}? Ask your teacher for help.</span>
           {live() ? <a href={mainOrigin()}>I’m a teacher</a> : <Link to="/?site=main">I’m a teacher</Link>}
         </div>
       </form>
-    </div>
+    </main>
   );
 }

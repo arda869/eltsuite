@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Wordmark } from '../components/Wordmark';
 import { useSignUpOpen } from '../lib/signup';
 import { useAlwaysLight } from '../lib/theme';
+import { EmailLink, mail } from './EmailLink';
 import './public.css';
 import './public-v2.css';
 
@@ -13,20 +14,26 @@ const DESCRIPTION = 'ELT Suite is a teaching space for ELT professionals. Plan l
 const FOOTER: { heading: string; links: [string, string][] }[] = [
   { heading: 'Explore', links: [['/resources', 'Resource Hub'], ['/tour', 'Tour'], ['/pricing', 'Pricing']] },
   { heading: 'ELT Suite', links: [['/about', 'About'], ['/help', 'Help'], ['/contact', 'Contact']] },
-  { heading: 'Trust', links: [['/ai-and-your-teaching', 'AI and your teaching'], ['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/cookies', 'Cookie policy'], ['/safeguarding', 'Safeguarding'], ['/accessibility', 'Accessibility']] },
+  { heading: 'Trust', links: [['/trust', 'Trust and privacy'], ['/ai-and-your-teaching', 'AI and your teaching'], ['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/cookies', 'Cookie policy'], ['/safeguarding', 'Safeguarding'], ['/accessibility', 'Accessibility']] },
 ];
 const NAV: [string, string, string[]][] = [['/', 'Home', ['/']], ['/resources', 'Resource Hub', ['/resources']], ['/tour', 'Tour', ['/tour', '/explore']], ['/pricing', 'Pricing', ['/pricing']], ['/about', 'About', ['/about']]];
-export const SCHOOLS = 'mailto:arda@eltsuite.com?subject=' + encodeURIComponent('ELT Suite for schools');
+export const SCHOOLS = mail('ELT Suite for schools');
 export const LEARN_URL = 'https://learn.eltsuite.com/';
 
-export const INVITATION_REQUEST = 'mailto:arda@eltsuite.com?subject=' + encodeURIComponent('ELT Suite invitation request');
+const INVITATION_REQUEST = mail('ELT Suite invitation request', ['My name:', 'Where I teach:', 'What I’d use ELT Suite for:']);
+export const AskForInvitation = ({ className, children = 'Ask for an invitation' }: { className?: string; children?: ReactNode }) => (
+  <EmailLink className={className} href={INVITATION_REQUEST} title="Ask for an invitation" hint="Send us an email with your name, where you teach and what you’d use ELT Suite for. We’ll email you when there’s a place.">{children}</EmailLink>
+);
+export const EmailSchools = ({ className, children, ...rest }: { className?: string; children: ReactNode; 'aria-describedby'?: string }) => (
+  <EmailLink className={className} href={SCHOOLS} title="ELT Suite for schools" hint="Tell us about your teachers and learners, and what you need. We’ll work out a plan with you." {...rest}>{children}</EmailLink>
+);
 
 // One setting decides every main button on the public pages: Open sign-up in Super Admin →
-// Invitation codes (lib/signup.ts). While it is off the button asks for an invitation (the same email
-// request the pages already use); once it is on it says "Sign up free".
+// Invitation codes (lib/signup.ts). While it is off the button asks for an invitation (an email to us,
+// EmailLink.tsx); once it is on it says "Sign up free".
 export function MainButton({ className = '' }: { className?: string }) {
   const cls = ('pub-button pub-main-button ' + className).trim();
-  return useSignUpOpen() ? <Link className={cls} to="/signin">Sign up free</Link> : <a className={cls} href={INVITATION_REQUEST}>Ask for an invitation</a>;
+  return useSignUpOpen() ? <Link className={cls} to="/signin">Sign up free</Link> : <AskForInvitation className={cls} />;
 }
 
 export function PublicLayout({ children }: { children: ReactNode }) {
@@ -82,7 +89,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
         <nav aria-label="Footer">{FOOTER.map(({ heading, links }) => (
           <div className="pub-footer-group" key={heading}><strong>{heading}</strong>
             {links.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}
-            {heading === 'ELT Suite' && <a className="pub-schools" href={SCHOOLS} aria-describedby="pub-schools-note">For schools</a>}
+            {heading === 'ELT Suite' && <EmailSchools className="pub-schools" aria-describedby="pub-schools-note">For schools</EmailSchools>}
             {heading === 'ELT Suite' && <small id="pub-schools-note">For schools: email us, and we’ll work out a plan with you.</small>}
           </div>
         ))}</nav>

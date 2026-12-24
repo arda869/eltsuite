@@ -102,7 +102,10 @@
 .document-citation { position: fixed; left: 120px; top: calc(var(--cd-bar-bottom, 104px) + 32px); z-index: 58; }
 .document-citation > .hl-tool > button { display: none; }
 .document-citation .cite-tool { z-index: 50; }
-.inv-details summary { cursor: pointer; color: var(--accent-text); font: 600 13px var(--sans); padding: 10px 0; }
+.inv-details summary::-webkit-details-marker { display: none; }
+.inv-details .ui-chevron { transition: transform .15s; }
+.inv-details[open] summary .ui-chevron { transform: rotate(180deg); }
+.inv-details summary { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; color: var(--accent-text); font: 600 13px var(--sans); padding: 10px 0; }
 .inv-benefits { padding-left: 20px; line-height: 1.8; }
 
 .cd-mode .sel { display: inline-flex; align-items: center; gap: 7px; width: auto; }

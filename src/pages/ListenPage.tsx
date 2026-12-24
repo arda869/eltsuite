@@ -73,8 +73,8 @@ export function ListenPage() {
               return (
                 <li key={x.label}>
                   {x.state === 'ready'
-                    ? <button type="button" className="pl-row" onClick={() => setQ({ n: String(i + 1) }, { state: { list: true } })}>{inside}<Chevron className="pl-go" /></button>
-                    : <div className="pl-row shut">{inside}</div>}
+                    ? <button type="button" className="pl-item" onClick={() => setQ({ n: String(i + 1) }, { state: { list: true } })}>{inside}<Chevron className="pl-go" /></button>
+                    : <div className="pl-item shut">{inside}</div>}
                 </li>
               );
             })}

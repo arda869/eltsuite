@@ -99,6 +99,9 @@
 .pub-v2 .pub-header-actions .pub-signin:hover { border-color: #c9c6c1; }
 .pub-v2 .pub-header-learner { margin-left: 8px; padding-left: 16px; border-left: 1px solid #e4e2df; font: 600 13.5px/36px var(--sans); color: #696969; text-decoration: none; white-space: nowrap; }
 .pub-v2 .pub-header-learner:hover { color: #33302c; text-decoration: underline; text-underline-offset: 4px; }
+.pub-v2 :is(.pub-home-link, .pub-footer-brand a):hover { opacity: .8; }
+.pub-v2 .pub-footer-bottom a:hover { color: #6e4630; text-decoration-thickness: 2px; }
+.pub-v2 .pub-header-actions .pub-menu:hover { background: #f4f4f3; }
 .pub-v2 .pub-header-actions .pub-menu { display: none; margin: 0; border: 1px solid #c9c6c1; background: #fff; color: #33302c; cursor: pointer; }
 
 @media (max-width: 1179px) {

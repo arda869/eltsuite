@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-// While the device is offline: work is kept on it and sent later.
+// While the device is offline: work is kept and sent later. At the bottom, so it covers no search and no title.
 export function ConnectionBanner() {
   const [online, setOnline] = useState(() => navigator.onLine);
   const [back, setBack] = useState(false);
@@ -22,7 +22,7 @@ export function ConnectionBanner() {
   return (
     <div className={'conn-banner' + (online ? ' ok' : '')} role="status">
       <span className="conn-dot" aria-hidden="true" />
-      {online ? 'You’re back online.' : 'You’re offline. Keep working: your work is on this device.'}
+      {online ? 'You’re back online.' : 'You’re offline. Your work is kept on this device.'}
     </div>
   );
 }

@@ -1,12 +1,10 @@
 import { COMPANY } from './company';
 import { Link } from 'react-router-dom';
-import { INVITATION_REQUEST, LEARN_URL, PublicLayout, SCHOOLS } from './PublicSite';
+import { AskForInvitation, LEARN_URL, PublicLayout, SCHOOLS } from './PublicSite';
+import { EmailLink, MAIL, mail } from './EmailLink';
 import { useSignUpOpen } from '../lib/signup';
 import { Faq } from './Faq';
 import './contact.css';
-
-const MAIL = 'arda@eltsuite.com';
-const mail = (subject: string) => `mailto:${MAIL}?subject=${encodeURIComponent(subject)}`;
 
 export function ContactPage() {
   const open = useSignUpOpen();
@@ -26,12 +24,12 @@ export function ContactPage() {
           <p className="ct-post">By post: {COMPANY.name}, {COMPANY.address}</p>
         </header>
         <ul className="ct-ways">
-          {ways.map(([h, text, action, href]) => <li key={h}><h2>{h}</h2><p>{text}</p><a href={href}>{action}</a></li>)}
+          {ways.map(([h, text, action, href]) => <li key={h}><h2>{h}</h2><p>{text}</p><EmailLink href={href} title={action} hint={text}>{action}</EmailLink></li>)}
         </ul>
         <section className="ct-questions" aria-labelledby="ct-q">
           <h2 id="ct-q">Common questions</h2>
           <Faq list={[
-            ['How do I get a teacher account?', open ? <>Choose “Sign up free” at the top of the page and make your account. You don’t need a card.</> : <>Teacher accounts are by invitation for now. <a href={INVITATION_REQUEST}>Ask for an invitation</a>, and we’ll email you when there’s a place.</>],
+            ['How do I get a teacher account?', open ? <>Choose “Sign up free” at the top of the page and make your account. You don’t need a card.</> : <>Teacher accounts are by invitation for now. <AskForInvitation />, and we’ll email you when there’s a place.</>],
             ['I’m a learner and I can’t get in. What do I do?', <>Ask your teacher first. They can check your name, your class code and your PIN. Then go to <a href={LEARN_URL}>learn.eltsuite.com</a> to join your class.</>],
             ['What does ELT Suite cost?', <>You can start free, for as long as you like. The Teacher plan is £10 a month. <Link to="/pricing">See what’s in each plan</Link>.</>],
             ['Do I have to use AI?', <>No. You can plan, make and teach everything yourself. Where AI can help, you choose when to use it, and you check what it makes. <Link to="/ai-and-your-teaching">Read about AI and your teaching</Link>.</>],

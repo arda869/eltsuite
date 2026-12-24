@@ -2259,6 +2259,14 @@ const J = {
       await s.p.waitForFunction((e) => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom <= innerHeight; }, await last.elementHandle(), { timeout: 8000 })
         .catch(() => { throw new Error(`The end of a shared lesson can’t be reached by scrolling at ${width} px.`); });
     }
+    await see(s.p, '.suite-title:has-text("Shared with you")', 'the name of the page');
+    // Offline: the message is clear of the bar and its search box.
+    await s.p.setViewportSize({ width: 1366, height: 768 });
+    await s.ctx.setOffline(true);
+    await see(s.p, '.conn-banner:has-text("You’re offline. Your work is kept on this device.")', 'the offline message');
+    if (await s.p.evaluate(() => document.querySelector('.conn-banner').getBoundingClientRect().top < document.querySelector('.topbar').getBoundingClientRect().bottom)) throw Error('The offline message covers the top bar');
+    await s.ctx.setOffline(false);
+    await see(s.p, '.conn-banner:has-text("You’re back online.")', 'back online');
     return s;
   },
   'Search removes edited, deleted and cleared message text': async b => {
@@ -3838,7 +3846,7 @@ const J = {
     await s.p.getByRole('textbox', { name: 'Your name', exact: true }).fill('New Teacher');
     await s.p.getByRole('textbox', { name: 'Email', exact: true }).fill('new-teacher@example.com');
     await s.p.locator('input[type="password"]').fill('test-password-123');
-    await s.p.getByRole('button', { name: 'Make my account', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Create my account', exact: true }).click();
     if (await s.p.locator('.welcome,.hm').count()) throw Error('Teacher UI opened before account setup completed');
     await see(s.p, '.hm', 'signup opens the teacher home after setup');
     await see(s.p, '.gs-line', 'new teacher can see Get started');
@@ -3858,11 +3866,11 @@ const J = {
     await see(s.p, '.hm', 'completed signup stays complete');
     await s.p.evaluate(id => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'get', path: 'users/' + id, count: 1, code: 'unavailable' }])), uid);
     await s.p.reload();
-    await see(s.p, 'button:has-text("Retry loading account")', 'profile loading can recover without a fabricated account');
-    await see(s.p, '[role="alert"]:has-text("load your account profile")', 'profile load error explains what failed');
+    await see(s.p, 'button:has-text("Try again")', 'profile loading can recover without a fabricated account');
+    await see(s.p, '[role="alert"]:has-text("Your work is safe. Check your connection and try again.")', 'profile load error explains what failed');
     if (await s.p.locator('.hm').count()) throw Error('Teacher content opened with an unconfirmed profile');
     await axe(s.p, 'Teacher account setup recovery', A11Y_FOUND);
-    await s.p.getByRole('button', { name: 'Retry loading account' }).click();
+    await s.p.getByRole('button', { name: 'Try again' }).click();
     await see(s.p, '.hm', 'retry reloads the real teacher profile');
     return s;
   },
@@ -4031,7 +4039,7 @@ const J = {
     if(await nav.locator('a[aria-current="page"]').innerText()!=='Tour')throw Error('Tour is not marked on the tour page');
     const foot=p.getByRole('navigation',{name:'Footer'});
     const cols=await foot.locator('.pub-footer-group').evaluateAll(gs=>gs.map(g=>[...g.querySelectorAll('strong,a')].map(e=>e.textContent.trim()).join('|')));
-    if(cols.join(' / ')!=='Explore|Resource Hub|Tour|Pricing / ELT Suite|About|Help|Contact|For schools / Trust|AI and your teaching|Privacy|Terms|Cookie policy|Safeguarding|Accessibility')throw Error('Footer columns: '+cols.join(' / '));
+    if(cols.join(' / ')!=='Explore|Resource Hub|Tour|Pricing / ELT Suite|About|Help|Contact|For schools / Trust|Trust and privacy|AI and your teaching|Privacy|Terms|Cookie policy|Safeguarding|Accessibility')throw Error('Footer columns: '+cols.join(' / '));
     if(await foot.getByRole('link',{name:'For schools'}).getAttribute('href')!=='mailto:arda@eltsuite.com?subject=ELT%20Suite%20for%20schools')throw Error('For schools does not email us');
     await p.locator('.pub-footer').getByText('For schools: email us, and we’ll work out a plan with you.').waitFor();
     await p.locator('.pub-footer-bottom').getByText(new Date().getFullYear()+' ELT Suite').waitFor();
@@ -4055,29 +4063,35 @@ const J = {
   },
   // SOW-011 2.02: the school enquiry address is the one in the code (PublicSite.tsx SCHOOLS, the schools
   // page and the For schools data page). Arda confirms it; this only checks every way there mails it.
-  'Public homepage footer: For schools opens an email to the school enquiry address, on a laptop and a phone, and the For schools pages email the same address': async (b) => {
+  'Public homepage footer: For schools shows the school enquiry address and opens an email to it, on a laptop and a phone, and the For schools pages email the same address': async (b) => {
     const ADDRESS='arda@eltsuite.com',errors=[];
     const ctx=await b.newContext({viewport:{width:1440,height:900}});
     // Each click on an email link is noted, then kept from opening a mail app in the test browser.
     await ctx.addInitScript(()=>{window.__mail=[];addEventListener('click',e=>{const a=e.target instanceof Element&&e.target.closest('a[href^="mailto:"]');if(!a)return;window.__mail.push({href:a.getAttribute('href'),prevented:e.defaultPrevented,target:a.target});e.preventDefault();});});
     const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));
-    const mails=async(link,subject,where)=>{
+    const mails=async(link,subject,where,shown=false)=>{
       const href=await link.getAttribute('href'),url=new URL(href);
       if(url.protocol!=='mailto:'||decodeURIComponent(url.pathname)!==ADDRESS)throw Error(where+' does not email '+ADDRESS+': '+href);
       if(subject!==undefined&&(url.searchParams.get('subject')??'')!==subject)throw Error(where+' has the subject “'+url.searchParams.get('subject')+'”');
       const before=p.url();await link.click();
+      // On the public pages our address shows first, with a button to copy it: an email link does nothing for many people.
+      if(shown){
+        const box=p.getByRole('dialog',{name:'ELT Suite for schools'});await box.getByText(ADDRESS).waitFor();await box.getByRole('button',{name:'Copy the address'}).waitFor();
+        await p.evaluate(()=>window.__mail.splice(0));await box.getByRole('link',{name:'Open my email app'}).click();
+      }
       const sent=await p.evaluate(()=>window.__mail.splice(0));
       if(sent.length!==1||sent[0].href!==href)throw Error(where+' did not open an email when clicked');
       if(sent[0].prevented)throw Error('The page stops '+where+' from opening an email');
       if(sent[0].target)throw Error(where+' opens a new window instead of an email');
       if(p.url()!==before)throw Error(where+' leaves the page');
+      if(shown)await p.keyboard.press('Escape');
     };
     const footerLink=()=>p.getByRole('navigation',{name:'Footer'}).getByRole('link',{name:'For schools',exact:true});
     for(const width of [1440,390]){
       await p.setViewportSize({width,height:width>400?900:844});
       await p.goto(BASE+'/');await footerLink().scrollIntoViewIfNeeded();
       if(!await footerLink().isVisible())throw Error('For schools is not in the footer at '+width);
-      await mails(footerLink(),'ELT Suite for schools','For schools in the footer at '+width);
+      await mails(footerLink(),'ELT Suite for schools','For schools in the footer at '+width,true);
     }
     await p.setViewportSize({width:1440,height:900});
     // The schools page, from Professional learning, and the For schools data page.
@@ -4152,7 +4166,7 @@ const J = {
     await qs.getByRole('button',{name:'What does it cost?'}).click();
     if(await qs.locator('p:visible').count())throw Error('A question does not close');
     await p.getByText('I built ELT Suite for teachers like you. I’d love to hear what you think. — Arda').waitFor();
-    if(await p.getByRole('link',{name:'Read my story'}).getAttribute('href')!=='/about')throw Error('Read my story does not go to About');
+    if(await p.locator('.hc').getByRole('img').count())throw Error('The closing part shows an empty picture');
     if(await p.locator('video[src]').count())throw Error('A clip loads with reduced motion on');
     await axe(p,'Public home desktop',A11Y_FOUND);
     // Without reduced motion a clip plays once when it is on screen, has no sound, then rests; pointing plays it again.
@@ -4364,7 +4378,8 @@ const J = {
     await p.getByText('No activities match all your filters. Try removing one.').waitFor();
     await p.getByRole('button',{name:'Remove “Level: A2”'}).click();
     await p.locator('.ph-card-copy > strong',{hasText:'Balloon debate'}).waitFor();
-    await search.fill('');
+    await search.fill('volcanoes');await p.getByText('We couldn’t find “volcanoes”. Try fewer or simpler words.').waitFor();
+    await p.getByRole('button',{name:'Clear the search'}).click();await p.locator('.ph-card').first().waitFor();
     await p.getByRole('button',{name:'Works online'}).click();
     await p.getByRole('button',{name:'Remove Works online'}).waitFor();
     await axe(p,'Public Resource Hub',A11Y_FOUND);
@@ -4378,22 +4393,23 @@ const J = {
     await p.getByRole('tab',{name:'Answers'}).click();
     await printed.locator('.unit.key').filter({hasText:'opinion'}).first().getByText('think').first().waitFor();
     await p.getByRole('button',{name:'Print'}).click();
-    await p.getByText('Make a free account to print, adapt and use this activity in your classes.').waitFor();
+    await p.getByText('Teachers with an account can print, adapt and teach this. Accounts are by invitation for now.').waitFor();
     await p.keyboard.press('Escape');
     await p.getByRole('button',{name:'Try it as a learner'}).click();
-    await p.getByRole('dialog').getByText('This is a preview. Nothing is saved. No answers are stored.').waitFor();
+    await p.getByRole('dialog').getByText('This is a preview. Your answers aren’t kept.').waitFor();
     if(await p.getByRole('dialog').getByRole('button',{name:'Learner A',exact:true}).evaluate(e=>getComputedStyle(e).borderStyle)!=='solid')throw Error('Learner A and Learner B have no styles in the preview');
     await p.getByRole('button',{name:'Close the preview'}).click();
     await p.locator('.pub-header').getByRole('link',{name:'Sign in',exact:true}).click();
     if(await p.evaluate(()=>sessionStorage.getItem('ll.afterSignIn'))!=='/resource-hub?activity=upr-051')throw Error('Signing in does not come back to the activity');
     // 2.14: a locked activity.
     await p.goto(BASE+'/resources/pub-debate');
-    await p.getByText('This activity is part of the full Resource Hub. Make a free account to use up to 10 activities, and keep them.').waitFor();
+    await p.getByText('This activity is part of the full Resource Hub. Teachers with an account can print, adapt and teach it. Accounts are by invitation for now.').waitFor();
     if(await p.getByRole('tab').count())throw Error('A locked activity shows its pages');
     // 2.16: the Tour, its menu and an anchor per app.
     await p.goto(BASE+'/tour#recordings');
     await p.getByRole('heading',{name:'Take a look around.',level:1}).waitFor();
-    for(const id of ['plan','make','teach','follow-up','grow','media-editor','classes','reading-journal'])if(!await p.locator('#'+id).count())throw Error('The Tour has no #'+id);
+    if(await p.locator('.tour-apps li > :first-child:not(:has(svg))').count())throw Error('An app in the Tour has an empty square for an icon');
+    for(const id of ['plan','make','teach','follow-up','grow','media-editor','classes','lessons','people','reading-journal'])if(!await p.locator('#'+id).count())throw Error('The Tour has no #'+id);
     await axe(p,'Public Tour',A11Y_FOUND);
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
@@ -4802,13 +4818,16 @@ const J = {
     if (await count(p, '.app-err')) throw Error('Sign-in rendered an error');
     await axe(p, 'Teacher sign-in', A11Y_FOUND);
     for(const flow of [
-      ['Forgot password?', 'Send reset link', /we’ll email a reset link/i],
-      ['Email me a sign-in link', 'Email me a link', /we’ll email a sign-in link/i],
+      ['Forgot password?', 'Send reset link', /we’ve sent it a reset link/i, 'Reset your password.'],
+      ['Email me a sign-in link', 'Email me a link', /we’ve sent it a sign-in link/i, 'Sign in without a password.'],
     ]){
       await p.getByRole('button',{name:flow[0],exact:true}).click();
+      if(await p.locator('main h1').innerText()!==flow[3])throw Error('Beside the form it still says '+await p.locator('main h1').innerText());
       await p.getByLabel('Email',{exact:true}).fill('teacher@example.test');
       await p.getByRole('button',{name:flow[1],exact:true}).click();
+      await p.getByRole('heading',{name:'Check your email',exact:true}).waitFor();
       await p.getByRole('status').filter({hasText:flow[2]}).waitFor();
+      await p.getByRole('button',{name:'Send it again',exact:true}).waitFor();
       await p.getByRole('button',{name:'Back to sign in',exact:true}).click();
     }
     await p.getByRole('button',{name:'I have an invitation',exact:true}).click();
@@ -4818,6 +4837,7 @@ const J = {
     // A link a colleague shared: Sign in opens the sign-in page, not the homepage.
     await p.goto(BASE+'/s/shared-lesson');
     await p.getByRole('heading',{name:'Sign in to open what a colleague shared'}).waitFor();
+    if(await p.locator('.suite-mark').innerText()!=='ELT Suite\nShared with you')throw Error('The top left of a shared link is not ELT Suite, Shared with you');
     await p.locator('.sp-empty').getByRole('button',{name:'Sign in',exact:true}).click();
     await see(p,'#teacher-sign-in','the sign-in form after a shared link');
 
@@ -9115,7 +9135,7 @@ const J = {
     await p.getByLabel('Your name').fill('Open Teacher');
     await p.getByLabel('Email').fill('open.teacher@example.org');
     await p.getByLabel('Password').fill('a-long-password');
-    await p.getByRole('button', { name: 'Make my account', exact: true }).click();
+    await p.getByRole('button', { name: 'Create my account', exact: true }).click();
     await p.waitForFunction(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith('users/') && v.email === 'open.teacher@example.org' && v.role === 'teacher' && !v.code), null, { timeout: 15000 }).catch(() => { throw Error('No teacher account was made without a code'); });
     // Off again: the button asks for an invitation. (Close the new teacher's tab first: two mock tabs
     // writing at once can overwrite each other's changes.)
@@ -9529,10 +9549,10 @@ const J = {
     await s.p.getByRole('textbox', { name: 'Your name', exact: true }).fill('Slow Teacher');
     await s.p.getByRole('textbox', { name: 'Email', exact: true }).fill('slow-teacher@example.com');
     await s.p.locator('input[type="password"]').fill('test-password-123');
-    await s.p.getByRole('button', { name: 'Make my account', exact: true }).click();
-    await see(s.p, 'button:has-text("Retry loading account")', 'slow setup recovery', 25000);
+    await s.p.getByRole('button', { name: 'Create my account', exact: true }).click();
+    await see(s.p, 'button:has-text("Try again")', 'slow setup recovery', 25000);
     if (await s.p.locator('.hm').count()) throw Error('A slow setup opened teacher content before its profile existed');
-    await s.p.getByRole('button', { name: 'Retry loading account' }).click();
+    await s.p.getByRole('button', { name: 'Try again' }).click();
     await see(s.p, '.hm', 'slow setup completed',60000).catch(async e=>{throw Error(e.message+' · '+(await s.p.locator('body').innerText()).slice(0,1200)+' · '+s.errors.slice(0,3).join('; '));});
     const uses = await s.p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))['inviteCodes/SLOW-AB23'].uses);
     if (uses !== 1) throw Error('Retry spent the invitation more than once');

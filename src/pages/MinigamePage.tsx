@@ -73,7 +73,7 @@ export function MinigamePage() {
     );
   }
   return (
-    <main className="mini-guest">
+    <main className={'mini-guest' + (game ? '' : ' no-game')}>
       {game && <img className="mini-behind" src={pictureOf(game.game, lookOf(game))} alt="" />}
       <div className="mini-door">
         <Wordmark />

@@ -109,9 +109,9 @@ export function setupErrorMessage(e: unknown) {
 export function profileLoadErrorMessage(e: unknown) {
   switch ((e as { code?: string })?.code) {
     case 'deadline-exceeded': case 'unavailable': case 'network-request-failed':
-      return 'We couldn’t load your account profile. Check your connection, then retry.';
+      return 'Your work is safe. Check your connection and try again.';
     case 'permission-denied': case 'unauthenticated':
-      return 'We couldn’t confirm your account access. Sign in again, then retry.';
-    default: return 'We couldn’t load your account profile. Please retry.';
+      return 'We couldn’t check that this is your account. Sign out, then sign in again.';
+    default: return 'Your work is safe. Try again in a moment.';
   }
 }

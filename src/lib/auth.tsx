@@ -5,6 +5,7 @@ import { doc, updateDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { ensureProfile, retryProfile, NotInvited, profileLoadErrorMessage, withSetupTimeout, type Profile, type TextSize, type Reading } from './teacherProfile';
 import { openTemporaryFirestore, usingTemporaryFirestore } from './firestoreRecovery';
+import { Wordmark } from '../components/Mark';
 export type { Profile, TextSize, Reading } from './teacherProfile';
 export { inviteFields } from './teacherProfile';
 
@@ -106,9 +107,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // A learner who joined a lesson with its code: with the account gone, their tab says the lesson has ended.
   const lessonOver = isGuestTab() && !profileConnectionError;
   if (user && profileError && !gameJoinRoute && !lessonOver) return <main className="signin"><section className="card" aria-labelledby="profile-setup-title">
+    <Wordmark />
     <h1 id="profile-setup-title">We couldn’t open your account</h1>
     <p role="alert">{profileError}</p>
-    <button type="button" className="btn primary" onClick={() => { retryGeneration.current += 1; void retryProfile(user).catch(() => {}); setProfileError(''); setReady(false); setAttempt((n) => n + 1); }}>Retry loading account</button>
+    <button type="button" className="btn primary" onClick={() => { retryGeneration.current += 1; void retryProfile(user).catch(() => {}); setProfileError(''); setReady(false); setAttempt((n) => n + 1); }}>Try again</button>
     {profileConnectionError && !usingTemporaryFirestore() && <>
       <p>If trying again doesn’t help, continue online. Anything you wrote offline stays in this browser and comes back later. Until then, stay online while you work.</p>
       {temporaryConnectionError && <p role="alert">This browser won’t let us do that. Use another browser for now. Your work stays here.</p>}
