@@ -202,7 +202,7 @@ function Hub() {
 
 // ------------------------------------------------------------------ the apps, each with its part of the Tour
 
-const APPS: [k: string, tour: string][] = [['classes', 'classes'], ['lessons', 'lesson-editor'], ['timetable', 'timetable'], ['files', 'my-files'], ['collab', 'collab'], ['pdf', 'pdf'], ['media', 'media-editor'], ['resourcehub', 'resource-hub'], ['people', 'messages']];
+const APPS: [k: string, tour: string][] = [['classes', 'classes'], ['lessons', 'lessons'], ['timetable', 'timetable'], ['files', 'my-files'], ['collab', 'collab'], ['pdf', 'pdf'], ['media', 'media-editor'], ['resourcehub', 'resource-hub'], ['people', 'people']];
 const Apps = () => (
   <section id="apps" className="hp-wide hp-section" aria-labelledby="hp-apps">
     <div className="hp-head"><h2 id="hp-apps">Everything in one place.</h2><p className="hp-lede">Nine apps that work together, with one account.</p></div>

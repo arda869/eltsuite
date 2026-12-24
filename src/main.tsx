@@ -53,6 +53,7 @@ import { RouteTitle } from './components/routeApp';
 
 const PublicHome=lazy(()=>import('./public/HomePage').then(m=>({default:m.HomePage})));
 const PublicError=lazy(()=>import('./public/PublicSite').then(m=>({default:m.PublicError})));
+const LostInside = lazy(() => import('./pages/NotFound').then((m) => ({ default: m.NotFound })));
 const ResourcesPage=lazy(()=>import('./public/PublicHub').then(m=>({default:m.PublicResourcesPage})));
 const PublicActivityPage=lazy(()=>import('./public/PublicHub').then(m=>({default:m.PublicActivityPage})));
 const ContactPage=lazy(()=>import('./public/ContactPage').then(m=>({default:m.ContactPage})));
@@ -240,6 +241,12 @@ function Join() {
   return user ? <Navigate to="/" replace /> : <LearnerJoin />;
 }
 
+function NotFound() {
+  const { user, profile, ready } = useAuth();
+  if (!ready || (user && !profile)) return <Boot />;
+  return user ? <LostInside /> : <PublicError />;
+}
+
 function PublicSignIn(){const {user,ready}=useAuth();if(!ready)return <Boot/>;return user?<Navigate to="/" replace/>:<SignIn/>;}
 
 // A page opened while signed out is remembered, so signing in opens it. Not after signing out here:
@@ -396,7 +403,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/colleague/:token" element={<ColleagueJoin />} />
           <Route path="/trust" element={<TrustHub />} />
           {['/privacy', '/privacy/learners', '/terms', '/acceptable-use', '/safeguarding', '/cookies', '/accessibility', '/security', '/services-we-use', '/data-processing'].map((path) => <Route key={path} path={path} element={<TrustPage path={path} />} />)}
-          <Route path="*" element={<PublicError />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
         </Suspense>
         </RouteErrorBoundary>

@@ -217,7 +217,7 @@
 .pub-auth .btn { background: var(--paper); color: var(--ink); border-color: var(--hair-strong); }
 .pub-auth .btn.primary { background: var(--accent-btn); color: var(--on-accent); border-color: var(--accent-btn); }
 .pub-auth .btn.link { background: none; border-color: transparent; color: var(--accent-text); }
-.pub-auth .invite-cta { border-top-color: var(--hair); }
+.pub-auth .invite-cta { display: flex; flex-direction: column; gap: 8px; padding-top: 16px; border-top: 1px solid var(--hair); }
 .pub-auth .invite-cta > span { color: var(--muted); }
 @media (max-width: 860px) { .pub-auth { grid-template-columns: 1fr; min-height: 0; } }
 

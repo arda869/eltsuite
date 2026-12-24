@@ -1,3 +1,4 @@
+import { UiIcon } from '../components/UiIcon';
 import { COMPANY } from './company';
 import { RECORDING_DAYS } from '../../functions/learning/recording-days.js';
 import { useEffect, useRef, type ReactNode } from 'react';
@@ -402,7 +403,7 @@ export function TrustPage({ path }: { path: string }) {
             {doc.sections.map((s) => <section key={s.id} id={s.id} className="tr-sec"><h2>{s.h}</h2>{s.body}</section>)}
             <footer className="tr-foot">
               <p>Questions about this page? Email <Mail subject={doc.nav} />.</p>
-              {next && <Link className="tr-next" to={next.path}>Next: {next.nav} <span aria-hidden="true">→</span></Link>}
+              {next && <Link className="tr-next" to={next.path}>Next: {next.nav} <UiIcon name="next" size={18} /></Link>}
             </footer>
           </article>
         </div>
@@ -439,9 +440,9 @@ export function TrustHub() {
           </ul>
           <div className="tr-cards">
             {TRUST.map((d) => (
-              <Link key={d.path} to={d.path} className="tr-card"><strong>{d.nav}</strong><span>{HUB_ABOUT[d.path]}</span><i aria-hidden="true">→</i></Link>
+              <Link key={d.path} to={d.path} className="tr-card"><strong>{d.nav}</strong><span>{HUB_ABOUT[d.path]}</span><UiIcon name="next" size={18} /></Link>
             ))}
-            <Link to="/ai-and-your-teaching" className="tr-card"><strong>AI and your teaching</strong><span>What each AI tool does and the information it uses.</span><i aria-hidden="true">→</i></Link>
+            <Link to="/ai-and-your-teaching" className="tr-card"><strong>AI and your teaching</strong><span>What each AI tool does and the information it uses.</span><UiIcon name="next" size={18} /></Link>
           </div>
           <p className="tr-ask">Something not covered here? Email <Mail subject="Trust and privacy" />.</p>
         </div>
