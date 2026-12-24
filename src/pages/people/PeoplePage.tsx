@@ -313,6 +313,8 @@ function People() {
   const mid = cur || starting ? 'chat' : inviting ? 'invite' : 'home';
   const waiting = (chats ?? []).filter(isNew).length;
   const colleaguesNow = withColleagues ? book : NONE;
+  // On a phone the list is the whole page, so it is the page's main part.
+  const Side = onePane ? 'main' : 'aside';
   return (
     <div className={'shell pp-shell' + (teacher ? '' : ' is-learner')}>
       <TopBar {...(teacher ? {} : { title: 'Messages' })}>{!teacher && <LearnerNav on="messages" />}</TopBar>
@@ -326,7 +328,7 @@ function People() {
         </div>
       ) : (
         <div className={'msg pp' + (mid === 'chat' ? ' has-chat' : (mid === 'invite' || home) ? ' has-main' : '') + (aside ? ' has-pane' : '')}>
-          <aside className="msg-side pp-side" aria-label={teacher ? 'People' : 'Messages'}>
+          <Side className="msg-side pp-side" aria-label={teacher ? 'People' : 'Messages'}>
             <h1 className="sr-only">{teacher ? 'People' : 'Messages'}</h1>
             <div className="pp-find">
               <label className="pp-search">
@@ -354,7 +356,7 @@ function People() {
             )}
             {sections.length ? <PeopleList sections={sections} q={looking} label={teacher ? 'People and chats' : 'Chats and people'} /> : <p className="pp-none" role="status">{nobody}</p>}
             {error && <p className="error pp-none" role="alert">{error}</p>}
-          </aside>
+          </Side>
 
           <main className={'msg-main pp-main is-' + mid} ref={mainRef} aria-label={cur ? `Chat: ${chatTitle(cur, me.key)}` : undefined}>
             {chats === null && cid ? <Loader label="Opening your chats" /> : cur ? (

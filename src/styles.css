@@ -248,7 +248,7 @@ a.btn.primary { color: #ffffff; }
 .task-pick { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: baseline; text-align: left; padding: 6px 10px; border: 0; background: transparent; cursor: pointer; font-size: 13px; }
 .task-row:not(.on):hover { background: var(--menu-hover); }
 .task-row.on .task-pick { font-weight: 600; }
-.task-pick .n { font-family: var(--serif); color: var(--soft); width: 14px; flex-shrink: 0; font-weight: 400; }
+.task-pick .n { font-family: var(--serif); color: var(--muted); width: 14px; flex-shrink: 0; font-weight: 400; }
 .hidden-title { font-style: italic; color: var(--soft); }
 .task-move { display: flex; padding-right: 4px; }
 .task-move button { width: 22px; height: 22px; border: 0; background: transparent; color: var(--soft); cursor: pointer; border-radius: 6px; }
@@ -523,7 +523,7 @@ a.btn.primary { color: #ffffff; }
 .drop-slot.filled { border-style: solid; border-color: var(--hair-strong); }
 .order-q { margin: calc(6px * var(--dn-space, 1)) 0 calc(16px * var(--dn-space, 1)); display: flex; flex-direction: column; gap: calc(8px * var(--dn-space, 1)) 8px; }
 .order-line { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6px * var(--dn-space, 1)) 6px; min-height: 36px; padding-bottom: calc(6px * var(--dn-space, 1)); border-bottom: 1px solid #b8b8b6; }
-.order-empty { color: #b0b0b0; font-family: var(--sans); font-size: 13px; }
+.order-empty { color: var(--soft); font-family: var(--sans); font-size: 13px; }
 .order-pool { display: flex; flex-wrap: wrap; gap: calc(6px * var(--dn-space, 1)) 6px; }
 .bank-word.placed { border-color: var(--ink); }
 .writing-q { display: flex; flex-direction: column; gap: calc(6px * var(--dn-space, 1)) 6px; margin: calc(6px * var(--dn-space, 1)) 0 calc(16px * var(--dn-space, 1)); }
@@ -1588,6 +1588,7 @@ body:is(.is-dragging-inline, .is-dragging-block) .ProseMirror.has-el-bar .el-lif
 /* Arrow tabs on the dividers, halfway down */
 .panel-toggle { position: absolute; top: min(50%, 50vh); transform: translateY(-50%); pointer-events: auto; width: 16px; height: 44px; padding: 0; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--card, #fff); color: var(--soft); display: grid; place-items: center; cursor: pointer; box-shadow: 0 1px 4px rgba(51, 48, 44, 0.08); transition: color .12s, border-color .12s, background .12s; }
 .panel-toggle:hover { color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: var(--tint); }
+.panel-toggle::before { content: ''; position: absolute; inset: 0 -5px; } /* 24 px to press, in the narrow gap between the panes */
 .panel-toggle.left { left: -19px; }
 .panel-toggle.right { right: -19px; }
 .no-left .panel-toggle.left { left: -20px; }
@@ -1757,15 +1758,12 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .live-float { position: fixed; left: 16px; bottom: 16px; z-index: 60; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .live-float .timer-chip { position: static; float: none; }
 .signal-bar { display: flex; gap: 6px; padding: 6px; border-radius: 999px; background: var(--paper); border: 1px solid rgba(0,0,0,0.08); box-shadow: 0 12px 28px -14px rgba(0,0,0,0.35); }
-.sig-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; border-radius: 999px; padding: 6px 12px; font: 600 12.5px var(--sans); color: var(--muted); cursor: pointer; }
-.sig-btn:hover { background: var(--surface); color: var(--ink); }
-.sig-btn.on { background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; }
 .sig-react { position: relative; display: inline-flex; }
 .sig-pop { position: absolute; bottom: calc(100% + 8px); left: 0; display: flex; gap: 2px; background: var(--paper); border: 1px solid rgba(0,0,0,0.08); border-radius: 999px; padding: 4px; box-shadow: 0 12px 28px -14px rgba(0,0,0,0.35); }
 .sig-pop button { width: 38px; height: 38px; border: 0; background: transparent; border-radius: 50%; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .sig-pop button:hover { background: var(--surface); transform: scale(1.12); }
-.picked-banner { display: inline-flex; align-items: baseline; gap: 8px; padding: 10px 18px; border-radius: 14px; background: var(--ink); color: var(--on-ink); font: 15px var(--sans); box-shadow: 0 16px 30px -14px rgba(0,0,0,0.45); animation: pk-pop 0.5s cubic-bezier(.2,.9,.3,1.25) both; margin-bottom: 10px; }
-.picked-banner.mine { background: var(--accent); }
+.picked-banner { display: inline-flex; align-items: baseline; gap: 8px; padding: 8px 12px 8px 16px; border-radius: 14px; border: 1px solid var(--hair); background: var(--card); color: var(--ink); font: 15px var(--sans); box-shadow: 0 16px 30px -14px rgba(0,0,0,0.35); animation: pk-pop 0.5s cubic-bezier(.2,.9,.3,1.25) both; margin-bottom: 10px; }
+.picked-banner.mine { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
 .picked-name { font: 700 20px var(--serif); }
 .spotlight { margin: 0 0 16px; padding: 16px 20px; border-radius: 16px; background: #fffdf6; border: 1px solid #efe4c8; box-shadow: 0 0 0 4px #fbf3dd; display: flex; flex-direction: column; gap: 6px; animation: pk-pop 0.45s ease both; }
 .spotlight-text { margin: 0; font: 20px/1.5 var(--hand); color: var(--pen); white-space: pre-wrap; }
@@ -2115,8 +2113,6 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
   .item .title { flex: 1 1 calc(100% - 90px); }
   .item .status { flex-basis: 100%; order: 10; }
   /* Learner signals: icons only */
-  .sig-btn span { display: none; }
-  .sig-btn { padding: 9px; }
 }
 
 /* Lesson board with pages */
@@ -2664,7 +2660,7 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .board { border: 1px solid var(--hair); border-radius: 14px; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
 .board-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
 .board-head .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.board-badge { font: 600 11px var(--sans); color: var(--accent-text); background: color-mix(in srgb, var(--accent) 14%, var(--paper)); border-radius: 999px; padding: 2px 8px; }
+.board-badge { flex: none; white-space: nowrap; font: 600 12px var(--sans); color: var(--accent-text); background: color-mix(in srgb, var(--accent) 14%, var(--paper)); border-radius: 999px; padding: 2px 8px; }
 .board-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .board-row { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 8px 14px; border-left: 3px solid var(--hair); border-radius: 4px; }
 .board-row.pinned { border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, var(--paper)); }
@@ -2901,8 +2897,10 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .tool-group:last-of-type { border-right: 0; }
 @media (pointer: coarse) { .icon-tool { width: 40px; height: 40px; } }
 .picked-banner { align-items: center; }
-.picked-x { margin-left: 6px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; font: 16px/1 var(--sans); cursor: pointer; display: grid; place-items: center; }
-.picked-x:hover { background: color-mix(in srgb, currentColor 30%, transparent); }
+/* Beside the title of the task, over the card: it goes by itself, so the task doesn't move. */
+.frame-inner > .picked-banner { position: absolute; top: 12px; left: 0; right: 0; z-index: 25; width: max-content; max-width: calc(100% - 32px); margin: 0 auto; box-sizing: border-box; }
+.picked-x { display: grid; place-items: center; width: 28px; height: 28px; margin-left: 4px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--soft); cursor: pointer; }
+.picked-x:hover { background: var(--menu-hover); color: var(--ink); }
 
 /* ---- Rich teacher notes ---- */
 .notes-rich { display: flex; flex-direction: column; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); overflow: hidden; }
@@ -2928,7 +2926,11 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .icon-row { display: inline-flex; gap: 6px; align-items: center; }
 a.icon-tool { text-decoration: none; }
 .icon-badge { position: absolute; top: -5px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; font: 700 10px/16px var(--sans); text-align: center; }
-.signal-bar .icon-tool { width: 40px; height: 40px; border-radius: 50%; }
+.signal-bar { align-items: center; border-radius: 16px; }
+.signal-bar .icon-tool { width: 44px; height: 44px; border-radius: 12px; }
+.sig-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 60px; height: 44px; padding: 0 6px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: 600 12px/1.2 var(--sans); white-space: nowrap; cursor: pointer; }
+.sig-btn:hover { background: var(--menu-hover); }
+.sig-btn[aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-text); }
 
 /* ---- Use the whole screen on laptops and large monitors ---- */
 .shell, .shell.wide { max-width: none; }
@@ -3160,6 +3162,9 @@ html:root .mode-btn.mode-more.is-primary:not(.live) { border-left-color: color-m
 @media (max-width: 1000px) { .lesson-layout.teaching .frame-inner > .timer-card { position: static; margin: 8px 12px 0 auto; } }
 .timer-menu { min-width: 260px; padding: 12px; gap: 10px; }
 .timer-menu .seg { width: 100%; }
+.tm-quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.timer-menu .tm-quick .btn { min-height: 30px; padding: 0; border: 1px solid var(--hair); text-align: center; white-space: nowrap; }
+.timer-menu .tm-quick .btn:hover { border-color: var(--accent); background: var(--tint); }
 .tm-set { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .tm-unit { display: grid; grid-template-columns: 28px 52px 28px; grid-template-rows: auto auto; align-items: center; gap: 2px 4px; }
 .tm-unit button { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--hair) !important; background: var(--paper); font: 600 15px var(--sans) !important; padding: 0 !important; text-align: center !important; cursor: pointer; }
@@ -3323,7 +3328,7 @@ textarea.lesson-title { display: block; width: 100%; resize: none; overflow: hid
 .pn-body .notes-body .ProseMirror { min-height: 60px; outline: none; font: 14px/1.55 var(--sans); }
 .pn-read { min-height: 100%; cursor: text; border-radius: 8px; }
 .pn-read .notes-view .ProseMirror { font: 14px/1.55 var(--sans); }
-.pn-empty { color: var(--faint, #b8b3ad); }
+.pn-empty { color: var(--soft); }
 .pn-closed { flex: none; align-self: stretch; display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; border: 1px dashed var(--hair-strong); border-radius: 10px; background: transparent; color: var(--muted); font: 600 12px var(--sans); cursor: pointer; }
 .pn-closed:hover { color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: var(--tint); }
 .pn-caret { font-size: 12px; }
@@ -3857,7 +3862,6 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 .example-block { position: relative; margin: 8px 0 14px; padding: 10px 12px 6px; border-radius: 12px; background: color-mix(in srgb, var(--tint) 70%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent); }
 .example-block > .ex-tag { position: absolute; top: -8px; left: 12px; padding: 1px 8px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; font: 700 11px/1.6 var(--sans); letter-spacing: .08em; text-transform: uppercase; }
 .example-block :is(input, textarea, button):disabled { cursor: default; }
-.foot-reveal { display: inline-flex; gap: 4px; padding-right: 10px; margin-right: 4px; border-right: 1px solid var(--hair); }
 .done-edit { display: inline-flex; align-items: center; gap: 6px; }
 
 /* ---------------------------------------------------------------- scroll bars in the class colour */
@@ -5028,7 +5032,7 @@ body.is-dragging-dock, body.is-dragging-dock * { cursor: grabbing !important; us
 .bub-av { width: 26px; height: 26px; } .bub-av-space { width: 26px; }
 
 /* Notes to self */
-.msg-av.self { background: color-mix(in srgb, var(--accent) 16%, var(--paper)); color: var(--accent-ink, var(--accent)); }
+.msg-av.self { background: color-mix(in srgb, var(--accent) 16%, var(--paper)); color: var(--accent-text, var(--accent)); }
 .msg-self-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); font: inherit; text-align: left; cursor: pointer; }
 .msg-self-row:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--hair)); background: color-mix(in srgb, var(--accent) 5%, var(--paper)); }
 .msg-self-row .sh-pt { display: flex; flex-direction: column; }
@@ -8243,7 +8247,7 @@ p:has(> .pic ~ .pic ~ .pic ~ .pic) > .pic:not(.pic-full) { max-width: calc(25% -
 .pic-place { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* The learners' home page (learn.eltsuite.com): what they can do, in a few words. */
-.signin .lj-kicker { align-self: flex-start; padding: 4px 11px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-text); font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
+.signin .lj-kicker { align-self: flex-start; padding: 4px 11px; border-radius: 999px; background: var(--tint); color: var(--accent-text); font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
 /* The join form: each box with its own message under it. */
 .lj-field { display: flex; flex-direction: column; gap: 4px; }
 .lj-field .pin-boxes { gap: 8px; }
@@ -9211,7 +9215,6 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 .teach-over-task .tb-teach .icon-tool { width: 36px; min-width: 36px; height: 36px; min-height: 36px; padding: 0; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
 .teach-over-task .tb-status { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding-right: 8px; min-width: 0; color: var(--soft); font: 500 12px var(--sans); white-space: nowrap; }
 /* While teaching, the video room's note gives way to the class's tools (its name stays as a tooltip). */
-@media (max-width: 1599px) { .suite-topbar:has(.tb-teach) .vc-soon .vc-pending-label { display: none; } }
 .suite-topbar:has(.tb-teach) .crumbs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* While teaching the bar holds more, so on a laptop its labels give way to icons (their names stay as
    tooltips) before the class and lesson name is cut short. Follow me keeps its words longest: they say

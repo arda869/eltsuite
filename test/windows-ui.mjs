@@ -315,7 +315,7 @@ try {
   // 10. Announcement: what you write on the left, how learners see it on the right.
   await classActions.click();
   await p.getByRole('menuitem', { name: 'Send an announcement', exact: true }).click();
-  const announce = p.getByRole('dialog', { name: 'Announcement' });
+  const announce = p.getByRole('dialog', { name: 'Tell your class' });
   await announce.getByRole('heading', { name: 'Tell your class' }).waitFor();
   assert.equal(await announce.getByRole('button', { name: 'Send', exact: true }).isDisabled(), true);
   await announce.getByRole('textbox', { name: 'Announcement' }).fill('No class on Thursday 18 December. See you on Monday.');
@@ -497,7 +497,7 @@ try {
   await phoneSettings.waitFor({ state: 'detached' });
   await q.getByRole('button', { name: 'Class actions', exact: true }).click();
   await q.getByRole('menuitem', { name: 'Send an announcement', exact: true }).click();
-  const phoneAnnounce = q.getByRole('dialog', { name: 'Announcement' });
+  const phoneAnnounce = q.getByRole('dialog', { name: 'Tell your class' });
   await phoneAnnounce.getByRole('textbox', { name: 'Announcement' }).fill('No class on Thursday 18 December.');
   assert.equal(await fits(phoneAnnounce), true, 'Announcement fits a phone');
   await shot(q, '5.03-announcement-phone');

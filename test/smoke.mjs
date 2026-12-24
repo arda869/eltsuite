@@ -1483,10 +1483,10 @@ const J = {
     await mia.waitForFunction(() => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => k.includes('/answers/one_') && v.responses?.g1 === 'goes' && v.responses?.g2 === 'went'));
     if (await leo.locator('.cp-cur').count() || await box(leo, 1).inputValue()) throw Error('Leo should see nothing of the teacher’s visit to Mia.');
     // Answers shown to the class go beside what Mia wrote, never in her handwriting.
-    await T.getByRole('button', { name: /^Show all answers/ }).click();
+    await T.getByRole('button', { name: 'Show the answers', exact: true }).click();
     await T.locator('.task-frame .reveal-ans', { hasText: 'went' }).first().waitFor();
     if (await box(T, 0).inputValue() !== 'goes' || await box(T, 2).inputValue()) throw Error('Showing the answers wrote them into Mia’s copy on the teacher’s screen.');
-    await T.getByRole('button', { name: /^Hide the answers/ }).click(); await T.locator('.task-frame .reveal-ans').first().waitFor({ state: 'detached' });
+    await T.getByRole('button', { name: 'Hide the answers', exact: true }).click(); await T.locator('.task-frame .reveal-ans').first().waitFor({ state: 'detached' });
     await axe(T, 'Teach live, in a learner’s copy', A11Y_FOUND); await axe(mia, 'A learner with the teacher in their copy', A11Y_FOUND);
 
     // In groups: a fresh copy each group shares. Two people typing in one gap lose nothing.
@@ -1533,12 +1533,12 @@ const J = {
     await main('Yesterday'); await T.locator('.live-panel').getByRole('tab', { name: 'People', exact: true }).click();
     for (const n of ['Mia', 'Leo']) await T.locator('.session-people .person', { hasText: n }).locator('.ptask', { hasText: /^Task 2$/ }).waitFor({ timeout: 10000 }).catch(async () => { throw Error(`${n} is on task 2; People says: ${await T.locator('.session-people').innerText()}`); });
     // Who needs you comes first, in words, and Seen takes it away on the learner's side too.
-    await leo.getByRole('button', { name: /^I’m stuck/ }).click(); await mia.getByRole('button', { name: 'Raise your hand' }).click();
+    await leo.getByRole('button', { name: /^I’m stuck/ }).click(); await mia.getByRole('button', { name: 'Hand up' }).click();
     const asks = T.locator('.session-people .person');
     for (const [n, who, word] of [[0, 'Mia', 'Hand up'], [1, 'Leo', 'Stuck']]) await asks.nth(n).filter({ hasText: who }).locator('.psig', { hasText: word }).waitFor({ timeout: 10000 }).catch(async () => { throw Error(`${who} should be number ${n + 1} in People with “${word}”: ${await T.locator('.session-people').innerText()}`); });
     await axe(T, 'Teach live, People with a hand up and someone stuck', A11Y_FOUND);
     for (const who of ['Mia', 'Leo']) await T.getByRole('button', { name: new RegExp(`^Seen, ${who}`) }).click();
-    await T.waitForFunction(() => !document.querySelector('.psig')); await mia.getByRole('button', { name: 'Raise your hand' }).waitFor();
+    await T.waitForFunction(() => !document.querySelector('.psig')); await mia.getByRole('button', { name: 'Hand up' }).waitFor();
     await T.locator('.live-panel').getByRole('tab', { name: 'Task', exact: true }).click(); await main('Partners');
     await way('Whole class');
     for (const p of [mia, leo]) await p.locator('.task-frame').getByText(/Card A 1/).first().waitFor();
@@ -2885,7 +2885,7 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await s.p.locator('.mode-btn').click();
     await s.p.getByRole('menuitemradio', { name: /Teaching/ }).click();
-    const showAll = s.p.getByRole('button', { name: 'Show all answers (Shift + R)' });
+    const showAll = s.p.getByRole('button', { name: 'Show the answers', exact: true });
     await showAll.waitFor();
     await showAll.click();
     const liveKey = `classes/${s.demo.classId}/live/state`;
@@ -5803,7 +5803,7 @@ const J = {
     await bar.locator('.live-chip', { hasText: 'Live' }).getByText(/^\d+ of \d+ here$/).waitFor();
     await bar.getByRole('button', { name: 'End the lesson' }).waitFor();
     // Nothing else is in the bar: the tools are in the pane, one place for each.
-    for (const name of ['Class tools', 'Timer (T)', 'Notebook', 'Quick poll']) if (await bar.getByRole('button', { name, exact: true }).count()) throw Error(`${name} is in the top bar as well as the pane`);
+    for (const name of ['Class tools', 'Timer (T)', 'Notebook', 'Poll']) if (await bar.getByRole('button', { name, exact: true }).count()) throw Error(`${name} is in the top bar as well as the pane`);
     if (await bar.locator('.mode-btn').count()) throw Error('The mode menu is still in the bar while teaching');
     // Zones: where you are, then Follow me, then your things.
     const order = await p.evaluate(() => { const x = (sel) => document.querySelector('.suite-topbar ' + sel)?.getBoundingClientRect().left ?? -1; return [x('.suite-mark'), x('.live-chip'), x('.tb-sync'), x('.msgs-btn'), x('.help-menu'), x('.end-lesson')]; });
@@ -5828,7 +5828,7 @@ const J = {
     for (const name of ['Follow me', 'Class tools']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar on a phone`);
     await bar.getByRole('button', { name: 'Class tools', exact: true }).click();
     const phoneTools = p.locator('.ct-pop');
-    for (const name of ['Timer (T)', 'Pick a learner', 'Quick poll']) await phoneTools.getByRole('button', { name, exact: true }).waitFor();
+    for (const name of ['Timer (T)', 'Pick a learner', 'Poll']) await phoneTools.getByRole('button', { name, exact: true }).waitFor();
     if (await phoneTools.evaluate((m) => { const r = m.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight; })) throw Error('The class’s tools run off a phone’s screen');
     await p.keyboard.press('Escape');
     await phoneTools.waitFor({ state: 'detached' });
@@ -5843,7 +5843,7 @@ const J = {
     await tab('People').press('ArrowLeft');
     if (await tab('Tools').getAttribute('aria-selected') !== 'true') throw Error('Arrow keys do not move between the pane’s tabs');
     const tools = pane.getByRole('region', { name: 'Class tools' });
-    for (const name of ['Timer (T)', 'Pick a learner', 'Quick poll', 'Flashcards race', 'Announcement', 'Show the class code large, with its QR code', 'Full screen (F)', 'Notebook']) await tools.getByRole('button', { name, exact: true }).waitFor();
+    for (const name of ['Timer (T)', 'Pick a learner', 'Poll', 'Flashcards race', 'Tell your class', 'Show the class code large, with its QR code', 'Full screen (F)', 'Notebook']) await tools.getByRole('button', { name, exact: true }).waitFor();
     for (const name of [/^Edit the lesson/, /^As a learner/, /^Groups/, /^Keyboard shortcuts/, /^Lesson recap/]) await tools.getByRole('button', { name }).waitFor();
     if (await tools.getByRole('button', { name: /Companion/ }).count()) throw Error('Teacher’s Companion is still among the tools');
     if (await pane.locator('.lp-people').isVisible()) throw Error('The Tools tab shows the people too');
@@ -5927,7 +5927,7 @@ const J = {
     // T opened the tools for the timer alone, so they close with it. The button opens them all.
     await p.locator('.ct-pop').waitFor({ state: 'detached' });
     await tools.getByRole('button', { name: 'Class tools', exact: true }).click();
-    for (const name of ['Pick a learner', 'Quick poll', 'Announcement']) await tools.getByRole('button', { name, exact: true }).waitFor();
+    for (const name of ['Pick a learner', 'Poll', 'Tell your class']) await tools.getByRole('button', { name, exact: true }).waitFor();
     await tools.getByRole('button', { name: 'Class tools', exact: true }).click();
     await p.locator('.ct-pop').waitFor({ state: 'detached' });
     // The tools offer the way back, and live answers in the teacher’s own window: never on the presented page.
@@ -7708,7 +7708,7 @@ const J = {
     await card.getByText('1 learner is waiting in the room').waitFor();
     await card.getByText('Mia', { exact: true }).waitFor();
     await card.getByRole('button', { name: /^(Make|Change)( the)? groups$/ }).click();
-    await s.p.getByRole('dialog', { name: 'Groupings' }).waitFor();
+    await s.p.getByRole('dialog', { name: 'Groups', exact: true }).waitFor();
     await s.p.keyboard.press('Escape');
     await card.waitFor();
     await s.p.waitForTimeout(400);

@@ -38,7 +38,7 @@ export function decksIn(tasks: { title: string; content: JSONContent | null }[])
 type Person = { id: string; name: string };
 const KEY = (id: string) => `ll.raceKey.${id}`;
 
-export function RaceSetup({ classId, itemId, decks, people, onClose, onStarted }: { classId: string; itemId: string; decks: RaceDeck[]; people: Person[]; onClose: () => void; onStarted: () => void }) {
+export function RaceSetup({ classId, itemId, decks, people, onClose, onStarted, onEdit }: { onEdit?: () => void; classId: string; itemId: string; decks: RaceDeck[]; people: Person[]; onClose: () => void; onStarted: () => void }) {
   const [pick, setPick] = useState(decks[0]?.deckKey ?? '');
   const [who, setWho] = useState<RaceWho>('own');
   const [teams, setTeams] = useState(Math.min(3, Math.max(2, Math.ceil(people.length / 4))));
@@ -70,8 +70,11 @@ export function RaceSetup({ classId, itemId, decks, people, onClose, onStarted }
     <Window title="Flashcards race" size="md" className="race-setup" onClose={onClose}>
       {!decks.length ? (
           <>
-            <p className="hint">There are no flashcards in this lesson yet. In the lesson editor, press Add to task, then Flashcards race under Flashcards, and choose a set. Then start the race here.</p>
-            
+            <p className="hint">There are no flashcards in this lesson yet. Edit the lesson, press Add to task, then Flashcards race, and choose a set. Then start the race here.</p>
+            {onEdit && <WinActions>
+              <button type="button" className="btn" onClick={onClose}>Close</button>
+              <button type="button" className="btn primary" onClick={onEdit}>Edit the lesson</button>
+            </WinActions>}
           </>
         ) : (
           <>

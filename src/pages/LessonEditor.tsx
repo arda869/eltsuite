@@ -87,6 +87,7 @@ import { isLive, liveRef, revealedCount, revealedSingles, revealedSubset, setLiv
 import { TEXT_SCALE } from '../lib/auth';
 import { resolveSpelling } from '../spelling/model';
 import { NoticeToasts } from '../components/NoticeToasts';
+import { ShowAnswers } from '../components/ShowAnswers';
 import { PickedBanner, SpotlightCard, TimerChip, TimerLeft, TimerMenu } from '../components/LiveExtras';
 import { ReactionBurst } from '../components/ReactionBurst';
 import { AnnounceDialog } from '../components/AnnounceDialog';
@@ -567,6 +568,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [toolsOpen, setToolsOpen] = useState(false);
   // The tab of the pane while teaching, and a count that goes up when a key asks for the tools.
   const [paneTab, setPaneTab] = useState<PaneTab>('task');
+  const [popTab, setPopTab] = useState<PaneTab>('task'); // the same tabs, in the live answers' own window
   const [askTools, setAskTools] = useState(0);
   const timerByKey = () => (setPaneTab('tools'), setAskTools((n) => n + 1), setTimerMenu(true));
   const toolsRef = useRef<HTMLElement>(null);
@@ -1618,7 +1620,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const teachScreen = teachingHere && !preview && !editWhileTeaching;
   // Full screen puts the top bar away, so the class's tools sit in a strip over the task until it comes back.
   const teachOverTask = teachScreen && fullscreen && present;
-  const timerOn = !!(live?.timer && (live.timer.up || live.timer.endsAt > Date.now()));
+  const timerOn = !!(live?.timer && (live.timer.up || live.timer.endsAt > Date.now() - 15000));
   // One name whether it is on or off: on, it is lit and has a tick. Learners read “Following …” meanwhile.
   const followers = live?.syncRoom ? activeSet?.groups.find((g) => g.id === live.syncRoom)?.name ?? 'This group' : 'Everyone';
   // The bar keeps what is always needed: who is here, a hand going up, and Follow me. Everything else is in the
@@ -1635,7 +1637,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           )}
           {stuckN > 0 && (
             <span className="hands stuck" data-tip={Object.values(signals).filter((x) => x.stuck).map((x) => x.name).join(', ') + ' · stuck'}>
-              <Icon name="question" size="15" /> {stuckN}
+              <UiIcon name="stuck" size={15} /> {stuckN}
             </span>
           )}
         </span>
@@ -1697,11 +1699,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     <ClassTools
       rootRef={toolsInPane ? toolsRef : undefined}
       tools={[
-        { id: 'timer', icon: 'timer', label: 'Timer', name: 'Timer (T)', on: timerOn || timerMenu, opens: timerMenu, note: timerOn && !live?.timer?.up ? <TimerLeft timer={live?.timer} /> : undefined, onClick: () => { setExportOpen(false); setTimerMenu((v) => !v); } },
+        { id: 'timer', icon: 'timer', label: 'Timer', name: 'Timer (T)', on: timerOn || timerMenu, opens: timerMenu, onClick: () => { setExportOpen(false); setTimerMenu((v) => !v); } },
         { id: 'pick', icon: 'pick', label: 'Pick', name: 'Pick a learner', on: !!picking, note: picking || undefined, onClick: pickLearner },
-        { id: 'poll', icon: 'poll', label: 'Poll', name: pollNow ? 'Quick poll, open now' : 'Quick poll', on: pollNow, onClick: useTool(() => setPollOpen(true)) },
-        { id: 'race', icon: 'cards', label: 'Race', name: race ? 'Flashcards race, on now' : 'Flashcards race', on: !!race, onClick: useTool(() => setRaceOpen(true)) },
-        ...(session ? [] : [{ id: 'announce', icon: 'announce', label: 'Announce', name: 'Announcement', onClick: useTool(() => setAnnouncing(true)) }]),
+        { id: 'poll', icon: 'poll', label: 'Poll', name: pollNow ? 'Poll, open now' : 'Poll', on: pollNow, onClick: useTool(() => setPollOpen(true)) },
+        { id: 'race', icon: 'cards', label: 'Flashcards race', name: race ? 'Flashcards race, on now' : 'Flashcards race', on: !!race, onClick: useTool(() => setRaceOpen(true)) },
+        ...(session ? [] : [{ id: 'announce', icon: 'announce', label: 'Tell your class', onClick: useTool(() => setAnnouncing(true)) }]),
         ...(c ? [{ id: 'code', icon: 'qr', label: session?.code ? `${session.code.slice(0, 3)} ${session.code.slice(3)}` : 'Code', name: session?.code ? `Lesson code ${session.code}. Show it large, with its QR code` : 'Show the class code large, with its QR code', onClick: useTool(() => setProjectQr(true)) }] : []),
         ...(phone ? [] : [{ id: 'full', icon: present ? 'fullscreenOff' : 'fullscreen', label: present ? 'Leave' : 'Full screen', name: present ? 'Leave full screen (Esc)' : 'Full screen (F)', on: present, onClick: useTool(() => void changeMode(present ? 'teach' : 'present')) }]),
         ...(canNotebook ? [{ id: 'notebook', icon: 'notebook', label: 'Notebook', on: nb.open, onClick: useTool(() => void flush().then((ok) => { if (ok) nb.toggle(); })) }] : []),
@@ -1714,14 +1716,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         {!phone && <button onClick={useTool(() => setEditWhileTeaching(true))}>Edit the lesson<span className="hint" style={{ display: 'block' }}>The class stays live while you change things</span></button>}
         {canTryAsLearner(lessonMode) && <button onClick={useTool(() => void changeMode('preview'))}>As a learner<span className="hint" style={{ display: 'block' }}>Try the lesson as a learner sees it</span></button>}
         {/* Live answers never show on the presented page: in full screen they open in the teacher’s own window. */}
-        {popout ? <button onClick={useTool(dock)}>Dock live answers</button> : !toolsInPane && <button onClick={useTool(() => void popOut())}>{present ? 'Live answers in their own window' : 'Open live answers in a separate window'}</button>}
+        {popout ? <button onClick={useTool(dock)}>Put live answers back in the lesson</button> : !toolsInPane && <button onClick={useTool(() => void popOut())}>{present ? 'Live answers in their own window' : 'Open live answers in a separate window'}</button>}
         {moreRows()}
       </>}
     >
       {timerMenu && <TimerMenu running={timerOn} onStart={startTimer} onCountUp={startCountUp} onAdd={() => addTime(60)} onStop={stopTimer} up={!!live?.timer?.up} />}
     </ClassTools>
   ) : null;
-  const toolsNote = timerOn && !live?.timer?.up ? <TimerLeft timer={live?.timer} /> : undefined;
+  const toolsNote = timerOn ? <TimerLeft timer={live?.timer} quiet={present} /> : undefined;
   const toolsShown = !toolsInPane && (toolsOpen || timerMenu);
   const teachTools = teachScreen ? (
     <span className="tb-teach" role="group" aria-label="Teaching tools">
@@ -1743,7 +1745,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         <span className="menu-anchor" ref={toolsRef}>
           <button type="button" className={'tb-more' + (toolsShown ? ' on' : '')} aria-expanded={toolsShown} aria-label="Class tools" data-tip="Class tools" onClick={() => (toolsShown ? closeTools() : setToolsOpen(true))}>
             <UiIcon name="tools" size={16} />
-            {timerOn && !live?.timer?.up ? <TimerLeft timer={live?.timer} /> : <span className="tbar-label">Class tools</span>}
+            {toolsNote ?? <span className="tbar-label">Class tools</span>}
             <Chevron open={toolsShown} />
           </button>
           {toolsShown && <div className="ct-pop">{classTools}</div>}
@@ -1766,7 +1768,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               annotations={teacherAnns}
               onSpotlight={(qid, text) => setLive(classId, { spotlight: { taskId: task.id, qid, text, at: Date.now() } })}
               top={toolsInPane && !popout && !callDocked ? classTools : undefined}
-              pane={{ tab: paneTab, onTab: setPaneTab, hand: hands.length > 0, note: toolsNote, video: videoStart, task: nb.open && canNotebook ? 'Page' : undefined }}
+              pane={{ ...(popout && !callDocked ? { only: ['people', 'task'], tab: popTab, onTab: setPopTab } : { tab: paneTab, onTab: setPaneTab }), hand: hands.length > 0, note: toolsNote, video: videoStart, task: nb.open && canNotebook ? 'Page' : undefined }}
               instead={nb.open && canNotebook ? <div ref={setNbPane} /> : undefined}
               tools={draft && pickWayNow ? <>
                 {picksIn(draft.content).length > 0 && <PickPlay content={draft.content} way={pickWayNow} onChange={(content) => change({ content })} />}
@@ -1785,7 +1787,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                         <Avatar k={p.avatar} name={p.name} size={24} className="avatar-24" />
                         <span className="pname">{p.name.split(' ')[0]}
                           {signals[p.id]?.hand && <span className="psig"><Icon name="wave" size="14" />Hand up</span>}
-                          {signals[p.id]?.stuck && <span className="psig"><Icon name="question" size="14" />Stuck</span>}
+                          {signals[p.id]?.stuck && <span className="psig"><UiIcon name="stuck" size={14} />Stuck</span>}
                         </span>
                         {seeLearners && p.itemId === itemId && p.taskId !== selected && tasks.some((t) => t.id === p.taskId) && <span className="ptask">Task {numberInList(p.taskId)}</span>}
                         {(signals[p.id]?.hand || signals[p.id]?.stuck) && <button type="button" className="btn small-btn pseen" aria-label={`Seen, ${p.name}`} data-tip={signals[p.id]?.hand ? 'Lowers their hand' : 'Takes “Stuck” away'} onClick={() => void clearSignal(classId, p.id)}>Seen</button>}
@@ -1953,7 +1955,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           {menuBar ? null : teachScreen ? <>{!teachOverTask && teachStatus}{status !== 'saved' && saveState}</> : saveState}
         <span className="icon-row tb-icons">
         {/* Building the lesson, the video room's note and button are in Teach; teaching, they stay here. */}
-        {c && !viewer && (!menuBar || teachingHere) && videoHere && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} docked={callDocked || callEditing || teachScreen} />}
+        {c && !viewer && (!menuBar || teachingHere) && videoHere && !!c.video?.url && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} docked={callDocked || callEditing || teachScreen} />}
         {!teachOverTask && teachTools}
         {/* While teaching, AI tools move into ••• (board 09). Building the lesson, they are in Tools. */}
         {!preview && !teachScreen && !menuBar && <details className="lesson-support-tools" ref={aiMenuRef} onToggle={e => placeActionsMenu(e.currentTarget)}><summary aria-label="Actions" data-tip="Actions"><AiMark /> <span className="tbar-label">Actions</span></summary><div className="lesson-support-actions"><ActionsPanel tiles={actionTiles} onChosen={() => { if (aiMenuRef.current) aiMenuRef.current.open = false; }} footnote={mode === 'edit' && !boardView && !task ? 'Select a task to edit it, differentiate it or check how learners did on it.' : undefined} /></div></details>}
@@ -2002,7 +2004,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {projectQr && c && item && <JoinProjector className={c.name} classCode={c.classCode} classId={classId} lesson={{ id: itemId, title: item.title }} lessonCode={session?.code ?? undefined} onClose={() => setProjectQr(false)} />}
       {popout && livePanel && createPortal(
         <div className="shell wide classes-shell live-popout-shell" style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
-          <div className="live-popout-head live-popout-controls"><PopoutSizeSwitch value={popoutSize} onChange={resizePopout} /><button type="button" onClick={dock} aria-label="Dock live answers" title="Dock live answers"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M14 4v16M11 9l-3 3 3 3M8 12h6"/></svg></button><button type="button" onClick={dock} aria-label="Close live answers window" title="Close window"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+          <div className="live-popout-head live-popout-controls"><PopoutSizeSwitch value={popoutSize} onChange={resizePopout} /><button type="button" onClick={dock} aria-label="Put it back in the lesson" title="Put it back in the lesson"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M14 4v16M11 9l-3 3 3 3M8 12h6"/></svg></button><button type="button" onClick={dock} aria-label="Close live answers window" title="Close window"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
           {callDocked ? <div className="rm-window" ref={setCallWindow} /> : livePanel}
         </div>, popout.target)}
       {(callHere || callEditing) && task && c && (
@@ -2024,7 +2026,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         <NotebookDrawer open={nbOpen} onClose={() => (setNbOpen(false), setNbPrefill(null), setNbFocus(null))} classId={classId} c={c} me={{ uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true }} items={nbItems} topics={nbTopics} roster={classmates} prefill={nbPrefill} onPrefillDone={() => setNbPrefill(null)} focus={nbFocus} context={{ itemId, taskId: selected }} />
       )}
       {pollOpen && <PollDialog classId={classId} poll={live?.poll} onClose={() => setPollOpen(false)} />}
-      {raceOpen && !race && <RaceSetup classId={classId} itemId={itemId} decks={raceDecks} people={racePeople} onClose={() => setRaceOpen(false)} onStarted={() => setRaceOpen(false)} />}
+      {raceOpen && !race && <RaceSetup classId={classId} itemId={itemId} decks={raceDecks} people={racePeople} onEdit={phone ? undefined : () => { setRaceOpen(false); setEditWhileTeaching(true); }} onClose={() => setRaceOpen(false)} onStarted={() => setRaceOpen(false)} />}
       {race && mineLive && <RaceBoard classId={classId} race={race} decks={raceDecks} people={racePeople} />}
       {groupsOpen && (
         <GroupsDialog
@@ -2157,7 +2159,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               })}
             </Fragment>))}
             {!viewer&&!teachingHere&&!preview&&<TaskInsert label="Add at the end" text="Add a task" ai={aiPilot&&!isFile} hub classes={!isFile} here={{classId,itemId}} open={openTaskInsert==='end'} onOpenChange={open=>setOpenTaskInsert(open?'end':null)} onChoose={kind=>void insertAt(null,kind)} onFound={found=>addFound(found, null)}/>}
-          </nav>} settings={<>{/* The pane is closed: an element's small bar offers “Settings”, which opens it. */}<ElementPaneOpener open={settingsOpen && !panels.right && !panels.compact ? panels.toggleRight : null} floats={settingsEmpty && !panels.compact} />{callDocked && !popout && !phone ? <aside className="task-side live-panel rm-host" data-stage={callStage} aria-label="The call and live answers" ref={setCallPane} /> : liveReady && !(callDocked && phone && !popout) && (livePlace.page === 'window-note' ? <aside className="task-side live-panel live-popout-placeholder">{toolsInPane && classTools}<span className="live-popout-note"><b>{callDocked ? 'The call and live answers are in their own window.' : 'Live answers are in their own window.'}</b> Move it to your other screen. Docking brings it back here, at the same place.</span><button type="button" className="btn small-btn" onClick={() => popout?.window.focus()}>Show the window</button><button type="button" className="btn small-btn" onClick={dock}>Dock back</button></aside> : livePlace.page === 'share-note' ? <aside className="task-side live-panel live-popout-placeholder" aria-label="Live answers">{toolsInPane && classTools}<span className="live-popout-note"><b>Live answers are hidden while you share your screen.</b> Learners can’t see them. Open them in their own window to keep watching.</span><button type="button" className="btn small-btn" onClick={() => void popOut()}>Open in a separate window</button></aside> : livePlace.page === 'panel' ? livePanel : null)}
+          </nav>} settings={<>{/* The pane is closed: an element's small bar offers “Settings”, which opens it. */}<ElementPaneOpener open={settingsOpen && !panels.right && !panels.compact ? panels.toggleRight : null} floats={settingsEmpty && !panels.compact} />{callDocked && !popout && !phone ? <aside className="task-side live-panel rm-host" data-stage={callStage} aria-label="The call and live answers" ref={setCallPane} /> : liveReady && !(callDocked && phone && !popout) && (livePlace.page === 'window-note' ? <aside className="task-side live-panel live-popout-placeholder">{toolsInPane && classTools}<span className="live-popout-note"><b>{callDocked ? 'The call and live answers are in their own window.' : 'Live answers are in their own window.'}</b> Move it to your other screen. Put it back any time, and it opens here at the same place.</span><button type="button" className="btn small-btn" onClick={() => popout?.window.focus()}>Show the window</button><button type="button" className="btn small-btn" onClick={dock}>Put it back in the lesson</button></aside> : livePlace.page === 'share-note' ? <aside className="task-side live-panel live-popout-placeholder" aria-label="Live answers">{toolsInPane && classTools}<span className="live-popout-note"><b>Live answers are hidden while you share your screen.</b> Learners can’t see them. Open them in their own window to keep watching.</span><button type="button" className="btn small-btn" onClick={() => void popOut()}>Open in a separate window</button></aside> : livePlace.page === 'panel' ? livePanel : null)}
 {task && draft && viewer && (
             <aside className="task-side" aria-label="Viewing">
               <span className="eyebrow">Viewing</span>
@@ -2259,7 +2261,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                             onClick={() => { if (way === 'class') void setTaskFlags(classId, itemId, famMain.id, { dist: { mode: 'same', sameId: f.id } }); void select(f.id); }}>{versionLetter(f.variant) || (f.id === famMain.id ? 'A' : '•')}</button>)}
                         </span>
                       )}
-                      {!phone && <button type="button" className="btn small-btn done-edit" onClick={() => setEditWhileTeaching(true)} data-tip="Change this task while the class stays live">
+                      {!phone && <button type="button" className="btn small-btn done-edit" onClick={() => setEditWhileTeaching(true)} aria-label="Edit the lesson" data-tip="Edit the lesson. The class stays live while you change things">
                         <UiIcon name="edit" size={14} /> Edit
                       </button>}
                       {copies.active && <Faces size={30} label="In this copy" people={facesIn(copies.here, user?.uid, classAvatars.byLearner)} />}
@@ -2280,7 +2282,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 </div>
                 {!preview && boardView && user && item && <div className="board-pane"><LessonBoard classId={classId} item={item} uid={user.uid} teacher page={boardPage} onPage={goBoardPage} people={inLesson.map((p) => ({ uid: p.id, name: p.name }))} /></div>}
                 {!preview && <SpotlightCard spotlight={live?.spotlight} taskId={task.id} onClose={() => setLive(classId, { spotlight: null })} />}
-                {!preview && <TimerChip timer={live?.timer} onStop={stopTimer} onAdd={live?.timer?.up ? undefined : () => addTime(60)} />}
+                {/* The large timer is on the class’s screen. While you teach from your own, the time is on the Tools tab. */}
+                {!preview && present && <TimerChip timer={live?.timer} onStop={stopTimer} onAdd={live?.timer?.up ? undefined : () => addTime(60)} />}
                 {!preview && <PickedBanner picked={live?.picked} onClose={() => setLive(classId, { picked: null })} />}
                 {!preview && <ReactionBurst signals={signals} />}
                 <div
@@ -2324,14 +2327,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   /></MiniTogether.Provider></VisitedRoom.Provider></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider></VisitedSpace.Provider>
                 </div>
                 <div className="frame-foot">
-                  <span className="hint">{preview ? <><span className="foot-long">Preview · answers here aren’t saved</span><span className="foot-short">Answers aren’t saved</span></> : copies.active ? <>{copies.says}{copies.canType && !copies.own && Object.values(copies.responses).some(isAnswered) && <> · <button type="button" className="btn link small" onClick={() => void clearCopyNow()}>Clear the answers</button></>}</> : runsActivity ? '' : 'Teaching · click a question to show its answer to the class'}</span>
+                  <span className="hint">{preview ? <><span className="foot-long">Preview · answers here aren’t saved</span><span className="foot-short">Answers aren’t saved</span></> : copies.active ? <>{copies.says}{copies.canType && !copies.own && Object.values(copies.responses).some(isAnswered) && <> · <button type="button" className="btn link small" onClick={() => void clearCopyNow()}>Clear the answers</button></>}</> : runsActivity || !qCount ? '' : 'Click a question to show its answer to the class'}</span>
                   <span className="foot-acts">
                     {!preview && qCount > 0 && (
-                      <span className="reveal-ctl foot-reveal" aria-label="Answers">
-                        <IconBtn icon="revealOne" label={`Show the next answer (R) · ${revealN === 0 ? 'answers hidden' : revealN < 0 || revealN >= qCount ? 'all shown' : `${revealN} of ${qCount} shown`}`} disabled={revealN < 0 || revealN >= qCount} onClick={revealNext} />
-                        <IconBtn icon="revealAll" label="Show all answers (Shift + R)" disabled={revealN < 0} onClick={revealAll} />
-                        <IconBtn icon="hideAnswers" label="Hide the answers again (H)" disabled={revealN === 0 && singles.length === 0} onClick={hideAnswers} />
-                      </span>
+                      <ShowAnswers key={task.id} shown={revealN} total={qCount} some={revealN !== 0 || singles.length > 0} onShow={setReveal} onHide={hideAnswers} />
                     )}
                     <IconBtn icon="prev" label="Previous task (←)" className="nav-arrow" disabled={!prevTask} onClick={() => prevTask && select(prevTask.id, true)} />
                     <IconBtn icon="next" label="Next task (→)" className="nav-arrow" disabled={!nextTask} onClick={() => nextTask && select(nextTask.id, true)} />

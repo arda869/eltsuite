@@ -18,9 +18,9 @@ export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onCl
   }, [sets, sel]);
 
   return (
-    <Window steady title="Groupings" label="Groupings" sub="Saved ways to split the class. An online lesson starts its groups from the one you’re using." size="lg" className="groups-dialog" onClose={onClose} contained>
+    <Window steady title="Groups" label="Groups" sub="Saved ways to split the class. An online lesson starts its groups from the one you’re using." size="lg" className="groups-dialog" onClose={onClose} contained>
       <div className="gd-body">
-          <nav className="gd-sets" aria-label="Saved groupings">
+          <nav className="gd-sets" aria-label="Saved groups">
             {sets.map((s) => (
               <button key={s.id} type="button" className={'gd-set' + (s.id === sel && !making ? ' on' : '')} onClick={() => (setSel(s.id), setMaking(false))}>
                 <span>{s.name}</span>
@@ -31,7 +31,7 @@ export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onCl
               </button>
             ))}
             <button type="button" className={'btn dashed' + (making ? ' on' : '')} onClick={() => setMaking(true)}>
-              + Make a grouping
+              + Make groups
             </button>
           </nav>
           <div className="gd-main">
@@ -48,7 +48,7 @@ export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onCl
             ) : set ? (
               <SetEditor key={set.id} classId={classId} set={set} roster={roster} active={set.id === activeId} onActivate={onActivate} onDeleted={() => setSel(null)} />
             ) : (
-              <p className="hint">Make a grouping to start.</p>
+              <p className="hint">No groups yet. Press Make groups to split the class.</p>
             )}
           </div>
         </div>
@@ -58,8 +58,8 @@ export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onCl
 
 function NewSet({ classId, roster, count, onMade }: { classId: string; roster: Person[]; count: number; onMade: (id: string) => void }) {
   const [name, setName] = useState(count ? `Groups ${count + 1}` : 'Groups of two');
-  const [how, setHow] = useState<'pairs' | 'size' | 'level' | 'empty'>('pairs');
-  const [size, setSize] = useState(3);
+  const [how, setHow] = useState<'size' | 'level' | 'empty'>('size');
+  const [size, setSize] = useState(2);
   const [n, setN] = useState(2);
   const [busy, setBusy] = useState(false);
   const ids = roster.map((r) => r.id);
@@ -67,8 +67,7 @@ function NewSet({ classId, roster, count, onMade }: { classId: string; roster: P
     setBusy(true);
     try {
       let groups: Group[];
-      if (how === 'pairs') groups = autoGroups(ids, 2);
-      else if (how === 'size') groups = autoGroups(ids, size);
+      if (how === 'size') groups = autoGroups(ids, size);
       else if (how === 'level') groups = groupsByScore(ids, await averageScores(classId).catch(() => ({})), n);
       else groups = [newGroup(1), newGroup(2)];
       const ref = await addGroupSet(classId, { name: name.trim() || 'Groups', groups });
@@ -86,8 +85,7 @@ function NewSet({ classId, roster, count, onMade }: { classId: string; roster: P
       <div className="gd-how" role="radiogroup" aria-label="How to make the groups">
         {(
           [
-            ['pairs', 'Random groups of two', 'Odd numbers make one group of three.'],
-            ['size', 'Random groups', ''],
+            ['size', 'Random groups of', ''],
             ['level', 'Level groups', 'Learners with similar scores work together.'],
             ['empty', 'I’ll put learners in groups', 'Start with two empty groups and drag learners in.'],
           ] as const
@@ -98,9 +96,9 @@ function NewSet({ classId, roster, count, onMade }: { classId: string; roster: P
               <strong>{label}</strong>
               {k === 'size' && (
                 <span className="hint">
-                  of{' '}
+                  {' '}
                   <NSelect value={size} onChange={(e) => setSize(Number(e.target.value))} onClick={() => setHow('size')}>
-                    {[3, 4, 5, 6].map((x) => (
+                    {[2, 3, 4, 5, 6].map((x) => (
                       <option key={x}>{x}</option>
                     ))}
                   </NSelect>
@@ -208,7 +206,7 @@ function SetEditor({ classId, set, roster, active, onActivate, onDeleted }: { cl
   return (
     <div className="gd-edit">
       <div className="gd-edit-head">
-        <input className="gd-name" defaultValue={set.name} aria-label="Group set name" onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== set.name && saveGroupSet(classId, set.id, { name: e.target.value.trim() })} />
+        <input className="gd-name" defaultValue={set.name} aria-label="Name of these groups" onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== set.name && saveGroupSet(classId, set.id, { name: e.target.value.trim() })} />
         {onActivate && (
           <button type="button" className={'btn small-btn' + (active ? ' on-accent' : '')} onClick={() => onActivate(active ? null : set.id)}>
             {active ? 'In use · stop' : 'Use in this lesson'}

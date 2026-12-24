@@ -103,7 +103,7 @@ export function LearnerJoin({ home = false }: { home?: boolean }) {
   }
 
   return (
-    <div className="signin learner-entry">
+    <main className="signin learner-entry">
       <div className="intro lj-intro">
         <Wordmark big />
         {home && <span className="lj-kicker">For learners</span>}
@@ -200,6 +200,6 @@ export function LearnerJoin({ home = false }: { home?: boolean }) {
           {live() ? <a href={mainOrigin()}>I’m a teacher</a> : <Link to="/?site=main">I’m a teacher</Link>}
         </div>
       </form>
-    </div>
+    </main>
   );
 }

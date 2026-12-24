@@ -72,5 +72,5 @@
    task leave room for it. */
 @media (min-width: 901px) {
   .lesson-layout.learner:has(> .center-col > .live-float) > .task-list { padding-bottom: 84px; }
-  .lesson-layout.learner.no-left > .center-col:has(> .live-float) .frame-foot { padding-left: 184px; }
+  .lesson-layout.learner.no-left > .center-col:has(> .live-float) .frame-foot { padding-left: 216px; }
 }
