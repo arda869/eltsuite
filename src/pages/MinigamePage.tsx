@@ -1,3 +1,4 @@
+import { CantOpen } from '../components/CantOpen';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
 import { Wordmark } from '../components/Wordmark';
@@ -72,14 +73,13 @@ export function MinigamePage() {
       </main>
     );
   }
+  if (problem) return <CantOpen title={problem.split('. ')[0].replace(/\.$/, '')} actions={again && <button type="button" className="btn primary" onClick={() => setAttempt((n) => n + 1)}>Try again</button>}>{problem.split('. ').slice(1).join('. ')}</CantOpen>;
   return (
     <main className="mini-guest">
       {game && <img className="mini-behind" src={pictureOf(game.game, lookOf(game))} alt="" />}
       <div className="mini-door">
         <Wordmark />
-        {problem ? (
-          <><h1>{problem}</h1>{again && <button type="button" className="btn primary" onClick={() => setAttempt((n) => n + 1)}>Try again</button>}</>
-        ) : !game ? <p role="status">One moment…</p> : (
+        {!game ? <p role="status">One moment…</p> : (
           <form onSubmit={(e) => void enter(e)} noValidate>
             {game.title && <p className="mini-kind">{miniName(game.game)}</p>}
             <h1>{game.title || miniName(game.game)}</h1>

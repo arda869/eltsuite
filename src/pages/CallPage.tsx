@@ -1,3 +1,4 @@
+import { CantOpen } from '../components/CantOpen';
 import { APP_COLOURS } from '../components/suiteIcons';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -73,16 +74,10 @@ export function CallPage() {
   if (link && link.sessionId && (!link.url || Date.now() - link.at > ENDED_AFTER) && Date.now() - link.at < 120 * 86400e3)
     return shell(<Waiting code={code} title={link.title} by={link.byName} onReady={setLink} />);
   if (!link || Date.now() - link.at > ENDED_AFTER)
-    return shell(
-      <div className="kp-card">
-        <h1>{link ? 'This call has ended' : 'This link doesn’t open a call'}</h1>
-        <p className="hint">{link ? 'Ask the person who sent it for a new link.' : 'Check that the whole link was copied.'}</p>
-        {user && (
-          <Link className="btn" to="/">
-            Go to ELT Suite
-          </Link>
-        )}
-      </div>,
+    return (
+      <CantOpen title={link ? 'This call has ended' : 'This link doesn’t open a call'} actions={user && <Link className="btn primary" to="/">Go to Home</Link>}>
+        {link ? 'Ask the person who sent it for a new link.' : 'Check that you have the whole link, or ask for it again.'}
+      </CantOpen>
     );
   return shell(
     <Lobby

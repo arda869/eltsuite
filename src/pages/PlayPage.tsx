@@ -1,3 +1,4 @@
+import { CantOpen } from '../components/CantOpen';
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -26,11 +27,10 @@ export function PlayPage() {
     return () => void (off = true);
   }, [classId, mediaId]);
   useEffect(() => { if (m?.title) document.title = m.title; }, [m?.title]);
+  if (m === null || page === null) return <CantOpen title="This isn’t here any more">Your teacher took this sound or video away. Ask them for a new one.</CantOpen>;
   return (
     <PlayShell accent={q.get('c') ?? ''} credit={page && m ? page.credit : undefined}>
-      {m === null || page === null ? (
-        <p className="placeholder">This sound or video isn’t here any more. Ask your teacher.</p>
-      ) : m === undefined || page === undefined ? (
+      {m === undefined || page === undefined ? (
         <p className="placeholder" role="status">One moment…</p>
       ) : (
         <div className="pl-one">

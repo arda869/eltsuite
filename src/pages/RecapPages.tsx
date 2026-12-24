@@ -1,3 +1,4 @@
+import { CantOpen } from '../components/CantOpen';
 import { PageFrame } from '../components/PageFrame';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
@@ -45,16 +46,17 @@ export function SharedRecap() {
   useEffect(() => {
     readShared(token).then(setR, () => setR(null));
   }, [token]);
+  if (r === null) return <CantOpen title="This link doesn’t work any more">Ask the teacher for a new one.</CantOpen>;
   return (
     <div className="shell narrow">
       <header className="topbar">
         <Wordmark />
       </header>
       <main>
-        {r === undefined ? <p className="hint">Loading…</p> : r === null ? <p className="placeholder">This link doesn’t work any more. Ask the teacher for a new one.</p> : <RecapView r={r} />}
-        <p className="hint" style={{ marginTop: 24 }}>
+        {r === undefined ? <p className="hint">Loading…</p> : <RecapView r={r} />}
+        {r && <p className="hint" style={{ marginTop: 24 }}>
           Shared privately by the teacher with ELT Suite. Don’t pass the link on, please.
-        </p>
+        </p>}
       </main>
     </div>
   );

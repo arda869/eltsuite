@@ -1,3 +1,4 @@
+import { CantOpen } from '../components/CantOpen';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { isSignInWithEmailLink, signInWithEmailLink } from 'firebase/auth';
@@ -49,6 +50,8 @@ export function EmailLinkFinish() {
     finish(email.trim());
   };
 
+  if (!valid)
+    return <CantOpen title="This link doesn’t work any more" actions={<button type="button" className="btn primary" onClick={() => navigate('/')}>Go to the sign-in page</button>}>It may have run out, or been used already. Ask for a new one when you sign in.</CantOpen>;
   return (
     <div className="signin">
       <div className="intro">

@@ -1,3 +1,4 @@
+import { CantOpen } from '../components/CantOpen';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -44,10 +45,10 @@ export function ListenPage() {
     if (one) { last.current = chosen; window.scrollTo(0, 0); }
     else if (last.current >= 0) document.querySelectorAll<HTMLElement>('.pl-list > li')[last.current]?.querySelector<HTMLElement>('button')?.focus();
   }, [chosen, !!one]);
+  if (state === 'gone') return <CantOpen title="This page isn’t here any more">Ask your teacher for a new one.</CantOpen>;
   return (
     <PlayShell accent={lesson?.accent ?? ''} credit={state === 'ready' ? lesson?.credit : undefined}>
       {state === 'loading' && <p className="placeholder" role="status">One moment…</p>}
-      {state === 'gone' && <p className="placeholder">This page isn’t here any more. Ask your teacher.</p>}
       {state === 'error' && (
         <div className="play-error" role="alert">
           <p>We couldn’t open this page just now. Check your connection and try again.</p>
