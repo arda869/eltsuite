@@ -615,52 +615,186 @@
 }
 
 /* =============================================================================================
-   Young learners, coursebook layer (Tuesday wish 22). Like a bright primary coursebook page:
-   the title on a slanted banner, the exercise number in a solid circle, a white page, speech in
-   bold rounded bubbles with a speaker badge, word boxes as numbered tags, tables with a coloured
-   head and tips with a label. One accent (the class colour) with ink and soft tints only.
-   Existing elements are restyled; nothing new is added for this style.
+   Young learners, the page. src/lib/youngWorksheet.ts lays paper out the same way.
+   - A lesson opens with a strip across the page: the class cover, and the title on a plate that
+     comes in from the edge.
+   - A task starts with a big number, a small picture of what to do and a few bold words.
+     No box, no rule: white space keeps one task from the next.
+   - Frames belong to the content, not to the task: a frame for each picture, its words and answer
+     under it; the word box is one strip across the page; answers use the whole width.
+   - Whoever speaks, and what a box is for, is a label sitting on the frame's own line.
+   One accent (the class colour) with ink and soft tints only. Existing elements, nothing added.
    ============================================================================================= */
-[data-lesson-style='young'] { --yl-r: 16px; --yl-b: 2.5px; }
-/* The title: a slanted banner in the class colour. */
-[data-lesson-style='young'] h1.task-title { position: relative; width: fit-content; max-width: 100%; padding: calc(6px * var(--dn-space, 1)) 22px calc(7px * var(--dn-space, 1)) 10px; color: var(--yl-on-strong); background: none; isolation: isolate; }
-[data-lesson-style='young'] h1.task-title::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 6px; background: var(--yl-strong); transform: skewX(-9deg); box-shadow: 0 4px 0 color-mix(in srgb, var(--yl-strong) 62%, #000); }
-[data-lesson-style='young'] h1.task-title .yl-activity-number { background: var(--yl-on-strong); color: var(--yl-strong); box-shadow: none; }
-/* The instruction: bold, with a short swash under it as on a coursebook page. */
-[data-lesson-style='young'] .yl-instr-text, [data-lesson-style='young'] .task-instr:not(:has(.yl-instr)) { background: linear-gradient(var(--accent), var(--accent)) left calc(100% + 2px) / min(140px, 40%) 4px no-repeat; padding-bottom: calc(8px * var(--dn-space, 1)); border-radius: 2px; }
-/* A white page, framed lightly, instead of a tinted stage. */
-[data-lesson-style='young'] .frame-body .task-body:not(.task-body .task-body), [data-lesson-style='young'] .frame-body .task-editor:not(.task-editor .task-editor) .doc { background: var(--yl-surface); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 22%, var(--yl-line)), 0 6px 0 color-mix(in srgb, var(--accent) 9%, transparent); }
-/* Dialogues: each line in a bold rounded bubble; the speaker in a round speech badge. */
-[data-lesson-style='young'] .dialogue .dl { grid-template-columns: 40px minmax(0, 1fr); column-gap: 8px; }
-[data-lesson-style='young'] .dialogue .dl-text { background: var(--yl-surface) !important; border: var(--yl-b) solid var(--accent) !important; border-radius: 14px !important; padding: 9px 16px !important; box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 22%, transparent); font-weight: 600; }
-[data-lesson-style='young'] .dialogue .dl:nth-child(even) .dl-text, [data-lesson-style='young'] .dialogue .dl[data-who='1'] .dl-text { border-color: var(--yl-ink) !important; box-shadow: 0 3px 0 color-mix(in srgb, var(--yl-ink) 16%, transparent); }
-[data-lesson-style='young'] .dialogue .dl-text::before { display: none; }
-[data-lesson-style='young'] .dialogue .dl-who { position: relative; width: 36px; min-width: 36px; height: 32px; margin-top: 6px; padding: 0; border-radius: 50% 50% 50% 50% / 55% 55% 45% 45%; background: var(--accent) !important; color: #fff; font: 800 15px/1 var(--yl-label); box-shadow: none; }
-[data-lesson-style='young'] .dialogue .dl-who::after { content: ''; position: absolute; left: 4px; bottom: -5px; width: 10px; height: 10px; background: inherit; clip-path: polygon(0 0, 100% 0, 0 100%); }
-[data-lesson-style='young'] .dialogue .dl[data-who='1'] .dl-who { background: var(--yl-ink) !important; color: var(--yl-surface); }
-/* Speech bubbles in text boxes: a thick class-colour outline with a tail, words in bold. */
-[data-lesson-style='young'] .tbox.s-speech .bubble { background: var(--yl-surface); border: 3px solid var(--accent); border-radius: 26px; padding: calc(14px * var(--dn-space, 1)) 22px; font-weight: 700; font-size: 1.1em; box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 20%, transparent); }
-[data-lesson-style='young'] .tbox.s-speech .bubble::after { width: 16px; height: 16px; bottom: -10px; background: var(--yl-surface); border-right: 3px solid var(--accent); border-bottom: 3px solid var(--accent); }
-/* Tip and grammar boxes: a label tag in the class colour and a soft panel. */
-[data-lesson-style='young'] .tbox.s-info { border: 0 !important; border-radius: var(--yl-r); background: color-mix(in srgb, var(--accent) 8%, var(--yl-surface)) !important; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
-[data-lesson-style='young'] .tbox.s-info .tbox-ihead { gap: 8px; }
-[data-lesson-style='young'] .tbox.s-info .tbox-title { display: inline-block; padding: calc(3px * var(--dn-space, 1)) 14px calc(4px * var(--dn-space, 1)); border-radius: 99px; background: var(--accent); color: #fff; font: 800 15px/1.3 var(--yl-label); }
-[data-lesson-style='young'] .tbox.s-info .tbox-rule { display: none; }
-/* Tables: a coloured head row, rounded corners, bold first column. */
-[data-lesson-style='young'] .task-body table:not(.cal-grid, .tbl-set) { border-collapse: separate; border-spacing: 0; overflow: hidden; border-radius: 14px; border: 2px solid color-mix(in srgb, var(--accent) 45%, var(--yl-line)); }
-[data-lesson-style='young'] .task-body table:not(.cal-grid, .tbl-set) :is(th, tr:first-child > td:has(> p > strong:only-child)) { background: color-mix(in srgb, var(--accent) 20%, var(--yl-surface)); font: 800 .95em var(--yl-label); border-bottom: 2px solid color-mix(in srgb, var(--accent) 45%, var(--yl-line)); }
-[data-lesson-style='young'] .task-body table:not(.cal-grid, .tbl-set) :is(td, th) { padding: 8px 14px; border-color: color-mix(in srgb, var(--accent) 18%, var(--yl-line)); }
-[data-lesson-style='young'] .task-body table:not(.cal-grid, .tbl-set) tr:nth-child(even) > td { background: color-mix(in srgb, var(--accent) 4%, var(--yl-surface)); }
-/* Word banks: tags with a coloured tab, like a coursebook word box. */
-[data-lesson-style='young'] .task-body .word-bank .bank-word { position: relative; padding-left: 22px !important; border: var(--yl-b) solid var(--accent) !important; border-radius: 10px !important; background: var(--yl-surface) !important; font-weight: 700; overflow: hidden; }
-[data-lesson-style='young'] .task-body .word-bank .bank-word::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 11px; background: var(--accent); clip-path: polygon(0 0, 100% 0, 60% 100%, 0 100%); }
+[data-lesson-style='young'] {
+  --yl-r: 16px; --yl-b: 2.5px; --yl-disc: 44px; --yl-gap: 16px;
+  --yl-frame: color-mix(in srgb, var(--accent) 62%, var(--yl-surface));
+}
+
+/* The opening strip. */
+[data-lesson-style='young'] .frame-head { --yl-hx: clamp(18px, 3vw, 32px); padding: calc(24px * var(--dn-space, 1)) var(--yl-hx) calc(8px * var(--dn-space, 1)); }
+[data-lesson-style='young'] .yl-banner {
+  position: relative; isolation: isolate; display: flex; align-items: center; min-height: 104px; overflow: hidden;
+  margin: 0 calc(-1 * var(--yl-hx)) calc(16px * var(--dn-space, 1)); padding: 16px 0; background: var(--yl-pick);
+}
+[data-lesson-style='young'] .yl-banner:first-child { margin-top: calc(-24px * var(--dn-space, 1)); }
+/* The cover stands on the right and fades into the class colour, as in the band of a printed worksheet. */
+[data-lesson-style='young'] .yl-banner .cover {
+  position: absolute; inset: 0 0 0 auto; z-index: -1; display: block; width: min(56%, 460px); height: 100%; border-radius: 0; background-size: cover; background-position: center;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 32%); mask: linear-gradient(90deg, transparent, #000 32%);
+}
+[data-lesson-style='young'] .yl-banner-plate {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: min(80%, 720px); padding: 12px 40px 12px var(--yl-hx);
+  border-radius: 0 40px 40px 0; background: var(--yl-strong); color: var(--yl-on-strong); box-shadow: 0 0 0 4px var(--yl-surface);
+}
+[data-lesson-style='young'] .yl-banner-k { font: 700 14px/1.2 var(--yl-label); }
+[data-lesson-style='young'] .yl-banner-t { font: 800 clamp(24px, 2.8vw, 34px)/1.12 var(--yl-label); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.sh-edit [data-lesson-style='young'] .yl-banner, [data-lesson-style='young'] .sh-edit .yl-banner { display: none; }
+
+/* The start of a task: the number, the title, then the picture and the words under the title. */
+[data-lesson-style='young'] h1.task-title { gap: var(--yl-gap); }
+[data-lesson-style='young'] .task-title-row { gap: var(--yl-gap); }
+[data-lesson-style='young'] .yl-activity-number, [data-lesson-style='young'] .task-title-row > .yl-activity-number {
+  align-self: center; width: var(--yl-disc); height: var(--yl-disc); font: 800 24px/1 var(--yl-label); box-shadow: none;
+}
+[data-lesson-style='young'] .yl-instr-edit > :last-child { padding-block: 0; }
+[data-lesson-style='young'] .yl-instr-edit .instr-editor > p:first-child { margin-top: 0; }
+[data-lesson-style='young'] .yl-instr-edit .yl-pick { display: flex; }
+[data-lesson-style='young'] :is(.yl-instr, .yl-instr-edit) { align-items: center; gap: 12px; margin-left: calc(var(--yl-disc) + var(--yl-gap)); }
+[data-lesson-style='young'] .yl-cues { flex: none; display: inline-flex; gap: 4px; }
+[data-lesson-style='young'] .frame-head .yl-cue { width: 36px; height: 36px; border-radius: 10px; background: none; box-shadow: none; }
+[data-lesson-style='young'] .frame-head .yl-cue svg { width: 36px; height: 36px; }
+[data-lesson-style='young'] .frame-head .yl-pick-btn:hover { transform: none; background: var(--yl-pick); }
+[data-lesson-style='young'] .frame-head .yl-pick-btn.none { width: 40px; height: 40px; border-radius: 10px; }
+[data-lesson-style='young'] .yl-pick-btn.yl-cue:has(svg + svg) { width: auto; display: inline-flex; gap: 4px; }
+/* A test: the score box on the right of the instruction. */
+[data-lesson-style='young'] .yl-outof { flex: none; margin-left: auto; font: 700 17px var(--yl-label); color: var(--yl-soft); white-space: nowrap; }
+
+/* The task itself: straight on the white page, all of its width. */
+[data-lesson-style='young'] .frame-body .task-body:not(.task-body .task-body),
+[data-lesson-style='young'] .frame-body .task-editor:not(.task-editor .task-editor) .doc { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+[data-lesson-style='young'] .frame-body { padding-inline: clamp(18px, 3vw, 32px); }
+
+/* Pictures: a frame round each picture, its words and the answer under it. */
+[data-lesson-style='young'] .pp { gap: calc(24px * var(--dn-space, 1)) 24px; margin: calc(8px * var(--dn-space, 1)) 0 calc(24px * var(--dn-space, 1)); }
+[data-lesson-style='young'] .pp-panel:has(.pic) { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+[data-lesson-style='young'] .pp-body .para, [data-lesson-style='young'] .pp-body p { margin: 0; }
+[data-lesson-style='young'] .pp-body p:has(> .pic-rendered:only-child), [data-lesson-style='young'] .pp-body p:has(> :is(.react-renderer, .node-picture) .pic) {
+  display: grid; place-items: center; min-height: 168px; padding: 8px; border: var(--yl-b) solid var(--yl-frame); border-radius: 20px; background: var(--yl-surface);
+}
+[data-lesson-style='young'] .pp-body p .pic-rendered:only-child .pic.pic-s { width: min(220px, 100%); }
+[data-lesson-style='young'] .pp-panel .para:not(:has(.pic)) { padding-inline: 4px; }
+[data-lesson-style='young'] .pp-badge { background: var(--yl-strong); color: var(--yl-on-strong); }
+[data-lesson-style='young'] .pp-you { background: var(--yl-strong); color: var(--yl-on-strong); }
+[data-lesson-style='young'] .pp .drop-slot { min-width: 4em; }
+/* The magnifying glass alone, out of the way of a small picture; its words when you point at it. */
+[data-lesson-style='young'] .pp .pic-enlarge-cue > span { display: none; }
+[data-lesson-style='young'] .pp .pic-enlarge-cue { top: auto; right: 0; bottom: 0; }
+
+/* Short answers go across the page, not down its left side. */
+[data-lesson-style='young'] .task-body .stacked-choice:not(:has(> .stack-num)) { grid-template-columns: minmax(0, 1fr); }
+[data-lesson-style='young'] .task-body .stacked-choice .stack { grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); }
+[data-lesson-style='young'] .task-body .match-q { max-width: none; }
+
+/* The word box: one strip across the page. The word the example used is crossed out. */
+[data-lesson-style='young'] .task-body .word-bank {
+  gap: calc(8px * var(--dn-space, 1)) 12px; margin: 0 0 calc(24px * var(--dn-space, 1)); padding: calc(12px * var(--dn-space, 1)) 16px;
+  border: var(--yl-b) solid var(--yl-frame); border-radius: 20px; background: var(--yl-stage); box-shadow: none;
+}
+[data-lesson-style='young'] .task-body .word-bank .bank-word { min-height: 44px; padding: 4px 16px; border-radius: 12px; box-shadow: 0 3px 0 var(--yl-key); }
 [data-lesson-style='young'] .task-body .word-bank .bank-word.used { opacity: .45; }
-@media (prefers-reduced-motion: reduce) { [data-lesson-style='young'] h1.task-title::before { box-shadow: none; } }
+[data-lesson-style='young'] .task-body .word-bank .bank-word.in-example { text-decoration: line-through 2px; color: var(--yl-soft); }
+[data-lesson-style='young'] .task-body .word-bank .bank-hint { flex-basis: auto; margin: 0 0 0 auto; font-size: 14px; }
+
+/* Talking: every line in a bubble as long as its words, the speaker's name on its edge. The second
+   speaker's bubbles stand a little to the right, so a child can follow who says what. */
+[data-lesson-style='young'] .dialogue .dl { position: relative; display: block; width: fit-content; max-width: min(94%, 640px); margin: 0 0 calc(12px * var(--dn-space, 1)); padding-top: 14px; }
+[data-lesson-style='young'] .dialogue.layout-stacked .dl:is([data-who='1'], [data-who='3']) { margin-left: clamp(20px, 9%, 88px); }
+[data-lesson-style='young'] .dialogue.layout-side .dl { width: auto; max-width: none; }
+[data-lesson-style='young'] .dialogue .dl-text, [data-lesson-style='young'] .dialogue .dl .dl-text {
+  min-height: 0; min-width: 136px; padding: 16px 24px 12px !important; border: var(--yl-b) solid var(--accent) !important; border-radius: 20px 20px 20px 4px !important;
+  background: var(--yl-surface) !important; box-shadow: none; line-height: 1.45; font-weight: 600;
+}
+[data-lesson-style='young'] .dialogue .dl:is([data-who='1'], [data-who='3']) .dl-text { border-color: var(--yl-ink) !important; border-radius: 20px 20px 4px 20px !important; }
+[data-lesson-style='young'] .dialogue .dl-text::before { display: none; }
 [data-lesson-style='young'] .dialogue .dl-text :is(p, .para) { margin: 0 !important; }
-[data-lesson-style='young'] .dialogue .dl-text { min-height: 0; line-height: 1.45; }
-[data-lesson-style='young'] .tbox.s-info .tbox-title { text-transform: none !important; letter-spacing: 0 !important; }
-[data-lesson-style='young'] .task-body table:not(.cal-grid, .tbl-set) :is(td, th) { font: 600 .9em/1.4 var(--yl-read); text-transform: none; letter-spacing: 0; color: var(--yl-ink); vertical-align: middle; }
-[data-lesson-style='young'] .task-body table:not(.cal-grid, .tbl-set) th { font: 800 .9em/1.4 var(--yl-label); }
-[data-lesson-style='young'] .task-body table:not(.cal-grid, .tbl-set) :is(td, th) p { margin: 0; }
-[data-lesson-style='young'] .task-body table:not(.cal-grid, .tbl-set) :is(td, th) { font-size: calc(var(--yl-size) * .9); }
+[data-lesson-style='young'] .dialogue .dl-who {
+  position: absolute; z-index: 1; top: 0; left: 16px; width: auto; min-width: 32px; height: 26px; margin: 0; padding: 0 12px; border-radius: 99px;
+  background: var(--yl-strong) !important; color: var(--yl-on-strong); font: 800 15px/1 var(--yl-label); box-shadow: 0 0 0 3px var(--yl-surface);
+}
+[data-lesson-style='young'] .dialogue .dl:is([data-who='1'], [data-who='3']) .dl-who { background: var(--yl-ink) !important; color: var(--yl-surface); }
+[data-lesson-style='young'] .tbox.s-speech .bubble { padding: calc(16px * var(--dn-space, 1)) 24px; border: var(--yl-b) solid var(--accent); border-radius: 24px; background: var(--yl-surface); font-weight: 700; font-size: 1.1em; box-shadow: none; }
+[data-lesson-style='young'] .tbox.s-speech .bubble::after { width: 16px; height: 16px; bottom: -10px; background: var(--yl-surface); border-right: var(--yl-b) solid var(--accent); border-bottom: var(--yl-b) solid var(--accent); }
 [data-lesson-style='young'] .tbox.s-speech .bubble :is(p, .para) { margin: 0; }
+
+/* Remember and Watch out: the label sits on the frame's line. */
+[data-lesson-style='young'] .tbox.s-info { position: relative; margin-top: calc(28px * var(--dn-space, 1)); padding: 28px 24px 16px; border: var(--yl-b) solid var(--yl-frame) !important; border-radius: 20px; background: var(--yl-surface) !important; box-shadow: none; }
+[data-lesson-style='young'] .tbox.s-info .tbox-ihead { position: absolute; top: -17px; left: 16px; max-width: calc(100% - 32px); height: 32px; margin: 0; padding: 0 16px 0 4px; gap: 8px; display: inline-flex; align-items: center; border-radius: 99px; background: var(--yl-strong); box-shadow: 0 0 0 3px var(--yl-surface); }
+[data-lesson-style='young'] .tbox.s-info .tbox-symbol { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; margin: 0; border: 0; border-radius: 50%; background: var(--yl-on-strong); color: var(--yl-strong); font: 800 15px/1 var(--yl-label); }
+[data-lesson-style='young'] .tbox.s-info .tbox-title { padding: 0; border-radius: 0; background: none !important; color: var(--yl-on-strong) !important; font: 800 16px/1.3 var(--yl-label); text-transform: none !important; letter-spacing: 0 !important; }
+[data-lesson-style='young'] .tbox.s-info input.tbox-title { field-sizing: content; flex: none; width: auto; min-width: 6ch; max-width: 100%; }
+[data-lesson-style='young'] .tbox.s-info .tbox-rule { display: none; }
+[data-lesson-style='young'] .tbox.s-info .tbox-body { font-size: var(--yl-size); }
+
+/* Tables: the whole width, a solid head row, big rows to answer in. */
+/* As wide as the page, unless the teacher chose a width. */
+[data-lesson-style='young'] :is(.task-body, .doc .ProseMirror) table:not(.cal-grid, .tbl-set, .tbl-sized, .tbl-content) { width: 100% !important; }
+[data-lesson-style='young'] :is(.task-body, .doc .ProseMirror) table:not(.cal-grid, .tbl-set) { border-collapse: separate; border-spacing: 0; overflow: hidden; border-radius: 16px; border: var(--yl-b) solid var(--yl-strong); }
+[data-lesson-style='young'] :is(.task-body, .doc .ProseMirror) table:not(.cal-grid, .tbl-set) :is(td, th) { padding: 12px 16px; border: 0; border-top: 2px solid color-mix(in srgb, var(--accent) 30%, var(--yl-line)); background: var(--yl-surface); font: 600 calc(var(--yl-size) * .95)/1.4 var(--yl-read); text-transform: none; letter-spacing: 0; color: var(--yl-ink); vertical-align: middle; }
+[data-lesson-style='young'] :is(.task-body, .doc .ProseMirror) table:not(.cal-grid, .tbl-set) :is(td, th) + :is(td, th) { border-left: 2px solid color-mix(in srgb, var(--accent) 30%, var(--yl-line)); }
+[data-lesson-style='young'] :is(.task-body, .doc .ProseMirror) table:not(.cal-grid, .tbl-set) th { font-weight: 800; }
+[data-lesson-style='young'] :is(.task-body, .doc .ProseMirror) table:not(.cal-grid, .tbl-set) tr:first-child > :is(th, td:has(> p > strong:only-child)) { border-top: 0; border-left-color: color-mix(in srgb, var(--yl-on-strong) 40%, var(--yl-strong)); background: var(--yl-strong); color: var(--yl-on-strong); font: 800 calc(var(--yl-size) * .9)/1.4 var(--yl-label); }
+[data-lesson-style='young'] :is(.task-body, .doc .ProseMirror) table:not(.cal-grid, .tbl-set) :is(td, th) p { margin: 0; }
+
+/* Numbers and answers. A line with its own number has no second chip in front of the gap. */
+[data-lesson-style='young'] .pq-sent-n { width: 32px; height: 32px; border-radius: 50%; background: var(--yl-strong); color: var(--yl-on-strong); display: inline-flex; align-items: center; justify-content: center; font: 800 16px var(--yl-label); }
+[data-lesson-style='young'] .task-body .q-num:not(.flag-btn.flagged) { color: var(--yl-strong); }
+[data-lesson-style='young'] .task-body .q-num.flag-btn.listed:not(.flagged) { min-width: 12px; padding: 0; margin: 0; }
+[data-lesson-style='young'] .task-body .q-num.flag-btn.listed:not(.flagged, :hover, :focus-visible) { background: none; }
+[data-lesson-style='young'] .task-body .gap-input { min-width: 6em; border-bottom-width: 2.5px !important; }
+.task-frame[data-lesson-style='young'] .frame-body .task-body .example-q .ex-answer { padding: 0 12px; border-radius: 0; background: none; border-bottom: 2px solid var(--yl-ink); font: 400 1.15em/1.2 'Kalam', cursive !important; color: var(--yl-strong) !important; }
+[data-lesson-style='young'] .task-body .example-q .ex-opt.on { color: var(--yl-strong); }
+[data-lesson-style='young'] .task-body .slash-opt.on { border: 2.5px solid var(--accent) !important; border-radius: 50% / 60% !important; }
+[data-lesson-style='young'] .subtask .st-l { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--accent); color: var(--yl-strong); font: 800 14px var(--yl-label); }
+[data-lesson-style='young'] .cuew-card, [data-lesson-style='young'] .cue-card { border: 2px solid var(--accent) !important; border-radius: 16px !important; }
+/* Two columns: one under the other, so no column stands half empty. */
+[data-lesson-style='young'] .task-columns { flex-direction: column; gap: 24px; align-items: stretch; }
+[data-lesson-style='young'] .task-columns .col, [data-lesson-style='young'] .task-columns.separate .col { flex: none; width: 100%; max-height: none !important; overflow: visible !important; border-right: 0 !important; }
+
+/* Phones: the same page, smaller. A phone on its side keeps the opening strip to one line. */
+@media (max-width: 700px) {
+  [data-lesson-style='young'] { --yl-disc: 36px; --yl-gap: 12px; }
+  [data-lesson-style='young'] .frame-head { --yl-hx: 16px; }
+  [data-lesson-style='young'] .frame-body { padding-inline: 16px; padding-top: 8px; }
+  /* Room for the whole count beside the owl: the steps need a wider screen. */
+  [data-lesson-style='young'] .foot-status .yl-progress { display: none; }
+  [data-lesson-style='young'] .slash-sep { display: none; }
+  [data-lesson-style='young'] h1.task-title { font-size: 22px; }
+  [data-lesson-style='young'] .yl-activity-number, [data-lesson-style='young'] .task-title-row > .yl-activity-number { font-size: 20px; }
+  [data-lesson-style='young'] :is(.yl-instr, .yl-instr-edit) { margin-left: 0; }
+  [data-lesson-style='young'] .yl-banner { min-height: 84px; }
+  [data-lesson-style='young'] .yl-banner-plate { max-width: 88%; padding-block: 8px; padding-right: 28px; }
+  [data-lesson-style='young'] .pp { gap: 16px 12px; }
+  [data-lesson-style='young'] .pp-body p:has(> .pic-rendered:only-child) { min-height: 116px; }
+  [data-lesson-style='young'] .task-body .word-bank .bank-hint { flex-basis: 100%; margin: 0; }
+  [data-lesson-style='young'] .task-body .stacked-choice .stack { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  [data-lesson-style='young'] .dialogue .dl { max-width: 96%; }
+  [data-lesson-style='young'] .task-body table:not(.cal-grid, .tbl-set) :is(td, th) { padding: 8px; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  /* The title and what to do share one line, and the foot is lower, so the task itself is in sight. */
+  [data-lesson-style='young'] { --yl-disc: 32px; --yl-gap: 12px; }
+  [data-lesson-style='young'] .frame-head { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 24px; padding-top: 8px; padding-bottom: 4px; }
+  [data-lesson-style='young'] h1.task-title { font-size: 20px; }
+  [data-lesson-style='young'] .yl-activity-number { font-size: 18px; }
+  [data-lesson-style='young'] .yl-instr { margin-left: 0; }
+  [data-lesson-style='young'] .task-instr { font-size: 17px; }
+  [data-lesson-style='young'] .frame-head .yl-cue, [data-lesson-style='young'] .frame-head .yl-cue svg { width: 28px; height: 28px; }
+  [data-lesson-style='young'] .frame-body { padding-top: 8px; }
+  [data-lesson-style='young'] .yl-banner, [data-lesson-style='young'] .yl-banner:first-child { flex: 1 0 calc(100% + 2 * var(--yl-hx)); min-height: 0; margin-top: -8px; margin-bottom: 4px; padding: 4px 0; }
+  [data-lesson-style='young'] .yl-banner-plate { flex-direction: row; align-items: baseline; gap: 12px; padding-block: 4px; }
+  [data-lesson-style='young'] .yl-banner-k { order: 2; }
+  [data-lesson-style='young'] .yl-banner-t { font-size: 18px; }
+  [data-lesson-style='young'] .frame-foot { padding-block: 4px; }
+  [data-lesson-style='young'] .frame-foot .btn.primary { min-height: 44px; font-size: 17px; }
+  [data-lesson-style='young'] .frame-foot .yl-buddy svg { width: 32px; height: 36px; }
+}
