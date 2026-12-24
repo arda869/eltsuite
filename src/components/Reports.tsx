@@ -151,7 +151,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
     const open = mistakes.filter((m) => !m.done);
     const name = (id: string) => items.find((i) => i.id === id)?.title ?? 'a lesson';
     return {
-      title: 'Mistake areas',
+      title: 'Common mistakes',
       context: c.name,
       summary: [['mistakes to practise again', String(open.length)]],
       columns: ['Learner', 'Mistakes to practise again', 'Most often from'],
@@ -191,9 +191,9 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
               ['class', 'Class'],
               ...(canMark ? [['mark', pieces.length ? `To mark (${pieces.length})` : 'To mark'] as const] : []),
               ['learner', 'One learner'],
-              ['item', 'One item'],
+              ['item', 'One lesson'],
               ['attendance', 'Attendance'],
-              ...(c.session ? [] : [['mistakes', 'Mistake areas'] as const]),
+              ...(c.session ? [] : [['mistakes', 'Common mistakes'] as const]),
               ...(!c.session && discussionSettings(c).track ? [['discussion', 'Discussion'] as const] : []),
             ] as const
           ).map(([k, label]) => (
@@ -587,14 +587,14 @@ function Participation({ c, learners, onLearner }: { c: ClassDoc; learners: { id
   return (
     <div className="rp-section">
       <div className="row-between">
-        <span className="hint">Threads started and replies written on the class discussion board.</span>
-        <ReportDownload make={() => ({ title: 'Discussion', context: c.name, summary: [['posts and replies', String(rows.reduce((x, r) => x + r.threads + r.replies, 0))]], columns: ['Learner', 'Threads', 'Replies', 'Total'], rows: rows.map((r) => [r.name, r.threads, r.replies, r.threads + r.replies]) })} />
+        <span className="hint">Discussions started and replies written by each learner.</span>
+        <ReportDownload make={() => ({ title: 'Discussion', context: c.name, summary: [['posts and replies', String(rows.reduce((x, r) => x + r.threads + r.replies, 0))]], columns: ['Learner', 'Discussions', 'Replies', 'Total'], rows: rows.map((r) => [r.name, r.threads, r.replies, r.threads + r.replies]) })} />
       </div>
       <table className="rp-table">
         <thead>
           <tr>
             <th>Learner</th>
-            <th>Threads</th>
+            <th>Discussions</th>
             <th>Replies</th>
             <th>Total</th>
           </tr>

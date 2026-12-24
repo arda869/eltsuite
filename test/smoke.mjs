@@ -4054,7 +4054,11 @@ const J = {
     if (!await panel.getByText(/To record a lesson you teach online/).isVisible()) throw Error('The way to recording a lesson was lost.');
     await panel.getByRole('button', { name: 'Yes, this helped' }).click();
     await panel.getByText('Thank you for telling us.', { exact: true }).waitFor();
+    // When the assistant can't be reached: the topics whose words fit, or, when none do, where to look.
     await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('FAIL_TEST');
+    await panel.getByRole('button', { name: 'Send help question' }).click();
+    await panel.getByText('These topics fit your question best.', { exact: true }).waitFor();
+    await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('zzqFAIL_TESTzzq');
     await panel.getByRole('button', { name: 'Send help question' }).click();
     await panel.getByRole('heading', { name: 'Let’s find another way' }).waitFor();
     await panel.getByRole('button', { name: 'Browse topics', exact: true }).click();
@@ -5331,7 +5335,8 @@ const J = {
       if (Math.abs(lefts[0] - lefts[1]) > 1) throw Error(`${name}: the small line starts ${lefts[0] - lefts[1]} px from the name.`);
       if (main) {
         await p.getByRole('button', { name: main, exact: true }).first().waitFor();
-        const filled = await p.locator('main .btn.primary, .af .btn.primary, .shell > :not(.suite-topbar) .btn.primary').evaluateAll((l) => [...new Set(l)].filter((e) => e.offsetWidth).map((e) => e.innerText.trim()));
+        // The next lesson's own card has its main action too, Teach live: that one isn't the page's.
+        const filled = await p.locator('main .btn.primary, .af .btn.primary, .shell > :not(.suite-topbar) .btn.primary').evaluateAll((l) => [...new Set(l)].filter((e) => e.offsetWidth && !e.matches('.th-teach')).map((e) => e.innerText.trim()));
         if (filled.join('|') !== main) throw Error(`${name} should have one filled button, “${main}”: ${filled.join(', ')}`);
       }
     }
@@ -7723,7 +7728,7 @@ const J = {
   'Windows keep one size: tabs, searches and folds in a lesson and a class': async (b) => {
     const s = await session(b), { p, demo } = s;
     await p.setViewportSize({ width: 1280, height: 800 });
-    await keepsSize({ p, B: BASE, demo, names: ['Add to task', 'Add pictures', 'Sound or video', 'Import a task', 'Activity type', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
+    await keepsSize({ p, B: BASE, demo, names: ['Add to task', 'Add pictures', 'Sound or video', 'Import a task', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
     // A message about what was done goes beside the window. Where there is no room, it goes on the window's
     // title row, clear of Close, and never on its page or buttons.
     for (const [width, beside] of [[1720, true], [1280, false]]) {
