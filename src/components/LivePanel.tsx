@@ -22,6 +22,9 @@ import { isOnline, type Presence } from '../lib/presence';
 import { answersNow, type TeachCopies } from '../lib/teachCopies';
 import { answerKeyOf, isLearnerCopy, readAnswers, type Copy } from '../lib/copies';
 import { Faces } from './Copies';
+import { MiniAnswers, MiniDots, miniProgress } from '../minigames/MiniAnswers';
+import { miniOf } from '../minigames/MiniTask';
+import { playFrom, rowsOf } from '../minigames/rules';
 import { isAnswered, isCorrect, questionIds, scoreQuestion, textOf, type AnswerDoc, type AnswerKey, type Response } from '../lib/tasks';
 
 type Props = {
@@ -95,6 +98,8 @@ export function answerLabel(node: JSONContent | undefined, r: Response): string 
       const v = r as unknown as { peerName?: string };
       return v.peerName ? `for ${v.peerName.split(' ')[0]}` : 'done';
     }
+    case 'miniGame':
+      return miniProgress(miniOf(a), playFrom(r));
     case 'pq':
       return packLabel(a.kind, a.data ?? {}, r);
     case 'writing': {
@@ -208,7 +213,9 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
   const wrongs = useMemo(() => {
     if (!focus || ungradedQuestion(focus, answerKey, nodes)) return [];
     const count: Record<string, number> = {};
-    for (const a of answers) {
+    // A minigame: the words that weren't right first time.
+    if (nodes[focus]?.type === 'miniGame') for (const a of answers) for (const w of rowsOf(miniOf(nodes[focus].attrs), playFrom(a.responses?.[focus]))) if (w.said.length || w.state === 'wrong') count[w.word] = (count[w.word] ?? 0) + 1;
+    if (nodes[focus]?.type !== 'miniGame') for (const a of answers) {
       const r = a.responses?.[focus];
       if (!isAnswered(r) || isCorrect(answerKey[focus], r)) continue;
       const l = answerLabel(nodes[focus], r);
@@ -217,6 +224,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
     return Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 4);
   }, [focus, answers, answerKey, nodes]);
 
+  const nameOf = (uid: string) => allRoster.find((l) => l.authUid === uid)?.displayName.split(' ')[0] ?? '';
   const started = answers.filter((a) => Object.values(a.responses ?? {}).some(isAnswered)).length;
   const done = answers.filter((a) => a.checked).length;
   // Who has handed in, who is still working, who hasn't started: easy to scan, and a filter.
@@ -309,8 +317,9 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
               return (
                 <li key={q.id}>
                   <span className="n">{i + 1}</span>
-                  <span className={'v' + (!isAnswered(r) ? ' is-empty' : s ? (s.got === s.max ? ' right' : ' wrong') : '')}>{!isAnswered(r) ? 'No answer yet' : q.type === 'writing' ? textOf(r) : answerLabel(nodes[q.id], r) || 'Answered'}</span>
+                  <span className={'v' + (!isAnswered(r) ? ' is-empty' : s ? (s.got === s.max ? ' right' : ' wrong') : '')}>{!isAnswered(r) ? 'No answer yet' : q.type === 'miniGame' ? <MiniDots game={miniOf(nodes[q.id].attrs)} play={playFrom(r)} /> : q.type === 'writing' ? textOf(r) : answerLabel(nodes[q.id], r) || 'Answered'}</span>
                   {saved && isAnswered(r) && <Faces size={20} label="Written by" people={[by ? { id: by.id, name: by.displayName, avatar: avatars.byLearner[by.id] } : { id: 'teacher', name: Object.values(copies?.data.class?.p ?? {}).find((x) => x.teacher)?.n ?? 'Teacher', avatar: avatars.teacher, you: true }]} />}
+                  {nodes[q.id]?.type === 'miniGame' && isAnswered(r) && <MiniAnswers game={miniOf(nodes[q.id].attrs)} play={playFrom(r)} who={nameOf} />}
                 </li>
               );
             })}
@@ -351,8 +360,8 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
                   const s = !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(r) && k && k.kind !== 'writing' ? scoreQuestion(k, r) : null;
                   const state = !isAnswered(r) ? 'empty' : !s ? 'neutral' : s.got === s.max ? 'right' : 'wrong';
                   return (
-                    <button key={q.id} type="button" className={'lg-cell ' + state + (focus === q.id ? ' focus' : '') + (open?.learnerId === l.id && open?.qid === q.id ? ' open' : '')} title={text || (isAnswered(r) ? 'Answered' : 'No answer yet')} aria-label={`${l.displayName}, question ${qs.indexOf(q) + 1}: ${text || (isAnswered(r) ? 'answered' : 'no answer yet')}. Open the response`} onClick={() => setPlace({ open: open?.learnerId === l.id && open?.qid === q.id ? null : { learnerId: l.id, qid: q.id } })}>
-                      {text || (isAnswered(r) ? 'Answered' : '·')}
+                    <button key={q.id} type="button" className={'lg-cell ' + state + (q.type === 'miniGame' && isAnswered(r) ? ' is-mini' : '') + (focus === q.id ? ' focus' : '') + (open?.learnerId === l.id && open?.qid === q.id ? ' open' : '')} title={text || (isAnswered(r) ? 'Answered' : 'No answer yet')} aria-label={`${l.displayName}, question ${qs.indexOf(q) + 1}: ${text || (isAnswered(r) ? 'answered' : 'no answer yet')}. Open the response`} onClick={() => setPlace({ open: open?.learnerId === l.id && open?.qid === q.id ? null : { learnerId: l.id, qid: q.id } })}>
+                      {q.type === 'miniGame' && isAnswered(r) ? <><MiniDots game={miniOf(nodes[q.id].attrs)} play={playFrom(r)} /><small>{text}</small></> : text || (isAnswered(r) ? 'Answered' : '·')}
                     </button>
                   );
                 })}
@@ -370,7 +379,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
             <span><b>{openLearner.displayName}</b><small>Question {openIndex + 1} · {statusOf(openLearner.id) === 'answered' ? 'handed in' : statusOf(openLearner.id) === 'working' ? 'still working' : 'not started'}</small></span>
             <button type="button" className="win-x lp-response-x" aria-label="Close the response" onClick={() => setPlace({ open: null })}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
           </header>
-          {isAnswered(openResponse) ? <p className={'lp-response-text' + (openScore ? (openScore.got === openScore.max ? ' right' : ' wrong') : '')}>{openText || 'Answered'}</p> : <p className="hint">No answer yet. It appears here as soon as they write it.</p>}
+          {isAnswered(openResponse) && qs[openIndex]?.type === 'miniGame' ? <MiniAnswers game={miniOf(nodes[open.qid].attrs)} play={playFrom(openResponse)} who={groupOf(openLearner.id) ? nameOf : undefined} /> : isAnswered(openResponse) ? <p className={'lp-response-text' + (openScore ? (openScore.got === openScore.max ? ' right' : ' wrong') : '')}>{openText || 'Answered'}</p> : <p className="hint">No answer yet. It appears here as soon as they write it.</p>}
           {openScore && <span className={'lp-response-mark ' + (openScore.got === openScore.max ? 'right' : 'wrong')}>{openScore.got === openScore.max ? 'Correct' : openScore.max > 1 ? `${openScore.got} of ${openScore.max} correct` : 'Not correct yet'}</span>}
           <div className="lp-response-acts">
             {onSpotlight && isAnswered(openResponse) && !ungradedQuestion(open.qid, answerKey, nodes) && openText && <button type="button" className="btn small-btn" onClick={() => onSpotlight(open.qid, `${openIndex + 1}. ${openText}`)}>Show to the class (name hidden)</button>}
@@ -386,7 +395,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
       {focus && !ungradedQuestion(focus, answerKey, nodes) && (
         <div className="lg-wrongs">
           <span className="eyebrow" style={{ fontSize: 11 }}>
-            Question {qs.findIndex((q) => q.id === focus) + 1} · common wrong answers
+            Question {qs.findIndex((q) => q.id === focus) + 1} · {nodes[focus]?.type === 'miniGame' ? 'words that weren’t right first time' : 'common wrong answers'}
           </span>
           {onRevealQuestion && answerKey[focus] && answerKey[focus].kind !== 'writing' && (
             <button type="button" className="btn small-btn" style={{ alignSelf: 'flex-start' }} onClick={() => onRevealQuestion(focus)}>

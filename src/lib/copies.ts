@@ -2,6 +2,8 @@
 // shares one; as a whole class, everyone shares one. Everything here is worked out from the task, the
 // groups and the class list, so the teacher's screen and its tests agree.
 import { familyOf, resolveAccess, sizedName, type GroupSet } from './groups';
+import { mergePlays } from '../minigames/rules';
+import { playFrom } from '../minigames/saved';
 import { interactionOf, type Interaction } from './interaction';
 import type { Response } from './questions';
 import type { Task } from './tasks';
@@ -114,6 +116,9 @@ export function mergeAnswer(base: unknown, mine: unknown, theirs: unknown): unkn
     if (e.start + e.gone <= t.start) return [...theirs.slice(0, e.start), ...mine.slice(e.start, e.end), ...theirs.slice(e.start + e.gone)];
     return mine;
   }
+  // A minigame is one play for everyone in the copy: its own rules say what counts when two people answer at once.
+  const play = playFrom(mine), other = playFrom(theirs);
+  if (play && other) return { mini: mergePlays(playFrom(base), play, other) };
   if (isObject(mine) && isObject(theirs) && isObject(base)) {
     const out: Record<string, unknown> = {};
     for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {

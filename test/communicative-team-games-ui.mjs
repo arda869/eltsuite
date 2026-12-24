@@ -354,12 +354,18 @@ try {
   await shot(t, '4.13-paired-crossword-from-crossword');
   await t.locator('.task-editor .ProseMirror').first().evaluate(el => el.editor.commands.focus('end'));
   await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
-  for (const label of ['Back to the board', 'Paired crossword', 'Hangman']) {
+  for (const label of ['Back to the board', 'Paired crossword']) {
     await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill(label);
     await dialog.getByRole('option', { name: ADD_NAME[label], exact: true }).waitFor();
   }
+  // Hangman is no longer added: Word bridge does its job. One that a lesson already has opens as before.
+  await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill('Hangman');
+  await dialog.getByRole('option', { name: /word bridge/i }).first().waitFor();
+  assert.equal(await dialog.getByRole('option', { name: /hangman/i }).count(), 0, 'Hangman is still offered');
   await shot(t, '4.14-hangman-gallery');
-  await dialog.getByRole('option', { name: ADD_NAME.Hangman, exact: true }).click();
+  await t.keyboard.press('Escape'); if (await dialog.isVisible()) await t.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  await t.locator('.task-editor .ProseMirror').first().evaluate(async (el) => { const { newCommunicativeActivity } = await import('/src/communicative/newActivity.ts'), e = el.editor; e.chain().insertContentAt(e.state.doc.content.size, [newCommunicativeActivity('hangman'), { type: 'paragraph' }]).run(); });
   const node = t.locator('.ca-editor-node').last(); await node.waitFor();
   if (await node.locator('.ca-rest').isVisible()) await node.locator('.ca-rest').dispatchEvent('mousedown');
   await node.getByLabel('Wrong guesses allowed').waitFor();
@@ -369,7 +375,7 @@ try {
   assert.deepEqual(ways, ['own', 'groups', 'class'], 'hangman can be done on their own, in pairs or groups, and as a class');
   await node.scrollIntoViewIfNeeded();
   await shot(t, '4.14-hangman-editor');
-  pass('the Add gallery offers all three games, Crossword has its paired option, and Hangman opens with its three ways to play');
+  pass('the Add gallery offers both games and no Hangman, Crossword has its paired option, and a Hangman already in a lesson opens with its three ways to play');
   console.log(`${checks} of 10 game checks passed.`);
 } catch (e) {
   await t.screenshot({ path: `${SHOTS}/failure-games-${current.replace(/\s/g, '-')}-teacher.png` }).catch(() => {});

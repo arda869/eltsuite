@@ -1,0 +1,85 @@
+import type { MiniGame } from './model';
+import type { MiniMark, MiniSteer } from './rules';
+import type { Sound } from './sound';
+
+// The interface between a game's world and everything around it.
+//
+// How to add a game:
+// 1. model.ts: its name in MiniKind and a line in MINI_GAMES.
+// 2. kinds.ts: one line saying what is asked, what is chosen, whose tries they are and how to play it.
+//    Also there, if it needs them: an answer built in parts (steps), its own hurry (rush), a sound for each item
+//    (listen; the sound is `s` on the item) and whose turn it is (turn).
+// 3. three/<game>.ts: one file with one function, (stage: Stage) => World. It builds its scene from the parts in
+//    three/kit.ts (creatures, signs, letter blocks, trees, confetti), and answers the calls below.
+// 4. three/worlds.ts: one line in WORLDS.
+// The start, pause and result screens, the plate with the clue, the lives, the score, the clock, sound, saving,
+// the teacher's live answers, how fine the drawing is, and the plain version all come with it (MiniPlayer.tsx).
+//
+// Four rules, because a game can be played by several people at once, each on their own screen:
+// - One frame. What is played, read or pointed at stands inside a frame of 4 by 3, at the same place for everyone.
+//   Places are fractions of it, 0 to 1 from the top left. Only scenery may go on past it, and it should: a phone or a
+//   wide screen shows more of the world round the frame. Nothing to press is smaller than 44 px when the frame is
+//   320 px wide: 0.1375 of its width, 0.184 of its height. If that is too much, show fewer things at once.
+// - One moment. Everything that moves and matters comes from `now` (game seconds, the same on every screen) and
+//   `api.seed`, never from Math.random, Date.now or the time since the last picture. Only looks may differ.
+// - A world keeps no score and changes nothing by itself. It says what the learner did (`api.right`, `api.wrong`…);
+//   what came of it arrives in `change`, on every screen alike, whoever did it.
+// - It never decides when a word or the game is over, or which word is next: `load` says so.
+
+/** Something in the picture that can be pressed. The player lays a real button over it, so tapping, the keyboard, a
+ * screen reader and other people's pointers all work the same way. x, y, w, h: its middle and size, as fractions of
+ * the frame. `drag`: it can also be dragged. `key`: a key that presses it, such as "1". */
+export type Hit = { id: string; label: string; x: number; y: number; w: number; h: number; drag?: boolean; key?: string };
+
+export type WorldApi = {
+  game: MiniGame;
+  /** The same for everyone in this play, and another one each time it is played again. */
+  seed: string;
+  /** Less motion was asked for: no drifting, bobbing or confetti, and short moves. */
+  calm: boolean;
+  /** The whole list of what can be pressed now. Say it again whenever it changes; to move one, say it again too. */
+  hits: (list: Hit[]) => void;
+  sound: (name: Sound) => void;
+  // What the learner did with the word being shown. `change` has been called by the time one of these comes back.
+  right: () => void; wrong: (said: string) => void; placed: (parts: number) => void;
+  /** The runner was caught. */
+  caught: () => void;
+  /** Something people steer together goes another way now: `v` is plain data. It comes back in `steer`. */
+  steer: (v: unknown) => void;
+  /** Whether this screen gave the last `steer`. It is the one that says what came of it, so nothing counts twice
+   * because of a slow connection; another screen may say it a moment later, if that one has gone. */
+  mine: () => boolean;
+  /** Everyone in the copy now, always in the same order, and which one is here. One when they play alone. */
+  people: () => { id: string; name: string }[]; me: string;
+  /** Whose turn it is, in a game that has turns (kinds.ts). null: anyone's. What somebody else does then is let go. */
+  turn: () => string | null;
+  /** Plays the sound of the item being asked. */
+  listen: () => void;
+  /** Read out by a screen reader. */
+  say: (words: string) => void;
+};
+export type Move = 'up' | 'down' | 'left' | 'right';
+
+export type World = {
+  /** Show this word (its place in wordsOf(game)), which began at game second `from`, with what is already done to it. */
+  load: (index: number, from: number, mark: MiniMark) => void;
+  /** Somebody did something to the word being shown: a part in, a wrong try, caught, right (r) or given up (x).
+   * After r or x take no more answers, and show how it ended. The next `load` comes 2 or 3 seconds later. */
+  change: (mark: MiniMark, before: MiniMark) => void;
+  /** Where the thing people steer is going now. null: nobody has steered it in this play. */
+  steer?: (m: MiniSteer | null) => void;
+  /** Each picture: seconds since the last one, and game seconds now. */
+  tick: (dt: number, now: number) => void;
+  /** A hit was pressed. */
+  press: (id: string) => void;
+  /** A hit is being dragged: where it is in the frame, and whether it was let go. */
+  drag?: (id: string, x: number, y: number, done: boolean) => void;
+  /** A key that belongs to no button. True when it was used. */
+  key?: (key: string) => boolean;
+  /** An arrow key, or a swipe. */
+  move?: (to: Move) => void;
+  /** A tap in the frame, on no hit. */
+  tap?: (x: number, y: number) => void;
+  /** Anything the kit did not make (what it made is given back for you). */
+  dispose?: () => void;
+};

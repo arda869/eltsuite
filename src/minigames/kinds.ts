@@ -1,0 +1,59 @@
+import type { MiniItem, MiniKind } from './model';
+import type { MiniPlay } from './rules';
+import { fuse, herd, holder, passedTo } from './soundRules';
+import { bridgeEnds, lettersToPlace } from './spell';
+
+// What the rules, the plain version and the teacher's live answers need to know about each game, with nothing drawn.
+// A game that is not listed here plays like Pop-ups: the clue is asked and a word is chosen.
+export type KindRules = {
+  /** What the learner reads on the plate at the top. */
+  ask: (it: MiniItem) => string;
+  /** What is chosen to answer it, on a sign or a button. */
+  answer: (it: MiniItem) => string;
+  /** The parts of the answer, in the order they go in, for a game whose answer is built: the letters of a word, the
+   * words of a sentence. `api.placed(n)` says how many are in, and the teacher sees it. Empty: it is one answer. */
+  steps: (it: MiniItem) => string[];
+  /** The game's own hurry. name: its switch in the settings. ends: how many seconds after a word begins it is lost,
+   * with this many parts in place. The world shows it coming. */
+  rush?: { name: string; hint: string; ends: (it: MiniItem, placed: number) => number };
+  /** It is listened to: each word is said when it begins (voice.ts, SAYS), and the plate has a button to hear it again.
+   * 'after': only once somebody has had a try, because hearing it would give the answer away. */
+  listen: boolean | 'after';
+  /** A word ends by itself, for everyone at the same moment, this many seconds after it began, and counts as done.
+   * `seed`: the play's. */
+  ends?: (seed: string, i: number) => number;
+  /** Something goes round the people there: who has it now. It is shown, and stops nobody (`turn` does). */
+  with?: (seed: string, i: number, play: MiniPlay, people: string[]) => string;
+  /** People talk and nothing is right or wrong: no score, no tries, no stars. It counts what `placed` counts, called
+   * this: one, and more than one. */
+  talk?: [string, string];
+  /** What there is to choose from, where it isn't other answers from the list. */
+  among?: (words: MiniItem[], i: number, seed: string) => string[];
+  /** What the items are: one, and more than one. */
+  noun: [string, string];
+  /** Seconds more to show how an item ended, for one that is played back. */
+  hold: (it: MiniItem) => number;
+  /** Whose turn it is when several people play together, from who is there (always in the same order) and the game so
+   * far. Nobody else's answers count then. Left out: anyone may answer at any time. */
+  turn?: (play: MiniPlay, people: string[]) => string | null;
+  /** The tries are for each word, not for the whole game. */
+  perWord: boolean;
+  /** The plain version, for a device that can't draw the world: letters to put in order, or answers to choose from. */
+  plain: 'letters' | 'choose' | 'drums' | 'potato';
+  /** How many answers there are to choose from at once. */
+  choices: number;
+  /** How to play, on the start screen: one short line each for touch and for a keyboard. */
+  touch: string; keys: string;
+};
+const USUAL: KindRules = { ask: (i) => i.c, answer: (i) => i.w, steps: () => [], listen: false, noun: ['word', 'words'], hold: () => 0, perWord: false, plain: 'choose', choices: 4, touch: 'Tap the right word.', keys: 'Tab to a word, then Enter.' };
+const KINDS: Partial<Record<MiniKind, Partial<KindRules>>> = {
+  // One hard word never ends Word bridge.
+  bridge: { perWord: true, steps: (i) => lettersToPlace(i.w), rush: { name: 'The bridge crumbles', hint: 'It falls away behind the runner, slowly. Long words get more time.', ends: bridgeEnds }, plain: 'letters', touch: 'Tap the letters in order, or drag them.', keys: 'Or type the word.' },
+  popup: { touch: 'Tap the word that fits the clue.', keys: 'Or press its number.' },
+  maze: { touch: 'Swipe to run, or tap where to go.', keys: 'Or use the arrow keys.' },
+  // It is over for a word when it has walked past too often, so one word never ends the game.
+  safari: { ask: () => 'Which word do you hear?', perWord: true, listen: true, among: (words, i, seed) => herd(words, i, 0, seed).signs, touch: 'Listen, then tap the animal that carries the word.', keys: 'Or press its number.' },
+  drums: { ask: (i) => i.w, perWord: true, listen: 'after', hold: () => 2.6, plain: 'drums', touch: 'One tap for each syllable: the small drum, or the big one for the strong syllable.', keys: 'Or press 1 for small and 2 for big.' },
+  potato: { ask: (i) => i.w + (i.c ? ` (${i.c}…)` : ''), noun: ['round', 'rounds'], talk: ['pass', 'passes'], ends: fuse, with: (seed, i, play, people) => holder(people.map((id) => ({ id, name: '' })), seed, i, passedTo(play.m)), hold: () => 1.4, plain: 'potato', touch: 'Say an answer aloud, then tap the potato to pass it on.', keys: 'Or press the space bar.' },
+};
+export const kindOf = (k: MiniKind): KindRules => ({ ...USUAL, ...KINDS[k] });

@@ -103,7 +103,7 @@ export function slideTitle(s: QuizSlide): string {
 }
 
 /** The marked questions in some content: long answers and uploads can’t be marked in a race. */
-export const liveQuestions = (content: JSONContent | null | undefined) => (content ? questionIds(content).filter((q) => !['writing', 'reflect', 'upload'].includes(q.type)) : []);
+export const liveQuestions = (content: JSONContent | null | undefined) => (content ? questionIds(content).filter((q) => !['writing', 'reflect', 'upload', 'miniGame'].includes(q.type)) : []);
 
 /** What still needs doing before a slide can be played, or '' when it's ready. */
 export function slideProblem(s: QuizSlide): string {

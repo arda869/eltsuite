@@ -1,9 +1,11 @@
-import { useEffect, useId, useRef, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useContext, useEffect, useId, useRef, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { NSelect } from '../components/Select';
 import { UiIcon } from '../components/UiIcon';
 import { showUndo } from '../components/UndoToast';
-import { MINI_GAMES, miniGroup, miniGroups, miniLabels, playable, type MiniGame, type MiniItem } from './model';
-import { WORLDS } from './worlds';
+import { kindOf } from './kinds';
+import { MINI_GAMES, miniGroup, miniGroups, miniLabels, playable, type MiniGame, type MiniItem, type MiniLook } from './model';
+import { MiniStyle } from './together';
+import { pictureOf } from './worlds';
 import './mini-fields.css';
 
 // Everything a teacher sets for a minigame, on the right wherever one is made: its words and clues, then
@@ -14,11 +16,11 @@ export const MOST_WORDS = 40;
 
 /** Says what a game still needs before it can be played, or nothing. */
 export function miniNeeds(g: Pick<MiniGame, 'game' | 'items'>) {
-  const need = MINI_GAMES.find((x) => x.k === g.game)!, have = playable(g.items).length;
+  const need = MINI_GAMES.find((x) => x.k === g.game)!, have = playable(g.items, g.game).length;
   const [word, clue] = miniLabels(g.game).map((l) => l.toLowerCase());
-  if (have < need.min) return `${need.name} needs ${need.min === 1 ? `a ${word} with its ${clue}` : `${need.min} ${word}s, each with a ${clue}`}.${have ? ` You have ${have}.` : ''}`;
+  if (have < need.min) return `${need.name} needs ${need.min === 1 ? need.optional ? `a ${word}` : `a ${word} with its ${clue}` : `${need.min} ${word}s, each with a ${clue}`}.${have ? ` You have ${have}.` : ''}`;
   // Sorting needs somewhere else to put a word.
-  if (g.game === 'sort' && new Set(playable(g.items).map((i) => i.c.toLowerCase())).size < 2) return `${need.name} needs two groups or more. Give some words a different group.`;
+  if ((g.game as string) === 'sort' && new Set(playable(g.items).map((i) => i.c.toLowerCase())).size < 2) return `${need.name} needs two groups or more. Give some words a different group.`;
   return '';
 }
 
@@ -89,7 +91,7 @@ const LIVES: [number, string][] = [[0, 'As many tries as they like'], [1, '1'], 
 
 /** Which game, and how it is played. `first` goes above it, for a file's title. */
 export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactNode }) {
-  const s = game.settings, line = useId();
+  const s = game.settings, line = useId(), usual = useContext(MiniStyle), { rush, talk } = kindOf(game.game);
   const set = (patch: Partial<MiniGame['settings']>) => onChange({ ...game, settings: { ...s, ...patch } });
   const listed = (all: [number, string][], v: number, say: (n: number) => string) => (all.some(([n]) => n === v) ? all : [...all, [v, say(v)] as [number, string]]);
   return (
@@ -104,7 +106,7 @@ export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactN
               {s.games.map((g) => (
                 <label key={g.k} className={game.game === g.k ? 'on' : ''}>
                   <input type="radio" name="mini-game" checked={game.game === g.k} aria-describedby={game.game === g.k ? line : undefined} onChange={() => onChange({ ...game, game: g.k })} />
-                  <img src={WORLDS[g.k]} alt="" />
+                  <img src={pictureOf(g.k, game.look ?? usual)} alt="" />
                   <b>{g.name}</b>
                 </label>
               ))}
@@ -113,12 +115,17 @@ export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactN
         ))}
         <p className="hint" id={line}>{MINI_GAMES.find((g) => g.k === game.game)?.line}</p>
       </fieldset>
+      {MINI_GAMES.find((g) => g.k === game.game)?.looks && <label className="field"><span>Look</span>
+        <NSelect aria-label="Look" value={game.look ?? ''} onChange={(e) => { const { look, ...rest } = game; onChange(e.target.value ? { ...rest, look: e.target.value as MiniLook } : rest); }}><option value="">The same as the class</option><option value="young">Young learner</option><option value="adult">Adult</option></NSelect>
+      </label>}
       <label className="field"><span>Time</span>
         <NSelect aria-label="Time" value={s.time} onChange={(e) => set({ time: Number(e.target.value) })}>{listed(TIMES, s.time, (n) => `${n} seconds`).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NSelect>
       </label>
-      <label className="field"><span>Lives</span>
+      {!talk && <label className="field"><span>Lives</span>
         <NSelect aria-label="Lives" value={s.lives} onChange={(e) => set({ lives: Number(e.target.value) })}>{listed(LIVES, s.lives, String).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NSelect>
-      </label>
+      </label>}
+      {/* The game's own hurry (Word bridge crumbles), where it has one. */}
+      {rush && <div><label className="switch-row"><span>{rush.name}</span><input type="checkbox" role="switch" checked={s.rush !== false} aria-describedby={line + 'r'} onChange={(e) => set({ rush: e.target.checked })} /></label><p className="hint" id={line + 'r'}>{rush.hint}</p></div>}
       <label className="switch-row"><span>Shuffle the words</span><input type="checkbox" role="switch" checked={s.shuffle} onChange={(e) => set({ shuffle: e.target.checked })} /></label>
       <label className="switch-row"><span>Sound</span><input type="checkbox" role="switch" checked={s.sound} onChange={(e) => set({ sound: e.target.checked })} /></label>
     </div>

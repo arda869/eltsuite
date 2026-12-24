@@ -105,6 +105,8 @@ import { DrawBoardNode, newDrawBoard } from './DrawBoard';
 import { newPack, PackNode } from './PackNode';
 import { newScoredSurvey, newSurvey, SurveyNode } from './SurveyNode';
 import { FlashDeckNode, newFlashDeck } from './FlashDeckNode';
+import { MiniGameNode, newMiniGame } from './MiniGameNode';
+import { MINI_GAMES } from '../minigames/model';
 import { INLINE, inlineKind, type InlineKind } from '../flash/deck';
 import { BankLinkNode } from './BankLink';
 import type { PackKind } from '../lib/pack';
@@ -147,8 +149,21 @@ function insertDropGap(e: Editor) {
 
 export type Cmd = { key: string; label: string; hint: string; group: 'Questions' | 'Text' | 'Blocks' | 'More' | 'Basic' | 'Media' | 'Writing' | 'Language' | 'Training'; run: (e: Editor) => void };
 
+// Adds an element and chooses it, so its settings, where it is filled in, open by themselves.
+function addChosen(e: Editor, node: { type: string; attrs: Record<string, unknown> }) {
+  const from = e.state.selection.from;
+  e.chain().focus().insertContent([node, { type: 'paragraph' }]).run();
+  let at = -1;
+  e.state.doc.nodesBetween(Math.max(0, from - 2), Math.min(e.state.doc.content.size, from + 4), (n, pos) => {
+    if (at < 0 && n.type.name === node.type) at = pos;
+    return at < 0;
+  });
+  if (at >= 0) e.chain().setNodeSelection(at).run();
+}
 const FLASHDECK_CMD: Cmd = { key: 'flashdeck', label: inlineKind('flashdeck')!.label, hint: inlineKind('flashdeck')!.hint, group: 'Questions', run: (e) => e.chain().focus().insertContent([newFlashDeck(), { type: 'paragraph' }]).run() };
 const flashPreset = (k: InlineKind): Cmd => ({ ...FLASHDECK_CMD, key: k.key, label: k.label, hint: k.hint, run: (e) => e.chain().focus().insertContent([newFlashDeck(k.key), { type: 'paragraph' }]).run() });
+
+const miniCmd = (g: (typeof MINI_GAMES)[number]): Cmd => ({ ...FLASHDECK_CMD, key: 'mini-' + g.k, label: g.name, hint: g.line, run: (e) => addChosen(e, newMiniGame(g.k)) });
 
 const BLOCK_CMDS: Cmd[] = BLOCKS.map((b) => ({ key: 'b-' + b.key, label: b.label, hint: b.hint, group: 'Blocks', run: (e) => e.chain().focus().insertContent([...b.make(), { type: 'paragraph' }]).run() }));
 
@@ -228,6 +243,8 @@ const ALL_COMMANDS: Cmd[] = [
   // cards (INLINE). Import makes the element; the teacher can change its ways.
   FLASHDECK_CMD,
   ...INLINE.filter((k) => k.key !== 'flashdeck').map(flashPreset),
+  // Minigames: one entry for each game there is (src/minigames/model.ts). They are the same element.
+  ...MINI_GAMES.map(miniCmd),
   { key: 'drawcard', label: 'Draw a card', hint: 'Learners draw a random card from a pile', group: 'Questions', run: (e) => e.chain().focus().insertContent([newRandomPick('cards'), { type: 'paragraph' }]).run() },
   { key: 'wheel', label: 'Spin the wheel', hint: 'The same cards on a wheel learners spin', group: 'Questions', run: (e) => e.chain().focus().insertContent([newRandomPick('wheel'), { type: 'paragraph' }]).run() },
   { key: 'boxes', label: 'Open a box', hint: 'The same cards hidden in boxes learners open', group: 'Questions', run: (e) => e.chain().focus().insertContent([newRandomPick('boxes'), { type: 'paragraph' }]).run() },
@@ -281,14 +298,7 @@ const ALL_COMMANDS: Cmd[] = [
   },
   { key: 'dictcut', label: 'Definition card', hint: 'A standalone word or phrase with a learner-level meaning and examples', group: 'Text', run: (e) => {
       // Added and selected: its bar shows, and its Settings (the definition panel) open by themselves.
-      const from = e.state.selection.from;
-      e.chain().focus().insertContent([{ type: 'dictCut', attrs: { word: '', data: {} } }, { type: 'paragraph' }]).run();
-      let at = -1;
-      e.state.doc.nodesBetween(Math.max(0, from - 2), Math.min(e.state.doc.content.size, from + 4), (n, pos) => {
-        if (at < 0 && n.type.name === 'dictCut') at = pos;
-        return at < 0;
-      });
-      if (at >= 0) e.chain().setNodeSelection(at).run();
+      addChosen(e, { type: 'dictCut', attrs: { word: '', data: {} } });
     } },
   { key: 'tt-analysis', label: 'Language analysis', hint: 'Meaning, form, pronunciation, concept questions, problems and solutions', group: 'Text', run: (e) => e.chain().focus().insertContent([newTT('analysis'), { type: 'paragraph' }]).run() },
   { key:'tt-rehearsal',label:'Microteaching rehearsal',hint:'Rehearse, observe, give feedback and try again',group:'Text',run:e=>e.chain().focus().insertContent([newTT('rehearsal'),{type:'paragraph'}]).run() },
@@ -511,7 +521,7 @@ function blockedHere(editor: Editor, key: string): string | null {
 // A block from "+ Add…" goes after the bullet list (or, for big blocks, after the box) the cursor is in,
 // rather than inside a bullet point.
 const INLINE_KEYS = ['subst', 'phonchart', 'phoncard', 'phonhow', 'dialogue', 'gap', 'lettergap', 'wordform', 'dropdown', 'drop', 'stress', 'ipa', 'heading', 'list', 'numbered', 'quote'];
-const TOP_ONLY = ['pdf', 'chart', 'map', 'calendar', 'clock', 'clock-show', 'cuecards', 'panels', 'panels-bubbles', 'calendar-q', 'calendar-pair', 'tt-analysis', 'tt-plan', 'tt-observe', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'tt-org', 'column', 'dictcut', 'drawcard', 'wheel', 'boxes', 'board', 'postits', 'reveal', 'linkcard', 'drawboard', 'media', 'upload', 'collab', 'timeline', 'storyboard', ...DG_KINDS.map((k) => 'dg-' + k)];
+const TOP_ONLY = ['pdf', 'chart', 'map', 'calendar', 'clock', 'clock-show', 'cuecards', 'panels', 'panels-bubbles', 'calendar-q', 'calendar-pair', 'tt-analysis', 'tt-plan', 'tt-observe', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'tt-org', 'column', 'dictcut', 'drawcard', 'wheel', 'boxes', 'board', 'postits', 'reveal', 'linkcard', 'drawboard', 'media', 'upload', 'collab', 'timeline', 'storyboard', ...DG_KINDS.map((k) => 'dg-' + k), ...MINI_GAMES.map((g) => 'mini-' + g.k)];
 export function placeForBlock(e: Editor, c: { key: string; group: string }) {
   leaveSelectedNode(e);
   if (INLINE_KEYS.includes(c.key) || (canUseWords(c.key) && selectedWords(e))) return;
@@ -777,6 +787,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       jsonClip(PackNode, 'div', 'data-pq'),
       jsonClip(SurveyNode, 'div', 'data-survey'),
       jsonClip(FlashDeckNode, 'div', 'data-flash-deck'),
+      jsonClip(MiniGameNode, 'div', 'data-mini-game'),
       BankLinkNode,
       ColumnBreak,
       TextBox,
