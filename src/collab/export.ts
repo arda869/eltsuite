@@ -66,7 +66,7 @@ export async function printableTasks(json: JSONContent): Promise<[JSONContent, W
   const walk = (n: JSONContent) => {
     if (n.type === 'studioForm') return;
     if (paperBlocks.has(n.type || '') || (['paragraph','heading'].includes(n.type || '') && (questionsIn(n).length || nativeInline(n))) || ['picture','phonChart','phonCard','inlineMedia'].includes(n.type || '')) {
-      const task = flattenTask({ title: '', content: { type: 'doc', content: [n] } });
+      const task = flattenTask({ title: '', openBoxes: true, content: { type: 'doc', content: [n] } });
       printable.push([n,task]);
     } else n.content?.forEach(walk);
   };

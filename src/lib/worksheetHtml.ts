@@ -10,13 +10,13 @@ import { layoutWorksheets } from './worksheetPages';
 import { equationHtml } from '../collab/math/mathml';
 import printCss from '../communicative/print.css?raw';
 import boardShapesCss from '../communicative/boardShapes.css?raw';
-import { youngSheetCss } from './youngWorksheet';
+import { drawBeside, keepWithGap, youngSheetCss } from './youngWorksheet';
 import { examSheetCss } from './examWorksheet';
 import { numberingCss, themeWorksheetCss } from './themeWorksheet';
 import { YoungArt, youngIconLabel } from '../lessons/young';
 import { strongAccent } from './lessonStyle';
 import { resolveTable, tableBaseCss, tableHtml } from './tableModel';
-import { credit } from './brand';
+import { credit, hubShare } from './brand';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
 import { BoxMedia, ReadingPiece } from '../editor/ReadingFrame';
 import { isReading } from '../editor/readingLooks';
@@ -172,7 +172,7 @@ function runs(rs: Run[]): string {
       return t;
     })
     .join('');
-  return inline + stack;
+  return (STYLE === 'young' ? keepWithGap(inline) : inline) + stack;
 }
 
 // Emoji icons and symbols, drawn the same way as in the app.
@@ -354,7 +354,7 @@ function taskUnit(t: WsTask, num: number, marks: boolean, lead = '', more = '', 
     return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}<b class="subex-l">${esc(first.letter)}</b><span class="ex-text">${identityHtml(t.identity)}${exIcons(t)}${mediaChips([...t.blocks.slice(0, firstIndex), ...first.blocks, ...rest])}${esc(first.text)}</span></div><div class="ex-body">${lead}${t.blocks.slice(0,firstIndex).map(block).join('')}<div class="subex-b">${first.blocks.map(measuredBlock).join('')}</div>${rest.map(block).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
   }
   const vl = versionLetter(t.variant);
-  return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${identityHtml(t.identity)}${t.variant && vl ? `<span class="ws-vsign">${versionSignHtml(vl)}</span> ` : ''}${exIcons(t)}${mediaChips(t.blocks)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant && !vl ? ' · '+esc(t.variant) : ''}</span></div><div class="ex-body">${lead}${t.blocks.map(measuredBlock).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
+  return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${identityHtml(t.identity)}${t.variant && vl ? `<span class="ws-vsign">${versionSignHtml(vl)}</span> ` : ''}${exIcons(t)}${mediaChips(t.blocks)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant && !vl ? ' · '+esc(t.variant) : ''}</span></div><div class="ex-body">${lead}${STYLE === 'young' ? drawBeside(t.blocks, measuredBlock, SHEET_COLS) : t.blocks.map(measuredBlock).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
 }
 
 // ---------------------------------------------------------------- Worksheets
@@ -503,6 +503,7 @@ let SOUNDS: NonNullable<Options['sounds']> = {};
 let QR_ON = true;
 // The lesson style of this print (Exam Prep adds “Questions 1–6” to each exercise).
 let STYLE: Options['lessonStyle'] = 'adult';
+let SHEET_COLS = 1;
 // Printing in black and white: pictures with a black-and-white version use it.
 let MONO = false;
 // Printing one activity on its own, from its own menu.
@@ -945,11 +946,19 @@ img.bw-version { filter: grayscale(1); }
 
 // Young learner pages in black and white: the solid number circles and badges become outlined.
 const YOUNG_MONO_CSS = `
+.ex-ans { color: #262420; }
 .ex-n { background: #fff !important; color: #1d1b18 !important; border: 1.2pt solid #1d1b18; box-sizing: border-box; }
 .tbox.s-speech .bubble { border-color: #1d1b18 !important; }
 .tbox.s-speech .bubble::after { border-color: #1d1b18 !important; }
 .tbox.s-speech.side-right .bubble { border-width: 2pt; }
 .callout, .tbox.s-info { border: 1pt solid #1d1b18 !important; }
+.band:not(.ws-band) .band-title h1, .section h2 { background: #fff !important; color: #1d1b18 !important; border: 1.2pt solid #1d1b18; border-left: 0; }
+.callout > .c-label, .tbox.s-info .tbox-ihead { background: #fff !important; color: #1d1b18 !important; border: .9pt solid #1d1b18; }
+.tbox.s-info .tbox-title { border: 0; }
+.tbox.s-info .tbox-symbol { background: #1d1b18 !important; color: #fff !important; }
+.unit table:not(.tbl-set) { border-color: #1d1b18; }
+.unit table:not(.tbl-set) tr:first-child > :is(td, th) { color: #1d1b18 !important; border-bottom: 1.2pt solid #1d1b18; }
+.ppw-you { background: #fff !important; color: #1d1b18 !important; border-color: #1d1b18; }
 `;
 
 // The pieces of a worksheet for the worksheet view in the lesson editor: its styles, the header band,
@@ -980,6 +989,7 @@ export function sheetParts(title: string, items: WsItem[], opts: Options) {
   QR_ON = opts.qr !== false;
   LIFTED = new Set();
   STYLE = opts.lessonStyle ?? 'adult';
+  SHEET_COLS = sheetLayout(opts).cols;
   const marks = !!opts.marks;
   MEDIA_NO = mediaNumbers(items);
   const numbers = taskNumbers(items), sheets = worksheetsOf(items);
@@ -1102,6 +1112,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   LIFTED = new Set();
   MEDIA_NO = mediaNumbers(parts.flatMap((x) => x.items));
   STYLE = opts.lessonStyle ?? 'adult';
+  SHEET_COLS = sheetLayout(opts).cols;
   // An organisation's teachers print with its logo and colour.
   const org = opts.ownBrand === false ? undefined : currentOrg();
   const brandLogo = org?.brand?.wide || org?.brand?.logo || '';
@@ -1217,7 +1228,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   // Every page: the class and lesson, who made it, and the note that the content is theirs and ELT Suite
   // is only the tool, small, as a footnote.
   // A Resource Hub activity is ours, not the work of the teacher who prints it, and its picture is the same for everyone.
-  const made = opts.fromHub ? { by: 'Made with ELT Suite', note: '' } : credit();
+  const made = opts.fromHub ? { by: 'Made with ELT Suite', note: '' } : credit(hubShare(tasks));
   const foot = `<footer class="foot"><span class="foot-l"><span>${esc([opts.className, title].filter(Boolean).join(' · '))}${letter ? ` ${versionSignHtml(letter)}` : ''} · ${esc(made.by)}</span>${made.note ? `<span class="foot-note">${esc(made.note)}</span>` : ''}</span><span class="pn"></span></footer>`;
   return `<template id="u-main${sfx}">${opts.lesson === false ? '' : units.join('')}</template>
 <template id="worksheets${sfx}">${sheets.map((w) => worksheetSource(w, bandOf, { alone, name: !!opts.header, tile: closing ? '' : codeTile })).join('')}${alone || opts.lesson === false ? '' : halvesSource(tasks, numOf, band(title, '', undefined, 'B'))}</template>
@@ -1268,7 +1279,7 @@ ${templates}
   // Move the last parts of el into restEl (an empty copy of it) until the column is no longer too
   // full, going inside the last part when it is too tall on its own. Pictures, tables and drawings
   // are never cut.
-  var SOLID = 'svg, img, table, figure, .ws-snk, .cuew-card, .qr-block, .tl, .dgw, .dcut-wrap, .wordbox, .sbw-p, .ws-lines, .pa-piece, p, li${opts.lessonStyle === 'young' ? ', .ws-box' : ''}';
+  var SOLID = 'svg, img, table, figure, .ws-snk, .cuew-card, .qr-block, .tl, .dgw, .dcut-wrap, .wordbox, .sbw-p, .ws-lines, .pa-piece, p, li${opts.lessonStyle === 'young' ? ', .ws-box, .ws-side' : ''}';
   function cut(col, el, restEl) {
     ${opts.lessonStyle === 'young' ? `// Keep normal-sized blocks whole. Recurse only when a single block exceeds a page.
     while (over(col) && el.children.length > 1) {

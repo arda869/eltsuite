@@ -69,7 +69,7 @@ const PLACES: Place[] = [
     note: 'While teaching, when you’re not typing.',
     rows: [
       [['Left', 'Right'], 'Previous or next task (moves the class when synced)'],
-      [['S'], 'Sync the class to you, or stop'],
+      [['S'], 'Follow me: learners move with you, or stop'],
       [['R'], 'Reveal the next answer (again at the end to hide)'],
       [['Shift+R'], 'Reveal all answers, or hide them'],
       [['H'], 'Hide the answers again'],

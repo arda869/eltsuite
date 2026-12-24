@@ -59,14 +59,14 @@ export const lessonLiveJourneys = ({ session, axe, BASE, out }) => ({
       need(!m.floating, `${when}: the call is in its floating window as well`);
     };
     const pane = p.locator('.rm-pane'), fold = p.getByRole('button', { name: /^Class video/ });
-    for (const t of ['Groups', 'Answers', 'People']) { await pane.getByRole('tab', { name: t, exact: true }).click(); await steady(t); }
+    for (const t of ['Groups', 'Task', 'Tools', 'People']) { await pane.getByRole('tab', { name: t, exact: true }).click(); await steady(t); }
     await fold.click(); need(await fold.getAttribute('aria-expanded') === 'false', 'The header doesn’t say it is folded');
     need(/\d+ here|is speaking/.test(await fold.innerText()), 'The folded header doesn’t say who is here');
     await steady('Folded', { folded: true });
     const mic = p.locator('.cv-head').getByRole('button', { name: /your microphone/ }), was = await mic.getAttribute('aria-pressed');
     need((await mic.boundingBox()).height >= 30, 'The microphone button is too small'); await mic.click();
     await p.waitForFunction((was) => document.querySelector('.cv-head .rm-ctl button').getAttribute('aria-pressed') !== was, was);
-    for (const t of ['Groups', 'Answers']) { await pane.getByRole('tab', { name: t, exact: true }).click(); await steady(t + ', folded', { folded: true }); }
+    for (const t of ['Groups', 'Task', 'Tools']) { await pane.getByRole('tab', { name: t, exact: true }).click(); await steady(t + ', folded', { folded: true }); }
     await axe(p, 'Class video: folded', out);
     // Editing during the lesson: the settings' tabs come in under the same pictures.
     await fold.click();

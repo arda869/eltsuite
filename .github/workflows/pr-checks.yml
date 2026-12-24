@@ -197,13 +197,15 @@ jobs:
       - name: Resource Hub fits each class, Adapt for my class and Hub ideas in tasks (Firebase and AI simulated)
         run: node test/hub-fit-ui.mjs
       - name: Resource Hub worksheet pictures and teacher's notes are the printed pages (Firebase simulated)
-        run: node --test test/teacher-notes.test.mjs && node test/hub-pages-ui.mjs
+        run: node --test test/teacher-notes.test.mjs test/reveal-credit.test.mjs && node test/hub-pages-ui.mjs
 
       - name: Find someone who, surveys and cue cards as a summary in the task, taught live (Firebase simulated)
         run: node test/communicative-summary.mjs
 
       - name: Multi-page worksheet PDF exports
         run: node test/worksheet-multipage.mjs && node test/worksheet-picture-width.mjs
+      - name: Young learner worksheets
+        run: node test/young-paper.mjs
       - name: All versions in one PDF and searchable PDF exports
         run: node test/worksheet-all-versions.mjs
       - name: Spelling and scoped teaching controls

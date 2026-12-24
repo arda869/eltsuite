@@ -25,7 +25,7 @@ export const HOME_SHOTS = {
   timeline: win('home-timeline', 'A present perfect timeline in a lesson: “some time before now” is marked in the past, with an arrow to now.'),
   questions: win('home-questions', 'One task with gaps to complete, a question with three choices, and verbs to match with nouns.'),
   partners: win('home-partners', 'Learner A’s table, with gaps where only Learner B has the answer.'),
-  sheet1: page('home-sheet1', 'The printed worksheet “What would you do?”, with questions about a true story.'),
+  sheet1: page('home-sheet1', 'The printed cards for “What would you do?”: a story with a decision to make on each card.'),
   sheet2: page('home-sheet2', 'The printed worksheet “Have you ever? Snakes and ladders”, with how to play and the board.'),
   sheet3: page('home-sheet3', 'The printed worksheet “When can we meet?”, with a calendar and useful language.'),
 } satisfies Record<string, Picture>;

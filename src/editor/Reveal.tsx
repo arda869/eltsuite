@@ -27,7 +27,8 @@ export const RevealBox = Node.create({
   defining: true,
   isolating: true,
   draggable: true,
-  addAttributes: () => ({ label: { default: 'Show the answer' } }),
+  // paper: where it goes in print, with the answers (nothing set) or open on the learners' page ('page').
+  addAttributes: () => ({ label: { default: 'Show the answer' }, paper: { default: null } }),
   parseHTML: () => [{ tag: 'div[data-reveal]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-reveal': '' }), 0],
   addNodeView: () => ReactNodeViewRenderer(RevealView),
@@ -52,4 +53,15 @@ export function RevealBlock({ label, children }: { label: ReactNode; children: R
   );
 }
 
-registerElement('reveal', { name: 'Reveal box', within: true });
+registerElement('reveal', {
+  name: 'Reveal box',
+  within: true,
+  // In Collab it is a toggle, and always prints open.
+  choices: ({ editor, node, pos }) => (editor.view.dom as HTMLElement).closest('.cd-host') ? [] : [
+    {
+      type: 'select', label: 'On paper', value: node.attrs.paper === 'page' ? 'page' : 'key',
+      options: [{ value: 'key', label: 'With the answers' }, { value: 'page', label: 'On the learners’ page' }],
+      set: (v) => { editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, 'paper', v === 'page' ? 'page' : null)); },
+    },
+  ],
+});

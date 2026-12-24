@@ -100,14 +100,17 @@ async function start({ lesson, learners = [], phone }) {
     pages[n] = p;
   }
   await t.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`); await t.locator('.task-list .task-pick').first().waitFor(); await rest(2000);
-  const pick = async (n) => { await t.locator('.task-list .task-pick').nth(n).click(); await rest(1500); };
+  // A task's own row, not a learner's copy of it.
+  const pick = async (n) => { await t.locator('.task-list .task-row:not(.copy-row) .task-pick').nth(n).click(); await rest(1500); };
   const teach = async () => {
     await t.locator('.mode-btn').click(); await t.getByRole('menuitemradio', { name: /Teaching/ }).click(); await t.getByRole('group', { name: 'Teaching tools' }).waitFor();
     await t.evaluate(async (c) => { const f = await import('/test/mock/firestore.ts'); await f.setDoc(f.doc({}, `classes/${c}/live/state`), { groupSetId: 'threes' }, { merge: true }); }, demo.classId);
   };
   // The teacher opens the activity, and each learner is on it.
   const play = async (n) => {
-    await t.locator('.task-list .task-pick').nth(n).click();
+    // Everyone plays one game together.
+    await t.evaluate(async ({ d, id }) => (await import('/src/lib/tasks.ts')).setTaskFlags(d.classId, d.itemId, id, { interaction: 'class' }), { d: demo, id: ids[n] });
+    await pick(n);
     for (const p of Object.values(pages)) { await p.goto(`${BASE}/learn/${demo.itemId}?task=${ids[n]}`); await p.locator('[class*="ca-kind-"]').first().waitFor({ timeout: 25000 }); }
     await rest(1500);
   };
@@ -235,10 +238,20 @@ const JOBS = {
     await film(t, 'home-recording', 5, async (wait) => { await wait(0.3); await t.getByRole('button', { name: 'Play', exact: true }).click(); }, { rate: 1 });
   },
 };
-// Worksheets prepared for the Resource Hub (resource-hub/prepared), as they print.
+// Worksheets prepared for the Resource Hub (resource-hub/prepared), as the Hub itself prints them.
 for (const [i, file] of readdirSync(root + 'resource-hub/prepared').sort().entries()) JOBS['sheet' + (i + 1)] = async () => {
-  const s = await start({ lesson: JSON.parse(readFileSync(root + 'resource-hub/prepared/' + file, 'utf8')).lesson });
-  await paper(s.t); await firstPage(s.t, 'home-sheet' + (i + 1));
+  const { ctx, t } = await start({ lesson: LESSON });
+  const html = await t.evaluate(async (text) => {
+    const [{ parsePreparedLesson, loadPreparedLesson }, { publishFromLesson }, { publishedResourceToActivity }, { learnerSheetHtml }, { collectionFor }] = await Promise.all(['preparedLesson.ts', 'hubLessonLink.ts', 'usePublishedHubResources.ts', 'ResourceLessonPdf.ts', 'catalog.ts'].map((f) => import('/src/resourceHub/' + f)));
+    const draft = await loadPreparedLesson(parsePreparedLesson(text), { uid: 'teacher1', name: 'Arda' });
+    const activity = publishedResourceToActivity((await publishFromLesson(draft, draft.revision, 'teacher1')).edition);
+    return learnerSheetHtml(activity, collectionFor(activity.collectionId), 'cozy', true);
+  }, readFileSync(root + 'resource-hub/prepared/' + file, 'utf8'));
+  const p = await ctx.newPage(); await p.setViewportSize({ width: 1000, height: 1300 }); await p.goto(BASE + '/fonts/liberation/OFL.txt'); await p.setContent(html); // a page of our own address, without the app's styles
+  await p.locator('.page').first().waitFor(); await p.waitForFunction(() => window.__laidOut, null, { timeout: 30000 }); await rest(1500);
+  // What would you do? is played with its cards, so the picture is the page of them.
+  const pages = p.locator('.page'), cards = i ? 0 : await pages.evaluateAll((all) => Math.max(0, all.findIndex((x) => /Card 1/i.test(x.textContent))));
+  await save(await pages.nth(cards).screenshot(), 'home-sheet' + (i + 1), 1240);
 };
 
 for (const j of jobs) await JOBS[j]();

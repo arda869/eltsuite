@@ -100,6 +100,7 @@ import { assessCopy, assessTask, resubmitCorrection } from '../lib/assessment';
 import { ResponseSaveQueue } from '../lib/responseSaveQueue';
 import { readProxy } from '../lib/proxy';
 import { Chevron } from '../components/Chevron';
+import { CoverArt } from '../components/Covers';
 import { useCloseGuard } from '../components/SaveState';
 import { CopyCursors, Faces, facesIn } from '../components/Copies';
 import { useKeepShared, useLearnCopies } from '../lib/learnCopies';
@@ -400,7 +401,7 @@ export function LearnerLesson() {
         const mine = t.id === current ? ownResponses : saves.latest(t.id) ?? (user ? ((await getDoc(answerRef(classId, t.id, user.uid)).catch(() => null))?.data() as AnswerDoc | undefined)?.responses ?? {} : {});
         // The key only when the class allows it. Never for an exam task.
         const key = printing.key && !t.exam ? await loadKey(classId, itemId, t.id).catch(() => null) : null;
-        out.push({ id: t.id, family: null, variant: null, print: t.print ?? null, ylIcon: t.ylIcon, title: t.title, instructions: t.instructions, instrDoc: t.instrDoc ?? null, layout: t.layout, kind: t.kind, exam: t.exam ?? null, content: learnerPaper(t.content ?? { type: 'doc' }, key ? (content) => mergeKey(content, key) : null), mine: paperAnswers(t.content, mine) });
+        out.push({ id: t.id, ...(t.fromHub ? { fromHub: true } : {}), family: null, variant: null, print: t.print ?? null, ylIcon: t.ylIcon, title: t.title, instructions: t.instructions, instrDoc: t.instrDoc ?? null, layout: t.layout, kind: t.kind, exam: t.exam ?? null, content: learnerPaper(t.content ?? { type: 'doc' }, key ? (content) => mergeKey(content, key) : null), mine: paperAnswers(t.content, mine) });
       }
       return { title: item?.title ?? 'Lesson', tasks: out };
     },
@@ -786,7 +787,7 @@ export function LearnerLesson() {
                   </span>
                 )}
                 {task.identity && <div className="aid-row"><IdentityMark identity={task.identity} /></div>}
-                {lessonStyleOf(c) === 'young' && taskNo === 1 && item?.title && <YoungBanner kicker={[c?.name, c?.level].filter(Boolean).join(' · ')} title={item.title} />}
+                {lessonStyleOf(c) === 'young' && taskNo === 1 && item?.title && <YoungBanner kicker={[c?.name, c?.level].filter(Boolean).join(' · ')} title={item.title} art={<CoverArt cover={c?.cover} classId={classId} />} />}
                 {lessonStyleOf(c) === 'exam' && <ExamPartLine n={taskNo} count={questionCount(task.content)} />}
                 {lessonStyleOf(c) === 'exam' && scope && examState === 'running' && <ExamClock left={left} />}
                 <h1 className="task-title">{lessonStyleOf(c) === 'young' && <span className="yl-activity-number" aria-hidden="true">{taskNo}</span>}{task.title}</h1>
