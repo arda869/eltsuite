@@ -5845,6 +5845,12 @@ const J = {
     const cutTiles = await tools.evaluate((el) => { const box = el.closest('.live-panel').getBoundingClientRect(); return [...el.querySelectorAll('button, .ct-label')].filter((x) => { const r = x.getBoundingClientRect(); return r.right > box.right + 1 || r.left < box.left - 1 || (x.matches('.ct-label') && x.scrollWidth > x.clientWidth + 1); }).map((x) => x.textContent); });
     if (cutTiles.length) throw Error('Class tools are cut off: ' + cutTiles.join(', '));
     await axe(p, 'Teaching top bar', A11Y_FOUND);
+    // The recap says who had no attendance recorded and what sharing does, with no box to tick that changes nothing.
+    await tools.getByRole('button', { name: /^Lesson recap/ }).click();
+    const recap = p.getByRole('dialog', { name: 'Lesson recap' });
+    await recap.getByText(/^No attendance was recorded for .*To leave someone out, share with the others one by one\.$/).waitFor();
+    if (await recap.getByRole('checkbox').count()) throw Error('Lesson recap: a tick box that nothing reads');
+    await recap.getByRole('button', { name: 'Close', exact: true }).last().click(); await recap.waitFor({ state: 'detached' });
     // The keys still work: S syncs the class, T opens the timer.
     const liveKey = `classes/${s.demo.classId}/live/state`;
     await p.locator('.frame-head').first().click({ position: { x: 4, y: 4 } });
