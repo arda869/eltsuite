@@ -43,7 +43,7 @@ export function usePdfMaking(starter: ReturnType<typeof useMake>) {
   // Four ways to start, then pages ready to write on.
   const cards: MakeCard[] = [
     { id: 'new', name: 'Upload a PDF', about: 'Or drop it anywhere here', art: <UploadPage />, onPick: () => up.current?.click() },
-    { id: 'photos', name: 'Make one from photos', about: 'Worksheets, the board, homework', art: <Art n="photo" />, onPick: () => photo.current?.click() },
+    { id: 'photos', name: 'Make one from photos', about: 'Worksheets, the board, learners’ work', art: <Art n="photo" />, onPick: () => photo.current?.click() },
     { id: 'join', name: 'Join PDFs', about: 'Put two or more together', art: <Art n="copy" />, onPick: joinPick },
     { id: 'blank', name: 'Blank page', about: 'Plain, lined, squared or dotted', art: <BlankPage />, menu: true, onPick: (el) => openMenuAt(el, paper()) },
     ...TEMPLATES.pdf.filter((t) => !PAPER.includes(t)).map((t) => starter.card(t)),

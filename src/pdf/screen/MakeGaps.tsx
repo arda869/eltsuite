@@ -105,18 +105,19 @@ export function useGaps({ file, pages, cur, active, all, edits, store, editor, s
 
 const isWordBox = (ex: Exercise) => ex.blocks.some((b, i) => i > 0 && !b.gaps.length && !b.marker && b.words.length >= 3 && b.words.length <= 20 && !/[.?!:]/.test(b.text) && (/ {2,}|\s[/•·|]\s|,/.test(b.text) || (b.view.w > 0.15 && b.words.every((w) => /^[a-z’'-]+$/.test(w.t)))));
 
-export function GapsPanel({ gaps, cur, show, setShow, setup, put, onClose, copies }: { gaps: Gaps; cur: number; show: boolean; setShow: (v: boolean) => void; setup: Setup; put: (p: Setup) => void; onClose: () => void; copies: () => void }) {
+export function GapsPanel({ gaps, cur, show, setShow, setup, put, onClose, copies, addGap }: { gaps: Gaps; cur: number; show: boolean; setShow: (v: boolean) => void; setup: Setup; put: (p: Setup) => void; onClose: () => void; copies: () => void; /** A gap box on the page, for a page whose words can’t be read. */ addGap?: () => void }) {
   const mine = gaps.list.filter((e) => e.gaps.length), ex = mine.find((e) => e.key === gaps.last) ?? mine.find((e) => e.page === cur) ?? mine[0], order = (ex && gaps.boxOf(ex.key)?.of.order) ?? 'none';
-  const many = new Set(mine.map((e) => e.page)).size > 1, here = gaps.words[cur];
+  const many = new Set(mine.map((e) => e.page)).size > 1, here = gaps.words[cur], scan = here?.kind === 'scan';
   return (
     <Panel icon="gap" title="Make gaps" onClose={onClose} foot={mine.length > 0 && <button type="button" className="btn primary pds-big" onClick={copies}><Ic n="copies" /> Make the two copies</button>}>
-      <p className="pds-lead">{here?.kind === 'scan' ? 'This page is a picture of a page, so its words can’t be made into gaps yet.' : here && !here.blocks.length ? 'There are no words on this page.' : 'Click a word to make a gap. Click it again to change or remove it.'}</p>
+      <p className="pds-lead">{scan ? 'This page is a picture, so its words can’t be made into gaps. You can still put a gap box on it.' : here && !here.blocks.length ? 'There are no words on this page.' : 'Click a word to make a gap. Click it again to change or remove it.'}</p>
       {gaps.notes.map((n) => <p key={n.id} className="pte-warn" role="status">{n.text} Take a gap out, or shorten it with Edit text.</p>)}
-      <Switch label="Show the answers" hint="Off shows the page as a learner sees it" on={show} set={setShow} />
-      <Switch label="All gaps the same length" hint="So the length gives nothing away." on={setup.sameLength !== false} set={(v) => { put({ sameLength: v }); gaps.relength(v); }} />
+      {scan && addGap && <button type="button" className="btn pds-big" onClick={addGap}><Ic n="gap" /> Add a gap box</button>}
+      {(!scan || mine.length > 0) && <><Switch label="Show the answers" hint="Off shows the page as a learner sees it" on={show} set={setShow} />
+      <Switch label="All gaps the same length" hint="So the length gives nothing away." on={setup.sameLength !== false} set={(v) => { put({ sameLength: v }); gaps.relength(v); }} /></>}
       {ex && <div className="pds-f"><span>Word box{mine.length > 1 ? ` for ${ex.name}${many && ex.n ? `, page ${ex.page + 1}` : ''}` : ''}</span><Seg label="Word box" value={order} set={(o) => gaps.setBox(ex, o)} options={[{ k: 'none', label: 'None' }, { k: 'mixed', label: 'Mixed up' }, { k: 'az', label: 'A to Z' }]} /><small>{order !== 'none' ? 'Drag it where you want it on the page.' : isWordBox(ex) ? 'This exercise already has a word box.' : 'The answers in a box, for learners to choose from.'}</small>{order !== 'none' && <button type="button" className="btn small-btn" onClick={() => toView(`.pdf-box[data-ex="${ex.key}"]`)}>Show it on the page</button>}</div>}
-      <h3>Answer key</h3>
-      {!mine.length && <p className="hint">No gaps yet. The key fills itself as you make them.</p>}
+      {(!scan || mine.length > 0) && <h3>Answer key</h3>}
+      {!scan && !mine.length && <p className="hint">No gaps yet. The key fills itself as you make them.</p>}
       {mine.map((e) => (
         <div key={e.key} className="pds-key">
           <b>{e.name}{many && e.n ? ` · page ${e.page + 1}` : ''}</b>

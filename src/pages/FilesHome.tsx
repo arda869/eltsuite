@@ -43,6 +43,8 @@ export function FileFilters<K extends string>({ kinds, kindOptions, onKinds, per
   const typeRef = useDismiss<HTMLSpanElement>(typeOpen, () => setTypeOpen(false));
   const [menu, setMenu] = useState('');
   const everything = !kinds.length && !person && !changed && !cls;
+  // One click shows only that type, and each one after it is added. Only the types there are files of are offered.
+  const here = kindOptions.filter((k) => k.count > 0 || kinds.includes(k.k));
   const kindLabel = !kinds.length ? 'Type' : kinds.length === 1 ? kindOptions.find((k) => k.k === kinds[0])?.label ?? 'Type' : `${kinds.length} types`;
   const pick = (name: string, el: HTMLElement, items: MenuItem[]) => { setMenu(name); openMenuAt(el, items, () => setMenu('')); };
   const choice = (label: string, on: boolean, go: () => void): MenuItem => ({ label, icon: on ? 'check' : undefined, onClick: go });
@@ -61,24 +63,18 @@ export function FileFilters<K extends string>({ kinds, kindOptions, onKinds, per
         </button>
         {typeOpen && (
           <span className="ma-filter-menu menu" role="group" aria-label="Types to show">
-            <span className="ma-h">Show</span>
-            {kindOptions.map((k) => (
+            <label className="ma-filter-row">
+              <input type="checkbox" checked={!kinds.length} onChange={() => onKinds([])} />
+              Any type
+            </label>
+            {here.map((k) => (
               <label key={k.k} className="ma-filter-row">
-                <input type="checkbox" checked={!kinds.length || kinds.includes(k.k)} onChange={(e) => {
-                  const now = kinds.length ? kinds : kindOptions.map((x) => x.k);
-                  const next = e.target.checked ? [...new Set([...now, k.k])] : now.filter((x) => x !== k.k);
-                  onKinds(next.length === kindOptions.length ? [] : next);
-                }} />
+                <input type="checkbox" checked={kinds.includes(k.k)} onChange={(e) => onKinds(e.target.checked ? [...kinds, k.k] : kinds.filter((x) => x !== k.k))} />
                 <FileIcon kind={k.k as unknown as FileKind} size={16} />
                 {k.label}
                 <span className="hint">{k.count}</span>
               </label>
             ))}
-            {kinds.length > 0 && (
-              <button type="button" className="btn link small" onClick={() => onKinds([])}>
-                Show every type
-              </button>
-            )}
           </span>
         )}
       </span>

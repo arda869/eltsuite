@@ -71,7 +71,7 @@ function TablePanel({ editor, node }: ElementProps) {
   return (
     <div className="tp-panel">
       <PSection title="Rows and columns">
-        <PSeg label="Chosen" value={(part ?? '') as Part} options={[['cell', 'Cell'], ['row', 'Row'], ['column', 'Column'], ['table', 'Table']]} set={(p) => choose(editor, p)} />
+        <PSeg label="Select" value={(part ?? '') as Part} options={[['cell', 'Cell'], ['row', 'Row'], ['column', 'Column'], ['table', 'Table']]} set={(p) => choose(editor, p)} />
         <div className="tp-two">
           {choice('Add a row')}{choice('Add a column')}
           {B('Row above', () => addLines(editor, 'row', false))}{B('Column left', () => addLines(editor, 'column', false))}
@@ -89,9 +89,9 @@ function TablePanel({ editor, node }: ElementProps) {
         <PSeg label="Table width" value={fit} options={FITS} set={(f) => setFit(editor, f)} />
         <div className="tp-two">
           <Cm label="Column width" px={columnWidthNow(editor)} set={(px) => setColumnWidth(editor, px)} />
-          <Cm label="Row height" px={rowHeightNow(editor)} set={(px) => setRowHeight(editor, px)} />
           <Cm label="Width of the table" px={tableWidthNow(editor)} set={(px) => setTableWidth(editor, px)} />
-          <span className="el-field"><span className="el-label">As tall as its words</span>{B('Fit the row', () => setRowHeight(editor, null))}</span>
+          <Cm label="Row height" px={rowHeightNow(editor)} set={(px) => setRowHeight(editor, px)} />
+          <span className="el-field"><span className="el-label" aria-hidden="true">&nbsp;</span>{B('Fit the words', () => setRowHeight(editor, null))}</span>
           {B('Even out columns', () => evenColumns(editor))}{B('Even out rows', () => evenRows(editor))}
         </div>
         <PSeg label="Place on the page" value={((a.tableAlign as string) ?? 'left') as 'left' | 'center' | 'right'} options={[['left', 'Left'], ['center', 'Centre'], ['right', 'Right']]} set={(v) => setTable(editor, { tableAlign: v === 'left' ? null : v, ...(fit === 'page' && v !== 'left' ? { fit: 'content' } : {}) })} />

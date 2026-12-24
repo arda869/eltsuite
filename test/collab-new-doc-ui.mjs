@@ -61,7 +61,7 @@ try {
   await until(() => d.evaluate(() => document.activeElement === document.querySelector('.ProseMirror')), 'the cursor is in the text');
   assert.equal(await d.locator('.cd-page .dp-h1, .cd-page textarea, .cd-page h1').count(), 0, 'no title on the page');
   const name = await d.locator('main h1').textContent();
-  assert.ok(name.startsWith('Untitled collab document'), 'screen readers have the page’s name: ' + name);
+  assert.ok(name.startsWith('Untitled document'), 'screen readers have the page’s name: ' + name);
   assert.equal(await d.locator('main h1').evaluate((e) => e.offsetWidth), 1, 'which isn’t seen');
   await d.keyboard.type('First words');
   assert.equal(await d.locator('.ProseMirror').innerText(), 'First words');

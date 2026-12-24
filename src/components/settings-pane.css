@@ -5,14 +5,15 @@
 .task-side.has-front > .el-tabbed { display: none; }
 
 /* In a document it stands at the window's edge, under the tools, while the page scrolls beside it (CollabDoc.tsx). It is
-   as wide whichever tab is open. The page, its ruler and its zoom keep to what is left. */
+   as wide whichever tab is open. The page, its ruler and its zoom keep to what is left. It is over the ruler (55, and
+   before it in the page) and under the tools (57), so what the tools open lies over it. Its fold button is over its edge. */
 .dp.k-doc .cd { --cd-pane: 0px; }
 .dp.k-doc .cd.has-pane { --cd-pane: calc(var(--rw) + 10px); }
 .cd-panes.lesson-layout { display: block; box-sizing: border-box; padding-right: var(--cd-pane, 0px); }
 .cd-panes.panels-moving { transition: padding-right .24s cubic-bezier(.3, 0, .2, 1); }
-html:root .cd-panes > .task-side.folds { position: fixed; z-index: 58; top: calc(var(--cd-bar-bottom, 146px) + 1px); right: 0; bottom: 0; box-sizing: border-box; width: var(--rw); min-height: 0; background: var(--surface); }
-html:root .cd-panes > .pane-resizer { position: fixed; z-index: 58; top: calc(var(--cd-bar-bottom, 146px) + 1px); right: var(--rw); bottom: 0; width: 10px; background: var(--surface); }
-.cd-panes > .panel-toggles { position: fixed; z-index: 59; top: var(--cd-bar-bottom, 146px); right: calc(var(--cd-pane, 0px) + 6px); bottom: 0; left: auto; width: 0; transition: none; }
+html:root .cd-panes > .task-side.folds { position: fixed; z-index: 55; top: calc(var(--cd-bar-bottom, 146px) + 1px); right: 0; bottom: 0; box-sizing: border-box; width: var(--rw); min-height: 0; background: var(--surface); }
+html:root .cd-panes > .pane-resizer { position: fixed; z-index: 55; top: calc(var(--cd-bar-bottom, 146px) + 1px); right: var(--rw); bottom: 0; width: 10px; background: var(--surface); }
+.cd-panes > .panel-toggles { position: fixed; z-index: 56; top: var(--cd-bar-bottom, 146px); right: calc(var(--cd-pane, 0px) + 6px); bottom: 0; left: auto; width: 0; transition: none; }
 .cd-panes.no-right > .panel-toggles { right: 20px; }
 .cd-panes.panels-moving > .panel-toggles { transition: right .24s cubic-bezier(.3, 0, .2, 1); }
 /* A page zoomed wider than its room scrolls sideways (pages.tsx), far enough to come out from behind the pane. The bars and
@@ -20,11 +21,10 @@ html:root .cd-panes > .pane-resizer { position: fixed; z-index: 58; top: calc(va
 html:root .dp.k-doc.is-wide { overflow-x: auto; }
 .dp.k-doc.is-wide .pg-paper::after { content: ''; position: absolute; top: 0; left: 100%; width: calc((var(--cd-pane, 0px) + 24px) / var(--pg-z, 1)); height: 1px; pointer-events: none; }
 .dp.k-doc.is-wide > .dp-bar, body .dp.k-doc.is-wide .cd-main.has-nav.has-nav .dn { margin-left: var(--pan, 0px); margin-right: calc(-1 * var(--pan, 0px)); }
-body .dp.k-doc.is-wide .cd-main.has-nav.has-nav .dn { box-sizing: border-box; min-height: calc(100dvh - var(--cd-bar-bottom, 146px) - 14px); background: var(--surface); box-shadow: 0 -16px 0 var(--surface); }
+body .dp.k-doc.is-wide .cd-main.has-nav.has-nav .dn { box-sizing: border-box; min-height: calc(100dvh - var(--cd-bar-bottom, 146px) - 14px); padding-bottom: 64px; background: var(--surface); box-shadow: 0 -16px 0 var(--surface); }
 html:root .dp.k-doc.is-wide .ne-bar.cd-pagebar.single-toolbar.single-toolbar { margin-left: calc(12px + var(--pan, 0px)); margin-right: calc(12px - var(--pan, 0px)); }
 .cd.has-pane > :is(.cd-lockbar, .cd-save-status) { margin-right: calc(var(--cd-pane) + 8px); }
 /* What else stands at the right keeps clear of the pane. */
-html:root .dp.k-doc .cd.has-pane .pg-zoom { right: calc(var(--cd-pane) + 12px); }
 html:root .dp.k-doc .cd.has-pane > .document-find.document-find { right: calc(var(--cd-pane) + 12px); max-width: calc(100vw - var(--cd-pane) - 32px); }
 /* Comments and suggestions, in their tab. */
 html:root .dp.k-doc .cd-panes .cd-side { position: static; flex: 1 1 auto; min-height: 0; max-height: none; box-sizing: border-box; width: auto; margin: 0; padding: 12px 16px 16px; gap: 8px; border: 0; border-radius: 0; background: none; box-shadow: none; overflow-y: auto; overscroll-behavior: contain; }

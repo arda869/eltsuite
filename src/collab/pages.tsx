@@ -9,7 +9,7 @@ import { useDismiss } from '../lib/useDismiss';
 // text. The setting is part of the shared document, so everyone writing in it sees the same pages.
 // Switching layout preserves the document's text formatting.
 
-import { LAYOUT_DEFAULT, SIZES, type Layout } from './documentLayout';
+import { keepFont, readLayout, SIZES, type Layout } from './documentLayout';
 export { LAYOUT_DEFAULT, SIZES, MARGINS, type Layout } from './documentLayout';
 import { marginsOf } from './documentLayout';
 import { PAGED } from './word/pageNumbers';
@@ -35,11 +35,12 @@ import { applyFont, fontNow } from './textLook';
 export { FontStyle, fontCss } from './fontStyle';
 
 export function useLayout(doc: Y.Doc | undefined) {
-  const [l, setL] = useState<Layout>(LAYOUT_DEFAULT);
+  const [l, setL] = useState<Layout>(() => readLayout({}));
+  const [ownFont, setOwnFont] = useState<string>();
   useEffect(() => {
     if (!doc) return;
     const m = doc.getMap('layout');
-    const read = () => setL({ ...LAYOUT_DEFAULT, ...(m.toJSON() as Partial<Layout>) });
+    const read = () => { const saved = m.toJSON() as Partial<Layout>; setL(readLayout(saved)); setOwnFont(saved.font); };
     read();
     m.observe(read);
     return () => m.unobserve(read);
@@ -47,9 +48,10 @@ export function useLayout(doc: Y.Doc | undefined) {
   const set = (p: Partial<Layout>) => {
     if (!doc) return;
     const m = doc.getMap('layout');
-    doc.transact(() => Object.entries(p).forEach(([k, v]) => m.set(k, v)));
+    doc.transact(() => Object.entries(keepFont(m.toJSON() as Partial<Layout>, p)).forEach(([k, v]) => m.set(k, v)));
   };
-  return [l, set] as const;
+  /** `ownFont`: the font saved in the document, when there is one. A pageless page is drawn in it. */
+  return [l, set, ownFont] as const;
 }
 
 // The page setup button and, on a paged document, the font and size of the selected text.
@@ -117,7 +119,7 @@ export function PageTools({ editor, layout, setLayout, part = 'both', openReques
 const rootsOf = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('.ProseMirror > *, .cd-view > :not(.task-body), .cd-view > .task-body > *, .doc-ends')].filter((b) => b.getClientRects().length > 0);
 // A paged document: white sheets of the chosen size, with a line and a page number where each
 // page ends, and the same page size and margins when printed.
-export function Paper({ layout, children, appearance = 'auto', paged = layout.paged, editor, ruler = false, onMargins, onTabs, hf, sized = false }: { sized?: boolean; hf: RunHeads; editor?:Editor; layout: Layout; children: ReactNode; appearance?: 'auto' | 'white' | 'black'; paged?: boolean; ruler?: boolean; onMargins?: (m: import('./documentLayout').PageMargins) => void; onTabs?: (t: number[]) => void }) {
+export function Paper({ layout, children, appearance = 'auto', paged = layout.paged, editor, ruler = false, onMargins, onTabs, hf, sized = false, font, tools = true }: { /** The toolbar is on the page. */ tools?: boolean; sized?: boolean; /** The font saved in the document, for its pageless page. */ font?: string; hf: RunHeads; editor?:Editor; layout: Layout; children: ReactNode; appearance?: 'auto' | 'white' | 'black'; paged?: boolean; ruler?: boolean; onMargins?: (m: import('./documentLayout').PageMargins) => void; onTabs?: (t: number[]) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const pages = hf.pages.length;
   const hfRef = useRef(hf);
@@ -331,7 +333,8 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
   // Where the toolbar ends as you scroll: the ruler and the tabs panel stick below it. The toolbar's height changes as it wraps.
   useEffect(() => {
     const shell = desk.current?.closest<HTMLElement>('.cd');
-    const bar = shell?.querySelector<HTMLElement>('.cd-pagebar');
+    // Someone who only reads or comments has no toolbar: everything rests under the page's own bar.
+    const bar = shell?.querySelector<HTMLElement>('.cd-pagebar') ?? shell?.closest('.dp')?.querySelector<HTMLElement>('.dp-bar');
     if (!shell || !bar) return;
     // The sticky top is already the toolbar's border-box top. Adding its margin again
     // leaves a strip of the moving page visible above the ruler while scrolling.
@@ -346,7 +349,7 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
     fold.observe(document.documentElement, { attributes: true, attributeFilter: ['data-top-folded', 'data-top-tall'] });
     window.addEventListener('resize', set);
     return () => { ro.disconnect(); fold.disconnect(); window.removeEventListener('resize', set); shell.style.removeProperty('--cd-bar-bottom'); };
-  }, []);
+  }, [tools]);
   // While a header or footer is being written the text only waits: one click there changes nothing, and
   // a double-click goes back to it, with the cursor where you clicked.
   const hold = (e: React.MouseEvent) => { if (hf.at) { e.preventDefault(); e.stopPropagation(); } };
@@ -361,7 +364,7 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
     <div className={paged ? 'pg-desk' : undefined} ref={desk}>
       <div className={paged ? 'pg-column' : 'pg-flow-column'}>
       {paged && ruler && <Ruler width={s.w} zoom={zoom} margins={mg} onChange={(m2) => onMargins?.(m2)} canEdit={!!onMargins} editor={editor} tabs={layout.tabs} onTabs={onTabs} />}
-      <div ref={paperRef} onDoubleClick={leave} className={paged ? 'pg-paper' + (layout.sized ? ' is-sized' : '') + (hf.at ? ' pg-running-on' : '') : 'pg-flow' + (sized ? ' is-sized' : '') + (readLines(layout.lineNumbers) ? ' has-lines' : '')} data-paper-theme={appearance} data-stride={paged ? stride : undefined} data-first={startOf(layout)} data-format={layout.numberFormat ?? 'n'} style={paged ? { ['--pg-z' as string]: zoom / 100, width: s.w, minHeight: pages * s.h + (pages-1)*pageGap, padding: `${first.top}px ${mg.right}px ${last.bottom}px ${mg.left}px`, ...(layout.pageColour && appearance !== 'black' ? { ['--pg-page-colour' as string]: layout.pageColour } : {}), ['--pg-font' as string]: `'${layout.font}'`, ['--pg-pt' as string]: `${layout.pt}pt`, ['--pg-line-height' as string]: layout.lineSpacing, ['--pg-columns' as string]: layout.columns, zoom: zoom / 100 } : sized ? { ['--pg-pt' as string]: `${layout.pt}pt` } : undefined}>
+      <div ref={paperRef} onDoubleClick={leave} className={paged ? 'pg-paper' + (layout.sized ? ' is-sized' : '') + (hf.at ? ' pg-running-on' : '') : 'pg-flow' + (sized ? ' is-sized' : '') + (font ? ' has-font' : '') + (readLines(layout.lineNumbers) ? ' has-lines' : '')} data-paper-theme={appearance} data-stride={paged ? stride : undefined} data-first={startOf(layout)} data-format={layout.numberFormat ?? 'n'} style={paged ? { ['--pg-z' as string]: zoom / 100, width: s.w, minHeight: pages * s.h + (pages-1)*pageGap, padding: `${first.top}px ${mg.right}px ${last.bottom}px ${mg.left}px`, ...(layout.pageColour && appearance !== 'black' ? { ['--pg-page-colour' as string]: layout.pageColour } : {}), ['--pg-font' as string]: `'${layout.font}'`, ['--pg-pt' as string]: `${layout.pt}pt`, ['--pg-line-height' as string]: layout.lineSpacing, ['--pg-columns' as string]: layout.columns, zoom: zoom / 100 } : { ...(sized ? { ['--pg-pt' as string]: `${layout.pt}pt` } : {}), ...(font ? { ['--pg-font' as string]: `'${font}'` } : {}) }}>
         {paged&&Array.from({length:pages},(_,i)=><div key={'sheet-'+i} className="pg-sheet" aria-hidden="true" style={{top:i*stride,height:s.h}} {...(extras?{dangerouslySetInnerHTML:{__html:extras}}:{})}/>)}
         <div ref={ref} className={[paged ? 'pg-text' : '', layout.hyphenate ? 'doc-hyphens' : ''].filter(Boolean).join(' ') || undefined} lang={langOf(layout) ?? undefined} onMouseDownCapture={hold}>
           {children}

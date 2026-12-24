@@ -76,7 +76,7 @@ async function journey(place, shots) {
   say(`${place}: widths, borders that drag, the corner, exact sizes and place`);
 
   // Rows and columns: handles select, drag moves, + adds, Tab at the end adds.
-  await pick('Table width', 'Page width'); await press('Fit the row');
+  await pick('Table width', 'Page width'); await press('Fit the words');
   await cell(3, 1).hover(); await p.locator('.tbl-handle.row').click(); await p.waitForTimeout(100);
   assert.equal(await table().locator('.selectedCell').count(), 3, 'a click on a row’s handle chooses the row');
   assert.equal(await p.locator('body > .block-menu').count(), 0, 'and opens nothing');

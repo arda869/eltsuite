@@ -52,6 +52,7 @@ import { FilePictureViewer } from './components/FilePictureViewer';
 import { RouteTitle } from './components/routeApp';
 
 const PublicHome=lazy(()=>import('./public/HomePage').then(m=>({default:m.HomePage})));
+const ForTeachers=lazy(()=>import('./pages/ForTeachers').then(m=>({default:m.ForTeachers})));
 const PublicError=lazy(()=>import('./public/PublicSite').then(m=>({default:m.PublicError})));
 const ResourcesPage=lazy(()=>import('./public/PublicHub').then(m=>({default:m.PublicResourcesPage})));
 const PublicActivityPage=lazy(()=>import('./public/PublicHub').then(m=>({default:m.PublicActivityPage})));
@@ -258,7 +259,7 @@ function TeacherOnly({ children }: { children: JSX.Element }) {
   const { user, profile, ready } = useAuth();
   useKeepAddress(!!user, ready);
   if (!ready) return <Boot />;
-  return user && profile?.role === 'teacher' && !isLearnerEmail(user.email) ? children : <PublicError restricted />;
+  return user && profile?.role === 'teacher' && !isLearnerEmail(user.email) ? children : user && profile?.role === 'learner' ? <ForTeachers /> : <PublicError restricted />;
 }
 
 function SignedIn({ children }: { children: JSX.Element }) {

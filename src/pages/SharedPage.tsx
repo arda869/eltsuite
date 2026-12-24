@@ -32,30 +32,30 @@ import type { Responses } from '../lib/tasks';
 
 const KIND: Record<Share['kind'], string> = { lesson: 'Lesson', task: 'Task', doc: 'Shared document', media: 'Media' };
 import { AFTER_SIGN_IN } from '../lib/afterSignIn';
+import { useSignUpOpen } from '../lib/signup';
 export { AFTER_SIGN_IN };
 
 function SignInFirst({ what }: { what: string }) {
   const navigate = useNavigate();
+  // While sign-up is closed, a colleague without an account needs their invitation.
   const open = useSignUpOpen();
+  const go = (to: string) => {
+    try {
+      sessionStorage.setItem(AFTER_SIGN_IN, window.location.pathname);
+    } catch {
+      /* fine */
+    }
+    navigate(to);
+  };
   return (
     <div className="sp-empty">
       <UiIcon name="lock" size={26} />
       <h1 className="page-title">Sign in to open {what}</h1>
-      <p className="hint">Sign in, and you come straight back here. {open ? 'No account yet? You can make a free one on the next page.' : 'No account yet? You need an invitation for now.'}</p>
-      <button
-        type="button"
-        className="btn primary"
-        onClick={() => {
-          try {
-            sessionStorage.setItem(AFTER_SIGN_IN, window.location.pathname);
-          } catch {
-            /* fine */
-          }
-          navigate('/signin');
-        }}
-      >
-        Sign in
-      </button>
+      <p className="hint">Sign in, and you come straight back here.{open ? ' No account yet? You can make a free one on the next page.' : ''}</p>
+      <span className="sp-ways">
+        <button type="button" className="btn primary" onClick={() => go('/signin')}>Sign in</button>
+        {!open && <button type="button" className="btn" onClick={() => go('/signin?invite')}>I have an invitation</button>}
+      </span>
     </div>
   );
 }
@@ -126,7 +126,7 @@ function SharedContent({ sh, tasks, cur, setCur, onCopy, play }: { sh: Share; ta
         <span className="sp-kind">
           {KIND[sh.kind]}
           <span className="sp-ro">
-            <UiIcon name={play ? 'pointer' : 'lock'} size={12} /> {play ? 'Try it out' : 'Read-only'}
+            <UiIcon name={play ? 'pointer' : 'lock'} size={12} /> {play ? 'Try it out' : 'Can view'}
           </span>
         </span>
         <h1 className="page-title">{sh.title}</h1>

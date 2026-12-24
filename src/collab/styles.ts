@@ -1,16 +1,16 @@
 import type { DocStyles, TextStyle } from './documentLayout';
 
-// Paragraph styles: Body, Title, Subtitle, Headings 1 to 6, Quote, Caption and the teacher's own. A paragraph
+// Paragraph styles: Normal text, Title, Subtitle, Headings 1 to 6, Quote, Caption and the teacher's own. A paragraph
 // says which it is (its kind, its level, or `pstyle`), and how each looks is kept once, in the document's layout
 // (`styles`), so changing a style changes every paragraph that uses it: on screen, in print, in the PDF and in Word.
-// Nothing here touches the document's text, and a paragraph whose style is gone is Body, or the heading it is.
+// Nothing here touches the document's text, and a paragraph whose style is gone is Normal text, or the heading it is.
 export type StyleKey = string;
 type Look = TextStyle & { /** The size it starts with, times the text around it. */ em?: number; muted?: boolean };
 export type StyleInfo = { k: StyleKey; label: string; cls: string; look: Look };
 
-// `look` is what a style starts with. Body and Headings 1 to 3 start as the app has always drawn them.
+// `look` is what a style starts with. Normal text and Headings 1 to 3 start as the app has always drawn them.
 export const BUILT_IN: StyleInfo[] = [
-  { k: 'p', label: 'Body', cls: 'sm-p', look: {} },
+  { k: 'p', label: 'Normal text', cls: 'sm-p', look: {} },
   { k: 'title', label: 'Title', cls: 'sm-title', look: { em: 2.4, bold: true, line: '1.15', before: 0, after: 6 } },
   { k: 'subtitle', label: 'Subtitle', cls: 'sm-subtitle', look: { em: 1.3, muted: true, line: '1.3', before: 0, after: 14 } },
   { k: 'h1', label: 'Heading 1', cls: 'sm-h1', look: {} },
@@ -42,7 +42,7 @@ export function stylesOf(styles?: DocStyles): StyleInfo[] {
   const own = Object.entries(styles ?? {}).filter(([k, s]) => isOwn(k) && s).map(([k, s]) => ({ k, label: s!.name || 'My style', cls: 'sm-own', look: {} as Look }));
   return [...BUILT_IN, ...own.sort((a, b) => a.label.localeCompare(b.label))];
 }
-export const styleLabel = (k: StyleKey, styles?: DocStyles) => (isOwn(k) ? styles?.[k]?.name || 'My style' : BUILT.get(k)?.label ?? 'Body');
+export const styleLabel = (k: StyleKey, styles?: DocStyles) => (isOwn(k) ? styles?.[k]?.name || 'My style' : BUILT.get(k)?.label ?? 'Normal text');
 /** How a style looks: what it starts with, and over it what the teacher chose. */
 export function lookOf(k: StyleKey, styles?: DocStyles): Look {
   const own = styles?.[k], base = own?.base && isHeading(own.base) ? lookOf(own.base, styles) : BUILT.get(k)?.look ?? {};
@@ -87,7 +87,7 @@ export function stylesCss(styles: DocStyles | undefined, scope: string, colour: 
     const look = lookOf(k, styles);
     const tag = isHeading(k) ? (how.view ? `h3[data-level="${k[1]}"]` : k) : k === 'p' ? 'p' : isOwn(k) ? `[data-pstyle="${k}"][data-pstyle]` : `p[data-pstyle="${k}"]`;
     const [words, para] = rules(look, colour, how.muted ?? MUTED_INK);
-    // Body is also what is inside lists and tables, which keep their own spacing.
+    // Normal text is also what is inside lists and tables, which keep their own spacing.
     const inList = k === 'p' ? para.filter((r) => /^(text-align|line-height)/.test(r)) : para, free = k === 'p' ? para.filter((r) => !inList.includes(r)) : [];
     if (words.length) out.push(`${scope} ${tag}{${words.map((r) => (how.strong ? r + ' !important' : r)).join(';')}}`);
     if (inList.length) out.push(`${twice} ${tag}{${inList.join(';')}}`);

@@ -402,7 +402,7 @@ export function ArchiveDocs({ uid }: { uid: string }) {
 
       <div className="ma-bar-row">
         <input aria-label="Filter these documents" className="ma-search" type="search" value={q} placeholder="Filter these documents" onChange={(e) => setQ(e.target.value)} />
-        <span className="seg small-seg" role="radiogroup" aria-label="Kind" hidden={!(lib?.docs ?? []).some((d) => d.kind === 'slides')}>
+        {lib.docs.some((d) => d.kind === 'slides') && <span className="seg small-seg" role="radiogroup" aria-label="Kind">
           {(
             [
               ['', 'All'],
@@ -414,14 +414,14 @@ export function ArchiveDocs({ uid }: { uid: string }) {
               {l}
             </button>
           ))}
-        </span>
+        </span>}
         <ClassFilter classes={lib.classes} value={cls} onChange={setCls} />
       </div>
       {shown.length === 0 ? (
         <div className="ma-empty">
           <UiIcon name="discuss" size={28} />
           <strong>{lib.docs.length ? 'Nothing matches' : 'No shared documents yet'}</strong>
-          <span className="hint">{lib.docs.length ? 'Try another search or class.' : 'Shared documents and slides you add to a task appear here.'}</span>
+          <span className="hint">{lib.docs.length ? 'Try another search or class.' : 'Documents you add to a task appear here.'}</span>
         </div>
       ) : (
         <TileGrid items={shown.map((d) => ({
@@ -501,7 +501,7 @@ export function ArchiveShared({ uid }: { uid: string }) {
                   ) : (
                     <span>{(s as Share).mode === 'link' ? 'Anyone with the link' : `With ${((s as Share).people ?? []).map(nameOf).join(', ') || 'no one yet'}`}</span>
                   )}
-                  <span className="ld-tag">Read-only</span>
+                  <span className="ld-tag">Can view</span>
                 </span>
               </span>
               <span className="al-when hint">{when(s.updated ?? s.at ?? 0)}</span>

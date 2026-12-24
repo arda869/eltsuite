@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import * as Y from 'yjs';
 import { yXmlFragmentToProsemirrorJSON } from 'y-prosemirror';
 import type { JSONContent } from '@tiptap/core';
-import { LAYOUT_DEFAULT, type Layout } from './documentLayout';
+import { readLayout, type Layout } from './documentLayout';
 import { anyRunning, footerDistance, headerDistance, legacyRunning, type Running } from './running';
 
 // The shared text of headers and footers. Each is a text of its own in the document's Y.Doc
@@ -22,7 +22,7 @@ export function storedRunning(doc: Y.Doc): Running {
 export const readRunning = (doc: Y.Doc, layout: Layout): Running => (layout.hfRich ? storedRunning(doc) : legacyRunning(layout));
 // A document's layout with its headers and footers, for the downloads.
 export function layoutOf(doc: Y.Doc): Layout {
-  const layout = { ...LAYOUT_DEFAULT, ...(doc.getMap('layout').toJSON() as Partial<Layout>) };
+  const layout = readLayout(doc.getMap('layout').toJSON() as Partial<Layout>);
   return { ...layout, running: readRunning(doc, layout) };
 }
 
@@ -66,7 +66,7 @@ const hash = (t: string) => { let h = 2166136261; for (let i = 0; i < t.length; 
 // same author and order for the same words) and arrives as one change, not as the words twice.
 // The old words stay in the settings, untouched.
 export function ensureRich(doc: Y.Doc) {
-  const m = doc.getMap('layout'), layout = { ...LAYOUT_DEFAULT, ...(m.toJSON() as Partial<Layout>) };
+  const m = doc.getMap('layout'), layout = readLayout(m.toJSON() as Partial<Layout>);
   if (layout.hfRich) return;
   const old = legacyRunning(layout);
   const had = anyRunning(old);
