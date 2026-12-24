@@ -3,7 +3,7 @@ import type { JSONContent } from '@tiptap/react';
 import { FlashItemLearner } from '../flash/FlashItem';
 import { LearnerVersionComparison } from '../communicative/VersionComparison';
 import { useLearningTime } from '../lib/learningTime';
-import { lessonStyleOf } from '../lib/lessonStyle';
+import { lessonStyleOf, miniLookOf } from '../lib/lessonStyle';
 import { LessonEnd } from '../lessons/LessonEnd';
 import { YoungBanner, YoungBuddy, YoungEffects, YoungInstr, YoungProgress, YoungScore, YoungSoundToggle } from '../lessons/young';
 import { ExamClock, ExamPartLine, ExamQuestionList } from '../lessons/examStyle';
@@ -103,6 +103,7 @@ import { Chevron } from '../components/Chevron';
 import { useCloseGuard } from '../components/SaveState';
 import { CopyCursors, Faces, facesIn } from '../components/Copies';
 import { useKeepShared, useLearnCopies } from '../lib/learnCopies';
+import { MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
 
 function feedbackFailure(error: unknown) {
   const code = (error as { code?: string })?.code ?? '';
@@ -374,6 +375,9 @@ export function LearnerLesson() {
   const ownReady = readyAnswer === `${classId}:${current}:${user?.uid ?? ''}`;
   const copies = useLearnCopies({ classId, itemId, task, me, on: liveHere && !selfPaced && !!task && !task.needsLevel && !examScope(item, task), ready: ownReady, own: ownResponses, checked: ownChecked, change: (id, v) => change(id, v) });
   const responses = copies.shared ? copies.responses : ownResponses;
+  // Who plays a minigame with them. Alone, a teacher who looks in is not a player.
+  const playing = JSON.stringify(copies.shared ? Object.entries(copies.people).map(([id, p]) => ({ id, name: p.n.split(' ')[0] })) : []), boards = JSON.stringify(copies.boards ?? null);
+  const together = useMemo<MiniTogetherNow | null>(() => (liveHere && user ? { me: user.uid, people: JSON.parse(playing), shared: copies.shared, boards: JSON.parse(boards) ?? undefined } : null), [liveHere, user, playing, copies.shared, boards]);
   const checked = copies.shared ? copies.done : ownChecked;
   const key = copies.shared ? copies.key : ownKey;
   useKeepShared({ classId, itemId, uid: user?.uid ?? '', learnerId, tasks, on: !liveHere && !!item && !selfPaced && item.type !== 'exam', saves, kept: (id, answers) => { if (id === current) setResponses(answers); } });
@@ -616,9 +620,9 @@ export function LearnerLesson() {
     return ids;
   }, [task?.content]);
   const result = key ? scoreTask(qs, key, responses) : { score: 0, total: 0, hasWriting: false };
-  const neutralResult = checked && key && result.total === 0 && qs.some(q => key[q.id]?.ungraded || openQuestionIds.has(q.id));
+  const neutralResult = checked && key && result.total === 0 && qs.some(q => key[q.id]?.ungraded || q.type === 'miniGame' || openQuestionIds.has(q.id));
   const score = result.score;
-  const unmarked = key ? qs.filter((q) => !['writing', 'reflect', 'upload'].includes(q.type) && !key[q.id]?.ungraded && isAnswered(responses[q.id]) && scoreQuestion(key[q.id], responses[q.id]).max === 0).length : 0;
+  const unmarked = key ? qs.filter((q) => !['writing', 'reflect', 'upload', 'miniGame'].includes(q.type) && !key[q.id]?.ungraded && isAnswered(responses[q.id]) && scoreQuestion(key[q.id], responses[q.id]).max === 0).length : 0;
   const retryMode = task?.afterCheck === 'retry';
   const prevOpen = [...tasks.slice(0, Math.max(0, index))].reverse().find((t) => !t.locked && t.kind !== 'section');
   const nextOpen = tasks.slice(index + 1).find((t) => !t.locked && t.kind !== 'section');
@@ -892,7 +896,7 @@ export function LearnerLesson() {
                   </div>
                 ) : (
                 <>{(task.family || task.variants?.length) && <LearnerVersionComparison classId={classId} itemId={itemId} taskId={task.family ?? task.id} />}
-                <TaskRenderer
+                <MiniStyle.Provider value={miniLookOf(c)}><MiniTogether.Provider value={together}><TaskRenderer
                   content={task.content}
                   responses={responses}
                   onChange={change}
@@ -925,7 +929,7 @@ export function LearnerLesson() {
                   onSharedDraw={(pickId, next, seq) => drawShared(classId, current, pickId, next.h, next.b, seq, (profile?.role === 'learner' ? profile.displayName : '').split(' ')[0] || tr('A learner')).catch((e) => console.error(e))}
                   liveHere={liveHere}
                   onToggleFlag={task.locked ? undefined : toggleFlag}
-                /></>
+                /></MiniTogether.Provider></MiniStyle.Provider></>
                 )}
               </div>
               {lessonStyleOf(c) === 'young' && !neutralResult && <YoungEffects taskId={task.id} answered={answered} checked={checked} got={score} total={result.total} />}

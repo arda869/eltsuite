@@ -64,6 +64,16 @@ export const GROUP_DATA: AddGroupData[] = [
   "only": ""
  },
  {
+  "id": "minigames",
+  "name": "Minigames",
+  "rail": "Quick games on screen",
+  "line": "Short games learners play on screen, from your words.",
+  "see": "Games to play and talk through are in Games and puzzles.",
+  "seeGroup": "games",
+  "icon": "minigames",
+  "only": ""
+ },
+ {
   "id": "words",
   "name": "Words and pronunciation",
   "rail": "Flashcards, word boxes, sounds",
@@ -1926,30 +1936,6 @@ export const CARD_DATA: AddCardData[] = [
     "key": "activity-speaking",
     "name": "Timer",
     "line": "A timer or stopwatch for the task, large or in the line."
-   }
-  ]
- },
- {
-  "id": "hangman",
-  "group": "games",
-  "name": "Hangman",
-  "line": "Learners guess the word letter by letter.",
-  "who": "Whole class",
-  "paper": "",
-  "onPaper": "As on screen.",
-  "words": [
-   "letters",
-   "guess the word",
-   "spelling",
-   "communicative",
-   "communicative activity"
-  ],
-  "old": [],
-  "kinds": [
-   {
-    "key": "activity-hangman",
-    "name": "Hangman",
-    "line": "Learners guess the word letter by letter."
    }
   ]
  },

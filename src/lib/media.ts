@@ -13,7 +13,8 @@ export const mediaDoc = (space: string, id: string) => (space.startsWith('doc:')
 
 export const MAX_AUDIO_BYTES = 600 * 1024;
 
-export async function saveAudio(classId: string, blob: Blob): Promise<string> {
+// use: what a sound is for, where its space is counted by it (scripts/space.mjs).
+export async function saveAudio(classId: string, blob: Blob, use?: 'minigame'): Promise<string> {
   if (blob.size > MAX_AUDIO_BYTES) throw new Error('too-big');
   const data = await new Promise<string>((res, rej) => {
     const r = new FileReader();
@@ -21,7 +22,7 @@ export async function saveAudio(classId: string, blob: Blob): Promise<string> {
     r.onerror = () => rej(r.error);
     r.readAsDataURL(blob);
   });
-  const ref = await addDoc(mediaCol(classId), { data, type: blob.type, size: blob.size, createdAt: serverTimestamp() });
+  const ref = await addDoc(mediaCol(classId), { data, type: blob.type, size: blob.size, ...(use ? { use } : {}), createdAt: serverTimestamp() });
   return ref.id;
 }
 
@@ -34,7 +35,12 @@ export async function saveImage(classId: string, blob: Blob): Promise<string> {
 const cache = new Map<string, Promise<string>>();
 export function audioUrl(classId: string, id: string) {
   const k = classId + '/' + id;
-  if (!cache.has(k)) cache.set(k, getDoc(mediaDoc(classId, id)).then((s) => (s.data()?.data as string) ?? ''));
+  if (!cache.has(k)) {
+    const asked = getDoc(mediaDoc(classId, id)).then((s) => (s.data()?.data as string) ?? '');
+    cache.set(k, asked);
+    // One that couldn't be reached is asked for again next time.
+    asked.catch(() => cache.delete(k));
+  }
   return cache.get(k)!;
 }
 

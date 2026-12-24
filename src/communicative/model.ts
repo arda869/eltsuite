@@ -13,7 +13,7 @@ import { settingsForWay, wayOf, type Interaction } from './way';
 export const ACTIVITY_KINDS = ['board', 'bingo', 'dominoes', 'memory', 'strips', 'cue', 'survey', 'findSomeone', 'ranking', 'opinion', 'spot', 'taboo', 'speaking', 'guessChart', 'languageMaze', 'logicGrid', 'formFill', 'passWrite', 'tiles', 'snap', 'counters', 'goFish', ...PAIR_KINDS] as const;
 export type ActivityKind = typeof ACTIVITY_KINDS[number];
 /** Kept for older lessons only: a lesson that holds one still opens, plays and prints, but it is no longer offered. */
-export const RETIRED_KINDS: readonly ActivityKind[] = ['caseConference'];
+export const RETIRED_KINDS: readonly ActivityKind[] = ['caseConference', 'hangman'];
 export const RETIRED_NOTE = 'This activity is no longer offered. It still works in this lesson.';
 /** The timer is a classroom tool built as an activity: it is not a communicative activity, so it has no way of
  *  being done, no versions and no game box of its own. */

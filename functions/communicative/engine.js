@@ -1484,7 +1484,7 @@ function savedSettings(settings, saved) {
 
 // src/communicative/model.ts
 var ACTIVITY_KINDS = ["board", "bingo", "dominoes", "memory", "strips", "cue", "survey", "findSomeone", "ranking", "opinion", "spot", "taboo", "speaking", "guessChart", "languageMaze", "logicGrid", "formFill", "passWrite", "tiles", "snap", "counters", "goFish", ...PAIR_KINDS];
-var RETIRED_KINDS = ["caseConference"];
+var RETIRED_KINDS = ["caseConference", "hangman"];
 var RETIRED_NOTE = "This activity is no longer offered. It still works in this lesson.";
 var TOOL_KINDS = ["speaking"];
 var OFFERED_KINDS = ACTIVITY_KINDS.filter((k) => !RETIRED_KINDS.includes(k));

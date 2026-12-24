@@ -3,6 +3,9 @@ export type LessonStyle = 'adult' | 'young' | 'exam';
 export const lessonStyleOf = (c?: { lessonStyle?: unknown } | null): LessonStyle =>
   c?.lessonStyle === 'young' || c?.lessonStyle === 'exam' ? c.lessonStyle : 'adult';
 
+/** The look of a class's minigames: a toy world for Young learner, a grown-up one for the others. */
+export const miniLookOf = (c?: { lessonStyle?: unknown } | null) => (lessonStyleOf(c) === 'young' ? 'young' as const : 'adult' as const);
+
 // Local files also work inside print windows and the PDF capture frame. Exam Sans is Liberation Sans
 // (SIL Open Font Licence, public/fonts/liberation/OFL.txt): the plain exam-paper look, close to Arial.
 export const EXAM_FACE = `'Exam Sans', 'Liberation Sans', Arimo, sans-serif`;

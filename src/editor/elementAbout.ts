@@ -1,3 +1,4 @@
+import { MINI_GAMES } from '../minigames/model';
 import { INLINE, inlineKind } from '../flash/deck';
 import { PAIR_ABOUT } from '../communicative/pairGallery';
 
@@ -68,6 +69,9 @@ export const ABOUT: Record<string, string> = {
   // the other flashcard kinds are the same element with other ways chosen.
   flashdeck: inlineKind('flashdeck')!.about,
   ...Object.fromEntries(INLINE.filter((k) => k.key !== 'flashdeck').map((k) => [k.key, k.about])),
+  // Every minigame is this one element (functions/ai/catalogue.js names it once); each says its own line in Add.
+  minigame: 'A quick game learners play on screen from your words and clues: spell a word to cross a bridge, tap the word that fits, or run to it through a maze.',
+  ...Object.fromEntries(MINI_GAMES.map((g) => ['mini-' + g.k, g.about ?? g.line])),
   drawcard: 'A pile of cards with your content on each. Learners draw one at random. Good for speaking prompts.',
   wheel: 'The same cards on a wheel learners spin.',
   boxes: 'The same cards hidden behind boxes learners open.',

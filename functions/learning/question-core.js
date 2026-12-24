@@ -126,6 +126,16 @@ function scoreCalendar(k, r) {
   return { got, max };
 }
 
+// src/minigames/saved.ts
+function playFrom(r) {
+  const m = r && typeof r === "object" && !Array.isArray(r) ? r.mini : null;
+  return m && typeof m === "object" && m.a && typeof m.a === "object" ? { ...m, k: String(m.k ?? ""), go: Number(m.go) || 1, s: Number(m.s) || 0, e: Number(m.e) || 0 } : null;
+}
+var hasPlayed = (r) => {
+  const p = playFrom(r);
+  return !!p && (!!p.b || !!p.d || Object.values(p.a).some((m) => m.r || m.x || m.n || m.h || m.p));
+};
+
 // src/lib/clock.ts
 var DAY = 720;
 function parseTime(value) {
@@ -144,7 +154,7 @@ function scoreClock(k, r) {
 }
 
 // src/lib/questions.ts
-var QUESTION_TYPES = ["gap", "mcq", "choice", "match", "dropgap", "order", "writing", "reflect", "upload", "pq", "tt", "calendar", "clock"];
+var QUESTION_TYPES = ["gap", "mcq", "choice", "match", "dropgap", "order", "writing", "reflect", "upload", "pq", "tt", "calendar", "clock", "miniGame"];
 var isQuestion = (n) => !!n.attrs?.id && !n.attrs?.example && QUESTION_TYPES.includes(n.type ?? "") && !(n.type === "pq" && n.attrs?.kind === "speaking") && !(n.type === "tt" && n.attrs?.mode !== "complete") && !(n.type === "calendar" && (n.attrs?.mode ?? "read") === "read") && !(n.type === "clock" && n.attrs?.mode === "show");
 function pickState(r) {
   if (Array.isArray(r)) return { h: r.filter((x) => typeof x === "number"), b: [] };
@@ -195,7 +205,7 @@ var reflectAnswered = (r) => {
   const v = r;
   return !!v.ratings && Object.values(v.ratings).some((x) => typeof x === "number" ? x > 0 || x === 0 : Array.isArray(x) ? x.length > 0 : typeof x === "string" && !!x.trim());
 };
-var isAnswered = (r) => !!r && typeof r === "object" && !Array.isArray(r) && "files" in r ? (r.files?.length ?? 0) > 0 : !!r && typeof r === "object" && !Array.isArray(r) && "pick" in r ? Array.isArray(r.pick) ? r.pick.length > 0 : typeof r.pick === "number" : !!r && typeof r === "object" && !Array.isArray(r) && "cal" in r ? calAnswered(r) : !!r && typeof r === "object" && !Array.isArray(r) && "ratings" in r ? reflectAnswered(r) : !!(r !== void 0 && !(r && typeof r === "object" && !Array.isArray(r) && !textOf(r)) && r !== void 0 && r !== null && r !== "" && !(Array.isArray(r) && (r.length === 0 || r.every((x) => x === -1 || x === null))));
+var isAnswered = (r) => !!r && typeof r === "object" && !Array.isArray(r) && "files" in r ? (r.files?.length ?? 0) > 0 : !!r && typeof r === "object" && !Array.isArray(r) && "pick" in r ? Array.isArray(r.pick) ? r.pick.length > 0 : typeof r.pick === "number" : !!r && typeof r === "object" && !Array.isArray(r) && "mini" in r ? hasPlayed(r) : !!r && typeof r === "object" && !Array.isArray(r) && "cal" in r ? calAnswered(r) : !!r && typeof r === "object" && !Array.isArray(r) && "ratings" in r ? reflectAnswered(r) : !!(r !== void 0 && !(r && typeof r === "object" && !Array.isArray(r) && !textOf(r)) && r !== void 0 && r !== null && r !== "" && !(Array.isArray(r) && (r.length === 0 || r.every((x) => x === -1 || x === null))));
 function scoreQuestion(entry, r) {
   if (!entry || entry.ungraded) return { got: 0, max: 0 };
   switch (entry.kind) {

@@ -12,8 +12,8 @@ const cat = await import(target.href);
 await unlink(target);
 const { ADD_GROUPS, ADD_CARDS, ADD_GOTO, realKinds, startKinds, isStartAs, searchAdds, addName, cardOfKey, everyday } = cat;
 
-test('nine groups, and Teacher development set apart', () => {
-  assert.equal(ADD_GROUPS.length, 10);
+test('the groups, and Teacher development set apart', () => {
+  assert.equal(ADD_GROUPS.length, 11);
   assert.equal(ADD_GROUPS.at(-1).id, 'teacher');
 });
 

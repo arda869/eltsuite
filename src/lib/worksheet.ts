@@ -12,6 +12,7 @@ import { richWordOf, richWordsOf } from '../editor/richWords';
 import { CRITERIA, DEVELOPMENT_FORMS, RATINGS, TT_KINDS, type TTKind, type TTField } from '../training/formDefinitions';
 import { studioDefinition } from '../collab/studioForms';
 import { credit, hubShare } from './brand';
+import { minigameOnPaper } from '../minigames/paper';
 import type { TlAttrs } from '../editor/Timeline';
 import { cueAttrs, cueCardText, cueField } from './cueCards';
 import { panelsAttrs } from './picturePanels';
@@ -782,6 +783,9 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         cutouts.push({ mode: String(a.mode ?? 'cards'), symbol: String(a.symbol ?? ''), cards });
         return;
       }
+      case 'miniGame':
+        cur.push(minigameOnPaper(a));
+        return;
       case 'flashDeck': {
         // A flashcard set prints as cut-out cards: the front as the card's title, the back under it, with
         // their language marks (word and sentence stress, weak forms, linking…) as the lesson shows them.
