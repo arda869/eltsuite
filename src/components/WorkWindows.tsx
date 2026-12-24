@@ -29,6 +29,6 @@ export function FixedSteps({ steps, current, onStep, children, footer, label = '
   return <div className="fixed-steps"><nav aria-label={label}><ol>{steps.map((step, index) => <li key={step} className={index === current ? 'current' : index < current ? 'complete' : ''}><button type="button" aria-current={index === current ? 'step' : undefined} disabled={!onStep} onClick={() => onStep?.(index)}><span aria-hidden="true">{index < current ? '✓' : index + 1}</span>{step}</button></li>)}</ol></nav><div className="fixed-steps-body">{children}</div>{footer && <footer className="fixed-steps-footer">{footer}</footer>}</div>;
 }
 
-export function AIComparison({ before, after, beforeTitle = 'Current activity', afterTitle = 'Proposed version' }: { before: ReactNode; after: ReactNode; beforeTitle?: string; afterTitle?: string }) {
+export function AIComparison({ before, after, beforeTitle = 'Your task now', afterTitle = 'The new version' }: { before: ReactNode; after: ReactNode; beforeTitle?: string; afterTitle?: string }) {
   return <div className="ai-comparison"><section><h3>{beforeTitle}</h3>{before}</section><section className="ai-comparison-proposed"><h3>{afterTitle}</h3>{after}</section></div>;
 }

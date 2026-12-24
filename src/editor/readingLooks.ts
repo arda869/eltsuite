@@ -81,7 +81,7 @@ export const READING: Record<ReadingStyle, Spec> = {
   menu: { label: 'Café menu', tone: 'sage', types: ['glossy', 'bold', 'house'], typeName: 'Name type', numbering: false, part: { one: 'section', many: 'Sections', add: 'Add a section', lines: ['title', 'dish', 'price', 'desc'], max: 12 } },
 };
 export const isReading = (style: unknown): style is ReadingStyle => typeof style === 'string' && Object.prototype.hasOwnProperty.call(READING, style);
-export const TYPE_NAMES: Record<HeadType, string> = { glossy: 'Glossy', bold: 'Bold', house: 'House', classic: 'Classic', hand: 'Hand', mixed: 'Mixed' };
+export const TYPE_NAMES: Record<HeadType, string> = { glossy: 'Glossy', bold: 'Bold', house: 'Plain', classic: 'Classic', hand: 'Hand', mixed: 'Mixed' };
 
 export const moreOf = (attrs: Record<string, unknown> | undefined): BoxMore => (attrs?.more && typeof attrs.more === 'object' ? (attrs.more as BoxMore) : {});
 export const headType = (style: ReadingStyle, m: BoxMore): HeadType => (m.type && READING[style].types.includes(m.type) ? m.type : READING[style].types[0]);

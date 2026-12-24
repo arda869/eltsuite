@@ -85,7 +85,7 @@ export function AnnotationLayer({
   codes?: Code[]; // correction codes offered in the toolbar
 }) {
   const [boxes, setBoxes] = useState<Box[]>([]);
-  const [sel, setSel] = useState<{ bk: string; start: number; end: number; quote: string; x: number; y: number; sx: number; sy: number } | null>(null);
+  const [sel, setSel] = useState<{ bk: string; start: number; end: number; quote: string; x: number; y: number; sx: number; sy: number; rects: { x: number; y: number; w: number; h: number }[] } | null>(null);
   // The highlight under the pointer: its small menu (colour, who sees it, remove).
   const [hover, setHover] = useState<string | null>(null);
   const hoverOff = useRef(0);
@@ -155,7 +155,7 @@ export function AnnotationLayer({
         if (end <= start) return setSel(null);
         const rect = r.getBoundingClientRect();
         const base = root.getBoundingClientRect();
-        setSel({ bk: a.dataset.bk!, start, end, quote: r.toString().slice(0, 200), x: rect.left - base.left + root.scrollLeft + rect.width / 2, y: rect.top - base.top + root.scrollTop, sx: rect.left + rect.width / 2, sy: rect.top });
+        setSel({ bk: a.dataset.bk!, start, end, quote: r.toString().slice(0, 200), x: rect.left - base.left + root.scrollLeft + rect.width / 2, y: rect.top - base.top + root.scrollTop, sx: rect.left + rect.width / 2, sy: rect.top, rects: [...r.getClientRects()].filter((q) => q.width > 1).map((q) => ({ x: q.left - base.left + root.scrollLeft, y: q.top - base.top + root.scrollTop, w: q.width, h: q.height })) });
         setCommenting('');
       }, 0);
     };
@@ -214,6 +214,8 @@ export function AnnotationLayer({
           return <span key={b.id + i} className={'ann-mark k-' + b.a.kind + (b.a.visibility === 'private' ? ' private' : ' shared') + (hover === b.id ? ' hov' : '')} style={st} />;
         }),
       )}
+      {/* Writing the comment takes the browser's own selection away: the words it is about stay marked. */}
+      {sel && commenting !== '' && sel.rects.map((q, i) => <span key={'w' + i} className="ann-mark k-writing" style={{ left: q.x, top: q.y, width: q.w, height: q.h }} />)}
       {boxes
         .filter((b) => b.a.kind === 'code' && b.a.code)
         .map((b) => (

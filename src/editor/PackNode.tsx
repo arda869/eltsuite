@@ -5,7 +5,6 @@ import { keepRichWords, withRichWords } from './richWords';
 import type { JSONContent } from '@tiptap/react';
 import {isActivityPicture,resolveActivityPicture} from '../communicative/privatePictures';
 import { NSelect, Select } from '../components/Select';
-import { tell } from '../lib/ask';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -15,8 +14,8 @@ import { layoutCrossword, newPackData, PACK_LABELS, tokenise, type PackKind } fr
 import { audioUrl as mediaUrl, saveImage, speak } from '../lib/media';
 import { useAuth } from '../lib/auth';
 import { auth } from '../lib/firebase';
-import { archiveAdd, mediaIn, resourceFolderForClass, type ArchiveItem } from '../lib/archive';
-import { ArchivePicker, PIC_SIZES, type PicSize } from './Picture';
+import { archiveAdd, resourceFolderForClass } from '../lib/archive';
+import { PIC_SIZES, PictureDialog, type PicSize } from './Picture';
 import { isLearnerEmail } from '../lib/learners';
 import { useNotebook } from '../lib/notebook';
 import { useEditorClass } from './context';
@@ -90,41 +89,18 @@ export async function uploadPicture(classId: string, file: File | Blob, quality:
   return r.src;
 }
 
-// A picture for a question: uploaded, chosen from the teacher's resources, or a web address. With
+// A picture for a question, chosen in the one picture window (Picture.tsx). With
 // size, the teacher also chooses how big it shows (on screen and on paper).
-export function PictureField({ value, onChange, label = 'Picture', size, onSize, savePicture, pickPicture }: { value: string; onChange: (v: string) => void; label?: string; size?: PicSize; onSize?: (s: PicSize) => void; savePicture?: (file:File)=>Promise<string>; pickPicture?: (item:ArchiveItem)=>Promise<string> }) {
+// `own`: a picture of an activity's own, kept private to it (src/communicative).
+export function PictureField({ value, onChange, label = 'Picture', size, onSize, own = false }: { value: string; onChange: (v: string) => void; label?: string; size?: PicSize; onSize?: (s: PicSize) => void; own?: boolean }) {
   const { classId } = useEditorClass();
-  const { user } = useAuth();
-  const file = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState('');
-  const [library, setLibrary] = useState(false);
-  const fromLibrary = async (items: ArchiveItem[]) => {
-    const it = items[0];
-    if (!it || !user) return;
-    setBusy('Adding…');
-    try {
-      if (pickPicture) onChange(await pickPicture(it));
-      else if (it.link) onChange(it.link);
-      else if (classId) onChange('media:' + (await mediaIn(user.uid, it, classId)));
-      setLibrary(false);
-    } catch {
-      void tell('We couldn’t add that picture. Try another one, or upload it again.');
-    } finally {
-      setBusy('');
-    }
-  };
+  const [choosing, setChoosing] = useState(false);
   return (
     <span className="pq-pic-wrap">
       <span className="pq-pic">
         <span className="pq-lab">{label}</span>
-        {/* Teachers never type a picture address: upload, paste, drop or pick from their resources. */}
         <span className={'pq-pic-state' + (value ? ' has' : '')} aria-live="polite">{value ? 'Picture added' : 'No picture yet'}</span>
-        <button type="button" className="btn small-btn" disabled={!!busy || !classId} onClick={() => file.current?.click()}>
-          {busy === 'Uploading…' ? busy : 'Upload'}
-        </button>
-        <button type="button" className={'btn small-btn' + (library ? ' on' : '')} disabled={!!busy || !classId || !user} aria-expanded={library} onClick={() => setLibrary((v) => !v)}>
-          {busy === 'Adding…' ? busy : 'From My Files'}
-        </button>
+        <button type="button" className="btn small-btn" disabled={!classId} onClick={() => setChoosing(true)}>{value ? 'Change' : 'Add a picture'}</button>
         {value && (
           <button type="button" className="icon-btn" aria-label="Remove picture" onClick={() => onChange('')}>
             ×
@@ -141,30 +117,7 @@ export function PictureField({ value, onChange, label = 'Picture', size, onSize,
           ))}
         </span>
       )}
-      {library && (
-        <span className="pq-pic-library">
-          <ArchivePicker uid={user?.uid} kind="image" onPick={(items) => void fromLibrary(items)} busy={!!busy} />
-        </span>
-      )}
-      <input
-        ref={file}
-        type="file"
-        accept="image/*"
-        hidden
-        onChange={async (e) => {
-          const f = e.target.files?.[0];
-          e.target.value = '';
-          if (!f) return;
-          setBusy('Uploading…');
-          try {
-            onChange(await (savePicture?savePicture(f):uploadPicture(classId, f)));
-          } catch {
-            void tell('We couldn’t add the picture. Try a smaller one.');
-          } finally {
-            setBusy('');
-          }
-        }}
-      />
+      {choosing && <PictureDialog classId={classId} onClose={() => setChoosing(false)} pick={{ title: value ? 'Change the picture' : 'Add a picture', options: null, task: !own, onPick: (src) => onChange(src) }} />}
     </span>
   );
 }

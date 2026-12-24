@@ -48,6 +48,8 @@ export type Here = {
   // A file that has an app of its own inside another's list (a flashcard set in My Files): its icon and colour.
   look?: { icon: IconName; colour: string };
   end?: ReactNode; // teaching live: “End the lesson”, between Help and you
+  heading?: boolean; // the title is this page's heading: nothing else on it is one (a lesson being written)
+  short?: boolean; // a lesson on a phone: Messages and Help are in its ••• menu, so its name has room
 };
 
 // The app a bar belongs to: its key, name, colour and start page. An app's own key (a file in /doc/…)
@@ -89,8 +91,8 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
       )}
       <div className="right">
         {user && profile && !here.file && !start && <SearchLauncher />}
-        <MessagesButton />
-        <HelpMenu />
+        {!here.short && <MessagesButton />}
+        {!here.short && <HelpMenu />}
         {teacher && !!user && !here.noApps && <AppsGridButton current={app.k} />}
         {here.end}
         <AccountMenu />
@@ -264,7 +266,7 @@ export function AccountMenu() {
 
 // Top left, one way everywhere: the app's icon, then a small line with the way here above this place's
 // name. The icon goes up one step, to the last place in the small line; Home shows ELT Suite's mark.
-export function AppMark({ title, path, file, app: appKey, note, menus, beside, look }: Here) {
+export function AppMark({ title, path, file, app: appKey, note, menus, beside, look, heading }: Here) {
   const { pathname, state } = useLocation();
   // The tab shows the app's icon, as the page does.
   useEffect(() => {
@@ -300,7 +302,7 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside, l
       {menus !== undefined ? (
         <span className="suite-names">
           <span className="suite-line">
-            <b className="suite-title">{name}</b>
+            <b className="suite-title" {...(heading ? { role: 'heading', 'aria-level': 1 } : {})}>{name}</b>
             {beside}
             {note && <span className="suite-note">{note}</span>}
           </span>
@@ -315,7 +317,7 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside, l
           )) : home ? <span className="suite-k">ELT Suite</span> : <Link className="suite-k" to="/">ELT Suite</Link>}
           {note && <span className="suite-note">{note}</span>}
         </nav>
-        <b className="suite-title">{name}</b>
+        <b className="suite-title" {...(heading ? { role: 'heading', 'aria-level': 1 } : {})}>{name}</b>
       </span>}
     </div>
     {/* A file's menus (File, Edit, View…) are a row of their own under the title row, across the bar. */}

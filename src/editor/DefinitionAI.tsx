@@ -1,6 +1,6 @@
 import { NSelect } from '../components/Select';
 import { AiButton } from '../components/AiMark';
-import { AI_ALLOWANCE, AiActions, AiDraft, AiField, AiHeader, AiMore, AiNotice, AiUses } from '../ai/kit';
+import { AiActions, AiDraft, AiField, AiHeader, AiMore, AiNotice, AiUses } from '../ai/kit';
 import { useAiActivity } from '../components/AiActivity';
 import {useEffect,useRef,useState} from 'react';
 import {doc,getDoc,setDoc,serverTimestamp} from 'firebase/firestore';
@@ -62,32 +62,32 @@ export function DefinitionAI({word,context,existingImage='',onUse,onBusyChange}:
  const picture=draft?.picture;
  const fieldNames:Record<string,string>={pos:'Part of speech',family:'Word family',forms:'Irregular forms',countable:'Countability',patterns:'Common patterns',ipa:'IPA',stress:'Stressed syllable',mistakes:'Common mistakes'};
  return <section className="definition-ai" aria-label="Teaching definition with AI">
-  <AiHeader level={3} title="Suggest a definition" lede="Review the meaning, an example and language notes for this word. Include a picture when it helps.">
-   <AiUses items={[word.trim()?`“${word.trim()}”`:false,classLevel?`Class level ${classLevel}`:`Level ${level}`,'This task’s text',lessonId?'The lesson’s learner-facing content':false]}/>
+  <AiHeader level={3} title="Suggest a definition" lede="The meaning, an example and notes for this word, for you to check. With a picture when it helps.">
+   <AiUses items={[word.trim()?`“${word.trim()}”`:false,classLevel?`Class level ${classLevel}`:`Level ${level}`,'This task’s text',lessonId?'What learners see in this lesson':false]}/>
   </AiHeader>
   {!draft&&<>
    <div className="ai-live-form" hidden={busy}>
    {!classLevel&&<AiField label="Learner level"><NSelect aria-label="Definition learner level" value={level} disabled={busy} onChange={e=>{setLevel(e.target.value);setDraft(null);}}>{levels.map(v=><option key={v}>{v}</option>)}</NSelect></AiField>}
-   <AiMore summary={focus.trim()?'Sense to clarify: '+focus.trim().slice(0,40):'Clarify the sense'}>
-    <AiField label="Which meaning?" optional hint="Useful when the word has several meanings.">
+   <AiMore summary={focus.trim()?'Which meaning: '+focus.trim().slice(0,40):'Which meaning?'}>
+    <AiField label="Say which one" optional hint="Useful when the word has several meanings.">
      <textarea aria-label="Definition extra context (optional)" rows={2} maxLength={1000} value={focus} disabled={busy} onChange={e=>{setFocus(e.target.value);setDraft(null);}} placeholder="For example: bank means the side of a river here."/>
     </AiField>
    </AiMore>
    </div>
-   {!word.trim()&&<AiNotice kind="info">Enter or select a word or phrase first.</AiNotice>}
+   {!word.trim()&&<AiNotice kind="info">Type a word first.</AiNotice>}
    {busy
     ?<AiLive live={live} {...suiteWork.definition} {...(pictureOnly.current?{title:'Making the picture…',expected:['pictures'],paged:false,detail:'Your definition is kept.'}:{})} classId={classId} className="is-small"/>
-    :<AiActions note={<>{AI_ALLOWANCE} Pictures have an allowance of their own.</>}><AiButton type="button" className="btn primary small-btn" disabled={!word.trim()} onClick={()=>void suggest()}>Suggest definition</AiButton></AiActions>}
+    :<AiActions><AiButton type="button" className="btn primary small-btn" credits={1} disabled={!word.trim()} onClick={()=>void suggest()}>Suggest definition</AiButton></AiActions>}
   </>}
   {error&&<AiNotice kind="error" action={()=>void suggest()} actionDisabled={busy||!word.trim()}>{error}</AiNotice>}
-  {draft&&<AiDraft title={word.trim()} meta={<>For {draft.level}{draft.ageGroup&&draft.ageGroup!=='Not specified'?' · '+draft.ageGroup:''}</>} note={draft.needsContext?undefined:'By default only empty fields are filled. You can edit everything before saving.'} actions={draft.needsContext?<button type="button" className="btn small-btn" onClick={()=>setDraft(null)}>Add context</button>:<>
+  {draft&&<AiDraft title={word.trim()} meta={<>For {draft.level}{draft.ageGroup&&draft.ageGroup!=='Not specified'?' · '+draft.ageGroup:''}</>} note={draft.needsContext?undefined:'It fills only what you left empty. You can change everything afterwards.'} actions={draft.needsContext?<button type="button" className="btn small-btn" onClick={()=>setDraft(null)}>Add context</button>:<>
     <button type="button" className="btn small-btn primary" disabled={busy} onClick={()=>void apply()}>Use this definition</button>
-    <AiButton type="button" className="btn small-btn" disabled={busy} onClick={()=>void suggest()}>Suggest another</AiButton>
+    <AiButton type="button" className="btn small-btn" credits={1} disabled={busy} onClick={()=>void suggest()}>Suggest another</AiButton>
     <button type="button" className="btn small-btn link" disabled={busy} onClick={()=>setDraft(null)}>Discard</button>
     <label className="definition-ai-replace"><input type="checkbox" checked={replace} onChange={e=>setReplace(e.target.checked)}/>Replace fields I’ve already filled</label>
    </>}>
    {draft.note&&<p className="definition-ai-note">{draft.note}</p>}
-   {draft.needsContext&&<AiNotice kind="info">This word has more than one likely meaning here. Say which one you mean under “Clarify the sense”, then suggest again.</AiNotice>}
+   {draft.needsContext&&<AiNotice kind="info">This word has more than one likely meaning here. Say which one you mean under “Which meaning?”, then suggest again.</AiNotice>}
    <div className="definition-ai-grid">
     <div>
      {draft.data.meaning&&<p><b>Meaning</b><br/>{draft.data.meaning}</p>}

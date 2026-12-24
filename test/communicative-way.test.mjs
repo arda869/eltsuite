@@ -6,7 +6,7 @@ import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 
-const bundle = await build({ stdin: { contents: "export * from './src/communicative/engine.ts'; export * from './src/communicative/summary.ts'; export * from './test/communicative-fixtures.ts'; export { HALVES_KINDS, OWN_VERSIONS, hasHalves } from './src/lib/interaction.ts'; export { VERSIONED_KINDS } from './src/communicative/model.ts'; export { ADD_CARDS } from './src/editor/addCatalogue.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'silent' });
+const bundle = await build({ stdin: { contents: "export * from './src/communicative/engine.ts'; export * from './src/communicative/summary.ts'; export * from './test/communicative-fixtures.ts'; export { HALVES_KINDS, OWN_VERSIONS, hasHalves, togetherIn } from './src/lib/interaction.ts'; export { VERSIONED_KINDS } from './src/communicative/model.ts'; export { ADD_CARDS } from './src/editor/addCatalogue.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'silent' });
 const m = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const { ACTIVITY_KINDS, KIND_INTERACTION, wayOf, layoutOf, settingsForWay, savedSettings, configFromNode, communicativeFixture, initialActivity, transition, validateActivity, randomPairs, WAY_NAME, WAY_NAME_LEARNER } = m;
 const teacher = { id: 't', teacher: true };
@@ -100,6 +100,14 @@ test('random pairs use everyone once, and an odd learner makes a three', () => {
     assert.ok(pairs.every(p => p.length === 2 || p.length === 3), `${n}: ${JSON.stringify(pairs)}`);
   }
   assert.deepEqual(randomPairs([7]), [[7]]);
+});
+
+test('an instruction that asks for pairs or groups is read, and other words are left alone', () => {
+  assert.equal(m.togetherIn('Work in pairs. Ask and answer.'), 'pairs');
+  assert.equal(m.togetherIn('In small groups, plan a trip.'), 'groups');
+  assert.equal(m.togetherIn('Work in new pairs, then in groups.'), 'pairs', 'the first one asked for');
+  assert.equal(m.togetherIn('Match the pairs of words. Put them into groups.'), '');
+  assert.equal(m.togetherIn(''), '');
 });
 
 test('the words: one set for teachers, one for learners, and the Add window agrees with each kind’s start', async () => {

@@ -195,7 +195,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
           <>
             <ul className="recap-people" role="tablist" aria-label="Learners">
               {list.map((r) => (
-                <li key={r.id}>
+                <li key={r.id} role="presentation">
                   <button type="button" role="tab" aria-selected={cur?.id === r.id} className={cur?.id === r.id ? 'on' : ''} onClick={() => setSel(r.id)}>
                     <span>{r.name}</span>
                     <span className="hint">{saved(r)?.status === 'shared' ? 'Shared' : saved(r)?.comment ? 'Draft' : r.minutes !== null ? `In class ${r.minutes} min` : 'No attendance'}</span>

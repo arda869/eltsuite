@@ -69,7 +69,7 @@ function StressView(p: NodeViewProps) {
             className="gap-in"
             aria-label="Word, with a dot between syllables"
             value={text}
-            size={Math.max(8, text.length + 1)}
+            size={text ? Math.max(8, text.length + 1) : 14}
             placeholder="pho·to·graph"
             onFocus={() => setFocused(true)}
             onBlur={() => { setFocused(false); setFresh(false); }}

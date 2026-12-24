@@ -47,3 +47,6 @@
 .speak-setup .cf.speak-in:focus-within{border-color:#4e997c;}
 .speak-setup .cf.speak-in .cf-words.task-instr,.speak-setup .cf.speak-in .instr-editor{font-family:inherit;font-size:13px;font-weight:400;line-height:1.6;color:#213f2d;}
 .speak-setup .cf.speak-in .instr-editor p{margin:0;}
+:root[data-theme='dark'] .speak-setup .speak-field{color:var(--muted);}
+:root[data-theme='dark'] .speak-setup .cf.speak-in{background:var(--paper);border-color:var(--field-line,var(--hair-strong));}
+:root[data-theme='dark'] .speak-setup .cf.speak-in :is(.cf-words.task-instr,.instr-editor){color:var(--ink);}

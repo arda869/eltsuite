@@ -7,6 +7,7 @@ import { NodeSelection, TextSelection, type SelectionBookmark, type Transaction 
 import { HOVER_HIDE_MS } from './hoverTiming';
 import { freshIds, writeClip } from '../lib/clip';
 import { UiIcon } from '../components/UiIcon';
+import { CommandIcon } from '../components/CommandIcons';
 import { deleteWithUndo } from './deleteWithUndo';
 import { dragBlock, nodeAtSafe } from './liftDrag';
 import { dragInline } from './nodes';
@@ -227,7 +228,7 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsO
       )}
       <Item icon={<UiIcon name="copyall" size={15} />} label="Duplicate" onClick={run(dup)} />
       <Item
-        icon={<UiIcon name="import" size={15} />}
+        icon={<CommandIcon label="Copy" icon="copy" />}
         label={note || 'Copy'}
         keys={keyLabel('Mod+C')}
         onClick={() =>
@@ -237,7 +238,7 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsO
           })
         }
       />
-      <Item icon={<span className="bm-cut">✂</span>} label="Cut" keys={keyLabel('Mod+X')} onClick={() => void copy().then(() => (del(), onClose()))} />
+      <Item icon={<CommandIcon label="Cut" icon="cut" />} label="Cut" keys={keyLabel('Mod+X')} onClick={() => void copy().then(() => (del(), onClose()))} />
       {/* An element's ⋯ menu has no Move up or Move down: its six-dot grip moves it (and Alt+↑ ↓). */}
       {!actionsOnly && (
         <>

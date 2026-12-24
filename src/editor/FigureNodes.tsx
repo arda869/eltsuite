@@ -24,6 +24,11 @@ const SIZE = { chart: [800, 560], map: [1000, 720] } as const;
 export const newChart = () => ({ type: 'chart', attrs: { id: newId(), figure: blankChart(), caption: '' } });
 export const newMap = () => ({ type: 'map', attrs: { id: newId(), figure: blankMap(), caption: '' } });
 
+// A chart or map just added opens its editor by itself: the empty frame says nothing about how to fill it. Closing the
+// editor without making anything takes the figure out again.
+let newest = '';
+export const drawNow = <T extends { attrs: { id: string } }>(node: T): T => { newest = node.attrs.id; return node; };
+
 /** The figure, drawn crisp for the screen it is on. */
 export function FigureCanvas({ figure, label }: { figure: Figure; label?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -68,13 +73,18 @@ export function FigureBlock({ figure, caption, attrs }: { figure?: Figure; capti
   );
 }
 
-function FigureView({ node, updateAttributes, editor, getPos, selected }: NodeViewProps) {
+function FigureView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
   const kind = node.type.name as 'chart' | 'map';
   const figure = node.attrs.figure as Figure | undefined;
   const fig = figure && figure.kind === kind ? figure : kind === 'chart' ? blankChart() : blankMap();
-  const [editing, setEditing] = useState(false);
+  const [added] = useState(() => !!newest && newest === node.attrs.id);
+  const [editing, setEditing] = useState(added);
+  useEffect(() => { if (added) newest = ''; }, [added]);
+  const made = useRef(!added);
   useElementAct(getPos, { edit: () => setEditing(true) });
-  const save = (next: Figure) => updateAttributes({ figure: cloneFigure(next) });
+  const save = (next: Figure) => { made.current = true; updateAttributes({ figure: cloneFigure(next) }); };
+  // `kept`: the teacher pressed Done, so a chart left as it came stays too.
+  const close = (kept?: boolean) => { setEditing(false); if (kept) made.current = true; if (!made.current) deleteNode(); };
   return (
     <NodeViewWrapper className={'block-node fig-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
       <button type="button" className="fig-preview" onClick={() => editor.isEditable && setEditing(true)} aria-label={`Edit this ${kind}`}>
@@ -84,8 +94,8 @@ function FigureView({ node, updateAttributes, editor, getPos, selected }: NodeVi
       {editing && createPortal(
         <div className="fig-modal-host">
           {kind === 'chart'
-            ? <ChartEditor figure={fig as ChartFigure} onSave={save} onClose={() => setEditing(false)} />
-            : <MapEditor figure={fig as MapFigure} onSave={save} onClose={() => setEditing(false)} />}
+            ? <ChartEditor figure={fig as ChartFigure} onSave={save} onClose={close} />
+            : <MapEditor figure={fig as MapFigure} onSave={save} onClose={() => close()} />}
         </div>,
         document.body,
       )}
@@ -122,7 +132,7 @@ for (const kind of ['chart', 'map'] as const)
         ...(kind === 'chart'
           ? [{ type: 'select' as const, label: 'Chart type', value: (fig as ChartFigure).chart, options: [{ value: 'bars', label: 'Bar chart' }, { value: 'lines', label: 'Line graph' }, { value: 'pie', label: 'Pie chart' }, { value: 'table', label: 'Table' }], set: (v: string) => update({ figure: { ...fig, chart: v as ChartFigure['chart'] } }) }]
           : []),
-        { type: 'button' as const, label: kind === 'chart' ? 'Edit the data' : 'Edit the map', run: () => elementAct(pos, 'edit') },
+        { type: 'button' as const, first: true, label: kind === 'chart' ? 'Edit chart' : 'Edit map', run: () => elementAct(pos, 'edit') },
         { type: 'select' as const, label: `Start from a ready-made ${kind}`, value: '', options: [{ value: '', label: `Start from a ready-made ${kind}…` }, ...presets.map((p) => ({ value: p.id, label: p.name }))], set: (v: string) => { const p = presets.find((x) => x.id === v); if (p) update({ figure: cloneFigure(p.figure) }); } },
       ];
     },

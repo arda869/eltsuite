@@ -35,7 +35,7 @@ export function ColorSwatches({ editor, onDone, compact, mixed }: { editor: Edit
           title={t.label}
           aria-label={t.label}
           className={'tc-sw dot' + (cur === t.key ? ' on' : '')}
-          style={{ background: t.c }}
+          style={{ background: t.c, color: t.c }}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => (editor.chain().focus().setMark('textColor', { color: t.key }).run(), onDone?.())}
         />

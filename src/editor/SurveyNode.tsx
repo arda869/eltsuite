@@ -125,7 +125,7 @@ export const newScoredSurvey = () => ({
 });
 
 registerElement('survey', {
-  name: (n) => (isScored(n.attrs) ? 'Scored questionnaire' : 'Survey'),
+  name: (n) => (isScored(n.attrs) ? 'Scored questionnaire' : 'Questionnaire'),
   choices: ({ node, update }) => {
     const qs: SurveyQ[] = node.attrs.questions ?? [];
     return [

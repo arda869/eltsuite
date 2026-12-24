@@ -130,7 +130,7 @@ html:root .wn-back.ask-scrim { z-index: 1460; }
 .wn-body:is(.wn-split, .wn-assist, .mm-body, .song-page, .speech-panes, .dz-figure-work) { scrollbar-gutter: auto; }
 .wn-body.wn-split { flex-direction: row; gap: 0; padding: 0; overflow: hidden; }
 .wn-rail { flex: none; width: 232px; display: flex; flex-direction: column; gap: 4px; padding: 12px 8px; background: color-mix(in srgb, var(--surface) 55%, var(--paper)); border-right: 1px solid var(--hair); overflow-y: auto; }
-.wn-ri { display: flex; align-items: flex-start; gap: 12px; min-height: 36px; padding: 8px 12px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.wn-ri { flex: none; display: flex; align-items: flex-start; gap: 12px; min-height: 36px; padding: 8px 12px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .wn-ri:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .wn-ri.on { background: var(--paper); box-shadow: 0 0 0 1px var(--hair-strong), 0 2px 8px -4px rgba(38, 36, 32, .18); }
 .wn-ri:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
