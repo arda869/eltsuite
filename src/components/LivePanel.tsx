@@ -1,3 +1,4 @@
+import { PaneTabs, type PaneTab } from './PaneTabs';
 import { Window } from './Window';
 import { ActivitySideSlot } from '../communicative/sideSlot';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -55,6 +56,8 @@ type Props = {
   rooms?: { id: string; name: string; members: string[] }[]; // breakout rooms in use
   only?: string[] | null; // learners who have this version (null = everyone)
   tagOf?: (learnerId: string) => string; // their role, level or version
+  top?: React.ReactNode; // the class's tools: with them the pane has tabs
+  pane?: { tab: PaneTab; onTab: (t: PaneTab) => void; hand: boolean; note?: React.ReactNode; video?: React.ReactNode; task?: string };
   onPopOut?: () => void;
   popoutBlocked?: boolean;
 };
@@ -114,7 +117,7 @@ type Place = { room: string; focus: string | null; status: Status; open: { learn
 const PLACES = new Map<string, Place>();
 const blankPlace = (): Place => ({ room: 'all', focus: null, status: 'all', open: null, scroll: 0 });
 
-export function LivePanel({ classId, taskId, content, answerKey, presence, revealedIds = [], onRevealQuestion, tab = 'answers', onTab, notes = '', notesEditor, people, instead, tools, signals = {}, onSpotlight, codes = DEFAULT_CODES, annotations = [], rooms, only, tagOf, onPopOut, popoutBlocked = false, copies }: Props) {
+export function LivePanel({ classId, taskId, content, answerKey, presence, revealedIds = [], onRevealQuestion, tab = 'answers', onTab, notes = '', notesEditor, people, top, pane, instead, tools, signals = {}, onSpotlight, codes = DEFAULT_CODES, annotations = [], rooms, only, tagOf, onPopOut, popoutBlocked = false, copies }: Props) {
   const placeKey = `${classId}:${taskId}`;
   const [place, setPlaceState] = useState<Place>(() => PLACES.get(placeKey) ?? blankPlace());
   const setPlace = (patch: Partial<Place>) => setPlaceState((current) => { const next = { ...(PLACES.get(placeKey) ?? current), ...patch }; PLACES.set(placeKey, next); return next; });
@@ -241,9 +244,12 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
   }, [open?.learnerId, open?.qid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <aside ref={panel} className="task-side live-panel" aria-label="Live answers" onScroll={(e) => { const element = e.currentTarget, top = element.scrollTop, saved = PLACES.get(placeKey) ?? place; if (restoredPlace.current !== placeKey || element.ownerDocument.visibilityState === 'hidden' || closing.current) return; const available = Math.max(0, element.scrollHeight - element.clientHeight); if (saved.scroll > available && Math.abs(top - available) < 2) return; PLACES.set(placeKey, { ...saved, scroll: top }); }}>      <ActivitySideSlot />
+    <aside ref={panel} className="task-side live-panel" aria-label="Live answers" data-tab={pane && top ? pane.tab : undefined} onScroll={(e) => { const element = e.currentTarget, top = element.scrollTop, saved = PLACES.get(placeKey) ?? place; if (restoredPlace.current !== placeKey || element.ownerDocument.visibilityState === 'hidden' || closing.current) return; const available = Math.max(0, element.scrollHeight - element.clientHeight); if (saved.scroll > available && Math.abs(top - available) < 2) return; PLACES.set(placeKey, { ...saved, scroll: top }); }}>      <ActivitySideSlot />
 
-      {onPopOut && <div className="lp-popout-control"><button type="button" className="btn small-btn lp-popout-btn" onClick={onPopOut}><WinPopOutIcon />Open in a separate window</button>{popoutBlocked && <span className="hint" role="alert">Your browser blocked the separate window. Allow pop-ups for ELT Suite, then try again. Your controls are still here.</span>}</div>}
+      {pane && top && <PaneTabs tabs={['people', 'task', 'tools']} tab={pane.tab} onTab={pane.onTab} names={pane.task ? { task: pane.task } : undefined} hand={pane.hand} note={pane.note} onPopOut={onPopOut} popLabel="Open in a separate window" />}
+      {pane && top && pane.video && <div className="lp-video">{pane.video}</div>}
+      {top}
+      {onPopOut && (!pane || popoutBlocked) && <div className="lp-popout-control"><button type="button" className="btn small-btn lp-popout-btn" onClick={onPopOut}><WinPopOutIcon />Open in a separate window</button>{popoutBlocked && <span className="hint" role="alert">Your browser blocked the separate window. Allow pop-ups for ELT Suite, then try again. Your controls are still here.</span>}</div>}
       {detail && <LearnerDetail classId={classId} taskId={taskId} learner={detail} answer={byLearner[detail.id]} content={content} answerKey={answerKey} onClose={() => setDetail(null)} onSpotlight={onSpotlight} codes={codes} annotations={annotations} />}
       {people}
       {instead ?? <>

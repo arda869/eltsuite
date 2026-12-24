@@ -1,0 +1,50 @@
+/* The class's tools while teaching live (ClassTools.tsx): tiles at the top of the right-hand pane. */
+.class-tools { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-bottom: 16px; border-bottom: 1px solid var(--hair); }
+.ct-head { display: flex; align-items: center; justify-content: space-between; min-height: 30px; }
+.ct-head h2 { margin: 0; font: 700 13px var(--sans); color: var(--ink); }
+.ct-more { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.ct-more:hover, .ct-more.on { background: var(--tint); color: var(--accent-text); }
+.ct-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+.ct-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; height: 64px; padding: 4px; border: 1px solid var(--hair); border-radius: 12px; background: var(--card); color: var(--ink); font: 500 12px var(--sans); cursor: pointer; }
+.ct-tile svg { color: var(--accent-text); }
+.ct-tile:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--tint); }
+.ct-tile.on { border-color: var(--accent); background: var(--tint); color: var(--accent-text); font-weight: 600; }
+.ct-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-label .timer-left { margin: 0; padding: 0; background: none; font: inherit; font-variant-numeric: tabular-nums; }
+:is(.class-tools, .lp-video) .vc-join { justify-content: center; width: 100%; height: 36px; }
+:root .classes-shell :is(.class-tools, .lp-video) .vc-soon { max-width: none; }
+.suite-topbar:has(.tb-teach) .class-tools .vc-soon, .suite-topbar:has(.tb-teach) .class-tools .vc-soon .vc-pending-label { display: inline-flex; }
+:is(.class-tools, .lp-video) .menu-anchor { display: block; }
+:is(.class-tools, .lp-video) .menu-anchor > .btn { justify-content: center; width: 100%; height: 36px; }
+:is(.class-tools, .lp-video) .menu-anchor > .menu { position: static; width: 100%; min-width: 0; margin-top: 8px; box-shadow: none; }
+/* A tool's settings, under the tiles. */
+.class-tools .timer-menu { position: static; width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid var(--hair); border-radius: 12px; background: var(--card); box-shadow: none; }
+.ct-list { display: flex; flex-direction: column; padding: 4px; border: 1px solid var(--hair); border-radius: 12px; background: var(--card); }
+.ct-list > button { display: block; width: 100%; min-height: 36px; padding: 8px 12px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 500 13px/1.35 var(--sans); text-align: left; cursor: pointer; }
+.ct-list > button:hover { background: var(--tint); }
+.ct-list > button .hint { font-size: 12px; }
+.live-popout-placeholder > .class-tools { align-self: stretch; }
+/* With no pane to stand in: one button in the bar, and the same tiles under it. */
+.ct-pop { position: absolute; top: calc(100% + 8px); left: 0; z-index: 60; width: 320px; max-width: calc(100vw - 16px); max-height: calc(100vh - 80px); overflow: auto; box-sizing: border-box; padding: 12px 16px 16px; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); box-shadow: 0 16px 40px -16px rgba(0, 0, 0, .35); }
+.ct-pop > .class-tools { padding: 0; border: 0; }
+@media (max-width: 700px) { .ct-pop { position: fixed; top: 60px; left: 8px; right: 8px; width: auto; } }
+/* The timer's minutes and seconds side by side in a pane at its narrowest. */
+.class-tools .tm-set { gap: 4px; }
+.class-tools .tm-unit { grid-template-columns: 28px 36px 28px; gap: 2px 2px; }
+.class-tools .tm-unit input { width: 36px; font-size: 22px; }
+/* The pane's tabs while teaching (PaneTabs.tsx): one part at a time. The rest stays in place, out of sight. */
+.live-panel[data-tab] > .rm-tabs { --rm-soft: var(--track); --rm-tint: color-mix(in srgb, var(--accent) 16%, var(--paper)); position: sticky; top: 0; z-index: 3; padding: 0 0 8px; background: var(--page); }
+.live-panel[data-tab] > .rm-tabs .g { flex: 1; }
+.rm-tabs button { white-space: nowrap; }
+.rm-tabs button:has(.timer-left) { padding: 0 8px; }
+.live-panel[data-tab='tools'] > :not(.rm-tabs, .lp-video, .class-tools, .lp-popout-control),
+.live-panel[data-tab='people'] > :not(.rm-tabs, .lp-video, .lp-people, .lp-popout-control),
+.live-panel[data-tab='task'] > :is(.lp-people, .class-tools) { display: none !important; }
+.live-panel[data-tab] > .class-tools { padding-bottom: 0; border: 0; }
+.live-panel[data-tab] > .lp-people { margin: 0; padding: 0; border: 0; order: 0; font-size: 13px; }
+.live-panel[data-tab] > .lp-people .session-people { flex-direction: column; flex-wrap: nowrap; }
+.live-panel[data-tab] > .lp-people .person { gap: 8px; min-height: 36px; padding: 0 8px; border-radius: 10px; font-size: 13px; color: var(--ink); }
+.live-panel[data-tab] > .lp-people .person.away { color: var(--muted); }
+.live-panel[data-tab] > .lp-people .ptask { margin-left: auto; padding: 0; border: 0; font-size: 12px; color: var(--muted); }
+.rm-tabs .timer-left { padding: 0; background: none; font: inherit; font-variant-numeric: tabular-nums; }
+.rm-body > .class-tools { padding: 0; border: 0; }

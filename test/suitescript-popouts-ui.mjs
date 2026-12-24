@@ -281,13 +281,14 @@ try {
   await page.getByRole('button', { name: 'Open in a separate window' }).waitFor();
   // Presenting is what learners see: live answers leave the page, and the toolbar opens them in their own window.
   await page.locator('.live-panel').first().waitFor();
-  // The teaching tools sit in one top bar: full screen and the live answers window are in Show.
+  // The class's tools are in the pane; in full screen they open from one button over the task.
   const teachTools = page.getByRole('group', { name: 'Teaching tools' });
-  await teachTools.getByRole('button', { name: 'Show', exact: true }).click();
-  await page.getByRole('menu', { name: 'Show' }).getByRole('menuitem', { name: /^Full screen/ }).click();
+  await page.locator('.live-panel').getByRole('tab', { name: 'Tools', exact: true }).click();
+  await page.getByRole('button', { name: 'Full screen (F)', exact: true }).click();
   await page.locator('.lesson-layout.fullscreen').waitFor();
-  await teachTools.getByRole('button', { name: 'Show', exact: true }).click();
-  const presentItem = page.getByRole('menu', { name: 'Show' }).getByRole('menuitem', { name: 'Live answers in their own window' });
+  await teachTools.getByRole('button', { name: 'Class tools', exact: true }).click();
+  await teachTools.getByRole('button', { name: /^More/ }).click();
+  const presentItem = teachTools.getByRole('button', { name: 'Live answers in their own window' });
   await presentItem.waitFor();
   assert.equal(await page.locator('.live-panel, .lp-status').count(), 0, 'no live answers on the presented screen');
   await shot(page, '4.29-present');
