@@ -287,25 +287,25 @@ const cases = {
   async '3 Ask AI: chunks from a short request, the cost on the button, nothing added until it is ticked'(s) {
     const searched = await commons(s.ctx);
     const id = await seedSet(s.p, 'A weekend away', []);
-    // Where AI isn't offered to a teacher, there is no Make with AI.
+    // Where AI isn't offered to a teacher, there is no Make cards with AI.
     await openSet(s.p, id);
     await s.p.locator('.fl-start-g button', { hasText: 'Paste a list' }).waitFor();
-    assert.equal(await s.p.locator('.fl-start-g button', { hasText: 'Make with AI' }).count(), 0);
+    assert.equal(await s.p.locator('.fl-start-g button', { hasText: 'Make cards with AI' }).count(), 0);
     await aiOn(s.p);
-    const start = s.p.locator('.fl-start-g button', { hasText: 'Make with AI' });
+    const start = s.p.locator('.fl-start-g button', { hasText: 'Make cards with AI' });
     await start.waitFor();
     assert.equal(await start.locator('.ai-credit').getAttribute('title'), 'Uses 1 AI credit', 'the cost shows where the teacher starts');
     await shot(s.p, 'ai-ask-start');
     await start.click();
-    const ask = s.p.getByRole('dialog', { name: 'Ask AI for cards' });
-    const go = ask.getByRole('button', { name: 'Draft the cards' });
+    const ask = s.p.getByRole('dialog', { name: 'Make cards with AI' });
+    const go = ask.getByRole('button', { name: 'Make the cards' });
     assert.ok(await go.isDisabled(), 'nothing to send yet');
     assert.equal(await go.locator('.ai-credit').getAttribute('title'), 'Uses 1 AI credit', 'the cost is on the button before it runs');
     assert.equal(await s.p.evaluate(() => localStorage.getItem('mockFlashcardRuns')), null, 'opening the window spends nothing');
     await ask.getByLabel('What should the cards teach?').fill('Travel phrases for a weekend away, with examples');
     await ask.getByRole('button', { name: 'How many cards', exact: true }).click();
   await s.p.getByRole('option', { name: '8', exact: true }).click();
-    await accessible(s.p, 'Ask AI for cards');
+    await accessible(s.p, 'Make cards with AI');
     await shot(s.p, 'ai-ask-cost-before-it-runs');
     await phoneShot(s.p, 'ai-ask-cost-before-it-runs-phone');
     await go.click();

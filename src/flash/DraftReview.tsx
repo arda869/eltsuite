@@ -156,7 +156,7 @@ export default function DraftReview({ heading, intro, drafts: start, from, defau
                       <div className="dr-card">
                         <label className="dr-f">Expression<input className="fs-in" value={d.expression} onChange={(e) => change(d.id, { expression: e.target.value, ...(d.hide === d.expression ? { hide: e.target.value } : {}) })} /></label>
                         {d.chunk && d.chunk !== d.expression && (
-                          <span className="dr-note" role="note">Easier to learn as a chunk: <b>{d.chunk}</b>. <button type="button" className="btn link small" onClick={() => change(d.id, { expression: d.chunk, hide: d.chunk })}>Use the chunk</button></span>
+                          <span className="dr-note" role="note">Easier to learn as a phrase: <b>{d.chunk}</b>. <button type="button" className="btn link small" onClick={() => change(d.id, { expression: d.chunk, hide: d.chunk })}>Use the chunk</button></span>
                         )}
                         <label className="dr-f"><span>Meaning{d.ai?.includes('meaning') && <em className="dr-ai">Suggested</em>}</span><input className="fs-in" value={d.meaning} placeholder="A short meaning" onChange={(e) => change(d.id, { meaning: e.target.value })} /></label>
                         <label className="dr-f"><span>Example{d.ai?.includes('example') && <em className="dr-ai">Suggested</em>}</span><input className="fs-in" value={d.example} placeholder="A sentence with the expression" onChange={(e) => change(d.id, { example: e.target.value })} /></label>

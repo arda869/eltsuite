@@ -220,11 +220,11 @@ const cases = {
     assert.equal(await done.getByRole('radio', { name: 'Every card right twice', exact: true }).getAttribute('aria-checked'), 'true');
     // The first two ways only turn cards over and match them, so no one could finish: the teacher is told.
     await form.getByText('no one can finish').waitFor();
-    await form.getByRole('checkbox', { name: /Choose the meaning, then write it/ }).check();
+    await form.getByRole('checkbox', { name: /^Learn/ }).check();
     assert.equal(await form.getByText('no one can finish').count(), 0, 'the warning goes once a way with answers is on');
     // A Test score: choosing it turns Test on, and the teacher sets the score.
     await done.getByRole('radio', { name: 'A Test score', exact: true }).click();
-    assert.ok(await form.getByRole('checkbox', { name: /A short test/ }).isChecked(), 'choosing a Test score turns on the test');
+    assert.ok(await form.getByRole('checkbox', { name: /^Test/ }).isChecked(), 'choosing a Test score turns on the test');
     await form.getByRole('button', { name: 'Score to reach', exact: true }).click();
   await s.p.getByRole('option', { name: '80%', exact: true }).click();
     await form.getByText('A learner is done when they get 80% or more').waitFor();
@@ -247,7 +247,7 @@ const cases = {
     await s.p.locator('.cw-row .title', { hasText: 'Travel words' }).first().click();
     await s.p.getByText('Done means 80% or more in Test.').waitFor();
     await s.p.getByRole('button', { name: 'Change the set or how it’s used', exact: true }).click();
-    await s.p.getByRole('checkbox', { name: /A short test/ }).uncheck();
+    await s.p.getByRole('checkbox', { name: /^Test/ }).uncheck();
     await s.p.getByText('Done means every card right twice.').waitFor();
     await s.p.getByRole('radiogroup', { name: 'Done means' }).getByRole('radio', { name: 'Opened it', exact: true }).click();
     await s.p.getByText('Done means opened it.').waitFor();

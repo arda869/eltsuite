@@ -6,7 +6,7 @@ import { Glyph } from '../components/CommandIcons';
 import { UiIcon } from '../components/UiIcon';
 import { plainOf, tagsOf, type Card, type CardValue, type Field, type FlashConfig } from '../lib/flash';
 import { Words } from './CardText';
-import { findWords, gapOf, lineOf } from './sides';
+import { findForm, gapOf, lineOf } from './sides';
 import { placeOf, type Part } from './places';
 import { shortClass, useNote } from './suggest';
 import { isDoc } from './text';
@@ -89,21 +89,13 @@ function Text({ card, part, field, spot, ghost, onLive, onKey, act }: { card: Ca
 
 const Six = () => <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden="true">{[2, 8, 14].flatMap((y) => [2, 8].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.4" />))}</svg>;
 
-// The word as it changes in a sentence: “take off” in “Our flight takes off”.
-function changed(line: string, word: string): { start: number; end: number } | null {
-  const [first, ...rest] = word.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  if (!first || first.length < 3) return null;
-  const m = new RegExp(`(?<!\\p{L})${first.replace(/e$/, '')}(e|\\p{L}?)(s|es|d|ed|ing)?${rest.map((r) => `\\s+${r}`).join('')}(?!\\p{L})`, 'iu').exec(line);
-  return m && { start: m.index, end: m.index + m[0].length };
-}
-
 // The example with its word in bold: the gap learners will fill.
 function ExampleLine({ cfg, card, id, word }: { cfg: FlashConfig; card: Card; id: string; word: string }) {
   void cfg;
   const v = card.f[id];
   if (isDoc(v)) return <Words t={plainOf(v)} doc={v} />;
   const line = lineOf(v);
-  const at = gapOf(card, id) ?? (word ? findWords(line, word) ?? changed(line, word) : null);
+  const at = gapOf(card, id) ?? (word ? findForm(line, word) : null);
   return at ? <>{line.slice(0, at.start)}<b>{line.slice(at.start, at.end)}</b>{line.slice(at.end)}</> : <>{line}</>;
 }
 

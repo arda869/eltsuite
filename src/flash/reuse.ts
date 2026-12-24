@@ -42,10 +42,10 @@ const list = (n: string[]) => (n.length <= 1 ? n.join('') : `${n.slice(0, -1).jo
 // Every option is one of the chosen phrases, so the quiz holds exactly those and no others.
 export function quizTask(phrases: Phrase[], setTitle: string, rand: () => number = Math.random, id: () => string = newId): TaskDraft {
   const content: Node[] = [];
-  phrases.forEach((p, n) => {
+  phrases.forEach((p) => {
     const others = shuffled(phrases.filter((q) => q.id !== p.id && !same(q.front, p.front)), rand).slice(0, 3);
     const options = shuffled([p, ...others], rand).map((q) => clean(q.front));
-    content.push(text(`${n + 1}  ${clean(p.back)}`));
+    content.push(text(clean(p.back))); // the task numbers its questions by itself
     content.push({ type: 'paragraph', content: [{ type: 'choice', attrs: { id: id(), options, correct: options.indexOf(clean(p.front)), multi: false, display: 'radio' } }] });
   });
   return { title: `Quick quiz: ${clean(setTitle) || 'flashcards'}`, instructions: 'Read each meaning. Choose the phrase.', content: { type: 'doc', content } };

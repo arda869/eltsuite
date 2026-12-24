@@ -337,7 +337,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
     { label: 'Practise', icon: 'check', disabled: !cards.length, run: practise, keys: ['study', 'learn', 'mixed'] },
     { label: 'Show in class', icon: 'present', disabled: !cards.length, run: () => setOpen('wall'), keys: ['present', 'board', 'full screen', 'wall'] },
     'sep',
-    modeItem('flashcards', 'Turn the cards over'), modeItem('learn', 'Learn'), modeItem('write', 'Write'), modeItem('spell', 'Listen and write'), modeItem('review', 'Review'),
+    modeItem('flashcards', 'Flashcards'), modeItem('learn', 'Learn'), modeItem('write', 'Write'), modeItem('spell', 'Spell'), modeItem('review', 'Review'),
     'sep',
     modeItem('match', 'Match'), modeItem('test', 'Test'), { label: 'Race in class', icon: 'timer', disabled: !cards.length, run: race, keys: ['game', 'compete'] },
   ];
@@ -430,7 +430,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
                 <div className="fl-start-g">
                   <button type="button" onClick={() => setImporting('list')}><UiIcon name="paste" size={18} /><b>Paste a list</b><span>From a document or a spreadsheet, one word on each line.</span></button>
                   <button type="button" onClick={() => setImporting('quizlet')}><UiIcon name="import" size={18} /><b>Bring a Quizlet set</b><span>Export it from Quizlet, then paste the text here.</span></button>
-                  {aiOn && <button type="button" onClick={() => setAi('ask')}><AiMark size={18} /><b>Make with AI</b><span>Say what the words are about. You check them first. <CreditCost credits={1} /></span></button>}
+                  {aiOn && <button type="button" onClick={() => setAi('ask')}><AiMark size={18} /><b>Make cards with AI</b><span>Say what the words are about. You check them first. <CreditCost credits={1} /></span></button>}
                 </div>
               </section>
             ) : <>

@@ -227,7 +227,8 @@ test('a quick quiz on three chosen phrases holds exactly those three', () => {
   const choices = draft.content.content.flatMap((p) => p.content ?? []).filter((x) => x.type === 'choice');
   assert.equal(choices.length, 3, 'one question for each phrase');
   for (const [i, c] of choices.entries()) assert.equal(c.attrs.options[c.attrs.correct], phrases[i].front, 'the right answer is the phrase for the meaning asked');
-  // The meanings are the questions.
+  // The meanings are the questions. The task numbers them, so no number is typed in.
+  assert.deepEqual(draft.content.content.filter((p) => p.content?.[0]?.type === 'text').map((p) => p.content[0].text), phrases.map((p) => p.back));
   const text = JSON.stringify(draft.content);
   for (const p of phrases) assert.ok(text.includes(p.back));
 });

@@ -192,7 +192,8 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
   const gapped = writing && cue?.gap && cue.text.includes(GAP) ? cue.text.split(GAP) : null;
   const hint = kind === 'listen' ? s.back : s.front;
   const pic = kind === 'listen' ? s.backPic ?? s.frontPic : s.frontPic ?? (kind === 'gap' ? s.backPic : undefined);
-  const size = Math.max(6, Math.min(18, (cue?.gap ?? answer).length + 2));
+  // As wide as the answer, and wider for a longer one that was typed.
+  const size = Math.max(6, Math.min(18, (cue?.gap ?? answer).length + 2), (fb ? fb.typed : typed).length + 2);
   const field = <input ref={input} className={'fl-in' + (fb ? (fb.verdict === 'right' ? ' ok' : ' no') : '')} value={fb ? fb.typed || (cue?.gap && gapped ? cue.gap : answer) : typed} readOnly={!!fb} style={gapped ? { width: `${size}ch` } : undefined} onChange={(e) => setTyped(e.target.value)} aria-label="Your answer" placeholder={gapped ? '' : 'Write the word'} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} />;
   const swapped = opts.ask === 'front' ? { ...cfg, front: cfg.back, back: cfg.front } : cfg;
   return (

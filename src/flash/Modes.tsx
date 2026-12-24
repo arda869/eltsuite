@@ -80,7 +80,7 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
   const list = modes ? MODES.filter((m) => modes.includes(m.k)) : MODES;
   const setOpts = (o: Partial<Opts>) => setOptsState((cur) => { const n = { ...cur, ...o }; try { localStorage.setItem(OPTS_KEY, JSON.stringify(n)); } catch { /* fine */ } return n; });
   const [optsOpen, setOptsOpen] = useState(false);
-  // Listen and write uses each card's recording, else a voice on this device; with neither it is off and says why.
+  // Spell uses each card's recording, else a voice on this device; with neither it is off and says why.
   const voice = useVoice();
   const heard = useMemo(() => listening(cfg, cards, voice), [cfg, cards, voice]);
   const pool = useMemo(() => (subset ? cards.filter((c) => subset.ids.includes(c.id)) : opts.starred ? cards.filter((c) => study.progress[c.id]?.star) : cards), [cards, opts.starred, study.progress, subset]);
@@ -558,9 +558,15 @@ function Test({ cfg, cards, all, study, opts }: ModeProps) {
     if (q.kind === 'choice') return choiceOutcome(a, q.answer);
     return writtenOutcome(a, q.answer, withGap(ruleFor(cfg, q.card, q.prompt.backField), q.prompt));
   };
+  // What there is to answer: each pair of a matching question is one, so every count of the test agrees.
+  const each = test.flatMap((q, n) => (q.kind === 'match'
+    ? q.left.map((l) => ({ card: q.cards.find((c) => c.id === l.id)!, given: !!matchPick[l.id], out: matchOutcome(matchPick[l.id], l.id) }))
+    : [{ card: q.card, given: !!answers[n]?.trim(), out: outcomeOf(q, n) }]));
+  const sizeOf = (q: Question) => (q.kind === 'match' ? q.left.length : 1);
+  const numberOf = (n: number) => { const from = test.slice(0, n).reduce((sum, q) => sum + sizeOf(q), 1), to = from + sizeOf(test[n]) - 1; return `${from}${to > from ? ` to ${to}` : ''} of ${each.length}`; };
   const outcomes = done ? test.map(outcomeOf) : [];
-  const score = outcomes.filter((o) => o === 'right').length;
-  const skipped = outcomes.filter((o) => o === 'skipped').length;
+  const score = each.filter((x) => x.out === 'right').length;
+  const skipped = each.filter((x) => x.out === 'skipped').length;
   const finish = () => {
     setDone(true);
     test.forEach((q, n) => {
@@ -571,23 +577,19 @@ function Test({ cfg, cards, all, study, opts }: ModeProps) {
     });
     // The score is kept too: in a class, a Test score can be what counts as done. It counts when
     // the test asked about enough of the whole set (classReport.ts).
-    const right = test.filter((q, n) => outcomeOf(q, n) === 'right').length;
-    const pct = testPercent(right, test.length);
-    if (pct !== null) study.scored(pct, test.reduce((sum, q) => sum + (q.kind === 'match' ? q.cards.length : 1), 0), all.length);
+    const pct = testPercent(score, each.length);
+    if (pct !== null) study.scored(pct, each.length, all.length);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   return (
     <div className="st-test">
       {done && (
-        <div className="st-score" role="status"><span className="st-score-n">{Math.round(testPercent(score, test.length) ?? 0)}%</span><span><b>{score}</b> of {test.length} right.{skipped ? ` ${skipped} not answered.` : ''} {score === test.length ? 'Every answer is right.' : 'The right answers are shown under each question.'}</span>
+        <div className="st-score" role="status"><span className="st-score-n">{Math.round(testPercent(score, each.length) ?? 0)}%</span><span><b>{score}</b> of {each.length} right.{skipped ? ` ${skipped} not answered.` : ''} {score === each.length ? 'Every answer is right.' : 'The right answers are shown under each question.'}</span>
           <span className="st-done-a"><button type="button" className="btn primary" onClick={() => setTest(null)}>Make a new test</button></span></div>
       )}
       {done && (() => {
-        const word = (q: Question) => (q.kind === 'match' ? '' : <Words t={sidesOf(cfg, q.card).front} />);
-        const plain = test.map((q, n) => ({ q, n })).filter(({ q }) => q.kind !== 'match');
-        const ok = plain.filter(({ n }) => outcomes[n] === 'right').map(({ q }) => word(q));
-        const no = plain.filter(({ n }) => outcomes[n] === 'wrong' || outcomes[n] === 'near').map(({ q }) => word(q));
-        const blank = plain.filter(({ n }) => outcomes[n] === 'skipped').map(({ q }) => word(q));
+        const words = (...of: Outcome[]) => each.filter((x) => of.includes(x.out)).map((x) => <Words t={sidesOf(cfg, x.card).front || 'A picture card'} />);
+        const ok = words('right'), no = words('wrong', 'near'), blank = words('skipped');
         return (
           <div className="st-review-g" aria-label="Your answers by word">
             <section><h3>To practise <span className="hint">{no.length}</span></h3>{no.length ? <ul>{no.map((w, i) => <li key={i}>{w}</li>)}</ul> : <p className="hint">{blank.length ? 'Nothing you answered was wrong.' : 'Nothing. Every word was right.'}</p>}</section>
@@ -599,7 +601,7 @@ function Test({ cfg, cards, all, study, opts }: ModeProps) {
       <ol className="st-test-list">
         {test.map((q, n) => (
           <li key={n} className={'st-tq' + (done ? (outcomes[n] === 'right' ? ' ok' : outcomes[n] === 'skipped' ? ' skip' : ' no') : '')}>
-            <span className="st-k">{n + 1} of {test.length} · {q.kind === 'truefalse' ? 'True or false' : q.kind === 'choice' ? 'Multiple choice' : q.kind === 'written' ? 'Written' : 'Matching'}</span>
+            <span className="st-k">{numberOf(n)} · {q.kind === 'truefalse' ? 'True or false' : q.kind === 'choice' ? 'Multiple choice' : q.kind === 'written' ? 'Written' : 'Matching'}</span>
             {q.kind === 'match' ? (
               <div className="st-tmatch">
                 {q.left.map((l) => (
@@ -634,7 +636,7 @@ function Test({ cfg, cards, all, study, opts }: ModeProps) {
           </li>
         ))}
       </ol>
-      {!done && <div className="st-test-end"><span className="hint">{Object.values(answers).filter((a) => a.trim()).length} of {test.filter((q) => q.kind !== 'match').length} answered</span><button type="button" className="btn primary" onClick={finish}>Check my answers</button></div>}
+      {!done && <div className="st-test-end"><span className="hint">{each.filter((x) => x.given).length} of {each.length} answered</span><button type="button" className="btn primary" onClick={finish}>Check my answers</button></div>}
     </div>
   );
 }
@@ -725,7 +727,7 @@ function Spell({ cfg, cards, study, opts }: ModeProps) {
   const s = c ? targetFirst(cfg, sidesOf(cfg, c)) : null;
   const say = (rate = 1) => s && play({ text: voice ? s.front : '', audio: s.frontAudio }, opts.accent, rate);
   useEffect(() => { const t = window.setTimeout(() => say(), 250); return () => window.clearTimeout(t); }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!usable.length) return <div className="ma-empty"><strong>Listen and write is off for this set</strong><span className="hint">{listening(cfg, cards, voice).why} Add a recording to the cards.</span></div>;
+  if (!usable.length) return <div className="ma-empty"><strong>Spell is off for this set</strong><span className="hint">{listening(cfg, cards, voice).why} Add a recording to the cards.</span></div>;
   if (!c || !s) return <Done title={`${score} of ${usable.length} spelt right`} actions={<button type="button" className="btn primary" onClick={() => (setI(0), setScore(0), setFb(null))}>Spell them again</button>} />;
   return (
     <div className="st-spell">
