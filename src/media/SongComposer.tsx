@@ -139,7 +139,7 @@ export function SongComposer({open,head,onClose,onInsert}:{open:boolean;head:num
   };
   const styleReady=!!brief.style.trim()&&brief.style.trim()!=='Custom:';
   const learnersReady=!!brief.audience&&!lessonBusy&&!lessonError&&(!brief.lesson||!!lessonInfo);
-  const songBlockReason=lessonBusy?'Wait for the lesson to finish linking.':lessonError?'Go back to Learners & lesson to choose another lesson or continue without one.':!brief.audience?'Choose your learners in Learners & lesson.':!styleReady?'Choose a music style in Music & mood.':!brief.lyrics.trim()?(draft?'Click “Use these lyrics” to put the AI draft into your song.':'Write lyrics above, or draft them and click “Use these lyrics”.'):!approved?'Review the lyrics, then tick “I’ve reviewed the lyrics. Use these exact words.” to enable Make song.':'';
+  const songBlockReason=lessonBusy?'Wait for the lesson to finish linking.':lessonError?'Go back to Learners & lesson to choose another lesson or continue without one.':!brief.audience?'Choose your learners in Learners & lesson.':!styleReady?'Choose a music style in Music & mood.':!brief.lyrics.trim()?(draft?'Click “Use these lyrics” to put the AI draft into your song.':'Write lyrics above, or draft them and choose “Use these lyrics”.'):!approved?'Review the lyrics, then tick “I’ve reviewed the lyrics. Use these exact words.” to enable Make song.':'';
   const nextReady=step===0?learnersReady:styleReady;
   const move=(next:number)=>{setStep(next);dialog.current?.querySelector('.song-content')?.scrollTo({top:0});};
   const styleCustom=!!brief.style&&!musicStyles.some(s=>s.value===brief.style);

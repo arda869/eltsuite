@@ -69,7 +69,7 @@ export function ImportCards({ set, cfg, count, onClose, quizlet }: { set: string
       </>}
     >
       {quizlet && <ol className="fi-steps"><li>In Quizlet, open your set and choose Export.</li><li>Keep “Between term and definition” as Tab and “Between rows” as New line.</li><li>Copy the text, then paste it below.</li></ol>}
-        <p className="hint">Paste a list from a spreadsheet, a document or another flashcard site. Each card goes on its own line, with the front and the back separated by a tab, comma or dash.</p>
+        {!quizlet && <p className="hint">Paste a list from a spreadsheet, a document or another flashcard site. Each card goes on its own line, with the front and the back separated by a tab, comma or dash.</p>}
         <textarea className="fs-in fi-text" value={text} onChange={(e) => paste(e.target.value)} placeholder={'take off\tleave the ground\nlook after\ttake care of\nput off\tmake something happen later'} aria-label="Cards to import" autoFocus rows={8} spellCheck={false} />
         <div className="fi-seps">
           <fieldset><legend>Between the front and the back</legend>

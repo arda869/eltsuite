@@ -3,6 +3,7 @@ import { AccessRow, AddPeople, GeneralAccess, RoleMenu, ShareShell } from './Sha
 import { NSelect } from './Select';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import type { ArchiveItem } from '../lib/archive';
 import { useAuth } from '../lib/auth';
 import { createShare, refreshShare, setShareAccess, shareLink, stopShare, useColleagues, useMyShares, type Share } from '../lib/sharing';
 
@@ -10,6 +11,11 @@ import { createShare, refreshShare, setShareAccess, shareLink, stopShare, useCol
 // Opened again for the same thing, it shows the share as it is, to change or stop.
 
 export type ShareWhat = Pick<Share, 'kind' | 'title' | 'about' | 'src' | 'item' | 'archive'>;
+/** What the window shares for a picture, recording or video in My Files, wherever it is opened from. */
+export const shareOfMedia = (item: ArchiveItem): ShareWhat => ({
+  kind: 'media', title: item.name, src: { archiveId: item.id },
+  archive: Object.fromEntries(Object.entries({ kind: item.kind, name: item.name, tags: item.tags, size: item.size, link: item.link, home: item.home, thumb: item.thumb, script: item.script, duration: item.duration }).filter(([, v]) => v !== undefined)) as ShareWhat['archive'],
+});
 const KIND: Record<Share['kind'], string> = { lesson: 'lesson', task: 'task', doc: 'shared document', media: 'media' };
 
 export function ShareDialog({ what, onClose }: { what: ShareWhat; onClose: () => void }) {

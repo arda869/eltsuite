@@ -6,7 +6,7 @@ import { useAuth } from '../lib/auth';
 import { useTeacherClasses } from '../lib/coteach';
 import { addItem, type Item } from '../lib/classes';
 import type { Card } from '../lib/flash';
-import { MODES, type Mode } from './Modes';
+import type { Mode } from './Modes';
 import { takeDeck, WAYS, type DeckUse } from './deck';
 
 // Sharing a flashcard set with classes: where it is already, and the window that gives it to one.
@@ -100,7 +100,7 @@ export function ShareDialog({ set, title, onClose }: { set: string; title: strin
               <legend>Ways learners can use</legend>
               <div className="fsx-chips">
                 {WAYS.map((w) => (
-                  <button key={w.k} type="button" className={'fsx-chip' + (ways.includes(w.k) ? ' on' : '')} aria-pressed={ways.includes(w.k)} onClick={() => toggleWay(w.k)}>{MODES.find((m) => m.k === w.k)?.label ?? w.label}</button>
+                  <button key={w.k} type="button" className={'fsx-chip' + (ways.includes(w.k) ? ' on' : '')} aria-pressed={ways.includes(w.k)} onClick={() => toggleWay(w.k)}>{w.label}</button>
                 ))}
               </div>
             </fieldset>

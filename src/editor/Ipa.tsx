@@ -150,7 +150,7 @@ function Recorder({ classId, audioId, onSaved, accent }: { classId: string; audi
       <input ref={fileRef} type="file" accept="audio/*" hidden onChange={(e) => e.target.files?.[0] && store(e.target.files[0])} />
       {audioId && !rec && (
         <button type="button" className="btn small-btn" onClick={() => playAudio(classId, audioId)}>
-          ▶ Play
+          {SPEAKER} Play
         </button>
       )}
       {msg && <span className="hint">{msg}</span>}
@@ -372,7 +372,7 @@ export function IpaField({ value, onChange, word }: { value: string; onChange: (
       <span className="ipa-field-row">
         <span className="ipa-input">
           <span className="ipa-slash">/</span>
-          <input aria-label="Transcription" ref={inputRef} value={bare} placeholder="rɪˈlʌktənt" spellCheck={false} onChange={(e) => set(e.target.value)} onKeyDown={(e) => e.stopPropagation()} onFocus={() => setChart(true)} />
+          <input aria-label="Transcription" ref={inputRef} value={bare} placeholder="Not added yet" spellCheck={false} onChange={(e) => set(e.target.value)} onKeyDown={(e) => e.stopPropagation()} onFocus={() => setChart(true)} />
           <span className="ipa-slash">/</span>
         </span>
         <button type="button" className={'btn small-btn' + (chart ? ' on' : '')} aria-expanded={chart} onClick={() => setChart((v) => !v)}>
@@ -380,7 +380,7 @@ export function IpaField({ value, onChange, word }: { value: string; onChange: (
         </button>
         {word?.trim() && (
           <button type="button" className="btn small-btn" onClick={() => speak(word, accent)} data-tip={`Hear “${word}” (${accentLabel(accent)})`}>
-            ▶ Listen
+            {SPEAKER} Listen
           </button>
         )}
       </span>

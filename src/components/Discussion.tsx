@@ -249,6 +249,8 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
       setBusy(false);
     }
   };
+  // A learner with nothing to read yet: what to do, and the button for it, in one place.
+  const empty = !me.teacher && !visible.length;
   return (
     <div className="disc">
       <div className="disc-head">
@@ -259,9 +261,9 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
             </button>
           ))}
         </span>
-        {canStart(c, me) && !starting && (
+        {canStart(c, me) && !starting && !empty && (
           <button type="button" className="btn small-btn primary" onClick={() => setStarting(true)}>
-            {me.teacher ? 'New prompt' : 'Start a thread'}
+            {me.teacher ? 'New prompt' : 'Start a discussion'}
           </button>
         )}
       </div>
@@ -270,12 +272,17 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
         <div className="disc-new">
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={me.teacher ? 'Prompt title, for example: Question of the week' : 'Title'} maxLength={140} autoFocus aria-label="Title" />
           {me.teacher && <TaskLinkPicker classId={c.id} value={link} onChange={setLink} />}
-          <Composer draftKey={`disc:${c.id}:new`} people={people} placeholder={me.teacher ? 'What should learners discuss? You can paste a link or a picture address.' : 'What do you want to talk about?'} onSend={start} busy={busy} submitLabel={me.teacher ? 'Post prompt' : 'Start thread'} onCancel={() => setStarting(false)} />
-          {!me.teacher && s.approval && <span className="hint">Your teacher will see your thread first and approve it.</span>}
+          <Composer draftKey={`disc:${c.id}:new`} people={people} placeholder={me.teacher ? 'What should learners discuss? You can paste a link or a picture address.' : 'What do you want to talk about?'} onSend={start} busy={busy} submitLabel={me.teacher ? 'Post prompt' : 'Start'} onCancel={() => setStarting(false)} />
+          {!me.teacher && s.approval && <span className="hint">Your teacher reads it first. Then your class can see it.</span>}
         </div>
       )}
-      {!shown.length ? (
-        <p className="hint">{threads.length ? 'Nothing here.' : me.teacher ? 'No discussions yet. Post a prompt; it can be about a task in one of your lessons.' : 'No discussions yet.'}</p>
+      {empty ? !starting && (
+        <div className="empty">
+          <p>{canStart(c, me) ? 'No discussions yet. Start one, and your class can answer.' : 'No discussions yet. You’ll see them here when your teacher starts one.'}</p>
+          {canStart(c, me) && <button type="button" className="btn primary" onClick={() => setStarting(true)}>Start a discussion</button>}
+        </div>
+      ) : !shown.length ? (
+        <p className="hint">{threads.length ? 'Nothing here.' : 'No discussions yet. Post a prompt; it can be about a task in one of your lessons.'}</p>
       ) : (
         <ul className="disc-list">
           {shown.map((t) => {
@@ -339,7 +346,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
     if (t) markSeen(c.id, tid);
   }, [t?.lastAt, c.id, tid]); // eslint-disable-line react-hooks/exhaustive-deps
   const peopleWithTeacher = useMemo(() => people, [people]);
-  if (live === null) return <p className="hint">This thread is gone.</p>;
+  if (live === null) return <p className="hint">This discussion isn’t here any more.</p>;
   if (!t) return <p className="hint">Loading…</p>;
   const canReply = canPost(c, me) && (!t.locked || me.teacher);
   const visiblePosts = posts.filter((p) => me.teacher || ((!p.hidden || p.by === me.uid) && (p.approved || p.by === me.uid)));

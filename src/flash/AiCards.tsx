@@ -116,15 +116,15 @@ export function AskAi({ setId, onClose, onOpenSet }: { setId?: string; onClose: 
     );
   }
   return (
-    <Window steady title="Ask AI for cards" size="sm" className="ai-cards" onClose={onClose} onSubmit={() => void run()}
+    <Window steady title="Make cards with AI" size="sm" className="ai-cards" onClose={onClose} onSubmit={() => void run()}
       actions={<>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <AiButton type="submit" className="btn primary" credits={1} working={busy} disabled={busy || request.trim().length < 3}>Draft the cards</AiButton>
+          <AiButton type="submit" className="btn primary" credits={1} working={busy} disabled={busy || request.trim().length < 3}>Make the cards</AiButton>
       </>}
     >
       {busy && <AiLive live={live} {...suiteWork.flashcards} className="is-small" />}
       <div className="ai-live-form" hidden={busy}>
-      <p className="hint">Say what the cards are for. AI drafts chunks, not single words: collocations, fixed phrases and sentence frames, each with a meaning and an example. You check every card before it’s added.</p>
+      <p className="hint">Say what the cards are for. AI writes phrases, not single words: words that go together, set phrases and sentence starters, each with a meaning and an example. You check every card before it’s added.</p>
         <label className="ai-f ai-f-wide">What should the cards teach?
           <textarea className="fs-in" rows={3} maxLength={300} value={request} placeholder="Travel phrases for a weekend away, with examples" onChange={(e) => setRequest(e.target.value)} autoFocus />
         </label>

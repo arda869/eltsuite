@@ -1,3 +1,4 @@
+import { UiIcon } from '../components/UiIcon';
 import { Window } from '../components/Window';
 import { useEffect, useMemo, useState } from 'react';
 import { checkAnswers, setAlts, type Card, type FlashConfig } from '../lib/flash';
@@ -79,25 +80,35 @@ function AnswerCheck({ set, cfg, cards, list, onClose }: { set: string; cfg: Fla
   );
 }
 
-// Other answers learners can type for one field of a card (“color” beside “colour”), separated by
-// |, as for a gap in a lesson. In a set that takes answers whole, an answer with a slash or “or” in it
+// Other answers learners can type for one field of a card (“color” beside “colour”), one to a chip. Enter
+// adds one, and so does leaving the box; answers pasted with | between them become a chip each. A comma
+// stays in the answer (“No, thanks”). In a set that takes answers whole, an answer with a slash or “or” in it
 // offers its parts.
 export function AlsoRight({ set, cfg, card, field }: { set: string; cfg: FlashConfig; card: Card; field: string }) {
   const saved = card.alts?.[field] ?? [];
-  const [t, setT] = useState(saved.join(' | '));
-  useEffect(() => setT(saved.join(' | ')), [saved.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [t, setT] = useState('');
+  useEffect(() => setT(''), [card.id, field]);
   const text = typeof card.f[field] === 'string' ? (card.f[field] as string).trim() : '';
   const parts = cfg.answers === 'whole' && text && !text.startsWith('data:') && ambiguous(text) ? partsOf(text).filter((p) => !saved.includes(p)) : [];
   const save = (list: string[]) => {
     const next = [...new Set(list.map((x) => x.trim()).filter(Boolean))];
     if (next.join('|') !== saved.join('|')) void setAlts(set, card.id, field, next);
   };
+  const add = () => { if (t.trim()) save([...saved, ...t.split('|')]); setT(''); };
   return (
     <span className="fs-ce-alts">
+      {saved.length > 0 && (
+        <span className="fs-chips">
+          {saved.map((a) => (
+            <span key={a} className="fs-chip">{a}<button type="button" aria-label={`Remove “${a}”`} data-tip="Remove" onClick={() => save(saved.filter((x) => x !== a))}><UiIcon name="close" size={12} /></button></span>
+          ))}
+        </span>
+      )}
       <label>
         <span>Also right</span>
-        <input className="fs-in" value={t} placeholder="Other answers, separated by |" autoCapitalize="off" autoCorrect="off" spellCheck={false}
-          onChange={(e) => setT(e.target.value)} onBlur={() => save(t.split('|'))} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+        <input className="fs-in" value={t} placeholder={saved.length ? 'Another answer, then Enter' : 'An answer, then Enter'} autoCapitalize="off" autoCorrect="off" spellCheck={false}
+          onChange={(e) => setT(e.target.value)} onBlur={add}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } else if (e.key === 'Backspace' && !t && saved.length) save(saved.slice(0, -1)); }} />
       </label>
       {parts.length > 1 && (
         <span className="hint">Learners type all of “{text}”. <button type="button" className="btn link small" onClick={() => save([...saved, ...parts])}>Accept each part too</button></span>

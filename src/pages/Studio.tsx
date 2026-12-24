@@ -26,31 +26,18 @@ function useFinish() {
 }
 
 // The bar of the pages around an editor (choosing a file, saved, unavailable): the same top left.
-function StudioBar({ title, kind = 'audio', classId = '' }: { title: ReactNode; kind?: 'audio' | 'video'; classId?: string }) {
+function StudioBar({ title, kind = 'audio', classId = '', done = true }: { title: ReactNode; kind?: 'audio' | 'video'; classId?: string; done?: boolean }) {
   const { from, finish } = useFinish();
   const place = useMediaPlace(classId);
   return (
     <header className="studio-bar">
       <EditorMark kind={kind} where={place} back={{ to: from?.to ?? '/media', state: from?.state, label: `Back to ${from?.label ?? 'Media Editor'}` }}><b className="ed-title">{title}</b></EditorMark>
       <span style={{ flex: 1 }} />
-      <button type="button" className="btn studio-bar-done" onClick={finish}>
+      {done && <button type="button" className="btn studio-bar-done" onClick={finish}>
         Done
-      </button>
+      </button>}
       <EditorBarYours />
     </header>
-  );
-}
-
-// Standalone tasks are retired: every task lives in a lesson. An old link to one lands here.
-export function TaskStudio() {
-  return (
-    <div className="shell">
-      <main className="dp-msg">
-        <h1>Tasks now live in lessons</h1>
-        <p>Tasks are no longer kept on their own. Make a lesson in My Files or Classes and add your tasks there.</p>
-        <Link className="btn primary" to="/my-files">Open My Files</Link>
-      </main>
-    </div>
   );
 }
 
@@ -107,7 +94,7 @@ function SavedRecording() {
           const [vocals,instrumental]=await Promise.all([read(m.stems.vocals),read(m.stems.instrumental)]);stems={vocals,instrumental};
         }catch{if(active)setStemWarning('A separate song track is unavailable. The original recording is open and can still be used.');}} 
         if (active) setSource({ buffer:stems?.vocals||buffer, name: archived?.name || m.title || 'Recording', timedScript: m.script ?? archived?.script ?? [],...(stems?{songStems:true,songVocalsMuted:!!m.stems?.vocalsOff,extra:[{name:'Sing-along backing',buffer:stems.instrumental,at:0}]}:{}) });
-      } catch { if (active) setError('We couldn’t open this recording. Check that you have access to its lesson and try again.'); }
+      } catch (e) { if (active) setError((e as Error).message === 'missing' ? 'gone' : 'failed'); }
     })();
     return () => { active = false; opened.current = ''; };
   }, [classId, mediaId]);
@@ -117,8 +104,10 @@ function SavedRecording() {
   } : null;
   const missing = !!items && (!classId || !mediaId);
   const saveLines = (lines: import('../lib/archive').ScriptLine[]) => saveScript(uid, classId, mediaId, archived?.id || '', lines);
-  if (error || missing) return <div className="studio"><StudioBar title="Recording unavailable" classId={classId} /><p className="hint studio-missing">{error || 'This recording is no longer available.'}</p></div>;
-  if (done) return <div className="studio"><StudioBar title={archived?.name || manifest?.title || 'Recording'} classId={classId} /><div className="studio-done"><strong>Saved</strong><span className="hint">The linked lessons have the updated recording and script.</span><button type="button" className="btn primary" onClick={finish}>Done</button></div></div>;
+  if (error || missing) return <div className="studio"><StudioBar title="Recording" classId={classId} done={false} /><main className="dp-msg">{error === 'failed'
+    ? <><h1>We couldn’t open this recording</h1><p>Check your connection and try again.</p></>
+    : <><h1>This recording isn’t here any more</h1><p>It may have been deleted, or it isn’t shared with you.</p></>}<Link className="btn primary" to="/media">Open Media Editor</Link></main></div>;
+  if (done) return <div className="studio"><StudioBar title={archived?.name || manifest?.title || 'Recording'} classId={classId} /><div className="studio-done"><strong>Your recording is up to date</strong><span className="hint">The lessons that use it have the new sound and script.</span><button type="button" className="btn primary" onClick={finish}>Done</button></div></div>;
   if (manifest && (manifest.kind === 'link' || manifest.video)) return <div className="studio"><StudioBar title={archived?.name || manifest.title || 'Script and timing'} kind={manifest.video ? 'video' : 'audio'} classId={classId} /><ScriptEditor embedded classId={classId} mediaId={mediaId} manifest={manifest} title={archived?.name || manifest.title} onSave={saveLines} onClose={finish} /></div>;
   return <div className="studio studio-dark"><main className="studio-sound">{stemWarning&&<p className="hint" role="status">{stemWarning}</p>}{source && item && uid ? <SoundEditor
     source={source} classId={classId} rec={mediaId} folder={item.folder} backLabel={`Back to ${from?.label ?? 'Media Editor'}`} onBack={finish} onSaved={(_, leaving) => (leaving ? finish() : setDone(true))} onSaveScript={saveLines}
@@ -183,7 +172,7 @@ function LessonUpload() {
     if (target) channel.current?.postMessage({ type: 'saved', target, classId, kind, mediaId: result.mediaId, archiveId: result.archiveId, title: result.title });
   };
   const { finish } = useFinish();
-  if (saved) return <div className="studio"><StudioBar title={videoFile ? 'Video saved' : 'Recording saved'} kind={videoFile ? 'video' : 'audio'} classId={classId} /><div className="studio-done"><strong>{videoFile ? 'Video saved' : 'Recording saved'}</strong><span className="hint">{added ? videoFile ? 'The video was added to your lesson.' : 'The recording and its script were added to your lesson.' : 'This file is in My Files. If the lesson tab has closed, add it from there.'}</span><button type="button" className="btn primary" onClick={finish}>Done</button></div></div>;
+  if (saved) return <div className="studio"><StudioBar title={videoFile ? 'Video' : 'Recording'} kind={videoFile ? 'video' : 'audio'} classId={classId} /><div className="studio-done"><strong>{added ? 'It’s in your task' : 'It’s in My Files'}</strong><span className="hint">{added ? videoFile ? 'Go back to your lesson to see the video.' : 'Go back to your lesson to see the recording and its script.' : 'You can add it to a task from there.'}</span><button type="button" className="btn primary" onClick={finish}>Done</button></div></div>;
   if (videoFile) return <div className="sx-full" role="dialog" aria-modal="true" aria-label="Media Editor: video"><Suspense fallback={<Loader label="Opening your video" />}><VideoEditor initialFile={videoFile} classId={classId} onBack={() => setVideoFile(null)} onSaved={result => onSaved(result, 'video')} /></Suspense></div>;
   if (source) return <div className="studio studio-dark"><main className="studio-sound"><SoundEditor source={source} classId={classId} onOpenVideo={(f) => { setSource(null); setVideoFile(f); }} onSaved={(r) => onSaved(r)} onBack={() => setSource(null)} backLabel="Choose another file" /></main></div>;
   return <div className="studio"><StudioBar title="Upload sound or video" classId={classId} /><main className="studio-upload"><h1>Upload sound or video</h1><p>Choose a file. A sound opens in the Recording editor and a video in the Video editor, both in Media Editor, while your lesson stays open in its tab. For recordings with speech, we’ll draft an editable script.</p><label className="studio-upload-pick btn primary">Choose a file<input type="file" accept="audio/*,video/*,.mp3,.m4a,.wav,.ogg" hidden onChange={event => { void openFile(event.target.files?.[0]); event.target.value = ''; }} /></label><p className="hint">Sound: MP3, M4A, WAV or OGG, up to 20 minutes · Video: up to 100 MB</p>{busy && <p role="status">Opening the recording…</p>}{error && <p role="alert">{error}</p>}</main></div>;

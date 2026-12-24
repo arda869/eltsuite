@@ -6,7 +6,7 @@ import { ask } from '../lib/ask';
 import { newId } from '../lib/tasks';
 import { useOf, type Deck, type DeckUse } from './deck';
 import {
-  answeredCount, isRight, makeTeams, placeLabel, progressOf, RACE_MAX, RACE_SECONDS, raceQuestions, scoreQuestion, standing,
+  answeredCount, isRight, joinTeams, makeTeams, placeLabel, progressOf, RACE_MAX, RACE_SECONDS, raceQuestions, scoreQuestion, standing, teamOf,
   type RaceState, type RaceWho,
 } from './race';
 import { endRace, learnerOfAnswers, patchRace, raceCards, startRace } from './raceLive';
@@ -58,7 +58,7 @@ export function RaceSetup({ classId, itemId, decks, people, onClose, onStarted, 
       // The answers stay on this screen (and in this tab, if it reloads): phones never get them early.
       try { sessionStorage.setItem(KEY(id), JSON.stringify(key)); } catch { /* fine: the lesson has them */ }
       const now = Date.now();
-      await startRace(classId, { id, deckKey: chosen.deckKey, itemId, title: chosen.title, who, ask: chosen.use.ask, teams: makeTeams(people.map((p) => p.id), teams), qs, i: 0, phase: 'lobby', startedAt: now, seconds, at: now });
+      await startRace(classId, { id, deckKey: chosen.deckKey, itemId, title: chosen.title, who, ask: chosen.use.ask, teams: makeTeams(people.map((p) => p.id), teams), n: teams, qs, i: 0, phase: 'lobby', startedAt: now, seconds, at: now });
       onStarted();
     } catch {
       setError('We couldn’t start the race just now. Check your connection and try again.');
@@ -106,7 +106,7 @@ export function RaceSetup({ classId, itemId, decks, people, onClose, onStarted, 
             </div>
             <p className="hint" role="status">
               {usable < 1 ? 'These cards can’t make a race: each card needs words on both sides, and at least two different answers.'
-                : `${usable === 1 ? '1 question' : `${usable} questions`}, from ${chosen?.deck.cards.length ?? 0} cards. ${people.length ? `${people.length === 1 ? '1 learner' : `${people.length} learners`} in ${Math.min(teams, Math.max(1, people.length))} ${Math.min(teams, Math.max(1, people.length)) === 1 ? 'team' : 'teams'}.` : 'No learners have joined the lesson yet. You can mix the teams again before the first question.'}`}
+                : `${usable === 1 ? '1 question' : `${usable} questions`}, from ${chosen?.deck.cards.length ?? 0} cards. ${people.length ? `${people.length === 1 ? '1 learner' : `${people.length} learners`} in ${Math.min(teams, Math.max(1, people.length))} ${Math.min(teams, Math.max(1, people.length)) === 1 ? 'team' : 'teams'}.` : 'No learners have joined the lesson yet. They go into a team as they join.'}`}
             </p>
             {error && <p className="error" role="alert">{error}</p>}
             <WinActions>
@@ -119,8 +119,9 @@ export function RaceSetup({ classId, itemId, decks, people, onClose, onStarted, 
   );
 }
 
-// The race on the classroom screen. Only the teacher's screen moves it on and scores it.
-export function RaceBoard({ classId, race, decks, people }: { classId: string; race: RaceState; decks: RaceDeck[]; people: Person[] }) {
+// The race on the classroom screen. Only the teacher's screen moves it on and scores it. people are the learners in
+// the lesson now; everyone is the class list, for the name of a learner who has left.
+export function RaceBoard({ classId, race, decks, people, everyone }: { classId: string; race: RaceState; decks: RaceDeck[]; people: Person[]; everyone: Person[] }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 250); return () => window.clearInterval(t); }, []);
   // The answer key: kept in this tab when the race started, else made again from the lesson's cards.
@@ -129,18 +130,24 @@ export function RaceBoard({ classId, race, decks, people }: { classId: string; r
     const d = decks.find((x) => x.deckKey === race.deckKey);
     return d ? Object.fromEntries(raceCards(d.deck.cfg, d.deck.cards, race.ask).map((c) => [c.id, c.answer.trim()])) : {};
   }, [race.id, race.deckKey, race.ask, decks]);
-  const names = useMemo(() => new Map(people.map((p) => [p.id, p.name])), [people]);
+  const names = useMemo(() => new Map([...everyone, ...people].map((p) => [p.id, p.name])), [people, everyone]);
+  const here = new Set(people.map((p) => p.id));
   const learnerOf = learnerOfAnswers(race);
   const q = race.qs[race.i];
   const left = Math.max(0, Math.ceil((race.startedAt + race.seconds * 1000 - now) / 1000));
-  const count = answeredCount(race, learnerOf);
+  const count = answeredCount(race, learnerOf, here);
+  // A learner who joins the lesson goes into a team by themselves; once the race is on, into one that is racing.
+  const joining = race.phase === 'end' ? '' : people.filter((p) => !teamOf(race, p.id)).map((p) => p.id).join(' ');
+  useEffect(() => {
+    if (joining) void patchRace(classId, { teams: joinTeams(race.teams, joining.split(' '), race.phase === 'lobby' ? race.n : 0) }).catch(() => {});
+  }, [joining]); // eslint-disable-line react-hooks/exhaustive-deps
   const revealing = useRef(false);
   async function reveal() {
     if (!q || race.phase !== 'question' || revealing.current) return;
     revealing.current = true;
     try {
       const right = key[q.card] ?? '';
-      const s = scoreQuestion(race, right, learnerOf);
+      const s = scoreQuestion(race, right, learnerOf, here);
       await patchRace(classId, { phase: 'reveal', right, scores: s.scores, gained: s.gained, times: s.times });
     } finally { revealing.current = false; }
   }
@@ -150,7 +157,7 @@ export function RaceBoard({ classId, race, decks, people }: { classId: string; r
   }, [race.phase, left, count.answered, count.of]); // eslint-disable-line react-hooks/exhaustive-deps
   const ask1 = () => patchRace(classId, { phase: 'question', startedAt: Date.now(), right: null, gained: null });
   const next = () => (race.i + 1 < race.qs.length ? patchRace(classId, { i: race.i + 1, phase: 'question', startedAt: Date.now(), right: null, gained: null }) : patchRace(classId, { phase: 'end', right: null }));
-  const remix = () => patchRace(classId, { teams: makeTeams(people.map((p) => p.id), Math.max(1, Object.keys(race.teams).length)) });
+  const remix = () => patchRace(classId, { teams: makeTeams(people.map((p) => p.id), race.n ?? Math.max(1, Object.keys(race.teams).length)) });
   async function close() {
     if (race.phase !== 'end' && !(await ask('End the race? The scores go, and learners’ phones go back to the lesson. Answers already shown stay in their flashcard progress. You can’t undo this.', { ok: 'End the race' }))) return;
     try { sessionStorage.removeItem(KEY(race.id)); } catch { /* fine */ }

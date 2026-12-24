@@ -178,7 +178,7 @@ export class VideoEngine {
   }
   // How loud it is now, from 0 to 1, for the level in the transport.
   level() {
-    if (!this.playing || !this.analyser || !this.levels) return 0;
+    if (!this.playing || !this.analyser || !this.levels || !this.monitor?.gain.value) return 0;
     this.analyser.getByteTimeDomainData(this.levels);
     let top = 0;
     for (const v of this.levels) top = Math.max(top, Math.abs(v - 128) / 128);
@@ -191,7 +191,8 @@ export class VideoEngine {
     this.draw(this.t);
     this.onTime(this.t);
   }
-  async play(from = this.t) {
+  // quiet: without its sound, while a voice-over is recorded (the microphone would pick the sound up).
+  async play(from = this.t, quiet = false) {
     const action = ++this.action;
     await this.prepare();
     if (
@@ -203,6 +204,7 @@ export class VideoEngine {
     this.audioGraph();
     await this.audio!.resume();
     if (this.disposed || action !== this.action) return;
+    if (!this.exporting) this.monitor!.gain.value = quiet ? 0 : 1;
     this.playing = true;
     this.from = from;
     this.start = performance.now();

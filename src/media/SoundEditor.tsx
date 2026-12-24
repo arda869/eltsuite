@@ -54,7 +54,7 @@ import { SuggestionInput } from '../components/SuggestionInput';
 // more files, or record a new track while the others play. Undo, and the usual shortcuts.
 
 // extra: more tracks to start with (a recording session: one per person), each at its own time.
-export type SoundSource = { opened?: OpenedProject; songStems?:boolean;songVocalsMuted?:boolean; timedScript?: ScriptLine[]; blank?: boolean; buffer: AudioBuffer; name: string; marks?: number[]; script?: string[]; roomDb?: number; recorded?: boolean; file?: File; extra?: { name: string; buffer: AudioBuffer; at: number }[]; at?: number };
+export type SoundSource = { /** The recording’s own name, when it isn’t the first track’s. */ title?: string; opened?: OpenedProject; songStems?:boolean;songVocalsMuted?:boolean; timedScript?: ScriptLine[]; blank?: boolean; buffer: AudioBuffer; name: string; marks?: number[]; script?: string[]; roomDb?: number; recorded?: boolean; file?: File; extra?: { name: string; buffer: AudioBuffer; at: number }[]; at?: number };
 export type SavedSound = { mediaId: string; archiveId: string; title: string; script: ScriptLine[] };
 export type Use = { cls: string; lesson: string; task: string };
 export type ReplaceTarget = { name: string; uses: () => Promise<Use[]>; run: (blob: Blob, meta: { script: ScriptLine[]; duration: number; stemSource?:StemSource; project?: string; pauses?: PausePoint[] }, onProgress: (p: number) => void) => Promise<void> };
@@ -702,8 +702,15 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         const id = newId();
         const name = f.name.replace(/\.[a-z0-9]+$/i, '');
         addSource(id, d, name);
-        const tr = { ...newTrack(name), clips: [{ id: newId(), src: id, a: 0, b: d.length / rate, at: head, gain: 1, fx: '' as VoiceFx, fadeIn: 0, fadeOut: 0 }] };
-        edit((x) => ({ ...x, tracks: [...x.tracks.filter((t) => t.kind === 'voice'), tr, ...x.tracks.filter((t) => t.kind !== 'voice')] }));
+        const clips = [{ id: newId(), src: id, a: 0, b: d.length / rate, at: head, gain: 1, fx: '' as VoiceFx, fadeIn: 0, fadeOut: 0 }];
+        // The empty track a new recording starts with takes the first sound, and its name.
+        if (source.blank && !hasSound) setTitle((now) => (now === source.name ? name : now));
+        edit((x) => {
+          const empty = x.tracks.find((t) => t.kind === 'voice' && !t.clips.length && t.id !== take?.track && !x.lines.some((l) => (l.track ?? x.tracks[0].id) === t.id));
+          if (empty) return { ...x, tracks: x.tracks.map((t) => (t === empty ? { ...t, name: /^Speaker \d+$/.test(t.name) ? name : t.name, clips } : t)) };
+          return { ...x, tracks: [...x.tracks.filter((t) => t.kind === 'voice'), { ...newTrack(name), clips }, ...x.tracks.filter((t) => t.kind !== 'voice')] };
+        });
+        setRecError('');
       } catch {
         setImportBusy(`${f.name} couldn’t be opened as a sound.`);
         return;
@@ -1141,7 +1148,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       /* fine */
     }
   };
-  const [title, setTitle] = useState(source.name);
+  const [title, setTitle] = useState(source.title || source.name);
   const [error, setError] = useState('');
   const [scriptSaving, setScriptSaving] = useState(false);
   // How the editor closes once a save asked for on the way out is done.
@@ -1269,7 +1276,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     } finally { busySaving.current = false; }
   };
   // The same recording, slower, as a new one beside it. This one stays open and isn’t touched.
-  const [slow, setSlow] = useState(0); // the speed its window opened with
+  const [slow, setSlow] = useState(false); // the window that makes a slower version
   const makeSlower = async (speed: number, step: (q: number) => void, off: () => boolean) => {
     online();
     const ids = usedSounds, all = ids.reduce((n, s) => n + sources.current[s].length, 0), did = new Map<string, number>();
@@ -1298,7 +1305,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       online();
       const name = slowName(title, speed);
       const { mediaId, archiveId } = await store(files, name, (_, x) => step(0.8 + x * 0.2));
-      setSlow(0);
+      setSlow(false);
       setNote(`Made “${name}”. It’s in your recordings.`, { label: 'Open it', go: () => navigate(recordingEditorUrl(classId, mediaId, archiveId)) });
     } finally { own.close(); }
   };
@@ -1680,7 +1687,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
 
   const hasSound = total >= 0.2 && p.tracks.some((t) => t.clips.length);
   // Unsaved work: anything recorded or changed since this opened. A draft that was carried on with is unsaved from the start.
-  const opened = useRef(draft ? null : { p: initial, title: source.name });
+  const opened = useRef(draft ? null : { p: initial, title: source.title || source.name });
   const changed = !opened.current || p !== opened.current.p || title !== opened.current.title;
   const place = useMediaPlace(classId);
   const unsaved = !!rec || changed;
@@ -1918,7 +1925,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       </EditorBar>
       {/* Transport */}
       <Transport
-        head={head} total={total} playing={playing} meter={meter} mic={take && !rec ? <span className="sx-micline"><UiIcon name="mic" size={14} /><b>{check.name || 'Microphone'}</b><MicMeter check={check} word={false} /></span> : undefined}
+        head={head} total={rec && head >= projectLen(p) ? null : projectLen(p)} playing={playing} meter={meter} mic={take && !rec ? <span className="sx-micline"><UiIcon name="mic" size={14} /><b>{check.name || 'Microphone'}</b><MicMeter check={check} word={false} /></span> : undefined}
         onStart={() => (setHead(0), playing && playFrom(0))} onNudge={nudge} onPlay={() => (rec ? stopRec() : toggle())}
         record={{ on: !!rec, label: rec ? 'Stop recording' : 'Record a new track', tip: rec ? 'Stop recording (R)' : 'Record a new track from the playhead (R). Wear headphones.', note: rec ? `Recording ${short(recNow)}` : undefined, onClick: () => (rec ? stopRec() : void startRec()) }}
         loop={{ on: loop, label: 'Loop the selection', onClick: () => setLoop((v) => !v) }}
@@ -1950,7 +1957,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
             <Prompter lines={ls} now={i} reading={t >= ls[i].a && t < ls[i].b} note="The script follows the old timing. Press R to stop." />
           );
         })()}
-        {rec && cueLines.length > 0 && <Prompter lines={cueLines} now={cue.current - 1} note={cue.current >= cueLines.length ? 'Last line. Press R to stop.' : cue.current ? 'Space for the next line' : 'Space starts the first line'} />}
+        {rec && cueLines.length > 0 && <Prompter lines={cueLines} now={Math.max(0, cue.current - 1)} note={cue.current >= cueLines.length ? 'Last line. Press R to stop.' : cue.current ? 'Space for the next line' : 'Press Space as you start the first line'} />}
         {/* The timeline */}
         <div className="sx-tl" ref={scroller} onScroll={(e) => setScroll((e.target as HTMLElement).scrollLeft)} onWheel={wheel}>
           <div className="sx-inner" style={{ width: width + HEAD_W }}>
@@ -2230,7 +2237,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
                   </button>
                 </span>
               )}
-              <ListeningTools p={p} heard={clean} rate={rate} levels={levels} onMarker={addMarker} onOpenMarker={(m) => { setHead(m.t); openMarker(m); }} onEven={evenAll} onRepeats={repeats} onShorten={shorten} onSlower={(s) => { stop(); setSlow(s); }} />
+              <ListeningTools p={p} heard={clean} rate={rate} levels={levels} onMarker={addMarker} onOpenMarker={(m) => { setHead(m.t); openMarker(m); }} onEven={evenAll} onRepeats={repeats} onShorten={shorten} onSlower={() => { stop(); setSlow(true); }} />
             </>
           )}
           <div className="sx-adds">
@@ -2246,7 +2253,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
             <input ref={fileIn} type="file" accept="audio/*,video/*" multiple hidden onChange={(e) => (e.target.files && void importFiles(e.target.files), (e.target.value = ''))} />
           </div>
           <label className="check-row"><input type="checkbox" checked={autoScript} disabled={!!rec || transcribing} onChange={e => setAutoScript(e.target.checked)} /> Make a script after recording</label>
-          <span className="hint">Audio is sent to our AI processing service for transcription. Scripted takes keep your existing script.</span>
+          <span className="hint">We’ll write a script from your voice with AI. A script you already have stays.</span>
           <button type="button" className="btn small-btn" disabled={!!rec || transcribing || !pickedClip || pickedTrack?.kind !== 'voice' || !!pickedTrack.music} onClick={() => pickedClip && void makeTranscript(pickedClip)}>Make a script for the selected clip</button>
           {transcribing && <AiLiveLine>Listening and writing the script… Your recording is safe.</AiLiveLine>}
           {(importBusy || recError) && <span className="hint">{importBusy || recError}</span>}
@@ -2257,7 +2264,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       <span className="sr" role="status">{said}</span>
       <span className={'hint daw-keys' + (foot ? ' has-note' : '')}>{foot || (silMode ? 'Adding silence: press on a track where it should go and drag right. Esc to stop.' : 'Press ? for every shortcut')}{foot && foot === note && noteAct && <button type="button" className="sx-link" onClick={noteAct.go}>{noteAct.label}</button>}</span>
       {cardMarker && <MarkerCard key={cardMarker.id} marker={cardMarker} at={() => flagOf(cardMarker.id)?.getBoundingClientRect()} full={pausePoints(p).length >= MOST_POINTS} onChange={(patch, group) => setMarker(cardMarker.id, patch, group)} onDelete={() => { setCard(''); setPick(null); edit((x) => ({ ...x, markers: x.markers?.filter((m) => m.id !== cardMarker.id) })); say('Marker removed.'); }} onClose={closeCard} />}
-      {slow > 0 && <SlowerWindow p={p} title={title} speed={slow} onMake={makeSlower} onClose={() => setSlow(0)} />}
+      {slow && <SlowerWindow p={p} title={title} onMake={makeSlower} onClose={() => setSlow(false)} />}
     </div>
   );
 }

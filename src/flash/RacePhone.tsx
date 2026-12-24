@@ -40,7 +40,7 @@ export function RacePhone({ classId, race, uid, learnerId }: { classId: string; 
     </header>
   );
   if (!team) {
-    return <section className="race-phone" aria-label="Flashcards race">{head}<p className="rp-big">The race has started.</p><p className="hint">You aren’t in a team yet. Ask your teacher to add you.</p></section>;
+    return <section className="race-phone" aria-label="Flashcards race">{head}<p className="rp-big">The race has started.</p><p className="hint">You’ll be in a team in a moment.</p></section>;
   }
   if (race.phase === 'lobby') {
     return <section className="race-phone" aria-label="Flashcards race">{head}<p className="rp-big">You’re in team {team.name}.</p><p className="hint">{race.who === 'team' ? 'Sit with your team. One of you answers for the team.' : 'Wait for the first question. Then choose the answer here.'}</p></section>;

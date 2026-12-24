@@ -93,7 +93,7 @@
 .fh-video { display: block; flex: none; width: 104px; height: auto; }
 .fh-wave { display: flex; align-items: center; gap: 4px; height: 40px; }
 .fh-wave i { width: 6px; margin: 0; border-radius: 3px; background: var(--k); opacity: .85; }
-.fh-cap { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 12px/1.4 var(--serif); color: #4b4741; }
+.fh-cap { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 12px/1.4 var(--serif); color: var(--soft); }
 .fh-prev.cards { background: #f4f1ec; }
 .fh-cd { position: absolute; left: 50%; top: 50%; width: 150px; height: 92px; border-radius: 10px; background: var(--paper); box-shadow: 0 1px 3px rgba(0, 0, 0, .14); transform: translate(-50%, -50%); }
 .fh-cd.c3 { transform: translate(-46%, -58%) rotate(5deg); }
