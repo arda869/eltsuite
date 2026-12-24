@@ -16,9 +16,8 @@
 .recap-overview { display: flex; flex-wrap: wrap; gap: 10px; }
 .recap-overview > span { flex: 1; padding: 12px; background: var(--surface); border: 1px solid var(--hair); border-radius: 10px; font-size: 13px; white-space: nowrap; }
 .recap-overview strong { font-size: 20px; margin-right: 5px; }
-.recap-attendance-check { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); color: var(--ink); border: 1px solid var(--hair-strong); border-radius: 10px; padding: 12px 14px; font-size: 13px; line-height: 1.5; }
-.recap-attendance-check p { margin: 0 0 7px; }
-.recap-attendance-check label { display: flex; align-items: center; gap: 7px; }
+.recap-attendance-check { background: var(--surface); color: var(--ink); border: 1px solid var(--hair-strong); border-radius: 10px; padding: 12px 14px; font-size: 13px; line-height: 1.5; }
+.recap-attendance-check p { margin: 0; }
 .recap-coverage { margin: 10px 0; font-size: 13px; }
 .recap-coverage ul { list-style: none; padding: 0; }
 .recap-coverage li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--hair); }

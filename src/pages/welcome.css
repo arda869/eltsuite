@@ -16,3 +16,5 @@
 /* Keep the public sign-in labels readable in both themes. */
 .signin .intro .soon-badge { color: var(--ink); }
 .signin .divider { color: var(--muted); }
+.inv-intro [role=alert] { display: flex; flex-direction: column; gap: 12px; }
+@media (min-width: 804px) { .inv-intro .inv-jump { display: none; } }

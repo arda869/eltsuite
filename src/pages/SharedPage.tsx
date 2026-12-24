@@ -9,6 +9,7 @@ import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { isLearnerEmail } from '../lib/learners';
+import { useSignUpOpen } from '../lib/signup';
 import { allTeacherClasses, canEdit } from '../lib/coteach';
 import type { ClassDoc } from '../lib/classes';
 import { acceptColleague, copyLessonInto, copyMediaToArchive, copyTasksInto, readColleagueLink, readShare, rememberShare, shareTasks, type Share, type SharedTask } from '../lib/sharing';
@@ -38,11 +39,12 @@ export { AFTER_SIGN_IN };
 
 function SignInFirst({ what }: { what: string }) {
   const navigate = useNavigate();
+  const open = useSignUpOpen();
   return (
     <div className="sp-empty">
       <UiIcon name="lock" size={26} />
       <h1 className="page-title">Sign in to open {what}</h1>
-      <p className="hint">Colleagues share with teachers who use ELT Suite. Sign in, or make a free account, and you come straight back here.</p>
+      <p className="hint">Sign in, and you come straight back here. {open ? 'No account yet? You can make a free one on the next page.' : 'No account yet? You need an invitation for now.'}</p>
       <button
         type="button"
         className="btn primary"
@@ -52,7 +54,7 @@ function SignInFirst({ what }: { what: string }) {
           } catch {
             /* fine */
           }
-          navigate('/');
+          navigate('/signin');
         }}
       >
         Sign in
