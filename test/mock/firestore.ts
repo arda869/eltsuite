@@ -1,4 +1,4 @@
-import { load, persist, subscribe } from './store';
+import { load, mutate, subscribe } from './store';
 
 // In-memory (localStorage) Firestore stand-in for screenshots and multi-tab tests.
 type Data = Record<string, unknown>;
@@ -165,9 +165,7 @@ export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
 }
 
 function write(ops: ((s: Record<string, Data>) => void)[]) {
-  const s = all();
-  ops.forEach((o) => o(s));
-  persist(KEY, s);
+  mutate(KEY, (s) => ops.forEach((o) => o(s as Record<string, Data>)));
 }
 const setOp = (r: DocRef, d: Data, opt?: { merge?: boolean }) => (s: Record<string, Data>) => {
   const t: Data = opt?.merge ? { ...(s[r.path] ?? {}) } : {};

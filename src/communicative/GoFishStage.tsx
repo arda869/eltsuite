@@ -122,7 +122,8 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
     const fly = (from: string, dest: string, name: string, i?: ActivityItem) => { const a = place(from), b = place(dest); if (a && b) out.push({ key: `${key}:${name}`, from: a, to: b, item: i }); };
     if (last?.yes && old.step === 'please') fly(last.to, last.from, 'card', item(last.card));
     if (last?.yes && old.step === 'give' && old.last?.n === last.n) fly(last.from, last.to, 'back', item(last.back));
-    if (out.length) setFlights(x => [...x.slice(-2), ...out]);
+    // A card already on its way isn't sent twice when the same news comes again.
+    if (out.length) setFlights(x => [...x.filter(y => !out.some(o => o.key === y.key)).slice(-2), ...out]);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!f) return null;

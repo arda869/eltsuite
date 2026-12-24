@@ -21,9 +21,12 @@ export function PrintPreview({ draw, on, none = 'Tick a version and its pages wi
   const [zoom, setZoom] = useState<number | null>(null);
   const [shown, setShown] = useState(1);
   const scale = useRef(0);
+  // The page someone has asked for, until it is reached: pages drawn again on the way don't stop them getting there.
+  const going = useRef(0);
   const drawing = useRef(draw);
   drawing.current = draw;
 
+  const topOf = (n: number) => Math.max(0, (tops.current[n - 1] ?? 0) - EDGE);
   const place = () => {
     const f = frame.current, d = f?.contentDocument, box = desk.current;
     if (!f || !d || !box) return;
@@ -54,6 +57,7 @@ export function PrintPreview({ draw, on, none = 'Tick a version and its pages wi
       box.scrollTop = down < 0 ? 0 : (tops.current[Math.min(seen, tops.current.length - 1)] ?? 0) + down * k;
       box.scrollLeft = (width - box.clientWidth) / 2;
     }
+    if (going.current) box.scrollTop = topOf(Math.min(going.current, all.length));
     scale.current = k;
     setShown(k);
   };
@@ -91,7 +95,7 @@ export function PrintPreview({ draw, on, none = 'Tick a version and its pages wi
         next.classList.remove('getting-ready');
         next = null;
         placing.current();
-        box.scrollTop = keep;
+        if (!going.current) box.scrollTop = keep;
         const n = tops.current.length;
         setPages(n);
         setAt((a) => Math.max(1, Math.min(a, n)));
@@ -117,17 +121,19 @@ export function PrintPreview({ draw, on, none = 'Tick a version and its pages wi
     return () => seen.disconnect();
   }, [zoom]);
 
-  const go = (n: number) => { desk.current?.scrollTo({ top: Math.max(0, (tops.current[n - 1] ?? 0) - EDGE), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+  const go = (n: number) => { going.current = n; desk.current?.scrollTo({ top: topOf(n), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
   const scrolled = () => {
     const box = desk.current;
     if (!box) return;
+    const end = box.scrollHeight - box.clientHeight;
+    if (going.current && Math.abs(box.scrollTop - Math.min(topOf(going.current), end)) < 2) going.current = 0;
     const middle = box.scrollTop + box.clientHeight / 2;
     setAt(Math.max(1, tops.current.filter((t) => t <= middle).length));
   };
   const smaller = ZOOMS.filter((z) => z < shown - 0.01).at(-1), larger = ZOOMS.find((z) => z > shown + 0.01);
   return (
     <section className="prv" aria-label="Preview">
-      <div className="prv-desk" ref={desk} tabIndex={0} role="group" aria-label={pages ? `The pages as they will print, ${pages} in all` : 'The pages as they will print'} aria-busy={busy} onScroll={scrolled}>
+      <div className="prv-desk" ref={desk} tabIndex={0} role="group" aria-label={pages ? `The pages as they will print, ${pages} in all` : 'The pages as they will print'} aria-busy={busy} onScroll={scrolled} onWheel={() => { going.current = 0; }} onPointerDown={() => { going.current = 0; }} onKeyDown={() => { going.current = 0; }}>
         <div ref={host} className="prv-host" />
         {!on && <p className="prv-say">{none}</p>}
       </div>

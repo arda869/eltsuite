@@ -1,4 +1,4 @@
-import { load, persist, subscribe } from './store';
+import { load, mutate, subscribe } from './store';
 type Ref = { path: string; limit?: number };
 export const limitToLast = (limit: number) => ({ limit });
 export const query = (r: Ref, ...constraints: { limit?: number }[]) => ({ ...r, ...Object.assign({}, ...constraints) });
@@ -42,14 +42,10 @@ export function onValue(r: Ref, cb: (s: { val: () => unknown; exists: () => bool
 }
 export async function set(r: Ref, v: unknown) {
   await beforeWrite(r.path);
-  const t = tree();
-  setAt(t, r.path, v);
-  persist('mockrtdb', t);
+  mutate('mockrtdb', (t) => setAt(t, r.path, v));
 }
 export async function update(r: Ref, v: Record<string, unknown>) {
-  const t = tree();
-  for (const [k, x] of Object.entries(v)) setAt(t, r.path + '/' + k, x);
-  persist('mockrtdb', t);
+  mutate('mockrtdb', (t) => { for (const [k, x] of Object.entries(v)) setAt(t, r.path + '/' + k, x); });
 }
 export async function remove(r: Ref) {
   return set(r, null);

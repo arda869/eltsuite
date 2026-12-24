@@ -485,7 +485,10 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     const user = getAuth().currentUser;
     // Firestore serialises conflicting transactions. LocalStorage alone does not;
     // use a same-origin lock so separate mock learner tabs cannot lose each other's writes.
-    const execute = async () => ({ data: await runCommunicativeActivity(adminDb, user ? { uid: user.uid, token: {} } : null, d) });
+    const execute = async () => {
+      await new Promise((r) => setTimeout(r, 40)); // the move before this one, made in another tab, arrives first
+      return { data: await runCommunicativeActivity(adminDb, user ? { uid: user.uid, token: {} } : null, d) };
+    };
     return navigator.locks ? navigator.locks.request('mock-communicative-service', execute) : execute();
   }
   // No lessons from before the class screens.

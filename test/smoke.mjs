@@ -115,7 +115,7 @@ async function session(browser, { as = 'teacher', owner = false } = {}) {
   const errors = [];
   const watch = (pg) => {
     pg.on('pageerror', (e) => errors.push('Crash: ' + e.message));
-    pg.on('console', (m) => m.type() === 'error' && !NOISE.some((n) => n.test(m.text())) && errors.push('Error: ' + m.text().slice(0, 240)));
+    pg.on('console', (m) => m.type() === 'error' && !NOISE.some((n) => n.test(m.text())) && errors.push('Error: ' + m.text().slice(0, 500)));
   };
   ctx.on('page', watch);
   const p = await ctx.newPage();
