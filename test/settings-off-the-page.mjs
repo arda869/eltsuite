@@ -42,7 +42,7 @@ try {
 
  // 1. The diagram: its kind and “Add a step” are in the settings; the title is typed where it shows.
  await choose('Off diagram','diagram',b=>({x:b.x+b.width/2,y:b.y+b.height-30}));
- assert.equal((await p.locator('.el-tabs [role="tab"][aria-selected="true"]').innerText()).trim(),'Diagram');
+ assert.equal((await p.locator('.el-tabs [role="tab"][aria-selected="true"]').innerText()).trim(),'Flow chart');
  await win.getByRole('button',{name:'Add a step',exact:true}).click();await until('Add a step adds no box',async()=>(await attrs('diagram')).children===3);
  await pick('Kind of diagram','Cline');await until('the kind does not change',async()=>(await attrs('diagram')).kind==='cline');
  assert.equal((await attrs('diagram')).children,3,'changing the kind loses a box');
@@ -61,7 +61,7 @@ try {
 
  // 3. The drawing board: how it shows; who draws together is under Teach live.
  await choose('Off board','drawBoard',b=>({x:b.x+b.width-6,y:b.y+6}));
- assert.equal((await p.locator('.el-tabs [role="tab"][aria-selected="true"]').innerText()).trim(),'Board');
+ assert.equal((await p.locator('.el-tabs [role="tab"][aria-selected="true"]').innerText()).trim(),'Drawing board');
  // Who draws together is the task's own choice, under Teach live: the board's settings have no second one.
  assert.equal(await win.getByRole('radiogroup',{name:'One board for'}).count(),0,'the board asks who draws together beside Teach live');
  await pick('Shows','Full screen');await until('how it shows does not change',async()=>(await attrs('drawBoard')).display==='full');
