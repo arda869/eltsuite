@@ -16,11 +16,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Fragment } from 'react';
 import { useAuth } from '../lib/auth';
 import { Mark } from './Wordmark';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
-import { notSession } from '../lib/classes';
-import { db } from '../lib/firebase';
 import { Avatar } from './avatars';
-import { AvatarPicker } from './AvatarPicker';
 import { MessagesButton } from './MessagesButton';
 import { UiIcon } from './UiIcon';
 import { TextSizePanel } from './TextSizeControl';
@@ -172,16 +168,8 @@ export function AccountMenu() {
   const navigate = useNavigate();
   const { user, profile, signOutNow } = useAuth();
   const [open, setOpen] = useState(false);
-  const [picking, setPicking] = useState(false);
   const [reading, setReading] = useState(false);
   const [installing, setInstalling] = useState(false);
-  const [classIds, setClassIds] = useState<string[]>([]);
-  useEffect(() => {
-    if (!user || profile?.role !== 'teacher') return;
-    const u1 = onSnapshot(query(collection(db, 'classes'), where('teacherId', '==', user.uid)), (s) => setClassIds((cur) => [...new Set([...cur, ...s.docs.filter((d) => notSession(d.data())).map((d) => d.id)])]), () => {});
-    const u2 = onSnapshot(query(collection(db, 'classes'), where('teacherIds', 'array-contains', user.uid)), (s) => setClassIds((cur) => [...new Set([...cur, ...s.docs.filter((d) => notSession(d.data())).map((d) => d.id)])]), () => {});
-    return () => (u1(), u2());
-  }, [user, profile?.role]);
   const ref = useRef<HTMLDivElement>(null);
   const isTeacher = profile?.role === 'teacher';
   const mine = useStatus(isTeacher && user ? [user.uid] : [])[user?.uid ?? ''];
@@ -248,7 +236,7 @@ export function AccountMenu() {
               <UiIcon name="textSize" size={15} />
               Text size and reading
             </button>
-            {reading && <TextSizePanel inline />}
+            {reading && <TextSizePanel inline more={<Link role="menuitem" className="menu-link" to="/settings#set-text-size-and-reading" onClick={() => setOpen(false)}>More in Settings</Link>} />}
             {/* On a phone: put the app on the home screen, so it opens like any other app. */}
             {!isStandalone() && (
               <span className="show-phone">
@@ -269,7 +257,6 @@ export function AccountMenu() {
             </span>
           </div>
         )}
-      {picking && <AvatarPicker classIds={classIds} onClose={() => setPicking(false)} />}
       {installing && <AppSetupDialog onClose={() => setInstalling(false)} />}
     </div>
   );

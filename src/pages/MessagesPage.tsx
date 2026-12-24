@@ -7,7 +7,8 @@ import { GifPicker } from '../components/GifPicker';
 import { CallCard, FileCard, callOf, fileOf, sentAsCopy } from '../components/MsgCards';
 import { NSelect } from '../components/Select';
 import { whoLine } from '../lib/directory';
-import { ask } from '../lib/ask';
+import { ask, tell } from '../lib/ask';
+import { showUndo } from '../components/UndoToast';
 import { FileIcon, type FileKind } from '../components/FileIcon';
 import { startSessionWith } from './StudioSession';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -18,7 +19,7 @@ import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { tickOf, type Tick } from '../lib/chat';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
-import { withShownNames, isSelf, taskPartsOf, addToGroup, blocksIn, chatTitle, deleteWithUndo, undoDelete, undoUntil, editMsg, isEmptyContent, leaveGroup, markRead, mentionsOf, openChat, plainOf, react, QUICK_REACTS, WORD_REACTS, renameGroup, sendMsg, setTyping, saveAnswer, useAnswers, enterSendOn, type ChatAnswer, useChats, useMessageHistory, useTyping, chime, AFTER, saveMsgPrefs, setSounds, soundsOn, useMsgPrefs, type Chat, type Msg, type Person } from '../lib/chat';
+import { withShownNames, isSelf, taskPartsOf, addToGroup, blocksIn, chatTitle, deleteWithUndo, undoDelete, editMsg, isEmptyContent, leaveGroup, markRead, mentionsOf, openChat, plainOf, react, QUICK_REACTS, WORD_REACTS, renameGroup, sendMsg, setTyping, saveAnswer, useAnswers, enterSendOn, type ChatAnswer, useChats, useMessageHistory, useTyping, chime, AFTER, saveMsgPrefs, setSounds, soundsOn, useMsgPrefs, type Chat, type Msg, type Person } from '../lib/chat';
 import { useDirectory, type Directory } from '../lib/directory';
 import { mergeKey, questionIds, scoreTask, splitKey, type AnswerKey } from '../lib/questions';
 import type { Responses } from '../lib/tasks';
@@ -113,7 +114,7 @@ export function NewChat({ dir, onClose, onOpen, group = false }: { dir: Director
       setBusy(false);
     }
   };
-  const heading = group ? 'New group' : 'New message';
+  const heading = group ? 'New group' : 'New chat';
   return (
     <Window
       title={heading}
@@ -125,7 +126,7 @@ export function NewChat({ dir, onClose, onOpen, group = false }: { dir: Director
       note={busy ? <span role="status">Opening the chat…</span> : picked.length ? `${picked.length} chosen${picked.length > 1 ? ' · a group' : group ? ' · choose at least two' : ''}` : group ? 'Choose at least two people' : 'Choose one person, or more for a group'}
       actions={<>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        <button type="button" className="btn primary" disabled={picked.length < (group ? 2 : 1) || busy || classes.size > 1} onClick={go}>{picked.length > 1 ? 'Start the group' : 'Start'}</button>
+        <button type="button" className="btn primary" disabled={picked.length < (group ? 2 : 1) || busy || classes.size > 1} onClick={go}>{picked.length > 1 ? 'Start the group' : 'Start the chat'}</button>
       </>}
     >
       {!group && <button type="button" className="msg-self-row" disabled={busy} onClick={() => void ((setBusy(true), openChat(dir.me, [])).then(onOpen).catch(() => (setErr('We couldn’t start the chat. Try again.'), setBusy(false))))}>
@@ -481,7 +482,6 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
 }
 
 function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpenShare, onForward, onInfo, receipts }: { m: Msg; c: Chat; me: Person; first: boolean; last?: boolean; teacher: boolean; onReply: () => void; onEdit: () => void; onCopy: () => void; onOpenShare: (id: string) => void; onForward: () => void; onInfo: () => void; receipts: boolean }) {
-  const [armed, setArmed] = useState(false);
   const mine = m.by === me.key;
   const who = c.names[m.by] ?? m.name; // as the class shows it
   const [responses, setResponses] = useState<Responses>({});
@@ -573,12 +573,12 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
       {swipe.dx > 0 && <span className="bub-swipe-ic r" style={{ opacity: Math.min(1, swipe.dx / 60) }} aria-hidden="true"><UiIcon name="reply" size={16} /></span>}
       {swipe.dx < 0 && <span className="bub-swipe-ic l" style={{ opacity: Math.min(1, -swipe.dx / 60) }} aria-hidden="true">i</span>}
       {/* Like a messaging app: the picture by the last message of a run, the name over the first (in groups), the time inside the bubble. */}
-      {!mine && (last ? <span className="bub-av">{initial(who)}</span> : <span className="bub-av-space" />)}
+      {!mine && (last ? <span className="bub-av" aria-hidden="true"><PersonFace id={m.by} name={who} size={28} /></span> : <span className="bub-av-space" />)}
       <div className="bub-col">
         {first && !mine && c.kind === 'group' && (
           <span className="bub-who">
             <b>{who.split(' ')[0]}</b>
-            {m.role === 'teacher' && <span className="ld-tag">Teacher</span>}
+            {m.role === 'teacher' && Object.values(c.roles).includes('learner') && <span className="ld-tag">Teacher</span>}
           </span>
         )}
         <div className={'bub-box' + (m.fwd ? ' fwd' : '') + (gifAlone ? ' is-gif' : '')} onClick={(e) => !m.deleted && !(e.target as HTMLElement).closest('button, a, input, textarea, select, label, .ProseMirror [contenteditable], [role=button]') && setSel((v) => !v)}>
@@ -590,7 +590,6 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
           {m.deleted ? (
             <span className="hint bub-del">
               Message deleted
-              {mine && <UndoDelete c={c} id={m.id} />}
             </span>
           ) : (
             <>
@@ -729,9 +728,9 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
                 <button type="button" className="bt-i" onClick={onEdit} aria-label="Edit" data-tip="Edit">
                   <UiIcon name="edit" size={16} />
                 </button>
-                {/* Delete asks once, in place: a second click deletes it for everyone. */}
-                <button type="button" className={'bt-i' + (armed ? ' bt-armed' : '')} onClick={() => (armed ? (setArmed(false), void deleteWithUndo(c, m)) : (setArmed(true), window.setTimeout(() => setArmed(false), 3000)))} aria-label={armed ? 'Click again to delete for everyone' : 'Delete'} data-tip={armed ? 'Click again to delete for everyone' : 'Delete'}>
-                  {armed ? <span className="bt-sure">Delete?</span> : <UiIcon name="trash" size={16} />}
+                {/* Deleted at once, for everyone, with Undo in the same notice as everywhere else. */}
+                <button type="button" className="bt-i" onClick={() => void deleteWithUndo(c, m).then(() => showUndo('Message deleted.', () => undoDelete(c, m.id)), () => void tell('We couldn’t delete the message just now. Check your connection and try again.'))} aria-label="Delete for everyone" data-tip="Delete for everyone">
+                  <UiIcon name="trash" size={16} />
                 </button>
               </>
             )}
@@ -1026,22 +1025,6 @@ export function MsgSettings({ uid }: { uid: string }) {
         </span>
       )}
     </span>
-  );
-}
-
-// "Undo" next to a message you deleted, for a minute.
-function UndoDelete({ c, id }: { c: Chat; id: string }) {
-  const [until, setUntil] = useState(() => undoUntil(id));
-  useEffect(() => {
-    if (!until) return;
-    const t = window.setTimeout(() => setUntil(0), Math.max(0, until - Date.now()));
-    return () => window.clearTimeout(t);
-  }, [until]);
-  if (!until) return null;
-  return (
-    <button type="button" className="btn link small bub-undo" onClick={(e) => (e.stopPropagation(), void undoDelete(c, id))}>
-      Undo
-    </button>
   );
 }
 

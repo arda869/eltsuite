@@ -152,6 +152,7 @@ const P: Record<string, ReactNode> = {
   learnerB: <><circle cx="10" cy="8" r="3.2" /><path d="M3.5 19.5c.7-3.4 3.3-5.3 6.5-5.3" /><path d="M15 13h2.4a1.7 1.7 0 0 1 0 3.4H15zM15 16.4h2.8a1.8 1.8 0 0 1 0 3.6H15z" strokeLinejoin="round" /></>,
   pageBreak: <><path d="M6 3.5v5h12v-5M6 20.5v-5h12v5" /><path d="M3.5 12h3M9.5 12h5M17.5 12h3" /></>,
   columnBreak: <><path d="M4 4h6v16H4zM14 4h6v16h-6" /><path d="M11.5 12h5M14.5 9.5 17 12l-2.5 2.5" /></>,
+  smallWindow: <><rect x="3.5" y="5" width="17" height="14" rx="2" /><rect x="12" y="11.5" width="6" height="4.5" rx="1" /></>,
   tabNew: <><path d="M3.5 19.5V8a1.5 1.5 0 0 1 1.5-1.5h4.5L11 9h8a1.5 1.5 0 0 1 1.5 1.5v9" /><path d="M3.5 19.5h17M15 12.5v4M13 14.5h4" /></>,
   section: <><rect x="4" y="3.5" width="16" height="7" rx="1.2" /><rect x="4" y="13.5" width="16" height="7" rx="1.2" strokeDasharray="2 2" /></>,
   landscape: <><rect x="3" y="6.5" width="18" height="11" rx="1.5" /><path d="M7 14l3-3 2.5 2.5L15 11l2.5 3" /></>,

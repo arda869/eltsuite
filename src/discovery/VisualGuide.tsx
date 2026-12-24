@@ -3,13 +3,13 @@ import { UiIcon } from '../components/UiIcon';
 import type { Feature, FeatureId } from './catalog';
 
 const STORIES: Record<FeatureId, { title: string; labels: [string, string, string]; action: string }> = {
-  lessons: { title: 'From an idea to a lesson.', labels: ['Choose your class', 'Build your activity', 'Preview your lesson'], action: 'Open Classes' },
-  notes: { title: 'A little note. A clearer lesson.', labels: ['Choose a lesson', 'Find your notes', 'Keep a teaching prompt'], action: 'Open Classes' },
-  assessment: { title: 'Make feedback useful.', labels: ['Find submitted work', 'Look at an answer', 'Give your feedback'], action: 'Open Classes' },
-  live: { title: 'Bring everyone into the lesson.', labels: ['Prepare your lesson', 'Add your learners', 'Start teaching live'], action: 'Open Classes' },
-  timetable: { title: 'Give your next lesson a place.', labels: ['Find your week', 'Choose a time', 'Save your session'], action: 'Open Calendar' },
-  collab: { title: 'Turn an idea into a resource.', labels: ['Make a document', 'Shape your activity', 'Preview and share'], action: 'Open Collab' },
-  reading: { title: 'Follow an idea worth keeping.', labels: ['Make a Reading Journal file', 'Keep your source', 'Add your first note'], action: 'Open My Files' },
+  lessons: { title: 'Make a lesson', labels: ['Choose your class', 'Build your activity', 'Preview your lesson'], action: 'Open Classes' },
+  notes: { title: 'Write teacher’s notes', labels: ['Choose a lesson', 'Find your notes', 'Keep a teaching prompt'], action: 'Open Classes' },
+  assessment: { title: 'Give feedback on an answer', labels: ['Find submitted work', 'Look at an answer', 'Give your feedback'], action: 'Open Classes' },
+  live: { title: 'Teach a lesson live', labels: ['Prepare your lesson', 'Add your learners', 'Start teaching live'], action: 'Open Classes' },
+  timetable: { title: 'Put a class in your calendar', labels: ['Find your week', 'Choose a time', 'Save your session'], action: 'Open Calendar' },
+  collab: { title: 'Make a Collab document', labels: ['Make a document', 'Shape your activity', 'Preview and share'], action: 'Open Collab' },
+  reading: { title: 'Start a Reading Journal', labels: ['Make a Reading Journal file', 'Keep your source', 'Add your first note'], action: 'Open My Files' },
 };
 
 // Native SVG illustrations stay crisp, theme-aware and aligned with the existing icon family.
@@ -43,15 +43,15 @@ export function VisualGuide({ feature, onOpen, onBack }: { feature: Feature; onO
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   const story = STORIES[feature.id];
   return <article className="discovery-visual-guide" aria-label={feature.name + ' visual guide'}>
-    <button className="discovery-back" type="button" onClick={onBack}><UiIcon name="prev" size={15} /> Back to discovery</button>
-    <div className="discovery-guide-heading"><span className="discovery-symbol"><UiIcon name={feature.icon} size={28} /></span><div><span className="discovery-eyebrow">{feature.name} · Visual guide</span><h3 ref={heading} tabIndex={-1}>{story.title}</h3></div></div>
+    <button className="discovery-back" type="button" onClick={onBack}><UiIcon name="prev" size={15} /> Back</button>
+    <div className="discovery-guide-heading"><span className="discovery-symbol"><UiIcon name={feature.icon} size={28} /></span><div><span className="discovery-eyebrow">{feature.name}</span><h3 ref={heading} tabIndex={-1}>{story.title}</h3></div></div>
     <div className="discovery-flow-layout">
-    <figure className="discovery-guide-figure"><WorkflowArt feature={feature.id} stage={step} /><figcaption>Illustration · Step {step + 1} of 3</figcaption><p className="discovery-art-benefit">{feature.benefit}</p></figure>
+    <figure className="discovery-guide-figure"><WorkflowArt feature={feature.id} stage={step} /><figcaption>Step {step + 1} of 3</figcaption><p className="discovery-art-benefit">{feature.benefit}</p></figure>
     <div>
     <ol className="discovery-steps discovery-flow-tree" aria-label="Walkthrough steps">{feature.steps.map((body, i) => <li key={body} className={step === i ? 'active' : ''}><button type="button" className="discovery-flow-node" aria-current={step === i ? 'step' : undefined} aria-expanded={step === i} onClick={() => setStep(i)}><span className="discovery-flow-number" aria-hidden="true">{i + 1}</span><span className="discovery-flow-copy"><b>{story.labels[i]}</b>{step === i && <span>{body}</span>}</span><span className="discovery-flow-toggle" aria-hidden="true">{step === i ? '−' : '+'}</span></button></li>)}</ol>
     <div className="discovery-guide-pagination"><span aria-live="polite">Step {step + 1} of 3 · {story.labels[step]}</span><div><button type="button" aria-label="Previous step" disabled={step === 0} onClick={() => setStep(s => s - 1)}><UiIcon name="prev" size={17} /></button><button type="button" aria-label="Next step" disabled={step === 2} onClick={() => setStep(s => s + 1)}><UiIcon name="next" size={17} /></button></div></div>
     </div></div>
     <div className="discovery-guide-open"><button className="btn primary tall" onClick={onOpen}>{story.action} <span aria-hidden="true">↗</span></button></div>
-    <p className="discovery-fine">Explore the steps here, then try them with your own work. Reading this guide doesn’t mark the feature as used.</p>
+    <p className="discovery-fine">Read the steps, then try them with your own work.</p>
   </article>;
 }

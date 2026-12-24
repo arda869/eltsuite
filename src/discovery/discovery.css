@@ -30,9 +30,8 @@
 .discovery-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .discovery-actions .btn { flex: 1; }
 .discovery-secondary { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 18px; }
-.discovery-secondary button, .discovery-footer button { border: 0; background: none; color: var(--muted); font-size: 12px; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; }
+.discovery-secondary button { border: 0; background: none; color: var(--muted); font-size: 12px; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; }
 .discovery-fine { font-size: 12px; line-height: 1.6; color: var(--muted); margin: 18px 0 0; }
-.discovery-footer { padding: 12px 24px; border-top: 1px solid var(--hair); display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
 .discovery-steps { padding-left: 20px; font-size: 13px; }
 .discovery-steps li { padding: 5px 0 5px 4px; }
 .discovery-features { margin: 20px 0; }
@@ -55,7 +54,9 @@
 .discovery-hours > span { flex-basis: 100%; }
 .discovery-hours label { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 12px; }
 .discovery-history { border-top: 1px solid var(--hair); margin-top: 24px; padding-top: 16px; font-size: 12px; }
-.discovery-history summary { cursor: pointer; }
+.discovery-history summary { display: inline-flex; align-items: center; gap: 4px; list-style: none; cursor: pointer; }
+.discovery-history summary::-webkit-details-marker { display: none; }
+.discovery-history[open] summary .ui-chevron { transform: rotate(180deg); }
 .discovery :focus-visible { outline: 2px solid var(--discovery-tone); outline-offset: 3px; }
 .discovery-art { display: block; width: 100%; height: auto; margin: 0; }
 .discovery-welcome > .discovery-art { margin-bottom: 16px; max-height: 120px; }

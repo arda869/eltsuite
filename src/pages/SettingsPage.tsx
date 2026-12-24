@@ -10,7 +10,7 @@ import { NSelect } from '../components/Select';
 import { answerOf, profileFieldsOf, saveProfileAnswer, useMyOrg, useTeacherProfile, type ProfileField } from '../lib/admin';
 import { ProfileIcon } from '../components/ProfileIcons';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { notSession } from '../lib/classes';
 import { collection, doc, getDoc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { auth, db, googleProvider } from '../lib/firebase';
@@ -20,10 +20,11 @@ import { MainNav, LearnerNav } from './ColleaguesPage';
 import { Avatar } from '../components/avatars';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { DeleteAccountDialog } from '../components/DeleteAccountDialog';
-import { AppSetupDialog } from '../components/AppSetup';
+import { AppSetupDialog, usePush } from '../components/AppSetup';
+import { TextSizes } from '../components/TextSizeControl';
+import { isStandalone } from '../lib/push';
 import { ThemeChoice } from '../lib/theme';
 import { AFTER, chime, enterSendOn, saveEnterSend, saveMsgPrefs, setSounds, soundsOn, useMsgPrefs } from '../lib/chat';
-import { pushState, type PushState } from '../lib/push';
 import { UiIcon } from '../components/UiIcon';
 import { PIC_QUALITY, type PicQuality } from '../editor/PackNode';
 import { SoundRecordings } from '../components/SoundRecordings';
@@ -56,10 +57,17 @@ const GROUPS: { k: string; label: string; icon: string; about: string }[] = [
   { k: 'teaching', label: 'Teaching', icon: 'classes', about: 'Spelling, your calendar, pictures and sounds.' },
   { k: 'messages', label: 'Notifications and tips', icon: 'message', about: 'Messages, notifications and feature tips.' },
 ];
+// Learners have fewer settings, so two groups are named after what they have.
+const LEARNER_GROUPS: typeof GROUPS = GROUPS.map((g) => (
+  g.k === 'you' ? { ...g, about: 'Your picture and your account.' }
+  : g.k === 'teaching' ? { ...g, label: 'Writing', icon: 'edit', about: 'Spelling.' }
+  : g.k === 'messages' ? { ...g, label: 'Messages', about: 'Sounds and notifications.' }
+  : g));
+const useGroups = () => (useAuth().profile?.role === 'teacher' ? GROUPS : LEARNER_GROUPS);
 const groupOf = (title: string) =>
   /^(Profile|Your profile|Sign-in|Account)/.test(title) ? 'you'
-  : /^(Appearance|Home|Text toolbar|Keyboard)/.test(title) ? 'look'
-  : /^(People|Messages|Feature tips)/.test(title) ? 'messages'
+  : /^(Appearance|Home|Text|Keyboard)/.test(title) ? 'look'
+  : /^(Messages|Feature tips)/.test(title) ? 'messages'
   : 'teaching';
 const GroupCtx = createContext('');
 function Section({ icon, title, id = slug(title), children }: { icon: string; title: string; id?: string; children: ReactNode }) {
@@ -90,7 +98,7 @@ function SettingsNav({ group, setGroup, q, setSearch, me }: { group: string; set
     const t = window.setTimeout(read, 800);
     return () => window.clearTimeout(t);
   }, []);
-  const groups = GROUPS.filter((g) => list.some((x) => x.group === g.k));
+  const groups = useGroups().filter((g) => list.some((x) => x.group === g.k));
   return (
     <aside className="set-rail">
       {me}
@@ -152,7 +160,10 @@ export function SettingsPage() {
   const [enter, setEnter] = useState(enterSendOn());
   const lessonStartHidden = useLessonStartHidden();
   const [sounds, setS] = useState(soundsOn());
-  const [push, setPush] = useState<PushState | null>(null);
+  const push = usePush();
+  const [naming, setNaming] = useState(false);
+  const [nameSaid, setNameSaid] = useState('');
+  const mine = useGroups();
   const prefs = useMsgPrefs(teacher ? user?.uid : undefined);
   const [classIds, setClassIds] = useState<string[]>([]);
   useEffect(() => {
@@ -165,7 +176,6 @@ export function SettingsPage() {
   useEffect(() => {
     if (profile?.role === 'learner' && profile.classId) setClassIds([profile.classId]);
   }, [profile]);
-  useEffect(() => void pushState(user?.uid).then(setPush), [appOpen, user?.uid]);
   const [quality, setQ] = useState<PicQuality>(() => {
     try {
       const v = localStorage.getItem('ll.picQuality');
@@ -195,7 +205,8 @@ export function SettingsPage() {
     return t ? groupOf(t) : 'you';
   });
   const setGroup = (g: string) => { setGroupState(g); setSearch(''); window.history.replaceState(null, '', '#set-group-' + g); scrollPageTo(0); };
-  // A link to one part (#set-keyboard-shortcuts) opens its group and goes to it.
+  // A link to one part (#set-keyboard-shortcuts) opens its group and goes to it, also from Settings itself.
+  const { key: arrived } = useLocation();
   useEffect(() => {
     const go = () => {
       const h = window.location.hash.slice(1);
@@ -209,7 +220,7 @@ export function SettingsPage() {
     const t = window.setTimeout(go, 500);
     window.addEventListener('hashchange', go);
     return () => { window.clearTimeout(t); window.removeEventListener('hashchange', go); };
-  }, []);
+  }, [arrived]);
   const [none, setNone] = useState(false);
   useEffect(() => {
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -247,10 +258,10 @@ export function SettingsPage() {
       <main className="set-page">
         <h1 className="sr-only">Settings</h1>
         <header className="set-group-head">
-          <span className="set-group-head-ic" aria-hidden="true"><UiIcon name={q.trim() ? 'search' : GROUPS.find((g) => g.k === group)?.icon ?? 'settings'} size={22} /></span>
+          <span className="set-group-head-ic" aria-hidden="true"><UiIcon name={q.trim() ? 'search' : mine.find((g) => g.k === group)?.icon ?? 'settings'} size={22} /></span>
           <span>
-            <h2>{q.trim() ? `Results for “${q.trim()}”` : GROUPS.find((g) => g.k === group)?.label}</h2>
-            <p className="hint">{q.trim() ? 'Settings from every group that mention these words.' : GROUPS.find((g) => g.k === group)?.about}</p>
+            <h2>{q.trim() ? `Results for “${q.trim()}”` : mine.find((g) => g.k === group)?.label}</h2>
+            <p className="hint">{q.trim() ? 'Settings from every group that mention these words.' : mine.find((g) => g.k === group)?.about}</p>
           </span>
         </header>
         {q.trim() && none && <p className="hint set-none">No setting matches “{q.trim()}”.</p>}
@@ -259,11 +270,12 @@ export function SettingsPage() {
           <div className="set-me">
             <span className="set-av">{profile?.avatar ? <Avatar k={profile.avatar} size={56} /> : <span className="set-av-i">{name.slice(0, 1).toUpperCase()}</span>}</span>
             <span className="set-row-t">
-              <b className="set-name">{name}</b>
+              {naming ? <ChangeName name={name} onClose={(said) => { setNaming(false); setNameSaid(said ?? ''); }} /> : <b className="set-name">{name}</b>}
+              {nameSaid && <span className="hint" role="status">{nameSaid}</span>}
               <span className="hint">{learnerAcct ? 'Learner' : user?.email || (teacher ? '' : 'Learner')}</span>
             </span>
             <span className="set-me-acts">
-              {teacher && <ChangeName name={name} />}
+              {teacher && !naming && <button type="button" className="btn small-btn" onClick={() => { setNameSaid(''); setNaming(true); }}>Change name</button>}
               <button type="button" className="btn small-btn" onClick={() => setPicking(true)}>
                 Change picture
               </button>
@@ -271,15 +283,19 @@ export function SettingsPage() {
           </div>
         </Section>
 
-        <Section icon="phone" title="Appearance and this device">
+        <Section icon="design" title="Appearance and this device">
           <Row title="Appearance" hint="Light, dark, or the same as your device">
             <ThemeChoice />
           </Row>
-          <Row title="App and notifications" hint={push === 'on' ? 'Notifications are on for this device' : 'Add ELT Suite to your home screen and turn on notifications'}>
+          {!isStandalone() && <Row title="Add ELT Suite to your home screen" hint="Then it opens like an app">
             <button type="button" className="btn small-btn" onClick={() => setAppOpen(true)}>
-              Set up
+              Show me how
             </button>
-          </Row>
+          </Row>}
+        </Section>
+
+        <Section icon="textSize" title="Text size and reading">
+          <ReadingRows />
         </Section>
 
         {teacher && user?.email && !learnerAcct && <Section icon="lock" title="Sign-in and security"><TeacherPassword key={user.uid} user={user} /></Section>}
@@ -292,7 +308,8 @@ export function SettingsPage() {
           </Row>
         </Section>}
         {user&&<Section icon="edit" title="Spelling"><SpellingSettings uid={user.uid} learner={!teacher} /></Section>}
-        <Section icon="message" title={teacher ? 'People' : 'Messages'} id="set-messages">
+        <Section icon="message" title="Messages">
+          <PushRow push={push} more={() => setAppOpen(true)} />
           <Row title="Enter to send" hint="Off: Enter starts a new line, and you send with the button">
             <Toggle label="Enter to send" on={enter} onChange={(v) => (saveEnterSend(v), setEnter(v))} />
           </Row>
@@ -301,6 +318,9 @@ export function SettingsPage() {
           </Row>
           {teacher && user && (
             <>
+              <Row title="Read receipts" hint={prefs.receipts !== false ? 'Others see when you’ve read their messages, and you see when they’ve read yours' : 'Off: nobody sees when you’ve read, and you don’t see when others have'}>
+                <Toggle label="Read receipts" on={prefs.receipts !== false} onChange={(v) => saveMsgPrefs(user.uid, { ...prefs, receipts: v })} />
+              </Row>
               <Row title="Email me about unread messages" hint="A short summary of what’s waiting">
                 <Toggle label="Email me about unread messages" on={prefs.email} onChange={(v) => saveMsgPrefs(user.uid, { ...prefs, email: v })} />
               </Row>
@@ -395,9 +415,48 @@ export function SettingsPage() {
       </div>
       </PageFrame>
       {picking && <AvatarPicker classIds={classIds} onClose={() => setPicking(false)} />}
-      {appOpen && <AppSetupDialog onClose={() => setAppOpen(false)} />}
+      {appOpen && <AppSetupDialog onClose={() => { setAppOpen(false); void push.look(); }} />}
       {deleting && <DeleteAccountDialog onClose={() => setDeleting(false)} />}
     </div>
+  );
+}
+
+// Notifications on this device: a switch where one press is enough, or what to do first.
+function PushRow({ push: { st, busy, err, turnOn, turnOff }, more }: { push: ReturnType<typeof usePush>; more: () => void }) {
+  const title = 'Notifications on this device';
+  if (st === null || st === 'unsupported' || st === 'not-ready' || st === 'denied')
+    return <Row title={title} hint={st === null ? 'Checking…' : st === 'unsupported' ? 'This browser can’t show notifications' : st === 'not-ready' ? 'They are being set up and will be ready soon' : 'Blocked for ELT Suite. Allow them in this device’s settings'}>{null}</Row>;
+  if (st === 'on' || st === 'off')
+    return (
+      <Row title={title} hint={err || (busy ? 'One moment…' : 'When a message or an announcement comes in')}>
+        <Toggle label={title} on={st === 'on'} onChange={(v) => { if (!busy) void (v ? turnOn() : turnOff()); }} />
+      </Row>
+    );
+  return (
+    <Row title={title} hint={st === 'install-first' ? 'Add ELT Suite to your home screen first' : 'They need to be turned on again on this device'}>
+      <button type="button" className="btn small-btn" onClick={more}>{st === 'install-first' ? 'Show me how' : 'Repair notifications'}</button>
+    </Row>
+  );
+}
+
+// The size of the words in tasks, and what makes them easier to read. The same as in your menu.
+function ReadingRows() {
+  const { profile, setReading } = useAuth();
+  const r = profile?.reading ?? {};
+  const seg = (label: string, names: string[], value: number, set: (i: 0 | 1 | 2) => void) => (
+    <span className="seg small-seg" role="radiogroup" aria-label={label}>
+      {names.map((n, i) => <button key={n} type="button" role="radio" aria-checked={value === i} className={value === i ? 'on' : ''} onClick={() => set(i as 0 | 1 | 2)}>{n}</button>)}
+    </span>
+  );
+  return (
+    <>
+      <Row title="Text size" hint="In tasks"><span className="set-sizes"><TextSizes /></span></Row>
+      <Row title="Clearer font" hint="Dyslexia-friendly letters"><Toggle label="Clearer font" on={r.font === 'clear'} onChange={(v) => setReading({ font: v ? 'clear' : 'default' })} /></Row>
+      <Row title="Line focus" hint="Dims everything but the paragraph you point at"><Toggle label="Line focus" on={!!r.focus} onChange={(v) => setReading({ focus: v })} /></Row>
+      <Row title="High contrast" hint="Darker words and lines"><Toggle label="High contrast" on={!!r.contrast} onChange={(v) => setReading({ contrast: v })} /></Row>
+      <Row title="Letter spacing">{seg('Letter spacing', ['Normal', 'Wide', 'Wider'], r.letter ?? 0, (i) => setReading({ letter: i }))}</Row>
+      <Row title="Line spacing">{seg('Line spacing', ['Normal', 'Open', 'Wide'], r.line ?? 0, (i) => setReading({ line: i }))}</Row>
+    </>
   );
 }
 
@@ -550,10 +609,10 @@ export function LearnerAccount({ uid, classId }: { uid: string; classId: string 
     }
     setSaved(e);
     setEmail(e);
-    setMsg(e ? 'Email saved. Check the message reminder setting below.' : 'Email removed.');
+    setMsg(e ? 'Your email is added. Choose below when we write to you.' : 'Email removed.');
   };
   return (
-    <Section icon="person" title="Sign-in and email">
+    <Section icon="lock" title="Sign-in and email">
       {mode === 'required' && !google && !saved && <div className="set-must">Your teacher asks everyone to link an email. Link Google, or add your email below.</div>}
       {mode !== 'off' && <Row title="Sign in with Google" hint={google ? `Linked to ${google}` : 'Then you can sign in with your Google account instead of your class code and PIN'}>
         {google ? (
@@ -616,7 +675,7 @@ function OrgProfile({ uid }: { uid: string }) {
   return (
     <Section icon="person" title={`Your profile in ${org.name}`}>
       <div className="set-pf-wrap">
-        <p className="hint set-pf-intro">Teachers in {org.name} see this on your page in People.</p>
+        <p className="hint set-pf-intro">Teachers in {org.name} see this in People.</p>
         {mine === undefined ? (
           <span className="hint">Opening your profile…</span>
         ) : (

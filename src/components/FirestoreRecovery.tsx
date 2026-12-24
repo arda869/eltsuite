@@ -21,19 +21,19 @@ export function FirestoreRecovery() {
   if (failed) return (
     <div className="wn-back firestore-recovery-backdrop">
       <section className="wn wn-sm firestore-recovery" role="alertdialog" aria-modal="true" aria-labelledby="firestore-recovery-title" aria-describedby="firestore-recovery-description">
-        <WinHead id="firestore-recovery-title" title="Your account couldn’t finish loading" />
+        <WinHead id="firestore-recovery-title" title="We couldn’t open your work" />
         <div className="wn-body">
-        <p id="firestore-recovery-description">This browser’s saved connection stopped working. Your locally saved work has not been deleted.</p>
-        <p>Open with a temporary connection to continue online. Your saved device cache will stay here, but it will not appear in the temporary session. Work entered while offline in that session may not survive a reload.</p>
-        {storageError && <p role="alert">This browser did not allow a temporary session. Please keep this tab open and try another browser while your saved work remains here.</p>}
+        <p id="firestore-recovery-description">Something went wrong in this browser. Nothing is lost.</p>
+        <p>Try again first. If it doesn’t open, continue online: you’ll have everything that has reached ELT Suite. Anything you wrote offline stays in this browser and comes back later. Until then, stay online while you work.</p>
+        {storageError && <p role="alert">This browser won’t let us do that. Keep this tab open and use another browser for now. Your work stays here.</p>}
         </div>
         <WinFoot>
-          <button type="button" className="btn" onClick={() => window.location.reload()}>Retry normal connection</button>
-          <button ref={first} type="button" className="btn primary" onClick={() => setStorageError(!openTemporaryFirestore())}>Open with temporary connection</button>
+          <button type="button" className="btn" onClick={() => setStorageError(!openTemporaryFirestore())}>Continue online</button>
+          <button ref={first} type="button" className="btn primary" onClick={() => window.location.reload()}>Try again</button>
         </WinFoot>
       </section>
     </div>
   );
   if (!temporary) return null;
-  return <aside className="firestore-temporary" role="status"><strong>Temporary connection</strong><span>Your saved device cache is preserved and temporarily out of use. Keep this tab open if you work offline.</span><button type="button" className="btn" onClick={() => setStorageError(!retryPersistentFirestore())}>Try normal connection</button>{storageError && <span>Browser storage is unavailable; this connection will remain temporary until the tab closes.</span>}</aside>;
+  return <aside className="firestore-temporary" role="status"><strong>You’re working online only</strong><span>Stay online while you work. Anything you wrote offline is still in this browser.</span><button type="button" className="btn" onClick={() => setStorageError(!retryPersistentFirestore())}>Go back to normal</button>{storageError && <span>This browser won’t let us. It goes back to normal when you close the tab.</span>}</aside>;
 }
