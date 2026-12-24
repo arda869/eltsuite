@@ -127,7 +127,7 @@ html { touch-action:manipulation; }
 :root .shell.shell.wide:has(> .lesson-layout) { gap:8px; padding-bottom:12px; }
 :root .shell.wide .task-row { width:100%; position:relative; }
 :root .shell.wide .task-row .task-pick { width:100%; min-width:0; flex:1 1 auto; }
-:root .shell.wide .task-row .row-actions { position:absolute; right:2px; top:50%; transform:translateY(-50%); z-index:2; padding:0 2px; border-radius:9px; background:var(--paper); box-shadow:-8px 0 12px var(--paper); }
+:root .shell.wide .task-row .row-actions { position:absolute; right:0; top:50%; transform:translateY(-50%); z-index:2; padding:0; border-radius:9px; background:var(--paper); box-shadow:-8px 0 12px var(--paper); }
 :root .shell.wide .task-row:focus-within .row-actions,:root .shell.wide .task-row:hover .row-actions { opacity:1; pointer-events:auto; }
 :root .shell.wide .lesson-support-tools { position:relative; flex:none; margin:0; padding:0; border:0; border-radius:0; }
 :root .shell.wide .lesson-support-tools>summary { box-sizing:border-box; display:flex; align-items:center; gap:7px; min-height:36px; padding:0 12px; border:1px solid var(--hair-strong); border-radius:9px; background:var(--paper); color:var(--ink); font:500 13px var(--sans); white-space:nowrap; }
