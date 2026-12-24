@@ -15,6 +15,8 @@
 .sp-back > .sp { gap: 0; padding: 0; }
 .sp-top { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--sp-line); color: var(--sp-muted); }
 .sp-input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 1.15rem; color: var(--sp-ink); height: 36px; }
+/* The bar is the box: no second ring inside it. */
+.sp-back .sp-input:is(:focus, :focus-visible) { border: 0; outline: 0; box-shadow: none; }
 .sp-input::-webkit-search-cancel-button { display: none; }
 .sp-back kbd { font: 600 .72rem/1 inherit; padding: 4px 6px; border-radius: 6px; background: var(--sp-soft); color: var(--sp-muted); border: 1px solid var(--sp-line); }
 .sp-filters { flex: none; display: flex; gap: 6px; padding: 10px 18px; overflow-x: auto; border-bottom: 1px solid var(--sp-line); }
@@ -22,7 +24,7 @@
 .sp-filters button:not([aria-pressed="true"]):hover { background: var(--menu-hover); color: var(--sp-ink); }
 .sp-filters button[aria-pressed="true"] { background: var(--sp-ink); border-color: var(--sp-ink); color: var(--sp-card); }
 .sp-results { overflow-y: auto; scrollbar-gutter: stable; padding: 6px 8px 10px; flex: 1; min-height: 120px; }
-.sp-group h3 { font-family: inherit !important; display: flex; align-items: center; gap: 8px; margin: 12px 10px 4px; font: 700 .72rem/1 inherit; text-transform: uppercase; letter-spacing: .07em; color: var(--sp-muted); }
+.sp-back .sp-group h3 { font: 700 11px/1.4 var(--sans) !important; display: flex; align-items: center; gap: 8px; margin: 12px 10px 4px; font: 700 .72rem/1 inherit; text-transform: uppercase; letter-spacing: .07em; color: var(--sp-muted); }
 .sp-group h3 span { font-weight: 600; letter-spacing: 0; }
 .sp-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
 .sp-ico { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; background: var(--sp-soft); color: var(--sp-muted); }
