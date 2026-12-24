@@ -32,6 +32,8 @@ const square = async (p, cell) => { await p.bringToFront(); const b = p.locator(
 const type = async (p, label, text) => { await p.bringToFront(); await p.getByLabel(label).fill(text); await press(p, 'button', 'Say it', p.locator('.gg-type')); };
 /** Nothing in the game reaches past its frame or lies over something else that is pressed, and the page stays put. */
 async function fits(p, name) {
+  // The boards are laid out for the size the game has now: a slow machine takes a moment after the screen changes.
+  await p.waitForFunction(() => { const e = document.querySelector('.gg'); return e.dataset.size === `${Math.max(e.clientWidth, 260)} ${Math.max(e.clientHeight, 250)}`; }, null, { timeout: 30000 });
   await p.waitForTimeout(300);
   const out = await p.evaluate(() => {
     const box = document.querySelector('.gg').getBoundingClientRect(), all = [...document.querySelectorAll('.gg-tools button, .gg-plate .mini-plate, .gg-grid, .gg-swap, .gg-acts > *, .gg-side span, .gg-top span')].map(x => [x.className + ' ' + (x.getAttribute('aria-label') || x.textContent).slice(0, 30), x.getBoundingClientRect(), x]).filter(([, r]) => r.width);

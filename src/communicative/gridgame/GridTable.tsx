@@ -3,6 +3,7 @@ import type { MiniLook } from '../../minigames/model';
 import { Sounds, type Sound } from '../../minigames/sound';
 import { MINI_WHOLE } from '../../minigames/together';
 import '../../minigames/minigames.css';
+import '../../minigames/simple.css';
 import type { Engine } from '../../minigames/three/open';
 import { flatAt, gridLayout, isFew, turnsOver, type Box, type GridLayout } from './layout';
 import { PlainBoards } from './PlainBoards';
@@ -51,14 +52,16 @@ export default function GridTable(given: Props) {
   useEffect(() => {
     if (!draw) { setReady(false); setSpots(null); return; }
     let on = true; setReady(false);
-    void import('./three/open').then(({ openGrid }) => openGrid(canvas.current!, now.current.game, p.look, { calm: calm(), sound: (s) => sounds.current?.play(s), placed: (x) => setSpots(x) }, box(room.current), () => now.current.onFail())).then((e) => {
+    const api = { calm: calm(), sound: (s: Sound) => sounds.current?.play(s), placed: (x: Corners) => setSpots(x) }, { game } = now.current;
+    void (p.look === 'simple' ? import('../paper/boards').then((m) => m.openPaperGrid(canvas.current!, game, api, box(room.current))) : import('./three/open').then((m) => m.openGrid(canvas.current!, game, p.look as 'young', api, box(room.current), () => now.current.onFail()))).then((e) => {
       if (!on) { e.dispose(); return; }
       engine.current = e; e.world.show(now.current.view); e.world.lay(room.current); e.run(true); setReady(true);
       if (import.meta.env.DEV) Object.assign(window, { gridEngine: e });
     }).catch(() => { if (on) now.current.onFail(); });
     return () => { on = false; engine.current?.dispose(); engine.current = null; };
   }, [draw, p.look, p.game]);
-  useEffect(() => { const e = engine.current; if (!e) return; e.world.lay(l); e.resize(box(l)); }, [l]);
+  // Before the page is painted, so the squares to press are never where the board was a moment ago.
+  useLayoutEffect(() => { const e = engine.current; if (!e) return; e.world.lay(l); e.resize(box(l)); }, [l]);
   const told = JSON.stringify(view); useEffect(() => { const e = engine.current; if (!e) return; e.world.show(now.current.view); e.world.lay(room.current); }, [told, over]); // eslint-disable-line react-hooks/exhaustive-deps
   const setWhole = (on: boolean) => {
     const r = root.current as (HTMLDivElement & { showPopover?: () => void; hidePopover?: () => void }) | null; if (!r) return;
@@ -93,7 +96,7 @@ export default function GridTable(given: Props) {
     const row = foot ? rows : 0, a = grid[row * (cols + 1) + i], b = grid[row * (cols + 1) + i + 1]; return { left: a.x, top: foot ? a.y + 4 : a.y - l.top.h - 4, width: b.x - a.x, height: l.top.h };
   };
   const cell = l.big.cell, letters = { ['--fs' as string]: `${Math.max(10.5, Math.min(l.how === 'wide' ? 17 : 14, cell * 0.36))}px`, ['--short' as string]: `${l.few}px` }, short = (all: string[]) => isFew(all, foot);
-  return <div className={`mini gg is-${l.how}${full ? ' is-full' : ''}${p.plain ? ' is-plain' : ''}`} style={letters} data-look={p.look} data-game={p.game} data-ready={ready || p.plain || undefined} data-big={big} data-even={view.even || undefined} ref={root} tabIndex={-1} onPointerDownCapture={() => { sounds.current?.warm(); p.onWarm(); }} onKeyDown={(e) => { if (e.key === 'Escape' && full) { e.stopPropagation(); setWhole(false); } }}>
+  return <div className={`mini gg is-${l.how}${full ? ' is-full' : ''}${p.plain ? ' is-plain' : ''}`} style={letters} data-look={p.look} data-game={p.game} data-ready={ready || p.plain || undefined} data-size={`${l.w} ${l.h}`} data-big={big} data-even={view.even || undefined} ref={root} tabIndex={-1} onPointerDownCapture={() => { sounds.current?.warm(); p.onWarm(); }} onKeyDown={(e) => { if (e.key === 'Escape' && full) { e.stopPropagation(); setWhole(false); } }}>
     <div className="mini-back" aria-hidden="true" />
     {!p.plain && <canvas key={p.look} ref={canvas} className="mini-canvas" aria-hidden="true" />}
     {p.plain && sized && <PlainBoards view={view} corners={shown} />}

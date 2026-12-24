@@ -1,0 +1,46 @@
+import type { Engine, Room } from '../three/open';
+import { fonts, Sheet } from './sheet';
+
+// Draws a world of the simple look on a 2D canvas, behind the same interface as the 3D ones (three/open.ts): the size, and when
+// to draw at all. Nothing here needs graphics hardware, and nothing large is fetched.
+
+export type FlatWorld = { tick: (dt: number, now: number) => void; shape?: () => void; dispose?: () => void };
+
+export async function openFlat<A extends { calm: boolean }, W extends FlatWorld>(canvas: HTMLCanvasElement, make: (sheet: Sheet<A>) => W, api: A, room: Room, now: () => number, /** Laid out in the room's own pixels, as the card and grid games are, and not in a frame of 1000 by 750. */ own = false): Promise<Engine<W>> {
+  await fonts();
+  const g = canvas.getContext('2d', { alpha: false }); if (!g) throw new Error('No canvas');
+  const s = new Sheet<A>(g, api), upright = (r: Room) => r.frame.h > r.frame.w;
+  let at = room, box = { ...room.frame }, ratio = 1, sized = false, on = false, gone = false, raf = 0, last = 0;
+  const frame = (r: Room) => { s.tall = upright(r); s.w = own ? r.w : s.tall ? 750 : 1000; s.h = own ? r.h : s.tall ? 1000 : 750; };
+  frame(room);
+  const world = make(s);
+  const draw = (dt: number) => {
+    const { w, h } = at, k = box.w / s.w;
+    s.all = { l: -box.x / k, t: -box.y / k, r: (w - box.x) / k, b: (h - box.y) / k };
+    // The pieces are cut for the size the frame comes to rest at, and only stretched on the way.
+    s.fresh((at.frame.w / s.w) * ratio);
+    g.setTransform(ratio * k, 0, 0, ratio * k, ratio * box.x, ratio * box.y); g.imageSmoothingQuality = 'high'; world.tick(dt, now());
+  };
+  const setRoom = (r: Room) => {
+    if (r.w < 2 || r.h < 2 || r.frame.w < 2) return;
+    const turned = upright(r) !== s.tall, same = sized && !turned && r.w === at.w && r.h === at.h; at = r;
+    if (turned || own) { frame(r); if (turned) world.shape?.(); }
+    if (same) { if (!on || api.calm) box = { ...r.frame }; return; }
+    box = { ...r.frame }; sized = true; ratio = Math.min(window.devicePixelRatio || 1, 2); canvas.width = Math.round(at.w * ratio); canvas.height = Math.round(at.h * ratio);
+  };
+  const step = (ms: number) => {
+    if (!on || gone) return;
+    raf = requestAnimationFrame(step);
+    const gap = Math.min(last ? (ms - last) / 1000 : 0.016, 0.1); last = ms;
+    // The frame goes to its place in a moment when only that changes (answers opened under it).
+    const k = 1 - Math.exp(-gap * 9); for (const x of ['x', 'y', 'w', 'h'] as const) box[x] = Math.abs(at.frame[x] - box[x]) < 0.5 ? at.frame[x] : box[x] + (at.frame[x] - box[x]) * k;
+    draw(gap);
+  };
+  setRoom(room);
+  return {
+    world,
+    resize: (r) => { if (gone) return; setRoom(r); if (!on) draw(0); },
+    run: (v) => { if (v === on || gone) return; on = v; last = 0; cancelAnimationFrame(raf); if (on) raf = requestAnimationFrame(step); },
+    dispose: () => { gone = true; on = false; cancelAnimationFrame(raf); world.dispose?.(); canvas.width = canvas.height = 1; },
+  };
+}

@@ -6,7 +6,8 @@ import { UiIcon } from '../../components/UiIcon';
 import { useTeacherProfile, type Org } from '../../lib/admin';
 import { ask, tell } from '../../lib/ask';
 import { MoreButton } from '../../components/MoreButton';
-import { canRemoveFrom, chatTitle, removeFromGroup, type Chat, type Person } from '../../lib/chat';
+import { chatTitle, removeFromGroup, type Chat, type Person } from '../../lib/chat';
+import { managesGroup } from '../../lib/groupMembers';
 import { whoLine, type Directory } from '../../lib/directory';
 import { AddToGroup, leaveTheGroup, renameTheGroup } from '../MessagesPage';
 import type { ClassDoc, Item } from '../../lib/classes';
@@ -174,7 +175,7 @@ export function LearnerPane({ p, cls, onClose }: { p: Person; cls?: ClassDoc; on
 export function GroupPane({ c, me, dir, cls, st, onPerson, onLeft, onClose }: { c: Chat; me: string; dir: Directory; cls?: ClassDoc; st: Record<string, Status>; onPerson: (id: string) => void; onLeft: () => void; onClose: () => void }) {
   const [adding, setAdding] = useState(false);
   const people = c.members.filter((k) => k !== me).sort((a, b) => (c.names[a] ?? '').localeCompare(c.names[b] ?? ''));
-  const mayRemove = canRemoveFrom(c, me);
+  const manages = managesGroup(c, me);
   const about = (k: string) => whoLine(dir, k, c.roles[k]).replace(/^(Teacher|Learner) · /, '');
   const remove = async (k: string) => {
     const name = c.names[k] ?? 'this person';
@@ -187,19 +188,19 @@ export function GroupPane({ c, me, dir, cls, st, onPerson, onLeft, onClose }: { 
       <section aria-labelledby="pp-p-in">
         <h3 className="pp-k" id="pp-p-in">In this group</h3>
         <ul className="pp-things">
-          <li className="pp-thing">
+          {manages && <li className="pp-thing">
             <button type="button" className="pp-thing-main" onClick={() => setAdding(true)}>
               <span className="pp-add-ic"><UiIcon name="plus" size={16} /></span>
               <span className="pp-thing-t"><b>Add people</b></span>
             </button>
-          </li>
+          </li>}
           {people.map((k) => (
             <li key={k} className="pp-thing">
               <button type="button" className="pp-thing-main" onClick={() => onPerson(k)}>
                 <Face m={{ id: k, name: c.names[k] ?? '?' }} size={30} st={st[k]} />
                 <span className="pp-thing-t"><b>{c.names[k] ?? 'Someone'}</b><span className="pp-thing-meta">{about(k)}</span></span>
               </button>
-              {mayRemove && <MoreButton label={`More for ${c.names[k] ?? 'this person'}`} items={() => [{ label: 'Open the chat with them', icon: 'message', onClick: () => onPerson(k) }, { label: 'Take out of the group…', icon: 'signOut', onClick: () => void remove(k) }]} />}
+              {manages && <MoreButton label={`More for ${c.names[k] ?? 'this person'}`} items={() => [{ label: 'Open the chat with them', icon: 'message', onClick: () => onPerson(k) }, { label: 'Take out of the group…', icon: 'signOut', onClick: () => void remove(k) }]} />}
             </li>
           ))}
         </ul>

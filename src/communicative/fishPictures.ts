@@ -178,6 +178,12 @@ export function fishDrawing(text: string | undefined): string | undefined {
   if (!made.has(word)) made.set(word, asSrc(WIDE.has(word) ? T(3.2, 3.2, .9, DRAWN[word]) : DRAWN[word]));
   return made.get(word);
 }
+/** One of our drawings as it is on the paper cards of the simple look: cut out, with a cream edge and thin soft lines. A teacher's own picture stays as it is. */
+export const cutOut = (src: string) => {
+  const art = src.startsWith('data:image/svg+xml,') && /<g [^>]*>(.*)<\/g><\/svg>$/s.exec(decodeURIComponent(src))?.[1]; if (!art || !decodeURIComponent(src).includes(INK)) return src;
+  const g = (stroke: string, wide: number) => `<g fill="none" stroke="${stroke}" stroke-width="${wide}" stroke-linecap="round" stroke-linejoin="round">${art}</g>`;
+  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 68 68" width="384" height="384">${g('#fffdf8', 6.5)}${g('#7a5638', 1.5)}</svg>`);
+};
 /** The picture on a card: the teacher's own, or ours for its word. */
 export const fishArt = (item: Pick<ActivityItem, 'title' | 'picture'>): ActivityPicture | undefined => {
   if (item.picture?.src) return item.picture;

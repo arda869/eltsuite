@@ -18,6 +18,7 @@ import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { tickOf, type Tick } from '../lib/chat';
+import { managesGroup } from '../lib/groupMembers';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { withShownNames, isSelf, taskPartsOf, addToGroup, blocksIn, chatTitle, deleteWithUndo, undoDelete, editMsg, isEmptyContent, leaveGroup, markRead, mentionsOf, openChat, plainOf, react, QUICK_REACTS, WORD_REACTS, renameGroup, sendMsg, setTyping, saveAnswer, useAnswers, enterSendOn, type ChatAnswer, useChats, useMessageHistory, useTyping, chime, AFTER, saveMsgPrefs, setSounds, soundsOn, useMsgPrefs, type Chat, type Msg, type Person } from '../lib/chat';
 import { useDirectory, type Directory } from '../lib/directory';
@@ -336,8 +337,8 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   const hint = isSelf(c) ? 'Write a note…' : c.kind === 'group' ? 'Write to the group…' : `Write to ${title === 'Your teacher' ? 'your teacher' : title.split(' ')[0]}…`;
   // A group with no pane beside it (a small window, a learner’s chat) is looked after from its menu.
   const groupRows: MenuItem[] = [
-    { label: 'Rename the group…', icon: 'edit', onClick: () => void renameTheGroup(c) },
-    { label: 'Add people…', icon: 'plus', onClick: () => setAddingTo(true) },
+    ...(me.role === 'teacher' ? [{ label: 'Rename the group…', icon: 'edit', onClick: () => void renameTheGroup(c) }] satisfies MenuItem[] : []),
+    ...(managesGroup(c, me.key) ? [{ label: 'Add people…', icon: 'plus', onClick: () => setAddingTo(true) }] satisfies MenuItem[] : []),
     { label: 'Leave the group…', icon: 'signOut', onClick: () => void leaveTheGroup(c, me.key).then((gone) => gone && onBack()) },
   ];
   // The + in the writing box: what else can go in a message. The same menu for everyone, with what their class allows.

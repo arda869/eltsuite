@@ -7,6 +7,7 @@ import { app, db, rtdb } from './firebase';
 import { onDisconnect, onValue, ref, remove, set } from 'firebase/database';
 import type { AnswerKey } from './questions';
 import { oldIcon } from '../emoji/icons';
+import { groupWith, groupWithout, managesGroup } from './groupMembers';
 
 // Messages. Learners write to classmates and their teachers; teachers write to learners in
 // their classes and to colleagues. Chats are one to one or groups. A message is rich: the
@@ -145,28 +146,12 @@ export async function openClassChat(me: Person, c: { id: string; name: string },
   const there = mine.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Chat, 'id'>) })).find((x) => x.kind === 'group' && x.classId === c.id && x.title === c.name);
   if (!there) return openChat(me, learners, c.name);
   const joined = learners.filter((l) => !there.members.includes(l.key));
-  if (joined.length) await addToGroup(there, joined);
+  if (joined.length && managesGroup(there, me.key)) await addToGroup(there, joined);
   return there.id;
 }
-// The names and roles of the people who are in the group, and of nobody who has left: the rules ask for exactly that.
-const inGroup = (c: Chat, members: string[], more: Person[] = []) => {
-  const names: Record<string, string> = {}, roles: Record<string, string> = {};
-  for (const k of members) { const p = more.find((x) => x.key === k); names[k] = p?.name ?? c.names[k] ?? ''; roles[k] = p?.role ?? c.roles[k] ?? 'learner'; }
-  return { names, roles };
-};
-export async function addToGroup(c: Chat, people: Person[]) {
-  const members = [...new Set([...c.members, ...people.map((p) => p.key)])];
-  const patch: DocumentData = { members, ...inGroup(c, members, people) };
-  const lc = people.find((p) => p.role === 'learner')?.classId;
-  if (lc && !c.classId) patch.classId = lc;
-  await updateDoc(doc(col, c.id), patch);
-}
-// Only the teacher who started the group takes someone out of it. What they wrote stays.
-export const canRemoveFrom = (c: Chat, me: string) => c.createdBy === me && c.roles[me] === 'teacher';
-export async function removeFromGroup(c: Chat, key: string) {
-  const members = c.members.filter((k) => k !== key);
-  await updateDoc(doc(col, c.id), { members, ...inGroup(c, members) });
-}
+// Only the teacher who started the group can (managesGroup). The class a group belongs to never changes.
+export const addToGroup = (c: Chat, people: Person[]) => updateDoc(doc(col, c.id), groupWith(c, people));
+export const removeFromGroup = (c: Chat, key: string) => updateDoc(doc(col, c.id), groupWithout(c, key));
 // Deleting a chat: the person who started it deletes it for everyone; anyone else deletes it from
 // their own list, with its messages so far (as in WhatsApp). A new message brings it back.
 export const deletesForAll = (c: Chat, me: string) => c.createdBy === me;

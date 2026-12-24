@@ -9,6 +9,7 @@ import { validateCounters } from './counters';
 import { validateFish } from './goFish';
 import { isGrid, validateGrid, type GridSettings } from './gridgame/game';
 import type { SpokenLine } from '../lib/spokenLines';
+import type { MiniLook } from '../minigames/model';
 import { settingsForWay, wayOf, type Interaction } from './way';
 
 export const ACTIVITY_KINDS = ['board', 'bingo', 'dominoes', 'memory', 'strips', 'cue', 'survey', 'findSomeone', 'ranking', 'opinion', 'spot', 'taboo', 'speaking', 'guessChart', 'languageMaze', 'logicGrid', 'formFill', 'passWrite', 'tiles', 'snap', 'counters', 'goFish', 'ships', 'secretPicture', ...PAIR_KINDS] as const;
@@ -85,7 +86,7 @@ export type ActivitySettings = {
   counterOccupied?: 'block' | 'share' | 'bump'; counterWin?: 'finish' | 'all' | 'points'; counterPoints?: number;
   counterCount?: 1 | 2 | 3; counterAccept?: 'most' | 'all' | 'teacher';
   fishForm?: 'do' | 'got'; fishLook?: boolean; fishLabels?: boolean; // Go fish: the question, naming the pictures before the first deal, words on the cards
-  look?: 'young' | 'adult'; // how a game with a world of its own looks (none: the class's)
+  look?: MiniLook; // how a game with a world of its own looks (none: the class's)
   computers?: number; // how many computer players join a learner who is on their own (computerPlayer.ts)
   sounds?: SpokenLine[]; // recordings of what the computer players say (src/lib/sayAloud.ts)
   speaking?: boolean; // learners can ask by speaking when they play the computer; on when not set

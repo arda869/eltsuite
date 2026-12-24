@@ -214,7 +214,7 @@ test('a list that can’t be played says why, and one good sentence is enough to
 test('each look comes from the class unless the teacher chooses', () => {
   for (const game of ['train', 'bugs', 'echo']) {
     assert.equal(S.lookOf({ game }, 'young'), 'young'); assert.equal(S.lookOf({ game }), 'adult');
-    assert.equal(S.lookOf({ game, look: 'young' }), 'young'); assert.equal(S.lookOf({ game, look: 'adult' }, 'young'), 'adult');
+    assert.equal(S.lookOf({ game, look: 'young' }), 'young'); assert.equal(S.lookOf({ game, look: 'adult' }, 'young'), 'adult'); assert.equal(S.lookOf({ game, look: 'simple' }, 'young'), 'simple');
   }
 });
 
