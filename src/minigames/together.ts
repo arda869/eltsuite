@@ -1,4 +1,5 @@
 import { createContext } from 'react';
+import type { MiniLook } from './model';
 import type { MiniPerson } from './MiniPlayer';
 
 // Who plays a minigame with this screen while a task is taught live, and what the class sees of each other's scores.
@@ -19,3 +20,6 @@ export type MiniTogetherNow = {
   boards?: Record<string, MiniPlace[]>;
 };
 export const MiniTogether = createContext<MiniTogetherNow | null>(null);
+/** The look of the class the lesson belongs to: a toy world for a class with the Young learner style, a grown-up one for the others.
+ * The lesson's screens say it; a game's own setting comes first (model.ts, lookOf). */
+export const MiniStyle = createContext<MiniLook>('adult');

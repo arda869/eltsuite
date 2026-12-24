@@ -19,7 +19,7 @@ export class Kit {
   readonly sph = this.keep(new T.SphereGeometry(1, 28, 20));
   /** The same ball with fewer sides, for small and far things. */
   readonly ball = this.keep(new T.SphereGeometry(1, 16, 12));
-  constructor(readonly font: Font, readonly fine: boolean) {}
+  constructor(readonly font: Font, readonly fine: boolean, readonly look: 'young' | 'adult' = 'young') {}
   /** Give this back when the game closes. */
   keep<O extends { dispose: () => void }>(o: O): O { this.made.add(o); return o; }
   private drop(o: { dispose: () => void } | null) { if (o) { this.made.delete(o); o.dispose(); } }
@@ -180,7 +180,7 @@ export class Kit {
   /** Words painted flat, always readable: as large as fits, on two lines when that is larger. One unit wide. */
   words(text: string, aspect: number, ink: string): Words {
     const m = this.keep(new T.MeshBasicMaterial({ transparent: true, fog: false, toneMapped: false, depthWrite: false })), o = new T.Mesh(this.keep(new T.PlaneGeometry(1, 1 / aspect)), m), g = group(o) as Words;
-    g.set = (s, i = ink) => { this.drop(m.map); m.map = this.keep(paint(s, aspect, i)); m.needsUpdate = true; };
+    g.set = (s, i = ink) => { this.drop(m.map); m.map = this.keep(paint(s, aspect, i, this.look === 'adult' ? ADULT : YOUNG)); m.needsUpdate = true; };
     g.set(text);
     return g;
   }
@@ -219,9 +219,10 @@ export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b
 /** How high the top of an island is, this far from its middle. */
 export const onIsland = (d: number, r: number) => Math.sqrt(Math.max(0, 1 - (d / r) ** 2)) ** 0.8 * r * 0.22;
 
-function paint(text: string, aspect: number, ink: string) {
+const YOUNG = (n: number) => `${n}px "Lilita One", Karla, sans-serif`, ADULT = (n: number) => `700 ${n}px Karla, sans-serif`;
+function paint(text: string, aspect: number, ink: string, font: (n: number) => string) {
   const w = 768, h = Math.round(w / aspect), c = document.createElement('canvas'); c.width = w; c.height = h;
-  const x = c.getContext('2d')!, font = (n: number) => `700 ${n}px Karla, sans-serif`, parts = text.split(' ');
+  const x = c.getContext('2d')!, parts = text.split(' ');
   const fit = (lines: string[]) => { x.font = font(100); const wide = Math.max(1, ...lines.map((l) => x.measureText(l).width)); return Math.min(((w * 0.93) / wide) * 100, (h * (lines.length > 1 ? 0.8 : 0.78)) / lines.length); };
   let best = [text], size = fit(best);
   for (let i = 1; i < parts.length; i++) { const two = [parts.slice(0, i).join(' '), parts.slice(i).join(' ')], s = fit(two); if (s > size * 1.12) { best = two; size = s; } }
