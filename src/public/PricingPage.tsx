@@ -1,14 +1,16 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { EmailLink, mail } from './EmailLink';
 import { EmailSchools, MainButton, PublicLayout } from './PublicSite';
 import { Faq } from './Faq';
 import './pricing.css';
 
 // Pricing: three plans side by side, then everything compared. The owner set these on 23 December 2026.
 // Payments aren't built yet, and nothing here is enforced for one teacher yet: change both together.
-const PLANS: { name: string; price: string; per: string; line: string; gives: string[]; action: 'join' | 'school'; main?: boolean }[] = [
+const PLANS: { name: string; price: string; per: string; line: string; gives: string[]; action: 'join' | 'later' | 'school'; main?: boolean }[] = [
   { name: 'Free', price: '£0', per: 'for as long as you like', line: 'For trying ELT Suite with a small class.', action: 'join',
     gives: ['1 class, with up to 6 learners', '10 lessons', 'Teach live with your own video tool', 'Print lessons and worksheets'] },
-  { name: 'Teacher', price: '£10', per: 'a month, VAT included', line: 'For teachers who use it every week.', action: 'join', main: true,
+  { name: 'Teacher', price: '£10', per: 'a month, VAT included', line: 'For teachers who use it every week.', action: 'later', main: true,
     gives: ['As many classes, learners and lessons as you need', '100 AI credits every month', '5 hours a week of ELT Suite video (beta)', 'The full Resource Hub'] },
   { name: 'Schools', price: 'Talk to us', per: 'and we’ll find what fits', line: 'For schools, training centres and teaching teams.', action: 'school',
     gives: ['Your teachers together in one place', 'Admins choose the rules and the apps', 'Your logo on every page and worksheet', 'Data processing terms included'] },
@@ -25,6 +27,7 @@ const ROWS: [string, string, string, string][] = [
 ];
 
 export function PricingPage() {
+  const [shown, setShown] = useState(0);
   return (
     <PublicLayout>
       <main id="public-main" className="pub-page pr">
@@ -35,15 +38,16 @@ export function PricingPage() {
         <ul className="pr-plans">
           {PLANS.map((p) => (
             <li key={p.name} className={p.main ? 'is-main' : undefined}>
-              <h2>{p.name}</h2>
+              <h2>{p.name}{p.action === 'later' && <span className="pr-soon">Not open yet</span>}</h2>
               <p className="pr-line">{p.line}</p>
               <p className="pr-price"><strong>{p.price}</strong> <span>{p.per}</span></p>
-              {p.action === 'school' ? <EmailSchools className="pub-secondary">Email us</EmailSchools> : <MainButton />}
+              {p.action === 'school' ? <EmailSchools className="pub-secondary">Email us</EmailSchools>
+                : p.action === 'later' ? <EmailLink className="pub-secondary" href={mail('Tell me when the Teacher plan opens')} title="Tell me when it opens" hint="Send us an email. We’ll write to you before the Teacher plan opens. Until then, everything you make on the Free plan is yours to keep.">Tell me when it opens</EmailLink>
+                : <MainButton />}
               <ul>{p.gives.map((g) => <li key={g}>{g}</li>)}</ul>
             </li>
           ))}
         </ul>
-        <p className="pr-note">You can’t buy the Teacher plan just yet. We’ll tell you before it opens, and nothing you’ve made will be lost.</p>
         <section className="pr-video" aria-labelledby="pr-v">
           <h2 id="pr-v">Teach with the video tool you like</h2>
           <p>If you already use Zoom or Teams, carry on. ELT Suite works beside it.</p>
@@ -52,8 +56,10 @@ export function PricingPage() {
         </section>
         <section aria-labelledby="pr-c">
           <h2 id="pr-c">Compare the plans</h2>
-          <div className="pr-table-wrap" role="group" aria-label="The table of plans" tabIndex={0}>
-            <table className="pr-table">
+          {/* On a phone the table shows one plan at a time. */}
+          <div className="pr-pick" role="group" aria-label="Plan to show">{PLANS.map((p, i) => <button key={p.name} type="button" aria-pressed={shown === i} onClick={() => setShown(i)}>{p.name}</button>)}</div>
+          <div className="pr-table-wrap">
+            <table className="pr-table" data-plan={shown + 1}>
               <thead><tr><td /><th scope="col">Free</th><th scope="col">Teacher</th><th scope="col">Schools</th></tr></thead>
               <tbody>{ROWS.map(([h, ...cells]) => <tr key={h}><th scope="row">{h}</th>{cells.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody>
             </table>

@@ -5,6 +5,7 @@ import { Wordmark } from '../components/Wordmark';
 import { useAuth } from '../lib/auth';
 import { useSignUpOpen } from '../lib/signup';
 import { useAlwaysLight } from '../lib/theme';
+import { AskForInvitation } from './AskInvitation';
 import { EmailLink, mail } from './EmailLink';
 import './public.css';
 import './public-v2.css';
@@ -22,10 +23,7 @@ const NAV: [string, string, string[]][] = [['/', 'Home', ['/']], ['/resources', 
 export const SCHOOLS = mail('ELT Suite for schools');
 export const LEARN_URL = 'https://learn.eltsuite.com/';
 
-const INVITATION_REQUEST = mail('ELT Suite invitation request', ['My name:', 'Where I teach:', 'What I’d use ELT Suite for:']);
-export const AskForInvitation = ({ className, children = 'Ask for an invitation' }: { className?: string; children?: ReactNode }) => (
-  <EmailLink className={className} href={INVITATION_REQUEST} title="Ask for an invitation" hint="Send us an email with your name, where you teach and what you’d use ELT Suite for. We’ll email you when there’s a place.">{children}</EmailLink>
-);
+export { AskForInvitation };
 export const EmailSchools = ({ className, children, ...rest }: { className?: string; children: ReactNode; 'aria-describedby'?: string }) => (
   <EmailLink className={className} href={SCHOOLS} title="ELT Suite for schools" hint="Tell us about your teachers and learners, and what you need. We’ll work out a plan with you." {...rest}>{children}</EmailLink>
 );

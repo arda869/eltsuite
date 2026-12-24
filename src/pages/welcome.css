@@ -17,4 +17,15 @@
 .signin .intro .soon-badge { color: var(--ink); }
 .signin .divider { color: var(--muted); }
 .inv-intro [role=alert] { display: flex; flex-direction: column; gap: 12px; }
-@media (min-width: 804px) { .inv-intro .inv-jump { display: none; } }
+/* Under each other (a phone): who invited you, then the form, then what you get. */
+@media (max-width: 803px) {
+  .signin:has(> .inv-intro .inv-benefits) { flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 14px; }
+  .signin > .inv-intro:has(.inv-benefits) { display: contents; }
+  .signin > .inv-intro > * { max-width: 440px; }
+  .signin > .inv-intro > h1 { font-size: 28px; }
+  .signin > .inv-intro > p { font-size: 17px; }
+  .signin > .inv-intro > .wordmark.big { zoom: .6; }
+  .signin:has(> .inv-intro .inv-benefits) > form { order: 1; flex: none; width: 100%; max-width: 440px; margin-top: 8px; }
+  .signin > .inv-intro > :is(.inv-more, .inv-benefits) { order: 2; }
+  .signin > .inv-intro > .inv-more { margin-top: 16px; }
+}
