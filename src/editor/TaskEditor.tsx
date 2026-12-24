@@ -1177,9 +1177,9 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
           onDefinition={() => setDefOpen(true)}
           onLink={() => setLinkOpen(true)}
           extra={teacherRef.current ? [
-            ...(!textOnly ? [{ label: 'Add…', icon: 'plus', run: () => { setDefOpen(false); setLinkOpen(false); setGallery({}); } }] : []),
-            { label: 'Copy as text', icon: 'copyall', hint: keyLabel(keyFor('copy-suite-script')), run: () => void copyText() },
-            ...(!classId.startsWith('chat:') ? [{ label: 'Use your own AI…', icon: 'ai', run: () => { setDefOpen(false); setLinkOpen(false); if (window.dispatchEvent(new CustomEvent('ll:own-ai', { cancelable: true }))) setOwnAi(true); } }] : []),
+            ...(!textOnly ? [{ label: 'Add…', icon: 'plus', run: () => { setDefOpen(false); setLinkOpen(false); setGallery({}); }, more: true }] : []),
+            { label: 'Copy as text', icon: 'copyall', hint: keyLabel(keyFor('copy-suite-script')), run: () => void copyText(), more: true },
+            ...(!classId.startsWith('chat:') ? [{ label: 'Use your own AI…', icon: 'ai', run: () => { setDefOpen(false); setLinkOpen(false); if (window.dispatchEvent(new CustomEvent('ll:own-ai', { cancelable: true }))) setOwnAi(true); }, more: true }] : []),
           ] : []}
           actions={{
             gap: () => questionFromWords(editor, 'gap'),

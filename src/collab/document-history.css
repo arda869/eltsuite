@@ -1,0 +1,29 @@
+/* Version history (DocumentHistory.tsx): a list of times in the pane at the right. The one chosen is on the page. */
+.dh { display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--paper); color: var(--ink); font: 14px/1.4 var(--sans); }
+.dh-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 12px 8px 16px; }
+.dh-h h2 { margin: 0; font: 700 15px/1.3 var(--sans); }
+.dh > .error { margin: 0 16px 8px; }
+.dh-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 16px; scrollbar-gutter: stable; }
+.dh-list h3 { margin: 16px 8px 4px; font: 600 12px/1.4 var(--sans); color: var(--soft); }
+.dh-row { position: relative; display: flex; align-items: center; gap: 4px; padding-right: 4px; border-radius: 10px; }
+.dh-row:hover { background: var(--menu-hover); }
+.dh-row.on { background: var(--row-on); }
+.dh-row .dh-pick { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0; padding: 8px; border: 0; border-radius: 10px; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.dh-pick b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dh-pick small { font-size: 12px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dh-foot { margin: 0; padding: 12px 16px; border-top: 1px solid var(--hair); font-size: 12.5px; color: var(--soft); }
+/* The bar over the page, where the toolbar was. */
+.ne-bar.cd-pagebar.dh-bar.dh-bar { display: flex; align-items: center; gap: 12px; padding-left: 20px; padding-right: 8px; background: var(--row-on); color: var(--ink); font: 14px/1.35 var(--sans); }
+.dh-bar .btn { flex: none; height: 36px; min-height: 36px; }
+.dh-bar-t { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.dh-bar-t b { font-weight: 700; white-space: nowrap; }
+.dh-bar-t small { font-size: 13px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dh-marks { display: inline-flex; align-items: center; gap: 8px; margin-right: 4px; font-size: 13.5px; white-space: nowrap; }
+.dh-marks em { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--paper); font: 600 12px/20px var(--sans); text-align: center; }
+.cd-view :is(ins, del)[data-was] { text-decoration-thickness: 2px; text-underline-offset: 3px; border-radius: 3px; }
+.cd-view ins[data-was] { background: #d9f0dc; color: #14532b; text-decoration-color: #3f9a5a; }
+.cd-view del[data-was] { background: #fbe0dc; color: #8a2a1c; text-decoration-color: #c4513d; }
+:root[data-theme='dark'] .cd-view ins[data-was] { background: #1f4a2e; color: #d5f3dc; }
+:root[data-theme='dark'] .cd-view del[data-was] { background: #5a2820; color: #ffdcd5; }
+@media (max-width: 640px) { .ne-bar.cd-pagebar.dh-bar.dh-bar { display: flex; align-items: center; gap: 12px; padding-left: 20px; padding-right: 8px; background: var(--row-on); color: var(--ink); font: 14px/1.35 var(--sans); }
+.dh-bar .btn { flex: none; height: 36px; min-height: 36px; }

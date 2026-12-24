@@ -7,7 +7,7 @@ import { db } from '../lib/firebase';
 import { newId } from '../lib/tasks';
 import { TaskEditor } from '../editor/TaskEditor';
 import { CITE_STYLES, SOURCE_TYPES, inText, piecesText, reference, shortName, sortKey, type CiteStyle, type Person, type Source, type SourceType } from '../lib/cite';
-import type { SharedDoc } from '../lib/sharedDocs';
+import { newSharedDoc, type SharedDoc } from '../lib/sharedDocs';
 import { ask } from '../lib/ask';
 import { Select } from '../components/Select';
 import { Chevron } from '../components/Chevron';
@@ -80,6 +80,13 @@ export async function allSources(files: SharedDoc[]): Promise<{ file: SharedDoc;
       }),
   );
   return out.sort((a, b) => sortKey(a.src).localeCompare(sortKey(b.src)));
+}
+
+/** Keeps a source in a Reading Journal: the one given, or a new one when the teacher has none yet. */
+export async function keepSource(file: SharedDoc | undefined, me: { uid: string; name: string }, s: Omit<ReadSource, 'id'>): Promise<ReadSource> {
+  const fileId = file?.id ?? (await newSharedDoc(me, 'pd', 'Reading Journal')), id = newId();
+  await setDoc(doc(srcCol(fileId), id), JSON.parse(JSON.stringify(s)));
+  return { ...s, id };
 }
 
 export function Ref({ s, style, n }: { s: Source; style: CiteStyle; n?: number }) {

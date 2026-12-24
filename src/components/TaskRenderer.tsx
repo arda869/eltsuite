@@ -209,6 +209,9 @@ function marks(text: ReactNode, m: JSONContent['marks'], space?:string) {
     else if (mark.type === 'italic') out = <em>{out}</em>;
     else if (mark.type === 'underline') out = <u>{out}</u>;
     else if (mark.type === 'strike') out = <s>{out}</s>;
+    // Only an earlier version of a document has these here (collab/DocumentHistory.tsx): what it changed.
+    else if (mark.type === 'suggestIns') out = <ins data-was="">{out}</ins>;
+    else if (mark.type === 'suggestDel') out = <del data-was="">{out}</del>;
     else if (mark.type === 'link' && /^https:\/\//i.test(mark.attrs?.href ?? '')) out = <a href={mark.attrs!.href} target="_blank" rel="noopener noreferrer" className="web-link">{out}</a>;
     else if (mark.type === 'textColor') out = <span style={{ color: textColor(mark.attrs?.color) }}>{out}</span>;
     else if (mark.type === 'fontStyle') out = <span style={{ ...(mark.attrs?.family ? { fontFamily: `'${mark.attrs.family}'` } : {}), ...(mark.attrs?.pt ? { fontSize: `${mark.attrs.pt}pt` } : {}) }}>{out}</span>;

@@ -86,6 +86,7 @@ const P: Record<string, string> = {
   reject: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
   breaks: 'M6 3.5v5h12v-5M6 20.5v-5h12v5M3.5 12h17',
   insert: 'M12 5v14M5 12h14',
+  more: 'M6.4 12a.9.9 0 1 1-1.8 0 .9.9 0 0 1 1.8 0M12.9 12a.9.9 0 1 1-1.8 0 .9.9 0 0 1 1.8 0M19.4 12a.9.9 0 1 1-1.8 0 .9.9 0 0 1 1.8 0',
   symbol: 'M6 19h4v-2.5a6 6 0 1 1 4 0V19h4',
   download2: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14',
   building: 'M4 4h16v6H4zM4 13h7v7H4zM14 13h6v7h-6z',

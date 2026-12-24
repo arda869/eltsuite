@@ -107,6 +107,7 @@ import { DownloadWindow, reviewIn, reviewWords, type Review } from './word/Downl
 import { applyStart, forgetStart, unpackStart } from './word/start';
 import { CommentMark, commentSpots, listSuggestions, resolveAll, resolveSuggestion, SuggestDel, SuggestIns, Suggestions, type Author, type CollabMode } from './suggest';
 import { downloadDocx, wordCount, documentStats, printDoc, exportForRole, EXPORT_DEFAULT, FONTS, type ExportOpts } from './export';
+import type { CiteStyle } from '../lib/cite';
 import { CiteTool, useCiteStyle } from '../editor/Cite';
 import { useCollabSession, useCollabSaveStatus, type CollabSession } from './session';
 import { ShowMarks, marksKey } from './marks';
@@ -122,6 +123,7 @@ import './narrow.css';
 import { savedPageDefault } from './PageSetup';
 import { stylesCss } from './documentLayout';
 import { textColor } from '../editor/TextColor';
+import { CITE_STYLES } from '../lib/cite';
 import { changeCase, downloadText, isReading, readAloud, stepTextSize } from './wordFeatures';
 import { BUILDING_BLOCKS, bookmarksOf, PersonPicker, SpecialChars, currentSpacing, insertBlock, newBookmarkId, setSpacing, today } from './docExtras';
 import { addTab, allTabsJSON, fieldOf, tabFragments, useDocTabs } from './tabs';
@@ -181,7 +183,8 @@ export type CollabProps = {
   head?: ReactNode; // shown above the document (who it belongs to, a picker)
   page?: boolean; // its own page, like a Loop page: a wide canvas, tools on selection and "/"
   textSize?: number; // the size a document made since December 2026 starts at (documentLayout.ts)
-  onCitationStyle?: () => void;
+  /** The references' style, and how to change it (nobody but editors can). */
+  citation?: { style: CiteStyle; set?: (s: CiteStyle) => void };
   toolSlot?: HTMLElement | null; // on its own page: the tools go up into the page's top bar
   besideSlot?: HTMLElement | null; // whether it is saved, beside the title
   author?: string; // whose document it is, for the Author field in a header or footer
@@ -209,13 +212,13 @@ function contributions(doc: Y.Doc, pud: Y.PermanentUserData): Map<string, number
   return out;
 }
 
-export function CollabDoc({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, textSize, onCitationStyle, toolSlot, menuSlot, besideSlot, author, fileRows }: CollabProps) {
+export function CollabDoc({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, textSize, citation, toolSlot, menuSlot, besideSlot, author, fileRows }: CollabProps) {
   const session = useCollabSession(docKey, me.uid, !!teacher || modes.includes('edit') || modes.includes('suggest'));
   if (!session) return <div className="cd cd-wait" />;
-  return <CollabInner {...{ docKey, title, template, modes, teacher, me, classId, mediaSpace, display, canDownload, head, page, textSize, onCitationStyle, toolSlot, menuSlot, besideSlot, author, fileRows }} session={session} />;
+  return <CollabInner {...{ docKey, title, template, modes, teacher, me, classId, mediaSpace, display, canDownload, head, page, textSize, citation, toolSlot, menuSlot, besideSlot, author, fileRows }} session={session} />;
 }
 
-function CollabInner({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, textSize, onCitationStyle, toolSlot, menuSlot, besideSlot, author: author0, fileRows, session }: CollabProps & { session: CollabSession }) {
+function CollabInner({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, textSize, citation, toolSlot, menuSlot, besideSlot, author: author0, fileRows, session }: CollabProps & { session: CollabSession }) {
   const saveStatus = useCollabSaveStatus(session.provider);
   const offline = useOffline();
   const author: Author = { by: me.uid, name: me.name || 'Someone', color: colorOf(me.uid) };
@@ -545,8 +548,10 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   }, [editor]);
   if (!editor) return <div className="cd cd-wait" />;
   // Viewing: the document as learners see it when it is presented, without suggestions still open.
-  const viewing = eff === 'view', styleScope = docKey.replace(/[^\w-]/g, '');
-  const viewDoc = viewing ? splitKey(withoutSuggestions(editor.getJSON())).content : null;
+  // An earlier version, chosen in Version history, stands on the page in place of the document until it is put away.
+  const past = page ? history.shown : null;
+  const viewing = eff === 'view' || !!past, styleScope = docKey.replace(/[^\w-]/g, '');
+  const viewDoc = past ? splitKey(past.content).content : viewing ? splitKey(withoutSuggestions(editor.getJSON())).content : null;
   const heads = headingsOf(editor.state.doc, layout.headNumbers);
   // Paragraph styles: the paragraph you are in becomes the look of every paragraph of its kind.
   // What is set for the whole document is one step to undo, as a change to its text is.
@@ -684,7 +689,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const T = (id: EditorCommandId, run: () => void, on?: boolean, disabled = false) => (
     <ToolButton label={commandName(id)} tip={commandTip(id)} on={on} disabled={disabled} onClick={run}><Glyph icon={EDITOR_COMMANDS[id].icon} /></ToolButton>
   );
-  const writing = eff === 'edit' || eff === 'suggest';
+  const writing = !past && (eff === 'edit' || eff === 'suggest');
   // Words selected in the text, or anywhere else on the page (the title, say).
   const fieldSel = (() => {
     const a = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null;
@@ -1053,13 +1058,13 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         { label: 'File', items: [
           ...(fileRows ? [...fileRows.first, 'sep' as const] : []),
           ...(writing ? [{ label: 'Page setup…', icon: 'pageSetup', run: () => setPageSetupRequest((n) => n + 1) }] : []),
-          ...(onCitationStyle ? [{ label: 'Citation style…', icon: 'cite', run: onCitationStyle }] : []),
+          ...(citation ? [{ label: 'Citation style', icon: 'cite', keys: ['references', 'bibliography', 'harvard', 'apa', 'mla'], items: CITE_STYLES.map((c) => ({ label: c.label, checked: citation.style === c.k, disabled: !citation.set, run: () => citation.set?.(c.k) })) }] : []),
           { label: 'Version history…', icon: 'history', run: history.open },
           'sep',
           { label: 'Download', icon: 'download', disabled: !(teacher || canDownload), items: [
             { label: tabs.length > 1 ? 'Word document (all tabs)' : 'Word document (.docx)', icon: 'word', run: () => downloadWord(wholeDoc(), title) },
             ...(tabs.length > 1 ? [{ label: 'Word document (this tab)', icon: 'word', run: () => downloadWord(editor.getJSON(), `${title} – ${tabs.find((t) => t.id === tabId)?.title ?? ''}`) }] : []),
-            { label: tabs.length > 1 ? 'PDF, searchable (all tabs)' : 'PDF, searchable', icon: 'pdf', run: () => void makePdf({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }) },
+            { label: tabs.length > 1 ? 'PDF (all tabs)' : 'PDF', keys: ['searchable'], icon: 'pdf', run: () => void makePdf({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }) },
             { label: 'With a password…', icon: 'password', keys: ['protect', 'encrypt', 'lock'], run: () => setFileFor({ doc: wholeDoc(), name: title, review: reviewOf(wholeDoc()) }) },
             { label: 'Plain text (.txt)', icon: 'plainText', run: () => downloadText(editor.getText({ blockSeparator: '\n\n' }), title) },
           ] },
@@ -1266,8 +1271,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {lineFocus.overlay}
       {paragraphOpen && <ParagraphDialog editor={writingIn} initialTab={paragraphOpen} onClose={() => { setParagraphOpen(false); writingIn.commands.focus(); }} />}
       {page && !docked && history.panel}
-      {page && <div className={'cd-top-back' + (paged && showRuler ? ' has-ruler' : '')} aria-hidden="true" />}
+      {page && <div className={'cd-top-back' + (paged && showRuler && !past ? ' has-ruler' : '')} aria-hidden="true" />}
       {writing && page && PageBar()}
+      {page && history.bar}
       {writing && !page && (
         <div className="ne-bar cd-bar" role="toolbar" aria-label="Formatting">
           {undoTools}
@@ -1298,7 +1304,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           {addTool}
         </div>
       )}
-      {!writing && canComment && (
+      {!writing && !past && canComment && (
         <div className="ne-bar cd-bar">
           <span className="hint">Select text, then add a comment.</span>
           <span style={{ flex: 1 }} />
@@ -1365,7 +1371,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
                 {hostEl}
               </>;
               return (
-                <Paper hf={hf} tools={writing} sized={!!layout.sized && !phone} font={ownFont} editor={editor} layout={layout} appearance={paperAppearance} paged={paged} ruler={showRuler} onMargins={eff === 'edit' && !locked ? (m) => stepLayout({ margin: m }) : undefined} onTabs={eff === 'edit' && !locked ? (t) => stepLayout({ tabs: t }) : undefined}>
+                <Paper hf={hf} tools={writing} sized={!!layout.sized && !phone} font={ownFont} editor={editor} layout={past ? { ...layout, ...past.layout, running: layout.running } : layout} appearance={paperAppearance} paged={paged} ruler={showRuler && !past} onMargins={eff === 'edit' && !locked ? (m) => stepLayout({ margin: m }) : undefined} onTabs={eff === 'edit' && !locked ? (t) => stepLayout({ tabs: t }) : undefined}>
                   {contents}
                 </Paper>
               );
@@ -1394,6 +1400,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           editor={editor}
           host={host}
           linkLabel="Add a link"
+          menus
           onDefinition={() => setDefOpen(true)}
           onLink={() => setLinkOpen(true)}
           actions={{
@@ -1402,9 +1409,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           }}
           extra={[
             { label: 'Comment', icon: 'comment', hint: COMMENT_KEY, run: startComment, show: !!quote && canComment },
-            { label: 'Footnote', icon: 'footnote', hint: commandHint('footnote'), run: () => { editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent({ type: 'footnote', attrs: { text: '' } }).run(); }, show: eff === 'edit' },
+            { label: 'Footnote', icon: 'footnote', hint: commandHint('footnote'), run: () => { editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent({ type: 'footnote', attrs: { text: '' } }).run(); }, show: eff === 'edit', more: true },
             { label: 'Synonyms', icon: 'thesaurus', run: synonyms.open, show: !(editor.state.selection instanceof NodeSelection) },
-            { label: isAsWritten(editor) ? 'Correct as usual' : 'Keep as written', icon: 'text', run: () => toggleAsWritten(editor), show: !!profileTeacher && eff === 'edit' && !editor.state.selection.empty },
+            { label: isAsWritten(editor) ? 'Correct as usual' : 'Keep as written', icon: 'text', run: () => toggleAsWritten(editor), show: !!profileTeacher && eff === 'edit' && !editor.state.selection.empty, more: true },
             { label: 'Paragraph', icon: 'styles', items: [
               { label: 'Normal text', icon: 'text', hint: commandHint('normalText'), run: () => editor.chain().focus().setParagraph().run(), show: !editor.isActive('paragraph') },
               { label: 'Heading 1', icon: 'heading', hint: commandHint('heading1'), run: () => editor.chain().focus().setHeading({ level: 1 }).run(), show: !editor.isActive('heading', { level: 1 }) },
@@ -1415,8 +1422,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
               { label: 'Numbered list', icon: 'numberedList', hint: commandHint('numberedList'), run: () => editor.chain().focus().toggleOrderedList().run() },
               { label: 'Checklist', icon: 'checklist', hint: commandHint('checklist'), run: () => editor.chain().focus().toggleTaskList().run() },
             ] },
-            { label: 'Copy as text', icon: 'copyall', show: !!teacher, hint: keyLabel(keyFor('copy-suite-script')), run: copyAsText },
-            { label: 'Add…', icon: 'insert', hint: '/', run: () => setGallery({}) },
+            { label: 'Copy as text', icon: 'copyall', show: !!teacher, hint: keyLabel(keyFor('copy-suite-script')), run: copyAsText, more: true },
+            { label: 'Add…', icon: 'insert', hint: '/', run: () => setGallery({}), more: true },
           ]}
         />
       )}
