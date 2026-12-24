@@ -130,9 +130,12 @@ export async function minigameLink(s, base, axe, found) {
     await g.getByRole('button', { name: first, exact: true }).click(); let slip = first === 'Play';
     for (let n = 0; n < 60; n++) {
       if (await g.getByRole('button', { name: 'Play again', exact: true }).isVisible()) return;
-      const clue = await g.locator('.mini-plate').first().innerText({ timeout: 500 }).catch(() => ''), word = words.find(([, c]) => clue.includes(c))?.[0];
-      if (word && slip) { slip = false; await g.locator(`button[data-point='${words.find(([w]) => w !== word)[0]}']`).click({ timeout: 1000 }).catch(() => {}); }
-      if (word) await g.locator(`button[data-point='${word}']`).click({ timeout: 1000 }).catch(() => {});
+      // The clue is read and answered in one go, so the next clue can't come in between on a slow machine.
+      const answer = (wrong) => g.evaluate(({ words, wrong }) => {
+        const clue = document.querySelector('.mini-plate')?.innerText ?? '', word = words.find(([, c]) => clue.includes(c))?.[0], say = wrong ? words.find(([w]) => word && w !== word)?.[0] : word;
+        const b = say && document.querySelector(`button[data-point='${say}']`); if (!b || b.disabled) return false; b.click(); return true;
+      }, { words, wrong });
+      if (slip) slip = !(await answer(true)); else await answer(false);
       await g.waitForTimeout(150);
     }
     throw Error('The game never ended.');

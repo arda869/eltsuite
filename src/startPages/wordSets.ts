@@ -153,7 +153,7 @@ My sister is reading a book. = now`),
   set('indirect', 'Ask politely', 'B1', MIDDLE, 'train', `
 Could you tell me where the station is? = a place
 Do you know what time it opens? = a time
-I wonder if they’ve already left. = not sure
+I wonder if they’ve already left. / I wonder if they’ve left already. = not sure
 Would you mind closing the window? = a request
 Can you tell me how much it costs? = a price
 I’d like to know why she left. = a reason`),

@@ -12,7 +12,7 @@ export const setGame = (s: MiniSet): MiniGame => ({ game: s.game, title: s.name,
 
 export const MINI_SETS: MiniSet[] = [
   // Noughts and crosses
-  set('noughts', 'be', 'A1', 'Am, is or are', 'The verb be', `
+  set('noughts', 'be', 'A1', 'Am, is or are', 'Present forms of be', `
 I … tired. = am | is | are
 She … a doctor. = is | are | am
 We … at home. = are | is | am
@@ -146,7 +146,7 @@ wrote, spoke, *will drive, saw = It’s about the future.
 *be, eat, drink, make = It has two past simple forms.
 got, *getting, made, had = It ends in “-ing”.
 went, came, *goed, made = It isn’t a real word.`),
-  set('odd', 'countable', 'A2', 'Can you count it?', 'Countable and uncountable nouns', `
+  set('odd', 'countable', 'A2', 'Countable or uncountable?', 'Countable and uncountable nouns', `
 water, rice, *egg, bread = You can count it.
 apple, sandwich, *money, biscuit = You can’t count it.
 a cup of, a bottle of, *a loaf of, a glass of = You use it with bread, not with a drink.
@@ -304,7 +304,7 @@ a statue
 a playground
 a bus stop`, { frame: 'There used to be … next to the …', change: 4 }),
   // Track dash
-  set('track', 'be', 'A1', 'Am, is or are', 'The verb be', `
+  set('track', 'be', 'A1', 'The verb be', 'Am, is or are', `
 am | is | are = I … tired.
 is | are | am = She … a doctor.
 are | is | am = We … at home.
@@ -337,7 +337,7 @@ made | maked | making = We … a cake together.
 came | comed | come = My cousins … to stay last June.
 left | leaved | lefted = The train … at six.
 caught | catched | caughted = She … the last bus.`),
-  set('track', 'time', 'A2', 'In, on or at', 'Prepositions of time', `
+  set('track', 'time', 'A2', 'Time words: in, on or at', 'Prepositions of time', `
 on | in | at = The class is … Monday.
 at | on | in = I get up … seven o’clock.
 in | on | at = It is hot here … July.

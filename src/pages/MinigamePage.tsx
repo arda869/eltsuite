@@ -6,6 +6,7 @@ import { MiniPlayer } from '../minigames/MiniPlayer';
 import { lookOf, MINI_SETTINGS, miniName, type MiniGame, type MiniResult } from '../minigames/model';
 import { checkNickname, guestSounds, openGuest, sendResult } from '../minigames/share';
 import { pictureOf } from '../minigames/worlds';
+import '../minigames/mini-file.css';
 import './minigame-page.css';
 
 // What a minigame's link opens, for anyone, without an account: a nickname, then the game on the whole screen.

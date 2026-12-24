@@ -23,7 +23,7 @@ export function miniNeeds(g: Pick<MiniGame, 'game' | 'items'>) {
   const [word, clue] = miniLabels(g.game).map((l) => l.toLowerCase());
   if (g.game === 'odd' && have < need.min) return g.items.some((i) => i.w.trim()) ? 'Each set needs three things or more, with the odd one marked.' : 'Odd one out needs a set of three things or more.';
   if (need.one && have < need.min) return `${need.name} needs ${need.min} ${word}s or more.${have ? ` You have ${have}.` : ''}`;
-  if (have < need.min) return `${need.name} needs ${need.min === 1 ? need.optional ? `a ${word}` : `a ${word} with its ${clue}` : `${need.min} ${word}s, each with a ${clue}`}.${have ? ` You have ${have}.` : ''}`;
+  if (have < need.min) return `${need.name} needs ${need.min === 1 ? need.optional ? `a ${word}` : `a ${word} with its ${clue}` : `${need.min} ${word}s, each with ${clue.endsWith('s') ? '' : /^[aeiou]/.test(clue) ? 'an ' : 'a '}${clue}`}.${have ? ` You have ${have}.` : ''}`;
   if (g.game === 'track') { const one = playable(g.items, 'track').find((i) => gatesOf({ ...g, title: '', settings: MINI_SETTINGS }, i, '').filter(Boolean).length < 2); if (one) return `Give “${one.w}” a wrong answer too, like this: ${one.w} | …`; }
   // What this game asks of the list as a whole (Speed sort: two to four groups).
   return kindOf(g.game).problem?.(g.items) ?? '';
@@ -78,7 +78,7 @@ export function MiniWords({ game, onChange, space }: Fields & { space?: string }
         : odd ? 'Type three to five things with commas between them. Then choose the odd one, and give a reason. You can also paste two columns from a spreadsheet.'
           : prompts ? 'Type a prompt, then its answer. Two right answers: went / had gone. Choices, the right one first: went | goed | gone. No answer: learners say it. You can also paste two columns from a spreadsheet.'
             : track ? 'Type the right answer, then its question or clue. Add wrong answers after it: went | goed | gone. Without them, answers from your other lines are used. You can also paste two columns from a spreadsheet.'
-            : <>Type a {low}, then {clue === 'Clue' ? 'a clue for it' : `its ${clue.toLowerCase()}`}. You can also paste two columns from a spreadsheet.</>}</p>
+            : <>Type a {low}, then {clue === 'Clue' ? 'a clue for it' : clue === 'Similar words' ? 'words that sound like it, with commas between them' : `its ${clue.toLowerCase()}`}. You can also paste two columns from a spreadsheet.</>}</p>
       <ol ref={list}>
         {items.map((x, i) => (
           <li key={i} className={(one || track) && space !== undefined ? 'has-pic' : ''}>
@@ -95,7 +95,7 @@ export function MiniWords({ game, onChange, space }: Fields & { space?: string }
         ))}
       </ol>
       <MiniSentenceNotes game={game} />
-      <button type="button" className="btn small-btn" disabled={items.length >= MOST_WORDS} onClick={add}><UiIcon name="plus" size={14} /> Add a {low}</button>
+      <button type="button" className="btn small-btn" disabled={items.length >= MOST_WORDS} onClick={add}><UiIcon name="plus" size={14} /> Add {/^[aeiou]/.test(low) ? 'an' : 'a'} {low}</button>
       {items.length >= MOST_WORDS && <p className="hint">A game holds {MOST_WORDS} {long ? 'sentences' : 'words'}.</p>}
     </div>
   );

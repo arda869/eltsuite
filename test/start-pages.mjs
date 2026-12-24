@@ -137,7 +137,7 @@ export async function startPagesTemplates(s, base, axe, found, page) {
     await p.goto(`${base}/${page}`);
     await p.getByRole('button', { name: 'More templates', exact: true }).click();
     const win = p.getByRole('dialog', { name: 'More templates' });
-    await win.locator('.mk-grid .mk-card', { hasText: t.name }).first().click();
+    await win.locator('.mk-grid .mk-card > b').filter({ hasText: RegExp(`^${t.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }).first().click();
     await win.getByRole('button', { name: /^Make this/ }).click();
     if (page === 'lessons') await p.getByRole('menuitem').nth(i % 3).click(); // each type of lesson in turn
     await p.waitForURL('**/doc/*');
@@ -171,9 +171,10 @@ export async function startPagesTemplates(s, base, axe, found, page) {
     } else if (page === 'minigames') {
       const want = await p.evaluate(async (id) => { const { TEMPLATES } = await import('/src/startPages/catalogue.ts'); return TEMPLATES.minigames.find((t) => t.id === id).items; }, t.id);
       await p.locator('.mini-pair').nth(want.length - 1).waitFor();
-      const got = await p.locator('.mini-pair').evaluateAll((l) => l.map((e) => ({ w: e.children[0].value, c: e.children[1].value })));
+      const got = await p.locator('.mini-pair').evaluateAll((l) => l.map((e) => ({ w: e.querySelector('[data-part=w]').value, c: e.querySelector('[data-part=c]')?.value ?? '' })));
       if (JSON.stringify(got) !== JSON.stringify(want)) throw Error(`${t.name}: its words aren’t all there.`);
-      if (want.some((x) => x.c.toLowerCase().split(/[^a-z]+/).includes(x.w.toLowerCase()))) throw Error(`${t.name}: a clue gives its word away.`);
+      // In Noughts and crosses the second part is the answer, not a clue: expensive, more expensive.
+      if (await p.locator('.mini').first().getAttribute('data-game') !== 'noughts' && want.some((x) => x.c.toLowerCase().split(/[^a-z]+/).includes(x.w.toLowerCase()))) throw Error(`${t.name}: a clue gives its word away.`);
       if (await p.locator('.mini-needs').count()) throw Error(`${t.name} should be ready to play.`);
     } else {
       await p.locator('canvas').first().waitFor();
