@@ -191,6 +191,7 @@ test('missing: nothing can be answered before the change, two answers for two, a
 });
 test('the look comes from the class unless the teacher chooses', () => {
   assert.equal(m.lookOf({ game: 'noughts' }, 'young'), 'young'); assert.equal(m.lookOf({ game: 'noughts', look: 'adult' }, 'young'), 'adult'); assert.equal(m.lookOf({ game: 'odd' }), 'adult'); assert.equal(m.lookOf({ game: 'maze' }, 'adult'), 'adult');
+  for (const usual of ['young', 'adult', undefined]) assert.equal(m.lookOf({ game: 'track', look: 'simple' }, usual), 'simple');
 });
 test('ready-made sets: eight or more for each game, each one playable, over the levels', () => {
   for (const k of ['noughts', 'odd', 'missing', 'track']) {

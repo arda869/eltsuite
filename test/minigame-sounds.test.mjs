@@ -231,7 +231,7 @@ test('café: the grown-up look has every name where the picnic has it, and the p
 test('the look comes from the class, unless the teacher chooses one', () => {
   for (const game of ['safari', 'drums', 'potato']) {
     assert.equal(m.lookOf({ game }, 'young'), 'young'); assert.equal(m.lookOf({ game }, 'adult'), 'adult');
-    assert.equal(m.lookOf({ game, look: 'young' }, 'adult'), 'young'); assert.equal(m.lookOf({ game, look: 'adult' }, 'young'), 'adult');
+    assert.equal(m.lookOf({ game, look: 'young' }, 'adult'), 'young'); assert.equal(m.lookOf({ game, look: 'adult' }, 'young'), 'adult'); assert.equal(m.lookOf({ game, look: 'simple' }, 'young'), 'simple');
   }
 });
 test('safari: signs stand in the frame, apart, and long enough to read; what is pressed never leaves the frame', () => {

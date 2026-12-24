@@ -129,12 +129,12 @@ const journeys = {
       const at = () => p.locator('.mini-hit').evaluateAll((l) => l.map((e) => JSON.stringify(e.getBoundingClientRect()))); const a = await at(); await p.waitForTimeout(1000); same(await at(), a, 'What can be pressed'); await press(p, name);
     }
   },
-  'Two looks: the same words, places, tries and score': async () => {
-    // Where everything to press is, as parts of the frame; bugs and bubbles move a little, so two looks a moment apart differ by less than that.
+  'Three looks: the same words, places, tries and score': async () => {
+    // Where everything to press is, as parts of the frame; bugs and bubbles move a little, so the looks a moment apart differ by less than that.
     const at = (p) => p.evaluate(() => { const f = document.querySelector('.mini-frame').getBoundingClientRect(); return [...document.querySelectorAll('.mini-hits [data-point]')].map((e) => { const r = e.getBoundingClientRect(); return [e.dataset.point, e.getAttribute('aria-label') ?? e.innerText, (r.x + r.width / 2 - f.x) / f.width, (r.y + r.height / 2 - f.y) / f.height, r.width / f.width, r.height / f.height]; }).sort((a, b) => (a[0] < b[0] ? -1 : 1)); });
     for (const [name, query, first, wrong] of [['Sentence train', TRAIN, 'she', 'reads'], ['Bug hunt', BUGS, 'My', ''], ['Echo cave', ECHO, 'Listen', 'Rome']]) {
       const seen = [];
-      for (const look of ['young', 'adult']) {
+      for (const look of ['young', 'adult', 'simple']) {
         const p = await open(`${query}&look=${look}`); await play(p); await hit(p, first).first().waitFor();
         if (await p.locator('.mini').getAttribute('data-look') !== look) throw Error(`${name} is not in its ${look} look.`);
         if (first === 'Listen') { await press(p, 'Listen'); await hit(p, wrong).waitFor(); } await p.waitForTimeout(1500);
@@ -144,8 +144,8 @@ const journeys = {
         await until(p, async () => (await lives(p)) === 2, 'one try gone');
         seen.push({ places, log: await log(p), fact: await count(p) }); await axe(p, `${name}, ${look}`); await p.context().close();
       }
-      const [y, a] = seen; same(a.places.map((x) => x.slice(0, 2)), y.places.map((x) => x.slice(0, 2)), name + ': what can be pressed'); same(a.log, y.log, name + ': what the teacher reads'); same(a.fact, y.fact, name + ': the score');
-      a.places.forEach((x, i) => x.slice(2).forEach((v, k) => { if (Math.abs(v - y.places[i][k + 2]) > 0.03) throw Error(`${name}: “${x[1]}” is somewhere else in the adult look: ${x} and ${y.places[i]}`); }));
+      const [y, ...others] = seen; for (const [i, a] of others.entries()) { const look = ['adult', 'simple'][i]; same(a.places.map((x) => x.slice(0, 2)), y.places.map((x) => x.slice(0, 2)), name + ': what can be pressed'); same(a.log, y.log, name + ': what the teacher reads'); same(a.fact, look === 'simple' ? y.fact.slice(y.fact.indexOf('Score')) : y.fact, name + ': the score');
+      a.places.forEach((x, i) => x.slice(2).forEach((v, k) => { if (Math.abs(v - y.places[i][k + 2]) > 0.03) throw Error(`${name}: “${x[1]}” is somewhere else in the ${look} look: ${x} and ${y.places[i]}`); })); }
     }
   },
   'Every size: in the frame, big enough, nothing scrolls': async () => {

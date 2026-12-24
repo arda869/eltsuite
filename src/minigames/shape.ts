@@ -20,10 +20,11 @@ function plateFor(letters: number, w: number, most: number, largest: number, wor
   }
 }
 /** What a game asks for. upright: its 3 by 4 frame. ear: room on the plate for the button to hear a word again. */
-export type Wants = { upright?: boolean; ear?: boolean; /** How long the longest word of the clues is. */ word?: number; /** Room for answers under the picture, on a narrow page. */ under?: number };
+export type Wants = { upright?: boolean; ear?: boolean; /** How long the longest word of the clues is. */ word?: number; /** Room for answers under the picture, on a narrow page. */ under?: number; /** The simple look: one row over the picture in every game, and the clue under it (paperShape). */ flat?: boolean; /** The part of the frame's height that nothing stands in at its top: the clue may hang over it. */ air?: number };
 /** The plate over the frame. */
 const overPlate = (letters: number, w: number, most: number, ear: boolean) => { const p = plateFor(letters, w - 16 - (ear ? 54 : 0), most, w < 400 ? 20 : 26); return { ...p, h: ear ? Math.max(68, p.h) : p.h }; };
-export function shapeOf(w: number, h: number, letters: number, safe: Edges = NONE, { upright = false, ear = false, word = 0 }: Wants = {}): Shape {
+export function shapeOf(w: number, h: number, letters: number, safe: Edges = NONE, { upright = false, ear = false, word = 0, flat = false, air = 0 }: Wants = {}): Shape {
+  if (flat) return paperShape(w, h, letters, safe, { upright, ear, word, air });
   const W = w - safe.left - safe.right, H = h - safe.top - safe.bottom, big = W >= 900;
   const tallPlate = overPlate(letters, W, clamp(H * 0.2, 60, 130), ear), top = 60 + tallPlate.h + 14, foot = 60;
   const tw = Math.min(W, ((H - top - foot) * 4) / 3), uw = upright ? Math.min(W, ((H - top - foot) * 3) / 4) : 0;
@@ -37,6 +38,16 @@ export function shapeOf(w: number, h: number, letters: number, safe: Edges = NON
   const y = safe.top + Math.round(how === 'side' ? (H - fh) / 2 : how === 'wide' ? over + (H - over - fh) / 2 : top + (H - top - foot - fh) / 2);
   const p = how === 'wide' ? { w: W - 660, ...widePlate } : how === 'side' ? { w: col - 16, ...sidePlate } : { w: W - 16, ...tallPlate };
   return { how, w, h, frame: { x, y, w: fw, h: fh }, plate: { w: p.w, h: p.h }, text: p.size, col, low: H < 330 };
+}
+/** The simple look is laid out one way everywhere: pause, sound, how far, stars and tries in a row at the top, the clue on a strip of paper
+ * under it, and the frame below. On a low screen the clue stands in the row itself. */
+function paperShape(w: number, h: number, letters: number, safe: Edges, { upright = false, ear = false, word = 0, air = 0 }: Wants): Shape {
+  const W = w - safe.left - safe.right, H = h - safe.top - safe.bottom, tall = W < 620 || H > W, low = !tall && H < 470, pad = W < 560 ? 8 : 16, row = pad + 44;
+  const wide = low ? Math.max(200, W - 2 * (H < 360 ? 236 : 260)) : Math.min(W - pad * 2, 860), p = plateFor(letters, wide - (ear ? 54 : 0), low ? 60 : clamp(H * 0.2, 56, 140), W < 400 ? 21 : W < 620 ? 23 : low ? 22 : clamp(Math.round(H / 21), 24, 40), word), ph = Math.max(p.h, ear ? 60 : 46);
+  const over = low ? Math.max(row, pad + ph) + 6 : row + (tall ? 30 : 12) + ph + 10, foot = 8;
+  const fit = (r: number) => Math.min(W, ((H - over - foot) / (1 - air)) * r), uw = upright ? fit(3 / 4) : 0, sw = fit(4 / 3), up = uw * uw * (4 / 3) > sw * sw * (3 / 4);
+  const fw = Math.floor(up ? uw : sw), fh = Math.floor(up ? (fw * 4) / 3 : (fw * 3) / 4), hang = fh * air;
+  return { how: tall ? 'tall' : 'wide', w, h, frame: { x: safe.left + Math.round((W - fw) / 2), y: safe.top + Math.round(over - hang + Math.max(0, H - over - foot - fh + hang) / 2), w: fw, h: fh }, plate: { w: wide, h: ph }, text: p.size, col: 0, low };
 }
 /** How high a game stands in a page this wide, so all of it is on the screen at once. `room`: how high the part of the
  *  page it stands in is, when that part scrolls on its own (a lesson's task). `under`: room for answers under the picture, on a narrow one. */

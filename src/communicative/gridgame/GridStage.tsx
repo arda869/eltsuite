@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, us
 import { TalkButton } from '../../components/TalkButton';
 import { canHear } from '../../lib/hear';
 import { loadFrom, SayAloud } from '../../lib/sayAloud';
+import { isMiniLook } from '../../minigames/model';
 import type { Sound } from '../../minigames/sound';
 import { MiniStyle } from '../../minigames/together';
 import { computerNumber } from '../computerPlayer';
@@ -24,8 +25,8 @@ import type { GridView, SeaView, Which } from './three/view';
 // Everything decided here is decided again by the game itself (play.ts); this shows it and asks for the next step.
 
 const GridTable = lazy(() => import('./GridTable'));
-// A device that couldn't draw it once gets the plain version for the rest of the visit.
-let plainOnly = false;
+// A device that couldn't draw it once gets the plain version for the rest of the visit, and so does whoever asks for it. The simple look needs no 3D.
+let plainOnly = false, can3D: boolean | undefined;
 type Props = { c: ActivityConfig; s: ActivityState; selfId: string; teacher: boolean; canAct: boolean; send: (action: ActivityAction) => void; classId: string; /** This screen makes the computer's moves. */ drive: boolean };
 const HEAR = <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z" /><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11" /></svg>;
 const bareName = (x: string) => x.replace(/\s*\([^)]*\)/, '');
@@ -36,8 +37,8 @@ export const GRID_USEFUL = { ships: ['Can you say that again, please?', 'Whose t
 export function GridStage(p: Props) {
   const { c, s, selfId, teacher, canAct, send, drive } = p, g = s.grid, root = useRef<HTMLDivElement>(null);
   usePinned(root); useRoom(root, s.phase === 'running');
-  const usual = useContext(MiniStyle), look = c.settings.look === 'young' || c.settings.look === 'adult' ? c.settings.look : usual, w = sameWords(c), ships = c.kind === 'ships';
-  const [plain, setPlain] = useState(() => (plainOnly ||= !canDraw())), [soundOn, setSoundOn] = useState(true), [saying, setSaying] = useState(false), play = useRef<((x: Sound) => void) | null>(null);
+  const usual = useContext(MiniStyle), look = isMiniLook(c.settings.look) ? c.settings.look : usual, w = sameWords(c), ships = c.kind === 'ships';
+  const [plain, setPlain] = useState(() => plainOnly || !(look === 'simple' ? canDraw(true) : (can3D ??= canDraw()))), [soundOn, setSoundOn] = useState(true), [saying, setSaying] = useState(false), play = useRef<((x: Sound) => void) | null>(null);
   const key = `${g?.round ?? 0}:${g?.n ?? 0}`, me: SideId = sideOf(g, selfId) ?? 'a', watching = teacher || !sideOf(g, selfId), them = across(me), alone = againstComputer(g), mover = moverOf(g);
   const mine = !!g && !watching && !!mover && mover === me && speakerOf(g, me) === selfId, team = !!g && !watching && mover === me && !mine;
   // What the learner is doing now.
@@ -216,7 +217,7 @@ export function GridStage(p: Props) {
   const status = typeof plate === 'string' ? plate : cell ? pair(cell) : '';
   return <div className="gg-room" ref={root} data-step={g.step}>
     <p className="sr-only" role="status">{status}</p>
-    <Suspense fallback={<p className="ca-note">One moment…</p>}><GridTable game={ships ? 'ships' : 'secretPicture'} look={look} side={w.side.map(bareName)} top={w.top} view={view} plain={plain} setPlain={(on) => { plainOnly = on; setPlain(on); }} names={names} swap={() => { setFlip(!flip); }} label={label} can={can} playing={!watching && canAct} press={press} pressed={firing ? cell : null} lit={lit} plate={plate} bubble={bubble} acts={<>{acts}{help}</>} cover={cover} clock={left === null ? undefined : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`} sound={soundOn} setSound={setSoundOn} onWarm={warm} onFail={() => { plainOnly = true; setPlain(true); }} play={play} /></Suspense>
+    <Suspense fallback={<p className="ca-note">One moment…</p>}><GridTable game={ships ? 'ships' : 'secretPicture'} look={look} side={w.side.map(bareName)} top={w.top} view={view} plain={plain} setPlain={(on) => { plainOnly = on; setPlain(on); }} names={names} swap={() => { setFlip(!flip); }} label={label} can={can} playing={!watching && canAct} press={press} pressed={firing ? cell : null} lit={lit} plate={plate} bubble={bubble} acts={<>{acts}{help}</>} cover={cover} clock={left === null ? undefined : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`} sound={soundOn} setSound={setSoundOn} onWarm={warm} onFail={() => { if (look !== 'simple') can3D = false; setPlain(true); }} play={play} /></Suspense>
   </div>;
 }
 const isLetters = (w: GridWords) => w.pattern === 'own';

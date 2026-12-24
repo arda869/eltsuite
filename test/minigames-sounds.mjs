@@ -166,18 +166,18 @@ const journeys = {
       await p.context().close();
     }
   },
-  'The grown-up look: the same game': async () => {
+  'The grown-up look and the simple one: the same game': async () => {
     for (const [query, name] of [[SAFARI, 'ship'], [DRUMS, SMALL], [POTATO, 'Pass the potato']]) for (const size of [[390, 844], [1200, 800]]) {
       const where = `${query.slice(5, 11)} at ${size.join(' by ')}`, seen = {};
-      for (const look of ['young', 'adult']) {
+      for (const look of ['young', 'adult', 'simple']) {
         const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, reducedMotion: 'reduce' }); await ctx.addInitScript(() => { window.miniClock = 1.8e12; });
         const p = await open(query.replace('look=young', 'look=' + look), { ctx });
         if (await p.locator('.mini').getAttribute('data-look') !== look) throw Error(`${where}: it doesn’t look ${look}.`);
-        if ((await p.locator('.mini-back img').getAttribute('src')).includes('-adult') !== (look === 'adult')) throw Error(`${where}: another look’s picture is behind the start.`);
+        if ((/-(adult|simple)/.exec(await p.locator('.mini-back img').getAttribute('src'))?.[1] ?? 'young') !== look) throw Error(`${where}: another look’s picture is behind the start.`);
         await play(p); await p.evaluate(() => { window.miniClock = 1.8e12 + 9000; }); await p.locator('.mini-hits').getByRole('button', { name, exact: true }).waitFor(); await p.waitForTimeout(400);
-        seen[look] = await p.evaluate(() => ({ plate: document.querySelector('.mini-plate > span').textContent, facts: document.querySelector('.mini-facts').textContent, hits: [...document.querySelectorAll('.mini-hit')].map((e) => { const b = e.getBoundingClientRect(); return [e.getAttribute('aria-label') ?? e.textContent, ...[b.left, b.top, b.width, b.height].map(Math.round)]; }) }));
-        if (look === 'adult') {
-          if (size[0] > 900) await axe(p, `${where}, grown up`);
+        seen[look] = await p.evaluate(() => ({ plate: document.querySelector('.mini-plate > span').textContent, facts: document.querySelector('.mini-facts').textContent, hits: [...document.querySelectorAll('.mini-hit')].map((e) => { const b = e.getBoundingClientRect(); return [e.getAttribute('aria-label') ?? e.textContent, ...[b.left, b.top, b.width, b.height].map(Math.round)]; }), in: [...document.querySelectorAll('.mini-hit')].map((e) => { const b = e.getBoundingClientRect(), f = document.querySelector('.mini-frame').getBoundingClientRect(); return [(b.left - f.left) / f.width, (b.top - f.top) / f.height, b.width / f.width, b.height / f.height]; }) }));
+        if (look !== 'young') {
+          if (size[0] > 900) await axe(p, `${where}, ${look}`);
           await press(p, name);
           if (name === 'ship') await until(p, async () => (await log(p)).some((x) => x.ok), 'the photo to count');
           if (name === 'Pass the potato') await until(p, async () => (await p.locator('.mini-facts').innerText()).includes('1 pass'), 'the pass to count');
@@ -185,6 +185,9 @@ const journeys = {
         await ctx.close();
       }
       same(seen.adult, seen.young, `${where}: what is asked and where it is pressed`);
+      // The simple look says how far they are in dots, and its picture may stand larger: the same places in it.
+      const { young, simple } = seen; same([simple.plate, simple.hits.map((x) => x[0])], [young.plate, young.hits.map((x) => x[0])], `${where}, simple: what is asked and what can be pressed`);
+      simple.in.forEach((x, i) => x.forEach((v, k) => { if (Math.abs(v - young.in[i][k]) > 0.02) throw Error(`${where}, simple: “${simple.hits[i][0]}” is somewhere else: ${x} and ${young.in[i]}`); }));
     }
   },
   'What the teacher sets': async () => {

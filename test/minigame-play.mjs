@@ -312,6 +312,15 @@ export async function lessonLink({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   await g.getByRole('button', { name: /cup/ }).first().waitFor();
   assert.equal(await g.evaluate(async (code) => { const { guestSounds } = await import('/src/minigames/share.ts'); return guestSounds(code)('cup1'); }, url.split('/').pop()), PNG, 'the game’s own picture does not come with its link');
   await g.close();
+  // The teacher chooses the simple look: it is kept with the lesson, and the same link has it, on its page and in the game.
+  await T.getByLabel('Look', { exact: true }).first().click(); await T.getByRole('option', { name: 'Simple', exact: true }).click();
+  await until(T, 'the look is not kept with the lesson', async () => T.evaluate(() => /"look":"simple"/.test(localStorage.mockfs.replaceAll('\\', ''))));
+  assert.match(await T.locator('.task-editor .mini-back img').first().getAttribute('src'), /odd-simple/, 'the lesson still shows another look');
+  const h = await ctx.newPage(); await h.addInitScript(() => { sessionStorage.setItem('mockuid', ''); }); await h.goto(new URL(url).pathname.replace(/^/, BASE));
+  await h.getByLabel('Nickname', { exact: true }).fill('Ben'); assert.match(await h.locator('.mini-behind').getAttribute('src'), /odd-simple/); if (shots) await h.screenshot({ path: `${shots}/link-simple.png` });
+  await h.getByRole('button', { name: 'Go to the game', exact: true }).click(); assert.match(await h.locator('.mini-back img').getAttribute('src'), /odd-simple/); await h.getByRole('button', { name: 'Play', exact: true }).click();
+  await h.locator('.mini.is-on[data-look="simple"] canvas').waitFor(); await h.locator('.mini-hits').getByRole('button', { name: 'cup', exact: true }).waitFor(); if (shots) { await h.waitForTimeout(1500); await h.screenshot({ path: `${shots}/link-simple-play.png` }); }
+  await h.close();
 }
 
 /** Every game in the drawn version on a phone, upright and on its side: its frame and all there is to press are on the screen. */
@@ -320,16 +329,16 @@ export async function onPhones({ ctx }, BASE, { shots } = {}) {
   const p = await ctx.newPage(); await p.addInitScript(() => { window.__miniQuality = 0; });
   await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}/test/minigames.html`);
   const games = await p.evaluate(async () => (await import('/src/minigames/model.ts')).MINI_GAMES.map((g) => g.k));
-  for (const k of games) {
-    await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}/test/minigames.html?game=${k}&rush=0&sound=0${words[k] ? `&words=${encodeURIComponent(words[k])}` : ''}`);
+  for (const k of games) for (const look of ['', 'simple']) {
+    await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}/test/minigames.html?game=${k}${look && '&look=' + look}&rush=0&sound=0${words[k] ? `&words=${encodeURIComponent(words[k])}` : ''}`);
     await p.getByRole('button', { name: 'Play', exact: true }).click(); await p.locator('.mini.is-on').waitFor({ timeout: 60000 });
     for (const [width, height] of [[390, 844], [844, 390]]) {
       if (width > 400) { await p.setViewportSize({ width, height }); await p.locator('.mini.is-tall').waitFor({ state: 'detached' }); await p.waitForTimeout(400); }
-      const f = await p.locator('.mini-frame').first().boundingBox(), where = `${k} at ${width} by ${height}`;
+      const f = await p.locator('.mini-frame').first().boundingBox(), where = `${look} ${k} at ${width} by ${height}`;
       if (f.x < -1 || f.y < -1 || f.x + f.width > width + 1 || f.y + f.height > height + 1) wrong.push(`${where}: the frame is ${Object.values(f).map(Math.round)}`);
       const out = await p.locator('.mini-hit').evaluateAll((all) => all.map((e) => [e.getAttribute('aria-label'), e.getBoundingClientRect()]).filter(([, r]) => r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1).map(([n]) => n));
       if (out.length) wrong.push(`${where}: off the screen: ${out.join(', ')}`);
-      if (shots) await p.screenshot({ path: `${shots}/phone-${k}-${width}.png` });
+      if (shots) await p.screenshot({ path: `${shots}/phone-${k}${look}-${width}.png` });
     }
   }
   await p.close(); assert.deepEqual(wrong, []);

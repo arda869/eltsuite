@@ -59,3 +59,17 @@
 .gft[data-look='adult'] :is(.gft-tell, .talk-words:not(:empty), .talk-note, .talk-ask) { color: #fff; background: #0e1018d9; } .gft[data-look='adult'] .talk-btn { border-radius: 12px; background: #1f5a4b; box-shadow: 0 6px 20px #0006; font-size: 17px; } .gft[data-look='adult'] .talk-mic { color: #1f5a4b; }
 .gft[data-look='adult'] .gft-type input { border: 1px solid #a9a49d; border-radius: 12px; color: #241f1c; }
 @media (prefers-reduced-motion: reduce) { .gft-bubble { animation: none; } }
+
+/* The simple look: a picnic cut from paper (paper/table.ts), with what is said on strips of the same paper (minigames/simple.css). */
+.gft.mini[data-look='simple'], .gft[data-look='simple'] .mini-back { background: #a9d3b4; }
+.gft.mini[data-look='simple'] .mini-tools { top: 12px; left: 12px; } .gft.mini[data-look='simple'].is-low .mini-tools { top: 8px; left: 8px; }
+.gft[data-look='simple'] .gft-top .mini-plate { min-height: 44px; padding: 6px 24px 8px; font-size: 23px; } .gft[data-look='simple'].is-tall .gft-top .mini-plate { font-size: 19px; } .gft[data-look='simple'].is-low .gft-top .mini-plate { font-size: 18px; }
+.gft[data-look='simple'] .gft-bubble { color: #262420; font-family: Fraunces, serif; font-weight: 600; font-size: 25px; background: #fffdf8; border-radius: 10px; box-shadow: 0 6px 13px rgba(43, 33, 24, 0.3); } .gft[data-look='simple'] .gft-bubble::before { border-radius: 2px; background: #fffdf8; }
+.gft[data-look='simple'].is-tall .gft-bubble { font-size: 20px; } .gft[data-look='simple'].is-tall .from-me .gft-bubble::before { content: none; } .gft[data-look='simple'].is-low .gft-bubble { font-size: 18px; }
+.gft[data-look='simple'] .gft-hit:focus-visible { outline: 3px solid #262420; outline-offset: 1px; box-shadow: 0 0 0 6px #fffdf8; }
+.gft[data-look='simple'] :is(.gft-bubble .gft-hear, .talk-btn) { background: var(--m-solid); } .gft[data-look='simple'] .talk-btn { border-radius: 13px; font: 800 18px Karla, sans-serif; box-shadow: var(--m-lie); } .gft[data-look='simple'] .talk-mic { color: #262420; }
+.gft[data-look='simple'] .gft-acts :is(.mini-go, .mini-other) { padding: 8px 14px; font-size: 18px; border-radius: 13px; } .gft[data-look='simple'] .gft-acts .mini-other { background: #fff1d6; box-shadow: var(--m-lie); } .gft[data-look='simple'].is-tall .gft-acts:has(.gft-peek) :is(.mini-other, .talk-btn) { font-size: 16px; }
+.gft[data-look='simple'] :is(.gft-tell, .talk-words:not(:empty), .talk-note:not(:empty), .talk-ask:not(:empty)) { color: #262420; background: #fffdf8; border-radius: 10px; box-shadow: var(--m-lie); }
+.gft[data-look='simple'] .gft-type input { border: 2px solid #8a7d69; border-radius: 10px; color: #262420; background: #fff; }
+.gft[data-look='simple'] .gft-extra button { border-radius: 10px; background: #fffdf8; box-shadow: var(--m-lie); }
+.gft[data-look='simple'] :is(.gft-extra button, .gft-hear, .gft-acts button, .gft-acts input):focus-visible { outline: 3px solid #262420; outline-offset: 2px; box-shadow: 0 0 0 7px #fffdf8; }
