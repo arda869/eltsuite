@@ -217,3 +217,16 @@ test('each look comes from the class unless the teacher chooses', () => {
     assert.equal(S.lookOf({ game, look: 'young' }), 'young'); assert.equal(S.lookOf({ game, look: 'adult' }, 'young'), 'adult');
   }
 });
+
+test('a sentence that is heard can be built in another right order too', () => {
+  const l = S.lineOf({ w: 'She often reads at home. / At home she often reads.', c: '' });
+  assert.equal(go(l, ['at', 'home', 'she', 'often', 'reads']) === null, false); assert.equal(go(l, ['she', 'often', 'reads', 'at', 'home']) === null, false); assert.equal(go(l, ['at', 'she']), null);
+});
+
+test('a long train stays large enough to read, with its newest carriages and room for the next word in view', () => {
+  for (const track of [6.2, 9.5]) for (let n = 0; n <= 12; n++) {
+    const cars = Array(n).fill(1.7), t = S.trainAt(1.95, cars, track), long = (1.95 + 1.7 * n) * t.size - t.on;
+    assert.ok(t.size >= 0.7 && t.size <= 1); assert.ok(long + S.NEXT_CAR * t.size <= track + 1e-9, `${n}: the next word has no room`); if (!t.on) continue;
+    assert.equal(t.size, S.LEAST_TRAIN); assert.ok(track - S.NEXT_CAR * t.size >= 1.7 * 2 * t.size, 'fewer than two carriages show');
+  }
+});

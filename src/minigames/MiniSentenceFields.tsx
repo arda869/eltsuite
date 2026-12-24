@@ -11,7 +11,7 @@ import './mini-sounds.css';
 const TIPS: Partial<Record<MiniKind, string>> = {
   train: `Up to ${MOST_WORDS} words in a sentence. If the words can go in another order too, write it after a slash: “She often reads at home. / At home she often reads.”`,
   bugs: 'Write the correct sentence, then the same one with the mistakes in it. Learners choose the right words, and some bugs sit on words that are fine.',
-  echo: `Up to ${MOST_WORDS} words in a sentence. Learners hear it, then build it from bubbles as the words fade. A clue is optional.`,
+  echo: `Up to ${MOST_WORDS} words in a sentence. Learners hear it, then build it from bubbles as the words fade. If another order is right too, write it after a slash. A clue is optional.`,
 };
 const TIMES = ['Once', 'Twice', '3 times', '4 times', '5 times'];
 

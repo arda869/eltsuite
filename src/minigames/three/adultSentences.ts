@@ -2,6 +2,7 @@ import * as T from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { glowing, lamp, spot as beam } from './adult';
 import { at, group, mesh, type Kit, type Pal } from './kit';
+import { under } from './sentence';
 import type { Stage } from './stage';
 import type { TrainSet } from './train';
 import type { BugsSet } from './bugs';
@@ -246,11 +247,11 @@ export function grottoSet(stage: Stage, { seat }: { seat: T.Vector3 }): EchoSet 
   scene.add(kit.bake(cave));
   // Still, dark water that shows the lamps.
   if (kit.fine) {
-    const w = new Reflector(new T.PlaneGeometry(80, 34), { textureWidth: 1024, textureHeight: 768, color: 0x9fb0bd, clipBias: 0.003 }); w.rotation.x = -Math.PI / 2; w.position.set(0, -4.42, -4); scene.add(w); kit.keep(w); kit.keep(w.geometry);
+    const w = new Reflector(new T.PlaneGeometry(80, 34), { textureWidth: 1024, textureHeight: 768, color: 0x9fb0bd, clipBias: 0.003 }); under(w, 0.5); w.rotation.x = -Math.PI / 2; w.position.set(0, -4.42, -4); scene.add(w); kit.keep(w); kit.keep(w.geometry);
     // Words are not mirrored: upside down they would only be in the way.
     const draw = w.onBeforeRender; w.onBeforeRender = (...a) => { const words = scene.children.filter((o) => o.visible && o.userData.words); words.forEach((o) => { o.visible = false; }); draw.apply(w, a); words.forEach((o) => { o.visible = true; }); };
   }
-  const over = mesh(kit.keep(new T.PlaneGeometry(80, 34)), kit.mat('#0d2a38', { rough: 0.35, coat: 0.2, opacity: kit.fine ? 0.62 : 0.97 }), 0, -4.4, -4); over.rotation.x = -Math.PI / 2; over.castShadow = false; scene.add(over);
+  const over = under(mesh(kit.keep(new T.PlaneGeometry(80, 34)), kit.keep(kit.mat('#0d2a38', { rough: 0.35, coat: 0.2, opacity: kit.fine ? 0.62 : 0.97 }).clone()), 0, -4.4, -4), -1); over.rotation.x = -Math.PI / 2; over.castShadow = false; scene.add(over);
 
   const brass = metal(kit, '#dda84c', 0.24), iron = kit.mat('#23262b', { rough: 0.5, coat: 0.4 }), glass = kit.keep(new T.MeshPhysicalMaterial({ color: '#ffe6bd', transparent: true, opacity: 0.28, roughness: 0.08, emissive: '#ffb45a', emissiveIntensity: 0.35 }));
   // A storm lantern: a tank, a glass with a flame in it, a cap and a wire handle.
@@ -269,16 +270,15 @@ export function grottoSet(stage: Stage, { seat }: { seat: T.Vector3 }): EchoSet 
   const line = new T.CatmullRomCurve3([new T.Vector3(0.12, 0.53, 0.12), new T.Vector3(0.3, 0.6, -0.1), new T.Vector3(0.3, 0.74, -0.42), new T.Vector3(0.1, 1.0, -0.5), new T.Vector3(0.02, 1.1, -0.34)]), arm = mesh(kit.keep(new T.TubeGeometry(line, 40, 0.036, 12)), brass); box.add(arm, lying(mesh(kit.cyl(0.075, 0.075, 0.05, 24), brass, 0.1, 0.55, 0.14), 'z'));
   const bell = mesh(kit.keep(new T.LatheGeometry(Array.from({ length: 26 }, (_, i) => { const t = i / 25; return new T.Vector2(0.036 + 0.1 * t + 0.56 * t ** 3.4, t * 1.02); }), 48)), kit.keep(new T.MeshPhysicalMaterial({ color: '#e0ad55', metalness: 1, roughness: 0.27, envMapIntensity: 4, side: T.DoubleSide })), 0.02, 1.1, -0.34), lip = mesh(kit.ring(0.694, 0.022), brass, 0, 1.02, 0); lip.rotation.x = Math.PI / 2; bell.add(lip); bell.rotation.set(1.12, 0, -0.3, 'YXZ'); box.add(bell);
   const player = new T.Group(); player.add(kit.bake(box)); player.rotation.y = 0.12;
-  const flat = (w: number) => { const r = 0.5, s = new T.Shape(), x = Math.max(0.001, w / 2 - r); s.absarc(-x, 0, r, Math.PI / 2, Math.PI * 1.5, false); s.absarc(x, 0, r, -Math.PI / 2, Math.PI / 2, false); return s; };
-  const rim = kit.keep(new T.MeshBasicMaterial({ color: '#f2c987', toneMapped: false }));
+  const rim = kit.keep(new T.MeshBasicMaterial({ color: '#f2c987', toneMapped: false, transparent: true, side: T.BackSide }));
   return {
     pal: nobody(), shell: player, at: { x: 0, y: -0.02, z: 0.15 }, beat: 0.012, mouth: { x: 0.12, y: 1.5, z: 0.9 }, party: 0, dot: '#ffc27a',
     board: { face: '#20262e', edge: '#454d57', ink: '#fbf1dc', gap: '#f0b45a', square: true }, shown: ['#ffffff', '#f0b45a'], plate: { wood: '#1b1512', edge: '#c9974a', ink: '#ffe3b3' }, waves: '#ffd9a0', ripple: '#2f5160', sparks: ['#ffd9a0', '#ffe8c4', '#cfe0ff'], tones: ['#1d3446', '#2c2f4a', '#23403f', '#3a2f3c', '#31363f'], ink: '#fff6e4',
     // Smoked glass with a thin line of light round it.
     bubble: (w, h, c) => {
-      const skin = new T.Mesh(kit.cap(h * 0.41, Math.max(0.01, w * 0.97 - h * 0.82), 28), kit.mat(c, { rough: 0.12, coat: 1, glow: c, glowBy: 0.25, opacity: 0.9 })); skin.rotation.z = Math.PI / 2; skin.scale.z = 0.4; skin.renderOrder = 1;
-      const s = flat((w * 0.97) / (h * 0.82)), hole = new T.Path(flat(((w * 0.97) / (h * 0.82) - 0.05) / 0.95).getPoints(24).map((q) => q.multiplyScalar(0.95))); s.holes.push(hole);
-      const line2 = new T.Mesh(kit.keep(new T.ShapeGeometry(s, 24)), rim); line2.scale.setScalar(h * 0.82); line2.position.z = h * 0.17; line2.renderOrder = 2; return { skin, shine: line2 };
+      const rad = h * 0.41, long = Math.max(0.01, w * 0.97 - rad * 2), pill = (r: number, m: T.Material, order: number) => { const o = new T.Mesh(kit.keep(new T.CapsuleGeometry(r, long, 20, 40)), m); o.rotation.z = Math.PI / 2; o.scale.z = 0.4; o.renderOrder = order; return o; };
+      // The gold line is the far side of a shell just larger than the glass, and the glass hides all of it but the edge: it follows the bubble from wherever it is seen.
+      return { skin: pill(rad, kit.mat(c, { rough: 0.12, coat: 1, glow: c, glowBy: 0.25, opacity: 0.9 }), 1), shine: pill(rad + h * 0.024, rim, 2) };
     },
     tick: (g, still) => lamps.forEach(({ l, power }, i) => { l.intensity = power * (1 + still * 0.05 * (Math.sin(g * 9 + i * 2) + Math.sin(g * 13.7 + i))); }),
   };
