@@ -4941,6 +4941,11 @@ const J = {
     await p.getByPlaceholder('ABCD-EF23').fill('BAD');
     await p.getByRole('button',{name:'Continue',exact:true}).click();
     await p.getByRole('alert').filter({hasText:'eight-character code'}).waitFor();
+    // A link a colleague shared: Sign in opens the sign-in page, not the homepage.
+    await p.goto(BASE+'/s/shared-lesson');
+    await p.getByRole('heading',{name:'Sign in to open what a colleague shared'}).waitFor();
+    await p.locator('.sp-empty').getByRole('button',{name:'Sign in',exact:true}).click();
+    await see(p,'#teacher-sign-in','the sign-in form after a shared link');
 
     if (errors.length) throw Error(errors.join('; '));
     return { ctx, errors };
