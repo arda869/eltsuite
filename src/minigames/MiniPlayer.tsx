@@ -259,7 +259,7 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
   // Pressing and dragging what is in the picture, and swiping or tapping the picture itself.
   const inFrame = (e: PointerEvent) => { const r = layer.current!.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
   const grip = useRef<{ id: string | null; x: number; y: number; moved: boolean } | null>(null);
-  const down = (id: string | null) => (e: PointerEvent) => { if (e.button) return; grip.current = { id, x: e.clientX, y: e.clientY, moved: false }; (e.currentTarget as Element).setPointerCapture(e.pointerId); };
+  const down = (id: string | null) => (e: PointerEvent) => { if (e.button) return; grip.current = { id, x: e.clientX, y: e.clientY, moved: false }; try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch { /* the finger is up again already */ } };
   const moving = (drag: boolean) => (e: PointerEvent) => {
     const q = grip.current; if (!q || !running) return;
     const dx = e.clientX - q.x, dy = e.clientY - q.y, far = Math.hypot(dx, dy);
@@ -348,14 +348,17 @@ function partOf(e: HTMLElement) {
   for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
   return null;
 }
-/** How high that part is with nothing in the game's place, less its own edges. 0: it grows with what is in it, so the screen decides. */
+/** How high that part is with nothing in the game's place, less its own edges and what stands above the game (a long
+ * text above it scrolls away, so then the game has the whole part). 0: it grows with what is in it, so the screen decides. */
 function spareIn(e: HTMLElement, part: HTMLElement | null) {
   if (!part) return 0;
   const was = e.style.height, css = getComputedStyle(part);
   e.style.height = e.style.minHeight = '0px';
   const high = part.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
+  const above = e.getBoundingClientRect().top - part.getBoundingClientRect().top + part.scrollTop - parseFloat(css.paddingTop);
   e.style.height = was; e.style.minHeight = '';
-  return high > 240 && high < window.innerHeight ? Math.floor(high) : 0;
+  const left = above > 0 && high - above >= Math.max(300, high * 0.55) ? high - above : high;
+  return high > 240 && high < window.innerHeight ? Math.floor(left) : 0;
 }
 const placeOf = (h: Hit) => ({ left: `${h.x * 100}%`, top: `${h.y * 100}%`, width: `${h.w * 100}%`, height: `${h.h * 100}%` });
 export default MiniPlayer;
