@@ -33,6 +33,7 @@ import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, Width
 import type { ExportTask } from './textformat';
 import { youngIcons, type YoungAction } from '../lessons/young';
 import { packAnswerText, scorePack, splitPack, type PackKind } from './pack';
+import { keyPack } from './keyedBlocks';
 import type { DefData } from '../editor/Definition';
 import { highlightBg } from '../editor/Highlight';
 import { textColor } from '../editor/TextColor';
@@ -90,31 +91,38 @@ export type Run = {
   subs?: string[]; // a substitution slot
   phon?: { type: string; a: Record<string, unknown> }; // the phonemic chart or a sound card
   aref?: import('./identity').RefView; // a reference to another activity or to Learner A / B
+  // Only when the task is flattened with `keyed` (slides, src/slides): where each answer goes.
+  ans?: string; // what goes in this gap
+  right?: number[]; // options or stack: the right ones
+  hit?: boolean; // words learners should find in a text
 };
 export type BoxPiece = { kind: 'item' | 'result' | 'quote'; style: string; src: string; alt: string; n: number; noTitle?: boolean; contact?: string };
 export type Block =
   | { kind: 'p'; runs: Run[]; n?: number; heading?: boolean; list?: 'bullet' | 'number'; mark?: string; align?: 'center' | 'right'; /** A line of a reading look (src/editor/readingLooks.ts): a name, an answer, a price. */ as?: string }
-  | { kind: 'box'; words: string[]; label: string; rich?: (Run[] | null)[]; used?: string[] } // rich: each word with its marks, printed in place of the plain one; used: words an example has used, crossed out
-  | { kind: 'match'; left: string[]; right: string[]; n: number; mine?: string[]; leftRuns?: (Run[] | null)[]; rightRuns?: (Run[] | null)[] }
-  | { kind: 'lines'; n: number; count: number; prompt?: string; text?: string } // text: a learner's own answer, written on the lines
-  | { kind: 'table'; rows: string[][]; head?: boolean; structure?: { header: boolean; colspan: number; rowspan: number }[][]; cells?: Run[][][]; table?: TableLike; /** A board to play on, this many squares across: square cells with lines all round. */ board?: number }
+  | { kind: 'box'; words: string[]; label: string; rich?: (Run[] | null)[]; used?: string[]; /** Keyed: the word that is the answer. */ right?: number } // rich: each word with its marks, printed in place of the plain one; used: words an example has used, crossed out
+  | { kind: 'match'; left: string[]; right: string[]; n: number; mine?: string[]; /** Keyed: the letter for each row. */ key?: string[]; leftRuns?: (Run[] | null)[]; rightRuns?: (Run[] | null)[] }
+  | { kind: 'lines'; n: number; count: number; prompt?: string; text?: string; /** Keyed: the answer, or a model answer. */ ans?: string } // text: a learner's own answer, written on the lines
+  | { kind: 'table'; rows: string[][]; head?: boolean; structure?: { header: boolean; colspan: number; rowspan: number }[][]; cells?: Run[][][]; table?: TableLike; /** A board to play on, this many squares across: square cells with lines all round. */ board?: number; /** Keyed: what goes in each empty cell, or the letters found. */ fill?: string[][] }
   | { kind: 'note'; text: string }
   | { kind: 'pagebreak' }
-  | { kind: 'callout'; label: string; tone: string; symbol: string; style: string; blocks: Block[]; box?: Record<string, unknown>; labelRuns?: Run[]; /** One piece of a reading look: a person, a question, an ad. */ part?: BoxPiece }
+  | { kind: 'callout'; label: string; tone: string; symbol: string; style: string; blocks: Block[]; box?: Record<string, unknown>; labelRuns?: Run[]; /** Keyed: closed until a learner opens it. */ closed?: boolean; /** One piece of a reading look: a person, a question, an ad. */ part?: BoxPiece }
   | { kind: 'glossary'; items: { word: string; d: DefData }[] }
   | { kind: 'dict'; word: string; d: DefData }
   | { kind: 'form'; title?: string; peer?: boolean; items: FormItem[]; score?: FormScore }
   | { kind: 'draw'; prompt?: string }
   | { kind: 'timeline'; a: TlAttrs; rich?: Record<string, Run[]> }
   | { kind: 'figure'; figure: Figure; caption: string; rich?: Record<string, Run[]> }
-  | { kind: 'calendar'; attrs: Record<string, unknown>; n?: number; rich?: Record<string, Run[]> }
-  | { kind: 'clock'; attrs: Record<string, unknown>; n?: number; rich?: Record<string, Run[]> }
-  | { kind: 'snake'; letters: string }
+  | { kind: 'calendar'; attrs: Record<string, unknown>; /** Keyed: with its answers in. */ full?: Record<string, unknown>; n?: number; rich?: Record<string, Run[]> }
+  | { kind: 'clock'; attrs: Record<string, unknown>; full?: Record<string, unknown>; n?: number; rich?: Record<string, Run[]> }
+  | { kind: 'snake'; letters: string; rings?: { start: number; len: number }[] }
   | { kind: 'cue'; attrs: Record<string, unknown>; rich?: Record<string, Run[]> }
   | { kind: 'panels'; look: 'panels' | 'bubbles'; cols: number; panels: { badge: string; bubble: string; reply: boolean; blocks: Block[] }[] }
   | { kind: 'diagram'; dkind: string; title: string; labels: string[]; cells: { label: string; blocks: Block[]; id?: string | null; parent?: string | null; labelRuns?: Run[] }[]; titleRuns?: Run[]; labelRuns?: (Run[] | null)[] }
   | { kind: 'media'; id: string; title: string; video: boolean; mode: string; game?: boolean; /** Anyone may play, without an account: a minigame's link. */ guest?: boolean }
-  | { kind: 'subtask'; letter: string; text: string; blocks: Block[]; runs?: Run[] };
+  | { kind: 'subtask'; letter: string; text: string; blocks: Block[]; runs?: Run[] }
+  // Keyed only: an activity, a game or something that lives on a screen, where it stands in the task, with what
+  // it prints as, its cards and its answers. Paper keeps these apart from the blocks.
+  | { kind: 'live'; type: string; attrs: Record<string, any>; blocks: Block[]; answers: WsTask['answers']; cards: CutCard[]; activity?: ActivityConfig };
 
 // Self-reflection, peer feedback and surveys on paper.
 // letters: a scored questionnaire's choices carry a, b, c, so learners can find their points in the key.
@@ -165,11 +173,15 @@ const text = (n?: JSONContent): string => (n ? (n.text ?? '') + (n.content ?? []
 // Gap lengths a teacher can choose for paper (in the units the print uses for a blank).
 const GAP: Record<string, number> = { short: 8, medium: 18, long: 36 };
 // Elements that only work on a screen, by name, for the note in the worksheet view.
+/** What a slide draws in its own way, not as paper does (src/slides/live.ts). */
+const LIVE = new Set(['miniGame', 'communicativeActivity', 'randomPick', 'flashDeck', 'cueCards', 'board', 'collab', 'upload', 'speakingPractice', 'bankLink', 'investigation', 'classroomGame', 'lessonLink', 'poll', 'refList', 'drawBoard', 'linkCard', 'pdfBlock', 'tt', 'studioForm']);
 const ONLINE: Record<string, string> = { mcq: 'Quiz', reveal: 'Reveal', phonChart: 'Phonemic chart', phonCard: 'Sound card', lessonLink: 'Link to another task', refList: 'Reference list', stress: 'Word stress', poll: 'Poll' };
 
 export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').LessonStyle = 'adult'): WsTask {
   t = { ...t, content: dropSourceNumbers(t.content) };
   // A learner printing their own copy with their answers written in (learnerPrint.ts).
+  // The answers, put where they go: only for slides, and never for a question without a right answer.
+  const keyed = <T extends object>(a: Record<string, any>, extra: T): Partial<T> => (t.keyed && !a.noCorrectAnswer ? extra : {});
   const own = (id: unknown) => (t.mine && typeof id === 'string' ? t.mine[id] : undefined);
   const blocks: Block[] = [];
   const activities: ActivityConfig[] = [];
@@ -256,7 +268,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
             const printable = opts.map((option, index) => ({ text: option.trim(), index })).filter(option => option.text);
             const picks = own(a.id)?.picks ?? [];
             const picked = printable.map((option, k) => (picks.includes(option.index) ? k : -1)).filter((k) => k >= 0);
-            const chosen = picked.length ? { picked } : {};
+            const chosen = { ...(picked.length ? { picked } : {}), ...keyed(a, { right: printable.flatMap((option, k) => (correct.includes(option.index) ? [k] : [])) }) };
             if (a.display === 'radio') out.push({ num: n }, { stack: printable.map(option => `${LET[option.index]}  ${option.text}`), ...chosen });
             else out.push({ num: n }, { options: printable.map(option => option.text), ...chosen });
             break;
@@ -267,8 +279,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           answers.push({ n, text: (a.answers ?? []).join(' / ') });
           const said = own(a.id)?.text;
           if (said) out.push({ num: n }, { t: said, italic: true, u: true, ex: true });
-          else if (a.letters && a.pattern) out.push({ num: n }, { letters: String(a.pattern) });
-          else out.push({ num: n }, { blank: GAP[String(t.print?.gap)] ?? averageGapWidth });
+          else if (a.letters && a.pattern) out.push({ num: n }, { letters: String(a.pattern), ...keyed(a, { ans: String((a.answers ?? [])[0] ?? '') }) });
+          else out.push({ num: n }, { blank: GAP[String(t.print?.gap)] ?? averageGapWidth, ...keyed(a, { ans: String((a.answers ?? [])[0] ?? '') }) });
           if (a.stem) out.push({ t: ' ' }, { t: String(a.stem), bold: true, kw: true, stem: true }, { t: ' ' });
           break;
           }
@@ -282,7 +294,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           answers.push({ n, text: a.answer ?? '' });
           const said = own(a.id)?.text;
           if (said) out.push({ num: n }, { t: said, italic: true, u: true, ex: true });
-          else out.push({ num: n }, { blank: GAP[String(t.print?.gap)] ?? averageGapWidth });
+          else out.push({ num: n }, { blank: GAP[String(t.print?.gap)] ?? averageGapWidth, ...keyed(a, { ans: String(a.answer ?? '') }) });
           break;
         }
         case 'inlineMedia':
@@ -483,7 +495,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         answers.push({ n: first, letters: true, ...(pairs.length > 1 ? { label: `${first}–${first + pairs.length - 1}` } : {}), text: open ? '' : pairs.map((p, i) => `${first + i} ${LET[right.indexOf(p.right)]}`).join(', ') });
         const rows = own(a.id)?.rows;
         const leftRuns = pairs.map((p) => wordRuns(a, 'left', p.left)), rightRuns = right.map((r) => wordRuns(a, 'right', r));
-        cur.push({ kind: 'match', n: first, left: pairs.map((p) => p.left), right, ...(leftRuns.some(Boolean) ? { leftRuns } : {}), ...(rightRuns.some(Boolean) ? { rightRuns } : {}), ...(rows ? { mine: pairs.map((_, i) => (rows[i] && right.includes(rows[i]) ? LET[right.indexOf(rows[i])] : '')) } : {}) });
+        cur.push({ kind: 'match', n: first, left: pairs.map((p) => p.left), right, ...(open ? {} : keyed(a, { key: pairs.map((p) => LET[right.indexOf(p.right)] ?? '') })), ...(leftRuns.some(Boolean) ? { leftRuns } : {}), ...(rightRuns.some(Boolean) ? { rightRuns } : {}), ...(rows ? { mine: pairs.map((_, i) => (rows[i] && right.includes(rows[i]) ? LET[right.indexOf(rows[i])] : '')) } : {}) });
         return;
       }
       case 'mcq': {
@@ -491,7 +503,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         const options: string[] = Array.isArray(a.options) ? a.options : [];
         const picks = own(a.id)?.picks ?? [];
         const marked = options.map((_, i) => (richWordsOf(a, `options.${i}`) ? runsOf(inlineOf(richWordsOf(a, `options.${i}`))) : null));
-        cur.push({ kind: 'p', runs: [{ num: n }, ...richOr(a, 'prompt', String(a.prompt || 'Choose an answer.')), { stack: options.map((option, i) => `${UP[i]}  ${option}`), ...(marked.some(Boolean) ? { stackRuns: marked } : {}), ...(picks.length ? { picked: picks } : {}) }], list, mark });
+        cur.push({ kind: 'p', runs: [{ num: n }, ...richOr(a, 'prompt', String(a.prompt || 'Choose an answer.')), { stack: options.map((option, i) => `${UP[i]}  ${option}`), ...(marked.some(Boolean) ? { stackRuns: marked } : {}), ...(picks.length ? { picked: picks } : {}), ...(options[a.correct] ? keyed(a, { right: [Number(a.correct)] }) : {}) }], list, mark });
         if (options[a.correct]) answers.push({ n, text: options[a.correct] });
         return;
       }
@@ -586,7 +598,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         const words = a.sentence || !Array.isArray(a.words) ? seeded(String(a.sentence ?? '').split(/\s+/), String(a.sentence ?? '')) : (a.words as unknown[]).map(String);
         cur.push({ kind: 'p', runs: [{ num: n }, { t: words.join(' / '), italic: true }] });
         const said = own(a.id)?.text;
-        cur.push({ kind: 'lines', n, count: 1, ...(said ? { text: said } : {}) });
+        cur.push({ kind: 'lines', n, count: 1, ...(said ? { text: said } : {}), ...keyed(a, { ans: String(a.sentence ?? '') }) });
         return;
       }
       case 'writing': {
@@ -602,6 +614,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         const want = t.print?.lines;
         const said = own(a.id)?.text;
         if (said) cur.push({ kind: 'lines', n, count: typeof want === 'number' && want > 0 ? want : 1, prompt, text: said });
+        else if (t.keyed) cur.push({ kind: 'lines', n, count: 0, prompt, ...(a.model ? keyed(a, { ans: String(a.model) }) : {}) });
         else if (want === 0) {
           if (prompt) cur.push({ kind: 'note', text: prompt });
         } else cur.push({ kind: 'lines', n, count: typeof want === 'number' ? want : Math.min(14, Math.max(5, Math.ceil(((words as number) || 100) / 12))), prompt });
@@ -623,6 +636,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         if (key) answers.push({ n, text: packAnswerText({ kind: 'pack', t: kind, k: key }, pub) });
         if (key) marks += Math.max(1, scorePack({ kind: 'pack', t: kind, k: key }, undefined).max);
         const pre: Run = { num: n };
+        const firstMade = cur.length;
         switch (kind) {
           case 'fix':
             cur.push({ kind: 'p', runs: [pre, { t: 'Find and correct the mistake: ' }, ...richOr(a, 'sentence', String(d.sentence ?? (Array.isArray(d.toks) ? d.toks.join(' ') : '')))] });
@@ -712,6 +726,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
             break;
           }
         }
+        if (t.keyed && key && !a.noCorrectAnswer) keyPack(kind, cur.slice(firstMade), pub, key);
         return;
       }
       case 'picturePanels': {
@@ -733,20 +748,23 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       case 'revealBox': {
         // A reveal box is closed until a learner opens it, so what it hides goes with the answers, not on the
         // learners' page, unless the teacher chose the page (On paper, in its settings). Collab prints it open.
-        if (node.type !== 'textBox' && !t.openBoxes && a.paper !== 'page') {
+        const closed = node.type !== 'textBox' && !t.openBoxes && a.paper !== 'page';
+        if (closed && !t.keyed) {
           const words = (x: JSONContent): string => x.text ?? (x.content ?? []).map(words).filter(Boolean).join(['doc', 'reveal', 'revealBox', 'bulletList', 'orderedList', 'listItem', 'table', 'tableRow'].includes(x.type ?? '') ? ' ' : '');
           const text = words(node).replace(/\s+/g, ' ').trim();
           if (text) answers.push({ n: 0, label: String(a.label ?? a.title ?? '').trim() || 'Answer', text });
           return;
         }
         const inner: Block[] = [];
-        const prev = cur;
+        const prev = cur, before = [n, marks, answers.length] as const;
         cur = inner;
         if (node.type === 'textBox' && isReading(a.style)) pieces(node, (c) => walk(c), inner);
         else node.content?.forEach((c) => walk(c));
         cur = prev;
+        // What is closed has no numbers on paper, so it takes none here.
+        if (closed) { [n, marks] = before; answers.splice(before[2]); }
         // A headline or a photo alone is still something to print in a reading look.
-        if (inner.length || (node.type === 'textBox' && isReading(a.style) && (String(a.label ?? '').trim() || a.src))) cur.push({ kind: 'callout', label: String(a.label ?? (node.type !== 'textBox' ? a.title ?? '' : '')), tone: String(a.tone ?? 'grey'), symbol: String(a.symbol ?? ''), style: String(a.style ?? 'box'), blocks: inner, ...(node.type === 'textBox' ? { box: a } : {}), ...(node.type === 'reveal' && richWordsOf(a, 'label') ? { labelRuns: richOr(a, 'label', '') } : {}) });
+        if (inner.length || (node.type === 'textBox' && isReading(a.style) && (String(a.label ?? '').trim() || a.src))) cur.push({ kind: 'callout', label: String(a.label ?? (node.type !== 'textBox' ? a.title ?? '' : '')), tone: String(a.tone ?? 'grey'), symbol: String(a.symbol ?? ''), style: String(a.style ?? 'box'), blocks: inner, ...(node.type === 'textBox' ? { box: a } : {}), ...(node.type === 'reveal' && richWordsOf(a, 'label') ? { labelRuns: richOr(a, 'label', '') } : {}), ...(closed ? { closed } : {}) });
         return;
       }
       case 'communicativeActivity': {
@@ -754,7 +772,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         // Hangman words and both crossword halves go to the answer key, for the teacher only.
         for (const entry of gameAnswerKey(config)) answers.push({ n: 0, ...entry });
         for (const item of config.items) {
-          activityBlocks[item.id] = flattenTask({title: '',content: {type: 'doc',content: item.content ?? []}},lessonStyle).blocks;
+          activityBlocks[item.id] = flattenTask({title: '',content: {type: 'doc',content: item.content ?? []}, keyed: t.keyed},lessonStyle).blocks;
           // Words with their marks on cards and squares (src/communicative/richFields.ts): each field, and
           // each part of a list (“options.0”), as runs printed in place of the plain words.
           const parts = richParts(item, config.kind), out: Record<string, Run[]> = {};
@@ -865,7 +883,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           const text = isPair(cal) ? (shared.length === 1 ? `Both learners are free: ${pairSlotLabel(cal, shared[0])}` : '') : calendarKeyText(cal, key);
           if (text) answers.push({ n, text });
           marks += scoreCalendar(key, undefined).max;
-          cur.push({ kind: 'calendar', attrs: { ...a, slots: cal.slots.map((x: CalSlot) => (x.blank && !x.example ? { ...x, answers: [] } : x)), expect: [] }, n, ...richOf(a, ['title']) });
+          cur.push({ kind: 'calendar', attrs: { ...a, slots: cal.slots.map((x: CalSlot) => (x.blank && !x.example ? { ...x, answers: [] } : x)), expect: [] }, ...keyed(a, { full: { ...a, slots: cal.slots.map((x: CalSlot) => (x.blank && !x.example ? { ...x, example: true } : x)) } }), n, ...richOf(a, ['title']) });
         } else cur.push({ kind: 'calendar', attrs: a, ...richOf(a, ['title']) });
         return;
       }
@@ -876,7 +894,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           n++;
           const text = a.noCorrectAnswer ? '' : clockKeyText({ kind: 'clock', answer: ck.answer });
           if (text) { answers.push({ n, text }); marks += 1; }
-          cur.push({ kind: 'clock', attrs: { ...a, answer: '' }, n, ...richOf(a, ['prompt']) });
+          cur.push({ kind: 'clock', attrs: { ...a, answer: '' }, ...(ck.answer ? keyed(a, { full: { ...a, mode: 'show', time: ck.answer } }) : {}), n, ...richOf(a, ['prompt']) });
         } else cur.push({ kind: 'clock', attrs: a, ...richOf(a, ['prompt']) });
         return;
       }
@@ -965,7 +983,9 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
   };
   const walk = (node: JSONContent, list?: 'bullet' | 'number', mark?: string) => {
     const beforeAnswers = answers.length, beforeMarks = marks;
+    const live = t.keyed && LIVE.has(node.type ?? '') ? { at: cur.length, cut: cutouts.length, act: activities.length } : null;
     walkRaw(node, list, mark);
+    if (live) cur.push({ kind: 'live', type: node.type!, attrs: node.attrs ?? {}, blocks: cur.splice(live.at), answers: answers.slice(beforeAnswers), cards: cutouts.splice(live.cut).flatMap((x) => x.cards), ...(activities[live.act] ? { activity: activities[live.act] } : {}) });
     if (node.attrs?.noCorrectAnswer) { answers.splice(beforeAnswers); marks = beforeMarks; }
   };
   // A formatted instruction keeps its bold, colour, IPA and word stress on paper too.
@@ -1024,7 +1044,7 @@ export function flattenWithSections(tasksIn: ExportTask[], ids?: Set<number>, le
   let pending: string | null = null;
   tasks.forEach((t, i) => {
     if (t.kind === 'section') return void (pending = t.title);
-    if (t.hidden || t.print?.show === 'screen' || (ids && !ids.has(i))) return;
+    if (t.hidden || (t.print?.show === 'screen' && !t.keyed) || (ids && !ids.has(i))) return;
     if (pending !== null) out.push({ kind: 'section', title: pending }), (pending = null);
     out.push({ kind: 'task', task: flattenTask(t, lessonStyle) });
   });
@@ -1483,6 +1503,7 @@ export function collectMedia(items: WsItem[]): { id: string; mode: string; taskI
     bs.forEach((b) => {
       if (b.kind === 'media' && (!out.has(b.id)||rank(b.mode)<rank(out.get(b.id)!.mode))) out.set(b.id, {mode:b.mode,taskId});
       if (b.kind === 'callout' || b.kind === 'subtask') walk(b.blocks,taskId);
+      if (b.kind === 'live') { walk(b.blocks, taskId); b.cards.forEach((card) => walk(card.blocks, taskId)); }
       if (b.kind === 'panels') b.panels.forEach((p) => walk(p.blocks, taskId));
       if (b.kind === 'diagram') b.cells.forEach(cell => walk(cell.blocks,taskId));
     });
@@ -1537,6 +1558,7 @@ export function collectPictures(items: WsItem[]): { key: string; src: string; cr
       if (b.kind === 'diagram') b.cells.forEach(cell => blocks(cell.blocks));
       if (b.kind === 'callout') { const photo = String(b.box?.src || b.part?.src || ''); if (photo) out.set(photo, { key: photo, src: photo }); }
       if (b.kind === 'callout' || b.kind === 'subtask') blocks(b.blocks);
+      if (b.kind === 'live') { blocks(b.blocks); b.cards.forEach((card) => blocks(card.blocks)); }
       if (b.kind === 'panels') b.panels.forEach((p) => blocks(p.blocks));
     });
   items.forEach((it) => {
