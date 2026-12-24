@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { Chevron } from './Chevron';
 import { Avatar } from './avatars';
 import { tr } from '../lib/terms';
 import { playerColour, playerColours } from '../communicative/players';
@@ -167,6 +168,18 @@ export function CopyCursors({ body, people, self, version, onMove, sig, point, p
   </>);
 }
 
+/** Up to this many copies are listed under their task. A bigger class has one row that opens them, so the rest of the lesson stays in view. */
+export const FEW_COPIES = 8;
+export function CopiesFold({ n, open, onOpen }: { n: number; open: boolean; onOpen: () => void }) {
+  return (
+    <div className="task-row variant-row copies-fold">
+      <button type="button" className="task-pick" aria-expanded={open} onClick={onOpen}>
+        <span className="n variant-n" aria-hidden="true"><Chevron side open={open} /></span>
+        <span className="variant-label">{n} copies</span>
+      </button>
+    </div>
+  );
+}
 /** One copy in the task list, under its task: the learner or group, the versions they have, who is there. */
 export function CopyRow({ name, letters, faces, on, onOpen }: { name: string; letters: string; faces: Face[]; on: boolean; onOpen: () => void }) {
   return (

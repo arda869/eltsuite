@@ -63,3 +63,20 @@
 .show-answers > .menu { top: auto; bottom: calc(100% + 8px); right: 0; }
 .show-answers .hint { display: block; font-size: 12px; }
 @media (max-width: 640px) { .show-answers { margin-right: 0; } .show-answers > .btn:first-child { padding-inline: 10px; font-size: 13px; } }
+/* A poll, under the tools (Poll.tsx): the task stays in view while learners answer. */
+.poll-pane { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--card); font: 13px/1.4 var(--sans); }
+.poll-pane .field { gap: 4px; margin: 0; }
+.poll-pane .field > span { font: 600 12px/1.4 var(--sans); color: var(--muted); }
+.poll-pane :is(textarea, input:not([type='checkbox'])) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 36px; padding: 7px 10px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--field, var(--paper)); color: var(--ink); font: 14px/1.4 var(--sans); }
+.poll-pane textarea { resize: none; field-sizing: content; }
+.pp-lines { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.pp-lines .btn { align-self: flex-start; }
+.pp-ends { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.poll-pane > .btn.primary { justify-content: center; width: 100%; height: 36px; }
+.pp-count { display: flex; align-items: baseline; gap: 8px; }
+.pp-count b { font: 700 24px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.poll-pane .sv-results { gap: 12px; margin: 0; }
+.poll-pane .sv-q-prompt { font-size: 15px; }
+.poll-pane .sv-bar-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
+.poll-pane .sv-bar-row .sv-bar { grid-column: 1 / -1; grid-row: 2; height: 8px; }
+.pp-after { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }

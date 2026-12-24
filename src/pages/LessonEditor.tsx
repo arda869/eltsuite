@@ -176,7 +176,7 @@ import { TaskPane } from '../components/TaskPane';
 import { ElementPaneOpener } from '../editor/ElementTab';
 import { SettingsPane } from '../components/SettingsPane';
 import { ChoicePicker, wayChoices } from '../components/TaskPane';
-import { CopyCursors, CopyRow, Faces, facesIn } from '../components/Copies';
+import { CopiesFold, CopyCursors, CopyRow, Faces, facesIn, FEW_COPIES } from '../components/Copies';
 import { CLASS_COPY, groupsFor, isLearnerCopy } from '../lib/copies';
 import { clearCopy } from '../lib/copyStore';
 import { setTaskWay, useTeachCopies, VisitedRoom } from '../lib/teachCopies';
@@ -187,7 +187,7 @@ import { TaskVersionsDialog, WhoSeesDialog } from '../components/TaskDialogs';
 import { openMenu, type MenuItem } from '../components/ContextMenu';
 import { paneParts } from '../lib/taskPane';
 import { ExamSettings } from '../components/ExamSettings';
-import { PollDialog } from '../components/Poll';
+import { PollPane } from '../components/Poll';
 import { endQuiz } from '../lib/quiz';
 import { decksIn, RaceBoard, RaceSetup } from '../flash/RaceHost';
 import { endRace, useRace } from '../flash/raceLive';
@@ -271,6 +271,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [boardPageLocal, setBoardPageLocal] = useState('');
   const [inkMode, setInkMode] = useState<InkMode>('off');
   const [pollOpen, setPollOpen] = useState(false);
+  const [copiesOpen, setCopiesOpen] = useState(false);
   const [raceOpen, setRaceOpen] = useState(false);
   const [nbOpen, setNbOpen] = useState(false);
   const [nbPrefill, setNbPrefill] = useState<Prefill | null>(null);
@@ -1698,9 +1699,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     <ClassTools
       rootRef={toolsInPane ? toolsRef : undefined}
       tools={[
-        { id: 'timer', icon: 'timer', label: 'Timer', name: 'Timer (T)', on: timerOn || timerMenu, opens: timerMenu, onClick: () => { setExportOpen(false); setTimerMenu((v) => !v); } },
+        { id: 'timer', icon: 'timer', label: 'Timer', name: 'Timer (T)', on: timerOn || timerMenu, opens: timerMenu, onClick: () => { setExportOpen(false); setPollOpen(false); setTimerMenu((v) => !v); } },
         { id: 'pick', icon: 'pick', label: 'Pick', name: 'Pick a learner', on: !!picking, note: picking || undefined, onClick: pickLearner },
-        { id: 'poll', icon: 'poll', label: 'Poll', name: pollNow ? 'Poll, open now' : 'Poll', on: pollNow, onClick: useTool(() => setPollOpen(true)) },
+        { id: 'poll', icon: 'poll', label: 'Poll', name: pollNow ? 'Poll, open now' : 'Poll', on: pollNow || pollOpen, opens: pollOpen, onClick: () => { setTimerMenu(false); setExportOpen(false); setPollOpen((v) => !v); } },
         { id: 'race', icon: 'cards', label: 'Flashcards race', name: race ? 'Flashcards race, on now' : 'Flashcards race', on: !!race, onClick: useTool(() => setRaceOpen(true)) },
         ...(session ? [] : [{ id: 'announce', icon: 'announce', label: 'Tell your class', onClick: useTool(() => setAnnouncing(true)) }]),
         ...(c ? [{ id: 'code', icon: 'qr', label: session?.code ? `${session.code.slice(0, 3)} ${session.code.slice(3)}` : 'Code', name: session?.code ? `Lesson code ${session.code}. Show it large, with its QR code` : 'Show the class code large, with its QR code', onClick: useTool(() => setProjectQr(true)) }] : []),
@@ -1720,6 +1721,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       </>}
     >
       {timerMenu && <TimerMenu running={timerOn} onStart={startTimer} onCountUp={startCountUp} onAdd={() => addTime(60)} onStop={stopTimer} up={!!live?.timer?.up} />}
+      {pollOpen && <PollPane classId={classId} poll={live?.poll} here={inLesson.length} />}
     </ClassTools>
   ) : null;
   const toolsNote = timerOn ? <TimerLeft timer={live?.timer} quiet={present} /> : undefined;
@@ -1757,6 +1759,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               classId={classId}
               taskId={task.id}
               content={previewKey.content}
+              name={task.title || 'Untitled task'}
+              asks={task.instructions}
               answerKey={previewKey.key}
               presence={inLesson}
               seeLearners={seeLearners}
@@ -2023,7 +2027,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {NOTEBOOK && user && (
         <NotebookDrawer open={nbOpen} onClose={() => (setNbOpen(false), setNbPrefill(null), setNbFocus(null))} classId={classId} c={c} me={{ uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true }} items={nbItems} topics={nbTopics} roster={classmates} prefill={nbPrefill} onPrefillDone={() => setNbPrefill(null)} focus={nbFocus} context={{ itemId, taskId: selected }} />
       )}
-      {pollOpen && <PollDialog classId={classId} poll={live?.poll} onClose={() => setPollOpen(false)} />}
       {raceOpen && !race && <RaceSetup classId={classId} itemId={itemId} decks={raceDecks} people={racePeople} onEdit={phone ? undefined : () => { setRaceOpen(false); setEditWhileTeaching(true); }} onClose={() => setRaceOpen(false)} onStarted={() => setRaceOpen(false)} />}
       {race && mineLive && <RaceBoard classId={classId} race={race} decks={raceDecks} people={racePeople} everyone={classmates} />}
       {groupsOpen && (
@@ -2147,13 +2150,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 </div>
               ))}
               {/* The copies of the task being taught: one for each learner, or for each group. */}
-              {teachScreen && way && way !== 'class' && copies.main && t.id === familyOf(tasks, copies.main).at(-1)?.id && copies.copies!.list.map((x) => {
+              {teachScreen && way && way !== 'class' && copies.main && t.id === familyOf(tasks, copies.main).at(-1)?.id && <>{copies.copies!.list.length > FEW_COPIES && <CopiesFold n={copies.copies!.list.length} open={copiesOpen} onOpen={() => setCopiesOpen((v) => !v)} />}
+              {copies.copies!.list.filter((x) => copiesOpen || copies.copies!.list.length <= FEW_COPIES || copies.visited?.id === x.id).map((x) => {
                 const there = copies.data[x.id]?.p ?? {}, main = copies.main!.id;
                 return <CopyRow key={x.id} name={isLearnerCopy(x.id) ? x.name.split(' ')[0] : x.name} on={copies.visited?.id === x.id && !nb.open}
                   letters={fam.length > 1 ? x.versions.map((v) => versionLetter(tasks.find((y) => y.id === v)?.variant) || (v === main ? 'A' : '')).join(' ') : ''}
                   faces={[...x.people.map((p) => ({ id: p.id, name: p.name, avatar: avatarOf(p.id), away: !there[p.uid] })), ...facesIn(Object.fromEntries(Object.entries(there).filter(([, p]) => p.teacher)), user?.uid, {})]}
                   onOpen={() => void openCopy(x.id)} />;
-              })}
+              })}</>}
             </Fragment>))}
             {!viewer&&!teachingHere&&!preview&&<TaskInsert label="Add at the end" text="Add a task" ai={aiPilot&&!isFile} hub classes={!isFile} here={{classId,itemId}} open={openTaskInsert==='end'} onOpenChange={open=>setOpenTaskInsert(open?'end':null)} onChoose={kind=>void insertAt(null,kind)} onFound={found=>addFound(found, null)}/>}
           </nav>} settings={<>{/* The pane is closed: an element's small bar offers “Settings”, which opens it. */}<ElementPaneOpener open={settingsOpen && !panels.right && !panels.compact ? panels.toggleRight : null} floats={settingsEmpty && !panels.compact} />{callDocked && !popout && !phone ? <aside className="task-side live-panel rm-host" data-stage={callStage} aria-label="The call and live answers" ref={setCallPane} /> : liveReady && !(callDocked && phone && !popout) && (livePlace.page === 'window-note' ? <aside className="task-side live-panel live-popout-placeholder">{toolsInPane && classTools}<span className="live-popout-note"><b>{callDocked ? 'The call and live answers are in their own window.' : 'Live answers are in their own window.'}</b> Move it to your other screen. Put it back any time, and it opens here at the same place.</span><button type="button" className="btn small-btn" onClick={() => popout?.window.focus()}>Show the window</button><button type="button" className="btn small-btn" onClick={dock}>Put it back in the lesson</button></aside> : livePlace.page === 'share-note' ? <aside className="task-side live-panel live-popout-placeholder" aria-label="Live answers">{toolsInPane && classTools}<span className="live-popout-note"><b>Live answers are hidden while you share your screen.</b> Learners can’t see them. Open them in their own window to keep watching.</span><button type="button" className="btn small-btn" onClick={() => void popOut()}>Open in a separate window</button></aside> : livePlace.page === 'panel' ? livePanel : null)}

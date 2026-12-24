@@ -1,0 +1,69 @@
+/* Live answers while teaching (LivePanel.tsx): one row a learner, one small mark a question. Right and wrong are a tick
+   and a cross as well as a colour. */
+.lgrid { grid-template-columns: minmax(76px, 1fr) repeat(var(--cols), 22px); column-gap: 2px; }
+.lgrid:has(.is-mini) { grid-template-columns: minmax(76px, max-content) repeat(var(--cols), minmax(64px, 1fr)); }
+.lgrid .lg-head { padding: 0 0 8px; border-bottom: 0; background: var(--page); }
+.lgrid .lg-q { align-items: center; gap: 4px; border: 0; border-radius: 6px 6px 0 0; }
+.lgrid .lg-q .lg-n { font: 600 13px/20px var(--serif); }
+.lg-bar { display: block; width: 18px; height: 4px; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--wrong) 30%, var(--page)); }
+.lg-bar i { display: block; height: 100%; background: var(--right); }
+.lgrid .lg-name { position: sticky; left: 0; z-index: 1; background: var(--page); min-width: 0; min-height: 36px; padding: 0; gap: 8px; border-bottom: 0; font-size: 13px; }
+.lgrid .lg-name .lg-dot { display: none; }
+.lgrid .lg-name > :is(.avatar-pic, .avatar-fallback) { margin: 0; }
+.lgrid .lg-name:not(.online) > :is(.avatar-pic, .avatar-fallback) { opacity: 0.55; }
+.lg-row.is-visited .lg-name { background: var(--tint); }
+.lgrid .lg-first { overflow: hidden; text-overflow: ellipsis; }
+.lg-done { position: absolute; left: 12px; top: 19px; display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 2px var(--page); background: var(--right); color: #fff; }
+.lg-done svg { width: 8px; height: 8px; stroke-width: 2.6; }
+:root[data-theme='dark'] .lg-done { color: #17201a; }
+.lg-tomark { flex: none; margin-left: auto; padding: 0 8px; border-radius: 99px; background: var(--tint); color: var(--accent-text); font: 600 12px/20px var(--sans); }
+.lgrid .lg-cell { display: grid; place-items: center; min-width: 0; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; }
+.lgrid .lg-cell.is-mini { place-items: center start; }
+.lg-m { display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; border-radius: 6px; background: var(--track); color: var(--muted); }
+.lg-cell.empty .lg-m { background: none; box-shadow: inset 0 0 0 1.5px var(--hair-strong); }
+.lg-cell.right .lg-m { background: color-mix(in srgb, var(--right) 18%, var(--page)); color: var(--right); }
+.lg-cell.wrong .lg-m { background: color-mix(in srgb, var(--wrong) 18%, var(--page)); color: var(--wrong); }
+.lgrid :is(.lg-cell, .lg-q):hover { background: var(--menu-hover); }
+.lgrid .lg-cell.open { overflow: visible; }
+.lgrid .lg-cell.open .lg-m { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--accent); }
+.lgrid .lg-q.on .lg-n { text-decoration: none; }
+.lgrid .lg-q.on { background: var(--row-on, var(--tint)); }
+.lgrid .lg-cell.focus { background: color-mix(in srgb, var(--accent) 8%, transparent); border-radius: 0; }
+.lg-t { display: none; }
+.lg-wrongs { gap: 8px; padding: 12px 14px; border: 1px solid var(--hair); border-radius: 12px; background: var(--card, var(--paper)); }
+.lg-focus { display: flex; align-items: baseline; justify-content: space-between; font: 14px/1.4 var(--sans); }
+.lg-wrongs .lg-wrong { font: 15px/1.5 var(--serif); }
+.lg-wrongs .lg-wrong .hint { font-family: var(--sans); }
+.lp-status { gap: 4px; }
+.lp-stat { padding: 8px 6px; }
+.lp-stat span { font-weight: 500; }
+.lp-response-nav .btn { width: 30px; padding: 0; justify-content: center; }
+/* In a window of its own there is room for the words. */
+@media (min-width: 640px) {
+  .live-popout-shell .lgrid { grid-template-columns: minmax(120px, max-content) repeat(var(--cols), minmax(64px, 1fr)); }
+  .live-popout-shell .lg-cell:not(.is-mini) { grid-template-columns: 22px minmax(0, 1fr); justify-items: start; gap: 8px; padding: 0 4px; }
+  .live-popout-shell .lg-t { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+  .live-popout-shell .lgrid .lg-q { align-items: flex-start; padding-left: 4px; }
+}
+
+/* Marking a piece of writing: the writing on the left, what you say about it on the right. */
+.mark-box { display: flex; flex-direction: column; gap: 24px; }
+.mark-block { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 24px; align-items: start; }
+.mark-block + .mark-block { padding-top: 24px; border-top: 1px solid var(--hair); }
+.mk-paper, .mk-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.mk-asks { margin: 0; font: 500 16px/1.5 var(--serif); }
+.mk-asks b { margin-right: 8px; color: var(--accent-text); }
+.mk-paper .am-text { min-height: 180px; padding: 16px 20px; border-radius: 12px; font-size: 18px; }
+.mk-paper .am-text.after { min-height: 0; }
+.mk-k { color: var(--muted); font: 600 13px/1.4 var(--sans); }
+.mk-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; }
+.mk-label { display: flex; flex-direction: column; gap: 8px; font: 14px/1.4 var(--sans); }
+.mk-label > b { font: 600 13px/1.4 var(--sans); }
+.mark-score { display: flex; align-items: center; gap: 8px; }
+.wn.detail-dialog .mark-score input { box-sizing: border-box; width: 56px; height: 44px; padding: 0; border: 1px solid var(--field-line); border-radius: 10px; text-align: center; font: 600 20px var(--sans); }
+.wn.detail-dialog .mk-label textarea { box-sizing: border-box; width: 100%; min-height: 148px; padding: 10px 12px; border: 1px solid var(--field-line); border-radius: 10px; font: 14px/1.5 var(--sans); resize: vertical; field-sizing: content; }
+.mk-side .rubric-mark { margin: 0; gap: 12px; }
+.mk-side .rubric-row { flex-direction: column; align-items: flex-start; gap: 4px; }
+.spot-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; color: var(--muted); font: 13px/1.4 var(--sans); }
+.spot-btns { display: flex; flex-wrap: wrap; gap: 4px; }
+@media (max-width: 720px) { .mark-block { grid-template-columns: minmax(0, 1fr); } .mk-paper .am-text { min-height: 0; } }
