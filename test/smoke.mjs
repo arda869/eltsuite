@@ -4740,6 +4740,8 @@ const J = {
       });
       if(images.length)throw Error(path+' has broken images: '+images.join(', '));
       if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error(path+' overflows horizontally');
+      // What src/lib/usage.ts records about a visit is on the page that says what we keep, with who can see it and for how long.
+      if(path==='/privacy')for(const says of ['A record of your visits','Only ELT Suite’s super admins can see the record of your visits','each visit goes after 90 days'])await p.getByText(says).first().waitFor();
     }
     // Pricing: Free, Teacher at £10 a month and Schools by email, prices only, the 13th month and the questions.
     await p.goto(BASE+'/pricing');
