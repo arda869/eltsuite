@@ -2903,7 +2903,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "lesson-plan",
   "group": "teacher",
   "name": "Lesson plan",
-  "line": "Aims, assumptions and stages, from a framework such as PPP.",
+  "line": "To write or study. A lesson’s own plan is in its View menu.",
   "who": "",
   "paper": "",
   "onPaper": "As on screen.",

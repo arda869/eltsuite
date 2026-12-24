@@ -7,6 +7,7 @@ import { mediaCol, mediaDoc } from './media';
 import { pagesOf } from '../components/LessonBoard';
 import type { Item } from './classes';
 import { copyOfItem, withoutExam } from './itemKind';
+import { loadPlan, placePlan } from './lessonPlanStore';
 
 // A full copy of a lesson as one JSON file: the lesson settings, every task with its answer key
 // and teacher notes, the board pages with their drawings, and any pictures or audio clips the
@@ -18,6 +19,7 @@ export type LessonBundle = {
   exportedAt: string;
   item: DocumentData;
   tasks: { id: string; data: DocumentData; key: DocumentData; notes?: DocumentData }[];
+  plan?: DocumentData; // the lesson plan
   boards: Record<string, Record<string, unknown>>;
   media: Record<string, DocumentData>; // pictures and short clips: { data, type, size }; sounds: a manifest and its parts
 };
@@ -114,7 +116,8 @@ export async function lessonBundle(classId: string, itemId: string): Promise<Les
       }
     } else media[id] = { data: m.data()?.data, type: m.data()?.type, size: d.size };
   }
-  return { format: 'lessonlit-lesson', version: 1, exportedAt: new Date().toISOString(), item, tasks, boards, media };
+  const plan = await loadPlan(classId, itemId);
+  return { format: 'lessonlit-lesson', version: 1, exportedAt: new Date().toISOString(), item, tasks, ...(plan ? { plan: strip(plan) } : {}), boards, media };
 }
 
 export async function classBundle(classId: string, name: string): Promise<ClassBundle> {
@@ -196,6 +199,7 @@ export async function importBundle(classId: string, b: LessonBundle, opts: { top
     if (t.notes) batch.set(notesRef(classId, itemRef.id, taskRefs[i].id), { ...t.notes, updatedAt: serverTimestamp() });
     await batch.commit();
   }
+  await placePlan(b.plan, classId, itemRef.id, taskMap, 'other');
   for (const [oldId, strokes] of Object.entries(b.boards ?? {})) {
     const newId = boardMap[oldId];
     if (!newId) continue;

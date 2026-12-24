@@ -5,6 +5,7 @@ import { carryMedia, remap } from './fullcopy';
 import { newId } from './tasks';
 import { copyOfTask, NEW_SELF_PRACTICE, withoutExam } from './itemKind';
 import type { LessonMode } from './lessonMode';
+import { copyStage, loadPlan, placePlan } from './lessonPlanStore';
 
 // Shared documents and slides in a copied task: keep working on the same ones, start with a
 // copy of what has been written so far, or start empty.
@@ -59,6 +60,7 @@ export async function copyTask(fromClass: string, fromItem: string, taskId: stri
   batch.set(keyRef(toClass, toItem, ref.id), key);
   if (n.exists()) batch.set(notesRef(toClass, toItem, ref.id), n.data());
   await batch.commit();
+  await copyStage([fromClass, fromItem, taskId], [toClass, toItem, ref.id]);
   return ref.id;
 }
 
@@ -75,11 +77,12 @@ export async function copyLesson(fromClass: string, itemId: string, toClass: str
   const tasks = await getDocs(query(tasksCol(fromClass, itemId), orderBy('order')));
   // Prepare every task before creating the lesson. If private media cannot be
   // read, the copy stops with a visible error and no incomplete lesson appears.
-  const prepared: { data: DocumentData; key: DocumentData; notes?: DocumentData }[] = [];
+  const plan = await loadPlan(fromClass, itemId), ids: Record<string, string> = {};
+  const prepared: { id: string; data: DocumentData; key: DocumentData; notes?: DocumentData }[] = [];
   for (const t of tasks.docs) {
     const [k, n] = await Promise.all([getDoc(keyRef(fromClass, itemId, t.id)), getDoc(notesRef(fromClass, itemId, t.id))]);
     const { data: d0, key } = await withMedia(fromClass, toClass, t.data(), k.exists() ? k.data() : {});
-    prepared.push({ data: { ...withoutExam(d0), anchor: d0.anchor || t.id, content: await rewriteCollab(d0.content, opts.collab ?? 'same') }, key, ...(n.exists() ? { notes: n.data() } : {}) });
+    prepared.push({ id: t.id, data: { ...withoutExam(d0), anchor: d0.anchor || t.id, content: await rewriteCollab(d0.content, opts.collab ?? 'same') }, key, ...(n.exists() ? { notes: n.data() } : {}) });
   }
   const batch = writeBatch(db);
   batch.set(newRef, {
@@ -94,13 +97,15 @@ export async function copyLesson(fromClass: string, itemId: string, toClass: str
     createdAt: serverTimestamp(),
   });
   await batch.commit();
-  for (const { data, key, notes } of prepared) {
+  for (const { id, data, key, notes } of prepared) {
     const b = writeBatch(db);
     const tr = doc(tasksCol(toClass, newRef.id));
+    ids[id] = tr.id;
     b.set(tr, { ...data, createdAt: serverTimestamp() });
     b.set(keyRef(toClass, newRef.id, tr.id), key);
     if (notes) b.set(notesRef(toClass, newRef.id, tr.id), notes);
     await b.commit();
   }
+  await placePlan(plan, toClass, newRef.id, ids, toClass === fromClass ? 'same' : 'other');
   return newRef.id;
 }

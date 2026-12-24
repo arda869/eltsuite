@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-22.words.1",
+  "version": "2026-12-24.lesson-plan.1",
   "articles": [
     {
       "id": "navigation",
@@ -1893,6 +1893,37 @@
       ],
       "benefit": "",
       "reviewedAt": "2026-11-01",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
+      "id": "lesson-plan",
+      "category": "Learners and teaching",
+      "title": "See your lesson as a lesson plan",
+      "questions": [
+        "How do I make a lesson plan for an observed lesson?",
+        "Where do I write aims, stages and timing?",
+        "Can I print a lesson plan or download it as Word?"
+      ],
+      "keywords": "lesson plan observed lesson observation aims stage aim timing procedure interaction anticipated problems language analysis class profile print word pdf",
+      "summary": "Every lesson has a formal plan made from it: a front page, a language analysis and the procedure. It uses your tasks and your teacher’s notes, so you write nothing twice. Only teachers see it.",
+      "steps": [
+        "Open the lesson and choose View, then Lesson plan. The stages, materials, class and level are already there.",
+        "Add the aims, the class profile, likely problems and the minutes for each task. The Procedure is each task’s teacher’s notes: change it here or under the task, and it changes in both.",
+        "If AI is on for you, “Fill in what’s missing with AI” suggests words for the empty places only. Check them before you teach. Undo takes them all back.",
+        "To hand it in, choose File, Print, then Lesson plan. You can print it, or save it as a PDF or a Word file, with room for a tutor’s comments if you need it."
+      ],
+      "source": "src/lessonPlan/LessonPlan.tsx; src/lessonPlan/LessonPlanDialog.tsx; src/editor/LessonMenus.tsx",
+      "href": "/classes",
+      "action": "Open Classes",
+      "app": "classes",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "teacher-notes",
+        "worksheet"
+      ],
+      "benefit": "",
+      "reviewedAt": "2026-12-24",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {

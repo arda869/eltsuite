@@ -101,6 +101,7 @@ export const JOB_MODEL = {
   resource_adapt: 'gpt-6.1-sol',
   task_ideas: 'gpt-6.1-sol', // candidate: Terra
   paper_instruction: 'gpt-6.1-sol', // candidate: Terra; short rewrite of one instruction
+  lesson_plan_draft: 'gpt-6.1-sol', // the default the other lesson tools run on; fills the empty places in a lesson plan, which the teacher checks
   flashcard_drafts: 'gpt-6.1-sol', // the default the other lesson tools run on; short chunks the teacher checks
   // Around the suite
   help_selection: 'gpt-6.1-sol', // candidate: Terra
@@ -145,6 +146,7 @@ const actions = [
   ['resource_adapt', 'Resource adaptation', 'Adapt a resource for a class or language level.', 'tools'],
   ['task_ideas', 'Task ideas', 'Suggest classroom task ideas.', 'tools'],
   ['paper_instruction', 'Paper instructions', 'Rewrite a task instruction for the printed worksheet.', 'tools'],
+  ['lesson_plan_draft', 'Lesson plan suggestions', 'Suggest aims, times, problems and a language analysis for the empty places in a lesson plan.', 'tools'],
   ['flashcard_drafts', 'Flashcard drafts', 'Draft flashcards as chunks, with meanings, examples and picture searches, for the teacher to check.', 'tools'],
   ['help_selection', 'Help assistant', 'Answer contextual questions about the suite.', 'suite'],
   ['teaching_definition', 'Teaching definitions', 'Explain teaching and language terminology.', 'suite'],

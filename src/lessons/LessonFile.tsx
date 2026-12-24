@@ -10,6 +10,7 @@ import { addItem, type ClassDoc, type Item } from '../lib/classes';
 import { allTeacherClasses } from '../lib/coteach';
 import { lessonTaskBody } from '../lib/libtasks';
 import { newSharedDoc, type SharedDoc } from '../lib/sharedDocs';
+import { fileLesson, loadPlan, placePlan } from '../lib/lessonPlanStore';
 import type { Paper } from './SheetView';
 import { LessonStylePicker } from '../components/LessonStylePicker';
 import { lessonStyleOf, type LessonStyle } from '../lib/lessonStyle';
@@ -70,17 +71,19 @@ export async function saveLessonToFiles(owner: { uid: string; name: string }, cl
   return id;
 }
 
-async function addToClass(rows: LessonRow[], c: ClassDoc, title: string, type: Item['type'] = 'lesson', mode?: LessonMode) {
+async function addToClass(fileId: string, rows: LessonRow[], c: ClassDoc, title: string, type: Item['type'] = 'lesson', mode?: LessonMode) {
   const itemId = await addItem(c.id, null, title, Date.now(), type);
   // The class lesson starts in the file's mode; the class can change it in the lesson's details.
   if (mode) await updateDoc(doc(db, 'classes', c.id, 'items', itemId), { mode });
   let i = 0;
+  const ids: Record<string, string> = {};
   for (const r of rows) {
-    const taskId = await addTask(c.id, itemId, i++, r.kind, { title: r.title, instructions: r.instructions, content: r.content ?? EMPTY });
+    const taskId = ids[r.id] = await addTask(c.id, itemId, i++, r.kind, { title: r.title, instructions: r.instructions, content: r.content ?? EMPTY });
     // The row's anchor goes with it, so references between its tasks still find them in the class.
     await updateDoc(taskRef(c.id, itemId, taskId), JSON.parse(JSON.stringify({ anchor: r.anchor || r.id, ...(r.identity ? { identity: r.identity } : {}), ...(r.interaction ? { interaction: r.interaction } : {}), ...(r.instrDoc ? { instrDoc: r.instrDoc } : {}), ...(r.print ? { print: r.print } : {}), layout: r.layout ?? 'single', colScroll: r.colScroll ?? 'separate' })));
-    if (r.teacherNotes) await setDoc(doc(taskRef(c.id, itemId, taskId), 'private', 'notes'), { text: r.teacherNotes });
+    if (r.teacherNotes) await setDoc(doc(taskRef(c.id, itemId, taskId), 'private', 'notes'), { text: r.teacherNotes, doc: r.teacherNotesDoc ?? null });
   }
+  await placePlan(await loadPlan(...fileLesson(fileId)), c.id, itemId, ids, 'other');
   return itemId;
 }
 
@@ -88,13 +91,13 @@ async function addToClass(rows: LessonRow[], c: ClassDoc, title: string, type: I
 export function CopyToClass({ docId, title, type, mode, onClose }: { docId: string; title: string; type?: Item['type']; mode?: LessonMode; onClose: () => void }) {
   const [rows, setRows] = useState<LessonRow[] | null>(null);
   useEffect(() => { void Promise.all([getDocs(query(rowsCol(docId), orderBy('order'))), getDocs(notesCol(docId)).catch(() => null)]).then(([tasks, notes]) => {
-    const noteMap = Object.fromEntries(notes?.docs.map(entry => [entry.id, String(entry.get('text') ?? '')]) ?? []);
-    setRows(tasks.docs.map(entry => ({ id: entry.id, ...(entry.data() as Omit<LessonRow, 'id'>), teacherNotes: noteMap[entry.id] ?? '' })));
+    const noteMap = Object.fromEntries(notes?.docs.map(entry => [entry.id, { teacherNotes: String(entry.get('text') ?? ''), teacherNotesDoc: (entry.get('doc') as JSONContent | undefined) ?? null }]) ?? []);
+    setRows(tasks.docs.map(entry => ({ id: entry.id, ...(entry.data() as Omit<LessonRow, 'id'>), ...(noteMap[entry.id] ?? { teacherNotes: '' }) })));
   }).catch(() => setRows([])); }, [docId]);
-  return rows ? <AddToClass rows={rows} title={title} type={type} mode={mode} onClose={onClose} /> : null;
+  return rows ? <AddToClass fileId={docId} rows={rows} title={title} type={type} mode={mode} onClose={onClose} /> : null;
 }
 
-function AddToClass({ rows, title, type, mode, onClose }: { rows: LessonRow[]; title: string; type?: Item['type']; mode?: LessonMode; onClose: () => void }) {
+function AddToClass({ fileId, rows, title, type, mode, onClose }: { fileId: string; rows: LessonRow[]; title: string; type?: Item['type']; mode?: LessonMode; onClose: () => void }) {
   const { user } = useAuth();
   const [classes, setClasses] = useState<ClassDoc[] | null>(null);
   const [busy, setBusy] = useState('');
@@ -109,7 +112,7 @@ function AddToClass({ rows, title, type, mode, onClose }: { rows: LessonRow[]; t
     if (!taskCount || !picked) return;
     setBusy(picked.id);
     try {
-      const itemId = await addToClass(chosen, picked, title, type, mode);
+      const itemId = await addToClass(fileId, chosen, picked, title, type, mode);
       window.open(`/class/${picked.id}/lesson/${itemId}`, '_blank');
       onClose();
     } catch (e) {
