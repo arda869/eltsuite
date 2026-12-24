@@ -18,6 +18,7 @@ export function GoFishSettings({ config: c, update, onExample }: { config: Activ
   return <>
     <label className="ca-setting">What learners ask<NSelect value={form} onChange={e => update({ fishForm: e.target.value as 'do' | 'got' })}>{Object.entries(FISH_FORMS).map(([key, x]) => <option key={key} value={key}>{x.label}</option>)}</NSelect>
       {first && <small>“{fishQuestion(c, first)}” “{FISH_FORMS[form].yes}” “{fishPlease(first)}”</small>}</label>
+    <label className="ca-setting">Look<NSelect aria-label="Look" value={s.look ?? ''} onChange={e => update({ look: (e.target.value || undefined) as ActivitySettings['look'] })}><option value="">The same as the class</option><option value="young">Young learner</option><option value="adult">Adult</option></NSelect></label>
     <label className="ca-switch"><input type="checkbox" checked={s.fishLook === true} onChange={e => update({ fishLook: e.target.checked })} />Look at the pictures before the first game</label>
     <label className="ca-switch"><input type="checkbox" checked={s.fishLabels === true} onChange={e => update({ fishLabels: e.target.checked })} />Show the words on the cards</label>
     {onExample && <label className="ca-setting">Use a ready set<NSelect aria-label="Use a ready set" value="" onChange={e => { if (e.target.value) onExample(e.target.value); }}><option value="">Choose one</option>{FISH_EXAMPLES.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</NSelect><small>It takes the place of your families. You can undo it.</small></label>}

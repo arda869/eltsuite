@@ -1,0 +1,58 @@
+/* Go fish round a 3D table (FishTable.tsx): the minigames' own boards and buttons (minigames.css), at the places
+   fish3d/layout.ts gives them. */
+.gf-3d { position: relative; height: 560px; min-height: 0; }
+.ca[data-fit] .gf-3d { flex: 1; height: auto; }
+.gft.mini { border-radius: 20px; background: #7cc6f5; } .gft[data-look='adult'] { background: #17131a; }
+.gft .mini-back { background: linear-gradient(#59b4ee, #bfeaff 40%, #58cbc4); } .gft[data-look='adult'] .mini-back { background: radial-gradient(circle at 50% 60%, #4a2f22, #17131a 70%); }
+.gft-portraits { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }
+.gft .mini-tools { z-index: 2; top: 12px; left: 12px; } .gft.is-low .mini-tools { top: 8px; left: 8px; }
+.gft ul { list-style: none; margin: 0; padding: 0; } .gft li { position: absolute; margin: 0; padding: 0; }
+.gft-hand li { transform: translate(-50%, -50%); }
+.mini .gft-hit { left: 0; top: 0; width: 100%; height: 100%; transform: none; border-radius: 9%; }
+.gft-seats li { pointer-events: none; }
+.mini .gft-hit[aria-disabled] { cursor: default; }
+.mini .gft-minis .gft-hit { transform: translate(-50%, -50%); height: auto; aspect-ratio: 1; border-radius: 14%; }
+.gft[data-look='young'] .gft-hit:focus-visible { outline-color: #43264a; box-shadow: 0 0 0 4px #ffffffd9, 0 0 0 7px #43264a; }
+
+.gft-top { position: absolute; display: grid; place-items: start center; pointer-events: none; }
+.gft .gft-top .mini-plate { position: static; transform: none; max-width: 100%; min-height: 44px; width: auto; padding: 8px 24px 10px; font-size: 24px; box-sizing: border-box; }
+.gft.is-tall .gft-top .mini-plate { font-size: 20px; padding-inline: 16px; min-height: 48px; } .gft.is-low .gft-top .mini-plate { font-size: 18px; padding: 6px 16px 8px; min-height: 40px; }
+.gft .mini-plate b { font-weight: inherit; }
+
+/* What people say. */
+.gft-talk { position: absolute; pointer-events: none; z-index: 1; }
+.gft-bubble { position: absolute; display: flex; align-items: center; gap: 12px; box-sizing: border-box; max-width: 100%; min-height: 56px; padding: 8px 24px 10px 16px; border-radius: 24px; color: #43264a; font-size: 26px; line-height: 1.15; background: #fff; box-shadow: inset 0 -3px 0 #e8e2f4, 0 10px 26px #0a083838; animation: gft-in .24s ease-out; pointer-events: auto; }
+.from-seat .gft-bubble { top: 4px; } .from-me .gft-bubble { bottom: 14px; }
+.gft-bubble::before { content: ''; position: absolute; left: var(--tail); width: 22px; height: 22px; margin-left: -11px; background: #fff; border-radius: 4px; transform: rotate(45deg); }
+.from-seat .gft-bubble::before { top: -9px; } .from-me .gft-bubble::before { bottom: -9px; background: #e8e2f4; clip-path: polygon(100% 0, 100% 100%, 0 100%); } .from-me .gft-bubble::before { background: linear-gradient(135deg, #fff 60%, #e8e2f4); }
+.gft-bubble > * { position: relative; } .gft-bubble p { margin: 0; text-wrap: balance; }
+.gft-bubble .gfc-pic { flex: none; width: 60px; height: 60px; margin: -4px 0; }
+.gft-bubble .gft-hear { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -2px -14px -2px 0; padding: 0; border: 0; border-radius: 50%; color: #fff; background: #57396a; cursor: pointer; }
+@keyframes gft-in { from { opacity: 0; transform: scale(.92); } }
+.is-tall .gft-bubble { font-size: 21px; padding: 8px 18px 10px 12px; } .is-low .gft-bubble { font-size: 19px; min-height: 44px; padding: 4px 16px 6px 10px; } .is-low .gft-bubble .gfc-pic { width: 42px; height: 42px; }
+.is-low .from-me .gft-bubble { bottom: 8px; }
+.gft-extra { display: flex; align-items: center; justify-content: center; gap: 8px; pointer-events: auto; }
+.gft-extra button { width: 84px; height: 84px; padding: 8px; border: 0; border-radius: 18px; background: #fffdf8; box-shadow: 0 6px 16px #0a083833; cursor: pointer; }
+.gft-extra button:focus-visible, .gft-hear:focus-visible, .gft-acts :is(button, input):focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px #1c1b4acc; }
+
+/* The buttons: at the right of the cards, or over them on a phone held upright. */
+.gft-acts { position: absolute; z-index: 2; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 8px; pointer-events: none; }
+.gft-acts > * { pointer-events: auto; }
+.gft .gft-acts :is(.mini-go, .mini-other) { justify-content: center; height: auto; min-height: 48px; padding: 8px 16px 10px; font-size: 19px; line-height: 1.15; text-align: center; border-radius: 24px; }
+.gft .gft-acts .mini-other { min-height: 44px; font-size: 17px; }
+.gft .gft-acts button:disabled { opacity: .6; cursor: default; }
+.is-tall .gft-acts { flex-flow: row wrap; align-content: flex-end; justify-content: center; } .is-tall .gft-acts.beside, .is-tall .gft-acts:has(.gft-tell):not(:has(.mini-go + .mini-go)) { flex-direction: row; }
+.is-low .gft-acts { gap: 6px; } .is-low .gft-acts :is(.mini-go, .mini-other) { min-height: 44px; font-size: 17px; padding: 6px 12px 8px; }
+.gft-tell { margin: 0; padding: 8px 12px; border-radius: 14px; text-align: center; font: 700 15px/1.3 Karla, sans-serif; letter-spacing: 0; color: #43264a; background: #fffdf8f2; box-shadow: 0 4px 12px #0a083826; }
+.gft-type { display: grid; gap: 8px; margin: 0; } .gft-type input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: 0 14px; border: 2px solid #e6cfa4; border-radius: 22px; color: #43264a; background: #fff; font: 700 16px/1.2 Karla, sans-serif; letter-spacing: 0; }
+.gft .talk { flex-direction: column; align-items: stretch; } .gft .talk-btn { justify-content: center; min-height: 52px; border: 0; border-radius: 26px; color: #fff; font: inherit; font-size: 18px; background: linear-gradient(#2f9d5c, #18743d); box-shadow: inset 0 2px 0 #ffffff66, inset 0 -4px 0 #0f5229, 0 6px 14px #0a3d1f4d; } .gft .talk-mic { color: #18743d; background: #fff; }
+.gft :is(.talk-words, .talk-note, .talk-ask):not(:empty) { padding: 8px 12px; border-radius: 14px; background: #fffdf8f2; color: #43264a; text-align: center; font: 700 15px/1.3 Karla, sans-serif; letter-spacing: 0; } .gft .talk-ask p { color: inherit; }
+
+/* The grown-up look: dark glass, quiet type and warm light. */
+.gft[data-look='adult'] .gft-bubble { color: #241f1c; font-family: Fraunces, serif; font-weight: 550; font-size: 25px; background: #fbf6ea; border-radius: 16px; box-shadow: 0 12px 36px #0009; } .gft[data-look='adult'] .gft-bubble::before { background: #fbf6ea; }
+.gft[data-look='adult'].is-tall .gft-bubble { font-size: 20px; } .gft[data-look='adult'].is-low .gft-bubble { font-size: 18px; }
+.gft[data-look='adult'] .gft-bubble .gft-hear { background: #1f5a4b; }
+.gft[data-look='adult'] .gft-acts :is(.mini-go, .mini-other) { border-radius: 12px; font-size: 17px; padding-block: 8px; } .gft[data-look='adult'] .gft-acts .mini-go { box-shadow: 0 6px 20px #0006; }
+.gft[data-look='adult'] :is(.gft-tell, .talk-words:not(:empty), .talk-note, .talk-ask) { color: #fff; background: #0e1018d9; } .gft[data-look='adult'] .talk-btn { border-radius: 12px; background: #1f5a4b; box-shadow: 0 6px 20px #0006; font-size: 17px; } .gft[data-look='adult'] .talk-mic { color: #1f5a4b; }
+.gft[data-look='adult'] .gft-type input { border: 1px solid #a9a49d; border-radius: 12px; color: #241f1c; }
+@media (prefers-reduced-motion: reduce) { .gft-bubble { animation: none; } }

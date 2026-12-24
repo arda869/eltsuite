@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { TalkButton } from '../components/TalkButton';
 import { canHear } from '../lib/hear';
 import { firstLetters } from '../lib/nounPhrase';
@@ -9,15 +9,22 @@ import { FishBack, FishCard, fishOthers, FishPicture, FishSheet } from './FishCa
 import { fishArt } from './fishPictures';
 import { FISH_HERE, FISH_WAIT, FISH_WHAT, FISH_WIN, fishMover, fishNames, fishNeeds, fishPlease, fishQuestion, fishQuestions, fishSetOf, fishWords, seatById, seatOf, type FishSeat, type FishState } from './goFish';
 import type { ActivityConfig, ActivityItem } from './model';
-import { firstName, PlayerPiece, usePinned } from './players';
+import { firstName, playerColour, PlayerPiece, usePinned } from './players';
 import type { ActivityAction, ActivityState } from './state';
 import { useComputerTurn } from './useComputerTurn';
 import { useRoom } from './useRoom';
+import { MiniStyle } from '../minigames/together';
+import type { TableCard, TableSeat } from './FishTable';
 import './goFish.css';
 
 // Go fish on the screen: everyone round the table with their cards, what has just been said in the middle, and your own
 // cards in a fan. You choose a picture and a person; the word is yours to remember. In a group people ask each other
 // out loud and tap when they have. On your own the computer players speak, and you speak to them, or type.
+
+// The 3D table comes with a game, not with the page.
+const FishTable = lazy(() => import('./FishTable'));
+// A device that couldn't draw it once gets the plain table for the rest of the visit.
+let plainOnly = false;
 
 type Props = {
   c: ActivityConfig; s: ActivityState; selfId: string; teacher: boolean; canAct: boolean; send: (action: ActivityAction) => void; classId: string; colours: Record<string, number>;
@@ -62,6 +69,7 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
   const key = `${f?.round ?? 0}:${f?.n ?? 0}`, step = f?.step, mine = !!me && mover?.id === me.id;
   const alone = !!f?.seats.some(x => x.computer), others = useMemo(() => { const all = f?.seats ?? [], at = me ? all.findIndex(x => x.id === me.id) : -1; return at < 0 ? all : [...all.slice(at + 1), ...all.slice(0, at)]; }, [f?.seats, me]);
 
+  const usual = useContext(MiniStyle), look = c.settings.look === 'young' || c.settings.look === 'adult' ? c.settings.look : usual, [plain, setPlain] = useState(plainOnly), [paused, setPaused] = useState(false);
   // What the learner has chosen so far this turn.
   const [picked, setPicked] = useState(''), [want, setWant] = useState(''), [to, setTo] = useState(''), [tell, setTell] = useState(''), [maybe, setMaybe] = useState<string[]>([]), [slow, setSlow] = useState(false);
   // Help: the first letters, then the whole question. Typing: when a learner can't speak now. `form` is the right way to say what was just understood.
@@ -98,7 +106,7 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
     const first = crossed && about ? [{ by: f.last!.from, text: fishPlease(about) }, ...(f.step === 'won' ? [{ by: f.last!.to, text: FISH_HERE }] : [])] : [];
     void speak([...first, ...(line ? [line] : [])].filter(x => seatById(f, x.by)?.computer));
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const waitingFor = drive && s.phase === 'running' && mover?.computer ? key : null;
+  const waitingFor = drive && !paused && s.phase === 'running' && mover?.computer ? key : null;
   useComputerTurn({ turn: waitingFor, quiet: !saying, move: () => { if (f) send({ type: 'fishComputer', n: f.n }); } });
   const warm = () => { aloud.current?.warm(); const next = others.filter(x => x.computer); for (const x of next) aloud.current?.prepare([words.yes, words.no, FISH_HERE], computerNumber(x.id)); };
 
@@ -243,6 +251,58 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
     {slow && me && !mover.computer && <button type="button" className="btn small-btn" disabled={!canAct} onClick={() => send({ type: 'fishHelp', n: f.n })}>{helpLabel(f, mover)}</button>}
   </div>;
 
+  if (!plain) {
+    // The 3D table: the same moves and words, laid over it.
+    const winning = step === 'won' ? fishSetOf(c.items, f.set) : [], family = new Set(winning.map(i => i.id)), selfWon = f.winner === me?.id, give = mine && step === 'give';
+    const pick = canAct && mine && (step === 'ask' || step === 'give'), about2 = f.ask && selfAsks ? f.ask.card : '', shownHand = hand.filter(id => !(selfWon && family.has(id)));
+    const cards: TableCard[] | null = me && step !== 'wait' ? shownHand.map(id => { const i = item(id)!, fresh = give && f.last?.card === id; return { item: i, fresh, label: i.title + (fresh ? ', the card you got' : ''), press: pick && !fresh ? (small: string) => choose(picked === id && !small ? '' : id, small) : undefined, rest: fishOthers(c.items, i).map(o => ({ item: o, have: hand.includes(o.id), want: (building ? want : about2) === o.id })) }; }) : null;
+    const seats: TableSeat[] = others.map(x => ({ id: x.id, name: x.id === me?.id ? 'You' : firstNameOf(x), note: x.computer ? 'Computer' : x.who.length > 2 ? `${x.who.length} learners` : '', wins: f.wins[x.computer ? x.id : x.who[0]] ?? 0, cards: Math.max(0, handSize(f, x.id) - (f.winner === x.id && step === 'won' ? 4 : 0)), now: mover?.id === x.id, asked: (building ? to : f.ask?.to) === x.id,
+      colour: x.computer ? ['#7a5aa8', '#2f7f86', '#b0603a', '#8a4a6e', '#4a6ea8'][computerNumber(x.id) % 5] : playerColour(colours[x.who[0]]), colourNo: colours[x.who[0]], person: x.who.length === 1 ? s.people.find(q => q.id === x.who[0]) : undefined,
+      label: building ? `Ask ${firstNameOf(x)}` : `${firstNameOf(x)}${x.computer ? ', computer' : ''}`, press: building && canAct ? () => { setTo(x.id); setTell(''); } : undefined }));
+    const who = seatById(f, to), ready = !!wanted && !!who && !maybe.length, w = seatById(f, f.winner ?? undefined);
+    const plate = step === 'won' ? (selfWon ? 'You win this round' : `${w ? nameOf(w) : 'Somebody'} wins this round`) : step === 'wait' ? 'The game starts when there are enough players.'
+      : building ? (help > 0 && wanted ? (help === 1 ? <>It starts like this: {firstLetters(wanted.title)}</> : fishQuestion(c, wanted)) : maybe.length ? 'Which one do you mean?' : !pickedItem ? 'Your turn. Choose a card.' : !wanted ? 'Which one do you need?' : !who ? 'Who will you ask?' : talk ? `Ask ${firstNameOf(who)} for it.` : `Ask ${firstNameOf(who)} out loud. Then tap.`)
+      : mine && step === 'answer' ? 'Look at your cards. Have you got it?' : mine && step === 'please' ? 'Ask for it politely.' : give ? `Give ${asked ? firstNameOf(asked) : 'them'} one of your cards.`
+      : mover ? (step === 'answer' ? `${nameOf(mover)} is answering.` : step === 'please' ? `${nameOf(mover)} asks for it politely.` : step === 'give' ? `${nameOf(mover)} is choosing a card to give back.` : `${nameOf(mover)}’s turn.`) : '';
+    const speak3 = (label: string, onHeard: (said: string[]) => void, instead?: 'type') => <TalkButton label={label} instead={instead} disabled={!canAct || saying} onCannot={instead ? () => setTyping(true) : undefined} onStart={() => { aloud.current?.stop(); warm(); setTell(''); }} onHeard={onHeard} />;
+    const say3 = tell || (note ? `You can say: “${note}”` : '');
+    const acts = <>
+      {say3 && <p className="gft-tell" role="status">{say3}</p>}
+      {step === 'won' && (me || teacher) && <button type="button" className="mini-go" disabled={!canAct} onClick={() => { warm(); send({ type: 'fishDeal' }); }}>Deal again</button>}
+      {building && <>
+        {talk && !byHand && speak3(who && wanted ? `Ask ${firstNameOf(who)}` : 'Tap and ask', heardAsk, 'type')}
+        {byHand && <form className="gft-type" onSubmit={e => { e.preventDefault(); if (typed.trim()) { warm(); heardAsk([typed]); } }}><input value={typed} onChange={e => setTyped(e.target.value)} maxLength={120} autoComplete="off" autoCapitalize="sentences" spellCheck={false} placeholder={`${words.ask}…`} aria-label="Type your question" /><button type="submit" className="mini-go" disabled={!canAct || !typed.trim()}>Ask</button></form>}
+        {ready && (!talk || help > 1) && <button type="button" className={talk ? 'mini-other' : 'mini-go'} disabled={!canAct} onClick={() => { warm(); ask(to, want); }}>Ask {firstNameOf(who)}</button>}
+        {wanted && !maybe.length && help < 2 && <button type="button" className="mini-other" onClick={() => setHelp(help + 1)}>{help ? 'Show me the question' : 'Help me'}</button>}
+        {talk && canHear() && <button type="button" className="mini-other" onClick={() => setTyping(v => !v)}>{typing ? 'Speak instead' : 'Type instead'}</button>}
+      </>}
+      {mine && step === 'answer' && <>
+        {talk && canHear() && speak3('Tap to answer', heardAnswer)}
+        <button type="button" className={talk ? 'mini-other' : 'mini-go'} disabled={!canAct} onClick={() => answerWith(true)}>{words.yes}</button>
+        <button type="button" className={talk ? 'mini-other' : 'mini-go'} disabled={!canAct} onClick={() => answerWith(false)}>{words.no}</button>
+        {listen && <button type="button" className="mini-other" onClick={() => setPeek(true)}>Show me the picture</button>}
+      </>}
+      {mine && step === 'please' && <>{talk && canHear() && speak3('Tap and say it', heardPlease)}<button type="button" className={talk ? 'mini-other' : 'mini-go'} disabled={!canAct} onClick={() => please()}>{about ? fishPlease(about) : 'Can I have it, please?'}</button></>}
+      {give && pickedItem && <button type="button" className="mini-go" disabled={!canAct} onClick={() => { warm(); send({ type: 'fishGive', card: picked }); }}>Give this card</button>}
+      {!mine && mover && !me && !teacher && <p className="gft-tell">You get cards at the next deal.</p>}
+      {!mine && slow && me && mover && !mover.computer && <button type="button" className="mini-other" disabled={!canAct} onClick={() => send({ type: 'fishHelp', n: f.n })}>{helpLabel(f, mover)}</button>}
+    </>;
+    const said = step === 'won' ? null : saidBy && !(building && pickedItem) && !(give && pickedItem) ? { by: saidBy.id === me?.id ? '' : saidBy.id, key: `${key}:said`, node: <>
+      {showPicture && about && (f.ask || step === 'please') && <FishPicture item={about} classId={classId} />}
+      {(saidText || listen || f.ask) && <p>{saidText || (listen ? `Listen to ${nameOf(asker)}.` : `${nameOf(asker)} asks ${them(asked)}.`)}</p>}
+      {saidBy.computer && soundOn && !building && <button type="button" className="gft-hear" aria-label="Hear it again" title="Hear it again" onClick={() => { warm(); void speak([{ by: saidBy.id, text: line?.text ?? saidText }]); }}>{SOUND(true)}</button>}
+    </> } : null;
+    return <div className="gf-3d gf" ref={root} onPointerDownCapture={alone && drive ? warm : undefined} onKeyDownCapture={alone && drive ? warm : undefined}>
+      <Suspense fallback={null}><FishTable look={look} classId={classId} accent={accentOf(root.current)} words={labels} items={c.items} round={f.round} dealt={!f.ask && !f.last} seats={seats} hand={cards} chosen={picked} family={winning} winner={f.winner ?? ''}
+        speaker={line ? (line.by === me?.id ? '' : line.by) : mover ? (mover.id === me?.id ? '' : mover.id) : null}
+        mood={step === 'won' && f.winner ? { key: `${key}:win`, seat: f.winner, is: 'win' } : f.last && step === 'please' ? { key: `${f.round}:${f.last.n}:yes`, seat: f.last.to, is: 'yes' } : f.last && !f.last.yes && !f.ask ? { key: `${f.round}:${f.last.n}:no`, seat: f.last.to, is: 'no' } : null}
+        minis={building && pickedItem ? choices.map(i => ({ item: i, on: want === i.id, press: () => { setTell(''); setHelp(0); setWant(i.id); } })) : []}
+        plate={plate} bubble={said} acts={acts} extra={maybe.length > 0 ? <>{maybe.map(id => item(id)).filter((i): i is ActivityItem => !!i).map(i => <button type="button" key={i.id} aria-label={i.title} disabled={!canAct} onClick={() => meant(i.id, to)}><FishPicture item={i} classId={classId} /></button>)}</> : undefined}
+        pause={alone && drive ? { on: paused, set: v => { setPaused(v); if (v) aloud.current?.stop(); } } : undefined} sound={soundOn} setSound={setSoundOn} onFail={() => { plainOnly = true; setPlain(true); }} /></Suspense>
+      <p className="sr-only" role="status" aria-live="polite">{s.phase === 'running' ? status : ''}</p>
+    </div>;
+  }
+
   const seatBody = (x: FishSeat) => <>
     <span className="gf-tag"><SeatDisc seat={x} s={s} colours={colours} size={36} />
       <span className="gf-who"><b>{x.id === me?.id ? 'You' : firstNameOf(x)}</b>{x.computer ? <small>Computer</small> : x.who.length > 2 ? <small>{x.who.length} learners</small> : null}<Wins n={f.wins[x.computer ? x.id : x.who[0]] ?? 0} /></span></span>
@@ -268,6 +328,8 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
     <p className="sr-only" role="status" aria-live="polite">{s.phase === 'running' ? status : ''}</p>
   </div>;
 }
+/** The class colour, dark enough for white to be read on it, as a plain colour. */
+const accentOf = (el: Element | null) => { const v = getComputedStyle(el ?? document.documentElement).getPropertyValue('--accent-text').trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : '#8f4a2c'; };
 /** Where everyone sits, going round from the left of whoever is looking: left, top, right, and the near side for a teacher. */
 const PLACES: Record<'mine' | 'all', Record<number, string[]>> = {
   mine: { 1: ['top'], 2: ['left', 'right'], 3: ['left', 'top', 'right'], 4: ['left', 'left2', 'right2', 'right'], 5: ['left', 'left2', 'top', 'right2', 'right'] },

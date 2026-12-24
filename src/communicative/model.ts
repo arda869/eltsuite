@@ -83,7 +83,7 @@ export type ActivitySettings = {
   counterCols?: number; counterLinks?: 'touching' | 'diagonal' | 'own'; counterLines?: string[];
   counterOccupied?: 'block' | 'share' | 'bump'; counterWin?: 'finish' | 'all' | 'points'; counterPoints?: number;
   counterCount?: 1 | 2 | 3; counterAccept?: 'most' | 'all' | 'teacher';
-  fishForm?: 'do' | 'got'; fishLook?: boolean; fishLabels?: boolean; // Go fish: the question, naming the pictures before the first deal, and words on the cards
+  fishForm?: 'do' | 'got'; fishLook?: boolean; fishLabels?: boolean; look?: 'young' | 'adult'; // Go fish: the question, naming the pictures before the first deal, words on the cards, and the look of the table (none: the class's)
   computers?: number; // how many computer players join a learner who is on their own (computerPlayer.ts)
   sounds?: SpokenLine[]; // recordings of what the computer players say (src/lib/sayAloud.ts)
   speaking?: boolean; // learners can ask by speaking when they play the computer; on when not set

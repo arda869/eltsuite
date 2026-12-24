@@ -1239,8 +1239,8 @@ function ask(c, s, to, card) {
   f2.ask = { n: f2.n + 1, from: from.id, to, card };
   f2.step = "answer";
 }
-function answer(c, s) {
-  const f2 = s.fish, { from, to, card } = f2.ask, yes = f2.hands[to].includes(card);
+function answer(s) {
+  const f2 = s.fish, { to, card } = f2.ask, yes = f2.hands[to].includes(card);
   f2.last = { ...f2.ask, yes };
   f2.log = [...f2.log, f2.last];
   f2.ask = null;
@@ -1288,7 +1288,7 @@ function fishBelief(f2, seat, card, turns = 8) {
 var held = (c, hand, card) => hand.filter((id) => setKey(c, id) === setKey(c, card)).length;
 function computerMove(c, s, random) {
   const f2 = s.fish, me = fishMover(f2), hand = f2.hands[me.id];
-  if (f2.step === "answer") return answer(c, s);
+  if (f2.step === "answer") return answer(s);
   if (f2.step === "please") return please(c, s);
   if (f2.step === "give") {
     const last = f2.last, wanted = new Set(remembered(f2.log, 8).filter((e) => e.from === last.to).map((e) => setKey(c, e.card)));
@@ -1316,7 +1316,7 @@ function fishTransition(c, s, a, actor, now, random = Math.random) {
       break;
     case "fishAnswer":
       at("answer", "Wait until somebody asks you.");
-      answer(c, s);
+      answer(s);
       break;
     case "fishPlease":
       at("please", "There is no card to ask for now.");
@@ -1334,7 +1334,7 @@ function fishTransition(c, s, a, actor, now, random = Math.random) {
       if (!mover || mover.computer || act.n !== f2.n) throw new Error("The game has moved on.");
       if (!actor.teacher && mine) throw new Error("It\u2019s your turn.");
       if (!actor.teacher && now - f2.at < FISH_WAIT) throw new Error(`Give ${mover.name} a little longer.`);
-      if (f2.step === "answer") answer(c, s);
+      if (f2.step === "answer") answer(s);
       else if (f2.step === "please") please(c, s);
       else if (f2.step === "give") give(c, s, shuffled(f2.hands[mover.id].filter((id) => id !== f2.last.card), random)[0]);
       else {

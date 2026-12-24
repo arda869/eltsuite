@@ -196,8 +196,8 @@ function ask(c: ActivityConfig, s: ActivityState, to: string, card: string) {
   f.ask = { n: f.n + 1, from: from.id, to, card }; f.step = 'answer';
 }
 /** The answer is always the true one: the app looks in the hand of whoever was asked. */
-function answer(c: ActivityConfig, s: ActivityState) {
-  const f = s.fish!, { from, to, card } = f.ask!, yes = f.hands[to].includes(card);
+function answer(s: ActivityState) {
+  const f = s.fish!, { to, card } = f.ask!, yes = f.hands[to].includes(card);
   f.last = { ...f.ask!, yes }; f.log = [...f.log, f.last]; f.ask = null;
   if (yes) f.step = 'please'; else next(s);
 }
@@ -239,7 +239,7 @@ const held = (c: ActivityConfig, hand: readonly string[], card: string) => hand.
 /** A computer player's move: it asks, answers or gives a card back. */
 function computerMove(c: ActivityConfig, s: ActivityState, random: () => number) {
   const f = s.fish!, me = fishMover(f)!, hand = f.hands[me.id];
-  if (f.step === 'answer') return answer(c, s);
+  if (f.step === 'answer') return answer(s);
   if (f.step === 'please') return please(c, s);
   if (f.step === 'give') {
     const last = f.last!, wanted = new Set(remembered(f.log, 8).filter(e => e.from === last.to).map(e => setKey(c, e.card)));
@@ -262,7 +262,7 @@ export function fishTransition(c: ActivityConfig, s: ActivityState, a: { type: s
   const at = (step: FishStep, wait: string) => { if (f.step !== step || !mover) throw new Error(wait); if (mover.computer || !mine) throw new Error(step === 'answer' ? `${mover.name} answers this one.` : 'Wait for your turn.'); };
   switch (act.type) {
     case 'fishAsk': at('ask', 'Wait for your turn.'); ask(c, s, String(act.to), String(act.card)); break;
-    case 'fishAnswer': at('answer', 'Wait until somebody asks you.'); answer(c, s); break;
+    case 'fishAnswer': at('answer', 'Wait until somebody asks you.'); answer(s); break;
     case 'fishPlease': at('please', 'There is no card to ask for now.'); please(c, s); break;
     case 'fishGive': at('give', 'There is no card to give now.'); give(c, s, String(act.card)); break;
     case 'fishComputer':
@@ -274,7 +274,7 @@ export function fishTransition(c: ActivityConfig, s: ActivityState, a: { type: s
       if (!mover || mover.computer || act.n !== f.n) throw new Error('The game has moved on.');
       if (!actor.teacher && mine) throw new Error('It’s your turn.');
       if (!actor.teacher && now - f.at < FISH_WAIT) throw new Error(`Give ${mover.name} a little longer.`);
-      if (f.step === 'answer') answer(c, s);
+      if (f.step === 'answer') answer(s);
       else if (f.step === 'please') please(c, s);
       else if (f.step === 'give') give(c, s, shuffled(f.hands[mover.id].filter(id => id !== f.last!.card), random)[0]);
       else { f.last = null; next(s); }
