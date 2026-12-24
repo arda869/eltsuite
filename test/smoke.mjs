@@ -795,6 +795,18 @@ const J = {
       await node.locator('.ca-rest .ca-rest-stage, .ca-typing .ca-rest-stage').waitFor();
       if (!(await node.locator('.ca-rest-stage').isVisible())) throw Error(`${kind}: the picture went when the cursor moved on.`);
       if (await node.locator('.ca-rest-missing').count()) throw Error(`${kind}: a new one should start filled, with nothing still to do.`);
+      // Its try-out opens in a window that is all on the screen, and Escape closes it.
+      await node.locator('.ca-part').first().click();
+      await s.p.keyboard.press('Escape');
+      for (const name of ['Try it', 'See it on paper']) {
+        await s.p.locator('.el-win').getByRole('button', { name, exact: true }).click();
+        const win = s.p.getByRole('dialog', { name: 'Preview: ' + kind });
+        await win.waitFor();
+        const box = await win.boundingBox(), page = s.p.viewportSize();
+        if (box.x < 0 || box.y < 0 || box.x + box.width > page.width || box.y + box.height > page.height) throw Error(`${kind}: “${name}” opens off the screen: ` + JSON.stringify(box));
+        await s.p.keyboard.press('Escape');
+        await win.waitFor({ state: 'detached' });
+      }
     }
     return s;
   },
