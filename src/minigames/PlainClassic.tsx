@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Ctx } from './kinds';
 import { playable } from './model';
+import { gatesOf, keyOf, linesIn, questionOf } from './dashRules';
 import { asksFrom, boardOf, matchOf, promptAt, rowsFor, shownSet, SIDES, trayAt, votesOf } from './classicRules';
 import { markOf, seedOf } from './rules';
 import type { Sound } from './sound';
@@ -21,7 +22,7 @@ export function PlainClassic(p: ClassicProps) {
     if (b.i !== c.i) return;
     if (c.ended && !b.ended) sound(m.r ? 'word' : 'lost'); else if ((m.n ?? 0) > b.n) sound('wrong');
   });
-  return c.game.game === 'noughts' ? <PlainBoard {...p} /> : c.game.game === 'odd' ? <PlainSet {...p} /> : <PlainTray {...p} />;
+  return c.game.game === 'noughts' ? <PlainBoard {...p} /> : c.game.game === 'track' ? <PlainGates {...p} /> : c.game.game === 'odd' ? <PlainSet {...p} /> : <PlainTray {...p} />;
 }
 function PlainBoard({ ctx: c, off, reply }: ClassicProps) {
   const all = playable(c.game.items, 'noughts'), { size } = boardOf(c.game.settings), m = matchOf(c.game, c.play, all.length), t = c.ended ? m.turns[c.i] : null, board = t?.board ?? m.board, n = t?.game ?? m.game, picked = markOf(c.play, c.i).q;
@@ -29,6 +30,12 @@ function PlainBoard({ ctx: c, off, reply }: ClassicProps) {
     const word = all[promptAt(all.length, seedOf(c.play), size * size, n, q)].w;
     return <button key={q} type="button" data-point={'q' + q} className={(x === null ? '' : x ? 'is-o' : 'is-x') + (q === picked ? ' is-now' : '') + (t?.line?.includes(q) ? ' is-line' : '')} aria-label={x === null ? `Square ${q + 1}: ${word}` : `Square ${q + 1}: ${SIDES[x].toLowerCase()}`} disabled={off || x !== null || picked !== undefined} onClick={() => reply('q:' + q)}>{x === null ? word : x ? '○' : '✕'}</button>;
   })}</div>;
+}
+/** The answers of one question, over their tracks. */
+function PlainGates({ ctx: c, off, reply, picture }: ClassicProps) {
+  const it = linesIn(c.game, seedOf(c.play))[c.i], { right } = questionOf(it), said = markOf(c.play, c.i).w?.at(-1);
+  return <div className="mini-choices is-tracks" role="group" aria-label="The three tracks">{gatesOf(c.game, it, keyOf(seedOf(c.play), c.i, c.from)).map((x, i) => (x
+    ? <button key={i} type="button" data-point={'l' + i} disabled={off} className={c.ended && x.w === right ? 'is-right' : c.ended && x.w === said ? 'is-wrong' : ''} onClick={() => reply('a:' + x.w)}><Pic src={x.p} picture={picture} />{x.w}</button> : null))}</div>;
 }
 function PlainSet({ ctx: c, off, reply, picture }: ClassicProps) {
   const it = playable(c.game.items, 'odd')[c.i], k = markOf(c.play, c.i), shown = shownSet(it, c.i, seedOf(c.play)), votes = votesOf(k, c.people);

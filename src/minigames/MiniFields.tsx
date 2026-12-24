@@ -3,8 +3,9 @@ import { NSelect } from '../components/Select';
 import { UiIcon } from '../components/UiIcon';
 import { showUndo } from '../components/UndoToast';
 import { ClassicOptions, OddMarks, PictureOf, ReadySets, withPictures } from './ClassicFields';
+import { gatesOf } from './dashRules';
 import { kindOf } from './kinds';
-import { MINI_GAMES, miniGroup, miniGroups, miniLabels, playable, type MiniGame, type MiniItem, type MiniLook } from './model';
+import { MINI_GAMES, MINI_SETTINGS, miniGroup, miniGroups, miniLabels, playable, type MiniGame, type MiniItem, type MiniLook } from './model';
 import { WORLDS } from './worlds';
 import './mini-fields.css';
 
@@ -21,6 +22,7 @@ export function miniNeeds(g: Pick<MiniGame, 'game' | 'items'>) {
   if (g.game === 'odd' && have < need.min) return g.items.some((i) => i.w.trim()) ? 'Each set needs three things or more, with the odd one marked.' : 'Odd one out needs a set of three things or more.';
   if (need.one && have < need.min) return `${need.name} needs ${need.min} ${word}s or more.${have ? ` You have ${have}.` : ''}`;
   if (have < need.min) return `${need.name} needs ${need.min === 1 ? need.optional ? `a ${word}` : `a ${word} with its ${clue}` : `${need.min} ${word}s, each with a ${clue}`}.${have ? ` You have ${have}.` : ''}`;
+  if (g.game === 'track') { const one = playable(g.items, 'track').find((i) => gatesOf({ ...g, title: '', settings: MINI_SETTINGS }, i, '').filter(Boolean).length < 2); if (one) return `Give “${one.w}” a wrong answer too, like this: ${one.w} | …`; }
   // Sorting needs somewhere else to put a word.
   if ((g.game as string) === 'sort' && new Set(playable(g.items).map((i) => i.c.toLowerCase())).size < 2) return `${need.name} needs two groups or more. Give some words a different group.`;
   return '';
@@ -31,8 +33,8 @@ export function MiniWords({ game, onChange, space }: Fields & { space?: string }
   const { items } = game;
   const [word, clue] = miniLabels(game.game), low = word.toLowerCase();
   // A sentence needs more room than a word.
-  const { one } = MINI_GAMES.find((g) => g.k === game.game)!, odd = game.game === 'odd', prompts = game.game === 'noughts';
-  const long = miniGroup(game.game) === 'sentences' || odd || prompts, most = long ? 160 : 40;
+  const { one } = MINI_GAMES.find((g) => g.k === game.game)!, odd = game.game === 'odd', prompts = game.game === 'noughts', track = game.game === 'track';
+  const long = miniGroup(game.game) === 'sentences' || odd || prompts || track, most = long ? 160 : 40;
   const list = useRef<HTMLOListElement>(null);
   const now = useRef(game);
   now.current = game;
@@ -74,12 +76,13 @@ export function MiniWords({ game, onChange, space }: Fields & { space?: string }
       <p className="hint">{one ? 'Type the things, one on each line. You can also paste a list.'
         : odd ? 'Type three to five things with commas between them. Then choose the odd one, and give a reason. You can also paste two columns from a spreadsheet.'
           : prompts ? 'Type a prompt, then its answer. Two right answers: went / had gone. Choices, the right one first: went | goed | gone. No answer: learners say it. You can also paste two columns from a spreadsheet.'
+            : track ? 'Type the right answer, then its question or clue. Add wrong answers after it: went | goed | gone. Without them, answers from your other lines are used. You can also paste two columns from a spreadsheet.'
             : <>Type a {low}, then {clue === 'Clue' ? 'a clue for it' : `its ${clue.toLowerCase()}`}. You can also paste two columns from a spreadsheet.</>}</p>
       <ol ref={list}>
         {items.map((x, i) => (
-          <li key={i} className={one && space !== undefined ? 'has-pic' : ''}>
+          <li key={i} className={(one || track) && space !== undefined ? 'has-pic' : ''}>
             <span className="mini-n" aria-hidden="true">{i + 1}</span>
-            {one && <PictureOf src={x.p?.[0]} name={x.w.trim() || `${low} ${i + 1}`} space={space} onChange={(src) => put(items.map((y, k) => (k === i ? withPictures(y, [src]) : y)))} />}
+            {(one || track) && <PictureOf src={x.p?.[0]} name={x.w.trim() || `${low} ${i + 1}`} space={space} onChange={(src) => put(items.map((y, k) => (k === i ? withPictures(y, [src]) : y)))} />}
             <span className="mini-pair">
               {long ? <textarea data-part="w" rows={1} aria-label={`${word} ${i + 1}`} placeholder={word} maxLength={most} value={x.w} autoComplete="off" onChange={(e) => set(i, 'w', e.target.value)} onKeyDown={(e) => key(e, i, 'w')} onPaste={(e) => paste(e, i, 'w')} />
                 : <input data-part="w" type="text" aria-label={`${word} ${i + 1}`} placeholder={word} maxLength={most} value={x.w} autoComplete="off" onChange={(e) => set(i, 'w', e.target.value)} onKeyDown={(e) => key(e, i, 'w')} onPaste={(e) => paste(e, i, 'w')} />}
@@ -137,7 +140,7 @@ export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactN
       </label>}
       {/* The game's own hurry (Word bridge crumbles), where it has one. */}
       {rush && <div><label className="switch-row"><span>{rush.name}</span><input type="checkbox" role="switch" checked={s.rush !== false} aria-describedby={line + 'r'} onChange={(e) => set({ rush: e.target.checked })} /></label><p className="hint" id={line + 'r'}>{rush.hint}</p></div>}
-      {!hide?.includes('shuffle') && <label className="switch-row"><span>{game.game === 'odd' ? 'Shuffle the sets' : 'Shuffle the words'}</span><input type="checkbox" role="switch" checked={s.shuffle} onChange={(e) => set({ shuffle: e.target.checked })} /></label>}
+      {!hide?.includes('shuffle') && <label className="switch-row"><span>{game.game === 'odd' ? 'Shuffle the sets' : game.game === 'track' ? 'Shuffle the questions' : 'Shuffle the words'}</span><input type="checkbox" role="switch" checked={s.shuffle} onChange={(e) => set({ shuffle: e.target.checked })} /></label>}
       <label className="switch-row"><span>Sound</span><input type="checkbox" role="switch" checked={s.sound} onChange={(e) => set({ sound: e.target.checked })} /></label>
     </div>
   );

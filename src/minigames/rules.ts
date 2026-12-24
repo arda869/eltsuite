@@ -18,8 +18,9 @@ export { COMPUTER } from './classicRules';
  * or typed when it was wrong, in order, and y: who by. u: who got it right. p: parts of the answer in place so far
  * (kinds.ts, steps). t: when it was over, in game seconds.
  * q: what was picked first, where an answer has two parts (the square, the odd one). c: it was the computer's go. b: points more.
+ * f: when it was asked the last time, in a game where a wrong one comes back later.
  * v: what each person has chosen, while a group agrees; k: how many times they have agreed on this one. Nothing is ever undefined: the play is saved with the answers. */
-export type MiniMark = { r?: 1; x?: 1; o?: 1; n?: number; h?: number; w?: string[]; y?: string[]; u?: string; p?: number; t?: number; q?: number; c?: 1; b?: number; k?: number; v?: Record<string, { k: number; c: string }> };
+export type MiniMark = { r?: 1; x?: 1; o?: 1; n?: number; h?: number; w?: string[]; y?: string[]; u?: string; p?: number; t?: number; q?: number; c?: 1; b?: number; k?: number; f?: number; v?: Record<string, { k: number; c: string }> };
 /** Where something people steer together is going (the runner in Maze run). t: said at this game second. u: by whom.
  * v: whatever the world needs, plain data only. The newest one counts, whoever gave it. */
 export type MiniSteer = { t: number; u: string; v: unknown };
@@ -72,7 +73,10 @@ export const timeLeft = (game: MiniGame, g: number): number | null => (wholeTime
 /** The word being asked, by its place in the list, or null when the game is over. */
 export function currentWord(game: MiniGame, play: MiniPlay): number | null {
   if (play.d) return null;
-  return orderOf(game, play).find((i) => !closed(markOf(play, i))) ?? null;
+  const open = orderOf(game, play).filter((i) => !closed(markOf(play, i)));
+  // Those that were wrong wait until the others have been asked.
+  if (kindOf(game.game).later) return open.reduce<number | null>((a, i) => (a === null || (markOf(play, i).t ?? -1) < (markOf(play, a).t ?? -1) ? i : a), null);
+  return open[0] ?? null;
 }
 
 const put = (play: MiniPlay, i: number, m: MiniMark): MiniPlay => ({ ...play, a: { ...play.a, [i]: { ...markOf(play, i), ...m } } });
@@ -101,6 +105,12 @@ export function lostTurn(game: MiniGame, play: MiniPlay, i: number, said: string
   const m = markOf(play, i);
   return settle(game, put(play, i, { n: (m.n ?? 0) + 1, w: [...(m.w ?? []), said].slice(-8), y: [...(m.y ?? []), by].slice(-8), x: 1, t: tenth(g) }), g);
 }
+/** Not right, and it will be asked again later. `said` null: nothing was answered, so no try is lost. `from`: when it was asked. */
+export function askedLater(game: MiniGame, play: MiniPlay, i: number, said: string | null, g: number, from: number, by = ''): MiniPlay {
+  if (!open(play, i)) return play;
+  const m = markOf(play, i), when = { t: tenth(g), f: tenth(from) };
+  return settle(game, put(play, i, said === null ? { ...when, k: (m.k ?? 0) + 1 } : { ...when, n: (m.n ?? 0) + 1, w: [...(m.w ?? []), said].slice(-8), y: [...(m.y ?? []), by].slice(-8) }), g);
+}
 /** Something to remember about an item that isn't over. */
 export const noted = (play: MiniPlay, i: number, m: MiniMark, g: number): MiniPlay => (open(play, i) ? { ...put(play, i, m), e: tenth(g) } : play);
 export function caught(game: MiniGame, play: MiniPlay, i: number, g: number): MiniPlay {
@@ -123,9 +133,9 @@ export function tidy(game: MiniGame, play: MiniPlay, g: number, me = '', people:
   return ends !== null && g >= m!.from + ends ? settle(game, put(play, m!.i, { x: 1, o: 1, t: tenth(g) }), g) : timeUp(game, play, g);
 }
 /** The moment, with what a game needs to say or change about it. */
-export function ctxOf(game: MiniGame, play: MiniPlay, g: number, me = '', people: Here[] = []): Ctx | null {
+export function ctxOf(game: MiniGame, play: MiniPlay, g: number, me = '', people: Here[] = [], still = false): Ctx | null {
   const m = momentOf(game, play, g);
-  return m && { game, play, words: wordsOf(game, play), g, me, people, ...m };
+  return m && { game, play, words: wordsOf(game, play), g, me, people, ...(still ? { still } : {}), ...m };
 }
 /** What somebody chose, typed or judged (kinds.ts, reply). */
 export const replied = (game: MiniGame, play: MiniPlay, v: string, g: number, me = '', people: Here[] = []): MiniPlay => { const c = play.d ? null : ctxOf(game, play, g, me, people); return c ? kindOf(game.game).reply?.(c, v) ?? play : play; };
@@ -146,9 +156,9 @@ export const HOLD = { right: 2, missed: 3.2 };
 export function momentOf(game: MiniGame, play: MiniPlay, g: number): { i: number; from: number; ended: boolean } | null {
   let last: { i: number; t: number; hold: number } | null = null, before = 0;
   const words = wordsOf(game, play), more = (i: number) => (words[i] ? kindOf(game.game).hold(words[i], { game, play, i }) : 0);
-  const ends = Object.entries(play.a).filter(([, m]) => closed(m)).map(([i, m]) => ({ i: Number(i), t: m.t ?? 0, hold: (m.r ? HOLD.right : HOLD.missed) + more(Number(i)) })).sort((a, b) => a.t - b.t);
+  const later = kindOf(game.game).later, ends = Object.entries(play.a).filter(([, m]) => closed(m) || (later && m.t !== undefined)).map(([i, m]) => ({ i: Number(i), t: m.t ?? 0, hold: (m.r ? HOLD.right : HOLD.missed) + more(Number(i)) })).sort((a, b) => a.t - b.t);
   for (const e of ends) { if (last) before = last.t + last.hold; last = e; }
-  if (last && (g < last.t + last.hold && !(play.d && play.e > last.t + last.hold))) return { i: last.i, from: before, ended: true };
+  if (last && (g < last.t + last.hold && !(play.d && play.e > last.t + last.hold))) return { i: last.i, from: markOf(play, last.i).f ?? before, ended: true };
   const i = currentWord(game, play);
   return i === null ? null : { i, from: last ? last.t + last.hold : 0, ended: false };
 }
@@ -162,6 +172,8 @@ export function mergePlays(base: MiniPlay | null, mine: MiniPlay, theirs: MiniPl
   for (const [i, m] of Object.entries(mine.a)) {
     const was = base.a[i] ?? {}, now = theirs.a[i] ?? {};
     if (closed(now) || JSON.stringify(was) === JSON.stringify(m)) continue;
+    // Every screen sees the runner go through the gate: that question is settled once.
+    if (m.f !== undefined && m.f === now.f) continue;
     const next: MiniMark = { ...now }, more = (m.n ?? 0) - (was.n ?? 0);
     // A letter that was wrong for a place somebody has just filled was meant for that place: it is let go.
     // What a group agreed on is settled once, whichever screens saw it.
@@ -176,8 +188,9 @@ export function mergePlays(base: MiniPlay | null, mine: MiniPlay, theirs: MiniPl
     if (m.h || now.h) next.h = Math.max(m.h ?? 0, now.h ?? 0);
     if (m.v) next.v = { ...now.v, ...Object.fromEntries(Object.entries(m.v).filter(([id, v]) => JSON.stringify(v) !== JSON.stringify(was.v?.[id]))) };
     if (m.k || now.k) next.k = Math.max(m.k ?? 0, now.k ?? 0);
+    if (m.f !== undefined && m.f !== was.f) { next.f = m.f; next.t = m.t; }
     // The square somebody took first is the one that is asked.
-    const q = now.q ?? m.q; if (q !== undefined) next.q = q;
+    const q = m.f !== was.f ? m.q : now.q ?? m.q; if (q !== undefined) next.q = q;
     if (m.c) next.c = 1;
     if (m.b) next.b = m.b;
     if (m.r) { delete next.x; delete next.o; next.r = 1; next.t = m.t ?? 0; if (m.u) next.u = m.u; }

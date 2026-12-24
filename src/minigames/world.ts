@@ -61,6 +61,8 @@ export type WorldApi = {
   turn: () => string | null;
   /** Plays the sound of the item being asked. */
   listen: () => void;
+  /** Points gathered since the last answer, shown with the score until they are in it. */
+  tally: (n: number) => void;
   /** Read out by a screen reader. */
   say: (words: string) => void;
 };

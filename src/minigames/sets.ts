@@ -1,6 +1,7 @@
 import { MINI_SETTINGS, type MiniGame, type MiniItem, type MiniKind, type MiniSettings } from './model';
 
 // Ready-made sets for the classroom games: a teacher takes one and plays, or changes it. All of it is our own, in British English.
+// Every question has one right answer only: a wrong choice must not be another way to say it.
 // One line is one item, with its answer or reason after “ = ”. Choices stand between lines, the right one first; the odd one has a star.
 
 export type MiniSet = { id: string; game: MiniKind; name: string; level: 'A1' | 'A2' | 'B1' | 'B2'; about: string; items: MiniItem[]; settings?: Partial<MiniSettings> };
@@ -42,7 +43,7 @@ one woman, two … = women
 one foot, two … = feet
 one tooth, two … = teeth
 one mouse, two … = mice
-one person, two … = people
+one person, two … = people / persons
 one knife, two … = knives
 one baby, two … = babies
 one box, two … = boxes`),
@@ -62,14 +63,14 @@ interesting = more interesting`),
 … Monday = on | in | at
 … seven o’clock = at | on | in
 … July = in | on | at
-… the weekend = at / on
+… the evening = in | on | at
 … 2015 = in | on | at
 … my birthday = on | in | at
 … night = at | in | on
-… the bus stop = at | on | in
-… the wall = on | in | at
-… a box = in | at | on
-… the morning = in | on | at`),
+Wait … the bus stop. = at | on | in
+a picture … the wall = on | in | at
+She lives … London. = in | on | at
+early … the morning = in | on | at`),
   set('noughts', 'participles', 'B1', 'Have you ever …?', 'Past participles', `
 Have you ever … sushi? (eat) = eaten
 Have you ever … a horse? (ride) = ridden
@@ -82,18 +83,18 @@ Have you ever … a tent? (sleep in) = slept in
 Have you ever … a lorry? (drive) = driven
 Have you ever … up very late? (stay) = stayed`),
   set('noughts', 'collocations', 'B1', 'Make, do, have or take', 'Everyday collocations', `
-… a mistake = make | do | have
-… your homework = do | make | take
-… a photo = take | do | have
-… a decision = make | do | have
-… a break = take / have
-… the washing-up = do | make | take
-… friends = make | do | take
-… a shower = have / take
-… progress = make | do | have
-… your best = do | make | take
+… a mistake = make | do | take
+… your homework = do | make | play
+… a photo = take | do | catch
+… a decision = make | do | go
+… a headache = have | do | make
+… the washing-up = do | make | play
+… friends with somebody = make | do | take
+… a cold = catch | do | make
+… progress = make | do | take
+… your best in an exam = do | make | take
 … a noise = make | do | take
-… part = take | make | do`),
+… part in a race = take | make | do`),
   set('noughts', 'families', 'B2', 'Word families', 'Make the noun', `
 decide = decision
 strong = strength
@@ -102,10 +103,10 @@ high = height
 grow = growth
 able = ability
 arrive = arrival
-fail = failure
+explain = explanation
 honest = honesty
 long = length
-behave = behaviour
+describe = description
 weigh = weight`),
   set('noughts', 'reported', 'B2', 'Report it', 'Reported speech, said aloud', `
 “I’m tired.” (She said …)
@@ -130,9 +131,9 @@ your last holiday`),
 
   // Odd one out
   set('odd', 'everyday', 'A1', 'Everyday words', 'Food, clothes, places and people', `
-apple, pear, *carrot, orange = It’s a vegetable.
-shirt, *kitchen, shoes, coat = It’s a room.
-mother, brother, aunt, *teacher = It’s a job.
+apple, pear, *carrot, banana = It’s a vegetable.
+shirt, *kitchen, hat, coat = It’s a room.
+mother, sister, aunt, *teacher = It’s a job.
 Monday, *July, Friday, Sunday = It’s a month.
 bus, train, *station, taxi = It’s a building.
 red, green, *seven, blue = It’s a number.
@@ -172,11 +173,11 @@ a photo, a taxi, *a mistake, a break = You make it.
 a cake, a plan, *homework, a noise = You do it.
 breakfast, a party, *a bus, a chat = You catch it.
 angry, lost, *shopping, tired = It follows “go”, not “get”.
-time, money, energy, *advice = You give it or follow it.
+time, money, energy, *advice = You can’t spend it.
 heavy rain, strong coffee, *strong rain, high price = The two words don’t go together.`),
   set('odd', 'linkers', 'B2', 'Linking words', 'Contrast, reason and result', `
 however, although, *therefore, despite = It gives a result.
-because, since, as, *while = It means “at the same time”.
+because, since, as, *although = It gives a contrast.
 moreover, in addition, *on the other hand, also = It gives the other side of an argument.
 firstly, next, finally, *for instance = It introduces an example.
 although, because, if, *despite = A noun follows it, not a full clause.
@@ -302,4 +303,115 @@ a car park
 a statue
 a playground
 a bus stop`, { frame: 'There used to be … next to the …', change: 4 }),
+  // Track dash
+  set('track', 'be', 'A1', 'Am, is or are', 'The verb be', `
+am | is | are = I … tired.
+is | are | am = She … a doctor.
+are | is | am = We … at home.
+is | are | am = It … cold today.
+are | is | am = They … my friends.
+are | am | is = You … early.
+is | are | am = My brother … ten.
+are | is | am = The shops … open.
+am | is | are = I … not hungry.
+is | are | am = This bag … heavy.`),
+  set('track', 'articles', 'A1', 'A, an or no word', 'Articles', `
+an | a | no word = I’d like … apple.
+a | an | no word = She is … teacher.
+no word | a | an = I drink … milk every day.
+an | a | no word = It takes … hour.
+a | an | no word = It is … useful book.
+no word | a | an = We love … music.
+an | a | no word = That is … old house.
+no word | a | an = They have … two cats.
+a | an | no word = Is there … bank near here?
+an | a | no word = It was … easy test.`),
+  set('track', 'past', 'A2', 'Yesterday', 'Irregular verbs in the past simple', `
+went | goed | gone = We … to the beach yesterday.
+bought | buyed | buying = She … a new coat last week.
+saw | seen | seed = I … a good film on Friday.
+ate | eated | eaten = They … lunch in the park.
+took | taked | taken = He … a lot of photos.
+wrote | writed | written = I … her a long email.
+made | maked | making = We … a cake together.
+came | comed | come = My cousins … to stay last June.
+left | leaved | lefted = The train … at six.
+caught | catched | caughted = She … the last bus.`),
+  set('track', 'time', 'A2', 'In, on or at', 'Prepositions of time', `
+on | in | at = The class is … Monday.
+at | on | in = I get up … seven o’clock.
+in | on | at = It is hot here … July.
+on | in | at = We have a party … my birthday.
+in | at | on = She was born … 2015.
+at | in | on = The owls come out … night.
+in | on | at = I have coffee … the morning.
+on | at | in = They arrive … 3 May.
+at | in | on = Let’s meet … lunchtime.
+in | on | at = The leaves fall … autumn.`),
+  set('track', 'amounts', 'A2', 'Much, many or a lot of', 'Countable and uncountable nouns', `
+much | many | a few = How … water do you drink?
+many | much | a little = How … eggs do we need?
+a little | a few | many = There is only … milk left.
+a few | a little | much = I have … good friends here.
+any | some | a = We don’t have … rice.
+some | a | an = Can I have … advice?
+much | many | a few = There isn’t … time.
+many | much | a little = Are there … tourists in winter?
+is | are | have = There … some furniture in the van.
+are | is | has = There … a few chairs outside.`),
+  set('track', 'comparatives', 'A2', 'Bigger, better, more', 'Comparatives and superlatives', `
+bigger | biggest | big = An elephant is … than a horse.
+better | gooder | best = This phone is … than my old one.
+the tallest | the taller | tallest = He is … person in the family.
+more useful | usefuller | most useful = A map is … than a photo.
+worse | badder | worst = The rain is … than yesterday.
+happier | happiest | happily = She looks … than before.
+as | so | than = My room is as small … yours.
+than | that | then = Trains are quicker … buses.
+the most | the more | more = It was … interesting day of the trip.
+hotter | hottest | hot = It’s … in here than outside.`),
+  set('track', 'perfect', 'B1', 'Past simple or present perfect', 'Finished time, or time up to now', `
+have lived | lived | live = We … here since 2019.
+met | have met | meet = I … her two years ago.
+has never flown | never flies | is never flying = He … before. This is his first time.
+did you see | have you seen | do you see = What time … the doctor yesterday?
+has started | starting | have started = Look. It … to snow.
+was | has been | is = The weather … awful last weekend.
+for | since | ago = They have been married … ten years.
+since | for | ago = She has worked here … March.
+yet | already | ago = I haven’t finished ….
+just | yet | ever = I’m not hungry. I’ve … eaten.`),
+  set('track', 'verb-patterns', 'B1', 'To do or doing', 'Verb patterns', `
+going | to go | go = I enjoy … for long walks.
+to help | helping | help = She offered … us.
+waiting | to wait | wait = I don’t mind … a little longer.
+to buy | buying | buy = We decided … the smaller car.
+making | to make | make = Please avoid … a noise.
+to see | seeing | see = I hope … you soon.
+working | to work | work = He finished … at nine.
+stay | to stay | staying = Mum let us … up late.
+to be | being | be = They agreed … here at six.
+hearing | to hear | hear = I look forward to … from you.`),
+  set('track', 'collocations', 'B1', 'Make, do or take', 'Collocations', `
+make | do | go = We need to … a decision today.
+do | make | go = Who can … the washing-up tonight?
+take | go | make = Can you … a photo of us?
+make | do | take = Everybody can … a mistake.
+do | make | go = I have to … some research for my project.
+take | do | make = Let’s … a break for ten minutes.
+make | take | do = You will … progress if you practise.
+do | take | make = Just … your best in the exam.
+take | make | do = She wants to … part in the race.
+make | do | go = Please … an effort to come.`),
+  set('track', 'conditionals', 'B2', 'If things were different', 'Conditionals', `
+would have called | will call | call = If I had known, I … you.
+had | would have | have = If I … more time, I would learn to paint.
+boils | would boil | boiled = If you heat water to 100 degrees, it ….
+unless | if | as long as = You won’t pass … you revise.
+had left | left | would leave = We would have caught it if we … earlier.
+were | am | would be = If I … you, I would say sorry.
+might | must | mustn’t = Take a coat. It … rain later.
+in case | unless | otherwise = Write it down … you forget.
+hadn’t eaten | didn’t eat | wouldn’t eat = I wouldn’t feel ill now if I … so much last night.
+provided | unless | even = You can borrow it … that you bring it back.`),
 ];

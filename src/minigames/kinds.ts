@@ -1,4 +1,5 @@
 import { MISSING, NOUGHTS, ODD } from './classicKinds';
+import { TRACK } from './dashKinds';
 import type { Here } from './classicRules';
 import type { MiniGame, MiniItem, MiniKind, MiniSettings } from './model';
 import type { MiniPlay } from './rules';
@@ -6,7 +7,7 @@ import { fuse, herd, holder, passedTo } from './soundRules';
 import { bridgeEnds, lettersToPlace } from './spell';
 
 /** One moment of a play, for a game that works out more than a word and its answer: which item, since when, and who is there. */
-export type Ctx = { game: MiniGame; play: MiniPlay; words: MiniItem[]; i: number; from: number; g: number; ended: boolean; me: string; people: Here[] };
+export type Ctx = { game: MiniGame; play: MiniPlay; words: MiniItem[]; i: number; from: number; g: number; ended: boolean; me: string; people: Here[]; /** This screen shows it with nothing moving by itself. */ still?: boolean };
 /** What the player lays over the picture to answer with: answers to choose from, a box to type in, or something to say
  * aloud and then judge. id: another one is a new question. can: this person may answer. v: what `reply` is given.
  * votes: who has chosen it. show: what can be looked at after speaking; first: only then is it judged. */
@@ -62,6 +63,10 @@ export type KindRules = {
   list?: (game: MiniGame, play: MiniPlay | null) => MiniItem[];
   /** They are asked in that order, never shuffled. */
   fixed?: true;
+  /** One that was wrong comes back later, after the others, and is only over when it is right. */
+  later?: true;
+  /** It is steered like a runner: buttons for left, right, up and down stand in the picture, for a mouse or a thumb. */
+  steers?: true;
   /** Settings that mean nothing here. */
   hide?: ('time' | 'lives' | 'shuffle')[];
   /** What the plate says now, what there is to answer with, and a line under the plate's question. */
@@ -89,6 +94,6 @@ const KINDS: Partial<Record<MiniKind, Partial<KindRules>>> = {
   safari: { ask: () => 'Which word do you hear?', perWord: true, listen: true, among: (words, i, seed) => herd(words, i, 0, seed).signs, touch: 'Listen, then tap the animal that carries the word.', keys: 'Or press its number.' },
   drums: { ask: (i) => i.w, perWord: true, listen: 'after', hold: () => 2.6, plain: 'drums', touch: 'One tap for each syllable: the small drum, or the big one for the strong syllable.', keys: 'Or press 1 for small and 2 for big.' },
   potato: { ask: (i) => i.w + (i.c ? ` (${i.c}…)` : ''), noun: ['round', 'rounds'], talk: ['pass', 'passes'], ends: fuse, with: (seed, i, play, people) => holder(people.map((id) => ({ id, name: '' })), seed, i, passedTo(play.m)), hold: () => 1.4, plain: 'potato', touch: 'Say an answer aloud, then tap the potato to pass it on.', keys: 'Or press the space bar.' },
-  noughts: NOUGHTS, odd: ODD, missing: MISSING,
+  noughts: NOUGHTS, odd: ODD, missing: MISSING, track: TRACK,
 };
 export const kindOf = (k: MiniKind): KindRules => ({ ...USUAL, ...KINDS[k] });

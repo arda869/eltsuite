@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { build } from 'esbuild';
 // The rules of the classroom games: Noughts and crosses, Odd one out and What’s missing.
-const b = await build({ stdin: { contents: "export * from './src/minigames/rules.ts'; export * from './src/minigames/classicRules.ts'; export { kindOf } from './src/minigames/kinds.ts'; export { newMini, playable, lookOf, MINI_GAMES } from './src/minigames/model.ts'; export { MINI_SETS, setGame } from './src/minigames/sets.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' });
+const b = await build({ stdin: { contents: "export * from './src/minigames/rules.ts'; export * from './src/minigames/classicRules.ts'; export * from './src/minigames/dashRules.ts'; export { kindOf } from './src/minigames/kinds.ts'; export { newMini, playable, lookOf, MINI_GAMES } from './src/minigames/model.ts'; export { MINI_SETS, setGame } from './src/minigames/sets.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' });
 const m = await import('data:text/javascript;base64,' + Buffer.from(b.outputFiles[0].text).toString('base64'));
 const mini = (game, items, settings = {}) => ({ ...m.newMini(game), items, settings: { ...m.newMini(game).settings, ...settings } });
 const ask = (g, p, at) => m.ctxOf(g, p, at, 'me');
@@ -193,13 +193,14 @@ test('the look comes from the class unless the teacher chooses, and only where t
   assert.equal(m.lookOf({ game: 'noughts' }, 'young'), 'young'); assert.equal(m.lookOf({ game: 'noughts', look: 'adult' }, 'young'), 'adult'); assert.equal(m.lookOf({ game: 'odd' }), 'adult'); assert.equal(m.lookOf({ game: 'maze', look: 'adult' }, 'adult'), 'young');
 });
 test('ready-made sets: eight or more for each game, each one playable, over the levels', () => {
-  for (const k of ['noughts', 'odd', 'missing']) {
+  for (const k of ['noughts', 'odd', 'missing', 'track']) {
     const all = m.MINI_SETS.filter((s) => s.game === k); assert.ok(all.length >= 8, `${k}: ${all.length}`); assert.ok(new Set(all.map((s) => s.level)).size >= 4, k + ' levels');
     for (const s of all) {
       const g = m.setGame(s), n = g.items.filter((i) => i.w.trim()).length;
       assert.equal(m.playable(g.items, k).length, n, s.name); assert.ok(n >= (k === 'odd' ? 6 : 9), `${s.name}: ${n}`);
       assert.doesNotMatch(JSON.stringify(g), /\w'\w|!/, s.name);
       if (k === 'noughts') for (const i of g.items) { const a = m.answerOf(i.c); if (a.how === 'choose') assert.ok(a.options.length > 1 && a.right.length < a.options.length, i.w); }
+      if (k === 'track') for (const i of g.items) { const q = m.questionOf(i); assert.ok(q.right && q.wrong.length > 0 && !q.wrong.includes(q.right) && i.c, i.w); }
       if (k === 'odd') for (const i of g.items) assert.ok(m.setOf(i).filter((x) => x.odd).every((x) => x.why), `${s.name}: ${i.w}`);
     }
   }

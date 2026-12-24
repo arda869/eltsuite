@@ -6,7 +6,7 @@ import { beatsOf } from './soundRules';
 // 'minigame', whose content is one MiniGame).
 // p: its pictures, by their place in it (“media:…” or an address), in a game that shows some.
 export type MiniItem = { w: string; c: string; p?: string[] };
-export type MiniKind = 'bridge' | 'popup' | 'maze' | 'safari' | 'drums' | 'potato' | 'noughts' | 'odd' | 'missing';
+export type MiniKind = 'bridge' | 'popup' | 'maze' | 'safari' | 'drums' | 'potato' | 'noughts' | 'odd' | 'missing' | 'track';
 /** How a game is dressed: a toy world for young learners, or a grown-up one. The class's lesson style decides unless the teacher does. */
 export type MiniLook = 'young' | 'adult';
 // rush: the game's own hurry (Word bridge crumbles), on unless the teacher turns it off.
@@ -18,11 +18,13 @@ export type MiniLook = 'young' | 'adult';
 // Odd one out. each: seconds for a set, 0 for none. why: 0 no reason, 1 choose one, 2 say it. computer: it plays along.
 // What’s missing. change: what happens (CHANGE). things: the most on the tray. see: seconds to look, 0 by how many there are.
 // rounds. by: 0 choose, 1 type, 2 say. frame: the sentence the thing goes into, with … for it.
+// Track dash. pace: 0 calm, 1 normal, 2 fast. blocks: what lies on the tracks, 0 nothing, 1 some, 2 many. rounds: how many questions, 0 for all.
 export type MiniSettings = {
   time: number; lives: number; shuffle: boolean; sound: boolean; rush?: boolean; level?: number;
   size?: number; row?: number; give?: boolean; best?: number;
   each?: number; why?: number; computer?: boolean;
   change?: number; things?: number; see?: number; rounds?: number; by?: number; frame?: string;
+  pace?: number; blocks?: number;
 };
 // A recording kept with the game: what it says, and the sound (its id where the game's other media are kept). by: made
 // with one of our voices, or the teacher's own. voice.ts plays them, voiceMake.ts makes them.
@@ -42,6 +44,7 @@ export const MINI_GAMES: { k: MiniKind; name: string; line: string; min: number;
   { k: 'bridge', name: 'Word bridge', line: 'Spell the word to build the bridge.', min: 1, words: ['spelling', 'spell', 'letters', 'guess the word', 'hangman'], about: 'Learners read the clue and spell the word, letter by letter. Each right letter lays a plank, and the bridge falls away behind them. You see each answer as they play.' },
   { k: 'popup', name: 'Pop-ups', line: 'Words pop up. Tap the one that fits the clue.', min: 3, words: ['match', 'meaning', 'quick'], about: 'Learners read the clue and tap the word that fits before it ducks away. The other words in your list are the wrong answers. You see each answer as they play.' },
   { k: 'maze', name: 'Maze run', line: 'Run to the right word before you’re caught.', min: 4, words: ['match', 'meaning', 'chase'], about: 'Learners read the clue and run through a maze to the word that fits, away from the chasers. The other words in your list are the wrong answers. You see each answer as they play.' },
+  { k: 'track', name: 'Track dash', line: 'Run through the right answer. Jump, slide and dodge on the way.', min: 2, looks: true, labels: ['Answer', 'Question or clue'], paper: 'Questions, each with answers to circle.', optional: true, words: ['run', 'race', 'quiz', 'gap', 'choose', 'grammar', 'questions', 'multiple choice', 'reflexes'], about: 'Learners read the question and steer a runner to the track with the right answer. Between questions they jump, slide and collect stars. You see each answer as they play.' },
   { k: 'safari', name: 'Sound safari', line: 'Hear a word, then photograph the animal that carries it.', min: 2, labels: ['Word', 'Similar word'], group: 'sounds', words: ['listening', 'minimal pairs', 'pronunciation', 'sounds'], about: 'Learners hear a word and look for it among similar ones, on signs that animals carry past. They photograph the animal with the word they heard. You see each answer as they play.' },
   { k: 'drums', name: 'Stress drums', line: 'Tap a word’s rhythm, its strong syllable on the big drum.', min: 1, labels: ['Word', 'Stress pattern'], group: 'sounds', words: ['word stress', 'pronunciation', 'syllables', 'rhythm'], about: 'Learners read a word and tap its rhythm on two drums, with the strong syllable on the big one. Then they hear how it should go. You see each answer as they play.' },
   { k: 'potato', name: 'Hot potato', line: 'Say an answer, then pass the potato before it goes off.', min: 1, labels: ['Topic', 'Example'], group: 'sounds', optional: true, words: ['speaking', 'vocabulary', 'warmer', 'categories', 'quick answers'], about: 'Learners say something that fits the topic, then pass the potato on before it goes off. It works on one screen for the whole class, or between learners’ own screens. Nothing they say is recorded or checked.' },
@@ -58,11 +61,14 @@ export const miniGroup = (k: string): MiniGroup => MINI_GAMES.find((g) => g.k ==
 export const miniGroups = () => MINI_GROUPS.map((g) => ({ ...g, games: MINI_GAMES.filter((x) => miniGroup(x.k) === g.k) })).filter((g) => g.games.length);
 export const miniName = (k: string) => MINI_GAMES.find((g) => g.k === k)?.name ?? 'Minigame';
 export const newMini = (game: MiniKind = 'bridge'): MiniGame => ({ game, title: '', items: [{ w: '', c: '' }, { w: '', c: '' }, { w: '', c: '' }, { w: '', c: '' }], settings: { ...MINI_SETTINGS } });
+const WORDS: MiniKind[] = ['bridge', 'popup', 'maze', 'safari', 'drums'];
 // The words that can be played: a word and its clue, both written. `game` says which game they are for: in some the
 // second can be left empty, and in Stress drums it has to say which syllable is strong.
 export const playable = (items: MiniItem[], game?: MiniKind) => {
   const optional = MINI_GAMES.find((g) => g.k === game)?.optional;
-  return items.map((i) => ({ w: i.w.trim(), c: i.c.trim(), ...(i.p?.some(Boolean) ? { p: i.p } : {}) })).filter((i) => i.w && (i.c || optional) && (game !== 'drums' || beatsOf(i.c).length > 0) && (game !== 'odd' || goodSet(i)));
+  // Wrong answers typed with a right one (went | goed) are only for the games that show them.
+  const alone = game && WORDS.includes(game);
+  return items.map((i) => ({ w: (alone ? i.w.split('|')[0] : i.w).trim(), c: i.c.trim(), ...(i.p?.some(Boolean) ? { p: i.p } : {}) })).filter((i) => i.w && (i.c || (optional && (game !== 'track' || i.p?.some(Boolean)))) && (game !== 'drums' || beatsOf(i.c).length > 0) && (game !== 'odd' || goodSet(i)));
 };
 /** The look this game is played in: the teacher's choice, or the class's. A game with one world has the young look. */
 export const lookOf = (game: Pick<MiniGame, 'game' | 'look'>, usual: MiniLook = 'adult'): MiniLook => (MINI_GAMES.find((g) => g.k === game.game)?.looks ? game.look ?? usual : 'young');

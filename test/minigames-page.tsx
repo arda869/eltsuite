@@ -17,7 +17,7 @@ const tone = () => { const n = 1600, b = new DataView(new ArrayBuffer(44 + n * 2
 const q = new URLSearchParams(location.search), game = newMini((q.get('game') as MiniKind) || 'bridge');
 game.items = (q.get('words') ?? 'planet:The Earth is one.|butterfly:An insect with large, coloured wings|umbrella:You need it when it rains.|bridge:It takes you over a river.|library:You can borrow books here.|breakfast:The first meal of the day').split('|').map((x): MiniItem => { const [w, ...c] = x.split(':'); return { w, c: c.join(':') }; });
 game.settings = { time: Number(q.get('time') ?? 0), lives: Number(q.get('lives') ?? 3), shuffle: q.get('shuffle') === '1', sound: q.get('sound') !== '0', rush: q.get('rush') !== '0' };
-const ready = MINI_SETS.filter((s) => s.game === game.game)[Number(q.get('set') ?? (['noughts', 'odd', 'missing'].includes(game.game) ? 0 : -1))];
+const ready = MINI_SETS.filter((s) => s.game === game.game)[Number(q.get('set') ?? (['noughts', 'odd', 'missing', 'track'].includes(game.game) ? 0 : -1))];
 if (ready && !q.get('words')) { const g = setGame(ready); game.items = g.items; game.settings = { ...game.settings, ...g.settings, shuffle: game.settings.shuffle, sound: game.settings.sound, time: game.settings.time, lives: game.settings.lives }; }
 Object.assign(game.settings, JSON.parse(q.get('keep') ?? '{}')); if (q.get('items')) game.items = JSON.parse(q.get('items')!); if (q.get('look')) game.look = q.get('look') as 'young' | 'adult';
 const sounds = q.get('recorded')?.split('|').map((say) => ({ say, audioId: say, by: 'voice' as const })); if (sounds) game.sounds = sounds;

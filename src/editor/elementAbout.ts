@@ -69,7 +69,7 @@ export const ABOUT: Record<string, string> = {
   flashdeck: inlineKind('flashdeck')!.about,
   ...Object.fromEntries(INLINE.filter((k) => k.key !== 'flashdeck').map((k) => [k.key, k.about])),
   // Every minigame is this one element (functions/ai/catalogue.js names it once); each says its own line in Add.
-  minigame: 'A quick game learners play on screen from your words and clues: spell a word to cross a bridge, tap the word that fits, run to it through a maze, answer to win squares, find the odd one out, or say what is missing.',
+  minigame: 'A quick game learners play on screen from your words and clues: spell a word to cross a bridge, tap the word that fits, run to it through a maze, steer a runner through the right answer, answer to win squares, find the odd one out, or say what is missing.',
   ...Object.fromEntries(MINI_GAMES.map((g) => ['mini-' + g.k, g.about ?? g.line])),
   drawcard: 'A pile of cards with your content on each. Learners draw one at random. Good for speaking prompts.',
   wheel: 'The same cards on a wheel learners spin.',

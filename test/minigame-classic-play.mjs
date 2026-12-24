@@ -1,4 +1,4 @@
-// Noughts and crosses, Odd one out and What’s missing in a lesson: played by learners, seen live in the teacher’s pane.
+// Noughts and crosses, Odd one out, What’s missing and Track dash in a lesson: played by learners, seen live in the teacher’s pane.
 //   BASE_URL=http://localhost:5197 node test/minigame-classic-play.mjs [part of a name…]
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
@@ -106,11 +106,51 @@ export async function tray({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   await M.locator('.mini-stars').waitFor(); if (shots) await T.screenshot({ path: `${shots}/missing-pane.png` });
   await until(T, 'the end does not reach the teacher', async () => /Finished: 2 of 2 right/.test(await pane(T)));
 }
+const RUN = [['is | are | am', 'She … ill.'], ['are | is | am', 'We … late.'], ['am | is | are', 'I … here.']];
+const LONG = { timeout: 60_000 };
+/** The question on the board, once it is asked: its line. The gap in it is drawn as a line to fill. */
+async function asked(p) {
+  let line = null;
+  await until(p, 'the question does not come', async () => { const t = await plate(p); line = RUN.find((x) => t.includes(x[1].split('… ')[1])) ?? null; return !!line && (await gates(p).count()) === 3; }, 60_000);
+  return line;
+}
+const gates = (p) => p.locator('.mini-choices.is-tracks button:enabled, .mini-hits button');
+const track = (p, word) => gates(p).filter({ hasText: new RegExp(`^${word}$`) }).first();
+/** Runs through a wrong gate, then the right ones: the wrong one comes back, and all of it is in the teacher’s pane. */
+export async function dash({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
+  await lesson(T, d, BASE, [{ id: 'td', title: 'Track dash', game: 'track', way: 'own', words: RUN, settings: { blocks: 0, pace: 0 } }]);
+  const M = await learner(ctx, BASE, d, 'Mia', 'td', desk);
+  await M.locator('.mini-go').click(); const first = await asked(M); await fits(M, 'the tracks');
+  const [right, wrong] = first[0].split(' | '); await track(M, wrong).click();
+  await mine(M, `The answer is “${right}”`);
+  const list = await openPane(T); await until(T, 'a wrong answer does not reach the teacher', async () => (await list.locator('.mini-tried').allInnerTexts()).some((t) => t.includes(wrong)));
+  const seen = [];
+  for (let k = 0; k < 3; k++) { const l = await asked(M); seen.push(l[1]); await track(M, l[0].split(' | ')[0]).click(); await mine(M, `“${l[0].split(' | ')[0]}” is right`); }
+  assert.equal(seen.at(-1), first[1], 'the wrong one does not come back last: ' + seen); assert.equal(new Set(seen).size, 3);
+  await M.locator('.mini-stars').waitFor(LONG); if (shots) await T.screenshot({ path: `${shots}/track-pane.png` });
+  await until(T, 'the end does not reach the teacher', async () => /Finished: 3 of 3 right/.test(await pane(T)));
+}
+/** One runner for a group: anyone may steer it, and an answer counts once. */
+export async function dashTogether({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
+  await lesson(T, d, BASE, [{ id: 'tg', title: 'Run together', game: 'track', way: 'groups', words: RUN, settings: { blocks: 0, pace: 0 } }]);
+  const M = await learner(ctx, BASE, d, 'Mia', 'tg', desk), L = await learner(ctx, BASE, d, 'Leo', 'tg', phone);
+  await L.locator('.mini-go').waitFor(); await M.locator('.mini-go').click();
+  for (const [k, p] of [M, L, M].entries()) {
+    const a = await asked(M), b = await asked(L); assert.equal(a[1], b[1], 'the two screens ask different questions'); if (!k) await fits(L, 'the tracks on a phone');
+    const word = a[0].split(' | ')[0]; await track(p, word).click();
+    for (const q of [M, L]) await until(q, 'the answer is on one screen only', async () => (await plate(q)).includes(`“${word}” is right`) || (await q.locator('.mini-stars').count()) > 0);
+  }
+  for (const p of [M, L]) await p.locator('.mini-stars').waitFor(LONG);
+  const list = await openPane(T); await until(T, 'the pane does not say who answered', async () => { const t = await list.innerText(); return /by Mia/.test(t) && /by Leo/.test(t) && /3 of 3 right/.test(await pane(T)); });
+  if (shots) await L.screenshot({ path: `${shots}/track-group-phone.png` });
+}
 
 export const classicJourneys = {
   'Minigames: Noughts and crosses against the computer reaches the teacher’s pane': board,
   'Minigames: Noughts and crosses between two learners keeps the turns': twoSides,
   'Minigames: Odd one out, with the reason, reaches the teacher’s pane': oddOne,
   'Minigames: What’s missing, typed in a sentence, reaches the teacher’s pane': tray,
+  'Minigames: Track dash asks again what went wrong, and reaches the teacher’s pane': dash,
+  'Minigames: Track dash with one runner for a group': dashTogether,
 };
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await runJourneys(classicJourneys);

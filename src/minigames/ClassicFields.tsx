@@ -3,6 +3,7 @@ import { NSelect } from '../components/Select';
 import { UiIcon } from '../components/UiIcon';
 import { showUndo } from '../components/UndoToast';
 import { BY, CHANGE, levelOf, roundsOf, SET, TRAY, WHY } from './classicRules';
+import { blocksOf, paceOf } from './dashRules';
 import type { MiniGame, MiniItem, MiniSettings } from './model';
 import { MINI_SETS, setGame } from './sets';
 import { loadFrom } from './voice';
@@ -94,6 +95,11 @@ export function ClassicOptions({ game, onChange }: { game: MiniGame; onChange: (
     <label className="switch-row"><span>A wrong answer gives the square away</span><input type="checkbox" role="switch" checked={!!s.give} aria-describedby={id + 'g'} onChange={(e) => set({ give: e.target.checked })} /></label>
     <p className="hint" id={id + 'g'}>{s.give ? 'The other side gets the square.' : 'The square stays open, and it is the other side’s turn.'}</p>
     {level('It plays when a learner is on their own.')}
+  </>;
+  if (game.game === 'track') return <>
+    {pick('Speed', paceOf(s), [[0, 'Calm'], [1, 'Normal'], [2, 'Fast']], (n) => set({ pace: n }), 'There is always time to read. It gets a little quicker after right answers.')}
+    {pick('Obstacles', blocksOf(s), [[0, 'None'], [1, 'Some'], [2, 'Many']], (n) => set({ blocks: n }), 'They come between the questions. Running into one costs stars, never a life.')}
+    {pick('Questions', s.rounds ?? 0, [[0, 'All of them'], ...[5, 8, 10, 12, 15, 20].map((n): [number, string] => [n, String(n)])], (n) => set({ rounds: n }), 'One that goes wrong comes back later.')}
   </>;
   if (game.game === 'odd') return <>
     {pick('Time for each set', s.each ?? 20, EACH, (n) => set({ each: n }), (s.each ?? 20) ? 'It gets a little shorter with each set.' : '')}

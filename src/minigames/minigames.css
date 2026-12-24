@@ -19,6 +19,17 @@ html:root .mini-back img { position: absolute; inset: 0; width: 100%; height: 10
 .mini .mini-hit { position: absolute; transform: translate(-50%, -50%); min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 18%; background: none; box-shadow: none; pointer-events: auto; touch-action: none; cursor: pointer; -webkit-touch-callout: none; }
 .mini .mini-hit:focus-visible { outline: 4px solid #fff; outline-offset: -2px; box-shadow: 0 0 0 4px #1c1b4acc; }
 
+/* A runner is steered from here too: left and right under one thumb, up and down under the other. */
+.mini-steer { pointer-events: none; }
+.mini-steer .mini-pill { position: absolute; bottom: 8px; pointer-events: auto; touch-action: none; }
+.mini-steer .is-left { left: 8px; }
+.mini-steer .is-right { left: 60px; }
+.mini-steer .is-down { right: 8px; }
+.mini-steer .is-up { right: 60px; }
+/* A phone held upright has room under the picture, where the thumbs are. */
+.is-tall .mini-steer .mini-pill { border-radius: 50%; width: 60px; height: 60px; bottom: -76px; }
+.is-tall .mini-steer .is-right { left: 76px; }
+.is-tall .mini-steer .is-up { right: 76px; }
 .mini-pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; margin: 0; padding: 0 14px; border: 0; border-radius: 22px; color: #fff; font: inherit; font-size: 19px; white-space: nowrap; background: linear-gradient(#ffffff40, #ffffff0d), #1c1b4aa8; box-shadow: inset 0 1px 0 #ffffff80, inset 0 -2px 0 #0000002e, 0 4px 12px #0a083833; text-shadow: 0 1px 0 #0006; }
 .mini-pill.mini-round { width: 44px; padding: 0; cursor: pointer; }
 .mini-pill.mini-round:hover { background: linear-gradient(#ffffff59, #ffffff1f), #1c1b4aa8; }
@@ -27,6 +38,7 @@ html:root .mini-back img { position: absolute; inset: 0; width: 100%; height: 10
 .mini-turn { background: linear-gradient(#ffffff40, #ffffff0d), #b3430f; }
 .mini-tools, .mini-facts { position: absolute; display: flex; gap: 8px; }
 .mini-plate { position: absolute; display: flex; align-items: center; justify-content: center; gap: 8px; width: fit-content; max-width: var(--plate-w); min-height: 46px; padding: 8px 16px 11px; border-radius: 18px; color: var(--m-ink); font-size: var(--text); line-height: 1.2; text-align: center; background: linear-gradient(#fffef8, #ffeecb); box-shadow: inset 0 2px 0 #fff, inset 0 -4px 0 #f0c98a, 0 0 0 4px #ffffff59, 0 8px 22px #0a083840; }
+.mini-plate .mini-gap { display: inline-block; width: 2.4em; height: 0.8em; margin-inline: 0.1em; border-bottom: 0.13em solid currentColor; border-radius: 0.04em; }
 .mini-plate[data-long] { font-family: Karla, sans-serif; font-weight: 700; letter-spacing: 0; }
 .mini-plate span { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
 .mini-hear { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -4px 0; padding: 0; border: 0; border-radius: 22px; color: #fff; background: #57396a; cursor: pointer; }

@@ -1,18 +1,19 @@
 import type { JSONContent } from '@tiptap/core';
 import type { Block, Run } from '../lib/worksheet';
 import { answerOf, asksFrom, bareThing, besideOf, boardOf, BY, GAP, promptAt, sentenceFor, setOf, shownSet, trayAt, WHY, whyOf } from './classicRules';
+import { gatesOf, linesIn, questionOf } from './dashRules';
 import { MINI_SETTINGS, miniName, newMini, playable, type MiniGame } from './model';
 
 export type MiniPaper = { blocks: Block[]; /** How many questions it numbers. */ count: number; /** Its lines of the answer key, by the question they start from. */ answers: { n: number; label?: string; text: string }[] };
 const line = (t: string, more: Partial<Run> = {}): Block => ({ kind: 'p', runs: [{ t, ...more }] });
 const range = (a: number, count: number) => (count > 1 ? { label: `${a}–${a + count - 1}` } : {});
 
-/** What stands on paper for a minigame. A classroom game has a paper version: a board to play on, sets to circle, or a tray to
+/** What stands on paper for a minigame. Some have a paper version: a board to play on, sets or answers to circle, or a tray to
  *  study and cover. The others are played on screen only, and one line says so. The only place that decides it, so a code to
  *  scan can stand here too (worksheet.ts prints whatever this gives). `before`: how many questions the task has had. */
 export function minigameOnPaper(attrs: JSONContent['attrs'], before = 0): MiniPaper {
   const had = attrs?.mini as MiniGame | null, mini: MiniGame = { ...newMini(), items: [], ...had, settings: { ...MINI_SETTINGS, ...had?.settings } };
-  const name = miniName(mini.game), title = mini.title.trim(), made = mini.game === 'noughts' ? board(mini, before) : mini.game === 'odd' ? sets(mini, before) : mini.game === 'missing' ? tray(mini, before) : null;
+  const name = miniName(mini.game), title = mini.title.trim(), made = mini.game === 'noughts' ? board(mini, before) : mini.game === 'odd' ? sets(mini, before) : mini.game === 'missing' ? tray(mini, before) : mini.game === 'track' ? choices(mini, before) : null;
   return made ?? { blocks: [line(`${title ? `${title} (${name})` : name} is played on screen.`, { italic: true })], count: 0, answers: [] };
 }
 
@@ -45,6 +46,17 @@ function sets(g: MiniGame, before: number): MiniPaper | null {
     blocks.push({ kind: 'p', runs: [{ num: n }, ...set.flatMap((x): Run[] => [...(x.p ? [{ t: ' ' }, { pic: { src: x.p, size: 's', mm: 20, label: '', alt: x.w } }] : []), { t: `   ${x.w}   ` }])] });
     if (why) blocks.push({ kind: 'lines', n: 0, count: 1 });
     answers.push({ n, text: odd.map((x) => (x.why && why ? `${x.w} (${x.why.replace(/[.\s]+$/, '')})` : x.w)).join(' / ') });
+  });
+  return { blocks, count: all.length, answers };
+}
+
+function choices(g: MiniGame, before: number): MiniPaper | null {
+  const all = linesIn(g, null), seed = seedFor(g), answers: MiniPaper['answers'] = []; if (!all.length) return null;
+  const blocks: Block[] = [line('Circle the right answer.')];
+  all.forEach((it, i) => {
+    const n = before + i + 1, { right } = questionOf(it), pic = it.p?.[0];
+    blocks.push({ kind: 'p', runs: [{ num: n }, ...(pic ? [{ t: ' ' }, { pic: { src: pic, size: 's' as const, mm: 20, label: '', alt: '' } }] : []), ...(it.c ? [{ t: ' ' + it.c }] : []), { t: '   ' }, { options: gatesOf(g, it, seed + i).flatMap((x) => (x ? [x.w] : [])) }] });
+    answers.push({ n, text: right });
   });
   return { blocks, count: all.length, answers };
 }
