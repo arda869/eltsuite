@@ -1481,6 +1481,11 @@ const J = {
     await mia.locator('.cp-cur.is-teacher').waitFor();
     await mia.waitForFunction(() => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => k.includes('/answers/one_') && v.responses?.g1 === 'goes' && v.responses?.g2 === 'went'));
     if (await leo.locator('.cp-cur').count() || await box(leo, 1).inputValue()) throw Error('Leo should see nothing of the teacher’s visit to Mia.');
+    // Answers shown to the class go beside what Mia wrote, never in her handwriting.
+    await T.getByRole('button', { name: /^Show all answers/ }).click();
+    await T.locator('.task-frame .reveal-ans', { hasText: 'went' }).first().waitFor();
+    if (await box(T, 0).inputValue() !== 'goes' || await box(T, 2).inputValue()) throw Error('Showing the answers wrote them into Mia’s copy on the teacher’s screen.');
+    await T.getByRole('button', { name: /^Hide the answers/ }).click(); await T.locator('.task-frame .reveal-ans').first().waitFor({ state: 'detached' });
     await axe(T, 'Teach live, in a learner’s copy', A11Y_FOUND); await axe(mia, 'A learner with the teacher in their copy', A11Y_FOUND);
 
     // In groups: a fresh copy each group shares. Two people typing in one gap lose nothing.

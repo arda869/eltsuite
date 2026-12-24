@@ -2300,6 +2300,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     colScroll={task.colScroll ?? 'separate'}
                     teacher
                     revealed={!preview && previewKey ? revealedSubset(previewKey.key, questionIds(previewKey.content), revealN, singles) : null}
+                    revealedBeside={!!copies.visited}
                     classmates={classmates}
                     classId={media}
                     itemId={itemId}
