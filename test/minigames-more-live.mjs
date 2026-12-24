@@ -95,7 +95,9 @@ export const pane3 = (game) => async ({ ctx, p: T, demo: d }, BASE, { shots } = 
   for (let i = 0; i < 4; i++) {
     await until(M, `word ${i + 1} is not asked`, async () => (await ask(M)) === askOf(game, i));
     const done = async () => (await M.locator('.mini-stars').count()) > 0 || (i < 3 && (await ask(M)) === askOf(game, i + 1));
-    await until(M, `the right answer to word ${i + 1} is not taken`, async () => { if (await done()) return true; await press(M, answerOf(game, i), finger); await M.waitForTimeout(500); return done(); });
+    await until(M, `the right answer to word ${i + 1} is not taken`, async () => { if (await done()) return true; const taken = await press(M, answerOf(game, i), finger);
+      // Time for a slow machine to draw the next word: a second press before that would be an answer to the next word.
+      for (let n = 0; n < (taken ? 40 : 2) && !(await done()); n++) await M.waitForTimeout(250); return done(); }, 90000);
     if (i < 3) await until(T, `right answer ${i + 1} does not reach the teacher`, async () => new RegExp(`${i + 1} of 4 right`).test(await pane(T)));
   }
   await until(T, 'the end does not reach the teacher', async () => /Finished: 4 of 4 right/.test(await pane(T)));
@@ -129,7 +131,7 @@ export const together3 = (game) => async ({ ctx, p: T, demo: d }, BASE, { shots 
   await until(L, 'the wrong answer is not taken', async () => { if ((await lives(L)) === '2 of 3 tries left') return true; await press(L, g.wrong, finger); await L.waitForTimeout(400); return (await lives(L)) === '2 of 3 tries left'; });
   await until(M, 'a wrong answer counts on one screen only', async () => (await lives(M)) === '2 of 3 tries left');
   // Mia's right answer moves both on, and it counts once.
-  await until(M, 'the right answer is not taken', async () => { if ((await facts(M)).includes('2 / 4')) return true; await press(M, g.right); await M.waitForTimeout(500); return (await facts(M)).includes('2 / 4'); });
+  await until(M, 'the right answer is not taken', async () => { if ((await facts(M)).includes('2 / 4')) return true; const taken = await press(M, g.right); for (let n = 0; n < (taken ? 40 : 2) && !(await facts(M)).includes('2 / 4'); n++) await M.waitForTimeout(250); return (await facts(M)).includes('2 / 4'); }, 90000);
   await until(L, 'a right answer counts on one screen only', async () => (await facts(L)).includes('2 / 4') && (await ask(L)) === askOf(game, 1));
   const score = (p) => p.locator('.mini-facts .mini-pill').nth(1).innerText();
   assert.equal(await score(M), await score(L), 'the screens show different scores');

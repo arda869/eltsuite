@@ -1,0 +1,39 @@
+// What a player without an account is given of a minigame. Plain code with nothing of the server in it, so the
+// browser tests' stand-in (test/mock/functions.ts) runs the same.
+const MOST_ITEMS = 60;
+export const isId = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
+export const text = (value, most) => (typeof value === 'string' ? value.normalize('NFC').trim().replace(/\s+/g, ' ').slice(0, most) : '');
+
+/** The game inside a task's content: the element with this id that holds a game (its words are `items`). */
+export function gameIn(node, gameId) {
+  if (!node || typeof node !== 'object') return null;
+  const a = node.attrs;
+  if (a && a.id === gameId) {
+    const game = a.mini ?? a.game;
+    if (game && typeof game === 'object' && Array.isArray(game.items)) return game;
+    if (Array.isArray(a.items) && typeof a.game === 'string') return a;
+  }
+  for (const child of Array.isArray(node.content) ? node.content : []) { const found = gameIn(child, gameId); if (found) return found; }
+  return null;
+}
+
+// What a player gets: named one by one, so nothing added to a game later goes out by accident.
+const wordKey = value => text(value, 300);
+// These can be played with their second part left empty (`optional` in src/minigames/model.ts).
+const ALONE = new Set(['potato', 'train', 'echo', 'noughts', 'odd', 'missing', 'track']);
+const PICTURES = 8; // the most one line can have
+const picture = value => (typeof value === 'string' && value.length <= 2000 && (/^media:[\w-]{1,150}$/.test(value) || /^https:\/\/[^\s"'<>]+$/.test(value)) ? value : '');
+/** look: how the class's games are dressed, when the teacher hasn't chosen for this one. */
+export function forGuest(game, title, look) {
+  const items = (Array.isArray(game.items) ? game.items : []).map(i => {
+    const p = (Array.isArray(i?.p) ? i.p.slice(0, PICTURES) : []).map(picture);
+    return { w: text(i?.w, 600), c: text(i?.c, 300), ...(p.some(Boolean) ? { p } : {}) };
+  }).filter(i => i.w && (i.c || ALONE.has(game.game))).slice(0, MOST_ITEMS);
+  const settings = Object.fromEntries(Object.entries(game.settings ?? {}).filter(([k, v]) => /^[a-z]{1,20}$/i.test(k) && (typeof v === 'boolean' || Number.isFinite(v))).slice(0, 20));
+  // The one setting that is words: the sentence a missing thing goes into.
+  if (game.game === 'missing' && text(game.settings?.frame, 120)) settings.frame = text(game.settings.frame, 120);
+  const dressed = [game.look, look].find(l => l === 'young' || l === 'adult');
+  const said = new Set(items.flatMap(i => [i.w, i.c]));
+  const sounds = (Array.isArray(game.sounds) ? game.sounds : []).filter(s => isId(s?.audioId) && said.has(wordKey(s.say))).map(s => ({ say: wordKey(s.say), audioId: s.audioId, by: s.by === 'own' ? 'own' : 'voice' })).slice(0, MOST_ITEMS * 2);
+  return { game: text(game.game, 20), title: text(title, 120), items, settings, ...(dressed ? { look: dressed } : {}), ...(sounds.length ? { sounds } : {}) };
+}

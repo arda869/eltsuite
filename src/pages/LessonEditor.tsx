@@ -1212,7 +1212,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   saveFirst.current = flush;
   const linkTask = task?.id, linkUid = user && !viewer && (!file || file.owner === user.uid) ? user.uid : '';
   const gamesHere = useMemo(() => (linkTask && linkUid ? {
-    uid: linkUid, save: () => saveFirst.current(),
+    uid: linkUid, save: async () => { if (!(await saveFirst.current())) throw new Error('This lesson isn’t saved yet.'); },
     place: (gameId: string) => (isFile ? { docId: itemId, taskId: linkTask, gameId } : { classId, itemId, taskId: linkTask, gameId }),
   } : undefined), [linkTask, linkUid, isFile, classId, itemId]);
 
