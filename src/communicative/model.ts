@@ -44,6 +44,7 @@ export type ActivityItem = {
   question?: string; followUp?: string; options?: string[];
   fieldKind?: 'short' | 'long' | 'tick' | 'choice' | 'rating' | 'date'; accepted?: string[]; required?: boolean; fullWidth?: boolean;
   rich?: Record<string, JSONContent>; // a field's words with their formatting (src/communicative/richFields.ts); the plain words stay in the field
+  howMany?: '' | 'one' | 'many' | 'mass'; // Go fish: “an apple”, “any grapes”, “any sugar”; worked out from the word when not set
   tileEdges?: string[]; // four-sided tiles, on a learner's device: the tile's words, top, right, bottom, left
 } & PairItemFields;
 export type Difference = { id: string; x: number; y: number; radius: number; label: string };
@@ -82,7 +83,7 @@ export type ActivitySettings = {
   counterCols?: number; counterLinks?: 'touching' | 'diagonal' | 'own'; counterLines?: string[];
   counterOccupied?: 'block' | 'share' | 'bump'; counterWin?: 'finish' | 'all' | 'points'; counterPoints?: number;
   counterCount?: 1 | 2 | 3; counterAccept?: 'most' | 'all' | 'teacher';
-  fishAsk?: string; fishYes?: string; fishNo?: string; // Go fish: the question ({card}, {set} and {name} are its pieces) and the two answers
+  fishForm?: 'do' | 'got'; fishLook?: boolean; fishLabels?: boolean; // Go fish: the question, naming the pictures before the first deal, and words on the cards
   computers?: number; // how many computer players join a learner who is on their own (computerPlayer.ts)
   sounds?: SpokenLine[]; // recordings of what the computer players say (src/lib/sayAloud.ts)
   speaking?: boolean; // learners can ask by speaking when they play the computer; on when not set
@@ -101,7 +102,7 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
     const hasRichPicture=(nodes:JSONContent[]=[]):boolean=>nodes.some(n=>(['picture','image'].includes(n.type??'')&&!!n.attrs?.src)||(['phonCard','ipa'].includes(n.type??'')&&!!(n.attrs?.sound||n.attrs?.text))||hasRichPicture(n.content));
     if (c.kind !== 'speaking' && c.kind !== 'passWrite' && c.kind !== 'snap' && c.kind !== 'counters' && c.kind !== 'goFish' && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, c.kind === 'cue' ? (c.items.length > 1 ? `Card ${versionLetter(n)} is empty. Add text or a picture to it, so each learner in a group has their own card.` : 'The card is empty. Add text or a picture to it.') : `Add text or a picture to item ${n + 1}.`);
     if (i.matchPicture?.src && !i.matchPicture.alt.trim()) issue(`items.${n}.matchPicture`, `Describe the matching picture in pair ${n + 1}.`);
-    // A Go fish card always has its word with its picture, so the word says what the picture is.
+    // A Go fish card always has its word, which says what the picture is.
     if (i.picture?.src && !i.picture.alt.trim() && c.kind !== 'goFish') issue(`items.${n}.picture`, `Describe the picture in item ${n + 1}.`);
   });
   if (c.settings.printCards !== undefined && (!Number.isInteger(c.settings.printCards) || c.settings.printCards < 1 || c.settings.printCards > 100)) issue('printCards','Choose between 1 and 100 printed cards.');

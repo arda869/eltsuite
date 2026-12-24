@@ -8,19 +8,21 @@ type Card = { title: string; text?: string } & Record<string, unknown>;
 const words = (...list: string[]): Card[] => list.map((title) => ({ title }));
 const pairs = (...list: [string, string][]): Card[] => list.map(([title, match]) => ({ title, match }));
 
-/** Four cards for each set: the set's name, then its cards. */
-const sets = (...list: [string, string, string, string, string][]): Card[] => list.flatMap(([match, ...cards]) => cards.map((title) => ({ title, match })));
+/** Four cards for each family: the family's name, which only the teacher sees, then its four things. */
+const families = (...list: [string, string, string, string, string][]): Card[] => list.flatMap(([match, ...cards]) => cards.map((title) => ({ title, match })));
 
-/** Go fish has a few to choose from in its settings; a new one starts with the first. */
-export const FISH_EXAMPLES: { id: string; name: string; about: string; cards: Card[]; settings: { fishAsk: string } }[] = [
-  { id: 'whose', name: 'Whose is it?', about: 'Names with ’s', settings: { fishAsk: 'Do you have {set}’s {card}?' }, cards: sets(
-    ['Omar', 'bike', 'camera', 'guitar', 'keys'], ['Ines', 'bike', 'hat', 'keys', 'umbrella'], ['Theo', 'hat', 'laptop', 'camera', 'sunglasses'], ['Yuki', 'guitar', 'umbrella', 'laptop', 'skateboard'], ['Priya', 'sunglasses', 'bike', 'skateboard', 'hat']) },
-  { id: 'food', name: 'Food shopping', about: 'Food, with “any”', settings: { fishAsk: 'Do you have any {card}?' }, cards: sets(
-    ['Fruit', 'apples', 'bananas', 'grapes', 'oranges'], ['Vegetables', 'carrots', 'onions', 'peppers', 'potatoes'], ['Drinks', 'juice', 'milk', 'tea', 'water'], ['From the baker', 'biscuits', 'bread', 'cake', 'rolls'], ['From the farm', 'butter', 'cheese', 'cream', 'eggs']) },
-  { id: 'rooms', name: 'Rooms at home', about: 'Rooms and furniture', settings: { fishAsk: 'I need the {card} for the {set}. Do you have it?' }, cards: sets(
-    ['kitchen', 'cooker', 'fridge', 'kettle', 'sink'], ['bathroom', 'mirror', 'shower', 'toothbrush', 'towel'], ['bedroom', 'bed', 'lamp', 'pillow', 'wardrobe'], ['living room', 'bookcase', 'carpet', 'sofa', 'television'], ['garden', 'bench', 'flowers', 'gate', 'grass']) },
-  { id: 'verbs', name: 'Verbs that go together', about: 'Make, do, have, take, go', settings: { fishAsk: 'Do you have “{set} {card}”?' }, cards: sets(
-    ['make', 'a cake', 'a list', 'a mistake', 'a phone call'], ['do', 'some exercise', 'the shopping', 'the washing-up', 'your best'], ['have', 'a cold', 'a party', 'a shower', 'breakfast'], ['take', 'a break', 'a photo', 'a seat', 'a taxi'], ['go', 'home', 'shopping', 'swimming', 'to bed']) },
+/** Go fish has a few to choose from in its settings; a new one starts with the first. All have our own pictures. */
+export const FISH_EXAMPLES: { id: string; name: string; cards: Card[] }[] = [
+  { id: 'food', name: 'Food and drink', cards: families(
+    ['Fruit', 'orange', 'lemon', 'grapes', 'pears'], ['Snacks', 'sandwich', 'nuts', 'chocolate', 'crisps'], ['Vegetables', 'onion', 'carrots', 'mushrooms', 'potatoes'], ['Drinks', 'water', 'milk', 'coffee', 'juice'], ['For breakfast toast', 'toast', 'butter', 'jam', 'honey']) },
+  { id: 'clothes', name: 'Clothes', cards: families(
+    ['For cold days', 'coat', 'scarf', 'jumper', 'gloves'], ['For hot days', 'hat', 'sunglasses', 'shorts', 'sandals'], ['For a party', 'dress', 'shirt', 'tie', 'belt'], ['For every day', 'T-shirt', 'trousers', 'socks', 'trainers']) },
+  { id: 'classroom', name: 'Classroom things', cards: families(
+    ['In a pencil case', 'pen', 'pencil', 'rubber', 'ruler'], ['For making things', 'scissors', 'glue', 'paper', 'coloured pencils'], ['For work', 'book', 'notebook', 'laptop', 'calculator'], ['In the room', 'board', 'clock', 'desk', 'chair']) },
+  { id: 'house', name: 'In the house', cards: families(
+    ['Kitchen', 'cooker', 'fridge', 'kettle', 'sink'], ['Bathroom', 'mirror', 'shower', 'toothbrush', 'towel'], ['Bedroom', 'bed', 'lamp', 'pillow', 'wardrobe'], ['Living room', 'bookcase', 'carpet', 'sofa', 'television'], ['Garden', 'bench', 'flowers', 'gate', 'tree']) },
+  { id: 'animals', name: 'Animals', cards: families(
+    ['Pets', 'cat', 'dog', 'rabbit', 'parrot'], ['On a farm', 'cow', 'pig', 'sheep', 'hen'], ['In hot places', 'lion', 'elephant', 'monkey', 'snake'], ['In the sea', 'fish', 'whale', 'crab', 'octopus'], ['In the garden', 'bee', 'butterfly', 'snail', 'spider']) },
 ];
 
 const EXAMPLES: Record<string, { cards: Card[]; settings?: Record<string, unknown> }> = {
@@ -59,7 +61,7 @@ const EXAMPLES: Record<string, { cards: Card[]; settings?: Record<string, unknow
   passWrite: { cards: words('The door was open when we arrived.') },
   tiles: { cards: pairs(['go', 'went'], ['see', 'saw'], ['buy', 'bought'], ['take', 'took'], ['come', 'came'], ['eat', 'ate'], ['write', 'wrote'], ['give', 'gave'], ['find', 'found'], ['make', 'made'], ['drive', 'drove'], ['speak', 'spoke']) },
   snap: { cards: [{ title: 'big', options: ['large'] }, { title: 'happy', options: ['glad'] }, { title: 'start', options: ['begin'] }, { title: 'quick', options: ['fast'] }] },
-  goFish: { cards: FISH_EXAMPLES[0].cards, settings: FISH_EXAMPLES[0].settings },
+  goFish: { cards: FISH_EXAMPLES[0].cards },
   // The first and last spaces are Start and Finish.
   counters: { cards: words('', 'always', 'usually', 'often', 'sometimes', 'never', 'every day', 'at the weekend', 'once a week', 'in the evening', 'on Mondays', '') },
   sealedBids: { cards: [

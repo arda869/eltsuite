@@ -1,11 +1,4 @@
 /* Go fish in the right-hand pane (GoFishSettings.tsx). */
-.gfq-field { display: grid; gap: 4px; }
-.gfq { display: grid; gap: 8px; }
-.gfq-line { min-height: 36px; box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: 500 15px/1.7 var(--sans); overflow-wrap: anywhere; }
-.gfq-line:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
-.gfq-piece { display: inline-block; padding: 0 8px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 18%, var(--paper)); color: var(--ink); font-size: 13px; font-weight: 600; line-height: 1.5; white-space: nowrap; user-select: none; }
-.gfq-add { display: flex; flex-wrap: wrap; gap: 4px; }
-.gfq-add .btn[aria-pressed='true'] { background: var(--selected); border-color: var(--accent-text); }
 .gfq-head { margin: 0; font: 700 14px/1.35 var(--sans); }
 .gf-computer { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--hair); }
 .gf-voices { display: grid; gap: 8px; justify-items: start; } .gf-voices p { margin: 0; font: 500 14px/1.4 var(--sans); }

@@ -92,25 +92,25 @@ export function removeCardsAt(editor: Editor, pos: number, rows: number[], keep 
   return drop.length;
 }
 
-// Go fish: a set is four cards with the same name on them, so sets are added, renamed and removed whole.
+// Go fish: a family is four cards with the same name, so families are added, renamed and removed whole.
 
 const fishRows = (items: readonly Pick<ActivityItem, 'match'>[], row: number) => items.flatMap((i, n) => (items[row] && sameSet(i, items[row]) ? [n] : []));
-/** Typing on a set's name changes it on all four of its cards. */
+/** Typing on a family's name changes it on all four of its cards. */
 export const fishRename = (items: readonly Pick<ActivityItem, 'match'>[], row: number, value: string): GridChange[] => fishRows(items, row).map(n => ({ row: n, key: 'match', value }));
-/** A new set with a name and four cards to write on. Returns the row of its first card. */
+/** A new family with a name and four cards to write on. Returns the row of its first card. */
 export function addFishSet(editor: Editor, pos: number, items: readonly ActivityItem[]): number {
   const names = new Set(items.map(i => (i.match ?? '').trim().toLocaleLowerCase()));
-  let n = fishSets(items).length + 1; while (names.has(`set ${n}`)) n++;
-  applyGridAt(editor, pos, 'goFish', Array.from({ length: FISH_SETS.cards }, (_, i) => ({ row: items.length + i, key: 'match', value: `Set ${n}` })), FISH_SETS.cards);
+  let n = fishSets(items).length + 1; while (names.has(`family ${n}`)) n++;
+  applyGridAt(editor, pos, 'goFish', Array.from({ length: FISH_SETS.cards }, (_, i) => ({ row: items.length + i, key: 'match', value: `Family ${n}` })), FISH_SETS.cards);
   return items.length;
 }
 export const removeFishSet = (editor: Editor, pos: number, items: readonly ActivityItem[], row: number) => removeCardsAt(editor, pos, fishRows(items, row), FISH_SETS.cards);
-/** An example in place of the sets that are there, with its question. One undo brings them back. */
-export function putFishSets(editor: Editor, pos: number, cards: { title: string; match?: unknown }[], settings: Record<string, unknown>) {
+/** A ready set in place of the families that are there. One undo brings them back. */
+export function putFishSets(editor: Editor, pos: number, cards: { title: string; match?: unknown }[]) {
   editor.commands.command(({ tr, state }) => {
     const node = tr.doc.nodeAt(pos); if (!node) return false;
     const { pickCard, paragraph } = state.schema.nodes;
-    tr.setNodeMarkup(pos, undefined, { ...node.attrs, settings: { ...node.attrs.settings, ...settings } });
+    tr.setNodeMarkup(pos, undefined, { ...node.attrs, settings: { ...node.attrs.settings, sounds: [] } });
     tr.replaceWith(pos + 1, pos + node.nodeSize - 1, cards.map(x => pickCard.create({ activityItemId: newId(), title: x.title, match: String(x.match ?? '') }, paragraph.create(null, state.schema.text(x.title)))));
     return true;
   });

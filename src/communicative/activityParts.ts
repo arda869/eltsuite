@@ -25,7 +25,7 @@ const NOUNS: Partial<Record<ActivityKind, [string, string]>> = {
 export const partNoun = (kind: ActivityKind, many = false) => (NOUNS[kind] ?? ['item', 'items'])[many ? 1 : 0];
 
 /** The words on the button that adds one more part: “Add a card”, “Add an item”, “Add a version”. */
-export const addPartLabel = (kind: ActivityKind) => (kind === 'goFish' ? 'Add a set' : kind === 'cue' ? 'Add a version' : `Add ${/^[aeiou]/.test(partNoun(kind)) ? 'an' : 'a'} ${partNoun(kind)}`);
+export const addPartLabel = (kind: ActivityKind) => (kind === 'goFish' ? 'Add a family' : kind === 'cue' ? 'Add a version' : `Add ${/^[aeiou]/.test(partNoun(kind)) ? 'an' : 'a'} ${partNoun(kind)}`);
 
 /** In the editor, an activity with nothing to show yet says how to begin (learners keep “Waiting for your teacher to start”). */
 export const emptyNote = (kind: ActivityKind) => `Nothing here yet. Add the first ${partNoun(kind)} on the right.`;

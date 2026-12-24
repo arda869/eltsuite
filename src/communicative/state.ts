@@ -3,7 +3,7 @@ import { pairConfigForLearner, pairStart, pairStateForLearner, pairTransition, t
 import { passWriteForLearner, passStoriesOn, startPassWrite, writeLine, type PassStory } from './passWrite';
 import { checkTiles, dealTiles, moveTile, solveTiles, tilesForLearner, turnTile } from './tiles';
 import { callSnap, dealSnap, snapForLearner, turnSnapCard, type SnapCall, type SnapCard } from './snap';
-import { dealFish, fishForLearner, fishItemsForLearner, fishTransition, newFish, type FishAction, type FishState } from './goFish';
+import { startFish, fishForLearner, fishItemsForLearner, fishTransition, newFish, type FishAction, type FishState } from './goFish';
 import { cancelCounter, proposeCounter, startCounters, voteCounter, type CounterMove, type CounterResult } from './counters';
 import { bingoCards, bingoClaim, checkDominoes, dominoTiles, shuffled, validateActivity, type ActivityConfig, type Participant, boardJumps, boardStyleOf, boardMoverOf, mazeStart, mazeFinish, mazeAdjacent, hasActivityKey } from './model';
 
@@ -164,7 +164,7 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       if (c.kind === 'spot') s.assignments = Object.fromEntries(s.people.map((p, n) => [p.id, [String(n % 2)]]));
       pairStart(c, s, random);
       if (c.kind === 'passWrite') startPassWrite(c, s);
-      if (c.kind === 'goFish') dealFish(c, s, now, random);
+      if (c.kind === 'goFish') startFish(c, s, now, random);
       break;
     case 'reset': teacherOnly(); s = initialActivity(c, s.people, random); break;
     case 'reveal': teacherOnly(); s.phase = 'revealed'; if(['strips','dominoes'].includes(c.kind)){s.order=c.items.map(i=>i.id);s.correct=true;s.checked=true;}if(c.kind==='memory')s.faceUp=[...s.deck];if(c.kind==='tiles')solveTiles(c,s);break;

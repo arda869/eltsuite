@@ -47,7 +47,7 @@ registerElement('communicativeActivity', {
     }
     if (!isTypedKind(kind)) return [];
     const c = configFromNode(node.toJSON());
-    // Go fish grows by whole sets of four cards.
+    // Go fish grows by whole families of four cards.
     if (kind === 'goFish') return [
       { type: 'button', label: addPartLabel(kind), quick: true, disabled: fishSets(c.items).length >= FISH_SETS.max, run: () => choosePart(c.id, { row: addFishSet(editor, pos, c.items), key: 'match' }) },
       ...rest,

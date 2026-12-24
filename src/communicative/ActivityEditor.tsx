@@ -52,7 +52,7 @@ export const ActivityCardAttributes = Extension.create({
     return [{ types: ['pickCard'], attributes: {
       activityItemId: { default: null }, match: { default: '' }, call: { default: '' }, useful: { default: '' }, taboo: { default: [] },
       picture: { default: null }, matchPicture: { default: null }, cardType: { default: 'character' }, special: { default: null }, move: { default: 2 }, rich: { default: null },
-      question: { default: '' }, followUp: { default: '' }, options: { default: [] }, fieldKind: { default: 'short' }, accepted: { default: [] }, required: { default: true }, fullWidth: { default: false },
+      question: { default: '' }, followUp: { default: '' }, options: { default: [] }, fieldKind: { default: 'short' }, howMany: { default: '' }, accepted: { default: [] }, required: { default: true }, fullWidth: { default: false },
     } }];
   },
 });
@@ -71,7 +71,7 @@ const defaults: Record<ActivityKind, string> = {
   guessChart: 'Write your answers in the shapes. Then swap charts with your partner and guess what their answers are about.',
   ...PAIR_DEFAULTS,
   passWrite: 'Read the last line. Write the next one, then pass the story on.', tiles: 'Move and turn the tiles until every touching edge makes a pair.',
-  goFish: 'Ask one person for a card you need. Give them one of yours. Get all four cards of a set to win.',
+  goFish: 'Ask one person for something you need. Give them one of your cards. Get all four that go together to win.',
   snap: 'Watch the cards turn over. When two cards match, be the first to tap Snap.', counters: 'Choose a counter and a space. Use the language on the space. Your group decides if the counter moves.',
 };
 

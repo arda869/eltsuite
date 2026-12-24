@@ -47,8 +47,8 @@ const communicativeFields={
  // Snap and counters reuse the tiles and board card shapes, so the complete import schema stays in its budget.
  // Snap: each card is a group; match lists the other cards in it, separated by “;”. Counters: spaces in reading order.
  snap:{cards:list(obj({...cardBase,match:short}),4,24),snapPenalty:choice('card','wait','none')},
- // Go fish: four cards with the same match (the set’s name) make a set. The question stays the usual one.
- goFish:{cards:list(obj({...cardBase,match:short}),4,24)},
+ // Go fish: four cards with the same match (the family’s name) make a family.
+ goFish:{cards:list(obj({...cardBase,match:short}),4,32)},
  counters:{cards:list(obj({...cardBase,special:choice('','start','finish','back','miss','again'),move:integer(1,99)}),4,100),counterCols:integer(2,6),counterOccupied:choice('block','share','bump'),counterWin:choice('finish','all','points'),counterAccept:choice('most','all','teacher')},
 };
 const communicativeLabels={board:'Board game',bingo:'Bingo',dominoes:'Dominoes',memory:'Pelmanism',strips:'Strip story',cue:'Cue cards',survey:'Communicative survey',findSomeone:'Find someone who',ranking:'Ranking',opinion:'Opinion line',spot:'Spot the difference',taboo:'Taboo cards',speaking:'Timer',guessChart:'Guess my answers',languageMaze:'Language maze',logicGrid:'Logic grid',formFill:'Real-world form completion',sealedBids:'Sealed bids',compareAccounts:'Compare two accounts',findPartner:'Find your partner',backToBoard:'Back to the board',pairedCrossword:'Paired crossword',hangman:'Hangman',passWrite:'Pass and write',tiles:'Four-sided tiles',snap:'Snap',counters:'Counters on a board',goFish:'Go fish'};

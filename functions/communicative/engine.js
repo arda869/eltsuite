@@ -1079,6 +1079,11 @@ function cancelCounter(s, who, teacher) {
   s.counterMove = null;
 }
 
+// src/lib/nounPhrase.ts
+var MASS = new Set("advice bacon baggage beef beer bread broccoli butter cabbage cash cement cereal cheese chicken chocolate clothing coal coffee cola cotton cream electricity equipment flour food fruit fuel furniture garlic gas glue gold grass gum ham hair help homework honey ice information jam jewellery juice ketchup knowledge lamb leather lemonade lettuce litter luck luggage make-up marmalade mayonnaise meat medicine milk money mud music mustard news oil paint paper pasta peanut pepper petrol pizza plastic popcorn pork porridge rain rice rubbish salad salt sand sauce shampoo silver snow soap soup spaghetti spinach steel string sugar sunshine tape tea time toast toothpaste traffic water weather wheat wine wood wool work yoghurt".split(" "));
+for (const w of ["pepper", "pizza", "cabbage", "lettuce", "salad", "gum", "peanut", "time", "tape", "glass"]) MASS.delete(w);
+var nounOf = (text) => (text ?? "").trim().replace(/\s+/g, " ").replace(/^(a|an|some|any|the)\s+(?=\S)/i, "");
+
 // src/communicative/computerPlayer.ts
 var COMPUTER_NAMES = ["Robin", "Alex", "Sam", "Jo", "Max", "Kim"];
 var COMPUTERS = { min: 1, max: 3, standard: 2 };
@@ -1102,8 +1107,9 @@ function chooseOne(moves, score, random = Math.random, wobble = 1) {
 var remembered = (log, turns) => log.slice(-Math.max(0, turns));
 
 // src/communicative/goFish.ts
-var FISH_SETS = { min: 3, max: 8, cards: 4 };
+var FISH_SETS = { min: 4, max: 8, cards: 4 };
 var FISH_SEATS = 6;
+var FISH_COMPUTERS = 3;
 var FISH_WAIT = 45e3;
 var norm5 = (v) => (v ?? "").trim().toLocaleLowerCase().replace(/\s+/g, " ");
 function fishSets(items) {
@@ -1116,46 +1122,39 @@ function fishSets(items) {
   return [...sets.values()];
 }
 var fullSets = (items) => fishSets(items).filter((s) => s.key && s.cards.length === FISH_SETS.cards && s.cards.every(filled));
-var filled = (i) => !!i.title.trim() || !!i.picture?.src;
+var filled = (i) => !!i.title.trim();
 function validateFish(c) {
   const out = [], sets = fishSets(c.items);
   const bad = (id, message) => out.push({ field: `items.${c.items.findIndex((i) => i.id === id)}`, message });
-  if (sets.length < FISH_SETS.min) out.push({ field: "items", message: `Go fish needs at least ${FISH_SETS.min} sets of four cards.` });
-  if (sets.length > FISH_SETS.max) out.push({ field: "items", message: `Go fish takes ${FISH_SETS.max} sets at most.` });
+  if (sets.length < FISH_SETS.min) out.push({ field: "items", message: "Go fish needs at least four families of four cards." });
+  if (sets.length > FISH_SETS.max) out.push({ field: "items", message: "Go fish takes eight families at most." });
   for (const set of sets) {
     if (!set.key) {
-      bad(set.cards[0].id, "Give every set a name.");
+      bad(set.cards[0].id, "Give every family a name. Only you see it.");
       continue;
     }
-    if (set.cards.length !== FISH_SETS.cards) bad(set.cards[0].id, `\u201C${set.name}\u201D has ${set.cards.length} ${set.cards.length === 1 ? "card" : "cards"}. Every set needs four.`);
-    const blank = set.cards.find((i) => !filled(i));
-    if (blank) bad(blank.id, `Add a word or a picture to every card in \u201C${set.name}\u201D.`);
-    const words2 = set.cards.map((i) => norm5(i.title)).filter(Boolean);
-    if (new Set(words2).size < words2.length) bad(set.cards[0].id, `Two cards in \u201C${set.name}\u201D are the same. Make them different.`);
-    const silent = set.cards.find((i) => filled(i) && !i.title.trim());
-    if (silent) bad(silent.id, "Write the word for each picture, so learners can ask for it.");
+    if (set.cards.length !== FISH_SETS.cards) bad(set.cards[0].id, `\u201C${set.name}\u201D has ${set.cards.length} ${set.cards.length === 1 ? "card" : "cards"}. Every family needs four.`);
+    const silent = set.cards.find((i) => !filled(i));
+    if (silent) bad(silent.id, `Write the word for every card in \u201C${set.name}\u201D. Learners don\u2019t see it, but the game needs it.`);
   }
-  if (!/\{card\}/.test(fishWords(c).ask)) out.push({ field: "fishAsk", message: "Put the card in the question, so learners know what to ask for." });
+  const seen = /* @__PURE__ */ new Map();
+  for (const i of c.items) {
+    const word = norm5(nounOf(i.title));
+    if (!word) continue;
+    if (seen.has(word)) bad(i.id, `\u201C${nounOf(i.title)}\u201D is there twice. Use each word once.`);
+    seen.set(word, i.id);
+  }
   return out;
 }
-var FISH_WORDS = { ask: "Do you have {card}?", yes: "Yes, here you are.", no: "No, sorry." };
-var fishWords = (c) => ({
-  ask: c.settings.fishAsk?.trim() || FISH_WORDS.ask,
-  yes: c.settings.fishYes?.trim() || FISH_WORDS.yes,
-  no: c.settings.fishNo?.trim() || FISH_WORDS.no
-});
-var BEST = { 2: 3, 3: 3, 4: 5, 5: 5, 6: 6 };
-function setsInPlay(hands, sets) {
-  for (let n = Math.min(sets, BEST[hands] ?? hands); n >= hands; n--) if (n >= FISH_SETS.min && n * FISH_SETS.cards % hands === 0) return n;
-  return 0;
-}
-var mostSeats = (sets) => Math.min(FISH_SEATS, sets);
+var BEST = { 2: 3, 3: 5, 4: 5, 5: 5, 6: 6 };
+var setsInPlay = (hands, sets) => hands < 2 || sets < 3 ? 0 : Math.min(sets, BEST[Math.min(hands, FISH_SEATS)]);
+var mostSeats = (sets) => sets < 3 ? 0 : Math.min(FISH_SEATS, sets);
 var firstName = (name) => name.trim().split(/\s+/)[0] || name;
 function fishSeats(c, people) {
   const most = mostSeats(fullSets(c.items).length);
   if (!people.length || most < 2) return [];
   if (people.length === 1) {
-    const [p] = people, wanted = Math.min(computerCount(c.settings.computers), most - 1);
+    const [p] = people, wanted = Math.min(computerCount(c.settings.computers ?? FISH_COMPUTERS), most - 1);
     return [{ id: p.id, name: p.name, who: [p.id] }, ...computerPlayers(wanted, people).map((x) => ({ ...x, who: [], computer: true }))];
   }
   if (people.length <= most) return people.map((p) => ({ id: p.id, name: p.name, who: [p.id] }));
@@ -1177,20 +1176,27 @@ var sorted = (c, hand) => {
   const at = new Map(c.items.map((i, n) => [i.id, n]));
   return [...hand].sort((a, b) => (at.get(a) ?? 0) - (at.get(b) ?? 0));
 };
-var newFish = () => ({ round: 0, step: "wait", seats: [], turn: 0, size: 0, n: 0, at: 0, hands: {}, ask: null, last: null, log: [], wins: {}, winner: null, set: null, out: [] });
+var newFish = () => ({ round: 0, step: "wait", seats: [], turn: 0, n: 0, at: 0, hands: {}, sizes: {}, ask: null, last: null, log: [], wins: {}, winner: null, set: null, out: [] });
+function startFish(c, s, now, random = Math.random) {
+  if (c.settings.fishLook !== true) return dealFish(c, s, now, random);
+  const f2 = s.fish ??= newFish();
+  Object.assign(f2, { step: "look", seats: [], hands: {}, sizes: {}, at: now, n: f2.n + 1 });
+}
 function dealFish(c, s, now, random = Math.random) {
   const f2 = s.fish ??= newFish();
   const seats = fishSeats(c, s.people.filter((p) => !f2.out.includes(p.id))), all = fullSets(c.items), count = seats.length ? setsInPlay(seats.length, all.length) : 0;
   Object.assign(f2, { ask: null, last: null, log: [], winner: null, set: null, seats, at: now, n: f2.n + 1 });
   if (!count) {
-    Object.assign(f2, { step: "wait", hands: {}, size: 0 });
+    Object.assign(f2, { step: "wait", hands: {}, sizes: {} });
     return;
   }
-  const size = count * FISH_SETS.cards / seats.length;
+  const cardsInPlay = count * FISH_SETS.cards, each = Math.floor(cardsInPlay / seats.length), over = cardsInPlay % seats.length;
+  const sizes = seats.map((_, n) => each + ((n + f2.round) % seats.length < over ? 1 : 0));
   let hands = [];
   for (let tries = 0; tries < 200; tries++) {
     const cards = shuffled(shuffled(all, random).slice(0, count).flatMap((x) => x.cards.map((i) => i.id)), random);
-    hands = seats.map((_, n) => cards.slice(n * size, (n + 1) * size));
+    let from = 0;
+    hands = sizes.map((size) => cards.slice(from, from += size));
     if (!hands.some((h) => wholeSet(c, h))) break;
     if (tries === 199) {
       const first = hands.map((h) => h[0]);
@@ -1198,15 +1204,15 @@ function dealFish(c, s, now, random = Math.random) {
     }
   }
   f2.round++;
-  f2.size = size;
   f2.step = "ask";
   f2.turn = (f2.round - 1) % seats.length;
   f2.hands = Object.fromEntries(seats.map((x, n) => [x.id, sorted(c, hands[n])]));
+  f2.sizes = Object.fromEntries(seats.map((x, n) => [x.id, sizes[n]]));
   follow(s);
 }
 var seatOf = (f2, person) => f2?.seats.find((x) => x.who.includes(person));
 var seatById = (f2, id) => f2?.seats.find((x) => x.id === id);
-var fishMover = (f2) => !f2 || f2.step === "wait" || f2.step === "won" ? void 0 : f2.step === "answer" ? seatById(f2, f2.ask?.to) : f2.seats[f2.turn];
+var fishMover = (f2) => !f2 || f2.step === "wait" || f2.step === "look" || f2.step === "won" ? void 0 : f2.step === "answer" ? seatById(f2, f2.ask?.to) : f2.seats[f2.turn];
 function fishNeeds(c, hand) {
   const mine = new Set(hand.map((id) => setKey(c, id)));
   return c.items.filter((i) => mine.has(norm5(i.match)) && !hand.includes(i.id));
@@ -1238,10 +1244,11 @@ function answer(c, s) {
   f2.last = { ...f2.ask, yes };
   f2.log = [...f2.log, f2.last];
   f2.ask = null;
-  if (!yes) {
-    next(s);
-    return;
-  }
+  if (yes) f2.step = "please";
+  else next(s);
+}
+function please(c, s) {
+  const f2 = s.fish, { from, to, card } = f2.last;
   f2.hands = { ...f2.hands, [to]: f2.hands[to].filter((id) => id !== card), [from]: sorted(c, [...f2.hands[from], card]) };
   const set = wholeSet(c, f2.hands[from]);
   if (set) won(s, from, set);
@@ -1282,6 +1289,7 @@ var held = (c, hand, card) => hand.filter((id) => setKey(c, id) === setKey(c, ca
 function computerMove(c, s, random) {
   const f2 = s.fish, me = fishMover(f2), hand = f2.hands[me.id];
   if (f2.step === "answer") return answer(c, s);
+  if (f2.step === "please") return please(c, s);
   if (f2.step === "give") {
     const last = f2.last, wanted = new Set(remembered(f2.log, 8).filter((e) => e.from === last.to).map((e) => setKey(c, e.card)));
     const card = chooseOne(hand.filter((id) => id !== last.card), (id) => -held(c, hand, id) * 1.5 - (wanted.has(setKey(c, id)) ? 1 : 0), random);
@@ -1310,6 +1318,10 @@ function fishTransition(c, s, a, actor, now, random = Math.random) {
       at("answer", "Wait until somebody asks you.");
       answer(c, s);
       break;
+    case "fishPlease":
+      at("please", "There is no card to ask for now.");
+      please(c, s);
+      break;
     case "fishGive":
       at("give", "There is no card to give now.");
       give(c, s, String(act.card));
@@ -1323,6 +1335,7 @@ function fishTransition(c, s, a, actor, now, random = Math.random) {
       if (!actor.teacher && mine) throw new Error("It\u2019s your turn.");
       if (!actor.teacher && now - f2.at < FISH_WAIT) throw new Error(`Give ${mover.name} a little longer.`);
       if (f2.step === "answer") answer(c, s);
+      else if (f2.step === "please") please(c, s);
       else if (f2.step === "give") give(c, s, shuffled(f2.hands[mover.id].filter((id) => id !== f2.last.card), random)[0]);
       else {
         f2.last = null;
@@ -1330,8 +1343,8 @@ function fishTransition(c, s, a, actor, now, random = Math.random) {
       }
       break;
     case "fishDeal":
-      if (!actor.teacher && f2.step !== "won") throw new Error("Finish this round first.");
-      if (!actor.teacher && !seatOf(f2, actor.id)) throw new Error("You get cards at the next deal.");
+      if (!actor.teacher && f2.step !== "won" && f2.step !== "look") throw new Error("Finish this round first.");
+      if (!actor.teacher && f2.step === "won" && !seatOf(f2, actor.id)) throw new Error("You get cards at the next deal.");
       dealFish(c, s, now, random);
       return true;
     case "fishOut":
@@ -1339,6 +1352,7 @@ function fishTransition(c, s, a, actor, now, random = Math.random) {
       if (!s.people.some((p) => p.id === act.id)) throw new Error("Choose a learner in this game.");
       if (act.out && s.people.filter((p) => !f2.out.includes(p.id) && p.id !== act.id).length < 1) throw new Error("Somebody has to play.");
       f2.out = act.out ? [.../* @__PURE__ */ new Set([...f2.out, act.id])] : f2.out.filter((id) => id !== act.id);
+      if (f2.step === "look") break;
       dealFish(c, s, now, random);
       return true;
     default:
@@ -1351,7 +1365,7 @@ function fishTransition(c, s, a, actor, now, random = Math.random) {
 }
 function joinFish(c, s, now, random = Math.random) {
   const f2 = s.fish;
-  if (c.kind === "goFish" && f2 && s.phase === "running" && (f2.step === "wait" || f2.seats.some((x) => x.computer))) dealFish(c, s, now, random);
+  if (c.kind === "goFish" && f2 && s.phase === "running" && f2.step !== "look" && (f2.step === "wait" || f2.seats.some((x) => x.computer))) dealFish(c, s, now, random);
 }
 function fishForLearner(s, out, learnerId) {
   if (!s.fish || !out.fish) return;
@@ -1363,6 +1377,7 @@ function fishForLearner(s, out, learnerId) {
 function fishItemsForLearner(c, s, learnerId, items) {
   const f2 = s.fish;
   if (!f2) return [];
+  if (f2.step === "look") return items;
   const hand = f2.hands[seatOf(f2, learnerId)?.id ?? ""] ?? [], keys = new Set(hand.map((id) => setKey(c, id)));
   if (f2.set) keys.add(f2.set);
   const spoken = /* @__PURE__ */ new Set([f2.ask?.card, f2.last?.card]);
@@ -2801,7 +2816,7 @@ function transition(c, state, a, actor, now, random = Math.random) {
       if (c.kind === "spot") s.assignments = Object.fromEntries(s.people.map((p, n) => [p.id, [String(n % 2)]]));
       pairStart(c, s, random);
       if (c.kind === "passWrite") startPassWrite(c, s);
-      if (c.kind === "goFish") dealFish(c, s, now, random);
+      if (c.kind === "goFish") startFish(c, s, now, random);
       break;
     case "reset":
       teacherOnly();

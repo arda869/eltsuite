@@ -98,7 +98,7 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
             {c.kind === 'cue' && <PHint>{c.items.length > 1 ? `Versions ${c.items.map((_, i) => versionLetter(i)).join(', ')}: each learner in a group gets a different card.` : 'One card, the same for everyone. Add a version and each learner in a group gets a different card.'}</PHint>}
             <div className="ca-panel-acts">
               {choice(addPartLabel(c.kind))}
-              {fish && sets.length > FISH_SETS.min && <button type="button" className="ne-btn ca-panel-remove" onClick={() => changeWithUndo(editor, 'Set removed.', () => { if (removeFishSet(editor, pos, c.items, n)) choosePart(c.id, null); })}>Remove this set</button>}
+              {fish && sets.length > FISH_SETS.min && <button type="button" className="ne-btn ca-panel-remove" onClick={() => changeWithUndo(editor, 'Family removed.', () => { if (removeFishSet(editor, pos, c.items, n)) choosePart(c.id, null); })}>Remove this family</button>}
               {!fish && c.items.length > 1 && <button type="button" className="ne-btn ca-panel-remove" onClick={() => remove(n)}>Remove this {noun}</button>}
             </div>
           </div>
@@ -108,7 +108,7 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
         <h4 className="el-sec-title">The whole activity</h4>
         <div className="el-sec-body ca-panel-settings">
           <ActivitySettingsFields c={c} way={way} saved={node.attrs.settings} settings={set} updateAttributes={update} mazeOwnsItems={mazeOwnsItems} part="main" />
-          {fish && <><GoFishSettings config={c} update={set} onExample={id => { const x = FISH_EXAMPLES.find(e => e.id === id); if (x) changeWithUndo(editor, `“${x.name}” is in place of your sets.`, () => { putFishSets(editor, pos, x.cards, x.settings); choosePart(c.id, null); }); }} /><GoFishComputer config={c} update={set} /></>}
+          {fish && <><GoFishSettings config={c} update={set} onExample={id => { const x = FISH_EXAMPLES.find(e => e.id === id); if (x) changeWithUndo(editor, `“${x.name}” is in place of your families.`, () => { putFishSets(editor, pos, x.cards); choosePart(c.id, null); }); }} /><GoFishComputer config={c} update={set} /></>}
           {!item && <PHint>Click any {noun} on the activity to type on it.</PHint>}
           {/* Everything on the small bar is here too, with no part chosen as well. */}
           {!item && choice(addPartLabel(c.kind)) && <div className="ca-panel-acts">{choice(addPartLabel(c.kind))}</div>}

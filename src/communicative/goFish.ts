@@ -1,19 +1,25 @@
-// Go fish: sets of four cards are dealt out evenly, and nobody sees anyone else's. On your turn you ask one person
-// for one card. If they have it they give it to you, and you give them one of yours, so every hand stays the same
-// size. Then it is the next person's turn, whatever the answer was. The first to hold all four of a set wins the
-// round, and the cards are dealt again. There is no pile to draw from.
+// Go fish: every card is a picture of one of four things that go together, a family, with the other three small at its
+// foot. There are no words on the cards: learners remember them. All the cards are dealt, as evenly as they go, and
+// nobody sees anyone else's. On your turn you ask one person for one thing you need. If they have it you ask for it
+// politely, they give it to you, and you give them one of yours, so every hand stays the same size. Then it is the
+// next person's turn, whatever the answer was. The first to hold a whole family wins the round, and the cards are
+// dealt again. There is no pile to draw from.
 //
 // A seat is one hand of cards: one learner's, a team's when there are more learners than hands, or a computer
-// player's when a learner has nobody to play with.
+// player's when a learner has nobody to play with. A card's word is its title, its family's name (which only the
+// teacher sees) is its `match`, and `howMany` says whether it is one, more than one or uncountable.
 //
 // Privacy: hands, and which card was given back, stay in the teacher's copy of the game. A learner's device gets
 // its own hand and what was said aloud: who asked whom, for which card, and the answer.
+import { askedFor, howMany, itIs, nounOf, type HowMany } from '../lib/nounPhrase';
 import { chooseOne, computerCount, computerPlayers, isComputer, remembered } from './computerPlayer';
 import { shuffled, type ActivityConfig, type ActivityIssue, type ActivityItem, type Participant } from './model';
 import type { ActivityState } from './state';
 
-export const FISH_SETS = { min: 3, max: 8, cards: 4 } as const;
+export const FISH_SETS = { min: 4, max: 8, cards: 4 } as const;
 export const FISH_SEATS = 6;
+/** Alone, a learner sits down with three computer players: four people with five cards each. */
+export const FISH_COMPUTERS = 3;
 /** How long nothing has to happen before anyone at the table can help the game along. */
 export const FISH_WAIT = 45_000;
 
@@ -21,10 +27,11 @@ export type FishSeat = { id: string; name: string; who: string[]; computer?: boo
 export type FishAsk = { n: number; from: string; to: string; card: string };
 /** The last answer. `back` is the card given in return: only the two seats it moved between are told which. */
 export type FishAnswer = FishAsk & { yes: boolean; back?: string };
-export type FishStep = 'wait' | 'ask' | 'answer' | 'give' | 'won';
+/** look: naming the pictures before the first deal; please: the card is there, and is asked for politely. */
+export type FishStep = 'wait' | 'look' | 'ask' | 'answer' | 'please' | 'give' | 'won';
 export type FishState = {
-  round: number; step: FishStep; seats: FishSeat[]; turn: number; size: number; n: number; at: number;
-  hands: Record<string, string[]>; ask: FishAsk | null; last: FishAnswer | null;
+  round: number; step: FishStep; seats: FishSeat[]; turn: number; n: number; at: number;
+  hands: Record<string, string[]>; /** How many cards each seat holds: the same all round. */ sizes: Record<string, number>; ask: FishAsk | null; last: FishAnswer | null;
   /** Everything answered this round, for the computer players' memory. Never sent to a learner. */
   log: FishAnswer[];
   /** Rounds won, by person or computer player. */
@@ -33,7 +40,7 @@ export type FishState = {
   out: string[];
 };
 export type FishAction =
-  | { type: 'fishAsk'; to: string; card: string } | { type: 'fishAnswer' } | { type: 'fishGive'; card: string }
+  | { type: 'fishAsk'; to: string; card: string } | { type: 'fishAnswer' } | { type: 'fishPlease' } | { type: 'fishGive'; card: string }
   | { type: 'fishDeal' } | { type: 'fishComputer'; n: number } | { type: 'fishHelp'; n: number } | { type: 'fishOut'; id: string; out: boolean };
 
 // The sets ----------------------------------------------------------------------------
@@ -50,61 +57,59 @@ export function fishSets(items: readonly ActivityItem[]): FishSet[] {
   return [...sets.values()];
 }
 export const fullSets = (items: readonly ActivityItem[]) => fishSets(items).filter(s => s.key && s.cards.length === FISH_SETS.cards && s.cards.every(filled));
-const filled = (i: ActivityItem) => !!i.title.trim() || !!i.picture?.src;
-
+const filled = (i: ActivityItem) => !!i.title.trim();
+/** The families, their names and words are there. Pictures are checked where they can be drawn (missingPictures). */
 export function validateFish(c: ActivityConfig): ActivityIssue[] {
   const out: ActivityIssue[] = [], sets = fishSets(c.items);
   const bad = (id: string, message: string) => out.push({ field: `items.${c.items.findIndex(i => i.id === id)}`, message });
-  if (sets.length < FISH_SETS.min) out.push({ field: 'items', message: `Go fish needs at least ${FISH_SETS.min} sets of four cards.` });
-  if (sets.length > FISH_SETS.max) out.push({ field: 'items', message: `Go fish takes ${FISH_SETS.max} sets at most.` });
+  if (sets.length < FISH_SETS.min) out.push({ field: 'items', message: 'Go fish needs at least four families of four cards.' });
+  if (sets.length > FISH_SETS.max) out.push({ field: 'items', message: 'Go fish takes eight families at most.' });
   for (const set of sets) {
-    if (!set.key) { bad(set.cards[0].id, 'Give every set a name.'); continue; }
-    if (set.cards.length !== FISH_SETS.cards) bad(set.cards[0].id, `“${set.name}” has ${set.cards.length} ${set.cards.length === 1 ? 'card' : 'cards'}. Every set needs four.`);
-    const blank = set.cards.find(i => !filled(i));
-    if (blank) bad(blank.id, `Add a word or a picture to every card in “${set.name}”.`);
-    const words = set.cards.map(i => norm(i.title)).filter(Boolean);
-    if (new Set(words).size < words.length) bad(set.cards[0].id, `Two cards in “${set.name}” are the same. Make them different.`);
-    const silent = set.cards.find(i => filled(i) && !i.title.trim());
-    if (silent) bad(silent.id, 'Write the word for each picture, so learners can ask for it.');
+    if (!set.key) { bad(set.cards[0].id, 'Give every family a name. Only you see it.'); continue; }
+    if (set.cards.length !== FISH_SETS.cards) bad(set.cards[0].id, `“${set.name}” has ${set.cards.length} ${set.cards.length === 1 ? 'card' : 'cards'}. Every family needs four.`);
+    const silent = set.cards.find(i => !filled(i));
+    if (silent) bad(silent.id, `Write the word for every card in “${set.name}”. Learners don’t see it, but the game needs it.`);
   }
-  if (!/\{card\}/.test(fishWords(c).ask)) out.push({ field: 'fishAsk', message: 'Put the card in the question, so learners know what to ask for.' });
+  // Two cards with one word would be the same question.
+  const seen = new Map<string, string>();
+  for (const i of c.items) { const word = norm(nounOf(i.title)); if (!word) continue; if (seen.has(word)) bad(i.id, `“${nounOf(i.title)}” is there twice. Use each word once.`); seen.set(word, i.id); }
   return out;
 }
 
 // What learners say ---------------------------------------------------------------------
 
-export const FISH_WORDS = { ask: 'Do you have {card}?', yes: 'Yes, here you are.', no: 'No, sorry.' } as const;
-export const fishWords = (c: Pick<ActivityConfig, 'settings'>) => ({
-  ask: c.settings.fishAsk?.trim() || FISH_WORDS.ask, yes: c.settings.fishYes?.trim() || FISH_WORDS.yes, no: c.settings.fishNo?.trim() || FISH_WORDS.no,
-});
-/** The pieces a teacher can put in the question, as they read them. */
-export const FISH_PIECES = [{ key: 'set', label: 'the set’s name' }, { key: 'card', label: 'the card' }, { key: 'name', label: 'who you ask' }] as const;
-const capital = (s: string) => s.replace(/^\p{Ll}/u, m => m.toLocaleUpperCase());
-/** The question for one card. With no name given, a question that starts with one starts after it. */
-export function fishQuestion(c: Pick<ActivityConfig, 'settings'>, item: Pick<ActivityItem, 'title' | 'match'>, name?: string): string {
-  let text = fishWords(c).ask;
-  if (!name) text = text.replace(/^\s*\{name\}\s*,?\s*/, '').replace(/\s*,?\s*\{name\}/g, '');
-  return capital(text.replace(/\{set\}/g, (item.match ?? '').trim()).replace(/\{card\}/g, item.title.trim()).replace(/\{name\}/g, name ?? '').replace(/\s+([?.,!])/g, '$1').replace(/\s+/g, ' ').trim());
-}
+export type FishForm = 'do' | 'got';
+export const FISH_FORMS: Record<FishForm, { label: string; ask: string; yes: string; no: string }> = {
+  do: { label: 'Do you have…?', ask: 'Do you have', yes: 'Yes, here you are.', no: 'No, sorry.' },
+  got: { label: 'Have you got…?', ask: 'Have you got', yes: 'Yes, I have.', no: 'No, I haven’t. Sorry.' },
+};
+export const FISH_HERE = 'Here you are.';
+export const fishForm = (c: Pick<ActivityConfig, 'settings'>): FishForm => (c.settings.fishForm === 'got' ? 'got' : 'do');
+export const fishWords = (c: Pick<ActivityConfig, 'settings'>) => FISH_FORMS[fishForm(c)];
+export const fishHow = (i: Pick<ActivityItem, 'title' | 'howMany'>): HowMany => (i.howMany === 'one' || i.howMany === 'many' || i.howMany === 'mass' ? i.howMany : howMany(i.title));
+/** “Do you have an apple?” “Do you have any sugar?” */
+export const fishQuestion = (c: Pick<ActivityConfig, 'settings'>, i: Pick<ActivityItem, 'title' | 'howMany'>, form: FishForm = fishForm(c)) => `${FISH_FORMS[form].ask} ${askedFor(i.title, fishHow(i))}?`;
+/** What a learner may say for it: either question is right in this game. */
+export const fishQuestions = (c: Pick<ActivityConfig, 'settings'>, i: Pick<ActivityItem, 'title' | 'howMany'>) => (['do', 'got'] as const).map(form => fishQuestion(c, i, form));
+export const fishPlease = (i: Pick<ActivityItem, 'title' | 'howMany'>) => `Can I have ${fishHow(i) === 'many' ? 'them' : 'it'}, please?`;
+export const fishNames = (i: Pick<ActivityItem, 'title' | 'howMany'>) => itIs(i.title, fishHow(i));
+export const FISH_WHAT = 'What’s this?';
 /** Said when a computer player gets all four. */
 export const FISH_WIN = 'I’ve got all four. I win this round.';
 /** Everything the computer players could say in this game: a small, known list, so it can be recorded once. */
-export const fishSpoken = (c: ActivityConfig): string[] => [...new Set([...fullSets(c.items).flatMap(s => s.cards.map(i => fishQuestion(c, i))), fishWords(c).yes, fishWords(c).no, FISH_WIN])];
+export const fishSpoken = (c: ActivityConfig): string[] => [...new Set([...fullSets(c.items).flatMap(s => s.cards.map(i => fishQuestion(c, i))), fishWords(c).yes, fishWords(c).no, ...fullSets(c.items).flatMap(s => s.cards.map(fishPlease)), FISH_HERE, FISH_WIN])];
 
 // The deal --------------------------------------------------------------------------------
 
-const BEST: Record<number, number> = { 2: 3, 3: 3, 4: 5, 5: 5, 6: 6 };
+const BEST: Record<number, number> = { 2: 3, 3: 5, 4: 5, 5: 5, 6: 6 };
 /**
- * How many sets are dealt between so many hands: every card is dealt, every hand is the same size, and a hand holds
- * at least four. Two hands play with three sets (6 cards each), three with three (4), four with five (5), five with
- * five (4) and six with six (4); with fewer sets than that, as many as deal out evenly.
+ * How many families are dealt between so many hands. Five for three, four or five people: twenty cards, so five each
+ * for four and four each for five. Every card is dealt, and where they don't go evenly some hands have one more.
+ * With more families than that, each round takes different ones.
  */
-export function setsInPlay(hands: number, sets: number): number {
-  for (let n = Math.min(sets, BEST[hands] ?? hands); n >= hands; n--) if (n >= FISH_SETS.min && (n * FISH_SETS.cards) % hands === 0) return n;
-  return 0;
-}
+export const setsInPlay = (hands: number, sets: number) => (hands < 2 || sets < 3 ? 0 : Math.min(sets, BEST[Math.min(hands, FISH_SEATS)]));
 /** The most hands this many sets can be dealt to. */
-export const mostSeats = (sets: number) => Math.min(FISH_SEATS, sets);
+export const mostSeats = (sets: number) => (sets < 3 ? 0 : Math.min(FISH_SEATS, sets));
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 /** Who holds a hand: each learner their own; teams when there are more learners than hands; computers for one alone. */
@@ -112,7 +117,7 @@ export function fishSeats(c: ActivityConfig, people: readonly Participant[]): Fi
   const most = mostSeats(fullSets(c.items).length);
   if (!people.length || most < 2) return [];
   if (people.length === 1) {
-    const [p] = people, wanted = Math.min(computerCount(c.settings.computers), most - 1);
+    const [p] = people, wanted = Math.min(computerCount(c.settings.computers ?? FISH_COMPUTERS), most - 1);
     return [{ id: p.id, name: p.name, who: [p.id] }, ...computerPlayers(wanted, people).map(x => ({ ...x, who: [], computer: true }))];
   }
   if (people.length <= most) return people.map(p => ({ id: p.id, name: p.name, who: [p.id] }));
@@ -130,26 +135,35 @@ export function wholeSet(c: ActivityConfig, hand: readonly string[]): string | n
 }
 const sorted = (c: ActivityConfig, hand: readonly string[]) => { const at = new Map(c.items.map((i, n) => [i.id, n])); return [...hand].sort((a, b) => (at.get(a) ?? 0) - (at.get(b) ?? 0)); };
 
-export const newFish = (): FishState => ({ round: 0, step: 'wait', seats: [], turn: 0, size: 0, n: 0, at: 0, hands: {}, ask: null, last: null, log: [], wins: {}, winner: null, set: null, out: [] });
+export const newFish = (): FishState => ({ round: 0, step: 'wait', seats: [], turn: 0, n: 0, at: 0, hands: {}, sizes: {}, ask: null, last: null, log: [], wins: {}, winner: null, set: null, out: [] });
 
+/** The start: straight to the cards, or first a look at the pictures. */
+export function startFish(c: ActivityConfig, s: ActivityState, now: number, random: () => number = Math.random) {
+  if (c.settings.fishLook !== true) return dealFish(c, s, now, random);
+  const f = s.fish ??= newFish();
+  Object.assign(f, { step: 'look', seats: [], hands: {}, sizes: {}, at: now, n: f.n + 1 });
+}
 /** Deals a round to everyone who is playing. Nobody is dealt a whole set. */
 export function dealFish(c: ActivityConfig, s: ActivityState, now: number, random: () => number = Math.random) {
   const f = s.fish ??= newFish();
   const seats = fishSeats(c, s.people.filter(p => !f.out.includes(p.id))), all = fullSets(c.items), count = seats.length ? setsInPlay(seats.length, all.length) : 0;
   Object.assign(f, { ask: null, last: null, log: [], winner: null, set: null, seats, at: now, n: f.n + 1 });
-  if (!count) { Object.assign(f, { step: 'wait', hands: {}, size: 0 }); return; }
-  const size = (count * FISH_SETS.cards) / seats.length;
+  if (!count) { Object.assign(f, { step: 'wait', hands: {}, sizes: {} }); return; }
+  // The same number each, and one more for the first few where the cards don't go evenly: a different few each round.
+  const cardsInPlay = count * FISH_SETS.cards, each = Math.floor(cardsInPlay / seats.length), over = cardsInPlay % seats.length;
+  const sizes = seats.map((_, n) => each + ((n + f.round) % seats.length < over ? 1 : 0));
   let hands: string[][] = [];
   for (let tries = 0; tries < 200; tries++) {
     const cards = shuffled(shuffled(all, random).slice(0, count).flatMap(x => x.cards.map(i => i.id)), random);
-    hands = seats.map((_, n) => cards.slice(n * size, (n + 1) * size));
+    let from = 0; hands = sizes.map(size => cards.slice(from, (from += size)));
     if (!hands.some(h => wholeSet(c, h))) break;
     // A shuffle can be unlucky every time only when its numbers are stuck: one card each to the left breaks any set.
     if (tries === 199) { const first = hands.map(h => h[0]); hands = hands.map((h, n) => [first[(n + 1) % hands.length], ...h.slice(1)]); }
   }
   f.round++;
-  f.size = size; f.step = 'ask'; f.turn = (f.round - 1) % seats.length;
+  f.step = 'ask'; f.turn = (f.round - 1) % seats.length;
   f.hands = Object.fromEntries(seats.map((x, n) => [x.id, sorted(c, hands[n])]));
+  f.sizes = Object.fromEntries(seats.map((x, n) => [x.id, sizes[n]]));
   follow(s);
 }
 
@@ -158,7 +172,7 @@ export function dealFish(c: ActivityConfig, s: ActivityState, now: number, rando
 export const seatOf = (f: FishState | undefined, person: string) => f?.seats.find(x => x.who.includes(person));
 export const seatById = (f: FishState | undefined, id: string | undefined) => f?.seats.find(x => x.id === id);
 /** Whose move it is now: the one asking, or the one who was asked. */
-export const fishMover = (f: FishState | undefined): FishSeat | undefined => (!f || f.step === 'wait' || f.step === 'won' ? undefined : f.step === 'answer' ? seatById(f, f.ask?.to) : f.seats[f.turn]);
+export const fishMover = (f: FishState | undefined): FishSeat | undefined => (!f || f.step === 'wait' || f.step === 'look' || f.step === 'won' ? undefined : f.step === 'answer' ? seatById(f, f.ask?.to) : f.seats[f.turn]);
 /** The cards a hand could ask for: the ones it hasn't got from each set it holds a card of. */
 export function fishNeeds(c: ActivityConfig, hand: readonly string[]): ActivityItem[] {
   const mine = new Set(hand.map(id => setKey(c, id)));
@@ -185,7 +199,11 @@ function ask(c: ActivityConfig, s: ActivityState, to: string, card: string) {
 function answer(c: ActivityConfig, s: ActivityState) {
   const f = s.fish!, { from, to, card } = f.ask!, yes = f.hands[to].includes(card);
   f.last = { ...f.ask!, yes }; f.log = [...f.log, f.last]; f.ask = null;
-  if (!yes) { next(s); return; }
+  if (yes) f.step = 'please'; else next(s);
+}
+/** “Can I have it, please?” “Here you are.” The card crosses the table. */
+function please(c: ActivityConfig, s: ActivityState) {
+  const f = s.fish!, { from, to, card } = f.last!;
   f.hands = { ...f.hands, [to]: f.hands[to].filter(id => id !== card), [from]: sorted(c, [...f.hands[from], card]) };
   const set = wholeSet(c, f.hands[from]);
   if (set) won(s, from, set); else f.step = 'give';
@@ -222,6 +240,7 @@ const held = (c: ActivityConfig, hand: readonly string[], card: string) => hand.
 function computerMove(c: ActivityConfig, s: ActivityState, random: () => number) {
   const f = s.fish!, me = fishMover(f)!, hand = f.hands[me.id];
   if (f.step === 'answer') return answer(c, s);
+  if (f.step === 'please') return please(c, s);
   if (f.step === 'give') {
     const last = f.last!, wanted = new Set(remembered(f.log, 8).filter(e => e.from === last.to).map(e => setKey(c, e.card)));
     // It keeps the sets it has most of, and doesn't hand somebody a card from a set they have been asking for.
@@ -244,6 +263,7 @@ export function fishTransition(c: ActivityConfig, s: ActivityState, a: { type: s
   switch (act.type) {
     case 'fishAsk': at('ask', 'Wait for your turn.'); ask(c, s, String(act.to), String(act.card)); break;
     case 'fishAnswer': at('answer', 'Wait until somebody asks you.'); answer(c, s); break;
+    case 'fishPlease': at('please', 'There is no card to ask for now.'); please(c, s); break;
     case 'fishGive': at('give', 'There is no card to give now.'); give(c, s, String(act.card)); break;
     case 'fishComputer':
       if (!mover?.computer || act.n !== f.n) throw new Error('Wait for the next turn.');
@@ -255,18 +275,20 @@ export function fishTransition(c: ActivityConfig, s: ActivityState, a: { type: s
       if (!actor.teacher && mine) throw new Error('It’s your turn.');
       if (!actor.teacher && now - f.at < FISH_WAIT) throw new Error(`Give ${mover.name} a little longer.`);
       if (f.step === 'answer') answer(c, s);
+      else if (f.step === 'please') please(c, s);
       else if (f.step === 'give') give(c, s, shuffled(f.hands[mover.id].filter(id => id !== f.last!.card), random)[0]);
       else { f.last = null; next(s); }
       break;
     case 'fishDeal':
-      if (!actor.teacher && f.step !== 'won') throw new Error('Finish this round first.');
-      if (!actor.teacher && !seatOf(f, actor.id)) throw new Error('You get cards at the next deal.');
+      if (!actor.teacher && f.step !== 'won' && f.step !== 'look') throw new Error('Finish this round first.');
+      if (!actor.teacher && f.step === 'won' && !seatOf(f, actor.id)) throw new Error('You get cards at the next deal.');
       dealFish(c, s, now, random); return true;
     case 'fishOut':
       if (!actor.teacher) throw new Error('Your teacher controls this step.');
       if (!s.people.some(p => p.id === act.id)) throw new Error('Choose a learner in this game.');
       if (act.out && s.people.filter(p => !f.out.includes(p.id) && p.id !== act.id).length < 1) throw new Error('Somebody has to play.');
       f.out = act.out ? [...new Set([...f.out, act.id])] : f.out.filter(id => id !== act.id);
+      if (f.step === 'look') break;
       dealFish(c, s, now, random); return true;
     default: return false;
   }
@@ -277,7 +299,7 @@ export function fishTransition(c: ActivityConfig, s: ActivityState, a: { type: s
 /** Somebody joins a game that is running: they get cards at the next deal, or now if a person was playing alone. */
 export function joinFish(c: ActivityConfig, s: ActivityState, now: number, random: () => number = Math.random) {
   const f = s.fish;
-  if (c.kind === 'goFish' && f && s.phase === 'running' && (f.step === 'wait' || f.seats.some(x => x.computer))) dealFish(c, s, now, random);
+  if (c.kind === 'goFish' && f && s.phase === 'running' && f.step !== 'look' && (f.step === 'wait' || f.seats.some(x => x.computer))) dealFish(c, s, now, random);
 }
 
 // What a learner is sent ---------------------------------------------------------------------
@@ -292,6 +314,7 @@ export function fishForLearner(s: ActivityState, out: ActivityState, learnerId: 
 /** The cards a learner's device needs: every card of the sets they hold, the one asked for, and the winning set. */
 export function fishItemsForLearner(c: ActivityConfig, s: ActivityState, learnerId: string, items: ActivityItem[]): ActivityItem[] {
   const f = s.fish; if (!f) return [];
+  if (f.step === 'look') return items;
   const hand = f.hands[seatOf(f, learnerId)?.id ?? ''] ?? [], keys = new Set(hand.map(id => setKey(c, id)));
   if (f.set) keys.add(f.set);
   const spoken = new Set([f.ask?.card, f.last?.card]);

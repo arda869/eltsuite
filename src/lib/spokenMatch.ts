@@ -70,3 +70,15 @@ export function yesOrNo(heard: string | string[]): 'yes' | 'no' | null {
   }
   return null;
 }
+
+/** How much of `wanted` was heard, in the best of the versions: 1 all of it, 0 none. */
+export const heardOf = (heard: string | string[], wanted: string) => Math.max(0, ...(Array.isArray(heard) ? heard : [heard]).map(v => heardPart(spokenWords(v), wanted)));
+
+/**
+ * Whether it was said in the right form, small words and all: “Do you have an apple?” is, “Do you have apple?” isn’t.
+ * A name before it and a please after it are fine. A game understands both; this only says whether to show the form.
+ */
+export function saidWell(heard: string | string[], rightOnes: readonly string[]): boolean {
+  const tidy = (t: string) => spokenWords(t).join(' ').replace(/ please$/, '');
+  return (Array.isArray(heard) ? heard : [heard]).some(v => { const said = ` ${tidy(v)}`; return rightOnes.some(r => said.endsWith(` ${tidy(r)}`)); });
+}
