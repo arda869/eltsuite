@@ -27,11 +27,29 @@ export function studio(stage: Stage): DrumSet {
   const cym = mesh(kit.cyl(0.25, 1.55, 0.13, 72), brass, -5.25, 0.75, -1.8); cym.rotation.set(0.24, 0, 0.16);
   scene.add(cym, mesh(kit.sph, brass, -5.26, 0.83, -1.78, [0.28, 0.16, 0.28]), mesh(kit.cap(0.045, 4.1, 10), chrome, -5.2, F + 2, -1.85));
   for (let i = 0; i < 3; i++) { const a = i * 2.1, l = mesh(kit.cap(0.035, 1.3, 8), chrome, -5.2 + Math.cos(a) * 0.45, F + 0.45, -1.85 + Math.sin(a) * 0.45); l.rotation.set(Math.sin(a) * -0.8, 0, Math.cos(a) * 0.8); scene.add(l); }
-  const mic = group(mesh(kit.cap(0.27, 0.42, 28), metal(kit, '#c9ccd4', 0.42)), mesh(kit.ring(0.275, 0.028), black, 0, 0.02, 0), mesh(kit.cyl(0.2, 0.15, 0.55, 28), black, 0, -0.6, 0)), boom = mesh(kit.cap(0.035, 2.6, 8), black, 6.2, 0.62, -0.5);
-  mic.children[1].rotation.x = Math.PI / 2; mic.rotation.z = -0.5; mic.position.set(5.2, 1.15, -0.2); boom.rotation.z = -1.12; scene.add(mic, boom, mesh(kit.cap(0.045, 4.3, 8), black, 6.55, F + 2.15, -0.55), mesh(kit.cyl(0.62, 0.68, 0.1, 40), black, 6.55, F + 0.1, -0.55));
-  // Bare bulbs on long wires, over everything.
-  const string = new T.Group(), lamps: T.Mesh[] = [];
-  for (const [x, y] of [[-6.4, 3.9], [-3.6, 4.3], [-1.3, 3.8], [1.1, 4.2], [3.6, 3.75], [6.3, 4.2]]) { const b = mesh(kit.sph, glowing(kit, '#ffc27a', 1.3), x, y, -2.4, [0.15, 0.2, 0.15]); b.castShadow = false; lamps.push(b); string.add(b, mesh(kit.cyl(0.07, 0.07, 0.17, 12), brass, x, y + 0.26, -2.4), mesh(kit.cap(0.012, 9, 4), black, x, y + 4.8, -2.4)); }
+  // The microphone: a stand with an arm on it, and a clip at the end of the arm that holds the microphone by its body.
+  const top = new T.Vector3(6.35, 1.45, -0.6), tip = new T.Vector3(5.3, 0.86, -0.35), along = tip.clone().sub(top).normalize(), tail = top.clone().addScaledVector(along, -0.95), up = new T.Vector3(0, 1, 0);
+  const rod = (a: T.Vector3, b: T.Vector3, r: number, m: T.Material) => { const o = mesh(kit.cap(r, a.distanceTo(b), 12), m, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); o.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize()); return o; };
+  const foot = new T.Vector3(top.x, F + 0.1, top.z), knob = mesh(kit.cyl(0.11, 0.11, 0.2, 24), black, top.x, top.y, top.z + 0.06), stand = new T.Group(); knob.rotation.x = Math.PI / 2;
+  const mic = group(mesh(kit.cyl(0.17, 0.115, 0.95, 32), black, 0, -0.5, 0), mesh(kit.cyl(0.215, 0.17, 0.12, 32), black, 0, 0.02, 0), mesh(kit.ring(0.216, 0.025), chrome, 0, 0.09, 0), mesh(kit.sph, metal(kit, '#b9bdc6', 0.5), 0, 0.26, 0, [0.235, 0.25, 0.235]), mesh(kit.ring(0.237, 0.016), chrome, 0, 0.26, 0), mesh(kit.cyl(0.19, 0.18, 0.24, 28), kit.mat('#141217', { rough: 0.85, coat: 0 }), 0, -0.42, 0), mesh(kit.cyl(0.06, 0.06, 0.16, 16), chrome, 0, -1.02, 0));
+  for (const i of [2, 4]) mic.children[i].rotation.x = Math.PI / 2;
+  // It points down at the drums, and its clip (0.42 behind the head) is where the arm ends.
+  const aim = new T.Vector3(-0.8, -0.5, 0.42).normalize(); mic.quaternion.setFromUnitVectors(up, aim); mic.position.copy(tip).addScaledVector(aim, 0.42).add(new T.Vector3(0, -0.24, 0));
+  const lead = mic.position.clone().addScaledVector(aim, -1.08), cable = new T.CatmullRomCurve3([lead, lead.clone().add(new T.Vector3(0.3, -0.12, 0)), new T.Vector3(top.x - 0.1, 0.1, top.z + 0.12), new T.Vector3(top.x + 0.07, -0.9, top.z + 0.07), new T.Vector3(top.x + 0.06, F + 0.4, top.z + 0.08), new T.Vector3(top.x + 0.5, F + 0.05, top.z + 0.75), new T.Vector3(top.x + 2.4, F + 0.05, top.z + 0.5)]);
+  stand.add(rod(foot, top, 0.045, black), rod(tail, tip, 0.035, black), mesh(kit.sph, black, tip.x, tip.y - 0.03, tip.z, 0.075), rod(tip, tip.clone().add(new T.Vector3(0, -0.14, 0)), 0.04, black), rod(tail, tail.clone().addScaledVector(along, 0.3), 0.1, black), knob, mesh(kit.cyl(0.62, 0.68, 0.1, 48), black, top.x, F + 0.1, top.z), mesh(kit.keep(new T.TubeGeometry(cable, 90, 0.026, 8)), kit.mat('#141217', { rough: 0.7, coat: 0 })), mic); scene.add(kit.bake(stand));
+  // Glass lamps on long wires over everything: a clear bulb with its wire glowing in it, in a brass holder.
+  const string = new T.Group(), lamps: T.Object3D[] = [], wire = glowing(kit, '#ffb14a', 3.2), pear = kit.keep(new T.LatheGeometry([[0.14, 0], [0.15, 0.06], [0.2, 0.15], [0.3, 0.27], [0.355, 0.42], [0.345, 0.55], [0.28, 0.67], [0.17, 0.745], [0.07, 0.775], [0, 0.78]].map(([x, y]) => new T.Vector2(x, y)), 40));
+  const clear = kit.keep(new T.MeshPhysicalMaterial({ color: '#ffe2b4', transparent: true, opacity: 0.22, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 3, depthWrite: false, side: T.DoubleSide })), holder = new T.Group(), post = kit.mat('#4a3a2a', { rough: 0.4, coat: 0.6 });
+  const zig = kit.keep(new T.TubeGeometry(new T.CatmullRomCurve3(Array.from({ length: 9 }, (_, k) => new T.Vector3(-0.17 + (k / 8) * 0.34, k % 2 ? 0.52 : 0.31, 0)), false, 'catmullrom', 0.35), 80, 0.02, 8));
+  holder.add(mesh(kit.cyl(0.16, 0.19, 0.2, 28), brass, 0, -0.06, 0), mesh(kit.cyl(0.19, 0.12, 0.2, 28), brass, 0, -0.26, 0), mesh(kit.cyl(0.05, 0.05, 0.12, 14), brass, 0, -0.4, 0), mesh(kit.cap(0.018, 14, 6), black, 0, -7.4, 0), mesh(kit.cyl(0.035, 0.06, 0.2, 12), post, 0, 0.09, 0));
+  for (const y of [-0.12, -0.06, 0]) { const r = mesh(kit.ring(0.178, 0.018), brass, 0, y, 0); r.rotation.x = Math.PI / 2; holder.add(r); }
+  for (const s of [-1, 1]) { const p = mesh(kit.cap(0.011, 0.24, 6), post, s * 0.105, 0.2, 0); p.rotation.z = -s * 0.5; holder.add(p); }
+  const held = kit.bake(holder);
+  for (const [x, y] of [[-6.4, 3.95], [-3.6, 4.35], [-1.3, 3.85], [1.1, 4.25], [3.6, 3.8], [6.3, 4.25]]) {
+    const glass = mesh(pear, clear), glow = mesh(zig, wire), one = group(held.clone(), glow, glass); glass.castShadow = glow.castShadow = false; glass.renderOrder = 1;
+    // It hangs, so it is upside down.
+    one.rotation.set(Math.PI, 0.55 * Math.sin(x * 2), 0); one.scale.setScalar(0.72); one.position.set(x, y + 0.3, -2.4); lamps.push(one); string.add(one);
+  }
   scene.add(string);
   const strong = kit.cap(0.3, 1.9, 14), light = kit.cap(0.42, 0.75, 14);
   return {
@@ -44,7 +62,7 @@ export function studio(stage: Stage): DrumSet {
       const seam = mesh(kit.ring(r + 0.004, 0.02), brass, 0, low + tall / 2, 0); seam.rotation.x = Math.PI / 2; p.add(seam);
       for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283 + 0.3, x = Math.cos(a) * (r + 0.09), z = Math.sin(a) * (r + 0.09); p.add(mesh(kit.cap(0.022, tall - 0.1, 8), chrome, x, low + tall / 2, z), mesh(kit.cap(0.055, 0.15, 12), chrome, x, low + tall * 0.74, z), mesh(kit.cap(0.055, 0.15, 12), chrome, x, low + tall * 0.26, z)); }
       for (let i = 0; i < 3; i++) { const a = (i / 3) * 6.283 + 0.52, x = Math.cos(a) * (r + 0.02), z = Math.sin(a) * (r + 0.02), l = low + tall * 0.4; p.add(mesh(kit.cap(0.05, l - 0.1, 10), chrome, x, l / 2, z), mesh(kit.sph, black, x, 0.08, z, 0.1)); }
-      return { parts: kit.bake(p), skin: mesh(kit.cyl(r * 0.985, r * 0.985, 0.06, 72), kit.mat('#f3eee4', { rough: 0.8, coat: 0 }), 0, h + 0.03, 0), glow: big ? '#ffb27a' : '#8fe6ee' };
+      return { parts: kit.bake(p), skin: mesh(kit.cyl(r * 0.985, r * 0.985, 0.06, 72), kit.mat('#f3eee4', { rough: 0.8, coat: 0 }), 0, h + 0.03, 0), glow: big ? '#ffb27a' : '#8fe6ee', rim: { thick: 0.026, y: h + 0.005, out: 0.06, spread: 0.04, bright: 2.2 } };
     },
     // A stick over each drum, which comes down on it.
     player: (big) => {

@@ -241,6 +241,8 @@ function paint(text: string, aspect: number, ink: string, font: (n: number) => s
   if (aspect < 2.4 && parts.length > 2 && parts.length < 14) for (let i = 1; i < parts.length - 1; i++) for (let k = i + 1; k < parts.length; k++) { const three = [parts.slice(0, i).join(' '), parts.slice(i, k).join(' '), parts.slice(k).join(' ')], s = fit(three); if (s > size * 1.12) { best = three; size = s; } }
   for (let i = 1; i < parts.length; i++) { const two = [parts.slice(0, i).join(' '), parts.slice(i).join(' ')], s = fit(two); if (s > size * 1.12) { best = two; size = s; } }
   x.font = font(size); x.fillStyle = ink; x.textAlign = 'center';
-  best.forEach((l, i) => x.fillText(l, w / 2, h / 2 + size * (board ? 0.3 : 0.34) + (i - (best.length - 1) / 2) * size * 1.05));
+  // A word with a tail (cup, big) sits a little higher, so that the tail keeps clear of the edge below it.
+  const tail = /[gjpqyQ,;]/.test(best[best.length - 1]) ? 0.075 : 0;
+  best.forEach((l, i) => x.fillText(l, w / 2, h / 2 + size * (board ? 0.3 : 0.34 - tail) + (i - (best.length - 1) / 2) * size * 1.05));
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
 }

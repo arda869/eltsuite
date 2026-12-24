@@ -16,7 +16,7 @@ export function cafe(stage: Stage): PotatoSet {
   scene.background = new T.Color('#1a2c2a'); scene.fog = new T.Fog('#20332f', 24, 50);
   stage.light('#ffdcb8', 1.05, [-6, 11, 4], '#ffe8d0', '#5a3a26', 1.05, 12);
   spot(stage, '#ffe2bd', 230, [1.5, 11, 2.5], [0, TOP, -0.6], 0.62, 0.9, kit.fine);
-  const brass = metal(kit, '#e0ab57', 0.25), silver = metal(kit, '#e4e7ec', 0.2), china = kit.mat('#f7f3ea', { rough: 0.25, coat: 0.9 }), wood = ['#6b4a36', '#755340', '#604230'].map((c) => kit.mat(c, { rough: 0.42, coat: 0.45 })), velvet = kit.mat('#b8603d', { rough: 0.9, coat: 0, sheen: '#ffc7a0' }), dark = kit.mat('#3a2216', { rough: 0.5, coat: 0.4 });
+  const brass = metal(kit, '#e0ab57', 0.25), silver = metal(kit, '#d9dce3', 0.46), china = kit.mat('#f7f3ea', { rough: 0.25, coat: 0.9 }), wood = ['#6b4a36', '#755340', '#604230'].map((c) => kit.mat(c, { rough: 0.42, coat: 0.45 })), velvet = kit.mat('#b8603d', { rough: 0.9, coat: 0, sheen: '#ffc7a0' }), dark = kit.mat('#3a2216', { rough: 0.5, coat: 0.4 });
   const room = new T.Group(), tile = kit.box(0.98, 0.05, 0.98, 0.01), floor = ['#4d3527', '#5c4030'].map((c) => kit.mat(c, { rough: 0.6, coat: 0.2 }));
   for (let i = -18; i < 18; i++) for (let k = -10; k < 12; k++) room.add(mesh(tile, floor[Math.abs(i + k) % 2], i + 0.5, F, k));
   // The far side: a panelled wall, shelves with a light under each, and chairs pushed in.
@@ -48,19 +48,33 @@ export function cafe(stage: Stage): PotatoSet {
   const plate = kit.cyl(0.37, 0.25, 0.04, 56), rim = kit.ring(0.345, 0.006), well = kit.cyl(0.245, 0.235, 0.012, 48), mat = kit.box(1.24, 0.015, 0.84, 0.007), linen = kit.mat('#d9cdb8', { rough: 0.95, coat: 0 }), cloth = kit.box(0.17, 0.016, 0.72, 0.006), card = kit.box(PICNIC.board.w, PICNIC.board.h, 0.025, 0.008), edge = kit.box(PICNIC.board.w, 0.03, 0.035, 0.008);
   let count = 0;
 
-  // A baked potato on its dish: brown skin, open along the top, with butter in it.
-  const skin = kit.mat('#7d5536', { rough: 0.85, coat: 0.05 }), flesh = kit.mat('#f6e3a4', { rough: 0.8, coat: 0.1 }), dish = group(mesh(kit.cyl(0.92, 0.7, 0.09, 64), silver, 0, 0.045, 0), mesh(kit.ring(0.91, 0.03), silver, 0, 0.09, 0));
-  dish.children[1].rotation.x = Math.PI / 2;
-  const lump = kit.keep(new T.SphereGeometry(1, 48, 32)), v = lump.attributes.position;
-  for (let i = 0; i < v.count; i++) { const x = v.getX(i), y = v.getY(i), z = v.getZ(i), k = 1 + 0.045 * Math.sin(x * 4.1 + 1) + 0.03 * Math.sin(y * 7 + z * 5) + 0.012 * Math.sin(x * 23 + z * 19); v.setXYZ(i, x * k * 0.72, (y * k + 0.1 * x * x) * 0.41, z * k * 0.46); }
-  lump.computeVertexNormals();
-  dish.add(mesh(lump, skin, 0, 0.45, 0), mesh(kit.sph, flesh, 0, 0.74, 0, [0.5, 0.15, 0.17]), mesh(kit.sph, flesh, 0.02, 0.73, 0.02, [0.15, 0.15, 0.32]));
-  for (const [x, z, s] of [[-0.3, 0.05, 0.1], [0.28, -0.04, 0.11], [0.05, 0.17, 0.09], [-0.08, -0.14, 0.1], [0.14, 0.06, 0.09]]) dish.add(mesh(kit.ball, flesh, x, 0.85, z, [s, s * 0.7, s]));
-  const pat = mesh(kit.box(0.23, 0.09, 0.2, 0.02), butter, -0.02, 0.93, 0.01), parsley = kit.mat('#4f8a4a', { rough: 0.8, coat: 0 }); pat.rotation.y = 0.5; dish.add(pat);
-  for (let i = 0; i < 12; i++) dish.add(mesh(kit.ball, parsley, kit.rr(-0.4, 0.4), 0.885, kit.rr(-0.1, 0.1), [0.03, 0.012, 0.022]));
+  // A jacket potato on a plain dish: an oval potato in its rough brown skin, cut in a cross and pressed open, with the
+  // white inside pushed up, a pat of butter melting into it and a few chives.
+  const dish = new T.Group(), plain = kit.keep(new T.LatheGeometry([[0, 0.02], [0.5, 0.02], [0.56, 0], [0.6, 0.02], [0.82, 0.09], [0.99, 0.15], [1.02, 0.17], [1, 0.19], [0.97, 0.185], [0.78, 0.12], [0.62, 0.075], [0, 0.07]].map(([x, y]) => new T.Vector2(x, y)), 72)), line = mesh(kit.ring(0.955, 0.009), kit.mat('#7d8f96', { rough: 0.4 }), 0, 0.183, 0); line.rotation.x = Math.PI / 2;
+  dish.add(mesh(plain, china), line);
+  const lump = kit.keep(new T.SphereGeometry(1, kit.fine ? 220 : 110, kit.fine ? 150 : 76)), v = lump.attributes.position, tint = new Float32Array(v.count * 3), c = new T.Color(), skin = new T.Color('#8a5a34'), burnt = new T.Color('#4f2f1b'), pale = new T.Color('#fff4cf'), warm = new T.Color('#efcf85');
+  const bumps = (x: number, y: number, z: number) => Math.sin(x * 7.1 + Math.sin(z * 9.3) * 1.3) * Math.sin(z * 8.3 + y * 6.1 + Math.sin(x * 11.7)), fine = (x: number, y: number, z: number) => bumps(x * 2.7 + 1, y * 2.7, z * 2.7 + 2) * 0.6 + bumps(x * 6.3, y * 6.3 + 4, z * 6.3) * 0.4;
+  for (let i = 0; i < v.count; i++) {
+    const x = v.getX(i), y = v.getY(i), z = v.getZ(i), lie = 1 + 0.035 * Math.sin(x * 2.6 + 0.8) + 0.02 * Math.sin(z * 4 + x * 2);
+    // How far inside the cut it is: two slits across each other, widest where they meet, ragged at the edge.
+    const slit = (a: number, b: number, long: number, wide: number) => wide * Math.max(0, 1 - (a / long) ** 2) ** 0.8 - Math.abs(b), open = y > 0 ? Math.max(slit(x, z, 0.74, 0.3), slit(z, x, 0.8, 0.24)) + 0.02 * bumps(x * 3, 0, z * 3) : -1, inside = Math.min(1, Math.max(0, open / 0.05)), lip = Math.exp(-((open + 0.035) ** 2) / 0.0022) * (y > 0 ? 1 : 0), crumb = fine(x * 1.5, y, z * 1.5);
+    const k = lie + (1 - inside) * 0.012 * fine(x, y, z), high = y * 0.42 * k + inside * (0.035 + 0.05 * crumb + 0.09 * Math.max(0, 1 - (x * x + z * z) / 0.2)) + lip * 0.055;
+    v.setXYZ(i, x * k * 0.75 * (1 + 0.05 * x), high, z * k * 0.5);
+    const spots = Math.max(0, fine(x * 2.2, y * 2.2, z * 2.2) - 0.25); c.copy(skin).lerp(burnt, Math.min(1, 0.32 + 0.3 * fine(x, y, z) + spots + (y < -0.1 ? 0.35 : 0))).lerp(new T.Color('#b98350'), lip * 0.5);
+    if (inside) c.lerp(new T.Color().copy(warm).lerp(pale, Math.min(1, Math.max(0, 0.62 + crumb * 0.7))), inside); c.toArray(tint, i * 3);
+  }
+  lump.setAttribute('color', new T.BufferAttribute(tint, 3)); lump.computeVertexNormals();
+  const jacket = mesh(lump, kit.keep(new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.86, sheen: 0.25, sheenColor: new T.Color('#ffe9c0'), sheenRoughness: 0.8 })), 0, 0.46, 0);
+  const pat = mesh(kit.box(0.2, 0.075, 0.17, 0.018), butter, 0.01, 1.01, 0.0), pool = mesh(kit.sph, kit.keep(new T.MeshPhysicalMaterial({ color: '#f7c63f', roughness: 0.12, clearcoat: 1, transparent: true, opacity: 0.86 })), 0.02, 0.965, 0.03, [0.19, 0.035, 0.16]), drip = mesh(kit.sph, pool.material as T.Material, 0.17, 0.925, 0.08, [0.13, 0.03, 0.055]); pat.rotation.set(0.1, 0.5, -0.12); drip.rotation.z = -0.3;
+  // Chives: short green tubes, scattered over the top, some on the dish.
+  const chive = kit.cap(0.012, 0.055, 6), green = ['#4f9a44', '#3b7f36'].map((x) => kit.mat(x, { rough: 0.6, coat: 0.2 }));
+  const greens = new T.Group();
+  for (let i = 0; i < 26; i++) { const a = i * 2.4, d = 0.07 + 0.36 * Math.sqrt(i / 26), o = mesh(chive, green[i % 2], Math.cos(a) * d * 1.15, 0, Math.sin(a) * d * 0.62), q = o.position; q.y = topAt(q.x, q.z) + 0.012; o.rotation.set(Math.PI / 2, 0, kit.rr(0, 3.1), 'YXZ'); o.rotation.y = kit.rr(0, 3.1); greens.add(o); }
+  function topAt(x: number, z: number) { let best = 9, high = 0.8; for (let i = 0; i < v.count; i += 3) { if (v.getY(i) < 0) continue; const d = (v.getX(i) - x) ** 2 + (v.getZ(i) - z) ** 2; if (d < best) { best = d; high = v.getY(i); } } return high + 0.46; }
+  const whole = group(kit.bake(dish), jacket, pat, pool, drip, kit.bake(greens)); for (const o of [pat, pool, drip]) { const at = topAt(o.position.x, o.position.z); o.position.y = at + (o === pat ? 0.035 : 0.006); }
 
   return {
-    cam: CAFE.cam, seat: cafeAt, stand: () => { lights.visible = !stage.tall; }, placed: () => {}, potato: kit.bake(dish), size: 0.54, steam: [0.3, 5], cream, puff: '#fff3d6', lively: false, tick: (now, calm) => flames.forEach((f, i) => { f.scale.y = 0.08 + (calm ? 0 : Math.sin(now * 8 + i * 2) * 0.008); }),
+    cam: CAFE.cam, seat: cafeAt, stand: () => { lights.visible = !stage.tall; }, placed: () => {}, potato: whole, size: 0.54, steam: [0.3, 5], cream, puff: '#fff3d6', lively: false, tick: (now, calm) => flames.forEach((f, i) => { f.scale.y = 0.08 + (calm ? 0 : Math.sin(now * 8 + i * 2) * 0.008); }),
     hands: (w) => [0, 0.05, plateBack(w)],
     guest: (p) => {
       const place = new T.Group(), mash = new T.Group(), figure = new T.Group() as unknown as ReturnType<PotatoSet['guest']>['figure'], ink = NAPKINS[count++ % NAPKINS.length];

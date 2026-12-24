@@ -23,6 +23,10 @@ export const mixedUpWith = (it: MiniItem): string[] => {
   for (const w of it.c.split(/[,;/\n]+/).map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean)) if (!same(w, it.w.trim()) && !out.some((o) => same(o, w))) out.push(w);
   return out;
 };
+/** Words that many speakers say the same, British or American: no use for telling two sounds apart. */
+const ALIKE = ['cot caught', 'don dawn', 'collar caller', 'stock stalk', 'tock talk', 'wok walk', 'court caught', 'sort sought', 'sauce source', 'father farther', 'spa spar', 'lore law', 'sore saw', 'soar saw', 'paw pour pore poor', 'raw roar', 'floor flaw', 'pawn porn', 'marry merry mary', 'bitter bidder', 'writer rider', 'latter ladder', 'metal medal', 'petal pedal', 'liter leader', 'winter winner', 'aunt ant', 'which witch', 'where wear', 'whale wail', 'whine wine', 'tune toon', 'dew do', 'due do'].map((x) => x.split(' '));
+/** The words written beside a heard word that many people say just like it. */
+export const saidAlike = (it: MiniItem): string[] => mixedUpWith(it).filter((o) => ALIKE.some((g) => g.some((w) => same(w, it.w.trim())) && g.some((w) => same(w, o))));
 /** Seconds an animal needs to cross the frame, one behind the other, and how far apart they walk (in frames). */
 export const WALK = { cross: 11, apart: 0.37, wide: 0.33, most: 4 };
 /** One walk past: the words the animals carry, in the order they come, and which way they go. The word that is heard is
@@ -60,6 +64,20 @@ export function beatsProblem(it: MiniItem): string {
   if (parts.filter(upper).length > 1) return 'Put only the strongest syllable in capitals.';
   return '';
 }
+/** Words that good speakers stress in more than one way, most of them British one way and American the other (AD-dress,
+ * ad-DRESS). Tapping either is right: each has the syllables, from 0, that can be the strong one. */
+const TWO_WAYS = new Map<string, number[]>();
+for (const [strong, words] of [
+  ['0 1', 'address adult ally ballet baton beret brochure buffet cafe chauffeur cliche croissant debris decade detail dictate donate finance frustrate garage gourmet harass icecream locate massage migrate moustache mustache narrate pate perfume princess research resource robust romance rotate salon translate vibrate weekend applicable attribute contribute controversy distribute formidable hospitable kilometre kilometer premier premiere'],
+  ['0 2', 'cigarette magazine mayonnaise margarine employee'], ['1 2', 'advertisement'],
+] as const) for (const w of words.split(' ')) TWO_WAYS.set(w, strong.split(' ').map(Number));
+const plainWord = (s: string) => s.toLocaleLowerCase('en').normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '');
+/** Every way the drums may go for these beats: as the teacher wrote them first. */
+const ways = (beats: Beat[]): Beat[][] => {
+  const also = TWO_WAYS.get(plainWord(beats.map((b) => b.s).join('')))?.filter((k) => k < beats.length && !beats[k].strong) ?? [];
+  // The other pattern counts only for a word written with one of the two.
+  return [beats, ...(beats.length > 1 ? also : []).map((k) => beats.map((b, i) => ({ ...b, strong: i === k })))];
+};
 export type Tap = { big: boolean; t: number };
 /** Seconds without a tap that mean the learner has finished. */
 export const PAUSE = 2.2;
@@ -70,7 +88,7 @@ export function judge(beats: Beat[], taps: Tap[], now: number): Tapped {
   if (!taps.length || !n) return { state: 'going' };
   if (taps.length > n) return { state: 'wrong', why: 'many' };
   if (taps.length < n) return now - taps[taps.length - 1].t >= PAUSE ? { state: 'wrong', why: 'few' } : { state: 'going' };
-  if (!taps.every((x, i) => beats[i].either || x.big === beats[i].strong)) return { state: 'wrong', why: 'strong' };
+  if (!ways(beats).some((w) => taps.every((x, i) => w[i].either || x.big === w[i].strong))) return { state: 'wrong', why: 'strong' };
   const gaps = taps.slice(1).map((x, i) => x.t - taps[i].t);
   return { state: 'right', ...(gaps.some((g) => g > 1.1) ? { slow: true } : {}) };
 }
