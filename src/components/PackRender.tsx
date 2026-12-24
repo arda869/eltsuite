@@ -200,7 +200,7 @@ function Transform({ id, data, value, onChange, result, locked, num, hideAnswers
         {result ? (
           <span className="gap-result">
             <span className={s?.max === 0 ? 'ans' : s?.got ? 'ans right' : 'ans wrong'}>{v || '—'}</span>
-            {s?.max === 0 ? <span className="sr-only">No answer key yet. Your teacher can review this answer.</span> : s?.got ? TICK : !hideAnswers && <span className="fix">{result.k.answers?.[0]}</span>}
+            {s?.max === 0 ? <span className="sr-only">Your teacher will check this one.</span> : s?.got ? TICK : !hideAnswers && <span className="fix">{result.k.answers?.[0]}</span>}
           </span>
         ) : (
           <GapInput min={14} className="pq-tr-input" aria-label="Your answer" value={v} disabled={locked} onChange={(e) => onChange?.(e.target.value)} />

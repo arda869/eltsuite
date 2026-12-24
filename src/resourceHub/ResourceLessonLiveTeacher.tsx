@@ -22,7 +22,7 @@ const sourceLink = (run: LessonLiveRun) => run.sourceKind === 'file' && run.file
 // A live lesson belongs to Lessons, or to the Resource Hub when it was taught straight from there.
 const hubOrLessons = (file: boolean) => file ? { app: 'lessons', path: [{ label: 'Lessons', to: '/lessons' }] } : { app: 'resourcehub', path: [{ label: 'Resource Hub', to: '/resource-hub' }] };
 const historyLink = (run: LessonLiveRun) => run.sourceKind === 'file' && run.fileId ? `/lesson-file/${encodeURIComponent(run.fileId)}/history` : `/resource-hub/lesson/${encodeURIComponent(run.resourceId || '')}/history`;
-const dateLabel = (at?: number | null) => at ? new Date(at).toLocaleString() : 'In progress';
+const dateLabel = (at?: number | null) => at ? new Date(at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : 'In progress';
 const scoreLabel = (got: number, max: number, answered: number) => !answered ? 'No answer' : !max ? 'Needs review' : `${got} / ${max}`;
 const nodeText = (node: JSONContent): string => [node.text || '', ...(node.content || []).map(nodeText)].join(' ').replace(/\s+/g, ' ').trim();
 function questionLabels(content?: JSONContent | null): Record<string, string> {

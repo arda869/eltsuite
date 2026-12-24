@@ -9267,10 +9267,10 @@ const J = {
     await see(s.p, '.task-frame .task-title', 'a shared lesson opens normally');
 
     await s.p.goto(`${BASE}/learn/no-longer-shared`);
-    await see(s.p, '.task-frame h1:has-text("This lesson is unavailable")', 'a removed lesson explains why it cannot open');
-    await see(s.p, '.task-frame:has-text("no longer shared")', 'removed lesson guidance');
+    await see(s.p, '.task-frame h1:has-text("You can’t open this lesson now")', 'a removed lesson explains why it cannot open');
+    await see(s.p, '.task-frame:has-text("Ask your teacher.")', 'removed lesson guidance');
     if (await s.p.locator('.frame-loading:has-text("Loading tasks")').count()) throw Error('A missing lesson remained on the loading screen');
-    await s.p.getByRole('link', { name: 'Back to class home' }).click();
+    await s.p.getByRole('link', { name: 'Go to my class' }).click();
     await s.p.waitForURL(BASE + '/');
     await see(s.p, 'text=Present perfect', 'the learner can return to class home');
 
@@ -9279,11 +9279,11 @@ const J = {
       { op: 'listen', path: `classes/${classId}/items/${itemId}`, count: 100, code: 'permission-denied' },
     ])), s.demo);
     await s.p.goto(`${BASE}/learn/${s.demo.itemId}`);
-    await see(s.p, '.task-frame h1:has-text("This lesson is unavailable")', 'a failed item read offers recovery');
-    await see(s.p, '.task-frame:has-text("Check your connection")', 'read failure guidance');
+    await see(s.p, '.task-frame h1:has-text("We couldn’t open this lesson")', 'a failed item read offers recovery');
+    await see(s.p, '.task-frame:has-text("Check your internet")', 'read failure guidance');
     await s.p.evaluate(() => sessionStorage.removeItem('mockfs-faults'));
     await s.p.getByRole('button', { name: 'Try again' }).click();
-    await see(s.p, '.task-frame .task-title:not(:has-text("unavailable"))', 'retry reopens the lesson');
+    await see(s.p, '.task-frame .task-title', 'retry reopens the lesson');
     return s;
   },
   'Slow teacher profile setup recovers without opening an unfinished account': async b => {
@@ -10046,7 +10046,7 @@ const J = {
     await phone.getByRole('button', { name: 'Play', exact: true }).waitFor();
     if (await phone.locator('.pl-list, .pl-back').count()) throw Error('One recording should open its player, with no list.');
     await phone.goto(`${BASE}/p/aaaaaaaaaaaa`);
-    await phone.getByText('This page isn’t here any more. Ask your teacher.').waitFor();
+    await phone.getByRole('heading', { name: 'This page isn’t here any more' }).waitFor();
     return s;
   },
   'A class with nothing in it: make a lesson without a topic, and it opens': async (b) => {
