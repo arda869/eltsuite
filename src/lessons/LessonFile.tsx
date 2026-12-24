@@ -1,3 +1,4 @@
+import { showDone } from '../components/UndoToast';
 import { canTeachLive, modeOfItem, storedModeOf, type LessonMode } from '../lib/lessonMode';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type { DocumentMenuItem } from '../components/DocumentMenuBar';
@@ -113,7 +114,7 @@ function AddToClass({ fileId, rows, title, type, mode, onClose }: { fileId: stri
     setBusy(picked.id);
     try {
       const itemId = await addToClass(fileId, chosen, picked, title, type, mode);
-      window.open(`/class/${picked.id}/lesson/${itemId}`, '_blank');
+      showDone(`Added to ${picked.name}.`, 'Open it', () => void window.open(`/class/${picked.id}/lesson/${itemId}`, '_blank'));
       onClose();
     } catch (e) {
       console.error(e);
@@ -165,11 +166,12 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot, menuSlot, besideS
 // `onItems`: the lesson's menus show these rows (Teach and Format), so there's no ••• button; the
 // windows still open from here.
 export type FileMenuRows = { teach: DocumentMenuItem[]; format: DocumentMenuItem[] };
-export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, onItems }: { d: SharedDoc; canEdit: boolean; hasTasks: boolean; beforeLive: () => Promise<boolean>; onWorksheet?: () => void; onItems?: (rows: FileMenuRows) => void }) {
+export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, onItems, phone = false }: { /** On a phone the bar keeps the lesson's name: what stood in it is here. */ phone?: boolean; d: SharedDoc; canEdit: boolean; hasTasks: boolean; beforeLive: () => Promise<boolean>; onWorksheet?: () => void; onItems?: (rows: FileMenuRows) => void }) {
   const navigate = useNavigate();
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveError, setLiveError] = useState('');
   const [styling, setStyling] = useState(false);
+  const [adding, setAdding] = useState(false);
   const fileOrigin = d as SharedDoc & { originClassId?: string; sourceClassId?: string; classId?: string };
   const standaloneLive = canEdit && d.standaloneLesson === true && !fileOrigin.originClassId && !fileOrigin.sourceClassId && !fileOrigin.classId;
   const style = lessonStyleOf(d);
@@ -195,7 +197,8 @@ export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, 
       // Online or face-to-face is switched under the lesson's title, in the editor (one control).
       ...(standaloneLive && canTeachLive(modeOfItem(d)) ? [{ label: liveBusy ? 'Starting…' : 'Teach live', icon: 'present', hint: 'Learners join with a code', disabled: liveBusy || !hasTasks, onClick: () => void startLive() }, { label: 'Teaching history', icon: 'history', onClick: () => navigate(`/lesson-file/${encodeURIComponent(d.id)}/history`) }, 'sep' as const] : []),
       ...(onWorksheet ? [{ label: 'Worksheet…', icon: 'print', hint: 'Print, PDF or Word, with an answer key', disabled: !hasTasks, onClick: onWorksheet }] : []),
-      { label: 'Visual style…', icon: 'design', hint: { adult: 'Adult', exam: 'Exam Prep', young: 'Young learner' }[style], disabled: !canEdit, onClick: () => setStyling(true) },
+      { label: 'Lesson style…', icon: 'design', hint: { adult: 'Adult', exam: 'Exam Prep', young: 'Young learner' }[style], disabled: !canEdit, onClick: () => setStyling(true) },
+      ...(phone ? ['sep' as const, { label: 'Add to a class…', icon: 'classes', disabled: !hasTasks, onClick: () => setAdding(true) }, 'sep' as const, { label: 'Messages', icon: 'message', onClick: () => void beforeLive().then((ok) => { if (ok) navigate('/people'); }) }, { label: 'Help', icon: 'help', onClick: () => { window.dispatchEvent(new Event('elt-open-help')); } }] : []),
   ];
   // The same rows in the lesson's menus: going live and its history in Teach, the look in Format.
   const report = useRef(onItems); report.current = onItems;
@@ -208,6 +211,7 @@ export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, 
   return <>
     {!onItems && <IconBtn icon="more" label="More" className="lf-lesson-menu" aria-haspopup="menu" onClick={event => openMenuAt(event.currentTarget, rows)} />}
     {liveError && <span role="alert" className="rll-error">{liveError}</span>}
+    {adding && <CopyToClass docId={d.id} title={d.title} type={d.ltype} mode={storedModeOf(d)} onClose={() => setAdding(false)} />}
     {styling && <StyleDialog value={style} onClose={() => setStyling(false)} onSave={(v) => void updateDoc(doc(db, 'sharedDocs', d.id), { lessonStyle: v }).then(() => setStyling(false))} />}
   </>;
 }
@@ -226,7 +230,7 @@ export function AddToClassButton({ d, hasTasks }: { d: SharedDoc; hasTasks: bool
 function StyleDialog({ value, onClose, onSave }: { value: LessonStyle; onClose: () => void; onSave: (v: LessonStyle) => void }) {
   const [v, setV] = useState(value);
   return (
-    <Window title="Visual style" label="Visual style" size="sm" onClose={onClose}
+    <Window title="Lesson style" label="Lesson style" size="sm" onClose={onClose}
       actions={<>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <button type="button" className="btn primary" onClick={() => onSave(v)}>Save</button>

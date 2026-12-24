@@ -1,3 +1,4 @@
+import { Chevron } from './Chevron';
 import './work-windows.css';
 import '../ai/review-windows.css';
 import { copyText } from '../lib/copyText';
@@ -196,7 +197,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
           <>
             <ul className="recap-people" role="tablist" aria-label="Learners">
               {list.map((r) => (
-                <li key={r.id}>
+                <li key={r.id} role="presentation">
                   <button type="button" role="tab" aria-selected={cur?.id === r.id} className={cur?.id === r.id ? 'on' : ''} onClick={() => setSel(r.id)}>
                     <span>{r.name}</span>
                     <span className="hint">{saved(r)?.status === 'shared' ? 'Shared' : saved(r)?.comment ? 'Draft' : r.minutes !== null ? `In class ${r.minutes} min` : 'Check attendance'}</span>
@@ -207,7 +208,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
             {cur && (
               <div className="recap-edit">
                 <div className="destination-summary"><strong>{cur.name}</strong><br/>{cur.minutes === null ? 'No attendance recorded' : `${cur.minutes} minutes recorded in class`} · {cur.tasks.filter(task => task.done).length} of {cur.tasks.length} tasks with work recorded</div>
-                <details className="recap-coverage"><summary>Covered and not yet completed</summary><ul>{cur.tasks.map(task => <li key={task.id}><span>{task.title}</span><strong>{task.done ? 'Work recorded' : 'No work recorded'}</strong></li>)}</ul></details>
+                <details className="recap-coverage"><summary className="has-chevron"><Chevron side />What they’ve done and what’s left</summary><ul>{cur.tasks.map(task => <li key={task.id}><span>{task.title}</span><strong>{task.done ? 'Done' : 'Not done yet'}</strong></li>)}</ul></details>
                 <label className="field">
                   <span>Your comment for {cur.name.split(' ')[0]}</span>
                   <textarea value={comment} rows={3} placeholder="For example: Great work on the past simple today. Watch the -ed endings in your writing." onChange={(e) => setComment(e.target.value)} onBlur={keepComment} />
