@@ -762,7 +762,8 @@ const J = {
     // Let the lesson finish loading before typing, as a teacher would.
     await s.p.waitForFunction(() => !document.body.textContent.includes('One moment'));
     await s.p.waitForTimeout(1500);
-    const atEnd = text => s.p.evaluate(t => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, t ? { type: 'paragraph', content: [{ type: 'text', text: t }] } : { type: 'paragraph' }).focus('end').run(); }, text);
+    // The editor takes the cursor a moment later: wait for it, so nothing typed goes to the button pressed last.
+    const atEnd = async text => { await s.p.evaluate(t => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, t ? { type: 'paragraph', content: [{ type: 'text', text: t }] } : { type: 'paragraph' }).focus('end').run(); }, text); await s.p.waitForFunction(() => document.activeElement === document.querySelector('.frame-body .ProseMirror')); };
     // Cue cards (activity-cue) have one name everywhere: the Add window, the "/" menu and the activity itself.
     for (const kind of ['Board game', 'Bingo', 'Cue cards']) {
       const before = await s.p.locator('.ca-editor-node').count();
