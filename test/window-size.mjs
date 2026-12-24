@@ -61,7 +61,7 @@ export function openers({ p, B, demo, menu }) {
   const go = async (to) => { await p.goto(to, { waitUntil: 'domcontentloaded' }); };
   const editor = async () => { await go(lesson); await p.locator('.task-list .task-row').first().waitFor({ timeout: 60000 }); await p.locator('.task-editor').first().waitFor(); };
   const doc = async () => { await go(B + '/doc/sd-plan'); await p.getByRole('button', { name: 'Share', exact: true }).waitFor(); await p.locator('.ProseMirror').first().waitFor(); };
-  const add = async (what) => { await editor(); await p.getByRole('button', { name: 'Add', exact: true }).first().click(); await wn().waitFor(); if (what) { await wn().getByText(what, { exact: true }).first().click(); await rest(p, 1200); } return wn(); };
+  const add = async (what) => { await editor(); await p.getByRole('button', { name: 'Add to task', exact: true }).first().click(); await wn().waitFor(); if (what) { await wn().getByText(what, { exact: true }).first().click(); await rest(p, 1200); } return wn(); };
   // Found with the window's own search, so it is the same wherever the row is.
   const aiOn = () => p.evaluate(async () => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'aiPilot/teacher1'), { enabled: true }); });
   const insert = async (what) => { await add(); await wn().getByRole('combobox').or(wn().getByRole('searchbox')).first().fill(what); await rest(p, 400); await p.keyboard.press('Enter'); await rest(p, 1200); };
