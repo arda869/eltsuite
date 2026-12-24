@@ -1,11 +1,16 @@
 import { Mark, mergeAttributes } from '@tiptap/core';
 import type { Editor } from '@tiptap/react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { NSelect } from '../components/Select';
+import { Chevron } from '../components/Chevron';
 import { IpaField } from './Ipa';
 import { useEditorClass } from './context';
 import { translationsFor, useClassLangs, useMyLangs } from '../lib/langs';
 import { DefinitionImage } from './DefinitionImage';
 import { DefinitionAI } from './DefinitionAI';
+import './definition.css';
+
+const PictureDialog = lazy(() => import('./Picture').then((m) => ({ default: m.PictureDialog })));
 
 // An inline definition: a word or phrase in the text that learners tap or hover to see its meaning.
 // Fields follow the vocabulary entry in the brief (core first, the rest under "More details").
@@ -114,7 +119,6 @@ export const GROUPS: { title: string; fields: FieldDef[] }[] = [
 export function DefinitionPop({ editor, open, onClose }: { editor: Editor; open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<DefData>({});
-  const [more, setMore] = useState(false);
   const [pos, setPos] = useState({ top: 0, left: 0 });
   const [word, setWord] = useState('');
   const [aiBusy,setAiBusy]=useState(false);
@@ -126,7 +130,6 @@ export function DefinitionPop({ editor, open, onClose }: { editor: Editor; open:
     if (existing) editor.chain().extendMarkRange('definition').run();
     const d = (editor.getAttributes('definition').data ?? {}) as DefData;
     setData(d);
-    setMore(Object.keys(d).some((k) => !['pos', 'meaning', 'example', 'translation', 'lang'].includes(k) && d[k as keyof DefData]));
     const { from, to } = editor.state.selection;
     setWord(editor.state.doc.textBetween(from, to, ' '));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -136,18 +139,29 @@ export function DefinitionPop({ editor, open, onClose }: { editor: Editor; open:
     if (!open) return;
     // Below the word when there is room, otherwise above it; the pop-up guard keeps it on screen.
     const c = editor.view.coordsAtPos(editor.state.selection.from);
-    const h = Math.min(ref.current?.offsetHeight || 420, window.innerHeight * 0.8);
+    const h = Math.min(ref.current?.offsetHeight || 520, window.innerHeight * 0.8);
     const below = window.innerHeight - c.bottom - 16 >= h || c.top < h + 16;
-    setPos({ top: below ? c.bottom + 8 : c.top - 8 - h, left: Math.max(8, Math.min(c.left - 20, window.innerWidth - 380 - 8)) });
+    setPos({ top: below ? c.bottom + 8 : c.top - 8 - h, left: Math.max(8, Math.min(c.left - 20, window.innerWidth - 400 - 8)) });
+  }, [open, editor]);
+
+  // The word stays lit in the text while the cursor is in here.
+  useEffect(() => {
+    if (!open || !('highlights' in CSS) || typeof Highlight !== 'function') return;
+    const { from, to } = editor.state.selection, a = editor.view.domAtPos(from), b = editor.view.domAtPos(to), range = document.createRange();
+    range.setStart(a.node, a.offset);
+    range.setEnd(b.node, b.offset);
+    CSS.highlights.set('def-word', new Highlight(range));
+    return () => void CSS.highlights.delete('def-word');
   }, [open, editor]);
 
   useEffect(() => {
     if (!open) return;
     const down = (e: MouseEvent) => {
-      if (!aiBusy && ref.current && !ref.current.contains(e.target as Node)) save();
+      // Its own lists and the picture window open outside it: they are part of it.
+      if (!aiBusy && ref.current && !ref.current.contains(e.target as Node) && !(e.target as Element).closest?.('.sel-list, .wn-back')) save();
     };
     // Escape, also from inside a field: close this panel only, keep what was typed and go back to the text.
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && !aiBusy && (e.preventDefault(), e.stopPropagation(), save());
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && !aiBusy && !document.querySelector('.sel-list, .wn-back') && (e.preventDefault(), e.stopPropagation(), save());
     document.addEventListener('mousedown', down);
     document.addEventListener('keydown', key, true);
     return () => {
@@ -172,45 +186,71 @@ export function DefinitionPop({ editor, open, onClose }: { editor: Editor; open:
   }
 
   return (
-    <div ref={ref} className="def-pop" style={{ position: 'fixed', top: pos.top, left: pos.left }} role="dialog" aria-label="Definition">
-      <div className="def-pop-head">
-        <span className="pop-type">Definition</span>
-        <strong className="def-pop-word">{word}</strong>
+    <div ref={ref} className="def-pop is-def" style={{ position: 'fixed', top: pos.top, left: pos.left }} role="dialog" aria-label="Definition">
+      <div className="def-pop-body">
+        <DefinitionFields word={word} head={<strong className="def-pop-word">{word}</strong>} data={data} setData={setData} onBusyChange={setAiBusy} first
+          context={editor.state.doc.textBetween(Math.max(0, editor.state.selection.from - 1500), Math.min(editor.state.doc.content.size, editor.state.selection.to + 1500), '\n')} />
       </div>
-      <DefinitionFields word={word} data={data} setData={setData} more={more} setMore={setMore} onBusyChange={setAiBusy}
-        context={editor.state.doc.textBetween(Math.max(0, editor.state.selection.from - 1500), Math.min(editor.state.doc.content.size, editor.state.selection.to + 1500), '\n')} />
-      {existing && (
-        <div className="def-pop-foot">
-          <button type="button" className="btn link small" onClick={remove}>
-            Delete definition
-          </button>
-        </div>
-      )}
+      <div className="def-pop-foot">
+        {existing && <button type="button" className="btn link small" onClick={remove}>Remove definition</button>}
+        <button type="button" className="btn primary" disabled={aiBusy} onClick={save}>Done</button>
+      </div>
     </div>
   );
 }
 
-/** The one definition panel's fields, for a defined word and for a definition card (DictCut): AI
- * suggestions, the core fields, translations, then More details in four groups. */
-export function DefinitionFields({ word, data, setData, more, setMore, context, onBusyChange }: { word: string; data: DefData; setData: (fn: (d: DefData) => DefData) => void; more: boolean; setMore: (fn: (m: boolean) => boolean) => void; context: string; onBusyChange?: (busy: boolean) => void }) {
+const POS_FIELD = CORE[0];
+const MEANING: FieldDef = { ...CORE[1], ph: 'A simple explanation. Start a new line for each meaning.' };
+const SHOWN = ['pos', 'meaning', 'example', 'translation', 'lang', 'trans', 'image', 'imageAlt'];
+
+/** The one definition panel's fields, for a defined word and for a definition card (DictCut): the word with
+ * Suggest with AI beside it, what it means, an example, the languages of the class, a picture, then the rest folded. */
+export function DefinitionFields({ word, head, data, setData, context, onBusyChange, first }: { word: string; head: ReactNode; data: DefData; setData: (fn: (d: DefData) => DefData) => void; context: string; onBusyChange?: (busy: boolean) => void; /** Start with the cursor in the meaning. */ first?: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (first) requestAnimationFrame(() => box.current?.querySelector('textarea')?.focus({ preventScroll: true })); }, [first]);
   const field = (f: FieldDef) => <DefField key={f.k} f={f} data={data} setData={setData} word={word} />;
+  const rest = GROUPS.map((g) => ({ ...g, fields: g.fields.filter((f) => f.k !== 'image' && f.k !== 'imageAlt') }));
+  // What is set under the fold, in one line.
+  const set = Object.entries(data).filter(([k, v]) => !SHOWN.includes(k) && typeof v === 'string' && v.trim()).map(([, v]) => String(v).split('\n')[0]).join(' · ');
   return (
-    <>
-      <DefinitionAI existingImage={data.image} word={word} context={context} onUse={(fn) => { setData(fn); setMore(() => true); }} onBusyChange={onBusyChange} />
-      {CORE.map(field)}
-      <span className="hint">For more than one meaning, put each meaning and its example on a new line.</span>
-      <TransFields data={data} setData={setData} />
-      <button type="button" className="btn link small def-more" aria-expanded={more} onClick={() => setMore((m) => !m)}>
-        {more ? 'Fewer details' : 'More details: form, pronunciation, use, learner help'}
-      </button>
-      {more &&
-        GROUPS.map((g) => (
-          <div key={g.title} className="def-group">
-            <span className="def-group-title">{g.title}</span>
-            {g.fields.map(field)}
-          </div>
-        ))}
-    </>
+    <div className="def-panel">
+      <DefinitionAI existingImage={data.image} word={word} head={head} context={context} onUse={setData} onBusyChange={(b) => { setBusy(b); onBusyChange?.(b); }} />
+      <div className="def-panel-fields" ref={box} hidden={busy}>
+        {field(MEANING)}
+        {field(CORE[2])}
+        <TransFields data={data} setData={setData} />
+        <label className="def-line">
+          <span>{POS_FIELD.label}</span>
+          <NSelect aria-label={POS_FIELD.label} value={data.pos ?? ''} onChange={(e) => setData((d) => ({ ...d, pos: e.target.value }))}><option value="">Not set</option>{POS.map((o) => <option key={o} value={o}>{o}</option>)}</NSelect>
+        </label>
+        <DefPicture word={word} data={data} setData={setData} />
+        <details className="def-rest">
+          <summary><Chevron side /><span>More</span><small>{set || 'Pronunciation, forms, use, learner help'}</small></summary>
+          {rest.map((g) => (
+            <div key={g.title} className="def-group">
+              <span className="def-group-title">{g.title}</span>
+              {g.fields.map(field)}
+            </div>
+          ))}
+        </details>
+      </div>
+    </div>
+  );
+}
+
+// The word's picture, from the one picture window.
+function DefPicture({ word, data, setData }: { word: string; data: DefData; setData: (fn: (d: DefData) => DefData) => void }) {
+  const { classId } = useEditorClass();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="def-line def-picture">
+      <span>Picture</span>
+      {data.image && <DefinitionImage className="def-picture-img" src={data.image} alt={data.imageAlt || word} />}
+      <button type="button" className="btn small-btn" onClick={() => setOpen(true)}>{data.image ? 'Change' : 'Add a picture'}</button>
+      {data.image && <button type="button" className="btn small-btn link" onClick={() => setData((d) => ({ ...d, image: '', imageAlt: '' }))}>Remove</button>}
+      {open && <Suspense fallback={null}><PictureDialog classId={classId} onClose={() => setOpen(false)} pick={{ title: word ? `A picture for “${word}”` : 'A picture for this word', options: null, task: true, onPick: (src, about) => { setData((d) => ({ ...d, image: src, imageAlt: about.alt })); setOpen(false); } }} /></Suspense>}
+    </div>
   );
 }
 
@@ -222,15 +262,13 @@ export function TransFields({ data, setData }: { data: DefData; setData: (fn: (d
   const legacy = <div className="def-two">{TRANSLATION.map((f) => <DefField key={f.k} f={f} data={data} setData={setData} />)}</div>;
   if (!langs.length) return legacy;
   return (
-    <div className="def-trans">
-      <span className="def-group-title">Translations for this class</span>
+    <div className="def-trans" role="group" aria-label="Translations. Each learner sees the languages they speak.">
       {langs.map((l) => (
-        <label key={l} className="def-field">
+        <label key={l} className="def-line">
           <span>{l}</span>
           <input value={data.trans?.[l] ?? ''} onChange={(e) => setData((d) => ({ ...d, trans: { ...(d.trans ?? {}), [l]: e.target.value } }))} onKeyDown={(e) => e.stopPropagation()} />
         </label>
       ))}
-      <span className="hint">Each learner sees the languages they speak.</span>
       {data.translation ? legacy : null}
     </div>
   );
