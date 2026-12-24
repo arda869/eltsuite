@@ -48,6 +48,7 @@ export function gridColumns(kind: ActivityKind): GridColumn[] {
     case 'passWrite': return [main('Opening line (optional)', 'The door was open when we arrived.')];
     case 'tiles': return [main('Word', 'go'), text('match', 'Matching word', 'went')];
     case 'snap': return [main('Card', 'look after'), { key: 'options', label: 'Cards that match it', width: '1.6fr', placeholder: 'take care of; mind', get: i => (i.options ?? []).join('; ') }];
+    case 'goFish': return [main('Card', 'bike'), text('match', 'Set it belongs to', 'Omar')];
     case 'counters': return [main('Space', 'The language learners use there'), { key: 'special', label: 'Start or Finish', width: '150px', options: [{ value: '', label: 'Ordinary space' }, { value: 'start', label: 'Start' }, { value: 'finish', label: 'Finish' }], get: i => i.special === 'start' || i.special === 'finish' ? i.special : '' }];
     case 'speaking': return [{ key: 'title', label: 'Prompt title', placeholder: 'Optional, for example: Your last holiday', width: '1fr', get: titleOf }, { key: 'text', label: 'Prompt', width: '2fr', placeholder: 'What learners talk about', get: i => plainText(i.content) }];
     case 'taboo': return [main('Word', 'The word to describe'), { key: 'taboo', label: 'Taboo words', width: '1.6fr', placeholder: 'Up to five, separated by ,', get: i => (i.taboo ?? []).join(', ') }];
@@ -69,6 +70,7 @@ export function richColumns(kind: ActivityKind | 'pick', cols: GridColumn[]): Gr
       return { ...col, rich: words ? 'words' : 'card', ...(words ? {} : { picture: 'picture' as const }), get: i => mainWords(i).text, doc: i => mainWords(i).doc };
     }
     if (col.key === 'text') return { ...col, rich: 'card', picture: 'picture', get: i => mainWords(i, true).text, doc: i => mainWords(i, true).doc };
+    if (kind === 'goFish' && col.key === 'match') return col; // a set's name is the same words on its four cards
     if (col.key === 'match' && PAIRED.includes(kind)) return { ...col, rich: 'card', picture: 'matchPicture', doc: i => fieldDoc(i, 'match') };
     return { ...col, rich: 'words', doc: i => fieldDoc(i, col.key) };
   });

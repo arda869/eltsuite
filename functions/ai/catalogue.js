@@ -25,6 +25,10 @@ export const taskCatalogue = [
     "description": "Cards turn over for everyone at once. The first learner to call Snap on a matching pair wins the pile. You group the cards and choose what a wrong call costs."
   },
   {
+    "key": "activity-goFish",
+    "description": "Learners ask each other for the cards they need, one question at a time. The first to hold all four cards of a set wins. On their own, they play the computer."
+  },
+  {
     "key": "activity-counters",
     "description": "Learners move counters along the lines of a board. A counter moves only when the group accepts the language. You choose the lines, what happens on a full space and how to win."
   },

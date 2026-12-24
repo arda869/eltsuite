@@ -122,6 +122,10 @@ const PREVIEW: Record<string, () => ReactNode> = {
   'activity-formFill': () => <Box label="Booking form"><Sent>Name <Gap w={60} /></Sent><Sent>Date <Gap w={55} /></Sent></Box>,
   'activity-passWrite': () => <Box label="Pass and write · 4 of 6"><Sent><Gap w={90} /></Sent><Sent>…and that’s when the lights went out.</Sent><Sent><Chip on>Pass it on</Chip></Sent></Box>,
   'activity-tiles': () => <span className="gl-col"><Sent><Chip>go | went</Chip><Chip>eat | ate</Chip></Sent><Sent><Chip on>see | saw</Chip><Chip>↻ Turn</Chip></Sent></span>,
+  'activity-goFish': () => <svg className="gl-draw" viewBox="0 0 201 72" aria-hidden="true">
+    {([['Omar', 'bike', -9, 30], ['Omar', 'hat', 0, 64], ['Ines', 'keys', 9, 98]] as const).map(([set, card, turn, x]) => <g key={card} transform={`rotate(${turn} ${x} 90)`}><rect x={x - 17} y="13" width="34" height="50" rx="4" fill="var(--paper)" stroke="var(--gl-rule)" /><path d={`M${x - 17} 24v-7a4 4 0 0 1 4-4h26a4 4 0 0 1 4 4v7z`} fill="var(--accent-text)" /><text x={x} y="21.500" textAnchor="middle" style={{ fontSize: 7, fontWeight: 800, fill: 'var(--paper)' }}>{set}</text><text x={x} y="42" textAnchor="middle" style={{ fontSize: 11 }}>{card}</text><path d={`M${x - 11} 52h22M${x - 11} 57h14`} stroke="var(--gl-hair)" /></g>)}
+    <path d="M126 14h64a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6h-50l-9 8v-8h-5a6 6 0 0 1-6-6V20a6 6 0 0 1 6-6z" fill="var(--gl-tint-2)" stroke="var(--gl-hair)" /><text x="158" y="26" textAnchor="middle" style={{ fontSize: 8.5 }}>Do you have</text><text x="158" y="38" textAnchor="middle" style={{ fontSize: 8.5 }}>Omar’s keys?</text>
+  </svg>,
   'activity-snap': () => <span className="gl-col"><Sent><Chip>big</Chip><Chip on>large</Chip></Sent><Sent><Chip on>Snap</Chip></Sent></span>,
   'activity-counters': () => <span className="gl-col"><Sent><Chip>Start</Chip> — <Chip on>I’d like…</Chip> — <Chip>Finish</Chip></Sent><Sent>Accept the move?</Sent></span>,
   'activity-strips': () => <span className="gl-col"><Sent><b>2</b> Buy a ticket. <span className="gl-arrows">↑</span></Sent><Sent><b>1</b> Choose a place. <span className="gl-arrows">↓</span></Sent><Sent><b>3</b> Enjoy the trip.</Sent></span>,

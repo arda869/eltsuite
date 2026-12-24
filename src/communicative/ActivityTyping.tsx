@@ -176,6 +176,10 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
   };
   const open = (p: Spot, text?: string) => { if (editing) commit(); select(); onChoose({ row: p.row, key: p.key }); setEditing(p); setDraft(text ?? textOf(p)); };
   const close = () => { commit(); setEditing(null); };
+  // Written in the edit window instead: the typing box shows the new words, and goes when another part is chosen there.
+  const typing = () => !!field.current && document.activeElement === field.current, saved = editing ? textOf(editing) : '';
+  useEffect(() => { if (editing && !typing()) setDraft(saved); }, [saved]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (editing && !typing() && chosen?.row !== editing.row) setEditing(null); }, [chosen?.row]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!active && editing) close(); }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
   // Where the typing box goes. A word being added to a list has no place yet: the line under the last one.
   const found = editing && boxes.find(b => isSpot(editing, b));

@@ -1693,6 +1693,37 @@ export const CARD_DATA: AddCardData[] = [
   ]
  },
  {
+  "id": "go-fish",
+  "group": "games",
+  "name": "Go fish",
+  "line": "Learners ask for the cards they need to make a set of four.",
+  "who": "In groups or against the computer",
+  "paper": "Paper: cut-out cards",
+  "onPaper": "Cut-out cards.",
+  "words": [
+   "card game",
+   "cards",
+   "sets",
+   "families",
+   "happy families",
+   "do you have",
+   "have you got",
+   "asking questions",
+   "speaking",
+   "computer",
+   "communicative",
+   "communicative activity"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "activity-goFish",
+    "name": "Go fish",
+    "line": "Ask for a card. Get all four to win."
+   }
+  ]
+ },
+ {
   "id": "taboo",
   "group": "games",
   "name": "Taboo",

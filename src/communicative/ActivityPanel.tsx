@@ -6,7 +6,12 @@ import { PField, PHint } from '../editor/ElementPanel';
 import { preparePicture } from '../editor/PackNode';
 import { useEditorClass } from '../editor/context';
 import { useElementChoice, type ElementProps } from '../editor/elementKinds';
-import { applyGridAt, cardPos, removeCardsAt, setPictureAt } from './activityEdits';
+import { applyGridAt, cardPos, fishRename, putFishSets, removeCardsAt, removeFishSet, setPictureAt } from './activityEdits';
+import { FISH_EXAMPLES } from './examples';
+import { FISH_SETS, fishSets } from './goFish';
+import { GoFishComputer, GoFishSettings } from './GoFishSettings';
+import { PictureDialog } from '../editor/Picture';
+import type { PictureLayout } from './richFields';
 import { addPartLabel, askActivity, choosePart, ONE_CARD_KINDS, partNoun, textColumns, useChosenPart, useIdeaCount } from './activityParts';
 import { ActivitySettingsFields } from './ActivitySettingsFields';
 import { BoardPanel } from './BoardPanel';
@@ -25,7 +30,7 @@ import { useTaskInteraction } from './wayContext';
 // as a list. The board game keeps its own (BoardPanel.tsx), built the same way.
 
 const up = (s: string) => s[0].toUpperCase() + s.slice(1);
-const PICTURE_KINDS = ['bingo', 'taboo', 'dominoes', 'memory', 'cue', 'findPartner', 'strips', 'ranking', 'snap', 'speaking'];
+const PICTURE_KINDS = ['bingo', 'taboo', 'dominoes', 'memory', 'cue', 'findPartner', 'strips', 'ranking', 'snap', 'goFish', 'speaking'];
 
 export function CommunicativePanel(props: ElementProps) {
   return props.node.attrs.kind === 'board' ? <BoardPanel {...props} /> : <ActivityPanel {...props} />;
@@ -47,7 +52,8 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
   const blank = main ? c.items.findIndex(it => !main.get(it).trim()) : -1;
   const n = chosen && chosen.row < c.items.length ? chosen.row : ONE_CARD_KINDS.includes(c.kind) && c.items.length ? 0 : blank >= 0 ? blank : null;
   const item = n === null ? undefined : c.items[n];
-  const cell = (row: number, key: string, value: string) => applyGridAt(editor, pos, c.kind, [{ row, key, value }], 0);
+  const fish = c.kind === 'goFish', sets = fish ? fishSets(c.items) : [], [pictureOpen, setPictureOpen] = useState(false);
+  const cell = (row: number, key: string, value: string) => applyGridAt(editor, pos, c.kind, fish && key === 'match' ? fishRename(c.items, row, value) : [{ row, key, value }], 0);
   const attrs = (row: number, patch: Record<string, unknown>) => { const at = cardPos(editor, pos, row); if (at !== null) editor.commands.command(({ tr }) => { tr.setNodeMarkup(at, undefined, { ...node.child(row).attrs, ...patch }); return true; }); };
   const remove = (row: number) => { if (removeCardsAt(editor, pos, [row])) choosePart(c.id, c.items.length > 1 ? { row: Math.max(0, Math.min(row, c.items.length - 2)), key: main?.key ?? 'title' } : null); };
   const addPicture = async (f?: File) => {
@@ -78,11 +84,13 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
             {cols.map(col => col.options
               ? <label key={col.key} className="el-field"><span className="el-label">{col.label}</span><NSelect value={col.get(item)} onChange={e => cell(n, col.key, e.target.value)}>{col.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</NSelect></label>
               : col.key === 'move' ? null
-              : <PField key={`${item.id}:${col.key}`} label={col.label} value={col.get(item)} placeholder={col.placeholder} area={col.key === 'text' || col.key === 'useful'} set={v => cell(n, col.key, v)} />)}
+              : <PField key={`${item.id}:${col.key}`} label={fish && col.key === 'match' ? 'Name of its set' : col.label} value={col.get(item)} placeholder={col.placeholder} area={col.key === 'text' || col.key === 'useful'} set={v => cell(n, col.key, v)} />)}
             <div className="ca-panel-item" data-kind={c.kind}><PairItemSettings c={c} item={item} set={patch => attrs(n, patch)} /></div>
             {PICTURE_KINDS.includes(c.kind) && (
               <div className="ca-panel-acts">
-                <button type="button" className="ne-btn" onClick={() => (item.picture?.src ? setPictureAt(editor, pos, n, 'picture', undefined as ActivityItem['picture']) : file.current?.click())}>{item.picture?.src ? 'Remove the picture' : 'Add a picture'}</button>
+                <button type="button" className="ne-btn" onClick={() => (item.picture?.src ? setPictureAt(editor, pos, n, 'picture', undefined as ActivityItem['picture']) : fish ? setPictureOpen(true) : file.current?.click())}>{item.picture?.src ? 'Remove the picture' : 'Add a picture'}</button>
+                {fish && item.picture?.src && <label className="ca-setting">The card shows<NSelect value={item.picture.layout ?? 'above'} onChange={e => setPictureAt(editor, pos, n, 'picture', { ...item.picture!, layout: e.target.value as PictureLayout })}><option value="above">Picture and word</option><option value="only">Picture only</option></NSelect></label>}
+                {pictureOpen && <PictureDialog classId={classId} onClose={() => setPictureOpen(false)} pick={{ title: `Add a picture to “${item.title || 'this card'}”`, options: null, onPick: (src, about) => { setPictureAt(editor, pos, n, 'picture', { src, alt: about.alt || item.title, fit: 'contain' }); setPictureOpen(false); } }} />}
                 <input ref={file} type="file" accept="image/*" hidden onChange={e => { void addPicture(e.target.files?.[0]); e.target.value = ''; }} />
               </div>
             )}
@@ -90,7 +98,8 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
             {c.kind === 'cue' && <PHint>{c.items.length > 1 ? `Versions ${c.items.map((_, i) => versionLetter(i)).join(', ')}: each learner in a group gets a different card.` : 'One card, the same for everyone. Add a version and each learner in a group gets a different card.'}</PHint>}
             <div className="ca-panel-acts">
               {choice(addPartLabel(c.kind))}
-              {c.items.length > 1 && <button type="button" className="ne-btn ca-panel-remove" onClick={() => remove(n)}>Remove this {noun}</button>}
+              {fish && sets.length > FISH_SETS.min && <button type="button" className="ne-btn ca-panel-remove" onClick={() => changeWithUndo(editor, 'Set removed.', () => { if (removeFishSet(editor, pos, c.items, n)) choosePart(c.id, null); })}>Remove this set</button>}
+              {!fish && c.items.length > 1 && <button type="button" className="ne-btn ca-panel-remove" onClick={() => remove(n)}>Remove this {noun}</button>}
             </div>
           </div>
         </section>
@@ -99,6 +108,7 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
         <h4 className="el-sec-title">The whole activity</h4>
         <div className="el-sec-body ca-panel-settings">
           <ActivitySettingsFields c={c} way={way} saved={node.attrs.settings} settings={set} updateAttributes={update} mazeOwnsItems={mazeOwnsItems} part="main" />
+          {fish && <><GoFishSettings config={c} update={set} onExample={id => { const x = FISH_EXAMPLES.find(e => e.id === id); if (x) changeWithUndo(editor, `“${x.name}” is in place of your sets.`, () => { putFishSets(editor, pos, x.cards, x.settings); choosePart(c.id, null); }); }} /><GoFishComputer config={c} update={set} /></>}
           {!item && <PHint>Click any {noun} on the activity to type on it.</PHint>}
           {/* Everything on the small bar is here too, with no part chosen as well. */}
           {!item && choice(addPartLabel(c.kind)) && <div className="ca-panel-acts">{choice(addPartLabel(c.kind))}</div>}

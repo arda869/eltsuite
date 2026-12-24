@@ -8,8 +8,10 @@ const paragraphs=text=>String(text||'').split(/\n\s*\n/).filter(Boolean).map(p);
 const communicativePicture=(src,alt)=>src?{src,alt:alt||'Activity picture'}:undefined;
 // Snap cards arrive as a card and the cards that match it (“;” between them); counters use the board card shape.
 const snapCards=cards=>cards.map(card=>[card.title,...String(card.match??'').split(';')].map(x=>String(x??'').trim()).filter(Boolean));
+const fishReady=cards=>{const sets={};for(const card of cards){const name=String(card.match??'').trim().toLowerCase();sets[name]=(sets[name]??0)+1;}return !sets['']&&Object.keys(sets).length>=3&&Object.values(sets).every(n=>n===4);};
 function communicativeCard(card,id,kind,index){
  if(kind==='snap')card={...card,options:String(card.match??'').split(';').map(x=>x.trim()).filter(Boolean),match:''};
+ if(kind==='goFish')card={...card,text:''};
  if(kind==='counters'){const {move,...rest}=card;card={...rest,special:['start','finish'].includes(card.special)?card.special:''};}
  const {title,text,picture,alt,matchPicture,matchAlt,...extra}=card;
  const content=[...paragraphs(text)];
@@ -67,6 +69,7 @@ export function importRequirements(elements=[]){
    if(kind==='spot'&&(cards.length!==2||cards.some(card=>!card.picture)||!d.differences?.length))return [...explicit,'Spot the difference: add both pictures and mark differences before starting.'];
    if(kind!=='passWrite'&&cards.some(card=>!card.title?.trim()&&!card.text?.trim()&&!card.picture))return [...explicit,'Complete the empty communicative cards before starting.'];
    if(kind==='snap'&&(snapCards(cards).flat().length<6||!snapCards(cards).some(group=>group.length>1)))return [...explicit,'Snap: add at least six cards, with at least two that match, before starting.'];
+   if(kind==='goFish'&&!fishReady(cards))return [...explicit,'Go fish: use at least three sets of four cards. Give the cards of a set the same set name.'];
    if(kind==='counters'&&(cards.length>36||!cards.some(card=>card.special==='start')||(d.counterWin!=='points'&&!cards.some(card=>card.special==='finish'))))return [...explicit,'Counters on a board: use up to 36 spaces, with a Start space and a Finish space, before starting.'];
    if(kind==='tiles'){const rows=d.tileRows??3,cols=d.tileCols??3,need=rows*(cols-1)+(rows-1)*cols;if(cards.length!==need||cards.some(card=>!card.title?.trim()||!card.match?.trim()))return [...explicit,`Four-sided tiles: a ${rows} × ${cols} grid needs ${need} complete pairs before starting.`];}
    if(['dominoes','memory','findPartner'].includes(kind)&&cards.some(card=>!card.match&&!card.matchPicture))return [...explicit,'Add the matching half of each pair before starting.'];

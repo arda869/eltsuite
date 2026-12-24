@@ -1,0 +1,302 @@
+// Go fish: sets of four cards are dealt out evenly, and nobody sees anyone else's. On your turn you ask one person
+// for one card. If they have it they give it to you, and you give them one of yours, so every hand stays the same
+// size. Then it is the next person's turn, whatever the answer was. The first to hold all four of a set wins the
+// round, and the cards are dealt again. There is no pile to draw from.
+//
+// A seat is one hand of cards: one learner's, a team's when there are more learners than hands, or a computer
+// player's when a learner has nobody to play with.
+//
+// Privacy: hands, and which card was given back, stay in the teacher's copy of the game. A learner's device gets
+// its own hand and what was said aloud: who asked whom, for which card, and the answer.
+import { chooseOne, computerCount, computerPlayers, isComputer, remembered } from './computerPlayer';
+import { shuffled, type ActivityConfig, type ActivityIssue, type ActivityItem, type Participant } from './model';
+import type { ActivityState } from './state';
+
+export const FISH_SETS = { min: 3, max: 8, cards: 4 } as const;
+export const FISH_SEATS = 6;
+/** How long nothing has to happen before anyone at the table can help the game along. */
+export const FISH_WAIT = 45_000;
+
+export type FishSeat = { id: string; name: string; who: string[]; computer?: boolean };
+export type FishAsk = { n: number; from: string; to: string; card: string };
+/** The last answer. `back` is the card given in return: only the two seats it moved between are told which. */
+export type FishAnswer = FishAsk & { yes: boolean; back?: string };
+export type FishStep = 'wait' | 'ask' | 'answer' | 'give' | 'won';
+export type FishState = {
+  round: number; step: FishStep; seats: FishSeat[]; turn: number; size: number; n: number; at: number;
+  hands: Record<string, string[]>; ask: FishAsk | null; last: FishAnswer | null;
+  /** Everything answered this round, for the computer players' memory. Never sent to a learner. */
+  log: FishAnswer[];
+  /** Rounds won, by person or computer player. */
+  wins: Record<string, number>; winner: string | null; set: string | null;
+  /** People the teacher has taken out: they get no cards until they are brought back. */
+  out: string[];
+};
+export type FishAction =
+  | { type: 'fishAsk'; to: string; card: string } | { type: 'fishAnswer' } | { type: 'fishGive'; card: string }
+  | { type: 'fishDeal' } | { type: 'fishComputer'; n: number } | { type: 'fishHelp'; n: number } | { type: 'fishOut'; id: string; out: boolean };
+
+// The sets ----------------------------------------------------------------------------
+
+const norm = (v: string | undefined) => (v ?? '').trim().toLocaleLowerCase().replace(/\s+/g, ' ');
+export type FishSet = { name: string; key: string; cards: ActivityItem[] };
+/** The cards by set, in the order the teacher has them. */
+export function fishSets(items: readonly ActivityItem[]): FishSet[] {
+  const sets = new Map<string, FishSet>();
+  for (const item of items) {
+    const key = norm(item.match), set = sets.get(key) ?? { name: (item.match ?? '').trim(), key, cards: [] };
+    set.cards.push(item); sets.set(key, set);
+  }
+  return [...sets.values()];
+}
+export const fullSets = (items: readonly ActivityItem[]) => fishSets(items).filter(s => s.key && s.cards.length === FISH_SETS.cards && s.cards.every(filled));
+const filled = (i: ActivityItem) => !!i.title.trim() || !!i.picture?.src;
+
+export function validateFish(c: ActivityConfig): ActivityIssue[] {
+  const out: ActivityIssue[] = [], sets = fishSets(c.items);
+  const bad = (id: string, message: string) => out.push({ field: `items.${c.items.findIndex(i => i.id === id)}`, message });
+  if (sets.length < FISH_SETS.min) out.push({ field: 'items', message: `Go fish needs at least ${FISH_SETS.min} sets of four cards.` });
+  if (sets.length > FISH_SETS.max) out.push({ field: 'items', message: `Go fish takes ${FISH_SETS.max} sets at most.` });
+  for (const set of sets) {
+    if (!set.key) { bad(set.cards[0].id, 'Give every set a name.'); continue; }
+    if (set.cards.length !== FISH_SETS.cards) bad(set.cards[0].id, `“${set.name}” has ${set.cards.length} ${set.cards.length === 1 ? 'card' : 'cards'}. Every set needs four.`);
+    const blank = set.cards.find(i => !filled(i));
+    if (blank) bad(blank.id, `Add a word or a picture to every card in “${set.name}”.`);
+    const words = set.cards.map(i => norm(i.title)).filter(Boolean);
+    if (new Set(words).size < words.length) bad(set.cards[0].id, `Two cards in “${set.name}” are the same. Make them different.`);
+    const silent = set.cards.find(i => filled(i) && !i.title.trim());
+    if (silent) bad(silent.id, 'Write the word for each picture, so learners can ask for it.');
+  }
+  if (!/\{card\}/.test(fishWords(c).ask)) out.push({ field: 'fishAsk', message: 'Put the card in the question, so learners know what to ask for.' });
+  return out;
+}
+
+// What learners say ---------------------------------------------------------------------
+
+export const FISH_WORDS = { ask: 'Do you have {card}?', yes: 'Yes, here you are.', no: 'No, sorry.' } as const;
+export const fishWords = (c: Pick<ActivityConfig, 'settings'>) => ({
+  ask: c.settings.fishAsk?.trim() || FISH_WORDS.ask, yes: c.settings.fishYes?.trim() || FISH_WORDS.yes, no: c.settings.fishNo?.trim() || FISH_WORDS.no,
+});
+/** The pieces a teacher can put in the question, as they read them. */
+export const FISH_PIECES = [{ key: 'set', label: 'the set’s name' }, { key: 'card', label: 'the card' }, { key: 'name', label: 'who you ask' }] as const;
+const capital = (s: string) => s.replace(/^\p{Ll}/u, m => m.toLocaleUpperCase());
+/** The question for one card. With no name given, a question that starts with one starts after it. */
+export function fishQuestion(c: Pick<ActivityConfig, 'settings'>, item: Pick<ActivityItem, 'title' | 'match'>, name?: string): string {
+  let text = fishWords(c).ask;
+  if (!name) text = text.replace(/^\s*\{name\}\s*,?\s*/, '').replace(/\s*,?\s*\{name\}/g, '');
+  return capital(text.replace(/\{set\}/g, (item.match ?? '').trim()).replace(/\{card\}/g, item.title.trim()).replace(/\{name\}/g, name ?? '').replace(/\s+([?.,!])/g, '$1').replace(/\s+/g, ' ').trim());
+}
+/** Said when a computer player gets all four. */
+export const FISH_WIN = 'I’ve got all four. I win this round.';
+/** Everything the computer players could say in this game: a small, known list, so it can be recorded once. */
+export const fishSpoken = (c: ActivityConfig): string[] => [...new Set([...fullSets(c.items).flatMap(s => s.cards.map(i => fishQuestion(c, i))), fishWords(c).yes, fishWords(c).no, FISH_WIN])];
+
+// The deal --------------------------------------------------------------------------------
+
+const BEST: Record<number, number> = { 2: 3, 3: 3, 4: 5, 5: 5, 6: 6 };
+/**
+ * How many sets are dealt between so many hands: every card is dealt, every hand is the same size, and a hand holds
+ * at least four. Two hands play with three sets (6 cards each), three with three (4), four with five (5), five with
+ * five (4) and six with six (4); with fewer sets than that, as many as deal out evenly.
+ */
+export function setsInPlay(hands: number, sets: number): number {
+  for (let n = Math.min(sets, BEST[hands] ?? hands); n >= hands; n--) if (n >= FISH_SETS.min && (n * FISH_SETS.cards) % hands === 0) return n;
+  return 0;
+}
+/** The most hands this many sets can be dealt to. */
+export const mostSeats = (sets: number) => Math.min(FISH_SEATS, sets);
+
+const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
+/** Who holds a hand: each learner their own; teams when there are more learners than hands; computers for one alone. */
+export function fishSeats(c: ActivityConfig, people: readonly Participant[]): FishSeat[] {
+  const most = mostSeats(fullSets(c.items).length);
+  if (!people.length || most < 2) return [];
+  if (people.length === 1) {
+    const [p] = people, wanted = Math.min(computerCount(c.settings.computers), most - 1);
+    return [{ id: p.id, name: p.name, who: [p.id] }, ...computerPlayers(wanted, people).map(x => ({ ...x, who: [], computer: true }))];
+  }
+  if (people.length <= most) return people.map(p => ({ id: p.id, name: p.name, who: [p.id] }));
+  const teams: Participant[][] = Array.from({ length: most }, () => []);
+  people.forEach((p, n) => teams[Math.floor((n * most) / people.length)].push(p));
+  return teams.map((team, n) => ({ id: `team-${n + 1}`, name: team.length === 1 ? team[0].name : team.length === 2 ? `${firstName(team[0].name)} and ${firstName(team[1].name)}` : `Team ${n + 1}`, who: team.map(p => p.id) }));
+}
+
+const setKey = (c: ActivityConfig, id: string) => norm(c.items.find(i => i.id === id)?.match);
+/** The set a hand holds all four of, if it does. */
+export function wholeSet(c: ActivityConfig, hand: readonly string[]): string | null {
+  const count = new Map<string, number>();
+  for (const id of hand) { const key = setKey(c, id), n = (count.get(key) ?? 0) + 1; if (n === FISH_SETS.cards) return key; count.set(key, n); }
+  return null;
+}
+const sorted = (c: ActivityConfig, hand: readonly string[]) => { const at = new Map(c.items.map((i, n) => [i.id, n])); return [...hand].sort((a, b) => (at.get(a) ?? 0) - (at.get(b) ?? 0)); };
+
+export const newFish = (): FishState => ({ round: 0, step: 'wait', seats: [], turn: 0, size: 0, n: 0, at: 0, hands: {}, ask: null, last: null, log: [], wins: {}, winner: null, set: null, out: [] });
+
+/** Deals a round to everyone who is playing. Nobody is dealt a whole set. */
+export function dealFish(c: ActivityConfig, s: ActivityState, now: number, random: () => number = Math.random) {
+  const f = s.fish ??= newFish();
+  const seats = fishSeats(c, s.people.filter(p => !f.out.includes(p.id))), all = fullSets(c.items), count = seats.length ? setsInPlay(seats.length, all.length) : 0;
+  Object.assign(f, { ask: null, last: null, log: [], winner: null, set: null, seats, at: now, n: f.n + 1 });
+  if (!count) { Object.assign(f, { step: 'wait', hands: {}, size: 0 }); return; }
+  const size = (count * FISH_SETS.cards) / seats.length;
+  let hands: string[][] = [];
+  for (let tries = 0; tries < 200; tries++) {
+    const cards = shuffled(shuffled(all, random).slice(0, count).flatMap(x => x.cards.map(i => i.id)), random);
+    hands = seats.map((_, n) => cards.slice(n * size, (n + 1) * size));
+    if (!hands.some(h => wholeSet(c, h))) break;
+    // A shuffle can be unlucky every time only when its numbers are stuck: one card each to the left breaks any set.
+    if (tries === 199) { const first = hands.map(h => h[0]); hands = hands.map((h, n) => [first[(n + 1) % hands.length], ...h.slice(1)]); }
+  }
+  f.round++;
+  f.size = size; f.step = 'ask'; f.turn = (f.round - 1) % seats.length;
+  f.hands = Object.fromEntries(seats.map((x, n) => [x.id, sorted(c, hands[n])]));
+  follow(s);
+}
+
+// Playing ----------------------------------------------------------------------------------
+
+export const seatOf = (f: FishState | undefined, person: string) => f?.seats.find(x => x.who.includes(person));
+export const seatById = (f: FishState | undefined, id: string | undefined) => f?.seats.find(x => x.id === id);
+/** Whose move it is now: the one asking, or the one who was asked. */
+export const fishMover = (f: FishState | undefined): FishSeat | undefined => (!f || f.step === 'wait' || f.step === 'won' ? undefined : f.step === 'answer' ? seatById(f, f.ask?.to) : f.seats[f.turn]);
+/** The cards a hand could ask for: the ones it hasn't got from each set it holds a card of. */
+export function fishNeeds(c: ActivityConfig, hand: readonly string[]): ActivityItem[] {
+  const mine = new Set(hand.map(id => setKey(c, id)));
+  return c.items.filter(i => mine.has(norm(i.match)) && !hand.includes(i.id));
+}
+
+// The rest of the app knows whose turn it is by `turn` in the people: the first person of the seat to move.
+function follow(s: ActivityState) { const who = fishMover(s.fish)?.who[0], at = s.people.findIndex(p => p.id === who); if (at >= 0) s.turn = at; }
+function next(s: ActivityState) { const f = s.fish!; f.turn = (f.turn + 1) % Math.max(1, f.seats.length); f.step = 'ask'; }
+function won(s: ActivityState, seat: string, set: string) {
+  const f = s.fish!, who = seatById(f, seat)!;
+  Object.assign(f, { step: 'won', winner: seat, set });
+  for (const id of who.computer ? [who.id] : who.who) f.wins = { ...f.wins, [id]: (f.wins[id] ?? 0) + 1 };
+}
+
+function ask(c: ActivityConfig, s: ActivityState, to: string, card: string) {
+  const f = s.fish!, from = f.seats[f.turn];
+  if (to === from.id || !seatById(f, to)) throw new Error('Choose somebody else at the table.');
+  if (f.hands[from.id].includes(card)) throw new Error('You already have that card. Ask for one you need.');
+  if (!fishNeeds(c, f.hands[from.id]).some(i => i.id === card)) throw new Error('Ask for a card that goes with one of yours.');
+  f.ask = { n: f.n + 1, from: from.id, to, card }; f.step = 'answer';
+}
+/** The answer is always the true one: the app looks in the hand of whoever was asked. */
+function answer(c: ActivityConfig, s: ActivityState) {
+  const f = s.fish!, { from, to, card } = f.ask!, yes = f.hands[to].includes(card);
+  f.last = { ...f.ask!, yes }; f.log = [...f.log, f.last]; f.ask = null;
+  if (!yes) { next(s); return; }
+  f.hands = { ...f.hands, [to]: f.hands[to].filter(id => id !== card), [from]: sorted(c, [...f.hands[from], card]) };
+  const set = wholeSet(c, f.hands[from]);
+  if (set) won(s, from, set); else f.step = 'give';
+}
+function give(c: ActivityConfig, s: ActivityState, card: string) {
+  const f = s.fish!, last = f.last!, { from, to } = last;
+  if (!f.hands[from].includes(card)) throw new Error('Choose one of your own cards.');
+  if (card === last.card) throw new Error('Keep the card you asked for. Give a different one.');
+  f.hands = { ...f.hands, [from]: f.hands[from].filter(id => id !== card), [to]: sorted(c, [...f.hands[to], card]) };
+  f.last = { ...last, back: card }; f.log = [...f.log.slice(0, -1), f.last];
+  const set = wholeSet(c, f.hands[to]);
+  if (set) won(s, to, set); else next(s);
+}
+
+/**
+ * How likely `seat` thinks it is that each other player has a card, from what that seat could know: its own hand,
+ * the answers everyone heard, and the cards it gave or was given itself. 2 is certain, 1 perhaps, 0 surely not.
+ */
+export function fishBelief(f: FishState, seat: string, card: string, turns = 8): Record<string, number> {
+  const out: Record<string, number> = Object.fromEntries(f.seats.filter(x => x.id !== seat).map(x => [x.id, 1]));
+  const others = (id: string, value: number) => { for (const key of Object.keys(out)) out[key] = key === id ? value : value === 2 ? 0 : out[key]; };
+  for (const e of remembered(f.log, turns)) {
+    if (e.card === card) { if (e.yes) others(e.from, 2); else for (const id of [e.from, e.to]) if (id in out) out[id] = 0; }
+    if (!e.yes || !e.back) continue;
+    if (e.from === seat || e.to === seat) { if (e.back === card) others(e.to, 2); }
+    // A card changed hands and nobody else saw which: whoever gave it may not have this one now, and the other may.
+    else { if (out[e.from] === 2) out[e.from] = 1.4; if (out[e.to] === 0) out[e.to] = 0.6; }
+  }
+  return out;
+}
+const held = (c: ActivityConfig, hand: readonly string[], card: string) => hand.filter(id => setKey(c, id) === setKey(c, card)).length;
+
+/** A computer player's move: it asks, answers or gives a card back. */
+function computerMove(c: ActivityConfig, s: ActivityState, random: () => number) {
+  const f = s.fish!, me = fishMover(f)!, hand = f.hands[me.id];
+  if (f.step === 'answer') return answer(c, s);
+  if (f.step === 'give') {
+    const last = f.last!, wanted = new Set(remembered(f.log, 8).filter(e => e.from === last.to).map(e => setKey(c, e.card)));
+    // It keeps the sets it has most of, and doesn't hand somebody a card from a set they have been asking for.
+    const card = chooseOne(hand.filter(id => id !== last.card), id => -held(c, hand, id) * 1.5 - (wanted.has(setKey(c, id)) ? 1 : 0), random);
+    return give(c, s, card!);
+  }
+  const moves = fishNeeds(c, hand).flatMap(i => f.seats.filter(x => x.id !== me.id).map(x => ({ card: i.id, to: x.id })));
+  const move = chooseOne(moves, m => held(c, hand, m.card) + fishBelief(f, me.id, m.card)[m.to] * 1.2, random, 1.2)!;
+  ask(c, s, move.to, move.card);
+}
+
+/** One step of the game. Returns false when the action isn't one of Go fish's. */
+export function fishTransition(c: ActivityConfig, s: ActivityState, a: { type: string }, actor: { id: string; teacher: boolean }, now: number, random: () => number = Math.random): boolean {
+  if (!a.type.startsWith('fish')) return false;
+  const act = a as FishAction;
+  if (c.kind !== 'goFish' || !s.fish) throw new Error('Use the controls for this activity.');
+  if (s.phase !== 'running') throw new Error('Wait for your teacher to start.');
+  const f = s.fish, mover = fishMover(f), mine = !!mover && (actor.teacher || mover.who.includes(actor.id));
+  const at = (step: FishStep, wait: string) => { if (f.step !== step || !mover) throw new Error(wait); if (mover.computer || !mine) throw new Error(step === 'answer' ? `${mover.name} answers this one.` : 'Wait for your turn.'); };
+  switch (act.type) {
+    case 'fishAsk': at('ask', 'Wait for your turn.'); ask(c, s, String(act.to), String(act.card)); break;
+    case 'fishAnswer': at('answer', 'Wait until somebody asks you.'); answer(c, s); break;
+    case 'fishGive': at('give', 'There is no card to give now.'); give(c, s, String(act.card)); break;
+    case 'fishComputer':
+      if (!mover?.computer || act.n !== f.n) throw new Error('Wait for the next turn.');
+      computerMove(c, s, random); break;
+    case 'fishHelp':
+      // Nobody waits for somebody who has gone: after a while anyone at the table can move the game on, and the
+      // teacher can at once. The answer is still the true one, and a card given back is taken by chance.
+      if (!mover || mover.computer || act.n !== f.n) throw new Error('The game has moved on.');
+      if (!actor.teacher && mine) throw new Error('It’s your turn.');
+      if (!actor.teacher && now - f.at < FISH_WAIT) throw new Error(`Give ${mover.name} a little longer.`);
+      if (f.step === 'answer') answer(c, s);
+      else if (f.step === 'give') give(c, s, shuffled(f.hands[mover.id].filter(id => id !== f.last!.card), random)[0]);
+      else { f.last = null; next(s); }
+      break;
+    case 'fishDeal':
+      if (!actor.teacher && f.step !== 'won') throw new Error('Finish this round first.');
+      if (!actor.teacher && !seatOf(f, actor.id)) throw new Error('You get cards at the next deal.');
+      dealFish(c, s, now, random); return true;
+    case 'fishOut':
+      if (!actor.teacher) throw new Error('Your teacher controls this step.');
+      if (!s.people.some(p => p.id === act.id)) throw new Error('Choose a learner in this game.');
+      if (act.out && s.people.filter(p => !f.out.includes(p.id) && p.id !== act.id).length < 1) throw new Error('Somebody has to play.');
+      f.out = act.out ? [...new Set([...f.out, act.id])] : f.out.filter(id => id !== act.id);
+      dealFish(c, s, now, random); return true;
+    default: return false;
+  }
+  f.n++; f.at = now; follow(s);
+  return true;
+}
+
+/** Somebody joins a game that is running: they get cards at the next deal, or now if a person was playing alone. */
+export function joinFish(c: ActivityConfig, s: ActivityState, now: number, random: () => number = Math.random) {
+  const f = s.fish;
+  if (c.kind === 'goFish' && f && s.phase === 'running' && (f.step === 'wait' || f.seats.some(x => x.computer))) dealFish(c, s, now, random);
+}
+
+// What a learner is sent ---------------------------------------------------------------------
+
+export function fishForLearner(s: ActivityState, out: ActivityState, learnerId: string) {
+  if (!s.fish || !out.fish) return;
+  const mine = seatOf(s.fish, learnerId)?.id;
+  out.fish.log = [];
+  out.fish.hands = mine ? { [mine]: s.fish.hands[mine] ?? [] } : {};
+  if (out.fish.last && out.fish.last.back !== undefined && mine !== out.fish.last.from && mine !== out.fish.last.to) delete out.fish.last.back;
+}
+/** The cards a learner's device needs: every card of the sets they hold, the one asked for, and the winning set. */
+export function fishItemsForLearner(c: ActivityConfig, s: ActivityState, learnerId: string, items: ActivityItem[]): ActivityItem[] {
+  const f = s.fish; if (!f) return [];
+  const hand = f.hands[seatOf(f, learnerId)?.id ?? ''] ?? [], keys = new Set(hand.map(id => setKey(c, id)));
+  if (f.set) keys.add(f.set);
+  const spoken = new Set([f.ask?.card, f.last?.card]);
+  return items.filter(i => keys.has(norm(i.match)) || spoken.has(i.id));
+}
+export const sameSet = (a: Pick<ActivityItem, 'match'>, b: Pick<ActivityItem, 'match'>) => norm(a.match) === norm(b.match);
+export const fishSetOf = (items: readonly ActivityItem[], key: string | null) => (key === null ? [] : items.filter(i => norm(i.match) === key));
+export { isComputer };

@@ -40,10 +40,11 @@ const data={
  'tt-custom':{title:'Observation notes',fields:[{label:'Evidence observed',kind:'long',hint:'Record what happened, not an interpretation.',value:''}]}
 };
 for(const kind of ['analysis','plan','observe','loop','rehearsal','exam','reflection'])data['tt-'+kind]={title:'Teacher development',mode:'complete',fields:[]};
-for(const kind of ['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','backToBoard','pairedCrossword','hangman','passWrite','tiles','snap','counters']){
+for(const kind of ['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','backToBoard','pairedCrossword','hangman','passWrite','tiles','snap','counters','goFish']){
  const value=newImportElement('ca-'+kind).data;
  value.cards=value.cards.map((card,n)=>({...card,title:'Card '+(n+1),text:'Discuss this place.',...('match'in card?{match:'Matching place '+(n+1)}:{}),...('options'in card?{options:['Yes','No']}:{}),...('picture'in card&&kind==='spot'?{picture:'https://example.com/spot-'+n+'.png',alt:'Version '+(n+1)}:{})}));
  if(kind==='spot')value.differences=[{x:35,y:45,radius:5,label:'Changed sign'}];
+ if(kind==='goFish')value.cards.forEach((card,n)=>{card.match='Set '+(Math.floor(n/4)+1);});
  if(kind==='languageMaze')value.mazePath=[0,1,3];
  if(kind==='logicGrid')Object.assign(value,{logicRows:['Anna','Ben'],logicColumns:['Tea','Coffee'],logicSolution:[0,1]});
  if(kind==='formFill')value.formTitle='Hotel booking';

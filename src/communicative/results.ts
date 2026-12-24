@@ -2,6 +2,7 @@ import { hasActivityKey, plainText, type ActivityConfig } from './model';
 import type { ActivityState } from './state';
 import { pairResult } from './pairActivities';
 import { linesBy, passLines } from './passWrite';
+import { fishSets, seatOf } from './goFish';
 import { tileGrid, tilePairsNeeded } from './tiles';
 
 export type ActivityResult = { status: 'finished' | 'playing' | 'notStarted'; done: number; total: number; correct: boolean | null; details: { label: string; value: string; correct?: boolean }[] };
@@ -77,6 +78,13 @@ export function activityResult(c: ActivityConfig, s: ActivityState, person: stri
       const turned = s.snapTurned ?? 0; total = Math.max(1, turned + (s.snapLeft ?? 0)); done = turned; finished = s.phase === 'ended' || s.phase === 'revealed';
       details.push({ label: 'Cards won', value: String(s.scores[s.people.find(p => p.id === person)?.teamId ?? person] ?? 0) });
       if (s.snapWrong?.[person]) details.push({ label: 'Wrong calls', value: String(s.snapWrong[person]) }); break;
+    }
+    case 'goFish': {
+      // Rounds won, and how close the hand is to a whole set. There is nothing to mark.
+      const f = s.fish, seat = seatOf(f, person), hand = (seat && f?.hands[seat.id]) || [];
+      const best = Math.max(0, ...fishSets(c.items.filter(i => hand.includes(i.id))).map(x => x.cards.length));
+      total = 4; done = f?.winner && f.winner === seat?.id ? 4 : best; finished = s.phase === 'ended' || s.phase === 'revealed';
+      details.push({ label: 'Rounds won', value: String(f?.wins[person] ?? 0) }); break;
     }
     case 'counters': {
       const moves = s.scores[s.people.find(p => p.id === person)?.teamId ?? person] ?? 0;

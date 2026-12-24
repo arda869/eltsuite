@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ACTIVITY_LABELS, hasActivityKey, type ActivityConfig } from './model';
 import { currentPerson, type ActivityState } from './state';
+import { fishMover } from './goFish';
 import { activityResult, type ActivityResult } from './results';
 import { PlayerPiece, firstName, playerColours } from './players';
 import './livePane.css';
@@ -57,7 +58,8 @@ function PaneMenu({ sections }: { sections: NonNullable<PaneExtras['menu']> }) {
 export function ProgressPanel({ config: c, state: s, selected, onSelect, extras = {} }: { config: ActivityConfig; state: ActivityState; selected: string; onSelect: (id: string) => void; extras?: PaneExtras }) {
   const [open, setOpen] = useState('');
   const colours = playerColours(s.people);
-  const turn = TURN_KINDS.includes(c.kind) && s.phase === 'running' ? currentPerson(s)?.id : undefined;
+  // In Go fish the one to move can be a whole team, or a computer player who is in nobody’s row.
+  const turn = s.phase !== 'running' ? undefined : c.kind === 'goFish' ? fishMover(s.fish)?.who[0] : TURN_KINDS.includes(c.kind) ? currentPerson(s)?.id : undefined;
   const people = s.people.map((p, n) => ({ ...p, n, result: activityResult(c, s, p.id) }));
   const share = (r: ActivityResult) => Math.max(0, Math.min(1, r.total ? r.done / r.total : 0));
   // A race: whoever is furthest is first. People level with each other keep the order they play in.

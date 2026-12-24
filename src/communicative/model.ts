@@ -6,9 +6,11 @@ import { validatePassWrite } from './passWrite';
 import { validateTiles } from './tiles';
 import { validateSnap } from './snap';
 import { validateCounters } from './counters';
+import { validateFish } from './goFish';
+import type { SpokenLine } from '../lib/spokenLines';
 import { settingsForWay, wayOf, type Interaction } from './way';
 
-export const ACTIVITY_KINDS = ['board', 'bingo', 'dominoes', 'memory', 'strips', 'cue', 'survey', 'findSomeone', 'ranking', 'opinion', 'spot', 'taboo', 'speaking', 'guessChart', 'languageMaze', 'logicGrid', 'formFill', 'passWrite', 'tiles', 'snap', 'counters', ...PAIR_KINDS] as const;
+export const ACTIVITY_KINDS = ['board', 'bingo', 'dominoes', 'memory', 'strips', 'cue', 'survey', 'findSomeone', 'ranking', 'opinion', 'spot', 'taboo', 'speaking', 'guessChart', 'languageMaze', 'logicGrid', 'formFill', 'passWrite', 'tiles', 'snap', 'counters', 'goFish', ...PAIR_KINDS] as const;
 export type ActivityKind = typeof ACTIVITY_KINDS[number];
 /** Kept for older lessons only: a lesson that holds one still opens, plays and prints, but it is no longer offered. */
 export const RETIRED_KINDS: readonly ActivityKind[] = ['caseConference'];
@@ -31,7 +33,7 @@ export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   board: 'Board game', bingo: 'Bingo', dominoes: 'Dominoes', memory: 'Pelmanism', strips: 'Strip story', cue: 'Cue cards',
   survey: 'Survey', findSomeone: 'Find someone who', ranking: 'Ranking', opinion: 'Opinion line', spot: 'Spot the difference', taboo: 'Taboo cards', speaking: 'Timer', guessChart: 'Guess my answers', languageMaze: 'Language maze', logicGrid: 'Logic grid', formFill: 'Real-world form completion',
   ...PAIR_LABELS,
-  passWrite: 'Pass and write', tiles: 'Four-sided tiles', snap: 'Snap', counters: 'Counters on a board',
+  passWrite: 'Pass and write', tiles: 'Four-sided tiles', snap: 'Snap', counters: 'Counters on a board', goFish: 'Go fish',
 };
 export type ActivityPicture = { src: string; alt: string; fit?: 'cover' | 'contain'; position?: string; bw?: string; layout?: 'above' | 'beside' | 'only' }; // bw: a black-and-white version for black-and-white prints; layout: where it sits on its card (above the words when not set)
 export type ActivityItem = {
@@ -80,6 +82,10 @@ export type ActivitySettings = {
   counterCols?: number; counterLinks?: 'touching' | 'diagonal' | 'own'; counterLines?: string[];
   counterOccupied?: 'block' | 'share' | 'bump'; counterWin?: 'finish' | 'all' | 'points'; counterPoints?: number;
   counterCount?: 1 | 2 | 3; counterAccept?: 'most' | 'all' | 'teacher';
+  fishAsk?: string; fishYes?: string; fishNo?: string; // Go fish: the question ({card}, {set} and {name} are its pieces) and the two answers
+  computers?: number; // how many computer players join a learner who is on their own (computerPlayer.ts)
+  sounds?: SpokenLine[]; // recordings of what the computer players say (src/lib/sayAloud.ts)
+  speaking?: boolean; // learners can ask by speaking when they play the computer; on when not set
 } & PairSettings;
 export type ActivityConfig = { id: string; kind: ActivityKind; instruction: string; items: ActivityItem[]; settings: ActivitySettings };
 export type Participant = { id: string; name: string; learnerId?: string; teamId?: string };
@@ -93,9 +99,10 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
   if (new Set(c.items.map(i => i.id)).size !== c.items.length || c.items.some(i => !i.id)) issue('items', 'Give each item its own identifier.');
   c.items.forEach((i, n) => {
     const hasRichPicture=(nodes:JSONContent[]=[]):boolean=>nodes.some(n=>(['picture','image'].includes(n.type??'')&&!!n.attrs?.src)||(['phonCard','ipa'].includes(n.type??'')&&!!(n.attrs?.sound||n.attrs?.text))||hasRichPicture(n.content));
-    if (c.kind !== 'speaking' && c.kind !== 'passWrite' && c.kind !== 'snap' && c.kind !== 'counters' && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, c.kind === 'cue' ? (c.items.length > 1 ? `Card ${versionLetter(n)} is empty. Add text or a picture to it, so each learner in a group has their own card.` : 'The card is empty. Add text or a picture to it.') : `Add text or a picture to item ${n + 1}.`);
+    if (c.kind !== 'speaking' && c.kind !== 'passWrite' && c.kind !== 'snap' && c.kind !== 'counters' && c.kind !== 'goFish' && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, c.kind === 'cue' ? (c.items.length > 1 ? `Card ${versionLetter(n)} is empty. Add text or a picture to it, so each learner in a group has their own card.` : 'The card is empty. Add text or a picture to it.') : `Add text or a picture to item ${n + 1}.`);
     if (i.matchPicture?.src && !i.matchPicture.alt.trim()) issue(`items.${n}.matchPicture`, `Describe the matching picture in pair ${n + 1}.`);
-    if (i.picture?.src && !i.picture.alt.trim()) issue(`items.${n}.picture`, `Describe the picture in item ${n + 1}.`);
+    // A Go fish card always has its word with its picture, so the word says what the picture is.
+    if (i.picture?.src && !i.picture.alt.trim() && c.kind !== 'goFish') issue(`items.${n}.picture`, `Describe the picture in item ${n + 1}.`);
   });
   if (c.settings.printCards !== undefined && (!Number.isInteger(c.settings.printCards) || c.settings.printCards < 1 || c.settings.printCards > 100)) issue('printCards','Choose between 1 and 100 printed cards.');
   if (c.kind === 'board') c.items.forEach((item,n)=>{if(item.special==='back'&&(!Number.isInteger(item.move??2)||(item.move??2)<1||(item.move??2)>99))issue(`items.${n}.move`,'Choose between 1 and 99 squares to move back.');});
@@ -163,6 +170,7 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
   if (c.kind === 'tiles') out.push(...validateTiles(c));
   if (c.kind === 'snap') out.push(...validateSnap(c));
   if (c.kind === 'counters') out.push(...validateCounters(c));
+  if (c.kind === 'goFish') out.push(...validateFish(c));
   return out;
 }
 

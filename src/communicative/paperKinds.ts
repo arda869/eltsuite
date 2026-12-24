@@ -42,6 +42,7 @@ const SHEETS: Record<ActivityKind, PaperKind & { cut?: boolean; stay?: boolean; 
   cue: { form: 'cards', ...SET },
   taboo: { form: 'cards', cut: true, ...SET },
   snap: { form: 'cards', cut: true, ...SET },
+  goFish: { form: 'cards', cut: true, ...SET },
   tiles: { form: 'cards', cut: true, ...SET },
   findPartner: { form: 'cards', cut: true, line: 'One card each', each: 'One set for the class' },
   bingo: { form: 'cards', cut: true, line: 'One card each', each: 'One card for each learner' },

@@ -3,7 +3,8 @@ import { isTypedKind } from '../communicative/activityParts';
 import { elementAct, registerElement, type BarChoice } from './elementKinds';
 import { addPartLabel, askActivity, choosePart } from '../communicative/activityParts';
 import { BOARD_SHAPES, boardCount, boardSettingsWith, resizeBoardAt } from '../communicative/BoardPanel';
-import { applyGridAt } from '../communicative/activityEdits';
+import { addFishSet, applyGridAt } from '../communicative/activityEdits';
+import { FISH_SETS, fishSets } from '../communicative/goFish';
 import { gridColumns } from '../communicative/ItemGrid';
 import { boardStyleOf, configFromNode, type BoardStyle } from '../communicative/model';
 import { PICK_MODES, RandomPickPanel } from './RandomPick';
@@ -46,6 +47,11 @@ registerElement('communicativeActivity', {
     }
     if (!isTypedKind(kind)) return [];
     const c = configFromNode(node.toJSON());
+    // Go fish grows by whole sets of four cards.
+    if (kind === 'goFish') return [
+      { type: 'button', label: addPartLabel(kind), quick: true, disabled: fishSets(c.items).length >= FISH_SETS.max, run: () => choosePart(c.id, { row: addFishSet(editor, pos, c.items), key: 'match' }) },
+      ...rest,
+    ];
     return [
       { type: 'button', label: addPartLabel(kind), quick: true, run: () => { applyGridAt(editor, pos, kind, [], 1); choosePart(c.id, { row: c.items.length, key: gridColumns(kind)[0]?.key ?? 'title' }); } },
       ...rest,

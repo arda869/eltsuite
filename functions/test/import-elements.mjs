@@ -27,7 +27,7 @@ const EDITOR_TO_IMPORT = {
   'pq-crossword': 'pq-crossword', 'pq-wordsearch': 'pq-wordsearch', 'pq-snake': 'pq-snake',
   'tt-analysis': 'tt-analysis', 'tt-plan': 'tt-plan', 'tt-loop': 'tt-loop', 'tt-rehearsal': 'tt-rehearsal', 'tt-exam': 'tt-exam',
   'tt-reflection': 'tt-reflection',
-  ...Object.fromEntries(['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','backToBoard','pairedCrossword','hangman','passWrite','tiles','snap','counters'].map(kind=>['communicative-'+kind,'ca-'+kind])),
+  ...Object.fromEntries(['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','backToBoard','pairedCrossword','hangman','passWrite','tiles','snap','counters','goFish'].map(kind=>['communicative-'+kind,'ca-'+kind])),
 };
 
 test('every editor element maps to an import kind that exists', () => {
@@ -61,7 +61,7 @@ test('a reading text comes in with its own look, its pieces and every word', () 
 });
 
 test('AI import and Create with AI convert every communicative kind into editable native cards', () => {
-  const kinds=['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','backToBoard','pairedCrossword','hangman','passWrite','tiles','snap','counters'];
+  const kinds=['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','backToBoard','pairedCrossword','hangman','passWrite','tiles','snap','counters','goFish'];
   for(const kind of kinds){
     const element=newImportElement('ca-'+kind,'');
     element.data.instruction='';
@@ -74,6 +74,7 @@ test('AI import and Create with AI convert every communicative kind into editabl
     if(kind==='logicGrid'){element.data.logicRows=['Mia','Leo'];element.data.logicColumns=['Cinema','Beach'];element.data.logicSolution=[0,1];}
     if(kind==='tiles'){element.data.tileRows=2;element.data.tileCols=2;element.data.cards=element.data.cards.slice(0,4);}
     if(kind==='snap')element.data.cards.forEach((card,n)=>{card.match=`match ${n}; pair ${n}`;});
+    if(kind==='goFish')element.data.cards.forEach((card,n)=>{card.match=`Set ${Math.floor(n/4)+1}`;});
     if(kind==='counters'){element.data.cards=Array.from({length:6},(_,n)=>({title:n===0?'Start':n===5?'Finish':'Say a word '+n,text:'',picture:'',alt:'',special:n===0?'start':n===5?'finish':'',move:1}));element.data.counterCols=3;}
     if(kind==='spot'){
       element.data.cards.forEach((card,n)=>{card.picture=`https://example.com/picture-${n}.png`;card.alt=`Picture ${n+1}`;});
