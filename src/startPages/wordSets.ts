@@ -63,8 +63,8 @@ grateful = Wanting to say thank you.
 disappointed = Sad because something was not as good as you hoped.`),
   set('countable', 'Can you count it?', 'A2', EASY, 'sort', `
 rice = Uncountable
-apple = Countable
-water = Uncountable
+bottle = Countable
+luggage = Uncountable
 chair = Countable
 advice = Uncountable
 ticket = Countable
@@ -72,7 +72,7 @@ furniture = Uncountable
 suitcase = Countable
 money = Uncountable
 coin = Countable
-bread = Uncountable
+homework = Uncountable
 sandwich = Countable`),
   set('verbs', 'Gerund or infinitive?', 'B1', MIDDLE, 'sort', `
 enjoy = Verb + -ing
@@ -138,7 +138,7 @@ storm = Strong wind and heavy rain, often with thunder.
 snow = It falls from the sky and is white and soft.
 rainbow = Many colours in the sky after rain.
 lightning = A sudden bright light in the sky.
-sunshine = You need this to dry your washing outside.
+sunshine = Bright light and warmth on a clear day.
 ice = Water that is frozen hard.
 breeze = A light and pleasant wind.`),
   set('day', 'An ordinary day', 'A1', EASY, 'train', `
