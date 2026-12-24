@@ -35,6 +35,15 @@
 .el-sec-title { margin: 0 0 8px; font: 700 12px var(--sans); letter-spacing: 0; text-transform: none; color: var(--muted); }
 .el-sec-body { display: flex; flex-direction: column; gap: 8px; }
 .el-more-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 36px; padding: 0; border: 0; background: transparent; font: 700 12px var(--sans); color: var(--muted); cursor: pointer; }
+.el-fold { border-top: 1px solid var(--hair); }
+.el-sec + .el-fold { margin-top: 12px; }
+.el-fold-top { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: calc(100% + 16px); height: 40px; margin: 0 -8px; padding: 0 8px; border: 0; border-radius: 12px; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
+.el-fold-top:hover { background: var(--menu-hover); }
+.el-fold-top:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.el-fold-top .ui-chevron { flex: none; color: var(--muted); }
+.el-fold-top b { flex: none; font: 600 13.5px/1.3 var(--sans); }
+.el-fold-top small { flex: 1; min-width: 0; overflow: hidden; font: 400 13px/1.3 var(--sans); color: var(--muted); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.el-fold > .el-sec-body { padding: 4px 0 16px; }
 .el-sec-more { padding-top: 0; }
 .el-sec-more .el-sec-body { padding-bottom: 4px; }
 .el-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }

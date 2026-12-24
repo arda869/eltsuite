@@ -2,7 +2,7 @@ import { Mark, mergeAttributes } from '@tiptap/core';
 import type { Editor } from '@tiptap/react';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { NSelect } from '../components/Select';
-import { Chevron } from '../components/Chevron';
+import { PFold } from './ElementPanel';
 import { IpaField } from './Ipa';
 import { useEditorClass } from './context';
 import { translationsFor, useClassLangs, useMyLangs } from '../lib/langs';
@@ -225,15 +225,14 @@ export function DefinitionFields({ word, head, data, setData, context, onBusyCha
           <NSelect aria-label={POS_FIELD.label} value={data.pos ?? ''} onChange={(e) => setData((d) => ({ ...d, pos: e.target.value }))}><option value="">Not set</option>{POS.map((o) => <option key={o} value={o}>{o}</option>)}</NSelect>
         </label>
         <DefPicture word={word} data={data} setData={setData} />
-        <details className="def-rest">
-          <summary><Chevron side /><span>More</span><small>{set || 'Pronunciation, forms, use, learner help'}</small></summary>
+        <PFold name="definition" title="More" now={set || 'Pronunciation, forms, use'}>
           {rest.map((g) => (
             <div key={g.title} className="def-group">
               <span className="def-group-title">{g.title}</span>
               {g.fields.map(field)}
             </div>
           ))}
-        </details>
+        </PFold>
       </div>
     </div>
   );

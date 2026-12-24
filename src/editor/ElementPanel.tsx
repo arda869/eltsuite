@@ -50,6 +50,21 @@ export function PSection({ title, children }: { title: string; children: ReactNo
   );
 }
 
+// Folds the teacher left open stay open for the next thing of the same kind.
+const openFolds = new Set<string>();
+/** Choices that are seldom made, under one line that says what is set now. */
+export function PFold({ title, now, children, name = title }: { title: string; now?: ReactNode; children: ReactNode; name?: string }) {
+  const [open, setOpen] = useState(() => openFolds.has(name));
+  return (
+    <section className="el-fold">
+      <button type="button" className="el-fold-top" aria-expanded={open} onClick={() => { openFolds[open ? 'delete' : 'add'](name); setOpen(!open); }}>
+        <Chevron side open={open} /><b>{title}</b>{now && <small>{now}</small>}
+      </button>
+      {open && <div className="el-sec-body">{children}</div>}
+    </section>
+  );
+}
+
 // A checkbox row: the same everywhere.
 export function PCheck({ on, mixed = false, set, children, tip, disabled }: { disabled?: boolean; /** Some of what is chosen has it and some does not. */ mixed?: boolean; on: boolean; set: (on: boolean) => void; children: ReactNode; tip?: string }) {
   return (
