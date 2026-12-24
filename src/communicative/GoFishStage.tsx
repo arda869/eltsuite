@@ -236,7 +236,7 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
       <button type="button" className="btn gf-go" disabled={!canAct} onClick={() => answerWith(true)}>{words.yes}</button>
       <button type="button" className="btn gf-go" disabled={!canAct} onClick={() => answerWith(false)}>{words.no}</button>
       {talk && canHear() && <TalkButton label="Tap to answer" disabled={!canAct || saying} onStart={() => { aloud.current?.stop(); warm(); setTell(''); }} onHeard={heardAnswer} />}
-      {listen && <button type="button" className="gf-link" onClick={() => setPeek(true)}>Show me the picture</button>}
+      {listen && <button type="button" className="gf-link" onClick={() => setPeek(true)}>See the picture</button>}
     </div>
     <p className="gf-tell" role="status">{tell || 'Look at your cards. Say the answer, then tap it.'}</p>
   </div>;
@@ -268,7 +268,7 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
     const who = seatById(f, to), ready = !!wanted && !!who && !maybe.length, w = seatById(f, f.winner ?? undefined);
     const plate = step === 'won' ? (selfWon ? 'You win this round' : `${w ? nameOf(w) : 'Somebody'} wins this round`) : step === 'wait' ? 'The game starts when there are enough players.'
       : building ? (help > 0 && wanted ? (help === 1 ? <>It starts like this: {firstLetters(wanted.title)}</> : fishQuestion(c, wanted)) : maybe.length ? 'Which one do you mean?' : !pickedItem ? 'Your turn. Choose a card.' : !wanted ? 'Which one do you need?' : !who ? 'Who will you ask?' : talk ? `Ask ${firstNameOf(who)} for it.` : `Ask ${firstNameOf(who)} out loud. Then tap.`)
-      : mine && step === 'answer' ? 'Look at your cards. Have you got it?' : mine && step === 'please' ? 'Ask for it politely.' : give ? `Give ${asked ? firstNameOf(asked) : 'them'} one of your cards.`
+      : mine && step === 'answer' ? `${words.ask} it?` : mine && step === 'please' ? 'Ask for it politely.' : give ? `Give ${asked ? firstNameOf(asked) : 'them'} one of your cards.`
       : mover ? (step === 'answer' ? `${nameOf(mover)} is answering.` : step === 'please' ? `${nameOf(mover)} asks for it politely.` : step === 'give' ? `${nameOf(mover)} is choosing a card to give back.` : `${nameOf(mover)}’s turn.`) : '';
     const speak3 = (label: string, onHeard: (said: string[]) => void, instead?: 'type') => <TalkButton label={label} instead={instead} disabled={!canAct || saying} onCannot={instead ? () => setTyping(true) : undefined} onStart={() => { aloud.current?.stop(); warm(); setTell(''); }} onHeard={onHeard} />;
     const say3 = tell || (note ? `You can say: “${note}”` : '');
@@ -284,9 +284,9 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
       </>}
       {mine && step === 'answer' && <>
         {talk && canHear() && speak3('Tap to answer', heardAnswer)}
+        {listen && <button type="button" className="mini-other gft-peek" onClick={() => setPeek(true)}>See the picture</button>}
         <button type="button" className={talk ? 'mini-other' : 'mini-go'} disabled={!canAct} onClick={() => answerWith(true)}>{words.yes}</button>
         <button type="button" className={talk ? 'mini-other' : 'mini-go'} disabled={!canAct} onClick={() => answerWith(false)}>{words.no}</button>
-        {listen && <button type="button" className="mini-other" onClick={() => setPeek(true)}>Show me the picture</button>}
       </>}
       {mine && step === 'please' && <>{talk && canHear() && speak3('Tap and say it', heardPlease)}<button type="button" className={talk ? 'mini-other' : 'mini-go'} disabled={!canAct} onClick={() => please()}>{about ? fishPlease(about) : 'Can I have it, please?'}</button></>}
       {give && pickedItem && <button type="button" className="mini-go" disabled={!canAct} onClick={() => { warm(); send({ type: 'fishGive', card: picked }); }}>Give this card</button>}

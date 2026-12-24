@@ -17,7 +17,7 @@ export function useRoom(ref: RefObject<HTMLElement | null>, playing: boolean) {
       const scale = (el as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1, side = window.innerHeight <= 500;
       const foot = layout.querySelector<HTMLElement>('.frame-foot')?.offsetHeight ?? 0, live = side ? 0 : layout.querySelector<HTMLElement>('.live-float')?.offsetHeight ?? 0;
       const bar = layout.parentElement?.querySelector<HTMLElement>(':scope > .topbar'), held = bar && getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0; // a bar that stays at the top covers what is under it
-      const top = el.getBoundingClientRect().top + window.scrollY, whole = window.innerHeight - held - foot - live - 12, below = whole + held - top, fits = below >= 400;
+      const top = el.getBoundingClientRect().top + window.scrollY, whole = window.innerHeight - held - foot - live - 12, below = whole + held - top, fits = below >= 480;
       el.style.setProperty('--room', `${Math.max(side ? 260 : 380, fits ? below : whole) / scale}px`);
       if (!fits && playing && !shown) { shown = true; window.scrollTo({ top: Math.max(0, top - held - 6), behavior: 'auto' }); }
     };

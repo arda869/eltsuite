@@ -90,7 +90,7 @@ async function group(s, BASE, axe) {
       assert.equal((await room(s.p)).state.fish.n, f.n); await press(p, 'button', yes ? 'Yes, here you are.' : 'No, sorry.');
     } else if (f.step === 'please') await press(p, 'button', /^Can I have (it|them), please\?$/);
     else { const give = hand.filter(id => id !== f.last.card).sort((a, b) => hold(fam(a)) - hold(fam(b)))[0]; await press(p, 'button', of(give).title, p.locator(flat ? '.gf-hand' : '.gft-hand')); await press(p, 'button', 'Give this card'); swaps++; }
-    const next = (await until(s.p, `the move after “${f.step}”`, (x, n) => x.n > n, f.n)).state.fish;
+    const next = (await until(s.p, `the move after “${f.step}”`, (x, n) => x.n > n, f.n).catch(async e => { throw Error(`${await p.evaluate(() => [...document.querySelectorAll('[role="alert"], .gft-acts, .gf-go')].map(x => `${x.textContent}${x.disabled ? ' (off)' : ''}`).join(' | '))}: ${e.message}`); })).state.fish;
     if (!['give', 'won'].includes(next.step)) for (const x of next.seats) assert.equal(next.hands[x.id].length, next.sizes[x.id], 'everyone keeps the same number of cards');
   }
   const f = (await room(s.p)).state.fish; assert.equal(f.step, 'won'); assert.ok(swaps >= 1 && noes, `swaps ${swaps}, noes ${noes}`); await sealed();
