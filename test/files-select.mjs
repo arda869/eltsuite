@@ -27,7 +27,11 @@ export async function filesSelect(s, b, base, axe, out) {
   await item('Alpha notes').click(); await bar.getByText('1 selected').waitFor(); assert.ok(here(), 'one click doesn’t open');
   await p.keyboard.press('Escape'); await bar.waitFor({ state: 'detached' });
   // A filter lasts while you're here, says when nothing matches and offers the way back.
-  await p.getByRole('button', { name: 'Type', exact: true }).click(); await p.getByRole('group', { name: 'Types to show' }).getByRole('checkbox', { name: /^Flashcards/ }).uncheck(); await p.keyboard.press('Escape');
+  // One click on a type shows only that type; another adds one; Any type shows everything again.
+  await p.getByRole('button', { name: 'Type', exact: true }).click(); const types = p.getByRole('group', { name: 'Types to show' });
+  assert.equal(await types.getByRole('checkbox', { checked: true }).count(), 1, 'only “Any type” is ticked to begin with'); assert.equal(await types.getByText('Games', { exact: true }).count(), 0, 'types with no files are not offered');
+  await types.getByRole('checkbox', { name: /^Flashcards/ }).check(); await item('Alpha notes').waitFor({ state: 'detached' }); assert.ok(await item('Bravo words').isVisible(), 'the type clicked is the one that shows');
+  await types.getByRole('checkbox', { name: /^Collab documents/ }).check(); await item('Alpha notes').waitFor(); await types.getByRole('checkbox', { name: 'Any type' }).check(); await types.getByRole('checkbox', { name: /^Collab documents/ }).check(); await p.keyboard.press('Escape');
   await item('Bravo words').waitFor({ state: 'detached' }); await p.reload(); await item('Bravo words').waitFor();
 
   for (const layout of ['Icons', 'List']) {

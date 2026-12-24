@@ -1,6 +1,7 @@
 import { worldOf } from '../minigames/worlds';
 import { WordPassword } from '../collab/word/Password';
 import { DestinationPicker } from '../components/WorkWindows';
+import { MoveDialog } from '../components/MoveDialog';
 import { Window } from '../components/Window';
 import {useResourceColumns} from '../components/ResizableColumns';
 import { FileBin } from './FileBin';
@@ -528,7 +529,7 @@ export function MediaArchive() {
   const deleteF = (f: string) => removeAll([], [f]);
   const removeE = (list: Entry[]) => removeAll(list, []);
   const downloadOffline = async (entry: Entry) => {
-    setBusy('Preparing offline HTML and embedding media…');
+    setBusy('Getting the lesson ready to use without internet…');
     try {
       const {makeOfflineFile,saveOfflineFile} = await import('../offline/export');
       const file = await makeOfflineFile({doc:entry.doc,lesson:entry.cls});
@@ -692,7 +693,7 @@ export function MediaArchive() {
     if (en.cls)
       return [
         { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },
-        ...(canPrint(modeOfItem(en.cls)) ? [{ label: 'Download offline HTML', icon: 'import', onClick: () => void downloadOffline(en) } as MenuItem, { label: 'Export as a worksheet…', icon: 'import', onClick: () => setExporting(en.cls!) } as MenuItem] : []),
+        ...(canPrint(modeOfItem(en.cls)) ? [{ label: 'Download to use without internet', icon: 'import', onClick: () => void downloadOffline(en) } as MenuItem, { label: 'Export as a worksheet…', icon: 'import', onClick: () => setExporting(en.cls!) } as MenuItem] : []),
         { label: 'Share with a colleague…', icon: 'person', onClick: () => (setLessonWarned(false), setSharingLesson(en.cls!)) },
       ];
     if (en.doc)
@@ -703,7 +704,7 @@ export function MediaArchive() {
         ...(en.doc.kind !== 'pd' && en.doc.kind !== 'file' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void makeCopy(en.doc!) } as MenuItem] : []),
         { label: 'Cut', icon:'cut', hint:'Ctrl/⌘ X', onClick:()=>beginCut([en.key]) },
         { label: 'Move to…', icon: 'folder', onClick: () => setMoving([en]) },
-        ...(en.doc.kind==='lesson' ? (canPrint(modeOfItem(en.doc))?[{label:'Download offline HTML',icon:'import',onClick:()=>void downloadOffline(en)} as MenuItem]:[]) : [{ label: 'Download', icon: 'import', onClick: () => (en.doc!.kind === 'file' ? saveFile(en) : void download([en])) } as MenuItem]),
+        ...(en.doc.kind==='lesson' ? (canPrint(modeOfItem(en.doc))?[{label:'Download to use without internet',icon:'import',onClick:()=>void downloadOffline(en)} as MenuItem]:[]) : [{ label: 'Download', icon: 'import', onClick: () => (en.doc!.kind === 'file' ? saveFile(en) : void download([en])) } as MenuItem]),
         ...(orgFolders.length ? [{ label: `Copy to ${libName(myOrg)}…`, icon: 'copyall', onClick: () => setToOrg(en.doc!) } as MenuItem] : []),
         'sep',
         { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeE([en]) },
@@ -937,7 +938,7 @@ export function MediaArchive() {
   const filters = (
     <FileFilters
       kinds={kinds}
-      kindOptions={ALL_KINDS.map((k) => ({ k: k.k, label: k.label, count: entries.filter((e) => e.kind === k.k && (section === 'home' || inTree(e.folder, folder))).length }))}
+      kindOptions={ALL_KINDS.map((k) => ({ k: k.k, label: k.label, count: (section === 'home' ? pool : entries.filter((e) => inTree(e.folder, folder))).filter((e) => e.kind === k.k).length }))}
       onKinds={setKinds}
       person={person} people={peopleList} onPerson={setPerson}
       changed={changed} onChanged={setChanged}
@@ -1162,7 +1163,7 @@ export function MediaArchive() {
           addFiles(e.dataTransfer.files);
         }}
       >
-        {over && <div className="ma-drop">Drop pictures or sounds to add them{folder ? ` to ${leafOf(folder)}` : ''}</div>}
+        {over && <div className="ma-drop">Drop files here to add them{folder ? ` to ${leafOf(folder)}` : ''}</div>}
         <aside className="ma-side fh-side">
           <div className="fh-panel">
             <nav className="ma-nav ma-places" aria-label="My Files">
@@ -1417,7 +1418,7 @@ export function MediaArchive() {
               <button type="button" className="btn small-btn" onClick={() => setExporting(oneEntry.cls!)}>
                 <UiIcon name="import" size={14} /> Export
               </button>
-              <button type="button" className="btn small-btn" onClick={()=>void downloadOffline(oneEntry)}>Download offline HTML</button>
+              <button type="button" className="btn small-btn" onClick={()=>void downloadOffline(oneEntry)}>Download to use without internet</button>
             </span>
           </aside>
         )}
@@ -1443,7 +1444,7 @@ export function MediaArchive() {
               <button type="button" className="btn small-btn" onClick={() => openE(oneEntry)}>
                 <UiIcon name="fullscreen" size={14} /> Open
               </button>
-              {oneEntry.doc.kind === 'lesson' && canPrint(modeOfItem(oneEntry.doc)) && <button className="btn small-btn" onClick={()=>void downloadOffline(oneEntry)}>Download offline HTML</button>}
+              {oneEntry.doc.kind === 'lesson' && canPrint(modeOfItem(oneEntry.doc)) && <button className="btn small-btn" onClick={()=>void downloadOffline(oneEntry)}>Download to use without internet</button>}
               <button type="button" className="btn small-btn" onClick={() => setSharing(oneEntry.doc!)}>
                 <UiIcon name="person" size={14} /> Share
               </button>
@@ -1588,26 +1589,6 @@ function SharedMark() {
       <UiIcon name="groups" size={11} />
     </span>
   );
-}
-
-function MoveDialog({ uid, folders, names, count, from, onClose, onMove }: { uid: string; folders: string[]; names: string[]; count: number; from: string | null; onClose: () => void; onMove: (to: string) => void }) {
-  const [to,setTo] = useState(from ?? ''), [error,setError] = useState('');
-  const [made,setMade] = useState<string[]>([]);
-  const all = [...new Set([...folders,...made])].sort();
-  const create = async () => {
-    setError('');
-    try {
-      const path = await makeFolder(uid, all, to);
-      if (path) { setMade(current => [...current,path]); setTo(path); }
-    } catch { setError('We couldn’t make the folder. Check your connection and try again.'); }
-  };
-  return <Window title={count === 1 ? 'Move to a folder' : `Move ${count} items to a folder`} label="Move" onClose={onClose} size="md" steady className="wn-dest ma-move-win"
-    head={<>{names.slice(0,3).map((n, i) => <span key={i} className="wn-chip ma-move-chip">{n}</span>)}{names.length > 3 && <span className="wn-chip ma-move-chip">and {names.length - 3} more</span>}</>}
-    note={<>Move to <b>My Files{to ? ` / ${to}` : ''}</b></>}
-    actions={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={from !== null && to === from} onClick={() => onMove(to)}>Move here</button></>}>
-    <DestinationPicker label="Folders" items={[{id:'',label:'My Files',detail:'My Files',icon:'archive'},...all.map(folder => ({id:folder,label:leafOf(folder),detail:'My Files / ' + folder,icon:'folder'}))]} selected={to} onSelect={setTo} breadcrumbs={<>My Files{to ? ' / ' + to : ''}</>} onNewFolder={() => void create()}/>
-    {error && <p className="error" role="alert">{error}</p>}
-  </Window>;
 }
 
 function months(list: Entry[]): [string, Entry[]][] {
