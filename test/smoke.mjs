@@ -4446,6 +4446,22 @@ const J = {
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
+  'Resource Hub publishing: a collection is published with its own cover, and a new promise reaches teachers': async (b) => {
+    const s=await session(b);const p=s.p;
+    await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs['superAdmins/teacher@example.com']={name:'Arda',by:'x',byName:'The owner',at:Date.now()};localStorage.setItem('mockfs',JSON.stringify(fs));});
+    await p.goto(`${BASE}/resource-hub/admin?collection=otg`);
+    await p.getByRole('button',{name:'Start collection draft',exact:true}).click();
+    await p.getByRole('textbox',{name:/^Promise/}).fill('A gap-fill that turns into a conversation.');
+    await p.getByRole('button',{name:'Save draft',exact:true}).click();
+    await p.getByRole('button',{name:'Send for review',exact:true}).click();
+    await p.getByRole('button',{name:'Publish collection',exact:true}).click();
+    await p.waitForFunction(()=>JSON.parse(localStorage.getItem('mockfs'))['resourceHubCollectionsPublished/otg']?.promise==='A gap-fill that turns into a conversation.',null,{timeout:8000}).catch(async()=>{throw Error('The collection was not published: '+(await p.locator('.rhe-error').allInnerTexts()).join(' '))});
+    await p.goto(`${BASE}/resource-hub`);
+    await p.locator('.hb-side button.is-coll',{hasText:'Outside the gap'}).click();
+    await p.locator('.hb-coll-head').getByText('A gap-fill that turns into a conversation.').waitFor();
+    if(!(await p.locator('.hb-coll-head img').getAttribute('src')).startsWith('data:image/svg+xml'))throw Error('The collection lost its own cover');
+    return s;
+  },
   'Resource Hub: a super admin links a lesson from My Files, publishes its tasks and notes with the Hub details, sees when it changes, and clears old drafts': async (b) => {
     const s=await session(b);const p=s.p;
     await p.setViewportSize({width:1440,height:900});

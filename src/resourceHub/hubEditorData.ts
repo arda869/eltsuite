@@ -206,13 +206,19 @@ export async function saveCollectionDraft(next: HubCollectionDraft, expectedRevi
     tx.set(ref, saved); return saved;
   });
 }
+/** A collection's own cover is a drawing (collectionArt in catalog.ts); one that was added is a JPEG. */
+const PICTURE = /^(https?:\/\/|\/|data:image\/jpeg;base64,)/i;
+function checkCollectionPictures(draft: Pick<HubCollectionDraft, 'cover' | 'headerImage'>) {
+  if (!PICTURE.test(draft.cover) && !draft.cover.startsWith('data:image/svg+xml;charset=utf-8,')) throw new Error('Choose a cover: a JPG, PNG or WebP picture.');
+  if (draft.headerImage && !PICTURE.test(draft.headerImage)) throw new Error('Choose another page header: a JPG, PNG or WebP picture.');
+}
 export async function sendCollectionForReview(id: HubCollectionId, expectedRevision: number) {
   return runTransaction(db, async tx => {
     const ref = collectionDraftRef(id), current = await tx.get(ref);
     if (!current.exists() || current.data().revision !== expectedRevision) throw new Error('Reload this collection before review.');
     const draft = current.data() as HubCollectionDraft;
     if (!draft.title.trim() || !draft.promise.trim() || !/^#[0-9a-fA-F]{6}$/.test(draft.accent) || !/^#[0-9a-fA-F]{6}$/.test(draft.paperAccent)) throw new Error('Add a name, promise and valid accent colours first.');
-    if (!/^(https?:\/\/|\/|data:image\/jpeg;base64,)/i.test(draft.cover) || (draft.headerImage && !/^(https?:\/\/|\/|data:image\/jpeg;base64,)/i.test(draft.headerImage))) throw new Error('Use a valid uploaded image or image URL.');
+    checkCollectionPictures(draft);
     tx.update(ref, { state: 'in-review', revision: expectedRevision + 1, updatedAt: Date.now() });
   });
 }
@@ -230,7 +236,7 @@ export async function publishCollection(id: HubCollectionId, expectedRevision: n
     const draft = current.data() as HubCollectionDraft;
     if (draft.state !== 'in-review') throw new Error('Send the collection for review before publishing.');
     if (!draft.title.trim() || !draft.promise.trim() || !/^#[0-9a-fA-F]{6}$/.test(draft.accent) || !/^#[0-9a-fA-F]{6}$/.test(draft.paperAccent)) throw new Error('Add a name, promise and valid accent colours first.');
-    if (!/^(https?:\/\/|\/|data:image\/jpeg;base64,)/i.test(draft.cover) || (draft.headerImage && !/^(https?:\/\/|\/|data:image\/jpeg;base64,)/i.test(draft.headerImage))) throw new Error('Use a valid uploaded image or image URL.');
+    checkCollectionPictures(draft);
     const publishedAt = Date.now();
     const edition = { id, title: draft.title, promise: draft.promise, cover: draft.cover, accent: draft.accent, paperAccent: draft.paperAccent, headerImage: draft.headerImage, visible: draft.visible !== false, edition: draft.revision, publishedAt, publishedBy: uid };
     tx.set(collectionPublicRef(id), edition);
