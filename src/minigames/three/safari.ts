@@ -5,11 +5,12 @@ import { beastAt, beastHit, SAFARI, safariPlan, strollAt } from '../places';
 import type { Hit, World } from '../world';
 import { at, ease, group, mesh, type Kit, type Sign, type V3 } from './kit';
 import type { Stage } from './stage';
+import { street } from './street';
 
 // Sound safari: a word is heard, and the animals walk past with words on their signs. The one carrying the word that
 // was heard is photographed before it has gone. Nothing shows the word until then, except its sign.
 
-type Beast = T.Group & { step: (t: number, still: boolean) => void; turn: (to: 1 | -1) => void; nod: (v: number) => void };
+export type Beast = T.Group & { step: (t: number, still: boolean) => void; turn: (to: 1 | -1) => void; nod: (v: number) => void };
 type Coat = { body: string; belly: string; neck?: number; size?: number; ears?: 'big' | 'round' | 'mane' | 'leaf'; trunk?: boolean; stripes?: string; spots?: string; horns?: string; snout?: number; mane?: string };
 const COATS: Coat[] = [
   { body: '#8fa6d8', belly: '#cdd9f5', ears: 'big', trunk: true, size: 1.08 },
@@ -63,9 +64,20 @@ function beast(kit: Kit, c: Coat): Beast {
   return out;
 }
 
+/** What differs between the game's two looks: the place, what goes past, its sign, and the photo. The game is the same. */
+export type SafariSet = {
+  beasts: Beast[]; size: (i: number, tall: boolean) => number;
+  /** A sign (its first part) and what holds it. */
+  sign: () => T.Group; faded: string;
+  /** Which way the one in the photo stands, and the photo's colours. */
+  yaw: number; photo: { paper: string; back: string; ground: string; light: string; ink: string }; confetti?: string[];
+  /** The frame changed: whoever takes the photos, and what only the upright frame has. */
+  stand: () => void; face: (to: 1 | -1) => void; tick: (now: number, calm: boolean, cheer: number | null) => void;
+};
 const GROUND = SAFARI.ground, SIGN = SAFARI.sign;
-export function safariWorld(stage: Stage): World {
-  const { scene, kit, api } = stage, words = wordsOf(api.game);
+/** The young look: a sunny plain, our animals, and a fox with a camera. */
+function plain(stage: Stage): SafariSet {
+  const { scene, kit } = stage;
   scene.add(kit.sky('#0f86d8', '#b5ecf4', '#ffe2a8', { dir: [-0.42, 0.2, -0.88], color: '#ffd98a', power: 0.9 }));
   scene.fog = new T.Fog('#ffe9c4', 26, 120);
   stage.light('#ffe3b8', 3.1, [-6, 11, 10], '#ffeccc', '#b99a5a', 1.2, 13);
@@ -110,19 +122,35 @@ export function safariWorld(stage: Stage): World {
   const lens = group(mesh(kit.box(0.62, 0.42, 0.26, 0.07), kit.toy('#39425c'), 0, 0, 0), mesh(kit.cyl(0.15, 0.17, 0.24, 20), kit.toy('#20263a'), 0, -0.01, 0.2), mesh(kit.cyl(0.115, 0.115, 0.02, 20), kit.toy('#7fd3ff', { glow: '#9fe2ff', glowBy: 0.5 }), 0, -0.01, 0.33), mesh(kit.box(0.2, 0.1, 0.16, 0.03), kit.toy('#ff5f6d'), 0.12, 0.25, 0));
   lens.children[1].rotation.x = lens.children[2].rotation.x = Math.PI / 2; lens.position.set(0, 0.52, 0.62); fox.add(lens); fox.arms('hold');
   fox.rotation.y = 0.5; scene.add(fox);
-  let plan = safariPlan(stage.tall), foxAt = 0;
+  let foxAt = 0;
+  const pole = kit.cyl(0.07, 0.07, 1.5, 10), wood = kit.mat('#a8703f');
   const stand = () => {
-    plan = safariPlan(stage.tall); stage.see(plan.cam); bank.visible = stage.tall;
+    bank.visible = stage.tall;
     const f = stage.point(stage.tall ? 0.15 : 0.115, 0.965, { z: 3.4 }), e = stage.point(0.5, 1, { z: 4.3 }); foxAt = f.y; fox.position.copy(f); fox.scale.setScalar(stage.tall ? 0.8 : 1.15); tall.position.set(0, e.y - 0.55, 4.3);
   };
+  return {
+    beasts: COATS.map((c) => beast(kit, c)), size: (i, high) => (COATS[i].size ?? 1) * safariPlan(high).size,
+    sign: () => group(kit.sign({ w: SIGN.w, h: SIGN.h }), mesh(pole, wood, -0.95, -1.1, -0.16), mesh(pole, wood, 0.95, -1.1, -0.16)), faded: '#b9a48c',
+    yaw: -0.75, photo: { paper: '#ffffff', back: '#8fd6f2', ground: '#f1c65a', light: '#fff3b8', ink: '#3a2a4a' }, stand,
+    face: (to) => fox.look(to === 1 ? 1 : -1, 0.4),
+    tick: (now, calm, cheer) => {
+      clouds.position.x = calm ? 0 : Math.sin(now * 0.03) * 2;
+      fox.blink(!calm && now % 4.1 > 3.98 ? 0.1 : 1); fox.position.y = foxAt + (calm ? 0 : Math.sin(now * 2.2) * 0.03) + (cheer !== null && !calm ? Math.abs(Math.sin(cheer * 7)) * 0.3 : 0);
+    },
+  };
+}
+
+export function safariWorld(stage: Stage): World {
+  const { scene, kit, api } = stage, words = wordsOf(api.game), set = kit.look === 'adult' ? street(stage) : plain(stage);
+  let plan = safariPlan(stage.tall);
+  const stand = () => { plan = safariPlan(stage.tall); stage.see(plan.cam); set.stand(); };
   stand();
 
   // The animals of this word, each with its sign.
   type Walker = { word: string; g: T.Group; beast: Beast; sign: Sign; board: T.Group; hit: Hit; x: number; out: number; shy: number; rise: number };
-  const beasts = COATS.map((c) => beast(kit, c)), walkers: Walker[] = [];
-  const pole = kit.cyl(0.07, 0.07, 1.5, 10), wood = kit.mat('#a8703f');
+  const { beasts } = set, walkers: Walker[] = [];
   for (let i = 0; i < WALK.most; i++) {
-    const sign = kit.sign({ w: SIGN.w, h: SIGN.h }), board = group(sign, mesh(pole, wood, -0.95, -1.1, -0.16), mesh(pole, wood, 0.95, -1.1, -0.16)), g = group(board);
+    const board = set.sign(), sign = board.children[0] as Sign, g = group(board);
     g.visible = false; scene.add(g);
     walkers.push({ word: '', g, beast: beasts[i], sign, board, x: -1, out: 0, shy: 9, rise: 1, hit: { id: 'a' + i, label: '', x: -1, y: 0.6, w: 0.3, h: 0.5, key: String(i + 1) } });
   }
@@ -133,10 +161,10 @@ export function safariWorld(stage: Stage): World {
   const flash = new T.Mesh(kit.keep(new T.PlaneGeometry(200, 200)), kit.keep(new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, fog: false, depthTest: false, depthWrite: false, toneMapped: false })));
   flash.position.set(0, 1, 9); flash.renderOrder = 9; flash.visible = false; scene.add(flash);
   // The photo, with the animal stepping out of it.
-  const photo = new T.Group(), sheet = mesh(kit.box(4.3, 5.1, 0.14, 0.1), kit.mat('#ffffff', { rough: 0.5, coat: 0.5 }), 0, 0, 0), pane = mesh(kit.box(3.8, 3.7, 0.06, 0.04), kit.mat('#8fd6f2', { rough: 0.9, coat: 0 }), 0, 0.42, 0.07), hill = mesh(kit.sph, kit.mat('#f1c65a', { rough: 0.95, coat: 0 }), 0, -0.98, 0.1, [1.88, 0.5, 0.1]), sun = mesh(kit.ball, kit.mat('#fff3b8', { rough: 1, glow: '#ffe27a', glowBy: 0.6 }), 1.1, 1.5, 0.08, [0.42, 0.42, 0.04]);
-  const caption = kit.words('', 4.2, '#3a2a4a'), hero = new T.Group(); caption.scale.setScalar(3.7); caption.position.set(0, -2.02, 0.3);
+  const photo = new T.Group(), sheet = mesh(kit.box(4.3, 5.1, 0.14, 0.1), kit.mat(set.photo.paper, { rough: 0.5, coat: 0.5 }), 0, 0, 0), pane = mesh(kit.box(3.8, 3.7, 0.06, 0.04), kit.mat(set.photo.back, { rough: 0.9, coat: 0 }), 0, 0.42, 0.07), hill = mesh(kit.sph, kit.mat(set.photo.ground, { rough: 0.95, coat: 0 }), 0, -0.98, 0.1, [1.88, 0.5, 0.1]), sun = mesh(kit.ball, kit.mat(set.photo.light, { rough: 1, glow: '#ffe27a', glowBy: 0.6 }), 1.1, 1.5, 0.08, [0.42, 0.42, 0.04]);
+  const caption = kit.words('', 4.2, set.photo.ink), hero = new T.Group(); caption.scale.setScalar(3.7); caption.position.set(0, -2.02, 0.3);
   photo.add(sheet, pane, hill, sun, caption, hero); photo.visible = false; scene.add(photo);
-  const confetti = kit.confetti(api.calm ? 0 : 40); scene.add(confetti);
+  const confetti = kit.confetti(api.calm ? 0 : 40, set.confetti); scene.add(confetti);
 
   let index = 0, from = 0, walk = 0, start = 0, long = 1, to: 1 | -1 = 1, over: '' | 'right' | 'missed' = '', done = 9, now = 0, tried: string[] = [], mark: MiniMark = {}, aim: { w: Walker; q: number } | null = null, again = 0;
   const REST = 1.1;
@@ -149,7 +177,7 @@ export function safariWorld(stage: Stage): World {
     walkers.forEach((w, i) => {
       w.g.remove(w.beast); w.beast = beasts[(i * 1 + index * 2 + k * 3) % beasts.length]; w.word = h.signs[i] ?? ''; w.out = 0; w.shy = 9;
       if (!w.word) { w.g.visible = false; return; }
-      w.g.add(w.beast); w.beast.position.set(0, 0, 0); w.beast.scale.setScalar((COATS[beasts.indexOf(w.beast)].size ?? 1) * plan.size); w.beast.turn(to); w.beast.nod(0);
+      w.g.add(w.beast); w.beast.position.set(0, 0, 0); w.beast.scale.setScalar(set.size(beasts.indexOf(w.beast), stage.tall)); w.beast.turn(to); w.beast.nod(0);
       w.sign.say(w.word); w.hit.label = w.word; w.board.position.set(0, plan.board, 0.3);
     });
     place();
@@ -165,7 +193,7 @@ export function safariWorld(stage: Stage): World {
   };
   const showPhoto = (kind: 'right' | 'missed') => {
     const w = walkers.find((x) => x.word === words[index].w), b = w?.beast ?? beasts[0];
-    hero.clear(); const copy = b.clone(); copy.position.set(0, 0, 0); copy.scale.setScalar(0.94); copy.rotation.y = -0.75; hero.add(copy); hero.position.set(-0.1, -1.2, 0.5);
+    hero.clear(); const copy = b.clone(); copy.position.set(0, 0, 0); copy.scale.setScalar(0.94); copy.rotation.y = set.yaw; hero.add(copy); hero.position.set(-0.1, -1.2, 0.5);
     if (w && kind === 'right') w.g.visible = false;
     caption.set(words[index].w); photo.visible = true;
   };
@@ -174,14 +202,14 @@ export function safariWorld(stage: Stage): World {
     photo.visible = view.visible = flash.visible = false;
     setWalk(m.h ?? 0);
     if (over) showPhoto(over);
-    fox.look(to === 1 ? 1 : -1, 0.4); say();
+    set.face(to); say();
   };
   return {
-    shape: () => { stand(); place(); walkers.forEach((w) => { if (w.word) w.beast.scale.setScalar((COATS[beasts.indexOf(w.beast)].size ?? 1) * plan.size); }); say(); },
+    shape: () => { stand(); place(); walkers.forEach((w) => { if (w.word) w.beast.scale.setScalar(set.size(beasts.indexOf(w.beast), stage.tall)); }); say(); },
     load,
     change: (m, before) => {
       mark = m; tried = m.w ?? [];
-      if ((m.n ?? 0) > (before.n ?? 0)) { const w = walkers.find((x) => x.word === tried[tried.length - 1]); if (w) { w.shy = 0; w.sign.say(w.word, '#b9a48c'); aim = { w, q: 0 }; } api.sound('wrong'); if (!m.x) again = 0.9; }
+      if ((m.n ?? 0) > (before.n ?? 0)) { const w = walkers.find((x) => x.word === tried[tried.length - 1]); if (w) { w.shy = 0; w.sign.say(w.word, set.faded); aim = { w, q: 0 }; } api.sound('wrong'); if (!m.x) again = 0.9; }
       if (m.r && !before.r) { over = 'right'; done = 0; const w = walkers.find((x) => x.word === words[index].w); if (w) aim = { w, q: 0 }; showPhoto('right'); api.sound('word'); again = 0.7; }
       else if (m.x && !before.x) { over = 'missed'; done = 0; showPhoto('missed'); api.sound('lost'); again = 0.7; }
       else if ((m.h ?? 0) > (before.h ?? 0)) { api.sound('caught'); setWalk(m.h ?? 0); again = 0.5; }
@@ -217,11 +245,10 @@ export function safariWorld(stage: Stage): World {
       if (over) {
         done += dt; const k = calm ? 1 : ease((done - 0.12) / 0.5), pop = calm ? 1 : 1 + Math.sin(Math.min(1, done / 0.75) * Math.PI) * 0.1;
         const mid = stage.point(0.5, 0.5, { z: 3.4 }).y; photo.position.set(0, mid - 5.62 * (1 - k), 3.4); photo.scale.setScalar((0.55 + 0.45 * k) * pop * (stage.tall ? 0.78 : 0.92)); photo.rotation.set(-0.05, (1 - k) * 1.6 + (calm ? 0 : Math.sin(now * 1.6) * 0.05), over === 'right' ? -0.05 : 0.06);
-        hero.scale.setScalar(0.6 + 0.3 * k); (hero.children[0] as Beast | undefined)?.rotation.set(0, -0.75 + (calm ? 0 : Math.sin(now * 2) * 0.12), 0);
+        hero.scale.setScalar(0.6 + 0.3 * k); (hero.children[0] as Beast | undefined)?.rotation.set(0, set.yaw + (calm ? 0 : Math.sin(now * 2) * 0.12), 0);
         if (over === 'right' && !calm && done > 0.45 && done - dt <= 0.45) confetti.at(0, 1.2, 4.2, 1.1);
       }
-      clouds.position.x = calm ? 0 : Math.sin(now * 0.03) * 2;
-      fox.blink(!calm && now % 4.1 > 3.98 ? 0.1 : 1); fox.position.y = foxAt + (calm ? 0 : Math.sin(now * 2.2) * 0.03) + (over === 'right' && !calm ? Math.abs(Math.sin(done * 7)) * 0.3 : 0);
+      set.tick(now, calm, over === 'right' ? done : null);
       confetti.tick(dt);
     },
   };

@@ -13,7 +13,7 @@ import { LessonToolDialog } from '../ai/LessonTools';
 import { ActionsPanel, placeActionsMenu, type ActionTile } from '../ai/ActionsPanel';
 import { MaterialImport } from '../materials/MaterialImport';
 import { useAiPilot } from '../ai/pilot';
-import { lessonStyleOf } from '../lib/lessonStyle';
+import { lessonStyleOf, miniLookOf } from '../lib/lessonStyle';
 import '../lessons/youngLesson.css';
 import '../lessons/examLesson.css';
 import '../lessons/themeLayers.css';
@@ -177,7 +177,7 @@ import { CLASS_COPY, groupsFor, isLearnerCopy } from '../lib/copies';
 import { clearCopy } from '../lib/copyStore';
 import { setTaskWay, useTeachCopies, VisitedRoom } from '../lib/teachCopies';
 import { MiniTools, useMiniBoards } from '../minigames/MiniTeach';
-import { MiniTogether, type MiniTogetherNow } from '../minigames/together';
+import { MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
 import type { Interaction } from '../lib/interaction';
 import { TaskVersionsDialog, WhoSeesDialog } from '../components/TaskDialogs';
 import { paneParts } from '../lib/taskPane';
@@ -1908,7 +1908,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     {/* The task's Interaction, for the activity inside it. Cast until the Task type holds `interaction` (the pane's job adds it). */}
     <TaskInteractionContext.Provider value={(task as { interaction?: 'own' | 'groups' | 'class' | null } | undefined)?.interaction}>
     <ActivityHalfContext.Provider value={halvesIn(task) ? half : undefined}>
-    <div className={isFile ? 'classes-shell lesson-file-shell' : 'shell wide classes-shell'} data-lesson-style={lessonStyleOf(c)} data-open-task-id={task?.id ?? ''} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
+    <MiniStyle.Provider value={miniLookOf(c)}><div className={isFile ? 'classes-shell lesson-file-shell' : 'shell wide classes-shell'} data-lesson-style={lessonStyleOf(c)} data-open-task-id={task?.id ?? ''} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
       {isFile && menuBar && menuSlot && createPortal(menuBar, menuSlot)}
       {isFile && menuBar && besideSlot && createPortal(saveState, besideSlot)}
       {isFile && file && headerSlot && createPortal(<div className="lf-header-controls">
@@ -2492,7 +2492,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         </Suspense>
       )}
       {idOpen && task && <IdentityDialog value={task.identity} used={lessonIdentities(tasks)} onSave={(v, scope) => void saveIdentity(v, scope)} onClose={() => setIdOpen(false)} />}
-    </div>
+    </div></MiniStyle.Provider>
     </ActivityHalfContext.Provider>
     </TaskInteractionContext.Provider>
     </LessonModeContext.Provider>

@@ -3,7 +3,7 @@ import type { JSONContent } from '@tiptap/react';
 import { FlashItemLearner } from '../flash/FlashItem';
 import { LearnerVersionComparison } from '../communicative/VersionComparison';
 import { useLearningTime } from '../lib/learningTime';
-import { lessonStyleOf } from '../lib/lessonStyle';
+import { lessonStyleOf, miniLookOf } from '../lib/lessonStyle';
 import { LessonEnd } from '../lessons/LessonEnd';
 import { YoungBanner, YoungBuddy, YoungEffects, YoungInstr, YoungProgress, YoungScore, YoungSoundToggle } from '../lessons/young';
 import { ExamClock, ExamPartLine, ExamQuestionList } from '../lessons/examStyle';
@@ -103,7 +103,7 @@ import { Chevron } from '../components/Chevron';
 import { useCloseGuard } from '../components/SaveState';
 import { CopyCursors, Faces, facesIn } from '../components/Copies';
 import { useKeepShared, useLearnCopies } from '../lib/learnCopies';
-import { MiniTogether, type MiniTogetherNow } from '../minigames/together';
+import { MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
 
 function feedbackFailure(error: unknown) {
   const code = (error as { code?: string })?.code ?? '';
@@ -896,7 +896,7 @@ export function LearnerLesson() {
                   </div>
                 ) : (
                 <>{(task.family || task.variants?.length) && <LearnerVersionComparison classId={classId} itemId={itemId} taskId={task.family ?? task.id} />}
-                <MiniTogether.Provider value={together}><TaskRenderer
+                <MiniStyle.Provider value={miniLookOf(c)}><MiniTogether.Provider value={together}><TaskRenderer
                   content={task.content}
                   responses={responses}
                   onChange={change}
@@ -929,7 +929,7 @@ export function LearnerLesson() {
                   onSharedDraw={(pickId, next, seq) => drawShared(classId, current, pickId, next.h, next.b, seq, (profile?.role === 'learner' ? profile.displayName : '').split(' ')[0] || tr('A learner')).catch((e) => console.error(e))}
                   liveHere={liveHere}
                   onToggleFlag={task.locked ? undefined : toggleFlag}
-                /></MiniTogether.Provider></>
+                /></MiniTogether.Provider></MiniStyle.Provider></>
                 )}
               </div>
               {lessonStyleOf(c) === 'young' && !neutralResult && <YoungEffects taskId={task.id} answered={answered} checked={checked} got={score} total={result.total} />}
