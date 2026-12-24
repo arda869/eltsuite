@@ -3,7 +3,7 @@ import { Avatar } from '../components/avatars';
 import { PeoplePicker, WinHead, type PersonOption } from '../components/Window';
 import { useClassAvatars } from '../lib/avatars';
 import { ProgressPanel, type PaneCommand, type PaneExtras } from './ProgressPanel';
-import { ActivitySide, FitBox, MainAction, PlayersRow, PromptCard, firstName, playerColour, playerColours, useFitFrame } from './players';
+import { ActivitySide, usePhone, FitBox, MainAction, PlayersRow, PromptCard, firstName, playerColour, playerColours, useFitFrame } from './players';
 import { whatNow } from './whatNow';
 import { useTaskInteraction } from './wayContext';
 import type { JSONContent } from '@tiptap/core';
@@ -161,6 +161,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   const order = localOrder ?? s.order;
   useEffect(() => setLocalOrder(null), [s.order.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   const flipBox = useRef<HTMLElement>(null);
+  const firstSeq = useRef<number | null>(null), phone = usePhone();
   // Every kind lays itself out in the room its frame has (players.tsx: useFitFrame, FitBox).
   useFitFrame(flipBox, fit);
   const colours = playerColours(s.people);
@@ -434,15 +435,18 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   const showScores = Object.keys(s.scores).length > 0 && c.settings.scoring !== false && !['snap', 'counters', 'board', 'goFish', 'ships', 'secretPicture'].includes(c.kind);
   const withSide = !isBoard && c.kind !== 'goFish' && !grid && !waiting && (!teacher || (takesTurns && !!active && s.phase !== 'ready'));
   const what = withSide ? whatNow(c, s, selfId, teacher) : null;
+  // Play has begun once something has happened after this screen first showed it running.
+  if (running && firstSeq.current === null) firstSeq.current = s.seq; else if (!running) firstSeq.current = null;
+  const begun = firstSeq.current !== null && s.seq > firstSeq.current;
   const finished = s.completed?.includes(selfId);
   const sideRest = !running ? undefined : takesTurns && active ? (active.id === selfId ? <><b>Your turn</b></> : <><b>{firstName(active.name)}</b> is playing</>) : finished ? <>Wait for your teacher.</> : undefined;
   const sideTime = remaining !== null && running ? <span className="as-time" role="timer" aria-label={`${remaining} seconds remaining`}>{remaining}s</span> : null;
   const sideGo = !teacher && c.kind === 'cue' && running ? <button type="button" className="btn primary as-go" disabled={busy || finished} onClick={() => send({ type: 'finishResponse' })}>{finished ? 'Finished' : 'I’ve finished'}</button> : null;
   const sideAction = sideRest || sideTime || sideGo ? <MainAction rest={sideRest}>{sideTime}{sideGo}</MainAction> : undefined;
-  const stageSide = withSide && what ? <ActivitySide label="Your activity"
+  const stageSide = withSide && what ? <ActivitySide label="Your activity" brief begun={begun}
     players={<PlayersRow people={s.people} colours={colours} activeId={takesTurns && running ? active?.id : undefined} selfId={selfId} />}
     card={<PromptCard kicker={what.kicker} quiet guide changeKey={what.text}><span>{what.text}</span>{showScores && <ul className="as-scores" aria-label="Scores">{Object.entries(s.scores).map(([id, score]) => <li key={id}><span>{s.people.find(p => p.id === id)?.name ?? c.settings.teamNames?.[id] ?? id}</span><b>{score}</b></li>)}</ul>}</PromptCard>}
-    action={sideAction} /> : null;
+    said={phone ? sideRest : undefined} action={phone ? (sideTime || sideGo ? <MainAction>{sideTime}{sideGo}</MainAction> : undefined) : sideAction} /> : null;
   // Taught live, others see what a learner points at (src/lib/pointAt.ts), but not a choice they can't see yet.
   const ownChoice = s.phase !== 'revealed' && (c.kind === 'opinion' ? c.settings.pinsVisible !== 'always' : ['survey', 'guessChart', 'sealedBids', 'ships', 'secretPicture'].includes(c.kind));
   return <MediaClass.Provider value={classId}><section ref={flipBox} data-point-own={ownChoice || undefined} className={`ca ca-kind-${c.kind} ca-pal-${c.settings.colours ?? 'class'}`} aria-label={ACTIVITY_LABELS[c.kind]}>
