@@ -165,7 +165,8 @@ export async function teachFromHub(s, base) {
   if (fs['sharedDocs/' + session.fileId]?.owner !== 'teacher1') throw Error('The Hub activity should be copied to My Files first.');
   const p = await s.ctx.newPage(); await p.goto(`${base}/lesson-join/${await codeOf(T)}`);
   await p.getByLabel('Your name').fill('Ela'); await p.getByRole('button', { name: /Join lesson/ }).click();
-  await p.waitForURL('**/learn/**'); await wait(p.locator('.task-frame'), 'the lesson for a guest'); await tab(T, 'People'); await wait(T.locator('.live-panel, .lp').getByText('Ela'), 'the guest in the teacher’s panel');
+  await p.waitForURL('**/learn/**'); await wait(p.locator('.task-frame'), 'the lesson for a guest'); await tab(T, 'People'); await wait(T.locator('.lp-people .person', { hasText: 'Ela' }), 'the guest in the teacher’s panel');
+  if (await T.getByText('Add learners to the class before starting.').count()) throw Error('The activity has started, so nothing should say it can’t.');
   await p.close();
 }
 
