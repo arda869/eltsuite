@@ -115,7 +115,8 @@ export function GridStage(p: Props) {
     return { cells: done && pic ? pic.cells : sec.marks[id], guide: !done && pic && (x === 'mine' || watching) ? pic.cells : [], more: done && pic ? pic.more : [], next: !done && g.step === 'tell' && g.turn === id && (x === 'mine' || watching) ? nextPoint(sec, id) ?? null : null, wrong: g.turn === id ? sec.wrong : null, done };
   };
   const view: GridView = { rows, cols, foot: !ships, big, pick: firing && big === 'theirs' ? cell : null, turn: g.turn === me ? 'mine' : 'theirs', news, ...(ships ? { seas: { mine: seaOf('mine'), theirs: seaOf('theirs') } } : { lines: { mine: lineOf('mine'), theirs: lineOf('theirs') } }) };
-  const names: Record<Which, string> = ships ? { mine: watching ? `${nameOf('a')}’s sea` : 'My sea', theirs: watching ? `${nameOf('b')}’s sea` : 'Their sea' } : { mine: watching ? `${nameOf('a')}’s picture` : 'My picture', theirs: watching ? `${nameOf('b')}’s picture` : 'Their picture' };
+  const theirName = g.sides[them].who.length > 1 ? nameOf(them) : firstName(nameOf(them)), of = (what: string) => (watching ? `${nameOf('b')}’s ${what}` : theirName.length < 13 ? `${theirName}’s ${what}` : `Their ${what}`);
+  const names: Record<Which, string> = ships ? { mine: watching ? `${nameOf('a')}’s sea` : 'My sea', theirs: of('sea') } : { mine: watching ? `${nameOf('a')}’s picture` : 'My picture', theirs: of('picture') };
 
   // Every square in words, for the keyboard and for a screen reader.
   const pair = (id: string) => { const [r, k] = cellAt(id); return `${bareName(w.side[r])}, ${w.top[k]}`; }, plus = (id: string) => { const [r, k] = cellAt(id); return <>{bareName(w.side[r])} <i>+</i> {w.top[k]}</>; };

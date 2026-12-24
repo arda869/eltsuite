@@ -17,6 +17,8 @@ export const longest = (all: readonly string[]) => ({ all: Math.max(1, ...all.ma
 /** A word's length, with an m or a w counted as more than one letter: “swimming” is a long word. */
 const wide = (x: string) => [...x].reduce((n, c) => n + (/[mwMW@%]/.test(c) ? 1.55 : /[A-Z]/.test(c) ? 1.2 : /[iljtf'’.,: ]/.test(c) ? 0.65 : 1), 0);
 
+/** On an upright phone long headings are read down the side, where there is room for them, and the short ones along the top. */
+export const turnsOver = (w: number, h: number, sideText: readonly string[], topText: readonly string[]) => w > 0 && w < h * 0.95 && w < 700 && longest(topText).all > longest(sideText).all;
 export function gridLayout(w: number, h: number, rows: number, cols: number, sideText: readonly string[], topText: readonly string[], foot = false): GridLayout {
   const how = w < h * 0.95 ? 'tall' : h < 430 || w < 700 ? 'low' : 'wide', edge = how === 'wide' ? 14 : 8, letter = how === 'wide' ? 9.4 : 7.6, line = how === 'wide' ? 20 : 15;
   const s = longest(sideText), t = longest(topText), few = (all: readonly string[]) => all.every((x) => x.length <= 3), short = few(sideText), tiny = few(topText), type = how === 'wide' ? 17 : 13.5;
@@ -41,9 +43,9 @@ export function gridLayout(w: number, h: number, rows: number, cols: number, sid
   const little = (x: number, y: number, roomW: number, roomH: number): BoardBox => { const cell = Math.min(roomW / cols, roomH / (rows * LEAN)); return { x: x + (roomW - cell * cols) / 2, y: y + (roomH - cell * rows * LEAN) / 2, w: cell * cols, h: cell * rows * LEAN, cell }; };
   if (how === 'tall') {
     const plate = h < 640 ? { x: tools.x + tools.w + 6, y: 6, w: w - tools.x - tools.w - 6 - edge, h: 46 } : { x: edge, y: tools.y + tools.h + 4, w: w - 2 * edge, h: 58 }, from = plate.y + plate.h + 4, foots = clamp(h * 0.32, 192, 260);
-    const m = make(w - 2 * edge, h - from - foots - 8), used = m.head + m.cell * rows * LEAN, spare = h - from - foots - 8 - used, b = place(edge, from, w - 2 * edge, used + Math.max(0, spare) * 0.5, m, 0.5);
-    const y = from + used + Math.max(0, spare) * 0.5 + 10, sw = clamp(w * 0.33, 96, 150);
-    return { how, w, h, plate, tools, foot, ...b, small: little(edge + 6, y + 18, sw - 12, h - y - edge - 24), acts: { x: edge + sw + 8, y, w: w - 2 * edge - sw - 8, h: h - y - edge } };
+    const m = make(w - 2 * edge - 8, h - from - foots - 8), used = m.head + m.cell * rows * LEAN, spare = h - from - foots - 8 - used, b = place(edge, from, w - 2 * edge - 8, used + Math.max(0, spare) * 0.5, m, 0.5);
+    const y = from + used + Math.max(0, spare) * 0.5 + 10, sw = clamp(Math.min(w * 0.45, (h - y - 40) / (LEAN * rows / cols) ), 96, 210), smallH = ((sw - 12) * LEAN * rows) / cols, low = Math.max(y + 18, h - edge - 8 - smallH);
+    return { how, w, h, plate, tools, foot, ...b, small: little(edge + 6, low, sw - 12, h - low - edge - 4), acts: { x: edge + sw + 8, y, w: w - 2 * edge - sw - 8, h: h - y - edge } };
   }
   if (how === 'low') {
     const right = clamp(w * 0.36, 206, 300), roomW = w - right - 3 * edge, m = make(roomW, h - 2 * edge), b = place(edge, edge, roomW, h - 2 * edge, m, 0.5), x = w - edge - right;

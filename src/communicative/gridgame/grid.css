@@ -33,8 +33,9 @@
 
 .gg .gg-swap { position: absolute; z-index: 1; margin: 0; padding: 0; border: 0; border-radius: 12px; background: none; box-shadow: none; cursor: pointer; font: inherit; }
 .gg-swap span { position: absolute; left: 50%; bottom: calc(100% - 4px); transform: translateX(-50%); padding: 3px 10px 4px; border-radius: 11px; white-space: nowrap; font: 800 13px/1.15 Karla, sans-serif; letter-spacing: 0; color: #fff; background: #1c1b4ac7; text-shadow: none; }
+.gg-owner { position: absolute; z-index: 1; width: max-content; transform: translate(-100%, -100%); padding: 3px 6px 4px; border-radius: 10px; font: 800 13px/1.15 Karla, sans-serif; letter-spacing: 0; text-align: center; color: #fff; background: #1c1b4ac7; pointer-events: none; } .gg-owner.is-foot { transform: translate(-100%, 0); }
 .gg-swap:hover span { background: #1c1b4a; } .gg-swap:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px #1c1b4acc; }
-.gg[data-look='adult'] :is(.gg-swap span, .gg-clock) { background: #120f0ed9; box-shadow: inset 0 0 0 1px #ffffff2e; }
+.gg[data-look='adult'] :is(.gg-swap span, .gg-owner, .gg-clock) { background: #120f0ed9; box-shadow: inset 0 0 0 1px #ffffff2e; }
 
 /* What is said, and the controls. */
 .gg-acts { position: absolute; z-index: 2; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 8px; pointer-events: none; } .gg-acts > * { pointer-events: auto; }
@@ -68,7 +69,7 @@
 .gg-flat .gg-ship { fill: #9fb4c9; stroke: #26405a; stroke-width: 1.5; } .gg-flat .gg-ship.is-sunk { fill: #d8d4cc; stroke-dasharray: 4 3; } .gg-flat .gg-ship.is-bad { fill: #f0b8b0; stroke: #a5281b; }
 .gg-flat .gg-miss { stroke: #1d4e89; } .gg-flat .gg-hit { stroke: #b3261e; stroke-linecap: round; } .gg-flat .gg-air { stroke: #b3261e; stroke-dasharray: 4 3; } .gg-flat .gg-pick { stroke: #1d4e89; } .gg-flat .gg-next { stroke: #b3261e; }
 .gg-flat .gg-dot { fill: #8f897f; } .gg-flat .gg-guide { stroke: #a9a49d; stroke-dasharray: 4 4; } .gg-flat .gg-thread { stroke: #262420; stroke-linejoin: round; stroke-linecap: round; } .gg-flat .gg-knot { fill: #262420; }
-.gg.is-plain .gg-link { color: #1d4e89; text-shadow: none; } .gg.is-plain .mini-pill { background: #4a4540; } .gg.is-plain .mini-plate { color: #262420; background: #fff; box-shadow: inset 0 0 0 1px #a9a49d; font-family: Karla, sans-serif; font-weight: 800; text-shadow: none; } .gg.is-plain :is(.mini-plate::before, .mini-plate::after) { display: none; } .gg.is-plain :is(.gg-swap span, .gg-clock) { background: #4a4540; }
+.gg.is-plain .gg-link { color: #1d4e89; text-shadow: none; } .gg.is-plain .mini-pill { background: #4a4540; } .gg.is-plain .mini-plate { color: #262420; background: #fff; box-shadow: inset 0 0 0 1px #a9a49d; font-family: Karla, sans-serif; font-weight: 800; text-shadow: none; } .gg.is-plain :is(.mini-plate::before, .mini-plate::after) { display: none; } .gg.is-plain :is(.gg-swap span, .gg-owner, .gg-clock) { background: #4a4540; }
 
 /* The grown-up look: dark glass, quiet type and warm light. */
 .gg[data-look='adult'] :is(.gg-said, .mini-card) { border-radius: 14px; } .gg[data-look='adult'] .gg-said { color: #241f1c; background: #fbf6ea; box-shadow: 0 10px 30px #0008; } .gg[data-look='adult'] .gg-said p { font-family: Fraunces, serif; font-weight: 550; } .gg[data-look='adult'] .gg-said small { color: #6a5f55; } .gg[data-look='adult'] .gg-hear { background: #1f5a4b; }

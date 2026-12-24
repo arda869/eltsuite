@@ -40,5 +40,5 @@ function Page() {
   return <MiniStyle.Provider value={(q.get('look') as 'young') ?? 'young'}><div className="ca" style={{ height: '100dvh', padding: 0, margin: 0, border: 0, ['--accent' as string]: '#2f6f8f', ['--accent-text' as string]: '#1f5570' }}>
     <GridStage c={c} s={mine} selfId={me} teacher={teacher} canAct send={(a) => act(a, me)} classId="" drive={!teacher} /></div></MiniStyle.Provider>;
 }
-document.body.style.cssText = 'margin:0;overflow:hidden';
+document.documentElement.style.scrollbarGutter = 'auto'; document.body.style.cssText = 'margin:0;overflow:hidden';
 createRoot(document.getElementById('root')!).render(<Page />);

@@ -66,8 +66,9 @@ function sea(stage: Stage<GridApi>, make: (stage: Stage<GridApi>, water: Water) 
         if (!first && is !== 'shut') { o.scale.setScalar(0.001); acts.add(over(0.35, (k) => o.scale.setScalar(Math.max(0.001, 1 + 0.35 * Math.sin(k * Math.PI)) * k), undefined, 0.3)); }
       }
       // A hit stands on the ship, when the ship can be seen.
-      const decks = new Set(s.ships.flatMap((x) => { const [r, c] = cellAt(x.cell); return Array.from({ length: x.long }, (_, i) => (x.down ? cellId(r + i, c) : cellId(r, c + i))); }));
-      for (const [cell, is] of Object.entries(s.shots)) if (is === 'hit') marks.get(`${w}:${cell}:hit`)!.position.y = decks.has(cell) ? set.high : 0.05;
+      // It is smaller there, most of all on a small boat, which would be hidden by it.
+      const decks = new Map(s.ships.flatMap((x) => { const [r, c] = cellAt(x.cell); return Array.from({ length: x.long }, (_, i) => [x.down ? cellId(r + i, c) : cellId(r, c + i), x.long] as const); }));
+      for (const [cell, is] of Object.entries(s.shots)) if (is === 'hit') { const m = marks.get(`${w}:${cell}:hit`)!, long = decks.get(cell); m.position.y = !long ? 0.05 : long < 3 ? set.high * 0.5 : set.high; m.children.forEach((o) => { o.userData.full ??= o.scale.x; o.scale.setScalar(o.userData.full * (!long ? 1 : long < 3 ? 0.58 : 0.74)); }); }
       for (const key of old) { g.remove(marks.get(key)!); marks.delete(key); }
       const f = flying[w];
       if (s.air && f?.cell !== s.air) { if (f) g.remove(f.o); const o = set.shot(), [x, z] = boards.cell(s.air); o.position.set(x, 2, z); g.add(o); flying[w] = { o, cell: s.air, k: api.calm || first ? 1 : 0 }; if (!first) api.sound('hop'); }
@@ -113,8 +114,8 @@ function lagoon(stage: Stage<GridApi>, water: Water): Setting {
     pal.arms('down'); return { g, pal, t: 9, is: 'still' as 'happy' | 'oh' | 'still' };
   };
   const mine = island(false, { body: '#ff8a5c', belly: '#ffe3cc', ears: 'cat', scarf: '#2f9bff' }), theirs = island(true, { body: '#8f7bf2', belly: '#e9e2ff', ears: 'bunny', scarf: '#ffd23e' }), who = { mine, theirs };
-  // They look up at the person playing, from below their seas.
-  for (const x of [mine, theirs]) { x.g.rotation.x = 0.5; scene.add(x.g); }
+  // The picture is seen from above, so they lean back to look up at the person playing.
+  for (const x of [mine, theirs]) { x.pal.rotation.x = -0.92; x.pal.position.z = 0.42; scene.add(x.g); }
   const ducks = [0, 1, 2].map((i) => { const d = kit.bake(group(mesh(kit.sph, kit.toy('#ffd23e'), 0, 0.16, 0, [0.34, 0.24, 0.26]), mesh(kit.sph, kit.toy('#ffd23e'), -0.2, 0.46, 0, 0.19), mesh(kit.cone(0.07, 0.16, 12), kit.toy('#ff8a2b'), -0.42, 0.44, 0).rotateZ(Math.PI / 2), mesh(kit.ball, kit.mat('#1d1a22'), -0.33, 0.52, 0.1, 0.03), mesh(kit.ball, kit.mat('#1d1a22'), -0.33, 0.52, -0.1, 0.03))); scene.add(d); return { d, x: 0, z: 0, i }; });
   let t = 0;
   return {
@@ -175,7 +176,7 @@ function chartTable(stage: Stage<GridApi>, water: Water): Setting {
   let t = 0, swing = 0;
   return {
     high: 0.5, drops: { colour: '#bfe0f0', burst: ['#ffb45e', '#ff8a3c', '#ffe0a8'] },
-    water: (w) => w.mat({ deep: '#052334', pale: '#12566f', size: 1.05, wave: 2.6, crisp: 0, glint: 0.09, rough: 0.24 }),
+    water: (w) => w.mat({ deep: '#052334', pale: '#12566f', size: 0.8, wave: 1.9, crisp: 0, glint: 0.12, rough: 0.36 }),
     frame: (rows, cols) => {
       const g = group(), a = cols / 2, b = rows / 2;
       for (const s of [-1, 1]) g.add(mesh(kit.box(cols + 0.44, 0.3, 0.2, 0.05), brass, 0, 0.02, s * (b + 0.12)), mesh(kit.box(0.2, 0.3, rows + 0.44, 0.05), brass, s * (a + 0.12), 0.02, 0), mesh(kit.box(cols + 0.8, 0.12, 0.14, 0.04), dull, 0, -0.12, s * (b + 0.28)), mesh(kit.box(0.14, 0.12, rows + 0.8, 0.04), dull, s * (a + 0.28), -0.12, 0));
@@ -191,8 +192,9 @@ function chartTable(stage: Stage<GridApi>, water: Water): Setting {
     lay: (b, l) => {
       const u = b.unit, put = (o: T.Object3D, x: number, y: number, s: number, turn: number) => { const p = b.point(x, y); o.position.set(p.x, -0.29, p.z); o.scale.setScalar(s); o.rotation.y = turn; }, wide = l.how === 'wide';
       put(dial, wide ? l.big.x + l.big.w + 62 : l.w - 30, wide ? l.h - 78 : l.h * 0.5, u * (wide ? 58 : 26), 0.3); dial.visible = wide && l.acts.x - l.big.x - l.big.w > 130;
+      if (l.how === 'tall' && l.acts.h > 250) { put(dial, l.w - 62, l.acts.y + 56, u * 44, 0.3); dial.visible = true; }
       put(pair, wide ? l.side.x - 60 : 0, l.h * 0.62, u * 46, 0.5); pair.visible = wide && l.side.x > 120; put(chart, l.w * 0.78, 10, u * 64, -0.12); chart.visible = wide;
-      const mid = b.point(l.big.x + l.big.w / 2, l.big.y + l.big.h * 0.45), wideOf = (l.big.w * u) / 2; light.target.position.copy(mid); light.position.set(mid.x - wideOf * 0.35, 17, mid.z - wideOf * 1.1); light.angle = clamp(Math.atan((wideOf * 1.9) / 17), 0.3, 1.1); light.target.updateMatrixWorld(); glow.position.set(mid.x + wideOf * 1.6, 8, mid.z + wideOf);
+      const mid = b.point(l.big.x + l.big.w / 2, l.big.y + l.big.h * 0.45), wideOf = (l.big.w * u) / 2; light.intensity = l.how === 'tall' ? 280 : 500; light.target.position.copy(mid); light.position.set(mid.x - wideOf * 0.35, 17, mid.z - wideOf * 1.1); light.angle = clamp(Math.atan((wideOf * 1.9) / 17), 0.3, 1.1); light.target.updateMatrixWorld(); glow.position.set(mid.x + wideOf * 1.6, 8, mid.z + wideOf);
     },
     tick: (dt) => { t += dt; swing = Math.max(0, swing - dt * 0.6); if (!stage.api.calm) needle.rotation.y = -0.4 + Math.sin(t * 0.7) * 0.05 + Math.sin(t * 9) * 0.12 * swing; },
   };

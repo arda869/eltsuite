@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { build } from 'esbuild';
 const at = './src/communicative/gridgame/';
-const bundle = await build({ stdin: { contents: `export * from './src/communicative/engine.ts'; ${['game', 'play', 'ships', 'secret', 'sentences', 'hear', 'pictures', 'gridPrint', 'layout'].map((f) => `export * from '${at}${f}.ts';`).join(' ')} export { activityResult } from './src/communicative/results.ts'; export { newCommunicativeActivity } from './src/communicative/newActivity.ts'; export { configFromNode, validateActivity } from './src/communicative/model.ts';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.webp': 'empty', '.css': 'empty' } });
+const bundle = await build({ stdin: { contents: `export * from './src/communicative/engine.ts'; ${['game', 'play', 'ships', 'secret', 'sentences', 'hear', 'pictures', 'gridPrint', 'layout', 'three/view'].map((f) => `export * from '${at}${f}.ts';`).join(' ')} export { activityResult } from './src/communicative/results.ts'; export { newCommunicativeActivity } from './src/communicative/newActivity.ts'; export { configFromNode, validateActivity } from './src/communicative/model.ts';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.webp': 'empty', '.css': 'empty' } });
 const m = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 
 const teacher = { id: 'teacher', teacher: true }, as = (id) => ({ id, teacher: false }), rng = (seed = 11) => () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -193,4 +193,12 @@ test('everything has a place on every screen, nothing over anything else, and no
 test('on paper: two seas for each learner, and two different halves with an example of their own', () => {
   const ships = m.printShips(game('ships', 'present'), true); assert.equal(ships.match(/<svg/g).length, 2); for (const x of ['My ships', 'Their ships', 'cargo ship', 'play tennis', 'Miss.']) assert.ok(ships.includes(x), x);
   const c = game('secretPicture', 'a-m'), [a, b] = m.paperPictures(c, rng(2)); assert.notEqual(a.name, b.name); const half = m.printSecret(c, a, 'A'); assert.ok(half.includes(a.name) && !half.includes(b.name)); assert.equal(half.match(/<polyline/g).length, 1);
+});
+
+test('On an upright phone only the picture turns: every ship and shot stays on its own square of the game', () => {
+  const side = ['I', 'you', 'he'], top = ['play tennis', 'go swimming', 'read books'];
+  assert.ok(m.turnsOver(390, 844, side, top)); assert.ok(m.turnsOver(320, 568, side, top)); assert.ok(!m.turnsOver(844, 390, side, top)); assert.ok(!m.turnsOver(390, 844, top, side), 'the long ones are down the side already'); assert.ok(!m.turnsOver(0, 0, side, top));
+  const sea = { ships: [{ id: 'yacht', long: 3, cell: '0:2', down: true, sunk: false }], shots: { '1:0': 'miss', '2:2': 'hit' }, shut: ['0:1'], air: '1:2' }, v = { rows: 5, cols: 6, foot: false, big: 'theirs', pick: '1:3', turn: 'mine', news: { key: 'a', on: 'mine', is: 'hit', cell: '2:1' }, seas: { mine: sea, theirs: { ships: [], shots: {}, shut: [], air: null } } };
+  const t = m.turnView(v); assert.deepEqual([t.rows, t.cols, t.pick, t.news.cell], [6, 5, '3:1', '1:2']); assert.deepEqual(t.seas.mine, { ships: [{ id: 'yacht', long: 3, cell: '2:0', down: false, sunk: false }], shots: { '0:1': 'miss', '2:2': 'hit' }, shut: ['1:0'], air: '2:1' });
+  assert.deepEqual(m.turnView(t), v);
 });

@@ -4,11 +4,11 @@ import { Sounds, type Sound } from '../../minigames/sound';
 import { MINI_WHOLE } from '../../minigames/together';
 import '../../minigames/minigames.css';
 import type { Engine } from '../../minigames/three/open';
-import { flatAt, gridLayout, type Box, type GridLayout } from './layout';
+import { flatAt, gridLayout, turnsOver, type Box, type GridLayout } from './layout';
 import { PlainBoards } from './PlainBoards';
 import { cellAt, cellId } from './sentences';
 import type { GridWorld } from './three/boards';
-import type { Corners, GridView, Which } from './three/view';
+import { turnCell, turnView, type Corners, type GridView, type Which } from './three/view';
 import './grid.css';
 
 // A game on a grid on the page: the 3D picture, and what is read and pressed over it. Every square is a real button
@@ -27,9 +27,17 @@ const at = (b: Box): CSSProperties => ({ left: b.x, top: b.y, width: b.w, height
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const flat = (l: GridLayout, v: GridView): Corners => { const one = (b: Box) => Array.from({ length: (v.rows + 1) * (v.cols + 1) }, (_, i) => flatAt(b, v.rows, v.cols, Math.floor(i / (v.cols + 1)), i % (v.cols + 1))); return v.big === 'mine' ? { mine: one(l.big), theirs: one(l.small) } : { theirs: one(l.big), mine: one(l.small) }; };
 
-export default function GridTable(p: Props) {
+/** The other way round for an upright phone: the game's own squares go in and come out, and only the picture has changed. */
+const TURNED_KEYS: Record<string, string> = { ArrowUp: 'ArrowLeft', ArrowLeft: 'ArrowUp', ArrowDown: 'ArrowRight', ArrowRight: 'ArrowDown' };
+const turnedOver = (p: Props): Props => ({
+  ...p, side: p.top, top: p.side, view: turnView(p.view), label: (id) => p.label(turnCell(id)), pressed: p.pressed && turnCell(p.pressed), lit: p.lit && turnCell(p.lit),
+  press: { ...(p.press.down ? { down: (id: string) => p.press.down!(turnCell(id)) } : {}), ...(p.press.move ? { move: (id: string) => p.press.move!(turnCell(id)) } : {}), ...(p.press.up ? { up: (id: string, moved: boolean) => p.press.up!(turnCell(id), moved) } : {}), ...(p.press.key ? { key: (id: string, k: string) => p.press.key!(turnCell(id), TURNED_KEYS[k] ?? k) } : {}) },
+});
+
+export default function GridTable(given: Props) {
+  const [size, setSize] = useState({ w: 0, h: 0 }), over = given.game === 'ships' && turnsOver(size.w, size.h, given.side, given.top), p = useMemo(() => (over ? turnedOver(given) : given), [over, given]), inGame = (id: string) => (over ? turnCell(id) : id);
   const { view, side, top } = p, { rows, cols, foot, big } = view, root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), engine = useRef<Engine<GridWorld> | null>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 }), [ready, setReady] = useState(false), [spots, setSpots] = useState<Corners | null>(null), [full, setFull] = useState(false), now = useRef(p); now.current = p;
+  const [ready, setReady] = useState(false), [spots, setSpots] = useState<Corners | null>(null), [full, setFull] = useState(false), now = useRef(p); now.current = p;
   const sounds = useRef<Sounds | null>(null); sounds.current ??= new Sounds(p.sound); sounds.current.on = p.sound;
   useEffect(() => () => sounds.current?.close(), []);
   if (p.play) p.play.current = (s) => sounds.current?.play(s);
@@ -51,7 +59,7 @@ export default function GridTable(p: Props) {
     return () => { on = false; engine.current?.dispose(); engine.current = null; };
   }, [draw, p.look, p.game]);
   useEffect(() => { const e = engine.current; if (!e) return; e.world.lay(l); e.resize(box(l)); }, [l]);
-  const told = JSON.stringify(view); useEffect(() => { engine.current?.world.show(now.current.view); }, [told]);
+  const told = JSON.stringify(view); useEffect(() => { const e = engine.current; if (!e) return; e.world.show(now.current.view); e.world.lay(room.current); }, [told, over]); // eslint-disable-line react-hooks/exhaustive-deps
   const setWhole = (on: boolean) => {
     const r = root.current as (HTMLDivElement & { showPopover?: () => void; hidePopover?: () => void }) | null; if (!r) return;
     try { if (on) { r.setAttribute('popover', 'manual'); r.showPopover?.(); } else { r.hidePopover?.(); r.removeAttribute('popover'); } } catch { /* it covers the page without it */ }
@@ -77,7 +85,7 @@ export default function GridTable(p: Props) {
   const key = (e: KeyboardEvent<HTMLButtonElement>, id: string) => {
     if (p.press.key?.(id, e.key)) { e.preventDefault(); return; }
     const [r, c] = cellAt(id), go = { ArrowUp: [foot ? 1 : -1, 0], ArrowDown: [foot ? -1 : 1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key]; if (!go) return;
-    e.preventDefault(); const next = cellId(Math.max(0, Math.min(rows - 1, r + go[0])), Math.max(0, Math.min(cols - 1, c + go[1]))); setFocus(next); root.current?.querySelector<HTMLButtonElement>(`[data-cell="${next}"]`)?.focus();
+    e.preventDefault(); const next = cellId(Math.max(0, Math.min(rows - 1, r + go[0])), Math.max(0, Math.min(cols - 1, c + go[1]))); setFocus(next); root.current?.querySelector<HTMLButtonElement>(`[data-cell="${inGame(next)}"]`)?.focus();
   };
   const lit = aim ?? p.lit, [lr, lc] = lit ? cellAt(lit) : [-1, -1], tab = focus || cells[0]?.[0] || '';
   const head = (kind: 'side' | 'top', i: number): CSSProperties => {
@@ -94,18 +102,25 @@ export default function GridTable(p: Props) {
         <button type="button" className="mini-pill mini-round" aria-label={p.sound ? 'Turn sound off' : 'Turn sound on'} title={p.sound ? 'Turn sound off' : 'Turn sound on'} onClick={() => p.setSound(!p.sound)}><Icon d={p.sound ? LOUD : MUTE} /></button>
         <button type="button" className="mini-pill mini-round" aria-label={full ? 'Leave full screen' : 'Full screen'} title={full ? 'Leave full screen' : 'Full screen'} onClick={() => setWhole(!full)}><Icon d={full ? SMALL : BIG} /></button>
       </div>
+      <OwnerTag name={p.names[big]} b={bounds(grid)} foot={!!view.foot} />
       <div className="gg-plate" style={at(l.plate)}><div className="mini-plate" role="status">{p.plate}</div>{p.clock && <span className="gg-clock">{p.clock}</span>}</div>
       <div className={`gg-side${short(side) ? ' is-short' : ''}`} aria-hidden="true">{side.map((x, i) => <span key={i} data-on={i === lr || undefined} style={head('side', i)}><b>{x}</b></span>)}</div>
       <div className={`gg-top${short(top) ? ' is-short' : l.turned ? ' is-turned' : ''}`} style={{ ['--fs' as string]: `${Math.max(10.5, Math.min(l.topType, l.turned ? cell * 0.36 : l.topType))}px` }} aria-hidden="true">{top.map((x, i) => <span key={i} data-on={i === lc || undefined} style={head('top', i)}><b>{x}</b></span>)}</div>
       {aim && <><i className="gg-beam" style={{ ...at(bounds([grid[rowOf(lr) * (cols + 1)], grid[(rowOf(lr) + 1) * (cols + 1) + cols]])) }} /><i className="gg-beam" style={{ ...at(bounds([grid[lc], grid[rows * (cols + 1) + lc + 1]])) }} /></>}
       <div className="gg-grid" role="grid" aria-label={p.names[big]} aria-rowcount={rows} aria-colcount={cols} data-can={p.can || undefined} style={at(bounds(grid))} onPointerDown={down} onPointerMove={move} onPointerUp={(e) => up(e)} onPointerCancel={(e) => up(e, true)}>
-        {cells.map((row, r) => <div role="row" key={r}>{row.map((id) => { const b = where(id), o = bounds(grid); return <button type="button" role="gridcell" key={id} data-cell={id} tabIndex={id === tab ? 0 : -1} aria-selected={p.pressed === id} aria-disabled={!p.can || undefined} aria-label={p.label(id)} style={{ left: b.x - o.x, top: b.y - o.y, width: b.w, height: b.h }} onKeyDown={(e) => key(e, id)} onFocus={() => setFocus(id)} onClick={(e) => { if (e.detail === 0 && p.can) { p.press.down?.(id); p.press.up?.(id, false); } }} />; })}</div>)}
+        {cells.map((row, r) => <div role="row" key={r}>{row.map((id) => { const b = where(id), o = bounds(grid); return <button type="button" role="gridcell" key={id} data-cell={inGame(id)} tabIndex={id === tab ? 0 : -1} aria-selected={p.pressed === id} aria-disabled={!p.can || undefined} aria-label={p.label(id)} style={{ left: b.x - o.x, top: b.y - o.y, width: b.w, height: b.h }} onKeyDown={(e) => key(e, id)} onFocus={() => setFocus(id)} onClick={(e) => { if (e.detail === 0 && p.can) { p.press.down?.(id); p.press.up?.(id, false); } }} />; })}</div>)}
       </div>
-      <button type="button" className="gg-swap" style={at((() => { const b = bounds(small); return { x: b.x - 6, y: b.y - 6, w: b.w + 12, h: b.h + 12 }; })())} aria-label={`Look at ${p.names[big === 'mine' ? 'theirs' : 'mine'].toLowerCase()}`} onClick={() => { sounds.current?.play('tap'); p.swap(); }}><span>{p.names[big === 'mine' ? 'theirs' : 'mine']}</span></button>
+      <button type="button" className="gg-swap" style={at((() => { const b = bounds(small); return { x: b.x - 6, y: b.y - 6, w: b.w + 12, h: b.h + 12 }; })())} aria-label={`Look at ${p.names[big === 'mine' ? 'theirs' : 'mine'].replace(/^(My|Their) /, (x) => x.toLowerCase())}`} onClick={() => { sounds.current?.play('tap'); p.swap(); }}><span>{p.names[big === 'mine' ? 'theirs' : 'mine']}</span></button>
       <div className="gg-acts" style={at(l.acts)}>{p.bubble}{p.acts}</div>
       <button type="button" className="gg-plain" onClick={() => p.setPlain(!p.plain)}>{p.plain ? 'Show the picture version' : 'Show the plain version'}</button>
       {p.cover}
     </>}
     {!ready && !p.plain && <div className="mini-cover" role="status"><div className="mini-wait">One moment…</div></div>}
   </div>;
+}
+
+/** Whose board the large one is, in the corner between the two lines of headings. */
+function OwnerTag({ name, b, foot }: { name: string; b: Box; foot: boolean }) {
+  const room = b.x - 10, long = Math.max(...name.split(' ').map((x) => x.length));
+  return <span className={`gg-owner${foot ? ' is-foot' : ''}`} aria-hidden="true" style={{ left: b.x - 5, top: foot ? b.y + b.h + 8 : b.y - 8, maxWidth: room, fontSize: Math.max(9.5, Math.min(13, (room - 13) / (long * 0.6))) }}>{name}</span>;
 }

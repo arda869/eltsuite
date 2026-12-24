@@ -60,6 +60,9 @@ async function ships(s, BASE, axe) {
   const P = { Mia: await learner(s, BASE, d, 'Mia', [speech('no')]), Leo: await learner(s, BASE, d, 'Leo', [speech('no'), FLAT], { width: 390, height: 844 }) };
   await s.p.bringToFront(); await teach(s.p); await until(s.p, 'the game is on', g => g.step === 'place');
   await ready(P.Mia); await ready(P.Leo); assert.equal(await P.Leo.locator('.gg canvas').count(), 0, 'a device with no 3D has the plain boards'); assert.equal(await P.Mia.locator('.gg canvas').count(), 1);
+  // On an upright phone the long headings are read down the side. Only the picture has turned: both devices mean the same square.
+  assert.equal(await P.Mia.locator('.gg-side span').first().innerText(), 'I'); assert.equal(await P.Leo.locator('.gg-side span').first().innerText(), 'play tennis'); assert.equal(await P.Leo.locator('.gg-top span').first().innerText(), 'I');
+  const said = p => p.locator('.gg-grid [data-cell="1:3"]').getAttribute('aria-label').then(x => x.split(', ').slice(0, 2).join(', ')); assert.equal(await said(P.Leo), await said(P.Mia));
   // Placing: a tap turns a ship, a drag moves it, and it can't lie on another.
   await fits(P.Mia, 'placing on a computer'); await fits(P.Leo, 'placing on a phone'); await axe(P.Mia, 'Battleships: placing the ships');
   const lying = p => p.locator('.gg-grid [data-cell]').evaluateAll(all => all.filter(x => x.getAttribute('aria-label').split(', ').length > 2).map(x => x.dataset.cell).join(' ')), was = await lying(P.Mia);
