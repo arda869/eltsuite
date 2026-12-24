@@ -335,9 +335,7 @@ try {
   }, 'ardanurioglu@gmail.com');
   await p.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
   await p.getByRole('textbox', { name: 'Task title', exact: true }).waitFor({ timeout: 60000 });
-  await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click(); // under File, Print in the lesson's menus
-  await p.getByRole('menuitem', { name: 'Print', exact: true }).click();
-  await p.getByRole('menuitem', { name: /recap/i }).click();
+  await menuPick(p, 'File', 'Print', 'Lesson recap…');
   const recap = p.getByRole('dialog', { name: 'Lesson recap' });
   await recap.getByRole('tab').first().waitFor();
   await recap.getByRole('region', { name: 'How the learner sees it' }).getByText('What we did').waitFor();
