@@ -2665,6 +2665,34 @@ const J = {
     if(!await second.isVisible()||!await first.isVisible())throw Error('A window opened from a small chat should leave the chat open.');
     return s;
   },
+  'A learner’s tag waits for the teacher, wherever they are': async b => {
+    const s=await session(b);
+    const tag=(tid,text)=>s.p.evaluate(async({classId,tid,text})=>{
+      const {addDoc,collection,doc,serverTimestamp,setDoc}=await import('/test/mock/firestore.ts');
+      const now=Date.now();
+      await setDoc(doc({},'classes',classId,'threads',tid),{title:`Question ${tid}`,body:text,by:'mia-uid',byName:'Mia',teacher:false,at:now,lastAt:now,replyCount:0,pinned:false,locked:false,hidden:false,approved:true,link:null,reactions:{},mentions:[]});
+      await addDoc(collection({},'classes',classId,'notices'),{to:'teacher',fromName:'Mia',fromUid:'mia-uid',what:'in a discussion',text,itemId:'disc',taskId:tid,at:serverTimestamp()});
+    },{classId:s.demo.classId,tid,text});
+    const cards=s.p.locator('.toasts .toast'),card=text=>cards.filter({hasText:text});
+    // They come while no lesson is open, and are still there on another page and after a reload.
+    await tag('one','Can you check my answer?');
+    await tag('two','Is this sentence right?');
+    await s.p.goto(BASE);
+    await card('Can you check my answer?').waitFor();
+    await s.p.goto(`${BASE}/settings`);
+    await card('Is this sentence right?').getByRole('button',{name:'Dismiss'}).click();
+    await card('Is this sentence right?').waitFor({state:'detached'});
+    // From the class's own page too: the tag opens its discussion.
+    await s.p.goto(`${BASE}/class/${s.demo.classId}`);
+    await card('Can you check my answer?').getByRole('button',{name:'Go there'}).click();
+    await s.p.locator('.thread-title').filter({hasText:'Question one'}).waitFor();
+    await s.p.goto(BASE);
+    await s.p.locator('.suite-topbar .msgs-btn').waitFor();
+    await tag('three','One more question.');
+    await card('One more question.').waitFor();
+    if(await cards.count()!==1)throw Error('A tag that was opened or dismissed came back.');
+    return s;
+  },
   'A misspelt word has one right-click menu, with its suggestions first': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
