@@ -25,7 +25,7 @@ import { askDiscard, askGoBack, askLeave, useUnloadWarning } from "../media/unsa
 import { archiveGet, loadManifest, useArchive } from "../lib/archive";
 import { blankProject, clipFor, duration, end, id as newId, length, splitClip, time, track, validProject, type VideoAsset, type VideoClip, type VideoProject, type VideoTrack } from "./model";
 import { assetBlob, loadProject, mediaAsset, mediaInfo, saveAsset, saveProject, shareAsset, useVideoLibrary, videoCall } from "./library";
-import { detachAudio, insertPause, rippleDelete } from "./operations";
+import { addTake, detachAudio, insertPause, rippleDelete } from "./operations";
 import { VideoEngine } from "./engine";
 import { AssetPreview } from "./CharacterLibrary";
 import { FinishWindow, MakingWindow, makingWords, type Making } from "./FinishWindow";
@@ -150,7 +150,8 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   projectRef.current = p;
   dirtyRef.current = dirty;
   readyRef.current = ready;
-  const locked = !!busy || making?.stage === "record";
+  const recording = takeAt !== null; // a voice-over: the video plays, and nothing else changes until it stops
+  const locked = !!busy || making?.stage === "record" || recording;
   const long = duration(p);
   const say = (s: string) => { setDone(""); setMessage(s); };
   const ownerName = profile?.displayName || "Teacher";
@@ -232,7 +233,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   };
   // together: a run of small changes to one thing (typing, a slider) is one step to undo.
   const edit = (next: VideoProject, together = "") => {
-    if (making?.stage === "record") return;
+    if (making?.stage === "record" || recording) return;
     engine.current?.pause();
     if (!validProject(next)) return say("A video can be up to one hour, with up to 30 tracks. Check the clip’s times.");
     const now = Date.now();
@@ -272,7 +273,8 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     const target = trackFor(a.kind === "audio" ? "audio" : "video");
     if (target) addClip(target.id, clipFor(a, Math.max(0, ...target.clips.map(end))));
   };
-  const upload = async (files: File[], toTimeline = false) => {
+  // to: "video" opens the file as this video; "take" puts a voice-over on the timeline, where it was recorded.
+  const upload = async (files: File[], to?: "video" | "take", at = 0) => {
     engine.current?.pause();
     setBusy("Uploading…");
     say("");
@@ -281,8 +283,15 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         const info = await mediaInfo(f);
         const id = await saveAsset(f, { ...fileMeta, name: f.name, kind: info.kind, duration: info.duration }, (n) => setBusy(`Uploading ${f.name} · ${Math.round(n * 100)}%`));
         if (!alive.current) return;
-        say(`${f.name} is in your media. Add it to the timeline when you’re ready.`);
-        if (toTimeline) {
+        const take = clipFor({ id, duration: info.duration } as VideoAsset, at), taken = to === "take" && addTake(projectRef.current, take);
+        if (taken && validProject(taken)) {
+          edit(taken);
+          setSelected(take.id);
+          chooseTrack(taken.tracks.find((t) => t.clips.includes(take))!.id);
+          requestAnimationFrame(() => scroller.current?.querySelector(".sx-clip.picked")?.scrollIntoView({ block: "nearest", inline: "nearest" }));
+          say("Your voice-over is on the timeline.");
+        } else say(`${f.name} is in your media. Add it to the timeline when you’re ready.`);
+        if (to === "video") {
           say("");
           oneClip(f.name.replace(/\.[^.]+$/, ""), { id, duration: info.duration } as VideoAsset);
           setDirty(true);
@@ -298,7 +307,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   useEffect(() => {
     if (!ready || !given || began.current) return;
     began.current = true;
-    void upload([given], true);
+    void upload([given], "video");
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const remove = () => {
     if (!picked) return;
@@ -377,12 +386,12 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   }, [head]); // eslint-disable-line react-hooks/exhaustive-deps
   const width = Math.max(vw, (long + (zoom === null ? 0 : 10)) * pps);
   const seek = (t: number) => {
-    if (making?.stage === "record") return;
+    if (making?.stage === "record" || recording) return;
     engine.current?.seek(t);
     if (playing) void engine.current?.play(Math.max(0, Math.min(long, t)));
   };
   const scrub = (e: ReactPointerEvent) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || recording) return;
     const at = (x: number) => (x - scroller.current!.getBoundingClientRect().left - HEAD_W + scroller.current!.scrollLeft) / pps;
     if (e.clientX < scroller.current!.getBoundingClientRect().left + HEAD_W) return;
     engine.current?.pause();
@@ -396,7 +405,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     window.addEventListener("pointerup", up);
   };
   useEffect(() => {
-    if (engine.current) engine.current.range = !loop ? null : picked ? { a: picked.at, b: end(picked) } : { a: 0, b: long };
+    if (engine.current) engine.current.range = !loop || recording ? null : picked ? { a: picked.at, b: end(picked) } : { a: 0, b: long };
   });
   const play = () => {
     if (playing) {
@@ -530,11 +539,14 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   };
 
   // ---- Recording a voice-over
-  const recorder = useRef<MediaRecorder>();
+  // The video plays from the playhead without its sound, and the take goes on the timeline where it started.
+  const recorder = useRef<MediaRecorder>(), opening = useRef(false);
   const record = async () => {
     if (recorder.current?.state === "recording") return recorder.current.stop();
-    if (locked) return;
+    if (locked || opening.current) return;
     engine.current?.pause();
+    opening.current = true;
+    const from = long && head >= long - 0.01 ? 0 : head; // from the start when it is at the end, as Play does
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const r = new MediaRecorder(stream), chunks: Blob[] = [];
@@ -543,16 +555,24 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         stream.getTracks().forEach((t) => t.stop());
         recorder.current = undefined;
         if (!alive.current) return;
+        engine.current?.pause();
         setTakeAt(null);
-        void upload([new File(chunks, "Voice-over.webm", { type: r.mimeType })]);
+        const n = library.filter((a) => a.owner === uid && a.name.startsWith("Voice-over")).length + 1;
+        void upload([new File(chunks, `Voice-over ${n}`, { type: r.mimeType })], "take", from);
       };
+      say("");
+      if (long && alive.current) {
+        setPlaying(true);
+        await engine.current?.play(from, true).catch((e) => { setPlaying(false); say((e as Error).message); });
+      }
       if (!alive.current) return stream.getTracks().forEach((t) => t.stop());
       r.start();
       recorder.current = r;
-      say("");
       setTakeAt(Date.now());
     } catch {
       say("We couldn’t use your microphone. Allow it in your browser’s settings for this site, then try again.");
+    } finally {
+      opening.current = false;
     }
   };
   const [, tick] = useState(0);
@@ -717,7 +737,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       // An open list, the menus, a slider and the edges of the panels have their own arrows, Home and End.
       if (on.closest("[role=listbox], [aria-haspopup=listbox][aria-expanded=true]")) return;
       if (/^(Arrow|Home$|End$)/.test(e.key) && on.closest("input, [role=separator], [role=menubar]")) return;
-      if (!mod && k === "r") {
+      if (!mod && (k === "r" || (recording && k === " " && !on.closest("button, a")))) {
         e.preventDefault(), e.stopPropagation();
         void record();
         return;
@@ -764,8 +784,8 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     setTrackOpen(false);
     requestAnimationFrame(() => inspector.current?.querySelector<HTMLElement>(".sx-insp button, .sx-insp input")?.focus());
   };
-  const recording = takeAt !== null;
-  const recordTool = { label: recording ? "Stop recording" : "Record a voice-over", hint: "R", icon: recording ? "videoStop" : "mic", disabled: locked, run: () => void record() };
+  const recordOff = locked && !recording;
+  const recordTool = { label: recording ? "Stop recording" : "Record a voice-over", hint: "R", icon: recording ? "videoStop" : "mic", disabled: recordOff, run: () => void record() };
   const menus: { label: string; items: DocumentMenuItem[] }[] = [
     { label: "File", items: [
       ...(onSaved ? [] : [
@@ -849,7 +869,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         menus={<DocumentMenuBar label="Video menus" menus={menus} onShortcuts={() => setKeysOpen(true)} />}
         keys={{ open: keysOpen, set: setKeysOpen, groups: KEYS }}
         tools={<>
-          <EditorTool icon={recording ? "videoStop" : "mic"} label={recording ? "Stop" : "Record"} name={recording ? "Stop recording" : "Record a voice-over"} tip={recording ? "Stop recording (R)" : "Record a voice-over (R)"} active={recording} className={recording ? "sx-tool-rec" : undefined} disabled={!ready || locked} onClick={() => void record()} />
+          <EditorTool icon={recording ? "videoStop" : "mic"} label={recording ? "Stop" : "Record"} name={recording ? "Stop recording" : "Record a voice-over"} tip={recording ? "Stop recording (R)" : "Record a voice-over (R)"} active={recording} className={recording ? "sx-tool-rec" : undefined} disabled={!ready || recordOff} onClick={() => void record()} />
           <EditorTool icon="export" label="Finish" tip={`Finish the video (${keyLabel("Mod+E")})`} disabled={!ready || locked || !long} onClick={openFinish} />
         </>}
         save={{ disabled: !ready || locked || saving, tip: `Save (${keyLabel("Mod+S")})`, onClick: () => void save() }}
@@ -879,7 +899,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
                 <h2>Media</h2>
                 <div className="vx-actions">
                   <VideoButton icon="upload" disabled={!ready || locked} onClick={() => sourceInput.current?.click()}>Upload media</VideoButton>
-                  <VideoButton icon={recording ? "videoStop" : "mic"} disabled={!ready || locked} onClick={() => void record()}>{recording ? "Stop recording" : "Record a voice-over"}</VideoButton>
+                  <VideoButton icon={recording ? "videoStop" : "mic"} disabled={!ready || recordOff} onClick={() => void record()}>{recording ? "Stop recording" : "Record a voice-over"}</VideoButton>
                 </div>
                 <p className="vx-help">Files you add stay here. Put one on the timeline when you need it. The file itself never changes.</p>
                 {media.length > 0 && <div className="vx-asset-grid">{media.map(card)}</div>}
@@ -923,7 +943,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       <Transport
         head={head} total={long} playing={playing} stopWord="Pause" nudgeKeys={false} disabled={!ready || locked || !long} meter={meter}
         onStart={() => seek(0)} onNudge={(s) => seek(head + s)} onPlay={play}
-        record={{ on: recording, busy: !ready || locked, label: recording ? "Stop recording" : "Record a voice-over", tip: recording ? "Stop recording (R)" : "Record a voice-over (R)", note: recording ? `Recording ${time((Date.now() - takeAt) / 1000)}` : undefined, onClick: () => void record() }}
+        record={{ on: recording, busy: !ready || recordOff, label: recording ? "Stop recording" : "Record a voice-over", tip: recording ? "Stop recording (R)" : "Record a voice-over (R)", note: recording ? `Recording ${time((Date.now() - takeAt) / 1000)}` : undefined, onClick: () => void record() }}
         loop={{ on: loop, label: picked ? "Loop the clip" : "Loop the video", onClick: () => setLoop((v) => !v) }}
         split={{ disabled: locked || !canSplit, onClick: split }}
         undo={{ disabled: locked || !past.current.length, onClick: undo }}

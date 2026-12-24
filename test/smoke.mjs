@@ -23,7 +23,7 @@ import {neverLost,controlsInReach,replacing} from './recording-editor.mjs';
 import { atThePlayhead, keyboardOnly, quickEdits, takes } from './recording-everyday.mjs';
 import { downloads, evenAndSlower, gapsAndMusic, learnerStops, markers, noiseHeard } from './recording-listening.mjs';
 import {oneList,waysIn,oldAddresses,inLessons} from './media-editor.mjs';
-import {saving,features,finishing,again,onlySound} from './video-mode.mjs';
+import {saving,features,voiceOver,finishing,again,onlySound} from './video-mode.mjs';
 import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
 import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './cohesion.mjs';
 import {pageWidths} from './page-widths.mjs';
@@ -2291,6 +2291,7 @@ const J = {
   'Media Editor: one list of recordings and videos, with a filter, search, stars, rename and delete':async b=>{const s=await session(b);await oneList(s,BASE,axe,A11Y_FOUND);return s;},
   'Media Editor, video: Save, Save as a new video, leaving asks, and Discard changes':async b=>{const s=await session(b);await saving(s,BASE);return s;},
   'Media Editor, video: every feature, the menus by mouse and keys, and the same parts as a recording':async b=>{const s=await session(b);await features(s,BASE,axe,A11Y_FOUND);return s;},
+  'Media Editor, video: a voice-over plays the video without its sound and lands on the timeline':async b=>{const s=await session(b);await voiceOver(s,BASE);return s;},
   'Media Editor, video: Finish makes one file in My Files and one download, with captions for learners':async b=>{const s=await session(b);await finishing(s,BASE,axe,A11Y_FOUND);return s;},
   'Media Editor, video: finishing again shows the lessons that use it, and a WebM when the MP4 can’t be made':async b=>{const s=await session(b);await again(s,BASE);return s;},
   'Media Editor, recording: nothing about video in it, and a video dropped there asks':async b=>{const s=await session(b);await onlySound(s,BASE);return s;},

@@ -125,6 +125,32 @@ export async function features(s, base, axe, out) {
   assert.deepEqual(await has(), []); assert.deepEqual(await look(), video);
 }
 
+// A voice-over: the video plays without its sound, and the take lands where the recording started.
+export async function voiceOver(s, base) {
+  const { p } = s;
+  await project(p, await seed(s, base));
+  await open(p, `${base}/media/video/trip`); await saved(p, 'Saved');
+  await p.locator('.vx-preview').click(); // sound needs a click first
+  await p.evaluate(() => {
+    const ctx = new AudioContext(), tone = ctx.createOscillator(), to = ctx.createMediaStreamDestination(); tone.connect(to); tone.start(); void ctx.resume();
+    navigator.mediaDevices.getUserMedia = async () => to.stream;
+    // What goes to the loudspeakers, as the video plays.
+    const set = AudioNode.prototype.connect; window.outs = []; AudioNode.prototype.connect = function (x, ...r) { if (x instanceof AudioDestinationNode) window.outs.push(this); return set.call(this, x, ...r); };
+  });
+  const at = () => p.evaluate(() => parseFloat(document.querySelector('.daw-lcd b').textContent.split(':')[1]));
+  const take = async () => { await btn(p, 'Stop recording').first().waitFor(); await p.waitForFunction(() => parseFloat(document.querySelector('.daw-lcd b').textContent.split(':')[1]) > 2.3, null, { timeout: 30000 }); };
+  await p.keyboard.press('Home'); await p.keyboard.press('Shift+ArrowRight'); await p.keyboard.press('Shift+ArrowRight'); assert.equal(await at(), 2);
+  await p.keyboard.press('r'); await take();
+  assert.deepEqual(await p.evaluate(() => window.outs.map((n) => n.gain?.value)), [0], 'the video’s own sound is off, so the microphone doesn’t hear it');
+  assert(await btn(p, 'Split').isDisabled(), 'nothing else changes while it records');
+  await p.keyboard.press('Space'); await p.getByText('Your voice-over is on the timeline.').waitFor({ timeout: 30000 });
+  const mine = await p.locator('.sx-row[data-vtrack]').evaluateAll((l) => l.filter((r) => r.querySelector('.sx-tname').textContent === 'Voice-over').flatMap((r) => [...r.querySelectorAll('.sx-clip')].map((c) => c.getAttribute('aria-label')))); assert.deepEqual(mine[1], 'Voice-over 1 at 0:02.0', mine.join(' | ')); await p.locator('.sx-clip.picked[aria-label^="Voice-over 1"]').waitFor();
+  // Heard again when it is played, saved with the project, and one step to undo.
+  await p.keyboard.press('Home'); await btn(p, 'Play').click(); await p.waitForFunction(() => parseFloat(document.querySelector('.daw-lcd b').textContent.split(':')[1]) > 0.2, null, { timeout: 30000 }); assert.equal(await p.evaluate(() => window.outs[0].gain.value), 1); await btn(p, 'Pause').click();
+  await p.keyboard.press('Control+s'); await saved(p, '· Saved'); const kept = (await projects(p)).trip.tracks.find((t) => t.name === 'Voice-over').clips; assert.equal(kept.length, 2); assert.equal(kept[1].at, 2); assert(kept[1].out > 0.2, `how long the take is: ${kept[1].out}`);
+  await p.keyboard.press('Control+z'); assert.equal(await clips(p).count(), 4);
+}
+
 const make = async (p, { download = true, library = true } = {}) => {
   const w = p.getByRole('dialog', { name: 'Finish the video' }); await w.waitFor();
   if ((await w.getByLabel(/Add to My Files/).isChecked()) !== library) await w.getByLabel(/Add to My Files/).click();

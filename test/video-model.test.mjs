@@ -130,3 +130,16 @@ test('approved AI scenes assemble in order with separate narration and silent qu
  const v=next.tracks.find(t=>t.name==='AI scenes'),a=next.tracks.find(t=>t.name==='AI narration'),q=next.tracks.find(t=>t.name==='Question cards');
  assert.deepEqual(v.clips.map(c=>[c.asset,c.at,c.out]),[['video',0,5],['image',5,3],['second',8,5]]);assert.equal(v.clips[0].gain,0);assert.equal(a.clips[0].at,0);assert.equal(q.clips[0].text,'Which fruit?');assert.equal(m.duration(next),13);assert.equal(p.tracks.flatMap(t=>t.clips).length,0);
 });
+test("a voice-over goes on its track where it was recorded, and beside a take that is already there", () => {
+  const p = m.blankProject(), take = (at, out) => ({ ...m.clipFor(asset, at), out });
+  const one = ops.addTake(p, take(4, 3)), names = (x) => x.tracks.map((t) => t.name);
+  assert.deepEqual(one.tracks[3].clips.map((c) => [c.at, m.end(c)]), [[4, 7]]);
+  const next = ops.addTake(one, take(7, 2));
+  assert.deepEqual([names(next), next.tracks[3].clips.length], [names(p), 2]);
+  const over = ops.addTake(one, take(5, 2));
+  assert.deepEqual(names(over), ["Captions", "Video 1", "Video 2", "Voice-over", "Voice-over 2", "Music"]);
+  assert.deepEqual([over.tracks[3].clips.length, over.tracks[4].clips.length, over.tracks[5].clips.length], [1, 1, 0]);
+  const quiet = { ...p, tracks: p.tracks.filter((t) => t.kind !== "audio") };
+  assert.equal(ops.addTake(quiet, take(0, 1)).tracks.at(-1).name, "Voice-over");
+  assert(m.validProject(over) && m.validProject(one));
+});
