@@ -12,7 +12,7 @@
 .mini-back { position: absolute; inset: 0; background: linear-gradient(#2f8fe6, #9bdcff 62%, #e6f3ff); }
 html:root .mini-back img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; margin: 0; border-radius: 0; object-fit: cover; }
 /* The plain version is played over a soft picture of its world. */
-html:root .mini-back.is-soft img { filter: blur(6px) brightness(0.8); transform: scale(1.05); }
+html:root .mini-back.is-soft img { filter: blur(16px) brightness(0.8); transform: scale(1.1); }
 .mini[data-game='maze'] .mini-back { background: linear-gradient(#1a1147, #3d2a86); }
 .mini-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .mini-frame { position: absolute; }
