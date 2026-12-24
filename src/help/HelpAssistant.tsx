@@ -45,14 +45,22 @@ function HelpChat() {
   const [category,setCategory]=useState('All topics');
   const [feedbackNote, setFeedbackNote] = useState('');
   const [shareQuestion, setShareQuestion] = useState(false);
-  useAiActivity({active:busy,title:'ELT Suite help',detail:'Looking through the help topics…',retainResult:!open,inWindow:open,onOpen:()=>setOpen(true)});
+  useAiActivity({active:busy,title:'Help',detail:'Looking through the help topics…',retainResult:!open,inWindow:open,onOpen:()=>setOpen(true)});
   const input = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const generation = useRef(0);
+  const askNow = useRef<(text: string) => unknown>(() => {});
   useEffect(() => () => { generation.current++; }, []);
   useEffect(() => {
-    const show = () => { setBrowse(false); setOpen(true); };
+    // From Search: a topic, or the words that found nothing there.
+    const show = (e: Event) => {
+      const { topic, ask: words } = ((e as CustomEvent).detail ?? {}) as { topic?: string; ask?: string };
+      const found = topic && topics.find(a => a.id === topic);
+      setBrowse(false); setOpen(true);
+      if (found) setTurns(old => [...old.slice(-19), { id: Date.now(), question: found.title, articleIds: [found.id] }]);
+      else if (words) void askNow.current(words);
+    };
     window.addEventListener('elt-open-help', show);
     return () => window.removeEventListener('elt-open-help', show);
   }, []);
@@ -89,6 +97,7 @@ function HelpChat() {
   useEffect(() => { if(busy&&phone)setOpen(false); },[busy,phone]);
   function close() { setOpen(false); requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-help-trigger]')?.focus()); }
   function clear() { generation.current++; setTurns([]); setBusy(false); setQuestion(''); setFeedbackNote(''); setShareQuestion(false); input.current?.focus(); }
+  askNow.current = ask;
   async function ask(text: string) {
     if (!text.trim() || busy) return;
     const ticket = ++generation.current;
@@ -113,12 +122,11 @@ function HelpChat() {
     }
   }
   async function rate(turn: Turn, rating: string) {
-    setFeedbackNote('Sending your answer…');
+    setFeedbackNote('');
     try {
       await call({ action: 'feedback', rating, articleIds: turn.articleIds, shareQuestion, ...(shareQuestion ? { question: turn.question } : {}) });
       setTurns(old => old.map(t => t.id === turn.id ? { ...t, rating } : t));
-      setFeedbackNote('Thank you. Your feedback helps us improve Help.');
-    } catch { setFeedbackNote('We couldn’t send that just now. Try again, or email support.'); }
+    } catch { setFeedbackNote('We couldn’t send that just now. Check your connection and try again.'); }
   }
   const categories=[...new Set(topics.map(a=>a.category))];
   const matches = searchArticles(topics.filter(a=>category==='All topics'||a.category===category),search);
@@ -132,20 +140,20 @@ function HelpChat() {
     return related.map(a => <aside className="help-suggestion" key={a.id} aria-label="A useful alternative"><span className="help-eyebrow">You could also try</span><h4>{a.title}</h4><p>{a.benefit || a.summary}</p><details><summary>Show me how<Chevron /></summary><ol>{a.steps.map(step => <li key={step}>{step}</li>)}</ol><Link className="help-feature" to={a.href} onClick={close}>{a.action}<UiIcon name="next" size={14} /></Link></details></aside>);
   }
   function article(a: Article) {
-    return <article className="help-article" key={a.id}><span className="help-eyebrow">{a.category} · ELT Suite help</span><h3>{a.title}</h3><p>{a.summary}</p><ol>{a.steps.map(step => <li key={step}>{step}</li>)}</ol><p className="help-privacy">Updated · {a.reviewedAt}</p>{allowed(a) ? <Link className="help-feature" to={a.href} onClick={close}>{a.action}<UiIcon name="next" size={14} /></Link> : <p className="help-privacy">This feature isn’t available to your account just now. Ask your admin or contact support.</p>}</article>;
+    return <article className="help-article" key={a.id}><span className="help-eyebrow">{a.category}</span><h3>{a.title}</h3><p>{a.summary}</p><ol>{a.steps.map(step => <li key={step}>{step}</li>)}</ol>{allowed(a) ? <Link className="help-feature" to={a.href} onClick={close}>{a.action}<UiIcon name="next" size={14} /></Link> : <p className="help-privacy">This feature isn’t available to your account just now. Ask your admin, or write to us.</p>}</article>;
   }
   return <>
 
     {open && <aside ref={panel} id="elt-help-panel" className="help-panel" role="dialog" aria-modal={phone || undefined} aria-labelledby="elt-help-title">
-      <header className="help-header"><span className="help-mark"><UiIcon name="help" size={23} /></span><h2 id="elt-help-title">ELT Suite assistant</h2><button className="help-icon" onClick={close} aria-label="Close help"><WinCloseIcon /></button></header>
+      <header className="help-header"><span className="help-mark"><UiIcon name="help" size={23} /></span><h2 id="elt-help-title">Help</h2><button className="help-icon" onClick={close} aria-label="Close help"><WinCloseIcon /></button></header>
       <nav className="help-nav" aria-label="Help views"><button aria-pressed={!browse} onClick={() => setBrowse(false)}>Ask a question</button><button aria-pressed={browse} onClick={() => setBrowse(true)}>Browse topics</button><button className="help-reset" onClick={clear} disabled={!turns.length}>Clear chat</button></nav>
       <div className="help-scroll" ref={scroll}>
-        {browse ? <><label className="help-search">Find a help topic<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Try images, songs, answer keys or sharing" /></label><label className="help-search">Category<NSelect value={category} onChange={e=>setCategory(e.target.value)}><option>All topics</option>{categories.map(c=><option key={c}>{c}</option>)}</NSelect></label><p className="help-privacy" role="status">{matches.length} of {topics.length} topics · Search questions, instructions and troubleshooting.</p><div className="help-topics">{matches.map(a => <details key={a.id}><summary>{a.title}<Chevron /></summary>{article(a)}</details>)}</div>{!matches.length && <p>No matching topics. Try another word, or <a href={support}>contact support</a>.</p>}</> : <>
-          {!turns.length && <div className="help-welcome"><h3>How can I help?</h3><p>Find your next step in ELT Suite.</p><div className="help-starters">{['How do I make a picture?', 'How do I make a lesson?', 'Why does my video not move?', 'How do I make a song?', 'How do I record a lesson?'].map(q => <button key={q} onClick={() => void ask(q)}>{q}<UiIcon name="next" size={16} /></button>)}</div></div>}
-          <div className="help-transcript" role="log" aria-label="Help conversation" aria-live="polite" aria-relevant="additions text">{turns.map((t, i) => <div className="help-turn" key={t.id}><p className="help-question"><span className="help-sr">You asked: </span>{t.question}</p>{busy && i === turns.length - 1 ? <AiLiveLine className="help-thinking">Looking through the help topics…</AiLiveLine> : <><div className="help-answer">{t.unavailable && t.articleIds.length > 0 && <p className="help-privacy">These topics fit your question best.</p>}{t.articleIds.length ? t.articleIds.map(id => article(topics.find(a => a.id === id)!)) : <div className="help-unknown"><h3>{t.unavailable ? 'Let’s find another way' : 'I don’t have steps for that yet'}</h3><p>{t.unavailable ? 'AI help isn’t available just now. The help library is still here.' : 'Try a more specific question, browse the help topics or ask support. I can explain features, but I can’t change your work.'}</p><button className="help-feature" onClick={() => setBrowse(true)}>Browse help topics</button><a href={support}>Email support</a></div>}</div>{t.articleIds.length > 0 && suggestions(t.articleIds)}<div className="help-rating">{t.rating ? <span>Thank you for telling us.</span> : <><span>Did this help?</span><button onClick={() => void rate(t, 'yes')} aria-label="Yes, this helped">Yes</button><button onClick={() => void rate(t, t.articleIds.length ? 'no' : 'unresolved')} aria-label="No, I still need help">Not yet</button></>}</div></>}</div>)}</div>
+        {browse ? <><label className="help-search">Find a help topic<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Try images, songs, answer keys or sharing" /></label><label className="help-search">Category<NSelect value={category} onChange={e=>setCategory(e.target.value)}><option>All topics</option>{categories.map(c=><option key={c}>{c}</option>)}</NSelect></label><p className="help-privacy" role="status">{matches.length} {matches.length === 1 ? 'topic' : 'topics'}</p><div className="help-topics">{matches.map(a => <details key={a.id}><summary>{a.title}<Chevron /></summary>{article(a)}</details>)}</div>{!matches.length && <p>Nothing matches that. Try other words, or <a href={support}>write to us</a>.</p>}</> : <>
+          {!turns.length && <div className="help-welcome"><h3>How can I help?</h3><div className="help-starters">{['How do I make a lesson?', 'How do I add learners?', 'How do I teach live?', 'How do I print a lesson?'].map(q => <button key={q} onClick={() => void ask(q)}>{q}<UiIcon name="next" size={16} /></button>)}</div></div>}
+          <div className="help-transcript" role="log" aria-label="Help conversation" aria-live="polite" aria-relevant="additions text">{turns.map((t, i) => <div className="help-turn" key={t.id}><p className="help-question"><span className="help-sr">You asked: </span>{t.question}</p>{busy && i === turns.length - 1 ? <AiLiveLine className="help-thinking">Looking through the help topics…</AiLiveLine> : <><div className="help-answer">{t.unavailable && t.articleIds.length > 0 && <p className="help-privacy">These topics fit your question best.</p>}{t.articleIds.length ? t.articleIds.map(id => article(topics.find(a => a.id === id)!)) : <div className="help-unknown"><h3>{t.unavailable ? 'We couldn’t look that up just now' : 'We don’t have an answer to that yet'}</h3><p>{t.unavailable ? 'Try again in a moment, or look through the help topics.' : 'Try other words, or write to us.'}</p><button className="help-feature" onClick={() => setBrowse(true)}>See all topics</button><a href={support}>Write to us</a></div>}</div>{t.articleIds.length > 0 && suggestions(t.articleIds)}<div className="help-rating">{t.rating ? <span>Thank you.</span> : <><span>Did this help?</span><button onClick={() => void rate(t, 'yes')} aria-label="Yes, this helped">Yes</button><button onClick={() => void rate(t, t.articleIds.length ? 'no' : 'unresolved')} aria-label="No, I still need help">Not yet</button></>}</div></>}</div>)}</div>
         </>}
       </div>
-      <footer className="help-footer">{!browse && <form onSubmit={e => { e.preventDefault(); void ask(question); }}><label className="help-sr" htmlFor="help-question">Ask how to use ELT Suite</label><input ref={input} id="help-question" value={question} onChange={e => setQuestion(e.target.value)} maxLength={1000} placeholder="Ask how to use ELT Suite…" disabled={busy} autoComplete="off" /><button type="submit" disabled={busy || !question.trim()} aria-label="Send help question" data-tip="Send"><UiIcon name="send" size={18} /></button></form>}<p className="help-privacy">Answers come from our help pages. Asking doesn’t use your AI credits.</p><details className="help-data"><summary>Privacy and feedback<Chevron /></summary><p>Questions on our help pages are answered from them. Other questions are sent to our AI provider to find the right page. We don’t save your chat. Don’t include learner details or private material. Feedback stores the topic and rating for review; clearing the chat removes it from this window.</p><label><input type="checkbox" checked={shareQuestion} onChange={e => setShareQuestion(e.target.checked)} /> Include my question when I send feedback</label><a href={support}>Contact support</a></details><p className="help-feedback-note" role="status">{feedbackNote}</p></footer>
+      <footer className="help-footer">{!browse && <form onSubmit={e => { e.preventDefault(); void ask(question); }}><label className="help-sr" htmlFor="help-question">Ask how to use ELT Suite</label><input ref={input} id="help-question" value={question} onChange={e => setQuestion(e.target.value)} maxLength={1000} placeholder="Ask how to use ELT Suite…" disabled={busy} autoComplete="off" /><button type="submit" disabled={busy || !question.trim()} aria-label="Send" data-tip="Send"><UiIcon name="send" size={18} /></button></form>}<details className="help-data"><summary>Privacy<Chevron /></summary><p>Answers come from our help topics. If yours isn’t a question we already have, it goes to our AI provider to find the topics that fit. It doesn’t use your AI allowance. We don’t keep your chat, so please don’t write learners’ details in it. When you tell us if an answer helped, we keep the topic and what you said.</p><label><input type="checkbox" checked={shareQuestion} onChange={e => setShareQuestion(e.target.checked)} /> Send my question too when I say if an answer helped</label><a href={support}>Write to us</a></details><p className="help-feedback-note" role="status">{feedbackNote}</p></footer>
     </aside>}
   </>;
 }

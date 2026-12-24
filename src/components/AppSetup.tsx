@@ -15,18 +15,14 @@ if (typeof window !== 'undefined')
 
 const ios = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-export function AppSetupDialog({ onClose }: { onClose: () => void }) {
+// Notifications on this device: how they are now, and the switch, here and in Settings.
+export function usePush() {
   const { user, profile } = useAuth();
   const [st, setSt] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [canInstall, setCanInstall] = useState(!!deferred);
-  useEffect(() => {
-    pushState(user?.uid).then(setSt);
-    const on = () => setCanInstall(true);
-    window.addEventListener('beforeinstallprompt', on);
-    return () => window.removeEventListener('beforeinstallprompt', on);
-  }, [user?.uid]);
+  const look = () => pushState(user?.uid).then(setSt);
+  useEffect(() => void look(), [user?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
   const key = profile?.role === 'learner' ? profile.learnerId : user?.uid ?? '';
   const turnOn = async () => {
     if (!user) return;
@@ -49,6 +45,17 @@ export function AppSetupDialog({ onClose }: { onClose: () => void }) {
     catch { setErr('We couldn’t turn off notifications. Check your connection and try again.'); }
     finally { setBusy(false); setSt(await pushState(user?.uid)); }
   };
+  return { st, busy, err, turnOn, turnOff, look };
+}
+
+export function AppSetupDialog({ onClose }: { onClose: () => void }) {
+  const { st, busy, err, turnOn, turnOff } = usePush();
+  const [canInstall, setCanInstall] = useState(!!deferred);
+  useEffect(() => {
+    const on = () => setCanInstall(true);
+    window.addEventListener('beforeinstallprompt', on);
+    return () => window.removeEventListener('beforeinstallprompt', on);
+  }, []);
   const diagnostic = lastPushDiagnostic();
   const installed = isStandalone();
   return (

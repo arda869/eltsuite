@@ -25,7 +25,7 @@ const APPS: App[] = [
   { k: 'pdf', icon: 'pdf', group: 'make', name: 'PDF', about: 'PDFs to write on, alone or together', to: '/pdf', teacher: true, color: APP_COLOURS.pdf },
   { k: 'media', icon: 'media', group: 'make', name: 'Media Editor', about: 'Recordings and videos with scripts, for any lesson', to: '/media', teacher: true, color: APP_COLOURS.media },
   { k: 'people', icon: 'people', group: 'share', name: 'People', about: 'Your colleagues, your learners and your chats', to: '/people', teacher: true, color: APP_COLOURS.people },
-  { k: 'messages', icon: 'messages', group: 'share', name: 'Messages', about: 'Chats with learners and colleagues', to: '/people', only: 'learner', color: APP_COLOURS.people },
+  { k: 'messages', icon: 'messages', group: 'share', name: 'Messages', about: 'Chats with your teacher and classmates', to: '/people', only: 'learner', color: APP_COLOURS.people },
   { k: 'colleagues', icon: 'colleagues', group: 'share', name: 'Colleagues', about: 'The teachers you work with, and what you share', to: '/people?show=colleagues', teacher: true, only: 'site', color: '#4f6b7a' },
   { k: 'superadmin', icon: 'superadmin', group: 'run', name: 'Super Admin', about: 'Every teacher, organisation and app switch', to: '/admin', teacher: true, color: APP_COLOURS.superadmin },
   { k: 'orgadmin', icon: 'orgadmin', group: 'run', name: 'Organisation admin', about: 'Your organisation’s teachers, rules, branding and library', to: '/org-admin', teacher: true, color: APP_COLOURS.orgadmin },

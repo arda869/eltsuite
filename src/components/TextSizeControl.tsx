@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth, type Reading, type TextSize } from '../lib/auth';
 import { IconBtn } from './UiIcon';
 
@@ -20,22 +20,31 @@ export function TextSizeControl() {
   );
 }
 
-// The panel itself: in the Text size button's pop-up, or inside your menu in the top bar.
-export function TextSizePanel({ inline = false }: { inline?: boolean }) {
-  const { profile, setTextSize, setReading } = useAuth();
-  const r: Reading = profile?.reading ?? {};
+// The four sizes: the same everywhere they are offered.
+export function TextSizes() {
+  const { profile, setTextSize } = useAuth();
   const cur = profile?.textSize ?? 'M';
+  return (
+    <span className="ts-sizes" role="radiogroup" aria-label="Text size">
+      {(['S', 'M', 'L', 'XL'] as TextSize[]).map((t, i) => (
+        <button key={t} type="button" role="radio" aria-checked={cur === t} aria-label={{ S: 'Small', M: 'Medium', L: 'Large', XL: 'Extra large' }[t]} className={cur === t ? 'on' : ''} onClick={() => setTextSize(t)} style={{ fontSize: 12 + i * 3 }}>
+          Aa
+        </button>
+      ))}
+    </span>
+  );
+}
+
+// The panel itself: in the Text size button's pop-up, or inside your menu. `more` leads to the rest in
+// Settings, so your menu has only the sizes.
+export function TextSizePanel({ inline = false, more }: { inline?: boolean; more?: ReactNode }) {
+  const { profile, setReading } = useAuth();
+  const r: Reading = profile?.reading ?? {};
   return (
         <span className={'ts-pop' + (inline ? ' ts-inline' : '')} role={inline ? 'group' : 'dialog'} aria-label="Text size and reading">
           <span className="rd-title">Text size for tasks</span>
-          <span className="ts-sizes" role="radiogroup" aria-label="Text size">
-            {(['S', 'M', 'L', 'XL'] as TextSize[]).map((t, i) => (
-              <button key={t} type="button" role="radio" aria-checked={cur === t} aria-label={{ S: 'Small', M: 'Medium', L: 'Large', XL: 'Extra large' }[t]} className={cur === t ? 'on' : ''} onClick={() => setTextSize(t)} style={{ fontSize: 12 + i * 3 }}>
-                Aa
-              </button>
-            ))}
-          </span>
-          <span className="rd-opts">
+          <TextSizes />
+          {more ?? <span className="rd-opts">
             <span className="rd-title">Reading comfort</span>
             <label className="pop-check">
               <input type="checkbox" checked={r.font === 'clear'} onChange={() => setReading({ font: r.font === 'clear' ? 'default' : 'clear' })} />
@@ -69,7 +78,7 @@ export function TextSizePanel({ inline = false }: { inline?: boolean }) {
                 ))}
               </span>
             </span>
-          </span>
+          </span>}
         </span>
   );
 }

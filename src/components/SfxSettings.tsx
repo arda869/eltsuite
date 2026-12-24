@@ -30,7 +30,7 @@ function DefaultRow({ k, label, dur, owner }: { k: string; label: string; dur: n
         Play
       </button>
       <span className="sfx-l">{label}</span>
-      <span className="hint">{rec ? 'Recorded' : rec === null ? 'Made by the app' : ''}</span>
+      <span className="hint">{rec ? 'Recorded' : ''}</span>
       {owner && (
         <span className="sfx-acts">
           <button type="button" className="btn small-btn" onClick={() => ref.current?.click()}>
@@ -78,10 +78,10 @@ export function SfxSettings() {
     <div className="snd">
       {/* The owner keeps the set for everyone, so has no sounds of their own here. */}
       {owner ? (
-        <p className="hint snd-intro">The sound editor comes with {SFX.length} sound effects. What you add or record here is for every teacher.</p>
+        <p className="hint snd-intro">The Media Editor comes with {SFX.length} sound effects. What you add or record here is for every teacher.</p>
       ) : (
         <>
-      <p className="hint snd-intro">The sound editor comes with {SFX.length} sound effects for everyone. Add your own here: they appear under “Your sounds” when you add an effect, in your projects only.</p>
+      <p className="hint snd-intro">The Media Editor comes with {SFX.length} sound effects for everyone. Add your own here: they appear under “Your sounds” when you add an effect, in your projects only.</p>
           <div className="sfx-add">
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name, for example: School canteen" maxLength={40} aria-label="Name of the sound" />
             <button type="button" className="btn small-btn primary" onClick={() => ref.current?.click()}>

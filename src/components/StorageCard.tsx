@@ -19,7 +19,7 @@ export function StorageCard({ uid }: { uid: string }) {
     ['Recordings', media('audio'), 'k-audio'],
     ['Videos', media('video'), 'k-video'],
     ['Lessons', lessonBytes, 'k-lesson'],
-    ['Collaborative files', (mine ?? []).filter((d) => !d.deletedAt).reduce((s, d) => s + (d.size ?? 0), 0), 'k-docs'],
+    ['Collab documents', (mine ?? []).filter((d) => !d.deletedAt).reduce((s, d) => s + (d.size ?? 0), 0), 'k-docs'],
     ['Recycle bin', items.filter((i) => i.deletedAt).reduce((n, i) => n + (i.size || 0) * (1 + Object.keys(i.copies || {}).filter((c) => c !== i.home?.classId).length) + (i.thumb?.length || 0), 0) + (mine || []).filter((d) => d.deletedAt).reduce((n, d) => n + (d.size || 0), 0), 'k-bin'],
   ];
   const total = parts.reduce((s, p) => s + p[1], 0);
@@ -42,7 +42,7 @@ export function StorageCard({ uid }: { uid: string }) {
           <span key={l}>
             <i className={k} />
             {l}
-            <b>{l === 'Lessons' && acct?.lessonBytes === undefined ? 'Measuring' : b ? formatBytes(b) : '0'}</b>
+            <b>{l === 'Lessons' && acct?.lessonBytes === undefined ? 'Measuring…' : b ? formatBytes(b) : '0'}</b>
           </span>
         ))}
       </span>

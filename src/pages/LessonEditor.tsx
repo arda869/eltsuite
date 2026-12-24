@@ -86,7 +86,6 @@ import { useLiveAudioSetup } from '../lib/liveAudio';
 import { isLive, liveRef, revealedCount, revealedSingles, revealedSubset, setLive, type LiveState } from '../lib/live';
 import { TEXT_SCALE } from '../lib/auth';
 import { resolveSpelling } from '../spelling/model';
-import { NoticeToasts } from '../components/NoticeToasts';
 import { PickedBanner, SpotlightCard, TimerChip, TimerLeft, TimerMenu } from '../components/LiveExtras';
 import { ReactionBurst } from '../components/ReactionBurst';
 import { AnnounceDialog } from '../components/AnnounceDialog';
@@ -2029,7 +2028,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           onClose={() => { setGroupsOpen(false); setGroupsStart(undefined); }}
         />
       )}
-      {!isFile && <NoticeToasts classId={classId} to="teacher" link={(i, t) => (i === 'disc' ? `/class/${classId}?tab=discussion&thread=${t}` : `/class/${classId}/lesson/${i}?task=${t}`)} />}
       {(item === undefined || ending) && <Loader full label={ending ? 'Ending the lesson' : 'Opening the lesson'} />}
       {item === null && <p className="placeholder">We couldn’t find this lesson.</p>}
 

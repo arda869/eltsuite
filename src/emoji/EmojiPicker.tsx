@@ -122,7 +122,7 @@ export function EmojiWindow({ anchor, onPick, onClose }: { anchor: RefObject<HTM
   // Out here it keeps the colour of the app its button is in.
   const [accent] = useState(() => (anchor.current ? getComputedStyle(anchor.current).getPropertyValue('--accent') : ''));
   return createPortal(
-    <div className="hl-pop em-pop" role="dialog" aria-label="Emoji" ref={pop} style={{ ...style, ...(accent ? { ['--accent' as string]: accent } : {}) }} onClick={stop} onPointerDown={stop} onTouchStart={stop} onTouchMove={stop} onTouchEnd={stop}>
+    <div className="hl-pop em-pop" role="dialog" aria-label="Emoji" ref={pop} style={{ ...style, zIndex: 1480 /* over the small chat windows and any window its button is in */, ...(accent ? { ['--accent' as string]: accent } : {}) }} onClick={stop} onPointerDown={stop} onTouchStart={stop} onTouchMove={stop} onTouchEnd={stop}>
       <EmojiPicker onPick={(emoji) => { onPick(emoji); shut(); }} />
     </div>,
     anchor.current?.ownerDocument.body ?? document.body,

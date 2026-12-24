@@ -38,7 +38,7 @@
 .hq-nav-i { gap: 12px; min-height: 36px; padding: 4px 8px 4px 4px; border-radius: 12px; font-size: 14px;  }
 .hq-nav-i:hover { background: var(--surface); }
 /* The open item, as on every start page: the app's deeper shade. */
-.hq-nav-i.on, .hq-nav-i.on:hover { background: var(--app-deep); box-shadow: none; color: #fff; }
+.hq-nav-i.on, .hq-nav-i.on:hover { background: var(--app-deep, color-mix(in srgb, var(--accent) 72%, #000)); box-shadow: none; color: #fff; }
 .hq-nav-ic { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--surface); color: var(--muted);  }
 .hq-nav-i:hover .hq-nav-ic { background: var(--cc-tile); color: var(--accent-text); }
 .hq-nav-i.on .hq-nav-ic, .hq-nav-i.on:hover .hq-nav-ic { background: rgba(255, 255, 255, .22); color: #fff; }
@@ -139,7 +139,7 @@
 .set-rail .set-nav { position: static; margin: 0; gap: 4px; }
 .set-rail .set-nav a.set-group-h { height: auto; min-height: 36px; gap: 12px; padding: 8px; border-radius: 14px; align-items: center; color: var(--ink);  }
 .set-rail .set-nav a.set-group-h:hover { background: var(--surface); }
-.set-rail .set-nav a.set-group-h.on, .set-rail .set-nav a.set-group-h.on:hover { background: var(--app-deep); box-shadow: none; color: #fff; }
+.set-rail .set-nav a.set-group-h.on, .set-rail .set-nav a.set-group-h.on:hover { background: var(--app-deep, color-mix(in srgb, var(--accent) 72%, #000)); box-shadow: none; color: #fff; }
 .set-group-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--surface); color: var(--muted);  }
 .set-group-h:hover .set-group-ic { background: var(--cc-tile); color: var(--accent-text); }
 .set-group-h.on .set-group-ic, .set-group-h.on:hover .set-group-ic { background: rgba(255, 255, 255, .22); color: #fff; }
@@ -149,7 +149,7 @@
 .set-group-h.on .set-group-t span { color: rgba(255, 255, 255, .85); }
 :root[data-theme='dark'] :is(.hq-nav-i.on, .set-rail .set-nav a.set-group-h.on) { box-shadow: inset 0 0 0 1px var(--hair-strong); }
 /* Main buttons in both admin apps and Settings: the same shade. */
-:root:not([data-theme='dark']) :is(.hq, .set-layout) .btn.primary:not(:disabled) { background: var(--app-deep); border-color: var(--app-deep); }
+:root:not([data-theme='dark']) :is(.hq, .set-layout) .btn.primary:not(:disabled) { background: var(--app-deep, color-mix(in srgb, var(--accent) 72%, #000)); border-color: var(--app-deep, color-mix(in srgb, var(--accent) 72%, #000)); }
 :root:not([data-theme='dark']) :is(.hq, .set-layout) .btn.primary:not(:disabled):hover { filter: brightness(.94); }
 .set-rail .set-group-parts { margin: 4px 0 8px 26px; padding-left: 16px; }
 .set-rail .set-nav .set-group-parts a { padding: 6px 8px; border-radius: 8px; }
@@ -210,3 +210,7 @@
 .hq-nav-ic .ui-icon, .hq-figs-ic .ui-icon, .set-h-ic .ui-icon { width: 14px; height: 14px; stroke-width: 1.5; }
 .hq-ledger-ic .ui-icon, .hq-start-ic .ui-icon, .set-group-ic .ui-icon { width: 18px; height: 18px; stroke-width: 1.5; }
 .set-group-head-ic .ui-icon { width: 22px; height: 22px; stroke-width: 1.5; }
+
+/* Text size and reading: the same four sizes as in your menu, as wide as the other choices. */
+.set-sizes { width: 200px; }
+.set-sizes .ts-sizes button { height: 30px; cursor: pointer; }

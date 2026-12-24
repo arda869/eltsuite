@@ -254,7 +254,7 @@ async function axe(p, name, out) {
 
 async function openAssistant(p, section = 'help') {
   await p.getByRole('button', { name: 'Help', exact: true }).click();
-  await p.getByRole('menuitem', { name: section === 'help' ? /Ask ELT Suite/ : /Discover/ }).click();
+  await p.getByRole('menuitem', { name: section === 'help' ? /^Help/ : /^Feature tips/ }).click();
 }
 
 // ------------------------------------------------------------------ the journeys
@@ -2675,6 +2675,12 @@ const J = {
       await win.getByRole('button',{name:'Cancel',exact:true}).click();
     }
     // A window opened from a chat is that chat's alone, over it, and closing it leaves the chat open.
+    const mine=second.locator('.bub').filter({hasText:`A note for ${other}`}),emoji=s.p.getByRole('dialog',{name:'Emoji',exact:true});
+    await mine.getByRole('button',{name:'More emoji',exact:true}).dispatchEvent('click');
+    await emoji.waitFor();
+    if(!await emoji.evaluate(async el=>{await Promise.all(el.getAnimations().map(a=>a.finished));const r=el.getBoundingClientRect();return [.1,.5,.9].every(y=>el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height*y)));}))throw Error('The emoji window opens behind the small chat window.');
+    await s.p.keyboard.press('Escape');
+    await emoji.waitFor({state:'detached'});
     await second.locator('.chat-box .ProseMirror').click();
     await s.p.keyboard.type('/picture');
     await s.p.locator('.slash-float').waitFor();
@@ -2684,6 +2690,34 @@ const J = {
     await s.p.keyboard.press('Escape');
     await s.p.locator('.wn').waitFor({state:'detached'});
     if(!await second.isVisible()||!await first.isVisible())throw Error('A window opened from a small chat should leave the chat open.');
+    return s;
+  },
+  'A learner’s tag waits for the teacher, wherever they are': async b => {
+    const s=await session(b);
+    const tag=(tid,text)=>s.p.evaluate(async({classId,tid,text})=>{
+      const {addDoc,collection,doc,serverTimestamp,setDoc}=await import('/test/mock/firestore.ts');
+      const now=Date.now();
+      await setDoc(doc({},'classes',classId,'threads',tid),{title:`Question ${tid}`,body:text,by:'mia-uid',byName:'Mia',teacher:false,at:now,lastAt:now,replyCount:0,pinned:false,locked:false,hidden:false,approved:true,link:null,reactions:{},mentions:[]});
+      await addDoc(collection({},'classes',classId,'notices'),{to:'teacher',fromName:'Mia',fromUid:'mia-uid',what:'in a discussion',text,itemId:'disc',taskId:tid,at:serverTimestamp()});
+    },{classId:s.demo.classId,tid,text});
+    const cards=s.p.locator('.toasts .toast'),card=text=>cards.filter({hasText:text});
+    // They come while no lesson is open, and are still there on another page and after a reload.
+    await tag('one','Can you check my answer?');
+    await tag('two','Is this sentence right?');
+    await s.p.goto(BASE);
+    await card('Can you check my answer?').waitFor();
+    await s.p.goto(`${BASE}/settings`);
+    await card('Is this sentence right?').getByRole('button',{name:'Dismiss'}).click();
+    await card('Is this sentence right?').waitFor({state:'detached'});
+    // From the class's own page too: the tag opens its discussion.
+    await s.p.goto(`${BASE}/class/${s.demo.classId}`);
+    await card('Can you check my answer?').getByRole('button',{name:'Go there'}).click();
+    await s.p.locator('.thread-title').filter({hasText:'Question one'}).waitFor();
+    await s.p.goto(BASE);
+    await s.p.locator('.suite-topbar .msgs-btn').waitFor();
+    await tag('three','One more question.');
+    await card('One more question.').waitFor();
+    if(await cards.count()!==1)throw Error('A tag that was opened or dismissed came back.');
     return s;
   },
   'A misspelt word has one right-click menu, with its suggestions first': async (b) => {
@@ -3837,7 +3871,7 @@ const J = {
     await s.p.goto(BASE + '/');
     const launch = { click: () => openAssistant(s.p, 'discovery') };
     await launch.click();
-    await s.p.getByRole('button', { name: 'Browse features first →', exact: true }).click();
+    await s.p.getByRole('button', { name: 'See the features', exact: true }).click();
     const iconsCentered = await s.p.locator('.discovery-feature-icon').evaluateAll(icons => icons.every(icon => {
       const box = icon.getBoundingClientRect(), svg = icon.querySelector('svg').getBoundingClientRect();
       return Math.abs(box.left + box.width / 2 - svg.left - svg.width / 2) < 1 && Math.abs(box.top + box.height / 2 - svg.top - svg.height / 2) < 1;
@@ -3860,11 +3894,11 @@ const J = {
           if (await s.p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('Visual guide overflow at ' + width);
         }
       }
-      await s.p.getByRole('button', { name: 'Back to discovery', exact: true }).click();
+      await s.p.getByRole('button', { name: 'Back', exact: true }).click();
     }
     if (await s.p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mockfs') || '{}')).some(k => k.startsWith('featureDiscovery/')))) throw Error('Browsing a visual guide enabled tracking or wrote recommendation history');
     await s.p.getByRole('button', { name: 'For you', exact: true }).click();
-    await s.p.getByRole('button', { name: 'Personalise my suggestions', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Turn on tips', exact: true }).click();
     await s.p.getByRole('button', { name: 'Show me how', exact: true }).click();
     await see(s.p, '.discovery-steps', 'verified feature walkthrough');
     await s.p.getByRole('button', { name: 'Your features', exact: true }).click();
@@ -3889,7 +3923,7 @@ const J = {
         await frequency.press('Escape');
       }
     }
-    await s.p.getByRole('button', { name: 'Close feature discovery', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Close feature tips', exact: true }).click();
     const d = await newFile(s, 'Collab document');
     await see(d, '.ProseMirror', 'created Collab document');
     await d.close();
@@ -3909,14 +3943,18 @@ const J = {
     const s = await session(b);
     await s.p.goto(BASE + '/');
     await openAssistant(s.p);
-    const panel = s.p.getByRole('dialog', { name: 'ELT Suite assistant' });
+    const panel = s.p.getByRole('dialog', { name: 'Help', exact: true });
     // A question the library answers word for word is answered at once: recording a lesson has its own answer now.
-    await panel.getByRole('button', { name: 'How do I record a lesson?', exact: true }).click();
+    for (const q of ['How do I make a lesson?', 'How do I add learners?', 'How do I teach live?', 'How do I print a lesson?']) await panel.getByRole('button', { name: q, exact: true }).waitFor();
+    await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('How do I record a lesson?');
+    const send = panel.getByRole('button', { name: 'Send', exact: true });
+    if (await send.evaluate((b) => { const r = b.getBoundingClientRect(); return [...b.children].some((c) => { const x = c.getBoundingClientRect(); return x.left < r.left || x.right > r.right || x.width < 12; }); })) throw Error('The send button in Help cuts off its arrow.');
+    await send.click();
     await panel.getByRole('heading', { name: 'Record an online lesson' }).waitFor();
     if (!await panel.getByText(/It’s off until ELT Suite and your organisation’s admins turn it on/).isVisible()) throw Error('Help should say that recording a lesson is off until it is turned on.');
     await panel.getByRole('button', { name: 'Clear chat' }).click();
     await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('I want to record some listening');
-    await panel.getByRole('button', { name: 'Send help question' }).click();
+    await panel.getByRole('button', { name: 'Send', exact: true }).click();
     await panel.locator('.help-thinking .ai-mark.is-working').waitFor();
     await panel.getByRole('heading', { name: 'Make a listening recording' }).waitFor();
     await panel.getByRole('heading', { name: 'Turn a script into AI speech' }).waitFor();
@@ -3925,14 +3963,14 @@ const J = {
     if (await s.p.locator('.help-launch, .discovery-launch').count()) throw Error('Floating launchers still cover page content.');
     if (!await panel.getByText(/To record a lesson you teach online/).isVisible()) throw Error('The way to recording a lesson was lost.');
     await panel.getByRole('button', { name: 'Yes, this helped' }).click();
-    await panel.getByText('Thank you for telling us.', { exact: true }).waitFor();
-    // When the assistant can't be reached: the topics whose words fit, or, when none do, where to look.
+    await panel.getByText('Thank you.', { exact: true }).waitFor();
     await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('FAIL_TEST');
-    await panel.getByRole('button', { name: 'Send help question' }).click();
+    await panel.getByRole('button', { name: 'Send', exact: true }).click();
+    // Without AI, Help shows the topics that fit best; with none, it says so and how to go on.
     await panel.getByText('These topics fit your question best.', { exact: true }).waitFor();
-    await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('zzqFAIL_TESTzzq');
-    await panel.getByRole('button', { name: 'Send help question' }).click();
-    await panel.getByRole('heading', { name: 'Let’s find another way' }).waitFor();
+    await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('Who won the football?');
+    await panel.getByRole('button', { name: 'Send', exact: true }).click();
+    await panel.getByRole('heading', { name: 'We don’t have an answer to that yet' }).waitFor();
     await panel.getByRole('button', { name: 'Browse topics', exact: true }).click();
     await panel.getByRole('searchbox').fill('files');
     await panel.locator('summary').filter({ hasText: 'Keep your resources together' }).click();
@@ -8025,9 +8063,10 @@ const J = {
     await s.p.goto(`${BASE}/settings`);
     await s.p.getByRole('button',{name:'Delete…',exact:true}).click();
     const dialog=s.p.getByRole('dialog',{name:'Delete account',exact:true});
-    const action=dialog.getByRole('button',{name:'Permanently delete account',exact:true});
+    const action=dialog.getByRole('button',{name:'Delete my account',exact:true});
     if(await action.isEnabled())throw Error('Blank confirmation enables deletion');
-    await dialog.getByText('Enter DELETE exactly to enable account deletion.').waitFor();
+    await dialog.getByText('Your classes, your learners’ accounts and work, and your files go for good.').waitFor();
+    if(await dialog.getByText(/super admin|only admin/).count())throw Error('A teacher who runs nothing is told about admins');
     await dialog.getByRole('textbox').fill('DELETE');
     await s.p.evaluate(()=>localStorage.setItem('mockDeleteError','Sign out and sign in again before deleting an account. Nothing has been deleted.'));
     await action.click();
@@ -8107,6 +8146,50 @@ const J = {
     await s.p.goto(`${BASE}/settings`);
     await see(s.p, 'text=Profile', 'Settings').catch(async e => { throw Error(e.message + ' at ' + s.p.url() + ' · ' + (await s.p.locator('body').innerText()).slice(0, 900)); });
     await axe(s.p, 'Settings', A11Y_FOUND);
+    return s;
+  },
+  'Settings: messages, notifications and read receipts are together, text size has its own part, and the chosen group can be read': async (b) => {
+    const s = await session(b, { as: 'Mia' }); const p = s.p;
+    const reads = () => p.locator('.set-group.on .set-group-t b').evaluate((el) => {
+      const lum = (c) => { const [r, g, bl] = c.map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };
+      const px = (c) => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+      const a = lum(px(getComputedStyle(el).color)), c = lum(px(getComputedStyle(el.closest('a')).backgroundColor)); return (Math.max(a, c) + 0.05) / (Math.min(a, c) + 0.05);
+    });
+    await p.goto(BASE + '/settings'); await p.locator('.set-group.on').waitFor();
+    if (await reads() < 4.5) throw Error('A learner can’t read the group they chose in Settings.');
+    for (const name of ['Writing', 'Messages']) await p.locator('.set-group-h', { hasText: name }).waitFor();
+    await p.goto(`${BASE}/dev.html?as=teacher`); await p.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') === 'teacher1');
+    await p.goto(BASE + '/settings#set-messages'); const part = p.locator('#set-messages'); await part.getByText('Notifications on this device', { exact: true }).waitFor();
+    await part.getByRole('switch', { name: 'Read receipts' }).click();
+    await p.waitForFunction(() => JSON.parse(localStorage.mockfs)['users/teacher1'].msgPrefs?.receipts === false);
+    if (await reads() < 4.5) throw Error('A teacher can’t read the group they chose in Settings.');
+    // From your menu: the four sizes, and the rest in Settings, also when Settings is already open.
+    await p.locator('.suite-topbar .avatar').click(); await p.getByRole('menuitem', { name: 'Text size and reading' }).click(); await p.getByRole('menuitem', { name: 'More in Settings' }).click();
+    const reading = p.locator('#set-text-size-and-reading'); await reading.getByRole('switch', { name: 'High contrast' }).click(); await p.locator('html.rd-contrast').waitFor(); await reading.getByRole('switch', { name: 'High contrast' }).click();
+    await axe(p, 'Settings: look and feel', A11Y_FOUND);
+    return s;
+  },
+  'Search: a learner finds their lessons and discussions, a teacher finds help, and the window keeps to its width': async (b) => {
+    const s = await session(b); const p = s.p; const box = p.locator('.sp-input');
+    const open = async () => { await p.keyboard.press('Control+k'); await box.waitFor(); };
+    const found = (group, title) => p.locator(`.sp-group[aria-label="${group}"] .sp-row`, { hasText: title }).first();
+    await p.evaluate((d) => {
+      const fs = JSON.parse(localStorage.mockfs), at = `classes/${d.classId}/threads/`, t = { author: { uid: 'teacher1', name: 'Arda', role: 'teacher' }, createdAt: Date.now(), lastAt: Date.now(), taskId: null, replyCount: 0, text: '', body: '' };
+      fs[at + 'seen'] = { ...t, title: 'Where do penguins live', approved: true, hidden: false }; fs[at + 'unseen'] = { ...t, title: 'Hidden penguins', approved: true, hidden: true };
+      localStorage.mockfs = JSON.stringify(fs);
+    }, s.demo);
+    await p.goto(BASE + '/'); await p.locator('.suite-topbar .sp-pill').waitFor(); await open();
+    const w = await p.locator('.sp-back > .sp').boundingBox(); if (w.width > 760) throw Error(`The search window should be 760 px wide, not ${w.width}.`);
+    await box.fill('How do I print a worksheet?'); await found('Help', 'Print or export a worksheet').click();
+    await p.locator('.help-panel').getByRole('heading', { name: 'Print or export a worksheet' }).waitFor(); await p.keyboard.press('Escape');
+    await open(); await box.fill('zebra quartz'); await p.getByRole('button', { name: 'Ask Help: “zebra quartz”' }).waitFor();
+    for (const [q, row] of [['read receipts', 'Read receipts'], ['text size', 'Text size and reading']]) { await box.fill(q); await found('Settings', row).waitFor(); }
+    await p.keyboard.press('Escape');
+    await p.goto(`${BASE}/dev.html?as=Mia`); await p.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
+    await p.goto(BASE + '/messages'); await p.locator('.suite-topbar').waitFor(); await open();
+    const filters = (await p.locator('.sp-filters button').allInnerTexts()).join('|'); if (filters !== 'Everything|Lessons|Messages|Notebook') throw Error('A learner is offered teachers’ places to search: ' + filters);
+    await box.fill('penguins'); await found('Discussions', 'Where do penguins live').waitFor(); if (await found('Discussions', 'Hidden').count()) throw Error('Search shows a learner a hidden discussion.');
+    await box.fill('Pack'); await axe(p, 'Learner’s search', A11Y_FOUND); await found('Lessons', 'Pack test').click(); await p.waitForURL(/\/learn\//);
     return s;
   },
   'Settings name change retries a failed profile sync before claiming success': async b => {
@@ -8215,6 +8298,13 @@ const J = {
     const box = s.p.locator('.chat-box .ProseMirror');
     await box.click(); await s.p.keyboard.type('I’ll read it tonight.'); await s.p.keyboard.press('Enter');
     await see(s.p, '.bub.mine .bub-doc:has-text("I’ll read it tonight.")', 'the message');
+    // Deleting takes one press, and the usual notice brings the message back.
+    const sent = s.p.locator('.bub.mine').last();
+    await sent.hover(); await sent.getByRole('button', { name: 'Delete for everyone', exact: true }).click();
+    await sent.getByText('Message deleted', { exact: true }).waitFor();
+    await s.p.getByText('Message deleted.', { exact: true }).waitFor();
+    await s.p.getByRole('button', { name: 'Undo', exact: true }).click();
+    await see(s.p, '.bub.mine .bub-doc:has-text("I’ll read it tonight.")', 'the message again');
     await s.p.getByRole('button', { name: 'Add', exact: true }).click();
     for (const name of ['Share material…', 'Record together…']) await s.p.getByRole('menuitem', { name }).waitFor();
     await s.p.getByRole('menuitemradio', { name: 'Formatting and questions' }).click();
@@ -9461,9 +9551,9 @@ const J = {
       // The SDK has caught the throw: only its logged assertion reaches the app.
       emitFirebaseLog({ level: 'error', type: '@firebase/firestore', message: 'Firestore (11.10.0): FIRESTORE (11.10.0) INTERNAL ASSERTION FAILED: Unexpected state (ID: b815)' });
     });
-    const recovery = s.p.getByRole('alertdialog', { name: 'Your account couldn’t finish loading' });
+    const recovery = s.p.getByRole('alertdialog', { name: 'We couldn’t open your work' });
     await recovery.waitFor();
-    await see(s.p, '#firestore-recovery-description:has-text("not been deleted")', 'clear device-work message');
+    await see(s.p, '#firestore-recovery-description:has-text("Nothing is lost")', 'clear device-work message');
     await axe(s.p, 'Firestore cache recovery', A11Y_FOUND);
     if (process.env.ELT_RECOVERY_SCREENSHOT) await s.p.screenshot({ path: process.env.ELT_RECOVERY_SCREENSHOT });
     await s.p.setViewportSize({ width: 390, height: 760 });
@@ -9472,13 +9562,13 @@ const J = {
     if (!fitsPhone) throw Error('Cache recovery dialog does not fit a phone');
     await axe(s.p, 'Firestore cache recovery on a dark phone', A11Y_FOUND);
     if (process.env.ELT_RECOVERY_PHONE_SCREENSHOT) await s.p.screenshot({ path: process.env.ELT_RECOVERY_PHONE_SCREENSHOT });
-    await recovery.getByRole('button', { name: 'Open with temporary connection' }).click();
+    await recovery.getByRole('button', { name: 'Continue online' }).click();
     await see(s.p, '.hm', 'teacher home after temporary restart');
-    await see(s.p, '.firestore-temporary:has-text("Temporary connection")', 'temporary connection reminder');
+    await see(s.p, '.firestore-temporary:has-text("You’re working online only")', 'temporary connection reminder');
     await axe(s.p, 'Firestore temporary connection', A11Y_FOUND);
     const preserved = await s.p.evaluate(() => ({ key: sessionStorage.getItem('ll.firestore-memory-recovery'), work: localStorage.getItem('recovery-work-sentinel') }));
     if (preserved.key !== '1' || preserved.work !== 'saved on device') throw Error('Recovery did not preserve the device cache marker');
-    await s.p.getByRole('button', { name: 'Try normal connection' }).click();
+    await s.p.getByRole('button', { name: 'Go back to normal' }).click();
     await see(s.p, '.hm', 'teacher home after returning to normal cache');
     if (await s.p.locator('.firestore-temporary').count()) throw Error('Temporary connection reminder remained after returning to normal');
     const restored = await s.p.evaluate(() => ({ key: sessionStorage.getItem('ll.firestore-memory-recovery'), work: localStorage.getItem('recovery-work-sentinel') }));
@@ -9494,12 +9584,12 @@ const J = {
       sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'get', path: 'users/teacher1', count: 1, delay: 30000 }]));
     });
     await s.p.reload();
-    await see(s.p, 'button:has-text("Open with temporary connection")', 'profile timeout offers temporary recovery', 25000);
+    await see(s.p, 'button:has-text("Continue online")', 'profile timeout offers temporary recovery', 25000);
     await axe(s.p, 'Profile timeout recovery', A11Y_FOUND);
     await s.p.setViewportSize({ width: 390, height: 760 });
     const phone = await s.p.locator('.signin .card').evaluate(el => {
       const r = el.getBoundingClientRect();
-      const action = [...el.querySelectorAll('button')].find(button => button.textContent?.includes('Open with temporary connection'));
+      const action = [...el.querySelectorAll('button')].find(button => button.textContent?.includes('Continue online'));
       const a = action?.getBoundingClientRect();
       return { fitsWidth: r.left >= 8 && r.right <= innerWidth - 8 && document.documentElement.scrollWidth <= innerWidth,
         recoveryVisible: !!a && a.left >= 8 && a.right <= innerWidth - 8 && a.width > 0 };
@@ -9507,9 +9597,9 @@ const J = {
     if (!phone.fitsWidth || !phone.recoveryVisible) throw Error('Profile recovery does not fit a phone');
     await axe(s.p, 'Profile timeout recovery on a phone', A11Y_FOUND);
     if (process.env.ELT_PROFILE_RECOVERY_SCREENSHOT) await s.p.screenshot({ path: process.env.ELT_PROFILE_RECOVERY_SCREENSHOT });
-    await s.p.getByRole('button', { name: 'Open with temporary connection' }).click();
+    await s.p.getByRole('button', { name: 'Continue online' }).click();
     await see(s.p, '.hm', 'real teacher account after temporary restart');
-    await see(s.p, '.firestore-temporary:has-text("Temporary connection")', 'temporary connection is identified');
+    await see(s.p, '.firestore-temporary:has-text("You’re working online only")', 'temporary connection is identified');
     const state = await s.p.evaluate(() => ({ key: sessionStorage.getItem('ll.firestore-memory-recovery'), work: localStorage.getItem('recovery-work-sentinel') }));
     if (state.key !== '1' || state.work !== 'saved on device') throw Error('Profile recovery discarded saved device work');
     return s;

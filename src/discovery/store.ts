@@ -40,7 +40,7 @@ export function useDiscovery(uid: string) {
       const state = stateOf(snap.data());
       session = { uid, state };
       setValue({ uid, state }); setError('');
-    }, () => { session = null; setValue(null); setError('Feature discovery is unavailable. Please try again later.'); });
+    }, () => { session = null; setValue(null); setError('We couldn’t load your tips just now. Try again in a moment.'); });
   }, [uid]);
   useEffect(() => () => { if (session?.uid === uid) session = null; }, [uid]);
   return { state: value?.uid === uid ? value.state : null, error };

@@ -41,6 +41,7 @@
 .pp-search input::placeholder { color: var(--muted); opacity: 1; }
 .pp-plus { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: var(--app-deep, var(--accent-text)); color: #fff; cursor: pointer; }
 .pp-plus:hover { background-image: linear-gradient(rgba(0, 0, 0, .16), rgba(0, 0, 0, .16)); }
+html:root:not([data-theme='dark']) .pp-shell.is-learner > .suite-topbar .suite-mark b.suite-title { color: var(--accent-text); }
 :root[data-theme='dark'] :is(.pp-shell, .pp-mini).is-learner .pp-plus { background: var(--accent); color: #1d1b19; }
 .pp-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex: none; margin: 12px 0 0; padding: 0 12px; }
 .pp-chips { display: flex; gap: 2px; min-width: 0; }

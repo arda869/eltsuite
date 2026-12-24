@@ -23,6 +23,8 @@ function MessagesButtonAt({ path, routed = true }: { path: string; routed?: bool
   const open = !!useListAt();
   const here = onPeople(path);
   if (!me || isProxyTab()) return null;
+  // On a learner's Messages page the tab in the bar already says where they are.
+  if (here && profile?.role === 'learner') return null;
   const label = unread ? `Messages · ${unread} new` : 'Messages';
   const badge = unread ? <span className="icon-badge">{unread}</span> : null;
   return (

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { UiIcon } from '../../components/UiIcon';
 import type { Org } from '../../lib/admin';
+import { ask } from '../../lib/ask';
 import { colleagueLink, dropLink, makeColleagueLink } from '../../lib/sharing';
 import { when } from './book';
 
@@ -21,6 +22,11 @@ export function Invite({ uid, me, org, links, admin }: { uid: string; me: { name
       ?.writeText(colleagueLink(t))
       .then(() => (setCopied(t), window.setTimeout(() => setCopied(''), 1800)))
       .catch(() => {});
+  const end = async (t: string) => {
+    if (!(await ask('End this link? Anyone who has it can no longer join.', { ok: 'End link', cancel: 'Keep it' }))) return;
+    setErr('');
+    try { await dropLink(t); } catch { setErr('We couldn’t end the link just now. Check your connection and try again.'); }
+  };
   const make = async () => {
     setBusy(true);
     setErr('');
@@ -62,7 +68,7 @@ export function Invite({ uid, me, org, links, admin }: { uid: string; me: { name
           <button type="button" className="btn primary" onClick={() => copy(fresh.id)}>
             {copied === fresh.id ? 'Copied' : 'Copy link'}
           </button>
-          <button type="button" className="btn" onClick={() => void dropLink(fresh.id)} data-tip="The link stops working">
+          <button type="button" className="btn" onClick={() => void end(fresh.id)} data-tip="The link stops working">
             End link
           </button>
         </div>
@@ -91,7 +97,7 @@ export function Invite({ uid, me, org, links, admin }: { uid: string; me: { name
                 <button type="button" className="btn link small" onClick={() => copy(l.id)}>
                   {copied === l.id ? 'Copied' : 'Copy'}
                 </button>
-                <button type="button" className="btn link small" onClick={() => void dropLink(l.id)}>
+                <button type="button" className="btn link small" onClick={() => void end(l.id)}>
                   End
                 </button>
               </li>
