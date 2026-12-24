@@ -1,5 +1,5 @@
 // The minigames' sounds, made in the browser: nothing is downloaded. Off is off for the whole game.
-export type Sound = 'tap' | 'place' | 'wrong' | 'word' | 'lost' | 'pop' | 'coin' | 'hop' | 'caught' | 'go' | 'end' | 'tick' | 'tok' | 'boom' | 'tock' | 'splat' | 'shutter';
+export type Sound = 'tap' | 'place' | 'wrong' | 'word' | 'lost' | 'pop' | 'burst' | 'coin' | 'hop' | 'caught' | 'go' | 'end' | 'tick' | 'tok' | 'boom' | 'tock' | 'splat' | 'shutter';
 
 export class Sounds {
   private ctx: AudioContext | null = null;
@@ -22,6 +22,12 @@ export class Sounds {
     o.connect(g); g.connect(this.out!); o.start(s); o.stop(s + long + 0.03);
   }
   private bell(hz: number, at: number, long: number, level: number) { this.note(hz, at, long, level); this.note(hz * 2, at, long * 0.5, level * 0.3, 'triangle'); this.note(hz * 4, at, long * 0.25, level * 0.1); }
+  /** A short rush of air: a balloon bursting. */
+  private puff(long: number, level: number) {
+    const a = this.ctx!, b = a.createBuffer(1, Math.ceil(a.sampleRate * long), a.sampleRate), d = b.getChannelData(0), s = a.createBufferSource(), g = a.createGain();
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
+    g.gain.value = level; s.buffer = b; s.connect(g); g.connect(this.out!); s.start();
+  }
   play(name: Sound) {
     if (!this.on) return;
     this.warm();
@@ -35,6 +41,7 @@ export class Sounds {
       case 'word': this.step = 0; [523, 659, 784, 1047].forEach((f, i) => this.bell(f, i * 0.08, 0.6, 0.45)); break;
       case 'lost': this.step = 0; [392, 349, 294].forEach((f, i) => this.note(f, i * 0.16, 0.32, 0.35, 'triangle')); break;
       case 'pop': this.note(260, 0, 0.12, 0.35, 'sine', 620); break;
+      case 'burst': this.puff(0.09, 0.9); this.note(190, 0, 0.09, 0.6, 'sine', 60); this.bell(1319, 0.05, 0.3, 0.12); break;
       case 'coin': this.bell(1175, 0, 0.18, 0.16); break;
       case 'hop': this.note(330, 0, 0.12, 0.14, 'sine', 480); break;
       case 'caught': this.step = 0; this.note(520, 0, 0.4, 0.2, 'sawtooth', 110); break;

@@ -1,5 +1,6 @@
 import type { MiniItem, MiniKind } from './model';
 import type { MiniPlay } from './rules';
+import { MOST_GROUPS, sortProblem } from './more';
 import { fuse, herd, holder, passedTo } from './soundRules';
 import { bridgeEnds, lettersToPlace } from './spell';
 
@@ -44,6 +45,8 @@ export type KindRules = {
   choices: number;
   /** How to play, on the start screen: one short line each for touch and for a keyboard. */
   touch: string; keys: string;
+  /** What has to change in the list before this game can be played, said to the teacher, or ''. */
+  problem?: (items: MiniItem[]) => string;
 };
 const USUAL: KindRules = { ask: (i) => i.c, answer: (i) => i.w, steps: () => [], listen: false, noun: ['word', 'words'], hold: () => 0, perWord: false, plain: 'choose', choices: 4, touch: 'Tap the right word.', keys: 'Tab to a word, then Enter.' };
 const KINDS: Partial<Record<MiniKind, Partial<KindRules>>> = {
@@ -51,6 +54,10 @@ const KINDS: Partial<Record<MiniKind, Partial<KindRules>>> = {
   bridge: { perWord: true, steps: (i) => lettersToPlace(i.w), rush: { name: 'The bridge crumbles', hint: 'It falls away behind the runner, slowly. Long words get more time.', ends: bridgeEnds }, plain: 'letters', touch: 'Tap the letters in order, or drag them.', keys: 'Or type the word.' },
   popup: { touch: 'Tap the word that fits the clue.', keys: 'Or press its number.' },
   maze: { touch: 'Swipe to run, or tap where to go.', keys: 'Or use the arrow keys.' },
+  balloon: { touch: 'Pop the balloon with the right word.', keys: 'Or press its number.' },
+  fruit: { touch: 'Tap the fruit with the right word.', keys: 'Or press its number.' },
+  // The word is asked, and its group is the answer.
+  sort: { ask: (i) => i.w, answer: (i) => i.c, choices: MOST_GROUPS, touch: 'Drag the word to its truck, or tap the truck.', keys: 'Or press the truck’s number.', problem: sortProblem },
   // It is over for a word when it has walked past too often, so one word never ends the game.
   safari: { ask: () => 'Which word do you hear?', perWord: true, listen: true, among: (words, i, seed) => herd(words, i, 0, seed).signs, touch: 'Listen, then tap the animal that carries the word.', keys: 'Or press its number.' },
   drums: { ask: (i) => i.w, perWord: true, listen: 'after', hold: () => 2.6, plain: 'drums', touch: 'One tap for each syllable: the small drum, or the big one for the strong syllable.', keys: 'Or press 1 for small and 2 for big.' },

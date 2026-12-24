@@ -6,12 +6,12 @@ import { at, group, mesh, type Kit, type V3 } from './kit';
 import type { Stage } from './stage';
 
 // A trial of grown-up worlds for three games. Looks only.
-const glowing = (kit: Kit, c: string, by: number) => kit.mat(c, { rough: 1, coat: 0, glow: c, glowBy: by });
-const spot = (stage: Stage, c: string, power: number, from: V3, to: V3, angle: number, soft = 0.6, shadow = true) => {
+export const glowing = (kit: Kit, c: string, by: number) => kit.mat(c, { rough: 1, coat: 0, glow: c, glowBy: by });
+export const spot = (stage: Stage, c: string, power: number, from: V3, to: V3, angle: number, soft = 0.6, shadow = true) => {
   const s = new T.SpotLight(c, power, 60, angle, soft, 1.6); s.position.set(...from); s.target.position.set(...to); s.castShadow = shadow; s.shadow.mapSize.setScalar(2048); s.shadow.bias = -0.0005; s.shadow.normalBias = 0.03; s.shadow.radius = 6;
   stage.scene.add(s, s.target); return s;
 };
-const lamp = (stage: Stage, c: string, power: number, p: V3, far = 14) => { const l = new T.PointLight(c, power, far, 1.7); l.position.set(...p); stage.scene.add(l); return l; };
+export const lamp = (stage: Stage, c: string, power: number, p: V3, far = 14) => { const l = new T.PointLight(c, power, far, 1.7); l.position.set(...p); stage.scene.add(l); return l; };
 /** Glass that shows what stands on it. */
 const wet = (stage: Stage, w: number, d: number, y: number, z: number, tint: string, cover: number) => {
   const m = new Reflector(new T.PlaneGeometry(w, d), { textureWidth: 1600, textureHeight: 1200, color: 0xb8b8b8, clipBias: 0.003 }); m.rotation.x = -Math.PI / 2; m.position.set(0, y, z);

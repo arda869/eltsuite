@@ -258,6 +258,9 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
     told.current = play.go; sounds.current!.play('end'); onDone?.(resultOf(game, play)); root.current?.querySelector<HTMLElement>('.mini-card .mini-go')?.focus({ preventScroll: true });
   }, [over, play, inside]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A button in the picture goes when its word is over. The keyboard stays in the game.
+  const within = useRef(false);
+  useEffect(() => { if (within.current && inside && (!document.activeElement || document.activeElement === document.body)) root.current?.focus({ preventScroll: true }); }, [hits, inside, running]);
   const pause = () => { asking.current++; voice.current?.stop(); const p = now.current.play; if (p && !p.d) commit(p.z ? goOn(p, now.current.clock()) : pausePlay(p, now.current.clock())); };
   const hear = () => { const on = !loud; setLoud(on); sounds.current!.on = on; if (on) { sounds.current!.play('tap'); now.current.reading = false; setReading(false); setFlash(''); if (kind.listen) { voiceNow().warm(); if (inside && kind.listen === true) listen(); } } else { asking.current++; voice.current?.stop(); } };
   // Somebody else began the game, and the browser waited for a press here before it would make a sound.
@@ -308,6 +311,8 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
   useEffect(() => { if (mark?.x && asked) setSaid(`The answer is ${kind.answer(asked)}.`); }, [mark?.x]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!words.length) return <div className="mini-outer"><p className="mini-none">No words yet. Add words and clues, and the game appears here.</p></div>;
+  const problem = kind.problem?.(game.items);
+  if (problem) return <div className="mini-outer"><p className="mini-none">{problem}</p></div>;
   const frame: CSSProperties = { left: shape.frame.x, top: shape.frame.y, width: shape.frame.w, height: shape.frame.h };
   const result = play && resultOf(game, play), redo = play ? missedWords(game, play) : [], most = shape.how === 'tall' ? 6 : shape.low ? 2 : 4;
   const title = game.title.trim() || miniName(game.game), begun = !!play && !play.d && Object.keys(play.a).length > 0;
@@ -317,7 +322,7 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
   const hasIt = !has ? '' : has === me ? 'You have it' : `${people.find((p) => p.id === has)?.name || 'Somebody'} has it`;
   return (
     <div ref={outer} className={'mini-outer' + (fill ? ' is-fill' : '')} style={fill || !width ? undefined : { height: naturalHeight(width, letters, screen, spare) }}>
-      <div ref={root} className={`mini is-${shape.how}${shape.low ? ' is-low' : ''}${full ? ' is-full' : ''}${playing ? ' is-on' : ''}`} data-game={game.game} data-look={look} tabIndex={-1} onPointerUpCapture={wake} onKeyDown={key} role="group" aria-label={title}
+      <div ref={root} className={`mini is-${shape.how}${shape.low ? ' is-low' : ''}${full ? ' is-full' : ''}${playing ? ' is-on' : ''}`} data-game={game.game} data-look={look} tabIndex={-1} onPointerUpCapture={wake} onKeyDown={key} onFocus={() => { within.current = true; }} onBlur={(e) => { within.current = e.currentTarget.contains(e.relatedTarget); }} role="group" aria-label={title}
         style={{ '--plate': `${shape.plate.h}px`, '--plate-w': `${shape.plate.w}px`, '--text': `${shape.text}px`, '--col': `${shape.col}px`, '--st': `${size.safe.top}px`, '--sl': `${size.safe.left}px`, '--sr': `${size.safe.right}px`, '--sb': `${size.safe.bottom}px` } as CSSProperties}>
         <span ref={safe} className="mini-safe" aria-hidden="true" />
         <div className={'mini-back' + (playing ? ' is-soft' : '')} aria-hidden="true">{(!playing || state === 'plain') && <img src={pictureOf(game.game, look)} alt="" />}</div>

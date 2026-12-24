@@ -19,9 +19,8 @@ export function miniNeeds(g: Pick<MiniGame, 'game' | 'items'>) {
   const need = MINI_GAMES.find((x) => x.k === g.game)!, have = playable(g.items, g.game).length;
   const [word, clue] = miniLabels(g.game).map((l) => l.toLowerCase());
   if (have < need.min) return `${need.name} needs ${need.min === 1 ? need.optional ? `a ${word}` : `a ${word} with its ${clue}` : `${need.min} ${word}s, each with a ${clue}`}.${have ? ` You have ${have}.` : ''}`;
-  // Sorting needs somewhere else to put a word.
-  if ((g.game as string) === 'sort' && new Set(playable(g.items).map((i) => i.c.toLowerCase())).size < 2) return `${need.name} needs two groups or more. Give some words a different group.`;
-  return '';
+  // What this game asks of the list as a whole (Speed sort: two to four groups).
+  return kindOf(g.game).problem?.(g.items) ?? '';
 }
 
 export function MiniWords({ game, onChange }: Fields) {

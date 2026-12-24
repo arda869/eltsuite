@@ -199,9 +199,9 @@ export class Kit {
     g.say = (s, i) => face.set(s, i); g.size = [w, h];
     return g;
   }
-  confetti(n = 34): Burst {
-    const geo = this.box(0.12, 0.12, 0.05, 0.02), all = this.look === 'adult' ? GOLD : COLOURS, g = new T.Group() as Burst, v: V3[] = [];
-    for (let i = 0; i < n; i++) { const o = mesh(geo, this.toy(all[i % all.length])); o.castShadow = false; o.visible = false; g.add(o); v.push([this.rr(-3, 3), this.rr(3, 7), this.rr(-0.5, 3)]); }
+  confetti(n = 34, colours = this.look === 'adult' ? GOLD : COLOURS): Burst {
+    const geo = this.box(0.12, 0.12, 0.05, 0.02), g = new T.Group() as Burst, v: V3[] = [];
+    for (let i = 0; i < n; i++) { const o = mesh(geo, this.toy(colours[i % colours.length])); o.castShadow = false; o.visible = false; g.add(o); v.push([this.rr(-3, 3), this.rr(3, 7), this.rr(-0.5, 3)]); }
     let q = 9;
     g.at = (x, y, z, size = 1) => { g.position.set(x, y, z); g.scale.setScalar(size); q = 0; };
     g.tick = (dt) => { if (q > 1.6) return; q += dt; g.children.forEach((o, i) => { o.visible = q < 1.5; const [a, b, c] = v[i]; o.position.set(a * q, b * q - 5.5 * q * q, c * q * 0.6); o.rotation.set(q * 7 + a, q * 5, b); }); };

@@ -16,7 +16,7 @@ const EDITOR_TO_IMPORT = {
   gap: 'gap', lettergap: 'lettergap', wordform: 'wordform', radio: 'radio', dropdown: 'dropdown', truefalse: 'truefalse',
   notgiven: 'notgiven', match: 'match', drop: 'drop', order: 'order', writing: 'writing', reflect: 'reflect', peer: 'peer',
   upload: 'upload', board: 'board', postits: 'postits', drawboard: 'drawboard', collab: 'collab', survey: 'survey',
-  'mini-bridge': 'minigame', 'mini-popup': 'minigame', 'mini-maze': 'minigame', 'mini-safari': 'minigame', 'mini-drums': 'minigame', 'mini-potato': 'minigame',
+  'mini-bridge': 'minigame', 'mini-popup': 'minigame', 'mini-maze': 'minigame', 'mini-balloon': 'minigame', 'mini-fruit': 'minigame', 'mini-sort': 'minigame', 'mini-safari': 'minigame', 'mini-drums': 'minigame', 'mini-potato': 'minigame',
   flashdeck: 'flashdeck', drawcard: 'drawcard', wheel: 'wheel', boxes: 'boxes', speaking: 'speaking', dialogue: 'dialogue', textbox: 'boxedText',
   ...Object.fromEntries(['box', 'notebook', 'sticky', 'email', 'browser', 'message', ...READING_LOOKS].map((style) => ['read-' + style, 'boxedText'])),
   info: 'boxedText', heading: 'heading', list: 'list', numbered: 'list', quote: 'quote', reveal: 'reveal', table: 'table',
@@ -301,6 +301,17 @@ test('a minigame comes in as the game with its words, and says what is missing',
   assert.deepEqual(key, {}, 'a game has no marks, so it has no answer key');
   assert.match(importRequirements([make('maze', [{ word: 'tea', clue: 'A hot drink.' }])]).join(' '), /at least 4 words/);
   assert.match(importRequirements([make('bridge', [{ word: 'tea', clue: '' }])]).join(' '), /a clue for each word/);
+  const words = (...groups) => groups.map((clue, i) => ({ word: 'word' + 'abcdef'[i], clue }));
+  for (const game of ['balloon', 'fruit']) {
+    assert.deepEqual(checkImportElements([make(game, words('One.', 'Two.', 'Three.'))], false), []);
+    assert.match(importRequirements([make(game, words('One.', 'Two.'))]).join(' '), /at least 3 words/);
+  }
+  // Speed sort: the clue is the word's group, and there are two to four of them.
+  const sort = make('sort', words('Noun', 'Verb', 'noun ', 'Verb'));
+  assert.deepEqual(checkImportElements([sort], false), []); assert.deepEqual(importRequirements([sort]), importRequirements([make('popup', words('1', '2', '3', '4'))]));
+  assert.match(importRequirements([make('sort', words('Noun', 'noun', ' Noun', 'NOUN'))]).join(' '), /two, three or four groups/);
+  assert.match(importRequirements([make('sort', words('1', '2', '3', '4', '5'))]).join(' '), /two, three or four groups/);
+  assert.match(importRequirements([make('sort', words('Noun', 'Verb', '', 'Verb'))]).join(' '), /a group for each word/);
 });
 
 test('a sound game comes in ready to play, and says what is missing', async () => {
