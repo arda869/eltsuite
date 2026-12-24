@@ -8,10 +8,11 @@ import { useEditorClass } from '../editor/context';
 import { useElementChoice, type ElementProps } from '../editor/elementKinds';
 import { applyGridAt, cardPos, fishRename, putFishSets, removeCardsAt, removeFishSet, setPictureAt } from './activityEdits';
 import { FISH_EXAMPLES } from './examples';
-import { FISH_SETS, fishSets } from './goFish';
+import { fishHow, FISH_SETS, fishSets } from './goFish';
+import { fishArt } from './fishPictures';
+import { askedFor, howMany, type HowMany } from '../lib/nounPhrase';
 import { GoFishComputer, GoFishSettings } from './GoFishSettings';
 import { PictureDialog } from '../editor/Picture';
-import type { PictureLayout } from './richFields';
 import { addPartLabel, askActivity, choosePart, ONE_CARD_KINDS, partNoun, textColumns, useChosenPart, useIdeaCount } from './activityParts';
 import { ActivitySettingsFields } from './ActivitySettingsFields';
 import { BoardPanel } from './BoardPanel';
@@ -84,12 +85,13 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
             {cols.map(col => col.options
               ? <label key={col.key} className="el-field"><span className="el-label">{col.label}</span><NSelect value={col.get(item)} onChange={e => cell(n, col.key, e.target.value)}>{col.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</NSelect></label>
               : col.key === 'move' ? null
-              : <PField key={`${item.id}:${col.key}`} label={fish && col.key === 'match' ? 'Name of its set' : col.label} value={col.get(item)} placeholder={col.placeholder} area={col.key === 'text' || col.key === 'useful'} set={v => cell(n, col.key, v)} />)}
+              : <PField key={`${item.id}:${col.key}`} label={fish && col.key === 'match' ? 'Name of its family' : col.label} value={col.get(item)} placeholder={col.placeholder} area={col.key === 'text' || col.key === 'useful'} set={v => cell(n, col.key, v)} />)}
             <div className="ca-panel-item" data-kind={c.kind}><PairItemSettings c={c} item={item} set={patch => attrs(n, patch)} /></div>
+            {fish && item.title.trim() && <label className="el-field"><span className="el-label">Learners ask for</span><NSelect aria-label="Learners ask for" value={fishHow(item)} onChange={e => attrs(n, { howMany: e.target.value as HowMany === howMany(item.title) ? '' : e.target.value })}>{(['one', 'many', 'mass'] as const).map(h => <option key={h} value={h}>{askedFor(item.title, h)}{h === 'one' ? ' (one)' : h === 'many' ? ' (more than one)' : ' (you can’t count it)'}</option>)}</NSelect></label>}
             {PICTURE_KINDS.includes(c.kind) && (
               <div className="ca-panel-acts">
-                <button type="button" className="ne-btn" onClick={() => (item.picture?.src ? setPictureAt(editor, pos, n, 'picture', undefined as ActivityItem['picture']) : fish ? setPictureOpen(true) : file.current?.click())}>{item.picture?.src ? 'Remove the picture' : 'Add a picture'}</button>
-                {fish && item.picture?.src && <label className="ca-setting">The card shows<NSelect value={item.picture.layout ?? 'above'} onChange={e => setPictureAt(editor, pos, n, 'picture', { ...item.picture!, layout: e.target.value as PictureLayout })}><option value="above">Picture and word</option><option value="only">Picture only</option></NSelect></label>}
+                <button type="button" className="ne-btn" onClick={() => (item.picture?.src ? setPictureAt(editor, pos, n, 'picture', undefined as ActivityItem['picture']) : fish ? setPictureOpen(true) : file.current?.click())}>{item.picture?.src ? 'Remove the picture' : fish && fishArt(item) ? 'Use another picture' : 'Add a picture'}</button>
+                {fish && !fishArt(item) && item.title.trim() && <PHint>We don’t have a drawing for “{item.title}”. Add a picture, or learners see the word.</PHint>}
                 {pictureOpen && <PictureDialog classId={classId} onClose={() => setPictureOpen(false)} pick={{ title: `Add a picture to “${item.title || 'this card'}”`, options: null, onPick: (src, about) => { setPictureAt(editor, pos, n, 'picture', { src, alt: about.alt || item.title, fit: 'contain' }); setPictureOpen(false); } }} />}
                 <input ref={file} type="file" accept="image/*" hidden onChange={e => { void addPicture(e.target.files?.[0]); e.target.value = ''; }} />
               </div>

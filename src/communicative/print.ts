@@ -1,7 +1,8 @@
 import { printMaze } from './mazePrint';
 import { passLines } from './passWrite';
 import { snapGroup, snapQuestion, snapRule } from './snap';
-import { fishQuestion, fishSets, fishWords, setsInPlay } from './goFish';
+import { FISH_HERE, fishHow, fishQuestion, fishSets, fishWords, setsInPlay } from './goFish';
+import { fishArt } from './fishPictures';
 import { counterCols, counterCount, counterLabel, counterLines, counterRules } from './counters';
 import { solvedTiles, tileGrid, turned } from './tiles';
 import { BOARD_RULE, bingoCards, boardMoverOf, dominoTiles, plainText, shuffled, type ActivityConfig, type ActivityItem, type Participant } from './model';
@@ -187,14 +188,19 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
         how('Deal the cards face down. Learners take turns to turn one over onto the pile.', `${snapQuestion(c)} The first to say “Snap” wins the pile.`, snapRule(c))];
     }
     case 'goFish': {
-      // A row for each set, so a set can be left out when fewer play. Each card: its set, its word or picture, and the
-      // three cards that go with it.
-      const sets = fishSets(c.items), small = (i: ActivityItem) => `<span>${i.picture?.src ? picture({ ...i, picture: { ...i.picture, layout: 'above' } }, o) : ''}<i>${esc(i.title)}</i></span>`;
-      const cards = sets.flatMap(set => set.cards.map(item => card(`<b class="pa-fish-set">${esc(set.name)}</b><div class="pa-fish-main">${picture(item, o)}${item.picture?.layout === 'only' ? '' : `<span>${plainText(item.content).trim() === item.title.trim() ? text(item, o) : esc(item.title)}</span>`}</div><div class="pa-fish-rest">${set.cards.filter(x => x.id !== item.id).map(small).join('')}</div>`, `pa-fish${item.picture?.src ? ' has-pic' : ''}`)));
-      const w = fishWords(c), first = sets[0]?.cards[0], deals = [2, 3, 4, 5, 6].map(n => [n, setsInPlay(n, sets.length)]).filter(([, n]) => n), by = [...new Set(deals.map(([, n]) => n))];
+      // A row for each family, so a family can be left out when fewer play. Each card: one big picture, and under it the
+      // three that go with it. No words, so learners remember them; a card with no picture shows its word.
+      const sets = fishSets(c.items), drawn = (i: ActivityItem) => { const art = fishArt(i); return (art && picture({ ...i, picture: { ...art, layout: 'above', alt: '' } }, o)) || `<b>${esc(i.title)}</b>`; };
+      const cards = sets.flatMap(set => set.cards.map(item => card(`<div class="pa-fish-main">${drawn(item)}${c.settings.fishLabels && fishArt(item) ? `<b>${esc(item.title)}</b>` : ''}</div><div class="pa-fish-rest">${set.cards.filter(x => x.id !== item.id).map(x => `<span>${drawn(x)}</span>`).join('')}</div>`, 'pa-fish')));
+      const w = fishWords(c), one = c.items.find(i => fishHow(i) === 'one'), some = c.items.find(i => i.title.trim() && fishHow(i) !== 'one'), said = [one, some].flatMap(i => (i ? [`“${fishQuestion(c, i)}”`] : [])).join(' or ');
+      const deals = [3, 4, 5].map(n => [n, setsInPlay(n, sets.length)]).filter(([, n]) => n), by = [...new Set(deals.map(([, n]) => n))];
+      const people = (n: number) => { const x = deals.filter(d => d[1] === n).map(d => d[0]); return x.length > 1 ? `${x.slice(0, -1).join(', ')} or ${x.at(-1)}` : `${x[0]}`; };
       return [piece(grid(cards, 4, 56), 'Go fish cards', true),
-        how(`Cut out the cards. ${by.map(n => `For ${deals.filter(d => d[1] === n).map(d => d[0]).join(' or ')} players, use ${n} sets.`).join(' ')} Mix them up.`, 'Deal all the cards. Everyone has the same number, and nobody shows theirs.',
-          `On your turn, ask one person for one card you need${first ? `: “${fishQuestion(c, first, 'Leo')}”` : ''}. They answer “${w.yes}” or “${w.no}”`, 'If they have it, they give it to you, and you give them one of your cards. Then it’s the turn of the person on your left, whatever the answer was.', 'The first to hold all four cards of a set wins the round. Deal again.')];
+        how(`Cut out the cards. Each row is a family of four. ${by.map(n => `For ${people(n)} players, use ${n} families.`).join(' ')}`,
+          'Mix the cards up and deal them all, face down. Nobody shows their cards.',
+          `On your turn, ask one person for one of the small pictures on your cards${said ? `: ${said}` : ''}. They answer “${w.yes}” or “${w.no}”`,
+          `If they have it, ask “Can I have it, please?” or “Can I have them, please?” They say “${FISH_HERE}” and give you the card. Then give them one of yours, so everyone keeps the same number.`,
+          'One question a turn. Then it’s the turn of the person on the left.', 'The first to hold a whole family of four wins the round. Put it on the table, then deal again.')];
     }
     case 'counters': {
       // The same squares and roads as a board game, joined the way the teacher joined them.

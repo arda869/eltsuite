@@ -26,7 +26,7 @@ export const taskCatalogue = [
   },
   {
     "key": "activity-goFish",
-    "description": "Learners ask each other for the cards they need, one question at a time. The first to hold all four cards of a set wins. On their own, they play the computer."
+    "description": "Learners ask each other for picture cards, one question at a time: “Do you have an apple?”, “Do you have any sugar?” The first to hold a family of four wins. On their own, they play the computer."
   },
   {
     "key": "activity-counters",

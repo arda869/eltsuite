@@ -1706,7 +1706,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "go-fish",
   "group": "games",
   "name": "Go fish",
-  "line": "Learners ask for the cards they need to make a set of four.",
+  "line": "Learners ask each other for what they need. The cards are pictures, so they remember the words.",
   "who": "In groups or against the computer",
   "paper": "Paper: cut-out cards",
   "onPaper": "Cut-out cards.",
@@ -1717,6 +1717,9 @@ export const CARD_DATA: AddCardData[] = [
    "families",
    "happy families",
    "do you have",
+   "a, an, any",
+   "countable and uncountable",
+   "food",
    "have you got",
    "asking questions",
    "speaking",
@@ -1729,7 +1732,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "activity-goFish",
     "name": "Go fish",
-    "line": "Ask for a card. Get all four to win."
+    "line": "Ask for a card. Get a family of four to win."
    }
   ]
  },

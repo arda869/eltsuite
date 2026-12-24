@@ -6,6 +6,7 @@ import { pairPreviews } from '../communicative/pairGallery';
 import { AddWindow } from '../components/AddWindow';
 import { UiIcon } from '../components/UiIcon';
 import { REDRAWN } from './addPictures';
+import { fishDrawing } from '../communicative/fishPictures';
 import { MINI_GAMES } from '../minigames/model';
 import { WORLDS } from '../minigames/worlds';
 import { ReadingSample } from './ReadingSample';
@@ -125,8 +126,8 @@ const PREVIEW: Record<string, () => ReactNode> = {
   'activity-passWrite': () => <Box label="Pass and write · 4 of 6"><Sent><Gap w={90} /></Sent><Sent>…and that’s when the lights went out.</Sent><Sent><Chip on>Pass it on</Chip></Sent></Box>,
   'activity-tiles': () => <span className="gl-col"><Sent><Chip>go | went</Chip><Chip>eat | ate</Chip></Sent><Sent><Chip on>see | saw</Chip><Chip>↻ Turn</Chip></Sent></span>,
   'activity-goFish': () => <svg className="gl-draw" viewBox="0 0 201 72" aria-hidden="true">
-    {([['Omar', 'bike', -9, 30], ['Omar', 'hat', 0, 64], ['Ines', 'keys', 9, 98]] as const).map(([set, card, turn, x]) => <g key={card} transform={`rotate(${turn} ${x} 90)`}><rect x={x - 17} y="13" width="34" height="50" rx="4" fill="var(--paper)" stroke="var(--gl-rule)" /><path d={`M${x - 17} 24v-7a4 4 0 0 1 4-4h26a4 4 0 0 1 4 4v7z`} fill="var(--accent-text)" /><text x={x} y="21.500" textAnchor="middle" style={{ fontSize: 7, fontWeight: 800, fill: 'var(--paper)' }}>{set}</text><text x={x} y="42" textAnchor="middle" style={{ fontSize: 11 }}>{card}</text><path d={`M${x - 11} 52h22M${x - 11} 57h14`} stroke="var(--gl-hair)" /></g>)}
-    <path d="M126 14h64a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6h-50l-9 8v-8h-5a6 6 0 0 1-6-6V20a6 6 0 0 1 6-6z" fill="var(--gl-tint-2)" stroke="var(--gl-hair)" /><text x="158" y="26" textAnchor="middle" style={{ fontSize: 8.5 }}>Do you have</text><text x="158" y="38" textAnchor="middle" style={{ fontSize: 8.5 }}>Omar’s keys?</text>
+    {([['apple', ['orange', 'lemon', 'grapes'], -9, 30], ['chocolate', ['sandwich', 'nuts', 'crisps'], 0, 66], ['milk', ['water', 'coffee', 'juice'], 9, 102]] as const).map(([card, rest, turn, x]) => <g key={card} transform={`rotate(${turn} ${x} 90)`}><rect x={x - 18} y="10" width="36" height="54" rx="4" fill="var(--paper)" stroke="var(--gl-rule)" /><image href={fishDrawing(card)} x={x - 14} y="13" width="28" height="30" /><path d={`M${x - 14} 47h28`} stroke="var(--gl-hair)" />{rest.map((r, n) => <image key={r} href={fishDrawing(r)} x={x - 15.500 + n * 10.500} y="50" width="10" height="10" />)}</g>)}
+    <path d="M132 14h58a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6h-46l-8 8v-8h-4a6 6 0 0 1-6-6V20a6 6 0 0 1 6-6z" fill="var(--gl-tint-2)" stroke="var(--gl-hair)" /><text x="161" y="26" textAnchor="middle" style={{ fontSize: 8.5 }}>Do you have</text><text x="161" y="38" textAnchor="middle" style={{ fontSize: 8.5 }}>an apple?</text>
   </svg>,
   'activity-snap': () => <span className="gl-col"><Sent><Chip>big</Chip><Chip on>large</Chip></Sent><Sent><Chip on>Snap</Chip></Sent></span>,
   'activity-counters': () => <span className="gl-col"><Sent><Chip>Start</Chip> — <Chip on>I’d like…</Chip> — <Chip>Finish</Chip></Sent><Sent>Accept the move?</Sent></span>,

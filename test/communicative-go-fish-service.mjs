@@ -24,7 +24,7 @@ async function task(id, extra) {
   await ref.set({ kind: 'task', hidden: false, locked: false, restricted: false, ...extra }); await ref.collection('private').doc('activities').set({ nodes: { [node.attrs.id]: node } });
   return { ...base, taskId: id, activityId: node.attrs.id };
 }
-/** What a view may hold: the reader's own hand, and only cards of sets in it, asked for aloud, or in the winning set. */
+/** What a view may hold: the reader's own hand, and only cards of families in it, asked for aloud, or in the winning family. */
 function sealed(v, s, uid) {
   const f = s.fish, mine = f.seats.find(x => x.who.includes(uid)).id;
   assert.deepEqual(v.state.fish.hands, { [mine]: f.hands[mine] }, 'a view holds only its reader’s hand');
@@ -46,9 +46,9 @@ try {
   await run(db, teacher, { ...d, op: 'prepare' });
   if ((await state(d, 'one')).phase === 'ready') await act(d, 'one', teacher, { type: 'start' });
   let s = await state(d, 'one');
-  assert.deepEqual(s.fish.seats.map(x => x.id).sort(), ['a', 'b', 'c']); assert.ok(Object.values(s.fish.hands).every(h => h.length === 4));
+  assert.deepEqual(s.fish.seats.map(x => x.id).sort(), ['a', 'b', 'c']); assert.ok(Object.values(s.fish.hands).flat().length % 4 === 0 && Object.values(s.fish.hands).every(h => h.length >= 5));
   assert.equal((await view(d, 'a')).config.settings.sounds, undefined, 'people playing each other are sent no recordings');
-  check('Three learners are dealt four cards each, and play each other, not the computer');
+  check('Three learners are dealt every card between them, and play each other, not the computer');
 
   const as = uid => env.authenticatedContext(uid, { email: `${uid}@learners.lesson-lit.firebaseapp.com` }).firestore(), at = `classes/fish/activities/${d.taskId}_${d.activityId}`;
   await assertSucceeds(getDoc(doc(as('a'), `${at}/views/a`)));
@@ -67,15 +67,16 @@ try {
   // Whole games: everyone asks for the card they need from whoever has it, so swaps, answers and wins all happen.
   let swaps = 0, noes = 0, wins = 0;
   const items = communicativeFixture('goFish').content.map(x => ({ id: x.attrs.activityItemId, match: x.attrs.match })), setOf = id => items.find(i => i.id === id).match;
-  for (let n = 0; n < 160 && !(wins >= 2 && noes && swaps >= 3); n++) {
+  for (let n = 0; n < 260 && !(wins >= 2 && noes && swaps >= 3); n++) {
     s = await state(d, 'one'); const f = s.fish;
     for (const l of learners) {
       const shown = sealed(await view(d, l.uid), s, l.uid), mine = f.hands[l.uid], sets = new Set(mine.map(setOf)), aloud = [f.ask?.card, f.last?.card];
       for (const id of shown) assert.ok(sets.has(setOf(id)) || aloud.includes(id) || f.step === 'won', 'a view holds no other card');
     }
-    if (f.step === 'won') { wins++; const hand = f.hands[f.winner]; assert.ok(['Omar', 'Ines', 'Theo'].some(x => hand.filter(id => setOf(id) === x).length === 4)); assert.equal(f.wins[f.winner] >= 1, true); await act(d, 'one', auth(f.winner), { type: 'fishDeal' }); continue; }
+    if (f.step === 'won') { wins++; const hand = f.hands[f.winner]; assert.ok([...new Set(items.map(i => i.match))].some(x => hand.filter(id => setOf(id) === x).length === 4)); assert.equal(f.wins[f.winner] >= 1, true); await act(d, 'one', auth(f.winner), { type: 'fishDeal' }); continue; }
     const me = mover(f), hand = f.hands[me], count = id => hand.filter(x => setOf(x) === setOf(id)).length;
     if (f.step === 'answer') await act(d, 'one', auth(me), { type: 'fishAnswer' });
+    else if (f.step === 'please') await act(d, 'one', auth(me), { type: 'fishPlease' });
     else if (f.step === 'give') { const card = hand.filter(id => id !== f.last.card).sort((x, y) => count(x) - count(y))[0]; await act(d, 'one', auth(me), { type: 'fishGive', card }); swaps++; }
     else {
       const need = items.filter(i => !hand.includes(i.id) && hand.some(id => setOf(id) === i.match)).sort((x, y) => hand.filter(id => setOf(id) === y.match).length - hand.filter(id => setOf(id) === x.match).length)[0];
@@ -83,7 +84,7 @@ try {
       const to = noes ? has : wrong; await act(d, 'one', auth(me), { type: 'fishAsk', to, card: need.id }); if (to === wrong) noes++;
     }
     const after = (await state(d, 'one')).fish;
-    if (after.step !== 'give') assert.ok(Object.values(after.hands).every(h => h.length === 4) || after.step === 'won', 'hands stay the same size after a swap');
+    if (after.step !== 'give') assert.ok(after.step === 'won' || after.seats.every(x => after.hands[x.id].length === after.sizes[x.id]), 'hands stay the same size after a swap');
   }
   assert.ok(swaps >= 3 && noes && wins >= 2, `swaps ${swaps}, noes ${noes}, wins ${wins}`);
   check(`Whole rounds with swaps, a “No” and ${wins} wins: no view ever holds a card its reader shouldn’t know`);
@@ -94,7 +95,7 @@ try {
   await act(d, 'one', teacher, { type: 'fishHelp', n: s.fish.n });
   await assert.rejects(() => act(d, 'one', auth('a'), { type: 'fishOut', id: 'b', out: true }), /Your teacher controls/);
   await act(d, 'one', teacher, { type: 'fishOut', id: 'b', out: true });
-  s = await state(d, 'one'); assert.deepEqual(s.fish.seats.map(x => x.id).sort(), ['a', 'c']); assert.ok(Object.values(s.fish.hands).every(h => h.length === 6));
+  s = await state(d, 'one'); assert.deepEqual(s.fish.seats.map(x => x.id).sort(), ['a', 'c']); assert.equal(new Set(Object.values(s.fish.hands).map(h => h.length)).size, 1);
   assert.deepEqual((await view(d, 'b')).state.fish.hands, {});
   check('The teacher can move the game on for somebody who is away, or take them out: the rest are dealt new hands');
 
@@ -102,7 +103,7 @@ try {
   const alone = await task('own', { interaction: 'own' });
   await run(db, teacher, { ...alone, op: 'prepare' });
   const room = 'solo-la'; if ((await state(alone, room)).phase === 'ready') await act(alone, room, teacher, { type: 'start' });
-  s = await state(alone, room); assert.deepEqual(s.fish.seats.map(x => !!x.computer), [false, true, true]);
+  s = await state(alone, room); assert.deepEqual(s.fish.seats.map(x => !!x.computer), [false, true, true, true]);
   assert.equal((await view(alone, 'a')).config.settings.sounds.length, 1, 'the computer’s recordings go to a learner who plays it');
   let turns = 0;
   for (let n = 0; n < 60 && turns < 14; n++) {
@@ -113,9 +114,10 @@ try {
       const both = await Promise.allSettled([1, 2].map(() => run(db, auth('a'), { ...alone, op: 'command', roomId: room, expectedSeq: s.seq, command: { type: 'fishComputer', n: f.n } })));
       assert.equal(both.filter(x => x.status === 'fulfilled').length, 1, 'a computer player never moves twice'); assert.equal((await state(alone, room)).fish.n, f.n + 1); turns++;
     } else if (f.step === 'answer') await act(alone, room, auth('a'), { type: 'fishAnswer' });
+    else if (f.step === 'please') await act(alone, room, auth('a'), { type: 'fishPlease' });
     else if (f.step === 'give') await act(alone, room, auth('a'), { type: 'fishGive', card: f.hands.a.find(id => id !== f.last.card) });
     else { const need = items.find(i => !f.hands.a.includes(i.id) && f.hands.a.some(id => setOf(id) === i.match)); await act(alone, room, auth('a'), { type: 'fishAsk', to: f.seats.find(x => x.id !== 'a').id, card: need.id }); }
   }
-  assert.ok(turns >= 10); check(`On their own, a learner plays two computer players (${turns} computer moves, never two at once, their hands never sent)`);
+  assert.ok(turns >= 10); check(`On their own, a learner plays three computer players (${turns} computer moves, never two at once, their hands never sent)`);
   console.log(`${checks} Go fish checks passed.`);
 } finally { await deleteApp(app); await env.cleanup(); }
