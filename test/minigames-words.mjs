@@ -132,13 +132,16 @@ const journeys = {
   'Two looks: the same words, places, tries and score': async () => {
     // Where everything to press is, as parts of the frame; bugs and bubbles move a little, so two looks a moment apart differ by less than that.
     const at = (p) => p.evaluate(() => { const f = document.querySelector('.mini-frame').getBoundingClientRect(); return [...document.querySelectorAll('.mini-hits [data-point]')].map((e) => { const r = e.getBoundingClientRect(); return [e.dataset.point, e.getAttribute('aria-label') ?? e.innerText, (r.x + r.width / 2 - f.x) / f.width, (r.y + r.height / 2 - f.y) / f.height, r.width / f.width, r.height / f.height]; }).sort((a, b) => (a[0] < b[0] ? -1 : 1)); });
-    for (const [name, query, first, wrong] of [['Sentence train', TRAIN, 'she', 'reads'], ['Bug hunt', BUGS, 'My', 'My'], ['Echo cave', ECHO, 'Listen', 'Rome']]) {
+    for (const [name, query, first, wrong] of [['Sentence train', TRAIN, 'she', 'reads'], ['Bug hunt', BUGS, 'My', ''], ['Echo cave', ECHO, 'Listen', 'Rome']]) {
       const seen = [];
       for (const look of ['young', 'adult']) {
         const p = await open(`${query}&look=${look}`); await play(p); await hit(p, first).first().waitFor();
         if (await p.locator('.mini').getAttribute('data-look') !== look) throw Error(`${name} is not in its ${look} look.`);
         if (first === 'Listen') { await press(p, 'Listen'); await hit(p, wrong).waitFor(); } await p.waitForTimeout(1500);
-        const places = await at(p); await press(p, wrong); await until(p, async () => (await lives(p)) === 2, 'one try gone');
+        const places = await at(p);
+        // A word that is fine and has a bug costs a try; which ones have a bug is the same for everyone.
+        if (wrong) await press(p, wrong); else for (const w of ['My', 'sister', 'by', 'bus']) { await press(p, w); await p.waitForTimeout(250); if ((await lives(p)) === 2) break; }
+        await until(p, async () => (await lives(p)) === 2, 'one try gone');
         seen.push({ places, log: await log(p), fact: await count(p) }); await axe(p, `${name}, ${look}`); await p.context().close();
       }
       const [y, a] = seen; same(a.places.map((x) => x.slice(0, 2)), y.places.map((x) => x.slice(0, 2)), name + ': what can be pressed'); same(a.log, y.log, name + ': what the teacher reads'); same(a.fact, y.fact, name + ': the score');
