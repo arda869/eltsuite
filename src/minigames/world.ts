@@ -18,7 +18,9 @@ import type { Sound } from './sound';
 // Four rules, because a game can be played by several people at once, each on their own screen:
 // - One frame. What is played, read or pointed at stands inside a frame of 4 by 3, at the same place for everyone.
 //   Places are fractions of it, 0 to 1 from the top left. Only scenery may go on past it, and it should: a phone or a
-//   wide screen shows more of the world round the frame. Nothing to press is smaller than 44 px when the frame is
+//   wide screen shows more of the world round the frame. A game with `tall` in kinds.ts also has a 3 by 4 frame for a
+//   phone held upright, and lays its world out for it (`shape`). Its hits keep their ids in both, so what somebody
+//   points at is still shown on the same thing. Nothing to press is smaller than 44 px when the frame is
 //   320 px wide: 0.1375 of its width, 0.184 of its height. If that is too much, show fewer things at once.
 // - One moment. Everything that moves and matters comes from `now` (game seconds, the same on every screen) and
 //   `api.seed`, never from Math.random, Date.now or the time since the last picture. Only looks may differ.
@@ -42,6 +44,10 @@ export type WorldApi = {
   sound: (name: Sound) => void;
   // What the learner did with the word being shown. `change` has been called by the time one of these comes back.
   right: () => void; wrong: (said: string) => void; placed: (parts: number) => void;
+  /** One part is put right, by its place in `steps`, in a game where they go in any order: `mark.f` has a bit for each. */
+  mended: (part: number) => void;
+  /** Reads this aloud: the game's recording of it, or the device's own voice. False when it couldn't, or sound is off. */
+  read: (text: string) => Promise<boolean>;
   /** The runner was caught. */
   caught: () => void;
   /** Something people steer together goes another way now: `v` is plain data. It comes back in `steer`. */
@@ -61,6 +67,8 @@ export type WorldApi = {
 export type Move = 'up' | 'down' | 'left' | 'right';
 
 export type World = {
+  /** The frame changed between 4 by 3 and 3 by 4 (stage.tall), as when a phone is turned: stand everything anew. */
+  shape?: () => void;
   /** Show this word (its place in wordsOf(game)), which began at game second `from`, with what is already done to it. */
   load: (index: number, from: number, mark: MiniMark) => void;
   /** Somebody did something to the word being shown: a part in, a wrong try, caught, right (r) or given up (x).

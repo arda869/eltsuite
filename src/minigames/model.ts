@@ -1,15 +1,18 @@
+import { isSentenceGame, playableLines } from './sentences';
 import { beatsOf } from './soundRules';
 
 // Minigames: short on-screen games made from one list of words and clues, so a teacher types once and can
 // change game. A game stands in a lesson task (its own inline element) or is a file of its own (kind
 // 'minigame', whose content is one MiniGame).
 export type MiniItem = { w: string; c: string };
-export type MiniKind = 'bridge' | 'popup' | 'maze' | 'balloon' | 'fruit' | 'sort' | 'safari' | 'drums' | 'potato';
+export type MiniKind = 'bridge' | 'popup' | 'maze' | 'balloon' | 'fruit' | 'sort' | 'safari' | 'drums' | 'potato' | 'train' | 'bugs' | 'echo';
 // rush: the game's own hurry (Word bridge crumbles), on unless the teacher turns it off.
 // time: seconds for the whole game, 0 for none. lives: 0 for as many tries as they like.
 /** How a game is dressed: a toy world for young learners, or a grown-up one. The class's lesson style decides unless the teacher does. */
 export type MiniLook = 'young' | 'adult';
-export type MiniSettings = { time: number; lives: number; shuffle: boolean; sound: boolean; rush?: boolean };
+// For the sentence games (sentences.ts). capitals: words keep the capital that starts a sentence. plays: how many times
+// a sentence can be heard in Echo cave, once when it isn't set.
+export type MiniSettings = { time: number; lives: number; shuffle: boolean; sound: boolean; rush?: boolean; capitals?: boolean; plays?: number };
 // A recording kept with the game: what it says, and the sound (its id where the game's other media are kept). by: made
 // with one of our voices, or the teacher's own. voice.ts plays them, voiceMake.ts makes them.
 export type MiniSound = { say: string; audioId: string; by: 'voice' | 'own' };
@@ -34,6 +37,9 @@ export const MINI_GAMES: { k: MiniKind; name: string; line: string; min: number;
   { k: 'safari', name: 'Sound safari', line: 'Hear a word, then photograph the animal that carries it.', min: 2, labels: ['Word', 'Similar word'], group: 'sounds', words: ['listening', 'minimal pairs', 'pronunciation', 'sounds'], about: 'Learners hear a word and look for it among similar ones, on signs that animals carry past. They photograph the animal with the word they heard. You see each answer as they play.' },
   { k: 'drums', name: 'Stress drums', line: 'Tap a word’s rhythm, its strong syllable on the big drum.', min: 1, labels: ['Word', 'Stress pattern'], group: 'sounds', words: ['word stress', 'pronunciation', 'syllables', 'rhythm'], about: 'Learners read a word and tap its rhythm on two drums, with the strong syllable on the big one. Then they hear how it should go. You see each answer as they play.' },
   { k: 'potato', name: 'Hot potato', line: 'Say an answer, then pass the potato before it goes off.', min: 1, labels: ['Topic', 'Example'], group: 'sounds', optional: true, words: ['speaking', 'vocabulary', 'warmer', 'categories', 'quick answers'], about: 'Learners say something that fits the topic, then pass the potato on before it goes off. It works on one screen for the whole class, or between learners’ own screens. Nothing they say is recorded or checked.' },
+  { k: 'train', name: 'Sentence train', line: 'Couple the words in order before the train leaves.', min: 1, looks: true, labels: ['Sentence', 'Clue'], group: 'sentences', optional: true, words: ['word order', 'unscramble', 'jumbled'], about: 'Learners couple the words in order, and the train pulls away with the sentence. It leaves without them if they take too long. You see each answer as they play.' },
+  { k: 'bugs', name: 'Bug hunt', line: 'Find the bugs that sit on mistakes, and mend the sentence.', min: 1, looks: true, labels: ['Correct sentence', 'Mistaken sentence'], group: 'sentences', words: ['error correction', 'mistakes', 'grammar', 'proofreading'], about: 'Learners look for the bugs that sit on mistakes, and choose the right words. Some bugs sit on words that are fine. You see each answer as they play.' },
+  { k: 'echo', name: 'Echo cave', line: 'Hear a sentence, then rebuild it as its echo fades.', min: 1, looks: true, labels: ['Sentence', 'Clue'], group: 'sentences', optional: true, words: ['dictation', 'listening', 'word order'], about: 'Learners hear a sentence and rebuild it from bubbles while the words fade. You choose how many times they can hear it. You see each answer as they play.' },
 ];
 export const MINI_SETTINGS: MiniSettings = { time: 0, lives: 3, shuffle: true, sound: true };
 export const miniLabels = (k: string): [string, string] => MINI_GAMES.find((g) => g.k === k)?.labels ?? ['Word', 'Clue'];
@@ -45,6 +51,7 @@ export const newMini = (game: MiniKind = 'bridge'): MiniGame => ({ game, title: 
 // The words that can be played: a word and its clue, both written. `game` says which game they are for: in some the
 // second can be left empty, and in Stress drums it has to say which syllable is strong.
 export const playable = (items: MiniItem[], game?: MiniKind) => {
+  if (game && isSentenceGame(game)) return playableLines(game, items);
   const optional = MINI_GAMES.find((g) => g.k === game)?.optional;
   return items.map((i) => ({ w: i.w.trim(), c: i.c.trim() })).filter((i) => i.w && (i.c || optional) && (game !== 'drums' || beatsOf(i.c).length > 0));
 };

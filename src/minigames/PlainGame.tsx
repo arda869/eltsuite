@@ -1,16 +1,17 @@
 import { kindOf } from './kinds';
 import type { MiniGame } from './model';
 import { choicesFor, markOf, nextSlot, slotsOf, traysOf, usedTiles, wordsOf, type MiniPlay } from './rules';
+import { PlainMend, PlainOrder } from './PlainSentence';
 import type { Sound } from './sound';
 import { PlainDrums, PlainPotato } from './PlainSound';
 
 // The same words and the same rules with nothing drawn in 3D: for a device that can't show the worlds. Every game has
 // it: its letters are put in order, or its answers are chosen (kinds.ts). `hurry`: seconds a word may take.
-export function PlainGame({ game, play, moment, act, ready, hurry, sound, listen, me, people, now }: {
+export function PlainGame({ game, play, moment, act, ready, hurry, sound, listen, read, me, people, now }: {
   game: MiniGame; play: MiniPlay; moment: { i: number; from: number; ended: boolean }; ready: boolean; hurry: number | null; sound: (n: Sound) => void;
-  act: { right: () => void; wrong: (said: string) => void; placed: (n: number) => void; steer: (v: unknown) => void };
+  act: { right: () => void; wrong: (said: string) => void; placed: (n: number) => void; steer: (v: unknown) => void; mended: (n: number) => void };
   /** Says the word again. */
-  listen: () => void; me: string; people: { id: string; name: string }[]; now: () => number;
+  listen: () => void; read: (text: string) => Promise<boolean>; me: string; people: { id: string; name: string }[]; now: () => number;
 }) {
   const it = wordsOf(game)[moment.i], mark = markOf(play, moment.i), kind = kindOf(game.game), seed = `${play.k}:${play.go}:${moment.i}`, off = !ready || moment.ended;
   if (!it) return null;
@@ -32,6 +33,8 @@ export function PlainGame({ game, play, moment, act, ready, hurry, sound, listen
     </>;
   }
   if (kind.plain === 'drums' || kind.plain === 'potato') { const Plain = kind.plain === 'drums' ? PlainDrums : PlainPotato; return <Plain it={it} play={play} moment={moment} off={off} me={me} people={people} now={now} sound={sound} listen={listen} act={act} />; }
+  if (kind.plain === 'order') return <>{rush}<PlainOrder key={moment.i} game={game} play={play} moment={moment} off={off} act={act} sound={sound} read={read} now={now} /></>;
+  if (kind.plain === 'mend') return <PlainMend key={moment.i} it={it} play={play} moment={moment} off={off} act={act} sound={sound} read={read} />;
   const right = kind.answer(it);
   return <>{rush}<div className="mini-choices" role="group" aria-label="Words">{choicesFor(game, moment.i, kind.choices, seed).map((w) => {
     const tried = mark.w?.includes(w);

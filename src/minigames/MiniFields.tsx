@@ -3,6 +3,7 @@ import { NSelect } from '../components/Select';
 import { UiIcon } from '../components/UiIcon';
 import { showUndo } from '../components/UndoToast';
 import { kindOf } from './kinds';
+import { MiniSentenceFields, MiniSentenceNotes } from './MiniSentenceFields';
 import { MINI_GAMES, miniGroup, miniGroups, miniLabels, playable, type MiniGame, type MiniItem, type MiniLook } from './model';
 import { MiniStyle } from './together';
 import { pictureOf } from './worlds';
@@ -79,8 +80,9 @@ export function MiniWords({ game, onChange }: Fields) {
           </li>
         ))}
       </ol>
+      <MiniSentenceNotes game={game} />
       <button type="button" className="btn small-btn" disabled={items.length >= MOST_WORDS} onClick={add}><UiIcon name="plus" size={14} /> Add a {low}</button>
-      {items.length >= MOST_WORDS && <p className="hint">A game holds {MOST_WORDS} words.</p>}
+      {items.length >= MOST_WORDS && <p className="hint">A game holds {MOST_WORDS} {long ? 'sentences' : 'words'}.</p>}
     </div>
   );
 }
@@ -90,7 +92,7 @@ const LIVES: [number, string][] = [[0, 'As many tries as they like'], [1, '1'], 
 
 /** Which game, and how it is played. `first` goes above it, for a file's title. */
 export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactNode }) {
-  const s = game.settings, line = useId(), usual = useContext(MiniStyle), { rush, talk } = kindOf(game.game);
+  const s = game.settings, line = useId(), usual = useContext(MiniStyle), { rush, talk } = kindOf(game.game), long = miniGroup(game.game) === 'sentences';
   const set = (patch: Partial<MiniGame['settings']>) => onChange({ ...game, settings: { ...s, ...patch } });
   const listed = (all: [number, string][], v: number, say: (n: number) => string) => (all.some(([n]) => n === v) ? all : [...all, [v, say(v)] as [number, string]]);
   return (
@@ -125,7 +127,8 @@ export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactN
       </label>}
       {/* The game's own hurry (Word bridge crumbles), where it has one. */}
       {rush && <div><label className="switch-row"><span>{rush.name}</span><input type="checkbox" role="switch" checked={s.rush !== false} aria-describedby={line + 'r'} onChange={(e) => set({ rush: e.target.checked })} /></label><p className="hint" id={line + 'r'}>{rush.hint}</p></div>}
-      <label className="switch-row"><span>Shuffle the words</span><input type="checkbox" role="switch" checked={s.shuffle} onChange={(e) => set({ shuffle: e.target.checked })} /></label>
+      <MiniSentenceFields game={game} onChange={onChange} />
+      <label className="switch-row"><span>Shuffle the {long ? 'sentences' : 'words'}</span><input type="checkbox" role="switch" checked={s.shuffle} onChange={(e) => set({ shuffle: e.target.checked })} /></label>
       <label className="switch-row"><span>Sound</span><input type="checkbox" role="switch" checked={s.sound} onChange={(e) => set({ sound: e.target.checked })} /></label>
     </div>
   );

@@ -21,7 +21,7 @@ const loadFont = () => (fontOnce ??= Promise.all([
   document.fonts?.load('40px "Lilita One"').catch(() => null), document.fonts?.load('700 40px Karla').catch(() => null), document.fonts?.load('500 40px Fraunces').catch(() => null),
 ]).then(([f]) => f).catch((e) => { fontOnce = null; throw e; }));
 
-/** The canvas, and where the 4 by 3 frame stands in it, in pixels. */
+/** The canvas, and where the frame stands in it, in pixels. */
 export type Room = { w: number; h: number; frame: { x: number; y: number; w: number; h: number } };
 export type Engine = { world: World; resize: (room: Room) => void; run: (on: boolean) => void; dispose: () => void };
 
@@ -49,6 +49,8 @@ export async function startEngine(canvas: HTMLCanvasElement, kind: MiniKind, loo
   const pm = new T.PMREMGenerator(gl), around = new RoomEnvironment(), env = pm.fromScene(around, 0.04);
   around.dispose(); pm.dispose();
   stage.scene.environment = env.texture; stage.scene.environmentIntensity = file.around;
+  const upright = (r: Room) => r.frame.h > r.frame.w;
+  stage.tall = upright(room);
   const world = file.make(stage);
   // The frame's camera, opened out to the whole canvas.
   const lens = stage.cam.clone();
@@ -68,7 +70,8 @@ export async function startEngine(canvas: HTMLCanvasElement, kind: MiniKind, loo
   };
   const setRoom = (r: Room) => {
     if (r.w < 2 || r.h < 2 || r.frame.w < 2) return;
-    at = r; size();
+    at = r; if (upright(r) !== stage.tall) { stage.tall = upright(r); world.shape?.(); }
+    size();
   };
   const lighter = () => {
     level = (level - 1) as Level;

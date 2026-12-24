@@ -1,5 +1,6 @@
 import { audioUrl } from '../lib/media';
 import type { MiniGame, MiniItem, MiniSound } from './model';
+import { sentenceOf } from './sentences';
 
 // The one way a minigame says a word or a sentence aloud.
 //
@@ -38,6 +39,9 @@ export const unrecorded = (sounds: MiniSound[] | undefined, texts: string[]) => 
 export const SAYS: Record<string, (i: MiniItem) => string> = {
   safari: (i) => i.w,
   drums: (i) => i.w,
+  train: (i) => sentenceOf(i.w),
+  bugs: (i) => sentenceOf(i.w),
+  echo: (i) => sentenceOf(i.w),
 };
 export const saidIn = (game: Pick<MiniGame, 'game' | 'items'>): string[] => { const says = SAYS[game.game]; return says ? [...new Set(game.items.map((i) => sayOf(says(i))).filter(Boolean))] : []; };
 

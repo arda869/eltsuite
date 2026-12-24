@@ -14,8 +14,8 @@ export * from './spell';
 
 /** One word. r: right. x: given up (no tries left). o: lost to the game's own hurry (with x). n: wrong tries. h: times caught (Maze run). w: what was chosen
  * or typed when it was wrong, in order, and y: who by. u: who got it right. p: parts of the answer in place so far
- * (kinds.ts, steps). t: when it was over, in game seconds. Nothing is ever undefined: the play is saved with the answers. */
-export type MiniMark = { r?: 1; x?: 1; o?: 1; n?: number; h?: number; w?: string[]; y?: string[]; u?: string; p?: number; t?: number };
+ * (kinds.ts, steps). f: which parts are put right, a bit for each, where they go in any order (Bug hunt; p counts them). t: when it was over, in game seconds. Nothing is ever undefined: the play is saved with the answers. */
+export type MiniMark = { r?: 1; x?: 1; o?: 1; n?: number; h?: number; w?: string[]; y?: string[]; u?: string; p?: number; f?: number; t?: number };
 /** Where something people steer together is going (the runner in Maze run). t: said at this game second. u: by whom.
  * v: whatever the world needs, plain data only. The newest one counts, whoever gave it. */
 export type MiniSteer = { t: number; u: string; v: unknown };
@@ -110,6 +110,12 @@ export function rushEnds(game: MiniGame, play: MiniPlay, i: number): number | nu
   return rush && game.settings.rush !== false ? rush.ends(wordsOf(game)[i], markOf(play, i).p ?? 0) : null;
 }
 export const lettersPlaced = (play: MiniPlay, i: number, p: number, g: number): MiniPlay => (open(play, i) && (markOf(play, i).p ?? 0) < p ? { ...put(play, i, { p }), e: tenth(g) } : play);
+const bits = (f: number) => { let n = 0; for (; f; f >>= 1) n += f & 1; return n; };
+/** One part put right, in a game where they go in any order. */
+export function partMended(play: MiniPlay, i: number, part: number, g: number): MiniPlay {
+  const f = markOf(play, i).f ?? 0, next = f | (1 << part);
+  return open(play, i) && next !== f ? { ...put(play, i, { f: next, p: bits(next) }), e: tenth(g) } : play;
+}
 export const steered = (play: MiniPlay, v: unknown, g: number, by = ''): MiniPlay => (play.d ? play : { ...play, e: tenth(g), m: { t: Math.round(g * 1000) / 1000, u: by, v } });
 /** Out of time: any screen may notice, and it only counts once. */
 export const timeUp = (game: MiniGame, play: MiniPlay, g: number): MiniPlay => (!play.d && game.settings.time && g >= game.settings.time ? { ...play, e: game.settings.time, d: 1 } : play);
@@ -145,6 +151,7 @@ export function mergePlays(base: MiniPlay | null, mine: MiniPlay, theirs: MiniPl
     }
     if (m.o && (now.p ?? 0) === (was.p ?? 0)) { next.x = 1; next.o = 1; next.t = m.t ?? 0; }
     if (m.p || now.p) next.p = Math.max(m.p ?? 0, now.p ?? 0);
+    if (m.f || now.f) { next.f = (m.f ?? 0) | (now.f ?? 0); next.p = bits(next.f); }
     // Every screen sees the runner caught: once is once.
     if (m.h || now.h) next.h = Math.max(m.h ?? 0, now.h ?? 0);
     if (m.r) { delete next.x; delete next.o; next.r = 1; next.t = m.t ?? 0; if (m.u) next.u = m.u; }
@@ -164,7 +171,7 @@ export function missedWords(game: MiniGame, play: MiniPlay): MiniItem[] {
   return wordsOf(game).filter((_, i) => { const m = markOf(play, i); return !m.r || !!m.n; });
 }
 export function resultOf(game: MiniGame, play: MiniPlay): MiniResult {
-  return { score: scoreOf(play), right: rightCount(play), total: wordsOf(game).length, seconds: Math.round(play.e), missed: missedWords(game, play).map((x) => x.w) };
+  return { score: scoreOf(play), right: rightCount(play), total: wordsOf(game).length, seconds: Math.round(play.e), missed: missedWords(game, play).map(kindOf(game.game).name) };
 }
 
 // Saved with a learner's answers ---------------------------------------------------
@@ -177,7 +184,7 @@ export function rowsOf(game: MiniGame, play: MiniPlay | null): MiniRow[] {
   const words = wordsOf(game), now = play ? currentWord(game, play) : null;
   return (play ? orderOf(game, play) : words.map((_, i) => i)).map((i) => {
     const m = play ? markOf(play, i) : {};
-    return { word: words[i].w, clue: words[i].c, state: m.r ? 'right' : m.x || (play?.d && m.n) ? 'wrong' : i === now ? 'now' : 'waiting', tries: (m.n ?? 0) + (m.r ? 1 : 0), said: m.w ?? [], by: m.u ?? '', saidBy: m.y ?? [], caught: m.h ?? 0, late: !!m.o, placed: m.p ?? 0, parts: kindOf(game.game).steps(words[i]).length };
+    return { word: kindOf(game.game).name(words[i]), clue: words[i].c, state: m.r ? 'right' : m.x || (play?.d && m.n) ? 'wrong' : i === now ? 'now' : 'waiting', tries: (m.n ?? 0) + (m.r ? 1 : 0), said: m.w ?? [], by: m.u ?? '', saidBy: m.y ?? [], caught: m.h ?? 0, late: !!m.o, placed: Math.floor((m.p ?? 0) + 0.01), parts: kindOf(game.game).steps(words[i]).length };
   });
 }
 
