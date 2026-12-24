@@ -117,7 +117,6 @@ export function studioWorld(stage: Stage): World {
 
 // A real fork, knife or spoon: one silhouette with rounded edges, lying flat with its handle towards the person,
 // and bent as metal is (the neck rises, the end comes down again; a spoon's bowl is hollow).
-/** A real fork, knife or spoon, lying flat, about 1.2 long. */
 function cutlery(kind: 'fork' | 'knife' | 'spoon') {
   const o = new T.Shape(), H = 0.6; // from the end of the handle (-H) to the tip
   const side = (sx: number, back: boolean) => {

@@ -61,14 +61,14 @@ const filled = (i: ActivityItem) => !!i.title.trim();
 /** The families, their names and words are there. Pictures are checked where they can be drawn (missingPictures). */
 export function validateFish(c: ActivityConfig): ActivityIssue[] {
   const out: ActivityIssue[] = [], sets = fishSets(c.items);
-  const bad = (id: string, message: string) => out.push({ field: `items.${c.items.findIndex(i => i.id === id)}`, message });
+  const bad = (id: string, message: string, part = '') => out.push({ field: `items.${c.items.findIndex(i => i.id === id)}${part}`, message });
   if (sets.length < FISH_SETS.min) out.push({ field: 'items', message: 'Go fish needs at least four families of four cards.' });
   if (sets.length > FISH_SETS.max) out.push({ field: 'items', message: 'Go fish takes eight families at most.' });
   for (const set of sets) {
     if (!set.key) { bad(set.cards[0].id, 'Give every family a name. Only you see it.'); continue; }
     if (set.cards.length !== FISH_SETS.cards) bad(set.cards[0].id, `“${set.name}” has ${set.cards.length} ${set.cards.length === 1 ? 'card' : 'cards'}. Every family needs four.`);
     const silent = set.cards.find(i => !filled(i));
-    if (silent) bad(silent.id, `Write the word for every card in “${set.name}”. Learners don’t see it, but the game needs it.`);
+    if (silent) bad(silent.id, `Write the word for every card in “${set.name}”. Learners don’t see it, but the game needs it.`, '.title');
   }
   // Two cards with one word would be the same question.
   const seen = new Map<string, string>();
