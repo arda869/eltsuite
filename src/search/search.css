@@ -38,8 +38,9 @@
 .sp-more:hover { text-decoration: underline; }
 .sp-hint { padding: 22px 16px; color: var(--sp-muted); line-height: 1.55; }
 .sp-hint p { margin: 0 0 10px; }
-.sp-tips kbd { margin-right: 3px; }
-.sp-foot { padding: 8px 18px; border-top: 1px solid var(--sp-line); font-size: .8rem; color: var(--sp-muted); min-height: 34px; box-sizing: border-box; }
+.sp-tips kbd { margin: 0 3px 0 8px; }
+.sp-tips kbd + kbd { margin-left: 0; }
+.sp-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 18px; border-top: 1px solid var(--sp-line); font-size: .8rem; color: var(--sp-muted); min-height: 34px; box-sizing: border-box; }
 .sp-back .sp-x { display: none; }
 /* A phone has no Esc: a cross closes it. */
 @media (max-width: 600px) { .sp-back { padding: 0; } .sp-back > .sp { height: 100%; border-radius: 0; } .sp-back .sp-esc, .sp-back .sp-tips { display: none; } .sp-back .sp-x { display: inline-flex; } }

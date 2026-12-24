@@ -43,10 +43,26 @@ html:root .suite-topbar > .crumbs { margin-left: 4px; padding-left: 16px; border
 /* The right of every bar: Search on start pages and places, then Messages, Help and you */
 html:root .account-anchor { position: relative; display: inline-flex; align-items: center; flex: none; }
 html:root .account-anchor > .avatar { width: 36px; height: 36px; min-width: 36px; }
-html:root .account-anchor > .menu { top: calc(100% + 6px); right: 0; min-width: 360px; max-width: calc(100vw - 16px); box-sizing: border-box; max-height: calc(100vh - 80px); overflow-y: auto; }
-html:root .menu-apps-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4px; padding: 4px 0 8px; margin-bottom: 4px; border-bottom: 1px solid var(--hair); }
-html:root .menu-apps-list > .menu-label { grid-column: 1 / -1; }
-html:root .menu-apps-list > .menu-app { display: flex; align-items: center; gap: 8px; min-height: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Your menu: you, your status on one line, then settings and signing out. */
+html:root .account-menu { padding: 8px; }
+html:root .account-menu > .menu-you { gap: 12px; padding: 8px; min-height: 56px; }
+html:root .menu-you > span:last-child { display: grid; min-width: 0; }
+html:root .menu-you strong { font-size: 15px; }
+html:root .menu-you .hint { overflow: hidden; text-overflow: ellipsis; }
+html:root .menu-face { display: grid; place-items: center; flex: none; width: 40px; height: 40px; overflow: hidden; border-radius: 50%; background: var(--tint); color: var(--accent-text); font: 600 16px var(--serif); }
+html:root .menu-face img { width: 100%; height: 100%; object-fit: cover; }
+html:root .account-menu > .menu-status { padding: 0 0 8px; margin: 0 0 8px; }
+html:root .account-menu :is(.menu-status > .menu-link, .menu-you ~ .menu-link) { min-height: 36px; gap: 12px; padding: 0 8px; }
+html:root .menu-status .pz-i { margin: 0 3px; }
+html:root .menu-now { margin-left: auto; color: var(--muted); }
+html:root .menu-status > .menu-set { min-height: 44px; padding-left: 12px; }
+html:root .menu-set > span:nth-child(2) { display: grid; }
+html:root .menu-set .hint { font-size: 12px; font-weight: 400; }
+html:root .menu-set > .ui-icon { margin-left: auto; color: var(--accent-text); }
+html:root .menu-status > .menu-set.on::after { content: none; }
+html:root .account-anchor > .menu { top: calc(100% + 6px); right: 0; min-width: 320px; max-width: calc(100vw - 16px); box-sizing: border-box; max-height: calc(100vh - 80px); overflow-y: auto; }
+html:root .menu-apps-list { display: grid; }
+html:root .menu-apps-list > .menu-app { display: flex; align-items: center; overflow: hidden; text-overflow: ellipsis; }
 html:root .menu-apps-list > .menu-app .app-logo { flex: none; }
 html:root .pml .icon-tool[aria-current='page'] { background: var(--tint, var(--surface)); color: var(--accent-text, var(--ink)); }
 
@@ -96,7 +112,6 @@ html:root .ed-title { display: block; min-width: 0; max-width: 420px; overflow: 
   html:root { --id-gap: 8px; }
   html:root .suite-mark b.suite-title, html:root .suite-mark b.suite-title[style], html:root .suite-mark.dark b.suite-title { font-size: 17px; max-width: 46vw; }
   html:root .suite-path { max-width: 46vw; }
-  html:root .menu-apps-list { grid-template-columns: 1fr; }
   html:root .account-anchor > .menu { min-width: 0; }
   /* A file on a phone: the title has its own line, the tools sit under it */
   html:root .dp > .dp-bar { flex-wrap: wrap; row-gap: 6px; height: auto; min-height: var(--suite-header-height, 64px); max-height: none; overflow: visible; }

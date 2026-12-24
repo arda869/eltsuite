@@ -25,6 +25,7 @@ const MODE_SAID: Record<string, string> = { lessonOnline: ', online lesson', les
 const ICON: Record<string, string> = { collab: 'edit', slides: 'present', cards: 'board', reading: 'notebook', pdf: 'annotate', games: 'quiz', minigames: 'minigames', recordings: 'mic', lesson: 'task', lessonOnline: 'lessonOnline', lessonDevices: 'lessonDevices', lessonF2f: 'lessonF2f', selfPractice: 'selfPractice', person: 'person', folder: 'folder', help: 'help', settings: 'settings', lock: 'lock', groups: 'groups', message: 'message', discussion: 'message', classes: 'classes', archive: 'archive' };
 const APP_KEYS = new Set(['games', 'home', 'classes', 'files', 'lessons', 'resourcehub', 'collab', 'pdf', 'media', 'minigames', 'messages', 'people', 'superadmin', 'orgadmin', 'timetable']);
 const PER_GROUP = 5;
+const RECENT: Group[] = ['Files', 'Lessons', 'Chats', 'Class notebooks', 'Discussions'];
 // What belongs to the app you are in, so its own things are listed first.
 const ICONS_OF: Record<string, string[]> = { collab: ['collab'], pdf: ['pdf'], media: ['recordings', 'video'], minigames: ['minigames'] };
 const GROUPS_OF: Record<string, Group[]> = { lessons: ['Lessons'], classes: ['Classes', 'Lessons', 'Class notebooks', 'Learners'], files: ['Files'], people: ['Chats', 'Messages', 'Colleagues', 'Learners'], messages: ['Chats', 'Messages'], resourcehub: ['Resource Hub'], settings: ['Settings'], superadmin: ['Admin'], orgadmin: ['Admin'] };
@@ -63,7 +64,12 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
   useEffect(() => { setSel(0); setMore(null); }, [dq, filter]);
 
   const hits = useMemo(() => search(filter === 'all' ? entries : entries.filter((e) => e.group === filter || (filter === 'Messages' && (e.group === 'Chats' || e.group === 'Discussions'))), dq), [entries, dq, filter]);
+  // Before anything is typed: what changed last, of the files, lessons and chats, to go back to.
+  const recent = useMemo<Hit[]>(() => (dq.trim() ? [] : entries
+    .filter((e) => e.at && RECENT.includes(e.group) && (filter === 'all' || e.group === filter || (filter === 'Messages' && e.group === 'Chats')))
+    .sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, 8).map((e) => ({ e, score: 0 }))), [entries, dq, filter]);
   const groups = useMemo(() => {
+    if (recent.length) return [{ g: 'Recent' as string, all: recent, shown: recent }];
     const by = new Map<Group, Hit[]>();
     // What this app holds comes first, under its name.
     const here = filter === 'all' ? hits.filter((h) => inApp(app.k, h)) : [], mine = new Set(here);
@@ -71,7 +77,7 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
     for (const h of hits) { if (mine.has(h)) continue; const g = by.get(h.e.group) ?? []; g.push(h); by.set(h.e.group, g); }
     // The group with the best match goes first; then the usual order.
     return first.concat(ORDER.filter((g) => by.has(g)).map((g) => ({ g, all: by.get(g)! })).sort((a, b) => b.all[0].score - a.all[0].score || ORDER.indexOf(a.g) - ORDER.indexOf(b.g)).map(({ g, all }) => ({ g, all, shown: filter !== 'all' || more === g ? all.slice(0, 60) : all.slice(0, PER_GROUP) })));
-  }, [hits, filter, more, app.k, app.name]);
+  }, [hits, recent, filter, more, app.k, app.name]);
   const flat = groups.flatMap((x) => x.shown);
   const words = tokens(dq);
 
@@ -125,16 +131,13 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
           {filters.map((f) => <button key={f.k} type="button" aria-pressed={filter === f.k} onClick={() => { setFilter(f.k); input.current?.focus(); }}>{f.label}</button>)}
         </div>
         <div className="sp-results" id="sp-results" role="region" aria-label="Results" ref={list}>
-          {!dq.trim() ? (
-            <div className="sp-hint">
-              <p>{teacher ? 'Type a word or two. You’ll see your files and the words inside them, messages, lessons, class notebooks, classes, learners, Resource Hub activities, settings and help.' : 'Type a word or two. You’ll see your lessons, messages, discussions and class notebook.'}</p>
-              <p className="sp-tips"><kbd>↑</kbd><kbd>↓</kbd> to move, <kbd>Enter</kbd> to open. Choose where to look with the buttons above.</p>
-            </div>
+          {!dq.trim() && !recent.length ? (
+            <div className="sp-hint"><p>{status || (filter === 'all' ? 'Type a word or two.' : `Type a word or two to look in ${filters.find((f) => f.k === filter)?.label}.`)}</p></div>
           ) : !flat.length ? (
             <div className="sp-hint"><p>{status ? 'One moment… Nothing yet for “' + dq.trim() + '”.' : `Nothing found for “${dq.trim()}”. Check the spelling, or try fewer words.`}</p>{teacher && !status && <button type="button" className="btn" onClick={() => askHelp({ ask: dq.trim() })}>Ask Help: “{dq.trim()}”</button>}</div>
           ) : groups.map(({ g, all, shown }) => (
             <section key={g} className="sp-group" aria-label={g}>
-              <h3>{g}<span>{all.length > 999 ? '999+' : all.length}</span></h3>
+              <h3>{g}{g !== 'Recent' && <span>{all.length > 999 ? '999+' : all.length}</span>}</h3>
               <div role="listbox" aria-label={g}>{shown.map((h) => {
                 n += 1;
                 const i = n;
@@ -154,7 +157,7 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
             </section>
           ))}
         </div>
-        <div className="sp-foot" aria-live="polite">{status || (dq.trim() ? `${hits.length} found` : '')}</div>
+        <div className="sp-foot"><span aria-live="polite">{status || (dq.trim() ? `${hits.length} found` : '')}</span><span className="sp-tips"><kbd>↑</kbd><kbd>↓</kbd> to move <kbd>Enter</kbd> to open</span></div>
       </div>
     </div>,
     document.body,

@@ -19,6 +19,7 @@ import { Mark } from './Wordmark';
 import { Avatar } from './avatars';
 import { MessagesButton } from './MessagesButton';
 import { UiIcon } from './UiIcon';
+import { Chevron } from './Chevron';
 import { TextSizePanel } from './TextSizeControl';
 import { AppSetupDialog } from './AppSetup';
 import { isStandalone } from '../lib/push';
@@ -99,17 +100,16 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
   );
 }
 
-// Every app this person can open, as links: a short list in your menu, and large tiles behind the apps grid.
-function AppsList({ onPick, tiles, current }: { onPick: () => void; tiles?: boolean; current?: string }) {
+// Every app this person can open, as large tiles behind the apps grid.
+function AppsList({ onPick, current }: { onPick: () => void; current?: string }) {
   const apps = useSuiteApps();
   if (apps.length < 2) return null;
   return (
-    <div className={'menu-apps-list' + (tiles ? ' is-tiles' : '')} role="group" aria-label="Apps">
-      {!tiles && <span className="menu-label">Apps</span>}
+    <div className="menu-apps-list is-tiles" role="group" aria-label="Apps">
       {apps.map((a) => (
-        <Link key={a.k} role="menuitem" className={'menu-link menu-app' + (tiles && a.k === current ? ' is-here' : '')} aria-current={tiles && a.k === current ? 'page' : undefined} to={a.to!} onClick={onPick} onMouseEnter={a.warm} onFocus={a.warm} data-tip={a.about}>
-          <AppLogo k={a.k} size={tiles ? 52 : 20} />
-          {tiles ? <span>{a.name}</span> : a.name}
+        <Link key={a.k} role="menuitem" className={'menu-link menu-app' + (a.k === current ? ' is-here' : '')} aria-current={a.k === current ? 'page' : undefined} to={a.to!} onClick={onPick} onMouseEnter={a.warm} onFocus={a.warm} data-tip={a.about}>
+          <AppLogo k={a.k} size={52} />
+          <span>{a.name}</span>
         </Link>
       ))}
     </div>
@@ -156,19 +156,23 @@ export function AppsGridButton({ current }: { current?: string }) {
       </button>
       {open && (
         <div className="menu apps-grid-menu" role="menu" aria-label="All apps">
-          <AppsList tiles current={current} onPick={() => setOpen(false)} />
+          <AppsList current={current} onPick={() => setOpen(false)} />
         </div>
       )}
     </div>
   );
 }
 
-// You, at the right of every bar: your status, the apps, settings and signing out.
+// A status's dot; Automatic shows what it is now.
+const StatusDot = ({ k, dot }: { k: string; dot?: string }) => <span className={'pz-i pz-' + (k === 'auto' ? dot ?? 'online' : k === 'hidden' ? 'off' : k === 'teaching' ? 'class' : k)} aria-hidden="true" />;
+
+// You, at the right of every bar: your name, your status, settings and signing out. The apps have their own button beside it.
 export function AccountMenu() {
   const navigate = useNavigate();
   const { user, profile, signOutNow } = useAuth();
   const [open, setOpen] = useState(false);
   const [reading, setReading] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [installing, setInstalling] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const isTeacher = profile?.role === 'teacher';
@@ -210,23 +214,32 @@ export function AccountMenu() {
           {isTeacher && mine && <span className={'pz pz-' + dot} aria-hidden="true" />}
         </button>
         {open && (
-          <div className="menu" role="menu">
-            <div className="who">
-              <strong>{name}</strong>
-              <span className="hint">{learnerAcct ? 'Learner' : user?.email}</span>
-            </div>
+          <div className="menu account-menu" role="menu">
+            {/* You: your name, address and picture, which open in Settings. */}
+            <Link role="menuitem" className="menu-link menu-you" to="/settings#set-group-you" onClick={() => setOpen(false)}>
+              <span className="menu-face" aria-hidden="true">{profile?.avatar ? <Avatar k={profile.avatar} size={40} /> : user?.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : initials(name)}</span>
+              <span>
+                <strong>{name}</strong>
+                <span className="hint">{learnerAcct ? 'Learner' : user?.email}</span>
+              </span>
+            </Link>
             {isTeacher && (
               <div className="menu-status" role="group" aria-label="Your status">
-                {STATUS_SETS.map((o) => (
-                  <button key={o.k} type="button" role="menuitemradio" aria-checked={set === o.k} className={'menu-link' + (set === o.k ? ' on' : '')} onClick={() => setMyStatus(o.k)} data-tip={o.hint}>
-                    <span className={'pz-i pz-' + (o.k === 'auto' ? 'online' : o.k === 'hidden' ? 'off' : o.k === 'teaching' ? 'class' : o.k)} aria-hidden="true" />
-                    {o.label}
+                <button type="button" role="menuitem" className="menu-link" aria-expanded={choosing} onClick={() => setChoosing((v) => !v)}>
+                  <StatusDot k={set} dot={dot} />
+                  Status
+                  <span className="menu-now">{STATUS_SETS.find((o) => o.k === set)?.label}</span>
+                  <Chevron open={choosing} />
+                </button>
+                {choosing && STATUS_SETS.map((o) => (
+                  <button key={o.k} type="button" role="menuitemradio" aria-checked={set === o.k} className={'menu-link menu-set' + (set === o.k ? ' on' : '')} onClick={() => { setMyStatus(o.k); setChoosing(false); }}>
+                    <StatusDot k={o.k} />
+                    <span>{o.label}<span className="hint">{o.hint}</span></span>
+                    {set === o.k && <UiIcon name="check" size={15} />}
                   </button>
                 ))}
               </div>
             )}
-            {/* Every app, one step away from any screen: the same list as the apps grid. */}
-            <AppsList onPick={() => setOpen(false)} />
             <Link role="menuitem" className="menu-link" to="/settings" onClick={() => setOpen(false)}>
               <UiIcon name="settings" size={15} />
               Settings
