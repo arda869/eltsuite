@@ -480,10 +480,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const online = presence.filter(isOnline).sort((a, b) => a.name.localeCompare(b.name));
   const inLesson = online.filter((p) => p.itemId === itemId);
   const away = classmates.filter((m) => !online.some((p) => p.learnerId === m.id));
-  // Flashcards race: the sets in this lesson, and the learners in it now (else the class list).
+  // Flashcards race: the sets in this lesson, and the learners in it now.
   const race = useRace(isFile ? '' : classId);
   const raceDecks = useMemo(() => decksIn(tasks), [tasks]);
-  const racePeople = useMemo(() => (inLesson.length ? inLesson.map((p) => ({ id: p.learnerId, name: p.name })) : classmates).filter((p) => p.id), [inLesson, classmates]);
+  const racePeople = useMemo(() => inLesson.map((p) => ({ id: p.learnerId, name: p.name })).filter((p) => p.id), [inLesson]);
   const onTask = (taskId: string) => inLesson.filter((p) => p.taskId === taskId).length;
   // Class settings → While teaching.
   const seeLearners = c?.teaching?.seeLearners !== false;
@@ -2015,7 +2015,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       )}
       {pollOpen && <PollDialog classId={classId} poll={live?.poll} onClose={() => setPollOpen(false)} />}
       {raceOpen && !race && <RaceSetup classId={classId} itemId={itemId} decks={raceDecks} people={racePeople} onClose={() => setRaceOpen(false)} onStarted={() => setRaceOpen(false)} />}
-      {race && mineLive && <RaceBoard classId={classId} race={race} decks={raceDecks} people={racePeople} />}
+      {race && mineLive && <RaceBoard classId={classId} race={race} decks={raceDecks} people={racePeople} everyone={classmates} />}
       {groupsOpen && (
         <GroupsDialog
           classId={classId}

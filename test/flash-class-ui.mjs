@@ -12,6 +12,7 @@
 //   8 Flashcards race in Teach live: teams on the classroom screen, questions on learners' phones,
 //     each learner's answers saved as race answers and shown in the teacher's progress view
 //   9 Race turns on one device for each team are not added to the learner signed in
+//   10 Only learners who are in the lesson are put in teams, and one who joins later goes into a team
 // Run: node test/flash-class-ui.mjs               (starts Vite on FLASH_PORT, 5303 by default)
 //      node test/flash-class-ui.mjs --only=remind (cases whose name includes the words)
 //      node test/flash-class-ui.mjs --shots=DIR   (also saves screenshots of each finished state in DIR)
@@ -782,6 +783,27 @@ const cases = {
       await s.p.getByRole('button', { name: 'End the race', exact: true }).last().click();
       await screen.waitFor({ state: 'hidden' });
     } finally { await mia.close(); await s.p.evaluate(async (c) => { const { endRace } = await import('/src/flash/raceLive.ts'); await endRace(c); }, c); }
+  },
+
+  async '10 Only learners who are in the lesson are put in teams, and one who joins later goes into a team'(s) {
+    const set = await seedSet(s.p, 'Late race words', TRAVEL);
+    const c = s.demo.classId;
+    const { item } = await lessonWith(s, set, 'Late race lesson', { ways: ['flashcards'], who: 'class', ask: 'back', race: true });
+    const mia = await as(s, 'Mia', `/learn/${item}`, PHONE);
+    let leo;
+    try {
+      await teach(s, item);
+      await s.p.waitForFunction(() => /^\s*1 of \d+/.test(document.querySelector('.session-count')?.textContent ?? ''), null, { timeout: 60000 });
+      const dlg = await startRaceUi(s, 'Each learner on their phone');
+      await dlg.getByRole('button', { name: 'Start the race', exact: true }).click();
+      const teams = s.p.locator('.race-members');
+      await teams.first().waitFor();
+      assert.deepEqual((await teams.allInnerTexts()).map((t) => t.split(' ')[0]), ['Mia'], 'the rest of the class isn’t in the lesson');
+      leo = await as(s, 'Leo', `/learn/${item}`, PHONE);
+      await leo.getByText('You’re in team Blue.').waitFor({ timeout: 60000 });
+      assert.deepEqual((await teams.allInnerTexts()).map((t) => t.split(' ')[0]), ['Mia', 'Leo']);
+      await shot(s.p, 'race-learner-joined-later');
+    } finally { await mia.close(); await leo?.close(); await s.p.evaluate(async (c) => { const { endRace } = await import('/src/flash/raceLive.ts'); await endRace(c); }, c); }
   },
 };
 

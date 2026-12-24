@@ -322,6 +322,25 @@ test('each learner on their own phone: a team gains the share of its members who
   assert.deepEqual(quiet.gained, { t0: 0, t1: 33 });
 });
 
+test('a learner who isn’t in the lesson is not waited for, and doesn’t hold their team’s share down', () => {
+  const r = baseRace({ answers: { u1: { q0: { v: 'put off', t: 3000 } }, u3: { q0: { v: 'put off', t: 2000 } } } });
+  const here = new Set(['l1', 'l3', 'l4']);
+  assert.deepEqual(R.scoreQuestion(r, 'put off', learnerOf, here).gained, { t0: 100, t1: 50 }, 'l2 and l5 have left; l4 is here and didn’t answer');
+  assert.deepEqual(R.answeredCount(r, learnerOf, here), { answered: 2, of: 3 });
+  assert.deepEqual(R.answeredCount({ ...r, who: 'team' }, learnerOf, new Set(['l1'])), { answered: 2, of: 2 }, 'a team that answered still counts');
+});
+
+test('learners who join later open the teams that were asked for, then go to the smallest', () => {
+  let teams = R.makeTeams([], 3);
+  teams = R.joinTeams(teams, ['l1'], 3);
+  assert.deepEqual(Object.values(teams).map((t) => t.members), [['l1']]);
+  teams = R.joinTeams(teams, ['l2', 'l3', 'l4', 'l1'], 3);
+  assert.deepEqual(Object.values(teams).map((t) => [t.name, t.members.length]), [['Orange', 2], ['Blue', 1], ['Purple', 1]]);
+  teams = R.joinTeams(teams, ['l5']);
+  assert.deepEqual(Object.values(teams).map((t) => t.members.length), [2, 2, 1], 'once the race is on, nobody opens a team');
+  assert.deepEqual(R.joinTeams({ t0: { name: 'Orange', color: '#c9772f' } }, ['l1'], 0).t0.members, ['l1'], 'an empty list is not kept in the live state');
+});
+
 test('one device for each team: the team’s first answer is its answer, and nothing is kept for a learner', () => {
   const r = baseRace({ who: 'team', answers: { u3: { q0: { v: 'call off', t: 2000 } }, u4: { q0: { v: 'put off', t: 2500 } }, u1: { q0: { v: 'put off', t: 9000 } } } });
   const s = R.scoreQuestion(r, 'put off', learnerOf);

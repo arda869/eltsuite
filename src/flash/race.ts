@@ -19,6 +19,7 @@ export type RaceState = {
   who: RaceWho;           // each learner on their own phone, or one device for each team
   ask: 'back' | 'front';
   teams: Record<string, RaceTeam>;
+  n?: number;             // how many teams the teacher asked for: more open as learners join
   qs: RaceQuestion[];
   i: number;
   phase: 'lobby' | 'question' | 'reveal' | 'end';
@@ -56,6 +57,18 @@ export function makeTeams(learnerIds: string[], n: number, rand: () => number = 
   shuffled(learnerIds, rand).forEach((id, i) => out['t' + (i % count)].members.push(id));
   return out;
 }
+// Learners who join the lesson after the teams were made: each opens a team while there are fewer than n, else goes
+// to the smallest one. Nobody changes team.
+export function joinTeams(teams: Record<string, RaceTeam>, learnerIds: string[], n = 0): Record<string, RaceTeam> {
+  const out = Object.fromEntries(Object.entries(teams).map(([id, t]) => [id, { ...t, members: [...(t.members ?? [])] }]));
+  for (const id of learnerIds) {
+    if (teamOf({ teams: out }, id)) continue;
+    const list = Object.values(out).sort((a, b) => a.members.length - b.members.length), i = list.length;
+    if (i && (!list[0].members.length || i >= Math.min(n, TEAM_NAMES.length))) list[0].members.push(id);
+    else out['t' + i] = { name: TEAM_NAMES[i], color: TEAM_COLORS[i], members: [id] };
+  }
+  return out;
+}
 export const teamOf = (r: Pick<RaceState, 'teams'> | null | undefined, learnerId: string): [string, RaceTeam] | undefined =>
   Object.entries(r?.teams ?? {}).find(([, t]) => (t.members ?? []).includes(learnerId));
 
@@ -81,8 +94,9 @@ export const isRight = (given: string | undefined | null, right: string) => !!gi
 // The question just asked, scored. Each learner on their own phone: a team gains the share of its
 // members who were right (out of 100), so a big team and a small one are equal. One device for each
 // team: the team's first answer is its answer. uidOf maps who answered to a learner on the class
-// list, so an answer from anyone else counts for nothing.
-export function scoreQuestion(r: RaceState, right: string, learnerOf: (uid: string) => string | undefined): { gained: Record<string, number>; scores: Record<string, number>; times: Record<string, number>; results: Record<string, boolean> } {
+// list, so an answer from anyone else counts for nothing. here: who is in the lesson now. A learner who
+// has left doesn't hold their team's share down.
+export function scoreQuestion(r: RaceState, right: string, learnerOf: (uid: string) => string | undefined, here?: Set<string>): { gained: Record<string, number>; scores: Record<string, number>; times: Record<string, number>; results: Record<string, boolean> } {
   const k = qKey(r.i);
   const gained: Record<string, number> = {}, times = { ...(r.times ?? {}) }, results: Record<string, boolean> = {};
   const given = Object.entries(r.answers ?? {}).map(([uid, a]) => ({ uid, learnerId: learnerOf(uid), a: a?.[k] })).filter((x): x is { uid: string; learnerId: string; a: RaceAnswer } => !!x.learnerId && !!x.a);
@@ -102,7 +116,8 @@ export function scoreQuestion(r: RaceState, right: string, learnerOf: (uid: stri
       for (const x of mine) if (!byLearner.has(x.learnerId)) byLearner.set(x.learnerId, x);
       let ok = 0;
       for (const x of byLearner.values()) { const yes = isRight(x.a.v, right); results[x.uid] = yes; if (yes) { ok++; times[tid] = (times[tid] ?? 0) + took(x); } }
-      gained[tid] = members.length ? Math.round((ok / members.length) * 100) : 0;
+      const racing = members.filter((m) => !here || here.has(m) || byLearner.has(m)).length;
+      gained[tid] = racing ? Math.round((ok / racing) * 100) : 0;
     }
   }
   const scores = { ...(r.scores ?? {}) };
@@ -125,10 +140,11 @@ export const progressOf = (r: Pick<RaceState, 'qs' | 'scores'>, teamId: string) 
 export const placeLabel = (n: number) => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
 
 // How many of the learners who can answer have answered the question on screen.
-export function answeredCount(r: RaceState, learnerOf: (uid: string) => string | undefined): { answered: number; of: number } {
+export function answeredCount(r: RaceState, learnerOf: (uid: string) => string | undefined, here?: Set<string>): { answered: number; of: number } {
   const k = qKey(r.i);
-  const learners = new Set<string>();
-  for (const [uid, a] of Object.entries(r.answers ?? {})) { const l = learnerOf(uid); if (l && a?.[k] && teamOf(r, l)) learners.add(r.who === 'team' ? teamOf(r, l)![0] : l); }
-  const of = r.who === 'team' ? Object.values(r.teams).filter((t) => (t.members ?? []).length).length : Object.values(r.teams).reduce((n, t) => n + (t.members ?? []).length, 0);
+  const learners = new Set<string>(), gave = new Set<string>();
+  for (const [uid, a] of Object.entries(r.answers ?? {})) { const l = learnerOf(uid); if (l && a?.[k] && teamOf(r, l)) { gave.add(l); learners.add(r.who === 'team' ? teamOf(r, l)![0] : l); } }
+  const racing = Object.values(r.teams).map((t) => (t.members ?? []).filter((m) => !here || here.has(m) || gave.has(m)).length);
+  const of = r.who === 'team' ? racing.filter(Boolean).length : racing.reduce((n, x) => n + x, 0);
   return { answered: learners.size, of };
 }
