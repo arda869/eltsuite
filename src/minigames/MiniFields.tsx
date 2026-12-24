@@ -95,7 +95,7 @@ export function MiniWords({ game, onChange, space }: Fields & { space?: string }
         ))}
       </ol>
       <MiniSentenceNotes game={game} />
-      <button type="button" className="btn small-btn" disabled={items.length >= MOST_WORDS} onClick={add}><UiIcon name="plus" size={14} /> Add a {low}</button>
+      <button type="button" className="btn small-btn" disabled={items.length >= MOST_WORDS} onClick={add}><UiIcon name="plus" size={14} /> Add {/^[aeiou]/.test(low) ? 'an' : 'a'} {low}</button>
       {items.length >= MOST_WORDS && <p className="hint">A game holds {MOST_WORDS} {long ? 'sentences' : 'words'}.</p>}
     </div>
   );
