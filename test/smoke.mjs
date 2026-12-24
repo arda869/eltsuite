@@ -6734,6 +6734,12 @@ const J = {
     await s.p.getByRole('button', { name: 'Show the QR code' }).click();
     const projector = s.p.getByRole('dialog', { name: 'Invite learners to Empty class' });
     await projector.getByText('Add your learners’ names', { exact: false }).waitFor();
+    // Shown to the room: the address in full for anyone who can’t scan, and it reads in the dark theme too.
+    await projector.getByText(`Or go to ${BASE.replace(/^https?:\/\//, '')}/join and type this code`).waitFor();
+    await s.p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    const faint = await projector.evaluate((box) => [...box.querySelectorAll('button, p, h1, strong')].filter((el) => { const n = (c) => (c.match(/[\d.]+/g) ?? []).map(Number), lum = ([r, g, b]) => [r, g, b].map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0); let bg = el; while (bg.parentElement && n(getComputedStyle(bg).backgroundColor)[3] === 0) bg = bg.parentElement; const [a, b] = [lum(n(getComputedStyle(el).color)), lum(n(getComputedStyle(bg).backgroundColor))].sort((x, y) => y - x); return (a + 0.05) / (b + 0.05) < 4.5; }).map((el) => el.innerText));
+    if (faint.length) throw Error('The big Code screen can’t be read in the dark theme: ' + faint.join(' | '));
+    await s.p.evaluate(() => { delete document.documentElement.dataset.theme; });
     await projector.getByRole('button', { name: 'Close learner invitation' }).click();
     await firstSteps.getByRole('button', { name: 'Add learners', exact: true }).click();
     await box.waitFor();
