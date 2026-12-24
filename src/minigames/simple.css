@@ -1,89 +1,93 @@
-/* The simple look: a game on the lesson's own white sheet. The same things in the same places as in the other looks (minigames.css), in
-   the app's paper, ink, hairlines and the class colour. What learners read is in Fraunces, labels are in Karla. */
-.mini[data-look='simple'] { --m-ink: var(--ink); --m-solid: var(--accent-text); color: var(--ink); background: var(--page, #f4f4f5); border-radius: 14px; font-family: var(--sans); font-size: 15px; font-weight: 600; letter-spacing: 0; box-shadow: inset 0 0 0 1px var(--hair); }
+/* The simple look: cut paper in full colour. The same things as in the other looks (minigames.css), on cream paper with one soft shadow each, and
+   in one place in every game: a row at the top, and the clue on a strip under it. What learners read is in Fraunces, labels are in Karla. The
+   colours are the paper's own (flat/sheet.ts), the same in the dark theme; how far they are and the main buttons take the class colour. */
+.mini[data-look='simple'] { --m-ink: #262420; --m-cream: #fffdf8; --m-soft: #6a5f4d; --m-hot: #d9603f; --m-off: #d9d0bf; --m-solid: color-mix(in srgb, var(--accent, #d98f63) 58%, #33231a); --m-lie: 0 3px 5px rgba(43, 33, 24, 0.28); color: var(--m-ink); background: #bfe0e2; border-radius: 20px; font-family: Karla, sans-serif; font-size: 16px; font-weight: 700; letter-spacing: 0; }
 .mini[data-look='simple'].is-full { border-radius: 0; }
-.mini[data-look='simple'] .mini-back { background: none; }
-.mini[data-look='simple'] :is(.mini-hit, .mini-round, .mini-go, .mini-other, .mini-hear, .mini-read, .mini-listen, .mini-choices button, .mini-grid button):focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; box-shadow: none; }
-.mini[data-look='simple'] .mini-hit { border-radius: 14px; }
-.mini[data-look='simple'] .mini-hit:focus-visible { outline-offset: -3px; }
-.mini[data-look='simple'] .mini-pill { height: 36px; padding: 0 12px; border-radius: 10px; gap: 6px; color: var(--ink); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; text-shadow: none; background: var(--paper); border: 1px solid var(--hair-strong); box-shadow: none; }
-.mini[data-look='simple'] .mini-pill.mini-round { width: 44px; height: 44px; padding: 0; }
-.mini[data-look='simple'] .mini-pill.mini-round:hover { background: var(--surface); }
-.mini[data-look='simple'] .mini-pill.mini-turn { color: var(--accent-text); border-color: var(--accent-text); background: var(--tint, var(--paper)); }
-.mini[data-look='simple'] .mini-facts { align-items: center; }
-.mini[data-look='simple'].is-wide .mini-facts { top: 16px; }
-.mini[data-look='simple'] path[fill='#ffd23e'], .mini[data-look='simple'] path[fill='#ff5470'], .mini[data-look='simple'] path[fill='#ffc53d'] { fill: var(--accent); }
-.mini[data-look='simple'] path[fill='#ffffff4d'], .mini[data-look='simple'] path[fill='#e5dccb'] { fill: var(--hair-strong); }
-.mini[data-look='simple'] .mini-steer .mini-pill.mini-round { background: color-mix(in srgb, var(--paper) 88%, transparent); }
-.mini[data-look='simple'].is-tall .mini-steer .mini-pill.mini-round { width: 60px; height: 60px; border-radius: 16px; }
-/* The question is only words on the page, like a task's instruction. */
-.mini[data-look='simple'] .mini-plate { padding: 4px 8px; color: var(--ink); font-family: var(--serif); font-weight: 500; background: none; border-radius: 0; box-shadow: none; }
-.mini[data-look='simple'] .mini-plate[data-long] { font-family: var(--serif); font-weight: 500; }
-.mini[data-look='simple'] .mini-hear { color: var(--paper); background: var(--m-solid); border-radius: 12px; margin: 0; }
-.mini[data-look='simple'] .mini-read { margin: 0; color: var(--ink); font: 700 15px var(--sans); background: var(--paper); border: 1px solid var(--hair-strong); border-radius: 12px; box-shadow: none; }
-.mini[data-look='simple'] .mini-time { height: 6px; padding: 0; border-radius: 3px; background: var(--track); box-shadow: none; }
-.mini[data-look='simple'] .mini-time i { border-radius: 3px; background: var(--accent); }
+.mini[data-look='simple'] .mini-back { background: #bfe0e2; }
+html:root .mini[data-look='simple'] .mini-back.is-soft img { filter: none; opacity: 0.35; transform: none; }
+.mini[data-look='simple'] :is(.mini-hit, .mini-round, .mini-go, .mini-other, .mini-hear, .mini-read, .mini-listen, .mini-choices button, .mini-grid button):focus-visible { outline: 3px solid #262420; outline-offset: 2px; box-shadow: 0 0 0 7px #fffdf8; }
+.mini[data-look='simple'] .mini-hit { border-radius: 10px; }
+.mini[data-look='simple'] .mini-hit:focus-visible { outline-offset: -3px; box-shadow: 0 0 0 3px #fffdf8; }
+.mini[data-look='simple'] .mini-pill { height: 44px; padding: 0 12px; border-radius: 13px; gap: 6px; color: var(--m-ink); font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: none; background: var(--m-cream); border: 0; box-shadow: var(--m-lie); }
+.mini[data-look='simple'] .mini-pill.mini-round { width: 44px; padding: 0; }
+.mini[data-look='simple'] .mini-pill.mini-round:hover { background: #fff1d6; }
+.mini[data-look='simple'] .mini-pill.mini-turn { color: #fffdf8; background: var(--m-solid); }
+.mini[data-look='simple'] path[fill='#ffd23e'], .mini[data-look='simple'] path[fill='#ff5470'], .mini[data-look='simple'] path[fill='#ffc53d'] { fill: var(--m-hot); }
+.mini[data-look='simple'] path[fill='#ffffff4d'], .mini[data-look='simple'] path[fill='#e5dccb'] { fill: var(--m-off); }
+.mini[data-look='simple'] .mini-lives svg { width: 21px; height: 21px; }
 
-.mini[data-look='simple'] .mini-cover { background: color-mix(in srgb, var(--page, #f4f4f5) 82%, transparent); }
-.mini[data-look='simple'] :is(.mini-card, .mini-ask) { color: var(--ink); background: var(--paper); border: 1px solid var(--hair-strong); border-radius: 16px; box-shadow: 0 8px 24px var(--shadow); }
-.mini[data-look='simple'] .mini-card { min-width: min(360px, 100%); }
-.mini-emblem { display: block; width: 100%; height: 100%; fill: none; stroke: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.mini-emblem .f { fill: var(--accent-text); }
-.mini-emblem .t { fill: color-mix(in srgb, var(--accent) 22%, var(--paper)); stroke: var(--accent-text); }
-.mini-emblem .l { stroke: var(--muted); stroke-width: 1.25; }
-.mini-emblem .d { stroke: var(--muted); stroke-width: 1.25; stroke-dasharray: 2.5 3; }
-.mini-emblem .c { fill: var(--paper); stroke: var(--muted); stroke-width: 1.25; }
-.mini-emblem .b { stroke: var(--ink); stroke-width: 2.5; }
-.mini-emblem .i { stroke: var(--ink); }
-.mini-emblem .x { stroke: var(--ink); stroke-width: 3.5; }
-.mini-emblem .o { stroke: var(--accent-text); stroke-width: 3.5; }
-.mini-drawn { display: grid; place-items: center; background: var(--paper); }
-.mini[data-look='simple'] .mini-card .mini-emblem { width: 148px; height: 92px; margin: 0 auto 12px; }
-.mini[data-look='simple'].is-low .mini-emblem { display: none; }
-.mini[data-look='simple'] .mini-card h3 { font: 500 28px/1.2 var(--serif); }
-.mini[data-look='simple'].is-low .mini-card h3 { font-size: 22px; }
-.mini[data-look='simple'] .mini-again h4 { font: 700 15px/1.3 var(--sans); }
-.mini[data-look='simple'] :is(.mini-card p, .mini-again li span) { color: var(--muted); font-weight: 500; }
-.mini[data-look='simple'] .mini-again li { font-family: var(--serif); font-size: 16px; }
+/* One row for every shape of screen, and the clue under it. */
+.mini[data-look='simple'] .mini-tools { top: calc(var(--pad) + var(--st)); left: calc(var(--pad) + var(--sl)); bottom: auto; }
+.mini[data-look='simple'] .mini-facts { top: calc(var(--pad) + var(--st)); right: calc(var(--pad) + var(--sr)); bottom: auto; left: calc(var(--pad) + var(--sl)); width: auto; flex-direction: row; flex-wrap: nowrap; justify-content: flex-end; align-items: center; pointer-events: none; }
+.mini[data-look='simple'] { --pad: 16px; }
+.mini[data-look='simple'].is-tall, .mini[data-look='simple'].is-low { --pad: 8px; }
+
+.mini[data-look='simple'] .mini-dots { position: absolute; top: 0; left: 50%; display: flex; align-items: center; justify-content: center; gap: 12px; height: 44px; padding: 0 16px; border-radius: 13px; background: var(--m-cream); box-shadow: var(--m-lie); transform: translateX(-50%); }
+.mini[data-look='simple'].is-tall .mini-dots { top: 50px; height: 18px; gap: 8px; padding: 0 9px; border-radius: 9px; }
+.mini[data-look='simple'].is-tall .mini-dots i { width: 8px; height: 8px; }
+.mini[data-look='simple'].is-tall .mini-dots i.is-now { width: 11px; height: 11px; }
+.mini-dots i { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--m-off); }
+.mini-dots i.is-done { background: var(--m-solid); }
+.mini-dots i.is-now { width: 15px; height: 15px; background: var(--m-solid); }
+.mini[data-look='simple'] .mini-plate { top: calc(var(--pad) + 56px + var(--st)); left: 50%; width: max-content; max-width: min(var(--plate-w), calc(100% - 16px)); min-height: var(--plate); padding: 8px 26px; transform: translateX(-50%); color: var(--m-ink); font-family: Fraunces, serif; font-weight: 600; background: var(--m-cream); border-radius: 8px; box-shadow: var(--m-lie); z-index: 1; }
+.mini[data-look='simple'].is-tall .mini-plate { top: calc(var(--pad) + 74px + var(--st)); padding-inline: 16px; }
+.mini[data-look='simple'].is-low .mini-plate { top: calc(var(--pad) + var(--st)); padding-inline: 16px; }
+.mini[data-look='simple'] .mini-hear { color: #fffdf8; background: var(--m-solid); border-radius: 12px; margin: 0; }
+.mini[data-look='simple'] .mini-read { margin: 0; color: var(--m-ink); font: 700 15px Karla, sans-serif; background: #fff1d6; border-radius: 12px; box-shadow: none; }
+.mini[data-look='simple'] .mini-time { top: calc(var(--pad) + 48px + var(--st)); right: auto; left: 50%; width: min(280px, 50%); height: 6px; padding: 0; transform: translateX(-50%); border-radius: 3px; background: #fffdf899; box-shadow: none; }
+.mini[data-look='simple'].is-tall .mini-time { top: calc(var(--pad) + 69px + var(--st)); height: 4px; width: 60%; }
+.mini[data-look='simple'].is-low .mini-time { top: calc(2px + var(--st)); height: 4px; }
+.mini[data-look='simple'] .mini-time i { border-radius: 3px; background: var(--m-solid); }
+
+.mini[data-look='simple'] .mini-cover { background: rgba(38, 36, 32, 0.18); }
+.mini[data-look='simple'] .mini-card { min-width: min(360px, 100%); color: var(--m-ink); background: var(--m-cream); border-radius: 14px; box-shadow: 0 9px 20px rgba(43, 33, 24, 0.3); }
+.mini[data-look='simple'] .mini-card h3 { font: 600 34px/1.15 Fraunces, serif; }
+.mini[data-look='simple'].is-low .mini-card h3 { font-size: 24px; }
+.mini[data-look='simple'] .mini-again h4 { font: 700 15px/1.3 Karla, sans-serif; }
+.mini[data-look='simple'] :is(.mini-card p, .mini-again li span) { color: var(--m-soft); font-weight: 600; }
+.mini[data-look='simple'] .mini-again li { font-family: Fraunces, serif; font-size: 16px; }
 .mini[data-look='simple'] .mini-again li b { font-weight: 600; }
-.mini[data-look='simple'] .mini-row { gap: 8px; }
-.mini[data-look='simple'] :is(.mini-go, .mini-other) { height: 44px; padding: 0 20px; border-radius: 12px; font: 700 16px var(--sans); text-shadow: none; box-shadow: none; }
-.mini[data-look='simple'] .mini-go { color: var(--paper); background: var(--m-solid); }
-.mini[data-look='simple'] .mini-go:hover { background: color-mix(in srgb, var(--m-solid) 88%, var(--ink)); }
-.mini[data-look='simple'] .mini-other { color: var(--ink); background: var(--paper); border: 1px solid var(--hair-strong); }
-.mini[data-look='simple'] .mini-other:hover { background: var(--surface); }
-.mini[data-look='simple'] .mini-card .mini-pill { background: var(--paper); }
-.mini[data-look='simple'] .mini-wait { color: var(--muted); font-size: 16px; background: none; }
-.mini[data-look='simple'] .mini-board li { color: var(--ink); background: var(--surface); }
-.mini[data-look='simple'] .mini-board li.is-me { background: var(--tint-strong); }
+.mini[data-look='simple'] :is(.mini-go, .mini-other) { height: 48px; padding: 0 22px; border-radius: 13px; font: 800 18px Karla, sans-serif; text-shadow: none; }
+.mini[data-look='simple'] .mini-go { color: #fffdf8; background: var(--m-solid); box-shadow: var(--m-lie); }
+.mini[data-look='simple'] .mini-go:hover { background: color-mix(in srgb, var(--m-solid) 86%, #262420); }
+.mini[data-look='simple'] .mini-other { color: var(--m-ink); background: #fff1d6; box-shadow: none; }
+.mini[data-look='simple'] .mini-other:hover { background: #fbe4b9; }
+.mini[data-look='simple'] .mini-card .mini-pill { height: 48px; width: 48px; background: #fff1d6; box-shadow: none; }
+.mini[data-look='simple'] .mini-wait { color: var(--m-ink); font: 600 20px Fraunces, serif; background: var(--m-cream); border-radius: 10px; box-shadow: var(--m-lie); }
+.mini[data-look='simple'] .mini-board li { color: var(--m-ink); background: #fbf1df; border-radius: 8px; }
+.mini[data-look='simple'] .mini-board li.is-me { background: #f7d58d; }
 
-/* What is answered with. */
-.mini[data-look='simple'] :is(.mini-ask p, .mini-ask label) { font-weight: 600; }
-.mini[data-look='simple'] .mini-ask input { border: 1px solid var(--muted); border-radius: 10px; background: var(--paper); font: 500 18px var(--serif); }
-.mini[data-look='simple'] .mini-ask input:focus { outline: 3px solid var(--accent-text); outline-offset: 1px; }
-.mini[data-look='simple'] .mini-ask button:focus-visible { outline: 3px solid var(--accent-text); box-shadow: none; }
-.mini[data-look='simple'] .mini-ask .mini-go:disabled { color: var(--muted); background: var(--surface); }
-.mini[data-look='simple'] .mini-note { color: var(--ink); background: var(--paper); border: 1px solid var(--hair-strong); border-radius: 12px; }
-.mini[data-look='simple'] .mini-votes i { color: var(--paper); background: var(--m-solid); }
-.mini[data-look='simple'] .mini-choices button { color: var(--ink); font: 500 18px/1.25 var(--serif); background: var(--paper); border: 1px solid var(--hair-strong); border-radius: 12px; box-shadow: none; }
-.mini[data-look='simple'] .mini-choices button:hover:not(:disabled) { border-color: var(--muted); }
-.mini[data-look='simple'] .mini-choices.is-long button { font-size: 17px; }
-.mini[data-look='simple'] .mini-choices button.is-right { color: var(--right); font-weight: 600; background: color-mix(in srgb, var(--right) 10%, var(--paper)); border: 2px solid var(--right); }
-.mini[data-look='simple'] .mini-choices button.is-wrong { color: var(--wrong); border-color: var(--wrong); opacity: 1; }
+/* What is answered with: strips of paper, as large to read as the clue. */
+.mini[data-look='simple'] .mini-ask { color: var(--m-ink); background: var(--m-cream); border-radius: 14px; box-shadow: 0 5px 11px rgba(43, 33, 24, 0.3); }
+.mini[data-look='simple'] :is(.mini-ask p, .mini-ask label) { font-weight: 700; }
+.mini[data-look='simple'] .mini-ask input { border: 2px solid #8a7d69; border-radius: 10px; color: var(--m-ink); background: #fff; font: 600 20px Fraunces, serif; }
+.mini[data-look='simple'] .mini-ask input:focus { outline: 3px solid #262420; outline-offset: 1px; }
+.mini[data-look='simple'] .mini-ask .mini-go:disabled { color: var(--m-soft); background: #eee5d4; box-shadow: none; }
+.mini[data-look='simple'] .mini-note { color: var(--m-ink); font: 600 20px/1.25 Fraunces, serif; background: var(--m-cream); border-radius: 10px; box-shadow: var(--m-lie); }
+.mini[data-look='simple'] .mini-votes i { color: #fffdf8; background: var(--m-solid); }
+.mini[data-look='simple'] .mini-choices button { color: var(--m-ink); font: 600 26px/1.2 Fraunces, serif; background: #fff1d6; border-radius: 9px; box-shadow: 0 3px 5px rgba(43, 33, 24, 0.22); }
+.mini[data-look='simple'].is-tall .mini-choices button, .mini[data-look='simple'].is-low .mini-choices button { font-size: 20px; }
+.mini[data-look='simple'] .mini-choices button:nth-child(4n + 2) { background: #cfe8d5; }
+.mini[data-look='simple'] .mini-choices button:nth-child(4n + 3) { background: #e2d7f3; }
+.mini[data-look='simple'] .mini-choices button:nth-child(4n + 4) { background: #fbd9c8; }
+.mini[data-look='simple'] .mini-choices button:hover:not(:disabled) { filter: brightness(0.95); }
+.mini[data-look='simple'] .mini-choices.is-long button { font-size: 18px; }
+.mini[data-look='simple'] .mini-choices button.is-right { color: var(--m-ink); background: #a9d3b4; box-shadow: inset 0 0 0 3px #47806a; opacity: 1; }
+.mini[data-look='simple'] .mini-choices button.is-wrong { background: #eee5d4; box-shadow: none; opacity: 0.75; }
 
-/* Without the drawing (reduced to words and buttons), and the leaderboard. */
-.mini[data-look='simple'] .mini-slots i { font-family: var(--serif); font-weight: 500; color: var(--ink); background: var(--paper); border: 1px dashed var(--muted); }
-.mini[data-look='simple'] .mini-slots i.in { border: 1px solid var(--accent-text); background: var(--tint, var(--paper)); }
-.mini[data-look='simple'] .mini-slots i.next { border: 2px solid var(--accent-text); }
-.mini[data-look='simple'] .mini-slots i.gap { border: 0; background: none; }
-.mini[data-look='simple'] :is(.mini-hurry, .mini-tell) { color: var(--ink); background: var(--paper); border: 1px solid var(--hair-strong); border-radius: 12px; }
-.mini[data-look='simple'] .mini-beats i { background: var(--hair-strong); }
-.mini[data-look='simple'] .mini-beats i.is-strong { background: var(--accent); }
-.mini[data-look='simple'] .mini-beats b { font: 500 20px var(--serif); background: var(--paper); border: 1px solid var(--hair-strong); }
-.mini[data-look='simple'] .mini-beats b.is-strong { font-size: 28px; color: var(--paper); background: var(--m-solid); border-color: transparent; }
-.mini[data-look='simple'] .mini-line { font-family: var(--serif); font-weight: 500; }
+/* Without the drawing: words and buttons on the same papers. */
+.mini[data-look='simple'] .mini-slots i { font-family: Fraunces, serif; font-weight: 600; color: var(--m-ink); background: #fffdf866; border: 2px dashed #fffdf8; }
+.mini[data-look='simple'] .mini-slots i.in { background: #fff6e4; border: 0; box-shadow: var(--m-lie); }
+.mini[data-look='simple'] .mini-slots i.next { border-style: solid; background: #fffdf8b3; }
+.mini[data-look='simple'] .mini-slots i.gap { border: 0; background: none; box-shadow: none; }
+.mini[data-look='simple'] :is(.mini-hurry, .mini-tell, .mini-line) { color: var(--m-ink); background: var(--m-cream); border-radius: 10px; box-shadow: var(--m-lie); }
+.mini[data-look='simple'] .mini-beats i { background: #fffdf8; box-shadow: var(--m-lie); }
+.mini[data-look='simple'] .mini-beats i.is-strong { background: #e4694a; }
+.mini[data-look='simple'] .mini-beats b { font: 600 20px Fraunces, serif; background: var(--m-cream); }
+.mini[data-look='simple'] .mini-beats b.is-strong { font-size: 28px; color: var(--m-ink); background: #f4bf4f; }
+.mini[data-look='simple'] .mini-line { font-family: Fraunces, serif; font-weight: 600; }
 .mini[data-look='simple'] .mini-line i { background: var(--m-solid); }
-.mini[data-look='simple'] .mini-choices.is-words button.is-new { color: var(--right); background: color-mix(in srgb, var(--right) 10%, var(--paper)); border-color: var(--right); }
-.mini[data-look='simple'] .mini-choices.is-words button.has-bug { border-color: var(--wrong); }
-.mini[data-look='simple'] .mini-choices.is-words button[aria-pressed='true'] { background: var(--tint-strong); border-color: var(--accent-text); }
-.mini[data-look='simple'] .mini-listen { min-height: 44px; border-radius: 12px; color: var(--paper); font: 700 16px var(--sans); background: var(--m-solid); box-shadow: none; }
+.mini[data-look='simple'] .mini-choices.is-words button.is-new { color: var(--m-ink); background: #a9d3b4; }
+.mini[data-look='simple'] .mini-choices.is-words button.has-bug { box-shadow: inset 0 -4px 0 #e4694a; }
+.mini[data-look='simple'] .mini-choices.is-words button[aria-pressed='true'] { background: #f4bf4f; }
+.mini[data-look='simple'] .mini-listen { min-height: 48px; border-radius: 13px; color: #fffdf8; font: 800 18px Karla, sans-serif; background: var(--m-solid); box-shadow: var(--m-lie); }

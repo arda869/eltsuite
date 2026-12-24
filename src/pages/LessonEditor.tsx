@@ -184,7 +184,7 @@ import { CLASS_COPY, groupsFor, isLearnerCopy } from '../lib/copies';
 import { clearCopy } from '../lib/copyStore';
 import { setTaskWay, useTeachCopies, VisitedRoom } from '../lib/teachCopies';
 import { MiniTools, useMiniBoards } from '../minigames/MiniTeach';
-import { MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
+import { MiniFace, MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
 import type { Interaction } from '../lib/interaction';
 import { TaskVersionsDialog, WhoSeesDialog } from '../components/TaskDialogs';
 import { openMenu, type MenuItem } from '../components/ContextMenu';
@@ -861,7 +861,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const copyMe = useMemo(() => (user ? { uid: user.uid, n: live?.teacherName ?? profile?.displayName ?? 'Teacher', a: profile?.avatar ?? null, teacher: true } : null), [user?.uid, live?.teacherName, profile?.displayName, profile?.avatar]); // eslint-disable-line react-hooks/exhaustive-deps
   const copies = useTeachCopies({ classId, tasks, task, sets: groupSets, liveSet: live?.groupSetId, rooms: groupRooms, exam: item?.type === 'exam', on: teachingHere && !isFile, mine: mineLive, me: copyMe, onFail: () => void tell('We couldn’t save that just now. Check your connection and try again.') });
   const way = copies.copies?.way;
-  const playing = JSON.stringify(copies.active ? Object.entries(copies.here).map(([id, p]) => ({ id, name: p.n.split(' ')[0], ...(p.teacher ? { teacher: true } : {}) })) : []);
+  const playing = JSON.stringify(copies.active ? Object.entries(copies.here).map(([id, p]) => ({ id, name: p.n.split(' ')[0], ...(p.teacher ? { teacher: true } : {}), ...(p.a ? { avatar: p.a } : {}) })) : []);
   const miniTogether = useMemo<MiniTogetherNow | null>(() => (copies.active && user ? { me: user.uid, people: JSON.parse(playing), shared: !copies.own } : null), [!!copies.active, user, playing, copies.own]); // eslint-disable-line react-hooks/exhaustive-deps
   useMiniBoards({ classId, content: draft?.content, version: task?.id ?? '', copies, on: teachingHere && !isFile && mineLive });
   const avatarOf = (learnerId: string) => classAvatars.byLearner[learnerId];
@@ -1981,7 +1981,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     {/* The task's Interaction, for the activity inside it. Cast until the Task type holds `interaction` (the pane's job adds it). */}
     <TaskInteractionContext.Provider value={(task as { interaction?: 'own' | 'groups' | 'class' | null } | undefined)?.interaction}>
     <ActivityHalfContext.Provider value={halvesIn(task) ? half : undefined}>
-    <MiniStyle.Provider value={miniLookOf(c)}><div className={isFile ? 'classes-shell lesson-file-shell' : 'shell wide classes-shell'} data-open-task-id={task?.id ?? ''} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
+    <MiniStyle.Provider value={miniLookOf(c)}><MiniFace.Provider value={profile?.avatar}><div className={isFile ? 'classes-shell lesson-file-shell' : 'shell wide classes-shell'} data-open-task-id={task?.id ?? ''} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
       {isFile && menuBar && menuSlot && createPortal(menuBar, menuSlot)}
       {isFile && menuBar && besideSlot && createPortal(saveState, besideSlot)}
       {isFile && file && headerSlot && createPortal(<div className="lf-header-controls">
@@ -2531,7 +2531,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         </Suspense>
       )}
       {idOpen && task && <IdentityDialog value={task.identity} used={lessonIdentities(tasks)} onSave={(v, scope) => void saveIdentity(v, scope)} onClose={() => setIdOpen(false)} />}
-    </div></MiniStyle.Provider>
+    </div></MiniFace.Provider></MiniStyle.Provider>
     </ActivityHalfContext.Provider>
     </TaskInteractionContext.Provider>
     </LessonModeContext.Provider>

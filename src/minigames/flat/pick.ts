@@ -4,7 +4,7 @@ import { choicesFor, wordsOf, type MiniMark } from '../rules';
 import type { Hit, World } from '../world';
 import { clamp, type How, type Sheet } from './sheet';
 
-// Balloon pop and Fruit catch, simple: words move past on cards, and the one that fits is picked. Where they are at each
+// Balloon pop and Fruit catch, simple: words move past on strips of paper, and the one that fits is picked. Where they are at each
 // moment is worked out in more.ts, the same as in the other looks (three/pick.ts); balloon.ts and fruit.ts draw them.
 
 /** One unit of more.ts's field, on the sheet. */
@@ -28,12 +28,15 @@ export type PickDress = {
   draw: (i: number, word: string, p: Place, how: How, shown: number) => void;
   /** The right one, q seconds after the word was over; it stood at `from`. right: it was picked, not given away. */
   won: (i: number, word: string, from: Place, q: number, right: boolean) => void;
-  back?: (dt: number, now: number, state: { up: boolean; sad: number }) => void; fresh?: () => void; got: 'burst' | 'pop';
+  back?: (dt: number, now: number, state: { up: boolean; sad: number }) => void; fresh?: () => void; got: 'burst' | 'hop';
+  /** A tap this near to a word is a tap on it: to each side, over it and under it. */
+  near?: [number, number, number];
 };
 export function picking(s: Sheet, dress: PickDress): World {
   const { api } = s, words = wordsOf(api.game), kind = kindOf(api.game.game), tell = teller(api.hits);
   let index = -1, list: string[] = [], since = 0, last: (Place | null)[] = [], gone = new Map<string, number>(), end: { q: number; right: boolean } | null = null, sent = '', wait = 0, sad = 9;
   const answer = () => kind.answer(words[index]), over = (m: MiniMark) => { if (!end && (m.r || m.x)) end = { q: 0, right: !!m.r }; };
+  const press = (i: number) => { const w = list[i]; if (!w || end || gone.has(w) || (sent === w && wait > 0)) return; sent = w; wait = 1.5; if (w === answer()) api.right(); else api.wrong(w); };
   return {
     load: (i, from, mark) => { sent = ''; index = i; since = from; end = null; sad = 9; list = choicesFor(api.game, i, PICKS, api.seed); gone = new Map((mark.w ?? []).map((w) => [w, 99])); last = []; dress.fresh?.(); over(mark); },
     change: (mark, before) => {
@@ -43,7 +46,8 @@ export function picking(s: Sheet, dress: PickDress): World {
       over(mark);
     },
     // A second tap on the same one, before the first has come back, is the same answer.
-    press: (id) => { const w = list[Number(id.replace('pick', ''))]; if (!w || end || gone.has(w) || (sent === w && wait > 0)) return; sent = w; wait = 1.5; if (w === answer()) api.right(); else api.wrong(w); },
+    press: (id) => press(Number(id.replace('pick', ''))),
+    tap: (x, y) => { const near = dress.near; if (!near) return; const i = list.findIndex((w, n) => { const p = last[n]; if (!p || gone.has(w)) return false; const [X, Y] = onSheet(p), up = y * s.h - Y; return Math.abs(x * s.w - X) < near[0] && up > -near[1] && up < near[2]; }); if (i >= 0) press(i); },
     tick: (dt, now) => {
       wait -= dt; sad += dt; if (end) end.q += dt;
       dress.back?.(dt, now, { up: !!end, sad }); if (index < 0) return;
