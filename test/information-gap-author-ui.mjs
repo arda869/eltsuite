@@ -12,7 +12,7 @@ try {
   const email = `writer-${Date.now()}@example.test`;
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill('testPass123!');
-  await page.getByRole('button', { name: 'Make my account' }).click();
+  await page.getByRole('button', { name: 'Create my account' }).click();
   await page.getByRole('link', { name: 'My writing' }).last().waitFor();
   await Promise.all([
     page.waitForURL('**/write'),
