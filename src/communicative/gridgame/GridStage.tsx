@@ -14,6 +14,7 @@ import { across, againstComputer, GRID_WAIT, moverOf, sameWords, saidBy, sideOf,
 import type { GridPress } from './GridTable';
 import { slipText } from './hear';
 import { badDrawing, nextPoint, SECRET } from './secret';
+import { canDraw } from '../../lib/canDraw';
 import { cellAt, cellId, GRID_TENSES, sentenceAt, shortAnswer, type GridWords } from './sentences';
 import { answerFor, badFleet, fleetOf, placesFor, randomFleet, shipCells, shotAt, SHOT_WORDS, type Ship, type ShotIs } from './ships';
 import type { GridView, SeaView, Which } from './three/view';
@@ -36,7 +37,7 @@ export function GridStage(p: Props) {
   const { c, s, selfId, teacher, canAct, send, drive } = p, g = s.grid, root = useRef<HTMLDivElement>(null);
   usePinned(root); useRoom(root, s.phase === 'running');
   const usual = useContext(MiniStyle), look = c.settings.look === 'young' || c.settings.look === 'adult' ? c.settings.look : usual, w = sameWords(c), ships = c.kind === 'ships';
-  const [plain, setPlain] = useState(plainOnly), [soundOn, setSoundOn] = useState(true), [saying, setSaying] = useState(false), play = useRef<((x: Sound) => void) | null>(null);
+  const [plain, setPlain] = useState(() => (plainOnly ||= !canDraw())), [soundOn, setSoundOn] = useState(true), [saying, setSaying] = useState(false), play = useRef<((x: Sound) => void) | null>(null);
   const key = `${g?.round ?? 0}:${g?.n ?? 0}`, me: SideId = sideOf(g, selfId) ?? 'a', watching = teacher || !sideOf(g, selfId), them = across(me), alone = againstComputer(g), mover = moverOf(g);
   const mine = !!g && !watching && !!mover && mover === me && speakerOf(g, me) === selfId, team = !!g && !watching && mover === me && !mine;
   // What the learner is doing now.

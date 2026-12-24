@@ -23,7 +23,7 @@ export const speech = hears => `(() => {
   Object.defineProperty(window, 'SpeechRecognition', { configurable: true, value: Ear }); Object.defineProperty(window, 'webkitSpeechRecognition', { configurable: true, value: Ear });
 })()`;
 /** No 3D on this device. */
-export const FLAT = `(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...x) { return /webgl/.test(kind) ? null : get.call(this, kind, ...x); }; })()`;
+export const FLAT = 'window.__miniPlain = true';
 
 export const stored = p => p.evaluate(() => JSON.parse(localStorage.getItem('mockfs')));
 /** The demo lesson with one Go fish task, played by three learners in one group, or by each on their own. */
@@ -80,7 +80,7 @@ async function group(s, BASE, axe) {
     const items = config.items, of = id => items.find(i => i.id === id), fam = id => of(id).match, me = f.step === 'answer' ? f.ask.to : f.seats[f.turn].id, p = P[nameOf[me]], hand = f.hands[me], flat = p !== P.Mia;
     const hold = x => hand.filter(id => fam(id) === x).length;
     if (f.step === 'ask') {
-      const need = items.filter(i => !hand.includes(i.id) && hold(i.match)).sort((a, b) => hold(b.match) - hold(a.match))[0], has = f.seats.find(x => f.hands[x.id].includes(need.id)).id, to = noes ? has : f.seats.find(x => x.id !== me && x.id !== has).id;
+      const need = items.filter(i => !hand.includes(i.id) && hold(i.match)).sort((a, b) => (hold(b.match) - hold(a.match)) * (swaps ? 1 : -1))[0], has = f.seats.find(x => f.hands[x.id].includes(need.id)).id, to = noes ? has : f.seats.find(x => x.id !== me && x.id !== has).id;
       const mine = of(hand.find(id => fam(id) === need.match)).title, box = p.locator(flat ? '.gf-hand' : '.gft-hand');
       await press(p, 'button', mine, box); const small = p.locator(flat ? '.gf-choices' : '.gft-minis').getByRole('button', { name: need.title, exact: true }); await small.waitFor(); if (await small.getAttribute('aria-pressed') !== 'true') await small.click();
       await press(p, 'button', `Ask ${nameOf[to]}`); await p.locator(flat ? '.gf-go' : '.gft-acts .mini-go').first().click(); if (to !== has) noes++;

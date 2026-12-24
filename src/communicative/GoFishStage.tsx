@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { TalkButton } from '../components/TalkButton';
+import { canDraw } from '../lib/canDraw';
 import { canHear } from '../lib/hear';
 import { firstLetters } from '../lib/nounPhrase';
 import { loadFrom, SayAloud } from '../lib/sayAloud';
@@ -70,7 +71,7 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
   const key = `${f?.round ?? 0}:${f?.n ?? 0}`, step = f?.step, mine = !!me && mover?.id === me.id;
   const alone = !!f?.seats.some(x => x.computer), others = useMemo(() => { const all = f?.seats ?? [], at = me ? all.findIndex(x => x.id === me.id) : -1; return at < 0 ? all : [...all.slice(at + 1), ...all.slice(0, at)]; }, [f?.seats, me]);
 
-  const usual = useContext(MiniStyle), look = c.settings.look === 'young' || c.settings.look === 'adult' ? c.settings.look : usual, [plain, setPlain] = useState(plainOnly), [paused, setPaused] = useState(false);
+  const usual = useContext(MiniStyle), look = c.settings.look === 'young' || c.settings.look === 'adult' ? c.settings.look : usual, [plain, setPlain] = useState(() => (plainOnly ||= !canDraw())), [paused, setPaused] = useState(false);
   // What the learner has chosen so far this turn.
   const [picked, setPicked] = useState(''), [want, setWant] = useState(''), [to, setTo] = useState(''), [tell, setTell] = useState(''), [maybe, setMaybe] = useState<string[]>([]), [slow, setSlow] = useState(false);
   // Help: the first letters, then the whole question. Typing: when a learner can't speak now. `form` is the right way to say what was just understood.

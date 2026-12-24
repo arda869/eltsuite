@@ -9,6 +9,7 @@ import { Sounds } from './sound';
 import { loadFrom, MiniVoice, SAYS, saidIn, type Load } from './voice';
 import type { Hit, Move, World, WorldApi } from './world';
 import { MINI_WHOLE } from './together';
+import { canDraw } from '../lib/canDraw';
 import { pictureOf } from './worlds';
 import type { Engine } from './three/engine';
 import './minigames.css';
@@ -53,7 +54,6 @@ const ARROWS: Record<string, Move> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLe
 // A … on its own stands for a word that is left out: it shows as a line to fill.
 const withGaps = (t: string) => t.split(/(?<=^|\s)…(?=$|[\s.,?;:])/).flatMap((x, i) => (i ? [<span key={i} className="mini-gap"><b className="mini-said">gap</b></span>, x] : [x]));
 const calmNow = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const canDraw = () => { if ((window as { __miniPlain?: boolean }).__miniPlain) return false; try { const gl = document.createElement('canvas').getContext('webgl2'); gl?.getExtension('WEBGL_lose_context')?.loseContext(); return !!gl; } catch { return false; } };
 const NOBODY: MiniPerson[] = [];
 
 export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPlay, seed: givenSeed, me = '', people = NOBODY, clock = Date.now, space, load, look: usual, fill = false, still = false, aside, place = '' }: MiniPlayerProps) {
