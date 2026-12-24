@@ -17,6 +17,7 @@ import { daysSince, HqKicker, NotYours, plural } from './admin/ui';
 import type { OrgData, Go, SuperData } from './admin/types';
 import './admin.css';
 import './control.css';
+import './admin-plain.css';
 
 
 // The overview opens with the app. Load the deeper admin tools only when selected.
@@ -142,7 +143,7 @@ function Nav({ label, items, groups, tab, go, top }: { label: string; items?: Na
         <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Jump to…" aria-label={`Jump to a page in ${label}`} onKeyDown={(e) => { if (e.key === 'Escape') setFind(''); if (e.key === 'Enter' && found?.[0]) { setFind(''); go({ tab: found[0].k }); } }} />
         {find && <button type="button" onClick={() => setFind('')} aria-label="Clear"><UiIcon name="close" size={13} /></button>}
       </label>
-      <label className="hq-mobile-nav">Admin section<NSelect aria-label="Admin section" value={tab} onChange={e=>go({tab:e.target.value})}>{items?.map(i=><option key={i.k} value={i.k}>{i.label}</option>)}{groups.map(([g,list])=>g?<optgroup key={g} label={g}>{list.map(i=><option key={i.k} value={i.k}>{i.label}</option>)}</optgroup>:list.map(i=><option key={i.k} value={i.k}>{i.label}</option>))}</NSelect></label>
+      <label className="hq-mobile-nav"><NSelect aria-label="Admin section" value={tab} onChange={e=>go({tab:e.target.value})}>{items?.map(i=><option key={i.k} value={i.k}>{i.label}</option>)}{groups.map(([g,list])=>g?<optgroup key={g} label={g}>{list.map(i=><option key={i.k} value={i.k}>{i.label}</option>)}</optgroup>:list.map(i=><option key={i.k} value={i.k}>{i.label}</option>))}</NSelect></label>
       <nav className="hq-nav" aria-label={label} ref={ref}>
         {found ? (
           found.length ? <div className="hq-nav-g">{found.map(link)}</div> : <p className="hq-nav-none">No page called “{find.trim()}”.</p>
@@ -185,11 +186,11 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
     { k: 'activity', label: 'Activity', icon: 'timer', keys: 'usage sign-ins logins recent' },
     { k: 'teachers', label: 'Teachers', icon: 'person', n: teachers?.length, keys: 'accounts people plans pause space trainers' },
     { k: 'orgs', label: 'Organisations', icon: 'groups', n: orgs?.length, keys: 'schools org institutions' },
-    { k: 'codes', label: 'Invitation codes', icon: 'link', n: codes?.filter((c) => codeState(c) === 'open').length || undefined, keys: 'invite join sign up' },
+    { k: 'codes', label: 'Invitations', icon: 'link', n: codes?.filter((c) => codeState(c) === 'open').length || undefined, keys: 'invite join sign up' },
     { k: 'supers', label: 'Super admins', icon: 'lock', keys: 'owner access admins' },
     { k: 'ai', label: 'AI usage and access', icon: 'board', keys: 'allowance credits who can use ai' },
     { k: 'ai-costs', label: 'AI costs', icon: 'poll', keys: 'money spend price budget' },
-    { k: 'ai-routing', label: 'AI routing lab', icon: 'sync', keys: 'models providers keys compare' },
+    { k: 'ai-routing', label: 'AI models', icon: 'sync', keys: 'routing lab models providers keys compare' },
     { k: 'apps', label: 'Apps', icon: 'suite', keys: 'features switch on off product rooms video call groups lesson' },
     { k: 'defaults', label: 'Sounds for everyone', icon: 'music', keys: 'voices samples sound effects studio minutes' },
     { k: 'keys', label: 'Keys', icon: 'key', keys: 'gif gifs giphy stock pictures videos keys api pexels pixabay safe search' },
@@ -210,7 +211,7 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
           go={go}
           top={
             <>
-              {orgs && orgs.length > 0 && <div className="hq-side-switch"><label className="hq-nav-h">Open an organisation</label><Select value="" options={[{v:'',label:'Choose organisation…'},...orgs.map(o=>({v:o.id,label:o.name}))]} onChange={v=>v&&go({org:v,tab:'overview'})} label="Open an organisation" search /></div>}
+              {orgs && orgs.length > 0 && <div className="hq-side-switch"><label className="hq-nav-h">Open an organisation</label><Select value="" options={[{v:'',label:'Open an organisation…'},...orgs.map(o=>({v:o.id,label:o.name}))]} onChange={v=>v&&go({org:v,tab:'overview'})} label="Open an organisation" search /></div>}
 
             </>
           }
@@ -330,7 +331,7 @@ function OrgArea({ org, orgs, owner, tab, params, go, mainRef }: { org: Org; org
           {known === 'overview' && <OrgOverview d={d} go={go} />}
           {known === 'activity' && <OrgActivity d={d} params={params} go={go} />}
           {known === 'teachers' && <OrgTeachers d={d} params={params} go={go} />}
-          {known === 'invites' && <><OrgInvites d={d} params={params} go={go} /><section className="hq-codes-in" id="codes"><InviteCodes org={org} /></section></>}
+          {known === 'invites' && <OrgInvites d={d} params={params} go={go} />}
           {known === 'admins' && <OrgAdmins d={d} />}
           {known === 'classes' && <OrgClasses d={d} params={params} go={go} />}
           {known === 'library' && <OrgDrives d={d} />}

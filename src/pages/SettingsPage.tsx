@@ -1,4 +1,5 @@
 import { PageFrame } from '../components/PageFrame';
+import { TipsSetting } from '../discovery/FeatureDiscovery';
 import { scrollPageTo } from '../lib/pageScroll';
 import { ShortcutSettings } from '../components/ShortcutSettings';
 import { setStartHidden, STEPS, useStart } from '../start/steps';
@@ -330,12 +331,10 @@ export function SettingsPage() {
             <StartSetting uid={user.uid} />
           </Section>
         )}
-        {teacher && (
+        {teacher && user && (
           <Section icon="help" title="Feature tips">
-            <Row title="Tips about features" hint="Short ideas based on the tools you use. Choose how often, set quiet hours or pause them.">
-              <button type="button" className="btn small-btn" onClick={() => window.dispatchEvent(new Event('elt-discovery-settings'))}>
-                Choose…
-              </button>
+            <Row title="Tips about features" hint="A dot on Help when there’s something you haven’t tried. We count which features you use, never your lessons or your learners’ details.">
+              <TipsSetting uid={user.uid} />
             </Row>
           </Section>
         )}

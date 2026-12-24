@@ -98,10 +98,6 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .rh-app-shell .hb-tools { display:flex; }
 .rh-app-shell .hb-tools .sel.ma-tool { flex:none; width:auto; }
 .rh-app-shell .sel.hb-zoom { width:auto; border-radius:8px; font:500 13px var(--sans); }
-.hb-search { position:relative; display:flex; align-items:center; gap:8px; max-width:420px; height:36px; margin:0 0 16px; padding:0 12px; border:1px solid rgba(51,48,44,.12); border-radius:10px; background:#fff; color:var(--hb-muted); }
-.hb-search:focus-within { border-color:var(--hb-olive); box-shadow:0 0 0 3px color-mix(in srgb, var(--hb-olive) 18%, transparent); }
-.hb-search input { flex:1; min-width:0; height:100%; border:0; outline:0; background:none; color:var(--hb-ink); font:400 14px var(--sans); }
-.hb-search input::placeholder { color:#77726b; }
 
 /* Facts: level, time, grouping, Screen and Paper. */
 .hb-meta { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; margin:0; color:#4b4741; font:500 12.5px var(--sans); }
@@ -238,7 +234,7 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 /* Dark theme: the paper stays light (it is a page); the rest follows the theme. */
 :root[data-theme='dark'] .rh-app-shell { --hb-ink:var(--ink); --hb-text:var(--ink); --hb-muted:var(--muted); --hb-line:var(--hair); --hb-tint:color-mix(in srgb, var(--paper) 88%, #fff); --hb-accent:#e0a37f; --hb-dark:#f1eee8; --hb-olive-text:color-mix(in srgb, #8b3d6b 45%, #fff); }
 :root[data-theme='dark'] .shell.rh-app-shell.hb-shell { background:var(--bg, var(--paper)); }
-:root[data-theme='dark'] .rh-app-shell :is(.hb-panel, .hb-side, .hb-card, .hb-rows, .hb-pick, .hb-btn, .hb-search, .hb-icon-btn, .hb-save-mark) { background:var(--paper); border-color:var(--hair); color:var(--ink); }
+:root[data-theme='dark'] .rh-app-shell :is(.hb-panel, .hb-side, .hb-card, .hb-rows, .hb-pick, .hb-btn, .hb-icon-btn, .hb-save-mark) { background:var(--paper); border-color:var(--hair); color:var(--ink); }
 :root[data-theme='dark'] .rh-app-shell :is(.hb-head p, .hb-pick-note, .hb-meta, .hb-card-do, .hb-lrow-main small, .hb-coll-head p, .hb-row-sub, .hb-side li button em) { color:var(--muted); }
 :root[data-theme='dark'] .rh-app-shell .hb-side li button { color:var(--ink); }
 :root[data-theme='dark'] .rh-app-shell :is(.hb-side-levels button, .hb-level) { background:color-mix(in srgb, var(--lv) 26%, var(--paper)); color:color-mix(in srgb, var(--lv) 45%, #fff); }
@@ -249,3 +245,9 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 :root[data-theme='dark'] .rh-app-shell :is(.hb-btn, .hb-icon-btn, .hb-save-mark):hover:not(:disabled) { background:var(--selected); }
 :root[data-theme='dark'] .rh-app-shell .hb-btn.primary:hover:not(:disabled) { background:color-mix(in srgb, var(--hb-olive) 85%, #000); }
 :root[data-theme='dark'] .rh-app-shell .hb-lrow { border-color:var(--hair); }
+
+/* The row above the activities: find, filter, order, as in My Files. */
+.hb-tools .af-q { flex:0 1 240px; }
+.hb-tools .hb-choice { display:contents; }
+.rh-copies { width:72px !important; height:36px; }
+.wn.rh-print { --wn-w:1180px; --wn-h:860px; }

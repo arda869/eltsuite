@@ -4,6 +4,8 @@ import { useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../lib/auth';
 import { MultiSelect, Select } from '../../components/Select';
 import { ProfileIcon } from '../../components/ProfileIcons';
+import { MoreButton } from '../../components/MoreButton';
+import { InviteCodes } from './InviteCodes';
 import { UiIcon } from '../../components/UiIcon';
 import { Chevron } from '../../components/Chevron';
 import { Avatar } from '../../components/avatars';
@@ -464,6 +466,8 @@ export function OrgInvites({ d, params, go }: { d: OrgData; params: URLSearchPar
   const [toast, say] = useNote();
   const f = params.get('f') || 'waiting';
   const inviting = params.get('new') === '1';
+  const byCode = params.get('way') === 'code' || params.get('tab') === 'codes';
+  const [makingCode, setMakingCode] = useState(false);
   const groups: Record<string, (i: OrgInvite) => boolean> = {
     waiting: (i) => i.status === 'pending',
     old: (i) => i.status === 'pending' && daysSince(i.at) >= WAIT_DAYS,
@@ -496,18 +500,25 @@ export function OrgInvites({ d, params, go }: { d: OrgData; params: URLSearchPar
     <div className="hq-page">
       <PageHead
         title="Invitations"
-        lede="New teachers get a link to finish their account. Teachers who already have one are asked if they’d like to join. Emails usually go within five minutes."
-        actions={
+        actions={byCode ? (
+          <button type="button" className="btn primary" onClick={() => setMakingCode(true)}><UiIcon name="plus" size={15} /> Make a code</button>
+        ) : (
           <>
-            <button type="button" className="btn" disabled={!invites.length} onClick={() => void saveOrgWorkbook(org, d.classes, d.accounts, invites, 'invites')}>
-              <UiIcon name="export" size={15} /> Export
-            </button>
+            <MoreButton label="More for invitations" items={() => [{ label: 'Download the list for Excel', drawn: 'import', disabled: !invites.length, onClick: () => void saveOrgWorkbook(org, d.classes, d.accounts, invites, 'invites') }]} />
             <button type="button" className="btn primary" onClick={() => go({ tab: 'invites', f: f === 'waiting' ? '' : f, new: '1' })}>
               <UiIcon name="plus" size={15} /> Invite teachers
             </button>
           </>
-        }
+        )}
       />
+      <div className="hq-way">
+        <div className="seg" role="group" aria-label="How teachers join">
+          <button type="button" className={byCode ? '' : 'on'} aria-pressed={!byCode} onClick={() => go({ tab: 'invites', replace: true })}>By email</button>
+          <button type="button" className={byCode ? 'on' : ''} aria-pressed={byCode} onClick={() => go({ tab: 'invites', way: 'code', replace: true })}>With a code</button>
+        </div>
+        <p>{byCode ? 'Everyone types the same code and joins at once. Good for a staff meeting.' : 'Each teacher gets their own link. The email usually goes within five minutes.'}</p>
+      </div>
+      {byCode ? <InviteCodes org={org} making={makingCode} onMaking={setMakingCode} /> : <>
       <div className="hq-tools">
         <Pills value={f} options={pills} onChange={(v) => go({ tab: 'invites', f: v === 'waiting' ? '' : v, replace: true })} label="Show" />
       </div>
@@ -554,17 +565,8 @@ export function OrgInvites({ d, params, go }: { d: OrgData; params: URLSearchPar
                     <td className="hq-acts" data-label="">
                       {i.status === 'pending' && (
                         <>
-                          <button type="button" className="btn link small" onClick={() => void copyText(inviteLink(i.id)).then(() => say(`The link for ${i.name || i.email} is copied.`))}>
-                            Copy link
-                          </button>
-                          {i.mailed && (
-                            <button type="button" className="btn link small" onClick={() => void again([i])}>
-                              Send again
-                            </button>
-                          )}
-                          <button type="button" className="btn link small" onClick={() => void takeBack([i])}>
-                            Take back
-                          </button>
+                          <button type="button" className="btn small-btn" onClick={() => void copyText(inviteLink(i.id)).then(() => say(`The link for ${i.name || i.email} is copied.`))}>Copy link</button>{' '}
+                          <MoreButton label={`More for ${i.name || i.email}`} items={() => [...(i.mailed ? [{ label: 'Send the email again', onClick: () => void again([i]) }, 'sep' as const] : []), { label: 'Take back the invitation', danger: true, onClick: () => void takeBack([i]) }]} />
                         </>
                       )}
                     </td>
@@ -593,6 +595,7 @@ export function OrgInvites({ d, params, go }: { d: OrgData; params: URLSearchPar
         </ul>
         <p>And that the admins can see: {ADMIN_SEE}</p>
       </details>
+      </>}
       {inviting && <InviteSheet d={d} onClose={() => go({ tab: 'invites', f: f === 'waiting' ? '' : f, replace: true })} onSent={(n) => say(`${plural(n, 'invitation')} on the way. Emails usually go within five minutes.`)} />}
       {toast}
     </div>

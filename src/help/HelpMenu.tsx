@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { isProxyTab } from '../lib/proxy';
 import { doc, onSnapshot } from 'firebase/firestore';
@@ -13,36 +13,18 @@ export function HelpMenu() {
 }
 function Menu({ uid }: { uid: string }) {
   const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
   const [unread, setUnread] = useState(false);
   useEffect(() => onSnapshot(doc(db, 'featureDiscovery', uid), snap => {
     const data = snap.data();
     setUnread(!!(data?.settings?.enabled && data.settings.tracking && data.settings.pausedUntil <= Date.now() && data.delivery?.read === false));
   }, () => setUnread(false)), [uid]);
+  // The pane says when it opens and closes.
   useEffect(() => {
-    if (!open) return;
-    window.dispatchEvent(new CustomEvent('top-menu', { detail: 'help' }));
-    root.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-    const outside = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
-    const other = (e: Event) => { if ((e as CustomEvent).detail !== 'help') setOpen(false); };
-    document.addEventListener('mousedown', outside);
-    window.addEventListener('top-menu', other);
-    return () => { document.removeEventListener('mousedown', outside); window.removeEventListener('top-menu', other); };
-  }, [open]);
-  function launch(panel: string) { setOpen(false); window.dispatchEvent(new Event('elt-open-' + panel)); }
-  return <div className="help-menu" ref={root} onKeyDown={e => {
-    if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); trigger.current?.focus(); }
-    if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
-      e.preventDefault();
-      if (!open) { setOpen(true); return; }
-      const items = [...(root.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
-      const at = items.indexOf(document.activeElement as HTMLElement);
-      items[e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (at + (e.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length]?.focus();
-    }
-    if (e.key === 'Tab') setOpen(false);
-  }}>
-    <button ref={trigger} className="help-menu-trigger" type="button" data-help-trigger aria-label="Help" aria-description={unread ? 'There’s a new tip for you' : undefined} data-tip="Help" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(v => !v)}><UiIcon name="help" size={21} />{unread && <span className="help-menu-dot" aria-hidden="true" />}</button>
-    {open && <div className="help-menu-pop" role="menu" aria-label="Help" onPointerMove={(e) => { const row = (e.target as HTMLElement).closest<HTMLElement>('[role="menuitem"]'); if (row && row !== document.activeElement) row.focus({ preventScroll: true }); }}><button type="button" role="menuitem" onClick={() => launch('help')}><UiIcon name="help" size={18} /><span><b>Help</b><small>Ask a question or find a topic</small></span></button><button type="button" role="menuitem" onClick={() => launch('discovery')}><UiIcon name="star" size={18} /><span><b>Feature tips</b><small>{unread ? 'There’s a new tip for you' : 'Things you haven’t tried yet'}</small></span></button></div>}
+    const said = (e: Event) => setOpen(!!(e as CustomEvent).detail);
+    window.addEventListener('elt-help-shown', said);
+    return () => window.removeEventListener('elt-help-shown', said);
+  }, []);
+  return <div className="help-menu">
+    <button className="help-menu-trigger" type="button" data-help-trigger aria-label="Help" aria-description={unread ? 'There’s a new tip for you' : undefined} data-tip="Help" aria-expanded={open} aria-controls={open ? 'elt-help-panel' : undefined} onClick={() => window.dispatchEvent(new CustomEvent('elt-open-help', { detail: { toggle: true, tips: unread } }))}><UiIcon name="help" size={21} />{unread && <span className="help-menu-dot" aria-hidden="true" />}</button>
   </div>;
 }
