@@ -135,6 +135,12 @@
 .ai-live[data-narrow][data-stage=done] .ai-steps-list { height: 24px; }
 /* In a small window or beside other things. */
 .ai-live.is-small[data-page] { --ai-live-h: 440px; }
+.ai-live.is-small:not(:first-child) { margin-top: 16px; }
+/* What was asked for steps aside while it is being made, and is there again afterwards. */
+.ai-live-form:not([hidden]) { display: contents; }
+/* Straight inside a window, the page fills it and the window keeps its size. */
+.wn-body > .ai-live[data-page] { flex: 1 1 420px; height: auto; min-height: 280px; margin: 0; grid-template-rows: minmax(0, 1fr); }
+.wn-body > .ai-live[data-page] > * { min-height: 0; }
 @media (max-width: 900px) {
   .wn-assist:has(.ai-live[data-page]) > .wn-ask { display: none; }
   .wn-see > .ai-live[data-page] { flex: none; height: max(420px, calc(100dvh - 168px)); }
@@ -146,7 +152,7 @@
 .ai-live-line > span { animation: ai-live-in .4s cubic-bezier(.22, .8, .3, 1) both; }
 /* Script lines keep the shape of a script; a page with no part headings starts at the top. */
 .ai-live-sheet[data-look=script] .ai-live-body .task-body { font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
-.ai-live-sheet[data-look=script] .ai-live-body .task-body p { margin: 0; white-space: pre-wrap; }
+.ai-live-sheet[data-look=script] .ai-live-body .task-body .para { margin: 0; white-space: pre-wrap; }
 
 /* Less movement: everything is simply there, and what changed is still marked. */
 @media (prefers-reduced-motion: reduce) {

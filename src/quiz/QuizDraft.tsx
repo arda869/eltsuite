@@ -63,6 +63,7 @@ function QuizDraftPanel({ gameId, existingCount = 0, onApply }: { gameId: string
       <AiUses items={['Your description', className && `Class: ${className}`, lessonName && `Lesson: ${lessonName}`]} />
     </AiHeader>
     {!draft && <>
+      <div className="ai-live-form" hidden={busy}>
       <AiField label="What should learners practise?" hint="A level, who they are and the language or topic is enough.">
         <textarea value={description} disabled={busy} rows={2} maxLength={1000} onChange={e => setDescription(e.target.value)} placeholder="For example: A1 adults recognising places in a town" />
       </AiField>
@@ -77,6 +78,7 @@ function QuizDraftPanel({ gameId, existingCount = 0, onApply }: { gameId: string
           </AiField>}
         </div>
       </AiMore>
+      </div>
       {busy
         ? <AiLive live={live} {...suiteWork.game} classId={classId || undefined} className="is-small" />
         : <AiActions note={description.trim()?AI_ALLOWANCE:"Describe the questions or choose an example to begin."}><AiButton type="button" className="btn primary" disabled={!description.trim()} credits={1} onClick={() => void create()}>Write questions</AiButton></AiActions>}

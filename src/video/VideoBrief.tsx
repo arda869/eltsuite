@@ -99,7 +99,7 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
   const total=draft.plan?.scenes.reduce((n,s)=>n+s.duration,0)||0;
   return <div className="vx-brief">
     <p className="vx-help">1 · Give a brief → 2 · Review the full script → 3 · Generate video</p>
-    {!draft.plan || editingBrief ? <div className="vx-fields">
+    {planning && live.showing ? null : !draft.plan || editingBrief ? <div className="vx-fields">
       <h3>1. Describe your classroom video</h3>
       <label>Your brief<textarea aria-label="Video brief" rows={5} maxLength={3000} value={draft.brief} disabled={!!busy} onChange={e=>update({brief:e.target.value})} placeholder="A short cartoon about two friends buying fruit. Practise ‘Can I have…?’ Include a moment for learners to answer." /></label>
       <label>Learners<NSelect value={draft.audience} disabled={!!busy} onChange={e=>update({audience:e.target.value})}>{['Young learners','Teenagers','Adults'].map(x=><option key={x}>{x}</option>)}</NSelect></label>
@@ -136,7 +136,7 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
       {!enabled&&<p className="vx-help">Your script can be prepared now. Video generation is awaiting service setup by your administrator.</p>}
       <VideoButton disabled={!!busy} onClick={()=>setEditingBrief(true)}>Back to brief</VideoButton>
     </div>}
-    {!!draft.job&&<VideoButton disabled={!!busy} onClick={()=>void plan(true)}>Recover script</VideoButton>}
+    {!!draft.job&&!live.showing&&<VideoButton disabled={!!busy} onClick={()=>void plan(true)}>Recover script</VideoButton>}
     {busy&&<AiLive live={live} {...(planning?suiteWork.videoPlan:suiteWork.video)} stoppable={false} className="is-small"/>}
     {busy&&!draft.job&&<VideoButton onClick={()=>{stop.current=true;}}>Pause generation after this step</VideoButton>}
   </div>;

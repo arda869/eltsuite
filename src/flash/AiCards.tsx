@@ -123,7 +123,7 @@ export function AskAi({ setId, onClose, onOpenSet }: { setId?: string; onClose: 
       </>}
     >
       {busy && <AiLive live={live} {...suiteWork.flashcards} className="is-small" />}
-      <div className="ai-cards-form" hidden={busy}>
+      <div className="ai-live-form" hidden={busy}>
       <p className="hint">Say what the cards are for. AI drafts chunks, not single words: collocations, fixed phrases and sentence frames, each with a meaning and an example. You check every card before it’s added.</p>
         <label className="ai-f ai-f-wide">What should the cards teach?
           <textarea className="fs-in" rows={3} maxLength={300} value={request} placeholder="Travel phrases for a weekend away, with examples" onChange={(e) => setRequest(e.target.value)} autoFocus />
@@ -199,7 +199,7 @@ export function FillAi({ setId, cfg, cards, onClose }: { setId: string; cfg: Fla
       </>}
     >
       {busy && <AiLive live={live} {...suiteWork.fillCards} className="is-small" />}
-      <div className="ai-cards-form" hidden={busy}>
+      <div className="ai-live-form" hidden={busy}>
       {!todo.length ? (
           <p>Every card with words already has a meaning, an example and a picture. There’s nothing to fill.</p>
         ) : (

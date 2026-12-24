@@ -45,3 +45,4 @@ html:root .song-dialog .song-lesson { border-color: var(--hair); background: var
   html:root .song-dialog .song-steps > button[aria-current=step] > b { display: inline; }
   html:root .song-dialog .song-steps > button + button::before { width: 16px; }
 }
+.song-live{--ai-live-h:max(360px,calc(100dvh - 420px))}

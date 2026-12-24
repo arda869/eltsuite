@@ -1,10 +1,8 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { JSONContent } from '@tiptap/react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AiMark } from '../../components/AiMark';
 import { AiSteps } from '../../components/AiSteps';
-import { TaskRenderer } from '../../components/TaskRenderer';
 import { useReducedMotion } from './motion';
-import { compareContent, compareText, withArrivals, type CompareStep, type Compared, type Runs } from './compare';
+import { compareContent, compareText, type CompareStep, type Compared } from './compare';
 import type { LiveAi, LivePage, LivePart, LiveStage } from './run';
 import './live.css';
 
@@ -14,8 +12,12 @@ import './live.css';
 
 const ORDER: LiveStage[] = ['read', 'plan', 'write', 'check', 'change', 'again', 'pictures'];
 const WORDS: Record<LiveStage, string> = { read: 'Reading your lesson', plan: 'Planning it', write: 'Writing it', check: 'Reading it through', change: 'Making changes', again: 'Reading it once more', pictures: 'Adding pictures and sound', done: 'Ready for you to check' };
-const NONE: ReadonlySet<string> = new Set();
-type Step = CompareStep & { id: string; place: string };
+export const NONE: ReadonlySet<string> = new Set();
+export type Step = CompareStep & { id: string; place: string };
+export const EMPTY_PART: LivePart = { title: '' }, NO_STEPS: Step[] = [];
+// The page is drawn with the lesson’s own renderer, which knows every question type. It comes when a job starts, so
+// the editors that offer AI don’t have to carry it. If it can’t be fetched, the steps and notes are still there.
+const Sheet = lazy(() => import('./LiveSheet').catch(() => ({ default: (() => null) as unknown as typeof import('./LiveSheet').default })));
 
 export function AiLive({ live, title, doneTitle = 'Your draft is ready', detail = 'Nothing changes until you use the result.', expected = ['read', 'write'], words, paged = true, draftWord = 'First draft', waiting = 'The draft appears here as it’s written.', classId, onStop, stoppable = true, slowAfter, children, className = '' }: {
   live: LiveAi; title: ReactNode; doneTitle?: ReactNode; detail?: ReactNode;
@@ -29,6 +31,7 @@ export function AiLive({ live, title, doneTitle = 'Your draft is ready', detail 
   const box = useRef<HTMLDivElement>(null), scroller = useRef<HTMLDivElement>(null), sheet = useRef<HTMLDivElement>(null);
   const narrow = useNarrow(box);
   const { shown, target, steps, played, active, changing } = useChanges(live, still);
+  useEffect(live.live.watch, [live.live]);
   const stage = live.stage;
   const list = ORDER.filter(s => expected.includes(s) || live.seen.includes(s));
   // While a change is being shown, that is what is happening, though the job may already be reading again.
@@ -49,7 +52,7 @@ export function AiLive({ live, title, doneTitle = 'Your draft is ready', detail 
       <div ref={scroller} className="ai-live-scroll" tabIndex={0} role="region" aria-label={draftWord + '. You can use it when it’s ready.'} aria-live="off" {...follow.bind}>
         <div ref={sheet} className="ai-live-sheet" data-look={live.page?.look}>
           <p className="ai-live-tag" data-state={finished && checked ? 'checked' : reading ? 'check' : changing ? 'change' : 'draft'}><span key={state}>{finished && !checked ? draftWord : state}</span></p>
-          {live.page ? <Sheet page={shown ?? live.page} to={target} steps={steps} played={still && target ? 'all' : played} active={active?.id ?? ''} pen={stage === 'write' && !changing && !finished && !still} arrive={!still} classId={classId} />
+          {live.page ? <Suspense fallback={null}><Sheet page={shown ?? live.page} to={target} steps={steps} played={still && target ? 'all' : played} active={active?.id ?? ''} pen={stage === 'write' && !changing && !finished && !still} arrive={!still} classId={classId} /></Suspense>
             : <p className="ai-live-empty">{waiting}<span className="ai-live-new has-pen" aria-hidden="true" /></p>}
           <span className="ai-live-scan" aria-hidden="true" />
         </div>
@@ -88,60 +91,6 @@ function useNarrow(box: React.RefObject<HTMLDivElement | null>) {
     return () => watch.disconnect();
   }, [box]);
   return narrow;
-}
-
-// ------------------------------------------------------------------ the sheet
-
-function Sheet({ page, to, steps, played, active, pen, arrive, classId }: { page: LivePage; to: LivePage | null; steps: Step[]; played: ReadonlySet<string> | 'all'; active: string; pen: boolean; arrive: boolean; classId?: string }) {
-  const count = Math.max(page.parts.length, to?.parts.length ?? 0), many = count > 1;
-  return <>
-    {(page.title || to?.title) && <h3 className="ai-live-title"><Line text={page.title} to={to?.title} place="title" steps={steps} played={played} active={active} arrive={arrive} pen={pen && !page.parts.length} /></h3>}
-    {Array.from({ length: count }, (_, i) => {
-      const own = `${i}:`, mine = steps.some(s => s.place.startsWith(own));
-      return <Part key={i} index={i} many={many} part={page.parts[i] ?? EMPTY_PART} to={to ? to.parts[i] ?? EMPTY_PART : null} steps={mine ? steps : NO_STEPS} played={mine ? played : NONE} active={active.startsWith(own) ? active : ''} pen={pen && i === page.parts.length - 1} arrive={arrive} classId={classId} />;
-    })}
-  </>;
-}
-const EMPTY_PART: LivePart = { title: '' }, NO_STEPS: Step[] = [];
-
-type PartProps = { index: number; many: boolean; part: LivePart; to: LivePart | null; steps: Step[]; played: ReadonlySet<string> | 'all'; active: string; pen: boolean; arrive: boolean; classId?: string };
-const Part = memo(function Part({ index, many, part, to, steps, played, active, pen, arrive, classId }: PartProps) {
-  const runs = useRef<Runs>(new Map());
-  const place = (name: string) => `${index}:${name}`;
-  const compared = useMemo(() => to ? compareContent(part.content, to.content, ...playing(place('body'), steps, played, active)) : null, [part, to, steps, played, active]); // eslint-disable-line react-hooks/exhaustive-deps
-  const written = useMemo(() => compared || !arrive ? part.content : withArrivals(part.content, runs.current, performance.now(), pen), [part.content, compared, arrive, pen]);
-  const content = compared?.content ?? written;
-  const numberAs = useMemo(() => compared && Object.keys(compared.numberAs).length ? compared.numberAs : undefined, [compared]);
-  const line = (name: 'title' | 'instructions') => <Line text={part[name] ?? ''} to={to ? to[name] ?? '' : undefined} place={place(name)} steps={steps} played={played} active={active} arrive={arrive} pen={pen && !part.content?.content?.length && (name === 'instructions' || !part.instructions)} />;
-  const has = !!content?.content?.length;
-  const headed = many || !!part.title || !!to?.title || !!part.meta;
-  return <section className="ai-live-part" data-part={index} data-many={many || undefined}>
-    {headed && <header className="ai-live-parthead">
-      {many && <span className="ai-live-n" aria-hidden="true">{index + 1}</span>}
-      <h4 className="task-title">{line('title')}</h4>
-      {(to?.meta ?? part.meta) && <span className="ai-live-meta">{to?.meta ?? part.meta}</span>}
-    </header>}
-    {(part.instructions || to?.instructions) && <p className="task-instr">{line('instructions')}</p>}
-    {has && <div className="ai-live-body" {...{ inert: '' }}><TaskRenderer content={content} responses={{}} disabled teacher={!!part.key} revealed={part.key} reviewAllParts numberAs={numberAs} classId={classId} /></div>}
-  </section>;
-});
-
-/** The steps of one place, as compare.ts knows them. */
-function playing(place: string, steps: Step[], played: ReadonlySet<string> | 'all', active: string): [ReadonlySet<string>, string] {
-  const mine = steps.filter(s => s.place === place);
-  return [new Set(mine.filter(s => played === 'all' || played.has(s.id)).map(s => s.key)), mine.find(s => s.id === active)?.key ?? ''];
-}
-function Line({ text, to, place, steps, played, active, arrive, pen }: { text: string; to?: string; place: string; steps: Step[]; played: ReadonlySet<string> | 'all'; active: string; arrive: boolean; pen: boolean }) {
-  const runs = useRef<Runs>(new Map());
-  const nodes = to !== undefined && to !== text ? compareText(text, to, ...playing(place, steps, played, active)).content.content?.[0]?.content
-    : arrive ? withArrivals({ type: 'doc', content: text ? [{ type: 'text', text }] : [] }, runs.current, performance.now(), pen)?.content : text ? [{ type: 'text', text }] : [];
-  const draw = (n: JSONContent, i: number): ReactNode => {
-    if (n.type === 'aiLive') return <span key={i} className={'ai-live-' + n.attrs?.k}>{n.content?.map(draw)}</span>;
-    const a = n.marks?.find(m => m.type === 'aiLive')?.attrs;
-    const Tag = a?.k === 'old' ? 'del' : a?.k === 'fresh' ? 'ins' : 'span';
-    return <Tag key={i} className={a ? 'ai-live-' + a.k + (a.pen ? ' has-pen' : '') + (a.gap ? ' is-gap' : '') : undefined} data-step={a?.i} data-s={a?.s}>{n.text}</Tag>;
-  };
-  return <span data-place={place}>{nodes?.map(draw)}</span>;
 }
 
 // ------------------------------------------------------------------ the changes, one after another

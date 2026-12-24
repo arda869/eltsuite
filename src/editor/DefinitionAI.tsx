@@ -24,13 +24,13 @@ export function DefinitionAI({word,context,existingImage='',onUse,onBusyChange}:
  const [level,setLevel]=useState('A2'),[classLevel,setClassLevel]=useState(''),[focus,setFocus]=useState(''),[working,setBusy]=useState(false),[error,setError]=useState(''),[made,setDraft]=useState<Draft|null>(null),[replace,setReplace]=useState(false),[usePicture,setUsePicture]=useState(true);
  const live=useLiveAi(),busy=working||live.showing,draft=live.showing?null:made;
  useAiActivity({active:busy,title:'Teaching definition',detail:'Preparing the definition and illustration…',error});
- const request=useRef<Record<string,unknown>|null>(null);
+ const pictureOnly=useRef(false),request=useRef<Record<string,unknown>|null>(null);
  const alive=useRef(true),lock=useRef(false),run=useRef(0);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  useEffect(()=>{run.current++;setDraft(null);setError('');},[word,context,classId,lessonId]);
  useEffect(()=>{let active=true;setClassLevel('');if(classId)void getDoc(doc(db,'classes',classId)).then(s=>{const v=s.get('level');if(active&&levels.includes(v))setClassLevel(v);}).catch(()=>{});return()=>{active=false;};},[classId]);
  async function suggest(retryPicture=false){
-  if(lock.current||!word.trim())return;lock.current=true;setBusy(true);onBusyChange?.(true);setError('');if(!retryPicture)setDraft(null);const ticket=++run.current;
+  if(lock.current||!word.trim())return;lock.current=true;pictureOnly.current=retryPicture;setBusy(true);onBusyChange?.(true);setError('');if(!retryPicture)setDraft(null);const ticket=++run.current;
   try{
    const input=retryPicture&&request.current?{...request.current,action:'picture'}:{requestId:crypto.randomUUID(),word:word.trim(),classId,lessonId:lessonId||'',level:classLevel||level,context:[taskTitle,taskContext,context].filter(Boolean).join('\n').slice(0,4000),focus,hasImage:!!existingImage};
    if(!retryPicture){request.current=input;setUsePicture(true);}
@@ -66,15 +66,17 @@ export function DefinitionAI({word,context,existingImage='',onUse,onBusyChange}:
    <AiUses items={[word.trim()?`“${word.trim()}”`:false,classLevel?`Class level ${classLevel}`:`Level ${level}`,'This task’s text',lessonId?'The lesson’s learner-facing content':false]}/>
   </AiHeader>
   {!draft&&<>
+   <div className="ai-live-form" hidden={busy}>
    {!classLevel&&<AiField label="Learner level"><NSelect aria-label="Definition learner level" value={level} disabled={busy} onChange={e=>{setLevel(e.target.value);setDraft(null);}}>{levels.map(v=><option key={v}>{v}</option>)}</NSelect></AiField>}
    <AiMore summary={focus.trim()?'Sense to clarify: '+focus.trim().slice(0,40):'Clarify the sense'}>
     <AiField label="Which meaning?" optional hint="Useful when the word has several meanings.">
      <textarea aria-label="Definition extra context (optional)" rows={2} maxLength={1000} value={focus} disabled={busy} onChange={e=>{setFocus(e.target.value);setDraft(null);}} placeholder="For example: bank means the side of a river here."/>
     </AiField>
    </AiMore>
+   </div>
    {!word.trim()&&<AiNotice kind="info">Enter or select a word or phrase first.</AiNotice>}
    {busy
-    ?<AiLive live={live} {...suiteWork.definition} classId={classId} className="is-small"/>
+    ?<AiLive live={live} {...suiteWork.definition} {...(pictureOnly.current?{title:'Making the picture…',expected:['pictures'],paged:false,detail:'Your definition is kept.'}:{})} classId={classId} className="is-small"/>
     :<AiActions note={<>{AI_ALLOWANCE} Pictures have an allowance of their own.</>}><AiButton type="button" className="btn primary small-btn" disabled={!word.trim()} onClick={()=>void suggest()}>Suggest definition</AiButton></AiActions>}
   </>}
   {error&&<AiNotice kind="error" action={()=>void suggest()} actionDisabled={busy||!word.trim()}>{error}</AiNotice>}
