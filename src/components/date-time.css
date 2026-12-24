@@ -1,7 +1,8 @@
 .dt-row { display: flex; gap: 8px; }
-.dt-row input { flex: 1 1 0; min-width: 0; }
-.dt-row input[type=date] { flex-grow: 1.4; }
-.dt-row input:disabled { opacity: .5; }
+/* The whole date shows, year and all, beside the browser's own calendar button. */
+.dt-row { flex-wrap: wrap; }
+.dt-row input { flex: 1 1 104px; min-width: 0; }
+.dt-row input[type=date] { flex: 1.4 1 160px; }
 .ann-dialog .dt { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; }
 .ann-dialog .dt-row input { height: 36px; min-height: 0; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: 13px var(--sans); }
 @media (max-width: 640px) { .ann-dialog .dt { flex-direction: column; align-items: stretch; } }
