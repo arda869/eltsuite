@@ -1,0 +1,40 @@
+/* How a set is used (DeckUseSettings.tsx): the same part in a window, in the pane at the right and in a lesson. */
+.du { display: flex; flex-direction: column; gap: 20px; container-type: inline-size; }
+.du-f { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.du-f > span:first-child, .du-f > legend { padding: 0; font: 600 14px/20px var(--sans); color: var(--ink); }
+.du-f > legend { margin-bottom: 8px; }
+.du-f .hint { font: 400 13px/1.45 var(--sans); }
+html:root .du-f > textarea.fs-in { width: 100%; min-height: 60px; box-sizing: border-box; padding: 8px 12px; resize: none; field-sizing: content; font: 400 15px/22px var(--sans); }
+.du-f > .seg { align-self: stretch; } .du-f > .seg button { flex: 1; }
+.du-ways { display: flex; flex-wrap: wrap; gap: 8px; }
+.du-way { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); font: 600 14px var(--sans); cursor: pointer; }
+.du-way:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.du-way.on { padding-left: 9px; background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text); }
+.du-way:focus-visible, .du-look:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.du-two { display: flex; gap: 8px; } .du-two > :first-child { flex: 1; min-width: 0; } .du-two .du-pct { flex: none; width: 88px; }
+.du-look { display: inline-flex; align-items: center; gap: 10px; align-self: stretch; height: 36px; padding: 0 8px; margin: 0 -8px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: 600 14px var(--sans); cursor: pointer; }
+.du-look:hover { background: var(--menu-hover); } .du-look svg { color: var(--accent-text); }
+
+/* The set these are the settings of, above them. */
+html:root .deck-head { flex-wrap: nowrap; gap: 12px; } html:root .deck-head-t { min-width: 0; }
+.deck-head-t strong { overflow: hidden; text-overflow: ellipsis; }
+.deck-setup { gap: 20px; }
+
+/* Sharing a set with classes. */
+html:root .wn.fsx-share { --wn-w: 560px; --wn-h: min(600px, calc(100dvh - 64px)); }
+.fsx-share .fsx-body { display: flex; flex-direction: column; gap: 24px; }
+.fsx-rows { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.fsx-rows > legend { padding: 0; margin-bottom: 8px; font: 600 14px/20px var(--sans); color: var(--ink); }
+.fsx-row { display: flex; align-items: center; gap: 12px; min-height: 56px; box-sizing: border-box; padding: 8px 12px 8px 8px; border: 0; border-radius: 12px; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.fsx-row:hover { background: var(--menu-hover); }
+.fsx-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fsx-row.on { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); }
+.fsx-row-c { flex: none; display: flex; } .fsx-row-c > .cover { width: 64px; height: 40px; border-radius: 8px; overflow: hidden; }
+.fsx-row-t { flex: 1; min-width: 0; display: flex; flex-direction: column; } .fsx-row-t b { font: 600 15px/20px var(--sans); } .fsx-row-t span { font: 13px/18px var(--sans); color: var(--muted); }
+.fsx-row > svg { flex: none; color: var(--accent-text); }
+.fsx-how { display: flex; flex-direction: column; gap: 16px; }
+.fsx-how-h { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px; margin: 0 -12px; box-sizing: content-box; border: 0; border-radius: 12px; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.fsx-how-h:hover { background: var(--menu-hover); } .fsx-how-h:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fsx-how-h > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font: 600 14px/20px var(--sans); }
+.fsx-how-h > span > span { font: 400 13px/1.45 var(--sans); color: var(--muted); }
+.fsx-how-h > svg { flex: none; color: var(--muted); transition: transform 0.18s; } .fsx-how-h[aria-expanded='true'] > svg { transform: rotate(180deg); }

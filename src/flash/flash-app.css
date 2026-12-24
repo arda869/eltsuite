@@ -4,6 +4,9 @@
 
 .fl, .fl-full { --fl-page: #f8f7f9; --fl-soft: color-mix(in srgb, var(--accent) 9%, var(--paper)); --fl-known: #5e8f78; --fl-learning: #d9b36c; --fl-hard: #d58b76; --fl-ipa: var(--ipa-font); }
 :root[data-theme='dark'] :is(.fl, .fl-full) { --fl-page: color-mix(in srgb, var(--accent) 5%, #171614); --fl-soft: color-mix(in srgb, var(--accent) 16%, var(--paper)); --fl-known: #7fb39a; }
+/* The whole window keeps Flashcards' colour, also when it is opened from a class or a lesson. */
+.fl-full { --accent: #8a4f9e; --accent-text: #7b428f; }
+:root[data-theme='dark'] .fl-full { --accent-text: #c9a3d6; }
 .fl { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--fl-page); }
 html:root .dp.k-flash, html:root .dp.k-flash .dp-main { background: #f8f7f9; }
 html:root[data-theme='dark'] .dp.k-flash, html:root[data-theme='dark'] .dp.k-flash .dp-main { background: color-mix(in srgb, var(--accent) 5%, #171614); }
@@ -63,8 +66,11 @@ html:root .lesson-tools-row.fl-tools { flex: none; display: flex; align-items: c
 .fl-row:is(:hover, .on) .fl-n[draggable='true'] b { opacity: 0; } .fl-row:is(:hover, .on) .fl-n[draggable='true'] svg { opacity: 0.75; }
 .fl-pic { display: block; width: 92px; height: 64px; box-sizing: border-box; border-radius: 10px; object-fit: cover; }
 .fl-pic.none { display: grid; place-items: center; padding: 0; border: 1px dashed var(--hair-strong); background: transparent; color: color-mix(in srgb, var(--muted) 62%, transparent); }
+.fl-row:not(:hover, .on, :focus-within, .fl-new) :is(.fl-pic.none, .fl-addpic) { opacity: 0; }
 button.fl-pic.none { cursor: pointer; } button.fl-pic.none:hover { border-color: var(--accent); color: var(--accent-text); background: var(--fl-soft); }
 .fl-w, .fl-m { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.no-pics .fl-row { grid-template-columns: 28px minmax(150px, 5fr) minmax(200px, 9fr) 98px; min-height: 72px; }
+.no-pics .fl-end { grid-template-columns: 30px 30px 30px; }
 .fl-t { position: relative; display: block; box-sizing: border-box; width: 100%; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: text; overflow-wrap: anywhere; }
 .fl .fl-t :is(p, .task-doc) { margin: 0; }
 .fl-t.is-word, .fl-t.is-word .ProseMirror { font: 600 20px/28px var(--serif); letter-spacing: -0.005em; } .fl-t.is-word { min-height: 28px; }
@@ -224,7 +230,7 @@ html:root .fl-pane .fs-def :is(input, select, .sel, .nsel) { height: 30px; min-h
 .fl-wall-f { flex: none; display: flex; align-items: center; justify-content: center; gap: 24px; min-height: 48px; padding: 4px 24px; font: 14px var(--sans); color: var(--muted); } .fl-wall-p { display: inline-flex; align-items: center; gap: 8px; } .fl-wall-p b { color: var(--ink); }
 
 /* narrower windows */
-@media (max-width: 1180px) { .fl-row { grid-template-columns: 24px 76px minmax(120px, 5fr) minmax(150px, 7fr) 68px; gap: 12px; } .fl-pic { width: 76px; height: 56px; } }
+@media (max-width: 1180px) { .fl-row { grid-template-columns: 24px 76px minmax(120px, 5fr) minmax(150px, 7fr) 68px; gap: 12px; } .fl-pic { width: 76px; height: 56px; } .no-pics .fl-row { grid-template-columns: 24px minmax(120px, 5fr) minmax(150px, 7fr) 98px; } }
 @media (max-width: 640px) {
   .fl-main { padding: 12px 12px 80px; scrollbar-gutter: auto; }
   html:root .lesson-tools-row.fl-tools { margin-inline: 8px; overflow-x: auto; scrollbar-width: none; } .fl-tools > * { flex: none; } .fl-sp { display: none; }
