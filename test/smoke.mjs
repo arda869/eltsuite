@@ -4658,11 +4658,17 @@ const J = {
     if(requests.length)throw Error('Public pages called a data or AI endpoint: '+requests.join(', '));
     if(errors.length)throw Error(errors.join('; '));return {ctx,errors};
   },
-  'Games: standalone entry is retired and active lesson links still open': async (b) => {
+  'Games: a learner types the code of a quiz, or opens its link': async (b) => {
     const ctx=await b.newContext(),p=await ctx.newPage(),errors=[];
     p.on('pageerror',e=>errors.push(e.message));
-    await p.goto(BASE+'/game?site=learn');
-    await p.getByRole('heading',{name:'Games are no longer offered'}).waitFor();
+    // The address on the teacher's quiz screen: a learner types it, then the code.
+    for(const path of ['/quiz','/game?site=learn']){
+      await p.goto(BASE+path);
+      await p.getByLabel('Game code',{exact:true}).waitFor();
+    }
+    await p.getByLabel('Game code',{exact:true}).fill('654321');
+    await p.getByRole('button',{name:'Next',exact:true}).click();
+    await see(p,'#qz-name','nickname entry after typing the code');
     await p.goto(BASE+'/game/654321?site=main');
     await see(p,'#qz-name','nickname entry from a shared link');
     if(errors.length)throw Error(errors.join('; '));
