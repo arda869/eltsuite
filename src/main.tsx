@@ -16,8 +16,8 @@ import { measureScrollBar, startViewport, stopPinchZoom } from './lib/viewport';
 import { startAutogrow } from './lib/autogrow';
 import { startEmoji } from './emoji/fields';
 import { startOutsideClose } from './lib/outsideClose';
-import { AFTER_SIGN_IN } from './lib/afterSignIn';
-import { StrictMode, Suspense, lazy, useEffect, useState } from 'react';
+import { AFTER_SIGN_IN, canGoBackTo, forLearnersOnly, keepAddress, keptAddress } from './lib/afterSignIn';
+import { StrictMode, Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react';
 import './lib/leaveGuard'; // before the router, so an editor hears of Back first
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
@@ -180,16 +180,14 @@ const Boot = () => <Loader full label="" />;
 
 function Home() {
   const { user, profile, ready } = useAuth();
-  const [after] = useState(() => { try { return sessionStorage.getItem(AFTER_SIGN_IN) ?? ''; } catch { return ''; } });
+  const [after] = useState(keptAddress);
   useEffect(() => { if (ready && user && after) { try { sessionStorage.removeItem(AFTER_SIGN_IN); } catch { /* This browser may block session storage. */ } } }, [ready, user, after]);
   if (!ready) return <Boot />;
   // learn.eltsuite.com: the learners' home page, to join a class.
   if (!user) return onLearnSite() ? <LearnerJoin home /> : new URLSearchParams(window.location.search).has('code') ? <SignIn /> : <PublicHome />;
-  // A document link opened while signed out returns here after sign-in. Keep the
-  // token in this tab only, including when the visitor is a learner.
-  if (/^\/doc\/[A-Za-z0-9_-]{1,120}\?share=[A-Za-z0-9_-]{30,100}$/.test(after)) return <Navigate to={after} replace />;
-  // An activity on the public Resource Hub: back to it, now in the full Hub.
-  if (/^\/resource-hub\?activity=[A-Za-z0-9_-]{1,120}$/.test(after) && !isLearnerEmail(user.email)) return <Navigate to={after} replace />;
+  // The page asked for while signed out: a document, a class, a shared link, a learner's lesson. It is
+  // kept in this tab only, and is always an address of our own.
+  if (canGoBackTo(after, isLearnerEmail(user.email))) return <Navigate to={after} replace />;
   // Teachers preview learners in a separate tab on eltsuite.com. Keep that tab in
   // the learner home after the preview signs in; ordinary learner sessions still
   // use learn.eltsuite.com.
@@ -197,8 +195,6 @@ function Home() {
   if (isLearnerEmail(user.email)) {
     return profile?.role === 'learner' ? <LearnerHome classId={profile.classId} name={profile.displayName} /> : <NoAccess />;
   }
-  // Back to a shared link opened before signing in.
-  if (after.startsWith('/s/') || after.startsWith('/colleague/') || after.startsWith('/invite/')) return <Navigate to={after} replace />;
   return <HomePage />;
 }
 
@@ -221,7 +217,9 @@ function SiteGate() {
     // Cross-domain navigation follows an explicit learner URL only.
     if (!learnSite && isLearnerPath(pathname)) {
       if (!learnReady()) return void probeLearn(() => setTick((n) => n + 1));
-      goTo(learnOrigin());
+      // A learner's page opened while signed out is waiting behind /join: that is the address to open there.
+      const asked = keptAddress();
+      goTo(learnOrigin(), pathname === '/join' && !window.location.search && forLearnersOnly(asked) ? asked : undefined);
     }
     else if (learnSite && ready && user && !isLearnerEmail(user.email) && !isSharedPath(pathname)) goTo(mainOrigin());
   }, [user, ready, pathname, tick]);
@@ -244,8 +242,20 @@ function Join() {
 
 function PublicSignIn(){const {user,ready}=useAuth();if(!ready)return <Boot/>;return user?<Navigate to="/" replace/>:<SignIn/>;}
 
+// A page opened while signed out is remembered, so signing in opens it. Not after signing out here:
+// whoever signs in next on this computer starts at Home.
+let signedInHere = false;
+function useKeepAddress(signedIn: boolean, ready: boolean) {
+  const { pathname, search, hash } = useLocation();
+  if (signedIn) signedInHere = true;
+  useLayoutEffect(() => {
+    if (ready && !signedIn && !signedInHere) keepAddress(pathname + search + hash);
+  }, [ready, signedIn, pathname, search, hash]);
+}
+
 function TeacherOnly({ children }: { children: JSX.Element }) {
   const { user, profile, ready } = useAuth();
+  useKeepAddress(!!user, ready);
   if (!ready) return <Boot />;
   return user && profile?.role === 'teacher' && !isLearnerEmail(user.email) ? children : <PublicError restricted />;
 }
@@ -253,7 +263,9 @@ function TeacherOnly({ children }: { children: JSX.Element }) {
 function SignedIn({ children }: { children: JSX.Element }) {
   const { user, profile, ready } = useAuth();
   const location = useLocation();
+  useKeepAddress(!!user, ready);
   if (!ready || (user && !profile)) return <Boot />;
+  if (!user && onLearnSite() && !location.pathname.startsWith('/doc/')) return <Navigate to="/join" replace />;
   if (!user && /^\/doc\/[A-Za-z0-9_-]{1,120}$/.test(location.pathname) && new URLSearchParams(location.search).has('share')) return <div className="dp-msg"><h1>Sign in to open this document</h1><p>People with this link can view the document after signing in to ELT Suite.</p><Link to="/signin" className="btn primary" onClick={() => { try { sessionStorage.setItem(AFTER_SIGN_IN, location.pathname + location.search); } catch { /* Sign-in still works without storage. */ } }}>Sign in</Link></div>;
   return user ? children : <PublicError restricted />;
 }
@@ -261,8 +273,11 @@ function SignedIn({ children }: { children: JSX.Element }) {
 
 function LearnerOnly({ children }: { children: JSX.Element }) {
   const { user, profile, ready } = useAuth();
+  useKeepAddress(!!user, ready);
   if (!ready) return <Boot />;
-  return user && profile?.role === 'learner' ? children : <Navigate to="/" replace />;
+  // Signed out: the learners' page, to sign in with a class code. The lesson opens after that.
+  if (!user) return <Navigate to="/join" replace />;
+  return profile?.role === 'learner' ? children : <Navigate to="/" replace />;
 }
 
 startTheme();
@@ -351,9 +366,9 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/collab" element={<TeacherOnly><AppFiles app="collab" /></TeacherOnly>} />
           <Route path="/reading" element={<TeacherOnly><AppFiles app="reading" /></TeacherOnly>} />
           <Route path="/pdf" element={<TeacherOnly><AppFiles app="pdf" /></TeacherOnly>} />
-          <Route path="/game" element={<GamesRetiredPage />} />
+          <Route path="/game" element={<QuizPlayPage />} />
           <Route path="/game/:code" element={<QuizPlayPage />} />
-          <Route path="/quiz" element={<GamesRetiredPage />} />
+          <Route path="/quiz" element={<QuizPlayPage />} />
           <Route path="/quiz/:code" element={<QuizPlayPage />} />
           <Route path="/game-host/:runId" element={<TeacherOnly><QuizHostPage /></TeacherOnly>} />
           <Route path="/quiz-host/:runId" element={<TeacherOnly><QuizHostPage /></TeacherOnly>} />

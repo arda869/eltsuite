@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth';
 import { ADMIN_CAN, ADMIN_SEE, acceptInvite, useInvite, type OrgInvite } from '../lib/admin';
 import { AFTER_SIGN_IN } from './SharedPage';
 import { SignIn } from './SignIn';
-import { InvitationIntro } from '../components/InvitationIntro';
+import { InvitationIntro, InvitationOver } from '../components/InvitationIntro';
 import { Loader } from '../components/Loader';
 import { Wordmark } from '../components/Wordmark';
 import { isLearnerEmail } from '../lib/learners';
@@ -38,6 +38,9 @@ export function InvitePage() {
         </Link>
       </Frame>
     );
+  // Already answered: nothing to make here, only to sign in.
+  if (!user && inv.status !== 'pending')
+    return <SignIn intro={<InvitationOver title={inv.status === 'accepted' ? 'This invitation has already been used' : 'You said no to this invitation'} body={inv.status === 'accepted' ? `Sign in with ${inv.email} to go to ELT Suite.` : `Ask ${inv.byName || 'the admin'} for a new one if you change your mind.`} />} start={{ mode: 'signin', email: inv.email }} />;
   if (!user) return <SignIn intro={<About inv={inv} />} start={{ mode: inv.existing ? 'signin' : 'create', name: inv.name, email: inv.email }} />;
   return <Answer inv={inv} me={{ uid: user.uid, email: user.email ?? '', name: profile?.displayName || user.displayName || inv.name, learner: isLearnerEmail(user.email) }} />;
 }

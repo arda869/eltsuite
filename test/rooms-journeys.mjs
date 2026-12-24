@@ -77,6 +77,24 @@ async function learner(s, BASE, name, phone = true) {
 // Any button, menu or notice about the video, wherever it is in a lesson.
 const videoThings = (p) => p.locator('.rm-pane, .rm-strip, .lv-bar, .vc-join, .vc-soon, .ks').or(p.getByRole('button', { name: /video room|start video|join (the )?video|turn (on|off) your (camera|microphone)|share your screen/i }));
 
+// The call follows the dark theme: its buttons and words stay easy to see (4.5:1) on what is behind them.
+async function readsInDark(p, what) {
+  const was = await p.evaluate(() => { const t = document.documentElement.dataset.theme ?? ''; document.documentElement.dataset.theme = 'dark'; return t; });
+  await p.waitForTimeout(400);
+  const bad = await p.evaluate(() => {
+    const cx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+    const rgb = (layers) => { cx.clearRect(0, 0, 1, 1); for (const c of layers) { cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); } return [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+    const light = (c) => c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
+    return [...document.querySelectorAll('.rm-pane *, .rm-board *, .rm-stage *, .rm-strip *, .rm-help *')].filter((el) => (el.matches('.rm-ctl button') || [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) && !el.closest('.rm-tile, .live-panel .live-panel, :disabled') && el.checkVisibility({ opacityProperty: true })).flatMap((el) => {
+      const behind = []; for (let e = el; e; e = e.parentElement) behind.unshift(getComputedStyle(e).backgroundColor);
+      const a = light(rgb(behind)), b = light(rgb([...behind, getComputedStyle(el).color])), x = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      return x < 4.5 ? [`${(el.getAttribute('aria-label') || el.textContent).trim().slice(0, 40)} ${x.toFixed(2)}`] : [];
+    });
+  });
+  await p.evaluate((t) => { document.documentElement.dataset.theme = t; }, was);
+  need(!bad.length, `${what} can’t be read in the dark theme: ${bad.slice(0, 6).join('; ')}`);
+}
+
 export const roomsJourneys = ({ session, axe, BASE, out }) => ({
   'Rooms: the call docks in an online lesson, with groups, listening and two answers to compare (SOW-012 to 014)': async (b) => {
     const s = await session(b), { p } = s, d = await lesson(s, BASE);
@@ -110,7 +128,7 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     const list = pane.getByRole('tabpanel').or(pane).first();
     await list.getByText('Microphone blocked').waitFor(); await list.getByText('Weak connection').waitFor();
     await pane.getByText(/has nobody to talk to/).first().waitFor();
-    await axe(p, 'Rooms: check the groups', out);
+    await axe(p, 'Rooms: check the groups', out); await readsInDark(p, 'The groups to check');
     await pane.getByRole('button', { name: 'Move Yuki', exact: true }).click();
     await p.getByRole('menuitem', { name: /Group 3/ }).first().click();
     await pane.locator('.rm-row', { hasText: 'Yuki' }).waitFor();
@@ -123,7 +141,7 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     // The answers are read against the key as they come.
     await put(p, { [`${d.C}/answers/meet-a_u-Mia`]: { learnerUid: 'u-Mia', learnerId: d.ids.Mia, itemId: d.itemId, taskId: 'meet-a', responses: { q1: 'Thursday' }, checked: false, updatedAt: Date.now() }, [`${d.C}/answers/meet-a_u-Sara`]: { learnerUid: 'u-Sara', learnerId: d.ids.Sara, itemId: d.itemId, taskId: 'meet-a', responses: { q1: 'Monday' }, checked: false, updatedAt: Date.now() } });
     await p.locator('.rm-board').getByText('Matches the answer key').waitFor(); await p.locator('.rm-board').getByText('Doesn’t match the answer key').waitFor();
-    await axe(p, 'Rooms: groups working', out);
+    await axe(p, 'Rooms: groups working', out); await readsInDark(p, 'The groups at work');
     // Tom arrives: a suggestion, and only the teacher's press moves him.
     await here(p, d, { Tom: {} }); const tom = p.locator('.rm-board').getByText('Tom has just arrived.'); await tom.waitFor();
     need(!(await read(p))[`${d.C}/groupRooms/${d.ids.Tom}`], 'Tom was put in a group before the teacher chose');
@@ -151,7 +169,7 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     await pane.getByRole('button', { name: /Thursday/ }).first().click(); await pane.getByRole('button', { name: /Monday/ }).first().click();
     await pane.getByRole('button', { name: 'Show these two to the class' }).click(); await p.locator('.rm-two').waitFor();
     need(!/Mia|Leo|Sara|Ken/.test(JSON.stringify((await read(p))[`${d.C}/live/state`].compare)), 'The names went to the class with the answers');
-    await axe(p, 'Rooms: two answers', out);
+    await axe(p, 'Rooms: two answers', out); await readsInDark(p, 'The two answers');
     await p.getByRole('button', { name: 'Show the names' }).click(); await p.locator('.rm-two').getByText('Mia').waitFor();
     await p.getByRole('button', { name: 'Stop showing' }).click(); await p.locator('.rm-two').waitFor({ state: 'detached' });
     return s;

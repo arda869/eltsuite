@@ -47,3 +47,4 @@
 /* Teaching history is a page like a class’s, in the site’s own colours. */
 .rll-shell.rll-history,:root[data-theme='dark'] .rll-shell.rll-history{--rll-ink:var(--ink);--rll-muted:var(--muted);--rll-line:var(--hair);--rll-paper:var(--paper);background:none}
 .rll-history .rll-card{padding:16px;box-shadow:none}
+.rll-join-card .rll-error{color:#9b382e}

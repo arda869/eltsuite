@@ -763,7 +763,8 @@ const J = {
     // Let the lesson finish loading before typing, as a teacher would.
     await s.p.waitForFunction(() => !document.body.textContent.includes('One moment'));
     await s.p.waitForTimeout(1500);
-    const atEnd = text => s.p.evaluate(t => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, t ? { type: 'paragraph', content: [{ type: 'text', text: t }] } : { type: 'paragraph' }).focus('end').run(); }, text);
+    // The editor takes the cursor a moment later: wait for it, so nothing typed goes to the button pressed last.
+    const atEnd = async text => { await s.p.evaluate(t => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, t ? { type: 'paragraph', content: [{ type: 'text', text: t }] } : { type: 'paragraph' }).focus('end').run(); }, text); await s.p.waitForFunction(() => document.activeElement === document.querySelector('.frame-body .ProseMirror')); };
     // Cue cards (activity-cue) have one name everywhere: the Add window, the "/" menu and the activity itself.
     for (const kind of ['Board game', 'Bingo', 'Cue cards']) {
       const before = await s.p.locator('.ca-editor-node').count();
@@ -796,6 +797,18 @@ const J = {
       await node.locator('.ca-rest .ca-rest-stage, .ca-typing .ca-rest-stage').waitFor();
       if (!(await node.locator('.ca-rest-stage').isVisible())) throw Error(`${kind}: the picture went when the cursor moved on.`);
       if (await node.locator('.ca-rest-missing').count()) throw Error(`${kind}: a new one should start filled, with nothing still to do.`);
+      // Its try-out opens in a window that is all on the screen, and Escape closes it.
+      await node.locator('.ca-part').first().click();
+      await s.p.keyboard.press('Escape');
+      for (const name of ['Try it', 'See it on paper']) {
+        await s.p.locator('.el-win').getByRole('button', { name, exact: true }).click();
+        const win = s.p.getByRole('dialog', { name: 'Preview: ' + kind });
+        await win.waitFor();
+        const box = await win.boundingBox(), page = s.p.viewportSize();
+        if (box.x < 0 || box.y < 0 || box.x + box.width > page.width || box.y + box.height > page.height) throw Error(`${kind}: “${name}” opens off the screen: ` + JSON.stringify(box));
+        await s.p.keyboard.press('Escape');
+        await win.waitFor({ state: 'detached' });
+      }
     }
     return s;
   },
@@ -1428,6 +1441,7 @@ const J = {
       const doc = (id, words) => ({ type: 'doc', content: [1, 2, 3].map((n) => ({ type: 'paragraph', content: [tx(`${words} ${n}: she `), gap(id + n), tx(' home.')] })) });
       const key = (id) => Object.fromEntries([1, 2, 3].map((n) => [id + n, { kind: 'gap', answers: ['went'] }]));
       const put = (id, order, more) => { fs[R + id] = { kind: 'task', instructions: 'Complete the sentences.', order, hidden: false, locked: false, ...more }; fs[`${R}${id}/private/key`] = key(more.k); delete fs[R + id].k; };
+      fs[R + 'start'] = { kind: 'section', title: 'Warm-up', order: -1, hidden: false, locked: false };
       put('one', 0, { title: 'Yesterday', content: doc('g', 'Line'), k: 'g' });
       put('two', 1, { title: 'Partners', content: doc('a', 'Card A'), k: 'a', family: 'two', variant: 'A', variants: ['two-b'] });
       put('two-b', 1.5, { title: 'Partners', content: doc('b', 'Card B'), k: 'b', family: 'two', variant: 'B' });
@@ -1469,6 +1483,11 @@ const J = {
     await mia.locator('.cp-cur.is-teacher').waitFor();
     await mia.waitForFunction(() => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => k.includes('/answers/one_') && v.responses?.g1 === 'goes' && v.responses?.g2 === 'went'));
     if (await leo.locator('.cp-cur').count() || await box(leo, 1).inputValue()) throw Error('Leo should see nothing of the teacher’s visit to Mia.');
+    // Answers shown to the class go beside what Mia wrote, never in her handwriting.
+    await T.getByRole('button', { name: /^Show all answers/ }).click();
+    await T.locator('.task-frame .reveal-ans', { hasText: 'went' }).first().waitFor();
+    if (await box(T, 0).inputValue() !== 'goes' || await box(T, 2).inputValue()) throw Error('Showing the answers wrote them into Mia’s copy on the teacher’s screen.');
+    await T.getByRole('button', { name: /^Hide the answers/ }).click(); await T.locator('.task-frame .reveal-ans').first().waitFor({ state: 'detached' });
     await axe(T, 'Teach live, in a learner’s copy', A11Y_FOUND); await axe(mia, 'A learner with the teacher in their copy', A11Y_FOUND);
 
     // In groups: a fresh copy each group shares. Two people typing in one gap lose nothing.
@@ -1511,8 +1530,16 @@ const J = {
     await leo.waitForTimeout(800);
     const [m, l] = [await card(mia), await card(leo)];
     if (m.slice(0, 6) === l.slice(0, 6)) throw Error(`Partners should get different versions; both have ${m}.`);
+    // People says which task they are on, by its number in the list (no heading counts, and a version is its task).
+    await main('Yesterday'); await T.locator('.live-panel').getByRole('tab', { name: 'People', exact: true }).click();
+    for (const n of ['Mia', 'Leo']) await T.locator('.session-people .person', { hasText: n }).locator('.ptask', { hasText: /^Task 2$/ }).waitFor({ timeout: 10000 }).catch(async () => { throw Error(`${n} is on task 2; People says: ${await T.locator('.session-people').innerText()}`); });
+    await T.locator('.live-panel').getByRole('tab', { name: 'Task', exact: true }).click(); await main('Partners');
     await way('Whole class');
     for (const p of [mia, leo]) await p.locator('.task-frame').getByText(/Card A 1/).first().waitFor();
+
+    // A message to the class is there at once, not a minute or two later.
+    const told = await T.evaluate(async (c) => { const { postAnnouncement } = await import('/src/lib/announce.ts'); await postAnnouncement(c, { text: 'You have two minutes left.', to: 'all', chime: false }); return Date.now(); }, classId);
+    for (const p of [mia, leo]) { const card = p.locator('.ann-card', { hasText: 'You have two minutes left.' }); await card.waitFor({ timeout: 10000 }).catch(() => { throw Error(`A message to the class wasn’t there ${Math.round((Date.now() - told) / 1000)} seconds later.`); }); await card.getByRole('button', { name: 'Got it' }).click(); await card.waitFor({ state: 'detached' }); }
 
     // The lesson ends: a learner with no answers of their own keeps what the class wrote.
     await box(leo, 0).click(); await leo.keyboard.type('went'); await has(T, 0, 'went', 'The teacher should see Leo’s answer.');
@@ -2634,6 +2661,29 @@ const J = {
     await s.p.getByRole('button',{name:'Open Mia Chan'}).click();
     await first.waitFor();
     await axe(s.p,'Two chats in small windows',A11Y_FOUND);
+    // Reply belongs to its own window, whichever stands first on the page: what is written next goes to that person.
+    for(const [win,name] of [[second,other],[first,'Mia Chan']]){
+      const words=`A note for ${name}`,sent=win.locator('.bub').filter({hasText:words}),box=win.locator('.chat-box .ProseMirror');
+      await box.fill(words);
+      await win.getByRole('button',{name:'Send',exact:true}).click();
+      await sent.waitFor();
+      await sent.getByRole('button',{name:'Reply',exact:true}).dispatchEvent('click');
+      await win.locator('.chat-replying').filter({hasText:words}).waitFor();
+      if(await s.p.locator('.chat-replying').count()!==1)throw Error(`Reply in ${name}’s window should quote the message there only.`);
+      await s.p.keyboard.type('My reply');
+      if(!await box.evaluate(el=>document.activeElement===el&&el.textContent.trim()==='My reply'))throw Error(`Reply in ${name}’s window put the cursor in another chat.`);
+      await win.getByRole('button',{name:'Cancel',exact:true}).click();
+    }
+    // A window opened from a chat is that chat's alone, over it, and closing it leaves the chat open.
+    await second.locator('.chat-box .ProseMirror').click();
+    await s.p.keyboard.type('/picture');
+    await s.p.locator('.slash-float').waitFor();
+    await s.p.keyboard.press('Enter');
+    await s.p.getByRole('dialog',{name:'Add pictures',exact:true}).first().waitFor();
+    if(await s.p.locator('.wn').count()!==1)throw Error('Picture in one chat opened a window for another box too.');
+    await s.p.keyboard.press('Escape');
+    await s.p.locator('.wn').waitFor({state:'detached'});
+    if(!await second.isVisible()||!await first.isVisible())throw Error('A window opened from a small chat should leave the chat open.');
     return s;
   },
   'A misspelt word has one right-click menu, with its suggestions first': async (b) => {
@@ -4294,6 +4344,7 @@ const J = {
     await p.keyboard.press('Escape');
     await p.getByRole('button',{name:'Try it as a learner'}).click();
     await p.getByRole('dialog').getByText('This is a preview. Nothing is saved. No answers are stored.').waitFor();
+    if(await p.getByRole('dialog').getByRole('button',{name:'Learner A',exact:true}).evaluate(e=>getComputedStyle(e).borderStyle)!=='solid')throw Error('Learner A and Learner B have no styles in the preview');
     await p.getByRole('button',{name:'Close the preview'}).click();
     await p.locator('.pub-header').getByRole('link',{name:'Sign in',exact:true}).click();
     if(await p.evaluate(()=>sessionStorage.getItem('ll.afterSignIn'))!=='/resource-hub?activity=upr-051')throw Error('Signing in does not come back to the activity');
@@ -4651,6 +4702,11 @@ const J = {
     await p.reload();await p.getByLabel('Email',{exact:true}).waitFor();
     await p.getByRole('button',{name:'Continue with Google'}).hover();
     await axe(p,'Public sign-in dark',A11Y_FOUND);
+    // The public pages stay light in the dark theme, so the words on a button stay readable when you point at it.
+    const go=p.locator('#teacher-sign-in button[type=submit]');await go.hover();
+    await p.waitForTimeout(300);
+    const pointed=await go.evaluate(e=>({theme:document.documentElement.dataset.theme,words:getComputedStyle(e).color,back:getComputedStyle(e).backgroundColor}));
+    if(pointed.theme!=='light'||pointed.back==='rgb(255, 255, 255)')throw Error('A public page takes the dark theme: '+JSON.stringify(pointed));
     await p.goto(BASE+'/signin?invite');await p.getByRole('heading',{name:'I have an invitation'}).waitFor();
     const mobile=await b.newContext({viewport:{width:320,height:740},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
     try{
@@ -4662,13 +4718,33 @@ const J = {
     if(requests.length)throw Error('Public pages called a data or AI endpoint: '+requests.join(', '));
     if(errors.length)throw Error(errors.join('; '));return {ctx,errors};
   },
-  'Games: standalone entry is retired and active lesson links still open': async (b) => {
+  'Games: a learner types the code of a quiz, or opens its link': async (b) => {
     const ctx=await b.newContext(),p=await ctx.newPage(),errors=[];
     p.on('pageerror',e=>errors.push(e.message));
-    await p.goto(BASE+'/game?site=learn');
-    await p.getByRole('heading',{name:'Games are no longer offered'}).waitFor();
+    // The address on the teacher's quiz screen: a learner types it, then the code.
+    for(const path of ['/quiz','/game?site=learn']){
+      await p.goto(BASE+path);
+      await p.getByLabel('Game code',{exact:true}).waitFor();
+    }
+    await p.getByLabel('Game code',{exact:true}).fill('654321');
+    await p.getByRole('button',{name:'Next',exact:true}).click();
+    await see(p,'#qz-name','nickname entry after typing the code');
     await p.goto(BASE+'/game/654321?site=main');
     await see(p,'#qz-name','nickname entry from a shared link');
+    if(errors.length)throw Error(errors.join('; '));
+    return {ctx,errors};
+  },
+  'Joining a live lesson with its code: the page is easy to read in both themes': async (b) => {
+    const ctx=await b.newContext(),p=await ctx.newPage(),errors=[];
+    p.on('pageerror',e=>errors.push(e.message));
+    for(const theme of ['light','dark']){
+      await p.addInitScript(t=>localStorage.setItem('ll.theme',t),theme);
+      await p.goto(BASE+'/lesson-join');
+      await p.getByLabel('Lesson code',{exact:true}).fill('482193');
+      const seen=await p.getByLabel('Lesson code',{exact:true}).evaluate(e=>{const light=c=>c.match(/\d+/g).slice(0,3).reduce((n,v)=>n+Number(v),0)/3,css=getComputedStyle(e);return Math.abs(light(css.color)-light(css.backgroundColor));});
+      if(seen<120)throw Error(`The code a learner types can’t be read in the ${theme} theme`);
+      await axe(p,`Join a live lesson, ${theme}`,A11Y_FOUND);
+    }
     if(errors.length)throw Error(errors.join('; '));
     return {ctx,errors};
   },
@@ -4701,6 +4777,11 @@ const J = {
     await p.getByPlaceholder('ABCD-EF23').fill('BAD');
     await p.getByRole('button',{name:'Continue',exact:true}).click();
     await p.getByRole('alert').filter({hasText:'eight-character code'}).waitFor();
+    // A link a colleague shared: Sign in opens the sign-in page, not the homepage.
+    await p.goto(BASE+'/s/shared-lesson');
+    await p.getByRole('heading',{name:'Sign in to open what a colleague shared'}).waitFor();
+    await p.locator('.sp-empty').getByRole('button',{name:'Sign in',exact:true}).click();
+    await see(p,'#teacher-sign-in','the sign-in form after a shared link');
 
     if (errors.length) throw Error(errors.join('; '));
     return { ctx, errors };
@@ -4715,6 +4796,45 @@ const J = {
     await s.p.reload();
     await see(s.p, '.pub-design-home', 'logout persisted after reload');
     if (await count(s.p, '.app-err')) throw Error('Logout rendered an error');
+    if (s.errors.length) throw Error(s.errors.join('; '));
+    return s;
+  },
+  'Authentication: a page asked for while signed out opens after signing in, and never another site': async (b) => {
+    const s = await session(b), { p } = s;
+    await p.evaluate(() => { const all = JSON.parse(localStorage.getItem('mockauth')); all.teacher1.password = 'a-long-password'; localStorage.setItem('mockauth', JSON.stringify(all)); });
+    const out = () => p.evaluate(() => { sessionStorage.removeItem('mockuid'); localStorage.removeItem('mockuid'); sessionStorage.removeItem('ll.afterSignIn'); });
+    const signIn = async () => {
+      await p.getByLabel('Email', { exact: true }).fill('teacher@example.com');
+      await p.getByLabel('Password', { exact: true }).fill('a-long-password');
+      await p.locator('#teacher-sign-in button[type=submit]').click();
+    };
+    // A teacher: the class, with the part of it that was asked for.
+    await out();
+    await p.goto(`${BASE}/class/${s.demo.classId}?tab=people`);
+    await p.getByRole('heading', { name: 'You need to sign in to see this.' }).waitFor();
+    await p.locator('.pub-error').getByRole('link', { name: 'Sign in', exact: true }).click();
+    await signIn();
+    await p.waitForURL((url) => url.pathname === `/class/${s.demo.classId}`);
+    // Only an address of ours is opened.
+    for (const outside of ['//example.org/x', 'https://example.org/x', '/\\example.org', '/.//example.org']) {
+      await out();
+      await p.goto(BASE + '/signin');
+      await p.evaluate((x) => sessionStorage.setItem('ll.afterSignIn', x), outside);
+      await signIn();
+      await p.waitForFunction(() => sessionStorage.getItem('mockuid') && location.pathname === '/');
+      await p.getByRole('button', { name: 'Account', exact: true }).waitFor();
+      if (new URL(p.url()).origin !== new URL(BASE).origin) throw Error('Signing in opened another site: ' + p.url());
+    }
+    // A learner: the join page, then the lesson.
+    await out();
+    await p.goto(`${BASE}/learn/${s.demo.itemId}`);
+    await p.waitForURL(BASE + '/join');
+    const mia = s.demo.pins.find((x) => x.name.startsWith('Mia'));
+    await p.getByLabel('Class code').fill(await p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${id}`].classCode, s.demo.classId));
+    await p.getByLabel('Your name').fill(mia.name);
+    await p.getByLabel('PIN digit 1').fill(mia.pin);
+    await p.getByRole('button', { name: 'Join class' }).click();
+    await p.waitForURL(`${BASE}/learn/${s.demo.itemId}`);
     if (s.errors.length) throw Error(s.errors.join('; '));
     return s;
   },
@@ -5824,6 +5944,12 @@ const J = {
     const cutTiles = await tools.evaluate((el) => { const box = el.closest('.live-panel').getBoundingClientRect(); return [...el.querySelectorAll('button, .ct-label')].filter((x) => { const r = x.getBoundingClientRect(); return r.right > box.right + 1 || r.left < box.left - 1 || (x.matches('.ct-label') && x.scrollWidth > x.clientWidth + 1); }).map((x) => x.textContent); });
     if (cutTiles.length) throw Error('Class tools are cut off: ' + cutTiles.join(', '));
     await axe(p, 'Teaching top bar', A11Y_FOUND);
+    // The recap says who had no attendance recorded and what sharing does, with no box to tick that changes nothing.
+    await tools.getByRole('button', { name: /^Lesson recap/ }).click();
+    const recap = p.getByRole('dialog', { name: 'Lesson recap' });
+    await recap.getByText(/^No attendance was recorded for .*To leave someone out, share with the others one by one\.$/).waitFor();
+    if (await recap.getByRole('checkbox').count()) throw Error('Lesson recap: a tick box that nothing reads');
+    await recap.getByRole('button', { name: 'Close', exact: true }).last().click(); await recap.waitFor({ state: 'detached' });
     // The keys still work: S syncs the class, T opens the timer.
     const liveKey = `classes/${s.demo.classId}/live/state`;
     await p.locator('.frame-head').first().click({ position: { x: 4, y: 4 } });
@@ -6751,6 +6877,12 @@ const J = {
     await s.p.getByRole('button', { name: 'Show the QR code' }).click();
     const projector = s.p.getByRole('dialog', { name: 'Invite learners to Empty class' });
     await projector.getByText('Add your learners’ names', { exact: false }).waitFor();
+    // Shown to the room: the address in full for anyone who can’t scan, and it reads in the dark theme too.
+    await projector.getByText(`Or go to ${BASE.replace(/^https?:\/\//, '')}/join and type this code`).waitFor();
+    await s.p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    const faint = await projector.evaluate((box) => [...box.querySelectorAll('button, p, h1, strong')].filter((el) => { const n = (c) => (c.match(/[\d.]+/g) ?? []).map(Number), lum = ([r, g, b]) => [r, g, b].map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0); let bg = el; while (bg.parentElement && n(getComputedStyle(bg).backgroundColor)[3] === 0) bg = bg.parentElement; const [a, b] = [lum(n(getComputedStyle(el).color)), lum(n(getComputedStyle(bg).backgroundColor))].sort((x, y) => y - x); return (a + 0.05) / (b + 0.05) < 4.5; }).map((el) => el.innerText));
+    if (faint.length) throw Error('The big Code screen can’t be read in the dark theme: ' + faint.join(' | '));
+    await s.p.evaluate(() => { delete document.documentElement.dataset.theme; });
     await projector.getByRole('button', { name: 'Close learner invitation' }).click();
     await firstSteps.getByRole('button', { name: 'Add learners', exact: true }).click();
     await box.waitFor();
@@ -6800,6 +6932,9 @@ const J = {
       return { over, unnamed };
     });
     if (start.over.length || start.unnamed) throw Error('The start page’s bar lies on the class card, or a link has no name: ' + JSON.stringify(start));
+    // The greeting and the class’s name are on the card under its picture, never cut off by it.
+    const hello = await s.p.evaluate(() => { const card = document.querySelector('.lh-hero').getBoundingClientRect(), words = document.querySelector('.lh-hello').getBoundingClientRect(); return { card: Math.round(card.bottom), words: Math.round(words.bottom), high: Math.round(words.height) }; });
+    if (hello.high < 40 || hello.words > hello.card + 1) throw Error('The class card cuts off the greeting on a phone: ' + JSON.stringify(hello));
     // Every kind of activity, each a task of one lesson.
     await s.p.evaluate(async ({ classId, itemId }) => {
       const { ACTIVITY_KINDS } = await import('/src/communicative/model.ts'), { newCommunicativeActivity: newActivity } = await import('/src/communicative/ActivityEditor.tsx');

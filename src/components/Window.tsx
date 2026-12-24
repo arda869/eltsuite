@@ -27,6 +27,8 @@ export function fieldsIn(root: HTMLElement) {
   return Array.from(root.querySelectorAll<HTMLElement>(FIELDS)).filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0 && !el.closest('[inert],[aria-hidden="true"]'));
 }
 const open: HTMLElement[] = [];
+/** True inside a small chat window: a window opened from the chat leaves it open behind it (ChatDock.tsx). */
+export const FromChat = createContext(false);
 
 // Where focus last was outside a window: a menu that opened one may have gone by the time it closes.
 let lastOutside: HTMLElement | null = null;
@@ -250,6 +252,7 @@ export type WindowProps = {
 
 export function Window({ title, kicker, sub, label, onClose, closeDisabled, size = 'md', steady, note, actions, footer, head, headActions, initial, hidden, outsideCloses = true, onOutsideClick, onSubmit, onPaste, bare, role = 'dialog', contained, onHeadPointerDown, box: more, className = '', backClassName = '', bodyClassName = '', children }: WindowProps) {
   const box = useRef<HTMLElement | null>(null);
+  const fromChat = useContext(FromChat);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const id = useId();
   const close = () => { if (!closeDisabled) onClose(); };
@@ -279,7 +282,7 @@ export function Window({ title, kicker, sub, label, onClose, closeDisabled, size
   );
   // A press that starts on the backdrop, not a text selection that ends there.
   const frame = (
-    <div className={'wn-back' + (hidden ? ' wn-hidden' : '') + (backClassName ? ' ' + backClassName : '')} role="presentation" onMouseDown={(e) => { if (!onOutsideClick && outsideCloses && e.target === e.currentTarget) close(); }} onClick={(e) => { if (e.target === e.currentTarget) onOutsideClick?.(e); if (contained) e.stopPropagation(); }}>
+    <div className={'wn-back' + (hidden ? ' wn-hidden' : '') + (fromChat ? ' from-chat' : '') + (backClassName ? ' ' + backClassName : '')} role="presentation" onMouseDown={(e) => { if (!onOutsideClick && outsideCloses && e.target === e.currentTarget) close(); }} onClick={(e) => { if (e.target === e.currentTarget) onOutsideClick?.(e); if (contained) e.stopPropagation(); }}>
       {onSubmit
         ? <form {...props} noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); if (contained) e.stopPropagation(); if (e.target === e.currentTarget) onSubmit(); }}>{inner}</form>
         : <section {...props}>{inner}</section>}

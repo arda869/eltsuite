@@ -596,6 +596,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     setLive(classId, { revealedQs: { ...(live?.revealedQs ?? {}), [task.id]: cur.includes(qid) ? cur.filter((x) => x !== qid) : [...cur, qid] } });
   };
   const taskList = tasks.filter((x) => x.kind !== 'section');
+  // A task's number in the list on the left: headings have none, and a version has its task's.
+  const numberInList = (id?: string) => { const t = tasks.find((x) => x.id === id); return taskList.filter((x) => !isVariant(x)).findIndex((x) => x.id === (t?.family ?? id)) + 1; };
   const ti = taskList.findIndex((x) => x.id === selected);
   const prevTask = ti > 0 ? taskList[ti - 1] : undefined;
   const nextTask = ti >= 0 && ti < taskList.length - 1 ? taskList[ti + 1] : undefined;
@@ -1779,7 +1781,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                       <span key={p.id} className={'person' + (p.itemId === itemId ? '' : ' elsewhere') + (signals[p.id]?.hand ? ' hand' : '') + (signals[p.id]?.stuck ? ' stuck' : '')} data-tip={p.itemId === itemId ? (!seeLearners ? `${p.name} · in this lesson` : `${p.name} · ${tasks.find((t) => t.id === p.taskId)?.title ?? 'in this lesson'}`) + (signals[p.id]?.hand ? ' · hand up' : '') + (signals[p.id]?.stuck ? ' · stuck' : '') : `${p.name} · online, not in this lesson`}>
                         <Avatar k={p.avatar} name={p.name} size={24} className="avatar-24" />
                         <span className="pname">{p.name.split(' ')[0]}</span>
-                        {seeLearners && p.itemId === itemId && p.taskId !== selected && tasks.some((t) => t.id === p.taskId) && <span className="ptask">Task {tasks.findIndex((t) => t.id === p.taskId) + 1}</span>}
+                        {seeLearners && p.itemId === itemId && p.taskId !== selected && tasks.some((t) => t.id === p.taskId) && <span className="ptask">Task {numberInList(p.taskId)}</span>}
                       </span>
                     ))}
                     {c && !session && away.map((m) => <span key={m.id} className="person away"><Avatar name={m.name} size={24} className="avatar-24" /><span className="pname">{m.name}</span><span className="ptask">Not here</span></span>)}
@@ -2299,6 +2301,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     colScroll={task.colScroll ?? 'separate'}
                     teacher
                     revealed={!preview && previewKey ? revealedSubset(previewKey.key, questionIds(previewKey.content), revealN, singles) : null}
+                    revealedBeside={!!copies.visited}
                     classmates={classmates}
                     classId={media}
                     itemId={itemId}

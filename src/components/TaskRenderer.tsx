@@ -109,6 +109,7 @@ type Props = {
   layout?: 'single' | 'two' | 'two-wide' | 'media';
   colScroll?: 'separate' | 'together';
   revealed?: AnswerKey | null; // answers the teacher has revealed to the class
+  revealedBeside?: boolean; // the teacher is in a learner's or a group's copy: revealed answers go beside what they wrote, as they see them, never over it
   flags?: string[]; // questions the learner flagged to come back to
   onToggleFlag?: (id: string) => void;
   // "Draw a card" played together: the class pile, and who is looking at it.
@@ -260,7 +261,7 @@ export function questionCount(content: JSONContent | null | undefined): number {
 }
 // Reflection blocks are answered but not numbered.
 
-export function TaskRenderer({ content: contentIn, responses: responsesIn, onChange, results: resultsIn, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedIn, flags, onToggleFlag, shared, pickTogether, onSharedDraw, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received, classId, itemId, taskId, boardMe, teacherMarks, writingReview, liveHere, asExample, numberAs, reviewAllParts }: Props) {
+export function TaskRenderer({ content: contentIn, responses: responsesIn, onChange, results: resultsIn, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedIn, revealedBeside, flags, onToggleFlag, shared, pickTogether, onSharedDraw, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received, classId, itemId, taskId, boardMe, teacherMarks, writingReview, liveHere, asExample, numberAs, reviewAllParts }: Props) {
   const offlineActivity = useContext(LocalActivityMode);
   // A downloaded lesson: a minigame is played on the teacher's own screen.
   const onThisScreen = useContext(OfflineAnswers);
@@ -322,7 +323,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
 
   // Teaching screen: revealed answers are written into the questions, the way a learner's
   // answer looks (blue pen), instead of a chip next to an empty question.
-  const penKey = teacher && revealed && !results ? revealed : null;
+  const penKey = teacher && revealed && !revealedBeside && !results ? revealed : null;
   const responses: Responses = useMemo(() => {
     if (!penKey) return responsesIn;
     const out: Responses = { ...responsesIn };

@@ -4,7 +4,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { HOW_LEARNERS_JOIN } from '../lib/joining';
 import { copyText } from '../lib/copyText';
-import { classJoinLink, lessonJoinLink, sessionJoinLink } from '../lib/site';
+import { classJoinLink, learnOrigin, lessonJoinLink, sessionJoinLink } from '../lib/site';
 import { WinCloseIcon } from './Window';
 import './joinProjector.css';
 
@@ -27,6 +27,8 @@ export function JoinProjector({ className, classCode, classId, lesson, lessonCod
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const url = lessonCode ? sessionJoinLink(lessonCode) : lesson ? lessonJoinLink(classCode, classId, lesson.id) : classJoinLink(classCode);
+
+  const address = (lessonCode ? sessionJoinLink('') : `${learnOrigin()}/join`).replace(/^https?:\/\//, '');
 
   useEffect(() => {
     let active = true;
@@ -54,14 +56,19 @@ export function JoinProjector({ className, classCode, classId, lesson, lessonCod
 
   return <div ref={root} className="join-projector" role="dialog" aria-modal="true" aria-label={`Invite learners to ${lesson?.title ?? className}`}>
     <header className="join-projector-head">
-      <div><span className="eyebrow">Invite learners</span><h1>{lesson?.title ?? className}</h1><p>{lessonCode ? 'Scan the code or open the link, then type your name' : lesson ? `Join ${className} and open this lesson` : `Join ${className}`}</p></div>
+      <div><span className="eyebrow">{lessonCode ? 'Join the lesson' : 'Join the class'}</span><h1>{lesson?.title ?? className}</h1><p>{lessonCode ? 'Scan the code or open the link, then type your name' : lesson ? 'Scan the code with your phone to open this lesson' : 'Scan the code with your phone'}</p></div>
       <button type="button" className="btn" onClick={onClose} aria-label="Close learner invitation" autoFocus><WinCloseIcon /> Close</button>
     </header>
     <div className="join-projector-main">
       <div className="join-projector-qr" aria-label="QR code for learners to join">
         {qr ? <img src={qr} alt={`Scan to join ${lesson?.title ?? className}`} /> : <span role="status">{error ? 'QR code unavailable. Learners can use the code below.' : 'Preparing QR code…'}</span>}
       </div>
-      <div className="join-projector-instructions"><span className="eyebrow">{lessonCode ? 'Or type this lesson code' : 'Or type this class code'}</span><strong>{lessonCode ? `${lessonCode.slice(0, 3)} ${lessonCode.slice(3)}` : classCode}</strong><p>{lessonCode ? <>Go to <b>{sessionJoinLink('').replace(/^https?:\/\//, '')}</b></> : noNames ? <span role="note">No learners in this class yet. {HOW_LEARNERS_JOIN}</span> : 'Open the learner site. Type this code, your name and your PIN.'}</p><button type="button" className="btn" onClick={() => void copyText(url).then(() => setCopied(true)).catch(() => setCopyError(true))}>{copied ? 'Link copied' : 'Copy join link'}</button>{copyError && <span role="alert">Couldn’t copy. Learners can type the class code instead.</span>}</div>
+      <div className="join-projector-instructions">
+        {/* For anyone who can’t scan it: the address in full, then the code. */}
+        <p className="join-projector-go">Or go to <b>{address}</b> and type this code</p>
+        <strong>{lessonCode ? `${lessonCode.slice(0, 3)} ${lessonCode.slice(3)}` : classCode}</strong>
+        <p>{lessonCode ? 'Then type your name.' : noNames ? <span role="note">No learners in this class yet. {HOW_LEARNERS_JOIN}</span> : 'Then type your name and your PIN.'}</p>
+        <button type="button" className="btn" onClick={() => void copyText(url).then(() => setCopied(true)).catch(() => setCopyError(true))}>{copied ? 'Link copied' : 'Copy join link'}</button>{copyError && <span role="alert">Couldn’t copy. Learners can type the class code instead.</span>}</div>
     </div>
     <footer>Press Esc to return to the {lesson ? 'lesson' : 'class'}.</footer>
   </div>;

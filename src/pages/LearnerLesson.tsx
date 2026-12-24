@@ -72,6 +72,7 @@ import {
   type Responses,
   type Task,
 } from '../lib/tasks';
+import { answeredOf } from '../lib/questionNames';
 import { theme } from '../lib/themes';
 import { useLiveAudioSetup } from '../lib/liveAudio';
 import { isLive, isSynced, liveRef, revealedCount, revealedSingles, revealedSubset, type LiveState } from '../lib/live';
@@ -448,7 +449,8 @@ export function LearnerLesson() {
   const groupedChecking = !copies.shared && subTasks.length > 0 && qs.length > 0 && qs.every((q) => partQuestionIds.some((part) => part.includes(q.id)));
   const checkedQuestionIds = groupedChecking ? checkedParts.flatMap((id) => partQuestionIds[partIds.indexOf(id)] ?? []) : undefined;
   const answerReady = ownReady && copies.ready;
-  const answered = qs.filter((q) => isAnswered(responses[q.id])).length;
+  // Counted as the task is numbered: each row of a matching set is one (src/lib/questionNames.ts).
+  const { answered, of: numbered } = useMemo(() => answeredOf(task?.content, responses, withShared), [task, responses, withShared]);
   const base = user && task ? { learnerUid: user.uid, learnerId, itemId, taskId: task.id } : null;
 
   const [flags, setFlags] = useState<string[]>([]);
@@ -936,7 +938,7 @@ export function LearnerLesson() {
               <div className="frame-foot">
                 {scope && examState === 'running' ? (
                   <span className="foot-status"><span className={'exam-clock' + (left !== null && left < 60000 ? ' soon' : '')} role="timer">
-                    {left !== null ? `${fmt(left)} left` : 'Exam'} · {answered} of {qs.length} answered
+                    {left !== null ? `${fmt(left)} left` : 'Exam'} · {answered} of {numbered} answered
                   </span>{notSaved}</span>
                 ) : scope && examState === 'submitted' ? (
                   <span className="hint">{tr('Handed in. Your teacher will share the results soon.')}</span>
@@ -954,10 +956,10 @@ export function LearnerLesson() {
                   </YoungScore>
                 ) : (
                   <span className="hint foot-status">
-                    {lessonStyleOf(c) === 'young' && <YoungBuddy key={task.id} mood={qs.length > 0 && answered >= qs.length ? 'happy' : 'hello'} size={46} />}
-                    {lessonStyleOf(c) === 'young' && <YoungProgress done={answered} total={qs.length} />}
-                    {qs.length > 0 && <span className="foot-short">{answered}/{qs.length}</span>}
-                    {qs.length > 0 ? <span className="foot-long">{`${answered} of ${qs.length} answered`}</span> : ''}
+                    {lessonStyleOf(c) === 'young' && <YoungBuddy key={task.id} mood={qs.length > 0 && answered >= numbered ? 'happy' : 'hello'} size={46} />}
+                    {lessonStyleOf(c) === 'young' && <YoungProgress done={answered} total={numbered} />}
+                    {qs.length > 0 && <span className="foot-short">{answered}/{numbered}</span>}
+                    {qs.length > 0 ? <span className="foot-long">{`${answered} of ${numbered} answered`}</span> : ''}
                     {notSaved}
                     {flags.filter((f) => qs.some((q) => q.id === f)).length > 0 && ` · ${flags.filter((f) => qs.some((q) => q.id === f)).length} flagged`}
                   </span>
