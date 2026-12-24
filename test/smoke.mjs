@@ -2835,6 +2835,19 @@ const J = {
     await s.p.getByRole('button',{name:'Open Mia Chan'}).click();
     await first.waitFor();
     await axe(s.p,'Two chats in small windows',A11Y_FOUND);
+    // Reply belongs to its own window, whichever stands first on the page: what is written next goes to that person.
+    for(const [win,name] of [[second,other],[first,'Mia Chan']]){
+      const words=`A note for ${name}`,sent=win.locator('.bub').filter({hasText:words}),box=win.locator('.chat-box .ProseMirror');
+      await box.fill(words);
+      await win.getByRole('button',{name:'Send',exact:true}).click();
+      await sent.waitFor();
+      await sent.getByRole('button',{name:'Reply',exact:true}).dispatchEvent('click');
+      await win.locator('.chat-replying').filter({hasText:words}).waitFor();
+      if(await s.p.locator('.chat-replying').count()!==1)throw Error(`Reply in ${name}’s window should quote the message there only.`);
+      await s.p.keyboard.type('My reply');
+      if(!await box.evaluate(el=>document.activeElement===el&&el.textContent.trim()==='My reply'))throw Error(`Reply in ${name}’s window put the cursor in another chat.`);
+      await win.getByRole('button',{name:'Cancel',exact:true}).click();
+    }
     return s;
   },
   'A misspelt word has one right-click menu, with its suggestions first': async (b) => {

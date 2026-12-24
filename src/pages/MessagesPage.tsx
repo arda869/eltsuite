@@ -154,7 +154,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     if (!id || !msgs || found.current === c.id + id) return;
     if (!msgs.some((x) => x.id === id)) { if (hasOlder && msgs.length < 3000) loadOlder(); return; }
     found.current = c.id + id;
-    window.setTimeout(() => { const el = document.querySelector<HTMLElement>(`[data-mid="${CSS.escape(id)}"]`); if (!el) return; el.scrollIntoView({ block: 'center' }); el.classList.add('bub-found'); window.setTimeout(() => el.classList.remove('bub-found'), 2600); }, 120);
+    window.setTimeout(() => { const el = boxRef.current?.closest('.chat')?.querySelector<HTMLElement>(`[data-mid="${CSS.escape(id)}"]`); if (!el) return; el.scrollIntoView({ block: 'center' }); el.classList.add('bub-found'); window.setTimeout(() => el.classList.remove('bub-found'), 2600); }, 120);
   }, [msgs, c.id, hasOlder]); // eslint-disable-line react-hooks/exhaustive-deps
   // Enter sends (Shift + Enter for a new line), unless the person turned that off.
   const [enterSends] = useState(enterSendOn);
@@ -379,7 +379,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
                 first={i === 0 || list[i - 1].by !== m.by || m.at - list[i - 1].at > 5 * 60000}
                 last={i === list.length - 1 || list[i + 1].by !== m.by || list[i + 1].at - m.at > 5 * 60000}
                 teacher={teacher}
-                onReply={() => (setReplyTo(m), setEditing(null), (document.querySelector('.chat-box .ProseMirror') as HTMLElement | null)?.focus())}
+                onReply={() => (setReplyTo(m), setEditing(null), boxRef.current?.querySelector<HTMLElement>('.ProseMirror')?.focus())}
                 onForward={() => setForwarding(m)}
                 onInfo={() => setInfo(m)}
                 receipts={receipts}
@@ -575,7 +575,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
         )}
         <div className={'bub-box' + (m.fwd ? ' fwd' : '') + (gifAlone ? ' is-gif' : '')} onClick={(e) => !m.deleted && !(e.target as HTMLElement).closest('button, a, input, textarea, select, label, .ProseMirror [contenteditable], [role=button]') && setSel((v) => !v)}>
           {m.replyTo && (
-            <button type="button" className="bub-quote" onClick={() => document.getElementById('m-' + m.replyTo!.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+            <button type="button" className="bub-quote" onClick={(e) => e.currentTarget.closest('.chat')?.querySelector(`[data-mid="${CSS.escape(m.replyTo!.id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
               <b>{m.replyTo.name.split(' ')[0]}</b> {m.replyTo.text}
             </button>
           )}
