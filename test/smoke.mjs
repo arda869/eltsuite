@@ -9284,8 +9284,20 @@ const J = {
     await s.p.evaluate(() => {const fs=JSON.parse(localStorage.getItem('mockfs')||'{}');fs['users/allowance-user']={role:'learner',displayName:'Allowance learner',email:'allowance@example.test'};localStorage.setItem('mockfs',JSON.stringify(fs));});
     await s.p.goto(BASE+'/admin?tab=ai');
     await chooseSelect(s.p, s.p.getByRole('button',{name:'Songs release state',exact:true}), 'testing');
-    await s.p.getByRole('button',{name:'Save feature states',exact:true}).click();
-    await s.p.getByText('Feature states saved. New requests use these settings.',{exact:true}).waitFor();
+    // Each choice counts as it is made, and Off asks first.
+    const states=()=>s.p.evaluate(()=>JSON.parse(localStorage.mockfs)['aiFeatureReleases/settings']?.states??{});
+    const release=s.p.getByRole('button',{name:'Songs release state',exact:true}),shows=(w)=>release.filter({hasText:w}).waitFor({timeout:8000});
+    await shows('Testing');
+    if(await s.p.getByRole('button',{name:'Save feature states',exact:true}).count())throw Error('A release state still needs a Save button');
+    const definitions=s.p.getByRole('button',{name:'Teaching definitions release state',exact:true});
+    await chooseSelect(s.p,definitions,'off');
+    await s.p.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
+    await definitions.filter({hasText:'Live'}).waitFor();
+    await chooseSelect(s.p,definitions,'off');
+    await s.p.getByRole('dialog').getByRole('button',{name:'Turn Teaching definitions off',exact:true}).click();
+    await definitions.filter({hasText:'Off'}).waitFor();
+    await chooseSelect(s.p,definitions,'live');
+    await definitions.filter({hasText:'Live'}).waitFor();
     await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click({timeout:15000}).catch(async e=>{throw Error(e.message+'\n'+s.errors.join('\n')+'\n'+await s.p.locator('body').innerText());});
     await s.p.getByRole('option').filter({hasText:'Allowance learner'}).click();
     await see(s.p,'.ai-usage-row','per-feature allowances');
