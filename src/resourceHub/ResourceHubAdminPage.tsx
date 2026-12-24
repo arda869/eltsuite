@@ -16,7 +16,7 @@ import { useMyDocs } from '../lib/sharedDocs';
 import { HUB_COLLECTIONS, type HubCollectionId } from './catalog';
 import { openMenuAt } from '../components/ContextMenu';
 import { UiIcon } from '../components/UiIcon';
-import { ask } from '../lib/ask';
+import { ask, tell } from '../lib/ask';
 import { createCollectionDraft, createResourceDraft, deleteResource, getCollectionDraft, getResourceDraft, publishCollection, returnCollectionToDraft, saveCollectionDraft, saveResourceDraft, sendCollectionForReview, subscribePublishedResources, subscribeResourceDrafts, validateResource, type HubCollectionDraft, type HubEditorSection, type HubResourceDraft, type HubResourceEdition } from './hubEditorData';
 import { isOldDraft, publishFromLesson, purgeOldDrafts, sectionsFromLesson, sectionsHash } from './hubLessonLink';
 import { ResourceActivityDirectory } from './ResourceActivityDirectory';
@@ -34,7 +34,11 @@ import { loadPreparedLesson, parsePreparedLesson } from './preparedLesson';
 import './hub-editor.css';
 
 const STATUS = { draft: 'Draft', 'in-review': 'In review' } as const;
-const friendlyError = (error: unknown) => error instanceof Error ? error.message : 'Please try again.';
+// Our own reasons are in plain words already; one from the database or the network is not.
+const friendlyError = (error: unknown) => error instanceof Error && !('code' in error) ? error.message : 'Check your connection and try again.';
+// What was typed since a copy of a draft was read, to keep on top of a newer copy. Saving and publishing look after the rest.
+const NOT_TYPED = new Set(['id', 'sections', 'sourceHash', 'state', 'revision', 'publishedRevision', 'publishedAt', 'updatedAt', 'authorUid']);
+const typedSince = (now: HubResourceDraft, base: HubResourceDraft) => Object.fromEntries(Object.entries(now).filter(([key, value]) => !NOT_TYPED.has(key) && JSON.stringify(value) !== JSON.stringify(base[key as keyof HubResourceDraft]))) as Partial<HubResourceDraft>;
 
 // The Resource Hub has no editor of its own. A super admin makes the lesson in My Files, in the same
 // lesson editor as Classes, links it here, sets its Hub details and publishes a copy.
@@ -126,14 +130,37 @@ function LinkedResource({ id, uid }: { id: string; uid: string }) {
   const [lesson, setLesson] = useState<{ title: string; sections: HubEditorSection[] } | null>(null);
   const [lessonError, setLessonError] = useState('');
   const [editions, setEditions] = useState<{ edition: number; publishedAt: number }[]>([]);
-  const [busy, setBusy] = useState<'' | 'saving' | 'publishing'>('');
+  const [busy, setBusy] = useState<'' | 'publishing'>('');
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const [choosing, setChoosing] = useState(false);
   const [visitorError, setVisitorError] = useState('');
+  // The details keep themselves, one save at a time: a second after the last change, and when the page is left.
+  const latest = useRef<HubResourceDraft | null>(null);
+  latest.current = draft;
+  const kept = useRef<HubResourceDraft | null>(null);
+  const turn = useRef<Promise<unknown>>(Promise.resolve());
+  const gone = useRef(false);
+  const take = (next: HubResourceDraft, sent: HubResourceDraft) => { kept.current = next; setSaved(next); setDraft(current => current ? { ...next, ...typedSince(current, sent) } : next); };
+  const keep = (): Promise<HubResourceDraft> => {
+    const mine = turn.current.then(async () => {
+      const from = kept.current, now = latest.current;
+      if (!from || !now) throw new Error('This is still opening.');
+      const typed = typedSince(now, from);
+      if (gone.current || !Object.keys(typed).length) return from;
+      const next = await saveResourceDraft({ ...from, ...typed }, from.revision);
+      take(next, now);
+      return next;
+    });
+    turn.current = mine.catch(() => {});
+    return mine;
+  };
+  const keepRef = useRef(keep);
+  keepRef.current = keep;
+  const [missed, setMissed] = useState(0);
   useEffect(() => {
     let live = true;
-    getResourceDraft(id).then(value => { if (live) { setSaved(value); setDraft(value); if (!value) setError('We couldn’t find this resource. It may have been deleted.'); } }, cause => live && setError(friendlyError(cause)));
+    getResourceDraft(id).then(value => { if (live) { kept.current = value; setSaved(value); setDraft(value); if (!value) setError('We couldn’t find this resource. It may have been deleted.'); } }, cause => live && setError(friendlyError(cause)));
     getDocs(collection(db, 'resourceHubPublished', id, 'editions')).then(snapshot => { if (live) setEditions(snapshot.docs.map(item => item.data() as { edition: number; publishedAt: number }).sort((a, b) => b.edition - a.edition)); }, () => {});
     return () => { live = false; };
   }, [id]);
@@ -145,7 +172,13 @@ function LinkedResource({ id, uid }: { id: string; uid: string }) {
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(readLesson, [sourceFile]);
-  const dirty = !!saved && !!draft && JSON.stringify(draft) !== JSON.stringify(saved);
+  const dirty = !!saved && !!draft && Object.keys(typedSince(draft, saved)).length > 0;
+  useEffect(() => {
+    if (!dirty || busy) return;
+    const timer = window.setTimeout(() => void keepRef.current().then(() => { if (missed) { setMissed(0); setError(''); } }, cause => { setMissed(count => count + 1); setError(`We couldn’t save that just now. ${friendlyError(cause)} Your changes are still here.`); }), missed ? 8000 : 1000);
+    return () => window.clearTimeout(timer);
+  }, [draft, dirty, busy, missed]);
+  useEffect(() => () => { if (latest.current && kept.current) void keepRef.current().catch(() => tell(`We couldn’t save your last changes to “${latest.current?.title || 'this lesson'}”. Check your connection, then open its details and make them again.`)); }, []);
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
@@ -160,40 +193,32 @@ function LinkedResource({ id, uid }: { id: string; uid: string }) {
   const patch = (value: Partial<HubResourceDraft>) => setDraft(current => current ? { ...current, ...value } : current);
   const setVisitor = (value: VisitorFlags) => {
     patch(value); setVisitorError('');
-    if (draft.publishedRevision != null) void syncVisitorFlags(draft.id, { ...visitorFlagsOf(draft), ...value }).catch(() => setVisitorError('We couldn’t update the public site just now. Your choice is saved here. Try the tick box again.'));
-  };
-  const save = async (): Promise<HubResourceDraft> => {
-    if (!saved) throw new Error('This is still opening.');
-    if (!dirty) return saved;
-    const next = await saveResourceDraft(draft, saved.revision);
-    setSaved(next); setDraft(next);
-    return next;
-  };
-  const saveNow = async () => {
-    setBusy('saving'); setError(''); setNote('');
-    try { await save(); setNote('Saved.'); }
-    catch (cause) { setError(`We couldn’t save that just now. ${friendlyError(cause)} Your changes are still here.`); }
-    finally { setBusy(''); }
+    if (draft.publishedRevision != null) void syncVisitorFlags(draft.id, { ...visitorFlagsOf(draft), ...value }).catch(() => setVisitorError('We couldn’t update the public site just now. Your choice is kept here. Try the tick box again.'));
   };
   const publish = async () => {
     if (busy || !draft.sourceFile) return;
     setBusy('publishing'); setError(''); setNote('');
     try {
+      const sent = await keep();
       // What the lesson holds now, read again at the moment of publishing.
       const look = { ...HUB_COLLECTIONS.find(item => item.id === draft.collectionId)!, ...publishedCollections.items?.find(item => item.id === draft.collectionId) };
-      const { edition, draft: after } = await publishFromLesson(draft, saved!.revision, uid, async ready => {
+      const { edition, draft: after } = await publishFromLesson(sent, sent.revision, uid, async ready => {
         setLesson(current => ({ title: current?.title ?? '', sections: ready.sections }));
         const activity = publishedResourceToActivity({ ...ready, edition: ready.revision, publishedAt: Date.now(), publishedBy: uid } as HubResourceEdition);
         const pdf = await makeResourceLessonPdf({ activity, collection: look, learnerIds: ready.sections.filter(section => section.audience === 'learner').map(section => section.id), teacherIds: ready.sections.filter(section => section.audience === 'teacher').map(section => section.id), copies: 1, paper: 'a4', colour: 'colour' });
         if (pdf.length < 100 || new TextDecoder().decode(pdf.slice(0, 5)) !== '%PDF-') throw new Error('The printable pages could not be made.');
       });
-      setSaved(after); setDraft(after);
+      if (after) take(after, sent);
       setEditions(current => [{ edition: edition.edition, publishedAt: edition.publishedAt }, ...current]);
       // A picture of the first pages, so the Hub shows the real worksheet straight away.
       const pictured = await savePagePictures(publishedResourceToActivity(edition), look, edition.id, edition.edition).then(() => true, cause => { console.error('Resource Hub page picture failed', cause); return false; });
       setNote(pictured ? 'Published. Teachers see this copy in the Resource Hub now.' : 'Published. Teachers see this copy in the Resource Hub now. We couldn’t save a picture of its first page, so the Hub draws it when teachers open it.');
-    } catch (cause) { setError(`We couldn’t publish just now. ${friendlyError(cause)}`); }
-    finally { setBusy(''); }
+    } catch (cause) {
+      setError(`We couldn’t publish just now. ${friendlyError(cause)}`);
+      // It may have stopped half way: go on from the copy as it is now.
+      const now = await getResourceDraft(draft.id).catch(() => null);
+      if (now && kept.current) take(now, kept.current);
+    } finally { setBusy(''); }
   };
   const remove = async () => {
     const name = draft.title || `this ${kind}`;
@@ -201,8 +226,8 @@ function LinkedResource({ id, uid }: { id: string; uid: string }) {
       ? `Delete “${name}” from the Resource Hub? It goes for every teacher. Your lesson in My Files and copies teachers made in Classes stay. You can’t undo this.`
       : `Delete “${name}” from the Resource Hub? Your lesson in My Files stays. You can’t undo this.`;
     if (!(await ask(message, { ok: `Delete ${kind}`, danger: true }))) return;
-    try { await deleteResource(draft.id); setSaved(draft); navigate('/resource-hub/admin', { replace: true }); }
-    catch { setError(`We couldn’t delete this ${kind} just now. Check your connection and try again.`); }
+    try { gone.current = true; await deleteResource(draft.id); navigate('/resource-hub/admin', { replace: true }); }
+    catch { gone.current = false; setError(`We couldn’t delete this ${kind} just now. Check your connection and try again.`); }
   };
   const relink = async (file: { id: string; title: string }) => { patch({ sourceFile: file.id, ...(draft.title ? {} : { title: file.title }) }); setChoosing(false); };
   const publishedId = isLesson ? `lesson-${draft.id}` : `${draft.collectionId}-${draft.number.padStart(3, '0')}`;
@@ -220,7 +245,6 @@ function LinkedResource({ id, uid }: { id: string; uid: string }) {
         <p>{draft.publishedAt ? <>Published {new Date(draft.publishedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. <Link to={`/resource-hub?activity=${publishedId}`} target="_blank" rel="noopener noreferrer">See it in the Resource Hub ↗</Link></> : 'Not published yet. Teachers can’t see it.'}</p>
       </div>
       <div className="rhe-head-actions">
-        <button type="button" className="rhe-outline" disabled={!dirty || !editable} onClick={() => void saveNow()}>{busy === 'saving' ? 'Saving…' : 'Save'}</button>
         <button type="button" className="rh-primary" disabled={!editable || validation.length > 0 || !lesson} onClick={() => void publish()}>{busy === 'publishing' ? 'Publishing…' : draft.publishedAt ? 'Publish again' : 'Publish'}</button>
         <button type="button" className="btn small-btn rhl-more" aria-label="More" data-tip="More" disabled={!editable} onClick={event => openMenuAt(event.currentTarget, [{ label: `Delete ${kind}…`, icon: 'trash', danger: true, onClick: () => void remove() }])}><UiIcon name="more" size={16} /></button>
       </div>
@@ -241,7 +265,7 @@ function LinkedResource({ id, uid }: { id: string; uid: string }) {
       </div>
       <ul className="rhl-checks">{validation.length ? validation.map(message => <li key={message} className="needs">{message}</li>) : lesson && <li className="okay">Ready to publish.</li>}</ul>
     </section>
-    <section className="rhe-edit-card"><span className="rh-kicker">FINDABLE AND PRINTABLE</span><h2>Details for the Resource Hub</h2><p className="rhe-card-intro">Teachers use these to find the right {kind} for a class. Save keeps them here; Publish puts them in the Resource Hub.</p>
+    <section className="rhe-edit-card"><span className="rh-kicker">FINDABLE AND PRINTABLE</span><h2>Details for the Resource Hub</h2><p className="rhe-card-intro">Teachers use these to find the right {kind} for a class. Your changes are kept as you make them. Teachers see them when you press Publish.</p>
       <div className="rhe-form-grid">
         <label>Kind<Select value={draft.resourceType ?? 'activity'} disabled={locked} options={[{ v: 'lesson', label: 'Lesson' }, { v: 'activity', label: 'Activity in a collection' }]} onChange={value => patch({ resourceType: value as 'lesson' | 'activity' })} label="Kind" /></label>
         <label>Title<input value={draft.title} onChange={event => patch({ title: event.target.value })} /></label>

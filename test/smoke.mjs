@@ -4353,7 +4353,7 @@ const J = {
     await p.getByRole('checkbox',{name:/Open to visitors/}).check();
     await p.getByRole('checkbox',{name:/Show on the homepage/}).check();
     await p.getByText(/In “New in the Resource Hub” since/).waitFor();
-    await p.getByRole('button',{name:'Save',exact:true}).click();
+    // The details keep themselves: there is no Save button.
     await p.waitForFunction(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('resourceHubDrafts/')&&v.openToVisitors===true&&v.onHomeAt>0),null,{timeout:8000}).catch(()=>{throw Error('The tick boxes were not saved with the draft')});
     await p.evaluate(async()=>(await import('/test/public-hub-seed.ts')).seedPublicHub());
     await p.goto(`${BASE}/classes`);await p.getByRole('button',{name:'Account',exact:true}).click();await p.getByRole('menuitem',{name:'Sign out',exact:true}).click();
@@ -4481,6 +4481,11 @@ const J = {
     await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs['sharedDocs/hubl/tasks/t2'].title='Talk more';localStorage.setItem('mockfs',JSON.stringify(fs));});
     await p.getByRole('button',{name:'Check the lesson again',exact:true}).click();
     await p.getByText(/The lesson has changed since you published it/).waitFor();
+    // Leaving straight after a change keeps it, and the copy teachers see stays as it was published.
+    await p.getByLabel('Title',{exact:true}).fill('Talk about your plans');
+    await p.getByRole('link',{name:/All resources/}).click();
+    await p.waitForFunction(id=>JSON.parse(localStorage.getItem('mockfs'))[`resourceHubDrafts/${id}`].title==='Talk about your plans',pub[0].id,{timeout:5000}).catch(()=>{throw Error('A change made just before leaving was lost')});
+    if(await p.evaluate(id=>JSON.parse(localStorage.getItem('mockfs'))[`resourceHubPublished/${id}`].title,pub[0].id)!=='Talk about plans')throw Error('A change to the details reached teachers without Publish');
     // Teachers see the lead in on the printed teacher's notes.
     await p.goto(`${BASE}/resource-hub?activity=lesson-${pub[0].id}`);
     await p.getByRole('tab',{name:'Teacher’s notes'}).click();

@@ -384,8 +384,8 @@ try {
   await field.scrollIntoViewIfNeeded();
   await shot(field, '3.06-editor-suits');
   await axe(editor.p, '.rhe-suits-field', 'What an activity suits, in Publishing');
-  await editor.p.getByRole('button', { name: 'Save', exact: true }).click();
-  await editor.p.getByText('Saved.').waitFor();
+  // The details keep themselves, a second after the last change.
+  await editor.p.waitForFunction(() => JSON.parse(localStorage.getItem('mockfs'))['resourceHubDrafts/fitd'].suits?.sizes?.length === 2);
   const saved = await editor.p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))['resourceHubDrafts/fitd'].suits);
   assert.deepEqual(saved, { learners: ['adults', 'teens'], sizes: ['small', 'large'] });
   // Publish copies it to the copy teachers see, and their activity page reads it: a one-to-one class is ruled out.
