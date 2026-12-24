@@ -3385,7 +3385,7 @@ const J = {
       await axe(p, `${where}: make a picture with AI`, A11Y_FOUND);
       await p.evaluate(() => localStorage.setItem('mockBriefImageDelayMs', '900'));
       await make.click();
-      await box.getByText('One moment…').waitFor();
+      await box.getByText('Making your picture…').first().waitFor();
       // Looking at another place to add from loses neither the description nor the picture on its way.
       await box.getByRole('tab', { name: 'Upload', exact: true }).click();
       await box.getByRole('tab', { name: 'Make a picture with AI', exact: true }).click();

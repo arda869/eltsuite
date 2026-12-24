@@ -101,6 +101,8 @@ jobs:
           node --test test/ai/file-task-tools.test.mjs
           npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-file-task-ai "node test/ai/file-task-tools-integration.mjs && node test/ai/file-task-notes-rules.mjs"
           node --test test/file-lesson-ai-ui.mjs
+      - name: Watching the AI work, with changes, Stop, less movement and a lost connection
+        run: node test/live-ai-ui.mjs
       - name: Assessment and messaging security boundaries
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-phase2-security "node test/security-phase2-firestore.mjs && node test/survey-access.mjs && node test/class-deletion.mjs && node test/deck-access.mjs && node test/messaging-lifecycle.mjs"
       - name: Recording a lesson, off until it is turned on

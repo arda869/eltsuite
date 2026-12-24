@@ -26,7 +26,7 @@ export async function backgroundSongAudit(s,base,out,axe) {
   assert.equal(await dock.evaluate(el=>getComputedStyle(el).colorScheme),'dark','AI activity must match the dark recording workspace');
   assert.equal(await p.locator('dialog[open], .wn-back:not(.wn-hidden)').count(),0,'Generation must release the modal');
   await dock.getByRole('button',{name:/Return to task/}).click();
-  await d.getByRole('heading',{name:'Writing your lyrics…',exact:true}).waitFor();
+  await d.getByText('Writing your lyrics…',{exact:true}).first().waitFor();
   await d.getByRole('button',{name:'Minimise',exact:true}).click();
   await d.waitFor({state:'hidden'});
   await p.getByRole('link',{name:/Leave the Recording editor/}).click();

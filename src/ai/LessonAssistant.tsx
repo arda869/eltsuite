@@ -153,7 +153,7 @@ function LessonAssistantPanel() {
   // An outline, a plan or activities being made take the page while they are written and checked.
   const live = useLiveAi(), livePlace = useRef<HTMLElement>(null), [liveAction, setLiveAction] = useState('outline');
   useAiActivity({inWindow:true,active:live.showing,title:'Lesson workspace',detail:'Preparing your teaching materials…'});
-  useEffect(()=>{if(live.showing)livePlace.current?.scrollIntoView({block:'start'});},[live.showing]);
+  useEffect(()=>{if(live.showing)livePlace.current?.scrollIntoView({block:'start'});},[live.showing,live.seen.length>0]);
   const locked = !!busy || preparingMedia || live.showing;
   const formFields=briefFields[creationType] ?? briefFields.lesson;
   useEffect(()=>{scrollPageTo(0);},[step]);

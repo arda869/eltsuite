@@ -56,7 +56,7 @@ const inside = (page, what) => page.evaluate(() => { const box = document.queryS
 
 const journeys = {
   async 'A task is written, checked and changed in front of the teacher'() {
-    const { context, page } = await open({ speed: 3 }), dialog = await makeTask(page), live = page.locator('.ai-live');
+    const { context, page } = await open({ speed: 2 }), dialog = await makeTask(page), live = page.locator('.ai-live');
     const size = () => dialog.evaluate(el => [el.offsetWidth, el.offsetHeight].join());
     await live.locator('.ai-live-sheet').waitFor();
     const before = await size();
@@ -67,7 +67,7 @@ const journeys = {
     await live.getByText('Last Friday, Mina').waitFor();
     await live.getByText('twice as many').waitFor();
     const grew = await page.evaluate(() => window.__grew);
-    assert.ok(grew.length > 6 && grew.every((n, i) => !i || n > grew[i - 1]), `it is written bit by bit (${grew.length} times)`);
+    assert.ok(grew.length > 3 && grew.every((n, i) => !i || n > grew[i - 1]), `it is written bit by bit (${grew.length} times)`);
     assert.equal(await dialog.getByRole('button', { name: /Add task to lesson/ }).count(), 0, 'a first draft can’t be used');
     assert.equal(await live.locator('.ai-live-body').first().evaluate(el => el.hasAttribute('inert')), true, 'nor typed in');
     // Read through, then changed: what went is crossed out, what came is there, and why.

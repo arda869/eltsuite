@@ -17,7 +17,8 @@ export type Step = CompareStep & { id: string; place: string };
 export const EMPTY_PART: LivePart = { title: '' }, NO_STEPS: Step[] = [];
 // The page is drawn with the lesson’s own renderer, which knows every question type. It comes when a job starts, so
 // the editors that offer AI don’t have to carry it. If it can’t be fetched, the steps and notes are still there.
-const Sheet = lazy(() => import('./LiveSheet').catch(() => ({ default: (() => null) as unknown as typeof import('./LiveSheet').default })));
+const fetchSheet = () => import('./LiveSheet');
+const Sheet = lazy(() => fetchSheet().catch(() => ({ default: (() => null) as unknown as typeof import('./LiveSheet').default })));
 
 export function AiLive({ live, title, doneTitle = 'Your draft is ready', detail = 'Nothing changes until you use the result.', expected = ['read', 'write'], words, paged = true, draftWord = 'First draft', waiting = 'The draft appears here as it’s written.', classId, onStop, stoppable = true, slowAfter, children, className = '' }: {
   live: LiveAi; title: ReactNode; doneTitle?: ReactNode; detail?: ReactNode;
@@ -32,6 +33,7 @@ export function AiLive({ live, title, doneTitle = 'Your draft is ready', detail 
   const narrow = useNarrow(box);
   const { shown, target, steps, played, active, changing } = useChanges(live, still);
   useEffect(live.live.watch, [live.live]);
+  useEffect(() => { if (paged) fetchSheet().catch(() => {}); }, [paged]);
   const stage = live.stage;
   const list = ORDER.filter(s => expected.includes(s) || live.seen.includes(s));
   // While a change is being shown, that is what is happening, though the job may already be reading again.
