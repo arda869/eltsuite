@@ -1,6 +1,7 @@
 import { printMaze } from './mazePrint';
 import { passLines } from './passWrite';
 import { snapGroup, snapQuestion, snapRule } from './snap';
+import { gridWords } from './gridgame/game';
 import { paperPictures, printSecret, printShips } from './gridgame/gridPrint';
 import { FISH_HERE, fishHow, fishQuestion, fishSets, fishWords, setsInPlay } from './goFish';
 import { fishArt } from './fishPictures';
@@ -205,7 +206,7 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
     }
     case 'ships':
       return [piece(printShips(c, sheet), 'Battleships'),
-        how('Learners work in pairs. Each needs one worksheet and doesn’t show it.', 'They draw their ships on “My ships”, along the squares, not touching a crossed square. Ships can go across or down.',
+        how('Learners work in pairs. Each needs one worksheet and doesn’t show it.', `They draw their ships on “My ships”, along the squares${gridWords(c).not.length ? ', not touching a crossed square' : ''}. Ships can go across or down.`,
           'Take turns. Say the full sentence for a square. If the English isn’t right, try once more.', 'The other learner looks at their sea and answers. Mark a miss with a circle and a hit with a cross on “Their ships”.', 'The first to sink all the ships wins.')];
     case 'secretPicture': {
       const two = paperPictures(c, random);

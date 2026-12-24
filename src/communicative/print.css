@@ -138,7 +138,7 @@
   height: calc(min(calc(var(--pa-rows-n) * 29mm), calc(var(--pa-rows-n) * var(--pa-w) / var(--pa-cols-n) * .84)) * var(--pa-squash, 1)); }
 .pa-board.is-sheet { height: calc(var(--pa-bh) * var(--pa-squash, 1)); }
 .pa-sq { position: relative; z-index: 1; box-sizing: border-box; min-width: 0; min-height: 0; container-type: size; border: var(--pa-line) solid var(--pa-edge); border-radius: min(3.6mm, 12%); background: #fff; font: 500 var(--pa-board-font, 11pt)/1.2 Fraunces, serif; color: var(--ink); }
-.pa-up { position: absolute; inset: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; padding: max(5.4mm, 26cqh) 2.2mm 1.8mm; }
+.pa-up { position: absolute; inset: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; padding: max(5.4mm, 29cqh) 2.2mm 1.8mm; }
 .pa-up > .n { position: absolute; left: 2.2mm; top: 1.8mm; font: 800 clamp(8pt, 9cqw, 12pt)/1 Karla, sans-serif; color: var(--pa-edge); }
 .pa-counter-slot { position: absolute; right: 1.5mm; top: 1.5mm; width: min(12mm, 26cqh, 34cqw); height: min(12mm, 26cqh, 34cqw); box-sizing: border-box; border: .7pt dashed var(--pa-quiet); border-radius: 50%; }
 .pa-sq .pa-picture { width: min(100%, 51cqh); height: 34cqh; object-fit: contain; margin: 0; } .pa-rooms .pa-picture { margin-inline: auto; }
