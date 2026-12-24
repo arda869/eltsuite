@@ -4,6 +4,19 @@ import copy from '../../scripts/invitation-copy.json';
 
 type Invitation = { name?: string; email?: string; byName?: string; orgName?: string; existing?: boolean; admin?: boolean; color?: string; logo?: string };
 
+// An invitation that can’t be used any more: what happened and what to do, never “You’re invited”.
+export function InvitationOver({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="intro inv-intro">
+      <Wordmark big />
+      <div role="alert">
+        <h1>{title}</h1>
+        <p>{body}</p>
+      </div>
+    </div>
+  );
+}
+
 // The landing page continues the invitation email, using the same approved introduction.
 export function InvitationIntro({ invitation: inv, organisation = false, children }: { invitation?: Invitation; organisation?: boolean; children?: ReactNode }) {
   const org = inv?.orgName || 'your organisation';
@@ -25,7 +38,8 @@ export function InvitationIntro({ invitation: inv, organisation = false, childre
       <p>{sentence}</p>
       {!existing && <p>{copy.intro}</p>}
       <ul className="inv-benefits">{benefits.map(text => <li key={text}>{text}</li>)}</ul>
-      <a className="btn primary" href="#teacher-sign-in">{existing ? 'Sign in to see the invitation' : 'Create my account'}</a>
+      {/* Only where the form is below this text: beside it, the form is already there. */}
+      <a className="btn primary inv-jump" href="#teacher-sign-in">{existing ? 'Sign in to see the invitation' : 'Create my account'}</a>
       {inv?.email && <p className="hint">{existing ? `Sign in with ${inv.email}. You can say yes or no there.` : `Choose a password, or use Google with ${inv.email}.`}</p>}
       {children}
     </div>
