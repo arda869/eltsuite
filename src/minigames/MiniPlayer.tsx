@@ -154,7 +154,8 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
     window.addEventListener('resize', look);
     return () => { watch.disconnect(); window.removeEventListener('resize', look); };
   }, [full, words.length]);
-  const shape: Shape = useMemo(() => shapeOf(Math.max(size.w, 200), Math.max(size.h, 200), letters, size.safe), [size, letters]);
+  const upright = !!kind.tall && state !== 'plain', ear = !!kind.listen, wants = useMemo(() => ({ upright, ear }), [upright, ear]);
+  const shape: Shape = useMemo(() => shapeOf(Math.max(size.w, 200), Math.max(size.h, 200), letters, size.safe, wants), [size, letters, wants]);
   const room = useRef(shape); room.current = shape;
   useEffect(() => { engine.current?.resize(shape); }, [shape]);
 
@@ -325,7 +326,7 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
   const has = playing && play && moment && !moment.ended && people.length > 1 ? kind.with?.(seedOf(play), moment.i, { ...play, m: play.m && play.m.t >= moment.from ? play.m : undefined }, people.map((p) => p.id)) : undefined;
   const hasIt = !has ? '' : has === me ? 'You have it' : `${people.find((p) => p.id === has)?.name || 'Somebody'} has it`;
   return (
-    <div ref={outer} className={'mini-outer' + (fill ? ' is-fill' : '')} style={fill || !width ? undefined : { height: naturalHeight(width, letters, screen, spare) }}>
+    <div ref={outer} className={'mini-outer' + (fill ? ' is-fill' : '')} style={fill || !width ? undefined : { height: naturalHeight(width, letters, screen, spare, wants) }}>
       <div ref={root} className={`mini is-${shape.how}${shape.low ? ' is-low' : ''}${full ? ' is-full' : ''}${playing ? ' is-on' : ''}`} data-game={game.game} data-look={look} tabIndex={-1} onPointerUpCapture={wake} onKeyDown={key} role="group" aria-label={title}
         style={{ '--plate': `${shape.plate.h}px`, '--plate-w': `${shape.plate.w}px`, '--text': `${shape.text}px`, '--col': `${shape.col}px`, '--st': `${size.safe.top}px`, '--sl': `${size.safe.left}px`, '--sr': `${size.safe.right}px`, '--sb': `${size.safe.bottom}px` } as CSSProperties}>
         <span ref={safe} className="mini-safe" aria-hidden="true" />

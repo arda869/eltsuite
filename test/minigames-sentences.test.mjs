@@ -140,6 +140,24 @@ test('on the smallest phone every word is a full target in three rows, large eno
   assert.ok(S.layOut(['internationalisation', ...Array(11).fill('extraordinarily')], { w: 0.96, rows: 3 }).rows.length <= 3);
 });
 
+test('a phone held upright has four rows, larger words and nothing past the edges', () => {
+  const inside = (b, what) => assert.ok(b.x - b.w / 2 >= 0 && b.x + b.w / 2 <= 1 && b.y - b.h / 2 >= 0 && b.y + b.h / 2 <= 1, what);
+  for (const tall of [true, false]) {
+    const train = S.trainPlan(tall, true), echo = S.echoPlan(tall), bugs = S.bugsPlan(tall), least = tall ? S.LEAST_TALL : S.LEAST;
+    for (const [name, p, over] of [['train', train, train.track], ['echo', echo, echo.hear.y + echo.hear.h / 2]]) {
+      inside(p.board, `${name}: the board`); assert.equal(p.foot.length, p.room.rows); assert.ok(p.high >= least.h && p.foot[0] <= 1, name);
+      p.foot.slice(1).forEach((y, i) => assert.ok(p.foot[i] - y >= p.high - 0.001, `${name}: the rows lie on each other`));
+      assert.ok(p.foot.at(-1) - p.high >= over - 0.001, `${name}: the top row lies on what is over it`);
+    }
+    inside(train.clock, 'the clock'); inside(echo.hear, 'Listen'); assert.ok(train.board.x + train.board.w / 2 <= train.clock.x - train.clock.w / 2, 'the board covers the clock');
+    assert.ok(bugs.room.rows * bugs.high <= bugs.page.h && bugs.room.w < bugs.page.w && bugs.page.w < 1); assert.ok(bugs.pick.y[0] - bugs.pick.h / 2 >= bugs.page.top + bugs.page.h && bugs.pick.y[1] + bugs.pick.h / 2 <= 1); assert.ok(bugs.pick.y[1] - bugs.pick.y[0] >= bugs.pick.h - 0.001 && bugs.pick.dx + bugs.pick.w / 2 <= 0.5);
+  }
+  // The smallest upright frame is 240 by 320.
+  assert.ok(S.LEAST_TALL.w * 240 >= 43.9 && S.LEAST_TALL.h * 320 >= 43.9);
+  const p = S.trainPlan(true, true), size = (s) => { const l = S.layOut(line(s).cars, p.room, p.pad, p.type); assert.ok(l.rows.length <= 4, s); assert.ok(l.wide.every((w) => w >= S.LEAST_TALL.w), s); return l.size; };
+  assert.ok(size('She lives in Rome.') * 390 >= 36); assert.ok(size('My younger sister often gets up late at the weekend.') * 390 >= 26); assert.ok(size('My grandparents usually go swimming together before an early Saturday morning breakfast.') * 287 >= 13);
+});
+
 test('the teacher reads in plain words what to change', () => {
   const p = (g, w, c = '') => S.lineProblem(g, { w, c });
   const long = 'One two three four five six seven eight nine ten eleven twelve thirteen.';

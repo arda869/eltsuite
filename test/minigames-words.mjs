@@ -98,10 +98,12 @@ const journeys = {
   'One hunt on a computer and a phone': async () => {
     const ctx = await browser.newContext({ viewport: { width: 1000, height: 700 } }), url = (me) => `${BUGS}&share=hunt&people=Mia,Ken,Ana&me=${me}`;
     const mia = await open(url('Mia'), { ctx }), ken = await open(url('Ken'), { ctx, size: [390, 844] }); await play(mia); await ken.locator('.mini.is-on').waitFor(); await hit(ken, 'go').waitFor();
-    // Everything to press is in the same part of the frame on both, so a pointer on one means the same thing on the other.
+    // The same things to press on both, by the same ids, so a pointer on one shows on the same thing on the other. A phone
+    // held upright has them in other places; two wide screens have them in the same ones.
+    const things = (p) => p.locator('.mini-hit').evaluateAll((all) => all.map((e) => e.dataset.point + ' ' + e.getAttribute('aria-label')).sort());
     const places = (p) => p.evaluate(() => { const f = document.querySelector('.mini-frame').getBoundingClientRect(); return [...document.querySelectorAll('.mini-hit')].map((e) => { const b = e.getBoundingClientRect(); return [e.dataset.point, e.getAttribute('aria-label'), ...[(b.x - f.x) / f.width, (b.y - f.y) / f.height, b.width / f.width].map((n) => Math.round(n * 50))].join(' '); }); });
-    same(await places(ken), await places(mia), 'Where things are on the phone');
-    await press(mia, 'go'); await hit(ken, 'goes').waitFor(); same(await places(ken), await places(mia), 'The choices on the phone');
+    same(await things(ken), await things(mia), 'What there is on the phone');
+    await press(mia, 'go'); await hit(ken, 'goes').waitFor(); same(await things(ken), await things(mia), 'The choices on the phone');
     // Ken chooses for the mistake Mia opened, and Mia mends another one.
     await press(ken, 'goes'); await until(mia, async () => !(await hit(mia, 'go').count()), 'Ken’s word on Mia’s screen');
     await press(mia, 'the'); await press(mia, 'Take it out'); await until(ken, async () => !(await hit(ken, 'the').count()), 'Mia’s change on the phone');
@@ -146,8 +148,15 @@ const journeys = {
         if (h.l < seen.box.l - 1 || h.r > seen.box.r + 1 || h.t < seen.box.t - 1 || h.b > seen.box.b + 1) throw Error(`${where}: part of the bar is cut off: ${JSON.stringify(h)}`);
         if (h.l < seen.frame.r - 1 && h.r > seen.frame.l + 1 && h.t < seen.frame.b - 1 && h.b > seen.frame.t + 1) throw Error(`${where}: the bar covers the frame.`);
       }
-      if (Math.abs(seen.frame.w / seen.frame.h - 4 / 3) > 0.02) throw Error(`${where}: the frame is not 4 by 3.`);
-      if (size[0] === 390) { await p.setViewportSize({ width: 844, height: 390 }); await p.locator('.mini.is-side.is-on').waitFor(); }
+      if (Math.abs(seen.frame.w / seen.frame.h - (size[0] < 620 && size[1] > size[0] ? 3 / 4 : 4 / 3)) > 0.02) throw Error(`${where}: the frame is ${seen.frame.w} by ${seen.frame.h}.`);
+      // (On a tablet held upright, the part of the page a game stands in is wider than it is high.)
+      // Turned on its side, the game goes on with the same words, all of them in the frame. Turned back as well.
+      if (size[0] === 390) for (const [width, height, how] of [[844, 390, 'side'], [390, 844, 'tall']]) {
+        await p.setViewportSize({ width, height }); await p.locator(`.mini.is-${how}.is-on`).waitFor(); await p.waitForTimeout(400);
+        const f = await p.locator('.mini-frame').boundingBox(), hits = await p.locator('.mini-hit').evaluateAll((all) => all.map((e) => { const b = e.getBoundingClientRect(); return { n: e.getAttribute('aria-label'), l: b.left, t: b.top, r: b.right, b: b.bottom }; }));
+        same(hits.map((h) => h.n).sort(), seen.hits.map((h) => h.n).sort(), `${where}, turned: what there is to press`);
+        for (const h of hits) if (h.l < f.x - 1.5 || h.r > f.x + f.width + 1.5 || h.t < f.y - 1.5 || h.b > f.y + f.height + 1.5) throw Error(`${where}: turned, ${h.n} has left the frame.`);
+      }
       await p.context().close();
     }
   },

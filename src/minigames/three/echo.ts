@@ -1,28 +1,28 @@
 import * as T from 'three';
-import { complete, couple, echoAt, endOf, layOut, lineIn, looseOf, PLAYS, sentenceOf, textOf, timesHeard, tokensOf, trainOf, tried, type Line } from '../sentences';
+import { complete, couple, echoAt, echoPlan, endOf, layOut, lineIn, looseOf, PLAYS, sentenceOf, textOf, timesHeard, tokensOf, trainOf, tried, type Line } from '../sentences';
 import { wordsOf, type MiniMark } from '../rules';
 import type { Hit, World } from '../world';
 import { clamp, ease, group, mesh } from './kit';
-import { board, line, spot, type Piece } from './sentence';
+import { board, bothFrames, line, spot, type Piece } from './sentence';
 import type { Stage } from './stage';
 
 // Echo cave: our long-eared friend calls a sentence into the cave. It comes back as words in bubbles, which soon go
 // quiet. Touched in the right order, they write the sentence on the stone. A sentence can be heard only so often.
 // Where it can't be read aloud, or sound is off, the words light up on the stone one after another instead.
 
-const FOOT = [0.985, 0.8, 0.615], HIGH = 0.1835, NEAR = 2.4;
-const HEAR: Hit = { id: 'listen', label: 'Listen', x: 0.5, y: 0.318, w: 0.27, h: 0.215, key: ' ' };
+const NEAR = 2.4;
 /** About how long the sentence takes to say. */
 const long = (words: number) => 0.7 + words * 0.42;
 
 type Bubble = { id: number; g: T.Group; skin: T.Mesh; text: T.Mesh; mat: T.MeshBasicMaterial; home: T.Vector3; hit: Hit; shake: number; order: number; q: number; size: number };
 
-export function echoWorld(stage: Stage): World {
-  const { scene, kit, api } = stage, words = wordsOf(api.game), still = api.calm ? 0 : 1, plays = Math.max(1, Math.round(api.game.settings.plays ?? PLAYS));
+export const echoWorld = (stage: Stage) => bothFrames(stage, (tall) => ({ look: [0, 0, 0], from: [0, 0.1, 1], far: 17, tall }), cavern);
+
+function cavern(stage: Stage): World {
+  const { scene, kit, api } = stage, words = wordsOf(api.game), still = api.calm ? 0 : 1, tall = stage.tall, P = echoPlan(tall), { foot: FOOT, high: HIGH } = P, HEAR: Hit = { id: 'listen', label: 'Listen', ...P.hear, key: ' ' }, plays = Math.max(1, Math.round(api.game.settings.plays ?? PLAYS));
   scene.add(kit.sky('#1b1650', '#3a2f8f', '#0f4a66', { dir: [0, 0.16, -1], color: '#7fe9ff', power: 0.55 }));
   scene.fog = new T.Fog('#33297d', 20, 62);
   stage.light('#cfe4ff', 1.9, [-4, 9, 11], '#a99bff', '#1f8f9c', 1.25, 13);
-  stage.aim(new T.Vector3(0, 0, 0), [0, 0.1, 1], 17);
 
   // The cave: rock all round, teeth of stone above and below, a bright way out at the back and a pool.
   const cave = new T.Group(), rock = (c: string) => kit.mat(c, { flat: true, rough: 0.95, coat: 0 }), dark = ['#4a3d8f', '#54459c', '#433a86', '#5d4fa8'].map(rock), lump = kit.keep(new T.IcosahedronGeometry(1, 1)), tooth = kit.cone(1, 1, 7);
@@ -37,7 +37,7 @@ export function echoWorld(stage: Stage): World {
   for (let i = 0; i < 30; i++) { const a = Math.PI + (i / 29) * Math.PI; put(Math.cos(a) * 13.4, -5.6 - kit.rr(0, 0.8), -2 - Math.sin(a) * 7.6, kit.rr(1.1, 1.7), i); }
   const gem = kit.keep(new T.OctahedronGeometry(1, 0)), tones = ['#4fe3ff', '#ff7ad9', '#8f7bff', '#5dffb0', '#ffd15c'], gems = tones.map((c) => kit.mat(c, { rough: 0.15, coat: 0.6, flat: true, glow: c, glowBy: 0.75 }));
   const cluster = (x: number, y: number, z: number, s: number, i: number, down = 1) => { for (let k = 0; k < 5; k++) { const h = s * kit.rr(0.7, 1.5), o = mesh(gem, gems[i % 5], x + (k - 2) * s * 0.36, y + down * h * 0.45, z + kit.rr(-0.2, 0.3), [h * 0.24, h, h * 0.24]); o.rotation.z = -(k - 2) * 0.24 * down; o.castShadow = false; cave.add(o); } };
-  for (const [x, y, z, s, i] of [[-7.4, -3.6, -3, 1.25, 0], [7.7, -3.4, -3, 1.4, 1], [-10.6, -2, -5, 1.8, 2], [10.8, -1.6, -5, 1.7, 3], [-14, -4, -3, 2, 1], [14.5, -4, -3, 2.1, 0], [-19, -2, -6, 2.4, 3], [19, -3, -6, 2.4, 2], [-5.4, 1.4, -13, 1.2, 3], [5.6, 1.6, -13, 1.2, 4], [-9.4, -9.4, 5, 1, 1], [8, -9.8, 5.4, 1.2, 0], [0.5, -10.6, 6, 0.9, 2]] as const) cluster(x, y, z, s, i);
+  for (const [x, y, z, s, i] of [[-7.4, -3.6, -3, 1.25, 0], [7.7, -3.4, -3, 1.4, 1], [-10.6, -2, -5, 1.8, 2], [10.8, -1.6, -5, 1.7, 3], [-14, -4, -3, 2, 1], [14.5, -4, -3, 2.1, 0], [-19, -2, -6, 2.4, 3], [19, -3, -6, 2.4, 2], [-5.4, 1.4, -13, 1.2, 3], [5.6, 1.6, -13, 1.2, 4], [-9.4, -9.4, 5, 1, 1], [8, -9.8, 5.4, 1.2, 0], [0.5, -10.6, 6, 0.9, 2]] as const) cluster(tall ? x * 0.56 : x, y, z, tall ? s * 0.7 : s, i);
   for (const [x, y, z, s, i] of [[-8.6, 7.6, -7, 1.3, 1], [8.8, 7.8, -7, 1.3, 0], [-15, 9.6, -8, 1.8, 2], [15, 9.4, -8, 1.8, 3], [0, 12.5, -10, 1.8, 0], [-6, 15.5, -10, 2, 3], [7, 16, -10, 2, 1]] as const) cluster(x, y, z, s, i, -1);
   scene.add(kit.bake(cave));
   const pool = mesh(kit.keep(new T.CircleGeometry(1, 48)), kit.mat('#1398b4', { rough: 0.75, coat: 0, glow: '#0a7f9f', glowBy: 0.25 }), 0, -4.4, -2, [13, 7.5, 1]); pool.rotation.x = -Math.PI / 2; scene.add(pool);
@@ -45,11 +45,11 @@ export function echoWorld(stage: Stage): World {
   const sparks = Array.from({ length: 30 }, (_, i) => { const o = new T.Mesh(kit.ball, kit.mat(['#fff2b0', '#a8f6ff', '#ffc4ef'][i % 3], { glow: ['#ffe27a', '#7ff0ff', '#ff9fe2'][i % 3], glowBy: 1.6 })); o.position.set(kit.rr(-13, 13), kit.rr(-8, 13), kit.rr(-9, -1)); o.scale.setScalar(kit.rr(0.035, 0.075)); scene.add(o); return { o, y: o.position.y, a: kit.rr(0, 6) }; });
 
   // The stone the sentence is written on.
-  const place = spot(stage, 0.5, 0.112, 0.94, 0.168, -0.6), stone = board(kit, place.w, place.h, { face: '#5a4fa6', edge: '#3f3580', gap: '#7ff0ff' });
+  const place = spot(stage, P.board.x, P.board.y, P.board.w, P.board.h, -0.6), stone = board(kit, place.w, place.h, { face: '#5a4fa6', edge: '#3f3580', gap: '#7ff0ff' });
   stone.position.copy(place.at); scene.add(stone);
 
   // Our friend on a rock, with a shell to call into. It is the button that plays the sentence.
-  const seat = spot(stage, 0.5, 0.425, 0.3, 0.05, -0.5), pal = kit.pal({ body: '#b28dff', belly: '#efe2ff', ears: 'bunny', scarf: '#ffb52e' }), shell = new T.Group();
+  const seat = spot(stage, P.seat.x, P.seat.y, P.seat.w, P.seat.h, -0.5), pal = kit.pal({ body: '#b28dff', belly: '#efe2ff', ears: 'bunny', scarf: '#ffb52e' }), shell = new T.Group();
   const ledge = kit.bake(group(mesh(lump, dark[3], 0, -0.75, 0, [2.5, 0.85, 1.3]), mesh(lump, dark[1], -1.6, -1, 0.1, [1.2, 0.8, 1]), mesh(lump, dark[0], 1.7, -1, 0.1, [1.2, 0.8, 1]))); ledge.position.copy(seat.at); scene.add(ledge);
   pal.scale.setScalar(1.12); pal.position.set(seat.at.x - 0.62, seat.at.y - 0.1, 0.1); pal.rotation.y = 0.35; scene.add(pal);
   const gold = kit.toy('#ffc53d', { glow: '#ffb52e', glowBy: 0.2 }), bell = kit.bake(group(
@@ -84,9 +84,9 @@ export function echoWorld(stage: Stage): World {
   const load = (i: number, _from: number, mark: MiniMark) => {
     scene.remove(all); all = new T.Group(); scene.add(all); index = i; heard = 0; from = -1; silent = false; wrote = '';
     sentence = lineIn(api.game, words, i); done = mark.p ?? 0; over = mark.r ? 'right' : mark.x ? 'missed' : '';
-    const loose = looseOf(sentence, `${api.seed}:${i}`), laid = layOut(loose.map((k) => sentence.cars[k]), { w: 0.96, rows: 3 }, 0.06), inIt = trainOf(sentence, done);
+    const loose = looseOf(sentence, `${api.seed}:${i}`), laid = layOut(loose.map((k) => sentence.cars[k]), P.room, P.pad, P.type), inIt = trainOf(sentence, done);
     bubbles = laid.rows.flatMap((row, r) => {
-      const total = row.reduce((n, k) => n + laid.wide[k], 0), gap = Math.min(0.03, (0.96 - total) / Math.max(1, row.length)), y = (laid.rows.length === 3 ? FOOT[2 - r] : laid.rows.length === 2 ? [0.72, 0.93][r] : 0.82) - HIGH / 2; let x = 0.5 - (total + gap * (row.length - 1)) / 2;
+      const total = row.reduce((n, k) => n + laid.wide[k], 0), gap = Math.min(0.03, (P.room.w - total) / Math.max(1, row.length)), n = laid.rows.length, y = (n === FOOT.length ? FOOT[n - 1 - r] : tall ? 0.775 + HIGH / 2 + (r - (n - 1) / 2) * 0.158 : n === 2 ? [0.72, 0.93][r] : 0.82) - HIGH / 2; let x = 0.5 - (total + gap * (row.length - 1)) / 2;
       return row.map((k) => {
         const w = laid.wide[k], s = spot(stage, x + w / 2, y, w, HIGH, NEAR), id = loose[k], c = TONES[(k * 2 + i) % TONES.length]; x += w + gap;
         const rad = s.h * 0.41, skin = new T.Mesh(kit.cap(rad, Math.max(0.01, s.w * 0.97 - rad * 2), 28), kit.mat(c, { rough: 0.08, coat: 1, glow: c, glowBy: 0.3, opacity: 0.84 })); skin.rotation.z = Math.PI / 2; skin.scale.z = 0.55; skin.renderOrder = 1;

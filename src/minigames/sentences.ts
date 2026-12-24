@@ -241,15 +241,18 @@ export const timesHeard = (v: unknown): number => { const n = (v as { heard?: nu
 
 // Laying words out -------------------------------------------------------------------------------
 
+type Size = { w: number; h: number };
 /** The smallest a target may be: 44 px when the frame is 320 px wide. Fractions of the frame. */
-export const LEAST = { w: 0.1375, h: 0.1835 };
+export const LEAST: Size = { w: 0.1375, h: 0.1835 };
+/** In the frame of a phone held upright, which is used from 240 by 320 px (shape.ts). */
+export const LEAST_TALL: Size = { w: 0.1835, h: 0.1375 };
 // How wide our typeface is, in hundredths of its size. Every screen must lay the words out alike, so it is not measured.
 const NARROW = "ijl.,'’!|:;1", WIDE = 'mwMWOQ@%&';
 const widthOf = (s: string) => [...s].reduce((n, c) => n + (c === ' ' ? 0.2 : NARROW.includes(c) ? 0.3 : WIDE.includes(c) ? 0.8 : /\p{Lu}/u.test(c) ? 0.62 : /\p{Script=Latin}|\p{N}/u.test(c) ? 0.51 : 1), 0);
 export type Laid = { rows: number[][]; wide: number[]; size: number };
 /** Words in rows, as large as they can be in this part of the frame. size: how large the letters are, across the
  * frame (0.05 is 16 px when it is 320 wide). wide: the room of each word, never less than a target. */
-export function layOut(words: string[], room: { w: number; rows: number }, pad = 0.045, sizes = [0.075, 0.07, 0.065, 0.06, 0.055, 0.052, 0.05, 0.047, 0.044, 0.041, 0.038]): Laid {
+export function layOut(words: string[], room: { w: number; rows: number; least?: number }, pad = 0.045, sizes = [0.075, 0.07, 0.065, 0.06, 0.055, 0.052, 0.05, 0.047, 0.044, 0.041, 0.038]): Laid {
   const wrap = (wide: number[], most: number) => {
     const rows: number[][] = [[]];
     let x = 0;
@@ -257,7 +260,7 @@ export function layOut(words: string[], room: { w: number; rows: number }, pad =
     return rows;
   };
   const fill = (size: number, squeeze = 1) => {
-    const wide = words.map((w) => Math.min(room.w, Math.max(LEAST.w, (widthOf(w) * size + pad) * squeeze)));
+    const wide = words.map((w) => Math.min(room.w, Math.max(room.least ?? LEAST.w, (widthOf(w) * size + pad) * squeeze)));
     let rows = wrap(wide, room.w);
     // Rows about as long as each other, never one word alone under a full row when it can be helped.
     for (let w = room.w - 0.02; w > 0.3; w -= 0.02) { const even = wrap(wide, w); if (even.length > rows.length || wide.some((x) => x > w)) break; rows = even; }
@@ -269,6 +272,25 @@ export function layOut(words: string[], room: { w: number; rows: number }, pad =
   for (let k = 0.95; k > 0.3; k -= 0.05) { const l = fill(s, k); if (l.rows.length <= room.rows) return { ...l, size: s * k }; }
   return fill(s, 0.3);
 }
+
+// Where things stand ----------------------------------------------------------------------------
+// Fractions of the frame, from the top left. `tall`: the frame of 3 by 4 for a phone held upright; without it, 4 by 3.
+// `foot`: where each row of words ends, the one nearest the learner first. `high`: how high a row is.
+
+const TYPE = [0.1, 0.095, 0.09, 0.085, 0.08, 0.075, 0.07, 0.065, 0.06, 0.055, 0.05, 0.045, 0.04];
+type Box = Size & { x: number; y: number };
+export type RowPlan = { foot: number[]; high: number; room: { w: number; rows: number; least: number }; pad: number; type?: number[]; board: Box };
+const WIDE_ROOM = { rows: 3, least: LEAST.w }, TALL_ROOM = { rows: 4, least: LEAST_TALL.w };
+export const trainPlan = (tall: boolean, clock: boolean): RowPlan & { track: number; clock: Box } => (tall
+  ? { foot: [0.985, 0.838, 0.691, 0.544], high: LEAST_TALL.h, room: { w: 0.96, ...TALL_ROOM }, pad: 0.06, type: TYPE, track: 0.345, board: { x: clock ? 0.4 : 0.5, y: 0.098, w: clock ? 0.75 : 0.94, h: 0.165 }, clock: { x: 0.89, y: 0.09, w: 0.18, h: 0.135 } }
+  : { foot: [0.975, 0.7915, 0.608], high: LEAST.h, room: { w: 0.97, ...WIDE_ROOM }, pad: 0.045, track: 0.414, board: { x: clock ? 0.425 : 0.5, y: 0.108, w: clock ? 0.8 : 0.95, h: 0.172 }, clock: { x: 0.918, y: 0.108, w: 0.13, h: 0.172 } });
+export const echoPlan = (tall: boolean): RowPlan & { hear: Box; seat: Box } => (tall
+  ? { foot: [0.99, 0.846, 0.702, 0.558], high: LEAST_TALL.h, room: { w: 0.96, ...TALL_ROOM }, pad: 0.085, type: TYPE, board: { x: 0.5, y: 0.09, w: 0.94, h: 0.14 }, hear: { x: 0.5, y: 0.3, w: 0.5, h: 0.2 }, seat: { x: 0.5, y: 0.385, w: 0.3, h: 0.05 } }
+  : { foot: [0.985, 0.8, 0.615], high: LEAST.h, room: { w: 0.96, ...WIDE_ROOM }, pad: 0.06, board: { x: 0.5, y: 0.112, w: 0.94, h: 0.168 }, hear: { x: 0.5, y: 0.318, w: 0.27, h: 0.215 }, seat: { x: 0.5, y: 0.425, w: 0.3, h: 0.05 } });
+/** `page`: where the page the sentence is on begins, its height and width. `pick`: the rows of answers under it. */
+export const bugsPlan = (tall: boolean) => (tall
+  ? { page: { top: 0.012, h: 0.575, w: 0.95 }, high: LEAST_TALL.h, room: { w: 0.9, ...TALL_ROOM }, pad: 0.065, type: TYPE.slice(1), pick: { y: [0.69, 0.85], w: 0.465, h: 0.145, dx: 0.242, type: 0.19 } }
+  : { page: { top: 0.02, h: 0.5605, w: 0.985 }, high: LEAST.h, room: { w: 0.955, ...WIDE_ROOM }, pad: 0.05, type: [0.06, 0.057, 0.055, 0.052, 0.05, 0.047, 0.044, 0.041, 0.038], pick: { y: [0.71, 0.894], w: 0.47, h: LEAST.h, dx: 0.243, type: 0.128 } });
 
 // What the teacher should change --------------------------------------------------------------------
 

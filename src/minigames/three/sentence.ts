@@ -1,6 +1,9 @@
 import * as T from 'three';
 import { clamp, type Kit } from './kit';
 import type { Stage } from './stage';
+import type { Cam } from '../places';
+import type { MiniMark } from '../rules';
+import type { World } from '../world';
 
 // The parts the sentence games share: words painted all at one size, and a board the sentence is written on as it
 // grows. Both use our own typeface, and are always flat to the reader.
@@ -61,6 +64,31 @@ export function board(kit: Kit, w: number, h: number, { face = '#24524a', edge =
     t.needsUpdate = true;
   };
   return g;
+}
+
+/** A world that stands differently in the two frames (stage.tall). Each is built the first time it is needed, and the
+ * game goes on in the other one when a phone is turned. */
+export function bothFrames(stage: Stage, cam: (tall: boolean) => Cam, make: (stage: Stage) => World): World {
+  const made = new Map<boolean, { world: World; things: T.Object3D[] }>();
+  let on = stage.tall, now = 0, last: { index: number; from: number; mark: MiniMark } | null = null, steered: Parameters<NonNullable<World['steer']>>[0] | undefined;
+  const stand = () => { on = stage.tall; stage.see(cam(on)); const had = made.get(on); if (had) stage.scene.add(...had.things); else made.set(on, { world: make(stage), things: [] }); return made.get(on)!.world; };
+  let world = stand();
+  return {
+    load: (index, from, mark) => { last = { index, from, mark }; steered = undefined; world.load(index, from, mark); },
+    change: (mark, before) => { if (last) last.mark = mark; world.change(mark, before); },
+    tick: (dt, g) => { now = g; world.tick(dt, g); },
+    press: (id) => world.press(id),
+    steer: (m) => { steered = m; world.steer?.(m); },
+    key: world.key && ((k) => world.key!(k)),
+    drag: world.drag && ((id, x, y, done) => world.drag!(id, x, y, done)),
+    shape: () => {
+      if (stage.tall === on) return;
+      made.get(on)!.things = [...stage.scene.children]; stage.scene.remove(...stage.scene.children); world = stand();
+      if (!last) return;
+      world.load(last.index, last.from, last.mark); world.tick(0, now); if (steered !== undefined) world.steer?.(steered);
+    },
+    dispose: () => made.forEach((m) => { m.world.dispose?.(); m.things.forEach((o) => o.traverse((q) => { if (q instanceof T.DirectionalLight) q.shadow.map?.dispose(); })); }),
+  };
 }
 
 /** Where a box in the frame is in the world, on a plane facing the front: its middle, and how wide and high it is. */

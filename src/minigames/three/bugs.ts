@@ -1,37 +1,35 @@
 import * as T from 'three';
-import { allMended, bare, bugOn, chose, crawl, crawlers, huntOf, layOut, LEAST, mends, sentenceOf, wordsNow, type Crawler, type Hunt } from '../sentences';
+import { allMended, bare, bugOn, bugsPlan, chose, crawl, crawlers, huntOf, layOut, mends, sentenceOf, wordsNow, type Crawler, type Hunt } from '../sentences';
 import { mix } from '../spell';
 import { wordsOf, type MiniMark } from '../rules';
 import type { Hit, World } from '../world';
 import { at, clamp, ease, group, mesh } from './kit';
-import { line, near, spot } from './sentence';
+import { bothFrames, line, near, spot } from './sentence';
 import type { Stage } from './stage';
 
 // Bug hunt: a sentence stands on a big page in our garden, and bugs crawl about on it. Some sit on mistakes and some
 // don't. Caught on a mistake, a bug waits while the right words are chosen, then flies away; anywhere else it wakes up
 // and settles on another word.
 
-const TOP = 0.02, ROWS = 3, PAGE = 0.5605; // the page: three rows of words from the top of the frame
-const PICK = { y: [0.71, 0.894], w: 0.47 }; // the answers to choose from, two rows of two under it
 const PAGE_Z = 0, PICK_Z = 5.5;
-
-const SIZES = [0.06, 0.057, 0.055, 0.052, 0.05, 0.047, 0.044, 0.041, 0.038];
 
 type Leaf = { id: string; g: T.Group; text: T.Mesh; to: T.Vector3; w: number; hit: Hit; shake: number; was: number; card: T.Mesh; gone: number; fresh: boolean };
 type Insect = { id: string; g: T.Group; wings: T.Object3D[]; legs: T.Object3D[]; word: number; from: T.Vector3; q: number; away: number; mistake: number; wake: number };
 
-export function bugsWorld(stage: Stage): World {
-  const { scene, kit, api } = stage, words = wordsOf(api.game), still = api.calm ? 0 : 1;
+export const bugsWorld = (stage: Stage) => bothFrames(stage, (tall) => ({ look: [0, 0, 0], from: [0, 0.1, 1], far: 17, tall }), garden);
+
+function garden(stage: Stage): World {
+  const { scene, kit, api } = stage, words = wordsOf(api.game), still = api.calm ? 0 : 1, tall = stage.tall;
+  const P = bugsPlan(tall), { top: TOP, h: PAGE } = P.page, PICK = P.pick, near0 = tall ? 0.46 : 1; // what grows beside the page stands closer in a narrow frame
   scene.add(kit.sky('#3aa0ea', '#b4e6ff', '#e4f4cf', { dir: [0.6, 0.35, -0.7], color: '#fff0b8', power: 0.8 }));
   scene.fog = new T.Fog('#c6ecd9', 26, 90);
   stage.light('#fff3d8', 3, [5, 11, 10], '#d8f1ff', '#7fae5a', 1.15, 13);
-  stage.aim(new T.Vector3(0, 0, 0), [0, 0.1, 1], 17);
   const floor = stage.point(0.5, 0.84, { z: 0 }).y;
 
   // The garden: grass, giant flowers, mushrooms and a fence, going on past the frame on every side.
-  const garden = new T.Group(), lawn = kit.mat('#7ccb52', { rough: 0.95, coat: 0, sheen: '#e9ffb0' });
-  garden.add(mesh(kit.box(90, 6, 46, 0.4), lawn, 0, floor - 3, -8));
-  for (const [x, z, r, c] of [[-13, -17, 7, '#7fcf6a'], [12, -19, 8, '#74c67a'], [0, -26, 9, '#8fd4a0'], [-29, -22, 10, '#8fd4a0'], [29, -22, 11, '#86cf8a']] as const) garden.add(mesh(kit.sph, kit.mat(c, { rough: 1, coat: 0 }), x, floor - 1.5, z, [r * 1.4, r * 0.75, r]));
+  const yard = new T.Group(), lawn = kit.mat('#7ccb52', { rough: 0.95, coat: 0, sheen: '#e9ffb0' });
+  yard.add(mesh(kit.box(90, 6, 46, 0.4), lawn, 0, floor - 3, -8));
+  for (const [x, z, r, c] of [[-13, -17, 7, '#7fcf6a'], [12, -19, 8, '#74c67a'], [0, -26, 9, '#8fd4a0'], [-29, -22, 10, '#8fd4a0'], [29, -22, 11, '#86cf8a']] as const) yard.add(mesh(kit.sph, kit.mat(c, { rough: 1, coat: 0 }), x, floor - 1.5, z, [r * 1.4, r * 0.75, r]));
   const big = (c: string, h: number, s: number) => {
     const g = new T.Group(), green = kit.mat('#4fa548', { rough: 0.8, coat: 0 }), petal = kit.mat(c, { rough: 0.55, sheen: '#ffffff' });
     g.add(mesh(kit.cyl(0.1, 0.14, h, 12), green, 0, h / 2, 0));
@@ -40,27 +38,27 @@ export function bugsWorld(stage: Stage): World {
     head.add(mesh(kit.sph, kit.mat('#ffb52e', { rough: 0.8 }), 0, 0, s * 0.1, [s * 0.46, s * 0.46, s * 0.24])); head.position.y = h; head.rotation.x = -0.1; g.add(head); return g;
   };
   const shroom = (c: string, s: number) => { const g = group(mesh(kit.cyl(0.24, 0.32, 0.9, 20), kit.mat('#fff4e2', { rough: 0.8 }), 0, 0.42, 0), mesh(kit.keep(new T.SphereGeometry(0.8, 28, 16, 0, 6.3, 0, 1.65)), kit.toy(c), 0, 0.72, 0, [1, 0.82, 1])); for (const [a, b] of [[0, 0.5], [1.1, 0.8], [2.3, 0.62], [3.6, 0.8], [5, 0.75], [4.2, 0.35]]) { const q = Math.sin(b * 1.5) * 0.8; g.add(mesh(kit.ball, kit.mat('#fff8ec', { rough: 0.7 }), Math.cos(a) * q, 0.72 + Math.cos(b * 1.5) * 0.66, Math.sin(a) * q, [0.13, 0.07, 0.13])); } g.scale.setScalar(s); return g; };
-  for (const [x, z, c, h, s] of [[-7.9, -1.2, '#ff7aa8', 6.4, 1.15], [8.1, -1.4, '#a98bff', 5.8, 1.1], [-10.6, -2.8, '#ffd23e', 8, 1.3], [10.9, -2.6, '#ff8a4c', 8.4, 1.35], [-13.6, -3, '#ffffff', 6, 1.2], [14, -3.4, '#ff7aa8', 6.6, 1.2], [-4.6, -5, '#ffffff', 9.8, 1.2], [4.4, -5.4, '#ff9fc4', 10.4, 1.3], [0.4, -6, '#ffd23e', 11.6, 1.3], [-17.5, -4, '#a98bff', 8, 1.3], [18, -4, '#ffd23e', 7.6, 1.3]] as const) garden.add(at(big(c, h, s), x, floor, z, -x * 0.02));
-  for (const [x, z, c, s] of [[-6.9, 2.6, '#ef5350', 1.15], [-5.7, 3.4, '#ff8a4c', 0.7], [7, 2.4, '#ef5350', 1], [-12, 0.5, '#7f8cff', 1.4], [12.2, 0.8, '#ff8a4c', 1.5], [16.5, 0, '#ef5350', 1.8], [-17, 0, '#ef5350', 1.8]] as const) garden.add(at(shroom(c, s), x, floor, z));
-  for (let i = 0; i < 60; i++) garden.add(mesh(kit.box(0.5, 2.6, 0.14, 0.12), kit.mat(i % 2 ? '#ffffff' : '#fff3e0', { rough: 0.8 }), (i - 30) * 0.86, floor + 1.2, -8.5));
-  garden.add(mesh(kit.box(56, 0.2, 0.12, 0.04), kit.mat('#fff3e0', { rough: 0.8 }), 0, floor + 0.8, -8.4), mesh(kit.box(56, 0.2, 0.12, 0.04), kit.mat('#fff3e0', { rough: 0.8 }), 0, floor + 1.8, -8.4));
-  for (let i = 0; i < 70; i++) garden.add(at(kit.flower(['#ff7aa8', '#ffffff', '#ffd23e', '#a98bff', '#ff8a4c'][i % 5], kit.rr(1.2, 2.3)), kit.rr(-20, 20), floor, kit.rr(0.6, 4.4)));
-  for (let i = 0; i < 12; i++) garden.add(at(kit.tree(['#4fb75a', '#7ccf4a', '#ff9fbd'][i % 3], kit.rr(2.4, 3.4)), (i - 5.5) * 5 + kit.rr(-1, 1), floor, kit.rr(-14, -11)));
-  const white = kit.cloudMat(); for (const [x, y, z, w] of [[-13, 11, -34, 3.2], [10, 15, -38, 3.8], [25, 12, -36, 3.2], [-28, 17, -40, 4.4], [0, 23, -40, 4.6], [16, 27, -40, 4]] as const) garden.add(at(kit.cloud(white, w, 8), x, y, z));
+  for (const [x, z, c, h, s] of [[-7.9, -1.2, '#ff7aa8', 6.4, 1.15], [8.1, -1.4, '#a98bff', 5.8, 1.1], [-10.6, -2.8, '#ffd23e', 8, 1.3], [10.9, -2.6, '#ff8a4c', 8.4, 1.35], [-13.6, -3, '#ffffff', 6, 1.2], [14, -3.4, '#ff7aa8', 6.6, 1.2], [-4.6, -5, '#ffffff', 9.8, 1.2], [4.4, -5.4, '#ff9fc4', 10.4, 1.3], [0.4, -6, '#ffd23e', 11.6, 1.3], [-17.5, -4, '#a98bff', 8, 1.3], [18, -4, '#ffd23e', 7.6, 1.3]] as const) yard.add(at(big(c, tall ? h * 0.62 : h, tall ? s * 0.8 : s), x * near0, floor, z, -x * 0.02));
+  for (const [x, z, c, s] of [[-6.9, 2.6, '#ef5350', 1.15], [-5.7, 3.4, '#ff8a4c', 0.7], [7, 2.4, '#ef5350', 1], [-12, 0.5, '#7f8cff', 1.4], [12.2, 0.8, '#ff8a4c', 1.5], [16.5, 0, '#ef5350', 1.8], [-17, 0, '#ef5350', 1.8]] as const) yard.add(at(shroom(c, s), x * near0, floor, z));
+  for (let i = 0; i < 60; i++) yard.add(mesh(kit.box(0.5, 2.6, 0.14, 0.12), kit.mat(i % 2 ? '#ffffff' : '#fff3e0', { rough: 0.8 }), (i - 30) * 0.86, floor + 1.2, -8.5));
+  yard.add(mesh(kit.box(56, 0.2, 0.12, 0.04), kit.mat('#fff3e0', { rough: 0.8 }), 0, floor + 0.8, -8.4), mesh(kit.box(56, 0.2, 0.12, 0.04), kit.mat('#fff3e0', { rough: 0.8 }), 0, floor + 1.8, -8.4));
+  for (let i = 0; i < 70; i++) yard.add(at(kit.flower(['#ff7aa8', '#ffffff', '#ffd23e', '#a98bff', '#ff8a4c'][i % 5], kit.rr(1.2, 2.3)), kit.rr(-20, 20), floor, kit.rr(0.6, 4.4)));
+  for (let i = 0; i < 12; i++) yard.add(at(kit.tree(['#4fb75a', '#7ccf4a', '#ff9fbd'][i % 3], kit.rr(2.4, 3.4)), (i - 5.5) * 5 + kit.rr(-1, 1), floor, kit.rr(-14, -11)));
+  const white = kit.cloudMat(); for (const [x, y, z, w] of [[-13, 11, -34, 3.2], [10, 15, -38, 3.8], [25, 12, -36, 3.2], [-28, 17, -40, 4.4], [0, 23, -40, 4.6], [16, 27, -40, 4]] as const) yard.add(at(kit.cloud(white, w, 8), x, y, z));
   // In front, for a tall screen.
-  garden.add(mesh(kit.sph, kit.mat('#8ad65f', { rough: 0.95, coat: 0 }), -5, floor - 3.2, 10, [9, 3, 5]), mesh(kit.sph, kit.mat('#7fcf58', { rough: 0.95, coat: 0 }), 6, floor - 3.6, 10.6, [9, 3, 5]));
-  scene.add(kit.bake(garden));
+  yard.add(mesh(kit.sph, kit.mat('#8ad65f', { rough: 0.95, coat: 0 }), -5, floor - 3.2, 10, [9, 3, 5]), mesh(kit.sph, kit.mat('#7fcf58', { rough: 0.95, coat: 0 }), 6, floor - 3.6, 10.6, [9, 3, 5]));
+  scene.add(kit.bake(yard));
   scene.add(kit.grass(1100, () => [kit.rr(-17, 17), floor, kit.rr(-3, 4.8)], '#6cc04a'));
 
   // The page, on two posts with vines.
-  const page = spot(stage, 0.5, TOP + PAGE / 2, 0.985, PAGE, PAGE_Z), pg = new T.Group(), paperM = kit.mat('#fffaec', { rough: 0.9, coat: 0 });
+  const page = spot(stage, 0.5, TOP + PAGE / 2, P.page.w, PAGE, PAGE_Z), pg = new T.Group(), paperM = kit.mat('#fffaec', { rough: 0.9, coat: 0 });
   pg.add(mesh(kit.box(page.w, page.h, 0.22, 0.1), kit.mat('#c98d56', { rough: 0.8 }), 0, 0, -0.2), mesh(kit.box(page.w - 0.18, page.h - 0.18, 0.16, 0.1), paperM, 0, 0, -0.1));
   for (const s of [-1, 1]) { pg.add(mesh(kit.cyl(0.16, 0.18, 12, 16), kit.mat('#b27a48', { rough: 0.9 }), s * (page.w / 2 - 0.9), -page.h / 2 - 4, -0.5)); for (let i = 0; i < 9; i++) { const l = mesh(kit.sph, kit.mat(i % 2 ? '#58b84e' : '#6fca55', { rough: 0.8, coat: 0 }), s * (page.w / 2 - 0.9) + (i % 2 ? 0.24 : -0.24), -page.h / 2 - 0.2 - i * 0.42, -0.35, [0.27, 0.13, 0.1]); l.rotation.z = i % 2 ? 0.6 : -0.6; pg.add(l); } }
   pg.position.copy(page.at); scene.add(kit.bake(pg));
 
   // Our bear, who keeps the garden and waves the bugs off.
   const bear = kit.pal({ body: '#b9794a', belly: '#ffe3c0', ears: 'bear', scarf: '#35c26b' }), hat = kit.bake(group(mesh(kit.cyl(0.62, 0.66, 0.06, 32), kit.mat('#ffd97a', { rough: 0.9 }), 0, 0, 0), mesh(kit.sph, kit.mat('#ffd97a', { rough: 0.9 }), 0, 0.06, 0, [0.38, 0.3, 0.38]), mesh(kit.cyl(0.385, 0.385, 0.09, 32), kit.toy('#ef5350'), 0, 0.09, 0)));
-  hat.position.set(0, 1.2, 0); hat.rotation.z = 0.08; bear.add(hat); const home = stage.point(0.5, 0.965, { z: 1.6 }); bear.scale.setScalar(1.55); scene.add(bear);
+  hat.position.set(0, 1.2, 0); hat.rotation.z = 0.08; bear.add(hat); const home = stage.point(0.5, tall ? 0.95 : 0.965, { z: 1.6 }); bear.scale.setScalar(tall ? 1.9 : 1.55); scene.add(bear);
   const confetti = kit.confetti(api.calm ? 0 : 34); scene.add(confetti);
 
   // One bug: seen from above on the page, its head to the right.
@@ -78,12 +76,12 @@ export function bugsWorld(stage: Stage): World {
   let hunt: Hunt = { words: [], bugs: [] }, leaves: Leaf[] = [], bugs: Insect[] = [], picks: { g: T.Group; hit: Hit; ok: boolean; text: string; to: T.Vector3; shake: number; off: boolean }[] = [];
   let index = 0, mended = 0, said: string[] = [], over: '' | 'right' | 'missed' = '', opened = -1, now = 0, size = 0.05, all = new T.Group(), top = new T.Group(), paint = new Map<string, string>(), since = 0;
   scene.add(all, top);
-  const W = spot(stage, 0.5, 0.3, 1, 1, PAGE_Z).w, H = spot(stage, 0.5, 0.3, 1, 1, PAGE_Z).h, rowH = LEAST.h;
+  const W = spot(stage, 0.5, 0.3, 1, 1, PAGE_Z).w, H = spot(stage, 0.5, 0.3, 1, 1, PAGE_Z).h, rowH = P.high;
   const plain = kit.mat('#fff0cc', { rough: 0.9, coat: 0 }), lit = kit.mat('#ffd76a', { rough: 0.6, coat: 0.2 }), good = kit.mat('#c9efb4', { rough: 0.8, coat: 0 }), shown = kit.mat('#ffe39a', { rough: 0.8, coat: 0 });
 
   /** Every word where it stands now. A word that stays moves there; a new one lands. */
   const lay = (first = false) => {
-    const list = wordsNow(hunt, over ? (1 << hunt.bugs.length) - 1 : mended), l = layOut(list.map((w) => w.text), { w: 0.955, rows: ROWS }, 0.05, [size]), old = new Map(leaves.map((q) => [q.id, q]));
+    const list = wordsNow(hunt, over ? (1 << hunt.bugs.length) - 1 : mended), l = layOut(list.map((w) => w.text), P.room, P.pad, [size]), old = new Map(leaves.map((q) => [q.id, q]));
     leaves = l.rows.flatMap((row, r) => {
       const total = row.reduce((n, i) => n + l.wide[i], 0), y = TOP + PAGE / 2 + (r - (l.rows.length - 1) / 2) * rowH; let x = 0.5 - total / 2;
       return row.map((i) => {
@@ -103,7 +101,7 @@ export function bugsWorld(stage: Stage): World {
     for (const c of list) {
       const b = bugs.find((q) => q.id === c.id);
       if (b) { if (b.word !== c.word) { b.word = c.word; b.from.copy(b.g.position); b.q = 0; } b.mistake = c.mistake; continue; }
-      const made = makeBug(paint.get(c.id) ?? '#ff5f6d'), k = (W * 0.068) / 1.2; made.g.scale.setScalar(k); all.add(made.g);
+      const made = makeBug(paint.get(c.id) ?? '#ff5f6d'), k = (W * (tall ? 0.092 : 0.068)) / 1.2; made.g.scale.setScalar(k); all.add(made.g);
       bugs.push({ id: c.id, ...made, word: c.word, from: new T.Vector3(0, 0, 0), q: first ? 9 : 0, away: 0, mistake: c.mistake, wake: 0 });
     }
     for (const b of bugs) if (!b.away && !list.some((c) => c.id === b.id)) { b.away = 0.001; b.from.copy(b.g.position); }
@@ -112,11 +110,11 @@ export function bugsWorld(stage: Stage): World {
     if (k === opened) return;
     opened = k; picks.forEach((p) => top.remove(p.g)); picks = [];
     if (k >= 0) mends(hunt, k, `${api.seed}:${index}`).forEach((m, i) => {
-      const x = 0.5 + (i % 2 ? 0.243 : -0.243), y = PICK.y[Math.floor(i / 2)], s = spot(stage, x, y, PICK.w, LEAST.h, PICK_Z), h = s.h * 0.86;
-      const text = line(kit, m.text, s.w * 0.128, s.w * 0.9, '#ffffff'), leafy = kit.bake(group(mesh(kit.box(s.w, h, 0.3, 0.14), kit.toy('#2f9d57')), mesh(kit.box(s.w - 0.24, h - 0.24, 0.32, 0.1), kit.mat('#3bb067', { rough: 0.6, coat: 0.2 }))));
+      const x = 0.5 + (i % 2 ? PICK.dx : -PICK.dx), y = PICK.y[Math.floor(i / 2)], s = spot(stage, x, y, PICK.w, PICK.h, PICK_Z), h = s.h * 0.86;
+      const text = line(kit, m.text, s.w * PICK.type, s.w * 0.9, '#ffffff'), leafy = kit.bake(group(mesh(kit.box(s.w, h, 0.3, 0.14), kit.toy('#2f9d57')), mesh(kit.box(s.w - 0.24, h - 0.24, 0.32, 0.1), kit.mat('#3bb067', { rough: 0.6, coat: 0.2 }))));
       text.position.z = 0.19; const g = group(leafy, text); g.position.copy(s.at); g.position.y -= api.calm ? 0 : 4 + i * 0.4; top.add(g);
       const off = said.includes(chose(hunt, k, m.text)); g.visible = !off;
-      picks.push({ g, ok: m.ok, text: m.text, to: s.at, shake: 9, off, hit: { id: 'o' + i, label: m.text, x, y, w: PICK.w, h: LEAST.h, key: String(i + 1) } });
+      picks.push({ g, ok: m.ok, text: m.text, to: s.at, shake: 9, off, hit: { id: 'o' + i, label: m.text, x, y, w: PICK.w, h: PICK.h, key: String(i + 1) } });
     });
     if (k >= 0) api.say(`Choose the right words: ${picks.filter((p) => !p.off).map((p) => p.text).join(', ')}.`);
     say();
@@ -126,7 +124,7 @@ export function bugsWorld(stage: Stage): World {
     scene.remove(all, top); all = new T.Group(); top = new T.Group(); scene.add(all, top); leaves = []; bugs = []; picks = []; opened = -1;
     index = i; hunt = huntOf(words[i]); mended = mark.f ?? 0; said = mark.w ?? []; over = mark.r ? 'right' : mark.x ? 'missed' : ''; since = mark.t ?? 0;
     // One size of letter for the whole hunt, whatever is put in or taken out.
-    size = Math.min(...Array.from({ length: 1 << hunt.bugs.length }, (_, m) => layOut(wordsNow(hunt, m).map((w) => w.text), { w: 0.955, rows: ROWS }, 0.05, SIZES).size));
+    size = Math.min(...Array.from({ length: 1 << hunt.bugs.length }, (_, m) => layOut(wordsNow(hunt, m).map((w) => w.text), P.room, P.pad, P.type).size));
     paint = new Map(crawlers(hunt, 0, [], `${api.seed}:${i}`).map((c, n) => [c.id, PAINT[n % PAINT.length]]));
     lay(true); settle(over ? [] : crawlers(hunt, mended, said, `${api.seed}:${i}`), true); say(); bear.arms('cheer'); tick(0, now);
   };
@@ -159,7 +157,7 @@ export function bugsWorld(stage: Stage): World {
         b.g.position.set(b.from.x + Math.sin(k * 5) * 1.4 * still + k * 3 * (b.from.x < 0 ? -1 : 1), b.from.y + k * k * 13, b.from.z + k * 4); b.g.rotation.z = 1.3; b.g.visible = k < 1; return;
       }
       const leaf = leafOf(b.word); if (!leaf) return;
-      const c = crawl(b.id, api.seed, still ? g : 0), run = leaf.w * W * 0.5 - W * 0.036, held = opened >= 0 && b.mistake === opened, x = held ? 0 : c.x * Math.max(0, run) * 0.9;
+      const c = crawl(b.id, api.seed, still ? g : 0), run = leaf.w * W * 0.5 - W * (tall ? 0.049 : 0.036), held = opened >= 0 && b.mistake === opened, x = held ? 0 : c.x * Math.max(0, run) * 0.9;
       aim.set(leaf.to.x + x, leaf.to.y + H * rowH * (0.265 + 0.03 * c.y), leaf.to.z + (held ? 0.62 : 0.16));
       b.q += dt / (api.calm ? 0.25 : 0.95); const k = ease(b.q), up = Math.sin(clamp(k, 0, 1) * Math.PI), fly = b.q < 1;
       b.g.position.lerpVectors(b.from, aim, k); b.g.position.y += up * 0.9 * still; b.g.position.z += up * 1.4;
