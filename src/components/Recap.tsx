@@ -1,8 +1,11 @@
 import './work-windows.css';
-import '../ai/review-windows.css';
 import { copyText } from '../lib/copyText';
 import { Window } from './Window';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useLearnerAvatars } from '../lib/avatars';
+import { Avatar } from './avatars';
+import { MoreButton } from './MoreButton';
+import { UiIcon } from './UiIcon';
 import { getDocs, orderBy, query } from 'firebase/firestore';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -14,74 +17,52 @@ import { buildRecaps, parentLink, revokeParentLink, rosterWithUids, saveComment,
 
 const dateText = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
-// The recap itself, as the learner or a parent sees it.
-export function RecapView({ r, learnerLinks }: { r: Omit<Recap, 'uid' | 'learnerId' | 'token'>; learnerLinks?: boolean }) {
-  const done = r.tasks.filter((t) => t.done);
+// The recap itself, as the learner or a parent sees it. While the teacher writes, their words are typed
+// on the page itself (`comment`).
+export function RecapView({ r, learnerLinks, comment }: { r: Omit<Recap, 'uid' | 'learnerId' | 'token'>; learnerLinks?: boolean; comment?: ReactNode }) {
   const scored = r.tasks.filter((t) => t.total);
   const score = scored.reduce((s, t) => s + (t.score ?? 0), 0);
   const total = scored.reduce((s, t) => s + (t.total ?? 0), 0);
   return (
     <article className="recap">
-      <header className="recap-head">
-        <span className="eyebrow accent">Lesson recap · {r.className}</span>
-        <h1 className="page-title" style={{ margin: 0 }}>
-          {r.lessonTitle}
-        </h1>
-        <span className="hint">
-          {dateText(r.date)} · for {r.name}
-          {r.minutes != null ? ` · in class ${r.minutes} min` : ''}
-        </span>
+      <header>
+        <small>{r.className}</small>
+        <h1>{r.lessonTitle}</h1>
+        <p>{dateText(r.date)} · for {r.name}{r.minutes != null ? ` · in class ${r.minutes} min` : ''}</p>
       </header>
-      {r.comment && (
-        <section className="recap-sec recap-comment">
-          <span className="eyebrow">From {r.teacherName}</span>
-          <p>{r.comment}</p>
-        </section>
-      )}
-      <section className="recap-sec">
-        <span className="eyebrow">What we did</span>
-        <ul className="recap-tasks">
-          {r.tasks.map((t, i) => (
-            <li key={t.id} className={t.done ? '' : 'skipped'}>
-              <span className="recap-n">{i + 1}</span>
-              <span className="recap-t">{t.title}</span>
-              <span className="recap-s">{t.total ? `${t.score} / ${t.total}` : t.done ? 'done' : 'not done'}</span>
+      {(comment || r.comment) && <section className="recap-words">
+        <h2>From {r.teacherName}</h2>
+        {comment ?? <p>{r.comment}</p>}
+      </section>}
+      {r.tasks.length > 0 && <section>
+        <h2>What we did{total > 0 && <span>{score} of {total}</span>}</h2>
+        <ul className="recap-did">
+          {r.tasks.map((t) => (
+            <li key={t.id} className={t.done ? 'done' : ''}>
+              <i aria-hidden="true">{t.done && <UiIcon name="check" size={14} />}</i>
+              <span>{t.title || 'Task'}{t.done && !t.total && <span className="sr-only"> (done)</span>}</span>
+              {!!t.total && <b>{t.score} / {t.total}</b>}
             </li>
           ))}
         </ul>
-        {total > 0 && (
-          <span className="hint">
-            {done.length} of {r.tasks.length} tasks · {score} of {total} points ({Math.round((score / total) * 100)}%)
-          </span>
-        )}
-      </section>
-      {r.vocab.length > 0 && (
-        <section className="recap-sec">
-          <span className="eyebrow">New words</span>
-          <ul className="recap-vocab">
-            {r.vocab.map((v, i) => (
-              <li key={i}>
-                <strong>{v.word}</strong>
-                {v.meaning && <span> · {v.meaning}</span>}
-                {v.example && <em className="recap-ex">{v.example}</em>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {r.homework.length > 0 && (
-        <section className="recap-sec">
-          <span className="eyebrow">Self-practice</span>
-          <ul className="recap-hw">
-            {r.homework.map((h) => (
-              <li key={h.id}>
-                {learnerLinks ? <Link to={`/learn/${h.id}`}>{h.title}</Link> : <span>{h.title}</span>}
-                {h.due && <span className="hint"> · due {new Date(h.due).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      </section>}
+      {r.vocab.length > 0 && <section>
+        <h2>New words</h2>
+        <dl className="recap-new">
+          {r.vocab.map((v, i) => <div key={i}><dt>{v.word}</dt>{(v.meaning || v.example) && <dd>{v.meaning}{v.example && <em>{v.example}</em>}</dd>}</div>)}
+        </dl>
+      </section>}
+      {r.homework.length > 0 && <section>
+        <h2>Self-practice</h2>
+        <ul className="recap-next">
+          {r.homework.map((h) => (
+            <li key={h.id}>
+              {learnerLinks ? <Link to={`/learn/${h.id}`}>{h.title}</Link> : <b>{h.title}</b>}
+              {h.due && <span>Due {new Date(h.due).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span>}
+            </li>
+          ))}
+        </ul>
+      </section>}
     </article>
   );
 }
@@ -100,8 +81,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
   const [comment, setComment] = useState('');
   const [msg, setMsg] = useState('');
   const [link, setLink] = useState('');
-  const [checkedAttendance,setCheckedAttendance] = useState(false);
-  const [saving,setSaving] = useState(false);
+  const avatars = useLearnerAvatars(c.id);
   useEffect(() => {
     getDocs(query(tasksCol(c.id, item.id), orderBy('order'))).then((s) => setTasks(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Task, 'id'>) }))));
     rosterWithUids(c.id).then(setRoster);
@@ -122,6 +102,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
   const persist = async (rs: Recap[]) => saveRecaps(c.id, rs.map((r) => ({ ...r, comment: r.id === cur?.id ? comment : r.comment })));
   const keepComment = async () => {
     if (!cur) return;
+    if (comment === (saved(cur)?.comment ?? cur.comment)) return;
     await persist([cur]);
     await saveComment(c.id, cur.id, comment);
   };
@@ -144,92 +125,47 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
     setLink(url);
     try {
       await copyText(url);
-      setMsg('Link copied. Anyone with it can read this recap, so share it privately.');
+      setMsg('Link copied. Anyone who has it can read this recap.');
     } catch {
-      setMsg('Copy the link below and share it privately.');
+      setMsg('Copy the link under the recap.');
     }
   };
+  const first = cur?.name.split(' ')[0] ?? '', sent = !!cur && saved(cur)?.status === 'shared', noted = list.filter((r) => r.minutes !== null).length;
+  const doneOf = (r: Recap) => (r.tasks.length ? `${r.tasks.filter((t) => t.done).length} of ${r.tasks.length} tasks` : 'No tasks');
   return (
     <Window
       kicker={item.title} title="Lesson recap" label="Lesson recap" size="xl" steady className="recap-dialog" bodyClassName="wn-assist"
-      onClose={onClose}
-      note={msg ? <span role="status">{msg}</span> : drafts && list.length ? `${shared} of ${list.length} shared` : undefined}
+      onClose={() => { void keepComment(); onClose(); }}
+      note={msg ? <span role="status">{msg}</span> : drafts && list.length ? (shared === list.length ? 'Everyone can read theirs.' : shared ? `${shared} of ${list.length} can read theirs.` : 'Nobody can read these until you share them.') : undefined}
       actions={<>
-        <button type="button" className="btn" onClick={onClose}>
-          Close
-        </button>
-          {cur && (
-          <>
-            <button type="button" className="btn" disabled={saving} onClick={async () => {setSaving(true);try {await keepComment();setMsg('Draft saved.');}catch {setMsg('We couldn’t save the draft. Try again.');}finally {setSaving(false);}}}>{saving ? 'Saving…' : 'Save draft'}</button>
-            <button type="button" className="btn" onClick={parent} title="A private read-only link for a parent. No sign-in needed.">
-              Parent link
-            </button>
-            {saved(cur)?.token && (
-              <button type="button" className="btn link small" onClick={() => revokeParentLink(c.id, saved(cur)!).then(() => (setLink(''), setMsg('The parent link no longer works.')))}>
-                Stop the link
-              </button>
-            )}
-            {saved(cur)?.status === 'shared' ? (
-              <button type="button" className="btn" onClick={unshare}>
-                Unshare
-              </button>
-            ) : (
-              <button type="button" className="btn" onClick={() => share(false)}>
-                Share with {cur.name.split(' ')[0]}
-              </button>
-            )}
-          </>
-        )}
-        <button type="button" className="btn primary" disabled={!list.length} onClick={() => share(true)}>
-          Share with everyone
-        </button>
-
+        {cur && !sent && <button type="button" className="btn" onClick={() => share(false)}>Share with {first}</button>}
+        <button type="button" className="btn primary" disabled={!list.length} onClick={() => share(true)}>Share with everyone</button>
       </>}>
-      <div className="wn-ask">
-        {drafts && list.length > 0 && <div className="recap-overview"><span><strong>{list.filter(recap => recap.minutes !== null).length}</strong> with recorded attendance</span><span><strong>{list.filter(recap => recap.minutes === null).length}</strong> to check</span><span><strong>{list.length}</strong> recaps</span></div>}
-        {list.some(recap => recap.minutes === null) && <div className="recap-attendance-check"><p>No attendance was recorded for {list.filter(recap => recap.minutes === null).map(recap => recap.name).join(', ')}. They may have worked offline. Check before sharing.</p><label><input type="checkbox" checked={checkedAttendance} onChange={event => setCheckedAttendance(event.target.checked)}/>I’ve checked who attended</label></div>}
-        {!drafts ? (
-          <span className="hint">Putting the recaps together…</span>
-        ) : !list.length ? (
-          <span className="hint">No learners in this class yet. Add their names in the class, under Learners, and they’ll appear here.</span>
-        ) : (
-          <>
-            <ul className="recap-people" role="tablist" aria-label="Learners">
-              {list.map((r) => (
-                <li key={r.id}>
-                  <button type="button" role="tab" aria-selected={cur?.id === r.id} className={cur?.id === r.id ? 'on' : ''} onClick={() => setSel(r.id)}>
-                    <span>{r.name}</span>
-                    <span className="hint">{saved(r)?.status === 'shared' ? 'Shared' : saved(r)?.comment ? 'Draft' : r.minutes !== null ? `In class ${r.minutes} min` : 'Check attendance'}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {cur && (
-              <div className="recap-edit">
-                <div className="destination-summary"><strong>{cur.name}</strong><br/>{cur.minutes === null ? 'No attendance recorded' : `${cur.minutes} minutes recorded in class`} · {cur.tasks.filter(task => task.done).length} of {cur.tasks.length} tasks with work recorded</div>
-                <details className="recap-coverage"><summary>Covered and not yet completed</summary><ul>{cur.tasks.map(task => <li key={task.id}><span>{task.title}</span><strong>{task.done ? 'Work recorded' : 'No work recorded'}</strong></li>)}</ul></details>
-                <label className="field">
-                  <span>Your comment for {cur.name.split(' ')[0]}</span>
-                  <textarea value={comment} rows={3} placeholder="For example: Great work on the past simple today. Watch the -ed endings in your writing." onChange={(e) => setComment(e.target.value)} onBlur={keepComment} />
-                </label>
-                {link && (
-                  <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Parent link" />
-                )}
-              </div>
-            )}
-          </>
-        )}
-      </div>
-      <section className="wn-see" aria-label="How the learner sees it">
-        <h3 className="wn-label">{cur ? `How ${cur.name.split(' ')[0]} sees it` : 'How the learner sees it'}</h3>
-        {cur ? (
-          <div className="recap-preview">
-            <RecapView r={{ ...cur, comment }} />
+      {!drafts ? <p className="wn-see-empty">Putting the recaps together…</p> : !list.length ? <p className="wn-see-empty">No learners in this class yet. Add them in the class, under Learners, and their recaps appear here.</p> : <>
+        <nav className="rc-who" aria-label="Learners">
+          <div role="tablist" aria-label="Learners" aria-orientation="vertical">
+            {list.map((r) => <button type="button" key={r.id} role="tab" aria-selected={cur?.id === r.id} onClick={() => { void keepComment(); setSel(r.id); }}>
+              <Avatar k={avatars.byLearner[r.learnerId]} name={r.name} size={32} />
+              <span><b>{r.name}</b><small>{noted && r.minutes === null ? 'Not in class' : doneOf(r)}</small></span>
+              {saved(r)?.status === 'shared' && <i title="Shared"><UiIcon name="check" size={16} /><span className="sr-only">Shared</span></i>}
+            </button>)}
           </div>
-        ) : (
-          <p className="wn-see-empty">The recap appears here as the learner will see it.</p>
-        )}
-      </section>
+          {!noted && <p>We don’t know who was in class, because nobody opened the lesson on a device.</p>}
+        </nav>
+        <section className="rc-page" aria-label={`The recap for ${first}`}>
+          {cur && <>
+            <div className="rc-tools">
+              <MoreButton label={`More for ${cur.name}’s recap`} items={() => [
+                { label: 'Copy a link for a parent', icon: 'link', onClick: () => void parent() },
+                ...(saved(cur)?.token ? [{ label: 'Turn the parent’s link off', onClick: () => void revokeParentLink(c.id, saved(cur)!).then(() => { setLink(''); setMsg('The parent’s link no longer works.'); }) }] : []),
+                ...(sent ? [{ label: `Hide it from ${first} again`, icon: 'hide', onClick: () => void unshare() }] : []),
+              ]} />
+            </div>
+            <div className="rc-sheet"><RecapView r={{ ...cur, comment }} comment={<textarea value={comment} aria-label={`Your comment for ${first}`} placeholder={`Write a few words for ${first}. What went well? What’s next?`} onChange={(e) => setComment(e.target.value)} onBlur={() => void keepComment()} />} /></div>
+            {link && <label className="field rc-link"><span>Link for a parent. Anyone who has it can read this recap.</span><input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Parent link" /></label>}
+          </>}
+        </section>
+      </>}
     </Window>
   );
 }

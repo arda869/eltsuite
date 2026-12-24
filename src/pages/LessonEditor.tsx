@@ -2530,7 +2530,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           </div>
         </div>
       )}
-      {announcing && <AnnounceDialog classId={classId} roster={classmates} onClose={() => setAnnouncing(false)} />}
+      {announcing && <AnnounceDialog classId={classId} roster={classmates} live={mode === 'teach'} onClose={() => setAnnouncing(false)} />}
       {planPrint && planLesson && <LessonPlanDialog lesson={planLesson} onEdit={planShown ? undefined : () => { setPlanPrint(false); showPlan(true); }} onClose={() => setPlanPrint(false)} />}
       {worksheet && <WorksheetDialog classId={classId} itemId={itemId} onClose={() => setWorksheet(false)} />}
       {slides && <Suspense fallback={null}><SlidesDialog classId={classId} itemId={itemId} onClose={() => setSlides(false)} /></Suspense>}
