@@ -171,7 +171,7 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
   const shape: Shape = useMemo(() => shapeOf(Math.max(size.w, 200), Math.max(size.h, 200), letters, size.safe, wants), [size, letters, wants]);
   // Answers laid over the picture's foot don't hide it: the picture stands over them, smaller, in the same 4 by 3.
   const [covered, setCovered] = useState(0);
-  const view = useMemo(() => { const f = shape.frame, h = covered && shape.how !== 'tall' ? Math.max(f.h * 0.5, f.h - covered) : f.h, w = h * (4 / 3); return { x: f.x + (f.w - w) / 2, y: f.y, w, h }; }, [shape, covered]);
+  const view = useMemo(() => { const f = shape.frame; if (!covered || shape.how === 'tall') return f; const h = Math.max(f.h * 0.5, f.h - covered), w = h * (4 / 3); return { x: f.x + (f.w - w) / 2, y: f.y, w, h }; }, [shape, covered]);
   const stand = useMemo(() => ({ ...shape, frame: view }), [shape, view]), room = useRef(stand); room.current = stand;
   useEffect(() => { engine.current?.resize(stand); }, [stand]);
 
@@ -350,9 +350,9 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
     const watch = new ResizeObserver(see); watch.observe(e); return () => watch.disconnect();
   }, [panelId]);
 
-  if (!words.length) return <div className="mini-outer"><p className="mini-none">{kind.plain === 'classic' ? `No ${kind.noun[1]} yet. Add some, and the game appears here.` : 'No words yet. Add words and clues, and the game appears here.'}</p></div>;
   const problem = kind.problem?.(game.items);
   if (problem) return <div className="mini-outer"><p className="mini-none">{problem}</p></div>;
+  if (!words.length) return <div className="mini-outer"><p className="mini-none">{kind.plain === 'classic' ? `No ${kind.noun[1]} yet. Add some, and the game appears here.` : 'No words yet. Add words and clues, and the game appears here.'}</p></div>;
   const frame: CSSProperties = { left: shape.frame.x, top: shape.frame.y, width: shape.frame.w, height: shape.frame.h };
   // On a tall screen the answers stand under the picture as far as there is room, not over it.
   const answers: CSSProperties = shape.how === 'tall' ? { ...frame, height: Math.max(shape.frame.h, shape.h - shape.frame.y - 60) } : frame;

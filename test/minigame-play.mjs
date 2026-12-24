@@ -314,6 +314,27 @@ export async function lessonLink({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   await g.close();
 }
 
+/** Every game in the drawn version on a phone, upright and on its side: its frame and all there is to press are on the screen. */
+export async function onPhones({ ctx }, BASE, { shots } = {}) {
+  const words = { sort: 'cat:animal|red:colour|dog:animal|blue:colour|horse:animal|green:colour', safari: 'ship:sheep|cup:cap', drums: 'banana:ba-NA-na|table:TA-ble', train: 'She often reads at home.:', bugs: 'My sister goes to school.:My sister go school.', echo: 'She lives in Rome.:' }, wrong = [];
+  const p = await ctx.newPage(); await p.addInitScript(() => { window.__miniQuality = 0; });
+  await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}/test/minigames.html`);
+  const games = await p.evaluate(async () => (await import('/src/minigames/model.ts')).MINI_GAMES.map((g) => g.k));
+  for (const k of games) {
+    await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}/test/minigames.html?game=${k}&rush=0&sound=0${words[k] ? `&words=${encodeURIComponent(words[k])}` : ''}`);
+    await p.getByRole('button', { name: 'Play', exact: true }).click(); await p.locator('.mini.is-on').waitFor({ timeout: 60000 });
+    for (const [width, height] of [[390, 844], [844, 390]]) {
+      if (width > 400) { await p.setViewportSize({ width, height }); await p.locator('.mini.is-tall').waitFor({ state: 'detached' }); await p.waitForTimeout(400); }
+      const f = await p.locator('.mini-frame').first().boundingBox(), where = `${k} at ${width} by ${height}`;
+      if (f.x < -1 || f.y < -1 || f.x + f.width > width + 1 || f.y + f.height > height + 1) wrong.push(`${where}: the frame is ${Object.values(f).map(Math.round)}`);
+      const out = await p.locator('.mini-hit').evaluateAll((all) => all.map((e) => [e.getAttribute('aria-label'), e.getBoundingClientRect()]).filter(([, r]) => r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1).map(([n]) => n));
+      if (out.length) wrong.push(`${where}: off the screen: ${out.join(', ')}`);
+      if (shots) await p.screenshot({ path: `${shots}/phone-${k}-${width}.png` });
+    }
+  }
+  await p.close(); assert.deepEqual(wrong, []);
+}
+
 export async function oldHangman({ p: T, demo: d }, BASE) {
   // A lesson made before Hangman was taken out of Add: it opens, and is still a Hangman.
   await T.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}`);
@@ -329,6 +350,7 @@ export const miniJourneys = {
   'Minigames: added from their own group, set up on the right, and played as a learner': inTheEditor,
   'Minigames: a game in a lesson has a link of its own, with the class’s look and its pictures': lessonLink,
   'Minigames: a lesson that has a Hangman still opens': oldHangman,
+  'Minigames: every game is all on the screen of a phone, upright and on its side': onPhones,
   'Minigames: each word a learner answers reaches the teacher’s pane as it happens': liveAnswers,
   'Minigames: a group plays one game, on a desktop and a phone, and sees each other point': oneGame,
   'Minigames: the sentence games show the teacher what was tried, and a hunt is one on two screens': sentences,
