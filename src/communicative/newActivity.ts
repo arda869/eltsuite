@@ -48,3 +48,9 @@ export function newCommunicativeActivity(kind: ActivityKind) {
   const ids = Array.from({ length: count }, () => newId());
   return withExample(kind, pairNewActivity(kind, { type: 'communicativeActivity', attrs: { id: newId(), kind, instruction: '', settings: { ...(kind === 'formFill' ? { formColumns: 2 } : {}), ...(kind === 'passWrite' ? { passLines: 6 } : {}), ...(kind === 'tiles' ? { tileRows: 3, tileCols: 3 } : {}), ...(kind === 'snap' ? { snapPenalty: 'card' } : {}), ...(kind === 'counters' ? { counterCols: 4, counterLinks: 'touching', counterOccupied: 'block', counterWin: 'finish', counterCount: 1, counterAccept: 'most' } : {}), gridSize: 4, boardStyle: 'snake', seconds: 60, scoring: true, showNames: true, showCalls: false, nameOnce: false, layout: 'list', noCorrectAnswer: ['ranking', 'opinion', 'cue', 'survey', 'findSomeone', 'speaking', 'passWrite'].includes(kind) } }, content: (kind as string) === 'board' ? boardExample(ids) : Array.from({ length: count }, (_, n) => ({ type: 'pickCard', attrs: { title: (kind === 'board' || kind === 'counters') && n === 0 ? 'Start' : (kind === 'board' || kind === 'counters') && n === count - 1 ? 'Finish' : '', activityItemId: ids[n], ...((kind === 'board' || kind === 'counters') && (n === 0 || n === count - 1) ? { special: n === 0 ? 'start' : 'finish' } : {}) }, content: [{ type: 'paragraph' }] })) }));
 }
+/** Cue cards that start as an information gap: a card for Learner A and one for Learner B, with different facts. */
+export function newCuePair(): ReturnType<typeof newCommunicativeActivity> {
+  const node = newCommunicativeActivity('cue');
+  const card = () => ({ type: 'pickCard', attrs: { title: '', activityItemId: newId() }, content: [{ type: 'paragraph' }] });
+  return withExample('cuePair', { ...node, content: [card(), card()] as typeof node.content });
+}

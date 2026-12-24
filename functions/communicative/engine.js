@@ -1948,9 +1948,9 @@ function configFromNode(node, interaction) {
     items: (node.content ?? []).map((card, n) => ({
       ...card.attrs,
       id: String(card.attrs?.activityItemId ?? `${attrs.id}:${n}`),
-      title: String(card.attrs?.title || plainText(card.content)),
+      title: String(card.attrs?.title || (kind === "cue" ? "" : plainText(card.content))),
       content: card.content
-      // an empty title falls back to the card's text
+      // an empty title falls back to the card's text; a cue card's title is its own, so its words never show twice
     }))
   };
   if (kind === "spot" && (config.items.length || !config.settings.versions?.length)) {

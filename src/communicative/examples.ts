@@ -36,6 +36,11 @@ const EXAMPLES: Record<string, { cards: Card[]; settings?: Record<string, unknow
   strips: { cards: words('We arrived at the station at eight o’clock.', 'Our train was late, so we had a coffee.', 'When we came back, the train was leaving.') },
   // One card, the same for everyone, until the teacher adds a version.
   cue: { cards: [{ title: 'A good trip', cardType: 'opinion', text: 'Tell your partner about a trip you enjoyed. Say where you went, who with and why you liked it.', useful: 'I went to…\nThe best thing was…' }] },
+  // Two cards with different facts: each learner has what the other needs.
+  cuePair: { cards: [
+    { title: 'The film', cardType: 'secret', text: 'You know when the film starts: 7.30. Find out where it is and how much a ticket costs.', useful: 'Where…?\nHow much…?' },
+    { title: 'The cinema', cardType: 'secret', text: 'You know the place: the Star, next to the station. A ticket costs £8. Find out when the film starts.', useful: 'What time…?\nWhen does it…?' },
+  ] },
   survey: { cards: [
     { title: 'How do you get to class?', options: ['I walk', 'By bus', 'By car', 'By bike'] },
     { title: 'How often do you cook?', options: ['Every day', 'Sometimes', 'Never'] },

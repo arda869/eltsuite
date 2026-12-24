@@ -1367,7 +1367,14 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "activity-cue",
     "name": "Cue cards",
-    "line": "One card for everyone to start. Add a version and each learner in a group gets a different card."
+    "line": "One card, the same for everyone. Add a version and each learner in a group gets a different card."
+   },
+   {
+    "key": "activity-cue-pair",
+    "name": "Information gap",
+    "line": "Two cards: Learner A and Learner B each have facts the other needs.",
+    "startAs": "activity-cue",
+    "words": ["information gap", "info gap", "pair work", "different information", "learner A and learner B", "A and B cards"]
    },
    {
     "key": "activity-compareAccounts",

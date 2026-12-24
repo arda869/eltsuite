@@ -19,7 +19,7 @@ export const DECIDED = {
     pq-speaking b-discuss survey survey-scored reflect b-cando peer cite dictcut b-wordbox stress ipa phoncard b-pron subst heading h1 h2 h3 text list numbered checklist quote
     subtask pdf tt-plan studio-plan block-plan tt-analysis studio-language tt-loop tt-rehearsal tt-exam tt-reflection tt-org studio-reflection block-reflection
     studio-reading block-reading studio-research studio-corpus studio-discourse block-observation block-meeting activity-compareAccounts activity-findSomeone activity-formFill activity-passWrite activity-speaking`),
-  ...all('shapes', `activity-cue activity-survey activity-opinion activity-ranking activity-guessChart activity-bingo activity-taboo activity-backToBoard
+  ...all('shapes', `activity-cue activity-cue-pair activity-survey activity-opinion activity-ranking activity-guessChart activity-bingo activity-taboo activity-backToBoard
     drawcard wheel boxes panels panels-bubbles dg-mind dg-tree dg-venn dg-compare dg-quad dg-flow dg-steps dg-cycle dg-cline dg-pyramid table drawboard linkcard`),
   ...all('drawing', 'activity-spot activity-board activity-counters activity-languageMaze phonchart phonhow image chart map calendar calendar-q calendar-pair timeline clock-show clock'),
   ...all('sound', 'media inline-video'),

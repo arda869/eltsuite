@@ -4,7 +4,7 @@ import {insideCommunicativeActivity} from '../communicative/pictureContext';
 import { PageBreak } from '../collab/DocumentStructure';
 import { dropSourceNumbers } from '../lib/olNumbers';
 import {savePrivateActivityPicture} from '../communicative/privatePictures';
-import { CommunicativeActivity, ActivityCardAttributes, COMMUNICATIVE_INSERTS } from '../communicative/ActivityEditor';
+import { CommunicativeActivity, ActivityCardAttributes, COMMUNICATIVE_INSERTS, CUE_PAIR_INSERT } from '../communicative/ActivityEditor';
 import { ACTIVITY_LABELS, RETIRED_KINDS } from '../communicative/model';
 import { ElementRichWords } from './richWords';
 import { PairCardAttributes } from '../communicative/PairActivitySettings';
@@ -169,6 +169,7 @@ const BLOCK_CMDS: Cmd[] = BLOCKS.map((b) => ({ key: 'b-' + b.key, label: b.label
 
 const ALL_COMMANDS: Cmd[] = [
   ...COMMUNICATIVE_INSERTS,
+  CUE_PAIR_INSERT,
   { key: 'gap', label: 'Gap fill', hint: 'A blank inside a sentence', group: 'Questions', run: (e) => e.chain().focus().insertContent(newGap()).run() },
   { key: 'lettergap', label: 'Letter gaps', hint: 'One line per letter, for a word or a whole sentence', group: 'Questions', run: (e) => e.chain().focus().insertContent(preset('lettergap')).run() },
   { key: 'wordform', label: 'Word formation', hint: 'A gap with the stem word in capitals beside it', group: 'Questions', run: (e) => e.chain().focus().insertContent(preset('wordform')).run() },

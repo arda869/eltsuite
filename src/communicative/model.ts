@@ -237,7 +237,7 @@ export function configFromNode(node: JSONContent, interaction?: Interaction | nu
     id: String(attrs.id ?? ''), kind, instruction: String(attrs.instruction ?? ''),
     settings: settingsForWay(kind, { ...(['ranking', 'opinion', 'cue', 'findSomeone', 'survey', 'speaking', 'passWrite'].includes(kind) ? { noCorrectAnswer: true } : {}), ...attrs.settings }, wayOf(kind, interaction, attrs.settings?.mode), !!interaction),
     items: (node.content ?? []).map((card, n) => ({
-      ...card.attrs, id: String(card.attrs?.activityItemId ?? `${attrs.id}:${n}`), title: String(card.attrs?.title || plainText(card.content)), content: card.content, // an empty title falls back to the card's text
+      ...card.attrs, id: String(card.attrs?.activityItemId ?? `${attrs.id}:${n}`), title: String(card.attrs?.title || (kind === 'cue' ? '' : plainText(card.content))), content: card.content, // an empty title falls back to the card's text; a cue card's title is its own, so its words never show twice
     })),
   };
   if (kind === 'spot' && (config.items.length || !config.settings.versions?.length)) {

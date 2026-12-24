@@ -995,7 +995,7 @@ export function houseBand(title: string, over: string, opts: Pick<Options, 'acce
   const org = currentOrg(), mark = org?.brand?.wide || org?.brand?.logo || '', accent = opts.accent || '#d98f63';
   const kicker = [opts.className, opts.level].filter(Boolean).join(' · ');
   return `<header class="band"><div class="band-left"><div class="namebox empty"></div><div class="band-title"><p class="band-over">${esc(over)}</p><h1>${esc(title)}</h1></div></div>
-    <div class="band-right"><div class="band-cover">${plainColours(opts.cover ?? '', accent)}</div><div class="brand">${mark ? `<img class="org-logo" src="${mark}" alt="${esc(org?.name ?? '')}">` : logo(opts.mono ? '#1d1b18' : accent)}${kicker ? `<span class="kicker">${esc(kicker)}</span>` : ''}</div></div></header>`;
+    <div class="band-right"><div class="band-cover">${plainCoverColours(opts.cover ?? '', accent)}</div><div class="brand">${mark ? `<img class="org-logo" src="${mark}" alt="${esc(org?.name ?? '')}">` : logo(opts.mono ? '#1d1b18' : accent)}${kicker ? `<span class="kicker">${esc(kicker)}</span>` : ''}</div></div></header>`;
 }
 export const houseFoot = (words: string) => `<footer class="foot"><div class="foot-l"><span>${esc(words)}</span></div><span class="pn"></span></footer>`;
 

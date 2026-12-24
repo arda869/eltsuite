@@ -35,7 +35,7 @@ import { SummaryBody, SummaryHeader } from './ActivitySummary';
 import { hasItemWords, isSummaryKind, itemNoun, readyLine } from './summary';
 import { PAIR_KINDS } from './pairModel';
 import { PAIR_DEFAULTS, PairItemSettings } from './PairActivitySettings';
-import { newCommunicativeActivity } from './newActivity';
+import { newCommunicativeActivity, newCuePair } from './newActivity';
 export { newCommunicativeActivity };
 import { deleteWithUndo } from '../editor/deleteWithUndo';
 import { BAR_EDITORS } from '../editor/elementKinds';
@@ -427,4 +427,8 @@ export const CommunicativeActivity = Node.create({
 const EDIT_NOW = new Set<string>();
 // A language maze added from the menu opens Make a maze straight away.
 const MAKE_MAZE_NOW = new Set<string>();
-export const COMMUNICATIVE_INSERTS = OFFERED_KINDS.map(kind => ({ key: `activity-${kind}`, label: ACTIVITY_LABELS[kind], hint: defaults[kind], group: 'Blocks' as const, run: (e: NodeViewProps['editor']) => {const node=newCommunicativeActivity(kind);if(kind==='languageMaze')MAKE_MAZE_NOW.add(node.attrs.id);if(kind!=='board')EDIT_NOW.add(node.attrs.id);const sel=e.state.selection;/* A chosen activity (its edit window is open) is never replaced: the new one goes after it. */if(sel instanceof NodeSelection&&sel.node.type.name==='communicativeActivity')return e.chain().focus().insertContentAt(sel.to,[node,{type:'paragraph'}]).run();const {$from}=sel;for(let depth=1;depth<=$from.depth;depth++)if($from.node(depth).type.name==='communicativeActivity')return e.chain().focus().insertContentAt($from.after(depth),[node,{type:'paragraph'}]).run();return e.chain().focus().insertContent([node,{type:'paragraph'}]).run();} }));
+/** Puts a new activity in the task, open to edit. */
+function addActivity(e: NodeViewProps['editor'], kind: ActivityKind, node: ReturnType<typeof newCommunicativeActivity>) {if(kind==='languageMaze')MAKE_MAZE_NOW.add(node.attrs.id);if(kind!=='board')EDIT_NOW.add(node.attrs.id);const sel=e.state.selection;/* A chosen activity (its edit window is open) is never replaced: the new one goes after it. */if(sel instanceof NodeSelection&&sel.node.type.name==='communicativeActivity')return e.chain().focus().insertContentAt(sel.to,[node,{type:'paragraph'}]).run();const {$from}=sel;for(let depth=1;depth<=$from.depth;depth++)if($from.node(depth).type.name==='communicativeActivity')return e.chain().focus().insertContentAt($from.after(depth),[node,{type:'paragraph'}]).run();return e.chain().focus().insertContent([node,{type:'paragraph'}]).run();}
+export const COMMUNICATIVE_INSERTS = OFFERED_KINDS.map(kind => ({ key: `activity-${kind}`, label: ACTIVITY_LABELS[kind], hint: defaults[kind], group: 'Blocks' as const, run: (e: NodeViewProps['editor']) => addActivity(e, kind, newCommunicativeActivity(kind)) }));
+/** Cue cards that start as a pair, for an information gap: Learner A's and Learner B's cards hold different facts. */
+export const CUE_PAIR_INSERT = { key: 'activity-cue-pair', label: 'Information gap', hint: 'Two cue cards: Learner A and Learner B each have what the other needs', group: 'Blocks' as const, run: (e: NodeViewProps['editor']) => addActivity(e, 'cue', newCuePair()) };
