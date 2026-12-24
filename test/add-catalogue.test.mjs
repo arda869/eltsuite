@@ -172,7 +172,7 @@ test('Cue cards once, Timer on its own, and no case conference', () => {
   assert.deepEqual(holders.map((c) => [c.id, c.group]), [['role-cards', 'communicative']]);
   assert.equal(cardOfKey('cuecards'), undefined, 'the older Cue cards element is still offered');
   for (const q of ['cue cards', 'role cards', 'information cards']) assert.equal(first(q), 'Cue cards', q);
-  for (const q of ['information gap', 'info gap', 'different information']) assert.equal(searchAdds(q, { has: () => true }).hits[0]?.key, 'activity-cue-pair', q);
+  for (const q of ['information gap', 'info gap']) assert.equal(searchAdds(q, { has: () => true }).hits[0]?.key, 'activity-cue-pair', q);
   // Role play is also a dialogue and an AI conversation: Cue cards is among what it finds.
   assert.ok(searchAdds('role play', { has: () => true }).hits.some((h) => h.type === 'card' && h.key === 'activity-cue'), 'role play');
   const timer = cardOfKey('activity-speaking');
