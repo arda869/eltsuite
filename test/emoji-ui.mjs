@@ -193,6 +193,12 @@ try {
   await until(async () => { const n = await theirs.locator('.bub-react').count(); return n === 4 || n; }, 'four reactions');
   await shot('chat-reactions');
   step('reactions');
+  // A phone's width: both stay on the screen.
+  await p.setViewportSize({ width: 390, height: 700 }); await p.goto(base + '/people?c=emoji'); await p.locator(CHAT).click(); await p.waitForTimeout(600);
+  await kb.type('A long line of words that ends far to the right :smi'); await list.waitFor(); await p.waitForTimeout(300); await inside(list, 'the list on a phone'); await shot('colon-chat-phone'); await kb.press('Escape');
+  await theirs.click(); await theirs.getByRole('button', { name: 'More emoji' }).click(); await cell.first().waitFor(); await p.waitForTimeout(300); await inside(pop, 'the picker on a phone'); await shot('picker-chat-phone'); await kb.press('Escape');
+  await p.setViewportSize({ width: 1440, height: 900 });
+  step('on a phone');
 
   // ------------------------------------------------------------------ the class notebook
   await p.goto(`${base}/class/${demo.classId}`); await p.getByRole('button', { name: 'Class notebook' }).click(); await p.locator('.cnb-sheet').waitFor({ timeout: 60000 }); await p.waitForTimeout(500);

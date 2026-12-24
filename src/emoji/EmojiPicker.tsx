@@ -119,8 +119,10 @@ export function EmojiWindow({ anchor, onPick, onClose }: { anchor: RefObject<HTM
   const shut = () => { onClose(); anchor.current?.focus({ preventScroll: true }); };
   const pop = useDismiss<HTMLDivElement>(true, () => (pop.current?.contains(document.activeElement) ? shut() : onClose())), style = usePopPos(anchor, true, 340, 6, pop);
   const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
+  // Out here it keeps the colour of the app its button is in.
+  const [accent] = useState(() => (anchor.current ? getComputedStyle(anchor.current).getPropertyValue('--accent') : ''));
   return createPortal(
-    <div className="hl-pop em-pop" role="dialog" aria-label="Emoji" ref={pop} style={style} onClick={stop} onPointerDown={stop} onTouchStart={stop} onTouchMove={stop} onTouchEnd={stop}>
+    <div className="hl-pop em-pop" role="dialog" aria-label="Emoji" ref={pop} style={{ ...style, ...(accent ? { ['--accent' as string]: accent } : {}) }} onClick={stop} onPointerDown={stop} onTouchStart={stop} onTouchMove={stop} onTouchEnd={stop}>
       <EmojiPicker onPick={(emoji) => { onPick(emoji); shut(); }} />
     </div>,
     anchor.current?.ownerDocument.body ?? document.body,

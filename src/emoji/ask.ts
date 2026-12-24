@@ -14,6 +14,9 @@ export type Place = {
   /** The element that has the focus. */
   field: HTMLElement;
 };
+/** Each editor's place, by its element; also for keys that a page takes before its editor does (fields.ts). */
+export const PLACES = new WeakMap<Element, Place>();
+export const placeOf = (el: Element | null | undefined) => (el ? PLACES.get(el) : undefined);
 export type Asking = { place: Place; from: number; name: string };
 let now: Asking | null = null, shut: { place: Place; from: number } | null = null, mounted = false;
 const hear = new Set<() => void>();

@@ -1,6 +1,5 @@
 import { composing } from '../lib/keys';
-import { leave, look, typed, type Place } from './ask';
-import { placeOf } from './EmojiText';
+import { leave, look, placeOf, typed, type Place } from './ask';
 import { loadHave } from './pictures';
 
 // Plain boxes of several lines (comments, notes, replies). A box like that can't show a picture, so an emoji in it is

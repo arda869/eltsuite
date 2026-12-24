@@ -50,7 +50,7 @@ function EmojiMenu() {
   const c = a.place.at(a.from), h = 42 + first.current.n * (window.innerWidth <= 820 ? 44 : 36), under = c.bottom + 6 + h <= window.innerHeight - 8;
   return (
     <div ref={list} className="mention-menu emoji-menu" id="emoji-list" role="listbox" aria-label="Emoji" onMouseMove={() => (mouse.current = true)}
-      style={{ position: 'fixed', top: under ? c.bottom + 6 : Math.max(8, c.top - h - 6), left: Math.max(8, Math.min(c.left, window.innerWidth - 288)) }}>
+      style={{ position: 'fixed', ...(under ? { top: c.bottom + 6 } : { bottom: Math.min(window.innerHeight - c.top + 6, Math.max(8, window.innerHeight - h - 8)) }), left: Math.max(8, Math.min(c.left, window.innerWidth - 288)) }}>
       <span className="slash-group" aria-hidden="true">Emoji</span>
       {items.map((e, i) => (
         <div key={e.char} id={'emoji-o-' + i} role="option" aria-selected={i === index} aria-label={e.name} className={'mention-item' + (i === index ? ' on' : '')}

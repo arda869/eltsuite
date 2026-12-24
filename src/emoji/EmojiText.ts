@@ -4,7 +4,7 @@ import { closeHistory } from '@tiptap/pm/history';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { yUndoPluginKey } from 'y-prosemirror';
-import { leave, look, typed, type Place } from './ask';
+import { leave, look, PLACES, placeOf, typed, type Place } from './ask';
 import { hasEmoji, isEmoji, piecesOf } from './parse';
 import { want } from './pictures';
 import './emoji.css';
@@ -57,9 +57,6 @@ function placeIn(view: EditorView, editor: Editor): Place {
   };
   return place;
 }
-const places = new WeakMap<Element, Place>();
-/** The place to write that has this element, for keys that a page takes before its editor does (fields.ts). */
-export const placeOf = (el: Element | null | undefined) => (el ? places.get(el) : undefined);
 
 export const EmojiText = Extension.create({
   name: 'emojiText',
@@ -72,8 +69,8 @@ export const EmojiText = Extension.create({
       props: {
         decorations: (state) => KEY.getState(state),
         handleTextInput(view) { queueMicrotask(() => { const p = placeOf(view.dom); if (p && !view.isDestroyed && !view.composing) typed(p); }); return false; },
-        // Chats and mail elsewhere show an emoji as a picture: what comes in is the emoji.
-        transformPastedHTML: (html) => html.replace(/<img\b[^>]*?\balt="([^"]{1,40})"[^>]*>/gi, (img, alt: string) => (isEmoji(alt) ? alt : img)),
+        // Chats and mail elsewhere show an emoji as a picture: what comes in is the emoji. Our own copies are left alone.
+        transformPastedHTML: (html) => html.includes('data-pm-slice') ? html : html.replace(/<img\b[^>]*?\balt="([^"]{1,40})"[^>]*>/gi, (img, alt: string) => (isEmoji(alt) ? alt : img)),
         handleDOMEvents: {
           blur: (view) => { leave(placeOf(view.dom)); return false; },
           // A phone keyboard, or a word typed with an input method: what it wrote counts once it has finished.
@@ -82,7 +79,7 @@ export const EmojiText = Extension.create({
       },
       view: (view) => {
         const place = placeIn(view, editor);
-        places.set(view.dom, place);
+        PLACES.set(view.dom, place);
         return {
           // Phone keyboards write a word as one piece that is still being made: the list opens then too.
           update: (v, was) => { if ((v.state.doc !== was.doc || !v.state.selection.eq(was.selection)) && v.hasFocus()) look(place, undefined, v.composing && v.state.doc !== was.doc); },
