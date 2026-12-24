@@ -2848,6 +2848,16 @@ const J = {
       if(!await box.evaluate(el=>document.activeElement===el&&el.textContent.trim()==='My reply'))throw Error(`Reply in ${name}’s window put the cursor in another chat.`);
       await win.getByRole('button',{name:'Cancel',exact:true}).click();
     }
+    // A window opened from a chat is that chat's alone, over it, and closing it leaves the chat open.
+    await second.locator('.chat-box .ProseMirror').click();
+    await s.p.keyboard.type('/picture');
+    await s.p.locator('.slash-float').waitFor();
+    await s.p.keyboard.press('Enter');
+    await s.p.getByRole('dialog',{name:'Add pictures',exact:true}).first().waitFor();
+    if(await s.p.locator('.wn').count()!==1)throw Error('Picture in one chat opened a window for another box too.');
+    await s.p.keyboard.press('Escape');
+    await s.p.locator('.wn').waitFor({state:'detached'});
+    if(!await second.isVisible()||!await first.isVisible())throw Error('A window opened from a small chat should leave the chat open.');
     return s;
   },
   'A misspelt word has one right-click menu, with its suggestions first': async (b) => {

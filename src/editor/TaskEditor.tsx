@@ -263,7 +263,7 @@ const ALL_COMMANDS: Cmd[] = [
   { key: 'speaking', label: 'AI conversation', hint: 'A private AI conversation for each learner, with lesson-focused feedback', group: 'Text', run: (e) => e.chain().focus().insertContent([newSpeaking(e), { type: 'paragraph' }]).run() },
   { key: 'inline-video', label: 'Video in line', hint: 'Embed a video within text, tables, dialogues or any rich element', group: 'Text', run: e => e.chain().focus().insertContent(newInlineMedia()).run() },
   { key: 'media', label: 'Sound or video', hint: 'Record, upload or link, with a karaoke script', group: 'Text', run: (e) => e.chain().focus().insertContent([newMedia(), { type: 'paragraph' }]).run() },
-  { key: 'pdf', label: 'PDF', hint: 'Pages of a PDF with text boxes, gaps and highlights on them', group: 'Text', run: () => void window.dispatchEvent(new CustomEvent('ll:add-pdf')) },
+  { key: 'pdf', label: 'PDF', hint: 'Pages of a PDF with text boxes, gaps and highlights on them', group: 'Text', run: (e) => void window.dispatchEvent(new CustomEvent('ll:add-pdf', { detail: e })) },
   { key: 'linkcard', label: 'Link card', hint: 'A YouTube video, audio file or web page', group: 'Text', run: (e) => e.chain().focus().insertContent([{ type: 'linkCard', attrs: { url: '', title: '', note: '' } }, { type: 'paragraph' }]).run() },
   { key: 'pagebreak', label: 'Page break', hint: 'On paper, what comes next starts a new page', group: 'Text', run: (e) => e.chain().focus().insertContent([{ type: 'docPageBreak' }, { type: 'paragraph' }]).run() },
   { key: 'column', label: 'Next column', hint: 'Start the second column (two-column layout)', group: 'Text', run: (e) => e.chain().focus().insertContent([newColumnBreak(), { type: 'paragraph' }]).run() },
@@ -330,7 +330,7 @@ const ALL_COMMANDS: Cmd[] = [
     label: 'Picture',
     hint: 'Upload pictures or make one with AI; label them 1, 2, 3 or a, b, c',
     group: 'Text',
-    run: () => void window.dispatchEvent(new CustomEvent('ll:add-picture')),
+    run: (e) => void window.dispatchEvent(new CustomEvent('ll:add-picture', { detail: e })),
   },
   { key: 'table', label: 'Table', hint: '3 × 3, with a header row', group: 'Text', run: (e) => insertTable(e) },
   { key: 'quote', label: 'Quote', hint: 'Set a passage apart', group: 'Text', run: (e) => e.chain().focus().toggleBlockquote().run() },
@@ -982,13 +982,14 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
   const [picOpen, setPicOpen] = useState(false);
   useQuickUnmount(editor);
   const [pdfOpen, setPdfOpen] = useState(false);
+  // Only the box that asked opens the window: a chat and a lesson, or two chats, can be on the page together.
   useEffect(() => {
-    const open = () => setPdfOpen(true);
+    const open = (e: Event) => (e as CustomEvent).detail === editorRef.current && setPdfOpen(true);
     window.addEventListener('ll:add-pdf', open);
     return () => window.removeEventListener('ll:add-pdf', open);
   }, []);
   useEffect(() => {
-    const open = () => setPicOpen(true);
+    const open = (e: Event) => (e as CustomEvent).detail === editorRef.current && setPicOpen(true);
     window.addEventListener('ll:add-picture', open);
     return () => window.removeEventListener('ll:add-picture', open);
   }, []);

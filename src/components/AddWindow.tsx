@@ -1,7 +1,7 @@
-import { useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { useContext, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
-import { WinCloseIcon, WinFoot, WinHead, WinRail, useWindowKeys } from './Window';
+import { FromChat, WinCloseIcon, WinFoot, WinHead, WinRail, useWindowKeys } from './Window';
 import './add-window.css';
 
 // The picker window (board 08): one window for choosing things to add or a place to put them, across
@@ -49,12 +49,13 @@ export function AddWindow<K extends string>({ title, kicker, heading, sources, s
 }) {
   const [over, setOver] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const fromChat = useContext(FromChat);
   const id = useId();
   const close = () => { if (!closeDisabled) onClose(); };
   const onKeyDown = useWindowKeys(box, close, { initial: initial ?? (search ? '[data-autofocus]' : '.wn-ri.on') });
   const here = sources.find((s) => s.k === source);
   return createPortal(
-    <div className="wn-back aw-back" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+    <div className={'wn-back aw-back' + (fromChat ? ' from-chat' : '')} role="presentation" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div
         ref={box}
         className={'wn steady aw' + (wide ? ' wide' : '') + (size === 'large' ? ' aw-large' : '') + (search ? ' aw-has-search' : '') + (over ? ' over' : '') + (className ? ' ' + className : '')}

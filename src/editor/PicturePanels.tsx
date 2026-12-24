@@ -61,7 +61,7 @@ function PanelView({ node, updateAttributes, editor, getPos, deleteNode }: NodeV
     if (pos == null) return;
     // Put the cursor at the start of the panel, then use the usual picture chooser.
     editor.chain().focus().command(({ tr }) => { tr.setSelection(TextSelection.near(tr.doc.resolve(pos + 2))); return true; }).run();
-    window.dispatchEvent(new CustomEvent('ll:add-picture'));
+    window.dispatchEvent(new CustomEvent('ll:add-picture', { detail: editor }));
   };
   const { badge, bubble, reply } = node.attrs as { badge: string; bubble: string; reply: boolean };
   return (
