@@ -172,10 +172,11 @@ export const unshare = (d: SharedDoc, uid: string) => updateDoc(doc(col, d.id), 
 export const noteClass = (d: SharedDoc, classId: string, name: string, role: DocRole) => updateDoc(doc(col, d.id), { [`classes.${classId}`]: { role, name }, updatedAt: serverTimestamp() });
 
 // A message with the link, to each person (their own chat with you), or into one chat.
-export async function sendDocInChat(d: SharedDoc, me: Person, people: Person[], note = '') {
-  const link = docLink(d.id);
+export async function sendDocInChat(d: SharedDoc, me: Person, people: Person[], note = '', copy = false) {
+  // With `copy` the link asks at once whether to make a copy of their own.
+  const link = docLink(d.id) + (copy ? '?copy' : '');
   const what = d.kind === 'flash' ? 'a flashcard set' : d.kind === 'minigame' ? 'a minigame' : d.kind === 'pd' ? 'my reading notes' : d.kind === 'lesson' ? 'a lesson' : d.kind === 'file' ? 'a file' : 'a document';
-  const text = note.trim() || `I shared ${what} with you: ${d.title}.`;
+  const text = note.trim() || (copy ? `Here’s a copy for you: ${d.title}. Open it and choose “Make my copy”.` : `I shared ${what} with you: ${d.title}.`);
   for (const p of people) {
     const chatId = await openChat(me, [p]);
     const c = { id: chatId, ...((await getDoc(doc(db, 'chats', chatId))).data() as Omit<Chat, 'id'>) } as Chat;

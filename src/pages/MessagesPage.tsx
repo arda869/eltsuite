@@ -4,7 +4,7 @@ import '../components/message-windows.css';
 import './people/chat.css';
 import { CallButtons } from '../components/Rooms';
 import { GifPicker } from '../components/GifPicker';
-import { CallCard, FileCard, callOf, fileOf } from '../components/MsgCards';
+import { CallCard, FileCard, callOf, fileOf, sentAsCopy } from '../components/MsgCards';
 import { NSelect } from '../components/Select';
 import { whoLine } from '../lib/directory';
 import { ask } from '../lib/ask';
@@ -654,7 +654,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
               ) : !mine && (
                 <span className="hint bub-answers-note">{m.shareAnswers ? 'Answer to see everyone’s answers.' : `Only ${first1(who)} sees the answers.`}</span>
               ))}
-              {fileOf(m) && <FileCard id={fileOf(m)!} hint={m.file} />}
+              {fileOf(m) && <FileCard id={fileOf(m)!} hint={m.file} copy={!mine && sentAsCopy(m)} />}
               {m.share && (
                 <button type="button" className="bub-share" onClick={() => onOpenShare(m.share!.id)}>
                   <FileIcon kind={(m.share.kind as FileKind) || 'lesson'} size={36} />

@@ -19,6 +19,7 @@ html:root .s2 :is(.s2-sel, .nsel > .sel):hover { background: var(--surface); col
 
 /* Sharing with the people chosen: what they can do, a message, Send. */
 .s2-send { display: flex; flex-direction: column; gap: 12px; }
+.s2-what { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink); }
 .s2-check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .s2-check input { width: 18px; height: 18px; accent-color: var(--accent-text); }
 .s2-note { width: 100%; min-height: 84px; padding: 8px 12px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); font: 14px/1.5 var(--sans); color: var(--ink); resize: vertical; box-sizing: border-box; }

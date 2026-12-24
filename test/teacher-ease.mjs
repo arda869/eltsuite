@@ -7,7 +7,8 @@ const PORT = process.argv[2] ?? '6170', B = `http://127.0.0.1:${PORT}`, SHOTS = 
 const server = spawn('node', ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', PORT, '--strictPort'], { stdio: 'ignore' });
 const browser = await chromium.launch();
 let failed = 0;
-const step = async (name, run) => { try { await run(); console.log('✓', name); } catch (e) { failed++; console.log('✗', name, '\n  ', String(e.message).slice(0, 700)); } };
+const only = process.env.ONLY;
+const step = async (name, run) => { if (only && !name.includes(only)) return; try { await run(); console.log('✓', name); } catch (e) { failed++; console.log('✗', name, '\n  ', String(e.message).slice(0, 700)); } };
 try {
   for (let i = 0; i < 120; i++) { if (await fetch(B + '/dev.html').then((r) => r.ok, () => false)) break; await new Promise((r) => setTimeout(r, 500)); }
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: SHOTS ? 2 : 1 });
@@ -123,6 +124,40 @@ try {
     await p.getByText('key card', { exact: true }).first().waitFor();
     await p.getByText('Add a meaning', { exact: true }).first().waitFor();
     await shot('cards');
+  });
+  await step('Give a colleague a copy: they make their own from the message, and mine stays the same', async () => {
+    await p.goto(`${B}/dev.html?colleagues&as=teacher`); await p.waitForFunction(() => window.__mockDone && localStorage.mockcolleagues === '1', null, { timeout: 120000 });
+    const mate = await p.evaluate(async () => {
+      const { doc, setDoc, serverTimestamp } = await import('/test/mock/firestore.ts');
+      await setDoc(doc({}, 'sharedDocs/easelesson'), { kind: 'lesson', standaloneLesson: true, owner: 'teacher1', ownerName: 'Arda', title: 'Ordering food', path: '', docKey: 'keaselesson', members: {}, memberIds: [], createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      await setDoc(doc({}, 'sharedDocs/easelesson/tasks/t1'), { title: 'Order', instructions: 'Read it.', order: 1, content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Can I have a coffee?' }] }] } });
+      const [k, u] = Object.entries(JSON.parse(localStorage.mockfs)).find(([k, v]) => /^users\/[^/]+$/.test(k) && v.role === 'teacher' && k !== 'users/teacher1');
+      return { uid: k.split('/')[1], name: u.displayName };
+    });
+    await p.goto(`${B}/doc/easelesson`);
+    await p.locator('.dp-share').click();
+    const w = p.locator('.s2'); await w.waitFor();
+    await w.getByPlaceholder(/Add colleagues/).fill(mate.name.split(' ')[0]);
+    await p.getByRole('option', { name: new RegExp(mate.name) }).first().click();
+    await w.getByText(/They change this same file/).waitFor();
+    await w.getByRole('button', { name: 'What they can do' }).click();
+    await p.getByRole('option', { name: 'Get a copy' }).click();
+    await w.getByText('They get a copy of their own to change. Yours stays the same.').waitFor();
+    await shot('send-copy');
+    await w.getByRole('button', { name: 'Send a copy' }).click();
+    await w.getByText(/Sent to .* yours stays the same/).waitFor();
+    const sent = await p.evaluate(() => { const all = JSON.parse(localStorage.mockfs); return { role: Object.values(all['sharedDocs/easelesson'].members)[0], text: Object.values(all).map((d) => d?.text).find((t) => /easelesson\?copy/.test(t ?? '')) }; });
+    assert.equal(sent.role.role, 'view'); assert.ok(sent.text, 'the message carries the link that asks');
+    await p.evaluate((m) => { const a = JSON.parse(localStorage.mockauth); a[m.uid] ??= { uid: m.uid, email: `${m.uid}@example.com`, displayName: m.name, password: 'x' }; localStorage.mockauth = JSON.stringify(a); sessionStorage.setItem('mockuid', m.uid); }, mate);
+    await p.goto(`${B}/doc/easelesson?copy`);
+    const ask = p.getByRole('dialog', { name: 'Make a copy' }); await ask.waitFor();
+    await shot('take-copy');
+    await ask.getByRole('button', { name: 'Make my copy' }).click();
+    await p.waitForFunction(() => /\/doc\/(?!easelesson)/.test(location.pathname));
+    await p.locator('.dp-share').waitFor();
+    const mine = await p.evaluate((uid) => { const all = JSON.parse(localStorage.mockfs), id = location.pathname.split('/').pop(); return { owner: all['sharedDocs/' + id].owner === uid, title: all['sharedDocs/' + id].title, tasks: Object.keys(all).filter((k) => k.startsWith(`sharedDocs/${id}/tasks/`)).length, original: all['sharedDocs/easelesson'].owner }; }, mate.uid);
+    assert.deepEqual(mine, { owner: true, title: 'Ordering food', tasks: 1, original: 'teacher1' });
+    await p.evaluate(() => sessionStorage.setItem('mockuid', 'teacher1'));
   });
 } finally { await browser.close(); server.kill(); }
 process.exit(failed ? 1 : 0);
