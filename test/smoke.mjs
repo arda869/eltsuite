@@ -1664,6 +1664,8 @@ const J = {
       return d;
     });
     if (demo.kinds.length < 20) throw Error(`Expected every offered kind, found ${demo.kinds.length}.`);
+    // The games are drawn at their plainest, as in their own journeys: this one is about what fits, and a busy machine has no graphics card.
+    await s.p.context().addInitScript(() => { window.__miniQuality = 0; });
     const learner = await s.p.context().newPage();
     await learner.goto(`${BASE}/dev.html?as=Mia`);
     await learner.waitForFunction(() => { if (!window.__mockDone) return false; return sessionStorage.getItem('mockuid') !== 'teacher1'; });
