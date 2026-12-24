@@ -4532,6 +4532,10 @@ const J = {
     await p.getByText(/Published\. Teachers see this copy/).waitFor({timeout:30000}).catch(async()=>{throw Error('Publishing failed: '+(await p.locator('.rhe-error').allInnerTexts()).join(' '))});
     const pub=await p.evaluate(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k])=>/^resourceHubPublished\/[^/]+$/.test(k)).map(([,v])=>v.sections.map(x=>[x.audience,x.title,x.versionLabel??'',x.versionGroup?'set':''].join(':'))));
     if(pub.length!==1||pub[0].join('|')!=='learner:When can we meet?:Learner A:set|learner:When can we meet?:Learner B:set|teacher:Notes · When can we meet?::')throw Error('Published: '+JSON.stringify(pub));
+    // As a learner shows each task whole: the window scrolls, a card is never cut.
+    await p.goto(`${BASE}/resource-hub?activity=upr-003`);
+    await p.getByRole('radio',{name:'As a learner'}).click();
+    await p.waitForFunction(()=>{const cards=[...document.querySelectorAll('.hb-pv-stage.is-screen > *')];return cards.some(x=>x.offsetHeight>400)&&cards.every(x=>x.scrollHeight<=x.clientHeight+2);},null,{timeout:15000}).catch(async()=>{throw Error('A task is cut in As a learner: '+JSON.stringify(await p.locator('.hb-pv-stage.is-screen > *').evaluateAll(l=>l.map(x=>[x.className,x.clientHeight,x.scrollHeight]))))});
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
