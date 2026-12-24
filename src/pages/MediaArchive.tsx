@@ -33,7 +33,8 @@ import { lessonStar } from '../lib/starKey';
 import { useVideoProjects } from '../media/mediaList';
 import type { SavedProject } from '../video/library';
 import { Chevron } from '../components/Chevron';
-import { FileFilters, FilePreview, HomeView, SpaceBox, ago, ahead, changedSince, type Changed, type HomeFile, type HomeFolder } from './FilesHome';
+import { FindBox, ViewSwitch, type FilesView } from '../components/FilesBar';
+import { FileFilters, FilterSheet, ORDERS, FilePreview, HomeView, SpaceBox, ago, ahead, changedSince, type Changed, type HomeFile, type HomeFolder } from './FilesHome';
 import { theme } from '../lib/themes';
 import { kindColour } from '../components/FileIcon';
 import { MainNav } from './ColleaguesPage';
@@ -80,11 +81,6 @@ const COLLAB_KINDS: Kind[] = ['doc', 'slides', 'pdf', 'file'];
 type Sort = 'new' | 'name' | 'size' | 'type';
 type Group = 'none' | 'type';
 type View = 'icons' | 'list' | 'time';
-const VIEWS: { k: View; label: string }[] = [
-  { k: 'icons', label: 'Icons' },
-  { k: 'list', label: 'List' },
-  { k: 'time', label: 'Timeline' },
-];
 const MOVE = 'application/x-ll-media';
 const monthOf = (t: number) => (t ? new Date(t).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : 'Earlier');
 const dayOf = (t: number) => (t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
@@ -213,7 +209,7 @@ export function MediaArchive() {
   const [changed, setChanged] = useState<Changed>('');
   const [clsF, setClsF] = useState('');
   const [q, setQ] = useState(() => new URLSearchParams(window.location.search).get('q') || '');
-  const [searching, setSearching] = useState(() => new URLSearchParams(window.location.search).has('q'));
+  const [sheet, setSheet] = useState(false);
   const [sort, setSortS] = useState<Sort>(() => stored('ll.maSort', 'new' as Sort));
   const setSort = (v: Sort) => (setSortS(v), store('ll.maSort', v), setBack(false));
   // The other way round: a click on the heading the list is already ordered by.
@@ -927,33 +923,33 @@ export function MediaArchive() {
   );
   const peopleList = [...new Set([...entries, ...foreignDocs].flatMap(peopleOf))].sort((a, b) => a.localeCompare(b));
   const classList = [...new Set([...(classLessons.list ?? []).map((l) => l.className), ...(handIns ?? []).map((h) => h.className)])].sort((a, b) => a.localeCompare(b));
-  const filters = (
-    <FileFilters
-      kinds={kinds}
-      kindOptions={ALL_KINDS.map((k) => ({ k: k.k, label: k.label, count: (section === 'home' ? pool : entries.filter((e) => inTree(e.folder, folder))).filter((e) => e.kind === k.k).length }))}
-      onKinds={setKinds}
-      person={person} people={peopleList} onPerson={setPerson}
-      changed={changed} onChanged={setChanged}
-      cls={clsF} classes={classList} onCls={setClsF}
-    />
+  const choices = {
+    kinds, onKinds: setKinds, person, people: peopleList, onPerson: setPerson, changed, onChanged: setChanged, cls: clsF, classes: classList, onCls: setClsF,
+    kindOptions: ALL_KINDS.map((k) => ({ k: k.k, label: k.label, count: (section === 'home' ? pool : entries.filter((e) => inTree(e.folder, folder))).filter((e) => e.kind === k.k).length })),
+  };
+  const nChosen = kinds.length + [person, changed, clsF].filter(Boolean).length;
+  const find = <FindBox label="Filter these files" value={q} onChange={setQ} />;
+  // One row: the box that finds, the filters, the order and how the files are shown. On a phone the filters are behind one button.
+  const toolsRow = (home: boolean) => phone ? (
+    <div className={'ma-bar-row ma-tools ma-one' + (sel.size ? ' under' : '')} aria-hidden={sel.size > 0 || undefined}>
+      {find}
+      <button type="button" className="ma-tool" aria-haspopup="dialog" onClick={() => setSheet(true)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg>Filter{nChosen > 0 && <i>{nChosen}</i>}</button>
+      {sheet && <FilterSheet {...choices} count={home ? homeFiles.length : shown.length} order={sort} onOrder={(k) => setSort(k as Sort)} onClose={() => setSheet(false)} />}
+    </div>
+  ) : (
+    <div className={'ma-bar-row ma-tools' + (sel.size ? ' under' : '')} aria-hidden={sel.size > 0 || undefined}>
+      {find}
+      <FileFilters {...choices} />
+      {tag && <button type="button" className="ap-chip on" onClick={() => setTag(null)}>{tag} ×</button>}
+      {!home && (
+        <button type="button" className="ma-tool wide af-order" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, [
+          ...ORDERS.map(([k, label]): MenuItem => ({ label, icon: sort === k ? 'check' : undefined, onClick: () => setSort(k) })), 'sep',
+          { label: 'Group by kind', icon: group === 'type' ? 'check' : undefined, onClick: () => setGroup(group === 'type' ? 'none' : 'type') },
+        ])}>{ORDERS.find(([k]) => k === sort)?.[1]}<Chevron size={14} /></button>
+      )}
+    </div>
   );
-  const viewSwitch = (list: View[]) => (
-    <span className="seg small-seg ma-views" role="radiogroup" aria-label="View">
-      {VIEWS.filter((v) => list.includes(v.k)).map((v) => (
-        <button key={v.k} type="button" role="radio" aria-checked={(view === 'time' && !list.includes('time') ? 'icons' : view) === v.k} className={(view === 'time' && !list.includes('time') ? 'icons' : view) === v.k ? 'on' : ''} onClick={() => setView(v.k)} aria-label={v.label} data-tip={v.label}>
-          <ViewGlyph k={v.k} />
-        </button>
-      ))}
-    </span>
-  );
-  const sortSelect = (
-    <NSelect className="ma-sort" value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Order">
-      <option value="new">Newest first</option>
-      <option value="name">By name</option>
-      <option value="type">By kind</option>
-      <option value="size">Largest first</option>
-    </NSelect>
-  );
+  const viewSwitch = (list: FilesView[]) => <ViewSwitch views={list} value={view === 'list' ? 'list' : view === 'time' && list.includes('time') ? 'time' : 'cards'} onPick={(k) => setView(k === 'cards' ? 'icons' : k)} />;
   // Files for this week: each says why it is here, from what the app knows (a lesson's planned date, self-practice
   // due, a hand-in, who shared it, when it was made or changed). Coming this week first, then the latest.
   const now = Date.now();
@@ -1192,15 +1188,15 @@ export function MediaArchive() {
           <main className="ma-main fh-main">
             {(upBusy || busy) && <BusyToast text={upBusy || busy} onClose={() => (setBusy(''), setUpBusy(''))} />}
             <HomeView
-              head={<div className="ma-head fh-head"><h1 className="page-title">Start</h1>{addNew}</div>}
+              head={<h1 className="sr-only">My Files</h1>}
               make={<MyFilesRow onUploadPdf={() => pdfIn.current?.click()} />}
               tools={<>
                 {acct?.over && <div className="ma-full" role="status"><b>Your space is full.</b> You can’t add new pictures, recordings or files until you delete some, or {quota.org ? `${quota.org} gives you more` : 'ask for more space'}.</div>}
                 {notLoaded}
                 <div className="ma-toolline"><div className="ma-toolwrap">
                   {selectionBar}
-                  <div className={'ma-bar-row ma-tools fh-tools' + (sel.size ? ' under' : '')} aria-hidden={sel.size > 0 || undefined}>{filters}<span style={{ flex: 1 }} />{sortSelect}</div>
-                </div>{!phone && viewSwitch(['icons', 'list'])}</div>
+                  {toolsRow(true)}
+                </div>{!phone && viewSwitch(['list', 'cards'])}{addNew}</div>
               </>}
               picks={picks}
               all={<button type="button" className="btn small-btn" onClick={() => setFolder('')}>See all your files</button>}
@@ -1234,7 +1230,7 @@ export function MediaArchive() {
         {section === 'colleagues' && <Navigate to="/people?show=colleagues" replace />}
         {section === 'media' && (
           <main className="ma-main">
-            <div className="ma-head">
+            <div className={'ma-head' + (folder || recent || starredView ? '' : ' is-root')}>
               <div className="ma-head-text">
                 <nav className="ma-crumbs" aria-label="Where you are">
                   <button type="button" className={folder ? '' : 'here'} onClick={() => setFolder('')} {...folderDrop('')}>
@@ -1261,33 +1257,10 @@ export function MediaArchive() {
             <div className="ma-toolline"><div className="ma-toolwrap">
             {cutIds.length>0&&<div className="ma-selbar" role="status"><span>{cutIds.length} {cutIds.length===1?'item is':'items are'} ready to move.{inClasses(folder)?' Choose a personal folder to paste.':''}</span><button type="button" className="btn small-btn" disabled={pasting||inClasses(folder)} onClick={()=>void pasteCut()}>{pasting?'Moving…':'Paste items here'}</button><button type="button" className="btn small-btn" disabled={pasting} onClick={()=>setCut([])}>Cancel cut</button></div>}
             {selectionBar}
-              <div className={'ma-bar-row ma-tools' + (sel.size ? ' under' : '')} aria-hidden={sel.size > 0 || undefined}>
-                {searching || q ? (
-                  <span className="ma-search-wrap">
-                    <UiIcon name="search" size={15} />
-                    <input aria-label="Filter these files" className="ma-search" type="search" autoFocus value={q} placeholder="Filter these files" onChange={(e) => setQ(e.target.value)} onBlur={() => !q && setSearching(false)} onKeyDown={(e) => e.key === 'Escape' && (setQ(''), setSearching(false))} />
-                  </span>
-                ) : (
-                  <button type="button" className="ma-tool" onClick={() => setSearching(true)} aria-label="Filter these files" data-tip="Filter these files">
-                    <UiIcon name="search" size={16} />
-                  </button>
-                )}
-                {filters}
-                {tag && (
-                  <button type="button" className="ap-chip on" onClick={() => setTag(null)}>
-                    {tag} ×
-                  </button>
-                )}
-                <span style={{ flex: 1 }} />
-                {sortSelect}
-                <NSelect className="ma-sort" value={group} onChange={(e) => setGroup(e.target.value as Group)} aria-label="Group">
-                  <option value="none">No groups</option>
-                  <option value="type">Group by kind</option>
-                </NSelect>
-              </div>
+              {toolsRow(false)}
             </div>
               {/* Still there while files are chosen. */}
-                {viewSwitch(['icons', 'list', 'time'])}
+                {!phone && viewSwitch(['list', 'cards', 'time'])}
                 <button type="button" className={'ma-tool' + (details ? ' on' : '')} aria-pressed={details} aria-label="Details" data-tip={details ? 'Hide details' : 'Show details'} onClick={() => setDetails(!details)}><UiIcon name="info" size={17} /></button>
             </div>
             <PickHow />
@@ -1510,29 +1483,6 @@ function months(list: Entry[]): [string, Entry[]][] {
   return [...m];
 }
 
-function ViewGlyph({ k }: { k: View }) {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
-      {k === 'icons' ? (
-        <>
-          <rect x="2" y="2" width="5" height="5" rx="1.2" />
-          <rect x="9" y="2" width="5" height="5" rx="1.2" />
-          <rect x="2" y="9" width="5" height="5" rx="1.2" />
-          <rect x="9" y="9" width="5" height="5" rx="1.2" />
-        </>
-      ) : k === 'list' ? (
-        <path d="M2.5 4h1M6 4h7.5M2.5 8h1M6 8h7.5M2.5 12h1M6 12h7.5" />
-      ) : (
-        <>
-          <path d="M3.5 2v12" />
-          <circle cx="3.5" cy="4.5" r="1.4" fill="currentColor" />
-          <circle cx="3.5" cy="10.5" r="1.4" fill="currentColor" />
-          <path d="M7 4.5h6.5M7 10.5h4.5" />
-        </>
-      )}
-    </svg>
-  );
-}
 
 function BigPicture({ item }: { item: ArchiveItem }) {
   const url = useImageSrc(item.home?.classId ?? '', item.home ? 'media:' + item.home.mediaId : item.link ?? '');

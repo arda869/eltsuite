@@ -1,3 +1,4 @@
+import { FindBox, ViewSwitch } from '../components/FilesBar';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -375,18 +376,8 @@ export function AppFiles({ app }: { app: AppKey }) {
               </button>
             ))}
           </span>
-          <label className={'af-q' + (q ? ' on' : '')}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="6.5" />
-              <path d="M16 16l4.5 4.5" />
-            </svg>
-            <input type="search" placeholder={FILTER[app]} aria-label={FILTER[app]} value={q} onChange={(e) => setQ(e.target.value)} />
-          </label>
-          <span className="af-view" role="group" aria-label="Show files as">
-            {([['list', 'viewList', 'A list'], ['cards', 'viewGrid', 'Cards']] as const).map(([k, ico, label]) => (
-              <button key={k} type="button" aria-pressed={view === k} aria-label={label} data-tip={label} onClick={() => setStartPrefs({ view: k })}><UiIcon name={ico} size={17} /></button>
-            ))}
-          </span>
+          <FindBox label={FILTER[app]} value={q} onChange={setQ} />
+          <ViewSwitch value={view} onPick={(k) => setStartPrefs({ view: k === 'list' ? 'list' : 'cards' })} />
         </div>
         </div>
         <PickHow />
