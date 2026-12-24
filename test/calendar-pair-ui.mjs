@@ -138,7 +138,7 @@ try {
   const e = await ctx.newPage(); e.on('pageerror', x => errors.push(x.message));
   await e.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`);
   await e.getByRole('button', { name: new RegExp(TITLE) }).first().click();
-  const edit = e.getByRole('button', { name: 'Edit', exact: true });
+  const edit = e.getByRole('button', { name: 'Edit the lesson', exact: true });
   await e.locator('.cal-node').or(edit).first().waitFor();
   if (await edit.isVisible()) await edit.click();
   await e.locator('.cal-node .cal-pair-edit').waitFor();

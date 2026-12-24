@@ -194,7 +194,7 @@ try {
   for (const kind of ['passWrite', 'tiles']) {
     current = kind + '-editor';
     await e.getByRole('button', { name: new RegExp(TITLES[kind] + '(?:$|\\s)') }).first().click();
-    const edit = e.getByRole('button', { name: 'Edit', exact: true }); // the lesson is live, so the task opens as taught
+    const edit = e.getByRole('button', { name: 'Edit the lesson', exact: true }); // the lesson is live, so the task opens as taught
     await e.locator('.ca-editing-' + kind).or(edit).first().waitFor();
     if (await edit.isVisible()) await edit.click();
     await e.locator('.ca-editing-' + kind).waitFor(); await e.waitForTimeout(300);
