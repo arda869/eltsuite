@@ -486,6 +486,8 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
     if (!single && chosen.has(p.key)) onUnpick?.(p.key);
     else onPick(p);
     setQ('');
+    // A list over the window closes with each pick, so what the window does next is in sight. Typing or the arrows open it again.
+    if (popup) setOpen(false);
     if (!single) input.current?.focus();
   };
   const addEmails = (text: string) => {
@@ -583,7 +585,7 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               e.preventDefault();
               setOpen(true);
-              if (found.length) setHi((h) => (Math.min(h, found.length - 1) + (e.key === 'ArrowDown' ? 1 : found.length - 1)) % found.length);
+              if (found.length && shown) setHi((h) => (Math.min(h, found.length - 1) + (e.key === 'ArrowDown' ? 1 : found.length - 1)) % found.length);
             } else if (e.key === 'Enter') {
               if (shown && found[at]) { e.preventDefault(); choose(found[at]); }
               else if (emails && addEmails(q)) { e.preventDefault(); setQ(''); }

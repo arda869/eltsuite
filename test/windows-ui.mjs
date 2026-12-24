@@ -164,10 +164,10 @@ try {
   const setup = p.getByRole('dialog', { name: 'Page setup' });
   await setup.waitFor();
   const parts = setup.getByRole('tab');
-  assert.deepEqual(await parts.allInnerTexts().then((t) => t.map((x) => x.split('\n')[0])), ['Paper', 'Margins', 'Page colour', 'Text, header and footer']);
+  assert.deepEqual(await parts.allInnerTexts().then((t) => t.map((x) => x.split('\n')[0])), ['Paper', 'Margins', 'Page colour', 'Watermark and border', 'Lines and language', 'Text, header and footer']);
   await setup.getByRole('radio', { name: 'Pages', exact: true }).check();
   const sizes = [];
-  for (let i = 0; i < 4; i++) { await parts.nth(i).click(); sizes.push(Math.round((await setup.boundingBox()).height)); }
+  for (let i = 0; i < 6; i++) { await parts.nth(i).click(); sizes.push(Math.round((await setup.boundingBox()).height)); }
   assert.equal(new Set(sizes).size, 1, 'Page setup keeps one height: ' + sizes.join(', '));
   await parts.nth(1).click();
   await setup.getByRole('textbox', { name: /^Top margin in/ }).fill('3');
@@ -175,12 +175,15 @@ try {
   await shot(p, '5.03-page-setup');
   await parts.nth(0).click();
   await setup.getByRole('radio', { name: 'Pageless', exact: true }).check();
-  assert.equal(await parts.nth(1).isDisabled(), true, 'Pageless has no margins');
+  // Every part opens on a pageless document too, and says that pages turn on when something in it changes.
+  await parts.nth(1).click();
+  await setup.getByText(/pages turn on/i).first().waitFor();
+  await parts.nth(0).click();
   await setup.getByRole('radio', { name: 'Pages', exact: true }).check();
   await tabStaysInside(p, 12);
   await p.keyboard.press('Escape');
   await setup.waitFor({ state: 'detached' });
-  pass('Page setup: four parts, one height, Pageless, Escape');
+  pass('Page setup: six parts, one height, Pageless, Escape');
 
   // 4. Add a person (Insert → Person…): the shared people picker by the text.
   await p.locator('.ProseMirror').first().click();

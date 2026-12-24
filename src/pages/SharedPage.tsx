@@ -31,29 +31,30 @@ import type { Responses } from '../lib/tasks';
 
 const KIND: Record<Share['kind'], string> = { lesson: 'Lesson', task: 'Task', doc: 'Shared document', media: 'Media' };
 import { AFTER_SIGN_IN } from '../lib/afterSignIn';
+import { useSignUpOpen } from '../lib/signup';
 export { AFTER_SIGN_IN };
 
 function SignInFirst({ what }: { what: string }) {
   const navigate = useNavigate();
+  // While sign-up is closed, a colleague without an account needs their invitation.
+  const closed = !useSignUpOpen();
+  const go = (to: string) => {
+    try {
+      sessionStorage.setItem(AFTER_SIGN_IN, window.location.pathname);
+    } catch {
+      /* fine */
+    }
+    navigate(to);
+  };
   return (
     <div className="sp-empty">
       <UiIcon name="lock" size={26} />
       <h1 className="page-title">Sign in to open {what}</h1>
-      <p className="hint">Colleagues share with teachers who use ELT Suite. Sign in, or make a free account, and you come straight back here.</p>
-      <button
-        type="button"
-        className="btn primary"
-        onClick={() => {
-          try {
-            sessionStorage.setItem(AFTER_SIGN_IN, window.location.pathname);
-          } catch {
-            /* fine */
-          }
-          navigate('/');
-        }}
-      >
-        Sign in
-      </button>
+      <p className="hint">Sign in to open it. You come straight back here.</p>
+      <span className="sp-ways">
+        <button type="button" className="btn primary" onClick={() => go('/')}>Sign in</button>
+        {closed && <button type="button" className="btn" onClick={() => go('/signin?invite')}>I have an invitation</button>}
+      </span>
     </div>
   );
 }
@@ -124,7 +125,7 @@ function SharedContent({ sh, tasks, cur, setCur, onCopy, play }: { sh: Share; ta
         <span className="sp-kind">
           {KIND[sh.kind]}
           <span className="sp-ro">
-            <UiIcon name={play ? 'pointer' : 'lock'} size={12} /> {play ? 'Try it out' : 'Read-only'}
+            <UiIcon name={play ? 'pointer' : 'lock'} size={12} /> {play ? 'Try it out' : 'Can view'}
           </span>
         </span>
         <h1 className="page-title">{sh.title}</h1>

@@ -9,12 +9,14 @@ import './share.css';
 // “Share”, the title “Share ‘name’”, one search for the people and classes to add (chips for the
 // chosen), the people with access and what each can do, general access, then Copy link and Done.
 
-export function ShareShell({ name, onClose, link, linkNote, children }: {
+export function ShareShell({ name, onClose, link, linkNote, actions, children }: {
   name: string;
   onClose: () => void;
   // The link to copy: a string, or a function that makes it (sharing first if it has to).
   link?: string | (() => Promise<string>);
   linkNote?: string;
+  // While people are picked, the buttons that share with them stand where Done is.
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   const [copyError, setCopyError] = useState('');
@@ -41,7 +43,7 @@ export function ShareShell({ name, onClose, link, linkNote, children }: {
       note={copyError && <span className="s2-msg err" role="alert">{copyError}</span>}
       actions={<>
         {link && <button type="button" className="btn s2-copy" onClick={() => void copy()}><UiIcon name="link" size={16} /> Copy link</button>}
-        <button type="button" className="btn primary s2-done" onClick={onClose}>Done</button>
+        {actions ?? <button type="button" className="btn primary s2-done" onClick={onClose}>Done</button>}
       </>}
     >
       {children}
