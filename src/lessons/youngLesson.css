@@ -454,19 +454,11 @@
 }
 [data-lesson-style='young'] .task-body .btn:not(:disabled):active { transform: translateY(3px); }
 
-/* The foot: progress, then a big Check button. ----------------------------------------------- */
-[data-lesson-style='young'] .frame-foot { gap: 14px; padding: 14px clamp(16px, 3vw, 28px); border-top: 0; flex-wrap: wrap; }
-[data-lesson-style='young'] .frame-foot .foot-status { display: inline-flex; align-items: center; gap: 12px; font: 700 15px/1.3 var(--yl-label); color: var(--yl-soft); }
-[data-lesson-style='young'] .frame-foot .btn.primary {
-  min-height: 54px; padding: 0 30px; border: 0; border-radius: 999px; background: var(--yl-strong); color: var(--yl-on-strong);
-  font: 800 19px var(--yl-label); box-shadow: 0 4px 0 color-mix(in srgb, var(--yl-strong) 68%, #000);
-  touch-action: manipulation; transition: transform .16s var(--yl-ease), box-shadow .16s ease, opacity .16s;
-}
-@media (hover: hover) { [data-lesson-style='young'] .frame-foot .btn.primary:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 6px 0 color-mix(in srgb, var(--yl-strong) 68%, #000); } }
-[data-lesson-style='young'] .frame-foot .btn.primary:not(:disabled):active { transform: translateY(4px); box-shadow: 0 0 0 transparent; }
-[data-lesson-style='young'] .frame-foot .btn.primary:disabled { opacity: .45; box-shadow: none; }
+/* The foot has the same height, buttons and places as in every style: only colour, type, the owl and the star are its own. */
+[data-lesson-style='young'] .frame-foot .foot-status { display: inline-flex; align-items: center; gap: 12px; font-family: var(--yl-label); font-weight: 700; color: var(--yl-soft); }
+[data-lesson-style='young'] .frame-foot .btn.primary:not(:disabled) { border-color: var(--yl-strong); background: var(--yl-strong); color: var(--yl-on-strong); }
+[data-lesson-style='young'] .frame-foot .btn.primary { border-radius: 999px; }
 [data-lesson-style='young'] .frame-foot .btn.primary:focus-visible { outline: 3px solid var(--yl-strong); outline-offset: 3px; }
-[data-lesson-style='young'] .frame-foot .nav-arrow { width: 48px; height: 48px; min-width: 48px; border-radius: 50%; }
 [data-lesson-style='young'] .yl-progress { display: inline-flex; align-items: center; gap: 6px; }
 [data-lesson-style='young'] .yl-progress.steps i { width: 14px; height: 14px; border-radius: 50%; background: var(--yl-tray); box-shadow: inset 0 0 0 2px var(--yl-line); transition: background-color .2s, box-shadow .2s, transform .3s var(--yl-ease); }
 [data-lesson-style='young'] .yl-progress.steps i.on { background: var(--accent); box-shadow: none; transform: scale(1.12); }
@@ -476,12 +468,11 @@
 
 /* The result: a star (filled as far as you got) and a few kind words. Every answer right: the star sparkles. */
 [data-lesson-style='young'] .yl-score { display: inline-flex; align-items: center; gap: 12px; color: var(--yl-ink); }
-[data-lesson-style='young'] .yl-medal { position: relative; display: grid; place-items: center; width: 48px; height: 48px; flex: none; color: color-mix(in srgb, var(--ink) 45%, var(--paper)); }
+[data-lesson-style='young'] .yl-medal { position: relative; display: grid; place-items: center; width: 40px; height: 40px; margin-block: -4px; flex: none; color: color-mix(in srgb, var(--ink) 45%, var(--paper)); }
 [data-lesson-style='young'] .yl-score.all .yl-medal svg { animation: yl-star .7s var(--yl-ease) both; filter: drop-shadow(0 3px 0 #d79e2f); }
-[data-lesson-style='young'] .yl-score-text { display: flex; flex-direction: column; line-height: 1.25; }
-[data-lesson-style='young'] .yl-score-n { font: 700 15px var(--yl-label); color: var(--yl-soft); }
-[data-lesson-style='young'] .yl-score-n .big { font: 800 22px var(--yl-label); color: var(--yl-ink); margin-right: 4px; }
-[data-lesson-style='young'] .yl-score-msg { font: 700 17px/1.3 var(--yl-label); color: var(--yl-ink); }
+[data-lesson-style='young'] .yl-score-text { font: 700 16px/1.3 var(--yl-label); color: var(--yl-ink); }
+[data-lesson-style='young'] .yl-score-text .big { font: 800 20px/1.3 var(--yl-label); color: var(--yl-ink); }
+[data-lesson-style='young'] .yl-score-text .hint { font-size: 15px; }
 [data-lesson-style='young'] .yl-burst { position: absolute; inset: 0; pointer-events: none; }
 [data-lesson-style='young'] .yl-burst i {
   --a: calc(var(--i) * 36deg);
@@ -544,15 +535,10 @@
 .yl-buddy-think .yl-buddy-body { animation: yl-tilt 1.6s ease-in-out 2 alternate; }
 .yl-buddy-think .yl-buddy-pupil { transform: translate(-1.5px, -2px); }
 [data-lesson-style='young'] .foot-status { display: inline-flex; align-items: center; gap: 10px; }
-[data-lesson-style='young'] .foot-status .yl-buddy { margin: -14px 0 -8px; }
-[data-lesson-style='young'] .yl-score .yl-buddy { margin: -16px -4px -8px 0; }
+[data-lesson-style='young'] .foot-status .yl-buddy { margin: -16px 0 -8px; }
+[data-lesson-style='young'] .yl-score .yl-buddy { margin: -20px -4px -12px 0; }
 
-/* The sound switch in the learner's header. */
-.yl-sound { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; border: 0; background: var(--surface); color: var(--muted); cursor: pointer; }
-.yl-sound.on { background: color-mix(in srgb, var(--accent) 16%, var(--paper)); color: var(--accent-text); }
-
-/* A new task springs in; answers react when checked. */
-[data-lesson-style='young'].task-frame.yl-enter > .frame-inner, [data-lesson-style='young'].task-frame.yl-enter > :is(.frame-head, .frame-body) { animation: yl-spring .5s var(--yl-ease) both; }
+/* Answers react when checked. */
 [data-lesson-style='young'] .task-body :is(.opt, .c-opt, .gap-result .ans, .match-item, .order-word, .lg-word).right { animation: yl-cheer .5s var(--yl-ease) both; }
 [data-lesson-style='young'] .task-body :is(.opt, .c-opt, .gap-result .ans, .match-item, .order-word, .lg-word).wrong { animation: yl-wobble .5s ease-in-out both; }
 [data-lesson-style='young'] .task-body :is(.opt, .c-opt, .match-item, .bank-word, .order-word):active { transform: scale(.95); transition: transform .08s; }
@@ -566,7 +552,6 @@
 @keyframes yl-wobble { 0%, 100% { transform: none; } 25% { transform: translateX(-5px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
 @keyframes yl-breathe { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent); } 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 24%, transparent); } }
 @keyframes yl-hello { 0% { transform: scale(.6) rotate(-12deg); opacity: 0; } 70% { transform: scale(1.12) rotate(4deg); opacity: 1; } 100% { transform: none; } }
-@keyframes yl-spring { 0% { transform: translateY(14px) scale(.985); opacity: 0; } 100% { transform: none; opacity: 1; } }
 @keyframes yl-hop { 0% { transform: translateY(8px) scale(.9); } 60% { transform: translateY(-6px) scale(1.04); } 100% { transform: none; } }
 @keyframes yl-jump { 0% { transform: translateY(0) scaleY(.96); } 100% { transform: translateY(-9px) scaleY(1.03); } }
 @keyframes yl-wave { 0% { transform: rotate(0); } 100% { transform: rotate(-28deg); } }
@@ -603,11 +588,11 @@
   [data-lesson-style='young'] .task-body .match-item { min-height: 56px; padding: calc(8px * var(--dn-space, 1)) 6px calc(8px * var(--dn-space, 1)) 10px; gap: 6px; }
   [data-lesson-style='young'] .task-body .match-right .match-item { padding-left: 6px; }
   [data-lesson-style='young'] .task-body :is(.match-item .letter, .match-slot) { width: 30px; min-width: 30px; height: 30px; font-size: 14px; }
-  [data-lesson-style='young'] .frame-foot { flex-wrap: wrap; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); }
-  [data-lesson-style='young'] .frame-foot > .yl-score { flex: 1 1 100%; max-width: none; overflow: visible; white-space: normal; font-size: inherit; }
-  [data-lesson-style='young'] .frame-foot > .yl-score .big { font-size: 22px; }
-  [data-lesson-style='young'] .frame-foot .foot-acts { flex: 1; }
-  [data-lesson-style='young'] .frame-foot .btn.primary { flex: 1; }
+  /* The foot is one low line, as in every style. There is no room for the owl and the star. */
+  [data-lesson-style='young'] .frame-foot :is(.yl-medal, .yl-buddy) { display: none; }
+  [data-lesson-style='young'] .frame-foot :is(.foot-status, .yl-score) { display: block; font-weight: inherit; }
+  [data-lesson-style='young'] .yl-score-text { font: inherit; }
+  [data-lesson-style='young'] .yl-score-text .big { font-size: 16px; }
 }
 /* Big screens and projectors: more room, same proportions. */
 @media (min-width: 1600px) {
@@ -634,13 +619,17 @@
 [data-lesson-style='young'] .frame-head { --yl-hx: clamp(18px, 3vw, 32px); padding: calc(24px * var(--dn-space, 1)) var(--yl-hx) calc(8px * var(--dn-space, 1)); }
 [data-lesson-style='young'] .yl-banner {
   position: relative; isolation: isolate; display: flex; align-items: center; min-height: 104px; overflow: hidden;
-  margin: 0 calc(-1 * var(--yl-hx)) calc(16px * var(--dn-space, 1)); padding: 16px 0; background: var(--yl-pick);
+  order: -2; /* at the very top of the card, over the teacher's tools */
+  margin: calc(-24px * var(--dn-space, 1)) calc(-1 * var(--yl-hx)) calc(16px * var(--dn-space, 1)); padding: 16px 0; background: var(--yl-pick);
 }
-[data-lesson-style='young'] .yl-banner:first-child { margin-top: calc(-24px * var(--dn-space, 1)); }
 /* The cover stands on the right and fades into the class colour, as in the band of a printed worksheet. */
 [data-lesson-style='young'] .yl-banner .cover {
   position: absolute; inset: 0 0 0 auto; z-index: -1; display: block; width: min(56%, 460px); height: 100%; border-radius: 0; background-size: cover; background-position: center;
-  -webkit-mask: linear-gradient(90deg, transparent, #000 32%); mask: linear-gradient(90deg, transparent, #000 32%);
+}
+/* The fade lies over the picture and eases in and out: a mask leaves faint stripes in pale colours. */
+[data-lesson-style='young'] .yl-banner::after {
+  --f: var(--yl-pick); content: ''; position: absolute; inset: 0 0 0 auto; z-index: -1; width: calc(min(56%, 460px) + 1px); pointer-events: none;
+  background: linear-gradient(90deg, var(--f) 1px, color-mix(in srgb, var(--f) 96%, transparent) 8%, color-mix(in srgb, var(--f) 84%, transparent) 17%, color-mix(in srgb, var(--f) 50%, transparent) 32%, color-mix(in srgb, var(--f) 16%, transparent) 47%, color-mix(in srgb, var(--f) 4%, transparent) 56%, color-mix(in srgb, var(--f) 0%, transparent) 64%);
 }
 [data-lesson-style='young'] .yl-banner-plate {
   display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: min(80%, 720px); padding: 12px 40px 12px var(--yl-hx);
@@ -667,7 +656,6 @@
 [data-lesson-style='young'] .frame-head .yl-pick-btn.none { width: 40px; height: 40px; border-radius: 10px; }
 [data-lesson-style='young'] .yl-pick-btn.yl-cue:has(svg + svg) { width: auto; display: inline-flex; gap: 4px; }
 /* A test: the score box on the right of the instruction. */
-[data-lesson-style='young'] .yl-outof { flex: none; margin-left: auto; font: 700 17px var(--yl-label); color: var(--yl-soft); white-space: nowrap; }
 
 /* The task itself: straight on the white page, all of its width. */
 [data-lesson-style='young'] .frame-body .task-body:not(.task-body .task-body),
@@ -765,7 +753,7 @@
   [data-lesson-style='young'] { --yl-disc: 36px; --yl-gap: 12px; }
   [data-lesson-style='young'] .frame-head { --yl-hx: 16px; }
   [data-lesson-style='young'] .frame-body { padding-inline: 16px; padding-top: 8px; }
-  /* Room for the whole count beside the owl: the steps need a wider screen. */
+  /* Room for the whole count: the steps need a wider screen. */
   [data-lesson-style='young'] .foot-status .yl-progress { display: none; }
   [data-lesson-style='young'] .slash-sep { display: none; }
   [data-lesson-style='young'] h1.task-title { font-size: 22px; }
@@ -781,7 +769,7 @@
   [data-lesson-style='young'] .task-body table:not(.cal-grid, .tbl-set) :is(td, th) { padding: 8px; }
 }
 @media (max-height: 480px) and (orientation: landscape) {
-  /* The title and what to do share one line, and the foot is lower, so the task itself is in sight. */
+  /* The title and what to do share one line, so the task itself is in sight. */
   [data-lesson-style='young'] { --yl-disc: 32px; --yl-gap: 12px; }
   [data-lesson-style='young'] .frame-head { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 24px; padding-top: 8px; padding-bottom: 4px; }
   [data-lesson-style='young'] h1.task-title { font-size: 20px; }
@@ -790,11 +778,8 @@
   [data-lesson-style='young'] .task-instr { font-size: 17px; }
   [data-lesson-style='young'] .frame-head .yl-cue, [data-lesson-style='young'] .frame-head .yl-cue svg { width: 28px; height: 28px; }
   [data-lesson-style='young'] .frame-body { padding-top: 8px; }
-  [data-lesson-style='young'] .yl-banner, [data-lesson-style='young'] .yl-banner:first-child { flex: 1 0 calc(100% + 2 * var(--yl-hx)); min-height: 0; margin-top: -8px; margin-bottom: 4px; padding: 4px 0; }
+  [data-lesson-style='young'] .yl-banner { flex: 1 0 calc(100% + 2 * var(--yl-hx)); min-height: 0; margin-top: -8px; margin-bottom: 4px; padding: 4px 0; }
   [data-lesson-style='young'] .yl-banner-plate { flex-direction: row; align-items: baseline; gap: 12px; padding-block: 4px; }
   [data-lesson-style='young'] .yl-banner-k { order: 2; }
   [data-lesson-style='young'] .yl-banner-t { font-size: 18px; }
-  [data-lesson-style='young'] .frame-foot { padding-block: 4px; }
-  [data-lesson-style='young'] .frame-foot .btn.primary { min-height: 44px; font-size: 17px; }
-  [data-lesson-style='young'] .frame-foot .yl-buddy svg { width: 32px; height: 36px; }
 }

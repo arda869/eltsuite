@@ -18,11 +18,11 @@ import '../lessons/youngLesson.css';
 import '../lessons/examLesson.css';
 import '../lessons/themeLayers.css';
 import '../lessons/density.css';
-import { YoungBanner, YoungIconPicker, YoungInstr, YoungProgress, YoungScore } from '../lessons/young';
+import { YoungBanner, YoungIconPicker, YoungInstr } from '../lessons/young';
 import { ExamPartLine } from '../lessons/examStyle';
 import { strongAccent } from '../lib/lessonStyle';
 import { questionCount } from '../components/TaskRenderer';
-import { isAnswered, scoreTask } from '../lib/questions';
+import { isAnswered } from '../lib/questions';
 import { NSelect } from '../components/Select';
 import { TeacherLiveVideo } from '../components/LiveVideo';
 import { RecordButton } from '../components/LessonRecording';
@@ -1903,7 +1903,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     {/* The task's Interaction, for the activity inside it. Cast until the Task type holds `interaction` (the pane's job adds it). */}
     <TaskInteractionContext.Provider value={(task as { interaction?: 'own' | 'groups' | 'class' | null } | undefined)?.interaction}>
     <ActivityHalfContext.Provider value={halvesIn(task) ? half : undefined}>
-    <div className={isFile ? 'classes-shell lesson-file-shell' : 'shell wide classes-shell'} data-lesson-style={lessonStyleOf(c)} data-open-task-id={task?.id ?? ''} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
+    <div className={isFile ? 'classes-shell lesson-file-shell' : 'shell wide classes-shell'} data-open-task-id={task?.id ?? ''} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
       {isFile && menuBar && menuSlot && createPortal(menuBar, menuSlot)}
       {isFile && menuBar && besideSlot && createPortal(saveState, besideSlot)}
       {isFile && file && headerSlot && createPortal(<div className="lf-header-controls">
@@ -2233,7 +2233,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   {lessonStyleOf(c) === 'exam' && <ExamPartLine n={taskNo} count={questionCount(draft.content)} />}
                   <h1 className="task-title">{lessonStyleOf(c) === 'young' && <span className="yl-activity-number" aria-hidden="true">{taskNo}</span>}{draft.title}</h1>
                   {lessonStyleOf(c) === 'young' && (draft.instrDoc || draft.instructions) ? (
-                    <YoungInstr content={draft.content} icon={task.ylIcon} instructions={draft.instructions} outOf={item?.type === 'exam' || task.exam ? questionCount(draft.content) : undefined}>
+                    <YoungInstr content={draft.content} icon={task.ylIcon} instructions={draft.instructions}>
                       <InstrView classId={media} doc={draft.instrDoc} text={draft.instructions} onOpenTask={(id) => select(id)} />
                     </YoungInstr>
                   ) : (
@@ -2285,15 +2285,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   /></VisitedRoom.Provider></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider></VisitedSpace.Provider>
                 </div>
                 <div className="frame-foot">
-                  {preview && lessonStyleOf(c) === 'young' && previewKey && (() => {
-                    const qs = questionIds(previewKey.content);
-                    const r = scoreTask(qs, previewKey.key, previewResponses);
-                    return previewChecked && !r.hasWriting ? (
-                      <YoungScore got={r.score} total={r.total}>
-                        {r.total > 0 && <><span className="big">{Math.round(r.score * 10) / 10}</span> of {r.total} correct</>}
-                      </YoungScore>
-                    ) : !previewChecked ? <YoungProgress done={qs.filter((q) => isAnswered(previewResponses[q.id])).length} total={qs.length} /> : null;
-                  })()}
                   <span className="hint">{preview ? <><span className="foot-long">Preview · answers here aren’t saved</span><span className="foot-short">Answers aren’t saved</span></> : copies.active ? <>{copies.says}{copies.canType && !copies.own && Object.values(copies.responses).some(isAnswered) && <> · <button type="button" className="btn link small" onClick={() => void clearCopyNow()}>Clear the answers</button></>}</> : runsActivity ? '' : 'Teaching · click a question to show its answer to the class'}</span>
                   <span className="foot-acts">
                     {!preview && qCount > 0 && (

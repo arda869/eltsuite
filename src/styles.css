@@ -2052,6 +2052,11 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
   .foot-acts .btn { flex: 1; min-width: 0; height: 36px; padding: 0 10px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .foot-acts .icon-tool.nav-arrow { width: 36px; height: 36px; flex: none; }
   .foot-acts .saved-auto { flex: 1; text-align: center; }
+  /* An exam: the time and the count may take two lines, so “Hand in the exam” is whole. */
+  .frame-foot > .foot-status:has(> .exam-clock) { flex: 1 1 0; min-width: 0; line-height: 1.3; }
+  .frame-foot > .foot-status > .exam-clock { font-size: 12px; }
+  .frame-foot > .foot-status:has(> .exam-clock) + .foot-acts { flex: none; margin-left: auto; }
+  .frame-foot > .foot-status:has(> .exam-clock) + .foot-acts .btn { flex: none; }
 
   /* Inputs at 16 px so phones don't zoom in when you tap them */
   input:not([type='checkbox']):not([type='radio']), select, textarea { font-size: max(16px, 1em); }

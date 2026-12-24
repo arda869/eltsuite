@@ -37,22 +37,22 @@ async function learner(viewport, dark) {
     if (dark) await p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
     await p.evaluate(helpers);
   };
-  await go(1); await p.getByRole('button', { name: 'Start the exam' }).click({ timeout: 90000 }); await p.locator('.x-clock').waitFor({ timeout: 60000 });
+  await go(1); await p.getByRole('button', { name: 'Start the exam' }).click({ timeout: 90000 }); await p.locator('.exam-clock').waitFor({ timeout: 60000 });
   return { ctx, p, go };
 }
 
 try {
   for (const dark of [false, true]) {
     const { ctx, p, go } = await learner({ width: 1280, height: 900 }, dark), where = dark ? 'in dark mode' : 'on screen';
-    await go(1); await p.locator('.x-clock').waitFor();
+    await go(1); await p.locator('.exam-clock').waitFor();
     const one = await p.evaluate(() => {
-      const $ = (s) => document.querySelector(`.task-frame ${s}`), style = (s) => getComputedStyle($(s)), frame = at($('.frame-head')), clock = at($('.x-clock'));
+      const $ = (s) => document.querySelector(`.task-frame ${s}`), style = (s) => getComputedStyle($(s));
       return {
         part: $('.x-part').innerText.replace(/\s+/g, ' ').trim(), label: contrast($('.x-part-n')), solid: style('.x-part-n').backgroundColor === style('.q-num').color,
         instruction: getComputedStyle($('.task-instr p') ?? $('.task-instr')).fontStyle, number: +style('.q-num').fontWeight, numberContrast: contrast($('.q-num')),
         rows: [...document.querySelectorAll('.stacked-choice')].map((c) => new Set([...c.querySelectorAll('.opt')].map((o) => Math.round(at(o).y))).size),
         passage: style('.tbox.s-paper p').fontFamily, questions: style('.stacked-choice .opt').fontFamily,
-        clockRight: frame.r - clock.r, clockTop: clock.y - frame.y, listBelow: at($('.x-qlist')).y > at($('.frame-body')).y, listed: document.querySelectorAll('.x-q').length,
+        clock: contrast($('.exam-clock')), clockInFoot: !!$('.frame-foot .exam-clock'), extra: document.querySelectorAll('.x-qlist, .x-clock').length,
       };
     });
     assert.match(one.part, /^part 1 questions 1–8$/i); assert(one.solid, 'the label is a solid block of the class colour');
@@ -60,12 +60,12 @@ try {
     assert.equal(one.instruction, 'italic'); assert(one.number >= 700, `question numbers are bold (${one.number})`);
     assert.deepEqual(one.rows, [1, 1, 1, 1], 'True, False, Not given stand in one row');
     assert.match(one.passage, /Fraunces/); assert.doesNotMatch(one.questions, /Fraunces/);
-    assert(one.clockRight >= 0 && one.clockRight < 60 && one.clockTop < 60, 'the timer is top right'); assert(one.listBelow); assert.equal(one.listed, 8);
-    ok(`The part line, bold numbers, one-row options, timer and question list ${where}`);
+    assert(one.clockInFoot && one.clock >= 4.5, 'the time left is in the foot, as in every style'); assert.equal(one.extra, 0, 'no controls of its own');
+    ok(`The part line, bold numbers, one-row options and the ordinary foot ${where}`);
 
     await go(3); await p.locator('.pq-mm-opt').nth(1).click(); await p.locator('.mcq-q .opt').nth(1).click();
-    const three = await p.evaluate(() => ({ match: contrast(document.querySelector('.pq-mm-opt.on')), letter: contrast(document.querySelector('.mcq-q .opt.on .letter')), done: [...document.querySelectorAll('.x-q.done')].map(contrast) }));
-    assert(three.done.length >= 2); for (const c of [three.match, three.letter, ...three.done]) assert(c >= 4.5, `the chosen answer reads ${where}: ${JSON.stringify(three)}`);
+    const three = await p.evaluate(() => ({ match: contrast(document.querySelector('.pq-mm-opt.on')), letter: contrast(document.querySelector('.mcq-q .opt.on .letter')) }));
+    for (const c of [three.match, three.letter]) assert(c >= 4.5, `the chosen answer reads ${where}: ${JSON.stringify(three)}`);
     ok(`Chosen answers can be read ${where}`);
 
     await go(6);
@@ -90,12 +90,12 @@ try {
   {
     const { ctx, p, go } = await learner({ width: 390, height: 844 });
     await go(1); const hand = p.getByRole('button', { name: 'Hand in the exam' }); await hand.waitFor();
-    const f = await hand.evaluate((b) => ({ cut: b.scrollWidth > b.clientWidth + 1, one: at(b).h < 60, inside: at(b).r <= innerWidth && at(b).x >= 0, under: at(b).y >= at(document.querySelector('.x-qlist')).b - 6, listed: [...document.querySelectorAll('.x-q')].every((q) => at(q).r <= innerWidth) }));
-    assert.deepEqual(f, { cut: false, one: true, inside: true, under: true, listed: true });
-    await p.setViewportSize({ width: 844, height: 390 }); await go(4); await p.locator('.x-clock').waitFor();
-    const side = await p.evaluate(() => { const c = at(document.querySelector('.x-clock')); return ['.x-part-qs', '.task-title', '.task-instr'].map((s) => at(document.querySelector('.task-frame ' + s))).every((r) => r.r <= c.x || r.y >= c.b || r.b <= c.y); });
-    assert(side, 'nothing runs under the timer on a phone held sideways');
-    ok('Phone, upright and sideways: the buttons are whole and nothing runs under the timer');
+    const f = await hand.evaluate((b) => ({ cut: b.scrollWidth > b.clientWidth + 1, one: at(b).h < 60, inside: at(b).r <= innerWidth && at(b).x >= 0 }));
+    assert.deepEqual(f, { cut: false, one: true, inside: true });
+    await p.setViewportSize({ width: 844, height: 390 }); await go(4); await p.locator('.exam-clock').waitFor();
+    const side = await p.evaluate(() => ['.x-part-qs', '.task-title', '.task-instr', '.frame-foot'].map((s) => at(document.querySelector('.task-frame ' + s))).every((r, i, all) => r.r <= innerWidth && all.every((o, k) => k === i || r.r <= o.x + 1 || o.r <= r.x + 1 || r.b <= o.y + 1 || o.b <= r.y + 1)));
+    assert(side, 'nothing overlaps on a phone held sideways');
+    ok('Phone, upright and sideways: the buttons are whole and nothing overlaps');
     await ctx.close();
   }
 
