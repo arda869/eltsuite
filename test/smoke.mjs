@@ -4680,6 +4680,20 @@ const J = {
     if(errors.length)throw Error(errors.join('; '));
     return {ctx,errors};
   },
+  'Joining a live lesson with its code: the page is easy to read in both themes': async (b) => {
+    const ctx=await b.newContext(),p=await ctx.newPage(),errors=[];
+    p.on('pageerror',e=>errors.push(e.message));
+    for(const theme of ['light','dark']){
+      await p.addInitScript(t=>localStorage.setItem('ll.theme',t),theme);
+      await p.goto(BASE+'/lesson-join');
+      await p.getByLabel('Lesson code',{exact:true}).fill('482193');
+      const seen=await p.getByLabel('Lesson code',{exact:true}).evaluate(e=>{const light=c=>c.match(/\d+/g).slice(0,3).reduce((n,v)=>n+Number(v),0)/3,css=getComputedStyle(e);return Math.abs(light(css.color)-light(css.backgroundColor));});
+      if(seen<120)throw Error(`The code a learner types can’t be read in the ${theme} theme`);
+      await axe(p,`Join a live lesson, ${theme}`,A11Y_FOUND);
+    }
+    if(errors.length)throw Error(errors.join('; '));
+    return {ctx,errors};
+  },
   'Authentication: signed-out teacher homepage': async (b) => {
     const ctx = await b.newContext();
     const p = await ctx.newPage();

@@ -228,7 +228,7 @@
 :root[data-theme='dark'] .rll-lobby { background: color-mix(in srgb, #f7f6f1 22%, var(--paper)); }
 :root[data-theme='dark'] .rll-secondary { background: var(--paper); color: color-mix(in srgb, #79563d 55%, #fff); border-color: var(--hair); }
 :root[data-theme='dark'] .rll-secondary:hover { background: var(--selected); }
-:root[data-theme='dark'] .rll-error { background: color-mix(in srgb, #fff2ee 22%, var(--paper)); color: color-mix(in srgb, #9b382e 55%, #fff); border-color: var(--hair); }
+:root[data-theme='dark'] .rll-error { background: color-mix(in srgb, var(--wrong) 10%, var(--paper)); color: var(--wrong); border-color: color-mix(in srgb, var(--wrong) 40%, var(--paper)); }
 :root[data-theme='dark'] .rll-answer-row,
 :root[data-theme='dark'] .rll-result-person { background: var(--paper); border-color: var(--hair); }
 :root[data-theme='dark'] .rll-score { background: color-mix(in srgb, #eef2e9 22%, var(--paper)); color: var(--muted); }
@@ -243,10 +243,14 @@
 :root[data-theme='dark'] .rll-history-run.active,
 :root[data-theme='dark'] .rll-history-run:hover { background: var(--selected); }
 :root[data-theme='dark'] .rll-task-tabs button { background: var(--paper); color: var(--muted); }
-:root[data-theme='dark'] .rll-learner-shell { background: var(--paper); }
+:root[data-theme='dark'] .rll-learner-shell { --rll-ink: var(--ink); --rll-muted: var(--muted); --rll-line: var(--hair-strong); --rll-paper: var(--paper); background: var(--bg); }
+:root[data-theme='dark'] .rll-learner-shell .rll-kicker { color: var(--muted); }
 :root[data-theme='dark'] .rll-learner-brand { color: var(--muted); }
-:root[data-theme='dark'] .rll-join-card label { color: var(--muted); }
-:root[data-theme='dark'] .rll-join-card input { background: var(--paper); border-color: var(--hair); }
+:root[data-theme='dark'] .rll-learner-brand b { color: var(--accent-text); }
+:root[data-theme='dark'] .rll-join-card label { color: var(--ink); }
+:root[data-theme='dark'] .rll-join-card input { background: var(--bg); border-color: var(--field-line); }
+:root[data-theme='dark'] .rll-join-card input::placeholder { color: var(--soft); }
+:root[data-theme='dark'] .rll-join-card .rll-error { color: var(--wrong); }
 :root[data-theme='dark'] .rll-joined-name { background: color-mix(in srgb, #f5f0e8 22%, var(--paper)); color: var(--muted); }
 :root[data-theme='dark'] .rll-task-progress span { background: var(--surface); color: var(--muted); }
 :root[data-theme='dark'] .rll-submit-bar { background: var(--paper); }
