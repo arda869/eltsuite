@@ -23,7 +23,7 @@ function start(): ActivityState {
 function Page() {
   const [s, set] = useState(start), me = q.get('me') ?? 'Mia', teacher = me === 'teacher';
   const act = (a: ActivityAction, who: string) => set((was) => transition(config, was, a, { id: who, teacher: who === 'teacher' }, Date.now()));
-  Object.assign(window, { fishDo: act, fishId: id, fishState: s });
+  Object.assign(window, { fishDo: act, fishId: id, fishState: s, fishItems: Object.fromEntries(config.items.map((i) => [i.id, i.match])) });
   const c = teacher ? config : configForLearner(config, s, me), mine = teacher ? s : stateForLearner(config, s, me);
   return <MiniStyle.Provider value={(q.get('look') as 'young') ?? 'young'}><div className="ca" style={{ height: '100dvh', padding: 0, margin: 0, border: 0, ['--accent' as string]: q.get('accent') ?? '#d98f63', ['--accent-text' as string]: q.get('strong') ?? '#8f4a2c' }}>
     <GoFish c={c} s={mine} selfId={me} teacher={teacher} canAct send={(a) => act(a, me)} classId="" colours={Object.fromEntries(people.map((p, i) => [p.id, i]))} drive={!teacher} /></div></MiniStyle.Provider>;

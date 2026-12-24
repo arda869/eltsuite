@@ -8,6 +8,7 @@ import { Sounds } from './sound';
 import { loadFrom, MiniVoice, SAYS, saidIn, type Load } from './voice';
 import type { Hit, Move, World, WorldApi } from './world';
 import { MINI_WHOLE } from './together';
+import { canDraw } from '../lib/canDraw';
 import { pictureOf } from './worlds';
 import type { Engine } from './three/engine';
 import './minigames.css';
@@ -49,7 +50,6 @@ const HEART = 'M12 21C5 16 2 12.5 2 8.5 2 5.5 4.3 3.5 7 3.500c2 0 3.9 1.1 5 3 1.
 const clockWords = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const ARROWS: Record<string, Move> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 const calmNow = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const canDraw = () => { if ((window as { __miniPlain?: boolean }).__miniPlain) return false; try { const gl = document.createElement('canvas').getContext('webgl2'); gl?.getExtension('WEBGL_lose_context')?.loseContext(); return !!gl; } catch { return false; } };
 const NOBODY: MiniPerson[] = [];
 
 export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPlay, seed: givenSeed, me = '', people = NOBODY, clock = Date.now, space, load, look: usual, fill = false, still = false, aside, place = '' }: MiniPlayerProps) {
