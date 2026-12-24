@@ -3,9 +3,9 @@ import { useParams } from 'react-router-dom';
 import { Wordmark } from '../components/Wordmark';
 import { miniNeeds } from '../minigames/MiniFields';
 import { MiniPlayer } from '../minigames/MiniPlayer';
-import { MINI_SETTINGS, miniName, type MiniGame, type MiniResult } from '../minigames/model';
+import { lookOf, MINI_SETTINGS, miniName, type MiniGame, type MiniResult } from '../minigames/model';
 import { checkNickname, guestSounds, openGuest, sendResult } from '../minigames/share';
-import { WORLDS } from '../minigames/worlds';
+import { pictureOf } from '../minigames/worlds';
 import './minigame-page.css';
 
 // What a minigame's link opens, for anyone, without an account: a nickname, then the game on the whole screen.
@@ -73,7 +73,7 @@ export function MinigamePage() {
   }
   return (
     <main className="mini-guest">
-      {game && <img className="mini-behind" src={WORLDS[game.game]} alt="" />}
+      {game && <img className="mini-behind" src={pictureOf(game.game, lookOf(game))} alt="" />}
       <div className="mini-door">
         <Wordmark />
         {problem ? (

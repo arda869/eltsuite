@@ -1,5 +1,5 @@
 import type { LessonStyle } from '../lib/lessonStyle';
-import type { MiniItem, MiniKind } from '../minigames/model';
+import type { MiniItem, MiniKind, MiniSettings } from '../minigames/model';
 import type { JSONContent } from '@tiptap/react';
 
 // What the start pages can make. The same record draws the preview and makes the file, so a preview is
@@ -18,7 +18,7 @@ export type LessonTemplate = Base & { app: 'lessons'; style?: LessonStyle; text:
 export type DocTemplate = Base & { app: 'collab'; content: () => JSONContent[] };
 export type PageTemplate = Base & { app: 'pdf'; draw: PageDrawing };
 /** Words and clues ready to play, and the game they open in. */
-export type WordSetTemplate = Base & { app: 'minigames'; level: string; game: MiniKind; items: MiniItem[] };
+export type WordSetTemplate = Base & { app: 'minigames'; level: string; game: MiniKind; items: MiniItem[]; settings?: Partial<MiniSettings> };
 export type StartTemplate = LessonTemplate | DocTemplate | PageTemplate | WordSetTemplate;
 
 /** A page as shapes, in points from the top left of an A4 page. */

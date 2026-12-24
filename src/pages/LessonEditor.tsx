@@ -1207,6 +1207,15 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   draftRef.current = draft;
   const [versionsOpen, setVersionsOpen] = useState(false);
 
+  // A minigame's own link: a class's teachers, or the owner of a lesson file, can turn it on.
+  const saveFirst = useRef(flush);
+  saveFirst.current = flush;
+  const linkTask = task?.id, linkUid = user && !viewer && (!file || file.owner === user.uid) ? user.uid : '';
+  const gamesHere = useMemo(() => (linkTask && linkUid ? {
+    uid: linkUid, save: () => saveFirst.current(),
+    place: (gameId: string) => (isFile ? { docId: itemId, taskId: linkTask, gameId } : { classId, itemId, taskId: linkTask, gameId }),
+  } : undefined), [linkTask, linkUid, isFile, classId, itemId]);
+
   async function flush(): Promise<boolean> {
     window.clearTimeout(timer.current);
     if (saveInFlight.current) {
@@ -1599,6 +1608,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     lessonId={itemId}
                     taskContext={draft.instructions}
                     taskTitle={draft.title}
+                    games={gamesHere}
                     onNotebook={NOTEBOOK ? (word, sentence) => toNotebook({ type: 'vocab', word, example: sentence }) : undefined}
                     onFlashcards={viewer ? undefined : (sel) => setCardDrafts({ heading: 'Make cards from your selection', drafts: draftsFromSelection(sel.slice, sel.text, sel.block, sel.near, draft.title || task.title) })}
                     places={linkPlaces}

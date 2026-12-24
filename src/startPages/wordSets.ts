@@ -1,18 +1,21 @@
-import type { MiniKind } from '../minigames/model';
+import { miniGroup, type MiniItem, type MiniKind } from '../minigames/model';
+import { MINI_SETS } from '../minigames/sets';
 import type { WordSetTemplate } from './types';
 
 // Ready-made word sets for Minigames. Each is one game's words and clues to change or play as it is. The
-// words are everyday ones and every clue is our own. A clue never holds its word, and one word to an answer,
-// so a set
-// plays in every game with clues. In Speed sort the second part is a group, not a clue.
+// words are everyday ones and every clue is our own. A clue never holds its word, and each has one answer, so a
+// set of words plays in every game with clues. In Speed sort the second part is a group. In the sentence games it is
+// a clue or the sentence with its mistakes; in the sound games similar words, the stress or an example.
 
+const NOUN: Partial<Record<MiniKind, string>> = { potato: 'topics', noughts: 'questions', odd: 'sets', missing: 'things', track: 'questions' };
+const aboutOf = (level: string, game: MiniKind, items: MiniItem[]) => `${level}, ${items.length} ${NOUN[game] ?? (miniGroup(game) === 'sentences' ? 'sentences' : 'words')}`;
 const set = (id: string, name: string, level: string, group: string, game: MiniKind, list: string): WordSetTemplate => {
-  const items = list.trim().split('\n').map((l) => { const [w, c] = l.split(' = '); return { w: w.trim(), c: c.trim() }; });
-  return { app: 'minigames', id, name, level, group, game, items, about: `${level}, ${items.length} words` };
+  const items = list.trim().split('\n').map((l) => { const [w, c] = l.split(' = '); return { w: w.trim(), c: (c ?? '').trim() }; });
+  return { app: 'minigames', id, name, level, group, game, items, about: aboutOf(level, game, items) };
 };
 const EASY = 'A1 and A2', MIDDLE = 'B1', HIGH = 'B2';
 
-export const WORD_SETS: WordSetTemplate[] = [
+const WORDS: WordSetTemplate[] = [
   set('kitchen', 'In the kitchen', 'A1', EASY, 'popup', `
 knife = You cut bread with this.
 fridge = It keeps milk cold.
@@ -24,7 +27,7 @@ sink = You wash the dishes here.
 kettle = It boils water.`),
   set('town', 'Around town', 'A2', EASY, 'bridge', `
 library = You can borrow books here.
-bakery = You buy fresh bread here.
+bakery = This shop makes bread and cakes.
 museum = You see very old things here.
 station = You catch a train here.
 bridge = You cross a river on this.
@@ -120,4 +123,121 @@ abrupt = Sudden and unexpected.
 tedious = Long, slow and boring.
 crucial = Extremely important.
 scarce = Hard to find because there is so little.`),
+  set('weekend', 'At the weekend', 'A1', EASY, 'balloon', `
+swim = Move through water with your arms and legs.
+cook = Make a meal.
+sleep = Rest in bed with your eyes closed.
+shop = Go out and buy things.
+read = Look at the words in a book.
+sing = Make music with your voice.
+draw = Make a picture with a pencil.
+dance = Move your body to music.`),
+  set('weather', 'What is it like outside?', 'A2', EASY, 'fruit', `
+fog = A thick cloud near the ground. You can’t see far.
+storm = Strong wind and heavy rain, often with thunder.
+snow = It falls from the sky and is white and soft.
+rainbow = Many colours in the sky after rain.
+lightning = A sudden bright light in the sky.
+sunshine = You need this to dry your washing outside.
+ice = Water that is frozen hard.
+breeze = A light and pleasant wind.`),
+  set('day', 'An ordinary day', 'A1', EASY, 'train', `
+I get up at seven. / At seven I get up. = the morning
+She has coffee for breakfast. / For breakfast she has coffee. = food and drink
+We don’t work on Sundays. / On Sundays we don’t work. = the weekend
+He never drives to work. = how often
+What time do you go to bed? = a question
+They live near the station. = home
+Does your brother play tennis? = a question about family
+My sister is reading a book. = now`),
+  set('indirect', 'Ask politely', 'B1', MIDDLE, 'train', `
+Could you tell me where the station is? = a place
+Do you know what time it opens? = a time
+I wonder if they’ve already left. = not sure
+Would you mind closing the window? = a request
+Can you tell me how much it costs? = a price
+I’d like to know why she left. = a reason`),
+  set('small-mistakes', 'Small mistakes', 'A2', EASY, 'bugs', `
+She goes to work by bus. = She go to work by bus.
+There are two chairs in the kitchen. = There is two chairs in the kitchen.
+I didn’t see him yesterday. = I didn’t saw him yesterday.
+He is taller than his father. = He is more tall than his father.
+We are going to visit Rome. = We going to visit Rome.
+How much money do you have? = How many money do you have?
+I have lived here since 2019. = I live here since 2019.
+They listen to music every day. = They listen music every day.`),
+  set('email-mistakes', 'Before you send it', 'B2', HIGH, 'bugs', `
+I look forward to hearing from you. = I look forward to hear from you.
+We discussed the problem on Monday. = We discussed about the problem on Monday.
+I would appreciate your advice. = I would appreciate your advices.
+Despite the rain, we finished on time. = Despite of the rain, we finished on time.
+She suggested moving the meeting. = She suggested to move the meeting.
+Please find the report attached. = Please find the report attach.`),
+  set('directions', 'How do I get there?', 'A2', EASY, 'echo', `
+Go straight on for two minutes.
+Turn left at the bank.
+It’s next to the post office.
+Take the second road on the right.
+You can’t miss it.
+Is there a bus stop near here?`),
+  set('fast', 'Said quickly', 'B1', MIDDLE, 'echo', `
+What are you going to do?
+I should have told you earlier.
+Do you want a cup of tea?
+She must have left her keys at home.
+Have you ever been to Scotland?
+There’s a lot of traffic at the moment.`),
+  set('short-long', 'Ship or sheep?', 'A2', EASY, 'safari', `
+ship = sheep, shop
+live = leave, love
+bin = bean, ban
+full = fool, fall
+pull = pool, pill
+sit = seat, set
+fill = feel, fell
+hit = heat, hat`),
+  set('consonants', 'Sounds at the start', 'B1', MIDDLE, 'safari', `
+thin = tin, sin, fin
+vest = west, best
+light = right, night
+pear = bear, fair
+cheap = sheep, jeep
+yellow = jello, mellow
+three = tree, free
+rice = lice, nice`),
+  set('strong-syllable', 'Where is the stress?', 'A2', EASY, 'drums', `
+banana = ba-NA-na
+hotel = ho-TEL
+computer = com-PU-ter
+hospital = HOS-pi-tal
+tomorrow = to-MOR-row
+problem = PROB-lem
+expensive = ex-PEN-sive
+restaurant = RES-tau-rant`),
+  set('stress-moves', 'The stress moves', 'B2', HIGH, 'drums', `
+photograph = PHO-to-graph
+photographer = pho-TO-gra-pher
+photographic = pho-to-GRA-phic
+economy = e-CON-o-my
+economic = e-co-NOM-ic
+politics = POL-i-tics
+political = po-LIT-i-cal
+politician = pol-i-TI-cian`),
+  set('topics', 'Name some …', 'A2', EASY, 'potato', `
+Things in a kitchen = a spoon
+Things you do before breakfast = get up
+Animals that can swim = a duck
+Jobs in a hospital = a nurse
+Things that are cold = ice
+Clothes for winter = a scarf`),
+  set('talking-topics', 'Quick answers', 'B1', MIDDLE, 'potato', `
+Reasons to be late = I missed the bus
+Ways to save money = walk to work
+Things to say when you disagree = I’m not so sure
+Things you can’t buy = time
+Words that go with “make” = a decision
+Things people worry about = exams`),
+];
+export const WORD_SETS: WordSetTemplate[] = [...WORDS,
+  ...MINI_SETS.map((s): WordSetTemplate => ({ app: 'minigames', id: s.id, name: s.name, level: s.level, group: s.level === 'B2' ? HIGH : s.level === 'B1' ? MIDDLE : EASY, game: s.game, items: s.items, settings: s.settings, about: `${s.about}. ${aboutOf(s.level, s.game, s.items)}` })),
 ];

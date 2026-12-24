@@ -150,5 +150,11 @@ try {
   await clearTeacherMinigames(db, T);
   for (const c of ['miniShares', 'miniPlays']) assert.deepEqual((await db.collection(c).get()).docs.map(d => d.id), ['elsewhere'], 'the account takes its own links and results, and only those');
   assert.equal(forGuest({}, null).items.length, 0);
+  // What each game needs goes out, and only that.
+  const odd = forGuest({ game: 'odd', items: [{ w: 'ham, *cup, egg', c: '', p: ['', 'media:pic1', 'javascript:x'], note: 'x' }], settings: { each: 20, why: 1, frame: 'x' }, look: 'young' }, 'Odd', 'adult');
+  assert.deepEqual(odd, { game: 'odd', title: 'Odd', items: [{ w: 'ham, *cup, egg', c: '', p: ['', 'media:pic1', ''] }], settings: { each: 20, why: 1 }, look: 'young' });
+  assert.equal(forGuest({ game: 'missing', items: [{ w: 'keys', c: '' }], settings: { frame: 'The … has gone.' } }, '', 'adult').settings.frame, 'The … has gone.');
+  assert.equal(forGuest({ game: 'popup', items: [{ w: 'keys', c: '' }] }, '').items.length, 0, 'a word game needs its clue');
+  assert.deepEqual(cleanResult({ score: 1, right: 0, total: 3, seconds: 9, missed: ['is', 'cup', 'She lives here.', 'something else'] }, { items: [{ w: 'is | are' }, { w: 'ham, *cup, egg' }, { w: 'She lives here. / Here she lives.' }] }).missed, ['is', 'cup', 'She lives here.']);
   console.log('Minigame links: made and closed by the server, a player gets the game only, results read by their teacher.');
 } finally { await env.cleanup(); await deleteApp(app); }
