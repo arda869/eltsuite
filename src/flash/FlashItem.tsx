@@ -28,7 +28,8 @@ export function FlashItemTeacher({ c, item }: { c: ClassDoc | null; item: Item }
   return (
     <div className="shell deck-shell deck-file side-pane-shell" style={colour}>
       <TopBar file look={FILE_LOOK.flash} title={item.title} path={[{ label: 'Classes', to: '/classes' }, { label: c?.name ?? 'Class', to: `/class/${c?.id ?? ''}` }]}>
-        {item.deck && <button type="button" className={'btn deck-eye' + (learner ? ' on' : '')} aria-pressed={learner} onClick={() => setLearner((v) => !v)}><UiIcon name="eye" size={16} /> As a learner</button>}
+        {item.deck && <button type="button" aria-label="As a learner" className={'btn deck-eye' + (learner ? ' on' : '')} aria-pressed={learner} onClick={() => setLearner((v) => !v)}><UiIcon name="eye" size={16} /> <span>As a learner</span></button>}
+        {panels.compact && <button type="button" className="icon-btn deck-how" aria-label="How it’s used" aria-expanded={panels.right} onClick={panels.toggleRight}><UiIcon name="settings" size={18} /></button>}
       </TopBar>
       <SidePaneLayout panels={panels} label="How it’s used" tabs={[['use', 'How it’s used']]} tab="use" pane={
         <DeckSetup deck={item.deck ?? null} use={item.deckUse ?? null} onDeck={(d) => void save({ deck: d, ...(item.deckUse ? {} : { deckUse: use }) })} onUse={(u) => void save({ deckUse: u })} />

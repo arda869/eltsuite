@@ -2,7 +2,7 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { newId } from '../lib/tasks';
 import { DeckPlayer, DeckSetup } from '../flash/DeckPlayer';
-import { DEFAULT_USE, inlineKind, inlineLabel, type Deck, type DeckUse } from '../flash/deck';
+import { NEW_USE, inlineKind, inlineLabel, type Deck, type DeckUse } from '../flash/deck';
 import { BAR_EDITORS, registerElement, type ElementProps } from './elementKinds';
 import { withRest } from './AtRest';
 
@@ -12,7 +12,7 @@ function Setup({ node, update }: Pick<ElementProps, 'node' | 'update'>) {
   const use = (node.attrs.use ?? null) as DeckUse | null;
   return <>
     {use?.race && <p className="hint deck-race-note">In Teach live, choose Activities, then Flashcards race. Teams see the race on the classroom screen and answer on their phones.</p>}
-    <DeckSetup deck={(node.attrs.deck ?? null) as Deck | null} use={use} onDeck={(d) => update({ deck: d, ...(node.attrs.use ? {} : { use: DEFAULT_USE }) })} onUse={(u) => update({ use: u })} />
+    <DeckSetup deck={(node.attrs.deck ?? null) as Deck | null} use={use} onDeck={(d) => update({ deck: d, ...(node.attrs.use ? {} : { use: NEW_USE }) })} onUse={(u) => update({ use: u })} />
   </>;
 }
 
@@ -48,7 +48,7 @@ export const FlashDeckNode = Node.create({
 
 // A new element: the plain one (every way the teacher picks), or one of the kinds in the Flashcards
 // group of Add to the task, which starts with its own way (deck.ts, INLINE).
-export const newFlashDeck = (key = 'flashdeck') => ({ type: 'flashDeck', attrs: { id: 'd' + newId(), deck: null, use: inlineKind(key)?.use ?? DEFAULT_USE } });
+export const newFlashDeck = (key = 'flashdeck') => ({ type: 'flashDeck', attrs: { id: 'd' + newId(), deck: null, use: inlineKind(key)?.use ?? NEW_USE } });
 
 registerElement('flashDeck', {
   // Its ways are chosen with the set.

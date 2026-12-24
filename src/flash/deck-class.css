@@ -55,7 +55,11 @@ html:root .deck-file .btn.primary:not(:disabled), html:root .deck-shell.is-learn
 .st-learn-top { display: flex; align-items: center; gap: 12px; }
 .deck-shell.is-learner .deck-when { width: 100%; max-width: 760px; margin: 0 auto; }
 
+html:root .deck-file .deck-how { width: 36px; height: 36px; }
+@media (min-width: 701px) { html:root .deck-file .deck-how { display: none; } }
 @media (max-width: 700px) {
+  html:root .deck-file .deck-eye { width: 36px; min-width: 36px; height: 36px; min-height: 36px; padding: 0; justify-content: center; } .deck-file .deck-eye > span { display: none; }
+  html:root .deck-bar .btn { min-height: 36px; padding: 0 12px; } html:root .deck-bar { gap: 8px; }
   html:root .deck-file main.deck-page { padding: 16px 12px 64px; }
   .deck-bar .seg { flex: none; } .deck-bar-t { order: 5; flex-basis: 100%; } .deck-bar > .cw-more { margin-left: auto; }
   .deck-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
