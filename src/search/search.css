@@ -27,8 +27,6 @@
 .sp-back .sp-group h3 { font: 700 11px/1.4 var(--sans) !important; display: flex; align-items: center; gap: 8px; margin: 12px 10px 4px; font: 700 .72rem/1 inherit; text-transform: uppercase; letter-spacing: .07em; color: var(--sp-muted); }
 .sp-group h3 span { font-weight: 600; letter-spacing: 0; }
 .sp-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
-/* One row is lit: the pointer moves the choice, so it never lights a second one. */
-html:root .sp-back .sp-row:not([aria-selected="true"]):hover { background: none; }
 .sp-ico { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; background: var(--sp-soft); color: var(--sp-muted); }
 .sp-row[aria-selected="true"] .sp-ico { background: var(--sp-card); }
 .sp-ico.is-file, .sp-row[aria-selected="true"] .sp-ico.is-file { background: none; }
