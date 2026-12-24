@@ -60,11 +60,11 @@ export async function printSavers(s, base, axe, found) {
   await size(p);
   await openDoc(p, base, await seedPdf(p, 'coursebook', 'Coursebook pages'));
   const count = await p.locator('.pdf-page').count();
-  await tool(p, 'Print savers').click();
+  await tool(p, 'Save paper and ink').click();
   await p.locator('.sv-list canvas[data-drawn]').first().waitFor({ timeout: 60000 });
   const say = () => p.locator('.sv-n').innerText(), sheets = Math.ceil(Math.ceil(count / 2) / 2);
   assert.equal(await say(), `${count} page${count === 1 ? '' : 's'} on ${sheets} sheet${sheets === 1 ? '' : 's'} of A4 for each copy`);
-  if (axe) await axe(p, 'PDF: Print savers', found);
+  if (axe) await axe(p, 'PDF: Save paper and ink', found);
   await shot(p, 'savers');
   const ready = () => p.locator('.sv[aria-busy="false"]').waitFor({ timeout: 90000 }), save = async () => { await ready(); const [f] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), tool(p, 'Download').click()]); return new Uint8Array(await readFile(await f.path())); };
   const two = await PDFDocument.load(await save());

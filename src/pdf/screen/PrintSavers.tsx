@@ -7,7 +7,7 @@ import { sheetsOf, sidesOf, type Layout } from './impose';
 import { blackAndWhite, impose, type PaperSize } from './savers';
 import { Ic, Panel, Seg, Switch } from './ui';
 
-// Print savers: what is on the screen is what prints, sheet by sheet.
+// Save paper and ink: what is on the screen is what prints, sheet by sheet.
 export function useSavers(of: CopyOf | null, gone: number[], ready: boolean, sig: string) {
   const [which, setWhich] = useState<'learner' | 'teacher'>('learner'), [how, setHow] = useState<Layout>('two'), [paper, setPaper] = useState<PaperSize>('a4'), [both, setBoth] = useState(true), [plain, setPlain] = useState(false);
   const keep = (of?.pages ?? []).map((_, i) => i).filter((i) => !gone.includes(i)), first = useMade(of && ready ? async () => { const b = which === 'teacher' ? await teachersCopy(of) : await learnersCopy(of, keep.length ? keep : [0]); return plain ? blackAndWhite(b) : b; } : null, JSON.stringify([sig, which, plain, keep, of?.header]));
@@ -27,7 +27,7 @@ export function howMany(s: Pick<SaversState, 'pages' | 'how' | 'both' | 'paper'>
 export function SaversPanel({ s, title, scanned, onClose }: { s: SaversState; title: string; scanned: boolean; onClose: () => void }) {
   const off = !s.out || s.busy, turn = s.how === 'one' ? 'long' : 'short';
   return (
-    <Panel icon="savers" title="Print savers" onClose={onClose} foot={<>
+    <Panel icon="savers" title="Save paper and ink" onClose={onClose} foot={<>
       <p className="sv-n" role="status"><b>{howMany(s)}</b> for each copy</p>
       <span className="pds-two"><button type="button" className="btn primary" disabled={off} onClick={() => printMade(() => s.out!.bytes)}><Ic n="print" size={16} /> Print</button><button type="button" className="btn" disabled={off} onClick={() => savePdf(s.out!.bytes, `${title} (${s.how === 'booklet' ? 'booklet' : 'to print'})`)}><Ic n="download" size={16} /> Download</button></span>
     </>}>
