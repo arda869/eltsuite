@@ -4886,6 +4886,11 @@ const J = {
     await p.reload();await p.getByLabel('Email',{exact:true}).waitFor();
     await p.getByRole('button',{name:'Continue with Google'}).hover();
     await axe(p,'Public sign-in dark',A11Y_FOUND);
+    // The public pages stay light in the dark theme, so the words on a button stay readable when you point at it.
+    const go=p.locator('#teacher-sign-in button[type=submit]');await go.hover();
+    await p.waitForTimeout(300);
+    const pointed=await go.evaluate(e=>({theme:document.documentElement.dataset.theme,words:getComputedStyle(e).color,back:getComputedStyle(e).backgroundColor}));
+    if(pointed.theme!=='light'||pointed.back==='rgb(255, 255, 255)')throw Error('A public page takes the dark theme: '+JSON.stringify(pointed));
     await p.goto(BASE+'/signin?invite');await p.getByRole('heading',{name:'I have an invitation'}).waitFor();
     const mobile=await b.newContext({viewport:{width:320,height:740},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
     try{
