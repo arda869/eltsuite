@@ -71,7 +71,12 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
     };
     const frame = window.requestAnimationFrame(() => { if (!el.contains(doc.activeElement)) enter(); });
     // What had focus may go as the page of the window loads: the window keeps it then.
-    const settle = window.setTimeout(() => { if ((doc.activeElement === doc.body || doc.activeElement === el) && open.at(-1) === el) enter(); }, 400);
+    // Someone already typing has only lost it while their line is set up again: wait for that, never move them.
+    let typing = false;
+    const typed = () => { typing = true; };
+    for (const what of ['keydown', 'input']) el.addEventListener(what, typed, true);
+    const lost = () => (doc.activeElement === doc.body || doc.activeElement === el) && open.at(-1) === el;
+    let settle = window.setTimeout(() => { if (!lost()) return; if (!typing) enter(); else settle = window.setTimeout(() => { if (lost()) enter(); }, 400); }, 400);
     // Escape and Tab while nothing in the window has focus (after a click on the scrim, or when a button went).
     const loose = (e: KeyboardEvent) => {
       if (e.key === 'Tab' && !e.defaultPrevented && open.at(-1) === el && doc.activeElement === doc.body && !doc.querySelector('.pv')) {
@@ -90,6 +95,7 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
     return () => {
       window.cancelAnimationFrame(frame);
       window.clearTimeout(settle);
+      for (const what of ['keydown', 'input']) el.removeEventListener(what, typed, true);
       letGo?.();
       doc.removeEventListener('keydown', loose);
       const at = open.indexOf(el);
