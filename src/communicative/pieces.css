@@ -114,6 +114,7 @@
 /* The shadow goes on the list, not on each strip, so the torn edge keeps its outline (as on torn pages). */
 .ca-rank:not(.ca-diamond-live), .ca-torn { filter: drop-shadow(0 0 .7px rgba(51, 48, 44, .4)) drop-shadow(0 6px 10px rgba(51, 48, 44, .1)); }
 .ca-torn .ca-strip { filter: none; }
+html[data-theme='dark'] :is(.ca-rank:not(.ca-diamond-live), .ca-torn) { filter: drop-shadow(0 0 .8px rgba(255, 255, 255, .7)); }
 .ca-rank { gap: calc(10px * var(--dn-space, 1)) 10px; }
 .ca-rank-item {
   border: 0; border-radius: 0; background: var(--paper); padding: calc(15px * var(--dn-space, 1)) 18px calc(15px * var(--dn-space, 1)) 14px;
@@ -152,7 +153,7 @@
 
 /* ---------------------------------------------------------------- Timer, large: the wheel's hub, made big */
 .ca-timer { gap: 18px; padding: 24px 12px; }
-.ca-timer-face { --size: min(300px, 68vw); border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 10px var(--paper), 0 0 0 11px var(--hair-strong), 0 14px 22px rgba(0, 0, 0, .12); margin: 14px; }
+.ca-timer-face { --size: clamp(140px, min(34dvh, 68vw), 300px); border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 10px var(--paper), 0 0 0 11px var(--hair-strong), 0 14px 22px rgba(0, 0, 0, .12); margin: 14px; }
 .ca-timer-face svg { inset: 6%; width: 88%; height: 88%; }
 .ca-timer-face .t { stroke: var(--track); stroke-width: 3; }
 .ca-timer-face .f { stroke-width: 3; }

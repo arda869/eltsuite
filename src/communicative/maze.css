@@ -7,6 +7,8 @@
 .ca-mz-say b { font-weight: 600; }
 
 .ca-mz-board { position: relative; max-width: calc(var(--mz-cols, 5) * 168px + 8px); padding: 4px; border-radius: 16px; outline: none; }
+.ca-mz-board { overflow-x: auto; overscroll-behavior-x: contain; }
+.ca-mz-board > .ca-mz-grid { grid-template-columns: repeat(var(--mz-cols, 5), minmax(calc(var(--mz-long, 0) * 7.6px + 14px), 1fr)); }
 .ca-mz-board:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
 
 .ca-mz-grid { --mz-wall: var(--ink); --mz-line: var(--hair); display: grid; grid-template-columns: repeat(var(--mz-cols, 5), minmax(0, 1fr)); grid-auto-rows: minmax(100px, auto);

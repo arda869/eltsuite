@@ -61,7 +61,7 @@ export function Tiles({ c, s, teacher, canAct, send }: Props) {
     </div>
     <div className="ft-tools">
       <button type="button" className="btn ft-turn" disabled={!canAct || !picked} onClick={() => turn(picked)}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7" /><path d="M20 4v5h-5" /></svg>Turn the tile</button>
-      <button type="button" className="btn primary ft-check" disabled={!canAct} onClick={() => send({ type: 'check' })}>Check the edges</button>
+      <button type="button" className="btn primary ft-check" disabled={!canAct} onClick={() => send({ type: 'check' })}>Check</button>
     </div>
     {checked && <p role="status">{s.correct ? 'Every touching edge makes a pair.' : `${matching} of ${edges.length} touching edges make a pair. Move or turn the tiles and try again.`}</p>}
     {teacher && s.phase === 'running' && <p className="hint">Learners in this room share one set of tiles. “Show the answer” puts every tile in its place.</p>}

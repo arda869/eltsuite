@@ -136,7 +136,7 @@ try {
   await fitsPhone(a);
   await phoneShot(a, '4.17-tiles-learner-start', '.ca-kind-tiles');
   // Mia checks the mixed-up tiles: every touching edge gets a mark.
-  await a.getByRole('button', { name: 'Check the edges', exact: true }).click(); await stable(a);
+  await a.getByRole('button', { name: 'Check', exact: true }).click(); await stable(a);
   await a.locator('.ft-mark').nth(11).waitFor();
   assert.equal(await a.locator('.ft-mark').count(), 12, 'all 12 touching edges of a 3 × 3 grid are checked');
   const first = await room('tiles');
@@ -169,7 +169,7 @@ try {
   assert.notDeepEqual(moved.tilePlaces, before.tilePlaces, 'tiles move'); assert.notDeepEqual(moved.tileTurns, before.tileTurns, 'tiles turn');
   // Everyone in the room shares the board: Leo sees Mia's moves.
   await b.waitForFunction(() => document.querySelectorAll('.ft-tile').length === 9);
-  await a.getByRole('button', { name: 'Check the edges', exact: true }).click(); await stable(a);
+  await a.getByRole('button', { name: 'Check', exact: true }).click(); await stable(a);
   await a.getByText('Every touching edge makes a pair.', { exact: true }).waitFor();
   await b.getByText('Every touching edge makes a pair.', { exact: true }).waitFor();
   assert.equal(await a.locator('.ft-mark.ok').count(), 12);

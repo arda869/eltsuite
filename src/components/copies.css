@@ -48,7 +48,7 @@
 .lp-class .v.is-empty { color: var(--muted); }
 .lp-class .v.right { text-decoration: underline 2px var(--right); text-underline-offset: 4px; }
 .lp-class .v.wrong { text-decoration: underline 2px var(--wrong); text-underline-offset: 4px; }
-.lg-count { margin-left: auto; padding-left: 8px; color: var(--muted); font: 500 11.5px/1 var(--sans); white-space: nowrap; }
+.lg-count { margin-left: auto; padding-left: 8px; color: var(--muted); font: 500 12px/1 var(--sans); white-space: nowrap; }
 .lg-row.is-visited .lg-name { font-weight: 700; }
 .lg-row.is-visited > * { background: var(--tint); }
 .lgrid.has-counts { grid-template-columns: max-content repeat(var(--cols), minmax(52px, 1fr)); }

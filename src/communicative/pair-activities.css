@@ -121,7 +121,7 @@
 .ca-pair-partners .hint { margin: 0; }
 .ca-pair-people-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
 .ca-pair-people-pick button { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--hair-strong); background: var(--paper); color: var(--ink); font: 600 14px var(--sans); text-align: left; cursor: pointer; }
-.ca-pair-people-pick button span { flex: 1; min-width: 0; }
+.ca-pair-people-pick button > .who { flex: 1; min-width: 0; }
 .ca-pair-people-pick button small { font: 500 11px var(--sans); color: var(--muted); }
 .ca-pair-people-pick button.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .ca-pair-people-pick button:disabled { opacity: .55; cursor: default; }
