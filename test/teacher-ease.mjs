@@ -57,6 +57,21 @@ try {
     await p.keyboard.type('x');
     await p.waitForFunction(() => !document.querySelector('.pro-pop'));
   });
+  await step('A task only for some learners: from the panel at the right, and from a right-click on the task', async () => {
+    const row = p.locator('.task-row', { hasText: 'Practice' }).first();
+    await row.click({ button: 'right' });
+    const menu = p.locator('.ctx-menu'); await menu.waitFor();
+    for (const name of ['Make Version B', 'Who sees this…', 'Hide from learners', 'Lock', 'Delete']) assert.equal(await menu.getByRole('menuitem', { name, exact: true }).count(), 1, name);
+    await shot('row-menu');
+    await menu.getByRole('menuitem', { name: 'Who sees this…' }).click();
+    await p.locator('.task-dialog').getByText('Practice').first().waitFor();
+    await p.locator('.task-dialog').getByRole('button', { name: 'Done' }).click();
+    await shot('some-learners');
+    await p.locator('.tp-another').getByRole('button', { name: 'Make Version B' }).click();
+    await p.locator('.variant-row').first().waitFor();
+    assert.equal(await p.locator('.tp-another').count(), 0);
+    await p.waitForTimeout(600); await shot('version-b');
+  });
   await step('A learner just added: how they sign in is there to copy', async () => {
     await p.goto(`${B}/class/${classId}?tab=learners&add=1`);
     await p.locator('.side-form textarea').fill('Paula Reyes');

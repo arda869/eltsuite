@@ -184,6 +184,7 @@ import { MiniTools, useMiniBoards } from '../minigames/MiniTeach';
 import { MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
 import type { Interaction } from '../lib/interaction';
 import { TaskVersionsDialog, WhoSeesDialog } from '../components/TaskDialogs';
+import { openMenu, type MenuItem } from '../components/ContextMenu';
 import { paneParts } from '../lib/taskPane';
 import { ExamSettings } from '../components/ExamSettings';
 import { PollDialog } from '../components/Poll';
@@ -1415,6 +1416,21 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     catch { setCopyMsg('We couldn’t delete that just now. Check your connection and try again.'); }
   }
 
+  // Right-click on a task in the list: what its small buttons do, in words, and the way to give a learner another one.
+  function rowMenu(t: Task): MenuItem[] {
+    if (preview || viewer || t.kind === 'section') return [];
+    const others = familyOf(tasks, t).length > 1;
+    // The action is for the task the menu was opened on, so that one opens first.
+    const onIt = (run: 'who' | 'versions' | 'make') => () => { setRowNext({ id: t.id, run }); if (t.id !== selected) { copies.open(null); void select(t.id); } };
+    return [
+      ...(!teachingHere ? [{ label: others ? 'Versions…' : 'Make Version B', icon: 'groups', onClick: onIt(others ? 'versions' : 'make') }] : []),
+      ...(!isFile ? [{ label: 'Who sees this…', icon: 'person', onClick: onIt('who') }, 'sep' as const,
+        { label: t.hidden ? tr('Show to learners') : tr('Hide from learners'), icon: 'eye', onClick: () => void setTaskFlags(classId, itemId, t.id, { hidden: !t.hidden }) },
+        { label: t.locked ? 'Unlock' : 'Lock', icon: t.locked ? 'unlock' : 'lock', onClick: () => void setTaskFlags(classId, itemId, t.id, { locked: !t.locked }) }] : []),
+      ...(!teachingHere ? ['sep' as const, ...(!isVariant(t) && !isFile ? [{ label: 'Copy…', icon: 'copyall', onClick: () => setCopyTask(t) }] : []), { label: 'Delete', icon: 'trash', danger: true, onClick: () => void remove(t) }] : []),
+    ];
+  }
+
   // One click makes the next version, a copy of this one: Version B, then C. A name can be changed in Versions.
   async function newVersion(label: string) {
     if (!task || !draft) return;
@@ -1424,6 +1440,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (!isFile && fam.length === 1 && !LEVELS.includes(label)) await setTaskFlags(classId, itemId, task.id, { dist: { mode: 'pick', picks: {} } });
     setSelected(id);
   }
+
+  // An action chosen from the right-click menu, once its task is the open one.
+  const [rowNext, setRowNext] = useState<{ id: string; run: 'who' | 'versions' | 'make' } | null>(null);
+  useEffect(() => {
+    if (!rowNext || task?.id !== rowNext.id || !draft || !editorKey.startsWith(rowNext.id + ':')) return;
+    setRowNext(null);
+    if (rowNext.run === 'make') void newVersion('B'); else setTaskDialog(rowNext.run);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
 
   const previewKey = useMemo(() => (draft ? splitKey(draft.content, true) : null), [draft, previewChecked]); // eslint-disable-line react-hooks/exhaustive-deps
   const th = theme(c?.themeColor);
@@ -2040,6 +2064,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               <div
                 className={'task-row' + (isVariant(t) ? ' variant-row' : '') + (t.id === selected && !nb.open ? ' on' : '') + (dragId === t.id ? ' dragging' : '') + (dropAt === i ? ' drop-before' : '') + (dropAt === tasks.length && i === tasks.length - 1 ? ' drop-after' : '')}
                 draggable={!isVariant(t)}
+                onContextMenu={(e) => { if ((e.target as Element).closest('input')) return; openMenu(e, rowMenu(t)); }}
                 onDragStart={(e) => {
                   setDragId(t.id);
                   e.dataTransfer.effectAllowed = 'move';
@@ -2167,6 +2192,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 sets={groupSets}
                 roster={classmates}
                 onOpenGroups={(start) => { setGroupsStart(start); setGroupsOpen(true); }}
+                onMakeVersion={() => void newVersion('B')}
                 classChecksSpelling={resolveSpelling(c?.spelling, item?.spelling).enabled}
                 onContent={(content) => { change({ content }); setEditorKey(task.id + ':' + Date.now() + ':spelling'); }}
                 before={panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleRight}>Close task settings</button>}

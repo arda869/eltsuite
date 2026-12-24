@@ -143,6 +143,8 @@ export type TaskPaneProps = {
   sets: GroupSet[];
   roster: Person[];
   onOpenGroups: (start?: string) => void;
+  /** Makes Version B of a task that has only one. */
+  onMakeVersion?: () => void;
   classChecksSpelling: boolean;
   /** Saves the task's content with a question's spelling setting changed. */
   onContent: (content: JSONContent) => void;
@@ -150,7 +152,7 @@ export type TaskPaneProps = {
   before?: ReactNode;
 };
 
-export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, onOpenGroups, classChecksSpelling, onContent, exam, before }: TaskPaneProps) {
+export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, onOpenGroups, onMakeVersion, classChecksSpelling, onContent, exam, before }: TaskPaneProps) {
   const fam = familyOf(tasks, task);
   const main = fam[0] ?? task;
   const d: Dist = main.dist ?? { mode: 'same', sameId: main.id };
@@ -289,6 +291,14 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
               <div className="tp-everyone">
                 <span>{tr('Everyone gets')}</span>
                 <button type="button" className={tint(everyone)} aria-label={`${tr('Everyone gets')} ${versionName(fam.find((f) => f.id === everyone) ?? main)}. Change it`} title="Click to change" onClick={() => void setDist(nextSameVersion(d, fam))}>{letters[everyone]}</button>
+              </div>
+            )}
+            {/* One learner needs something easier: the way in, before there is a second version. */}
+            {parts.interaction && !parts.versions && !ownVersions && fam.length === 1 && !file && onMakeVersion && (
+              <div className="tp-who tp-another">
+                <div className="tp-who-head"><span>{tr('For some learners only')}</span></div>
+                <p className="tp-note">{tr('Make an easier or a different version, then choose who gets it.')}</p>
+                <div className="tp-acts"><button type="button" className="tp-btn" onClick={onMakeVersion}>Make Version B</button></div>
               </div>
             )}
             {inGroups && (
