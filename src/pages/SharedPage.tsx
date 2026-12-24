@@ -8,7 +8,6 @@ import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { isLearnerEmail } from '../lib/learners';
-import { useSignUpOpen } from '../lib/signup';
 import { allTeacherClasses, canEdit } from '../lib/coteach';
 import type { ClassDoc } from '../lib/classes';
 import { acceptColleague, copyLessonInto, copyMediaToArchive, copyTasksInto, readColleagueLink, readShare, rememberShare, shareTasks, type Share, type SharedTask } from '../lib/sharing';
