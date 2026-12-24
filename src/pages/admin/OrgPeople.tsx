@@ -31,6 +31,7 @@ import {
   type OrgInvite,
 } from '../../lib/admin';
 import { GB, BulkBar, Check, Drawer, DrawerPart, Empty, GbInput, Meter, PageHead, Panel, Pills, Search, Sheet, Switch, TextInput, Who, ago, daysSince, fmtBytes, fmtGb, plural, useNote, useSelection } from './ui';
+import { AskEltSuite } from './AskEltSuite';
 import { WAIT_DAYS, orgGbOf, teachesIn } from './attention';
 import { saveOrgWorkbook } from './sheets';
 import type { Go, OrgData } from './types';
@@ -299,7 +300,10 @@ function TeacherDrawer({ d, uid, onClose, go }: { d: OrgData; uid: string; onClo
             Remove from {org.name}
           </button>
         ) : (
-          <span className="hint">Only ELT Suite can remove a teacher from {org.name}.</span>
+          <span className="hq-asks">
+            <span className="hint">For now, only ELT Suite can take a teacher out of {org.name}.</span>
+            <AskEltSuite org={org.name} subject={`take ${name} out`} about={`Tell us ${name} has left ${org.name}, and we’ll take them out. We’ve started the email for you.`} say={[`Please take this teacher out of ${org.name}: ${t.name ? `${t.name} (${t.email})` : t.email}.`]} />
+          </span>
         )
       }
     >
@@ -793,7 +797,10 @@ export function OrgAdmins({ d }: { d: OrgData }) {
             </button>
           </div>
         ) : (
-          <p className="hint">To add or remove an admin, ask ELT Suite.</p>
+          <div className="hq-asks">
+            <span className="hint">For now, only ELT Suite can add or remove an admin.</span>
+            <AskEltSuite org={org.name} subject="change our admins" about={`Tell us who to add or take off as an admin of ${org.name}. We’ve started the email for you.`} say={[`Please change the admins of ${org.name}.`, '', 'Add (name and email): ', 'Take off (name and email): ']} />
+          </div>
         )}
       </Panel>
       {toast}

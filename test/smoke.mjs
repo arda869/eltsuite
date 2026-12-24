@@ -8540,6 +8540,9 @@ const J = {
     await s.p.click('.hq-table tbody tr:has-text("Sofia Rossi") .hq-row-open');
     await see(s.p, '.hq-drawer:has-text("Senior teacher"), .hq-drawer input[value="Senior teacher"]', 'Sofia in the side panel');
     await axe(s.p, 'Organisation admin: a teacher', A11Y_FOUND);
+    // Only ELT Suite can take a teacher out: the button that asks starts the email, with the names in it.
+    const asks = decodeURIComponent(await s.p.locator('.hq-drawer').getByRole('link', { name: 'Ask ELT Suite', exact: true }).getAttribute('href') ?? '');
+    if (!asks.startsWith('mailto:') || !asks.includes('Sofia Rossi (sofia@school.org)') || !asks.includes('Harbour School')) throw Error(`The email that asks to take Sofia out doesn’t name her and the organisation: ${asks}`);
     const tags = s.p.getByRole('button', { name: 'Tags for Sofia Rossi' });
     await tags.focus();
     await s.p.keyboard.press('ArrowDown');

@@ -31,6 +31,7 @@ import { RECORDING_DAYS, watchRecordingSwitches } from '../../lib/recordings';
 import { GB, GbInput, Meter, PageHead, Panel, Setting, Switch, fmtBytes, fmtGb, plural } from './ui';
 import { givenGb, orgGbOf } from './attention';
 import { askAppOff } from './askAppOff';
+import { AskEltSuite } from './AskEltSuite';
 import type { Go, OrgData } from './types';
 
 // ------------------------------------------------------------------ rules
@@ -444,8 +445,14 @@ export function OrgSpace({ d, go }: { d: OrgData; go: Go }) {
           </div>
         </dl>
         <p className="hint">
-          Apps included: {allowed.map((a) => a.name).join(', ')}.{allowed.length < APP_LIST.length ? ` Not included: ${APP_LIST.filter((a) => !allowed.includes(a)).map((a) => a.name).join(', ')}.` : ''} {owner ? '' : 'For more space or apps, ask ELT Suite.'}
+          Apps included: {allowed.map((a) => a.name).join(', ')}.{allowed.length < APP_LIST.length ? ` Not included: ${APP_LIST.filter((a) => !allowed.includes(a)).map((a) => a.name).join(', ')}.` : ''}
         </p>
+        {!owner && (
+          <div className="hq-asks">
+            <span className="hint">ELT Suite sets the plan.</span>
+            <AskEltSuite org={org.name} subject="our plan" about={`Tell us what ${org.name} needs, more space or another app. We’ve started the email for you.`} say={[`We would like to change the plan of ${org.name}.`, '', 'What we need: ']} />
+          </div>
+        )}
       </Panel>
       {owner && <OwnerSettings d={d} />}
     </div>

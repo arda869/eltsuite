@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { LIMITS, orgLimit, orgUsed, saveOrgLimits, type LimitKey, type Org, type OrgLimits } from '../../lib/admin';
+import { AskEltSuite } from './AskEltSuite';
 import { Meter, Panel, fmtBytes, fmtGb, useNote } from './ui';
 
 // An organisation's limits, set by a super admin: teachers, classes, learners, call minutes a
@@ -32,13 +33,15 @@ export function OrgLimitsPanel({ org, owner, usedBytes, note }: { org: Org; owne
       title="Limits"
       action={
         owner && !edit ? (
-          <button type="button" className="btn small" onClick={() => setEdit(true)}>
+          <button type="button" className="btn small-btn" onClick={() => setEdit(true)}>
             Change limits
           </button>
+        ) : !owner ? (
+          <AskEltSuite org={org.name} subject="raise a limit" about={`Tell us which limit ${org.name} needs raised, and to what. We’ve started the email for you.`} say={[`Please raise a limit for ${org.name}.`, '', 'Which limit: ', 'What we need: ']} />
         ) : undefined
       }
     >
-      <p className="hint lim-lede">{owner ? `What ${org.name} can have. Leave one empty for no limit. Its admins see these, and nobody in ${org.name} can go past them.` : `What ${org.name} can have in ELT Suite. To raise a limit, write to ELT Suite from Support.`}</p>
+      <p className="hint lim-lede">{owner ? `What ${org.name} can have. Leave one empty for no limit. Its admins see these, and nobody in ${org.name} can go past them.` : `What ${org.name} can have in ELT Suite. ELT Suite sets these limits.`}</p>
       <ul className="lim-list">
         {LIMITS.map(({ k, label, unit, about }) => {
           const used = orgUsed(org, k);

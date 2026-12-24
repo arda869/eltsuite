@@ -217,6 +217,9 @@ textarea.hq-in { height: auto; padding: 10px 12px; line-height: 1.5; resize: ver
 .hq-inline { display: inline-flex; align-items: center; gap: 10px; }
 .hq-addrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .hq-addrow > .hq-in { flex: 1 1 260px; width: auto; }
+/* What only ELT Suite can do, and the button that asks for it. */
+.hq-asks { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; width: 100%; }
+.hq-asks > .hint { flex: 1 1 200px; margin: 0; }
 .hq-addsec { align-self: flex-start; }
 .hq-more { align-self: flex-start; }
 .hq-seg { align-self: flex-start; }
