@@ -56,7 +56,7 @@ export const TRUST: TrustDoc[] = [
         <li>You decide who sees your files. Sharing a document, class or folder lets those people see it.</li>
         <li>A teacher sees the work of learners in their classes. Learners see their own work and what the teacher shares with the class.</li>
         <li>Everyone in a class can see its class notebook. While they have it open, they also see who else is there and where they’re writing. Teachers can hide pages and sections from learners.</li>
-        <li>Your organisation’s admins can see its teachers, classes and usage, as set in Organisation admin.</li>
+        <li>Your organisation’s admins can see its teachers, its classes with their class lists, and usage, as set in Organisation admin. They can add learners to those classes, and see, change and print their PINs.</li>
         <li>A small number of the ELT Suite team can see account information to give support or keep the service safe. We look only when we need to. To help with a problem, a super admin can open ELT Suite as a teacher or learner sees it. We keep a record each time.</li>
         <li>Only ELT Suite’s super admins can see the record of your visits. Your organisation’s admins and your colleagues can’t.</li>
         <li>The services we use to run ELT Suite process information for us. They’re listed on <Link to="/services-we-use">Services we use</Link>.</li>
