@@ -8610,6 +8610,31 @@ const J = {
     await see(s.p, '.hq-nav-i:has-text("Super admins")', 'Super Admin, for a super admin');
     return s;
   },
+  'An app turned off is closed, a page already open stays, and a lesson being taught still opens': async (b) => {
+    const s = await session(b), { p } = s, { classId, itemId } = s.demo;
+    const turn = (on) => p.evaluate(async (on) => { const { setFeature } = await import('/src/lib/admin.ts'); await setFeature('classes', on); }, on);
+    const closed = p.getByRole('heading', { level: 1, name: 'Classes is off for now' });
+    // Turned off while a teacher has the class open: the page stays, so nothing half written goes.
+    await p.goto(`${BASE}/class/${classId}`);
+    await p.getByRole('heading', { name: 'Demo class' }).first().waitFor();
+    await turn(false);
+    await p.waitForTimeout(600);
+    if (await closed.count()) throw Error('The class closed while the teacher was in it');
+    for (const at of ['/classes', `/class/${classId}`, `/class/${classId}/lesson/${itemId}`]) { await p.goto(BASE + at); await closed.waitFor(); }
+    await axe(p, 'An app that is off', A11Y_FOUND);
+    await p.getByRole('link', { name: 'Go to Home', exact: true }).click();
+    await p.locator('.hm-sheet').waitFor();
+    if (await p.locator('.hm-cards, a[href^="/class"]').count()) throw Error('Home still leads to Classes');
+    // Its learners are in the lesson now: it opens again, and Home leads back to it.
+    await p.evaluate(({ classId, itemId }) => { const fs = JSON.parse(localStorage.mockfs); fs[`classes/${classId}/live/state`] = { teaching: true, itemId, taskId: '', teacherName: 'Arda', teacherUid: 'teacher1' }; localStorage.mockfs = JSON.stringify(fs); }, { classId, itemId });
+    await p.goto(BASE + '/');
+    await p.getByRole('link', { name: 'Go to the lesson', exact: true }).click();
+    await p.getByRole('button', { name: 'End the lesson' }).first().waitFor();
+    await turn(true);
+    await p.goto(`${BASE}/classes`);
+    await p.getByRole('button', { name: 'Make a class', exact: true }).first().waitFor();
+    return s;
+  },
   'Super Admin AI routing saves model choices and manages keys safely': async (b) => {
     const s = await session(b);
     const p = s.p;

@@ -11,7 +11,7 @@ import { isProxyTab } from '../lib/proxy';
 import { renewPush } from '../lib/push';
 import { usePhone } from '../lib/useMedia';
 import { publishFace } from '../lib/faces';
-import { useOrgColleagues } from '../lib/admin';
+import { useAppOn, useOrgColleagues } from '../lib/admin';
 import { ChatView, NewChat } from '../pages/MessagesPage';
 import { rowTime, useNewCounts } from '../pages/people/lists';
 import { Face, GroupFace } from '../pages/people/parts';
@@ -130,7 +130,8 @@ export function ChatDock() {
   const loc = useLocation();
   const phone = usePhone();
   const me = profile?.role === 'learner' ? profile.learnerId : profile?.role === 'teacher' ? user?.uid : undefined;
-  const rawChats = useChats(isProxyTab() ? undefined : me);
+  const off = !useAppOn()('messages') && profile?.role === 'teacher';
+  const rawChats = useChats(isProxyTab() || off ? undefined : me);
   const dirAll = useDirectory();
   const chats = useMemo(() => withShownNames(rawChats, dirAll?.nameFor), [rawChats, dirAll]);
   const st = useDock();
@@ -212,7 +213,7 @@ export function ChatDock() {
   const away = useMessagesHidden();
   const [openedLive, setOpenedLive] = useState<string[]>([]);
   useEffect(() => { if (!away) setOpenedLive([]); }, [away]);
-  const hidden = !me || isProxyTab() || (phone && !gameExpanded) || onPeople(loc.pathname) || /^\/(quiz|game)(\/|-host\/|$)/.test(loc.pathname) || loc.pathname.startsWith('/play/') || loc.pathname.startsWith('/r/') || loc.pathname.startsWith('/studio') || loc.pathname.startsWith('/call/');
+  const hidden = !me || off || isProxyTab() || (phone && !gameExpanded) || onPeople(loc.pathname) || /^\/(quiz|game)(\/|-host\/|$)/.test(loc.pathname) || loc.pathname.startsWith('/play/') || loc.pathname.startsWith('/r/') || loc.pathname.startsWith('/studio') || loc.pathname.startsWith('/call/');
   if (hidden) return bannerEl;
   const list = chats ?? [];
   const unread = list.filter((c) => unreadIn(c, me!)).length;

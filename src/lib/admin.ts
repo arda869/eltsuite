@@ -163,8 +163,9 @@ export function useAccount(uid?: string) {
 }
 export const limitBytes = (a: Account | null) => (a?.limitGb ?? PLANS.find((p) => p.k === (a?.plan ?? 'free'))?.gb ?? 1) * 1024 * 1024 * 1024;
 
-export function useFeatures() {
-  const [f, setF] = useState<Record<string, boolean>>({});
+// The switches for everyone; null until they have loaded.
+function useFeatureDoc() {
+  const [f, setF] = useState<Record<string, boolean> | null>(null);
   useEffect(
     () =>
       onSnapshot(
@@ -176,27 +177,40 @@ export function useFeatures() {
   );
   return f;
 }
-// Whether an app is on for this teacher: their own switch, then the one for everyone.
+const NO_FEATURES: Record<string, boolean> = {};
+export const useFeatures = () => useFeatureDoc() ?? NO_FEATURES;
 // Apps still early: off for everyone unless a super admin turns them on, for a teacher, an organisation
 // or everyone.
 export const EARLY_APPS = new Set<string>();
 export const appDefault = (k: string) => !EARLY_APPS.has(k);
 
-export function useAppOn() {
+// Which switch decides for a teacher, and what it says. The owner's switch for one teacher decides first; then
+// what the owner allows the organisation, then what the organisation allows its teachers; otherwise the switch
+// for everyone. The pages (AppGate), the apps grid, search and Super Admin all ask this one.
+export type AppSwitch = { on: boolean; from: 'teacher' | 'org' | 'everyone' };
+export function appSwitch(k: string, x: { features?: Record<string, boolean>; org?: Pick<Org, 'allow' | 'policy'> | null; everyone?: Record<string, boolean> | null }): AppSwitch {
+  if (x.features?.[k] !== undefined) return { on: x.features[k], from: 'teacher' };
+  if (x.org?.allow?.apps?.[k] === false || x.org?.policy?.apps?.[k] === false) return { on: false, from: 'org' };
+  if (x.org?.allow?.apps?.[k] === true) return { on: true, from: 'org' };
+  return { on: x.everyone?.[k] ?? appDefault(k), from: 'everyone' };
+}
+
+// The same for the person signed in. `ready` is false until every switch has loaded.
+export function useAppSwitches() {
   const { user } = useAuth();
   const acc = useAccount(user?.uid);
-  const all = useFeatures();
+  const everyone = useFeatureDoc();
   const org = useMyOrg();
   const isSuper = useSuper();
-  // The owner's switch for one teacher decides first; then what the owner allows the organisation,
-  // then what the organisation allows its teachers; otherwise the switch for everyone.
-  return (k: string) => {
-    if (isSuper) return true;
-    if (acc?.features?.[k] !== undefined) return acc.features[k];
-    if (org?.allow?.apps?.[k] === false || org?.policy?.apps?.[k] === false) return false;
-    if (org?.allow?.apps?.[k] === true) return true;
-    return all[k] ?? appDefault(k);
+  return {
+    ready: !!acc && !!everyone && isSuper !== null && (!acc.org || !!org),
+    org,
+    of: (k: string): AppSwitch => (isSuper ? { on: true, from: 'teacher' } : appSwitch(k, { features: acc?.features, org, everyone })),
   };
+}
+export function useAppOn() {
+  const { of } = useAppSwitches();
+  return (k: string) => of(k).on;
 }
 export const setFeature = (k: string, on: boolean) => setDoc(doc(db, 'admin', 'features'), { apps: { [k]: on } }, { merge: true });
 

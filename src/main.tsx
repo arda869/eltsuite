@@ -22,6 +22,7 @@ import './lib/leaveGuard'; // before the router, so an editor hears of Back firs
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { UpdateBanner } from './components/UpdateBanner';
+import { AppGate } from './components/AppGate';
 import { ComputerOnly } from './components/ComputerOnly';
 import { ConnectionBanner } from './components/ConnectionBanner';
 import { AuthProvider, useAuth } from './lib/auth';
@@ -325,8 +326,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/observations" element={<Navigate to="/" replace />} />
           <Route path="/development" element={<Navigate to="/" replace />} />
           <Route path="/coach" element={<Navigate to="/" replace />} />
-          <Route path="/classes" element={<TeacherOnly><TeacherHome /></TeacherOnly>} />
-          <Route path="/timetable" element={<TeacherOnly><TimetablePage /></TeacherOnly>} />
+          <Route path="/classes" element={<TeacherOnly><AppGate app="classes"><TeacherHome /></AppGate></TeacherOnly>} />
+          <Route path="/timetable" element={<TeacherOnly><AppGate app="timetable"><TimetablePage /></AppGate></TeacherOnly>} />
           <Route path="/rooms/*" element={<RoomsRedirect />} />
           <Route path="/tour" element={<TourPage />} />
           <Route path="/explore" element={<Navigate to="/tour" replace />} />
@@ -348,8 +349,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/admin" element={<TeacherOnly><ComputerOnly what="Super Admin"><AdminPage mode="super" /></ComputerOnly></TeacherOnly>} />
           <Route path="/org-admin" element={<TeacherOnly><ComputerOnly what="Organisation admin"><AdminPage mode="org" /></ComputerOnly></TeacherOnly>} />
           <Route path="/class/:classId/assistant" element={<TeacherOnly><ClassAssistantRedirect /></TeacherOnly>} />
-          <Route path="/class/:classId" element={<TeacherOnly><ClassPage /></TeacherOnly>} />
-          <Route path="/class/:classId/lesson/:itemId" element={<TeacherOnly><LessonEditor /></TeacherOnly>} />
+          <Route path="/class/:classId" element={<TeacherOnly><AppGate app="classes"><ClassPage /></AppGate></TeacherOnly>} />
+          <Route path="/class/:classId/lesson/:itemId" element={<TeacherOnly><AppGate app="classes"><LessonEditor /></AppGate></TeacherOnly>} />
           <Route path="/learn/:itemId" element={<LearnerOnly><LearnerLesson /></LearnerOnly>} />
           <Route path="/notebook" element={<LearnerOnly><LearnerNotebookPage /></LearnerOnly>} />
           <Route path="/recap/:itemId" element={<LearnerOnly><LearnerRecap /></LearnerOnly>} />
@@ -360,9 +361,9 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/g/:code" element={<MinigamePage />} />
           <Route path="/play/:classId/:mediaId" element={<PlayPage />} />
           <Route path="/library" element={<TeacherOnly><LibraryPage /></TeacherOnly>} />
-          <Route path="/my-files" element={<TeacherOnly><MediaArchive /></TeacherOnly>} />
+          <Route path="/my-files" element={<TeacherOnly><AppGate app="files"><MediaArchive /></AppGate></TeacherOnly>} />
           <Route path="/archive" element={<OldFilesAddress />} />
-          <Route path="/resource-hub" element={<TeacherOnly><ResourceHubPage /></TeacherOnly>} />
+          <Route path="/resource-hub" element={<TeacherOnly><AppGate app="resourcehub"><ResourceHubPage /></AppGate></TeacherOnly>} />
           <Route path="/resource-hub/admin" element={<TeacherOnly><ResourceHubAdminPage /></TeacherOnly>} />
           <Route path="/resource-hub/admin/:id" element={<TeacherOnly><ResourceHubAdminPage /></TeacherOnly>} />
           <Route path="/resource-hub/lesson/live/:runId" element={<TeacherOnly><ResourceLessonLiveTeacher /></TeacherOnly>} />
@@ -370,11 +371,11 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/lesson-file/:fileId/history" element={<TeacherOnly><ResourceLessonHistory /></TeacherOnly>} />
           <Route path="/lesson-join" element={<ResourceLessonLiveLearner />} />
           <Route path="/lesson-join/:code" element={<ResourceLessonLiveLearner />} />
-          <Route path="/lessons" element={<TeacherOnly><AppFiles app="lessons" /></TeacherOnly>} />
-          <Route path="/minigames" element={<TeacherOnly><AppFiles app="minigames" /></TeacherOnly>} />
-          <Route path="/collab" element={<TeacherOnly><AppFiles app="collab" /></TeacherOnly>} />
-          <Route path="/reading" element={<TeacherOnly><AppFiles app="reading" /></TeacherOnly>} />
-          <Route path="/pdf" element={<TeacherOnly><AppFiles app="pdf" /></TeacherOnly>} />
+          <Route path="/lessons" element={<TeacherOnly><AppGate app="lessons"><AppFiles app="lessons" /></AppGate></TeacherOnly>} />
+          <Route path="/minigames" element={<TeacherOnly><AppGate app="minigames"><AppFiles app="minigames" /></AppGate></TeacherOnly>} />
+          <Route path="/collab" element={<TeacherOnly><AppGate app="collab"><AppFiles app="collab" /></AppGate></TeacherOnly>} />
+          <Route path="/reading" element={<TeacherOnly><AppGate app="files"><AppFiles app="reading" /></AppGate></TeacherOnly>} />
+          <Route path="/pdf" element={<TeacherOnly><AppGate app="pdf"><AppFiles app="pdf" /></AppGate></TeacherOnly>} />
           <Route path="/game" element={<QuizPlayPage />} />
           <Route path="/game/:code" element={<QuizPlayPage />} />
           <Route path="/quiz" element={<QuizPlayPage />} />
@@ -385,7 +386,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/quiz-results/:runId" element={<TeacherOnly><QuizResultsPage /></TeacherOnly>} />
           <Route path="/games" element={<TeacherOnly><GamesRetiredPage /></TeacherOnly>} />
           <Route path="/design" element={<Navigate to="/my-files" replace />} />
-          <Route path="/media" element={<TeacherOnly><AppFiles app="media" /></TeacherOnly>} />
+          <Route path="/media" element={<TeacherOnly><AppGate app="media"><AppFiles app="media" /></AppGate></TeacherOnly>} />
           <Route path="/media/recording/new" element={<TeacherOnly><ComputerOnly what="Media Editor"><SoundUploadStudio /></ComputerOnly></TeacherOnly>} />
           <Route path="/media/recording/:id" element={<TeacherOnly><ComputerOnly what="Media Editor"><SoundStudio /></ComputerOnly></TeacherOnly>} />
           <Route path="/media/video" element={<Navigate to="/media/video/new" replace />} />
@@ -399,7 +400,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/doc/:id" element={<SignedIn><DocPage /></SignedIn>} />
           <Route path="/doc/k/:key" element={<SignedIn><DocPage /></SignedIn>} />
           <Route path="/settings" element={<SignedIn><SettingsPage /></SignedIn>} />
-          <Route path="/people" element={<SignedIn><PeoplePage /></SignedIn>} />
+          <Route path="/people" element={<SignedIn><AppGate app="messages" also="colleagues"><PeoplePage /></AppGate></SignedIn>} />
           <Route path="/messages" element={<OldPeopleAddress />} />
           <Route path="/colleagues" element={<TeacherOnly><OldPeopleAddress show="colleagues" /></TeacherOnly>} />
           <Route path="/colleague/:token" element={<ColleagueJoin />} />

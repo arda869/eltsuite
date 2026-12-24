@@ -7,6 +7,7 @@ import { isNow, occurrences, saveMyZone, useTeacherSessions, type Occurrence } f
 import { startSession } from './TimetablePage';
 import { kindLabel } from '../lib/itemKind';
 import { useAuth } from '../lib/auth';
+import { useAppOn } from '../lib/admin';
 import { TopBar } from '../components/TopBar';
 import { MainNav } from './ColleaguesPage';
 import { UiIcon } from '../components/UiIcon';
@@ -51,15 +52,15 @@ const ago = (ms: number) => {
   return d === 1 ? 'yesterday' : `${d} days ago`;
 };
 
-// Everything you can make, in the Make menu.
-const MAKE: { label: string; icon: string; make?: DocKind; to?: string }[] = [
-  { label: 'Lesson', icon: 'lessonDevices', make: 'lesson' },
-  { label: 'Collab document', icon: 'page', make: 'doc' },
-  { label: 'Flashcards', icon: 'cards', make: 'flash' },
-  { label: 'Reading Journal', icon: 'notebook', make: 'pd' },
-  { label: 'Recording', icon: 'mic', to: '/media/recording/new' },
-  { label: 'Video', icon: 'video', to: '/media/video/new' },
-  { label: 'PDF', icon: 'annotate', to: '/pdf' },
+// Everything you can make, in the Make menu, and the app it is made in.
+const MAKE: { app: string; label: string; icon: string; make?: DocKind; to?: string }[] = [
+  { app: 'lessons', label: 'Lesson', icon: 'lessonDevices', make: 'lesson' },
+  { app: 'collab', label: 'Collab document', icon: 'page', make: 'doc' },
+  { app: 'files', label: 'Flashcards', icon: 'cards', make: 'flash' },
+  { app: 'files', label: 'Reading Journal', icon: 'notebook', make: 'pd' },
+  { app: 'media', label: 'Recording', icon: 'mic', to: '/media/recording/new' },
+  { app: 'media', label: 'Video', icon: 'video', to: '/media/video/new' },
+  { app: 'pdf', label: 'PDF', icon: 'annotate', to: '/pdf' },
 ];
 
 type Coming = { key: string; at: number; end: number; title: string; c?: ClassDoc; item?: Item; o?: Occurrence };
@@ -73,21 +74,27 @@ export function HomePage() {
   useEffect(() => void (uid && saveMyZone(uid)), [uid]);
   const name = (profile?.displayName || user?.displayName || '').split(' ')[0];
   const { classes, error: classesError, retry: retryClasses } = useTeacherClasses(uid);
-  const active = useMemo(() => (classes ?? []).filter((c) => c.status === 'active'), [classes]);
+  // An app that is off for this teacher leaves its cards and links out too (components/AppGate).
+  const appOn = useAppOn();
+  const withClasses = appOn('classes'), withCalendar = appOn('timetable'), withChats = appOn('messages');
+  const every = useMemo(() => (classes ?? []).filter((c) => c.status === 'active'), [classes]);
+  const ids = every.map((c) => c.id);
+  const { items, live } = useClassDetails(ids);
+  // With Classes off, only a class being taught right now is left, with the way back into its lesson.
+  const active = useMemo(() => (withClasses ? every : every.filter((c) => isLive(live[c.id] ?? null))), [every, withClasses, live]);
   // Their own class before one a colleague shares with them.
   const mine = active.filter((c) => c.teacherId === uid);
   const addTo = mine.find((c) => !c.learnerCount) ?? mine[0];
-  const ids = active.map((c) => c.id);
-  const { items, live } = useClassDetails(ids);
   const waiting = useClassWaiting(ids);
   const docs = useMyDocs(uid);
-  const chats = useChats(uid);
+  const chats = useChats(withChats ? uid : undefined);
   const hand = useHandIns(uid);
   const navigate = useNavigate();
   const open = useOpenFile();
 
   // What comes next: times in the calendar and lessons with a time of their own, soonest first.
-  const sessions = useTeacherSessions(uid, ids);
+  const planned = useTeacherSessions(uid, ids);
+  const sessions = useMemo(() => (withCalendar ? planned.filter((x) => withClasses || !x.classId) : []), [planned, withCalendar, withClasses]);
   const coming = useMemo(() => {
     const now = Date.now();
     const fromCalendar: Coming[] = occurrences(sessions, now - 3 * 3600e3, now + 7 * 864e5).filter((o) => o.end > now).map((o) => {
@@ -102,7 +109,7 @@ export function HomePage() {
   const later = coming.slice(1).filter((x) => dayOf(x.at) === 0).slice(0, 4);
   // No lesson has a time: the newest one that hasn't been taught is on the desk.
   const newest = useMemo(() => active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type === 'lesson' && !isTaught(i)).map((i) => ({ c, item: i, at: (i as Item & { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0 }))).sort((a, b) => b.at - a.at)[0], [active, items]);
-  const ready = classes !== null && active.every((c) => items[c.id]);
+  const ready = classes !== null && every.every((c) => items[c.id]);
   const liveNow = active.find((c) => isLive(live[c.id] ?? null));
   const lastTime = (c?: ClassDoc) => c && (items[c.id] ?? []).filter((i) => isTaught(i)).sort((a, b) => b.schedule!.at - a.schedule!.at)[0];
 
@@ -118,12 +125,12 @@ export function HomePage() {
     const now = Date.now();
     return [
       ...(chats ?? []).filter((c) => unreadIn(c, uid)).slice(0, 4).map((c) => ({ key: 'c' + c.id, icon: 'message', title: c.title || c.members.filter((m) => m !== uid).map((m) => c.names[m]).join(', ') || 'Chat', sub: c.last ? `${c.last.name.split(' ')[0]}: ${c.last.text}` : 'New message', to: `/people?c=${c.id}` })),
-      ...[...(hand ?? [])].sort((a, b) => b.at - a.at).slice(0, 4).map((h) => ({ key: 'h' + h.classId + h.id, icon: 'upload', title: `${h.learner} handed in ${h.name}`, sub: `${h.className} · ${ago(h.at)}`, to: `/class/${h.classId}` })),
+      ...(withClasses ? [...(hand ?? [])] : []).sort((a, b) => b.at - a.at).slice(0, 4).map((h) => ({ key: 'h' + h.classId + h.id, icon: 'upload', title: `${h.learner} handed in ${h.name}`, sub: `${h.className} · ${ago(h.at)}`, to: `/class/${h.classId}` })),
       ...active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.due && i.due > now - 864e5 && i.due < now + 2 * 864e5 && !i.hidden).map((i) => ({ key: 'd' + c.id + i.id, icon: 'timer', title: `${i.title} is due ${when(i.due!).replace(/, .*$/, '').toLowerCase()}`, sub: `${c.name} · ${kindLabel(i).toLowerCase()}`, to: lessonAt(c, i) }))),
     ].slice(0, 4);
-  }, [chats, hand, active, items, uid]);
+  }, [chats, hand, active, items, uid, withClasses]);
 
-  const head = (id: string, title: string, to: string, all: string) => <header className="hm-h"><h2 id={id}>{title}</h2><Link to={to}>{all}</Link></header>;
+  const head = (id: string, title: string, to: string, all: string, link = true) => <header className="hm-h"><h2 id={id}>{title}</h2>{link && <Link to={to}>{all}</Link>}</header>;
   const said = (kick: ReactNode, title: string, sub: ReactNode, acts: ReactNode) => (
     <div className="hm-said">
       <span className="hm-kick">{kick}</span>
@@ -147,7 +154,7 @@ export function HomePage() {
   };
   const beside = (c: ClassDoc | undefined, i?: Item) => c && (i ? <LessonPagesPic key={i.id} uid={uid} c={c} item={i} to={lessonAt(c, i)} /> : <CoverArt cover={c.cover} classId={c.id} className="hm-art" />);
 
-  const desk = (): { c?: ClassDoc; text: ReactNode; pic?: ReactNode } => {
+  const desk = (): { c?: ClassDoc; text: ReactNode; pic?: ReactNode } | null => {
     if (liveNow) {
       const item = (items[liveNow.id] ?? []).find((i) => i.id === live[liveNow.id]?.itemId);
       return { c: liveNow, text: said(<><i className="hm-dot" aria-hidden="true" /> Live now</>, item?.title ?? liveNow.name, item ? `${liveNow.name} · Your learners are in the lesson.` : 'Your learners are in the lesson.', <Link className="btn primary" to={item ? lessonAt(liveNow, item) : `/class/${liveNow.id}`}>Go to the lesson</Link>), pic: beside(liveNow, item) };
@@ -163,9 +170,10 @@ export function HomePage() {
     }
     if (newest) return { c: newest.c, text: said('Your newest lesson', newest.item.title, `${newest.c.name} · No time set yet`, lessonActs(newest.c, newest.item)), pic: beside(newest.c, newest.item) };
     if (active.length) return { c: active[0], text: said('No lessons yet', 'Plan your next lesson', 'Make it in a class, give it a time, and it waits for you here.', <Link className="btn primary" to={`/class/${active[0].id}`}>Open {active[0].name}</Link>), pic: beside(active[0]) };
+    if (!withClasses) return null; // nothing to put on the desk: their files take the row
     return { text: said('Start here', 'Make your first class', 'Give it a name and a level, then add your learners’ names. Each one gets a PIN to sign in with.', <Link className="btn primary" to="/classes">Make a class</Link>), pic: <CoverArt cover={null} classId="" className="hm-art" /> };
   };
-  const onDesk: ReturnType<typeof desk> | null = classesError && classes === null
+  const onDesk: ReturnType<typeof desk> = classesError && classes === null
     ? { text: <div className="hm-said" role="alert"><h2 id="hm-next">We couldn’t load your classes</h2><p>{classesError}</p><div className="hm-acts"><button type="button" className="btn primary" onClick={retryClasses}>Try again</button></div></div> }
     : ready ? desk() : null;
 
@@ -188,15 +196,15 @@ export function HomePage() {
             <h1>{greeting()}{name ? `, ${name}` : ''}</h1>
             <p>{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           </div>
-          <button type="button" className="btn hm-make" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, MAKE.map((m) => ({ label: m.label, icon: m.icon, onClick: () => (m.make ? void make(m.make) : navigate(m.to!)) })))}><UiIcon name="plus" size={16} /> Make</button>
+          <button type="button" className="btn hm-make" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, MAKE.filter((m) => appOn(m.app)).map((m) => ({ label: m.label, icon: m.icon, onClick: () => (m.make ? void make(m.make) : navigate(m.to!)) })))}><UiIcon name="plus" size={16} /> Make</button>
         </div>
 
-        <div className="hm-cols">
-          <section className={'hm-desk' + (onDesk?.c ? '' : ' plain')} style={colours(onDesk?.c)} aria-labelledby={onDesk ? 'hm-next' : undefined} aria-busy={!onDesk || undefined}>
+        <div className={'hm-cols' + (ready && !onDesk ? ' is-one' : '')}>
+          {!(ready && !onDesk) && <section className={'hm-desk' + (onDesk?.c ? '' : ' plain')} style={colours(onDesk?.c)} aria-labelledby={onDesk ? 'hm-next' : undefined} aria-busy={!onDesk || undefined}>
             {onDesk ? <>{onDesk.text}{onDesk.pic}</> : <p className="hm-said" role="status">One moment…</p>}
-          </section>
+          </section>}
           <section className="hm-sheet" aria-labelledby="hm-files">
-            {head('hm-files', 'Carry on with', '/my-files', 'My Files')}
+            {head('hm-files', 'Carry on with', '/my-files', 'My Files', appOn('files'))}
             {docs.mine === null || docs.withMe === null ? <p className="hm-none" role="status">One moment…</p> : recent.length ? (
               <ul>{recent.map((d) => (
                 <li key={d.id}>
@@ -219,7 +227,7 @@ export function HomePage() {
           </section>
         )}
 
-        {active.length > 0 && (
+        {withClasses && active.length > 0 && (
           <section aria-labelledby="hm-classes">
             {head('hm-classes', 'Your classes', '/classes', active.length > 8 ? `All ${active.length} classes` : 'All classes')}
             <ul className="hm-cards">{cards.slice(0, 8).map(({ c, next: n, session, last }) => {
