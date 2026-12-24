@@ -108,3 +108,23 @@ html:root .mini-back img { position: absolute; inset: 0; width: 100%; height: 10
 .mini .mini-board li.is-me { background: #ffe08a; }
 .mini-board b, .mini-board i { font-weight: 400; font-style: normal; }
 .mini-board span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* The grown-up look: the same things in the same places, in dark glass and quiet type. */
+.mini[data-look='adult'] { --m-ink: #241f1c; font-family: Karla, sans-serif; font-weight: 700; letter-spacing: 0; text-shadow: none; }
+.mini[data-look='adult'] .mini-back { background: linear-gradient(#141826, #2a2230); }
+.mini[data-look='adult'] .mini-pill { background: #0e1018b8; border: 1px solid #ffffff33; box-shadow: 0 6px 20px #0006; font-size: 16px; text-shadow: none; }
+.mini[data-look='adult'] .mini-pill.mini-turn { color: #241f1c; background: #f0c27c; border-color: #f0c27c; }
+.mini[data-look='adult'] .mini-pill.mini-round:hover { background: #333a4ee6; }
+.mini[data-look='adult'] .mini-plate { color: #fff; background: #0e1018d9; border: 1px solid #ffffff38; box-shadow: 0 12px 36px #0007; border-radius: 14px; font-family: Fraunces, serif; font-weight: 500; text-shadow: none; }
+.mini[data-look='adult'] :is(.mini-plate::before, .mini-plate::after) { display: none; }
+.mini[data-look='adult'] .mini-hear { color: #241f1c; background: #d98f63; }
+.mini[data-look='adult'] .mini-time i { background: #f0c27c; }
+.mini[data-look='adult'] .mini-card { background: #f8f5ef; box-shadow: 0 16px 48px #0008; border-radius: 16px; }
+.mini[data-look='adult'] :is(.mini-card h3, .mini-again h4) { font-family: Fraunces, serif; font-weight: 600; }
+.mini[data-look='adult'] :is(.mini-card p, .mini-again li span) { color: #5b534c; }
+.mini[data-look='adult'] .mini-card .mini-pill { background: #241f1c; }
+.mini[data-look='adult'] :is(.mini-go, .mini-other) { font-size: 17px; font-weight: 700; border-radius: 12px; box-shadow: none; text-shadow: none; }
+.mini[data-look='adult'] .mini-go { background: #1f5a4b; }
+.mini[data-look='adult'] .mini-other { background: #fff; border: 1px solid #a9a49d; }
+.mini[data-look='adult'] .mini-choices button { color: #241f1c; font-weight: 700; font-size: 17px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px #a9a49d; }
+.mini[data-look='adult'] .mini-choices button.is-right { color: #fff; background: #1f5a4b; box-shadow: none; }

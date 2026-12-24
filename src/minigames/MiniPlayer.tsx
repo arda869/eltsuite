@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { kindOf } from './kinds';
-import { miniName, type MiniGame, type MiniResult } from './model';
+import { lookOf, miniName, type MiniGame, type MiniLook, type MiniResult } from './model';
 import { PlainGame } from './PlainGame';
 import { answerRight, answerWrong, caught, currentWord, gameTime, goOn, lettersPlaced, livesLeft, markOf, missedWords, momentOf, newPlay, orderOf, pausePlay, pickUp, resultOf, rushEnds, scoreOf, seedOf, steered, tidy, timeLeft, wordsOf, type MiniAnswer, type MiniPlay } from './rules';
 import { naturalHeight, shapeOf, type Edges, type Shape } from './shape';
@@ -8,7 +8,7 @@ import { Sounds } from './sound';
 import { loadFrom, MiniVoice, SAYS, saidIn, type Load } from './voice';
 import type { Hit, Move, World, WorldApi } from './world';
 import { MINI_WHOLE } from './together';
-import { WORLDS } from './worlds';
+import { pictureOf } from './worlds';
 import type { Engine } from './three/engine';
 import './minigames.css';
 
@@ -32,6 +32,8 @@ export type MiniPlayerProps = {
   /** Where the recordings of its words are kept: a class's id, "user:…", "share:…" or "doc:…" (media.ts). Or `load`, which
    * gets one of them, for somebody who can't read that place. With neither, the device's own voice says them. */
   space?: string; load?: Load;
+  /** The look its class usually has, where the game doesn't say (model.ts, lookOf). */
+  look?: MiniLook;
   /** As high as what it stands in, instead of its own height. */
   fill?: boolean;
   /** To look at, not to play. */
@@ -50,9 +52,9 @@ const calmNow = () => typeof window !== 'undefined' && window.matchMedia('(prefe
 const canDraw = () => { if ((window as { __miniPlain?: boolean }).__miniPlain) return false; try { const gl = document.createElement('canvas').getContext('webgl2'); gl?.getExtension('WEBGL_lose_context')?.loseContext(); return !!gl; } catch { return false; } };
 const NOBODY: MiniPerson[] = [];
 
-export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPlay, seed: givenSeed, me = '', people = NOBODY, clock = Date.now, space, load, fill = false, still = false, aside, place = '' }: MiniPlayerProps) {
+export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPlay, seed: givenSeed, me = '', people = NOBODY, clock = Date.now, space, load, look: usual, fill = false, still = false, aside, place = '' }: MiniPlayerProps) {
   const [ownSeed] = useState(() => Math.random().toString(36).slice(2, 10));
-  const seed = givenSeed ?? ownSeed, words = useMemo(() => wordsOf(game), [game]), kind = kindOf(game.game), held = !!onPlay, others = people.filter((p) => p.id !== me).length;
+  const seed = givenSeed ?? ownSeed, words = useMemo(() => wordsOf(game), [game]), kind = kindOf(game.game), look = lookOf(game, usual), held = !!onPlay, others = people.filter((p) => p.id !== me).length;
   const [own, setOwn] = useState<MiniPlay | null>(null);
   const play = held ? saved ?? null : own;
   const [inside, setInside] = useState(false), [state, setState] = useState<'out' | 'loading' | 'world' | 'plain'>('out'), [build, setBuild] = useState(0);
@@ -67,8 +69,8 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
   const [reading, setReading] = useState(false), [flash, setFlash] = useState(''), flashing = useRef(0), asking = useRef(0), [waiting, setWaiting] = useState(false);
   sounds.current ??= new Sounds(game.settings.sound);
   // Everything a world or a clock may ask for between two drawings of this page.
-  const now = useRef({ play, game, me, others, people, clock, onPlay, onAnswer, onDone, onScreen: true, reading, space, load });
-  now.current = { ...now.current, game, me, others, people, clock, onPlay, onAnswer, onDone, reading, space, load };
+  const now = useRef({ play, game, me, others, people, clock, onPlay, onAnswer, onDone, onScreen: true, reading, space, load, look });
+  now.current = { ...now.current, game, me, others, people, clock, onPlay, onAnswer, onDone, reading, space, load, look };
   const shown = useRef<{ go: number; i: number; mark: string } | null>(null), told = useRef(0), built = useRef(0), entering = useRef(0);
   const g = () => (now.current.play ? gameTime(now.current.play, now.current.clock()) : 0);
 
@@ -193,7 +195,7 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
       for (let i = 0; i < 200 && canvas.current?.dataset.build !== String(turn) && !off(); i++) await new Promise((r) => setTimeout(r, 10));
       const on = canvas.current; if (off() || !on) return;
       const p = now.current.play, next = !p || p.d ? newPlay(p?.k || seed, 0, p) : p;
-      const made = await startEngine(on, now.current.game.game, api(next), room.current, g, () => { if (!off()) plain(); });
+      const made = await startEngine(on, now.current.game.game, now.current.look, api(next), room.current, g, () => { if (!off()) plain(); });
       if (off()) { made.dispose(); return; }
       engine.current = made; world.current = made.world; shown.current = null; built.current = next.go;
       made.resize(room.current); ready(); setState('world');
@@ -307,7 +309,7 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
 
   if (!words.length) return <div className="mini-outer"><p className="mini-none">No words yet. Add words and clues, and the game appears here.</p></div>;
   const frame: CSSProperties = { left: shape.frame.x, top: shape.frame.y, width: shape.frame.w, height: shape.frame.h };
-  const result = play && resultOf(game, play), look = play ? missedWords(game, play) : [], most = shape.how === 'tall' ? 6 : shape.low ? 2 : 4;
+  const result = play && resultOf(game, play), redo = play ? missedWords(game, play) : [], most = shape.how === 'tall' ? 6 : shape.low ? 2 : 4;
   const title = game.title.trim() || miniName(game.game), begun = !!play && !play.d && Object.keys(play.a).length > 0;
   const sound = <button type="button" className="mini-pill mini-round" aria-label={loud ? 'Turn sound off' : 'Turn sound on'} title={loud ? 'Turn sound off' : 'Turn sound on'} onClick={hear}><Icon d={loud ? LOUD : MUTE} /></button>;
   const whose = act.turn(), turnName = whose === null ? '' : whose === me ? 'Your turn' : `${people.find((p) => p.id === whose)?.name ?? ''}’s turn`;
@@ -315,10 +317,10 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
   const hasIt = !has ? '' : has === me ? 'You have it' : `${people.find((p) => p.id === has)?.name || 'Somebody'} has it`;
   return (
     <div ref={outer} className={'mini-outer' + (fill ? ' is-fill' : '')} style={fill || !width ? undefined : { height: naturalHeight(width, letters, screen, spare) }}>
-      <div ref={root} className={`mini is-${shape.how}${shape.low ? ' is-low' : ''}${full ? ' is-full' : ''}${playing ? ' is-on' : ''}`} data-game={game.game} tabIndex={-1} onPointerUpCapture={wake} onKeyDown={key} role="group" aria-label={title}
+      <div ref={root} className={`mini is-${shape.how}${shape.low ? ' is-low' : ''}${full ? ' is-full' : ''}${playing ? ' is-on' : ''}`} data-game={game.game} data-look={look} tabIndex={-1} onPointerUpCapture={wake} onKeyDown={key} role="group" aria-label={title}
         style={{ '--plate': `${shape.plate.h}px`, '--plate-w': `${shape.plate.w}px`, '--text': `${shape.text}px`, '--col': `${shape.col}px`, '--st': `${size.safe.top}px`, '--sl': `${size.safe.left}px`, '--sr': `${size.safe.right}px`, '--sb': `${size.safe.bottom}px` } as CSSProperties}>
         <span ref={safe} className="mini-safe" aria-hidden="true" />
-        <div className="mini-back" aria-hidden="true">{!playing && WORLDS[game.game] && <img src={WORLDS[game.game]} alt="" />}</div>
+        <div className="mini-back" aria-hidden="true">{!playing && <img src={pictureOf(game.game, look)} alt="" />}</div>
         {(state === 'loading' || state === 'world') && <canvas key={build} data-build={build} ref={canvas} className="mini-canvas" aria-hidden="true" />}
         {playing && state === 'world' && <div className="mini-frame" style={frame}>
           <div className="mini-pad" role="img" aria-label="The picture" onPointerDown={down(null)} onPointerMove={moving(false)} onPointerUp={up} onPointerCancel={() => { grip.current = null; }} />
@@ -370,7 +372,7 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
           <div className="mini-stars" role="img" aria-label={`${starsOf(result)} of 3 stars`}>{[1, 2, 3].map((n) => <svg key={n} width="40" height="40" viewBox="0 0 24 24"><path d={STAR} fill={n <= starsOf(result) ? '#ffc53d' : '#e5dccb'} /></svg>)}</div>
           <h3>{result.right} of {result.total} right</h3>
           <p>Score {result.score} · {clockWords(result.seconds)}</p>
-          {look.length > 0 && <div className="mini-again"><h4>Look at these again</h4><ul>{look.slice(0, most).map((w, i) => <li key={i}><b>{w.w}</b><span>{w.c}</span></li>)}</ul>{look.length > most && <p>and {look.length - most} more</p>}</div>}
+          {redo.length > 0 && <div className="mini-again"><h4>Look at these again</h4><ul>{redo.slice(0, most).map((w, i) => <li key={i}><b>{w.w}</b><span>{w.c}</span></li>)}</ul>{redo.length > most && <p>and {redo.length - most} more</p>}</div>}
           </>}
           {aside}
           {!still && <div className="mini-row"><button type="button" className="mini-go" onClick={begin}><Icon d={PLAY} fill />Play again</button>{full && <button type="button" className="mini-other" onClick={() => setWhole(false)}>Close</button>}</div>}
