@@ -309,7 +309,7 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
 
   if (!words.length) return <div className="mini-outer"><p className="mini-none">No words yet. Add words and clues, and the game appears here.</p></div>;
   const frame: CSSProperties = { left: shape.frame.x, top: shape.frame.y, width: shape.frame.w, height: shape.frame.h };
-  const result = play && resultOf(game, play), look = play ? missedWords(game, play) : [], most = shape.how === 'tall' ? 6 : shape.low ? 2 : 4;
+  const result = play && resultOf(game, play), redo = play ? missedWords(game, play) : [], most = shape.how === 'tall' ? 6 : shape.low ? 2 : 4;
   const title = game.title.trim() || miniName(game.game), begun = !!play && !play.d && Object.keys(play.a).length > 0;
   const sound = <button type="button" className="mini-pill mini-round" aria-label={loud ? 'Turn sound off' : 'Turn sound on'} title={loud ? 'Turn sound off' : 'Turn sound on'} onClick={hear}><Icon d={loud ? LOUD : MUTE} /></button>;
   const whose = act.turn(), turnName = whose === null ? '' : whose === me ? 'Your turn' : `${people.find((p) => p.id === whose)?.name ?? ''}’s turn`;
@@ -372,7 +372,7 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
           <div className="mini-stars" role="img" aria-label={`${starsOf(result)} of 3 stars`}>{[1, 2, 3].map((n) => <svg key={n} width="40" height="40" viewBox="0 0 24 24"><path d={STAR} fill={n <= starsOf(result) ? '#ffc53d' : '#e5dccb'} /></svg>)}</div>
           <h3>{result.right} of {result.total} right</h3>
           <p>Score {result.score} · {clockWords(result.seconds)}</p>
-          {look.length > 0 && <div className="mini-again"><h4>Look at these again</h4><ul>{look.slice(0, most).map((w, i) => <li key={i}><b>{w.w}</b><span>{w.c}</span></li>)}</ul>{look.length > most && <p>and {look.length - most} more</p>}</div>}
+          {redo.length > 0 && <div className="mini-again"><h4>Look at these again</h4><ul>{redo.slice(0, most).map((w, i) => <li key={i}><b>{w.w}</b><span>{w.c}</span></li>)}</ul>{redo.length > most && <p>and {redo.length - most} more</p>}</div>}
           </>}
           {aside}
           {!still && <div className="mini-row"><button type="button" className="mini-go" onClick={begin}><Icon d={PLAY} fill />Play again</button>{full && <button type="button" className="mini-other" onClick={() => setWhole(false)}>Close</button>}</div>}
