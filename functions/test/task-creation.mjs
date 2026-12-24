@@ -21,7 +21,7 @@ test('task creation exposes each native editor/import element except source-only
   const available = new Set(taskCreationSchema().$defs.importElement.anyOf.map(branch => branch.properties.kind.enum[0]));
   for (const type of IMPORT_TYPES) {
     // The clock and the scored questionnaire are import-only until the creation contract has room for them: it is within 150 bytes of its allowance.
-    if (['picture','linkcard','investigation','clock','survey-scored','ca-snap','ca-counters','ca-goFish','calendar-pair'].includes(type.kind) || type.kind.startsWith('tt-')) continue;
+    if (['picture','linkcard','investigation','clock','survey-scored','ca-snap','ca-counters','ca-goFish','calendar-pair','minigame'].includes(type.kind) || type.kind.startsWith('tt-')) continue;
     assert.ok(available.has(type.kind), type.kind);
   }
   assert.ok(!available.has('picture'), 'generated images must use the media preparation path');

@@ -2,9 +2,10 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { newId } from '../lib/tasks';
 import { MiniOptions, MiniWords, miniNeeds } from '../minigames/MiniFields';
+import { MiniLink } from '../minigames/MiniLink';
 import { MiniSoundFields } from '../minigames/MiniSoundFields';
 import { miniOf, MiniTask } from '../minigames/MiniTask';
-import { miniLabels, miniName, newMini, type MiniGame, type MiniKind } from '../minigames/model';
+import { miniName, miniSection, newMini, type MiniGame, type MiniKind } from '../minigames/model';
 import { PField, PSection } from './ElementPanel';
 import { useEditorClass } from './context';
 import { BAR_EDITORS, registerElement, type ElementProps } from './elementKinds';
@@ -14,17 +15,18 @@ import { withRest } from './AtRest';
 // is played are in its settings on the right (src/minigames/MiniFields.tsx, the same as in a minigame's own file).
 
 function Setup({ node, update }: Pick<ElementProps, 'node' | 'update'>) {
-  const { classId } = useEditorClass(), game = miniOf(node.attrs), change = (mini: MiniGame) => update({ mini });
-  const [word, clue] = miniLabels(game.game), needs = miniNeeds(game);
+  const { classId, games } = useEditorClass(), game = miniOf(node.attrs), change = (mini: MiniGame) => update({ mini });
+  const needs = miniNeeds(game);
   return <>
-    <PSection title={`${word}s and ${clue.toLowerCase()}s`}>
+    <PSection title={miniSection(game.game)}>
       {needs && <p className="hint">{needs}</p>}
-      <MiniWords game={game.items.length ? game : { ...game, items: newMini().items }} onChange={change} />
+      <MiniWords game={game.items.length ? game : { ...game, items: newMini().items }} onChange={change} space={classId} />
       <MiniSoundFields game={game} onChange={change} space={classId} />
     </PSection>
     <PSection title="Game">
       <MiniOptions game={game} onChange={change} first={<PField label="Title" value={game.title} placeholder={miniName(game.game)} set={(title) => change({ ...game, title })} />} />
     </PSection>
+    {games && node.attrs.id && <PSection title="Link to play"><MiniLink place={games.place(node.attrs.id)} uid={games.uid} title={game.title} game={game.game} needs={needs} before={games.save} /></PSection>}
   </>;
 }
 

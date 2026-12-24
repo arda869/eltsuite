@@ -1,0 +1,32 @@
+import { gatesOf, keyOf, legOf, linesIn, questionOf, streakTo, type Lane } from './dashRules';
+import type { KindRules } from './kinds';
+import type { MiniItem } from './model';
+import { answerRight, askedLater, markOf, noted, seedOf } from './rules';
+
+// Track dash, as the rules, the plate and the teacher's pane know it (kinds.ts). The run itself is in dashRules.ts.
+// Hearts are only about English: running into something costs stars, never a heart.
+
+const tenth = (n: number) => Math.round(n * 10) / 10;
+export const TRACK: Partial<KindRules> = {
+  noun: ['question', 'questions'], later: true, steers: true, plain: 'classic', choices: 3,
+  touch: 'Swipe left or right to change track, up to jump, down to slide.', keys: 'Or use the arrow keys.',
+  ask: (i) => i.c || i.w, answer: (i) => i.w,
+  list: (g, play) => linesIn(g, play && seedOf(play)).map((i): MiniItem => { const q = questionOf(i); return { w: q.right, c: i.c.trim() || q.ask }; }),
+  hold: () => -0.4,
+  letters: (g) => Math.max(34, ...g.items.map((i) => questionOf(i).ask.length)),
+  plate: (c) => {
+    const it = linesIn(c.game, seedOf(c.play))[c.i], m = markOf(c.play, c.i), q = questionOf(it);
+    if (c.ended) return m.r ? `“${q.right}” is right.` : m.q ? 'That track is closed. This one comes back soon.' : `The answer is “${q.right}”.`;
+    return c.still || c.g - c.from >= legOf(c.game, c.play, it, c.i, c.from).ask ? q.ask : 'Jump over, slide under or go round.';
+  },
+  // g: the track the runner was on at the gates, and the stars it had. a: an answer chosen with nothing moving.
+  reply: (c, v) => {
+    if (c.ended) return c.play;
+    const it = linesIn(c.game, seedOf(c.play))[c.i], gates = gatesOf(c.game, it, keyOf(seedOf(c.play), c.i, c.from)), { right } = questionOf(it), from = tenth(c.from), m = markOf(c.play, c.i);
+    let said: string | null, stars = 0;
+    if (v.startsWith('g:')) { const [, l, s] = v.split(':'); said = gates[Number(l) as Lane]?.w ?? null; stars = Math.max(0, Math.min(60, Number(s) || 0)); } else { said = v.slice(2); if (!gates.some((g) => g?.w === said)) return c.play; }
+    const play = stars && said === right ? noted(c.play, c.i, { b: (m.b ?? 0) + stars }, c.g) : c.play, shut = said === null ? 1 : 0;
+    return said === right ? answerRight(c.game, noted(play, c.i, { f: from }, c.g), c.i, c.g, c.me) : askedLater(c.game, noted(play, c.i, { q: shut }, c.g), c.i, said, c.g, from, c.me);
+  },
+  facts: (c) => { const n = streakTo(c.play, -1); return n > 1 ? [{ text: `${n} in a row` }] : []; },
+};

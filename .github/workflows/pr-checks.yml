@@ -71,7 +71,7 @@ jobs:
       - name: Assessment, roster, invitation and call security boundaries
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-phase2-security 'node test/security-phase2-firestore.mjs && node test/deck-access.mjs' && npx --yes firebase-tools@14 emulators:exec --only firestore --config firebase.recordings.json --project demo-recordings 'node test/lesson-recording.mjs'
       - name: Class recording script privacy, QR access and migration
-        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ordinary-media-script-privacy 'node test/media-script-access.mjs && node test/lesson-code-access.mjs'
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ordinary-media-script-privacy 'node test/media-script-access.mjs && node test/lesson-code-access.mjs && node test/minigame-link-access.mjs'
       - name: Learner discussion timeline and access
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-learning-timeline 'node functions/test/learner-discussion-timeline.mjs'
       - name: Communicative activity contracts and server boundaries
@@ -204,6 +204,10 @@ jobs:
 
       - name: Multi-page worksheet PDF exports
         run: node test/worksheet-multipage.mjs && node test/worksheet-picture-width.mjs
+      - name: Young learner worksheets
+        run: node test/young-paper.mjs
+      - name: Lesson styles change only how the task looks (Firebase simulated)
+        run: node test/style-only-looks.mjs
       - name: All versions in one PDF and searchable PDF exports
         run: node test/worksheet-all-versions.mjs
       - name: Spelling and scoped teaching controls

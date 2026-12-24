@@ -35,8 +35,8 @@ const lessonIcon = (x: { type?: unknown; ltype?: unknown; mode?: unknown }, othe
 };
 const modeKeys = (icon: string) => (icon === MODE_ICON.online ? 'online lesson' : icon === MODE_ICON.devices ? 'face-to-face f2f devices' : icon === MODE_ICON.printouts ? 'face-to-face f2f printouts paper' : icon === KIND_ICON.self ? 'self-practice homework practice' : undefined);
 // Names an app had before, or goes by elsewhere: searching for one still finds it.
-const OLD_NAMES: Record<string, string> = { timetable: 'Rooms Room Video rooms Video call Audio call Phone call someone Calendar Schedule', collab: 'Document Documents Docs', files: 'Personal files Archive Resources library', resourcehub: 'Hub', media: 'Recordings Recording Sound editor Videos Video editor Video studio Record together', orgadmin: 'Organisation', people: 'Messages Colleagues chats' };
-const DOC_ICON: Record<string, string> = { doc: 'collab', flash: 'cards', pd: 'reading', lesson: 'classes', pdf: 'pdf', game: 'games', file: 'archive' };
+const OLD_NAMES: Record<string, string> = { timetable: 'Rooms Room Video rooms Video call Audio call Phone call someone Calendar Schedule', collab: 'Document Documents Docs', files: 'Personal files Archive Resources library', resourcehub: 'Hub', minigames: 'Games Play Word bridge Pop-ups Maze run Hangman', media: 'Recordings Recording Sound editor Videos Video editor Video studio Record together', orgadmin: 'Organisation', people: 'Messages Colleagues chats' };
+const DOC_ICON: Record<string, string> = { doc: 'collab', flash: 'cards', pd: 'reading', lesson: 'classes', pdf: 'pdf', game: 'games', minigame: 'minigames', file: 'archive' };
 // Each setting, opening straight to its part of Settings.
 const SETTINGS: [string, string, string][] = [
   ['Settings', '/settings', 'Your name, picture, password, appearance, notifications and more'],

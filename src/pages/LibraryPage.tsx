@@ -1,3 +1,4 @@
+import { worldOf } from '../minigames/worlds';
 import { useOpenFile, type Click } from '../lib/openFile';
 import { openDocPicture } from '../lib/pictures';
 import { useMemo, useState } from 'react';
@@ -26,6 +27,7 @@ const NEW: { label: string; kind: DocKind; ltype?: LType; mode?: LessonMode; ico
   { label: SELF_PRACTICE, kind: 'lesson', ltype: NEW_SELF_PRACTICE, icon: KIND_ICON.self, hint: 'Learners do it in their own time' },
   { label: 'Collab document', kind: 'doc', icon: 'discuss', hint: 'Written together, live' },
   { label: 'Flashcards', kind: 'flash', icon: 'pick', hint: 'A set of cards to study' },
+  { label: 'Minigame', kind: 'minigame', icon: 'minigames', hint: 'A short game from words and clues' },
   { label: 'Reading Journal', kind: 'pd', icon: 'notebook', hint: 'Sources and notes for teachers' },
 ];
 
@@ -137,7 +139,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
             {shown.map((d) => (
               <FileTile key={d.id} id={d.id} name={d.title} picks={picks} menu={() => menuFor(d)}
                 icon={<FileIcon kind={d.kind as FileKind} sub={d.kind === 'lesson' ? modeOfItem(d) ?? d.ltype : undefined} size={20} />}
-                preview={<FilePreview p={{ kind: d.kind as FileKind, title: d.title, colour: kindColour(d.kind as FileKind) }} />}
+                preview={<FilePreview p={{ kind: d.kind as FileKind, title: d.title, colour: kindColour(d.kind as FileKind), img: worldOf(d) }} />}
                 note={[d.kind === 'lesson' ? kindLabel(d) : KIND_LABEL[d.kind], d.updatedAt?.toMillis ? ago(d.updatedAt.toMillis()) : ''].filter(Boolean).join(' · ')} />
             ))}
           </div>

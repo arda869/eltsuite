@@ -23,6 +23,10 @@ export const mixedUpWith = (it: MiniItem): string[] => {
   for (const w of it.c.split(/[,;/\n]+/).map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean)) if (!same(w, it.w.trim()) && !out.some((o) => same(o, w))) out.push(w);
   return out;
 };
+/** Words that many speakers say the same, British or American: no use for telling two sounds apart. */
+const ALIKE = ['cot caught', 'don dawn', 'collar caller', 'stock stalk', 'tock talk', 'wok walk', 'court caught', 'sort sought', 'sauce source', 'father farther', 'spa spar', 'lore law', 'sore saw', 'soar saw', 'paw pour pore poor', 'raw roar', 'floor flaw', 'pawn porn', 'marry merry mary', 'bitter bidder', 'writer rider', 'latter ladder', 'metal medal', 'petal pedal', 'liter leader', 'winter winner', 'aunt ant', 'which witch', 'where wear', 'whale wail', 'whine wine', 'tune toon', 'dew do', 'due do'].map((x) => x.split(' '));
+/** The words written beside a heard word that many people say just like it. */
+export const saidAlike = (it: MiniItem): string[] => mixedUpWith(it).filter((o) => ALIKE.some((g) => g.some((w) => same(w, it.w.trim())) && g.some((w) => same(w, o))));
 /** Seconds an animal needs to cross the frame, one behind the other, and how far apart they walk (in frames). */
 export const WALK = { cross: 11, apart: 0.37, wide: 0.33, most: 4 };
 /** One walk past: the words the animals carry, in the order they come, and which way they go. The word that is heard is
@@ -60,6 +64,20 @@ export function beatsProblem(it: MiniItem): string {
   if (parts.filter(upper).length > 1) return 'Put only the strongest syllable in capitals.';
   return '';
 }
+/** Words that good speakers stress in more than one way, most of them British one way and American the other (AD-dress,
+ * ad-DRESS). Tapping either is right: each has the syllables, from 0, that can be the strong one. */
+const TWO_WAYS = new Map<string, number[]>();
+for (const [strong, words] of [
+  ['0 1', 'address adult ally ballet baton beret brochure buffet cafe chauffeur cliche croissant debris decade detail dictate donate finance frustrate garage gourmet harass icecream locate massage migrate moustache mustache narrate pate perfume princess research resource robust romance rotate salon translate vibrate weekend applicable attribute contribute controversy distribute formidable hospitable kilometre kilometer premier premiere'],
+  ['0 2', 'cigarette magazine mayonnaise margarine employee'], ['1 2', 'advertisement'],
+] as const) for (const w of words.split(' ')) TWO_WAYS.set(w, strong.split(' ').map(Number));
+const plainWord = (s: string) => s.toLocaleLowerCase('en').normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '');
+/** Every way the drums may go for these beats: as the teacher wrote them first. */
+const ways = (beats: Beat[]): Beat[][] => {
+  const also = TWO_WAYS.get(plainWord(beats.map((b) => b.s).join('')))?.filter((k) => k < beats.length && !beats[k].strong) ?? [];
+  // The other pattern counts only for a word written with one of the two.
+  return [beats, ...(beats.length > 1 ? also : []).map((k) => beats.map((b, i) => ({ ...b, strong: i === k })))];
+};
 export type Tap = { big: boolean; t: number };
 /** Seconds without a tap that mean the learner has finished. */
 export const PAUSE = 2.2;
@@ -70,7 +88,7 @@ export function judge(beats: Beat[], taps: Tap[], now: number): Tapped {
   if (!taps.length || !n) return { state: 'going' };
   if (taps.length > n) return { state: 'wrong', why: 'many' };
   if (taps.length < n) return now - taps[taps.length - 1].t >= PAUSE ? { state: 'wrong', why: 'few' } : { state: 'going' };
-  if (!taps.every((x, i) => beats[i].either || x.big === beats[i].strong)) return { state: 'wrong', why: 'strong' };
+  if (!ways(beats).some((w) => taps.every((x, i) => w[i].either || x.big === w[i].strong))) return { state: 'wrong', why: 'strong' };
   const gaps = taps.slice(1).map((x, i) => x.t - taps[i].t);
   return { state: 'right', ...(gaps.some((g) => g > 1.1) ? { slow: true } : {}) };
 }
@@ -171,14 +189,11 @@ export function nextHolder(there: Person[], seed: string, from: string): string 
   const round = circle(there, seed), k = round.findIndex((p) => p.id === from);
   return round.length ? round[(k + 1) % round.length].id : from;
 }
-/** The one with the potato in the middle, and up to two on each side as it goes round. */
+/** Everyone in the picture, up to eight: first the one with the potato, then the others the way it goes round. `place`
+ * is where they sit (places.ts, picnic). Of more than eight, those it goes to next and those it has just been with. */
 export function seats(there: Person[], seed: string, at: string): { p: Person; place: number }[] {
-  const round = circle(there, seed), n = round.length, k = Math.max(0, round.findIndex((p) => p.id === at)), side = Math.min(2, Math.floor((n - 1) / 2)), out: { p: Person; place: number }[] = [];
-  if (!n) return out;
-  for (let d = -side; d <= side; d++) out.push({ p: round[(k + d + n * 3) % n], place: d + 0 });
-  if (n === 2) out.push({ p: round[(k + 1) % 2], place: 1 });
-  if (n === 4) out.push({ p: round[(k + 2) % 4], place: 2 });
-  return out;
+  const round = circle(there, seed), n = round.length, k = Math.max(0, round.findIndex((p) => p.id === at)), most = Math.min(8, n);
+  return Array.from({ length: most }, (_, i) => ({ p: round[(k + (i < 5 || n <= 8 ? i : n - most + i)) % n], place: i }));
 }
 
 /** What is steered: who it was passed to, and how many times it has been passed in this round. */

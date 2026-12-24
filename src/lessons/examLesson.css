@@ -20,9 +20,6 @@
   --hair-strong: var(--exam-line);
   background: #fff;
   color: var(--exam-ink);
-  border: 1px solid #c8d5e3;
-  border-radius: 5px;
-  box-shadow: 0 2px 14px rgba(10, 42, 77, .08);
 }
 /* Only authored task content uses the exam typeface. Keep the surrounding editor controls in the suite style. */
 .task-frame[data-lesson-style='exam'] :is(.task-title, .task-instr, .task-body, .frame-body .ProseMirror, .frame-body .task-editor .doc),
@@ -122,8 +119,6 @@
     --hair: rgba(236, 231, 223, .14);
     --hair-strong: var(--exam-line);
     background: var(--paper);
-    border-color: var(--exam-line);
-    box-shadow: 0 2px 14px rgba(0, 0, 0, .2);
   }
   :root[data-theme='dark'] .task-frame[data-lesson-style='exam'] :is(.frame-head, .frame-body) {
     background: var(--paper);

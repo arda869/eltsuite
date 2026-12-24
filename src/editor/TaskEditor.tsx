@@ -90,7 +90,7 @@ import { DialogueLine, DialogueNode, insertDialogue } from './Dialogue';
 import { EditorContextMenu } from './ContextMenu';
 import { Picture, PictureDialog, insertPictures } from './Picture';
 import { preparePicture, uploadPicture } from './PackNode';
-import { EditorClassContext } from './context';
+import { EditorClassContext, type EditorClass } from './context';
 import { Highlight, HighlightTool } from './Highlight';
 import { FormatKeys } from './formatKeys';
 import { ToolButton } from '../components/ToolButton';
@@ -149,10 +149,21 @@ function insertDropGap(e: Editor) {
 
 export type Cmd = { key: string; label: string; hint: string; group: 'Questions' | 'Text' | 'Blocks' | 'More' | 'Basic' | 'Media' | 'Writing' | 'Language' | 'Training'; run: (e: Editor) => void };
 
+// Adds an element and chooses it, so its settings, where it is filled in, open by themselves.
+function addChosen(e: Editor, node: { type: string; attrs: Record<string, unknown> }) {
+  const from = e.state.selection.from;
+  e.chain().focus().insertContent([node, { type: 'paragraph' }]).run();
+  let at = -1;
+  e.state.doc.nodesBetween(Math.max(0, from - 2), Math.min(e.state.doc.content.size, from + 4), (n, pos) => {
+    if (at < 0 && n.type.name === node.type) at = pos;
+    return at < 0;
+  });
+  if (at >= 0) e.chain().setNodeSelection(at).run();
+}
 const FLASHDECK_CMD: Cmd = { key: 'flashdeck', label: inlineKind('flashdeck')!.label, hint: inlineKind('flashdeck')!.hint, group: 'Questions', run: (e) => e.chain().focus().insertContent([newFlashDeck(), { type: 'paragraph' }]).run() };
 const flashPreset = (k: InlineKind): Cmd => ({ ...FLASHDECK_CMD, key: k.key, label: k.label, hint: k.hint, run: (e) => e.chain().focus().insertContent([newFlashDeck(k.key), { type: 'paragraph' }]).run() });
 
-const miniCmd = (g: (typeof MINI_GAMES)[number]): Cmd => ({ ...FLASHDECK_CMD, key: 'mini-' + g.k, label: g.name, hint: g.line, run: (e) => e.chain().focus().insertContent([newMiniGame(g.k), { type: 'paragraph' }]).run() });
+const miniCmd = (g: (typeof MINI_GAMES)[number]): Cmd => ({ ...FLASHDECK_CMD, key: 'mini-' + g.k, label: g.name, hint: g.line, run: (e) => addChosen(e, newMiniGame(g.k)) });
 
 const BLOCK_CMDS: Cmd[] = BLOCKS.map((b) => ({ key: 'b-' + b.key, label: b.label, hint: b.hint, group: 'Blocks', run: (e) => e.chain().focus().insertContent([...b.make(), { type: 'paragraph' }]).run() }));
 
@@ -287,14 +298,7 @@ const ALL_COMMANDS: Cmd[] = [
   },
   { key: 'dictcut', label: 'Definition card', hint: 'A standalone word or phrase with a learner-level meaning and examples', group: 'Text', run: (e) => {
       // Added and selected: its bar shows, and its Settings (the definition panel) open by themselves.
-      const from = e.state.selection.from;
-      e.chain().focus().insertContent([{ type: 'dictCut', attrs: { word: '', data: {} } }, { type: 'paragraph' }]).run();
-      let at = -1;
-      e.state.doc.nodesBetween(Math.max(0, from - 2), Math.min(e.state.doc.content.size, from + 4), (n, pos) => {
-        if (at < 0 && n.type.name === 'dictCut') at = pos;
-        return at < 0;
-      });
-      if (at >= 0) e.chain().setNodeSelection(at).run();
+      addChosen(e, { type: 'dictCut', attrs: { word: '', data: {} } });
     } },
   { key: 'tt-analysis', label: 'Language analysis', hint: 'Meaning, form, pronunciation, concept questions, problems and solutions', group: 'Text', run: (e) => e.chain().focus().insertContent([newTT('analysis'), { type: 'paragraph' }]).run() },
   { key:'tt-rehearsal',label:'Microteaching rehearsal',hint:'Rehearse, observe, give feedback and try again',group:'Text',run:e=>e.chain().focus().insertContent([newTT('rehearsal'),{type:'paragraph'}]).run() },
@@ -743,7 +747,7 @@ function toolbarKeys(e: React.KeyboardEvent<HTMLDivElement>, editor: Editor) {
   }
 }
 
-export function TaskEditor({ row = false, upgradeOld = false, content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', onNotebook, onFlashcards, placeholder, handles = true, compact = false, textOnly = false, enterHint, label = 'Task', suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSchemaReady, onSuiteScriptTask, onApi, paperKeys = false }: { /** A lesson task: its bar is the lesson's one row of tools, under the menus. */ row?: boolean; /** The lesson's menus use the open task's editor and its tools through this. */ onApi?: (api: TaskEditorApi | null) => void; /** A lesson task: Ctrl+Enter puts in a page break (paper). */ paperKeys?: boolean; /** A lesson opened for editing: older multiple-choice blocks become today's (oldChoice.ts). */ upgradeOld?: boolean; label?: string; enterHint?: 'send' | 'enter' | 'done'; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; onNotebook?: (word: string, sentence: string) => void; /** Make flashcards from the selection: its words, the selected part of the task and the paragraph it is in. */ onFlashcards?: (sel: { text: string; slice: JSONContent; block: JSONContent; near: number }) => void; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher'; onSchemaReady?: (validate: (doc: JSONContent) => void) => void; /** Open the whole task (title, type, who sees it, both instructions) as SuiteScript. */ onSuiteScriptTask?: () => void }) {
+export function TaskEditor({ row = false, upgradeOld = false, content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', games, onNotebook, onFlashcards, placeholder, handles = true, compact = false, textOnly = false, enterHint, label = 'Task', suiteScriptEnabled = false, suiteScriptAudience = 'private', suiteScriptLearnerSeat = 0, suiteScriptPreviewAudience = 'learner', onSchemaReady, onSuiteScriptTask, onApi, paperKeys = false }: { /** A lesson task: its bar is the lesson's one row of tools, under the menus. */ row?: boolean; /** The lesson's menus use the open task's editor and its tools through this. */ onApi?: (api: TaskEditorApi | null) => void; /** A lesson task: Ctrl+Enter puts in a page break (paper). */ paperKeys?: boolean; /** A lesson opened for editing: older multiple-choice blocks become today's (oldChoice.ts). */ upgradeOld?: boolean; label?: string; enterHint?: 'send' | 'enter' | 'done'; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; games?: EditorClass['games']; onNotebook?: (word: string, sentence: string) => void; /** Make flashcards from the selection: its words, the selected part of the task and the paragraph it is in. */ onFlashcards?: (sel: { text: string; slice: JSONContent; block: JSONContent; near: number }) => void; suiteScriptEnabled?: boolean; suiteScriptAudience?: 'private' | 'resourceHub'; suiteScriptLearnerSeat?: number; suiteScriptPreviewAudience?: 'learner' | 'teacher'; onSchemaReady?: (validate: (doc: JSONContent) => void) => void; /** Open the whole task (title, type, who sees it, both instructions) as SuiteScript. */ onSuiteScriptTask?: () => void }) {
   const [sourceMode, setSourceMode] = useState(false);
   // “Use your own AI” from the right-click menu: a lesson opens its own window; elsewhere it opens over this text’s SuiteScript.
   const [ownAiStart, setOwnAiStart] = useState(false);
@@ -1025,7 +1029,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     setLinkOpen(true);
     return true;
   });
-  const classCtx = useMemo(() => ({ classmates, classId, lessonId, taskContext, taskTitle }), [classmates, classId, lessonId, taskContext, taskTitle]);
+  const classCtx = useMemo(() => ({ classmates, classId, lessonId, taskContext, taskTitle, games }), [classmates, classId, lessonId, taskContext, taskTitle, games]);
 
   // The lesson's menus reach this task's text and its toolbar's own windows (Add, link, definition, the tools' panels).
   const apiRef = useRef<TaskEditorApi | null>(null);

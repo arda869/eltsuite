@@ -4,10 +4,13 @@ import { Piece, useShadowCss } from '../lessons/sheetPiece';
 import { docHtml } from './docHtml';
 import { INK, WEIGHT, DASH } from './pageLook';
 import { PAGE_WORDS } from './pageWords';
-import { A4, type DocTemplate, type LessonTemplate, type PageDrawing, type StartTemplate } from './types';
+import { miniName, type MiniKind } from '../minigames/model';
+import { WORLDS } from '../minigames/worlds';
+import { A4, type DocTemplate, type LessonTemplate, type PageDrawing, type StartTemplate, type WordSetTemplate } from './types';
 
 // A template's first page, drawn small. A lesson is laid out by the print engine from the tasks the lesson
-// will have; a document is the HTML it will start from; a page to write on is the same shapes as its PDF.
+// will have; a document is the HTML it will start from; a page to write on is the same shapes as its PDF; a word set
+// is its game's world with its words.
 
 const PAGE_W = 794, PAGE_H = 1123; // A4 at 96 px an inch, as the Paper view and Collab use
 type Sheet = { css: string; band: string; pieces: string[]; side: number; pad: number };
@@ -70,6 +73,19 @@ function PageArt({ d }: { d: PageDrawing }) {
   );
 }
 
+// A word set: the world of the game it opens in, then its words and clues.
+function WordSetPage({ t }: { t: WordSetTemplate }) {
+  return (
+    <div className="mk-words">
+      <img src={WORLDS[t.game]} alt="" />
+      <p><b>{miniName(t.game)}</b><span>{t.level}</span></p>
+      <ul>{t.items.map((i, n) => <li key={n}><b>{i.w}</b>{i.c && <span>{i.c}</span>}</li>)}</ul>
+    </div>
+  );
+}
+/** A game's world, filling its card: a new minigame. */
+export const GameWorld = ({ game }: { game: MiniKind }) => <span className="mk-world" data-light-ok="" aria-hidden="true"><img src={WORLDS[game]} alt="" /></span>;
+
 /** The first page at the width it is given. Decoration for a card whose name says what it is. */
 export function TemplatePage({ t }: { t: StartTemplate }) {
   const box = useRef<HTMLSpanElement>(null);
@@ -84,7 +100,7 @@ export function TemplatePage({ t }: { t: StartTemplate }) {
   return (
     <span className="mk-paper" data-light-ok="" ref={box} aria-hidden="true" {...{ inert: '' }}>
       <span className="mk-sheet" style={{ width: PAGE_W, height: PAGE_H, transform: `scale(${width / PAGE_W || 0.15})` }}>
-        {t.app === 'lessons' ? <LessonPage t={t} /> : t.app === 'collab' ? <DocPagePreview t={t} /> : <PageArt d={t.draw} />}
+        {t.app === 'lessons' ? <LessonPage t={t} /> : t.app === 'collab' ? <DocPagePreview t={t} /> : t.app === 'minigames' ? <WordSetPage t={t} /> : <PageArt d={t.draw} />}
       </span>
     </span>
   );

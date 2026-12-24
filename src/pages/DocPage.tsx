@@ -7,7 +7,7 @@ import { AccountMenu, AppMark, TopBar, AppsGridButton } from '../components/TopB
 import { tell } from '../lib/ask';
 import { OrgLogo } from '../components/OrgLook';
 import { PdfFile } from '../pdf/PdfFile';
-import { useEffect, useMemo, useState, useRef } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, useRef } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { auth } from '../lib/firebase';
@@ -35,6 +35,7 @@ import { FILE_LOOK } from '../components/suiteIcons';
 import '../lessons/lessonFileHeader.css';
 
 import { loadStart } from '../lib/fileStore';
+const MiniFile = lazy(() => import('../minigames/MiniFile').then((m) => ({ default: m.MiniFile })));
 
 // A collaborative document or slides on a page of its own, in its own tab: the title at the top,
 // sharing, and the whole window for writing.
@@ -81,6 +82,8 @@ export function DocPage() {
   }, [id, shareToken, uid]);
   const name = (profile?.role === 'learner' ? profile.displayName : user?.displayName || 'Teacher').split(' ')[0];
   const [sharing, setSharing] = useState(false);
+  // A minigame's link to play is in its settings: how often it was asked for from the bar.
+  const [linkAsked, setLinkAsked] = useState(0);
   const [title, setTitle] = useState('');
   useEffect(() => setTitle(d?.title ?? qs.get('t') ?? ''), [d?.title, qs]);
   // Leaving with the title half typed (the browser’s Back): it is saved, as leaving its box would.
@@ -142,7 +145,7 @@ export function DocPage() {
   const canRename = !lesson && role === 'edit' && (teacher || !!d?.folder);
   const others = d ? Object.keys(d.members ?? {}).length : 0;
   // The top-left is the app this file belongs to, as on every screen.
-  const home = kind === 'doc' ? { k: 'collab', to: '/collab', name: 'Collab' } : kind === 'pdf' ? { k: 'pdf', to: '/pdf', name: 'PDF' } : kind === 'pd' ? { k: 'files', to: '/reading', name: 'Reading Journal' } : kind === 'lesson' ? { k: 'lessons', to: '/lessons', name: 'Lessons' } : { k: 'files', to: '/my-files', name: 'My Files' };
+  const home = kind === 'doc' ? { k: 'collab', to: '/collab', name: 'Collab' } : kind === 'pdf' ? { k: 'pdf', to: '/pdf', name: 'PDF' } : kind === 'pd' ? { k: 'files', to: '/reading', name: 'Reading Journal' } : kind === 'lesson' ? { k: 'lessons', to: '/lessons', name: 'Lessons' } : kind === 'minigame' ? { k: 'minigames', to: '/minigames', name: 'Minigames' } : { k: 'files', to: '/my-files', name: 'My Files' };
   const props = { docKey, title, modes, teacher, me: { uid, name }, classId, author: d?.ownerName, mediaSpace: lesson ? classId : 'doc:' + d!.id, display: 'inline' as const, canDownload: true };
   // After the path, for anyone but the owner: whose file it is and what they can do with it.
   const note = lesson ? `${qs.get('cn') ? qs.get('cn') + ' · ' : ''}Shared with the class` : !teacher && d ? <span className="dp-sub">{`${d.ownerName}’s ${(KIND_LABEL[kind] ?? 'File').toLowerCase()} · ${ROLES.find((r) => r.k === role)?.label.toLowerCase()}`}</span> : undefined;
@@ -172,10 +175,10 @@ export function DocPage() {
         <OrgLogo />
         <span className="dp-acts">
           {ownMenus && <span ref={setSlot} className="dp-slot" />}
-          {d && role && ['flash', 'lesson'].includes(kind) && <FileComments d={d} role={role} me={{ uid, name }} />}
+          {d && role && ['flash', 'lesson', 'minigame'].includes(kind) && <FileComments d={d} role={role} me={{ uid, name }} />}
           {d && teacher && (
-            <button type="button" className="btn primary dp-share" data-shared={others > 0 || !!d.link} aria-haspopup={kind === 'flash' && role === 'edit' ? 'menu' : undefined} onClick={(e) => (kind === 'flash' && role === 'edit' ? openMenuAt(e.currentTarget, [
-              { label: 'Share with a class…', icon: 'classes', onClick: () => setClassShare(true) },
+            <button type="button" className="btn primary dp-share" data-shared={others > 0 || !!d.link} aria-haspopup={['flash', 'minigame'].includes(kind) && role === 'edit' ? 'menu' : undefined} onClick={(e) => (['flash', 'minigame'].includes(kind) && role === 'edit' ? openMenuAt(e.currentTarget, [
+              kind === 'flash' ? { label: 'Share with a class…', icon: 'classes', onClick: () => setClassShare(true) } : { label: 'Share a link to play…', icon: 'link', onClick: () => setLinkAsked((n) => n + 1) },
               { label: 'Share with colleagues…', icon: 'groups', onClick: () => setSharing(true) },
             ]) : setSharing(true))}>
               <UiIcon name={others || d.link ? 'groups' : 'lock'} size={15} /> Share
@@ -189,7 +192,7 @@ export function DocPage() {
       </header>
       )}
       <CiteStyleContext.Provider value={cite}>
-        <main className="dp-main">{/* The name shows in the bar, never on the page: this is for screen readers. */}{kind === 'doc' && <h1 className="sr-only">{title || 'Untitled'}</h1>}{kind === 'game' && d ? <div className="dp-msg">Standalone Games have moved into lessons. This saved game is still in My Files and can be added to a lesson task.</div> : kind === 'flash' && d ? <FlashSet d={d} canEdit={role === 'edit'} menuSlot={menuSlot} toolSlot={slot} sharing={classShare} setSharing={setClassShare} onSharePeople={teacher ? () => setSharing(true) : undefined} /> : kind === 'pd' && d ? <PdReading d={d} canEdit={role === 'edit'} /> : kind === 'lesson' && d ? <LessonFile d={d} canEdit={role === 'edit'} headerSlot={lessonSlot} viewSlot={lessonViewSlot} menuSlot={menuSlot} besideSlot={besideSlot} /> : kind === 'pdf' && d ? <PdfFile d={d} canEdit={role === 'edit'} canComment={role === 'edit' || role === 'comment' || role === 'suggest'} me={{ uid, name }} share={teacher ? () => setSharing(true) : undefined} menuSlot={menuSlot} besideSlot={besideSlot} toolSlot={slot} /> : kind === 'file' && d ? <AnyFile d={d} /> : !lesson && !KIND_LABEL[kind] ? <div className="dp-msg">This kind of file is no longer part of ELT Suite.</div> : <CollabDoc {...props} template={start ?? null} textSize={lesson ? Number(qs.get('s')) || undefined : d?.textSize} page onCitationStyle={d ? ()=>setSetOpen(true) : undefined} besideSlot={besideSlot} toolSlot={slot} menuSlot={menuSlot} />}</main>
+        <main className="dp-main">{/* The name shows in the bar, never on the page: this is for screen readers. */}{kind === 'doc' && <h1 className="sr-only">{title || 'Untitled'}</h1>}{kind === 'game' && d ? <div className="dp-msg">Standalone Games have moved into lessons. This saved game is still in My Files and can be added to a lesson task.</div> : kind === 'flash' && d ? <FlashSet d={d} canEdit={role === 'edit'} menuSlot={menuSlot} toolSlot={slot} sharing={classShare} setSharing={setClassShare} onSharePeople={teacher ? () => setSharing(true) : undefined} /> : kind === 'minigame' && d ? <Suspense fallback={<div className="dp-msg">Opening…</div>}><MiniFile key={d.id} d={d} title={title} canEdit={role === 'edit'} uid={uid} linkAsked={linkAsked} onTitle={setTitle} onRename={canRename ? (t) => renameDoc(d.id, t) : undefined} /></Suspense> : kind === 'pd' && d ? <PdReading d={d} canEdit={role === 'edit'} /> : kind === 'lesson' && d ? <LessonFile d={d} canEdit={role === 'edit'} headerSlot={lessonSlot} viewSlot={lessonViewSlot} menuSlot={menuSlot} besideSlot={besideSlot} /> : kind === 'pdf' && d ? <PdfFile d={d} canEdit={role === 'edit'} canComment={role === 'edit' || role === 'comment' || role === 'suggest'} me={{ uid, name }} share={teacher ? () => setSharing(true) : undefined} menuSlot={menuSlot} besideSlot={besideSlot} toolSlot={slot} /> : kind === 'file' && d ? <AnyFile d={d} /> : !lesson && !KIND_LABEL[kind] ? <div className="dp-msg">This kind of file is no longer part of ELT Suite.</div> : <CollabDoc {...props} template={start ?? null} textSize={lesson ? Number(qs.get('s')) || undefined : d?.textSize} page onCitationStyle={d ? ()=>setSetOpen(true) : undefined} besideSlot={besideSlot} toolSlot={slot} menuSlot={menuSlot} />}</main>
       </CiteStyleContext.Provider>
 
       {setOpen && kind==='doc' && d && <Window steady title="Citation style" label="Citation style" size="sm" actions={<button type="button" className="btn" onClick={()=>setSetOpen(false)}>Done</button>} onClose={()=>setSetOpen(false)} contained>

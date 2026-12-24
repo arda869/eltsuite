@@ -5,7 +5,7 @@ import { build } from 'esbuild';
 // The rules of the sound games: Sound safari, Stress drums and Hot potato.
 const b = await build({ entryPoints: ['src/minigames/soundRules.ts'], bundle: true, write: false, format: 'esm', logLevel: 'error' });
 const r = await import('data:text/javascript;base64,' + Buffer.from(b.outputFiles[0].text).toString('base64'));
-const p2 = await build({ stdin: { contents: "export * from './src/minigames/rules.ts'; export { kindOf } from './src/minigames/kinds.ts'; export { newMini, playable, MINI_GAMES } from './src/minigames/model.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' });
+const p2 = await build({ stdin: { contents: "export * from './src/minigames/rules.ts'; export { kindOf } from './src/minigames/kinds.ts'; export { lookOf, newMini, playable, MINI_GAMES } from './src/minigames/model.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' });
 const m = await import('data:text/javascript;base64,' + Buffer.from(p2.outputFiles[0].text).toString('base64'));
 const words = [{ w: 'ship', c: 'sheep, chip' }, { w: 'cup', c: 'cap' }, { w: 'bed', c: 'bad; bird, BAD, bed' }, { w: 'live', c: 'leave' }];
 
@@ -46,6 +46,11 @@ test('drums: which beat is the strong one', () => {
   assert.equal(say('banana'), 'BIG'); assert.equal(say('ba-na-na'), '');
   assert.equal(say(''), '');
 });
+test('safari: pairs that some British or American speakers say the same are pointed out', () => {
+  assert.deepEqual(r.saidAlike({ w: 'cot', c: 'caught, cut' }), ['caught']);
+  assert.deepEqual(r.saidAlike({ w: 'Caught', c: 'court' }), ['court']);
+  for (const it of [{ w: 'ship', c: 'sheep, chip' }, { w: 'bed', c: 'bad, bird' }, { w: 'cup', c: 'cap' }, { w: 'full', c: 'fool' }]) assert.deepEqual(r.saidAlike(it), []);
+});
 test('drums: what a teacher should put right', () => {
   assert.equal(r.beatsProblem({ w: 'banana', c: 'ba-NA-na' }), '');
   assert.match(r.beatsProblem({ w: 'banana', c: 'ba-na-na' }), /capitals/);
@@ -55,6 +60,14 @@ test('drums: what a teacher should put right', () => {
   assert.equal(r.beatsProblem({ w: 'ice cream', c: 'ICE-cream' }), '');
 });
 const taps = (s, gap = 0.4) => s.split(' ').map((x, i) => ({ big: x === 'B', t: 10 + i * gap }));
+test('drums: a word that British and American speakers stress differently is right both ways', () => {
+  const said = (c, t) => r.judge(r.beatsOf(c), t.split(' ').map((x, i) => ({ big: x === 'B', t: 10 + i * 0.4 })), 12).state;
+  for (const c of ['AD-dress', 'ad-DRESS', 'AD-ult', 'a-DULT', 'GAR-age', 'gar-AGE', 'CAF-é', 'ca-FÉ', 'BAL-let']) { assert.equal(said(c, 'B s'), 'right', c); assert.equal(said(c, 's B'), 'right', c); assert.equal(said(c, 'B B'), 'wrong', c); assert.equal(said(c, 's s'), 'wrong', c); }
+  assert.equal(said('ad-ver-TISE-ment', 's B s s'), 'right'); assert.equal(said('ad-VER-tise-ment', 's s B s'), 'right'); assert.equal(said('ad-VER-tise-ment', 'B s s s'), 'wrong');
+  assert.equal(said('mag-a-ZINE', 'B s s'), 'right');
+  // Only those words: in any other, the stress is what the teacher wrote.
+  assert.equal(said('TA-ble', 's B'), 'wrong'); assert.equal(said('a-BOUT', 'B s'), 'wrong');
+});
 test('drums: the order decides, a pause ends it, and the speed never makes it wrong', () => {
   const beats = r.beatsOf('pho-TO-gra-pher'), end = (t) => t[t.length - 1].t;
   const good = taps('s B s s'), slow = taps('s B s s', 1.8), short = taps('s B');
@@ -108,10 +121,11 @@ test('potato: it goes off at its own time in each round, the same for everyone',
   assert.ok(Math.min(...all) >= 16 && Math.max(...all) <= 42 && Math.max(...all) - Math.min(...all) > 12);
 });
 test('potato: the holder sits in the middle, and nobody sits twice', () => {
-  for (let n = 1; n <= 5; n++) {
-    const there = people.slice(0, n), at = r.holder(there, 's', 0), s = r.seats(there, 's', at);
+  const more = [...people, ...['Max', 'Ida', 'Oluwaseun', 'Bo', 'Eve', 'Jin'].map((name) => ({ id: 'u-' + name, name }))];
+  for (let n = 1; n <= more.length; n++) {
+    const there = more.slice(0, n), at = r.holder(there, 's', 0), s = r.seats(there, 's', at);
     assert.equal(s.find((x) => x.place === 0).p.id, at);
-    assert.equal(new Set(s.map((x) => x.p.id)).size, s.length); assert.equal(s.length, n);
+    assert.equal(new Set(s.map((x) => x.p.id)).size, s.length); assert.equal(s.length, Math.min(8, n));
     if (n > 1) assert.equal(s.find((x) => x.place === 1).p.id, r.nextHolder(there, 's', at));
   }
 });
@@ -155,4 +169,100 @@ test('the end of a word stays longer where it is played back', () => {
   const end = (k, items) => { const g = gameOf(k, items), p = m.answerRight(g, m.newPlay('s', 0), 0, 5); return [6.9, 9.4, 9.8].map((t) => m.momentOf(g, p, t).ended); };
   assert.deepEqual(end('drums', [{ w: 'cat', c: 'cat' }, { w: 'about', c: 'a-BOUT' }]), [true, true, false]);
   assert.deepEqual(end('safari', words), [true, false, false]);
+});
+
+// Where things stand in the picture (places.ts), on the screens people have.
+const p3 = await build({ stdin: { contents: "export * from './src/minigames/places.ts'; export { shapeOf } from './src/minigames/shape.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' });
+const w = await import('data:text/javascript;base64,' + Buffer.from(p3.outputFiles[0].text).toString('base64'));
+const SCREENS = [[390, 844], [844, 390], [1440, 900], [320, 568], [667, 375], [768, 1024]];
+const meet = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b, inside = (a) => a.l >= 0 && a.r <= 1 && a.t >= 0 && a.b <= 1;
+const boxOf = (h) => ({ l: h.x - h.w / 2, r: h.x + h.w / 2, t: h.y - h.h / 2, b: h.y + h.h / 2 }), near = (a) => a.l >= -1e-9 && a.r <= 1 + 1e-9 && a.t >= -1e-9 && a.b <= 1 + 1e-9;
+const shapeFor = (game, [x, y]) => { const s = w.shapeOf(x, y, 24, undefined, { upright: !!m.kindOf(game).tall, ear: !!m.kindOf(game).listen }); return { ...s, tall: s.frame.h > s.frame.w }; };
+test('frames: upright on a phone held upright, 4 by 3 on its side and on a computer', () => {
+  for (const game of ['safari', 'drums', 'potato']) for (const size of SCREENS) {
+    const s = shapeFor(game, size), f = s.frame, where = `${game} ${size}`;
+    assert.equal(s.tall, size[1] > size[0], where); assert.ok(Math.abs(f.w / f.h - (s.tall ? 3 / 4 : 4 / 3)) < 0.01, where);
+    assert.ok(f.x >= 0 && f.y >= 0 && f.x + f.w <= size[0] && f.y + f.h <= size[1], where);
+    if (s.tall) assert.ok(f.h > (size[1] - 60 - s.plate.h - 74) * 0.78, `${where}: the frame is ${f.h} high`);
+    // On its side, the clue and the score stand left of the frame, where nothing can be pressed.
+    if (s.how === 'side') assert.ok(f.x >= s.col, `${where}: the frame is under the score`);
+  }
+  // The plate over the frame has room for the button to hear a word again.
+  assert.ok(shapeFor('safari', [320, 568]).plate.h >= 68);
+  // The other games keep their one frame.
+  const s = shapeFor('bridge', [390, 844]); assert.equal(s.tall, false);
+});
+test('potato: every name can be read, for 2 to 8 people, whoever has the potato', () => {
+  const names = ['Ana', 'Ken', 'Leo', 'Mia', 'Zoe', 'Maximilian', 'Oluwaseun', 'Ida'];
+  for (const size of SCREENS) {
+    const { tall, frame: f } = shapeFor('potato', size);
+    for (let seed = 0; seed < 60; seed++) for (let n = 2; n <= 8; n++) {
+      const there = names.slice(0, n).map((name) => ({ id: `u-${seed}-${name}`, name })), spots = w.picnic(n, tall); assert.equal(spots.length, n);
+      for (const has of there) {
+        const list = r.seats(there, `s${seed}`, has.id).map((x) => ({ who: x.p.name, z: w.seatAt(spots[x.place], tall).at[2], ...w.seatBoxes(spots[x.place], tall) })), where = `${size}, ${n} people, ${has.name} has it`;
+        assert.equal(new Set(list.map((x) => x.who)).size, n, where);
+        for (const a of list) {
+          assert.ok(inside(a.name), `${where}: ${a.who} is cut off`); assert.ok(inside(a.body), `${where}: ${a.who} is not all in the picture`);
+          assert.ok((a.name.r - a.name.l) * f.w >= 66 && (a.name.b - a.name.t) * f.h >= 22, `${where}: the name ${a.who} is ${(a.name.r - a.name.l) * f.w} by ${(a.name.b - a.name.t) * f.h}`);
+          for (const b of list) if (a !== b) {
+            assert.ok(!meet(a.name, b.name), `${where}: ${a.who} and ${b.who}`);
+            if (b.z > a.z) assert.ok(!meet(a.name, b.body), `${where}: ${b.who} hides the name ${a.who}`);
+          }
+        }
+      }
+    }
+  }
+});
+test('café: the grown-up look has every name where the picnic has it, and the potato hides none', () => {
+  for (const tall of [false, true]) for (let n = 2; n <= 8; n++) {
+    const all = w.picnic(n, tall).map((q) => ({ z: w.cafeAt(q, tall).at[2], was: w.seatBoxes(q, tall).name, ...w.cafeBoxes(q, tall) })), where = `${n} people, ${tall ? 'upright' : 'wide'}`;
+    all.forEach((a, i) => {
+      assert.ok(inside(a.name), `${where}: name ${i} is cut off`);
+      for (const k of ['l', 'r', 't', 'b']) assert.ok(Math.abs(a.name[k] - a.was[k]) < 0.022, `${where}: name ${i}, ${k}: ${a.name[k]}, not ${a.was[k]}`);
+      assert.ok(a.plate.b <= a.name.t + 0.04, `${where}: plate ${i} is behind its card`);
+      all.forEach((b, j) => { if (i !== j) assert.ok(!meet(a.name, b.name), `${where}: names ${i} and ${j}`); });
+    });
+    // Plates lie flat, so they can't stand in front of a card. The potato on its dish is the one high thing.
+    const { at: [x, y, z], size, wide } = w.cafeAt(w.picnic(n, tall)[0], tall), back = z + w.plateBack(wide) * size, cam = w.CAFE.cam(tall), pts = [-0.5, 0.5].flatMap((i) => [[0, -0.5], [0, 0.5], [0.53, -0.2], [0.53, 0.2]].map(([up, k]) => w.seenAt(cam, [x + i * size, y + up * size, back + k * size])));
+    const dish = { l: Math.min(...pts.map((q) => q.x)), r: Math.max(...pts.map((q) => q.x)), t: Math.min(...pts.map((q) => q.y)), b: Math.max(...pts.map((q) => q.y)) };
+    all.slice(1).forEach((a, i) => assert.ok(!meet(a.name, dish), `${where}: the potato covers name ${i + 1}`));
+  }
+});
+test('the look comes from the class, unless the teacher chooses one', () => {
+  for (const game of ['safari', 'drums', 'potato']) {
+    assert.equal(m.lookOf({ game }, 'young'), 'young'); assert.equal(m.lookOf({ game }, 'adult'), 'adult');
+    assert.equal(m.lookOf({ game, look: 'young' }, 'adult'), 'young'); assert.equal(m.lookOf({ game, look: 'adult' }, 'young'), 'adult');
+  }
+});
+test('safari: signs stand in the frame, apart, and long enough to read; what is pressed never leaves the frame', () => {
+  for (const size of SCREENS) {
+    const { tall, frame: f } = shapeFor('safari', size);
+    for (let seed = 0; seed < 40; seed++) for (let i = 0; i < words.length; i++) {
+      const { signs, to } = r.herd(words, i, seed % 3, `s${seed}`), whole = signs.map(() => 0), where = `${size}, seed ${seed}, word ${i}`;
+      for (let s = 0; s < r.walkTime(signs.length); s += 0.1) {
+        const x = signs.map((_, k) => w.strollAt(k, s, to, tall)), boards = x.map((v, k) => w.signAt(k, v, tall)), from = w.safariPlan(tall).from;
+        boards.forEach((a, k) => {
+          if (a.r <= 0 || a.l >= 1) return;
+          assert.ok(a.t >= 0 && a.b <= 1, where); if (inside(a)) whole[k] += 0.1;
+          boards.forEach((b, j) => { if (j > k && b.r > 0 && b.l < 1) assert.ok(!meet(a, b), `${where}: the signs ${signs[k]} and ${signs[j]} at ${s}`); });
+          if (x[k] <= from || x[k] >= 1 - from) return;
+          const h = w.beastHit(k, x[k], tall); assert.ok(near(boxOf(h)), where); assert.ok(h.w * f.w >= 44 && h.h * f.h >= 44, `${where}: ${h.w * f.w} by ${h.h * f.h}`);
+        });
+      }
+      whole.forEach((t, k) => assert.ok(t > 3.5, `${where}: ${signs[k]} is whole for ${t} seconds`));
+    }
+  }
+  // Twice as large on a phone held upright as they were across the width of a wide frame.
+  const wide = (b) => b.r - b.l; assert.ok(wide(w.signAt(0, 0.5, true)) > 2 * wide(w.signAt(0, 0.5, false))); assert.ok(wide(w.signAt(1, 0.5, true)) > 2 * wide(w.signAt(1, 0.5, false)));
+});
+test('drums: both in the frame, side by side, and across the width of a phone held upright', () => {
+  for (const size of SCREENS) {
+    const { tall, frame: f } = shapeFor('drums', size), a = boxOf(w.drumHit(false, tall)), b = boxOf(w.drumHit(true, tall));
+    assert.ok(near(a) && near(b) && !meet(a, b), String(size)); for (const x of [a, b]) assert.ok((x.r - x.l) * f.w >= 88 && (x.b - x.t) * f.h >= 88, String(size));
+    if (tall) assert.ok(b.r - a.l > 0.94, `${size}: ${b.r - a.l}`);
+  }
+});
+test('beside a low screen a long word is made smaller, never broken in two', () => {
+  for (const [x, y] of [[844, 390], [667, 375], [568, 320]]) { const s = w.shapeOf(x, y, 24, undefined, { word: 12 }); assert.equal(s.how, 'side'); assert.ok(12 * 0.62 * s.text <= s.plate.w - 34 || s.text === 14, `${x}×${y}: ${s.text}px in ${s.plate.w}px`); }
+  assert.ok(w.shapeOf(844, 390, 24, undefined, { word: 5 }).text > w.shapeOf(844, 390, 24, undefined, { word: 12 }).text, 'short words stay large');
 });

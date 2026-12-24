@@ -11,6 +11,7 @@ import {roomsJourneys} from './rooms-journeys.mjs';
 import {lessonLiveJourneys} from './lesson-live-journeys.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
+import { minigamesHome, minigameFile, minigameLink } from './minigames.mjs';
 import { filesSelect } from './files-select.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { abCopies, explainWords, largerPrint, pictureAndCode, smallerFile, printSavers } from './pdf-tools-more.mjs';
@@ -38,6 +39,9 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
 import { pointingLive } from './pointing-live.mjs';
+import { miniJourneys } from './minigame-play.mjs';
+import { classicJourneys } from './minigame-classic-play.mjs';
+import { moreJourneys } from './minigames-more-live.mjs';
 import { AI_FEATURES } from '../functions/ai/features.js';
 import { AI_ACTIONS, ALL_MODELS } from '../functions/ai/models.js';
 
@@ -1635,6 +1639,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...classicJourneys, ...moreJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
   'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },
@@ -2468,6 +2473,10 @@ const J = {
   'Start pages: recent files, sorting, filtering, cards and the menu, with delete undone':async b=>{const s=await session(b);return startPagesFiles(s,BASE,axe,A11Y_FOUND);},
   'Start pages: every lesson template opens in the lesson editor and on paper':async b=>{const s=await session(b);return startPagesTemplates(s,BASE,axe,A11Y_FOUND,'lessons');},
   'Start pages: every Collab template opens as its preview shows it':async b=>{const s=await session(b);return startPagesTemplates(s,BASE,axe,A11Y_FOUND,'collab');},
+  'Start pages: every minigame word set opens ready to play':async b=>{const s=await session(b);return startPagesTemplates(s,BASE,axe,A11Y_FOUND,'minigames');},
+  'Minigames: the start page has a tile for every game, word sets to start from, and your own games':async b=>{const s=await session(b);return minigamesHome(s,BASE,axe,A11Y_FOUND);},
+  'Minigames: a game’s page, its words and settings, saved on their own, at every size':async b=>{const s=await session(b);return minigameFile(s,BASE,axe,A11Y_FOUND);},
+  'Minigames: a link to play without an account, its scores, and its QR code on paper':async b=>{const s=await session(b);return minigameLink(s,BASE,axe,A11Y_FOUND);},
   'Start pages: every page to write on opens as a PDF':async b=>{const s=await session(b);return startPagesTemplates(s,BASE,axe,A11Y_FOUND,'pdf');},
   'Old standalone tasks gone: a lesson task that was linked to one opens with its content in the editor, on paper, in Teaching, as a learner, in a lesson file, in the Resource Hub copy, in a shared copy and from search':async b=>{const s=await session(b);await standaloneLinksGone(s,BASE);return s;},
   'Tuesday latest: document menus, citation style and matching controls':async b=>{const s=await session(b,{owner:true});await documentChrome(s,BASE,newFile,axe,A11Y_FOUND);return s;},
@@ -5301,7 +5310,7 @@ const J = {
   'One product: names, Search, the apps grid and the main button are the same from app to app': async (b) => {
     const s = await session(b); const p = s.p; await p.setViewportSize({ width: 1440, height: 900 });
     await p.evaluate(async () => { const m = await import('/src/lib/sharedDocs.ts'); await m.newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'doc', 'Market day doc'); });
-    const APPS = [['/classes', 'Classes', 'Make a class'], ['/my-files', 'My Files', '+ New'], ['/resource-hub', 'Resource Hub', ''], ['/collab', 'Collab', '+ New document'], ['/reading', 'Reading Journal', '+ New Reading Journal'], ['/pdf', 'PDF', '+ New PDF'], ['/media', 'Media Editor', '+ New'], ['/linguistics', 'Language investigations', '']];
+    const APPS = [['/classes', 'Classes', 'Make a class'], ['/my-files', 'My Files', '+ New'], ['/resource-hub', 'Resource Hub', ''], ['/collab', 'Collab', '+ New document'], ['/reading', 'Reading Journal', '+ New Reading Journal'], ['/pdf', 'PDF', '+ New PDF'], ['/minigames', 'Minigames', '+ New minigame'], ['/media', 'Media Editor', '+ New'], ['/linguistics', 'Language investigations', '']];
     for (const [path, name, main] of APPS) {
       await p.goto(BASE + path); await p.locator('.suite-topbar .sp-pill').waitFor(); await p.locator('.suite-topbar').getByText(name, { exact: true }).waitFor();
       if (!(await p.locator('.sp-pill').innerText()).includes('Search ELT Suite')) throw Error(`${name}: the box in the bar should say “Search ELT Suite”.`);
@@ -5917,7 +5926,7 @@ const J = {
     await fits('Video editor');
     return s;
   },
-  'Teach live: one top bar holds Follow me, the timer, Activities and Show, AI tools move into ••• and the keys still work (SOW-002, 1.20)': async (b) => {
+  'Teach live: the top bar holds Follow me and End the lesson, the class’s tools have a tab in the right-hand pane, and the keys still work (SOW-002, 1.20)': async (b) => {
     const s = await session(b); const p = s.p;
     await p.setViewportSize({ width: 1440, height: 900 });
     await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
@@ -5927,16 +5936,19 @@ const J = {
     await bar.getByRole('group', { name: 'Teaching tools' }).waitFor();
     // One bar: nothing of the old second row is left under it.
     if (await p.locator('.teach-bar, .session-strip').count()) throw Error('Teaching still has a second row of tools');
-    for (const [role, name] of [['button', 'Follow me'], ['button', 'Timer (T)'], ['button', 'Activities'], ['button', 'Show']]) {
-      const c = bar.getByRole(role, { name, exact: true });
+    for (const name of ['Follow me', 'End the lesson']) {
+      const c = bar.getByRole('button', { name, exact: true });
       if (!await c.count()) throw Error(`${name} is not in the top bar while teaching`);
       const h = await c.evaluate((e) => Math.round(e.getBoundingClientRect().height));
       if (h !== 36) throw Error(`${name} is ${h} px high in the top bar, not 36`);
     }
     await bar.locator('.live-chip', { hasText: 'Live' }).getByText(/^\d+ of \d+ here$/).waitFor();
     await bar.getByRole('button', { name: 'End the lesson' }).waitFor();
-    // Zones: where you are, then the class's tools, then the mode menu, then your things.
-    const order = await p.evaluate(() => { const x = (sel) => document.querySelector('.suite-topbar ' + sel)?.getBoundingClientRect().left ?? -1; return [x('.suite-mark'), x('.live-chip'), x('.tb-sync'), x('.timer-ctl'), x('.tb-teach .menu-anchor'), x('.mode-btn'), x('.msgs-btn'), x('.help-menu'), x('.end-lesson')]; });
+    // Nothing else is in the bar: the tools are in the pane, one place for each.
+    for (const name of ['Class tools', 'Timer (T)', 'Notebook', 'Quick poll']) if (await bar.getByRole('button', { name, exact: true }).count()) throw Error(`${name} is in the top bar as well as the pane`);
+    if (await bar.locator('.mode-btn').count()) throw Error('The mode menu is still in the bar while teaching');
+    // Zones: where you are, then Follow me, then your things.
+    const order = await p.evaluate(() => { const x = (sel) => document.querySelector('.suite-topbar ' + sel)?.getBoundingClientRect().left ?? -1; return [x('.suite-mark'), x('.live-chip'), x('.tb-sync'), x('.msgs-btn'), x('.help-menu'), x('.end-lesson')]; });
     if (order.some((v) => v < 0) || order.some((v, i) => i && v <= order[i - 1])) throw Error('The teaching bar is not in board order: ' + order.join(', '));
     const overflow = await p.evaluate(() => [...document.querySelector('.suite-topbar').querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).map((e) => e.className).slice(0, 3));
     if (overflow.length) throw Error('The teaching bar runs off the screen: ' + overflow.join(', '));
@@ -5948,29 +5960,39 @@ const J = {
       if (cut > 1) throw Error(`At ${width} px the teaching bar cuts ${cut} px off where you are (the class and lesson name)`);
       const off = await p.evaluate(() => [...document.querySelector('.suite-topbar').querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).map((e) => e.className).slice(0, 3));
       if (off.length) throw Error(`At ${width} px the teaching bar runs off the screen: ` + off.join(', '));
-      for (const name of ['Follow me', 'Timer (T)', 'Activities', 'Show']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar at ${width} px`);
+      for (const name of ['Follow me', 'End the lesson']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar at ${width} px`);
     }
     // On a phone the tools are icons and nothing, the place name included, hangs off the screen.
     await p.setViewportSize({ width: 390, height: 844 });
     await p.waitForTimeout(150);
     const offPhone = await p.evaluate(() => [...document.querySelector('.suite-topbar').querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && r.right > innerWidth + 1; }).map((e) => e.getAttribute('aria-label') || e.className).slice(0, 3));
     if (offPhone.length) throw Error('On a phone the teaching bar runs off the screen: ' + offPhone.join(', '));
-    for (const name of ['Follow me', 'Timer (T)', 'Activities']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar on a phone`);
+    for (const name of ['Follow me', 'Class tools']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar on a phone`);
+    await bar.getByRole('button', { name: 'Class tools', exact: true }).click();
+    const phoneTools = p.locator('.ct-pop');
+    for (const name of ['Timer (T)', 'Pick a learner', 'Quick poll']) await phoneTools.getByRole('button', { name, exact: true }).waitFor();
+    if (await phoneTools.evaluate((m) => { const r = m.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight; })) throw Error('The class’s tools run off a phone’s screen');
+    await p.keyboard.press('Escape');
+    await phoneTools.waitFor({ state: 'detached' });
     await p.setViewportSize({ width: 1440, height: 900 });
-    // AI tools move into ••• while teaching.
-    if (await bar.locator('.lesson-support-tools').count()) throw Error('AI tools should move into ••• while teaching');
-    await bar.getByRole('button', { name: /^More/ }).click();
-    await p.getByRole('menu').getByRole('menuitem').first().waitFor();
-    if (await p.getByRole('menuitem', { name: /Companion/ }).count()) throw Error('Teacher’s Companion is still in the ••• menu');
-    await p.keyboard.press('Escape');
-    // Show: Project QR, full screen and the live answers' window, with keys.
-    await bar.getByRole('button', { name: 'Show', exact: true }).click();
-    const show = p.getByRole('menu', { name: 'Show' });
-    for (const name of ['Project QR', 'Full screen', 'Open live answers in a separate window']) await show.getByRole('menuitem', { name: new RegExp('^' + name) }).waitFor();
-    await p.keyboard.press('ArrowDown');
-    if (!await show.evaluate((m) => m.contains(document.activeElement) && document.activeElement.getAttribute('role') === 'menuitem')) throw Error('Arrow keys do not move through the Show menu');
-    await p.keyboard.press('Escape');
-    await show.waitFor({ state: 'hidden' });
+    if (await bar.locator('.lesson-support-tools').count()) throw Error('AI tools should leave the bar while teaching');
+    // The pane's tabs: one part at a time, moved between with the mouse or the arrow keys.
+    const pane = p.locator('.live-panel'), tab = (name) => pane.getByRole('tab', { name, exact: true });
+    for (const name of ['People', 'Task', 'Tools']) await tab(name).waitFor();
+    await tab('People').click();
+    await pane.locator('.lp-people').waitFor();
+    if (await pane.locator('.class-tools').isVisible()) throw Error('The People tab shows the tools too');
+    await tab('People').press('ArrowLeft');
+    if (await tab('Tools').getAttribute('aria-selected') !== 'true') throw Error('Arrow keys do not move between the pane’s tabs');
+    const tools = pane.getByRole('region', { name: 'Class tools' });
+    for (const name of ['Timer (T)', 'Pick a learner', 'Quick poll', 'Flashcards race', 'Announcement', 'Show the class code large, with its QR code', 'Full screen (F)', 'Notebook']) await tools.getByRole('button', { name, exact: true }).waitFor();
+    for (const name of [/^Edit the lesson/, /^As a learner/, /^Groups/, /^Keyboard shortcuts/, /^Lesson recap/]) await tools.getByRole('button', { name }).waitFor();
+    if (await tools.getByRole('button', { name: /Companion/ }).count()) throw Error('Teacher’s Companion is still among the tools');
+    if (await pane.locator('.lp-people').isVisible()) throw Error('The Tools tab shows the people too');
+    await pane.getByRole('button', { name: 'Open in a separate window' }).waitFor();
+    // Every tile's name is whole, and nothing hangs over the pane's edge.
+    const cutTiles = await tools.evaluate((el) => { const box = el.closest('.live-panel').getBoundingClientRect(); return [...el.querySelectorAll('button, .ct-label')].filter((x) => { const r = x.getBoundingClientRect(); return r.right > box.right + 1 || r.left < box.left - 1 || (x.matches('.ct-label') && x.scrollWidth > x.clientWidth + 1); }).map((x) => x.textContent); });
+    if (cutTiles.length) throw Error('Class tools are cut off: ' + cutTiles.join(', '));
     await axe(p, 'Teaching top bar', A11Y_FOUND);
     // The keys still work: S syncs the class, T opens the timer.
     const liveKey = `classes/${s.demo.classId}/live/state`;
@@ -5979,15 +6001,16 @@ const J = {
     await p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.sync === true, liveKey, { timeout: 5000 }).catch(() => { throw Error('S does not sync the class from the top bar'); });
     await bar.getByRole('button', { name: 'Follow me', exact: true, pressed: true }).waitFor();
     await p.keyboard.press('t');
-    await bar.locator('.timer-ctl .timer-menu').waitFor({ timeout: 4000 }).catch(() => { throw Error('T does not open the timer in the top bar'); });
-    await p.keyboard.press('Escape');
-    // Activities still offers every classroom tool.
-    await bar.getByRole('button', { name: 'Activities', exact: true }).click();
-    for (const name of ['Pick a learner', 'Quick poll', 'Announcement']) await p.getByRole('menu', { name: 'Activities' }).getByRole('menuitem', { name: new RegExp('^' + name) }).waitFor();
-    await p.keyboard.press('Escape');
+    await tools.locator('.timer-menu').waitFor({ timeout: 4000 }).catch(() => { throw Error('T does not open the timer in the pane'); });
+    const wideTimer = await tools.locator('.timer-menu').evaluate((m) => { const b = m.getBoundingClientRect(); return [...m.querySelectorAll('button, input')].some((x) => { const r = x.getBoundingClientRect(); return r.left < b.left || r.right > b.right; }); });
+    if (wideTimer) throw Error('The timer’s buttons spill out of its box');
+    await tools.getByRole('button', { name: /^Start \d+ min/ }).click();
+    // The time left stands on the Tools tab, so it is seen from the others.
+    await tab('Task').click();
+    await pane.locator('.rm-tabs .timer-left', { hasText: /^\d+:\d\d$/ }).waitFor({ timeout: 5000 }).catch(() => { throw Error('The time left is not on the Tools tab'); });
+    await tab('Tools').click();
     // Back to editing: the class's tools leave, the lesson's menus (AI tools in Tools) come back under its title.
-    await p.locator('.mode-btn').click();
-    await p.getByRole('menuitemradio', { name: /Editing/ }).click();
+    await tools.getByRole('button', { name: /^Edit the lesson/ }).click();
     await bar.getByRole('menubar', { name: 'Lesson menus' }).waitFor();
     if (await bar.getByRole('group', { name: 'Teaching tools' }).count()) throw Error('The teaching tools stay in the bar while editing');
     // A phone keeps one bar too, with icons.
@@ -6001,7 +6024,7 @@ const J = {
     if (phoneOff > 0) throw Error(`Your menu is cut off on a phone while teaching (${phoneOff} px)`);
     return s;
   },
-  'Teach live: full screen keeps Follow me, the timer, Activities and Show over the task, and they go back to the top bar after (SOW-002, 1.20)': async (b) => {
+  'Teach live: full screen keeps Follow me and the class’s tools over the task, and they go back to their places after (SOW-002, 1.20)': async (b) => {
     const s = await session(b); const p = s.p;
     await p.setViewportSize({ width: 1440, height: 900 });
     await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
@@ -6019,9 +6042,9 @@ const J = {
     await p.locator('.lesson-layout.fullscreen').waitFor({ timeout: 5000 }).catch(() => { throw Error('F does not open full screen while teaching'); });
     // The top bar steps aside in full screen. The class’s tools must not go with it.
     const tools = p.getByRole('group', { name: 'Teaching tools' });
-    await tools.waitFor({ timeout: 4000 }).catch(() => { throw Error('Full screen hides Follow me, the timer, Activities and Show'); });
+    await tools.waitFor({ timeout: 4000 }).catch(() => { throw Error('Full screen hides Follow me and the class’s tools'); });
     if (await tools.count() !== 1) throw Error('The teaching tools are on the page twice in full screen');
-    for (const name of ['Follow me', 'Timer (T)', 'Activities', 'Show']) {
+    for (const name of ['Follow me', 'Class tools']) {
       const c = tools.getByRole('button', { name, exact: true });
       if (!await c.isVisible().catch(() => false)) throw Error(`${name} cannot be seen in full screen`);
       const h = await c.evaluate((e) => Math.round(e.getBoundingClientRect().height));
@@ -6037,18 +6060,21 @@ const J = {
     // Esc leaves full screen, so the menus are closed with their own buttons here.
     await tools.getByRole('button', { name: 'Timer (T)', exact: true }).click();
     await tools.locator('.timer-menu').waitFor({ state: 'detached' });
-    await tools.getByRole('button', { name: 'Activities', exact: true }).click();
-    for (const name of ['Pick a learner', 'Quick poll', 'Announcement']) await p.getByRole('menu', { name: 'Activities' }).getByRole('menuitem', { name: new RegExp('^' + name) }).waitFor();
-    await tools.getByRole('button', { name: 'Activities', exact: true }).click();
-    await p.getByRole('menu', { name: 'Activities' }).waitFor({ state: 'detached' });
-    // Show offers the way back, and live answers in the teacher’s own window: never on the presented page.
-    await tools.getByRole('button', { name: 'Show', exact: true }).click();
-    const show = p.getByRole('menu', { name: 'Show' });
-    await show.getByRole('menuitem', { name: /^Live answers in their own window/ }).waitFor();
+    // T opened the tools for the timer alone, so they close with it. The button opens them all.
+    await p.locator('.ct-pop').waitFor({ state: 'detached' });
+    await tools.getByRole('button', { name: 'Class tools', exact: true }).click();
+    for (const name of ['Pick a learner', 'Quick poll', 'Announcement']) await tools.getByRole('button', { name, exact: true }).waitFor();
+    await tools.getByRole('button', { name: 'Class tools', exact: true }).click();
+    await p.locator('.ct-pop').waitFor({ state: 'detached' });
+    // The tools offer the way back, and live answers in the teacher’s own window: never on the presented page.
+    await tools.getByRole('button', { name: 'Class tools', exact: true }).click();
+    const show = p.locator('.ct-pop');
+    await show.getByRole('button', { name: /^More/ }).click();
+    await show.getByRole('button', { name: /^Live answers in their own window/ }).waitFor();
     const menuOff = await show.evaluate((m) => { const r = m.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight; });
-    if (menuOff) throw Error('The Show menu runs off the screen in full screen');
+    if (menuOff) throw Error('The class’s tools run off the screen in full screen');
     await axe(p, 'Teaching in full screen', A11Y_FOUND);
-    await show.getByRole('menuitem', { name: /^Leave full screen/ }).click();
+    await show.getByRole('button', { name: /^Leave full screen/ }).click();
     await p.locator('.lesson-layout.fullscreen').waitFor({ state: 'detached', timeout: 5000 }).catch(() => { throw Error('Leave full screen does not leave it'); });
     await p.locator('.suite-topbar').getByRole('group', { name: 'Teaching tools' }).waitFor({ timeout: 4000 }).catch(() => { throw Error('The teaching tools do not go back to the top bar after full screen'); });
     if (await p.locator('.teach-bar, .session-strip').count()) throw Error('A second row of tools stays after leaving full screen');
@@ -9704,17 +9730,19 @@ const J = {
     await see(p, '.mode-list [role=menuitemradio]:has-text("As a learner")', 'the choices beside Teach live');
     await p.keyboard.press('Escape');
     await p.getByRole('button', { name: 'Teach live', exact: true }).click();
-    await p.locator('.mode-btn.live').first().waitFor({ timeout: 10000 }).catch(() => { throw Error('Pressing Teach live should start teaching, with nothing else to choose.'); });
+    const bar = p.locator('.suite-topbar'), end = bar.getByRole('button', { name: 'End the lesson' });
+    await end.waitFor({ timeout: 10000 }).catch(() => { throw Error('Pressing Teach live should start teaching, with nothing else to choose.'); });
     if (await p.locator('.mode-list').count()) throw Error('Pressing Teach live should not open the menu.');
     // Back to editing while the class stays live, and one press returns to teaching.
-    await p.locator('.mode-btn.live').first().click();
-    await p.locator('.mode-list').getByRole('menuitemradio', { name: /^Editing/ }).click();
+    const pane = p.locator('.live-panel');
+    await pane.getByRole('tab', { name: 'Tools', exact: true }).click();
+    await pane.getByRole('button', { name: /^Edit the lesson/ }).click();
     await p.getByRole('button', { name: 'Back to teaching live' }).click();
-    await p.locator('.mode-btn.live[aria-haspopup]').first().click();
-    if (await p.locator('.mode-list').getByRole('switch').count()) throw Error('Ending the lesson has its own button, not a switch in the menu.');
-    await p.keyboard.press('Escape');
-    await p.locator('.suite-topbar').getByRole('button', { name: 'End the lesson' }).click();
-    await p.waitForFunction(() => !document.querySelector('.mode-menu .live'), null, { timeout: 10000 });
+    await pane.waitFor();
+    if (await p.getByRole('switch', { name: /End|Live/ }).count()) throw Error('Ending the lesson has its own button, not a switch.');
+    await end.click();
+    await end.waitFor({ state: 'detached', timeout: 10000 });
+    await p.getByRole('button', { name: 'Teach live', exact: true }).waitFor();
     return s;
   },
   'Paper view is in every lesson’s View menu, with its keys, and changes only what you see': async (b) => {

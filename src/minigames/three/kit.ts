@@ -16,6 +16,7 @@ export class Kit {
   private made = new Set<{ dispose: () => void }>();
   private raisedOnes = new Map<string, T.BufferGeometry>();
   private block?: T.BufferGeometry;
+  private edge?: T.BufferGeometry;
   readonly sph = this.keep(new T.SphereGeometry(1, 28, 20));
   /** The same ball with fewer sides, for small and far things. */
   readonly ball = this.keep(new T.SphereGeometry(1, 16, 12));
@@ -124,7 +125,7 @@ export class Kit {
   }
 
   /** One of our own small creatures: a soft bean with big eyes, and ears that tell them apart. About 1.4 high. */
-  pal({ body = '#ff8a5c', belly = '#ffe3cc', ears = 'cat', scarf, mood = 'happy', glow }: PalLook = {}): Pal {
+  pal({ body = '#ff8a5c', belly = '#ffe3cc', ears = 'cat', scarf, mood = 'happy', glow, feet = true }: PalLook = {}): Pal {
     const b = this.mat(body, { rough: 0.55, sheen: '#ffffff', coat: 0.15, ...(glow ? { glow: body, glowBy: glow } : {}) });
     const still = new T.Group(), black = this.toy('#1d1a22', { rough: 0.08 }), white = this.mat('#ffffff', { rough: 1, coat: 0, glow: '#ffffff', glowBy: 0.8 });
     still.add(mesh(this.cap(0.42, 0.36, 32), b, 0, 0.62, 0, [1, 1, 0.92]), mesh(this.sph, this.mat(belly, { rough: 0.7 }), 0, 0.47, 0.17, [0.3, 0.34, 0.25]));
@@ -139,7 +140,7 @@ export class Kit {
       if (ears === 'bear') still.add(mesh(this.sph, b, s * 0.3, 1.17, 0, 0.15), mesh(this.sph, this.mat(belly), s * 0.3, 1.17, 0.09, [0.085, 0.085, 0.07]));
       if (ears === 'horn') { const o = mesh(this.cone(0.08, 0.24, 16), this.toy('#ffd9a0'), s * 0.24, 1.2, 0.02); o.rotation.z = -s * 0.45; still.add(o); }
       arms.push(mesh(this.cap(0.085, 0.2, 14), b));
-      still.add(mesh(this.sph, b, s * 0.19, 0.1, 0.1, [0.16, 0.1, 0.21]));
+      if (feet) still.add(mesh(this.sph, b, s * 0.19, 0.1, 0.1, [0.16, 0.1, 0.21]));
     }
     const smile = mood === 'grump' ? mesh(this.ring(0.055, 0.014, Math.PI), black, 0, 0.69, 0.395) : mesh(this.keep(new T.SphereGeometry(0.07, 20, 12, 0, 6.3, 1.57, 1.57)), this.mat('#8b2f3c', { double: true }), 0, 0.765, 0.365, [1, 0.9, 0.45]);
     smile.castShadow = false; still.add(smile, mesh(this.ball, black, 0, 0.8, 0.4, [0.034, 0.024, 0.02]));
@@ -147,6 +148,7 @@ export class Kit {
     const eyes = this.bake(eyeParts); eyes.position.set(0, 0.84, 0.355);
     const g = group(this.bake(still), eyes, ...arms) as Pal;
     g.arms = (how) => arms.forEach((arm, i) => {
+      arm.visible = how !== 'hide';
       const s = i ? 1 : -1, up = how === 'up' || (how === 'cheer' && s > 0);
       arm.position.set(s * (up ? 0.52 : how === 'hold' ? 0.36 : 0.44), up ? 0.86 : how === 'hold' ? 0.52 : 0.62, up ? 0.04 : how === 'hold' ? 0.34 : 0.08);
       if (how === 'hold') arm.rotation.set(-1.2, 0, s * -0.2); else arm.rotation.set(0, 0, s * (up ? 2.4 : 0.55));
@@ -169,6 +171,13 @@ export class Kit {
   }
   /** A toy block with a letter on its face, 1.12 wide. */
   letterBlock(l: string, c: string) {
+    if (this.look === 'adult') {
+      // Enamel with a brass edge, and the letter in the quiet type of this look.
+      const o = group(mesh((this.block ??= this.box(1.12, 1.12, 1, 0.07)), this.mat(c, { rough: 0.35, coat: 0.8 }))), t = this.words(l, 1, '#fff6e2'), brass = this.mat('#d2a052', { rough: 0.3, coat: 1 });
+      this.edge ??= this.box(1, 0.035, 0.03, 0.01);
+      for (const k of [-1, 1]) { const side = mesh(this.edge, brass, k * 0.48, 0, 0.5); side.rotation.z = Math.PI / 2; o.add(mesh(this.edge, brass, 0, k * 0.48, 0.5), side); }
+      t.scale.setScalar(1.02); t.position.z = 0.512; o.add(t); return o;
+    }
     const s = 1.12, g = group(mesh((this.block ??= this.box(s, s, s, 0.2)), this.toy(c))), geo = this.raised(l, s * 0.7, 0.07);
     if (geo) {
       const b = geo.boundingBox!, w = b.max.x - b.min.x, h = b.max.y - b.min.y, k = Math.min(1, (s * 0.8) / w, (s * 0.8) / h);
@@ -191,20 +200,21 @@ export class Kit {
     g.say = (s, i) => face.set(s, i); g.size = [w, h];
     return g;
   }
-  confetti(n = 34): Burst {
+  confetti(n = 34, colours = this.look === 'adult' ? GOLD : COLOURS): Burst {
     const geo = this.box(0.12, 0.12, 0.05, 0.02), g = new T.Group() as Burst, v: V3[] = [];
-    for (let i = 0; i < n; i++) { const o = mesh(geo, this.toy(COLOURS[i % COLOURS.length])); o.castShadow = false; o.visible = false; g.add(o); v.push([this.rr(-3, 3), this.rr(3, 7), this.rr(-0.5, 3)]); }
+    for (let i = 0; i < n; i++) { const o = mesh(geo, this.toy(colours[i % colours.length])); o.castShadow = false; o.visible = false; g.add(o); v.push([this.rr(-3, 3), this.rr(3, 7), this.rr(-0.5, 3)]); }
     let q = 9;
     g.at = (x, y, z, size = 1) => { g.position.set(x, y, z); g.scale.setScalar(size); q = 0; };
     g.tick = (dt) => { if (q > 1.6) return; q += dt; g.children.forEach((o, i) => { o.visible = q < 1.5; const [a, b, c] = v[i]; o.position.set(a * q, b * q - 5.5 * q * q, c * q * 0.6); o.rotation.set(q * 7 + a, q * 5, b); }); };
     return g;
   }
 }
-export type PalLook = { body?: string; belly?: string; ears?: 'cat' | 'bunny' | 'bear' | 'horn'; scarf?: string; mood?: 'happy' | 'grump'; glow?: number };
-export type Pal = T.Group & { arms: (how: 'down' | 'up' | 'cheer' | 'hold') => void; look: (x: number, y: number) => void; blink: (open: number) => void };
+export type PalLook = { body?: string; belly?: string; ears?: 'cat' | 'bunny' | 'bear' | 'horn'; scarf?: string; mood?: 'happy' | 'grump'; glow?: number; /** Without them it can be given legs of its own. */ feet?: boolean };
+export type Pal = T.Group & { arms: (how: 'down' | 'up' | 'cheer' | 'hold' | 'hide') => void; look: (x: number, y: number) => void; blink: (open: number) => void };
 export type Words = T.Group & { set: (text: string, ink?: string) => void };
 export type Sign = T.Group & { say: (text: string, ink?: string) => void; size: [number, number] };
 export type Burst = T.Group & { at: (x: number, y: number, z: number, size?: number) => void; tick: (dt: number) => void };
+const GOLD = ['#f0c27c', '#fff1d6', '#d98f63', '#c9ccd4', '#e0ab57'];
 export const COLOURS = ['#ff5f6d', '#ffa62b', '#35c26b', '#2f9bff', '#a066ff', '#ff6fb5', '#16c2c2'];
 
 export function mesh(g: T.BufferGeometry, m: T.Material, x = 0, y = 0, z = 0, s?: number | V3) {
@@ -223,10 +233,16 @@ const YOUNG = (n: number) => `${n}px "Lilita One", Karla, sans-serif`, ADULT = (
 function paint(text: string, aspect: number, ink: string, font: (n: number) => string) {
   const w = 768, h = Math.round(w / aspect), c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d')!, parts = text.split(' ');
-  const fit = (lines: string[]) => { x.font = font(100); const wide = Math.max(1, ...lines.map((l) => x.measureText(l).width)); return Math.min(((w * 0.93) / wide) * 100, (h * (lines.length > 1 ? 0.8 : 0.78)) / lines.length); };
+  // On a board, room at the sides and for the tails of g, p and y.
+  const board = aspect > 1.5;
+  const fit = (lines: string[]) => { x.font = font(100); const wide = Math.max(1, ...lines.map((l) => x.measureText(l).width)); return Math.min(((w * (board ? 0.85 : 0.93)) / wide) * 100, (h * (board ? 0.72 : 0.78)) / lines.length); };
   let best = [text], size = fit(best);
+  // Three lines only where the face is nearly as high as it is wide.
+  if (aspect < 2.4 && parts.length > 2 && parts.length < 14) for (let i = 1; i < parts.length - 1; i++) for (let k = i + 1; k < parts.length; k++) { const three = [parts.slice(0, i).join(' '), parts.slice(i, k).join(' '), parts.slice(k).join(' ')], s = fit(three); if (s > size * 1.12) { best = three; size = s; } }
   for (let i = 1; i < parts.length; i++) { const two = [parts.slice(0, i).join(' '), parts.slice(i).join(' ')], s = fit(two); if (s > size * 1.12) { best = two; size = s; } }
   x.font = font(size); x.fillStyle = ink; x.textAlign = 'center';
-  best.forEach((l, i) => x.fillText(l, w / 2, h / 2 + size * 0.34 + (i - (best.length - 1) / 2) * size * 1.05));
+  // A word with a tail (cup, big) sits a little higher, so that the tail keeps clear of the edge below it.
+  const tail = /[gjpqyQ,;]/.test(best[best.length - 1]) ? 0.075 : 0;
+  best.forEach((l, i) => x.fillText(l, w / 2, h / 2 + size * (board ? 0.3 : 0.34 - tail) + (i - (best.length - 1) / 2) * size * 1.05));
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
 }

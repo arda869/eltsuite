@@ -18,10 +18,10 @@ const loadFont = () => (fontOnce ??= Promise.all([
   document.fonts?.load('40px "Lilita One"').catch(() => null), document.fonts?.load('700 40px Karla').catch(() => null), document.fonts?.load('500 40px Fraunces').catch(() => null),
 ]).then(([f]) => f).catch((e) => { fontOnce = null; throw e; }));
 
-/** The canvas, and where the 4 by 3 frame stands in it, in pixels. */
+/** The canvas, and where the frame stands in it, in pixels. */
 export type Room = { w: number; h: number; frame: { x: number; y: number; w: number; h: number } };
 /** What the engine needs of a world. */
-export type Drawn = { tick: (dt: number, now: number) => void; resize?: (room: Room) => void; dispose?: () => void };
+export type Drawn = { tick: (dt: number, now: number) => void; resize?: (room: Room) => void; shape?: () => void; dispose?: () => void };
 /** How a world is lit: how strongly bright things glow (strength, spread, from how bright), and how much light comes from all round. */
 export type Light = { glow: [number, number, number]; around: number };
 export type Engine<W extends Drawn> = { world: W; resize: (room: Room) => void; run: (on: boolean) => void; dispose: () => void };
@@ -38,7 +38,7 @@ function firstLevel(): Level {
 }
 
 /** Starts a world on this canvas. Fails when the device has no WebGL, and the game shows its plain version. */
-export async function openWorld<A, W extends Drawn>(canvas: HTMLCanvasElement, file: Light & { make: (stage: Stage<A>) => W; look: 'young' | 'adult' }, api: A, room: Room, now: () => number, onLost: () => void): Promise<Engine<W>> {
+export async function openWorld<A extends { calm: boolean }, W extends Drawn>(canvas: HTMLCanvasElement, file: Light & { make: (stage: Stage<A>) => W; look: 'young' | 'adult' }, api: A, room: Room, now: () => number, onLost: () => void): Promise<Engine<W>> {
   const font = await loadFont();
   let level = firstLevel();
   const gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -48,10 +48,12 @@ export async function openWorld<A, W extends Drawn>(canvas: HTMLCanvasElement, f
   const pm = new T.PMREMGenerator(gl), around = new RoomEnvironment(), env = pm.fromScene(around, 0.04);
   around.dispose(); pm.dispose();
   stage.scene.environment = env.texture; stage.scene.environmentIntensity = file.around;
+  const upright = (r: Room) => r.frame.h > r.frame.w;
+  stage.tall = upright(room);
   const world = file.make(stage);
   // The frame's camera, opened out to the whole canvas.
   const lens = stage.cam.clone();
-  let at = room;
+  let at = room, on = false, sized = false;
   let comp: EffectComposer | null = null;
   const dropComposer = () => { comp?.passes.forEach((p) => p.dispose()); comp?.dispose(); comp = null; };
   const size = () => {
@@ -65,18 +67,24 @@ export async function openWorld<A, W extends Drawn>(canvas: HTMLCanvasElement, f
     }
     canvas.dataset.quality = String(level);
   };
+  // Where the frame stands now. It goes to its place in a moment when only that changes (answers opened under it).
+  let box = { ...room.frame };
   const setRoom = (r: Room) => {
     if (r.w < 2 || r.h < 2 || r.frame.w < 2) return;
-    at = r; world.resize?.(r); size();
+    const turned = upright(r) !== stage.tall, same = !!sized && !turned && r.w === at.w && r.h === at.h; at = r;
+    if (turned) { stage.tall = upright(r); world.shape?.(); }
+    world.resize?.(r);
+    if (same) { if (!on || api.calm) box = { ...r.frame }; return; }
+    box = { ...r.frame }; sized = true; size();
   };
   const lighter = () => {
     level = (level - 1) as Level;
     if (!level) { gl.shadowMap.enabled = false; stage.scene.traverse((o) => { if (o instanceof T.Mesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); }); }
     size();
   };
-  let on = false, raf = 0, last = 0, slow = 0, seen = 0, gone = false;
+  let raf = 0, last = 0, slow = 0, seen = 0, gone = false;
   const draw = () => {
-    const { w, h, frame: f } = at;
+    const { w, h } = at, f = box;
     lens.position.copy(stage.cam.position); lens.quaternion.copy(stage.cam.quaternion); lens.fov = stage.cam.fov; lens.aspect = f.w / f.h;
     lens.setViewOffset(f.w, f.h, -f.x, -f.y, w, h);
     if (comp) comp.render(); else gl.render(stage.scene, lens);
@@ -90,6 +98,7 @@ export async function openWorld<A, W extends Drawn>(canvas: HTMLCanvasElement, f
       slow = gap > 0.034 ? slow + 1 : Math.max(0, slow - 0.5);
       if (slow > 24 || (gap > 0.15 && slow > 4)) { slow = seen = 0; lighter(); }
     }
+    const k = 1 - Math.exp(-Math.min(gap, 0.1) * 9); for (const x of ['x', 'y', 'w', 'h'] as const) box[x] = Math.abs(at.frame[x] - box[x]) < 0.5 ? at.frame[x] : box[x] + (at.frame[x] - box[x]) * k;
     world.tick(Math.min(gap, 0.1), now());
     if (!gone) draw();
   };

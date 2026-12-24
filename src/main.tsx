@@ -99,6 +99,7 @@ const LearnerHome = lazy(() => import('./pages/LearnerHome').then((m) => ({ defa
 const LearnerRecap = lazy(() => import('./pages/RecapPages').then((m) => ({ default: m.LearnerRecap })));
 const SharedRecap = lazy(() => import('./pages/RecapPages').then((m) => ({ default: m.SharedRecap })));
 const LearnerDiscussion = lazy(() => import('./pages/LearnerDiscussion').then((m) => ({ default: m.LearnerDiscussion })));
+const MinigamePage = lazy(() => import('./pages/MinigamePage').then((m) => ({ default: m.MinigamePage })));
 const ListenPage = lazy(() => import('./pages/ListenPage').then((m) => ({ default: m.ListenPage })));
 const PlayPage = lazy(() => import('./pages/PlayPage').then((m) => ({ default: m.PlayPage })));
 const MediaArchive = lazy(() => import('./pages/MediaArchive').then((m) => ({ default: m.MediaArchive })));
@@ -329,6 +330,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/discuss/:tid" element={<LearnerOnly><LearnerDiscussion /></LearnerOnly>} />
           <Route path="/r/:token" element={<SharedRecap />} />
           <Route path="/p/:code" element={<ListenPage />} />
+          <Route path="/g/:code" element={<MinigamePage />} />
           <Route path="/play/:classId/:mediaId" element={<PlayPage />} />
           <Route path="/library" element={<TeacherOnly><LibraryPage /></TeacherOnly>} />
           <Route path="/my-files" element={<TeacherOnly><MediaArchive /></TeacherOnly>} />
@@ -342,6 +344,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/lesson-join" element={<ResourceLessonLiveLearner />} />
           <Route path="/lesson-join/:code" element={<ResourceLessonLiveLearner />} />
           <Route path="/lessons" element={<TeacherOnly><AppFiles app="lessons" /></TeacherOnly>} />
+          <Route path="/minigames" element={<TeacherOnly><AppFiles app="minigames" /></TeacherOnly>} />
           <Route path="/collab" element={<TeacherOnly><AppFiles app="collab" /></TeacherOnly>} />
           <Route path="/reading" element={<TeacherOnly><AppFiles app="reading" /></TeacherOnly>} />
           <Route path="/pdf" element={<TeacherOnly><AppFiles app="pdf" /></TeacherOnly>} />

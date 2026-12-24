@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { splitWords } from '../lib/questions';
-import { setYoungSound, youngSound, youngSoundOn } from './youngSfx';
 
 // Young learners' extras around a task: a picture of what to do, progress, the result and, for
 // teachers, a few tips. Presentation only; nothing here reads or writes answers.
@@ -252,26 +251,23 @@ export function YoungCue({ content, icon, instructions }: { content: JSONContent
   );
 }
 
-// The instruction with its pictures, for the head of a young learners' task. When the lesson is a
-// test, the task's score box (…… / 4) sits on the right, as in a test book.
-export function YoungInstr({ content, icon, instructions, outOf, children }: { content: JSONContent | null | undefined; icon?: unknown; instructions?: string | null; outOf?: number; children: React.ReactNode }) {
+// The instruction with its pictures, for the head of a young learners' task.
+export function YoungInstr({ content, icon, instructions, children }: { content: JSONContent | null | undefined; icon?: unknown; instructions?: string | null; children: React.ReactNode }) {
   return (
     <div className="yl-instr">
       <YoungCue content={content} icon={icon} instructions={instructions} />
       <div className="yl-instr-text">{children}</div>
-      {!!outOf && <span className="yl-outof" aria-label={`Out of ${outOf}`}>…… / {outOf}</span>}
     </div>
   );
 }
 
-// The lesson's banner, over its first task, like the opening of a unit in a coursebook.
-export function YoungBanner({ kicker, title }: { kicker?: string; title: string }) {
+// How a lesson opens, over its first task: a strip across the page with the class cover (art), and the
+// title on a plate that comes in from the edge. The worksheet's header band does the same on paper.
+export function YoungBanner({ kicker, title, art }: { kicker?: string; title: string; art?: React.ReactNode }) {
   return (
     <div className="yl-banner">
-      <span className="yl-banner-disc" aria-hidden="true">
-        <YoungArt action="read" size={30} />
-      </span>
-      <span className="yl-banner-text">
+      {art}
+      <span className="yl-banner-plate">
         {kicker && <span className="yl-banner-k">{kicker}</span>}
         <span className="yl-banner-t">{title}</span>
       </span>
@@ -292,25 +288,23 @@ export function YoungProgress({ done, total }: { done: number; total: number }) 
 
 const STAR = 'M24 5.5l5.4 11 12.1 1.8-8.8 8.5 2.1 12L24 33.1l-10.8 5.7 2.1-12-8.8-8.5 12.1-1.8z';
 
-// The result after checking: a star and a short message. All right gets a small celebration.
-export function YoungScore({ got, total, children }: { got: number; total: number; children: React.ReactNode }) {
+// The result after checking, in the words every style has. Young learners also get the owl and a star
+// that fills with the right answers (drawings only: nothing is said that the words do not say).
+export function YoungScore({ on, got, total, children }: { on: boolean; got: number; total: number; children: React.ReactNode }) {
+  if (!on) return <span className="score">{children}</span>;
   const all = total > 0 && got >= total;
-  const message = total <= 0 ? '' : all ? 'Every answer is right. Well done.' : got > 0 ? 'Good work. Look again at the answers with a cross.' : 'Look again at the answers with a cross.';
   return (
-    <span className={'score yl-score' + (all ? ' all' : '')} role="status">
-      <YoungBuddy mood={all ? 'cheer' : got > 0 ? 'happy' : 'think'} size={52} />
-      <span className="yl-medal" aria-hidden="true">
+    <span className={'score yl-score' + (all ? ' all' : '')}>
+      <YoungBuddy mood={all ? 'cheer' : got > 0 || !total ? 'happy' : 'think'} size={52} />
+      {total > 0 && <span className="yl-medal" aria-hidden="true">
         <svg viewBox="0 0 48 48" width="40" height="40">
           <path d={STAR} fill={all ? 'var(--yl-sun)' : 'var(--yl-art-paper)'} stroke={all ? '#b9822a' : 'currentColor'} strokeWidth="2.4" strokeLinejoin="round" />
-          {!all && got > 0 && <path d={STAR} fill="var(--yl-sun)" style={{ clipPath: `inset(${100 - Math.round((got / Math.max(1, total)) * 100)}% 0 0 0)` }} />}
+          {!all && got > 0 && <path d={STAR} fill="var(--yl-sun)" style={{ clipPath: `inset(${100 - Math.round((got / total) * 100)}% 0 0 0)` }} />}
           {!all && <path d={STAR} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" />}
         </svg>
         {all && <span className="yl-burst">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ ['--i' as string]: i }} />)}</span>}
-      </span>
-      <span className="yl-score-text">
-        <span className="yl-score-n">{children}</span>
-        {message && <span className="yl-score-msg">{message}</span>}
-      </span>
+      </span>}
+      <span className="yl-score-text">{children}</span>
     </span>
   );
 }
@@ -444,63 +438,5 @@ export function YoungBuddy({ mood, size = 64 }: { mood: BuddyMood; size?: number
         </g>
       </svg>
     </span>
-  );
-}
-
-// ---- Sounds and moments ----------------------------------------------------------------------------
-
-/**
- * The sounds of a young learners' task: a tap on anything to press, a pop as each answer goes in, a
- * chime or a gentle boing when answers are checked, and a fanfare when every answer is right.
- */
-export function YoungEffects({ taskId, answered, checked, got, total }: { taskId: string; answered: number; checked: boolean; got: number; total: number }) {
-  const last = useRef({ taskId, answered, checked });
-  useEffect(() => {
-    const prev = last.current;
-    last.current = { taskId, answered, checked };
-    if (prev.taskId !== taskId) {
-      // The new task springs in.
-      const frame = document.querySelector("[data-lesson-style='young'].task-frame, [data-lesson-style='young'] .task-frame");
-      if (frame) {
-        frame.classList.remove('yl-enter');
-        void (frame as HTMLElement).offsetWidth;
-        frame.classList.add('yl-enter');
-      }
-      return void youngSound('next');
-    }
-    if (checked && !prev.checked) {
-      if (total > 0 && got >= total) {
-        youngSound('fanfare');
-        setTimeout(() => youngSound('star'), 650);
-      } else youngSound(got > 0 ? 'right' : 'again');
-    } else if (!checked && answered > prev.answered) youngSound('pop');
-  }, [taskId, answered, checked, got, total]);
-  useEffect(() => {
-    const tap = (e: PointerEvent) => {
-      const t = e.target as Element | null;
-      if (!t?.closest?.("[data-lesson-style='young'] .task-body")) return;
-      if (t.closest('button, [role="button"], label, .opt, .c-opt, .match-item, .bank-word, .order-word, input[type="radio"], input[type="checkbox"]')) youngSound('tap');
-    };
-    document.addEventListener('pointerdown', tap);
-    return () => document.removeEventListener('pointerdown', tap);
-  }, []);
-  return null;
-}
-
-/** Sounds on or off, for the learner. */
-export function YoungSoundToggle() {
-  const [on, setOn] = useState(youngSoundOn);
-  useEffect(() => {
-    const sync = () => setOn(youngSoundOn());
-    window.addEventListener('yl-sound', sync);
-    return () => window.removeEventListener('yl-sound', sync);
-  }, []);
-  return (
-    <button type="button" className={'yl-sound' + (on ? ' on' : '')} aria-pressed={on} aria-label={on ? 'Sounds on' : 'Sounds off'} title={on ? 'Sounds on' : 'Sounds off'} onClick={() => (setYoungSound(!on), !on && youngSound('pop'))}>
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-        <path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z" fill="currentColor" />
-        {on ? <path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /> : <path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />}
-      </svg>
-    </button>
   );
 }

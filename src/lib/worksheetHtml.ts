@@ -10,7 +10,7 @@ import { layoutWorksheets } from './worksheetPages';
 import { equationHtml } from '../collab/math/mathml';
 import printCss from '../communicative/print.css?raw';
 import boardShapesCss from '../communicative/boardShapes.css?raw';
-import { youngSheetCss } from './youngWorksheet';
+import { drawBeside, keepWithGap, youngSheetCss } from './youngWorksheet';
 import { examSheetCss } from './examWorksheet';
 import { numberingCss, themeWorksheetCss } from './themeWorksheet';
 import { YoungArt, youngIconLabel } from '../lessons/young';
@@ -132,7 +132,7 @@ function runs(rs: Run[]): string {
       // A learner's own copy rings the options they chose.
       if (r.options) return `<span class="opts">${r.options.map((o, i) => (r.picked?.includes(i) ? `<span class="pick">${esc(o)}</span>` : esc(o))).join(' / ')}</span>`;
       if (r.stack) {
-        stack = `<span class="stack">${r.stack.map((o, i) => `<span>${esc(o).replace(/^(\w)\s+/, '<b class="ml">$1</b>').replace(/^(<b class="ml">\w<\/b>)?([\s\S]*)$/, (_, letter = '', rest) => { const marked = r.stackRuns?.[i]?.length ? ' ' + runs(r.stackRuns[i]) : rest; return letter + (r.picked?.includes(i) ? `<span class="pick">${marked}</span>` : marked); })}</span>`).join('')}</span>`;
+        stack = `<span class="stack${STYLE === 'exam' && r.stack.length <= 3 && r.stack.join('').length <= ROW_LETTERS ? ' in-row' : ''}">${r.stack.map((o, i) => `<span>${esc(o).replace(/^(\w)\s+/, '<b class="ml">$1</b>').replace(/^(<b class="ml">\w<\/b>)?([\s\S]*)$/, (_, letter = '', rest) => { const marked = r.stackRuns?.[i]?.length ? ' ' + runs(r.stackRuns[i]) : rest; return letter + (r.picked?.includes(i) ? `<span class="pick">${marked}</span>` : marked); })}</span>`).join('')}</span>`;
         return '';
       }
       if (r.ipa) return `<span class="ipa">${r.ipa.show ? `<span class="ipa-acc">${r.ipa.accent === 'GA' ? 'US' : 'UK'}</span>` : ''}/${esc(r.ipa.text)}/</span>`;
@@ -172,7 +172,7 @@ function runs(rs: Run[]): string {
       return t;
     })
     .join('');
-  return inline + stack;
+  return (STYLE === 'young' ? keepWithGap(inline) : inline) + stack;
 }
 
 // Emoji icons and symbols, drawn the same way as in the app.
@@ -252,7 +252,7 @@ function block(b: Block): string {
     case 'media': {
       const info = SOUNDS[b.id];
       // A Collab document prints a code for each recording; a lesson has one code for them all, at its end.
-      if ((b.game || QR_ON) && info?.svg) return `<div class="qr-block"><span class="qr-code">${info.svg}</span><span class="qr-text"><span class="qr-kind">${b.game ? 'Scan to play' : b.video ? 'Scan to watch' : 'Scan to listen'}</span><strong>${esc(b.title)}</strong>${b.game ? '<span>Sign in with your class account.</span>' : ''}<span class="qr-url">${esc(info.url.replace(/^https?:\/\//, '').split('/')[0])}</span></span></div>`;
+      if ((b.game || QR_ON) && info?.svg) return `<div class="qr-block"><span class="qr-code">${info.svg}</span><span class="qr-text"><span class="qr-kind">${b.game ? 'Scan to play' : b.video ? 'Scan to watch' : 'Scan to listen'}</span><strong>${esc(b.title)}</strong>${b.game && !b.guest ? '<span>Sign in with your class account.</span>' : ''}<span class="qr-url">${esc(b.guest ? info.url.replace(/^https?:\/\//, '') : info.url.replace(/^https?:\/\//, '').split('/')[0])}</span></span></div>`;
       // Said on the line of its instruction (mediaChips).
       if (LIFTED.has(b)) return '';
       const n = MEDIA_NO[b.id];
@@ -315,7 +315,7 @@ function block(b: Block): string {
         return tableHtml(t, (_n, c) => runs(at.get(c)!), { className: 'grid' + (t.striped && !t.set ? ' striped' : '') + (t.lines !== 'all' && !t.set ? ` lines-${t.lines}` : '') });
       }
       const puzzle = !b.structure && b.rows.length > 1 && b.rows.slice(1).every((r) => r.every((c) => c.length <= 2));
-      return `<table class="${puzzle ? 'puzzle' : 'grid'}"><tbody>${b.rows
+      return `<table class="${b.board ? `grid board board-${b.board}` : puzzle ? 'puzzle' : 'grid'}"><tbody>${b.rows
         .map((r, ri) => (ri === 0 && puzzle ? '' : `<tr>${r.map((c, ci) => { const rich = b.cells?.[ri]?.[ci]; const inner = rich && !puzzle ? runs(rich) : esc(c); const cell = b.structure?.[ri]?.[ci]; if (cell) { const tag = cell.header ? 'th' : 'td'; return `<${tag} rowspan="${cell.rowspan}" colspan="${cell.colspan}">${inner}</${tag}>`; } return ri === 0 ? `<th>${inner}</th>` : c === '■' ? '<td class="blk"></td>' : `<td>${/^\d+$/.test(c) && puzzle ? `<i>${esc(c)}</i>` : inner}</td>`; }).join('')}</tr>`))
         .join('')}</tbody></table>`;
     }
@@ -327,8 +327,8 @@ function block(b: Block): string {
       if (b.box) return boxHtml(b.box, b.blocks.map(block).join(''));
       // emails, web pages and notes become a framed text in a sans font, like a coursebook "realia" box;
       // rule and tip boxes get a light grey tint with their label
-      const realia = ['paper', 'email', 'web', 'letter', 'message', 'note', 'sticky', 'box'].includes(b.style) && !b.label;
-      return `<div class="callout${realia ? ' realia' : ''}">${b.label ? `<div class="c-label">${b.labelRuns?.length ? runs(b.labelRuns) : esc(b.label)}</div>` : ''}${b.blocks.map(block).join('')}</div>`;
+      const realia = ['paper', 'email', 'web', 'letter', 'message', 'note', 'sticky', 'box', 'names'].includes(b.style) && !b.label;
+      return `<div class="callout${realia ? ' realia' : ''}${b.style === 'names' ? ' names' : ''}">${b.label ? `<div class="c-label">${b.labelRuns?.length ? runs(b.labelRuns) : esc(b.label)}</div>` : ''}${b.blocks.map(block).join('')}</div>`;
     }
   }
 }
@@ -354,7 +354,7 @@ function taskUnit(t: WsTask, num: number, marks: boolean, lead = '', more = '', 
     return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}<b class="subex-l">${esc(first.letter)}</b><span class="ex-text">${identityHtml(t.identity)}${exIcons(t)}${mediaChips([...t.blocks.slice(0, firstIndex), ...first.blocks, ...rest])}${esc(first.text)}</span></div><div class="ex-body">${lead}${t.blocks.slice(0,firstIndex).map(block).join('')}<div class="subex-b">${first.blocks.map(measuredBlock).join('')}</div>${rest.map(block).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
   }
   const vl = versionLetter(t.variant);
-  return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${identityHtml(t.identity)}${t.variant && vl ? `<span class="ws-vsign">${versionSignHtml(vl)}</span> ` : ''}${exIcons(t)}${mediaChips(t.blocks)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant && !vl ? ' · '+esc(t.variant) : ''}</span></div><div class="ex-body">${lead}${t.blocks.map(measuredBlock).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
+  return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${identityHtml(t.identity)}${t.variant && vl ? `<span class="ws-vsign">${versionSignHtml(vl)}</span> ` : ''}${exIcons(t)}${mediaChips(t.blocks)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant && !vl ? ' · '+esc(t.variant) : ''}</span></div><div class="ex-body">${lead}${STYLE === 'young' ? drawBeside(t.blocks, measuredBlock, SHEET_COLS) : t.blocks.map(measuredBlock).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
 }
 
 // ---------------------------------------------------------------- Worksheets
@@ -503,6 +503,11 @@ let SOUNDS: NonNullable<Options['sounds']> = {};
 let QR_ON = true;
 // The lesson style of this print (Exam Prep adds “Questions 1–6” to each exercise).
 let STYLE: Options['lessonStyle'] = 'adult';
+// Exam Prep: two or three options stand in one row when they fit on one line (examWorksheet.ts); longer ones are a list.
+let ROW_LETTERS = 60;
+// Exam Prep’s option letters are capitals on the page, so they are in the answer key too.
+const keyText = (a: WsTask['answers'][number]) => (a.letters && STYLE === 'exam' ? a.text.toUpperCase() : a.text);
+let SHEET_COLS = 1;
 // Printing in black and white: pictures with a black-and-white version use it.
 let MONO = false;
 // Printing one activity on its own, from its own menu.
@@ -654,12 +659,18 @@ p { margin: 0 0 1.4mm; }
 .ml { min-width: 3.2mm; margin-right: 1.2mm; font-weight: 600; }
 .callout { margin: 1mm 0 2.6mm; padding: 2.4mm 3.2mm 1mm; background: #efeeeb; border-left: 1.6pt solid var(--accent); }
 .callout.realia { background: #fff; border: .7pt solid #3d3a36; font: ${small ? '8.2pt' : '9.2pt'}/1.5 Karla, sans-serif; padding: 2.6mm 3.4mm 1.4mm; }
+/* The people or things a question's letters stand for. */
+.callout.names { width: fit-content; max-width: 100%; box-sizing: border-box; font: inherit; }
+.callout.names p { margin: 0 0 .8mm; }
 .c-label { font: 800 7pt Karla, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #4b4843; margin-bottom: 1mm; }
 table.grid { border-collapse: collapse; width: auto; max-width: 100%; margin: 1mm 0 2.6mm; font-size: .95em; }
 table.grid th { text-align: left; font: 700 7.5pt Karla, sans-serif; letter-spacing: .04em; padding: 1.4mm 2mm; border-bottom: .9pt solid var(--ink); }
 table.grid td { padding: 1.4mm 2mm; border-bottom: .5pt solid #bdb8b1; height: 7mm; }
 ${tableBaseCss('table.grid')}
 table.grid.striped tr:nth-child(even) > td { background-color: #f1f1ef; }
+table.grid.board { width: 126mm; max-width: 100%; table-layout: fixed; margin: 2mm 0 4mm; }
+table.grid.board td { height: 34mm; padding: 2mm; border: .9pt solid var(--ink); vertical-align: top; }
+table.grid.board-4 td { height: 28mm; font-size: .92em; }
 table.grid.lines-none :is(td, th) { border-bottom-color: transparent; }
 table.grid :is(td, th) { white-space: pre-line; }
 table.grid:is(.tbl-set, .tbl-sized, .tbl-content) :is(td, th) { vertical-align: top; }
@@ -860,6 +871,7 @@ ${boardShapesCss}
 ${printCss}
 ${opts.mono ? MONO_CSS : ''}
 ${opts.mono && opts.lessonStyle === 'young' ? YOUNG_MONO_CSS : ''}
+${opts.mono && opts.lessonStyle === 'exam' ? EXAM_MONO_CSS : ''}
 ${L.dense ? denseCss(opts) : ''}
 `;
 }
@@ -943,13 +955,26 @@ img.bw-version { filter: grayscale(1); }
 .unit table.tbl-set { filter: grayscale(1); }
 `;
 
+// Exam Prep in black and white: its labels, numbers and titles are ink too.
+const EXAM_MONO_CSS = `
+:root { --accent-strong: #1d1b18 !important; }
+`;
+
 // Young learner pages in black and white: the solid number circles and badges become outlined.
 const YOUNG_MONO_CSS = `
+.ex-ans { color: #262420; }
 .ex-n { background: #fff !important; color: #1d1b18 !important; border: 1.2pt solid #1d1b18; box-sizing: border-box; }
 .tbox.s-speech .bubble { border-color: #1d1b18 !important; }
 .tbox.s-speech .bubble::after { border-color: #1d1b18 !important; }
 .tbox.s-speech.side-right .bubble { border-width: 2pt; }
 .callout, .tbox.s-info { border: 1pt solid #1d1b18 !important; }
+.band:not(.ws-band) .band-title h1, .section h2 { background: #fff !important; color: #1d1b18 !important; border: 1.2pt solid #1d1b18; border-left: 0; }
+.callout > .c-label, .tbox.s-info .tbox-ihead { background: #fff !important; color: #1d1b18 !important; border: .9pt solid #1d1b18; }
+.tbox.s-info .tbox-title { border: 0; }
+.tbox.s-info .tbox-symbol { background: #1d1b18 !important; color: #fff !important; }
+.unit table:not(.tbl-set) { border-color: #1d1b18; }
+.unit table:not(.tbl-set) tr:first-child > :is(td, th) { color: #1d1b18 !important; border-bottom: 1.2pt solid #1d1b18; }
+.ppw-you { background: #fff !important; color: #1d1b18 !important; border-color: #1d1b18; }
 `;
 
 // The pieces of a worksheet for the worksheet view in the lesson editor: its styles, the header band,
@@ -980,6 +1005,8 @@ export function sheetParts(title: string, items: WsItem[], opts: Options) {
   QR_ON = opts.qr !== false;
   LIFTED = new Set();
   STYLE = opts.lessonStyle ?? 'adult';
+  ROW_LETTERS = opts.paper === 'A5' ? 42 : 60;
+  SHEET_COLS = sheetLayout(opts).cols;
   const marks = !!opts.marks;
   MEDIA_NO = mediaNumbers(items);
   const numbers = taskNumbers(items), sheets = worksheetsOf(items);
@@ -1075,7 +1102,7 @@ function teacherUnits(items: WsItem[], numOf: Map<WsTask, number>, opts: Options
     const answers = answered.map((x) => {
       const short = Math.max(...x.answers.map((a) => a.text.length)) <= 44;
       const which = set.length > 1 && !oneKey && x.variant ? (versionLetter(x.variant) ? `Learner ${versionLetter(x.variant)}` : x.variant) : '';
-      return `<div class="tn-answers"><span class="tn-label">Answers${which ? ` · ${esc(which)}` : ''}</span><div class="tn-ans${short ? ' run' : ''}">${x.answers.map((a) => `<p><b class="qn">${esc(String(a.label ?? a.n))}</b>${esc(a.text)}</p>`).join('')}</div></div>`;
+      return `<div class="tn-answers"><span class="tn-label">Answers${which ? ` · ${esc(which)}` : ''}</span><div class="tn-ans${short ? ' run' : ''}">${x.answers.map((a) => `<p><b class="qn">${esc(String(a.label ?? a.n))}</b>${esc(keyText(a))}</p>`).join('')}</div></div>`;
     });
     const scripts = opts.key ? set.flatMap((x) => x.media ?? []).filter((id) => SOUNDS[id]?.script.length).flatMap((id) => {
       const m = SOUNDS[id], label = MEDIA_NO[id]?.label ?? '';
@@ -1102,6 +1129,8 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   LIFTED = new Set();
   MEDIA_NO = mediaNumbers(parts.flatMap((x) => x.items));
   STYLE = opts.lessonStyle ?? 'adult';
+  ROW_LETTERS = opts.paper === 'A5' ? 42 : 60;
+  SHEET_COLS = sheetLayout(opts).cols;
   // An organisation's teachers print with its logo and colour.
   const org = opts.ownBrand === false ? undefined : currentOrg();
   const brandLogo = org?.brand?.wide || org?.brand?.logo || '';
@@ -1209,7 +1238,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
             const callWords = (opts.notes && !opts.learner) || alone ? teacherPieces(t).map((p) => `<div class="tcalls">${p.html}</div>`).join('') : '';
             if (!answers.length && !scripts.length && !callWords) return '';
             const sc = scripts.map((m) => `<div class="tscript"><span class="tnotes-h">${m.label ? `${m.label} · ` : ''}${m.video ? 'Video script' : 'Audioscript'} <i>${esc(m.title)}</i></span>${m.script.map((l) => `<p>${esc(l)}</p>`).join('')}</div>`).join('');
-            return `<div class="unit key"><div class="ex-head"><b class="ex-n">${numOf.get(t) ?? i + 1}</b><span class="ex-text">${esc(t.instructions?.trim() || t.title || t.activities?.map((c) => ACTIVITY_LABELS[c.kind]).join(', ') || '')}</span></div><div class="ex-body">${answers.map((a) => `<p><b class="qn">${esc(String(a.label ?? a.n))}</b>${esc(a.text)}</p>`).join('')}${sc}${callWords}</div></div>`;
+            return `<div class="unit key"><div class="ex-head"><b class="ex-n">${numOf.get(t) ?? i + 1}</b><span class="ex-text">${esc(t.instructions?.trim() || t.title || t.activities?.map((c) => ACTIVITY_LABELS[c.kind]).join(', ') || '')}</span></div><div class="ex-body">${answers.map((a) => `<p><b class="qn">${esc(String(a.label ?? a.n))}</b>${esc(keyText(a))}</p>`).join('')}${sc}${callWords}</div></div>`;
           })
           .filter(Boolean)
       : [];
@@ -1268,7 +1297,7 @@ ${templates}
   // Move the last parts of el into restEl (an empty copy of it) until the column is no longer too
   // full, going inside the last part when it is too tall on its own. Pictures, tables and drawings
   // are never cut.
-  var SOLID = 'svg, img, table, figure, .ws-snk, .cuew-card, .qr-block, .tl, .dgw, .dcut-wrap, .wordbox, .sbw-p, .ws-lines, .pa-piece, p, li${opts.lessonStyle === 'young' ? ', .ws-box' : ''}';
+  var SOLID = 'svg, img, table, figure, .ws-snk, .cuew-card, .qr-block, .tl, .dgw, .dcut-wrap, .wordbox, .sbw-p, .ws-lines, .pa-piece, p, li${opts.lessonStyle === 'young' ? ', .ws-box, .ws-side' : ''}';
   function cut(col, el, restEl) {
     ${opts.lessonStyle === 'young' ? `// Keep normal-sized blocks whole. Recurse only when a single block exceeds a page.
     while (over(col) && el.children.length > 1) {

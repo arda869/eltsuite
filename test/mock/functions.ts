@@ -228,6 +228,38 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     }));
     return { data: { title: saved.title, accent: saved.accent, classId: saved.classId, itemId: saved.itemId, items, credit: { name: 'Teacher One', org: '' } } };
   }
+  // A minigame's link (functions/minigames/link.js): the teacher's side, then the player's.
+  if (name === 'minigameLink') {
+    const { getAuth } = await import('./auth');
+    const uid = getAuth().currentUser?.uid, key = (d.classId ? ['class', d.classId, d.itemId, d.taskId, d.gameId] : ['doc', d.docId, d.taskId, d.gameId]).filter(Boolean).join('/');
+    const ref = doc(db, 'miniShares', key.replace(/\//g, '_')), saved = (await getDoc(ref)).data();
+    if (localStorage.getItem('mock.minigameLinkFails')) throw Object.assign(Error('unavailable'), { code: 'functions/unavailable' });
+    if (d.action === 'on') {
+      if (saved?.code) return { data: { code: saved.code } };
+      const code = Array.from({ length: 12 }, () => '23456789abcdefghjkmnpqrstvwxyz'[Math.floor(Math.random() * 30)]).join('');
+      await setDoc(ref, { ...Object.fromEntries(Object.entries(d).filter(([k]) => k !== 'action')), key, owner: uid, code, at: Date.now() });
+      return { data: { code } };
+    }
+    if (d.action === 'off') await updateDoc(ref, { code: null });
+    else for (const x of (await getDocs(collection(db, 'miniPlays'))).docs) if (x.data().share === ref.id) await deleteDoc(x.ref);
+    return { data: { code: null } };
+  }
+  if (name === 'minigamePlay') {
+    const refuse = (code: string, message: string) => Object.assign(Error(message), { code: 'functions/' + code });
+    if (localStorage.getItem('mock.minigamePlayFails') === d.action) throw refuse('unavailable', 'unavailable');
+    if (d.action === 'name') { const { cleanName } = await import('../../functions/quiz/engine.js'), named = cleanName(d.name); if (named.error) throw refuse('invalid-argument', named.error); return { data: named }; }
+    const share = (await getDocs(collection(db, 'miniShares'))).docs.find((x: any) => x.data().code === d.code), s = share?.data();
+    // The real code decides what goes out (functions/minigames/play.js).
+    const { forGuest, gameIn } = await import('../../functions/minigames/play.js'), at = async (...path: string[]) => (await getDoc(doc(db, ...(path as [string, string])))).data() as any;
+    const file = s?.docId && await at('sharedDocs', s.docId), cls = s?.classId && await at('classes', s.classId);
+    const task = s?.taskId && await (cls ? at('classes', s.classId, 'items', s.itemId, 'tasks', s.taskId) : at('sharedDocs', s.docId, 'tasks', s.taskId));
+    const mini: any = task ? gameIn(task.content, s.gameId) : file?.deletedAt ? null : file?.mini;
+    if (!mini) throw refuse('not-found', 'This game isn’t here any more. Ask your teacher.');
+    if (d.action === 'open') return { data: forGuest(mini, mini.title || task?.title || file?.title, cls ? (cls.lessonStyle === 'young' ? 'young' : 'adult') : undefined) };
+    if (d.action === 'sound') return { data: { data: (await at(...(cls ? ['classes', s.classId] : s.taskId ? ['users', s.owner] : ['sharedDocs', s.docId]), 'media', d.id))?.data } };
+    if (d.action === 'finish') await setDoc(doc(db, 'miniPlays', `${share.id}_${d.play}`), { share: share.id, owner: s.owner, name: d.name, ...d.result, at: Date.now(), deleteAt: Date.now() + 30 * 864e5 });
+    return { data: { kept: true } };
+  }
   if (name === 'mediaPage') {
     if (!(await getDoc(doc(db, 'classes', d.classId, 'media', d.mediaId))).exists()) throw Object.assign(Error('gone'), { code: 'functions/not-found' });
     return { data: { credit: { name: 'Teacher One', org: '' } } };

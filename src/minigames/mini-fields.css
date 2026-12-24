@@ -30,17 +30,36 @@ html:root .mini-pair [data-part='c'] { border-top: 1px solid var(--hair); font-w
 .mini-games b { font: 600 12px/16px var(--sans); text-align: center; }
 .mini-opts .switch-row { min-height: 36px; font-weight: 600; }
 .mini-opts .switch-row + .hint { margin: 0; }
+/* A classroom game's: the things of a set, pictures, and sentences to start from (ClassicFields.tsx). */
+.mini-words > .field, .mini-opts .field { display: flex; flex-direction: column; gap: 8px; }
+.mini-words .field > span:first-child { font: 600 14px/20px var(--sans); color: var(--ink); }
+.mini-words li.has-pic { grid-template-columns: 16px 36px minmax(0, 1fr) 30px; }
+.mini-pic { display: grid; place-items: center; width: 36px; height: 36px; margin: 1px 0 0; padding: 0; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--muted); cursor: pointer; overflow: hidden; }
+.mini-pic:hover { border-color: var(--accent-strong); color: var(--ink); }
+.mini-pic:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.mini-pic img { width: 100%; height: 100%; object-fit: cover; }
+.mini-marks { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; border-top: 1px solid var(--hair); }
+.mini-marks > span { display: inline-flex; align-items: stretch; max-width: 100%; height: 30px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--hair-strong); overflow: hidden; }
+.mini-marks > span.on { box-shadow: inset 0 0 0 2px var(--accent-strong); background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
+.mini-marks .mini-pic { width: 30px; height: 30px; margin: 0; border: 0; border-right: 1px solid var(--hair); border-radius: 0; background: none; }
+.mini-marks button[aria-pressed] { min-width: 0; padding: 0 12px; border: 0; background: none; color: var(--ink); font: 500 13px/30px var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.mini-marks button[aria-pressed=true] { font-weight: 700; }
+.mini-marks button:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: -2px; border-radius: 10px; }
+.mini-opts > div > .hint { margin: 8px 0 0; }
+html:root .mini-opts .field input[type=text] { box-sizing: border-box; width: 100%; height: 36px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); font: 14px var(--sans); }
+.mini-frames { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.mini-frames .btn { max-width: 100%; white-space: normal; text-align: left; }
 /* Its link and what its players scored (MiniLink.tsx). */
 .mini-link, .mini-link section { display: flex; flex-direction: column; align-items: stretch; gap: 12px; font: 14px/1.4 var(--sans); color: var(--ink); }
 .mini-link :is(p, h3, h4, ul) { margin: 0; }
 .mini-link > .btn { align-self: flex-start; }
 html:root .mini-link input.mini-url { box-sizing: border-box; width: 100%; height: 36px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); font: 14px var(--sans); text-overflow: ellipsis; }
-.mini-code { display: flex; align-items: stretch; gap: 12px; }
+.mini-code { display: flex; flex-wrap: wrap; align-items: stretch; gap: 12px; }
 .mini-code > span { flex: none; box-sizing: border-box; width: 124px; height: 124px; padding: 8px; border-radius: 12px; border: 1px solid var(--hair-strong); background: #fff; }
 .mini-code svg { display: block; width: 100%; height: 100%; }
-.mini-code > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.mini-code > div { flex: 1 1 136px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 html:root .mini-code .btn { width: 100%; height: 36px; min-height: 36px; padding: 0 8px; justify-content: center; white-space: nowrap; }
-.mini-said:empty { display: none; }
+.mini-link-said:empty { display: none; }
 .mini-link section { margin-top: 4px; padding-top: 16px; border-top: 1px solid var(--hair); }
 .mini-link h3 { font: 600 16px/24px var(--sans); }
 .mini-link h4 { font: 600 13px/16px var(--sans); }
@@ -49,7 +68,7 @@ html:root .mini-code .btn { width: 100%; height: 36px; min-height: 36px; padding
 .mini-missed span { min-width: 0; overflow-wrap: anywhere; }
 .mini-link table { width: 100%; border-collapse: collapse; font: 14px/20px var(--sans); }
 .mini-link :is(th, td) { padding: 8px 4px; border-bottom: 1px solid var(--hair); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-.mini-link th { font: 500 13px/16px var(--sans); color: var(--muted); }
+.mini-link th { font: 500 13px/16px var(--sans); color: var(--muted); text-transform: none; letter-spacing: 0; }
 .mini-link :is(th, td):not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .mini-link td small { display: block; font-size: 13px; color: var(--muted); }
 .mini-link section .btn { align-self: flex-start; }

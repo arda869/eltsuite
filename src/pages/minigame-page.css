@@ -1,0 +1,29 @@
+/* What a minigame's link opens (MinigamePage.tsx): a nickname in front of the game's world, then the game. */
+html:has(.mini-guest) { scrollbar-gutter: auto; }
+.mini-guest { --app-deep: #4b4997; position: relative; box-sizing: border-box; min-height: 100dvh; display: grid; place-items: center; padding: 16px; background: #1c1b4a; font-family: var(--sans); color: var(--ink); overflow: hidden; }
+.mini-behind { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mini-door { position: relative; box-sizing: border-box; width: min(100%, 400px); padding: 24px; border-radius: 24px; background: var(--paper); box-shadow: 0 24px 64px -16px rgba(16, 14, 48, .6); }
+.mini-door form { display: flex; flex-direction: column; margin-top: 16px; }
+.mini-door h1 { margin: 0 0 16px; font: 600 28px/1.2 var(--serif); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.mini-door > h1 { margin-top: 16px; font-size: 20px; line-height: 1.35; }
+.mini-door p { margin: 0; font-size: 15px; line-height: 1.45; color: var(--muted); }
+.mini-door p.mini-kind { margin-bottom: 4px; font: 700 14px/20px var(--sans); color: color-mix(in srgb, #5856a8 72%, var(--ink)); }
+.mini-door label { margin-bottom: 4px; font: 600 15px/20px var(--sans); }
+html:root .mini-door input { box-sizing: border-box; width: 100%; height: 48px; margin: 0 0 8px; padding: 0 16px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); color: var(--ink); font: 17px var(--sans); }
+.mini-door #mini-wrong { min-height: 22px; margin: 4px 0; color: var(--bad, #a33b2b); font-weight: 600; }
+html:root .mini-door .btn.primary { width: 100%; height: 48px; min-height: 48px; justify-content: center; border-radius: 12px; background: var(--app-deep); border-color: var(--app-deep); color: #fff; font: 700 16px var(--sans); }
+.mini-guest.is-playing { height: 100dvh; padding: 0; place-items: stretch; }
+.mini-guest.is-playing .mini-room { margin: 24px; }
+.mini-sent { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; min-height: 30px; font: 14px/1.4 var(--sans); }
+@media (max-width: 640px), (max-height: 500px) {
+  .mini-guest.is-playing .mini-room { margin: 0; }
+  .mini-guest.is-playing .mini-stage { border-radius: 0; box-shadow: none; }
+}
+/* A phone on its side: the name on the left and the box on the right, so nothing is under the fold. */
+@media (max-height: 500px) and (min-width: 600px) {
+  .mini-door { width: min(100%, 640px); padding: 16px 24px; }
+  .mini-door form { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; margin-top: 8px; }
+  .mini-door form > * { grid-column: 2; } .mini-door form > :is(.mini-kind, h1) { grid-column: 1; }
+  .mini-door form > h1 { grid-row: 2 / span 5; font-size: 24px; }
+  .mini-door form > label { grid-row: 1; } .mini-door form > input { grid-row: 2; } .mini-door form > #mini-about { grid-row: 3; font-size: 14px; } .mini-door form > #mini-wrong { grid-row: 4; } .mini-door form > .btn { grid-row: 5; }
+}

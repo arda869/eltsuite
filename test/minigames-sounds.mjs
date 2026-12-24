@@ -32,7 +32,7 @@ const axe = async (p, where) => {
   const r = await p.evaluate(() => window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }));
   if (r.violations.length) throw Error(`${where}: ${r.violations.map((v) => `${v.id} (${v.nodes.map((n) => n.target).join(', ')})`).join('; ')}`);
 };
-const SAFARI = 'game=safari&words=ship:sheep|cup:cap|bed:bad,bird&recorded=ship|sheep|cup|bed', DRUMS = 'game=drums&words=banana:ba-NA-na|cat:cat|photographer:pho-TO-gra-pher&recorded=banana|cat|photographer', POTATO = 'game=potato&words=Things in a kitchen:a spoon|Jobs:';
+const SAFARI = 'game=safari&look=young&words=ship:sheep|cup:cap|bed:bad,bird&recorded=ship|sheep|cup|bed', DRUMS = 'game=drums&look=young&words=banana:ba-NA-na|cat:cat|photographer:pho-TO-gra-pher&recorded=banana|cat|photographer', POTATO = 'game=potato&look=young&words=Things in a kitchen:a spoon|Jobs:';
 const SMALL = 'Small drum: a light beat', LARGE = 'Big drum: the strong beat';
 
 const journeys = {
@@ -92,12 +92,15 @@ const journeys = {
     const mia = await open(url('Mia'), { ctx }), ken = await open(url('Ken'), { ctx }), pages = { Mia: mia, Ken: ken };
     // One of them begins, and the other is in it too.
     await play(mia); await ken.locator('.mini.is-on').waitFor();
+    // Both watches are held, and moved on by hand until it has landed: on a slow machine it doesn't go off in the middle.
+    let held = await mia.evaluate(() => Date.now()); const lands = async () => { for (let i = 0; i < 10; i++) { held += 100; for (const p of [mia, ken]) await p.evaluate((t) => new Promise((done) => { window.miniClock = t; requestAnimationFrame(() => requestAnimationFrame(done)); }), held); } };
     const who = async (p, me) => { const t = await p.locator('.mini-facts').innerText(); return /You have it/.test(t) ? me : /(\w+) has it/.exec(t)?.[1]; };
     let has = await who(mia, 'Mia');
     for (let n = 1; n <= 4; n++) {
       const other = has === 'Mia' ? 'Ken' : 'Mia';
       await until(pages[other], async () => (await who(pages[other], other)) === has && (await who(pages[has], has)) === has, `both screens to say ${has} has it`);
       if (await pages[other].locator('.mini-hit').count()) throw Error(`${other} can’t pass a potato that ${has} has.`);
+      await lands();
       await until(pages[has], async () => { if ((await who(pages[has], has)) === has) await press(pages[has], 'Pass the potato').catch(() => {}); return (await who(pages[has], has)) === other; }, `${has} to pass it`);
       await until(pages[other], async () => (await pages[other].locator('.mini-facts').innerText()).includes(n === 1 ? '1 pass' : `${n} passes`), `${n} passes on the other screen`);
       has = other;
@@ -106,6 +109,7 @@ const journeys = {
     const stays = has === 'Mia' ? 'Ken' : 'Mia'; await pages[has].close(); await pages[stays].evaluate((n) => window.miniPeople([n, 'Leo']), stays);
     await until(pages[stays], async () => ['Leo', stays].includes(await who(pages[stays], stays)), 'the potato to be with somebody who is there');
     const seen = await pages[stays].evaluate(() => JSON.stringify(window.miniPlay())); if (JSON.parse(seen).a[0]?.p !== 4) throw Error('The passes are kept: ' + seen);
+    await pages[stays].evaluate(() => { delete window.miniClock; });
     await plateIs(pages[stays], 'Jobs');
     await ctx.close();
   },
@@ -147,10 +151,40 @@ const journeys = {
         if (h.l < seen.box.l - 1 || h.r > seen.box.r + 1 || h.t < seen.box.t - 1 || h.b > seen.box.b + 1) throw Error(`${where}: part of the bar is cut off: ${JSON.stringify(h)}`);
         if (h.l < seen.frame.r - 1 && h.r > seen.frame.l + 1 && h.t < seen.frame.b - 1 && h.b > seen.frame.t + 1) throw Error(`${where}: the bar covers the frame: ${JSON.stringify([h, seen.frame])}`);
       }
-      if (Math.abs(seen.frame.w / seen.frame.h - 4 / 3) > 0.02) throw Error(`${where}: the frame is not 4 by 3.`);
+      // A phone held upright has the upright frame. In a page a tablet shows the game wider than it is high.
+      const upright = size[0] < 620; if (upright !== seen.box.h > seen.box.w) throw Error(`${where}: the game stands ${seen.box.w} by ${seen.box.h}.`);
+      if (Math.abs(seen.frame.w / seen.frame.h - (upright ? 3 / 4 : 4 / 3)) > 0.02) throw Error(`${where}: the frame is ${seen.frame.w} by ${seen.frame.h}.`);
+      // Nothing that can be pressed is under the clue, the score or the buttons.
+      for (const h of seen.hits) for (const b of seen.hud) if (h.l < b.r - 1 && h.r > b.l + 1 && h.t < b.b - 1 && h.b > b.t + 1) throw Error(`${where}: the bar covers something to press: ${JSON.stringify([h, b])}`);
       // Turned on its side, the game goes on.
-      if (size[0] === 390) { await p.setViewportSize({ width: 844, height: 390 }); await p.locator('.mini.is-side.is-on').waitFor(); }
+      if (size[0] === 390) {
+        await p.setViewportSize({ width: 844, height: 390 }); await p.locator('.mini.is-side.is-on').waitFor(); await p.waitForTimeout(400);
+        const f = await p.locator('.mini-frame').boundingBox(), hits = await p.locator('.mini-hit').evaluateAll((all) => all.map((e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; }));
+        if (!hits.length) throw Error(`${where}: turned, there is nothing to press.`);
+        for (const h of hits) if (h.l < f.x - 1.5 || h.r > f.x + f.width + 1.5 || h.t < f.y - 1.5 || h.b > f.y + f.height + 1.5) throw Error(`${where}: turned, something to press has left the frame: ${JSON.stringify([h, f])}`);
+      }
       await p.context().close();
+    }
+  },
+  'The grown-up look: the same game': async () => {
+    for (const [query, name] of [[SAFARI, 'ship'], [DRUMS, SMALL], [POTATO, 'Pass the potato']]) for (const size of [[390, 844], [1200, 800]]) {
+      const where = `${query.slice(5, 11)} at ${size.join(' by ')}`, seen = {};
+      for (const look of ['young', 'adult']) {
+        const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, reducedMotion: 'reduce' }); await ctx.addInitScript(() => { window.miniClock = 1.8e12; });
+        const p = await open(query.replace('look=young', 'look=' + look), { ctx });
+        if (await p.locator('.mini').getAttribute('data-look') !== look) throw Error(`${where}: it doesn’t look ${look}.`);
+        if ((await p.locator('.mini-back img').getAttribute('src')).includes('-adult') !== (look === 'adult')) throw Error(`${where}: another look’s picture is behind the start.`);
+        await play(p); await p.evaluate(() => { window.miniClock = 1.8e12 + 9000; }); await p.locator('.mini-hits').getByRole('button', { name, exact: true }).waitFor(); await p.waitForTimeout(400);
+        seen[look] = await p.evaluate(() => ({ plate: document.querySelector('.mini-plate > span').textContent, facts: document.querySelector('.mini-facts').textContent, hits: [...document.querySelectorAll('.mini-hit')].map((e) => { const b = e.getBoundingClientRect(); return [e.getAttribute('aria-label') ?? e.textContent, ...[b.left, b.top, b.width, b.height].map(Math.round)]; }) }));
+        if (look === 'adult') {
+          if (size[0] > 900) await axe(p, `${where}, grown up`);
+          await press(p, name);
+          if (name === 'ship') await until(p, async () => (await log(p)).some((x) => x.ok), 'the photo to count');
+          if (name === 'Pass the potato') await until(p, async () => (await p.locator('.mini-facts').innerText()).includes('1 pass'), 'the pass to count');
+        }
+        await ctx.close();
+      }
+      same(seen.adult, seen.young, `${where}: what is asked and where it is pressed`);
     }
   },
   'What the teacher sets': async () => {

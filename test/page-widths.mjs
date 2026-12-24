@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 // One rule for how wide a page is (src/components/page-frame.css). Pages for browsing have 32 px clear at both
 // sides (16 px on tablets and phones) and use all the width inside; pages to read or fill in stay in a middle
 // column, 1080 px at most; screens to work in reach the edges. The top bar is in the same place on all of them.
-const BROWSE = (d) => [['/', '.hm-page'], ['/classes', '.home'], [`/class/${d.classId}`, '.cw-page'], ['/lessons', '.af'], ['/collab', '.af'], ['/pdf', '.af'], ['/media', '.af'], ['/reading', '.af'],
+const BROWSE = (d) => [['/', '.hm-page'], ['/classes', '.home'], [`/class/${d.classId}`, '.cw-page'], ['/lessons', '.af'], ['/collab', '.af'], ['/pdf', '.af'], ['/minigames', '.af'], ['/media', '.af'], ['/reading', '.af'],
   ['/my-files', '.lib-shell > .ma'], ['/resource-hub', '.hb-frame'], ['/resource-hub/admin', '.rhe-main'], ['/timetable', '.ttb-shell > main'], ['/timetable?history', '.ttc-shell > main'], ['/people', '.shell > .msg'], ['/people?show=colleagues', '.shell > .msg'], ['/admin', '.page-frame']];
 const READ = [['/settings', '.page-frame']];
 

@@ -18,11 +18,11 @@ import '../lessons/youngLesson.css';
 import '../lessons/examLesson.css';
 import '../lessons/themeLayers.css';
 import '../lessons/density.css';
-import { YoungBanner, YoungIconPicker, YoungInstr, YoungProgress, YoungScore } from '../lessons/young';
+import { YoungBanner, YoungIconPicker, YoungInstr } from '../lessons/young';
 import { ExamPartLine } from '../lessons/examStyle';
 import { strongAccent } from '../lib/lessonStyle';
 import { questionCount } from '../components/TaskRenderer';
-import { isAnswered, scoreTask } from '../lib/questions';
+import { isAnswered } from '../lib/questions';
 import { NSelect } from '../components/Select';
 import { TeacherLiveVideo } from '../components/LiveVideo';
 import { RecordButton } from '../components/LessonRecording';
@@ -50,7 +50,7 @@ import { draftsFromLesson, draftsFromSelection, type CardDraft } from '../flash/
 import { doc, getDoc, getDocs, writeBatch, onSnapshot, orderBy, query, setDoc, updateDoc } from 'firebase/firestore';
 import type { SharedDoc } from '../lib/sharedDocs';
 import { LESSON_VIEW_EVENT, type LessonView } from '../lessons/lessonView';
-import { AddToClassButton, FileLessonMenu, QrGlyph } from '../lessons/LessonFile';
+import { AddToClassButton, FileLessonMenu } from '../lessons/LessonFile';
 import { FileLessonAi, FILE_AI_NEXT } from '../lessons/FileLessonAi';
 import type { FileMenuRows } from '../lessons/LessonFile';
 import { RowUndo } from '../editor/RowUndo';
@@ -105,10 +105,12 @@ import { roleIn } from '../lib/coteach';
 import { WorksheetDialog } from '../components/WorksheetDialog';
 import { RecapDialog } from '../components/Recap';
 import { Chevron } from '../components/Chevron';
-import { useMenuKeys } from '../components/menuKeys';
+import { CoverArt } from '../components/Covers';
 import { IconBtn, UiIcon } from '../components/UiIcon';
 import { NotesEditor, NotesView } from '../editor/NotesEditor';
 import { EndLesson, LiveChip } from '../components/LiveBar';
+import { ClassTools } from '../components/ClassTools';
+import type { PaneTab } from '../components/PaneTabs';
 import { ModeMenu, type Mode } from '../components/ModeMenu';
 import { canPrint, canSendPdf, canTeachLive, canTryAsLearner, checksAnswers, hasReports, hasVideoRoom, modeOfItem, plansOnPaper, type LessonMode } from '../lib/lessonMode';
 import { changeKind, switchLessonMode } from '../lib/lessonModeSwitch';
@@ -215,9 +217,9 @@ type Draft = { title: string; instructions: string; instrDoc?: JSONContent | nul
 const DraftReview = lazy(() => import('../flash/DraftReview'));
 
 // In the lesson's menu once this teacher may record, or the class has recordings.
-function RecordingsItem({ classId, onOpen }: { classId: string; onOpen: () => void }) {
+function RecordingsItem({ classId, onOpen, role = 'menuitem' }: { classId: string; onOpen: () => void; role?: 'menuitem' }) {
   return useHasRecordings(classId) ? (
-    <button role="menuitem" onClick={onOpen}>
+    <button role={role} onClick={onOpen}>
       Lesson recordings
       <span className="hint" style={{ display: 'block' }}>
         Watch, share with the class or delete
@@ -585,6 +587,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const presence = usePresence(cls, teachingHere);
   const online = presence.filter(isOnline).sort((a, b) => a.name.localeCompare(b.name));
   const inLesson = online.filter((p) => p.itemId === itemId);
+  const away = classmates.filter((m) => !online.some((p) => p.learnerId === m.id));
   // Flashcards race: the sets in this lesson, and the learners in it now (else the class list).
   const race = useRace(isFile ? '' : classId);
   const raceDecks = useMemo(() => decksIn(tasks), [tasks]);
@@ -645,8 +648,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (!editWhileTeaching) return;
     setInkMode('off');
     setTimerMenu(false);
-    setActivityOpen(false);
-    setShowOpen(false);
+    setToolsOpen(false);
   }, [editWhileTeaching]); // eslint-disable-line react-hooks/exhaustive-deps
   const startTimer = (secs: number) => {
     setTimerMenu(false);
@@ -658,15 +660,22 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   };
   const stopTimer = () => (setTimerMenu(false), setLive(classId, { timer: null }));
   const addTime = (secs: number) => live?.timer && setLive(classId, { timer: { endsAt: Math.max(Date.now(), live.timer.endsAt) + secs * 1000, total: live.timer.total + secs } });
-  const timerRef = useRef<HTMLSpanElement>(null);
+  // The class's tools: open from the bar when there is no pane for them; the timer's settings open among them.
+  const [toolsOpen, setToolsOpen] = useState(false);
+  // The tab of the pane while teaching, and a count that goes up when a key asks for the tools.
+  const [paneTab, setPaneTab] = useState<PaneTab>('task');
+  const [askTools, setAskTools] = useState(0);
+  const timerByKey = () => (setPaneTab('tools'), setAskTools((n) => n + 1), setTimerMenu(true));
+  const toolsRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (!timerMenu) return;
-    const close = (e: MouseEvent) => timerRef.current && !timerRef.current.contains(e.target as Node) && setTimerMenu(false);
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setTimerMenu(false);
+    if (!timerMenu && !toolsOpen) return;
+    const shut = () => (setTimerMenu(false), setToolsOpen(false));
+    const close = (e: MouseEvent) => toolsRef.current && !toolsRef.current.contains(e.target as Node) && shut();
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && shut();
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', esc);
     return () => (document.removeEventListener('mousedown', close), document.removeEventListener('keydown', esc));
-  }, [timerMenu]);
+  }, [timerMenu, toolsOpen]);
   const pickLearner = () => {
     const pool = (inLesson.length ? inLesson.map((p) => ({ id: p.learnerId, name: p.name })) : classmates).filter((p) => p.name);
     if (!pool.length) return;
@@ -788,7 +797,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }, []);
   useEffect(() => {
     if (!exportOpen) return;
-    const close = (e: MouseEvent) => exportRef.current && !exportRef.current.contains(e.target as Node) && setExportOpen(false);
+    const close = (e: MouseEvent) => !exportRef.current?.contains(e.target as Node) && !toolsRef.current?.contains(e.target as Node) && setExportOpen(false);
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setExportOpen(false);
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', esc);
@@ -840,7 +849,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const copyMe = useMemo(() => (user ? { uid: user.uid, n: live?.teacherName ?? profile?.displayName ?? 'Teacher', a: profile?.avatar ?? null, teacher: true } : null), [user?.uid, live?.teacherName, profile?.displayName, profile?.avatar]); // eslint-disable-line react-hooks/exhaustive-deps
   const copies = useTeachCopies({ classId, tasks, task, sets: groupSets, liveSet: live?.groupSetId, rooms: groupRooms, exam: item?.type === 'exam', on: teachingHere && !isFile, mine: mineLive, me: copyMe, onFail: () => void tell('We couldn’t save that just now. Check your connection and try again.') });
   const way = copies.copies?.way;
-  const playing = JSON.stringify(copies.active ? Object.entries(copies.here).map(([id, p]) => ({ id, name: p.n.split(' ')[0] })) : []);
+  const playing = JSON.stringify(copies.active ? Object.entries(copies.here).map(([id, p]) => ({ id, name: p.n.split(' ')[0], ...(p.teacher ? { teacher: true } : {}) })) : []);
   const miniTogether = useMemo<MiniTogetherNow | null>(() => (copies.active && user ? { me: user.uid, people: JSON.parse(playing), shared: !copies.own } : null), [!!copies.active, user, playing, copies.own]); // eslint-disable-line react-hooks/exhaustive-deps
   useMiniBoards({ classId, content: draft?.content, version: task?.id ?? '', copies, on: teachingHere && !isFile && mineLive });
   const avatarOf = (learnerId: string) => classAvatars.byLearner[learnerId];
@@ -896,29 +905,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   useEffect(() => {
     if (!present && !projectQr && document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }, [present, projectQr]);
-  const [activityOpen, setActivityOpen] = useState(false);
-  const activityRef = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!activityOpen) return;
-    const close = (e: MouseEvent) => activityRef.current && !activityRef.current.contains(e.target as Node) && setActivityOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setActivityOpen(false);
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', esc);
-    return () => (document.removeEventListener('mousedown', close), document.removeEventListener('keydown', esc));
-  }, [activityOpen]);
-  // The Show menu in the teaching bar: Project QR, full screen and where the live answers are.
-  const [showOpen, setShowOpen] = useState(false);
-  const showRef = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!showOpen) return;
-    const close = (e: MouseEvent) => showRef.current && !showRef.current.contains(e.target as Node) && setShowOpen(false);
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [showOpen]);
-  const activityMenuRef = useRef<HTMLDivElement>(null);
-  const showMenuRef = useRef<HTMLDivElement>(null);
-  useMenuKeys(activityMenuRef, activityOpen, () => setActivityOpen(false));
-  useMenuKeys(showMenuRef, showOpen, () => setShowOpen(false));
   // Teacher notes for the selected task (only the teacher can read them).
   const [notes, setNotes] = useState('');
   const [notesDoc, setNotesDoc] = useState<JSONContent | null>(null);
@@ -992,7 +978,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       }
       else if (e.key === 'c' || e.key === 'C') panels.toggleRight();
       else if ((e.key === 'l' || e.key === 'L') && task) setTaskFlags(classId, itemId, task.id, { locked: !task.locked });
-      else if (e.key === 't' || e.key === 'T') (live?.timer && (live.timer.up || live.timer.endsAt > Date.now()) ? stopTimer() : setTimerMenu(true));
+      else if (e.key === 't' || e.key === 'T') (live?.timer && (live.timer.up || live.timer.endsAt > Date.now()) ? stopTimer() : timerByKey());
       else if (e.key === 'a' || e.key === 'A') setAnnouncing(true);
       else if (e.key === 'n' || e.key === 'N') notesPane.toggle();
       else return;
@@ -1206,6 +1192,15 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const draftRef = useRef<Draft | null>(null);
   draftRef.current = draft;
   const [versionsOpen, setVersionsOpen] = useState(false);
+
+  // A minigame's own link: a class's teachers, or the owner of a lesson file, can turn it on.
+  const saveFirst = useRef(flush);
+  saveFirst.current = flush;
+  const linkTask = task?.id, linkUid = user && !viewer && (!file || file.owner === user.uid) ? user.uid : '';
+  const gamesHere = useMemo(() => (linkTask && linkUid ? {
+    uid: linkUid, save: async () => { if (!(await saveFirst.current())) throw new Error('This lesson isn’t saved yet.'); },
+    place: (gameId: string) => (isFile ? { docId: itemId, taskId: linkTask, gameId } : { classId, itemId, taskId: linkTask, gameId }),
+  } : undefined), [linkTask, linkUid, isFile, classId, itemId]);
 
   async function flush(): Promise<boolean> {
     window.clearTimeout(timer.current);
@@ -1543,7 +1538,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     </button>
                   )}
                   {fam.length > 1 && vBadge(task)}
-                  {lessonStyleOf(c) === 'young' && taskNo === 1 && item?.title && <YoungBanner kicker={[c?.name, c?.level].filter(Boolean).join(' · ')} title={item.title} />}
+                  {lessonStyleOf(c) === 'young' && taskNo === 1 && item?.title && <YoungBanner kicker={[c?.name, c?.level].filter(Boolean).join(' · ')} title={item.title} art={<CoverArt cover={c?.cover} classId={media} />} />}
                   {lessonStyleOf(c) === 'exam' && <ExamPartLine n={taskNo} count={questionCount(draft.content)} />}
                   <div className="task-title-row">
                     {lessonStyleOf(c) === 'young' && taskNo > 0 && <span className="yl-activity-number" aria-hidden="true">{taskNo}</span>}
@@ -1599,6 +1594,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     lessonId={itemId}
                     taskContext={draft.instructions}
                     taskTitle={draft.title}
+                    games={gamesHere}
                     onNotebook={NOTEBOOK ? (word, sentence) => toNotebook({ type: 'vocab', word, example: sentence }) : undefined}
                     onFlashcards={viewer ? undefined : (sel) => setCardDrafts({ heading: 'Make cards from your selection', drafts: draftsFromSelection(sel.slice, sel.text, sel.block, sel.near, draft.title || task.title) })}
                     places={linkPlaces}
@@ -1614,6 +1610,138 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // Where the call is drawn: over the task on a phone, else in the right pane or its own window. With nowhere
   // to go (the pane closed, or full screen) the call window shows it.
   const callDocked = callHere && (phone || !!popout || (panels.right && !present));
+  // Teaching has one top bar (board 09): the class's tools sit in it, between the video room and the
+  // mode menu, only on the teaching screen (not while editing during a live lesson).
+  const teachScreen = teachingHere && !preview && !editWhileTeaching;
+  // Full screen puts the top bar away, so the class's tools sit in a strip over the task until it comes back.
+  const teachOverTask = teachScreen && fullscreen && present;
+  const timerOn = !!(live?.timer && (live.timer.up || live.timer.endsAt > Date.now()));
+  // One name whether it is on or off: on, it is lit and has a tick. Learners read “Following …” meanwhile.
+  const followers = live?.syncRoom ? activeSet?.groups.find((g) => g.id === live.syncRoom)?.name ?? 'This group' : 'Everyone';
+  // The bar keeps what is always needed: who is here, a hand going up, and Follow me. Everything else is in the
+  // class's tools (components/ClassTools.tsx), at the top of the right-hand pane.
+  const teachStatus = teachScreen ? (
+    <>
+      <LiveChip here={inLesson.length} of={c?.learnerCount ?? 0} since={live?.startedAt?.toMillis?.()} />
+      {(hands.length > 0 || stuckN > 0) && (
+        <span className="tb-signals">
+          {hands.length > 0 && (
+            <span className="hands" data-tip={hands.map((h) => h.name).join(', ')} aria-label={`${hands.length} ${hands.length === 1 ? 'hand' : 'hands'} up: ${hands.map((h) => h.name).join(', ')}`}>
+              <Icon name="wave" size="15" /> {hands.length}
+            </span>
+          )}
+          {stuckN > 0 && (
+            <span className="hands stuck" data-tip={Object.values(signals).filter((x) => x.stuck).map((x) => x.name).join(', ') + ' · stuck'}>
+              <Icon name="question" size="15" /> {stuckN}
+            </span>
+          )}
+        </span>
+      )}
+    </>
+  ) : null;
+  const moreRows = (role?: 'menuitem') => (
+    <>
+      {!viewer && (
+        <button role={role} onClick={() => (setExportOpen(false), setGroupsOpen(true))}>
+          Groups
+        </button>
+      )}
+      <button role={role} className="hide-phone" onClick={() => (setExportOpen(false), openShortcuts(teachingHere ? 'teaching' : 'writing'))}>
+        Keyboard shortcuts
+      </button>
+      {!viewer && mode === 'edit' && (
+        <button role={role} onClick={() => (setExportOpen(false), void lessonCards())}>
+          Make flashcards…
+          <span className="hint" style={{ display: 'block' }}>
+            From the word bank, gap answers, glossary and definitions
+          </span>
+        </button>
+      )}
+      <span className="menu-sep" aria-hidden="true" />
+      <span className="menu-label">Export</span>
+      {item?.type === 'lesson' && c && !session && hasReports(lessonMode) && (
+        <button role={role} onClick={() => (setExportOpen(false), setRecapOpen(true))}>
+          Lesson recap…
+          <span className="hint" style={{ display: 'block' }}>
+            One page per learner to share after class
+          </span>
+        </button>
+      )}
+      {c && !viewer && !isFile && item && videoHere && <RecordingsItem role={role} classId={classId} onOpen={() => (setExportOpen(false), setRecordingsOpen(true))} />}
+      {/* An online lesson has a PDF to send; the others print too (lib/lessonMode). */}
+      {canSendPdf(lessonMode) && <button role={role} onClick={() => (setExportOpen(false), setWorksheet(true))}>
+        Worksheet…
+        <span className="hint" style={{ display: 'block' }}>
+          {canPrint(lessonMode) ? 'Print, PDF or Word, with an answer key' : 'A PDF or Word file to send'}
+        </span>
+      </button>}
+      {canPrint(lessonMode) && <button role={role} disabled={offlineBusy} onClick={() => { setExportOpen(false); void downloadOffline(); }}>Offline lesson<span className="hint" style={{display:'block'}}>Download an HTML lesson to present without internet</span></button>}
+    </>
+  );
+  const toolsInPane = teachScreen && panels.right && !panels.compact && !phone && !present && ((callDocked && !popout) || (liveReady && !!livePlace.page));
+  const closeTools = () => (setToolsOpen(false), setTimerMenu(false), setExportOpen(false));
+  const useTool = (act: () => void) => () => (closeTools(), act());
+  const pollNow = !!(live?.poll?.open || live?.liveQuiz);
+  // Where the video will be: over every tab of the pane until the call starts.
+  const videoStart = c && videoHere && !callDocked ? <TeacherLiveVideo c={c} live={live} teachingHere groupSets={groupSets} itemId={itemId} docked={callDocked} only="buttons" /> : null;
+  const classTools = teachScreen ? (
+    <ClassTools
+      rootRef={toolsInPane ? toolsRef : undefined}
+      tools={[
+        { id: 'timer', icon: 'timer', label: 'Timer', name: 'Timer (T)', on: timerOn || timerMenu, opens: timerMenu, note: timerOn && !live?.timer?.up ? <TimerLeft timer={live?.timer} /> : undefined, onClick: () => { setExportOpen(false); setTimerMenu((v) => !v); } },
+        { id: 'pick', icon: 'pick', label: 'Pick', name: 'Pick a learner', on: !!picking, note: picking || undefined, onClick: pickLearner },
+        { id: 'poll', icon: 'poll', label: 'Poll', name: pollNow ? 'Quick poll, open now' : 'Quick poll', on: pollNow, onClick: useTool(() => setPollOpen(true)) },
+        { id: 'race', icon: 'cards', label: 'Race', name: race ? 'Flashcards race, on now' : 'Flashcards race', on: !!race, onClick: useTool(() => setRaceOpen(true)) },
+        ...(session ? [] : [{ id: 'announce', icon: 'announce', label: 'Announce', name: 'Announcement', onClick: useTool(() => setAnnouncing(true)) }]),
+        ...(c ? [{ id: 'code', icon: 'qr', label: session?.code ? `${session.code.slice(0, 3)} ${session.code.slice(3)}` : 'Code', name: session?.code ? `Lesson code ${session.code}. Show it large, with its QR code` : 'Show the class code large, with its QR code', onClick: useTool(() => setProjectQr(true)) }] : []),
+        ...(phone ? [] : [{ id: 'full', icon: present ? 'fullscreenOff' : 'fullscreen', label: present ? 'Leave' : 'Full screen', name: present ? 'Leave full screen (Esc)' : 'Full screen (F)', on: present, onClick: useTool(() => void changeMode(present ? 'teach' : 'present')) }]),
+        ...(canNotebook ? [{ id: 'notebook', icon: 'notebook', label: 'Notebook', on: nb.open, onClick: useTool(() => void flush().then((ok) => { if (ok) nb.toggle(); })) }] : []),
+      ]}
+      inPane={toolsInPane}
+      video={!toolsInPane && videoStart}
+      moreOpen={exportOpen}
+      onMore={() => { setTimerMenu(false); setExportOpen((v) => !v); }}
+      more={<>
+        {!phone && <button onClick={useTool(() => setEditWhileTeaching(true))}>Edit the lesson<span className="hint" style={{ display: 'block' }}>The class stays live while you change things</span></button>}
+        {canTryAsLearner(lessonMode) && <button onClick={useTool(() => void changeMode('preview'))}>As a learner<span className="hint" style={{ display: 'block' }}>Try the lesson as a learner sees it</span></button>}
+        {/* Live answers never show on the presented page: in full screen they open in the teacher’s own window. */}
+        {popout ? <button onClick={useTool(dock)}>Dock live answers</button> : !toolsInPane && <button onClick={useTool(() => void popOut())}>{present ? 'Live answers in their own window' : 'Open live answers in a separate window'}</button>}
+        {moreRows()}
+      </>}
+    >
+      {timerMenu && <TimerMenu running={timerOn} onStart={startTimer} onCountUp={startCountUp} onAdd={() => addTime(60)} onStop={stopTimer} up={!!live?.timer?.up} />}
+    </ClassTools>
+  ) : null;
+  const toolsNote = timerOn && !live?.timer?.up ? <TimerLeft timer={live?.timer} /> : undefined;
+  const toolsShown = !toolsInPane && (toolsOpen || timerMenu);
+  const teachTools = teachScreen ? (
+    <span className="tb-teach" role="group" aria-label="Teaching tools">
+      <button type="button" className={'tb-sync' + (live?.sync ? ' on' : '')} aria-pressed={!!live?.sync} aria-label="Follow me" onClick={toggleSync} data-tip={live?.sync ? `${followers} moves to each task with you. Click to let them move freely (S)` : 'Bring everyone to the task you’re on, and keep them with you (S)'}>
+        <UiIcon name={live?.sync ? 'check' : 'followMe'} size={16} />
+        <span className="tbar-label">Follow me</span>
+      </button>
+      {activeSet && fam.length > 1 && (
+        <NSelect className="sync-who" value={live?.syncRoom ?? ''} aria-label="Who follows you" onChange={(e) => syncWho(e.target.value || null)}>
+          <option value="">Whole class</option>
+          {activeSet.groups.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.name}
+            </option>
+          ))}
+        </NSelect>
+      )}
+      {!toolsInPane && (
+        <span className="menu-anchor" ref={toolsRef}>
+          <button type="button" className={'tb-more' + (toolsShown ? ' on' : '')} aria-expanded={toolsShown} aria-label="Class tools" data-tip="Class tools" onClick={() => (toolsShown ? closeTools() : setToolsOpen(true))}>
+            <UiIcon name="tools" size={16} />
+            {timerOn && !live?.timer?.up ? <TimerLeft timer={live?.timer} /> : <span className="tbar-label">Class tools</span>}
+            <Chevron open={toolsShown} />
+          </button>
+          {toolsShown && <div className="ct-pop">{classTools}</div>}
+        </span>
+      )}
+    </span>
+  ) : null;
   const livePanel = task && draft && previewKey && liveReady && livePlace.render ? (
             <LivePanel
               classId={classId}
@@ -1628,6 +1756,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               codes={c?.codes ?? DEFAULT_CODES}
               annotations={teacherAnns}
               onSpotlight={(qid, text) => setLive(classId, { spotlight: { taskId: task.id, qid, text, at: Date.now() } })}
+              top={toolsInPane && !popout && !callDocked ? classTools : undefined}
+              pane={{ tab: paneTab, onTab: setPaneTab, hand: hands.length > 0, note: toolsNote, video: videoStart, task: nb.open && canNotebook ? 'Page' : undefined }}
               instead={nb.open && canNotebook ? <div ref={setNbPane} /> : undefined}
               tools={draft && pickWayNow ? <>
                 {picksIn(draft.content).length > 0 && <PickPlay content={draft.content} way={pickWayNow} onChange={(content) => change({ content })} />}
@@ -1645,9 +1775,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                       <span key={p.id} className={'person' + (p.itemId === itemId ? '' : ' elsewhere') + (signals[p.id]?.hand ? ' hand' : '') + (signals[p.id]?.stuck ? ' stuck' : '')} data-tip={p.itemId === itemId ? (!seeLearners ? `${p.name} · in this lesson` : `${p.name} · ${tasks.find((t) => t.id === p.taskId)?.title ?? 'in this lesson'}`) + (signals[p.id]?.hand ? ' · hand up' : '') + (signals[p.id]?.stuck ? ' · stuck' : '') : `${p.name} · online, not in this lesson`}>
                         <Avatar k={p.avatar} name={p.name} size={24} className="avatar-24" />
                         <span className="pname">{p.name.split(' ')[0]}</span>
-                        {seeLearners && p.itemId === itemId && p.taskId !== selected && <span className="ptask">{tasks.findIndex((t) => t.id === p.taskId) + 1 || ''}</span>}
+                        {seeLearners && p.itemId === itemId && p.taskId !== selected && tasks.some((t) => t.id === p.taskId) && <span className="ptask">Task {tasks.findIndex((t) => t.id === p.taskId) + 1}</span>}
                       </span>
                     ))}
+                    {c && !session && away.map((m) => <span key={m.id} className="person away"><Avatar name={m.name} size={24} className="avatar-24" /><span className="pname">{m.name}</span><span className="ptask">Not here</span></span>)}
                   </span>
                   {hands.length > 0 && (
                     <span className="hint">
@@ -1667,125 +1798,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               popoutBlocked={popoutBlocked}
             />
           ) : null;
-  // Teaching has one top bar (board 09): the class's tools sit in it, between the video room and the
-  // mode menu, only on the teaching screen (not while editing during a live lesson).
-  const teachScreen = teachingHere && !preview && !editWhileTeaching;
-  // Full screen puts the top bar away, so the class's tools sit in a strip over the task until it comes back.
-  const teachOverTask = teachScreen && fullscreen && present;
-  const timerOn = !!(live?.timer && (live.timer.up || live.timer.endsAt > Date.now()));
-  // One name whether it is on or off: on, it is lit and has a tick. Learners read “Following …” meanwhile.
-  const followers = live?.syncRoom ? activeSet?.groups.find((g) => g.id === live.syncRoom)?.name ?? 'This group' : 'Everyone';
-  const teachStatus = teachScreen ? (
-    <>
-      <LiveChip here={inLesson.length} of={c?.learnerCount ?? 0} since={live?.startedAt?.toMillis?.()} />
-      {session?.code && (
-        <button type="button" className="tb-more tb-code" aria-label={`Lesson code ${session.code}. Show it large, with its QR code`} data-tip="Show the code large, with its QR code" onClick={() => setProjectQr(true)}>
-          <QrGlyph />
-          <span>{session.code.slice(0, 3)} {session.code.slice(3)}</span>
-        </button>
-      )}
-      {(hands.length > 0 || stuckN > 0) && (
-        <span className="tb-signals">
-          {hands.length > 0 && (
-            <span className="hands" data-tip={hands.map((h) => h.name).join(', ')} aria-label={`${hands.length} ${hands.length === 1 ? 'hand' : 'hands'} up: ${hands.map((h) => h.name).join(', ')}`}>
-              <Icon name="wave" size="15" /> {hands.length}
-            </span>
-          )}
-          {stuckN > 0 && (
-            <span className="hands stuck" data-tip={Object.values(signals).filter((x) => x.stuck).map((x) => x.name).join(', ') + ' · stuck'}>
-              <Icon name="question" size="15" /> {stuckN}
-            </span>
-          )}
-        </span>
-      )}
-    </>
-  ) : null;
-  const teachTools = teachScreen ? (
-    <span className="tb-teach" role="group" aria-label="Teaching tools">
-      <button type="button" className={'tb-sync' + (live?.sync ? ' on' : '')} aria-pressed={!!live?.sync} aria-label="Follow me" onClick={toggleSync} data-tip={live?.sync ? `${followers} moves to each task with you. Click to let them move freely (S)` : 'Bring everyone to the task you’re on, and keep them with you (S)'}>
-        <UiIcon name={live?.sync ? 'check' : 'followMe'} size={16} />
-        <span className="tbar-label">Follow me</span>
-      </button>
-      {activeSet && fam.length > 1 && (
-        <NSelect className="sync-who" value={live?.syncRoom ?? ''} aria-label="Who follows you" onChange={(e) => syncWho(e.target.value || null)}>
-          <option value="">Whole class</option>
-          {activeSet.groups.map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.name}
-            </option>
-          ))}
-        </NSelect>
-      )}
-      <span className="timer-ctl" ref={timerRef}>
-        <IconBtn icon="timer" label="Timer (T)" active={timerMenu || timerOn} onClick={() => setTimerMenu((v) => !v)} />
-        {callDocked && live?.groupsOn && <TimerLeft timer={live?.timer} />}
-        {timerMenu && <TimerMenu running={timerOn} onStart={startTimer} onCountUp={startCountUp} onAdd={() => addTime(60)} onStop={stopTimer} up={!!live?.timer?.up} />}
-      </span>
-      <span className="menu-anchor" ref={activityRef}>
-        {picking ? (
-          <span className="picking-name">{picking}</span>
-        ) : (
-          <button type="button" className={'tb-more' + (activityOpen || live?.poll?.open || live?.liveQuiz || race ? ' on' : '')} aria-haspopup="menu" aria-expanded={activityOpen} aria-label="Activities" onClick={() => setActivityOpen((v) => !v)} data-tip={tr('Pick a learner, poll, game, announcement')}>
-            <UiIcon name="pick" size={16} />
-            <span className="tbar-label">Activities</span>
-            <Chevron open={activityOpen} />
-          </button>
-        )}
-        {activityOpen && (
-          <div className="menu tb-menu" role="menu" aria-label="Activities" ref={activityMenuRef}>
-            <button role="menuitem" onClick={() => (setActivityOpen(false), pickLearner())}>
-              <UiIcon name="pick" /> Pick a learner
-            </button>
-            <button role="menuitem" onClick={() => (setActivityOpen(false), setPollOpen(true))}>
-              <UiIcon name="poll" /> Quick poll{live?.poll?.open ? ' · open' : ''}
-            </button>
-            <button role="menuitem" onClick={() => (setActivityOpen(false), setRaceOpen(true))}>
-              <UiIcon name="cards" /> Flashcards race{race ? ' · on' : ''}
-            </button>
-            {!session && <button role="menuitem" onClick={() => (setActivityOpen(false), setAnnouncing(true))}>
-              <UiIcon name="announce" /> Announcement
-            </button>}
-          </div>
-        )}
-      </span>
-      {/* Show: what the class sees. Full screen hides the side panels so the task fills the screen. */}
-      <span className="menu-anchor hide-phone" ref={showRef}>
-        <button type="button" className={'tb-more' + (showOpen || present || popout ? ' on' : '')} aria-haspopup="menu" aria-expanded={showOpen} aria-label="Show" onClick={() => setShowOpen((v) => !v)} data-tip="Project QR, full screen and live answers">
-          <UiIcon name={present ? 'fullscreenOff' : 'fullscreen'} size={16} />
-          <span className="tbar-label">Show</span>
-          <Chevron open={showOpen} />
-        </button>
-        {showOpen && (
-          <div className="menu tb-menu" role="menu" aria-label="Show" ref={showMenuRef}>
-            {c && (
-              <button role="menuitem" onClick={() => (setShowOpen(false), setProjectQr(true))}>
-                <UiIcon name="present" /> Project QR
-              </button>
-            )}
-            <button role="menuitem" onClick={() => (setShowOpen(false), void changeMode(present ? 'teach' : 'present'))}>
-              <UiIcon name={present ? 'fullscreenOff' : 'fullscreen'} /> {present ? 'Leave full screen' : 'Full screen'}
-              <kbd>{present ? 'Esc' : 'F'}</kbd>
-            </button>
-            {/* Live answers never show on the presented page: in full screen they open in the teacher’s own window. */}
-            {present && (
-              <button role="menuitem" onClick={() => { setShowOpen(false); if (popout) popout.window.focus(); else void popOut(); }}>
-                <UiIcon name="answers" /> Live answers in their own window
-              </button>
-            )}
-            {popout ? (
-              <button role="menuitem" onClick={() => (setShowOpen(false), dock())}>
-                <UiIcon name="back" /> Dock live answers
-              </button>
-            ) : !present && (
-              <button role="menuitem" onClick={() => (setShowOpen(false), popOut())}>
-                <UiIcon name="open" /> Open live answers in a separate window
-              </button>
-            )}
-          </div>
-        )}
-      </span>
-    </span>
-  ) : null;
   if (item?.type === 'flashcards') return <FlashItemTeacher c={c} item={item} />;
   // The Actions panel (top bar): one tile for each AI job on this lesson. Each opens its own window.
   const openTool = (tool: 'edit' | 'answers' | 'next') => void flush().then(ok => { if (ok !== false) setActionTool(tool); });
@@ -1909,7 +1921,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     {/* The task's Interaction, for the activity inside it. Cast until the Task type holds `interaction` (the pane's job adds it). */}
     <TaskInteractionContext.Provider value={(task as { interaction?: 'own' | 'groups' | 'class' | null } | undefined)?.interaction}>
     <ActivityHalfContext.Provider value={halvesIn(task) ? half : undefined}>
-    <MiniStyle.Provider value={miniLookOf(c)}><div className={isFile ? 'classes-shell lesson-file-shell' : 'shell wide classes-shell'} data-lesson-style={lessonStyleOf(c)} data-open-task-id={task?.id ?? ''} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
+    <MiniStyle.Provider value={miniLookOf(c)}><div className={isFile ? 'classes-shell lesson-file-shell' : 'shell wide classes-shell'} data-open-task-id={task?.id ?? ''} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
       {isFile && menuBar && menuSlot && createPortal(menuBar, menuSlot)}
       {isFile && menuBar && besideSlot && createPortal(saveState, besideSlot)}
       {isFile && file && headerSlot && createPortal(<div className="lf-header-controls">
@@ -1926,52 +1938,18 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           {menuBar ? null : teachScreen ? <>{!teachOverTask && teachStatus}{status !== 'saved' && saveState}</> : saveState}
         <span className="icon-row tb-icons">
         {/* Building the lesson, the video room's note and button are in Teach; teaching, they stay here. */}
-        {c && !viewer && (!menuBar || teachingHere) && videoHere && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} docked={callDocked || callEditing} />}
+        {c && !viewer && (!menuBar || teachingHere) && videoHere && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} docked={callDocked || callEditing || teachScreen} />}
         {!teachOverTask && teachTools}
         {/* While teaching, AI tools move into ••• (board 09). Building the lesson, they are in Tools. */}
         {!preview && !teachScreen && !menuBar && <details className="lesson-support-tools" ref={aiMenuRef} onToggle={e => placeActionsMenu(e.currentTarget)}><summary aria-label="Actions" data-tip="Actions"><AiMark /> <span className="tbar-label">Actions</span></summary><div className="lesson-support-actions"><ActionsPanel tiles={actionTiles} onChosen={() => { if (aiMenuRef.current) aiMenuRef.current.open = false; }} footnote={mode === 'edit' && !boardView && !task ? 'Select a task to edit it, differentiate it or check how learners did on it.' : undefined} /></div></details>}
         {!viewer && mode === 'edit' && !teachingHere && item?.type === 'lesson' && !menuBar && <LessonSuiteScriptMenu onLesson={() => openSuiteStructure('activity')} disabled={!tasks.length} />}
-        {!menuBar && notebookBtn}
+        {!menuBar && !teachScreen && notebookBtn}
         {/* The ••• menu's rows are all in the lesson's menus (File, Teach, Language, Help) while building it. */}
-        {!menuBar && <div className="menu-anchor" ref={exportRef}>
+        {!menuBar && !teachScreen && <div className="menu-anchor" ref={exportRef}>
           <IconBtn icon="more" label="More: groups, export, shortcuts" aria-expanded={exportOpen} aria-haspopup="menu" active={exportOpen} onClick={() => setExportOpen((v) => !v)} />
           {exportOpen && (
             <div className="menu" role="menu">
-              {!viewer && (
-                <button role="menuitem" onClick={() => (setExportOpen(false), setGroupsOpen(true))}>
-                  Groups
-                </button>
-              )}
-              <button role="menuitem" className="hide-phone" onClick={() => (setExportOpen(false), openShortcuts(teachingHere ? 'teaching' : 'writing'))}>
-                Keyboard shortcuts
-              </button>
-              {!viewer && mode === 'edit' && (
-                <button role="menuitem" onClick={() => (setExportOpen(false), void lessonCards())}>
-                  Make flashcards…
-                  <span className="hint" style={{ display: 'block' }}>
-                    From the word bank, gap answers, glossary and definitions
-                  </span>
-                </button>
-              )}
-              <span className="menu-sep" aria-hidden="true" />
-              <span className="menu-label">Export</span>
-              {item?.type === 'lesson' && c && !session && hasReports(lessonMode) && (
-                <button role="menuitem" onClick={() => (setExportOpen(false), setRecapOpen(true))}>
-                  Lesson recap…
-                  <span className="hint" style={{ display: 'block' }}>
-                    One page per learner to share after class
-                  </span>
-                </button>
-              )}
-              {c && !viewer && !isFile && item && videoHere && <RecordingsItem classId={classId} onOpen={() => (setExportOpen(false), setRecordingsOpen(true))} />}
-              {/* An online lesson has a PDF to send; the others print too (lib/lessonMode). */}
-              {canSendPdf(lessonMode) && <button role="menuitem" onClick={() => (setExportOpen(false), setWorksheet(true))}>
-                Worksheet…
-                <span className="hint" style={{ display: 'block' }}>
-                  {canPrint(lessonMode) ? 'Print, PDF or Word, with an answer key' : 'A PDF or Word file to send'}
-                </span>
-              </button>}
-              {canPrint(lessonMode) && <button role="menuitem" disabled={offlineBusy} onClick={() => { setExportOpen(false); void downloadOffline(); }}>Offline lesson<span className="hint" style={{display:'block'}}>Download an HTML lesson to present without internet</span></button>}
+              {moreRows('menuitem')}
             </div>
           )}
         </div>}
@@ -1985,7 +1963,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           )}
           {viewer ? (
             teachingHere && <span className="hint">{live?.teacherName} is teaching</span>
-          ) : !canTeachLive(lessonMode) && !teachingHere && !phone ? (
+          ) : teachScreen ? null : !canTeachLive(lessonMode) && !teachingHere && !phone ? (
             // Nothing live in a lesson with printouts: its main action is printing.
             <button type="button" className="btn primary" onClick={() => void flush().then((ok) => { if (ok !== false) setWorksheet(true); })}><UiIcon name="print" size={16} /> Print</button>
           ) : (
@@ -2017,10 +1995,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         <Safe onFail={() => { setCallFailed(true); setCallStage('task'); void tell('Part of the call screen stopped working. Your call is still on: it’s in its own window now.'); }}>
           <LessonCall
             c={c} live={live} itemId={itemId} tasks={tasks} task={task} sets={groupSets} roster={classmates} presence={presence} signals={signals}
-            avatars={classAvatars.byLearner} answers={livePanel} answersName={nb.open && canNotebook ? 'Page' : undefined} sharing={sharingScreen} own={callHere && !!popout} only={callEditing}
+            avatars={classAvatars.byLearner} answers={livePanel} taskName={nb.open && canNotebook ? 'Page' : undefined} sharing={sharingScreen} own={callHere && !!popout} only={callEditing}
             pane={callEditing ? callPane : !callDocked ? null : popout ? callWindow : phone ? null : callPane} strip={callDocked && phone && !popout ? callStrip : null} center={callDocked ? callCenter : null}
             stage={callStage} setStage={setCallStage}
             onNext={(id) => { void select(id, true); void setLive(classId, { sync: true, show: 'task', compare: null }); }}
+            tools={toolsInPane && !popout ? classTools : undefined} toolsNote={toolsNote} openTools={askTools}
             record={callOpen && <RecordButton call={callOpen} className="" />}
             onAnnounce={() => setAnnouncing(true)} onAddTime={() => addTime(120)} onPopOut={() => void popOut()}
           />
@@ -2163,7 +2142,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               })}
             </Fragment>))}
             {!viewer&&!teachingHere&&!preview&&<TaskInsert label="Add at the end" text="Add a task" ai={aiPilot&&!isFile} hub classes={!isFile} here={{classId,itemId}} open={openTaskInsert==='end'} onOpenChange={open=>setOpenTaskInsert(open?'end':null)} onChoose={kind=>void insertAt(null,kind)} onFound={found=>addFound(found, null)}/>}
-          </nav>} settings={<>{/* The pane is closed: an element's small bar offers “Settings”, which opens it. */}<ElementPaneOpener open={settingsOpen && !panels.right && !panels.compact ? panels.toggleRight : null} floats={settingsEmpty && !panels.compact} />{callDocked && !popout && !phone ? <aside className="task-side live-panel rm-host" data-stage={callStage} aria-label="The call and live answers" ref={setCallPane} /> : liveReady && !(callDocked && phone && !popout) && (livePlace.page === 'window-note' ? <aside className="task-side live-panel live-popout-placeholder"><span className="live-popout-note"><b>{callDocked ? 'The call and live answers are in their own window.' : 'Live answers are in their own window.'}</b> Move it to your other screen. Docking brings it back here, at the same place.</span><button type="button" className="btn small-btn" onClick={() => popout?.window.focus()}>Show the window</button><button type="button" className="btn small-btn" onClick={dock}>Dock back</button></aside> : livePlace.page === 'share-note' ? <aside className="task-side live-panel live-popout-placeholder" aria-label="Live answers"><span className="live-popout-note"><b>Live answers are hidden while you share your screen.</b> Learners can’t see them. Open them in their own window to keep watching.</span><button type="button" className="btn small-btn" onClick={() => void popOut()}>Open in a separate window</button></aside> : livePlace.page === 'panel' ? livePanel : null)}
+          </nav>} settings={<>{/* The pane is closed: an element's small bar offers “Settings”, which opens it. */}<ElementPaneOpener open={settingsOpen && !panels.right && !panels.compact ? panels.toggleRight : null} floats={settingsEmpty && !panels.compact} />{callDocked && !popout && !phone ? <aside className="task-side live-panel rm-host" data-stage={callStage} aria-label="The call and live answers" ref={setCallPane} /> : liveReady && !(callDocked && phone && !popout) && (livePlace.page === 'window-note' ? <aside className="task-side live-panel live-popout-placeholder">{toolsInPane && classTools}<span className="live-popout-note"><b>{callDocked ? 'The call and live answers are in their own window.' : 'Live answers are in their own window.'}</b> Move it to your other screen. Docking brings it back here, at the same place.</span><button type="button" className="btn small-btn" onClick={() => popout?.window.focus()}>Show the window</button><button type="button" className="btn small-btn" onClick={dock}>Dock back</button></aside> : livePlace.page === 'share-note' ? <aside className="task-side live-panel live-popout-placeholder" aria-label="Live answers">{toolsInPane && classTools}<span className="live-popout-note"><b>Live answers are hidden while you share your screen.</b> Learners can’t see them. Open them in their own window to keep watching.</span><button type="button" className="btn small-btn" onClick={() => void popOut()}>Open in a separate window</button></aside> : livePlace.page === 'panel' ? livePanel : null)}
 {task && draft && viewer && (
             <aside className="task-side" aria-label="Viewing">
               <span className="eyebrow">Viewing</span>
@@ -2268,11 +2247,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   )}
                   {task.identity && <div className="aid-row"><IdentityMark identity={task.identity} /></div>}
                   {fam.length > 1 && vBadge(task)}
-                  {lessonStyleOf(c) === 'young' && taskNo === 1 && item?.title && <YoungBanner kicker={[c?.name, c?.level].filter(Boolean).join(' · ')} title={item.title} />}
+                  {lessonStyleOf(c) === 'young' && taskNo === 1 && item?.title && <YoungBanner kicker={[c?.name, c?.level].filter(Boolean).join(' · ')} title={item.title} art={<CoverArt cover={c?.cover} classId={media} />} />}
                   {lessonStyleOf(c) === 'exam' && <ExamPartLine n={taskNo} count={questionCount(draft.content)} />}
                   <h1 className="task-title">{lessonStyleOf(c) === 'young' && <span className="yl-activity-number" aria-hidden="true">{taskNo}</span>}{draft.title}</h1>
                   {lessonStyleOf(c) === 'young' && (draft.instrDoc || draft.instructions) ? (
-                    <YoungInstr content={draft.content} icon={task.ylIcon} instructions={draft.instructions} outOf={item?.type === 'exam' || task.exam ? questionCount(draft.content) : undefined}>
+                    <YoungInstr content={draft.content} icon={task.ylIcon} instructions={draft.instructions}>
                       <InstrView classId={media} doc={draft.instrDoc} text={draft.instructions} onOpenTask={(id) => select(id)} />
                     </YoungInstr>
                   ) : (
@@ -2324,15 +2303,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   /></MiniTogether.Provider></VisitedRoom.Provider></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider></VisitedSpace.Provider>
                 </div>
                 <div className="frame-foot">
-                  {preview && lessonStyleOf(c) === 'young' && previewKey && (() => {
-                    const qs = questionIds(previewKey.content);
-                    const r = scoreTask(qs, previewKey.key, previewResponses);
-                    return previewChecked && !r.hasWriting ? (
-                      <YoungScore got={r.score} total={r.total}>
-                        {r.total > 0 && <><span className="big">{Math.round(r.score * 10) / 10}</span> of {r.total} correct</>}
-                      </YoungScore>
-                    ) : !previewChecked ? <YoungProgress done={qs.filter((q) => isAnswered(previewResponses[q.id])).length} total={qs.length} /> : null;
-                  })()}
                   <span className="hint">{preview ? <><span className="foot-long">Preview · answers here aren’t saved</span><span className="foot-short">Answers aren’t saved</span></> : copies.active ? <>{copies.says}{copies.canType && !copies.own && Object.values(copies.responses).some(isAnswered) && <> · <button type="button" className="btn link small" onClick={() => void clearCopyNow()}>Clear the answers</button></>}</> : runsActivity ? '' : 'Teaching · click a question to show its answer to the class'}</span>
                   <span className="foot-acts">
                     {!preview && qCount > 0 && (

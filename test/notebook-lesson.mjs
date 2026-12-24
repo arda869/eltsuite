@@ -79,12 +79,15 @@ try {
   await button(m).click();
   await m.locator('.cnb-lesson').waitFor({ state: 'detached' });
 
+  // While teaching, the notebook is with the other tools, in the pane's Tools tab.
+  const notebookTool = async () => { await t.locator('.live-panel').getByRole('tab', { name: 'Tools', exact: true }).click(); await button(t).click(); };
+
   // Teaching, not syncing: the learner isn't moved, and sees that the teacher is there.
   await t.bringToFront();
   await t.getByRole('button', { name: 'Teach live', exact: true }).first().click();
   const sync = t.locator('.tb-sync');
   await sync.waitFor();
-  await button(t).click();
+  await notebookTool();
   await t.locator('.cnb-lesson .cnb-sheet').waitFor();
   await m.getByRole('button', { name: 'Notebook: your teacher is there' }).waitFor();
   assert.equal(await m.locator('.cnb-lesson').count(), 0);
@@ -92,6 +95,7 @@ try {
   // Syncing: they come to the same page, go from page to page with the teacher, and back to the task.
   await sync.click();
   await m.locator('.cnb-note', { hasText: 'Rome' }).waitFor();
+  await t.locator('.live-panel').getByRole('tab', { name: 'Page', exact: true }).click();
   await t.getByRole('heading', { name: 'This page' }).waitFor();
   assert.equal(await t.getByText('This task has no questions.').count(), 0);
   await m.getByText(/^Your teacher moved the class to the page/).waitFor({ state: 'attached' });
@@ -102,10 +106,10 @@ try {
   assert.ok(await m.locator('.cnb-page').first().isDisabled());
   await t.locator('.cnb-page').first().click();
   await m.locator('.cnb-note', { hasText: 'Rome' }).waitFor();
-  await button(t).click();
+  await notebookTool();
   await m.locator('.cnb-lesson').waitFor({ state: 'detached' });
   assert.ok(await m.locator('main.task-frame').isVisible());
-  await button(t).click();
+  await notebookTool();
   await m.locator('.cnb-note', { hasText: 'Rome' }).waitFor();
 
   // The pointer: seen in the same place on the page, away again with Escape, and nothing kept.

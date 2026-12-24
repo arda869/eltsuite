@@ -2,6 +2,7 @@ import * as T from 'three';
 import { kindOf } from '../kinds';
 import { choicesFor, mix, wordsOf, type MiniMark } from '../rules';
 import type { World } from '../world';
+import { litBy, stageLamp, theatre } from './grown';
 import { at, clamp, ease, group, mesh, type Pal, type PalLook, type Sign } from './kit';
 import type { Stage } from './stage';
 
@@ -12,17 +13,14 @@ const HOLES: [number, number][] = [[-2.05, -2.05], [2.05, -2.05], [0, 0.05], [-2
 const LOOKS: PalLook[] = [{ body: '#5a8dff', belly: '#e6eeff', ears: 'bear' }, { body: '#ff7f50', belly: '#fff0dc', ears: 'cat' }, { body: '#b07bff', belly: '#f3e8ff', ears: 'bunny' }, { body: '#2fbf8f', belly: '#e0fff1', ears: 'bear' }, { body: '#ffb52e', belly: '#fff6dc', ears: 'cat' }];
 type Den = { g: T.Group; pal: Pal; sign: Sign; word: string; y: number; up: number; shake: number; gone: boolean; joy: number };
 
-export function popupWorld(stage: Stage): World {
-  const { scene, kit, api } = stage, words = wordsOf(api.game), kind = kindOf(api.game.game);
+/** How high the garden's ground is here. */
+const hill = (x: number, z: number) => 0.2 * Math.sin(x * 0.32 + 0.6) * Math.cos(z * 0.3) + Math.max(0, -z - 6) * 0.13;
+/** The garden with its burrows. What flies about in it. */
+function garden(stage: Stage) {
+  const { scene, kit } = stage, high = hill;
   scene.add(kit.sky('#2f8fe6', '#a9e0ff', '#dff3ff', { dir: [-0.5, 0.45, -0.8], color: '#fff3cc', power: 0.7 }));
   scene.fog = new T.Fog('#bfe8f7', 46, 110);
   stage.light('#fff0cc', 3.3, [-6, 11, 7], '#cfeaff', '#8dbb5a', 1.05, 12);
-  // Seen from far off, so the words at the back are nearly as large as those in front.
-  stage.cam.fov = 17;
-  stage.frame([[-3.3, 1.75, -2.05], [3.3, 1.75, -2.05], [-3.35, -0.1, 3], [3.35, -0.1, 3]], [0, 0.74, 1], { left: 0.01, right: 0.99, top: 0.03, bottom: 0.985 });
-
-  // The garden.
-  const high = (x: number, z: number) => 0.2 * Math.sin(x * 0.32 + 0.6) * Math.cos(z * 0.3) + Math.max(0, -z - 6) * 0.13;
   const lawn = kit.keep(new T.PlaneGeometry(90, 70, 110, 90)); lawn.rotateX(-Math.PI / 2);
   const p = lawn.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, high(p.getX(i), p.getZ(i))); lawn.computeVertexNormals();
   const ground = mesh(lawn, kit.mat('#68b946', { rough: 0.92, coat: 0, sheen: '#efffa8' })); ground.castShadow = false; scene.add(ground);
@@ -54,9 +52,20 @@ export function popupWorld(stage: Stage): World {
     const m = kit.mat(['#ffb02e', '#ff7ab0', '#6bc3ff', '#ffffff'][i]), wing = (s: number) => { const g = group(mesh(kit.ball, m, s * 0.13, 0, 0, [0.14, 0.012, 0.1])); g.traverse((o) => { o.castShadow = false; }); return g; };
     const g = group(wing(1), wing(-1)); g.position.set(x, y, z); g.rotation.set(0.6, i, 0); scene.add(g); return { g, y };
   });
+  return flies;
+}
+
+export function popupWorld(stage: Stage): World {
+  const { scene, kit, api } = stage, words = wordsOf(api.game), kind = kindOf(api.game.game), grown = kit.look === 'adult', high = grown ? () => 0 : hill;
+  // Seen from far off, so the words at the back are nearly as large as those in front.
+  stage.cam.fov = 17;
+  stage.frame([[-3.3, 1.75, -2.05], [3.3, 1.75, -2.05], [-3.35, -0.1, 3], [3.35, -0.1, 3]], [0, 0.74, 1], { left: 0.025, right: 0.975, top: 0.03, bottom: 0.975 });
+
+  const flies = grown ? (theatre(stage, HOLES), []) : garden(stage);
 
   const dens: Den[] = HOLES.map(([x, z], i) => {
-    const pal = kit.pal(LOOKS[i]), sign = kit.sign({ w: 2.5, h: 0.8 }), y = high(x, z) - 0.08, g = group(pal, sign);
+    const pal = grown ? stageLamp(kit, i) : kit.pal(LOOKS[i]), sign = kit.sign(grown ? { w: 2.5, h: 0.8, wood: '#eee2cb', edge: '#b98a3e', ink: '#241f1c' } : { w: 2.5, h: 0.8 }), y = high(x, z) - 0.08, g = group(pal, sign);
+    if (grown) sign.add(litBy(kit, 2.5, 0.8));
     pal.scale.setScalar(1.36); pal.arms('hold'); pal.look(x > 0.1 ? -0.6 : x < -0.1 ? 0.6 : 0, 0);
     sign.position.set(0, 0.7, 0.86); sign.rotation.x = -0.3;
     g.position.set(x, y - 3.2, z + 0.05); g.rotation.x = -0.14; g.rotation.y = -x * 0.04; g.visible = false; scene.add(g);
