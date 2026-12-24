@@ -102,7 +102,7 @@ jobs:
           npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-file-task-ai "node test/ai/file-task-tools-integration.mjs && node test/ai/file-task-notes-rules.mjs"
           node --test test/file-lesson-ai-ui.mjs
       - name: Assessment and messaging security boundaries
-        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-phase2-security "node test/security-phase2-firestore.mjs && node test/survey-access.mjs && node test/class-deletion.mjs && node test/deck-access.mjs && node test/messaging-lifecycle.mjs"
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-phase2-security "node test/security-phase2-firestore.mjs && node test/survey-access.mjs && node test/class-deletion.mjs && node test/deck-access.mjs && node test/messaging-lifecycle.mjs && node test/chat-groups.mjs"
       - name: Recording a lesson, off until it is turned on
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --config firebase.recordings.json --project demo-recordings "node test/lesson-recording.mjs"
       - name: Class recording script privacy, QR access and migration
