@@ -106,7 +106,8 @@ export function mazeWorld(stage: Stage): World {
       if (!over && !owed) for (let t = Math.max(seen, g - 6); t <= g && !owed; t += 0.05) {
         const r = runner(run, t - sent);
         if (r.there && !done && run.c.length > 1) { done = true; if (doorAt(r.next) >= 0) { owed = { at: t, what: 'door' }; break; } }
-        if (t - home > SAFE && doorAt(r.at) < 0 && chasers(t - from, flip).some((c) => touching(c, r))) owed = { at: t, what: 'caught' };
+        // Until it sets off nothing can happen to it: there is time to read the clue.
+        if (run.c.length > 1 && t - home > SAFE && doorAt(r.at) < 0 && chasers(t - from, flip).some((c) => touching(c, r))) owed = { at: t, what: 'caught' };
       }
       seen = g;
       if (owed && !over && (api.mine() || g - owed.at > LATE)) settle(owed.what);
@@ -114,7 +115,7 @@ export function mazeWorld(stage: Stage): World {
       fox.position.set(X, 0.04 + (api.calm ? 0 : Math.abs(Math.sin(now * (going ? 11 : joy ? 7 : 3))) * (going ? 0.13 : joy ? 0.3 : 0.05)), Z);
       fox.rotation.x = -0.55; fox.rotation.y = going ? Math.max(-0.9, Math.min(0.9, (r.next.x - r.at.x) * 0.9)) : 0; fox.rotation.z = dizzy < 0.8 && !api.calm ? Math.sin(dizzy * 26) * 0.25 * (1 - dizzy / 0.8) : 0;
       // At peace for a moment: it shows by coming and going.
-      fox.visible = over || api.calm || g - home > SAFE || home === from || Math.floor(g * 6) % 3 > 0; fox.blink(!api.calm && now % 3.7 > 3.58 ? 0.1 : 1);
+      fox.visible = over || api.calm || !(run.c.length > 1 ? g - home <= SAFE && home !== from : chasers(g - from, flip).some((c) => Math.hypot(c.x - r.x, c.y - r.y) < 1.4)) || Math.floor(g * 6) % 3 > 0; fox.blink(!api.calm && now % 3.7 > 3.58 ? 0.1 : 1);
       lamp.position.set(X, 1.9, Z + 0.7);
       chasers(held - from, flip).forEach((c, i) => {
         const o = grumps[i], [x, z] = P(c), side = x - o.position.x; at(o, x, 0.04 + (api.calm ? 0 : Math.abs(Math.sin(now * 7 + i)) * 0.07), z, Math.max(-0.8, Math.min(0.8, side * 14))); o.rotation.x = -0.55; o.rotation.z = api.calm ? 0 : Math.sin(now * 6 + i * 2) * 0.08;
