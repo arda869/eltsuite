@@ -91,7 +91,7 @@ export function bridge(s: Sheet): World {
       row.forEach((i) => { const p = planks.get(i), x = at(i)[0]; if (p && p.how !== 'missed' && p.q >= 1) s.path([[x, sag(x)], [x, y]], c.line, 1); });
     });
     // Where it is going: a flag on the far bank.
-    const f = path[path.length - 1], X = f.x + P * 0.55, k = over === 'right' && walk >= goal ? ease(won * 1.6) : 0; s.path([[X, f.y], [X, f.y - P * 1.25]], c.muted, 2); s.path([[X, f.y - P * 1.25], [X + P * 0.56, f.y - P * 1.04 + (calm ? 0 : Math.sin(now * 2.4) * P * 0.03)], [X, f.y - P * 0.83]], c.strong, 1.5, { shut: true, fill: k > 0.5 ? c.solid : c.wash });
+    const f = path[path.length - 1], X = f.x + P * 0.55, k = over === 'right' && walk >= goal ? ease(won * 1.6) : 0; s.path([[X, f.y], [X, f.y - P * 1.25]], c.muted, 2); s.path([[X, f.y - P * 1.25], [X + P * 0.56, f.y - P * 1.04 + (calm ? 0 : Math.sin(now * 2.4) * P * 0.03)], [X, f.y - P * 0.83]], c.strong, 1.5, { shut: true, fill: k > 0.5 ? c.strong : c.wash });
   };
   return {
     load, change, press,

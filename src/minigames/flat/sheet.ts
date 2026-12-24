@@ -1,4 +1,3 @@
-import { strongAccent } from '../../lib/lessonStyle';
 import type { WorldApi } from '../world';
 
 // What the simple look draws with: the lesson's own paper, ink, class colour and typefaces, on a 2D canvas. Every game
@@ -10,8 +9,8 @@ export type Inks = {
   ink: string; muted: string; paper: string; soft: string; hair: string; line: string;
   /** The class colour, and pale and paler washes of it on the paper. */
   accent: string; wash: string; pale: string; mid: string;
-  /** It again, dark enough (light enough, in the dark) for lines and letters; and as a ground for white letters. */
-  strong: string; solid: string;
+  /** It again, dark enough (light enough, in the dark) for lines and letters, or with letters in the paper's colour on it. */
+  strong: string;
   right: string; rightLine: string; rightWash: string; wrong: string; wrongLine: string; wrongWash: string; dark: boolean;
 };
 type RGB = [number, number, number];
@@ -23,11 +22,11 @@ export function inksOf(el: Element): Inks {
   const probe = document.createElement('span'); probe.style.display = 'none'; el.append(probe);
   const read = (name: string, other: string): RGB => { probe.style.color = `var(${name}, ${other})`; return rgbOf(getComputedStyle(probe).color); };
   const ink = read('--ink', '#262420'), paper = read('--paper', '#ffffff'), accent = read('--accent', '#d98f63'), right = read('--right', '#4e6b55'), wrong = read('--wrong', '#9a5148'), muted = read('--muted', '#66615b'), dark = paper[0] < 128;
-  probe.remove();
+  const strong = hex(read('--accent-text', '#975f40')); probe.remove();
   return {
     ink: hex(ink), muted: hex(muted), paper: hex(paper), soft: on(ink, paper, dark ? 0.06 : 0.045), hair: on(ink, paper, 0.13), line: on(ink, paper, dark ? 0.3 : 0.24),
     accent: hex(accent), wash: on(accent, paper, dark ? 0.12 : 0.09), pale: on(accent, paper, dark ? 0.24 : 0.2), mid: on(accent, paper, dark ? 0.5 : 0.48),
-    strong: dark ? on(accent, [255, 255, 255], 0.62) : strongAccent(hex(accent)), solid: strongAccent(hex(accent)),
+    strong,
     right: hex(right), rightLine: on(right, paper, 0.65), rightWash: on(right, paper, 0.1), wrong: hex(wrong), wrongLine: on(wrong, paper, 0.6), wrongWash: on(wrong, paper, 0.08), dark,
   };
 }
@@ -106,7 +105,7 @@ export class Sheet<A extends { calm: boolean } = WorldApi> {
   }
   /** A card with a word on it: what is read and pressed in every game. */
   card(text: string, x: number, y: number, w: number, h: number, { how = 'plain', most = 64, lift = true, alpha = 1, turn = 0, size = 1, r = 16, p }: { how?: How; most?: number; lift?: boolean; alpha?: number; turn?: number; size?: number; r?: number; /** Its picture, once it has come. */ p?: Pic } = {}) {
-    const { c } = this, [fill, line, ink, wide] = ({ plain: [c.paper, c.line, c.ink, 1], on: [c.wash, c.strong, c.ink, 2], right: [c.rightWash, c.rightLine, c.right, 2], wrong: [c.wrongWash, c.wrongLine, c.wrong, 1.5], faint: [c.paper, c.hair, c.muted, 1], solid: [c.solid, null, '#ffffff', 0] } as const)[how];
+    const { c } = this, [fill, line, ink, wide] = ({ plain: [c.paper, c.line, c.ink, 1], on: [c.wash, c.strong, c.ink, 2], right: [c.rightWash, c.rightLine, c.right, 2], wrong: [c.wrongWash, c.wrongLine, c.wrong, 1.5], faint: [c.paper, c.hair, c.muted, 1], solid: [c.strong, null, c.paper, 0] } as const)[how];
     this.at(x, y, () => {
       this.box(0, 0, w, h, { fill, line, wide, r, lift: lift && how !== 'faint' });
       if (p?.img) this.picture(p, 0, 0, w - 20, h - 16); else this.words(text, 0, 0, w - Math.min(44, w * 0.16), h * 0.8, { most, colour: ink, struck: how === 'wrong' });
