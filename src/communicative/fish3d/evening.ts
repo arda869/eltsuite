@@ -52,9 +52,9 @@ export function eveningSetting(stage: Stage<TableApi>): Setting {
   const hide = mesh(kit.cyl(R - 0.78, R - 0.78, 0.02, 100), kit.mat('#17453d', { rough: 0.82, coat: 0.08, sheen: '#7fd0b4' }), 0, -0.014, 0); hide.castShadow = false; scene.add(hide);
   for (const [r, t] of [[R - 0.76, 0.022], [R - 0.94, 0.008], [R - 0.14, 0.012]]) { const o = mesh(kit.keep(new T.TorusGeometry(r, t, 10, 140)), brass, 0, -0.008, 0); o.rotation.x = Math.PI / 2; scene.add(o); }
 
-  // Small things on the table: candles in glass, and a cup.
+  // Small things on the table: a candle in a glass, and a cup.
   const flames: T.Mesh[] = [], candle = (x: number, z: number) => { const g = group(mesh(kit.cyl(0.2, 0.17, 0.34, 32), clear, 0, 0.17, 0), mesh(kit.cyl(0.16, 0.15, 0.17, 28), kit.mat('#fff3df', { rough: 0.6, coat: 0, glow: '#ff9a4a', glowBy: 0.4 }), 0, 0.09, 0)); g.children[0].castShadow = false; const f = mesh(kit.sph, glow('#ffcf7a', 3), x, 0.26, z, [0.03, 0.07, 0.03]); f.castShadow = false; flames.push(f); g.position.set(x, 0, z); scene.add(g, f); return bulb('#ff9d52', 2, [x, 0.55, z], 3.4); };
-  const glims = [candle(-1.62, -1.25), candle(1.55, -1.45)];
+  const glims = [candle(-2.55, 1)]; // clear of the place cards, held upright or sideways; the cup is across from it
   // A teaspoon in one piece: a handle that widens towards its end and rises at the neck, and a filled bowl, egg-shaped and slightly hollow.
   const teaspoon = () => {
     const L = 44, W = 10, at: number[] = [], faces: number[] = [];
