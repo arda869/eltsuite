@@ -48,6 +48,20 @@ await withDocument(async ({ d, editor, set, at, menu, shot, print, word, pane })
   await menu('File', 'Page setup…'); await setup.getByRole('tab', { name: /Lines and language/ }).click(); await choose('Line numbers', 'Through the document'); await choose('Which line numbers show', 'Every 5 lines');
   await setup.getByRole('tab', { name: /Text, header/ }).click(); await choose('Document columns', '2'); await apply();
   await until(async () => (await numbers()).slice(0, 3).join() === '5,10,15' || numbers(), 'every five'); await shot('page-columns');
+  // On screen too, a page fills its columns one after the other, and nothing stands between two pages.
+  const seen = () => d.evaluate(() => {
+    const paper = document.querySelector('.pg-paper').getBoundingClientRect(), sheets = [...document.querySelectorAll('.pg-sheet')].map((x) => x.getBoundingClientRect()), lines = [];
+    for (const el of document.querySelectorAll('.cd-host .ProseMirror :is(p, h1)')) { const r = document.createRange(); r.selectNodeContents(el); for (const q of r.getClientRects()) if (q.width > 1 && q.height > 4) lines.push({ page: sheets.findIndex((x) => q.top >= x.top && q.bottom <= x.bottom), col: q.left > paper.left + paper.width / 2 ? 1 : 0, y: q.top }); }
+    return { pages: sheets.length, lost: lines.filter((l) => l.page < 0).length, cols: sheets.map((_, i) => new Set(lines.filter((l) => l.page === i).map((l) => l.col)).size), back: lines.filter((l, i) => i && (l.page * 2 + l.col < lines[i - 1].page * 2 + lines[i - 1].col)).length };
+  });
+  let look = await seen(); assert.equal(look.lost, 0, 'no line between two pages'); assert.equal(look.back, 0, 'the columns are in reading order'); assert.ok(look.pages > 1 && look.cols.slice(0, -1).every((n) => n === 2), `each page but the last has two columns: ${look.cols}`);
+  assert.equal(await d.evaluate(() => /pg-col/.test(JSON.stringify(document.querySelector('.cd-host .ProseMirror').editor.getJSON()))), false, 'the document itself doesn’t change');
+  // A long list breaks between its items, and a section with columns of its own fills its pages the same way.
+  const before2 = await editor((e) => e.getJSON().content), more = (n) => Array.from({ length: n }, () => P(LONG.repeat(3)));
+  await d.evaluate(() => scrollTo(0, 900));
+  await set([...more(6), { type: 'bulletList', content: Array.from({ length: 30 }, () => ({ type: 'listItem', content: [P(LONG)] })) }, { type: 'docSection', attrs: { columns: 3, newPage: false }, content: more(24) }]);
+  await until(async () => (await seen()).lost === 0 || seen(), 'a list and a section in columns');
+  await set(before2); await until(async () => (await seen()).lost === 0 || seen(), 'the first text again');
   w = await print(); const cols = await w.evaluate(() => ({ n: [...document.querySelectorAll('.pg-ln')].map((x) => Number(x.textContent)), lefts: new Set([...document.querySelectorAll('.pg-ln')].map((x) => Math.round(x.getBoundingClientRect().left / 50))).size }));
   assert.deepEqual(cols.n, cols.n.map((_, i) => (i + 1) * 5)); assert.equal(cols.lefts, 2); await shot('page-columns-print', w); await w.close();
 

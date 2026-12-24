@@ -5,6 +5,10 @@
    What moves to the next page on screen. Scoped to .pg-text, so prints and copies never carry it. */
 .pg-text .pg-push { margin-block-start: var(--pg-margin) !important; }
 .pg-text tr.pg-row-push > td, .pg-text tr.pg-row-push > th { padding-top: var(--pg-pad) !important; }
+/* In columns (columnPages.ts): a block at the top of the next column, and the band across them where a page ends. */
+html:root .pg-text .pg-col { break-before: column; margin-block-start: 0 !important; }
+html:root .pg-text .pg-col-page { margin-block-start: 0 !important; }
+html:root .pg-text .pg-col-end::before, html:root .pg-text .pg-col-after::after { content: ''; display: block; column-span: all; height: var(--pg-col-h, 0); margin: 0; padding: 0; border: 0; pointer-events: none; }
 .pg-text .pg-split::before { content: ''; float: left; width: 100%; height: var(--pg-split-h); shape-outside: var(--pg-split-shape); pointer-events: none; }
 .pg-text .pg-split-box { clip-path: var(--pg-split-open); }
 .pg-paper { --pg-mask-sheet: var(--pg-page-colour, var(--pg-sheet-background, #fff)); }
