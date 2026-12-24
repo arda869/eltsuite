@@ -18,7 +18,7 @@ function Out() { return <svg viewBox="0 0 16 16" width="14" height="14" aria-hid
  * links and the copy goes to the teacher’s clipboard. The answer opens in the SuiteScript editor for
  * review, so nothing changes until the teacher uses it.
  */
-export function OwnAiWindow({ options, guide, load, title = '', labels, useLabel = 'Review in SuiteScript', onUse, onClose }: {
+export function OwnAiWindow({ options, guide, load, title = '', labels, useLabel = 'Review in SuiteScript', answerFirst, onUse, onClose }: {
   options: OwnAiOption[];
   guide: () => string;
   /** The SuiteScript that goes with the request. Not called for “Nothing”. */
@@ -26,12 +26,14 @@ export function OwnAiWindow({ options, guide, load, title = '', labels, useLabel
   title?: string;
   labels?: SuiteScriptTypes;
   useLabel?: string;
+  /** Opened to bring an answer back: it starts on step 3, for a new task. The first two steps are still there. */
+  answerFirst?: boolean;
   onUse: (answer: OwnAiFound, send: OwnAiSend) => void | Promise<void>;
   onClose: () => void;
 }) {
   const id = useId();
   const [request, setRequest] = useState('');
-  const [send, setSend] = useState<OwnAiSend>(() => options.find(option => !option.disabled)?.send ?? 'nothing');
+  const [send, setSend] = useState<OwnAiSend>(() => answerFirst ? 'nothing' : options.find(option => !option.disabled)?.send ?? 'nothing');
   const [material, setMaterial] = useState<Record<string, string>>({});
   const [loadError, setLoadError] = useState('');
   const [copied, setCopied] = useState<'' | 'whole' | 'first' | 'second'>('');
@@ -61,7 +63,9 @@ export function OwnAiWindow({ options, guide, load, title = '', labels, useLabel
   const answer = readOwnAiAnswer(answerText, labels);
   const misfit = answer.status === 'found' ? ownAiFit(answer, send) : '';
   const fix = ownAiFixRequest(send);
-  const step = answerText.trim() ? 3 : copied && copied !== 'first' ? 2 : 1;
+  // Nothing was copied here: the answer is one the teacher already has, so the first two steps aren't ticked.
+  const skipped = !!answerFirst && !copied && !request.trim();
+  const step = answerText.trim() || skipped ? 3 : copied && copied !== 'first' ? 2 : 1;
   const use = async () => {
     if (answer.status !== 'found' || misfit) return;
     setBusy(true); setUseError('');
@@ -70,12 +74,12 @@ export function OwnAiWindow({ options, guide, load, title = '', labels, useLabel
     finally { setBusy(false); }
   };
   const sent = options.find(option => option.send === send);
-  return <Window steady title="Use your own AI" className="own-ai" backClassName="own-ai-back" bodyClassName="own-ai__body" initial="textarea" onClose={onClose}
-    sub={<>Change {send === 'lesson' ? 'this lesson' : send === 'text' ? 'this text' : send === 'nothing' ? 'a new task' : 'this task'} in ChatGPT, Claude, Gemini, Copilot or any AI chat. Copy what it needs, then paste its answer back here.</>}
+  return <Window steady title="Use your own AI" className="own-ai" backClassName="own-ai-back" bodyClassName="own-ai__body" initial={answerFirst ? '.own-ai__answer' : 'textarea'} onClose={onClose}
+    sub={<>{send === 'nothing' ? 'Make a new task' : `Change ${send === 'lesson' ? 'this lesson' : send === 'text' ? 'this text' : 'this task'}`} in ChatGPT, Claude, Gemini, Copilot or any AI chat. Copy what it needs, then paste its answer back here.</>}
     note="Don’t paste learners’ names or answers into an AI chat."
     actions={<button type="button" className="btn" aria-expanded={howOpen} onClick={() => setHowOpen(open => !open)}>How it works</button>}>
-        <section className={`own-ai__step${step === 1 ? ' is-on' : ' is-done'}`} aria-labelledby={`${id}-s1`}>
-          <span className="own-ai__n" aria-hidden="true">{step > 1 ? <Check /> : 1}</span>
+        <section className={`own-ai__step${step === 1 ? ' is-on' : skipped ? '' : ' is-done'}`} aria-labelledby={`${id}-s1`}>
+          <span className="own-ai__n" aria-hidden="true">{step > 1 && !skipped ? <Check /> : 1}</span>
           <div>
             <h3 id={`${id}-s1`}>{STEPS[0]}</h3>
             <p className="own-ai__sub">Optional. It goes at the top of what you copy, so your AI reads it first. Level, learners, aim and time help most.</p>
@@ -88,16 +92,16 @@ export function OwnAiWindow({ options, guide, load, title = '', labels, useLabel
             </fieldset>
             <div className="own-ai__row">
               {copied === 'first'
-                ? <button type="button" className="own-ai__b is-primary" onClick={() => void write('second')}>Copy part 2</button>
-                : <button type="button" className={`own-ai__b ${copied === 'whole' || copied === 'second' ? 'is-ok' : 'is-primary'}`} disabled={!ready} onClick={() => void write('whole')}>{copied === 'whole' || copied === 'second' ? <><Check />Copied</> : 'Copy for your AI'}</button>}
-              <button type="button" className="own-ai__b" disabled={!ready} onClick={() => void write('first')}>Copy in two parts</button>
+                ? <button type="button" className="btn primary" onClick={() => void write('second')}>Copy part 2</button>
+                : <button type="button" className={`btn${copied === 'whole' || copied === 'second' ? ' own-ai__ok' : ' primary'}`} disabled={!ready} onClick={() => void write('whole')}>{copied === 'whole' || copied === 'second' ? <><Check />Copied</> : 'Copy for your AI'}</button>}
+              <button type="button" className="btn" disabled={!ready} onClick={() => void write('first')}>Copy in two parts</button>
               <span className="own-ai__hint" role="status">{!ready ? (loadError || 'One moment…') : copied === 'first' ? 'Part 1 copied: the guide. Send it, wait for the reply, then copy part 2.' : copied === 'second' ? 'Part 2 copied: your request and what you chose.' : copied === 'whole' ? `Copied. ${ownAiCopyLabel(send)}.` : ownAiCopyLabel(send)}</span>
             </div>
             {copyError && <p className="own-ai__err" role="alert">{copyError}</p>}
           </div>
         </section>
-        <section className={`own-ai__step${step === 2 ? ' is-on' : step > 2 ? ' is-done' : ' is-dim'}`} aria-labelledby={`${id}-s2`}>
-          <span className="own-ai__n" aria-hidden="true">{step > 2 ? <Check /> : 2}</span>
+        <section className={`own-ai__step${step === 2 ? ' is-on' : skipped ? '' : step > 2 ? ' is-done' : ' is-dim'}`} aria-labelledby={`${id}-s2`}>
+          <span className="own-ai__n" aria-hidden="true">{step > 2 && !skipped ? <Check /> : 2}</span>
           <div>
             <h3 id={`${id}-s2`}>{STEPS[1]}</h3>
             <p className="own-ai__sub">Each opens a new chat in a new tab. They’re plain links, with no sign-in or connection to ELT Suite.</p>
@@ -121,13 +125,13 @@ export function OwnAiWindow({ options, guide, load, title = '', labels, useLabel
             <textarea className="own-ai__answer" aria-label="Paste the AI’s whole answer here" value={answerText} rows={4} placeholder="Paste the AI’s whole answer here." onChange={event => { setAnswerText(event.target.value); setFixCopied(false); setUseError(''); }} />
             {answer.status === 'found' && !misfit && <div className="own-ai__found" role="status">
               <div><b><Check />{ownAiFoundText(answer)}</b><span>{answer.problems ? `${answer.problems === 1 ? 'One line needs' : `${answer.problems} lines need`} a correction. The editor marks ${answer.problems === 1 ? 'it' : 'them'}, and Fix with AI can help.` : 'Check it in the SuiteScript editor. Nothing changes until you use it.'}</span></div>
-              <button type="button" className="own-ai__b is-primary" disabled={busy} onClick={() => void use()}>{busy ? 'One moment…' : useLabel}</button>
+              <button type="button" className="btn primary" disabled={busy} onClick={() => void use()}>{busy ? 'One moment…' : useLabel}</button>
               <code>{answer.source.split('\n').slice(0, 4).join('\n')}{answer.source.split('\n').length > 4 ? '\n…' : ''}</code>
             </div>}
             {(answer.status === 'none' || misfit) && <div className="own-ai__err-box" role="status">
               <b>{answer.status === 'none' && answer.asked ? 'Your AI asked some questions' : 'No SuiteScript we can use yet'}</b>
               <p>{misfit || (answer.status === 'none' ? answer.reason : '')}</p>
-              {!(answer.status === 'none' && answer.asked) && <div className="own-ai__fix"><span>Ask your AI: “{fix}”</span><button type="button" className="own-ai__b is-small" onClick={() => void navigator.clipboard.writeText(fix).then(() => setFixCopied(true), () => setCopyError('Your browser didn’t let us copy. Allow clipboard access for this site and try again.'))}>{fixCopied ? <><Check />Copied</> : 'Copy this request'}</button></div>}
+              {!(answer.status === 'none' && answer.asked) && <div className="own-ai__fix"><span>Ask your AI: “{fix}”</span><button type="button" className="btn small-btn" onClick={() => void navigator.clipboard.writeText(fix).then(() => setFixCopied(true), () => setCopyError('Your browser didn’t let us copy. Allow clipboard access for this site and try again.'))}>{fixCopied ? <><Check />Copied</> : 'Copy this request'}</button></div>}
             </div>}
             {useError && <p className="own-ai__err" role="alert">{useError}</p>}
           </div>

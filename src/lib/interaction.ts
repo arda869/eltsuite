@@ -16,6 +16,13 @@ export const INTERACTION_WHAT: Record<Interaction, string> = {
   class: 'Everyone shares one copy. Your cursor stands out.',
 };
 
+/** What an instruction asks for in so many words: “Work in pairs”, “In small groups, …”. */
+export function togetherIn(instruction: string): 'pairs' | 'groups' | '' {
+  const pairs = instruction.search(/\bin (?:your |the same |new |different )?pairs\b/i), groups = instruction.search(/\bin (?:your |small |the same |new |different )?groups\b/i);
+  if (pairs < 0 && groups < 0) return '';
+  return groups < 0 || (pairs >= 0 && pairs < groups) ? 'pairs' : 'groups';
+}
+
 /** The communicative activities in a task's content, as { kind, mode }. */
 export function activitiesIn(content: JSONContent | null | undefined): { kind: string; mode?: 'class' | 'groups' | 'individual' }[] {
   const found: { kind: string; mode?: 'class' | 'groups' | 'individual' }[] = [];

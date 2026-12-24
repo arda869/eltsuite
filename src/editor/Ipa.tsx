@@ -39,7 +39,7 @@ const GA = {
 };
 const CONSONANTS: Sym[][] = [
   [['p', 'pea'], ['b', 'boat'], ['t', 'tea'], ['d', 'dog'], ['tʃ', 'cheese'], ['dʒ', 'June'], ['k', 'car'], ['ɡ', 'go']],
-  [['f', 'fly'], ['v', 'video'], ['θ', 'think'], ['ð', 'this'], ['s', 'see'], ['z', 'zoo'], ['ʃ', 'shall'], ['ʒ', 'television']],
+  [['f', 'fly'], ['v', 'video'], ['θ', 'think'], ['ð', 'this'], ['s', 'see'], ['z', 'zoo'], ['ʃ', 'shall'], ['ʒ', 'vision']],
   [['m', 'man'], ['n', 'now'], ['ŋ', 'sing'], ['h', 'hat'], ['l', 'love'], ['r', 'red'], ['w', 'wet'], ['j', 'yes']],
 ];
 const GA_EXTRA: Sym[] = [['ɾ', 'water (flap t)'], ['ʔ', 'button (glottal stop)']];
@@ -250,7 +250,7 @@ function IpaView(p: NodeViewProps) {
         >
           <span className="ipa-input">
             <span className="ipa-slash">/</span>
-            <input aria-label="Transcription" ref={inputRef} value={text} size={Math.max(6, text.length + 1)} placeholder="type or tap" spellCheck={false} onChange={(e) => set(e.target.value)} onKeyDown={(e) => {
+            <input aria-label="Transcription" ref={inputRef} value={text} size={text ? Math.max(6, text.length + 1) : 12} placeholder="type or tap" spellCheck={false} onChange={(e) => set(e.target.value)} onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
                 setFresh(false);

@@ -343,7 +343,9 @@ function TextBoxPanel(p: ElementProps) {
 }
 
 registerElement('textBox', {
-  name: (n) => (n.attrs.style === 'info' ? 'Information box' : isReading(n.attrs.style) ? READING[n.attrs.style].label : 'Text box'),
+  // A box added under a name of its own keeps it while its label says so.
+  name: (n) => ({ 'Word box': 'Word box', Glossary: 'Glossary', Pronunciation: 'Pronunciation box' } as Record<string, string>)[String(n.attrs.label ?? '').trim()]
+    ?? (n.attrs.style === 'info' ? 'Information box' : isReading(n.attrs.style) ? READING[n.attrs.style].label : 'Reading text'),
   within: true,
   // The lesson boxes join its Style list while it is new; a reading text is the Reading text style.
   ownStart: { choice: 'Style', same: { textbox: 'paper', info: 'info', ...Object.fromEntries(READ_STYLES.map((k) => ['read-' + k, k])) } },

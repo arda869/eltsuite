@@ -69,7 +69,7 @@ export function EditorContextMenu({
   onLink,
   actions,
   extra = [],
-  linkLabel = 'Link to another task',
+  linkLabel = 'Link…',
 }: {
   extra?: ContextItem[];
   linkLabel?: string;
@@ -276,7 +276,7 @@ export function EditorContextMenu({
     'sep',
     ...(cells ? table : [{ label: 'Table', icon: 'table', items: table }]),
     'sep',
-    ...extra.map((x) => (x === 'sep' || 'items' in x ? x : { ...x, run: run(x.run) })),
+    ...extra.map((x) => (x === 'sep' ? x : 'items' in x ? { ...x, items: x.items.map((y) => (y === 'sep' || 'items' in y ? y : { ...y, run: run(y.run) })) } : { ...x, run: run(x.run) })),
     'sep',
     { label: 'Select all', icon: 'selectAll', hint: keyLabel('Mod+A'), run: run(() => editor.chain().focus().selectAll().run()) },
     { label: 'Remove definition', icon: 'trash', run: run(() => editor.chain().focus().extendMarkRange('definition').unsetMark('definition').run()), show: editor.isActive('definition'), danger: true },

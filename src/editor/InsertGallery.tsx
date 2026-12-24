@@ -1172,12 +1172,12 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
     body = (
       <section className="add-sec add-start" aria-label="Start here">
         <p className="add-try-row"><span className="add-try">Try</span>{TRY_WORDS[host].map((w) => <button key={w} type="button" className="add-chip" onClick={() => { setQ(w); searchRef.current?.focus(); }}>{w}</button>)}</p>
-        {favKeys.length > 0 && <div className="add-shelf"><h3>Your favourites</h3><div className="add-pills">{favKeys.map((k) => pill(k, true))}</div></div>}
+        {/* Its place is kept from the start, so the first star doesn't push the cards down under the pointer. */}
+        <div className="add-shelf"><h3>Your favourites</h3><div className="add-pills">{favKeys.length ? favKeys.map((k) => pill(k, true)) : <p className="hint add-star-hint">Star what you use most. It stays here, and comes first when you type /.</p>}</div></div>
         {recent.length > 0 && <div className="add-shelf"><h3>Recently used</h3><div className="add-pills">{recent.map((k) => pill(k))}</div></div>}
         {sugg.length > 0 && <div className="add-shelf"><h3>Suggested here <small>{suggest!.why}</small></h3><div className="add-pills">{sugg.map((k) => pill(k))}</div></div>}
         <header className="add-gh"><span><h3>Everyday</h3><p>{host === 'document' ? 'What most documents need.' : host === 'message' ? 'What you add most often.' : 'What most lessons need.'}</p></span>{switches}</header>
         {grid(every.map((c) => ({ c })), 'Everyday')}
-        {!favKeys.length && <p className="hint add-star-hint">Star what you use most. It stays here, and comes first when you type /.</p>}
       </section>
     );
   }

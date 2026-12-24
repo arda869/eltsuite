@@ -499,7 +499,7 @@ export const DiagramNode = Node.create({
 });
 
 registerElement('diagram', {
-  name: 'Diagram',
+  name: (n) => (DG[n.attrs.kind as DgKind] ?? DG.mind).label,
   within: true,
   choices: ({ node, pos }) => {
     const kind = (DG[node.attrs.kind as DgKind] ? node.attrs.kind : 'mind') as DgKind, spec = DG[kind], n = node.childCount;

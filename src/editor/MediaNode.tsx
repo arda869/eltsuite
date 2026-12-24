@@ -36,13 +36,11 @@ export async function saveScript(uid: string | undefined, classId: string, media
 // The Settings panel and the bar ask the view for the windows it keeps (Replace) by this event.
 const MEDIA_ACT = 'll:media-act';
 const mediaAct = (pos: number) => window.dispatchEvent(new CustomEvent(MEDIA_ACT, { detail: { pos } }));
-// Insert › Record your voice: open Record on the empty sound block just added before the cursor.
-export function recordInto(editor: Editor) {
-  const at = editor.state.selection.from;
-  let pos = -1;
-  editor.state.doc.descendants((node, p) => { if (node.type.name === 'media' && !node.attrs.media && p < at) pos = p; });
-  if (pos >= 0) window.setTimeout(() => mediaAct(pos), 50);
-}
+// Adding a sound or a video opens the window to choose one first, and nothing is in the text until something is
+// chosen, as with pictures. The lesson's task editor answers (TaskEditor). True when a window opened; anywhere else
+// an empty player goes in, with its own buttons.
+export const ADD_MEDIA = 'll:add-media';
+export const askForMedia = (editor: Editor, tab: MediaTab = 'archive') => !window.dispatchEvent(new CustomEvent(ADD_MEDIA, { cancelable: true, detail: { editor, tab } }));
 const mediaSpace = (a: MediaAttrs, classId: string, uid?: string) => classId || a.space || (uid ? `user:${uid}` : '');
 const editMedia = (a: MediaAttrs, space: string) => window.open(a.kind === 'video' ? `/media/video/file-${encodeURIComponent(a.archiveId || a.media)}?class=${encodeURIComponent(space)}&media=${encodeURIComponent(a.media)}` : recordingEditorUrl(space, a.media, a.archiveId), '_blank');
 

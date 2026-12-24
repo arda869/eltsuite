@@ -133,7 +133,7 @@ registerElement('picturePanels', {
   choices: ({ editor, node, pos, update }) => {
     const a = panelsAttrs(node.attrs);
     return [
-      { type: 'seg', label: 'Look', value: a.look, options: [{ value: 'panels', label: 'Pictures and dialogue' }, { value: 'bubbles', label: 'Speech bubbles and replies' }], set: (v) => update({ look: v }) },
+      { type: 'select', label: 'Look', value: a.look, options: [{ value: 'panels', label: 'Pictures and dialogue' }, { value: 'bubbles', label: 'Speech bubbles and replies' }], set: (v) => update({ look: v }) },
       { type: 'select', label: 'Across', value: String(a.cols), options: [1, 2, 3, 4].map((n) => ({ value: String(n), label: `${n} across` })), set: (v) => update({ cols: Number(v) }) },
       { type: 'button', label: 'Add a panel', run: () => void editor.chain().insertContentAt(pos + node.nodeSize - 1, newPanel(a.look)).run() },
     ];

@@ -51,7 +51,8 @@ export async function deleteTaskWithUndo(classId: string, itemId: string, tasks:
   const links = main && { variants: main.variants ?? deleteField(), family: main.family ?? deleteField(), variant: main.variant ?? deleteField(), dist: main.dist ?? deleteField() };
   if (version) await unlinkVariant(classId, itemId, tasks, t);
   for (const x of out) await deleteTask(classId, itemId, x.id);
-  const name = version ? `version ${t.variant ?? ''} of “${t.title || 'Untitled task'}”` : `“${t.title || 'Untitled task'}”`;
+  const section = t.kind === 'section';
+  const name = section ? `the section heading “${t.title}”` : version ? `version ${t.variant ?? ''} of “${t.title || 'Untitled task'}”` : `“${t.title || 'Untitled task'}”`;
   const back = push(lessonKey(classId, itemId), `Bring back ${name}`, async () => {
     const b = writeBatch(db);
     for (const [ref, data] of kept) b.set(ref, data);
@@ -59,7 +60,17 @@ export async function deleteTaskWithUndo(classId: string, itemId: string, tasks:
     await b.commit();
     onBack(t.id);
   });
-  showUndo(`Deleted ${name}.`, back);
+  showUndo(section ? `Removed ${name}. Its tasks stay.` : `Deleted ${name}.`, back);
+}
+
+/** A task was copied under itself: Undo takes the copy (and its versions) out again. */
+export function copiedWithUndo(classId: string, itemId: string, t: Task, ids: string[], onBack: () => void) {
+  const name = `“${t.title || 'Untitled task'}”`;
+  const back = push(lessonKey(classId, itemId), `Take out the copy of ${name}`, async () => {
+    onBack();
+    for (const id of ids) await deleteTask(classId, itemId, id);
+  });
+  showUndo(`Copied ${name}. The copy is under it.`, back);
 }
 
 /** A task was moved: Undo puts every task back where it was. */

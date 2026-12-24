@@ -1,5 +1,4 @@
-import { askText } from '../lib/ask';
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
@@ -12,6 +11,8 @@ import { commandTip } from '../lib/editorCommands';
 import { dropRowField, rowOwner, setRowField, useRowVersion, useToolRow } from './toolRow';
 import { FormatKeys } from './formatKeys';
 import { TextColor, TextColorTool } from './TextColor';
+import { LinkPop } from './LessonLink';
+import { useEditorKeys } from './editorKeys';
 
 // Rich text for teacher notes: bold, italic, underline, colour, highlight, headings, lists, links.
 // Older notes saved as plain text open as paragraphs.
@@ -35,17 +36,16 @@ export function NotesEditor({ doc, text, onChange, placeholder, className = '', 
   const rowHost = useToolRow();
   useRowVersion();
   const inRow = !!rowHost && !!rowOwner();
-  const link = async () => {
-    if (!editor) return;
-    if (editor.isActive('link')) return void editor.chain().focus().unsetLink().run();
-    const href = await askText('Link address (https://…)', 'https://', { ok: 'Add link' });
-    if (href && /^https?:\/\//.test(href)) editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
-  };
-  const linkRef = useRef(link);
-  linkRef.current = link;
+  // The lesson's own Link window, from the button and from Ctrl+K with words selected, as in the task.
+  const [linkOpen, setLinkOpen] = useState(false);
+  useEditorKeys(editor, () => {
+    if (!editor || (editor.state.selection.empty && !editor.isActive('link'))) return false;
+    setLinkOpen(true);
+    return true;
+  }, false);
   useEffect(() => {
     if (!editor || !inRow) return;
-    const on = () => setRowField({ editor, tools: 'notes', link: () => void linkRef.current() });
+    const on = () => setRowField({ editor, tools: 'notes', link: () => setLinkOpen(true) });
     // Away from the notes (not to the row's own tools): the row acts on the task again.
     const off = () => void window.setTimeout(() => {
       if (editor.isDestroyed || editor.isFocused || document.activeElement?.closest('.lesson-tools-row')) return;
@@ -72,9 +72,10 @@ export function NotesEditor({ doc, text, onChange, placeholder, className = '', 
         <ToolButton label="Heading" tip={commandTip('heading3', 'Heading')} on={editor.isActive('heading')} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}><Glyph icon="heading" /></ToolButton>
         <ToolButton label="Bulleted list" tip={commandTip('bulletList')} on={editor.isActive('bulletList')} onClick={() => editor.chain().focus().toggleBulletList().run()}><Glyph icon="bulletList" /></ToolButton>
         <ToolButton label="Numbered list" tip={commandTip('numberedList')} on={editor.isActive('orderedList')} onClick={() => editor.chain().focus().toggleOrderedList().run()}><Glyph icon="numberedList" /></ToolButton>
-        <ToolButton label="Link" on={editor.isActive('link')} onClick={() => void link()}><Glyph icon="link" /></ToolButton>
+        <ToolButton label="Link" on={editor.isActive('link')} onClick={() => setLinkOpen(true)}><Glyph icon="link" /></ToolButton>
       </div>}
       <EditorContent editor={editor} className="notes-body" />
+      <LinkPop editor={editor} open={linkOpen} onClose={() => setLinkOpen(false)} places={[]} />
     </div>
   );
 }

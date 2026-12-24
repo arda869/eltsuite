@@ -20,7 +20,7 @@ import { SuiteScriptSourceEditor } from './SuiteScriptSourceEditor';
 import { imageToData } from '../lib/flash';
 import { Extension } from '@tiptap/core';
 import {QUESTION_TYPES} from '../lib/questions';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
 import { tell } from '../lib/ask';
 import { createPortal } from 'react-dom';
 import { resolveSuiteScriptContent } from '../lib/suiteScriptResolve';
@@ -28,7 +28,7 @@ import { suiteScriptCopyNodes } from '../lib/suiteScriptCopy';
 import { keyLabel } from '../lib/keys';
 import { keyFor } from '../lib/shortcuts';
 import { newTimeline, TimelineNode } from './Timeline';
-import { ChartNode, MapNode, newChart, newMap } from './FigureNodes';
+import { ChartNode, drawNow, MapNode, newChart, newMap } from './FigureNodes';
 import { CalendarNode, newCalendar } from './CalendarNode';
 import { ClockNode, newClock } from './ClockNode';
 import { CueCardsNode, newCueCards } from './CueCards';
@@ -79,7 +79,8 @@ import { RevealBox, newReveal } from './Reveal';
 import { SubTask, newSubTask } from './SubTask';
 import { RemovedStoryboard } from './RemovedNode';
 import { LinkCard } from './LinkCard';
-import { MediaBlock, InlineMedia, newInlineMedia, newMedia } from './MediaNode';
+import { ADD_MEDIA, askForMedia, MediaBlock, InlineMedia, newInlineMedia, newMedia } from './MediaNode';
+import { MediaDialog, type MediaTab } from '../media/MediaDialog';
 import { UploadBlock, newUpload } from './UploadNode';
 import { CollabBlock, newCollab } from './CollabNode';
 import { BLOCKS } from './coursebook';
@@ -125,7 +126,10 @@ import { openMenu } from '../components/ContextMenu';
 import { currentOrg } from '../lib/admin';
 import { PdfPick } from '../pdf/PdfPick';
 import { leaveSelectedNode } from './insertAfter';
-import { canUseWords, clearSlash, holdWordsForSlash, leaveSelection, questionFromWords, runAdd, selectedWords, wordsHeld } from './fromWords';
+import { canUseWords, clearSlash, holdWordsForSlash, leaveSelection, NO_WORD, questionFromWords, runAdd, selectedWords, takeWord, wordsHeld } from './fromWords';
+import { openElementSettings } from './elementKinds';
+import { elementTab } from './elementTab';
+import { showToast } from '../components/Window';
 import { presetMaker } from './startAs';
 import { upgradeOldChoices } from './oldChoice';
 import { QuestionNumbering } from './questionNumbering';
@@ -159,6 +163,27 @@ function addChosen(e: Editor, node: { type: string; attrs: Record<string, unknow
     return at < 0;
   });
   if (at >= 0) e.chain().setNodeSelection(at).run();
+}
+// Runs what Add chose, then shows the new item's settings in the pane at the right, where there is one. The cursor
+// stays where the command put it, so typing goes on after the item.
+function addAndShow(e: Editor, c: Cmd) {
+  const before = e.state.doc;
+  c.run(e);
+  const { doc, selection } = e.state;
+  if (doc === before) return;
+  // In a long task the new item can be under the fold: it comes into view.
+  const show = (pos: number) => window.setTimeout(() => { const dom = e.isDestroyed ? null : e.view.nodeDOM(pos); if (dom instanceof HTMLElement) dom.scrollIntoView({ block: 'nearest' }); }, 60);
+  if (selection instanceof NodeSelection) { show(selection.from); return; }
+  const from = before.content.findDiffStart(doc.content);
+  if (from === null) return;
+  let at = -1;
+  doc.nodesBetween(from, Math.max(from, Math.min(selection.to, doc.content.size)), (n, pos) => {
+    if (at < 0 && pos >= from && hasElementBar(n.type.name)) at = pos;
+    return at < 0;
+  });
+  if (at < 0) return;
+  show(at);
+  if (elementTab().host) openElementSettings(e, at);
 }
 const FLASHDECK_CMD: Cmd = { key: 'flashdeck', label: inlineKind('flashdeck')!.label, hint: inlineKind('flashdeck')!.hint, group: 'Questions', run: (e) => e.chain().focus().insertContent([newFlashDeck(), { type: 'paragraph' }]).run() };
 const flashPreset = (k: InlineKind): Cmd => ({ ...FLASHDECK_CMD, key: k.key, label: k.label, hint: k.hint, run: (e) => e.chain().focus().insertContent([newFlashDeck(k.key), { type: 'paragraph' }]).run() });
@@ -215,8 +240,8 @@ const ALL_COMMANDS: Cmd[] = [
     { key: 'panels', label: 'Picture panels', hint: 'Pictures in a row, each with a time badge and what is said: gaps and choices go under the pictures', group: 'Text', run: (e) => e.chain().focus().insertContent([newPicturePanels('panels'), { type: 'paragraph' }]).run() },
     { key: 'panels-bubbles', label: 'Speech bubbles', hint: 'Pictures with a speech bubble each and a “You” line for the learner’s reply', group: 'Text', run: (e) => e.chain().focus().insertContent([newPicturePanels('bubbles'), { type: 'paragraph' }]).run() },
     { key: 'timeline', label: 'Timeline', hint: 'A tense timeline: events, actions in progress, periods, arrows and labels', group: 'Text', run: (e) => e.chain().focus().insertContent([newTimeline(), { type: 'paragraph' }]).run() },
-    { key: 'chart', label: 'Chart', hint: 'A bar chart, line graph, pie chart or table from your own figures', group: 'Text', run: (e) => e.chain().focus().insertContent([newChart(), { type: 'paragraph' }]).run() },
-    { key: 'map', label: 'Map', hint: 'A plan of a town, a building or a room, with roads, places, symbols and labels', group: 'Text', run: (e) => e.chain().focus().insertContent([newMap(), { type: 'paragraph' }]).run() },
+    { key: 'chart', label: 'Chart', hint: 'A bar chart, line graph, pie chart or table from your own figures', group: 'Text', run: (e) => e.chain().focus().insertContent([drawNow(newChart()), { type: 'paragraph' }]).run() },
+    { key: 'map', label: 'Map', hint: 'A plan of a town, a building or a room, with roads, places, symbols and labels', group: 'Text', run: (e) => e.chain().focus().insertContent([drawNow(newMap()), { type: 'paragraph' }]).run() },
     { key: 'calendar', label: 'Calendar', hint: 'A day, a week or a month to read and talk about, with real dates or an undated week', group: 'Text', run: (e) => e.chain().focus().insertContent([newCalendar(), { type: 'paragraph' }]).run() },
     { key: 'calendar-q', label: 'Calendar question', hint: 'Learners fill in times on a calendar, or add their own events: arrange a meeting, plan a week', group: 'Questions', run: (e) => e.chain().focus().insertContent([preset('calendar-q'), { type: 'paragraph' }]).run() },
     { key: 'calendar-pair', label: 'Find a time together', hint: 'Two learners each see only their own week, ask and answer, and agree the one time they are both free', group: 'Questions', run: (e) => e.chain().focus().insertContent([preset('calendar-pair'), { type: 'paragraph' }]).run() },
@@ -263,7 +288,7 @@ const ALL_COMMANDS: Cmd[] = [
   { key: 'reveal', label: 'Reveal box', hint: 'Hidden until a learner opens it: hints, answers', group: 'Text', run: (e) => e.chain().focus().insertContent([newReveal(), { type: 'paragraph' }]).run() },
   { key: 'speaking', label: 'AI conversation', hint: 'A private AI conversation for each learner, with lesson-focused feedback', group: 'Text', run: (e) => e.chain().focus().insertContent([newSpeaking(e), { type: 'paragraph' }]).run() },
   { key: 'inline-video', label: 'Video in line', hint: 'Embed a video within text, tables, dialogues or any rich element', group: 'Text', run: e => e.chain().focus().insertContent(newInlineMedia()).run() },
-  { key: 'media', label: 'Sound or video', hint: 'Record, upload or link, with a karaoke script', group: 'Text', run: (e) => e.chain().focus().insertContent([newMedia(), { type: 'paragraph' }]).run() },
+  { key: 'media', label: 'Sound or video', hint: 'Record, upload or link, with a karaoke script', group: 'Text', run: (e) => { if (!askForMedia(e)) e.chain().focus().insertContent([newMedia(), { type: 'paragraph' }]).run(); } },
   { key: 'pdf', label: 'PDF', hint: 'Pages of a PDF with text boxes, gaps and highlights on them', group: 'Text', run: () => void window.dispatchEvent(new CustomEvent('ll:add-pdf')) },
   { key: 'linkcard', label: 'Link card', hint: 'A YouTube video, audio file or web page', group: 'Text', run: (e) => e.chain().focus().insertContent([{ type: 'linkCard', attrs: { url: '', title: '', note: '' } }, { type: 'paragraph' }]).run() },
   { key: 'pagebreak', label: 'Page break', hint: 'On paper, what comes next starts a new page', group: 'Text', run: (e) => e.chain().focus().insertContent([{ type: 'docPageBreak' }, { type: 'paragraph' }]).run() },
@@ -465,7 +490,7 @@ export function useSlash(editor: Editor | null, extra: Cmd[] = [], textOnly = fa
     noteSlash(c.key);
     noteAdd(c.key);
     clearSlash(editor, state.from, state.to);
-    c.run(editor);
+    addAndShow(editor, c);
     setState(null);
   };
 
@@ -491,7 +516,7 @@ function lessonGoTo(editor: Editor, close: () => void, definition: () => void) {
     { id: 'make-a-task-with-ai', run: lesson('make-a-task-with-ai') },
     { id: 'symbols-and-grammar-labels', run: tool('Grammar') },
     { id: 'emoji', run: tool('Add an icon') },
-    { id: 'definition-for-a-word', run: () => { close(); if (editor.state.selection.empty) void tell('Select a word or phrase first, then add its definition.'); else definition(); } },
+    { id: 'definition-for-a-word', run: () => { close(); if (takeWord(editor)) definition(); else showToast(NO_WORD); } },
   ];
 }
 // What the task already holds, for Suggested here.
@@ -851,7 +876,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       ActivityRefNode,
       jsonClip(Reflect, 'div', 'data-reflect'),
       FreshIds,
-      Placeholder.configure({ placeholder: placeholder ?? 'Write the task. Type / for a question, list or image.' }),
+      Placeholder.configure({ placeholder: placeholder ?? 'Write the task. Type / for a question, list or picture.' }),
     ],
     content: withPictures(dropSourceNumbers(upgradeOld ? upgradeOldChoices(content) : content)),
     onUpdate: ({ editor }) => changeRef.current(editor.getJSON()),
@@ -990,6 +1015,18 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     window.addEventListener('ll:add-pdf', open);
     return () => window.removeEventListener('ll:add-pdf', open);
   }, []);
+  // Sound or video, as with pictures and PDFs: choose it first, then the player goes in.
+  const [mediaOpen, setMediaOpen] = useState<MediaTab | null>(null);
+  useEffect(() => {
+    const open = (event: Event) => {
+      const asked = (event as CustomEvent<{ editor: Editor; tab: MediaTab }>).detail;
+      if (!editor || asked.editor !== editor || !(classId || auth.currentUser)) return;
+      event.preventDefault();
+      setMediaOpen(asked.tab);
+    };
+    window.addEventListener(ADD_MEDIA, open);
+    return () => window.removeEventListener(ADD_MEDIA, open);
+  }, [editor, classId]);
   useEffect(() => {
     const open = () => setPicOpen(true);
     window.addEventListener('ll:add-picture', open);
@@ -1040,9 +1077,9 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
   apiRef.current = editor ? {
     editor,
     gallery: (start) => setGallery(start ? { start } : {}),
-    add: (key) => { const c = COMMANDS.find((x) => x.key === key); if (!c) return; placeForBlock(editor, c); c.run(editor); },
+    add: (key) => { const c = COMMANDS.find((x) => x.key === key); if (!c) return; placeForBlock(editor, c); addAndShow(editor, c); },
     link: () => setLinkOpen(true),
-    definition: () => { if (editor.state.selection.empty && !editor.isActive('definition')) return void tell('Select a word or phrase first, then add its definition.'); setDefOpen(true); },
+    definition: () => { if (takeWord(editor)) setDefOpen(true); else showToast(NO_WORD); },
     tool: (label) => {
       const find = () => tbRef.current?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
       const hit = find();
@@ -1110,11 +1147,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     textOnly,
     fieldTools: field?.tools,
     definition: field ? fieldDefinition : () => {
-      if (editor.state.selection.empty && !editor.isActive('definition')) {
-        void tell('Select a word or phrase first, then add its definition.');
-        return;
-      }
-      setDefOpen(true);
+      if (takeWord(editor)) setDefOpen(true); else showToast(NO_WORD);
     },
     link: field ? fieldLink : () => setLinkOpen(true),
     add: { open: !!gallery, run: () => setGallery({}) },
@@ -1136,6 +1169,12 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       {inRow && rowHost ? createPortal(toolbar, rowHost) : toolbar}
       {!sourceMode && picOpen && editor && <PictureDialog editor={editor} classId={classId} onClose={() => setPicOpen(false)} />}
       {!sourceMode && pdfOpen && editor && <PdfPick classId={classId} onClose={() => setPdfOpen(false)} onPick={(n) => (setPdfOpen(false), leaveSelection(editor), editor.chain().focus().insertContent([n, { type: 'paragraph' }]).run())} />}
+      {!sourceMode && mediaOpen && editor && <MediaDialog classId={classId || `user:${auth.currentUser?.uid ?? ''}`} tab={mediaOpen} onClose={() => setMediaOpen(null)} onPick={(p) => {
+        setMediaOpen(null);
+        leaveSelection(editor);
+        const media = newMedia();
+        editor.chain().focus().insertContent([{ ...media, attrs: { ...media.attrs, media: p.mediaId, archiveId: p.archiveId, kind: p.kind, title: p.title, space: classId ? '' : `user:${auth.currentUser?.uid ?? ''}` } }, { type: 'paragraph' }]).run();
+      }} />}
       {!sourceMode && gallery && (
         <InsertGallery
           commands={COMMANDS.filter(c=>!classId.startsWith('chat:')||!c.key.startsWith('activity-')).filter((c) => training || !c.key.startsWith('tt-'))}
@@ -1153,7 +1192,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
             if (c)
               window.setTimeout(() => {
                 placeForBlock(editor, c);
-                c.run(editor);
+                addAndShow(editor, c);
               }, 0);
           }}
         />
@@ -1174,9 +1213,11 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
           onLink={() => setLinkOpen(true)}
           extra={teacherRef.current ? [
             ...(!textOnly ? [{ label: 'Add…', icon: 'plus', run: () => { setDefOpen(false); setLinkOpen(false); setGallery({}); } }] : []),
-            ...(suiteScriptEnabled && onSuiteScriptTask ? [{ label: 'Edit whole task as SuiteScript', icon: 'suiteScript', run: () => { setDefOpen(false); setLinkOpen(false); onSuiteScriptTask(); } }] : []),
-            ...(suiteScriptEnabled && !classId.startsWith('chat:') ? [{ label: onSuiteScriptTask ? 'Edit this text as SuiteScript' : 'Edit as SuiteScript', icon: 'suiteScript', run: () => { setDefOpen(false); setLinkOpen(false); setSourceMode(true); } }] : []),
-            { label: 'Copy as SuiteScript', icon: 'copyall', hint: keyLabel(keyFor('copy-suite-script')), run: () => void copySuiteScript() },
+            { label: 'More', icon: 'code', items: [
+              ...(suiteScriptEnabled && onSuiteScriptTask ? [{ label: 'Edit whole task as SuiteScript', icon: 'suiteScript', run: () => { setDefOpen(false); setLinkOpen(false); onSuiteScriptTask(); } }] : []),
+              ...(suiteScriptEnabled && !classId.startsWith('chat:') ? [{ label: onSuiteScriptTask ? 'Edit this text as SuiteScript' : 'Edit as SuiteScript', icon: 'suiteScript', run: () => { setDefOpen(false); setLinkOpen(false); setSourceMode(true); } }] : []),
+              { label: 'Copy as SuiteScript', icon: 'copyall', hint: keyLabel(keyFor('copy-suite-script')), run: () => void copySuiteScript() },
+            ] },
             { label: 'Use your own AI…', icon: 'ai', run: () => {
               setDefOpen(false); setLinkOpen(false);
               const chat = classId.startsWith('chat:');

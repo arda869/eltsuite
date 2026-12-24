@@ -293,7 +293,7 @@ export function GapPanel({ editor, node, pos, update }: ElementProps) {
 }
 
 registerElement('gap', {
-  name: (n) => (n.attrs.stem ? 'Word formation' : n.attrs.letters ? 'Letter gaps' : 'Gap'),
+  name: (n) => (n.attrs.stem ? 'Word formation' : 'Gap'),
   example: true,
   noAnswer: true,
   choices: ({ editor, node, pos }) => [
@@ -629,6 +629,8 @@ export function ChoicePanel({ node, update }: ElementProps) {
 }
 
 registerElement('choice', {
+  // “Show as” also has the other ways a new one can start (True or false), so there is no “Start as” beside it.
+  ownStart: { choice: 'Show as', same: { radio: 'radio', dropdown: 'dropdown' } },
   name: (n) => {
     const o = ((n.attrs.options ?? []) as string[]).map((x) => x.trim().toLowerCase()).join('|');
     return o === 'true|false' ? 'True or false' : o === 'true|false|not given' ? 'True, false or not given' : 'Multiple choice';
@@ -643,7 +645,7 @@ registerElement('choice', {
       { type: 'select', label: 'Mark the answer', quick: true, value: multi || !right.length ? '' : String(right[0]),
         options: options.map((o, i) => ({ value: String(i), label: (o.trim() || `Option ${i + 1}`) + (multi && right.includes(i) ? ' (an answer)' : '') })),
         set: (v) => { const i = Number(v); if (!Number.isInteger(i) || i < 0) return; update({ correct: multi ? (right.includes(i) ? right.filter((x) => x !== i) : [...right, i].sort((x, y) => x - y)) : i, noCorrectAnswer: false }); } },
-      { type: 'seg', label: 'Show as', value: node.attrs.display === 'radio' ? 'radio' : 'dropdown', options: DISPLAYS.map((d) => ({ value: d.key, label: d.label })), set: (v) => update({ display: v }) },
+      { type: 'select', label: 'Show as', value: node.attrs.display === 'radio' ? 'radio' : 'dropdown', options: DISPLAYS.map((d) => ({ value: d.key, label: d.label })), set: (v) => update({ display: v }) },
     ];
   },
   example: true,

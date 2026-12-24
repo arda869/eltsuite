@@ -6,7 +6,7 @@ import { useClassAvatars } from '../lib/avatars';
 import { definedFields } from '../lib/definedFields';
 import { addGroupSet, autoGroups, familyOf, saveGroupSet, type Dist, type GroupSet } from '../lib/groups';
 import { PickWhoDraws } from './PickPlay';
-import { INTERACTIONS, INTERACTION_NAME, INTERACTION_WHAT, interactionOf, interactionRule, ownVersionsLine, type Interaction } from '../lib/interaction';
+import { togetherIn, INTERACTIONS, INTERACTION_NAME, INTERACTION_WHAT, interactionOf, interactionRule, ownVersionsLine, type Interaction } from '../lib/interaction';
 import { questionIds, questionAcceptsTypedAnswer, questionSpellingOverride, withQuestionSpellingOverride } from '../lib/questions';
 import { groupVersions, groupingPatch, groupingToFill, isPairs, namesLine, nextPick, nextRoomVersion, nextSameVersion, roomVersion, rolesOf, shuffleGroups, swapRole, typedQuestions, unpicked, unusedVersions, versionLetters, versionName, versionWayOf, type PaneParts, type VersionWay } from '../lib/taskPane';
 import { setTaskFlags, type Task } from '../lib/tasks';
@@ -150,9 +150,11 @@ export type TaskPaneProps = {
   onContent: (content: JSONContent) => void;
   exam?: ReactNode;
   before?: ReactNode;
+  /** The task's instruction, in plain words: “In pairs…” is pointed out when the task is done alone. */
+  instruction?: string;
 };
 
-export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, onOpenGroups, onMakeVersion, classChecksSpelling, onContent, exam, before }: TaskPaneProps) {
+export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, onOpenGroups, onMakeVersion, classChecksSpelling, onContent, exam, before, instruction }: TaskPaneProps) {
   const fam = familyOf(tasks, task);
   const main = fam[0] ?? task;
   const d: Dist = main.dist ?? { mode: 'same', sameId: main.id };
@@ -228,6 +230,14 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
     void setTaskWay(classId, itemId, fam, to, { file, sets, learners: roster.map((r) => r.id), liveSet: liveGrouping }).catch(failed);
   };
 
+  // The instruction says pairs or groups, and the task is done alone: one line says so. Nothing changes by itself.
+  const says = parts.interaction && way === 'own' && rule.allowed.includes('groups') ? togetherIn(instruction ?? '') : '';
+  const doAsSaid = () => {
+    setInteraction('groups');
+    const fits = says === 'pairs' ? sets.find((s) => isPairs(s)) : sets.find((s) => !isPairs(s));
+    if (!file && fits && fits.id !== set?.id) void pickGrouping(fits.id, false);
+  };
+
   const typed = typedQuestions(content);
   const changed = typed.filter((q) => questionSpellingOverride(content, q.id)).length;
   // The task's own spelling, question by question: open once it has any, or when the teacher chooses it.
@@ -275,6 +285,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
                 fixed={rule.allowed.length === 1 ? rule.fixed ?? 'This task is always done this way.' : undefined}
                 options={wayChoices(content)} />
             )}
+            {says && <p className="tp-note tp-says">Your instruction says {says}.<button type="button" className="tp-btn" onClick={doAsSaid}>Change to {says}</button></p>}
             {/* A pack of cards: the class has one pile, so who may draw from it. */}
             {parts.interaction && way === 'class' && <PickWhoDraws content={content} onChange={onContent} />}
             {/* Cue cards and Spot the difference hold their versions themselves, one for each partner. */}
@@ -399,10 +410,12 @@ export function GiveVersions({ d, fam, roster, onChange }: { d: Dist; fam: Task[
   return (
     <div className="tp-who">
       <div className="tp-who-head"><span id={id}>Who gets which</span></div>
-      <p className="tp-note">{none.length ? `Nobody has ${names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0]} yet. ` : ''}Click a letter to change it.</p>
+      <p className="tp-note">Click a letter to change it.</p>
       <ul className="tp-groups" aria-labelledby={id}>
         {people.map((p) => <GroupRow key={p.id} members={[p.id]} nameOf={() => p.name} chips={<PickChip name={p.name} fam={fam} gets={gets[p.id]} onClick={() => onChange(nextPick(d, fam, p.id))} />} />)}
       </ul>
+      {/* Under the list and always there, so the list stays still when this changes. */}
+      <p className="tp-note tp-none" role="status">{none.length ? `Nobody has ${names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0]} yet.` : ''}</p>
     </div>
   );
 }

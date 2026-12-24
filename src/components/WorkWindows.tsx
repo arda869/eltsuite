@@ -14,9 +14,9 @@ export function DestinationPicker({ items, selected, onSelect, label = 'Choose a
   const shown = items.filter(item => `${item.label} ${item.detail ?? ''}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   return <section className="destination-picker" aria-label={label}>
     {(breadcrumbs || onBack || onNewFolder) && <div className="destination-path">{onBack && <button className="btn small-btn" type="button" onClick={onBack} aria-label="Back to destinations">←</button>}<span>{breadcrumbs}</span>{onNewFolder && <button type="button" className="btn small-btn" onClick={onNewFolder}><UiIcon name="plus" size={14} />New folder</button>}</div>}
-    <label className="destination-search" htmlFor={id}><UiIcon name="search" size={16} /><input id={id} type="search" placeholder="Search destinations" aria-label={`Search ${label.toLocaleLowerCase()}`} value={query} onChange={event => setQuery(event.target.value)} /></label>
+    <label className="destination-search" htmlFor={id}><UiIcon name="search" size={16} /><input id={id} type="search" placeholder={/class/i.test(label) ? 'Find a class' : /lesson/i.test(label) ? 'Find a lesson' : /folder/i.test(label) ? 'Find a folder' : 'Search'} aria-label={`Search ${label.toLocaleLowerCase()}`} value={query} onChange={event => setQuery(event.target.value)} /></label>
     <div className="destination-list" role="group" aria-label={label} aria-busy={loading}>
-      {loading ? <p className="hint" role="status">Loading destinations…</p> : shown.map(item => <button type="button" className={'destination-row' + (selected === item.id ? ' selected' : '')} key={item.id} aria-pressed={selected === item.id} disabled={item.disabled} onClick={() => onSelect(item.id)}><span className="destination-icon"><UiIcon name={item.icon ?? 'folder'} size={20} /></span><span><strong>{item.label}</strong>{item.detail && <small>{item.detail}</small>}</span><span className="destination-check" aria-hidden="true">{selected === item.id ? '✓' : '›'}</span></button>)}
+      {loading ? <p className="hint" role="status">One moment…</p> : shown.map(item => <button type="button" className={'destination-row' + (selected === item.id ? ' selected' : '')} key={item.id} aria-pressed={selected === item.id} disabled={item.disabled} onClick={() => onSelect(item.id)}><span className="destination-icon"><UiIcon name={item.icon ?? 'folder'} size={20} /></span><span><strong>{item.label}</strong>{item.detail && <small>{item.detail}</small>}</span><span className="destination-check" aria-hidden="true">{selected === item.id ? '✓' : '›'}</span></button>)}
       {!loading && !shown.length && <p className="hint">{query ? 'No matches. Try another name.' : empty}</p>}
     </div>
   </section>;
@@ -27,6 +27,6 @@ export function FixedSteps({ steps, current, onStep, children, footer, label = '
   return <div className="fixed-steps"><nav aria-label={label}><ol>{steps.map((step, index) => <li key={step} className={index === current ? 'current' : index < current ? 'complete' : ''}><button type="button" aria-current={index === current ? 'step' : undefined} disabled={!onStep} onClick={() => onStep?.(index)}><span aria-hidden="true">{index < current ? '✓' : index + 1}</span>{step}</button></li>)}</ol></nav><div className="fixed-steps-body">{children}</div>{footer && <footer className="fixed-steps-footer">{footer}</footer>}</div>;
 }
 
-export function AIComparison({ before, after, beforeTitle = 'Current activity', afterTitle = 'Proposed version' }: { before: ReactNode; after: ReactNode; beforeTitle?: string; afterTitle?: string }) {
+export function AIComparison({ before, after, beforeTitle = 'Your task now', afterTitle = 'The new version' }: { before: ReactNode; after: ReactNode; beforeTitle?: string; afterTitle?: string }) {
   return <div className="ai-comparison"><section><h3>{beforeTitle}</h3>{before}</section><section className="ai-comparison-proposed"><h3>{afterTitle}</h3>{after}</section></div>;
 }

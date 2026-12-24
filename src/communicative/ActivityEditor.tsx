@@ -1,7 +1,7 @@
 import { changeWithUndo } from '../editor/rowKeys';
 import { wokeCardField } from './CardEditor';
 import { markStep } from '../start/steps';
-import {savePrivateActivityPicture,copyPrivateActivityPicture} from './privatePictures';
+import {savePrivateActivityPicture} from './privatePictures';
 import { NSelect } from '../components/Select';
 import { Extension, Node, mergeAttributes } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
@@ -102,7 +102,7 @@ function ActivityPicturePicker({item, onChange}: {item: ActivityItem; onChange: 
     try {onChange({src:await savePrivateActivityPicture(classId,await preparePicture(file)),alt:item.picture?.alt ?? '',fit:'cover'});} catch {setError('We couldn’t add the picture. Try again.');} finally {setUploading(false);}
   };
   return <div className="ca-picture-field" tabIndex={0} aria-label={`Picture for ${item.title || 'this item'}`} onDragOver={e => {if (e.dataTransfer.types.includes('Files'))e.preventDefault();}} onDrop={e => {const file=Array.from(e.dataTransfer.files).find(f=>f.type.startsWith('image/'));if(file){e.preventDefault();e.stopPropagation();void upload(file);}}} onPaste={e => {const file=Array.from(e.clipboardData.files).find(f=>f.type.startsWith('image/'));if(file){e.preventDefault();e.stopPropagation();void upload(file);}}}>
-    <PictureField savePicture={async file=>savePrivateActivityPicture(classId,await preparePicture(file))} pickPicture={item=>copyPrivateActivityPicture(classId,item)} value={item.picture?.src ?? ''} onChange={value=>onChange(value?{...item.picture,src:value,alt:item.picture?.alt ?? ''}:undefined)} />
+    <PictureField own value={item.picture?.src ?? ''} onChange={value=>onChange(value?{...item.picture,src:value,alt:item.picture?.alt ?? ''}:undefined)} />
     <p className="hint">{uploading?'Adding your picture…':'Upload, paste or drop a picture here.'}</p>{error&&<p role="alert" className="ca-error">{error}</p>}
     {src&&<><div className="ca-crop-preview"><img src={src} alt={item.picture?.alt ?? ''} style={{objectFit:item.picture?.fit ?? 'cover',objectPosition:item.picture?.position ?? '50% 50%'}} /></div>{item.picture?.fit !== 'contain'&&<div className="ca-crop-controls">{['Horizontal framing','Vertical framing'].map((label,n)=><label key={label}>{label}<input type="range" min="0" max="100" aria-label={label} value={position[n] ?? 50} onChange={e=>{const next=[...position];next[n]=Number(e.target.value);onChange({...item.picture!,position:next.map(v=>v+'%').join(' ')});}} /></label>)}</div>}</>}
   </div>;

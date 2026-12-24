@@ -9,13 +9,14 @@ import { copyLesson, copyTask, hasCollab, type CollabCopy } from '../lib/copy';
 import { tasksCol } from '../lib/tasks';
 import { CollabChoice } from './CollabChoice';
 
-type Opt = { id: string; name: string };
+type Opt = { id: string; detail?: string; name: string };
 
 // "Copy to…": a lesson to a class, or a task to a lesson in any of the teacher's classes.
 export function CopyDialog({ kind, fromClass, itemId, taskId, title, onClose, onDone }: { kind: 'lesson' | 'task'; fromClass: string; itemId: string; taskId?: string; title: string; onClose: () => void; onDone?: (msg: string) => void }) {
   const { user } = useAuth();
   const [classes, setClasses] = useState<Opt[]>([]);
-  const [toClass, setToClass] = useState(fromClass);
+  // A lesson goes to another class: this one isn't offered, and nothing is chosen for the teacher.
+  const [toClass, setToClass] = useState(kind === 'lesson' ? '' : fromClass);
   const [stage,setStage] = useState<'class'|'lesson'>('class');
   const [lessons, setLessons] = useState<Opt[]>([]);
   const [toItem, setToItem] = useState('');
@@ -31,8 +32,8 @@ export function CopyDialog({ kind, fromClass, itemId, taskId, title, onClose, on
 
   useEffect(() => {
     if (!user) return;
-    allTeacherClasses(user.uid).then((all) => setClasses(all.filter((c) => c.status !== 'deleted' && canEdit(c, user.uid)).map((c) => ({ id: c.id, name: c.name }))));
-  }, [user]);
+    allTeacherClasses(user.uid).then((all) => setClasses(all.filter((c) => c.status !== 'deleted' && canEdit(c, user.uid) && (kind === 'task' || c.id !== fromClass)).map((c) => ({ id: c.id, name: c.name, detail: [c.level, c.learnerCount ? `${c.learnerCount} ${c.learnerCount === 1 ? 'learner' : 'learners'}` : ''].filter(Boolean).join(' · ') }))));
+  }, [user, kind, fromClass]);
   useEffect(() => {
     if (kind !== 'task' || !toClass) return;
     getDocs(collection(db, 'classes', toClass, 'items')).then((s) => {
@@ -56,7 +57,7 @@ export function CopyDialog({ kind, fromClass, itemId, taskId, title, onClose, on
       onClose();
     } catch (e) {
       console.error(e);
-      setErr('That copy didn’t work. Try again.');
+      setErr('We couldn’t copy that just now. Check your connection and try again. Nothing has changed.');
     } finally {
       setBusy(false);
     }
@@ -68,8 +69,8 @@ export function CopyDialog({ kind, fromClass, itemId, taskId, title, onClose, on
         <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
         <button type="button" className="btn primary" disabled={busy || !toClass || (kind === 'task' && !toItem)} onClick={go}>{busy ? 'Copying…' : 'Copy'}</button>
       </>}>
-        <DestinationPicker label={stage === 'class' ? 'Classes' : 'Lessons'} items={stage === 'class' ? classes.map(c => ({id:c.id,label:c.name,detail:c.id === fromClass ? 'This class' : 'Editable class',icon:'groups'})) : lessons.map(lesson => ({id:lesson.id,label:lesson.name,detail:lesson.id === itemId && toClass === fromClass ? 'This lesson' : classes.find(c => c.id === toClass)?.name,icon:'lesson'}))} selected={stage === 'class' ? toClass : toItem} onSelect={id => {if(stage === 'class'){setToClass(id);if(kind === 'task')setStage('lesson');}else setToItem(id);}} breadcrumbs={stage === 'class' ? 'Your classes' : <>Your classes / {classes.find(c => c.id === toClass)?.name}</>} onBack={stage === 'lesson' ? () => setStage('class') : undefined} empty={stage === 'class' ? 'No editable classes are available.' : 'This class has no lessons yet.'}/>
-        <div className="destination-summary"><strong>Copy to {classes.find(c => c.id === toClass)?.name || 'a class'}{kind === 'task' && toItem ? ` / ${lessons.find(lesson => lesson.id === toItem)?.name || 'lesson'}` : ''}</strong><br/>{kind === 'lesson' ? 'The copied lesson starts hidden from learners until you show it.' : 'The task is added at the end of the lesson.'}</div>
+        <DestinationPicker label={stage === 'class' ? 'Classes' : 'Lessons'} items={stage === 'class' ? classes.map(c => ({id:c.id,label:c.name,detail:c.id === fromClass ? 'This class' : c.detail,icon:'groups'})) : lessons.map(lesson => ({id:lesson.id,label:lesson.name,detail:lesson.id === itemId && toClass === fromClass ? 'This lesson' : classes.find(c => c.id === toClass)?.name,icon:'lesson'}))} selected={stage === 'class' ? toClass : toItem} onSelect={id => {if(stage === 'class'){setToClass(id);if(kind === 'task')setStage('lesson');}else setToItem(id);}} breadcrumbs={stage === 'class' ? 'Your classes' : <>Your classes / {classes.find(c => c.id === toClass)?.name}</>} onBack={stage === 'lesson' ? () => setStage('class') : undefined} empty={stage === 'class' ? kind === 'lesson' ? 'You have no other class yet. Make a class and it will appear here.' : 'You have no class yet. Make a class and it will appear here.' : 'This class has no lessons yet.'}/>
+        <div className="destination-summary"><strong>{toClass ? `Copy to ${classes.find(c => c.id === toClass)?.name || 'a class'}` : 'Choose a class'}{kind === 'task' && toItem ? ` / ${lessons.find(lesson => lesson.id === toItem)?.name || 'lesson'}` : ''}</strong><br/>{kind === 'lesson' ? 'The copied lesson starts hidden from learners until you show it.' : 'The task is added at the end of the lesson.'}</div>
         {hasDocs && <CollabChoice value={collab} onChange={setCollab} />}
         {err && <span className="error" role="alert">{err}</span>}
     </Window>
