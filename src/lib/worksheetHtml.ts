@@ -132,7 +132,7 @@ function runs(rs: Run[]): string {
       // A learner's own copy rings the options they chose.
       if (r.options) return `<span class="opts">${r.options.map((o, i) => (r.picked?.includes(i) ? `<span class="pick">${esc(o)}</span>` : esc(o))).join(' / ')}</span>`;
       if (r.stack) {
-        stack = `<span class="stack">${r.stack.map((o, i) => `<span>${esc(o).replace(/^(\w)\s+/, '<b class="ml">$1</b>').replace(/^(<b class="ml">\w<\/b>)?([\s\S]*)$/, (_, letter = '', rest) => { const marked = r.stackRuns?.[i]?.length ? ' ' + runs(r.stackRuns[i]) : rest; return letter + (r.picked?.includes(i) ? `<span class="pick">${marked}</span>` : marked); })}</span>`).join('')}</span>`;
+        stack = `<span class="stack${STYLE === 'exam' && r.stack.length <= 3 && r.stack.join('').length <= ROW_LETTERS ? ' in-row' : ''}">${r.stack.map((o, i) => `<span>${esc(o).replace(/^(\w)\s+/, '<b class="ml">$1</b>').replace(/^(<b class="ml">\w<\/b>)?([\s\S]*)$/, (_, letter = '', rest) => { const marked = r.stackRuns?.[i]?.length ? ' ' + runs(r.stackRuns[i]) : rest; return letter + (r.picked?.includes(i) ? `<span class="pick">${marked}</span>` : marked); })}</span>`).join('')}</span>`;
         return '';
       }
       if (r.ipa) return `<span class="ipa">${r.ipa.show ? `<span class="ipa-acc">${r.ipa.accent === 'GA' ? 'US' : 'UK'}</span>` : ''}/${esc(r.ipa.text)}/</span>`;
@@ -327,8 +327,8 @@ function block(b: Block): string {
       if (b.box) return boxHtml(b.box, b.blocks.map(block).join(''));
       // emails, web pages and notes become a framed text in a sans font, like a coursebook "realia" box;
       // rule and tip boxes get a light grey tint with their label
-      const realia = ['paper', 'email', 'web', 'letter', 'message', 'note', 'sticky', 'box'].includes(b.style) && !b.label;
-      return `<div class="callout${realia ? ' realia' : ''}">${b.label ? `<div class="c-label">${b.labelRuns?.length ? runs(b.labelRuns) : esc(b.label)}</div>` : ''}${b.blocks.map(block).join('')}</div>`;
+      const realia = ['paper', 'email', 'web', 'letter', 'message', 'note', 'sticky', 'box', 'names'].includes(b.style) && !b.label;
+      return `<div class="callout${realia ? ' realia' : ''}${b.style === 'names' ? ' names' : ''}">${b.label ? `<div class="c-label">${b.labelRuns?.length ? runs(b.labelRuns) : esc(b.label)}</div>` : ''}${b.blocks.map(block).join('')}</div>`;
     }
   }
 }
@@ -503,6 +503,10 @@ let SOUNDS: NonNullable<Options['sounds']> = {};
 let QR_ON = true;
 // The lesson style of this print (Exam Prep adds “Questions 1–6” to each exercise).
 let STYLE: Options['lessonStyle'] = 'adult';
+// Exam Prep: two or three options stand in one row when they fit on one line (examWorksheet.ts); longer ones are a list.
+let ROW_LETTERS = 60;
+// Exam Prep’s option letters are capitals on the page, so they are in the answer key too.
+const keyText = (a: WsTask['answers'][number]) => (a.letters && STYLE === 'exam' ? a.text.toUpperCase() : a.text);
 let SHEET_COLS = 1;
 // Printing in black and white: pictures with a black-and-white version use it.
 let MONO = false;
@@ -655,6 +659,9 @@ p { margin: 0 0 1.4mm; }
 .ml { min-width: 3.2mm; margin-right: 1.2mm; font-weight: 600; }
 .callout { margin: 1mm 0 2.6mm; padding: 2.4mm 3.2mm 1mm; background: #efeeeb; border-left: 1.6pt solid var(--accent); }
 .callout.realia { background: #fff; border: .7pt solid #3d3a36; font: ${small ? '8.2pt' : '9.2pt'}/1.5 Karla, sans-serif; padding: 2.6mm 3.4mm 1.4mm; }
+/* The people or things a question's letters stand for. */
+.callout.names { width: fit-content; max-width: 100%; box-sizing: border-box; font: inherit; }
+.callout.names p { margin: 0 0 .8mm; }
 .c-label { font: 800 7pt Karla, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #4b4843; margin-bottom: 1mm; }
 table.grid { border-collapse: collapse; width: auto; max-width: 100%; margin: 1mm 0 2.6mm; font-size: .95em; }
 table.grid th { text-align: left; font: 700 7.5pt Karla, sans-serif; letter-spacing: .04em; padding: 1.4mm 2mm; border-bottom: .9pt solid var(--ink); }
@@ -861,6 +868,7 @@ ${boardShapesCss}
 ${printCss}
 ${opts.mono ? MONO_CSS : ''}
 ${opts.mono && opts.lessonStyle === 'young' ? YOUNG_MONO_CSS : ''}
+${opts.mono && opts.lessonStyle === 'exam' ? EXAM_MONO_CSS : ''}
 ${L.dense ? denseCss(opts) : ''}
 `;
 }
@@ -944,6 +952,11 @@ img.bw-version { filter: grayscale(1); }
 .unit table.tbl-set { filter: grayscale(1); }
 `;
 
+// Exam Prep in black and white: its labels, numbers and titles are ink too.
+const EXAM_MONO_CSS = `
+:root { --accent-strong: #1d1b18 !important; }
+`;
+
 // Young learner pages in black and white: the solid number circles and badges become outlined.
 const YOUNG_MONO_CSS = `
 .ex-ans { color: #262420; }
@@ -989,6 +1002,7 @@ export function sheetParts(title: string, items: WsItem[], opts: Options) {
   QR_ON = opts.qr !== false;
   LIFTED = new Set();
   STYLE = opts.lessonStyle ?? 'adult';
+  ROW_LETTERS = opts.paper === 'A5' ? 42 : 60;
   SHEET_COLS = sheetLayout(opts).cols;
   const marks = !!opts.marks;
   MEDIA_NO = mediaNumbers(items);
@@ -1085,7 +1099,7 @@ function teacherUnits(items: WsItem[], numOf: Map<WsTask, number>, opts: Options
     const answers = answered.map((x) => {
       const short = Math.max(...x.answers.map((a) => a.text.length)) <= 44;
       const which = set.length > 1 && !oneKey && x.variant ? (versionLetter(x.variant) ? `Learner ${versionLetter(x.variant)}` : x.variant) : '';
-      return `<div class="tn-answers"><span class="tn-label">Answers${which ? ` · ${esc(which)}` : ''}</span><div class="tn-ans${short ? ' run' : ''}">${x.answers.map((a) => `<p><b class="qn">${esc(String(a.label ?? a.n))}</b>${esc(a.text)}</p>`).join('')}</div></div>`;
+      return `<div class="tn-answers"><span class="tn-label">Answers${which ? ` · ${esc(which)}` : ''}</span><div class="tn-ans${short ? ' run' : ''}">${x.answers.map((a) => `<p><b class="qn">${esc(String(a.label ?? a.n))}</b>${esc(keyText(a))}</p>`).join('')}</div></div>`;
     });
     const scripts = opts.key ? set.flatMap((x) => x.media ?? []).filter((id) => SOUNDS[id]?.script.length).flatMap((id) => {
       const m = SOUNDS[id], label = MEDIA_NO[id]?.label ?? '';
@@ -1112,6 +1126,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   LIFTED = new Set();
   MEDIA_NO = mediaNumbers(parts.flatMap((x) => x.items));
   STYLE = opts.lessonStyle ?? 'adult';
+  ROW_LETTERS = opts.paper === 'A5' ? 42 : 60;
   SHEET_COLS = sheetLayout(opts).cols;
   // An organisation's teachers print with its logo and colour.
   const org = opts.ownBrand === false ? undefined : currentOrg();
@@ -1220,7 +1235,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
             const callWords = (opts.notes && !opts.learner) || alone ? teacherPieces(t).map((p) => `<div class="tcalls">${p.html}</div>`).join('') : '';
             if (!answers.length && !scripts.length && !callWords) return '';
             const sc = scripts.map((m) => `<div class="tscript"><span class="tnotes-h">${m.label ? `${m.label} · ` : ''}${m.video ? 'Video script' : 'Audioscript'} <i>${esc(m.title)}</i></span>${m.script.map((l) => `<p>${esc(l)}</p>`).join('')}</div>`).join('');
-            return `<div class="unit key"><div class="ex-head"><b class="ex-n">${numOf.get(t) ?? i + 1}</b><span class="ex-text">${esc(t.instructions?.trim() || t.title || t.activities?.map((c) => ACTIVITY_LABELS[c.kind]).join(', ') || '')}</span></div><div class="ex-body">${answers.map((a) => `<p><b class="qn">${esc(String(a.label ?? a.n))}</b>${esc(a.text)}</p>`).join('')}${sc}${callWords}</div></div>`;
+            return `<div class="unit key"><div class="ex-head"><b class="ex-n">${numOf.get(t) ?? i + 1}</b><span class="ex-text">${esc(t.instructions?.trim() || t.title || t.activities?.map((c) => ACTIVITY_LABELS[c.kind]).join(', ') || '')}</span></div><div class="ex-body">${answers.map((a) => `<p><b class="qn">${esc(String(a.label ?? a.n))}</b>${esc(keyText(a))}</p>`).join('')}${sc}${callWords}</div></div>`;
           })
           .filter(Boolean)
       : [];

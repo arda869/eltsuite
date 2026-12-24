@@ -93,6 +93,7 @@ export function youngSheetCss(origin = '') {
 /* Remember and Watch out: white, with the label on the frame's line. */
 .callout:has(> .c-label), .tbox.s-info { position: relative; margin-top: 4.4mm; padding: 5mm 5mm 3mm; border: 1.2pt solid var(--accent) !important; border-radius: 4mm; background: #fff; }
 .callout > .c-label, .tbox.s-info .tbox-ihead { position: absolute; top: -3.2mm; left: 4mm; display: inline-flex; align-items: center; gap: 1.6mm; height: 6.2mm; margin: 0; padding: 0 3.4mm; border-radius: 99px; background: var(--accent-strong); color: #fff !important; font: 800 10pt/1 Karla, sans-serif; text-transform: none; letter-spacing: 0; box-shadow: 0 0 0 .7mm #fff; }
+.callout.names { border: 1pt solid var(--accent); border-radius: 4mm; background: #fff; }
 .tbox.s-info .tbox-ihead:has(.tbox-symbol) { padding-left: .8mm; }
 .tbox.s-info .tbox-symbol { display: inline-grid; place-items: center; flex: none; width: 4.6mm; height: 4.6mm; margin: 0; border: 0; border-radius: 50%; background: #fff; color: var(--accent-strong); font: 800 9pt/1 Karla, sans-serif; }
 .tbox.s-info .tbox-title { padding: 0; background: none; color: #fff !important; font: 800 10pt/1 Karla, sans-serif; text-transform: none; letter-spacing: 0; }

@@ -122,6 +122,44 @@ try {
     assert(s.list.length === 7 && s.list.every((b) => b === 'solid'), 'what to choose from is in a box'); assert.equal(s.passage, '2');
     ok(`On paper, ${density}: the same parts and numbers, one-row options, nothing split`); await p.close();
   }
+
+  // Matching to people prints who the letters are, in every style; letters in the key as on the page;
+  // black and white has no colour; three long options are a list, three short ones a row.
+  const print = async (lessonStyle, more = {}) => {
+    const html = await t.evaluate(async ({ lessonStyle, more }) => {
+      const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
+      const mcq = (id, options) => ({ type: 'mcq', attrs: { id, prompt: 'What happened next?', options, correct: 1 } });
+      const pq = (id, names) => ({ type: 'pq', attrs: { id, kind: 'matching', data: { options: ['A', 'B', 'C'], names, statements: [{ text: 'New homes will cost more.', answer: 1 }] } } });
+      const content = [
+        { type: 'match', attrs: { id: 'm', pairs: [{ left: 'a cliff', right: 'high rock beside the sea' }, { left: 'a flask', right: 'it keeps drinks hot' }], extras: [] } },
+        mcq('long', ['She got a new job in another town.', 'She was invited to three different things.', 'She moved house again in the spring.']), mcq('short', ['one', 'two', 'three']),
+        pq('names', ['a council officer', 'a builder', 'an engineer']), pq('letters', ['', '', '']) ];
+      const task = flattenTask({ id: 'x', title: 'Roofs', instructions: 'Answer the questions.', content: { type: 'doc', content } }, lessonStyle);
+      return worksheetHtml('Roofs', [{ kind: 'task', task }], { header: true, key: true, notes: false, marks: false, qr: false, density: 'cozy', lessonStyle, paper: 'A4', accent: '#d98a5f', columns: 1, media: {}, className: 'Demo class', level: 'B2', origin: location.origin, ...more });
+    }, { lessonStyle, more });
+    const p = await browser.newPage({ viewport: { width: 900, height: 1200 } }); await p.goto(BASE + '/dev.html'); await p.setContent(html); await p.waitForFunction(() => window.__laidOut, null, { timeout: 60000 }); await p.evaluate(helpers);
+    const out = await p.evaluate(() => {
+      const all = (q) => [...document.querySelectorAll('.page ' + q)], grey = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return Math.max(r, g, b) - Math.min(r, g, b) < 14; };
+      const box = all('.callout.names')[0], [one] = all('.unit.task');
+      return {
+        names: all('.callout.names').map((b) => [...b.querySelectorAll('p')].map((l) => { const n = l.querySelector('.ml').textContent; return `${n} ${l.textContent.slice(n.length).trim()}`; })), line: box && getComputedStyle(box).borderTopStyle, plain: /Options:\s+A\s+B\s+C/.test(one.innerText),
+        rows: all('.stack').filter((x) => x.children.length === 3).map((x) => new Set([...x.children].map((o) => Math.round(at(o).y))).size),
+        page: all('.unit.task .match .ml').map((l) => l.innerText).join(''), key: all('.unit.key')[0].innerText.match(/1 (\w), 2 (\w)/)?.slice(1).sort().join(''),
+        coloured: all('.unit *, .page .pn').filter((e) => { const c = getComputedStyle(e); return !grey(c.color) || (!/, 0\)$/.test(c.backgroundColor) && !grey(c.backgroundColor)); }).map((e) => e.className),
+      };
+    });
+    await p.close(); return out;
+  };
+  for (const style of ['adult', 'young', 'exam']) {
+    const s = await print(style);
+    assert.deepEqual(s.names, [['A a council officer', 'B a builder', 'C an engineer']], style); assert.equal(s.line, 'solid', style); assert(s.plain, `${style}: letters with no names stay one line`);
+    assert.equal(s.key, s.page, `${style}: the key writes the letters as the page does`); assert.equal(s.page, style === 'exam' ? 'AB' : 'ab');
+    if (style === 'exam') assert.deepEqual(s.rows, [3, 1], 'three long options are a list, three short ones a row');
+  }
+  ok('On paper, matching names who the letters are, and the key’s letters are the page’s');
+  assert.notEqual((await print('exam')).coloured.length, 0); assert.deepEqual((await print('exam', { mono: true })).coloured, []);
+  ok('Black and white leaves no class colour in Exam Prep');
+
   assert.deepEqual(errors, []);
   console.log('All Exam Prep checks passed');
 } finally { await browser.close(); }

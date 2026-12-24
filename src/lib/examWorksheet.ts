@@ -40,9 +40,10 @@ export function examSheetCss(origin = '') {
 .li.bullet .mk::before { color: var(--ink); }
 /* Option letters are capitals, as on screen. */
 .ml { color: var(--ink) !important; font-weight: 700 !important; text-transform: uppercase; }
+.m-mine { text-transform: uppercase; }
 /* Two or three options (True, False, Not given) stand in one row under the statement, in columns that
-   line up from question to question; four or more stay in a list. */
-.stack:not(:has(> span:nth-child(4))) { display: grid; grid-template-columns: repeat(3, minmax(min(26mm, calc((100% - 12mm) / 3)), auto)); justify-content: start; column-gap: 6mm; }
+   line up from question to question; four or more, or ones too long for a row, stay in a list. */
+.stack.in-row { display: grid; grid-template-columns: repeat(3, minmax(min(26mm, calc((100% - 12mm) / 3)), auto)); justify-content: start; column-gap: 6mm; }
 .blank { border-bottom: .8pt dotted #111 !important; }
 .opts { font-style: normal; }
 /* Matching: what to choose from is a boxed list beside the questions. */
