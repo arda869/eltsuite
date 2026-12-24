@@ -15,9 +15,9 @@ export const MOST_WORDS = 40;
 
 /** Says what a game still needs before it can be played, or nothing. */
 export function miniNeeds(g: Pick<MiniGame, 'game' | 'items'>) {
-  const need = MINI_GAMES.find((x) => x.k === g.game)!, have = playable(g.items).length;
+  const need = MINI_GAMES.find((x) => x.k === g.game)!, have = playable(g.items, g.game).length;
   const [word, clue] = miniLabels(g.game).map((l) => l.toLowerCase());
-  if (have < need.min) return `${need.name} needs ${need.min === 1 ? `a ${word} with its ${clue}` : `${need.min} ${word}s, each with a ${clue}`}.${have ? ` You have ${have}.` : ''}`;
+  if (have < need.min) return `${need.name} needs ${need.min === 1 ? need.optional ? `a ${word}` : `a ${word} with its ${clue}` : `${need.min} ${word}s, each with a ${clue}`}.${have ? ` You have ${have}.` : ''}`;
   // Sorting needs somewhere else to put a word.
   if ((g.game as string) === 'sort' && new Set(playable(g.items).map((i) => i.c.toLowerCase())).size < 2) return `${need.name} needs two groups or more. Give some words a different group.`;
   return '';
@@ -90,7 +90,7 @@ const LIVES: [number, string][] = [[0, 'As many tries as they like'], [1, '1'], 
 
 /** Which game, and how it is played. `first` goes above it, for a file's title. */
 export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactNode }) {
-  const s = game.settings, line = useId(), rush = kindOf(game.game).rush;
+  const s = game.settings, line = useId(), { rush, talk } = kindOf(game.game);
   const set = (patch: Partial<MiniGame['settings']>) => onChange({ ...game, settings: { ...s, ...patch } });
   const listed = (all: [number, string][], v: number, say: (n: number) => string) => (all.some(([n]) => n === v) ? all : [...all, [v, say(v)] as [number, string]]);
   return (
@@ -117,9 +117,9 @@ export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactN
       <label className="field"><span>Time</span>
         <NSelect aria-label="Time" value={s.time} onChange={(e) => set({ time: Number(e.target.value) })}>{listed(TIMES, s.time, (n) => `${n} seconds`).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NSelect>
       </label>
-      <label className="field"><span>Lives</span>
+      {!talk && <label className="field"><span>Lives</span>
         <NSelect aria-label="Lives" value={s.lives} onChange={(e) => set({ lives: Number(e.target.value) })}>{listed(LIVES, s.lives, String).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NSelect>
-      </label>
+      </label>}
       {/* The game's own hurry (Word bridge crumbles), where it has one. */}
       {rush && <div><label className="switch-row"><span>{rush.name}</span><input type="checkbox" role="switch" checked={s.rush !== false} aria-describedby={line + 'r'} onChange={(e) => set({ rush: e.target.checked })} /></label><p className="hint" id={line + 'r'}>{rush.hint}</p></div>}
       <label className="switch-row"><span>Shuffle the words</span><input type="checkbox" role="switch" checked={s.shuffle} onChange={(e) => set({ shuffle: e.target.checked })} /></label>

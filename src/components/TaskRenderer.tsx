@@ -1313,7 +1313,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         const id = String(node.attrs?.id ?? key);
         return (
           <div key={key} data-qid={id} data-bk={key} className="task-mini">
-            <MiniTask attrs={node.attrs} value={responses[id]} onChange={onChange ? (v) => onChange(id, v as Response) : undefined} locked={lockedId(id) && (!!teacher || !onChange || !!results || checkedId(id))} still={!!reviewAllParts || lockedId(id)} />
+            <MiniTask attrs={node.attrs} space={classId} value={responses[id]} onChange={onChange ? (v) => onChange(id, v as Response) : undefined} locked={lockedId(id) && (!!teacher || !onChange || !!results || checkedId(id))} still={!!reviewAllParts || lockedId(id)} />
           </div>
         );
       }

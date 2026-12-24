@@ -13,7 +13,7 @@ const Player = lazy(() => import('./MiniPlayer'));
 /** Whatever an element holds, made whole. */
 export const miniOf = (attrs: JSONContent['attrs']): MiniGame => { const m = (attrs?.mini ?? {}) as Partial<MiniGame>; return { ...newMini(), items: [], ...m, settings: { ...MINI_SETTINGS, ...m.settings } }; };
 
-export function MiniTask({ attrs, value, onChange, locked, still }: { attrs: JSONContent['attrs']; value: unknown; onChange?: (v: unknown) => void; /** Its answers can't be changed: they are shown. */ locked?: boolean; /** In the editor, or while the answers load: to look at only. */ still?: boolean }) {
+export function MiniTask({ attrs, value, onChange, locked, still, space }: { attrs: JSONContent['attrs']; value: unknown; /** Where the recordings of its words are kept (media.ts). */ space?: string; onChange?: (v: unknown) => void; /** Its answers can't be changed: they are shown. */ locked?: boolean; /** In the editor, or while the answers load: to look at only. */ still?: boolean }) {
   const together = useContext(MiniTogether), id = String(attrs?.id ?? ''), json = JSON.stringify(attrs?.mini ?? null);
   const game = useMemo(() => miniOf({ mini: JSON.parse(json) }), [json]);
   const saved = useMemo(() => playFrom(value), [value]);
@@ -22,7 +22,7 @@ export function MiniTask({ attrs, value, onChange, locked, still }: { attrs: JSO
   const board = !together?.shared ? together?.boards?.[id] : undefined, place = board?.some((x) => x.me) ? placeOf(board, board.find((x) => x.me)!) : 0;
   return (
     <Suspense fallback={<div className="mini-soon" />}>
-      <Player game={game} still={still} saved={saved} onPlay={onChange && !still ? (p: MiniPlay) => onChange(asAnswer(p)) : undefined}
+      <Player game={game} space={space || undefined} still={still} saved={saved} onPlay={onChange && !still ? (p: MiniPlay) => onChange(asAnswer(p)) : undefined}
         seed={together?.shared ? id : undefined} me={together?.me ?? ''} people={together?.people} clock={together ? serverNow : undefined}
         place={place ? ordinal(place) : ''} aside={board?.length ? <MiniBoard list={board} /> : undefined} />
     </Suspense>

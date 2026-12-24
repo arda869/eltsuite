@@ -84,9 +84,13 @@ export function importRequirements(elements=[]){
    if(kind==='pairedCrossword'&&cards.filter(card=>String(card.title??'').replace(/[^\p{L}]/gu,'').length>=2).length<2)return [...explicit,'Paired crossword: add at least two words that share a letter before starting.'];
   }
   if(e.kind==='minigame'){
-   const least={popup:3,maze:4}[d.game]??1,words=(d.items??[]).filter(x=>/\p{L}/u.test(x.word));
+   const least={popup:3,maze:4,safari:2}[d.game]??1,words=(d.items??[]).filter(x=>/\p{L}/u.test(x.word));
    if(words.length<least)return [...explicit,least===1?'Minigame: write a word before starting.':`Minigame: this game needs at least ${least} words before starting.`];
-   if(d.items.some(x=>!x.clue.trim()))return [...explicit,'Minigame: write a clue for each word before starting.'];
+   // The same as beatsOf() in src/minigames/soundRules.ts: syllables with hyphens, the strong one in capitals.
+   if(d.game==='drums'&&words.some(x=>{const parts=x.clue.split(/[-·•.|/\s]+/).filter(Boolean);return !parts.length||parts.length>1&&!parts.some(p=>p===p.toLocaleUpperCase('en')&&p!==p.toLocaleLowerCase('en'));}))return [...explicit,'Minigame: write the syllables of each word with hyphens, and the strong one in capitals, before starting.'];
+   if(d.game==='safari'&&d.items.some(x=>!x.clue.trim()))return [...explicit,'Minigame: write a similar word for each word before starting.'];
+   // In Hot potato an example can be left out.
+   if(d.game!=='potato'&&d.items.some(x=>!x.clue.trim()))return [...explicit,'Minigame: write a clue for each word before starting.'];
   }
   if(e.kind==='calendar-pair'&&d.freeA.filter(x=>d.freeB.includes(x)).length!==1)return [...explicit,'Find a time together: give both learners free times, with exactly one time when both are free, before making this task visible.'];
   if(e.kind==='collab'&&e.data.scope==='group')return [...explicit,'Shared document: create the class groups or choose whole-class collaboration before making this task visible.'];

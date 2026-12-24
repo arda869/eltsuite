@@ -1,0 +1,21 @@
+/* How each word of a sound game is heard, in the settings on the right (MiniSounds.tsx). */
+.mini-sounds { display: flex; flex-direction: column; gap: 12px; font: 14px/1.4 var(--sans); color: var(--ink); }
+.mini-sounds h4 { margin: 0; font: 600 14px/20px var(--sans); }
+.mini-sounds > p { margin: 0; }
+.mini-sounds > .btn, .mini-voice > .btn { align-self: flex-start; }
+.mini-voice { display: flex; flex-direction: column; gap: 12px; }
+.mini-making { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mini-sounds ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.mini-sounds li { display: flex; align-items: center; gap: 8px; min-height: 48px; border-top: 1px solid var(--hair); }
+.mini-say { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mini-say b { font-weight: 600; overflow-wrap: anywhere; }
+.mini-say small { font-size: 12px; line-height: 16px; color: var(--muted); }
+.mini-acts { display: flex; }
+.mini-play, .mini-acts button { display: grid; place-items: center; flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.mini-play { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent-strong); border-radius: 50%; }
+.mini-acts button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+.mini-sounds li button:disabled { opacity: 0.45; cursor: default; }
+.mini-sounds li button:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: -2px; }
+.mini-syllables { display: grid; gap: 8px; justify-items: start; margin: 8px 0 16px; }
+.mini-syllables .hint { margin: 0; }
+.mini-wrong { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--wrong); }

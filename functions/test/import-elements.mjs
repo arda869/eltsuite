@@ -16,7 +16,7 @@ const EDITOR_TO_IMPORT = {
   gap: 'gap', lettergap: 'lettergap', wordform: 'wordform', radio: 'radio', dropdown: 'dropdown', truefalse: 'truefalse',
   notgiven: 'notgiven', match: 'match', drop: 'drop', order: 'order', writing: 'writing', reflect: 'reflect', peer: 'peer',
   upload: 'upload', board: 'board', postits: 'postits', drawboard: 'drawboard', collab: 'collab', survey: 'survey',
-  'mini-bridge': 'minigame', 'mini-popup': 'minigame', 'mini-maze': 'minigame',
+  'mini-bridge': 'minigame', 'mini-popup': 'minigame', 'mini-maze': 'minigame', 'mini-safari': 'minigame', 'mini-drums': 'minigame', 'mini-potato': 'minigame',
   flashdeck: 'flashdeck', drawcard: 'drawcard', wheel: 'wheel', boxes: 'boxes', speaking: 'speaking', dialogue: 'dialogue', textbox: 'boxedText',
   ...Object.fromEntries(['box', 'notebook', 'sticky', 'email', 'browser', 'message', ...READING_LOOKS].map((style) => ['read-' + style, 'boxedText'])),
   info: 'boxedText', heading: 'heading', list: 'list', numbered: 'list', quote: 'quote', reveal: 'reveal', table: 'table',
@@ -301,6 +301,19 @@ test('a minigame comes in as the game with its words, and says what is missing',
   assert.deepEqual(key, {}, 'a game has no marks, so it has no answer key');
   assert.match(importRequirements([make('maze', [{ word: 'tea', clue: 'A hot drink.' }])]).join(' '), /at least 4 words/);
   assert.match(importRequirements([make('bridge', [{ word: 'tea', clue: '' }])]).join(' '), /a clue for each word/);
+});
+
+test('a sound game comes in ready to play, and says what is missing', async () => {
+  const { importRequirements } = await import('../ai/import-elements.js');
+  const make = (game, ...items) => ({ ...newImportElement('minigame', 'Play the game.'), data: { game, title: '', items: items.map(([word, clue]) => ({ word, clue })) } });
+  const ready = importRequirements([make('bridge', ['tea', 'A hot drink.'])]);
+  for (const element of [make('safari', ['ship', 'sheep'], ['bed', 'bad, bird']), make('drums', ['photographer', 'pho-TO-gra-pher'], ['cat', 'CAT']), make('potato', ['Things in a kitchen', ''])]) {
+    assert.deepEqual(checkImportElements([element], false), []);
+    assert.deepEqual(importRequirements([element]), ready, element.data.game);
+  }
+  assert.match(importRequirements([make('safari', ['ship', 'sheep'])]).join(' '), /at least 2 words/);
+  assert.match(importRequirements([make('safari', ['ship', 'sheep'], ['bed', ''])]).join(' '), /a similar word for each word/);
+  for (const clue of ['', 'pho-to-gra-pher']) assert.match(importRequirements([make('drums', ['photographer', clue])]).join(' '), /the strong one in capitals/, clue);
 });
 
 test('a hangman in an older draft or lesson file comes in as the game Word bridge, with every word and clue', () => {

@@ -221,7 +221,7 @@ export const onIsland = (d: number, r: number) => Math.sqrt(Math.max(0, 1 - (d /
 
 function paint(text: string, aspect: number, ink: string) {
   const w = 768, h = Math.round(w / aspect), c = document.createElement('canvas'); c.width = w; c.height = h;
-  const x = c.getContext('2d')!, font = (n: number) => `${n}px "Lilita One", Karla, sans-serif`, parts = text.split(' ');
+  const x = c.getContext('2d')!, font = (n: number) => `700 ${n}px Karla, sans-serif`, parts = text.split(' ');
   const fit = (lines: string[]) => { x.font = font(100); const wide = Math.max(1, ...lines.map((l) => x.measureText(l).width)); return Math.min(((w * 0.93) / wide) * 100, (h * (lines.length > 1 ? 0.8 : 0.78)) / lines.length); };
   let best = [text], size = fit(best);
   for (let i = 1; i < parts.length; i++) { const two = [parts.slice(0, i).join(' '), parts.slice(i).join(' ')], s = fit(two); if (s > size * 1.12) { best = two; size = s; } }
