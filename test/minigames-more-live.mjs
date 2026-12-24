@@ -33,9 +33,10 @@ async function lesson(T, d, BASE, game, way) {
     await addTask(d.classId, d.itemId, 0, 'task', { title, instructions: 'Play the game.', content: { type: 'doc', content: [{ type: 'miniGame', attrs: { id: 'mini-' + id, mini, board: false } }] } }, { id });
     await setTaskFlags(d.classId, d.itemId, id, { interaction: way, ...(way === 'groups' ? { grouping: 'pairs' } : {}) });
   }, { d, id, game, way, words: GAMES[game].items, title: GAMES[game].name });
+  const teaching = await T.locator('.end-lesson').count() > 0;
   await T.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?task=${id}`);
-  await T.locator('.mode-btn').click();
-  await T.getByRole('menuitemradio', { name: /Teaching/ }).click();
+  // The second game is in a lesson that is already being taught: there the bar has End the lesson, and no way to start.
+  if (!teaching) { await T.locator('.mode-btn').click(); await T.getByRole('menuitemradio', { name: /Teaching/ }).click(); }
   await T.locator('.live-panel').waitFor();
   return id;
 }

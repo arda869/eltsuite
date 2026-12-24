@@ -47,7 +47,7 @@ one person, two … = people / persons
 one knife, two … = knives
 one baby, two … = babies
 one box, two … = boxes`),
-  set('noughts', 'comparatives', 'A2', 'Comparatives', 'Bigger, better, more useful', `
+  set('noughts', 'comparatives', 'A2', 'Comparatives', 'Short and long forms', `
 big = bigger
 good = better
 bad = worse
@@ -59,7 +59,7 @@ expensive = more expensive
 useful = more useful
 thin = thinner
 interesting = more interesting`),
-  set('noughts', 'prepositions', 'A2', 'In, on or at', 'Prepositions of time and place', `
+  set('noughts', 'prepositions', 'A2', 'In, on or at', 'Time and place', `
 … Monday = on | in | at
 … seven o’clock = at | on | in
 … July = in | on | at
@@ -108,7 +108,7 @@ honest = honesty
 long = length
 describe = description
 weigh = weight`),
-  set('noughts', 'reported', 'B2', 'Report it', 'Reported speech, said aloud', `
+  set('noughts', 'reported', 'B2', 'Report it', 'Reported speech', `
 “I’m tired.” (She said …)
 “I live here.” (He said …)
 “We’ve finished.” (They said …)
@@ -130,7 +130,7 @@ your phone
 your last holiday`),
 
   // Odd one out
-  set('odd', 'everyday', 'A1', 'Everyday words', 'Food, clothes, places and people', `
+  set('odd', 'everyday', 'A1', 'Everyday words', 'Food, clothes, places', `
 apple, pear, *carrot, banana = It’s a vegetable.
 shirt, *kitchen, hat, coat = It’s a room.
 mother, sister, aunt, *teacher = It’s a job.
@@ -139,21 +139,21 @@ bus, train, *station, taxi = It’s a building.
 red, green, *seven, blue = It’s a number.
 cat, *table, dog, horse = It’s a piece of furniture.
 head, hand, *hat, foot = It’s something you wear.`),
-  set('odd', 'past', 'A2', 'Verbs in the past', 'Regular and irregular verbs', `
+  set('odd', 'past', 'A2', 'Verbs in the past', 'Regular or irregular', `
 went, saw, *played, took = It’s a regular verb.
 walked, *ran, opened, asked = It’s an irregular verb.
 wrote, spoke, *will drive, saw = It’s about the future.
 *be, eat, drink, make = It has two past simple forms.
 got, *getting, made, had = It ends in “-ing”.
 went, came, *goed, made = It isn’t a real word.`),
-  set('odd', 'countable', 'A2', 'Countable or uncountable?', 'Countable and uncountable nouns', `
+  set('odd', 'countable', 'A2', 'Countable or uncountable?', 'Nouns', `
 water, rice, *egg, bread = You can count it.
 apple, sandwich, *money, biscuit = You can’t count it.
 a cup of, a bottle of, *a loaf of, a glass of = You use it with bread, not with a drink.
 many, few, *much, several = You use it with uncountable nouns.
 kilo, gram, *litre, tonne = You measure drinks with it.
 much, a little, little, *a few = You use it with plural nouns.`),
-  set('odd', 'sounds', 'B1', 'Which one sounds different?', 'Vowels, endings and silent letters', `
+  set('odd', 'sounds', 'B1', 'Which one sounds different?', 'Sounds and spelling', `
 ship, bit, *sheep, chin = It has the vowel in “see”.
 food, moon, *foot, school = It has the vowel in “good”.
 walked, looked, *wanted, stopped = Its ending is an extra syllable.
@@ -161,7 +161,7 @@ know, knee, *king, knife = You say the letter K.
 climb, lamb, *club, thumb = You say the letter B.
 photo, *hotel, table, paper = The second syllable is stressed.
 cats, books, *dogs, maps = Its ending sounds like a Z.`),
-  set('odd', 'adjectives', 'B1', 'Adjectives and adverbs', 'Endings, comparatives and opposites', `
+  set('odd', 'adjectives', 'B1', 'Adjectives and adverbs', 'Endings and opposites', `
 quickly, slowly, *friendly, badly = It ends in “-ly”, but it isn’t an adverb.
 bigger, *better, thinner, hotter = It’s an irregular comparative.
 colder, warmer, older, *hottest = It’s a superlative.
@@ -182,7 +182,7 @@ moreover, in addition, *on the other hand, also = It gives the other side of an 
 firstly, next, finally, *for instance = It introduces an example.
 although, because, if, *despite = A noun follows it, not a full clause.
 unless, if, provided that, *so that = It gives a purpose.`),
-  set('odd', 'families', 'B2', 'Parts of speech', 'Nouns, verbs and adjectives that look alike', `
+  set('odd', 'families', 'B2', 'Parts of speech', 'Words that look alike', `
 decision, choice, *decide, opinion = It’s a verb.
 strength, length, *strong, width = It’s an adjective.
 advise, believe, *belief, prove = It’s a noun.
@@ -257,7 +257,7 @@ the radio
 the telephone
 the cushion
 the rug`, { frame: 'The … has/have been moved.', change: 2 }),
-  set('missing', 'amounts', 'A2', 'Some shopping', 'Countable and uncountable nouns', `
+  set('missing', 'amounts', 'A2', 'Some shopping', 'Things you can buy', `
 some rice
 some eggs
 some milk
@@ -269,7 +269,7 @@ some honey
 some onions
 some butter
 some potatoes`, { frame: 'There was/were … in the basket.' }),
-  set('missing', 'verbs', 'A2', 'Verbs we know', 'Collocations with everyday verbs', `
+  set('missing', 'verbs', 'A2', 'Verbs we know', 'Everyday collocations', `
 make a cake
 do the shopping
 take a photo
@@ -326,7 +326,7 @@ an | a | no word = That is … old house.
 no word | a | an = They have … two cats.
 a | an | no word = Is there … bank near here?
 an | a | no word = It was … easy test.`),
-  set('track', 'past', 'A2', 'Yesterday', 'Irregular verbs in the past simple', `
+  set('track', 'past', 'A2', 'Yesterday', 'Irregular past', `
 went | goed | gone = We … to the beach yesterday.
 bought | buyed | buying = She … a new coat last week.
 saw | seen | seed = I … a good film on Friday.
@@ -348,7 +348,7 @@ in | on | at = I have coffee … the morning.
 on | at | in = They arrive … 3 May.
 at | in | on = Let’s meet … lunchtime.
 in | on | at = The leaves fall … autumn.`),
-  set('track', 'amounts', 'A2', 'Much, many or a lot of', 'Countable and uncountable nouns', `
+  set('track', 'amounts', 'A2', 'Much, many or a lot of', 'How much, how many', `
 much | many | a few = How … water do you drink?
 many | much | a little = How … eggs do we need?
 a little | a few | many = There is only … milk left.
@@ -359,7 +359,7 @@ much | many | a few = There isn’t … time.
 many | much | a little = Are there … tourists in winter?
 is | are | have = There … some furniture in the van.
 are | is | has = There … a few chairs outside.`),
-  set('track', 'comparatives', 'A2', 'Bigger, better, more', 'Comparatives and superlatives', `
+  set('track', 'comparatives', 'A2', 'Bigger, better, more', 'Comparing things', `
 bigger | biggest | big = An elephant is … than a horse.
 better | gooder | best = This phone is … than my old one.
 the tallest | the taller | tallest = He is … person in the family.
@@ -370,7 +370,7 @@ as | so | than = My room is as small … yours.
 than | that | then = Trains are quicker … buses.
 the most | the more | more = It was … interesting day of the trip.
 hotter | hottest | hot = It’s … in here than outside.`),
-  set('track', 'perfect', 'B1', 'Past simple or present perfect', 'Finished time, or time up to now', `
+  set('track', 'perfect', 'B1', 'Past simple or present perfect', 'Past or present', `
 have lived | lived | live = We … here since 2019.
 met | have met | meet = I … her two years ago.
 has never flown | never flies | is never flying = He … before. This is his first time.

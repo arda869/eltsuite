@@ -25,9 +25,10 @@ export async function lesson(T, d, BASE, tasks) {
       await setTaskFlags(d.classId, d.itemId, t.id, { interaction: t.way, ...(t.way === 'groups' ? { grouping: 'pairs' } : {}) });
     }
   }, { d, tasks, words: WORDS });
+  // A second round is in a lesson that is already being taught: there the bar has no way to start.
+  const teaching = await T.locator('.end-lesson').count() > 0;
   await T.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?task=${tasks[0].id}`);
-  await T.locator('.mode-btn').click();
-  await T.getByRole('menuitemradio', { name: /Teaching/ }).click();
+  if (!teaching) { await T.locator('.mode-btn').click(); await T.getByRole('menuitemradio', { name: /Teaching/ }).click(); }
   await T.locator('.live-panel').waitFor();
 }
 /** A learner's own page in the lesson. world: the drawn game; without it, the plain version, which plays the same. */
