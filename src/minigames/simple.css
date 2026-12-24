@@ -4,7 +4,7 @@
 .mini[data-look='simple'] { --m-ink: #262420; --m-cream: #fffdf8; --m-soft: #6a5f4d; --m-hot: #d9603f; --m-off: #d9d0bf; --m-solid: color-mix(in srgb, var(--accent, #d98f63) 58%, #33231a); --m-lie: 0 3px 5px rgba(43, 33, 24, 0.28); color: var(--m-ink); background: #bfe0e2; border-radius: 20px; font-family: Karla, sans-serif; font-size: 16px; font-weight: 700; letter-spacing: 0; }
 .mini[data-look='simple'].is-full { border-radius: 0; }
 .mini[data-look='simple'] .mini-back { background: #bfe0e2; }
-html:root .mini[data-look='simple'] .mini-back.is-soft img { filter: none; opacity: 0.35; transform: none; }
+html:root .mini[data-look='simple'] .mini-back.is-soft img { filter: blur(16px); opacity: 0.5; transform: scale(1.08); }
 .mini[data-look='simple'] :is(.mini-hit, .mini-round, .mini-go, .mini-other, .mini-hear, .mini-read, .mini-listen, .mini-choices button, .mini-grid button):focus-visible { outline: 3px solid #262420; outline-offset: 2px; box-shadow: 0 0 0 7px #fffdf8; }
 .mini[data-look='simple'] .mini-hit { border-radius: 10px; }
 .mini[data-look='simple'] .mini-hit:focus-visible { outline-offset: -3px; box-shadow: 0 0 0 3px #fffdf8; }

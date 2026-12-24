@@ -97,3 +97,4 @@
 .gg[data-look='simple'] :is(.gg-type input, .gg-name) { border: 2px solid #8a7d69; border-radius: 10px; color: #262420; }
 .gg[data-look='simple'] .gg-link { color: #262420; text-shadow: none; background: #fffdf8; border-radius: 10px; box-shadow: var(--m-lie); min-height: 44px; margin: 0; }
 .gg[data-look='simple'] .gg-grid button:focus-visible, .gg[data-look='simple'] :is(.gg-swap, .gg-acts button, .gg-acts input):focus-visible { outline: 3px solid #262420; outline-offset: 1px; box-shadow: 0 0 0 6px #fffdf8; } .gg[data-look='simple'] .gg-grid button:focus-visible { outline-offset: -3px; box-shadow: inset 0 0 0 6px #fffdf8; }
+.gg.is-plain[data-look='simple'] .mini-pill { background: #fffdf8; } .gg.is-plain[data-look='simple'] .mini-plate { font-family: Fraunces, serif; font-weight: 600; box-shadow: var(--m-lie); }
