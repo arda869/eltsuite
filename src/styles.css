@@ -4891,6 +4891,8 @@ html[data-standalone] .msg.has-chat { padding-top: env(safe-area-inset-top); }
 .mn-ic { position: relative; display: inline-grid; place-items: center; }
 .mn-ic .nav-badge { position: absolute; top: -7px; right: -10px; margin: 0; min-width: 16px; height: 16px; font-size: 10px; box-shadow: 0 0 0 2px var(--page, #f4f4f5); }
 .mn-s { display: none; }
+/* A learner's bar with their own buttons in it: on a phone they hold Messages already, and you stay on the screen. */
+@media (max-width: 480px) { .suite-topbar.has-tabs .right > :is(.pml, .sp-launch) { display: none; } }
 .main-nav.mn-phone { display: none !important; }
 @media (max-width: 640px) {
   .main-nav, .topbar nav.main-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 55; order: 0; width: auto; margin: 0; display: grid !important; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; overflow: visible; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--paper) 90%, transparent); backdrop-filter: saturate(1.4) blur(16px); -webkit-backdrop-filter: saturate(1.4) blur(16px); box-shadow: 0 -1px 0 var(--hair), 0 -8px 24px -18px rgba(51, 48, 44, .35); }

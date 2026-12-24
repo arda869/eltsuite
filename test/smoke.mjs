@@ -6798,6 +6798,11 @@ const J = {
     // The greeting and the class’s name are on the card under its picture, never cut off by it.
     const hello = await s.p.evaluate(() => { const card = document.querySelector('.lh-hero').getBoundingClientRect(), words = document.querySelector('.lh-hello').getBoundingClientRect(); return { card: Math.round(card.bottom), words: Math.round(words.bottom), high: Math.round(words.height) }; });
     if (hello.high < 40 || hello.words > hello.card + 1) throw Error('The class card cuts off the greeting on a phone: ' + JSON.stringify(hello));
+    // Settings, for a learner: their picture (with Sign out) is on the screen, and Messages is there once.
+    await s.p.goto(`${BASE}/settings`); await see(s.p, '.set-sec', 'the learner’s settings', 30000);
+    const bar = await s.p.evaluate(() => { const shown = (el) => el.getClientRects().length > 0; return { me: Math.round(document.querySelector('.topbar .account-anchor').getBoundingClientRect().right), messages: [...document.querySelectorAll('.topbar :is(a, button)')].filter((el) => shown(el) && /^Messages/.test(el.getAttribute('aria-label') ?? '')).length }; });
+    if (bar.me > 390 || bar.messages !== 1) throw Error('The bar of a learner’s Settings doesn’t fit a phone: ' + JSON.stringify(bar));
+    if (await s.p.locator('.set-sec[data-group="teaching"]').count()) throw Error('A learner’s Settings has the group Teaching');
     // Every kind of activity, each a task of one lesson.
     await s.p.evaluate(async ({ classId, itemId }) => {
       const { ACTIVITY_KINDS } = await import('/src/communicative/model.ts'), { newCommunicativeActivity: newActivity } = await import('/src/communicative/ActivityEditor.tsx');

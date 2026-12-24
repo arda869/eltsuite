@@ -139,7 +139,7 @@
 .set-rail .set-nav { position: static; margin: 0; gap: 4px; }
 .set-rail .set-nav a.set-group-h { height: auto; min-height: 36px; gap: 12px; padding: 8px; border-radius: 14px; align-items: center; color: var(--ink);  }
 .set-rail .set-nav a.set-group-h:hover { background: var(--surface); }
-.set-rail .set-nav a.set-group-h.on, .set-rail .set-nav a.set-group-h.on:hover { background: var(--app-deep); box-shadow: none; color: #fff; }
+.set-rail .set-nav a.set-group-h.on, .set-rail .set-nav a.set-group-h.on:hover { background: var(--app-deep, color-mix(in srgb, var(--accent) 72%, #000)); box-shadow: none; color: #fff; }
 .set-group-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--surface); color: var(--muted);  }
 .set-group-h:hover .set-group-ic { background: var(--cc-tile); color: var(--accent-text); }
 .set-group-h.on .set-group-ic, .set-group-h.on:hover .set-group-ic { background: rgba(255, 255, 255, .22); color: #fff; }
