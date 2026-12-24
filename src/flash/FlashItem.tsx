@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { TopBar } from '../components/TopBar';
 import { Wordmark } from '../components/Wordmark';
 import { updateItem, type ClassDoc, type Item } from '../lib/classes';
-import { lessonStyleOf } from '../lib/lessonStyle';
 import { theme } from '../lib/themes';
 import { DeckPlayer, DeckSetup } from './DeckPlayer';
 import { useOf, wayLabel } from './deck';
@@ -22,7 +21,7 @@ export function FlashItemTeacher({ c, item }: { c: ClassDoc | null; item: Item }
   const [error, setError] = useState('');
   const save = (patch: Partial<Item>) => updateItem(c?.id ?? '', item.id, patch).catch(() => setError('We couldn’t save that just now. Check your connection and try again.'));
   return (
-    <div className="shell classes-shell deck-shell" data-lesson-style={lessonStyleOf(c)} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text }}>
+    <div className="shell classes-shell deck-shell" style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text }}>
       <TopBar file title={item.title} path={[{ label: 'Classes', to: '/classes' }, { label: c?.name ?? 'Class', to: `/class/${c?.id ?? ''}` }]} />
       <main className="deck-page">
         <header className="deck-page-h">
@@ -47,7 +46,7 @@ export function FlashItemTeacher({ c, item }: { c: ClassDoc | null; item: Item }
 export function FlashItemLearner({ c, item }: { c: ClassDoc | null; item: Item }) {
   const th = theme(c?.themeColor);
   return (
-    <div className="shell lesson-shell deck-shell" data-lesson-style={lessonStyleOf(c)} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text }}>
+    <div className="shell lesson-shell deck-shell" style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text }}>
       <header className="topbar">
         <Link to="/" style={{ textDecoration: 'none' }}><Wordmark /></Link>
         <nav aria-label="Breadcrumb" className="crumbs">

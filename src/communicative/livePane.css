@@ -85,6 +85,6 @@
 
 /* With an activity in the pane, who is in the lesson and the separate window are quiet items at its foot. */
 .live-panel:has(> .ca-side-slot > .lr) > .lp-popout-control { order: 30; margin-top: 4px; }
-.live-panel:has(> .ca-side-slot > .lr) > .lp-people { order: 20; margin-top: 12px; padding: 12px 0 0; margin-bottom: 0; border-bottom: 0; border-top: 1px solid var(--hair); gap: 4px; font-size: 12px; color: var(--muted); }
+.live-panel:not([data-tab]):has(> .ca-side-slot > .lr) > .lp-people { order: 20; margin-top: 12px; padding: 12px 0 0; margin-bottom: 0; border-bottom: 0; border-top: 1px solid var(--hair); gap: 4px; font-size: 12px; color: var(--muted); }
 .live-panel:has(> .ca-side-slot > .lr) .lp-popout-btn { height: 30px; padding: 0; border: 0; background: transparent; box-shadow: none; font: 500 12px var(--sans); color: var(--muted); }
 .live-panel:has(> .ca-side-slot > .lr) .lp-popout-btn:hover { color: var(--ink); text-decoration: underline; }

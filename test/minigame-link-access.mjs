@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, where } from 'firebase/firestore';
-import { KEEP_MS, MAX_PLAYS, MOST, clearTeacherMinigames, cleanResult, forGuest, gameIn, keyOf, minigameLinkService, minigamePlayService, placeOf, shareId, tidyMinigameLinks } from '../functions/minigames/link.js';
+import { KEEP_MS, MAX_PLAYS, MOST, clearTeacherMinigames, cleanResult, keyOf, minigameLinkService, minigamePlayService, placeOf, shareId, tidyMinigameLinks } from '../functions/minigames/link.js';
+import { forGuest, gameIn } from '../functions/minigames/play.js';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('A disposable Firestore emulator is required.');
 const projectId = process.env.GCLOUD_PROJECT || 'demo-minigame-link';

@@ -38,7 +38,10 @@ async function guest(s, base, code, name, { shot, link = true } = {}) {
   await wait(p.locator('.task-frame .gap-input'), `${name}’s lesson`);
   return p;
 }
-const codeOf = async (T) => (await T.locator('.tb-code').innerText()).replace(/\D/g, '');
+// While teaching, the lesson code is one of the class's tools, in the Tools tab of the right-hand pane.
+const tab = (T, name) => T.getByRole('tablist', { name: 'In this lesson' }).getByRole('tab', { name: new RegExp('^' + name) }).click();
+const codeTile = (T) => T.getByRole('button', { name: /^Lesson code \d{6}/ });
+const codeOf = async (T) => { await tab(T, 'Tools'); return (await codeTile(T).innerText()).replace(/\D/g, ''); };
 
 export async function teachFile(s, base, { shot = async () => {}, axe = async () => {} } = {}) {
   const T = s.p;
@@ -47,20 +50,20 @@ export async function teachFile(s, base, { shot = async () => {}, axe = async ()
   // The teacher's sign-in is the browser's own: a new tab starts signed in as the teacher.
   await T.evaluate(() => localStorage.setItem('mockuid', 'teacher1'));
 
-  // Teach menu → Teach live: the class lesson screen, teaching, with the code in the bar.
+  // Teach menu → Teach live: the class lesson screen, teaching, with the code among the class's tools.
   await T.goto(`${base}/doc/${FILE}`);
   await T.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'Teach', exact: true }).click();
   await T.getByRole('menuitem', { name: /^Teach live/ }).click();
   await T.waitForURL('**/class/*/lesson/**');
   await wait(T.locator('.live-panel'), 'the class’s live panel');
-  await wait(T.locator('.tb-code'), 'the lesson code in the bar');
+  await tab(T, 'Tools'); await wait(codeTile(T), 'the lesson code among the class’s tools');
   const classId = /class\/([^/]+)/.exec(T.url())[1], itemId = /lesson\/([^/?]+)/.exec(T.url())[1], code = await codeOf(T);
   if (!/^\d{6}$/.test(code)) throw Error(`The lesson code should have six digits: ${code}`);
   if (!(await T.locator('.suite-topbar').innerText()).includes('Lessons')) throw Error('The way back should be Lessons.');
   if (await T.getByRole('button', { name: /video|call/i }).count()) throw Error('A lesson taught from a file has no video call.');
 
   // The code, large, with its QR code.
-  await T.locator('.tb-code').click();
+  await codeTile(T).click();
   const large = T.getByRole('dialog', { name: 'Invite learners to Weekend stories' });
   await wait(large.locator('img'), 'the QR code');
   if (!(await large.innerText()).replace(/\s/g, '').includes(code)) throw Error('The large screen should show the lesson code.');
@@ -85,6 +88,7 @@ export async function teachFile(s, base, { shot = async () => {}, axe = async ()
   // On their own, in groups, whole class: the same as in Classes.
   const way = async (name) => { await T.locator('.cp-way .tp-pick').click(); await T.locator('.cp-way').getByRole('option', { name: new RegExp('^' + name) }).click(); };
   await box(mia, 0).fill('went'); await box(leo, 0).fill('goes');
+  await tab(T, 'Task');
   await wait(T.locator('.lg-row', { hasText: 'Mia' }).locator('.lg-count', { hasText: '1 of 3' }), 'how far Mia is');
   await shot(T, 'teacher'); await shot(mia, 'guest'); await axe(T, 'Teaching a lesson file'); await axe(mia, 'A guest in the lesson');
   await row('Mia').locator('button').click(); await has(T, 0, 'went', 'The teacher should see what Mia wrote.');
@@ -156,12 +160,13 @@ export async function teachFromHub(s, base) {
   await T.evaluate(async () => (await import('/test/hub-fit-seed.ts')).seedFitHub());
   await T.goto(`${base}/resource-hub?activity=otg-062`);
   await T.getByRole('button', { name: 'Teach live', exact: true }).click();
-  await T.waitForURL('**/class/*/lesson/**'); await wait(T.locator('.tb-code'), 'the lesson code'); await wait(T.locator('.live-panel'), 'the class’s live panel');
+  await T.waitForURL('**/class/*/lesson/**'); await wait(T.locator('.live-panel'), 'the class’s live panel');
   const classId = /class\/([^/]+)/.exec(T.url())[1], fs = await fsOf(T), session = fs[`classes/${classId}`].session;
   if (fs['sharedDocs/' + session.fileId]?.owner !== 'teacher1') throw Error('The Hub activity should be copied to My Files first.');
   const p = await s.ctx.newPage(); await p.goto(`${base}/lesson-join/${await codeOf(T)}`);
   await p.getByLabel('Your name').fill('Ela'); await p.getByRole('button', { name: /Join lesson/ }).click();
-  await p.waitForURL('**/learn/**'); await wait(p.locator('.task-frame'), 'the lesson for a guest'); await wait(T.locator('.live-panel, .lp').getByText('Ela'), 'the guest in the teacher’s panel');
+  await p.waitForURL('**/learn/**'); await wait(p.locator('.task-frame'), 'the lesson for a guest'); await tab(T, 'People'); await wait(T.locator('.lp-people .person', { hasText: 'Ela' }), 'the guest in the teacher’s panel');
+  if (await T.getByText('Add learners to the class before starting.').count()) throw Error('The activity has started, so nothing should say it can’t.');
   await p.close();
 }
 

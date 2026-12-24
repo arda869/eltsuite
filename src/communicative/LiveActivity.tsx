@@ -99,6 +99,9 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
       });
     return () => window.clearTimeout(again);
   }, [waiting, classId, itemId, taskId, activityId, askKey, asked, tries, teacher]);
+  // Someone else started it (the first learner to come in): why it couldn’t start before no longer applies.
+  const started = !!meta;
+  useEffect(() => { if (started) setError(''); }, [started]);
   // When the teacher changes the Interaction, the groups or the versions, the run follows: at once while
   // nobody has played, and after that only when the teacher restarts it.
   const usedSet = sets.find(x => x.id === (taskWay.grouping ?? activeGroup));

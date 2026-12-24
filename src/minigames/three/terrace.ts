@@ -33,7 +33,7 @@ function basketry(kit: Kit) {
 }
 
 function evening(stage: Stage): FruitDress {
-  const { kit, scene, api } = stage, mist = haze(kit), one = basketry(kit), top = -3.55;
+  const { kit, scene, api } = stage, mist = haze(kit), one = basketry(kit), top = -3.55, mid = -4.35; // mid: the middle of the table, behind the deepest fruit (about -2.9)
   scene.add(kit.sky('#1b2750', '#eb9a68', '#5a4256', { dir: [-0.4, 0.1, -1], color: '#ffcf8e', power: 0.8 }));
   scene.fog = new T.Fog('#8d6a72', 30, 110);
   stage.light('#ffe6cc', 2.5, [-6, 9, 10], '#9fb0de', '#4a342c', 0.75, 12); fill(stage, '#ff9d5c', 0.9, [8, 3, -5]);
@@ -46,11 +46,12 @@ function evening(stage: Stage): FruitDress {
   const ground = mesh(kit.keep(new T.PlaneGeometry(60, 40)), faced(kit, stone, 0.9), 0, -8.2, -2); stone.repeat.set(10, 6.6); ground.rotation.x = -Math.PI / 2; scene.add(ground);
   const wall = painted(kit, 1024, 256, (x, w, h) => { x.fillStyle = '#4a3c34'; x.fillRect(0, 0, w, h); for (let r = 0; r < 4; r++) { let X = -30 * (r % 3); while (X < w) { const W = kit.rr(60, 150); x.fillStyle = ['#8c7663', '#9b8670', '#7c6857', '#a08c76'][Math.floor(kit.r() * 4)]; x.beginPath(); x.roundRect(X + 3, r * 64 + 3, W - 6, 58, 10); x.fill(); X += W; } } speckle(kit, x, w, h, 2500, ['#5c4c40', '#c2ad94'], [1, 5], 0.3); }); wall.repeat.set(5, 1);
   scene.add(mesh(kit.keep(new T.BoxGeometry(50, 5.4, 0.8)), faced(kit, wall, 0.95), 0, -5.6, -7), mesh(kit.box(50, 0.22, 1.1, 0.04), kit.mat('#a8947d', { rough: 0.9, coat: 0 }), 0, -2.8, -7));
+  const pier = kit.keep(wall.clone()); pier.repeat.set(0.4, 0.8);
   const bark = kit.mat('#5c4636', { rough: 0.95, coat: 0 }), limb = (p: V3[], r: number) => scene.add(mesh(kit.keep(new T.TubeGeometry(new T.CatmullRomCurve3(p.map((q) => new T.Vector3(...q))), 24, r, 9)), bark));
   for (const s of [-1, 1]) {
     const x = s * 7.6, balls: [number, number, number, number][] = [[x, 3.6, -5.2, 1.9], [x - s * 1.6, 3, -4.9, 1.4], [x + s * 1.7, 2.8, -5.2, 1.6], [x - s * 0.5, 5.2, -5.3, 1.5], [x - s * 1.9, 4.7, -5.3, 1.1], [x + s * 1.5, 4.8, -5.4, 1.5]];
     limb([[x, -2.8, -5.3], [x - s * 0.25, -0.6, -5.2], [x + s * 0.15, 1.3, -5.2], [x, 3.4, -5.2]], 0.2); limb([[x, 1, -5.2], [x - s * 0.8, 2.1, -5], [x - s * 1.6, 3, -4.9]], 0.1); limb([[x, 0.8, -5.2], [x + s * 0.9, 1.9, -5.1], [x + s * 1.7, 2.8, -5.2]], 0.1);
-    scene.add(mesh(kit.cyl(1.05, 0.75, 1.5, 36), kit.mat('#a65a3a', { rough: 0.9, coat: 0 }), x, -3.4, -5.2), mesh(kit.cyl(1.14, 1.14, 0.22, 36), kit.mat('#b4653f', { rough: 0.9, coat: 0 }), x, -2.68, -5.2), leaves(kit, balls, kit.fine ? 2600 : 900, ['#3f6230', '#54783a', '#2f4f2a', '#6d8c42'], 0.52));
+    scene.add(mesh(kit.cyl(1.05, 0.75, 1.5, 36), kit.mat('#a65a3a', { rough: 0.9, coat: 0 }), x, -3.4, -5.2), mesh(kit.cyl(1.14, 1.14, 0.22, 36), kit.mat('#b4653f', { rough: 0.9, coat: 0 }), x, -2.68, -5.2), mesh(kit.keep(new T.BoxGeometry(2, 4.1, 2)), faced(kit, pier, 0.95), x, -6.2, -5.2), leaves(kit, balls, kit.fine ? 2600 : 900, ['#3f6230', '#54783a', '#2f4f2a', '#6d8c42'], 0.52));
     for (let i = 0; i < 16; i++) { const [bx, by, bz, r] = balls[i % 6], a = kit.rr(0.3, 2.8); scene.add(mesh(kit.sph, kit.mat('#e6bd3a', { rough: 0.45 }), bx + Math.cos(a) * r * 0.85, by + kit.rr(-0.8, 0.5) * r, bz + Math.sin(a) * r * 0.85, [0.15, 0.19, 0.15])); }
   }
   // Bulbs on wires from tree to tree, more of them over a tall phone's picture.
@@ -61,9 +62,9 @@ function evening(stage: Stage): FruitDress {
   }
   lamp(stage, '#ffbf78', 26, [-4, 3.4, -2.4], 12); lamp(stage, '#ffbf78', 26, [4, 3.4, -2.4], 12);
 
-  // The long table, a little behind the fruit, so a word never touches it.
+  // The long table, behind the fruit, so neither a word nor its fruit ever touches it.
   const board = faced(kit, planks(kit, '#94683f', '#53341c', 5), 0.6), old = kit.mat('#5f3f27', { rough: 0.8, coat: 0.1 }), table = new T.Group();
-  scene.add(mesh(kit.keep(new T.BoxGeometry(17, 0.2, 2.7)), board, 0, top - 0.1, -1.95)); table.add(mesh(kit.box(16.2, 0.5, 0.12, 0.02), old, 0, top - 0.45, -0.85)); for (const x of [-7.6, -2.6, 2.6, 7.6]) for (const z of [-0.95, -2.95]) table.add(mesh(kit.box(0.34, 4.5, 0.34, 0.04), old, x, top - 2.4, z)); table.add(mesh(kit.box(15.6, 0.22, 0.16, 0.03), old, 0, -7.3, -1.95));
+  scene.add(mesh(kit.keep(new T.BoxGeometry(12.4, 0.2, 2.7)), board, 0, top - 0.1, mid)); table.add(mesh(kit.box(11.8, 0.5, 0.12, 0.02), old, 0, top - 0.45, mid + 1.1)); for (const x of [-5.7, -1.9, 1.9, 5.7]) for (const z of [mid + 1, mid - 1]) table.add(mesh(kit.box(0.34, 4.5, 0.34, 0.04), old, x, top - 2.4, z)); table.add(mesh(kit.box(11.4, 0.22, 0.16, 0.03), old, 0, -7.3, mid));
   const slat = kit.mat('#a87a4c', { rough: 0.9, coat: 0 });
   /** A crate of slats, with fruit in it. */
   const crate = (x: number, y: number, z: number, turn: number, i: number, s = 1) => {
@@ -71,24 +72,24 @@ function evening(stage: Stage): FruitDress {
     for (let n = 0; n < 11; n++) { const f = one(i, n % 4 === 0); f.scale.setScalar(0.27); f.position.set(-0.7 + (n % 4) * 0.46 + (n > 7 ? 0.24 : 0), n > 7 ? 1.12 : 0.82, [-0.26, 0.26, 0][Math.floor(n / 4)] + kit.rr(-0.04, 0.04)); f.rotation.set(kit.rr(-0.5, 0.5), kit.rr(0, 6), kit.rr(-0.5, 0.5)); g.add(f); }
     g.position.set(x, y, z); g.rotation.y = turn; g.scale.setScalar(s); scene.add(g);
   };
-  crate(-4.7, top, -2.1, 0.12, 0); crate(4.8, top, -2.1, -0.14, 1); scene.add(kit.bake(table));
-  for (const [x, z, i, r] of [[-2.9, -1.35, 2, 0.4], [-2.45, -1.6, 2, -0.9], [2.75, -1.4, 3, 0.3], [2.35, -1.2, 3, 1.1], [3.1, -1.15, 3, -0.4]]) { const f = one(i, false); f.scale.setScalar(0.25); f.position.set(x, top + 0.24, z); f.rotation.z = r; scene.add(f); }
+  crate(-4.6, top, mid - 0.15, 0.12, 0, 1.1); crate(4.6, top, mid - 0.15, -0.14, 1, 1.1); scene.add(kit.bake(table));
+  for (const [x, z, i, r] of [[-2.9, 0.6, 2, 0.4], [-2.4, 0.35, 2, -0.9], [2.75, 0.55, 3, 0.3], [2.3, 0.75, 3, 1.1], [3.15, 0.8, 3, -0.4]]) { const f = one(i, false); f.scale.setScalar(0.28); f.position.set(x, top + 0.26, mid + z); f.rotation.z = r; scene.add(f); }
   // Under it and in front, for a tall phone: more crates, and lanterns on the stone. None stands where a word goes by.
-  crate(-1.9, -8.2, -2.7, 0.2, 3, 1.25); crate(1.8, -8.2, -2.6, -0.16, 2, 1.25); crate(-0.2, -8.2, 3.4, 0.12, 1, 1.15);
-  const flames = ([[-0.95 - 1.1, top, -2.7], [2.05, top, -2.7], [2.3, -8.2, 3.2], [-2.5, -8.2, 3.8]] as V3[]).map(([x, y, z]) => {
+  crate(-1.9, -8.2, mid, 0.2, 3, 1.25); crate(1.8, -8.2, mid, -0.16, 2, 1.25); crate(-0.2, -8.2, 3.4, 0.12, 1, 1.15);
+  const flames = ([[-2.05, top, mid - 0.75], [2.05, top, mid - 0.75], [2.3, -8.2, 3.2], [-2.5, -8.2, 3.8]] as V3[]).map(([x, y, z]) => {
     const iron = kit.mat('#24222a', { rough: 0.5 }), g = group(mesh(kit.box(0.42, 0.06, 0.42, 0.01), iron, 0, 0.03, 0), mesh(kit.box(0.42, 0.05, 0.42, 0.01), iron, 0, 0.78, 0), mesh(kit.cone(0.27, 0.22, 4), iron, 0, 0.9, 0), mesh(kit.cyl(0.09, 0.09, 0.3, 16), kit.mat('#f7ecd6', { rough: 0.5, glow: '#ffb566', glowBy: 0.3 }), 0, 0.2, 0)); (g.children[2] as T.Mesh).rotation.y = Math.PI / 4;
     for (const a of [-1, 1]) for (const b of [-1, 1]) g.add(mesh(kit.box(0.035, 0.74, 0.035, 0.005), iron, a * 0.18, 0.4, b * 0.18)); g.position.set(x, y, z);
     const f = mesh(kit.sph, glowing(kit, '#ffc777', 2.8), x, y + 0.45, z, [0.045, 0.1, 0.045]); f.castShadow = false; scene.add(g, f, mist('#ffa552', 0.55, [x, y + 0.45, z + 0.3], 1.9, 1.9, true)); return f;
   });
-  lamp(stage, '#ffad5e', 3.5, [0, -6, 5.4], 8); spot(stage, '#ffe2bd', 22, [0, 9, 3.5], [0, top, -1.9], 0.3, 0.9, kit.fine);
+  lamp(stage, '#ffad5e', 3.5, [0, -6, 5.4], 8); spot(stage, '#ffe2bd', 22, [0, 9, 3.5], [0, top, mid], 0.3, 0.9, kit.fine);
 
   // The basket, on a folded cloth.
   const team = new T.Group(), basket = wicker(kit, { top: 1.12, foot: 0.82, high: 0.98, deep: 0.82 }), handle = mesh(kit.keep(new T.TorusGeometry(1.05, 0.06, 10, 40, Math.PI)), kit.mat('#8a5a2c', { rough: 0.8 }), 0, 0.9, -0.12, [1, 0.9, 1]);
   const linen = kit.mat('#e9e0cd', { rough: 1, coat: 0 }), kept = [0, 1, 2, 3, 1, 0, 3, 2].map((i, n) => { const f = one(i, n % 3 === 0); f.scale.setScalar(0.3); f.position.set([-0.55, 0.05, 0.6, -0.25, 0.35, 0, -0.65, 0.55][n], [0.88, 0.88, 0.88, 0.92, 0.92, 1.2, 1.08, 1.1][n], [0.05, 0.3, 0.05, -0.35, -0.35, 0, -0.2, -0.2][n]); f.rotation.set(0.2, n, [0.4, -0.3, 0.1, -0.2][n % 4]); f.visible = n < 2; team.add(f); return f; });
-  scene.add(mesh(kit.box(3.1, 0.035, 1.7, 0.01), linen, 0, top + 0.02, -1.75), mesh(kit.box(2.7, 0.03, 1.4, 0.01), kit.mat('#7d2f36', { rough: 1, coat: 0 }), 0.05, top + 0.045, -1.75)); handle.rotation.x = -0.12; team.add(basket, handle); team.position.set(0, top + 0.07, -1.8); scene.add(team);
+  scene.add(mesh(kit.box(3.1, 0.035, 1.7, 0.01), linen, 0, top + 0.02, mid + 0.2), mesh(kit.box(2.7, 0.03, 1.4, 0.01), kit.mat('#7d2f36', { rough: 1, coat: 0 }), 0.05, top + 0.045, mid + 0.2)); handle.rotation.x = -0.12; team.add(basket, handle); team.position.set(0, top + 0.07, mid + 0.15); scene.add(team);
 
   return {
-    fruit: (i) => one(i), sign: (i) => ({ wood: '#fffaf0', edge: ['#8e1219', '#c2650f', '#7f7a2c', '#45265c'][i], ink: '#231a18' }), into: [0, 0.35, -5.2], party: ['#e2ab4f', '#f3e7d0', '#54783a', '#6d8c42'],
+    fruit: (i) => one(i), sign: (i) => ({ wood: '#fffaf0', edge: ['#8e1219', '#c2650f', '#7f7a2c', '#45265c'][i], ink: '#231a18' }), into: [0, 0.35, -7.6], party: ['#e2ab4f', '#f3e7d0', '#54783a', '#6d8c42'],
     keep: () => { const free = kept.find((o) => !o.visible); if (free) free.visible = true; },
     tick: (_dt, t, cheer, sad) => {
       if (api.calm) return;

@@ -4,7 +4,7 @@ import { wordsOf, type MiniMark } from '../rules';
 import type { Hit, World } from '../world';
 import { grottoSet } from './adultSentences';
 import { clamp, ease, group, mesh, type Pal } from './kit';
-import { board, bothFrames, line, spot, type BoardLook, type Piece } from './sentence';
+import { board, bothFrames, line, spot, under, type BoardLook, type Piece } from './sentence';
 import type { Stage } from './stage';
 
 // Echo cave: our long-eared friend calls a sentence into the cave. It comes back as words in bubbles, which soon go
@@ -56,7 +56,7 @@ function crystalSet(stage: Stage, { seat }: Ledge): EchoSet {
   for (const [x, y, z, s, i] of [[-11.2, -1.4, -4, 1.7, 2], [11.4, -1, -4, 1.6, 3], [-14, -4, -3, 2, 1], [14.5, -4, -3, 2.1, 0], [-19, -2, -6, 2.4, 3], [19, -3, -6, 2.4, 2], [-5.4, 1.4, -13, 1.2, 3], [5.6, 1.6, -13, 1.2, 4], [-9.4, -9.4, 5, 1, 1], [8, -9.8, 5.4, 1.2, 0], [0.5, -10.6, 6, 0.9, 2]] as const) cluster(tall ? x * 0.72 : x, y, z, tall ? s * 0.7 : s, i);
   for (const [x, y, z, s, i] of [[-8.6, 7.6, -7, 1.3, 1], [8.8, 7.8, -7, 1.3, 0], [-15, 9.6, -8, 1.8, 2], [15, 9.4, -8, 1.8, 3], [0, 12.5, -10, 1.8, 0], [-6, 15.5, -10, 2, 3], [7, 16, -10, 2, 1]] as const) cluster(x, y, z, s, i, -1);
   scene.add(kit.bake(cave));
-  const pool = mesh(kit.keep(new T.CircleGeometry(1, 48)), kit.mat('#1398b4', { rough: 0.75, coat: 0, glow: '#0a7f9f', glowBy: 0.25 }), 0, -4.4, -2, [13, 7.5, 1]); pool.rotation.x = -Math.PI / 2; scene.add(pool);
+  const pool = under(mesh(kit.keep(new T.CircleGeometry(1, 48)), kit.keep(kit.mat('#1398b4', { rough: 0.75, coat: 0, glow: '#0a7f9f', glowBy: 0.25 }).clone()), 0, -4.4, -2, [13, 7.5, 1]), 0.5); pool.rotation.x = -Math.PI / 2; scene.add(pool);
 
   // Our friend on a rock, with a shell to call into. It is the button that plays the sentence.
   const pal = kit.pal({ body: '#b28dff', belly: '#efe2ff', ears: 'bunny', scarf: '#ffb52e' }), shell = new T.Group();
@@ -126,7 +126,7 @@ function cavern(stage: Stage, dress: (stage: Stage, ledge: Ledge) => EchoSet): W
         const { skin, shine } = set.bubble(s.w, s.h, c), z = s.h * 0.246;
         const text = line(kit, sentence.cars[id], laid.size * W, s.w * 0.86, set.ink), quiet = line(kit, '…', laid.size * W, s.w * 0.86, set.ink); 
         // In the middle of the bubble as it is seen: the words lie on its front, a little nearer than its middle.
-        const eye = stage.cam.position, near = z / (eye.z - s.at.z), em = laid.size * W; text.position.set((eye.x - s.at.x) * near, (eye.y - s.at.y) * near + em * 0.07, z); quiet.position.set(text.position.x, text.position.y + em * 0.24, z);
+        const eye = stage.cam.position, near = z / (eye.z - s.at.z), em = laid.size * W; text.position.set((eye.x - s.at.x) * near, (eye.y - s.at.y) * near + em * 0.04, z); quiet.position.set(text.position.x, text.position.y + em * 0.24, z);
         const g = group(skin, shine, text, quiet); g.position.copy(s.at); all.add(g);
         const order = inIt.indexOf(id);
         return { id, g, skin, text, mat: text.material as T.MeshBasicMaterial, quiet: quiet.material as T.MeshBasicMaterial, home: s.at, hit: { id: 'b' + id, label: sentence.cars[id], x: x - gap - w / 2, y, w, h: HIGH }, shake: 9, order, q: order >= 0 ? 9 : 0, size: 1 };

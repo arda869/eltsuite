@@ -9,6 +9,7 @@ import { createHash, randomInt } from 'node:crypto';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { cleanName } from '../quiz/engine.js';
 import { isCode, newCode } from '../media/lesson-code.js';
+import { MOST_ITEMS, forGuest, gameIn, isId, text } from './play.js';
 import { accountGone } from '../media/public-media.js';
 import { teachesIn } from '../media/places.js';
 
@@ -20,14 +21,11 @@ const SHARDS = 8;
 // A whole school can share one address, so these are for several classes at once, and still stop a script.
 export const MOST = { open: 800, finish: 800 };
 export const MOST_SOUNDS = 4000;
-const MOST_ITEMS = 60;
 const MOST_SOUND_BYTES = 900 * 1024;
 
-const isId = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
 const fail = (code, message) => { throw new HttpsError(code, message); };
 const gone = () => new HttpsError('not-found', 'This game isn’t here any more. Ask your teacher.');
 const hash = text => createHash('sha256').update(text).digest('hex');
-const text = (value, most) => (typeof value === 'string' ? value.normalize('NFC').trim().replace(/\s+/g, ' ').slice(0, most) : '');
 
 // ------------------------------------------------------------------ where a game is
 
@@ -44,19 +42,6 @@ export const keyOf = p => [p.classId ? 'class' : 'doc', p.classId ?? p.docId, p.
 export const shareId = place => hash(keyOf(place)).slice(0, 40);
 // A lesson file keeps its recordings and pictures with its owner's (mediaCol in src/lib/media.ts), and only its owner has a link.
 const mediaOf = share => (share.classId ? `classes/${share.classId}/media` : share.taskId ? `users/${share.owner}/media` : `sharedDocs/${share.docId}/media`);
-
-/** The game inside a task's content: the element with this id that holds a game (its words are `items`). */
-export function gameIn(node, gameId) {
-  if (!node || typeof node !== 'object') return null;
-  const a = node.attrs;
-  if (a && a.id === gameId) {
-    const game = a.mini ?? a.game;
-    if (game && typeof game === 'object' && Array.isArray(game.items)) return game;
-    if (Array.isArray(a.items) && typeof a.game === 'string') return a;
-  }
-  for (const child of Array.isArray(node.content) ? node.content : []) { const found = gameIn(child, gameId); if (found) return found; }
-  return null;
-}
 
 /** The game as it is now, and whether learners may have it: null when it is gone. */
 async function read(db, place) {
@@ -75,27 +60,6 @@ async function read(db, place) {
   const task = await db.doc(`sharedDocs/${place.docId}/tasks/${place.taskId}`).get();
   const game = task.exists && gameIn(task.get('content'), place.gameId);
   return game ? { game, title: game.title || task.get('title') || '', owner, teaches, locked: false } : null;
-}
-
-// What a player gets: named one by one, so nothing added to a game later goes out by accident.
-const wordKey = value => text(value, 300);
-// These can be played with their second part left empty (`optional` in src/minigames/model.ts).
-const ALONE = new Set(['potato', 'train', 'echo', 'noughts', 'odd', 'missing', 'track']);
-const PICTURES = 8; // the most one line can have
-const picture = value => (typeof value === 'string' && value.length <= 2000 && (/^media:[\w-]{1,150}$/.test(value) || /^https:\/\/[^\s"'<>]+$/.test(value)) ? value : '');
-/** look: how the class's games are dressed, when the teacher hasn't chosen for this one. */
-export function forGuest(game, title, look) {
-  const items = (Array.isArray(game.items) ? game.items : []).map(i => {
-    const p = (Array.isArray(i?.p) ? i.p.slice(0, PICTURES) : []).map(picture);
-    return { w: text(i?.w, 200), c: text(i?.c, 300), ...(p.some(Boolean) ? { p } : {}) };
-  }).filter(i => i.w && (i.c || ALONE.has(game.game))).slice(0, MOST_ITEMS);
-  const settings = Object.fromEntries(Object.entries(game.settings ?? {}).filter(([k, v]) => /^[a-z]{1,20}$/i.test(k) && (typeof v === 'boolean' || Number.isFinite(v))).slice(0, 20));
-  // The one setting that is words: the sentence a missing thing goes into.
-  if (game.game === 'missing' && text(game.settings?.frame, 120)) settings.frame = text(game.settings.frame, 120);
-  const dressed = [game.look, look].find(l => l === 'young' || l === 'adult');
-  const said = new Set(items.flatMap(i => [i.w, i.c]));
-  const sounds = (Array.isArray(game.sounds) ? game.sounds : []).filter(s => isId(s?.audioId) && said.has(wordKey(s.say))).map(s => ({ say: wordKey(s.say), audioId: s.audioId, by: s.by === 'own' ? 'own' : 'voice' })).slice(0, MOST_ITEMS * 2);
-  return { game: text(game.game, 20), title: text(title, 120), items, settings, ...(dressed ? { look: dressed } : {}), ...(sounds.length ? { sounds } : {}) };
 }
 
 // ------------------------------------------------------------------ the teacher
@@ -176,7 +140,7 @@ export function cleanResult(result, play) {
   const words = new Set(play.items.flatMap(i => [i.w, ...i.w.split(/\s*[|/]\s*/), ...i.w.split(/\s*,\s*/).map(x => x.replace(/^\*/, ''))]).filter(Boolean)), total = whole(result.total, play.items.length * 4);
   return {
     score: whole(result.score, 1_000_000), right: Math.min(total, whole(result.right, play.items.length * 4)), total, seconds: whole(result.seconds, 6 * 60 * 60),
-    missed: [...new Set((Array.isArray(result.missed) ? result.missed.slice(0, 200) : []).map(w => text(w, 200)).filter(w => words.has(w)))].slice(0, MOST_ITEMS),
+    missed: [...new Set((Array.isArray(result.missed) ? result.missed.slice(0, 200) : []).map(w => text(w, 600)).filter(w => words.has(w)))].slice(0, MOST_ITEMS),
   };
 }
 

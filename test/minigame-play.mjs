@@ -285,6 +285,34 @@ export async function inTheEditor({ ctx, p: T, demo: d }, BASE, { shots } = {}) 
   if (shots) await T.screenshot({ path: `${shots}/editor-as-learner.png` });
 }
 
+/** A game in a lesson has a link of its own, in its settings; who opens it gets the class's look and the game's own pictures. */
+export async function lessonLink({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  await T.setViewportSize({ width: 1440, height: 900 });
+  await T.evaluate(async ({ d, PNG }) => {
+    const { addTask } = await import('/src/lib/tasks.ts');
+    const fs = JSON.parse(localStorage.mockfs), C = `classes/${d.classId}`, R = `${C}/items/${d.itemId}/tasks/`;
+    for (const k of Object.keys(fs)) if (k.startsWith(R)) delete fs[k];
+    fs[`${C}/media/cup1`] = { data: PNG, name: 'cup' }; fs[C].lessonStyle = 'young'; localStorage.mockfs = JSON.stringify(fs);
+    const mini = { game: 'odd', title: 'Which one goes?', items: [{ w: 'ham, *cup, egg, bread', c: '', p: ['', 'media:cup1'] }, { w: 'run, jump, *chair, swim', c: '' }, { w: 'red, *seven, blue, green', c: '' }], settings: { sound: false, shuffle: false } };
+    await addTask(d.classId, d.itemId, 0, 'task', { title: 'Odd one out', instructions: 'Play the game.', content: { type: 'doc', content: [{ type: 'miniGame', attrs: { id: 'mini-link', mini, board: false } }, { type: 'paragraph' }] } }, { id: 'linked' });
+  }, { d, PNG });
+  await T.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?task=linked`);
+  await T.locator('.mode-btn').click(); await T.getByRole('menuitemradio', { name: /Editing/ }).click(); await editTask(T);
+  await T.locator('.task-editor .mini').first().click();
+  const part = T.getByRole('region', { name: 'Link to play', exact: true }); await part.getByRole('button', { name: 'Turn on the link', exact: true }).click();
+  const box = part.getByLabel('Link to play', { exact: true }); await box.waitFor(); const url = await box.inputValue(); assert.match(url, /\/g\/[2-9a-z]{12}$/);
+  if (shots) { await part.scrollIntoViewIfNeeded(); await T.screenshot({ path: `${shots}/lesson-link.png` }); }
+  const wide = await part.evaluate((e) => e.scrollWidth - e.clientWidth); assert.ok(wide <= 1, 'the link is wider than the pane');
+  // Somebody without an account.
+  const g = await ctx.newPage(); await g.addInitScript(() => { sessionStorage.setItem('mockuid', ''); window.__miniPlain = true; }); await g.goto(new URL(url).pathname.replace(/^/, BASE));
+  await g.getByLabel('Nickname', { exact: true }).fill('Ana'); assert.match(await g.locator('h1').innerText(), /Which one goes\?/); await g.getByRole('button', { name: 'Go to the game', exact: true }).click();
+  assert.match(await g.locator('.mini-back img').getAttribute('src'), /\/odd\.webp/, 'a Young learner class’s game is dressed for adults'); await g.getByRole('button', { name: 'Play', exact: true }).click();
+  await g.getByRole('button', { name: /cup/ }).first().waitFor();
+  assert.equal(await g.evaluate(async (code) => { const { guestSounds } = await import('/src/minigames/share.ts'); return guestSounds(code)('cup1'); }, url.split('/').pop()), PNG, 'the game’s own picture does not come with its link');
+  await g.close();
+}
+
 export async function oldHangman({ p: T, demo: d }, BASE) {
   // A lesson made before Hangman was taken out of Add: it opens, and is still a Hangman.
   await T.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}`);
@@ -298,6 +326,7 @@ export async function oldHangman({ p: T, demo: d }, BASE) {
 
 export const miniJourneys = {
   'Minigames: added from their own group, set up on the right, and played as a learner': inTheEditor,
+  'Minigames: a game in a lesson has a link of its own, with the class’s look and its pictures': lessonLink,
   'Minigames: a lesson that has a Hangman still opens': oldHangman,
   'Minigames: each word a learner answers reaches the teacher’s pane as it happens': liveAnswers,
   'Minigames: a group plays one game, on a desktop and a phone, and sees each other point': oneGame,

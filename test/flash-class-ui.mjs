@@ -194,8 +194,8 @@ const teach = async (s, item) => {
 };
 const raceNow = (p, c) => p.evaluate((c) => JSON.parse(localStorage.getItem('mockrtdb') || '{}').sessions?.[c]?.race ?? null, c);
 const startRaceUi = async (s, who) => {
-  await s.p.getByRole('button', { name: /^Activities/ }).click();
-  await s.p.getByRole('menuitem', { name: /Flashcards race/ }).click();
+  await s.p.locator('.live-panel').getByRole('tab', { name: 'Tools', exact: true }).click();
+  await s.p.getByRole('button', { name: 'Flashcards race', exact: true }).click();
   const dlg = s.p.getByRole('dialog', { name: 'Flashcards race' });
   await dlg.waitFor();
   await dlg.getByRole('radio', { name: who, exact: true }).click();

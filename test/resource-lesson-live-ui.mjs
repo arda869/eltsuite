@@ -198,7 +198,8 @@ try {
   // Teaching the file opens the class lesson screen, with its code (test/session-class-ui.mjs has the whole journey).
   await teacher.getByRole('menuitem', { name: /^Teach live/ }).click();
   await teacher.waitForURL('**/class/*/lesson/**');
-  await teacher.locator('.tb-code').waitFor();
+  await teacher.getByRole('tablist', { name: 'In this lesson' }).getByRole('tab', { name: /^Tools/ }).click();
+  await teacher.getByRole('button', { name: /^Lesson code \d{6}/ }).waitFor();
   if (screenshots) await teacher.screenshot({ path: `${screenshots}/live-standalone-lesson-class-screen.png` });
   await teacher.goto(`${base}/doc/class-origin-file`);
   await teacher.locator('.lesson-file-shell .task-list').waitFor();
