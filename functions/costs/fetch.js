@@ -1,5 +1,6 @@
 import {costContext,safeCostMetadata,safeModelId} from './context.js';
 import {beginAttempt,settleAttempt} from './ledger.js';
+import {wholeReply} from '../ai/provider-stream.js';
 import {normaliseGoogleModel,normaliseUsage,usageObservations,GOOGLE_SPEECH_MODELS} from './pricing.js';
 function characterCost(response) {
  const header=response.headers?.get?.('character-cost');
@@ -14,7 +15,8 @@ function musicDuration(request) {
 }
 export async function trackedFetch(url,options={},fetchImpl=globalThis.fetch) {
  // This is server-only operational metadata. Never forward it to a provider.
- const {costMetadata,...networkOptions}=options;
+ // `live` says a teacher is watching: the reply comes as a stream and is made whole before anything reads it.
+ const {costMetadata,live,...networkOptions}=options;
  const u=new URL(url),method=options.method??'GET';
  const openai=u.hostname==='api.openai.com'&&/^\/v1\/(responses$|chat\/completions$|images\/(generations|edits)$|audio\/(transcriptions|speech)$)/.test(u.pathname);
  const openaiSpeech=openai&&u.pathname==='/v1/audio/speech';
@@ -30,7 +32,7 @@ export async function trackedFetch(url,options={},fetchImpl=globalThis.fetch) {
  const elevenTranscription=eleven&&u.pathname==='/v1/speech-to-text';
  const elevenMusic=eleven&&u.pathname==='/v1/music';
  const runway=u.hostname==='api.dev.runwayml.com'&&/\/v1\/(text_to_video|image_to_video)$/.test(u.pathname);
- if(method!=='POST'||!openai&&!googleMusic&&!googleText&&!googleNative&&!deepseek&&!anthropic&&!elevenSpeech&&!elevenTranscription&&!elevenMusic&&!runway)return fetchImpl(url,networkOptions);
+ if(method!=='POST'||!openai&&!googleMusic&&!googleText&&!googleNative&&!deepseek&&!anthropic&&!elevenSpeech&&!elevenTranscription&&!elevenMusic&&!runway){const plain=await fetchImpl(url,networkOptions);return live?wholeReply(plain,live):plain;}
  let request={};try{request=typeof options.body==='string'?JSON.parse(options.body):Object.fromEntries(['model','model_id'].map(k=>[k,options.body?.get?.(k)]));}catch{}
  const provider=openai?'openai':googleMusic||googleText||googleNative?'google':deepseek?'deepseek':anthropic?'anthropic':eleven?'elevenlabs':'runway';
  const model=safeModelId(googleNative?googleNative[1]:googleText?normaliseGoogleModel(request.model??'unknown'):request.model??request.model_id??'unknown');
@@ -42,7 +44,7 @@ export async function trackedFetch(url,options={},fetchImpl=globalThis.fetch) {
  const metadata=safeCostMetadata({action:costMetadata?.action??inferredAction,thinkingLevel:safeCostMetadata({thinkingLevel:inferredThinking}).thinkingLevel??costMetadata?.thinkingLevel});
  const attempt=await beginAttempt({provider,model,metadata,ceilingMicroUsd:runway?Math.ceil(request.duration*120000):googleMusic?80000:5000000});
  try {
-  const response=await fetchImpl(url,networkOptions);
+  const arrived=await fetchImpl(url,networkOptions),response=live?await wholeReply(arrived,live):arrived;
   if(openaiSpeech||(elevenSpeech&&!u.pathname.endsWith('/with-timestamps'))||elevenMusic) {
    // These endpoints return audio. Reading JSON here would consume the recording.
    let usage={},basis='provider_usage';

@@ -1,10 +1,10 @@
 import { Window } from '../components/Window';
 import { lazy, Suspense, useState } from 'react';
 import { NSelect } from '../components/Select';
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import { app } from '../lib/firebase';
+import { AiLive } from '../ai/live/AiLive';
+import { liveCallable, useLiveAi, wasStopped } from '../ai/live/run';
+import { suiteWork } from '../ai/live/words';
 import { AiButton } from '../components/AiMark';
-import { AiProgress } from '../components/AiSteps';
 import { searchPictures, type WebPic } from '../lib/commons';
 import { imageToData, type Card, type FlashConfig } from '../lib/flash';
 import { draftsFromAi, fillable, fillDrafts, type CardDraft } from './drafts';
@@ -21,7 +21,7 @@ type Drafted = { expression: string; meaning: string; example: string; picture: 
 type Filled = { id: string; chunk: string; meaning: string; example: string; picture: string };
 type Ask = { action: 'ask'; request: string; level: string; count: number };
 type Fill = { action: 'fill'; level: string; want: string[]; cards: { id: string; expression: string; meaning: string; example: string }[] };
-const drafts = () => httpsCallable<Ask | Fill, { cards: (Drafted | Filled)[] }>(getFunctions(app, 'us-central1'), 'flashcardDrafts', { timeout: 120000 });
+const drafts = liveCallable<Ask | Fill, { cards: (Drafted | Filled)[] }>('flashcardDrafts', { timeout: 120000 });
 
 export const LEVELS = ['Pre-A1', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 export const said = (e: unknown, fallback: string) => {
@@ -88,7 +88,8 @@ export function AskAi({ setId, onClose, onOpenSet }: { setId?: string; onClose: 
   const [request, setRequest] = useState('');
   const [level, setLevel] = useState('B1');
   const [count, setCount] = useState(12);
-  const [busy, setBusy] = useState(false);
+  const live = useLiveAi();
+  const [working, setBusy] = useState(false), busy = working || live.showing;
   const [error, setError] = useState('');
   const [got, setGot] = useState<CardDraft[] | null>(null);
 
@@ -97,16 +98,16 @@ export function AskAi({ setId, onClose, onOpenSet }: { setId?: string; onClose: 
     setBusy(true);
     setError('');
     try {
-      const r = await drafts()({ action: 'ask', request: request.trim(), level, count });
+      const r = await live.run(drafts, { action: 'ask', request: request.trim(), level, count });
       setGot(draftsFromAi(r.data.cards as Drafted[]));
     } catch (e) {
-      setError(said(e, 'We couldn’t draft the cards just now. Try again in a moment. Your set hasn’t changed.'));
+      if (!wasStopped(e)) setError(said(e, 'We couldn’t draft the cards just now. Try again in a moment. Your set hasn’t changed.'));
     } finally {
       setBusy(false);
     }
   }
 
-  if (got) {
+  if (got && !live.showing) {
     return (
       <Suspense fallback={null}>
         <DraftReview heading="Check the cards AI drafted" from="ai" drafts={got} setId={setId} defaultName={request.trim().slice(0, 60) || 'New flashcards'} extra={pictures} onClose={onClose} onOpenSet={onOpenSet}
@@ -121,6 +122,8 @@ export function AskAi({ setId, onClose, onOpenSet }: { setId?: string; onClose: 
           <AiButton type="submit" className="btn primary" credits={1} working={busy} disabled={busy || request.trim().length < 3}>Draft the cards</AiButton>
       </>}
     >
+      {busy && <AiLive live={live} {...suiteWork.flashcards} className="is-small" />}
+      <div className="ai-live-form" hidden={busy}>
       <p className="hint">Say what the cards are for. AI drafts chunks, not single words: collocations, fixed phrases and sentence frames, each with a meaning and an example. You check every card before it’s added.</p>
         <label className="ai-f ai-f-wide">What should the cards teach?
           <textarea className="fs-in" rows={3} maxLength={300} value={request} placeholder="Travel phrases for a weekend away, with examples" onChange={(e) => setRequest(e.target.value)} autoFocus />
@@ -134,8 +137,8 @@ export function AskAi({ setId, onClose, onOpenSet }: { setId?: string; onClose: 
           </label>
         </div>
         <p className="hint">Only your request, the level and the number are sent. Nothing about your classes or learners.</p>
-        {busy && <AiProgress label="Drafting the cards…" detail="This can take up to a minute." />}
         {error && <p className="error" role="alert">{error}</p>}
+      </div>
     </Window>
   );
 }
@@ -150,7 +153,7 @@ const WANT: { k: 'meaning' | 'example' | 'picture'; label: string }[] = [
 // leave (CardList.tsx). The same job as Fill with AI, one credit for up to thirty cards.
 export async function suggestFor(cfg: FlashConfig, cards: Card[], level: string): Promise<Map<string, { meaning?: string; example?: string; find?: string }>> {
   const noExample = cfg.roles?.example === null;
-  const r = await drafts()({ action: 'fill', level, want: noExample ? ['meaning'] : ['meaning', 'example'], cards: fillable(cfg, cards).filter((c) => !c.meaning || (!noExample && !c.example)) });
+  const r = await drafts({ action: 'fill', level, want: noExample ? ['meaning'] : ['meaning', 'example'], cards: fillable(cfg, cards).filter((c) => !c.meaning || (!noExample && !c.example)) });
   return new Map((r.data.cards as Filled[]).map((c) => [c.id, { meaning: c.meaning?.trim() || undefined, example: c.example?.trim() || undefined, find: c.picture?.trim() || undefined }]));
 }
 
@@ -160,7 +163,8 @@ export function FillAi({ setId, cfg, cards, onClose }: { setId: string; cfg: Fla
   const noExample = cfg.roles?.example === null;
   const [want, setWant] = useState<Set<string>>(new Set(noExample ? ['meaning', 'picture'] : ['meaning', 'example', 'picture']));
   const [level, setLevel] = useState('B1');
-  const [busy, setBusy] = useState(false);
+  const live = useLiveAi();
+  const [working, setBusy] = useState(false), busy = working || live.showing;
   const [error, setError] = useState('');
   const [got, setGot] = useState<CardDraft[] | null>(null);
   const todo = fillable(cfg, cards);
@@ -171,16 +175,16 @@ export function FillAi({ setId, cfg, cards, onClose }: { setId: string; cfg: Fla
     setBusy(true);
     setError('');
     try {
-      const r = await drafts()({ action: 'fill', level, want: [...want], cards: todo });
+      const r = await live.run(drafts, { action: 'fill', level, want: [...want], cards: todo });
       setGot(fillDrafts(cfg, cards, r.data.cards as Filled[]));
     } catch (e) {
-      setError(said(e, 'We couldn’t get suggestions just now. Try again in a moment. Your set hasn’t changed.'));
+      if (!wasStopped(e)) setError(said(e, 'We couldn’t get suggestions just now. Try again in a moment. Your set hasn’t changed.'));
     } finally {
       setBusy(false);
     }
   }
 
-  if (got) {
+  if (got && !live.showing) {
     return (
       <Suspense fallback={null}>
         <DraftReview heading="Check what AI suggests" from="ai" drafts={got} setId={setId} fill={{ cfg, cards }} defaultName="" extra={pictures} onClose={onClose} />
@@ -194,6 +198,8 @@ export function FillAi({ setId, cfg, cards, onClose }: { setId: string; cfg: Fla
           {!!todo.length && <AiButton type="submit" className="btn primary" credits={1} working={busy} disabled={busy || !want.size}>Suggest for {todo.length} {todo.length === 1 ? 'card' : 'cards'}</AiButton>}
       </>}
     >
+      {busy && <AiLive live={live} {...suiteWork.fillCards} className="is-small" />}
+      <div className="ai-live-form" hidden={busy}>
       {!todo.length ? (
           <p>Every card with words already has a meaning, an example and a picture. There’s nothing to fill.</p>
         ) : (
@@ -209,8 +215,8 @@ export function FillAi({ setId, cfg, cards, onClose }: { setId: string; cfg: Fla
             <p className="hint">{all > todo.length ? `${all} cards have something missing. This fills the first ${todo.length}; run it again for the rest.` : `${todo.length === 1 ? 'One card has' : `${todo.length} cards have`} something missing.`} Only those cards’ words and the level are sent.</p>
           </>
         )}
-        {busy && <AiProgress label="Getting suggestions…" detail="This can take up to a minute." />}
         {error && <p className="error" role="alert">{error}</p>}
+      </div>
     </Window>
   );
 }

@@ -83,7 +83,7 @@ try {
   await reviewDialog.getByRole('heading', { name: 'Urban wildlife: reading claims precisely' }).waitFor();
   const firstRequest = await page.evaluate(() => JSON.parse(localStorage.getItem('fileAi.request')));
   assert.equal(firstRequest.minutes, 60, 'chosen duration reaches the callable');
-  await reviewDialog.getByRole('button', { name: 'Revise request or try again' }).click();
+  await reviewDialog.getByRole('button', { name: 'Change what you asked for' }).click();
   assert.equal(await reviewDialog.getByRole('textbox', { name: /What would you like/ }).inputValue(), request, 'retry preserves the teacher brief');
   assert.equal(await reviewDialog.getByRole('button', { name: 'Duration' }).innerText(), '60 minutes', 'retry preserves chosen duration');
   await reviewDialog.getByRole('button', { name: 'Generate draft' }).click();

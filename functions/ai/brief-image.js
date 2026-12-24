@@ -1,6 +1,7 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { onCall } from '../costs/callable.js';
 import { routedImageResponse } from './image-provider.js';
+import { liveStage } from './live.js';
 import { styleDirection } from './picture-styles.js';
 import { authorizeTeacher, reserveSpeech } from '../speech/access.js';
 
@@ -35,6 +36,7 @@ export const briefImage = onCall({ region: 'us-central1', secrets: [], maxInstan
   await authorizeTeacher(req);
   const brief = checkImageBrief(req.data);
   await reserveSpeech(req.auth, 'lessonImage');
+  liveStage('pictures');
   let response;
   try {
     response = await routedImageResponse('brief_image', {

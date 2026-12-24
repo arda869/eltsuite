@@ -12,6 +12,9 @@ import { AiButton, AiMark } from '../components/AiMark';
 import { UiIcon } from '../components/UiIcon';
 import { levelsCovered } from '../resourceHub/hubSearch';
 import { adaptedSections, editionChanges, levelChangeSuggested, requestEditionAdaptation, type AdaptReviewValue } from '../resourceHub/hubAdapt';
+import { AiLive } from '../ai/live/AiLive';
+import { useLiveAi, wasStopped } from '../ai/live/run';
+import { suiteWork } from '../ai/live/words';
 import { HubAdaptReview } from '../resourceHub/HubAdaptReview';
 import { findActivityNode } from '../../functions/ai/hub-adapt.js';
 import { cardWords, ideaFitsLevel, ideaPreview, ideaReplaces, type HubIdea } from './hubIdeas';
@@ -118,7 +121,8 @@ function AdaptIdea({ idea, cls, lessonId, busy, setBusy, onBack, onUse }: { idea
   const [changes, setChanges] = useState<string[]>(() => levelChangeSuggested(idea.level, cls.level) ? ['level'] : []);
   const [instruction, setInstruction] = useState('');
   const [requestId, setRequestId] = useState('');
-  const [review, setReview] = useState<AdaptReviewValue | null>(null);
+  const live = useLiveAi();
+  const [made, setReview] = useState<AdaptReviewValue | null>(null), review = live.showing ? null : made;
   const [kept, setKept] = useState<Set<string>>(new Set());
   const [error, setError] = useState('');
   const sections = idea.sections ?? [];
@@ -129,9 +133,10 @@ function AdaptIdea({ idea, cls, lessonId, busy, setBusy, onBack, onUse }: { idea
     const id = requestId || crypto.randomUUID();
     setRequestId(id); setBusy(true); setError('');
     try {
-      const value = await requestEditionAdaptation(sections, { classId: cls.id, lessonId, resourceId: idea.activityId, ...(idea.editionId ? { editionId: idea.editionId } : {}), nodeId: idea.nodeId, quickChanges: changes.filter(choice => choices.some(c => c.id === choice)), instruction: instruction.trim(), requestId: id });
+      const value = await requestEditionAdaptation(live, sections, { classId: cls.id, lessonId, resourceId: idea.activityId, ...(idea.editionId ? { editionId: idea.editionId } : {}), nodeId: idea.nodeId, quickChanges: changes.filter(choice => choices.some(c => c.id === choice)), instruction: instruction.trim(), requestId: id });
       setReview(value); setKept(new Set(value.changes.map(item => item.path)));
     } catch (cause) {
+      if (wasStopped(cause)) { setRequestId(''); return; }
       const failure = cause as { message?: string; code?: string };
       setError(failure.message || 'We couldn’t prepare the adaptation. Your activity is unchanged.');
       const recoverable = ['functions/unavailable', 'functions/deadline-exceeded', 'functions/internal'].includes(failure.code ?? '') || failure.message?.includes('still being prepared');
@@ -149,7 +154,7 @@ function AdaptIdea({ idea, cls, lessonId, busy, setBusy, onBack, onUse }: { idea
   return <div className="hub-ideas-adapt">
     <button type="button" className="btn link small hub-ideas-back-link" onClick={onBack} disabled={busy}><UiIcon name="back" size={14} />All ideas</button>
     <div><span className="eyebrow">Adapt for my class</span><h3>{idea.title}</h3><p className="hint">For {cls.name}{cls.level ? ` · ${cls.level}` : ''}. Only the words change: the {itemWord(idea.node.attrs?.kind as ActivityKind)} and how it works stay the same.</p></div>
-    {review ? <>
+    {live.showing ? <AiLive live={live} {...suiteWork.adapt} classId={cls.id} className="is-small" /> : review ? <>
       <p className="hub-ideas-summary">{review.changeSummary || 'Check each change. Untick any you don’t want.'}</p>
       <HubAdaptReview sections={sections} review={review} kept={kept} disabled={busy} onToggle={path => setKept(current => { const next = new Set(current); if (next.has(path)) next.delete(path); else next.add(path); return next; })} />
     </> : <>
@@ -163,7 +168,7 @@ function AdaptIdea({ idea, cls, lessonId, busy, setBusy, onBack, onUse }: { idea
         <button type="button" className="btn primary small-btn" disabled={busy || !kept.size} onClick={use}>Use the adapted version</button>
       </> : <>
         <span className="hint hub-ideas-cost">Uses 1 AI credit. Nothing changes until you choose what to keep.</span>
-        <AiButton type="button" credits={1} className="btn primary small-btn" working={busy} disabled={busy || (!changes.length && !instruction.trim())} onClick={() => void suggest()}>{busy ? 'Preparing…' : 'Suggest changes'}</AiButton>
+        <AiButton type="button" credits={1} className="btn primary small-btn" working={busy || live.showing} disabled={busy || live.showing || (!changes.length && !instruction.trim())} onClick={() => void suggest()}>{busy ? 'Preparing…' : 'Suggest changes'}</AiButton>
       </>}
     </footer>
   </div>;

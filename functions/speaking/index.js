@@ -8,6 +8,7 @@ import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { getFirestore } from 'firebase-admin/firestore';
 import { createHash } from 'node:crypto';
 import { validateActivity, selectFocus, roleplayInstructions, feedbackSchema, feedbackInstructions, validateTurns } from './contract.js';
+import { liveStage } from '../ai/live.js';
 import { generate } from '../ai/provider.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
 import { resolveProviderKey } from '../ai/provider-secrets.js';
@@ -122,6 +123,7 @@ export const speakingTask = onCall(options,async req=>{
     const reserved=await db.runTransaction(async tx=>{const s=await tx.get(ref);if((s.get('feedbackState')==='pending'&&Date.now()-(s.get('feedbackStartedAt')??0)<240000)||s.get('feedback'))return false;await chargeFeature(tx,db,usagePolicy,'speakingFeedback');tx.update(ref,{status:'ended',endedAt:Date.now(),turns,feedbackState:'pending',feedbackStartedAt:Date.now(),updatedAt:Date.now()});return true;});
     if(!reserved)return {pending:true};
     try {
+      liveStage('read');liveStage('write');
       const {value}=await generate({apiKey:undefined,model:'gpt-6.1-sol',schema:feedbackSchema,name:'speaking_feedback',instructions:feedbackInstructions,input:{lesson:session.get('config'),turns}});
       await ref.update({feedback:value,feedbackState:'complete',status:'complete',updatedAt:Date.now()});return {feedback:value};
     } catch {await ref.update({feedbackState:'error'});throw new HttpsError('unavailable','Your conversation is saved. Feedback is temporarily unavailable; try again.');}

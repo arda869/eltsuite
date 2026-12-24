@@ -9,6 +9,7 @@ import { generate } from './provider.js';
 import { checkModel, reserveBudget, settleBudget } from './budget.js';
 import { usageContext, chargeFeature } from './feature-usage.js';
 import { JOB_MODEL } from './models.js';
+import { lessonPlanView, showJob } from './live-jobs.js';
 import { checkLessonPlan, lessonPlanInput, lessonPlanSchema, lessonPlanText } from './lesson-plan-core.js';
 
 export async function draftLessonPlan(req, { db = getFirestore(), generateImpl = generate } = {}) {
@@ -33,6 +34,8 @@ export async function draftLessonPlan(req, { db = getFirestore(), generateImpl =
     throw new HttpsError('resource-exhausted', 'AI is unavailable for this just now. You can still write the plan yourself.');
   });
   try {
+    const tasks = input.stages.reduce((n, s) => n + s.tasks.length, 0);
+    showJob('lesson_plan_draft', lessonPlanView(input), { read: [`I’ve read your ${tasks === 1 ? 'task' : `${tasks} tasks`} and your notes.`, input.level ? `Planning for ${input.level} learners.` : ''] });
     const r = await generateImpl({ apiKey: undefined, model, schema: lessonPlanSchema, name: 'lesson_plan_draft', instructions: lessonPlanText, input, maxOutputTokens: 8000 });
     const result = checkLessonPlan(r.value, input);
     await db.runTransaction(async (tx) => {

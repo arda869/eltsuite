@@ -17,6 +17,9 @@ import { usageContext, chargeFeature } from './feature-usage.js';
 import { reserveBudget, settleBudget, checkModel } from './budget.js';
 import { encodeGenerationResult, readGenerationResult } from './storage.js';
 import { taskQuestions, hasAnswer, checkedKey, keyInstructions } from './task-keys.js';
+import { liveStage } from './live.js';
+import { showTaskWork } from './live-tasks.js';
+import { stoppedFailure, wasStopped } from './stop-job.js';
 const id=s=>typeof s==='string'&&/^[\w-]{1,100}$/.test(s);
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const obj=properties=>({type:'object',additionalProperties:false,properties,required:Object.keys(properties)});
@@ -174,7 +177,8 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
  const context=await usageContext(db,req.auth);checkModel(model);
  const month=new Date().toISOString().slice(0,7),budget=db.doc(`${context.isAdmin?'aiAdminBudgets':'aiBudgets'}/${month}`);
  await db.runTransaction(async tx=>{const j=await tx.get(job);if(j.exists)fail('This request is already running.');const b=await tx.get(budget);const reservation=reserveBudget(b.get('committedMicroUsd')??0,1,context.isAdmin);await chargeFeature(tx,db,context,'lessonActivities');tx.set(budget,{committedMicroUsd:reservation.balance,month},{merge:true});tx.create(job,{action:'taskTools',classId:d.classId,itemId:d.itemId,mode:d.mode,scope:d.scope??'activity',sourceIds:scope.map(t=>t.id),sourceHash:hash(scope),variantLabel:d.variantLabel==='Challenge'?'Challenge':'Supported',status:'running',createdAt:Timestamp.now(),reserved:reservation.reserved});});
- let repairStarted=false;
+ let repairStarted=false;const usages=[];
+ const metered=async args=>{const reply=await generate(args);usages.push(reply.usage);return reply;};
  try {
   let schema,instructions,name,result;
   if(d.mode==='edit'){schema=editSchema;instructions=editInstructions;name='task_edit';}
@@ -206,7 +210,8 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
     checkActivities(value,{stages:[{id:'tool',minutes:input.minutes}]},cls.get('kind')==='training',d.mode==='next');
    }
   };
-  const checked=await generateChecked({generate,args:{apiKey,model,schema,name,input,instructions},decode:v=>v,check:checkValue,reserveRepair:async()=>{repairStarted=true;return db.runTransaction(async tx=>{const [b,j]=await Promise.all([tx.get(budget),tx.get(job)]);const reservation=reserveBudget(b.get('committedMicroUsd')??0,1,context.isAdmin);tx.update(budget,{committedMicroUsd:reservation.balance});tx.update(job,{reserved:j.get('reserved')+reservation.reserved});});}});
+  showTaskWork({name,mode:d.mode,step:d.step,scope,tasks:all.filter(t=>!t.family||t.family===t.id),first:!all.length,level:cls.get('level'),media:d.step==='generate'&&['next','differentiate'].includes(d.mode)?classMedia:null,kept:d.mode==='differentiate'&&selected?retainedMedia(selected.content):[]});
+  const checked=await generateChecked({generate:metered,args:{apiKey,model,schema,name,input,instructions},decode:v=>v,check:checkValue,reserveRepair:async()=>{repairStarted=true;return db.runTransaction(async tx=>{const [b,j]=await Promise.all([tx.get(budget),tx.get(job)]);if(wasStopped(j.data()))throw new GenerationError('timeout');const reservation=reserveBudget(b.get('committedMicroUsd')??0,1,context.isAdmin);tx.update(budget,{committedMicroUsd:reservation.balance});tx.update(job,{reserved:j.get('reserved')+reservation.reserved});});}});
   const generated={value:checked.value};
   if(d.mode==='edit'){const edited=applyTaskTextEdits(selected,generated.value);result={edited:true,edits:generated.value,activity:{title:edited.title,instructions:edited.instructions},native:{content:edited.content,key:edited.key,notes:edited.notes},issues:[generated.value.summary]};}
   else if(d.mode==='answers') {
@@ -216,9 +221,11 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
   } else if(d.step==='ideas')result=generated.value;
   else {const value=generated.value;result={activity:value.tasks[0],retainedMedia:d.mode==='differentiate'?retainedMedia(selected.content):[]};result.native=previewNative(result);}
   const assets=result.activity&&!result.edited?mediaRequests({tasks:[result.activity]}):[];
-  const j=await job.get();
+  if(assets.length)liveStage('pictures');
   const media=await db.runTransaction(async tx=>{
-   const b=await tx.get(budget);
+   const [b,j]=await Promise.all([tx.get(budget),tx.get(job)]);
+   // Stopped while the last part was being written: nothing is kept.
+   if(wasStopped(j.data()))throw new GenerationError('timeout');
    const media=await prepareActivityAssets(tx,{db,uid,cls},assets);
    if(result.activity&&!result.edited){result.activity.preparedMedia=media.filter(a=>a.status==='ready').map(({kind,title,mediaId,alt,credit,existing})=>({kind,title,mediaId,alt,credit,existing}));result.native=previewNative(result);}
    const settled=settleBudget(b.get('committedMicroUsd')??0,j.get('reserved'),checked.usage);
@@ -229,6 +236,13 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
   });
   return {status:'completed',result,media};
  }catch(e){
+  const stopped=await db.runTransaction(async tx=>{
+   const [b,j]=await Promise.all([tx.get(budget),tx.get(job)]);if(!wasStopped(j.data()))return false;
+   // What was really used is counted; the rest of the reservation goes back.
+   if(!j.get('reservationReleased')&&usages.length){const settled=settleBudget(b.get('committedMicroUsd')??0,j.get('reserved')??0,usages);tx.update(budget,{committedMicroUsd:settled.balance});tx.update(job,{reservationReleased:true});}
+   return true;
+  });
+  if(stopped)return {status:'failed',...stoppedFailure};
   const reason=e instanceof GenerationError?e.reason:'unknown';
   const messages={billing:'AI generation is unavailable because the API account has no credit. Your administrator needs to restore API credit before you retry. Your lesson is saved and unchanged.',rate_limit:'The AI service is busy. Please wait a moment, then try again. Your lesson is saved and unchanged.',timeout:'The AI service took too long. Please try again. Your lesson is saved and unchanged.',connection:'The connection to the AI service was interrupted. Please try again. Your lesson is saved and unchanged.',output_limit:'This draft was too long to finish. Try one activity at a time. Your lesson is saved and unchanged.'};
   const error=messages[reason]??'This draft could not finish. Please try again. Your lesson is saved and unchanged.';

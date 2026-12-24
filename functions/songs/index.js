@@ -8,6 +8,8 @@ import { authorizeTeacher } from '../speech/access.js';
 import { generate } from '../ai/provider.js';
 import { validateBrief, lyricSchema, lyricInstructions } from './contract.js';
 import { generateSong, SongCreationError } from './provider.js';
+import { lyricsView, showJob } from '../ai/live-jobs.js';
+import { liveStage } from '../ai/live.js';
 import { songLessonContext } from './lesson.js';
 const options = {region:'us-central1',maxInstances:2,concurrency:2,memory:'512MiB'};
 export const recordingSongLesson=onCall({...options,timeoutSeconds:30},async req=>{
@@ -46,6 +48,7 @@ export const recordingLyrics=onCall({...options,secrets:[],timeoutSeconds:240},a
   const job=await reserve(uid,'lyrics',id,brief,req.auth);
   if(!job.created)return {id,status:(await job.ref.get()).get('status')};
   try{
+    showJob('song_lyrics',lyricsView,{read:[linkedLesson?.title?`Reading “${String(linkedLesson.title).slice(0,60)}”.`:'']});
     const {value}=await generate({apiKey:undefined,model:'gpt-6.1-sol',schema:lyricSchema,name:'song_lyrics',input:{...brief,linkedLesson},instructions:lyricInstructions});
     await finish(uid,job.ref,{status:'complete',lyrics:value.lyrics});return {id,status:'complete',lyrics:value.lyrics};
   }catch(e){
@@ -69,6 +72,7 @@ export const recordingSong=onCall({...options,secrets:[],timeoutSeconds:540},asy
   const job=await reserve(uid,'song',id,brief,req.auth);
   if(!job.created)return {id,status:(await job.ref.get()).get('status')};
   try{
+    liveStage('write');
     const result=await generateSong(undefined,{...brief,focus:[linkedLesson?.title,linkedLesson?.focus,brief.focus].filter(Boolean).join('\n')}),partSize=450*1024,parts=Math.ceil(result.bytes.length/partSize);
     // Match the app's existing audio storage architecture, under server-only job paths.
     await Promise.all(Array.from({length:parts},(_,i)=>job.ref.collection('parts').doc(String(i)).set({bytes:result.bytes.subarray(i*partSize,(i+1)*partSize)})));

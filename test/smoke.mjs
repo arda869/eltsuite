@@ -3385,7 +3385,7 @@ const J = {
       await axe(p, `${where}: make a picture with AI`, A11Y_FOUND);
       await p.evaluate(() => localStorage.setItem('mockBriefImageDelayMs', '900'));
       await make.click();
-      await box.getByText('One moment…').waitFor();
+      await box.getByText('Making your picture…').first().waitFor();
       // Looking at another place to add from loses neither the description nor the picture on its way.
       await box.getByRole('tab', { name: 'Upload', exact: true }).click();
       await box.getByRole('tab', { name: 'Make a picture with AI', exact: true }).click();
@@ -6800,7 +6800,7 @@ const J = {
     await axe(s.p, 'Home, the desk', A11Y_FOUND);
     // Print opens the lesson with the print window ready.
     await s.p.locator('.hm-acts').getByRole('link', { name: 'Print', exact: true }).click();
-    await s.p.getByRole('dialog', { name: /Print/ }).waitFor({ timeout: 30000 });
+    await s.p.getByRole('dialog', { name: 'Worksheet', exact: true }).waitFor({ timeout: 30000 });
     if (new URL(s.p.url()).searchParams.has('print')) throw Error('The address still asks to print, so a reload would open the window again');
     // Make is one menu.
     await s.p.goto(BASE + '/');

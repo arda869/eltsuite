@@ -13,11 +13,13 @@ import {
 } from "firebase/firestore";
 import { useEffect, useState } from "react";
 import { getFunctions, httpsCallable } from "firebase/functions";
+import { liveCallable } from "../ai/live/run";
 import { app, db } from "../lib/firebase";
 import { loadManifest, soundUrl } from "../lib/archive";
 import type { VideoAsset, VideoProject } from "./model";
 const assets = collection(db, "videoAssets");
 const PART = 450 * 1024;
+export const videoPlanCall = liveCallable<Record<string, unknown>, { status: string; plan?: unknown; message?: string }>("videoStudio", { timeout: 310000 });
 export const videoCall = async <T = Record<string, unknown>>(
   data: Record<string, unknown>,
 ): Promise<T> =>

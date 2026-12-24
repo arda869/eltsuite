@@ -210,6 +210,8 @@ function marks(text: ReactNode, m: JSONContent['marks'], space?:string) {
     else if (mark.type === 'textColor') out = <span style={{ color: textColor(mark.attrs?.color) }}>{out}</span>;
     else if (mark.type === 'fontStyle') out = <span style={{ ...(mark.attrs?.family ? { fontFamily: `'${mark.attrs.family}'` } : {}), ...(mark.attrs?.pt ? { fontSize: `${mark.attrs.pt}pt` } : {}) }}>{out}</span>;
     else if (mark.type === 'highlight') out = <mark className="hl" style={{ backgroundColor: highlightBg(mark.attrs?.color) }}>{out}</mark>;
+    // Only on the page a teacher watches while the AI works (src/ai/live): words arriving, crossed out or written in.
+    else if (mark.type === 'aiLive') out = liveMark(mark.attrs, out);
     else if (mark.type === 'glabel') out = <span {...glabelAttrs(mark.attrs)}>{out}</span>;
     else {
       const p = prosodyAttrs(mark.type, mark.attrs);
@@ -218,6 +220,11 @@ function marks(text: ReactNode, m: JSONContent['marks'], space?:string) {
   }
   if (def) out = <DefWord space={space} word={String(text)} data={(def.attrs?.data ?? {}) as DefData}>{out}</DefWord>;
   return out;
+}
+
+function liveMark(a: Record<string, unknown> | undefined, inner: ReactNode, key?: string) {
+  const Tag = a?.k === 'old' ? 'del' : a?.k === 'fresh' ? 'ins' : a?.block ? 'div' : 'span';
+  return <Tag key={key} className={'ai-live-' + String(a?.k) + (a?.pen ? ' has-pen' : '') + (a?.gap ? ' is-gap' : '') + (a?.block ? ' is-block' : '')} data-step={a?.i as number | undefined} data-s={a?.s as string | undefined}>{inner}</Tag>;
 }
 
 // True on phone-sized screens.
@@ -978,6 +985,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         return <div key={key} className="reflist"><h2 className="reflist-h">{refsTitle(citationStyle)}</h2>{citationSources.map((source, i) => <p className="reflist-item" key={source.id || i}>{reference(source, citationStyle, i + 1).map((piece, j) => piece.i ? <i key={j}>{piece.t}</i> : <span key={j}>{piece.t}</span>)}</p>)}</div>;
       case 'doc':
         return <>{kids()}{docRefs && node === content && <ReadEnds refs={docRefs.refs} keys={docRefs.keys} />}</>;
+      case 'aiLive':
+        return liveMark(node.attrs, kids(), key);
       case 'toc':
         return docRefs ? <ReadList key={key} node={node} {...docRefs} /> : null;
       case 'crossRef':

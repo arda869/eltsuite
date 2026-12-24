@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import '../ai/live/live.css';
 import { AiMark } from './AiMark';
 import './ai-steps.css';
 
@@ -17,7 +18,7 @@ const Bang = () => <svg viewBox="0 0 16 16" width="12" height="12" fill="none" s
  * the ones done (ticked), the time so far, a Stop where the job can stop, and the problem when it fails.
  * Features keep their own calls; they say which step they are on.
  */
-export function AiSteps({ title, detail, steps = AI_DEFAULT_STEPS, step, state = 'working', error, onStop, stopLabel = 'Stop', onRetry, retryLabel = 'Try again', slowAfter = 90, slowNote = 'This is taking longer than usual. We’re still working on it. You don’t need to start again.', className = '', children }: {
+export function AiSteps({ title, detail, steps = AI_DEFAULT_STEPS, step, state = 'working', error, onStop, stopLabel = 'Stop', onRetry, retryLabel = 'Try again', slowAfter = 90, slowNote = 'This is taking longer than usual. We’re still working on it. You don’t need to start again.', notes, doneSteps, className = '', children }: {
   title: ReactNode;
   detail?: ReactNode;
   steps?: string[];
@@ -31,6 +32,10 @@ export function AiSteps({ title, detail, steps = AI_DEFAULT_STEPS, step, state =
   retryLabel?: string;
   slowAfter?: number;
   slowNote?: ReactNode;
+  /** Which steps are done, when they don’t simply go in order (a second check after changes). */
+  doneSteps?: boolean[];
+  /** Short lines about what the AI found or is doing, newest last. */
+  notes?: { id: number; text: string; kind: string }[];
   className?: string;
   children?: ReactNode;
 }) {
@@ -44,9 +49,9 @@ export function AiSteps({ title, detail, steps = AI_DEFAULT_STEPS, step, state =
   }, [working, typeof title === 'string' ? title : '']);
   const list = steps.length ? steps : AI_DEFAULT_STEPS;
   const now = Math.max(0, Math.min(list.length - 1, step ?? (list === AI_DEFAULT_STEPS ? 1 : 0)));
-  const stateOf = (index: number) => state === 'done' ? 'done' : index < now ? 'done' : index === now ? (state === 'error' ? 'failed' : 'now') : 'todo';
+  const stateOf = (index: number) => state === 'done' ? 'done' : index !== now && doneSteps?.[index] ? 'done' : index < now ? 'done' : index === now ? (state === 'error' ? 'failed' : 'now') : 'todo';
   const words = { done: 'Done', now: 'Happening now', failed: 'Stopped here', todo: 'Still to come' } as const;
-  return <div className={'ai-steps ' + className} data-state={state} role={state === 'error' ? 'alert' : 'status'} aria-live="polite">
+  return <div className={'ai-steps ' + className} data-state={state} role={state === 'error' ? 'alert' : 'status'} aria-live={state === 'error' ? 'assertive' : 'polite'} aria-atomic="false">
     <div className="ai-steps-head">
       <span className="ai-steps-mark" aria-hidden="true">{state === 'done' ? <Tick /> : state === 'error' ? <Bang /> : <AiMark active size={24} />}</span>
       <div className="ai-steps-text">
@@ -65,6 +70,7 @@ export function AiSteps({ title, detail, steps = AI_DEFAULT_STEPS, step, state =
         </li>;
       })}
     </ol>
+    {!!notes?.length && <ul className="ai-steps-notes" aria-label="Notes">{notes.map(note => <li key={note.id} data-kind={note.kind}>{note.text}</li>)}</ul>}
     {working && seconds >= slowAfter && <p className="ai-steps-slow">{slowNote}</p>}
     {state === 'error' && <p className="ai-steps-error">{error || DEFAULT_ERROR}</p>}
     {children}

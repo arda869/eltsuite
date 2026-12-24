@@ -1,6 +1,8 @@
 import { NSelect } from '../components/Select';
 
-import { AiProgress } from '../components/AiSteps';
+import { AiLive } from '../ai/live/AiLive';
+import { useLiveAi } from '../ai/live/run';
+import { suiteWork } from '../ai/live/words';
 import { useAiActivity } from '../components/AiActivity';
 import { useEffect, useRef, useState } from 'react';
 import { getDoc, doc } from 'firebase/firestore';
@@ -8,7 +10,7 @@ import { db } from '../lib/firebase';
 import { createSpeech, recordingVoiceOptions } from '../lib/speech';
 import { spokenText } from '../lib/performanceText';
 import { encodeMp3 } from '../lib/audioEncode';
-import { mediaInfo, saveAsset, videoCall } from './library';
+import { mediaInfo, saveAsset, videoCall, videoPlanCall } from './library';
 import type { VideoAsset } from './model';
 import { VIDEO_STYLES } from '../../functions/video/styles.js';
 import { VideoButton } from './VideoButton';
@@ -23,29 +25,32 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
   const key=`ll.videoBrief.${uid}`;
   const [draft,setDraft]=useState<Draft>(()=>{try{const d=JSON.parse(localStorage.getItem(key)||'null');return d&&typeof d.brief==='string'&&Array.isArray(d.references)&&(!d.plan||Array.isArray(d.plan.scenes))?{...blank(),...d}:blank();}catch{return blank();}});
   const current=useRef(draft),running=useRef(false),stop=useRef(false),alive=useRef(true);
-  const [busy,setBusy]=useState(''), [editingBrief,setEditingBrief]=useState(false);
+  const [doing,setBusy]=useState(''), [editingBrief,setEditingBrief]=useState(false);
   const [failure,setFailure]=useState('');
+  const live=useLiveAi(),[planning,setPlanning]=useState(false),busy=doing||(live.showing?'Drafting scenes and the complete script…':'');
   useAiActivity({active:!!busy,error:failure,title:'Classroom video',detail:busy,retainResult:!visible,onOpen});
   const commit=(patch:Partial<Draft>)=>{current.current={...current.current,...patch};localStorage.setItem(key,JSON.stringify(current.current));if(alive.current)setDraft(current.current);};
   const changeScene=(i:number,patch:Partial<PlannedScene>)=>{const p=current.current.plan!;commit({assembled:false,plan:{...p,scenes:p.scenes.map((s,n)=>n===i?{...s,...patch}:s)}});};
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;stop.current=true;};},[]);
   const plan = async (recover=false) => {
-    if(running.current)return;running.current=true;setFailure('');setBusy('Drafting scenes and the complete script…');
+    if(running.current)return;running.current=true;setFailure('');setBusy('Drafting scenes and the complete script…');setPlanning(true);
     const id=recover?current.current.job:crypto.randomUUID();commit({job:id});
     try {
       const d=current.current;
-      const r=await videoCall<{status:string;plan?:Plan;message?:string}>(recover?{action:'poll',jobId:id}:{action:'plan',requestId:id,brief:{brief:d.brief,audience:d.audience,level:d.level,length:d.length},visualStyle:d.style,references:d.references});
+      if(recover){live.begin();live.setStage('read');}
+      const r:{status:string;plan?:Plan;message?:string}=recover?await videoCall({action:'poll',jobId:id}):(await live.run(videoPlanCall,{action:'plan',requestId:id,brief:{brief:d.brief,audience:d.audience,level:d.level,length:d.length},visualStyle:d.style,references:d.references})).data as {status:string;plan?:Plan;message?:string};
+      if(recover)live.settle();
       if(r.plan){commit({plan:r.plan,job:'',assembled:false});setEditingBrief(false);}
       else if(r.status==='failed'){commit({job:''});throw Error(r.message||'The script could not be drafted. Your current script is kept.');}
       else onError('Your script is still being drafted. Use Recover script to check again.');
-    }catch(e){setFailure((e as Error).message);onError((e as Error).message);}finally{running.current=false;if(alive.current)setBusy('');}
+    }catch(e){live.settle();setFailure((e as Error).message);onError((e as Error).message);}finally{running.current=false;if(alive.current)setBusy('');}
   };
   const wait = async (id:string) => {
     while(!stop.current){const r=await videoCall<{status:string;assetId?:string;message?:string}>({action:'poll',jobId:id});if(r.assetId)return r.assetId;if(['failed','cancelled'].includes(r.status))throw Error(r.message||'A scene did not finish. Your completed media is kept.');await new Promise(r=>setTimeout(r,5000));}
     throw Error('Generation paused here. Submitted scenes continue in your library; Continue generation recovers them.');
   };
   const generate = async () => {
-    if(running.current||!current.current.plan)return;running.current=true;stop.current=false;setFailure('');setBusy('Preparing your approved script…');
+    if(running.current||!current.current.plan)return;running.current=true;stop.current=false;setFailure('');setBusy('Preparing your approved script…');setPlanning(false);live.begin();
     try {
       const p=current.current.plan;
       if(p.scenes.some(s=>!s.prompt.trim()||s.script.trim().split(/\s+/).filter(Boolean).length>(s.duration===5?9:20)))throw Error('Keep narration to 9 words for 5 seconds or 20 words for 10 seconds. Edit the script before generating.');
@@ -57,7 +62,7 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
         if(s.status==='failed')changeScene(i,{videoJob:'',imageJob:s.image?'':undefined,status:''});
         s=current.current.plan!.scenes[i];
         if(!s.audio&&s.script.trim()) {
-          setBusy(`Scene ${i+1}: recording the approved script…`);
+          setBusy(`Scene ${i+1}: recording the approved script…`);live.setStage('write',i+1,p.scenes.length);
           if(!voices||!narrator)throw Error('No narration voice is available. Your script is kept.');
           const take=await createSpeech({text:voices.supportsDirections?s.script:spokenText(s.script),voice:narrator.id,accent:voices.supportsAccent?'British English':'',direction:voices.supportsDirections?'Narrate clearly and naturally for the selected learners. Read only the supplied words.':'',expectedModel:voices.model});
           const blob=await encodeMp3(take.samples,take.rate,'standard'), info=await mediaInfo(blob);
@@ -68,7 +73,7 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
         if(stop.current)break;
         s=current.current.plan!.scenes[i];
         if(!s.image) {
-          setBusy(`Scene ${i+1}: preparing the scene image…`);
+          setBusy(`Scene ${i+1}: preparing the scene image…`);live.setStage('pictures',i+1,p.scenes.length);live.note(`Drawing “${s.title}”.`);
           const id=s.imageJob||crypto.randomUUID();changeScene(i,{imageJob:id});
           const r=await videoCall<{assetId?:string}>({action:'scene',requestId:id,name:s.title,prompt:`Create exactly one full-frame camera view, not a storyboard, collage, comic strip, split screen or sequence of panels. ${s.prompt}`,visualStyle:current.current.style,references:current.current.references});
           changeScene(i,{image:r.assetId||await wait(id)});
@@ -76,7 +81,7 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
         if(stop.current)break;
         s=current.current.plan!.scenes[i];
         if(!s.video) {
-          setBusy(`Scene ${i+1}: creating video…`);
+          setBusy(`Scene ${i+1}: making the video…`);live.setStage('pictures',i+1,p.scenes.length);live.note(`Bringing “${s.title}” to life.`);
           const id=s.videoJob||crypto.randomUUID();changeScene(i,{videoJob:id,status:'working'});
           if(!s.videoJob)await videoCall({action:'generate',requestId:id,name:s.title,prompt:s.prompt,visualStyle:current.current.style,duration:s.duration,references:[s.image]});
           try{changeScene(i,{video:await wait(id),status:'complete'});}catch(e){if(!stop.current)changeScene(i,{status:'failed'});throw e;}
@@ -84,17 +89,17 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
       }
       const result=current.current.plan!;
       if(!stop.current && result.scenes.every(s=>s.video&&s.image)) {
-        setBusy('Assembling scenes, narration and question cards…');
+        setBusy('Putting the scenes, script and question cards together…');live.setStage('check');
         const ready=await Promise.all(result.scenes.map(async s=>({video:await asset(s.video!),image:await asset(s.image!),audio:s.audio?await asset(s.audio):undefined,question:s.question})));
         onAssemble(ready,result.title);commit({assembled:true});
       }
-    } catch(e){setFailure((e as Error).message);onError((e as Error).message);}finally{running.current=false;if(alive.current)setBusy('');}
+    } catch(e){setFailure((e as Error).message);onError((e as Error).message);}finally{live.settle();running.current=false;if(alive.current)setBusy('');}
   };
   const update=(p:Partial<Draft>)=>commit(p);
   const total=draft.plan?.scenes.reduce((n,s)=>n+s.duration,0)||0;
   return <div className="vx-brief">
     <p className="vx-help">1 · Give a brief → 2 · Review the full script → 3 · Generate video</p>
-    {!draft.plan || editingBrief ? <div className="vx-fields">
+    {planning && live.showing ? null : !draft.plan || editingBrief ? <div className="vx-fields">
       <h3>1. Describe your classroom video</h3>
       <label>Your brief<textarea aria-label="Video brief" rows={5} maxLength={3000} value={draft.brief} disabled={!!busy} onChange={e=>update({brief:e.target.value})} placeholder="A short cartoon about two friends buying fruit. Practise ‘Can I have…?’ Include a moment for learners to answer." /></label>
       <label>Learners<NSelect value={draft.audience} disabled={!!busy} onChange={e=>update({audience:e.target.value})}>{['Young learners','Teenagers','Adults'].map(x=><option key={x}>{x}</option>)}</NSelect></label>
@@ -131,8 +136,8 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
       {!enabled&&<p className="vx-help">Your script can be prepared now. Video generation is awaiting service setup by your administrator.</p>}
       <VideoButton disabled={!!busy} onClick={()=>setEditingBrief(true)}>Back to brief</VideoButton>
     </div>}
-    {!!draft.job&&<VideoButton disabled={!!busy} onClick={()=>void plan(true)}>Recover script</VideoButton>}
-    {busy&&<AiProgress label={busy} detail="You can continue arranging the timeline. Keep this page open."/>}
+    {!!draft.job&&!live.showing&&<VideoButton disabled={!!busy} onClick={()=>void plan(true)}>Recover script</VideoButton>}
+    {busy&&<AiLive live={live} {...(planning?suiteWork.videoPlan:suiteWork.video)} stoppable={false} className="is-small"/>}
     {busy&&!draft.job&&<VideoButton onClick={()=>{stop.current=true;}}>Pause generation after this step</VideoButton>}
   </div>;
 }

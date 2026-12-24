@@ -10,6 +10,9 @@ import { db } from '../lib/firebase';
 import type { Item } from '../lib/classes';
 import { useAuth } from '../lib/auth';
 import { songBlob, songResult, startLyrics, startSong, loadSongLesson, startSongStems, type SongStems, type SongLesson, type SongBrief } from '../lib/songs';
+import { AiLive } from '../ai/live/AiLive';
+import { useLiveAi } from '../ai/live/run';
+import { suiteWork } from '../ai/live/words';
 import { decodeSound } from '../lib/sound';
 import './speech.css';
 import './songs.css';
@@ -23,27 +26,19 @@ const musicStyles=[
   {name:'Folk',hint:'A simple tune that tells a story',value:'Folk: a simple, singable melody and acoustic instruments'},
   {name:'Dance',hint:'An upbeat beat for movement',value:'Dance pop: upbeat rhythm, clear vocals and space for movement'},
 ];
-function SongProgress({kind}:{kind:string}){
-  const [seconds,setSeconds]=useState(0);
-  useEffect(()=>{const started=Date.now();setSeconds(0);const timer=window.setInterval(()=>setSeconds(Math.floor((Date.now()-started)/1000)),1000);return()=>window.clearInterval(timer);},[kind]);
-  const lyrics=kind==='lyrics',recovering=kind==='recover';
-  return <section className="song-work" aria-label="Song progress">
-    <AiMark active size={40}/>
-    <div role="status" aria-live="polite" aria-atomic="true"><p className="song-work-eyebrow">AI is working</p><h3>{lyrics?'Writing your lyrics…':recovering?'Checking your last song…':'Making your song…'}</h3><p>{lyrics?'Shaping your topic into words that fit your learners and music style.':recovering?'Looking for the saved result. This won’t start a new song.':'Turning your reviewed lyrics into music and vocals. This can take a few minutes.'}</p></div>
-    <div className="song-work-track" role="progressbar" aria-label={lyrics?'Lyric writing in progress':recovering?'Getting your song back':'Making your song'}><span/></div>
-    <p className="song-work-time" aria-hidden="true">Elapsed {Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</p>
-    <p className="song-work-note">{seconds>=60?'Still working. Keep this window open; your words and settings are kept.':'Keep this window open. Your words and settings are kept.'}</p>
-  </section>;
-}
 export function SongComposer({open,head,onClose,onInsert}:{open:boolean;head:number;onClose:()=>void;onInsert:(buffer:AudioBuffer,title:string,lyrics:string,stems:SongStems|undefined,where:Where)=>void}){
   const [where,setWhere]=useAddWhere('song');
   const {user}=useAuth(),key='ll.songDraft:'+user?.uid;
+  const live=useLiveAi();
   const [step,setStep]=useState(0),[classPick,setClassPick]=useState(''),[lessons,setLessons]=useState<Item[]>([]),[lessonInfo,setLessonInfo]=useState<SongLesson|null>(null),[lessonBusy,setLessonBusy]=useState(false),[lessonError,setLessonError]=useState('');
   const classroom=useTeacherClasses(open?user?.uid:null);
-  const lessonRequest=useRef(0);
+  const lessonRequest=useRef(0),jobKind=useRef('');
   const taughtClasses=(classroom.classes||[]).filter(c=>c.status==='active'&&(c.teacherId===user?.uid||c.coTeachers?.[user?.uid||'']?.role==='co')).sort((a,b)=>a.name.localeCompare(b.name));
-  const [brief,setBrief]=useState<SongBrief>(initial),[approved,setApproved]=useState(false),[busy,setBusy]=useState(''),[error,setError]=useState(''),[pending,setPending]=useState(''),[draft,setDraft]=useState(''),[take,setTake]=useState<{id:string;blob:Blob;url:string;lyrics:string;title:string;signature:string;providerLyrics:string}|null>(null);
+  const [brief,setBrief]=useState<SongBrief>(initial),[approved,setApproved]=useState(false),[doing,setBusy]=useState(''),[error,setError]=useState(''),[pending,setPending]=useState(''),[draft,setDraft]=useState(''),[take,setTake]=useState<{id:string;blob:Blob;url:string;lyrics:string;title:string;signature:string;providerLyrics:string}|null>(null);
   const [stemState,setStemState]=useState<{status:'working'|'complete'|'failed';progress:number;error?:string;vocals?:Blob;instrumental?:Blob;vocalUrl?:string;instrumentalUrl?:string}|null>(null),[skipStems,setSkipStems]=useState(false),[previewMode,setPreviewMode]=useState<'full'|'instrumental'|'vocals'>('full'),[stemAttempt,setStemAttempt]=useState(0);
+  if(doing)jobKind.current=doing;
+  // What was written stays on the page for a moment before it can be used.
+  const busy=doing||(live.showing?jobKind.current:'');
   const [loadedKey,setLoadedKey]=useState('');
   const [savedSong,setSavedSong]=useState<{id:string;brief:SongBrief}|null>(null);
   const dialog=useRef<HTMLElement|null>(null),lock=useRef(false),alive=useRef(true),audio=useRef<HTMLAudioElement>(null);
@@ -87,7 +82,7 @@ export function SongComposer({open,head,onClose,onInsert}:{open:boolean;head:num
     finally{if(request===lessonRequest.current)setLessonBusy(false);}
   };
   useEffect(()=>{if(!open||!brief.lesson||(lessonInfo?.reference.classId===brief.lesson.classId&&lessonInfo?.reference.itemId===brief.lesson.itemId))return;let active=true;setLessonBusy(true);setLessonError('');loadSongLesson(brief.lesson).then(info=>{if(active)setLessonInfo(info);}).catch(()=>{if(active){setLessonInfo(null);setLessonError('The linked lesson is unavailable. Choose another lesson or unlink it.');}}).finally(()=>{if(active)setLessonBusy(false);});return()=>{active=false;};},[open,brief.lesson?.classId,brief.lesson?.itemId]);
-  const generating=!!busy&&busy!=='insert';
+  const generating=!!busy&&busy!=='insert',work=busy==='lyrics'?suiteWork.lyrics:busy==='recover'?suiteWork.findSong:suiteWork.song;
   const activity=useAiActivity({inWindow:true,active:generating||stemState?.status==='working',title:'Classroom song',detail:busy==='lyrics'?'Writing your lyrics…':generating?'Making your song…':'Separating vocals and backing…',error:error||stemState?.error,progress:stemState?.status==='working'?stemState.progress:undefined,enabled:open});
   useEffect(()=>{if(!open)audio.current?.pause();},[open]);
   useEffect(()=>{if(generating)dialog.current?.querySelector('.song-content')?.scrollTo({top:0});},[generating]);
@@ -118,20 +113,22 @@ export function SongComposer({open,head,onClose,onInsert}:{open:boolean;head:num
       setPending(id);
     }
     // Persist before starting the paid request so refresh/reconnection can recover it.
+    live.begin();if(kind==='recover')live.setStage('read');
     if(kind!=='recover')try{sessionStorage.setItem(key,JSON.stringify({brief,pending:id,savedSong}));}catch{}
     try{
       if(kind!=='recover'){
-        try{if(kind==='lyrics')await startLyrics(id,snapshot);else await startSong(id,snapshot);}
+        try{if(kind==='lyrics')await live.run(startLyrics,{id,brief:snapshot},{keep:true});else await live.run(startSong,{id,brief:snapshot,approved:true},{keep:true});}
         catch(e){
+          live.begin();live.setStage('read');
           // A network timeout may still leave a completed server-side job. Check it first.
-          try{await recover(id,snapshot);return;}catch(recovery){
+          try{await recover(id,snapshot);live.settle();return;}catch(recovery){
             const code=String((recovery as {code?:string}).code||'');
             if(code.includes('not-found')){setPending('');throw e;}throw recovery;
           }
         }
       }
-      await recover(id,snapshot);
-    }catch(e){if(alive.current){if(String((e as {code?:string}).code||'').includes('not-found')){setPending('');setSavedSong(null);}setError((e as Error).message||'We couldn’t finish the song. Your lyrics are still here.');}}
+      await recover(id,snapshot);live.finish();
+    }catch(e){live.settle();if(alive.current){if(String((e as {code?:string}).code||'').includes('not-found')){setPending('');setSavedSong(null);}setError((e as Error).message||'We couldn’t finish the song. Your lyrics are still here.');}}
     finally{lock.current=false;if(alive.current)setBusy('');}
   };
   const insert=async()=>{
@@ -152,7 +149,7 @@ export function SongComposer({open,head,onClose,onInsert}:{open:boolean;head:num
     actions={<>{step===2&&<AddWhere where={where} onChange={setWhere} head={head} disabled={!!busy||!!pending}/>}{step>0&&<button type="button" className="btn" disabled={!!busy||!!pending} onClick={()=>move(step-1)}>Back</button>}{step<2?<button type="button" className="btn primary" aria-describedby="song-create-guidance" disabled={!!busy||!!pending||!nextReady} onClick={()=>move(step+1)}>{step===0?'Next: music':'Next: lyrics'}<span aria-hidden="true"> →</span></button>:<><AiButton type="button" credits={1} aria-describedby="song-create-guidance" className={'btn'+(!current?' primary':'')} disabled={!!busy||!!pending||!valid||!styleReady||!brief.lyrics.trim()||!approved||current||lessonBusy||!!lessonError} onClick={()=>void run('song')}>{take?'Make a new version':'Make song'}</AiButton>{take&&<button type="button" className="btn primary" aria-describedby="song-stem-guidance" disabled={!!busy||!current||(!skipStems&&stemState?.status!=='complete')} onClick={()=>void insert()}>Add song to timeline</button>}</>}</>}>
     <nav className="song-steps" aria-label="Song steps">{['Learners and lesson','Music and mood','Words and preview'].map((label,i)=><button type="button" key={label} aria-label={label} className={step>i?'done':undefined} aria-current={step===i?'step':undefined} disabled={!!busy||!!pending||i===1&&!learnersReady||i===2&&(!learnersReady||!styleReady)} onClick={()=>move(i)}><span aria-hidden="true">{step>i?'✓':i+1}</span><b>{label}</b></button>)}</nav>
     <div className="song-content">
-      {generating&&<SongProgress kind={busy}/>}
+      {generating&&<AiLive live={live} {...work} stoppable={false} className="song-live"/>}
       <div hidden={generating} aria-busy={!!busy}>
       {(pending||savedSong&&!take)&&!busy&&<div className="song-recovery"><UiIcon name="music"/><div><strong>Your last song is still here</strong><p>Get it back within 24 hours without making it again.</p></div><AiButton type="button" className="btn" onClick={()=>void run('recover')}>Get my song back</AiButton></div>}
       {step===0&&<fieldset className="song-step-panel" disabled={!!busy||!!pending}><legend>Who is this song for?</legend><p className="song-intro">Choose your learners, then give the song a teaching purpose.</p>

@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AiButton } from '../components/AiMark';
 import { AiSteps } from '../components/AiSteps';
+import { AiLive } from '../ai/live/AiLive';
+import { useLiveAi, wasStopped } from '../ai/live/run';
+import { suiteWork } from '../ai/live/words';
 import { CoverArt } from '../components/Covers';
 import { Chevron } from '../components/Chevron';
 import { openMenuAt } from '../components/ContextMenu';
@@ -12,7 +15,7 @@ import { NotesEditor, NotesView } from '../editor/NotesEditor';
 import { newId } from '../lib/tasks';
 import {
   aimOf, anyGap, fillEmpty, FOCUS, gapsOf, hasWords, itemWritten, minutesOf, newItem, PATTERNS, rowMinutes, rowName, runningClock,
-  SIDES, stageMinutes, timeLine, totalMinutes, wantsLanguage, wayOf, type Fact, type LanguageItem, type LessonPlan, type PlanRow, type PlanStage, type Problem,
+  SIDES, stageMinutes, timeLine, totalMinutes, wantsLanguage, wayOf, type Fact, type LanguageItem, type LessonPlan, type PlanDraft, type PlanRow, type PlanStage, type Problem,
 } from '../lib/lessonPlan';
 import { draftPlan } from './planAi';
 import { usePlanPage, type PlanLesson } from './usePlanPage';
@@ -146,7 +149,8 @@ export function LessonPlanView({ lesson, canEdit, ai, aiOff, selected, onOpenTas
   const { page, state, saving, change, flush, notes, aimIdea } = usePlanPage(lesson);
   const { plan, stages, facts, known } = page;
   const ro = !canEdit;
-  const [filling, setFilling] = useState(false), [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);
+  const live = useLiveAi(), [draft, setDraft] = useState<PlanDraft | null>(null), filling = live.showing || !!draft;
+  const [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);
   const latest = useRef(page);
   latest.current = page;
   const blank = useRef(newItem('l' + newId()));
@@ -185,26 +189,30 @@ export function LessonPlanView({ lesson, canEdit, ai, aiOff, selected, onOpenTas
   };
 
   const fill = async () => {
-    setFilling(true);
     setSaid(null);
-    try {
-      const draft = await draftPlan(lesson, latest.current);
-      const before = latest.current.plan, after = fillEmpty(before, draft, latest.current.stages, () => 'l' + newId());
-      const fresh = (Object.keys(after) as (keyof LessonPlan)[]).filter((k) => k !== 'stages' && JSON.stringify(after[k]) !== JSON.stringify(before[k]));
-      const staged = Object.keys(after.stages).filter((id) => JSON.stringify(after.stages[id]) !== JSON.stringify(before.stages[id]));
-      if (!fresh.length && !staged.length) { setSaid({ text: 'AI had nothing to add this time. Your plan hasn’t changed.' }); return; }
-      change({ ...Object.fromEntries(fresh.map((k) => [k, after[k]])), ...(staged.length ? { stages: Object.fromEntries(staged.map((id) => [id, after.stages[id]])) } : {}) });
-      setSaid({ text: 'Check these before you teach. AI can be wrong.' });
-      showUndo('AI filled in what was missing from the plan.', () => {
-        change({ ...Object.fromEntries(fresh.map((k) => [k, before[k]])), ...(staged.length ? { stages: Object.fromEntries(staged.map((id) => [id, { aim: before.stages[id]?.aim ?? '', minutes: before.stages[id]?.minutes ?? null }])) } : {}) });
-        setSaid(null);
-      });
-    } catch (e) {
+    try { setDraft(await draftPlan(live, lesson, latest.current)); }
+    catch (e) {
+      if (wasStopped(e)) return;
       console.error(e);
       const why = e instanceof Error && e.message && !/^internal$/i.test(e.message) ? e.message : 'We couldn’t fill in the plan just now. Try again.';
       setSaid({ text: why, bad: true });
-    } finally { setFilling(false); }
+    }
   };
+  // The suggestions go into the empty places once the teacher has seen them written, or asked for the result.
+  const put = (draft: PlanDraft) => {
+    const before = latest.current.plan, after = fillEmpty(before, draft, latest.current.stages, () => 'l' + newId());
+    const fresh = (Object.keys(after) as (keyof LessonPlan)[]).filter((k) => k !== 'stages' && JSON.stringify(after[k]) !== JSON.stringify(before[k]));
+    const staged = Object.keys(after.stages).filter((id) => JSON.stringify(after.stages[id]) !== JSON.stringify(before.stages[id]));
+    if (!fresh.length && !staged.length) { setSaid({ text: 'AI had nothing to add this time. Your plan hasn’t changed.' }); return; }
+    change({ ...Object.fromEntries(fresh.map((k) => [k, after[k]])), ...(staged.length ? { stages: Object.fromEntries(staged.map((id) => [id, after.stages[id]])) } : {}) });
+    setSaid({ text: 'Check these before you teach. AI can be wrong.' });
+    showUndo('AI filled in what was missing from the plan.', () => {
+      change({ ...Object.fromEntries(fresh.map((k) => [k, before[k]])), ...(staged.length ? { stages: Object.fromEntries(staged.map((id) => [id, { aim: before.stages[id]?.aim ?? '', minutes: before.stages[id]?.minutes ?? null }])) } : {}) });
+      setSaid(null);
+    });
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (draft && !live.showing) { setDraft(null); put(draft); } }, [draft, live.showing]);
 
   const failed = saving === 'error' || notes.failed;
   const bar = <div className="sh-left-bar lplan-bar">
@@ -245,7 +253,7 @@ export function LessonPlanView({ lesson, canEdit, ai, aiOff, selected, onOpenTas
     <section className="lplan" aria-label="Lesson plan">
       {bar}
       {(filling || said?.bad) && <div className="lplan-ai">{filling
-        ? <AiSteps title="Filling in what’s missing" detail="It reads your tasks and notes, and fills only the empty places." />
+        ? <AiLive live={live} {...suiteWork.lessonPlan} className="is-small" stoppable />
         : <AiSteps state="error" title="This didn’t finish" error={said!.text} onRetry={() => void fill()} />}</div>}
       <div className="lplan-desk">
         <div className="lplan-sheet" ref={sheet}>

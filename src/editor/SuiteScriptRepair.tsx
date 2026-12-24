@@ -1,16 +1,16 @@
 import { Window } from '../components/Window';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import { app } from '../lib/firebase';
+import { AiLive } from '../ai/live/AiLive';
+import { liveCallable, useLiveAi, wasStopped } from '../ai/live/run';
+import { suiteWork } from '../ai/live/words';
 import { AiButton } from '../components/AiMark';
-import { AiProgress } from '../components/AiSteps';
 
 export type SuiteScriptRepairDestination = { kind: 'class'; classId: string } | { kind: 'file'; fileId: string } | { kind: 'resourceHub' };
 export const SuiteScriptRepairContext = createContext<SuiteScriptRepairDestination | null>(null);
 export function useSuiteScriptRepairDestination() { return useContext(SuiteScriptRepairContext); }
 type Change = { id: string; from: number; before: string[]; after: string[] };
 type Suggestion = { source: string; summary: string; lines?: number; changes?: Change[] };
-const repairCall = httpsCallable<Record<string, unknown>, { status: string; suggestion: Suggestion }>(getFunctions(app, 'us-central1'), 'lessonAssistant', { timeout: 210000 });
+const repairCall = liveCallable<Record<string, unknown>, { status: string; suggestion: Suggestion }>('lessonAssistant', { timeout: 210000 });
 
 type Row = { left?: { line: number; text: string }; right?: { line: number; text: string }; changed: boolean };
 /** Lines as they are and as the fix leaves them, side by side, with unchanged lines lined up. */
@@ -80,20 +80,22 @@ export function SuiteScriptAnswerReview({ before, after, onUse, onClose }: { bef
  * lines with problems go (the server cuts them out). Nothing changes until the teacher chooses “Use the fix”.
  */
 export function SuiteScriptRepair({ source, problems, scope, destination, validate, onApply, onClose }: { source: string; problems: string[]; scope: 'field' | 'task' | 'activity'; destination: SuiteScriptRepairDestination; validate: (source: string) => void | Promise<void>; onApply: (source: string) => void; onClose: () => void }) {
-  const [busy, setBusy] = useState(false);
+  const live = useLiveAi();
+  const [working, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
+  const [made, setSuggestion] = useState<Suggestion | null>(null);
+  const busy = working || live.showing, suggestion = live.showing ? null : made;
   const original = useRef(source);
   const started = useRef(false);
   const start = async () => {
     setBusy(true); setError(''); setSuggestion(null);
     try {
-      const reply = await repairCall({ action: 'suiteScriptRepair', requestId: crypto.randomUUID(), scope, source: original.current, problems: problems.slice(0, 20).map(problem => problem.slice(0, 800)), destination });
+      const reply = await live.run(repairCall, { action: 'suiteScriptRepair', requestId: crypto.randomUUID(), scope, source: original.current, problems: problems.slice(0, 20).map(problem => problem.slice(0, 800)), destination });
       const proposed = reply.data.suggestion;
       if (reply.data.status !== 'completed' || !proposed?.source) throw new Error('The fix didn’t come back complete. Try again, or correct the lines by hand.');
       await validate(proposed.source);
       setSuggestion(proposed);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'We couldn’t make a fix just now. Your text is still here.'); }
+    } catch (cause) { if (wasStopped(cause)) { onClose(); return; } setError(cause instanceof Error ? cause.message : 'We couldn’t make a fix just now. Your text is still here.'); }
     finally { setBusy(false); }
   };
   useEffect(() => { if (started.current) return; started.current = true; void start(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -113,7 +115,7 @@ export function SuiteScriptRepair({ source, problems, scope, destination, valida
       <button type="button" className="btn" onClick={onClose}>{suggestion ? 'Dismiss' : 'Keep editing'}</button>
       {suggestion && <button type="button" className="btn primary" onClick={() => void apply()}>Use the fix</button>}
     </>}>
-    {busy && <AiProgress label="Making a fix…" detail="Only the lines with problems, and a little around them, are sent." />}
+    {busy && <AiLive live={live} {...suiteWork.script} />}
     {error && <p className="ss-repair-error" role="alert">{error}</p>}
     {suggestion && <>
       <p className="ss-repair-review__summary">{suggestion.summary}</p>
