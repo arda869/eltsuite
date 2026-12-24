@@ -353,7 +353,7 @@ much | many | a few = How … water do you drink?
 many | much | a little = How … eggs do we need?
 a little | a few | many = There is only … milk left.
 a few | a little | much = I have … good friends here.
-any | some | a = We don’t have … rice.
+any | many | a = We don’t have … rice.
 some | a | an = Can I have … advice?
 much | many | a few = There isn’t … time.
 many | much | a little = Are there … tourists in winter?
@@ -411,7 +411,7 @@ unless | if | as long as = You won’t pass … you revise.
 had left | left | would leave = We would have caught it if we … earlier.
 were | am | would be = If I … you, I would say sorry.
 might | must | mustn’t = Take a coat. It … rain later.
-in case | unless | otherwise = Write it down … you forget.
+in case | despite | during = Take an umbrella … it rains.
 hadn’t eaten | didn’t eat | wouldn’t eat = I wouldn’t feel ill now if I … so much last night.
 provided | unless | even = You can borrow it … that you bring it back.`),
 ];
