@@ -78,11 +78,14 @@ function starry(kit: Kit, base: string, star: string) {
   const t = kit.keep(new T.CanvasTexture(c)); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t;
 }
 /** Hanging cloth in folds: `w` wide, `h` high from its top, gathered as deep as `deep`. */
-function drape(kit: Kit, w: number, h: number, folds: number, deep: number) {
-  const g = kit.keep(new T.PlaneGeometry(w, h, folds * 10, 6)), p = g.attributes.position;
+function drape(kit: Kit, w: number, h: number, folds: number, deep: number, tied?: { y: number; side: number }) {
+  const g = kit.keep(new T.PlaneGeometry(w, h, folds * 10, tied ? 60 : 6)), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const a = (p.getX(i) / w + 0.5) * folds * 6.283, d = 0.8 + 0.2 * (0.5 - p.getY(i) / h); p.setZ(i, (Math.sin(a) + 0.3 * Math.sin(a * 2.3 + 1)) * deep * d); }
+  // Tied back: the cloth is drawn in to the outer side where the tie holds it, and falls wider below it.
+  if (tied) for (let i = 0; i < p.count; i++) { const d = p.getY(i) - tied.y, k = 1 - TIED * Math.exp(-((d / (d > 0 ? 6 : 2.6)) ** 2)), edge = tied.side * w * 0.36; p.setX(i, edge + (p.getX(i) - edge) * k); p.setZ(i, p.getZ(i) * (0.7 + 0.3 * k)); }
   g.computeVertexNormals(); return g;
 }
+const TIED = 0.55;
 
 /** A small stage: a rabbit in a top hat behind a stepped table, and a cloth of stars. */
 export function magicTableWorld(stage: Stage): World {
@@ -94,7 +97,7 @@ export function magicTableWorld(stage: Stage): World {
   set.add(mesh(kit.box(60, 0.4, 18, 0.05), surfaced(kit, grain(kit, '#c98a52', '#6d3d1c', '#f3c48c'), { rough: 0.45, coat: 0.5, repeat: [1, 1] }), 0, F - 0.2, 0));
   const night = mesh(kit.box(60, 30, 0.2, 0.02), kit.mat('#4b2a7a', { rough: 1, coat: 0, glow: '#4b2a7a', glowBy: 0.35 }), 0, 4, -7); night.receiveShadow = false; set.add(night);
   for (let i = 0; i < 26; i++) { const s = kit.star(kit.rr(0.1, 0.26), '#ffe08a', 0.8); s.position.set(kit.rr(-15, 15), kit.rr(-1, 12), -6.8); s.castShadow = false; set.add(s); }
-  for (const s of [-1, 1]) { set.add(mesh(drape(kit, 6, 26, 7, 0.28), red, s * 10.6, 7, -1.5), mesh(drape(kit, 9, 26, 9, 0.3), deepRed, s * 14.5, 7, -2.4)); const tie = mesh(kit.keep(new T.TorusGeometry(1, 0.13, 12, 40)), gold, s * 10.6, -0.4, -1.4, [3.05, 1, 0.55]); tie.rotation.x = Math.PI / 2; set.add(tie); }
+  for (const s of [-1, 1]) { set.add(mesh(drape(kit, 6, 26, 7, 0.28, { y: -7.4, side: s }), red, s * 10.6, 7, -1.5), mesh(drape(kit, 9, 26, 9, 0.3), deepRed, s * 14.5, 7, -2.4)); const at = s * (10.6 + 6 * 0.36 * TIED); for (const [dy, r] of [[0, 1], [0.24, 0.97], [-0.24, 0.98]]) { const tie = mesh(kit.keep(new T.TorusGeometry(1, 0.15, 12, 40)), gold, at, -0.4 + dy, -1.5, [1.42 * r, 0.5, 1]); tie.rotation.set(Math.PI / 2, s * 0.07, 0); set.add(tie); } }
   const top = mesh(drape(kit, 44, 5.2, 34, 0.24), red, 0, 8.6, 0.2); set.add(top); for (let i = -17; i <= 17; i++) set.add(mesh(kit.sph, gold, i * 1.29, 5.98, 0.3, 0.13)); scene.add(set);
   // The table: steps in violet with a gold edge, and stars along the front.
   const violet = kit.mat('#7a45c9', { rough: 0.6, coat: 0.4, sheen: '#e6ccff' }), deepViolet = kit.mat('#5c2fa3', { rough: 0.7, coat: 0.3 }), sets = [2, 3].map((n) => {
