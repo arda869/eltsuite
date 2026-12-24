@@ -3403,7 +3403,7 @@ const J = {
     await seedFigureTask(s);
     await design.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     const chart = await openFigure(s, 'chart');
-    await chart.getByRole('textbox', { name: 'Category 1' }).fill('Hong Kong');
+    await chart.getByRole('textbox', { name: 'Group 1' }).fill('Hong Kong');
     await chooseSelect(design, chart.getByRole('button', { name: 'Type', exact: true }), 'pie');
     await chart.getByLabel('Hong Kong slice colour').fill('#506a8f');
     await chooseSelect(design, chart.getByRole('button', { name: 'Type', exact: true }), 'bars');
@@ -3455,7 +3455,7 @@ const J = {
     if (!saved.some(f => f.kind === 'map' && f.items.some(item => item.icon === 'café' && item.iconStyle === 'plain' && item.iconColor === '#286c7d'))) throw Error('Map symbol drawer did not save the chosen plain colour');
     await design.reload();
     const again = await openFigure(s, 'chart');
-    if (await again.getByRole('textbox', { name: 'Category 1' }).inputValue() !== 'Hong Kong') throw Error('The chart reopened without its changes');
+    if (await again.getByRole('textbox', { name: 'Group 1' }).inputValue() !== 'Hong Kong') throw Error('The chart reopened without its changes');
     await again.getByRole('button', { name: 'Done' }).click();
     // On paper, both figures are drawn.
     const printed = await design.evaluate(async (figures) => {
@@ -3478,7 +3478,7 @@ const J = {
     await design.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     const map = await openFigure(s, 'map');
     if (await map.getByRole('tab', { name: 'Select', exact: true }).count() !== 1 || await map.getByRole('button', { name: 'Save map' }).count() !== 1) throw Error('Map tools and Save are not immediately available');
-    await map.getByRole('status').filter({ hasText: 'No changes to save' }).waitFor();
+    await map.getByText('Unsaved changes').waitFor({ state: 'detached' });
     // The tools are a rail down the left; each opens its section beside it (board 08, row 36).
     await map.getByRole('tab', { name: 'Symbols', exact: true }).click();
     if (await map.getByRole('group', { name: 'Symbol appearance', exact: true }).getByRole('button', { name: 'Plain' }).getAttribute('aria-pressed') !== 'true') throw Error('New map symbols do not start with the plain background');
@@ -3993,9 +3993,8 @@ const J = {
       await mails(footerLink(),'ELT Suite for schools','For schools in the footer at '+width);
     }
     await p.setViewportSize({width:1440,height:900});
-    // The schools page, from Professional learning, and the For schools data page.
-    await p.goto(BASE+'/professional-learning');
-    await p.getByRole('link',{name:'For schools and teaching teams'}).click();await p.waitForURL(BASE+'/schools');
+    // The schools page (the old Professional learning address opens it too), and the For schools data page.
+    await p.goto(BASE+'/professional-learning');await p.waitForURL(BASE+'/schools');
     await mails(p.locator('main').getByRole('link',{name:'Email us'}),'','Email us on the schools page');
     await p.goto(BASE+'/data-processing');
     const data=p.locator('main a[href^="mailto:"]');await data.first().waitFor();
@@ -4577,7 +4576,6 @@ const J = {
       ['/','The complete teaching workspace.'],
       ['/tour','Take a look around.'],
       ['/resources','Resource Hub'],
-      ['/professional-learning','Keep your questions about teaching alive'],
       ['/schools','A shared space for your teaching team'],
       ['/pricing','Pricing'],
       ['/about','Created out of a love for English language teaching'],
@@ -4663,11 +4661,17 @@ const J = {
     if(requests.length)throw Error('Public pages called a data or AI endpoint: '+requests.join(', '));
     if(errors.length)throw Error(errors.join('; '));return {ctx,errors};
   },
-  'Games: standalone entry is retired and active lesson links still open': async (b) => {
+  'Games: a learner types the code of a quiz, or opens its link': async (b) => {
     const ctx=await b.newContext(),p=await ctx.newPage(),errors=[];
     p.on('pageerror',e=>errors.push(e.message));
-    await p.goto(BASE+'/game?site=learn');
-    await p.getByRole('heading',{name:'Games are no longer offered'}).waitFor();
+    // The address on the teacher's quiz screen: a learner types it, then the code.
+    for(const path of ['/quiz','/game?site=learn']){
+      await p.goto(BASE+path);
+      await p.getByLabel('Game code',{exact:true}).waitFor();
+    }
+    await p.getByLabel('Game code',{exact:true}).fill('654321');
+    await p.getByRole('button',{name:'Next',exact:true}).click();
+    await see(p,'#qz-name','nickname entry after typing the code');
     await p.goto(BASE+'/game/654321?site=main');
     await see(p,'#qz-name','nickname entry from a shared link');
     if(errors.length)throw Error(errors.join('; '));
@@ -4881,7 +4885,7 @@ const J = {
     await s.p.locator('.speech-drag').first().dragTo(s.p.locator('.speech-drag').nth(1), { steps: 12 });
     await s.p.waitForFunction(()=>document.querySelector('[aria-label="Dialogue line 1"]')?.value==='First take.',{},{timeout:5000});
     if(await s.p.getByLabel('Dialogue line 2',{exact:true}).inputValue()!=='(laughs) Second take.')throw Error('Drag reorder lost the other line');
-    await s.p.getByRole('button',{name:'Regenerate line 1',exact:true}).click();await reviewAi(s.p,'Speech and dialogue');
+    await s.p.getByRole('button',{name:'Make the voice for line 1',exact:true}).click();await reviewAi(s.p,'Speech and dialogue');
     await s.p.getByRole('button',{name:'Listen to line 1',exact:true}).click();
     await axe(s.p,'Dialogue take table',A11Y_FOUND);
     return s;
@@ -4895,7 +4899,10 @@ const J = {
     await s.p.route('https://voices.example.test/alex.mp3', route => { providerPreviews++; return route.fulfill({ contentType: 'audio/wav', body: wav }); });
     await s.p.goto(BASE + '/test/speech/fixture.html?as=teacher');
     await openRecordingComposer(s.p, 'Make speech');
-    await see(s.p, 'text=Voice provider: ElevenLabs', 'the configured speech provider');
+    // The window never names the service behind the voices: the voices themselves show which one it is.
+    const voiceShown = (name, what) => s.p.getByRole('button', { name: 'Speaker 1 voice', exact: true }).filter({ hasText: name }).waitFor({ timeout: 15000 }).catch(() => { throw Error(what); });
+    await voiceShown('Alex', 'The configured service’s voices did not load');
+    if (/ElevenLabs|OpenAI|Google/.test(await s.p.locator('.speech-dialog').innerText())) throw Error('The window names the service behind the voices');
     if (!await s.p.getByRole('button', { name: 'Speaker 1 voice', exact: true }).innerText().then(text => text.includes('Alex'))) throw Error('The provider’s actual voice name is missing');
     if (await s.p.getByLabel('Speaker 1 native accent', { exact: true }).inputValue() !== 'British') throw Error('The native voice accent is missing');
     if (await s.p.getByRole('button', { name: 'Speaker 1 accent', exact: true }).count()) throw Error('ElevenLabs must not offer unsupported accent overrides');
@@ -4906,7 +4913,7 @@ const J = {
     await s.p.getByLabel('Dialogue line 1', { exact: true }).fill('(whispers) Hello there.');
     await s.p.locator('.speech-line-settings summary').first().click();
     if (!await s.p.getByRole('button', { name: 'Line 1 delivery', exact: true }).isDisabled()) throw Error('Unsupported delivery controls must be disabled');
-    await s.p.getByRole('button', { name: 'Regenerate line 1', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Make the voice for line 1', exact: true }).click();
     await reviewAi(s.p, 'Speech and dialogue');
     await s.p.getByRole('button', { name: 'Listen to line 1', exact: true }).waitFor();
     const request = await s.p.evaluate(() => JSON.parse(localStorage.getItem('mockSpeechRequest')));
@@ -4915,12 +4922,12 @@ const J = {
     await see(s.p, 'text=Voice catalogue temporarily unavailable.', 'a voice refresh error');
     if (await s.p.getByRole('button', { name: 'Listen to line 1', exact: true }).isDisabled() || await s.p.getByRole('button', { name: 'Add to timeline', exact: true }).isDisabled()) throw Error('Finished audio must remain reusable when voice discovery fails');
     await s.p.evaluate(() => { localStorage.removeItem('mockVoiceOptionsError'); localStorage.setItem('mockSpeechModel', 'gpt-realtime-2.1-mini'); window.dispatchEvent(new Event('focus')); });
-    await see(s.p, 'text=Voice provider: OpenAI', 'a changed provider refreshed');
+    await voiceShown('Marin', 'A changed service’s voices were not refreshed');
     if (await s.p.getByLabel('Dialogue line 1', { exact: true }).inputValue() !== '(whispers) Hello there.') throw Error('Changing provider lost the script');
     if (!await s.p.getByRole('button', { name: 'Listen to line 1', exact: true }).isDisabled()) throw Error('An old provider take must not be marked ready for the new model');
     await s.p.getByRole('button', { name: 'Speaker 1 accent', exact: true }).waitFor();
     await s.p.evaluate(() => { localStorage.setItem('mockSpeechModel', 'gemini-3.8-flash-tts'); window.dispatchEvent(new Event('focus')); });
-    await see(s.p, 'text=Voice provider: Google Cloud', 'native Google Cloud voices');
+    await voiceShown('Kore', 'The third service’s own voices did not load');
     if (!(await s.p.getByRole('button', { name: 'Speaker 1 voice', exact: true }).innerText()).includes('Kore')) throw Error('Google must expose its actual voice names');
     if (!await s.p.getByRole('button', { name: 'Preview voice for Speaker A', exact: true }).isDisabled()) throw Error('A Google voice without a real sample must not play an OpenAI preview');
     if (await s.p.getByRole('button', { name: 'Line 1 delivery', exact: true }).isDisabled() || await s.p.getByRole('button', { name: 'Speaker 1 accent', exact: true }).isDisabled()) throw Error('Google voices must retain their supported performance controls');
@@ -4928,7 +4935,7 @@ const J = {
     if (await s.p.evaluate(() => Number(localStorage.getItem('mockVoiceCallCount') || 0)) !== 1) throw Error('Provider changes must not generate paid speech');
     await chooseSelect(s.p, s.p.getByRole('button', { name: 'Line 1 delivery', exact: true }), 'Whisper');
     await chooseSelect(s.p, s.p.getByRole('button', { name: 'Speaker 1 accent', exact: true }), 'British (southern England)');
-    await s.p.getByRole('button', { name: 'Regenerate line 1', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Make line 1 again', exact: true }).click();
     await reviewAi(s.p, 'Speech and dialogue');
     await s.p.getByRole('button', { name: 'Listen to line 1', exact: true }).waitFor();
     const googleRequest = await s.p.evaluate(() => JSON.parse(localStorage.getItem('mockSpeechRequest')));
@@ -5701,7 +5708,7 @@ const J = {
     await p.locator('.sx-tools').waitFor();
     const video = await zones();
     check(video, 'Video editor');
-    if (!/^Video · Being made( · Test preview)? · Not saved yet$/.test(video.app) || video.icon !== 28 || video.list.map((t) => t.name).join('|') !== 'Shortcuts|Record a voice-over|Finish|Save|More: save as, discard changes' || !video.list[3].primary || video.list[3].menu) throw Error('Video editor tools: ' + JSON.stringify(video));
+    if (!/^Video · Media Editor( · Test preview)? · Not saved yet$/.test(video.app) || video.icon !== 28 || video.list.map((t) => t.name).join('|') !== 'Shortcuts|Record a voice-over|Finish|Save|More: save as, discard changes' || !video.list[3].primary || video.list[3].menu) throw Error('Video editor tools: ' + JSON.stringify(video));
     // Where you are: the kind and the save state sit beside the video's name, and its menus right under it, as in every file.
     const under = await p.evaluate(() => { const n = document.querySelector('.sx-bar .sx-name').getBoundingClientRect(), l = document.querySelector('.sx-bar .ed-line').getBoundingClientRect(), m = document.querySelector('.sx-bar .document-menu-trigger').getBoundingClientRect(); return { beside: Math.round(l.left - n.right), gap: Math.round(m.top - n.bottom), left: Math.round(m.left - n.left) }; });
     if (under.beside < 0 || under.beside > 12 || under.gap < -3 || under.gap > 0 || Math.abs(under.left) > 8) throw Error("The video's save state and menus are not beside and under its name: " + JSON.stringify(under));
@@ -7052,7 +7059,7 @@ const J = {
     await see(s.p, '.deck-pick-b', 'the teacher’s flashcard sets');
     await s.p.locator('.deck-pick-b').first().click();
     await see(s.p, '.deck-head:has-text("4 cards")', 'the set brought in');
-    await s.p.getByRole('checkbox', { name: /Match the meanings/ }).uncheck();
+    await s.p.getByRole('checkbox', { name: /^Match/ }).uncheck();
     await s.p.getByRole('radio', { name: 'Pairs or groups', exact: true }).click();
     await axe(s.p, 'Add flashcards to a class', A11Y_FOUND);
     if (process.env.DECK_SHOTS) await s.p.screenshot({ path: process.env.DECK_SHOTS + '/add.png', fullPage: true });
@@ -7142,7 +7149,7 @@ const J = {
     const made = await s.p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); const set = Object.entries(fs).find(([k, v]) => /^sharedDocs\/[^/]+$/.test(k) && v.kind === 'flash' && v.title === 'Weather words'); return set ? Object.keys(fs).filter(k => k.startsWith(set[0] + '/cards/')).map(k => fs[k].f) : null; });
     if (!made || made.length !== 4 || !made.some(f => f.word === 'windy' && f.meaning === 'lots of wind') || !made.some(f => f.word === 'stormy' && f.meaning === 'thunder and rain')) throw Error('The new set was not saved in Files with its cards: ' + JSON.stringify(made));
     await s.p.locator('.el-win').getByRole('radio', { name: 'Whole class', exact: true }).click();
-    await s.p.locator('.el-win').getByRole('checkbox', { name: /A short test/ }).check();
+    await s.p.locator('.el-win').getByRole('checkbox', { name: /^Test/ }).check();
     if (process.env.DECK_SHOTS) await s.p.locator('.deck-node').screenshot({ path: process.env.DECK_SHOTS + '/node.png' });
     const node = await editor.evaluate(el => el.editor.getJSON().content.find(n => n.type === 'flashDeck')?.attrs);
     if (node?.deck?.cards?.length !== 4 || node.deck.title !== 'Weather words' || node.use?.who !== 'class' || !node.use.ways.includes('test')) throw Error('The lesson element did not keep the set and choices: ' + JSON.stringify(node?.use));
@@ -9415,6 +9422,7 @@ const J = {
     for (const old of ['/coach', '/coach?s=journal', '/development', '/development?section=research', '/observations']) {
       await s.p.goto(BASE + old);
       await s.p.waitForURL((u) => u.pathname === '/' && !u.search).catch(() => { throw Error(`${old} should open Home, not ${s.p.url()}`); });
+      await s.p.locator('.wn-toast-wrap').getByText(/ part of ELT Suite any more\.$/).waitFor();
       await s.p.locator('.suite-topbar .avatar').waitFor();
     }
     if (await s.p.getByText(/Companion/).count()) throw Error('Home still mentions Teacher’s Companion');
