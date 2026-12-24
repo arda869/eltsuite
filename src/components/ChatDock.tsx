@@ -17,6 +17,7 @@ import { rowTime, useNewCounts } from '../pages/people/lists';
 import { Face, GroupFace } from '../pages/people/parts';
 import { PeopleList, type Row, type Section } from '../pages/people/PeopleList';
 import '../pages/people/people.css';
+import { FromChat } from './Window';
 import { UiIcon } from './UiIcon';
 import { APP_COLOURS } from './suiteIcons';
 import { CallButtons } from './Rooms';
@@ -143,13 +144,14 @@ export function ChatDock() {
   const [grouping, setGrouping] = useState(false);
   const at = useListAt();
   const quiet = useQuietFaces();
-  // A dialog opening folds the chat windows into faces, so nothing covers its buttons.
+  // A dialog opening folds the chat windows into faces, so nothing covers its buttons. One opened from a
+  // chat (a picture to send, message info) belongs to the chat, which stays: folding would close them both.
   const creatingRef = useRef(creating);
   creatingRef.current = creating;
   useEffect(() => {
     let had = false;
     const check = () => {
-      const has = !!document.querySelector('.wn-back:not(.wn-hidden)');
+      const has = !!document.querySelector('.wn-back:not(.wn-hidden, .from-chat)');
       if (has && !had && creatingRef.current === false && read().wins.some((w) => !w.min)) minimiseAll();
       had = has;
     };
@@ -362,7 +364,7 @@ function DockWindow({ me, w, chats, onNew, onPick, onMore, onClose }: { me: stri
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [w.max]);
   return (
-    <div ref={winRef} onKeyDown={(e) => e.key === 'Escape' && !(e.target as HTMLElement).closest('[role=menu]') && go('min')} data-win={w.id} className={'dock-win pp-mini pp' + (teacher ? '' : ' is-learner') + (isList ? ' dock-list-win' : '') + (w.max ? ' max' : '') + (flipping ? ' flipping' : '') + (leaving ? ' leaving-' + leaving : '')} role="dialog" aria-label={title} style={{ ...PEOPLE_COLOUR, ...(w.size ? { '--dock-w': w.size.w + 'px', '--dock-h': w.size.h + 'px' } : {}) } as React.CSSProperties}>
+    <div ref={winRef} onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.contains(e.target as Node) && !(e.target as HTMLElement).closest('[role=menu]') && go('min')} data-win={w.id} className={'dock-win pp-mini pp' + (teacher ? '' : ' is-learner') + (isList ? ' dock-list-win' : '') + (w.max ? ' max' : '') + (flipping ? ' flipping' : '') + (leaving ? ' leaving-' + leaving : '')} role="dialog" aria-label={title} style={{ ...PEOPLE_COLOUR, ...(w.size ? { '--dock-w': w.size.w + 'px', '--dock-h': w.size.h + 'px' } : {}) } as React.CSSProperties}>
       {!w.max && !isList && <span className="dock-size" onPointerDown={sizeWins} title="Drag to make the windows larger or smaller" aria-hidden="true" />}
       <div className="dock-head">
         {cur && face(cur, 36)}
@@ -398,7 +400,7 @@ function DockWindow({ me, w, chats, onNew, onPick, onMore, onClose }: { me: stri
       </div>
       {cur && dir ? (
         <div className="dock-chat">
-          <ChatView key={cur.id} c={cur} me={dir.me} dir={dir} teacher={profile?.role === 'teacher'} onBack={() => closeWin(w.id)} />
+          <FromChat.Provider value><ChatView key={cur.id} c={cur} me={dir.me} dir={dir} teacher={profile?.role === 'teacher'} onBack={() => closeWin(w.id)} /></FromChat.Provider>
         </div>
       ) : (
         <DockList me={me} chats={chats} onOpen={(id) => onPick?.(id)} onNew={onNew} />

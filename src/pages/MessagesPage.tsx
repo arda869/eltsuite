@@ -414,7 +414,8 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
       <div
         className="chat-compose"
         onKeyDownCapture={(e) => {
-          if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+          // Not in a window opened from the box (a picture to add): its keys come through here too.
+          if (e.key !== 'Enter' || e.nativeEvent.isComposing || !e.currentTarget.contains(e.target as Node)) return;
           const cmd = e.metaKey || e.ctrlKey;
           // Not while a menu (insert, tagging) is open: Enter picks from it.
           const menuOpen = !!document.querySelector('.slash-float, .mention-menu');
