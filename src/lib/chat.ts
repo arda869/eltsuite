@@ -7,6 +7,7 @@ import { app, db, rtdb } from './firebase';
 import { onDisconnect, onValue, ref, remove, set } from 'firebase/database';
 import type { AnswerKey } from './questions';
 import { oldIcon } from '../emoji/icons';
+import { groupWith, managesGroup } from './groupMembers';
 
 // Messages. Learners write to classmates and their teachers; teachers write to learners in
 // their classes and to colleagues. Chats are one to one or groups. A message is rich: the
@@ -145,16 +146,11 @@ export async function openClassChat(me: Person, c: { id: string; name: string },
   const there = mine.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Chat, 'id'>) })).find((x) => x.kind === 'group' && x.classId === c.id && x.title === c.name);
   if (!there) return openChat(me, learners, c.name);
   const joined = learners.filter((l) => !there.members.includes(l.key));
-  if (joined.length) await addToGroup(there, joined);
+  if (joined.length && managesGroup(there, me.key)) await addToGroup(there, joined);
   return there.id;
 }
-export async function addToGroup(c: Chat, people: Person[]) {
-  const patch: DocumentData = { members: arrayUnion(...people.map((p) => p.key)) };
-  for (const p of people) (patch[`names.${p.key}`] = p.name), (patch[`roles.${p.key}`] = p.role);
-  const lc = people.find((p) => p.role === 'learner')?.classId;
-  if (lc && !c.classId) patch.classId = lc;
-  await updateDoc(doc(col, c.id), patch);
-}
+// Only the teacher who started the group can (managesGroup). The class a group belongs to never changes.
+export const addToGroup = (c: Chat, people: Person[]) => updateDoc(doc(col, c.id), groupWith(c, people));
 // Deleting a chat: the person who started it deletes it for everyone; anyone else deletes it from
 // their own list, with its messages so far (as in WhatsApp). A new message brings it back.
 export const deletesForAll = (c: Chat, me: string) => c.createdBy === me;

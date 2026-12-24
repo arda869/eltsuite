@@ -8354,6 +8354,25 @@ const J = {
     if (!await s.p.getByRole('button', { name: 'About Lena' }).evaluate((el) => el === document.activeElement)) throw Error('Focus did not go back to About Lena');
     return s;
   },
+  'People: a group someone has left': async (b) => {
+    const s = await session(b); await seedPeople(s.p, BASE);
+    const write = (patch) => s.p.evaluate(async (patch) => { const { db } = await import('/src/lib/firebase.ts'), { doc, updateDoc } = await import('/test/mock/firestore.ts'); await updateDoc(doc(db, 'chats', 'g-team'), patch); }, patch);
+    const settings = async () => { await s.p.locator('.chat-head').getByRole('button', { name: 'More', exact: true }).click(); await s.p.locator('[role^=menuitem]', { hasText: 'Group settings' }).click(); };
+    await write({ members: ['teacher1', 't-tomas', 't-amira'] }); // Kofi has left, and is still among the names
+    await s.p.goto(`${BASE}/people?c=g-team`);
+    await settings();
+    await s.p.getByRole('button', { name: '+ Add people' }).click();
+    await s.p.locator('.chat-settings .wpp-opt', { hasText: 'Lena Park' }).first().click();
+    await s.p.getByRole('button', { name: 'Add 1 person' }).click();
+    const group = () => s.p.evaluate(() => JSON.parse(localStorage.mockfs)['chats/g-team']);
+    await s.p.waitForFunction(() => JSON.parse(localStorage.mockfs)['chats/g-team'].members.includes('t-lena'));
+    const g = await group(), in_ = [...g.members].sort().join();
+    if (Object.keys(g.names).sort().join() !== in_ || Object.keys(g.roles).sort().join() !== in_) throw Error(`The group’s names and roles must be of the people in it: ${JSON.stringify(g)}.`);
+    // Somebody else’s group: they say who is in it, so Add people isn’t offered.
+    await write({ createdBy: 't-tomas' });
+    await s.p.getByRole('button', { name: '+ Add people' }).waitFor({ state: 'hidden' });
+    return s;
+  },
   'People: a learner’s chat': async (b) => {
     const s = await session(b); const d = await seedPeople(s.p, BASE);
     await s.p.setViewportSize({ width: 1440, height: 900 });

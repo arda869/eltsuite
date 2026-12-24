@@ -18,6 +18,7 @@ import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { tickOf, type Tick } from '../lib/chat';
+import { managesGroup } from '../lib/groupMembers';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { withShownNames, isSelf, taskPartsOf, addToGroup, blocksIn, chatTitle, deleteWithUndo, undoDelete, editMsg, isEmptyContent, leaveGroup, markRead, mentionsOf, openChat, plainOf, react, QUICK_REACTS, WORD_REACTS, renameGroup, sendMsg, setTyping, saveAnswer, useAnswers, enterSendOn, type ChatAnswer, useChats, useMessageHistory, useTyping, chime, AFTER, saveMsgPrefs, setSounds, soundsOn, useMsgPrefs, type Chat, type Msg, type Person } from '../lib/chat';
 import { useDirectory, type Directory } from '../lib/directory';
@@ -769,16 +770,16 @@ function GroupSettings({ c, me, dir, onLeave }: { c: Chat; me: Person; dir: Dire
             <button type="button" className="btn" onClick={() => setAdding(null)}>
               Cancel
             </button>
-            <button type="button" className="btn primary" disabled={!adding.length} onClick={() => (addToGroup(c, adding), setAdding(null))}>
+            <button type="button" className="btn primary" disabled={!adding.length} onClick={() => { const people = adding; setAdding(null); void addToGroup(c, people).catch(() => tell('We couldn’t add them just now. Check your connection and try again.')); }}>
               {adding.length === 1 ? 'Add 1 person' : adding.length ? `Add ${adding.length} people` : 'Add people'}
             </button>
           </span>
         </>
       ) : (
         <span className="sh-foot" style={{ justifyContent: 'flex-start' }}>
-          <button type="button" className="btn small-btn" onClick={() => setAdding([])}>
+          {managesGroup(c, me.key) && <button type="button" className="btn small-btn" onClick={() => setAdding([])}>
             + Add people
-          </button>
+          </button>}
           <button type="button" className="btn link small" onClick={() => void ask('Leave this group? You’ll stop getting its messages.', { ok: 'Leave group' }).then((ok) => { if (ok) onLeave(); })}>
             Leave the group
           </button>

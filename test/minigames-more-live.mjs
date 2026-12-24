@@ -67,10 +67,11 @@ const facts = (p) => p.locator('.mini-facts').innerText();
 const pane = (T) => T.locator('.live-panel').innerText();
 // Every answer that can be pressed now, and where it is in the frame. The word on the belt is not an answer.
 const hits = (p) => p.evaluate(() => { const all = [...document.querySelectorAll('.mini-hit')], f = document.querySelector('.mini-frame').getBoundingClientRect(); return all.filter((e) => e.dataset.point !== 'parcel').map((e) => { const r = e.getBoundingClientRect(); return { label: e.getAttribute('aria-label'), x: (r.left + r.width / 2 - f.left) / f.width, y: (r.top + r.height / 2 - f.top) / f.height, w: r.width, h: r.height }; }); });
-/** Presses an answer where it is at that moment, with a finger or the mouse. False when it isn't there now. */
+/** Presses an answer where it is at that moment, with a finger or the mouse. False when it isn't there now, or is
+ * still past the edge or behind another one, where nobody could press it. */
 const press = async (p, label, finger) => {
   try {
-    const at = await p.evaluate(async (label) => { await window.hold(true); const e = [...document.querySelectorAll('.mini-hit')].find((x) => x.getAttribute('aria-label') === label && x.dataset.point !== 'parcel'); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, label);
+    const at = await p.evaluate(async (label) => { await window.hold(true); const e = [...document.querySelectorAll('.mini-hit')].find((x) => x.getAttribute('aria-label') === label && x.dataset.point !== 'parcel'); if (!e) return null; const r = e.getBoundingClientRect(), at = [r.left + r.width / 2, r.top + r.height / 2]; return e.contains(document.elementFromPoint(...at)) ? at : null; }, label);
     if (!at) return false;
     if (!finger) await p.mouse.click(...at);
     else for (const [type, touchPoints] of [['touchStart', [{ x: at[0], y: at[1] }]], ['touchEnd', []]]) await finger.send('Input.dispatchTouchEvent', { type, touchPoints });
@@ -98,7 +99,8 @@ export const pane3 = (game) => async ({ ctx, p: T, demo: d }, BASE, { shots } = 
     const done = async () => (await M.locator('.mini-stars').count()) > 0 || (i < 3 && (await ask(M)) === askOf(game, i + 1));
     await until(M, `the right answer to word ${i + 1} is not taken`, async () => { if (await done()) return true; const taken = await press(M, answerOf(game, i), finger);
       // Time for a slow machine to draw the next word: a second press before that would be an answer to the next word.
-      for (let n = 0; n < (taken ? 40 : 2) && !(await done()); n++) await M.waitForTimeout(250); return done(); }, 90000);
+      // (Not 10 seconds: a fruit comes round in 9.9, so a press that missed would miss again.)
+      for (let n = 0; n < (taken ? 46 : 2) && !(await done()); n++) await M.waitForTimeout(250); return done(); }, 90000);
     if (i < 3) await until(T, `right answer ${i + 1} does not reach the teacher`, async () => new RegExp(`${i + 1} of 4 right`).test(await pane(T)));
   }
   await until(T, 'the end does not reach the teacher', async () => /Finished: 4 of 4 right/.test(await pane(T)));
