@@ -284,6 +284,14 @@ const WIDE_ROOM = { rows: 3, least: LEAST.w }, TALL_ROOM = { rows: 4, least: LEA
 export const trainPlan = (tall: boolean, clock: boolean): RowPlan & { track: number; clock: Box } => (tall
   ? { foot: [0.985, 0.838, 0.691, 0.544], high: LEAST_TALL.h, room: { w: 0.96, ...TALL_ROOM }, pad: 0.06, type: TYPE, track: 0.345, board: { x: clock ? 0.4 : 0.5, y: 0.098, w: clock ? 0.75 : 0.94, h: 0.165 }, clock: { x: 0.89, y: 0.09, w: 0.18, h: 0.135 } }
   : { foot: [0.975, 0.7915, 0.608], high: LEAST.h, room: { w: 0.97, ...WIDE_ROOM }, pad: 0.045, track: 0.414, board: { x: clock ? 0.425 : 0.5, y: 0.108, w: clock ? 0.8 : 0.95, h: 0.172 }, clock: { x: 0.918, y: 0.108, w: 0.13, h: 0.172 } });
+/** The train on its track, all in carriage heights: how large it is drawn, and how far it has pulled forward. It is drawn
+ * smaller as it grows, but never so small that its words can't be read: then it pulls forward, and the engine and the
+ * first carriages go out of the picture. The newest ones always show, with room behind them for the next word. */
+export const LEAST_TRAIN = 0.7, NEXT_CAR = 1.1;
+export function trainAt(engine: number, cars: number[], track: number, behind = NEXT_CAR): { size: number; on: number } {
+  const long = engine + cars.reduce((n, w) => n + w, 0) + behind, size = Math.min(1, Math.max(LEAST_TRAIN, track / long));
+  return { size, on: Math.max(0, long * size - track) };
+}
 export const echoPlan = (tall: boolean): RowPlan & { hear: Box; seat: Box } => (tall
   ? { foot: [0.99, 0.846, 0.702, 0.558], high: LEAST_TALL.h, room: { w: 0.96, ...TALL_ROOM }, pad: 0.085, type: TYPE, board: { x: 0.5, y: 0.09, w: 0.94, h: 0.14 }, hear: { x: 0.5, y: 0.3, w: 0.5, h: 0.2 }, seat: { x: 0.5, y: 0.385, w: 0.3, h: 0.05 } }
   : { foot: [0.985, 0.8, 0.615], high: LEAST.h, room: { w: 0.96, ...WIDE_ROOM }, pad: 0.06, board: { x: 0.5, y: 0.112, w: 0.94, h: 0.168 }, hear: { x: 0.5, y: 0.318, w: 0.27, h: 0.215 }, seat: { x: 0.5, y: 0.425, w: 0.3, h: 0.05 } });

@@ -26,6 +26,10 @@ export function line(kit: Kit, text: string, size: number, room: number, ink: st
   return o;
 }
 
+/** Water: drawn after the rock it covers and before all that floats over it, and never in front of that. A bubble in the
+ * lowest row of an upright phone is lower than the water, and would be cut off by it. */
+export function under<M extends T.Mesh>(water: M, order: number): M { (water.material as T.Material).depthWrite = false; water.renderOrder = order; return water; }
+
 /** What is written on the board: words, a gap still to fill, or the mark that closes the sentence. */
 export type Piece = { text: string; ink?: string; gap?: boolean; line?: string };
 export type Board = T.Group & { write: (pieces: Piece[], like?: string) => void; size: [number, number] };

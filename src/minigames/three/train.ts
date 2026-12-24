@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { complete, couple, endOf, layOut, lineIn, looseOf, sentenceOf, textOf, trainLeaves, trainOf, trainPlan, tried, type Line } from '../sentences';
+import { complete, couple, endOf, layOut, lineIn, looseOf, sentenceOf, textOf, trainAt, trainLeaves, trainOf, trainPlan, tried, type Line } from '../sentences';
 import { wordsOf, type MiniMark } from '../rules';
 import type { Hit, World } from '../world';
 import { yardSet } from './adultSentences';
@@ -138,7 +138,7 @@ function station(stage: Stage, dress: (stage: Stage, yard: Yard) => TrainSet): W
   // The last carriage closes the sentence: a guard’s van with its mark.
   let van = new T.Group();
 
-  let sentence: Line = { cars: [], ways: [] }, cars: Car[] = [], place0 = 0, from = 0, at1 = 0, now = 0, over: '' | 'right' | 'missed' | 'late' = '', since = 0, fit = 1, all = new T.Group(), size = 0.4, sad = 0, warned = false;
+  let sentence: Line = { cars: [], ways: [] }, cars: Car[] = [], place0 = 0, from = 0, at1 = 0, now = 0, over: '' | 'right' | 'missed' | 'late' = '', since = 0, fit = 1, on = 0, all = new T.Group(), size = 0.4, sad = 0, warned = false;
   scene.add(all);
   const PER = stage.cam.aspect / (HIGH * UNIT); // a width in the frame, in carriage heights
   const inOrder = () => cars.filter((c) => c.inTrain >= 0).sort((a, b) => a.inTrain - b.inTrain);
@@ -148,11 +148,11 @@ function station(stage: Stage, dress: (stage: Stage, yard: Yard) => TrainSet): W
     const pieces: Piece[] = over ? (over === 'right' ? done || whole : whole).split(' ').map((text, i) => ({ text, ink: set.shown[over === 'right' || i < trainOf(sentence, place0).length ? 0 : 1] })) : [...done.split(' ').filter(Boolean).map((text) => ({ text })), { text: '', gap: true }, { text: end, ink: set.shown[0] }];
     sign.write(pieces, whole);
   };
-  /** Where each carriage of the train stands: behind the engine. A long train is drawn smaller, so all of it shows,
-   * from the engine to the last word. The board has the sentence as large as ever. */
+  /** Where each carriage of the train stands: behind the engine. A long train is drawn smaller, then pulls forward
+   * (trainAt). The board has all of the sentence as large as ever. */
   const trackY = steps[MAIN], EDGE = spot(stage, 0.5, TRACK, 1, 0.1, DEEP[MAIN]).w / 2, START = -EDGE * 0.96;
-  const spots = () => { const one = unit * fit; let x = START + ENGINE * one; const out = inOrder().map((c) => { const w = c.wide * one, v = x + w / 2; x += w; return v; }); return { out, tail: x }; };
-  const settle = () => Math.min(1, (EDGE * 1.92) / (unit * (ENGINE + inOrder().reduce((n, c) => n + c.wide, 0) + (over === 'right' ? 0.9 : 0.1))));
+  const spots = () => { const one = unit * fit; let x = START - on + ENGINE * one; const out = inOrder().map((c) => { const w = c.wide * one, v = x + w / 2; x += w; return v; }); return { out, tail: x }; };
+  const settle = () => { const t = trainAt(ENGINE, inOrder().map((c) => c.wide), (EDGE * 1.92) / unit, over === 'right' ? 0.9 : over ? 0.1 : undefined); return { size: t.size, on: t.on * unit }; };
 
   const load = (index: number, began: number, mark: MiniMark) => {
     scene.remove(all); all = new T.Group(); scene.add(all); at1 = index; from = began; warned = false;
@@ -170,7 +170,7 @@ function station(stage: Stage, dress: (stage: Stage, yard: Yard) => TrainSet): W
       }
     });
     van = carriage(line(kit, endOf(sentence), 0.6, 0.6, set.ink), 0.86, 1, true).g; all.add(van); van.visible = false;
-    fit = settle(); sad = 0; fox.arms('cheer'); master.arms('down'); write(); say(); pose(0);
+    ({ size: fit, on } = settle()); sad = 0; fox.arms('cheer'); master.arms('down'); write(); say(); pose(0);
   };
 
   const change = (mark: MiniMark, before: MiniMark) => {
@@ -194,9 +194,9 @@ function station(stage: Stage, dress: (stage: Stage, yard: Yard) => TrainSet): W
   const pose = (dt: number) => {
     // The engine comes in from the right, and leaves to the left: with the sentence when it is right, without it when it is late.
     const comes = api.calm ? 0 : (1 - ease((now - from) / 1.4)) * EDGE * 2.4, t = Math.max(0, now - since - (over === 'right' ? 0.55 : 0.25)), goes = over === 'right' || over === 'late' ? (api.calm ? (t > 0.6 && over === 'late' ? EDGE * 4 : 0) : t * t * 2.1 * unit) : 0;
-    const to = settle(); fit += (to - fit) * clamp(1 - Math.exp(-dt * 5), 0, 1);
+    const to = settle(), soon = clamp(1 - Math.exp(-dt * 5), 0, 1); fit += (to.size - fit) * soon; on += (to.on - on) * soon;
     const hum = still * (over === 'missed' ? 0 : Math.sin(now * 21) * 0.006 * unit), { out, tail } = spots();
-    const one = unit * fit, x = START + (ENGINE / 2) * one + comes - goes;
+    const one = unit * fit, x = START - on + (ENGINE / 2) * one + comes - goes;
     engine.position.set(x, trackY + hum, DEEP[MAIN]); engine.scale.setScalar(one); turnWheels(engWheels, -(x - lastX) / (0.17 * one)); lastX = x; set.turned?.();
     const roll = over === 'right' ? goes : 0;
     inOrder().forEach((c, i) => {
