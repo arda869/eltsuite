@@ -223,8 +223,9 @@ async function seedFigureTask(s, blank = false) {
 async function openFigure(s, kind) {
   const p = s.p, node = p.getByRole('button', { name: `Edit this ${kind}` });
   if (!await node.count()) {
-    await p.getByRole('button', { name: /Describe the figures/ }).first().click();
-    await p.locator('.lesson-task-surface__preview').click();
+    await p.getByRole('button', { name: /Describe the figures/ }).first().click({ position: { x: 14, y: 14 } });
+    await p.locator('.lesson-task-surface__preview').or(node).first().waitFor();
+    if (!await node.count()) await p.locator('.lesson-task-surface__preview').click();
   }
   const dialog = p.getByRole('dialog', { name: 'Edit ' + kind });
   await node.first().click();
@@ -3669,7 +3670,7 @@ const J = {
     await s.p.waitForFunction(() => document.querySelector('.pic-node .pic')?.style.width === '180px');
     await s.p.locator('.save-state.saved').waitFor({ state: 'attached' });
     await s.p.reload();
-    await s.p.locator('.task-pick').last().click();
+    await s.p.locator('.task-pick').last().click({ position: { x: 14, y: 14 } });
     await s.p.locator('.pic-node').first().waitFor();
     if (await s.p.locator('.pic-node .pic').first().evaluate((el) => el.style.width) !== '180px') throw Error('Changed picture size did not survive a reload');
     await s.p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); sessionStorage.setItem('mockuid', Object.keys(fs).find((k) => k.startsWith('users/') && fs[k].role === 'learner').split('/')[1]); });
@@ -4902,7 +4903,7 @@ const J = {
     // The window never names the service behind the voices: the voices themselves show which one it is.
     const voiceShown = (name, what) => s.p.getByRole('button', { name: 'Speaker 1 voice', exact: true }).filter({ hasText: name }).waitFor({ timeout: 15000 }).catch(() => { throw Error(what); });
     await voiceShown('Alex', 'The configured service’s voices did not load');
-    if (/ElevenLabs|OpenAI|Google/.test(await s.p.locator('.speech-dialog').innerText())) throw Error('The window names the service behind the voices');
+    if (/ElevenLabs|OpenAI|Google/.test(await s.p.locator('.speech-dialog:not(.song-dialog)').innerText())) throw Error('The window names the service behind the voices');
     if (!await s.p.getByRole('button', { name: 'Speaker 1 voice', exact: true }).innerText().then(text => text.includes('Alex'))) throw Error('The provider’s actual voice name is missing');
     if (await s.p.getByLabel('Speaker 1 native accent', { exact: true }).inputValue() !== 'British') throw Error('The native voice accent is missing');
     if (await s.p.getByRole('button', { name: 'Speaker 1 accent', exact: true }).count()) throw Error('ElevenLabs must not offer unsupported accent overrides');
@@ -5133,7 +5134,7 @@ const J = {
     if (!p.url().includes(`/media/recording/${id}`)) throw Error('Keep editing should stay in the editor, at its address.');
     await p.goBack(); await p.getByRole('button', { name: 'Save and leave' }).click(); await p.waitForURL('**/media', { timeout: 60000 }); await row.waitFor();
     // Video asks the same way (SOW-018).
-    await p.getByRole('button', { name: '+ New', exact: true }).click(); await p.getByRole('button', { name: /^A video/ }).click(); await p.getByLabel('Video name').fill('Holiday clip'); await see(p, '.ed-line [role=status]:has-text("Unsaved")', 'unsaved work'); await p.goBack(); await p.getByRole('button', { name: 'Save and leave' }).click(); await row.waitFor(); await p.locator('.af-open', { hasText: 'Holiday clip' }).waitFor();
+    await p.getByRole('button', { name: '+ New', exact: true }).click(); await p.getByRole('menuitem', { name: 'Blank video' }).click(); await p.getByLabel('Video name').fill('Holiday clip'); await see(p, '.ed-line [role=status]:has-text("Unsaved")', 'unsaved work'); await p.goBack(); await p.getByRole('button', { name: 'Save and leave' }).click(); await row.waitFor(); await p.locator('.af-open', { hasText: 'Holiday clip' }).waitFor();
     return s;
   },
   'One product: names, Search, the apps grid and the main button are the same from app to app': async (b) => {
