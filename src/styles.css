@@ -8689,14 +8689,6 @@ p:has(> .node-picture ~ .node-picture) .pic-caption,p:has(> .pic-rendered ~ .pic
   .frame-head:has(> .lib-save) > .task-title-row { padding-right:155px; }
 }
 
-/* Super Admin → Invitation codes: teachers already invited from a request */
-.ic-done { margin-top: 10px; }
-.ic-done summary { padding: 6px 0; color: var(--muted); font-weight: 600; cursor: pointer; }
-
-.ic-access { display: flex; flex-wrap: wrap; gap: 6px 16px; border: 0; padding: 0; margin: 8px 0; min-width: 0; }
-.ic-access legend { padding: 0; margin-bottom: 4px; }
-.ic-access label { display: inline-flex; align-items: baseline; gap: 5px; }
-
 /* Add menus: search keeps the groups beside a full-width grid; Questions is a grid of picture cards. */
 .gallery-found { padding: 6px 10px 8px; font-weight: 700; }
 .gallery-nav .gallery-clear { margin-top: 8px; color: var(--accent-text); }

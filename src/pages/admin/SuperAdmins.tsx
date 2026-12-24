@@ -63,7 +63,7 @@ export function SuperAdmins() {
             list.map((s) => (
               <li key={s.email}>
                 <Who name={s.name || s.email} sub={[s.name ? s.email : '', s.byName ? `added by ${s.byName}${s.at ? ', ' + ago(s.at) : ''}` : ''].filter(Boolean).join(' · ')} />
-                <button type="button" className="btn small" onClick={() => void remove(s.email)}>
+                <button type="button" className="btn small-btn" onClick={() => void remove(s.email)}>
                   Remove
                 </button>
               </li>

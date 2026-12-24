@@ -143,11 +143,11 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
       </div>
       <span className="hq-reg-acts">
         {!r.invited && (
-          <button type="button" className="btn primary small" disabled={!!sending} onClick={() => void invite(r)}>
+          <button type="button" className="btn primary small-btn" disabled={!!sending} onClick={() => void invite(r)}>
             {sending === r.id ? 'Sending…' : 'Send invitation'}
           </button>
         )}
-        <button type="button" className="btn small" onClick={() => void dismiss(r)}>
+        <button type="button" className="btn small-btn" onClick={() => void dismiss(r)}>
           Delete
         </button>
       </span>
@@ -191,10 +191,10 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
           </span>
           {people.length > 0 && <span className="ic-used">Accounts made: {people.map((p) => p.name || p.email).join(', ')}</span>}
           {superView && st === 'open' && editing?.code === c.code && (
-            <div>
+            <div className="ic-edit">
               <InvitePermissions access={editing.access} orgName={c.org ? c.orgName || 'their organisation' : undefined} onChange={access => setEditing({ code: c.code, access })} />
-              <button type="button" className="btn primary small" disabled={savingAccess} onClick={() => void saveAccess(c, editing.access)}>Save access</button>
-              <button type="button" className="btn small" disabled={savingAccess} onClick={() => setEditing(null)}>Cancel</button>
+              <button type="button" className="btn primary small-btn" disabled={savingAccess} onClick={() => void saveAccess(c, editing.access)}>Save access</button>
+              <button type="button" className="btn small-btn" disabled={savingAccess} onClick={() => setEditing(null)}>Cancel</button>
             </div>
           )}
         </div>
@@ -216,11 +216,11 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
             </>
           )}
           {(st === 'open' || st === 'off') && (
-            <button type="button" className="btn small" onClick={() => toggle(c)}>
+            <button type="button" className="btn small-btn" onClick={() => toggle(c)}>
               {c.off ? 'Turn on' : 'Turn off'}
             </button>
           )}
-          <button type="button" className="btn small" onClick={() => void remove(c)}>
+          <button type="button" className="btn small-btn" onClick={() => void remove(c)}>
             Delete
           </button>
         </span>

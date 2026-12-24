@@ -9175,6 +9175,9 @@ const J = {
     await s.p.click('button:has-text("Make code")');
     await see(s.p, '.ic-code.big', 'the new code');
     await see(s.p, '.ic-list .ic-row', 'the code in the list');
+    // A row like the other lists: no bullet, the code, what it is and its buttons side by side with space between them.
+    const drawn = await s.p.locator('.ic-list .ic-row').first().evaluate((li) => { const box = (q) => li.querySelector(q).getBoundingClientRect(), links = [...li.querySelectorAll('.btn.link')].map((x) => x.getBoundingClientRect()); return { list: getComputedStyle(li).listStyleType, order: box('.ic-main').right <= box('.ic-about').left && box('.ic-about').right <= box('.hq-reg-acts').left, gap: links[1].left - links[0].right }; });
+    if (drawn.list !== 'none' || !drawn.order || drawn.gap < 8) throw Error('An invitation code is not drawn as a row: ' + JSON.stringify(drawn));
     await axe(s.p, 'Super Admin: invitation codes', A11Y_FOUND);
     return s;
   },

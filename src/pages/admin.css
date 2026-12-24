@@ -291,6 +291,39 @@ textarea.hq-in { height: auto; padding: 10px 12px; line-height: 1.5; resize: ver
 .hq-people li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--hair); }
 .hq-people li:first-child { border-top: 0; }
 
+/* Codes, requests, super admins and who can use the assistant: a row each, what it is on the left, what to do on the right. */
+.hq-supers { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.hq-supers > li { display: flex; align-items: center; gap: 8px 16px; min-width: 0; padding: 12px 0; border-top: 1px solid var(--hair); }
+.hq-supers > li:first-child { border-top: 0; }
+.hq-supers > li:last-child { padding-bottom: 0; }
+.hq-supers > li > .hq-who, .hq-supers > li > .hq-empty { flex: 1; }
+.hq-supers > li > .btn { flex: none; min-width: 64px; justify-content: center; }
+.hq-reg-acts { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; max-width: 420px; }
+.hq-reg-acts .btn.link, .hq-acts .btn.link { min-height: 30px; }
+.hq-supers > .ic-row { align-items: flex-start; padding: 16px 0; }
+.ic-main { display: flex; flex: 0 0 176px; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.ic-main b { max-width: 100%; font-size: 14px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.ic-code { font: 600 15px/1.4 var(--mono, ui-monospace, monospace); letter-spacing: 0.04em; white-space: nowrap; }
+.ic-code.big { font-size: 20px; }
+.ic-row.closed .ic-code, .ic-row.closed .ic-main b { color: var(--soft); }
+.ic-about { display: flex; flex: 1 1 0; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; color: var(--soft); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.ic-about > span:first-child { color: var(--ink); font-size: 14px; }
+.ic-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 8px; width: 100%; padding-top: 8px; }
+.ic-edit > .ic-access { flex-basis: 100%; }
+.ic-access { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; min-width: 0; margin: 0; padding: 0; border: 0; color: var(--ink); font-size: 14px; }
+.ic-access legend { margin-bottom: 8px; padding: 0; font: 600 13px var(--sans); }
+.ic-access label { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
+.ic-access label:hover { color: var(--accent-text); }
+.ic-access input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.ic-access .sel { width: 176px; }
+.ic-f > span:first-child { font: 600 13px var(--sans); }
+.ic-go { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.ic-made { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ic-done > summary { width: fit-content; padding: 8px 0; color: var(--soft); font-size: 14px; font-weight: 600; cursor: pointer; }
+.ic-done > summary:hover { color: var(--ink); }
+.hq-row-form { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.hq-row-form > .hint { margin: 0; }
+
 /* ------------------------------------------------------------------ classes */
 .hq-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0; }
 .hq-facts > div { min-width: 0; padding: 10px 14px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); }
@@ -484,6 +517,10 @@ textarea.hq-in { height: auto; padding: 10px 12px; line-height: 1.5; resize: ver
   .hq-rank li > button, .hq-rank-row { grid-template-columns: minmax(0, 1fr) auto; }
   .hq-rank li > button > .hq-meter, .hq-rank li > button > .hq-bar, .hq-rank-row > .hq-bar { grid-column: 1 / -1; grid-row: 2; }
   .hq-danger { flex-wrap: wrap; }
+  .hq-supers > .ic-row { flex-wrap: wrap; }
+  .ic-main { flex: 1 1 100%; flex-direction: row; align-items: center; justify-content: space-between; }
+  .ic-about { flex-basis: 100%; }
+  .hq-supers > .ic-row > .hq-reg-acts { flex: 1 1 100%; justify-content: flex-start; max-width: none; }
 }
 
 /* An organisation's limits (OrgLimits.tsx) */
