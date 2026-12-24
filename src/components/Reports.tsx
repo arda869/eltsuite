@@ -6,6 +6,7 @@ import { addAttendance, correctAttendance, itemResult, minutesOf, STATUS_LABEL, 
 import { useMistakes } from '../lib/mistakes';
 import { discussionSettings, participation } from '../lib/discussion';
 import { useEffect } from 'react';
+import { UiIcon } from './UiIcon';
 import { ReportDownload } from './ReportDownload';
 import type { Report } from '../lib/reportFiles';
 import { GROUP_LABEL, GROUP_ONE, groupOf, type Group } from '../lib/itemKind';
@@ -36,7 +37,13 @@ function Pct({ v }: { v: number | null }) {
   return v === null ? <span className="hint">–</span> : <span className={'rp-pct' + (v >= 80 ? ' good' : v < 50 ? ' low' : '')}>{v}%</span>;
 }
 
-export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc; items: Item[]; learners: Learner[]; initialItem?: Item | null }) {
+// A result as a tinted cell: the number says it, the tint only helps the eye along a row.
+function Cell({ v, late, status }: { v: number | null; late?: boolean; status: Status }) {
+  if (v === null) return <span className={'rp-cell none s-' + status}>{status === 'not-started' ? <><span aria-hidden="true">–</span><span className="sr-only">Not started</span></> : STATUS_LABEL[status]}</span>;
+  return <span className={'rp-cell' + (v >= 80 ? ' good' : v < 50 ? ' low' : '')}>{v}%{late && <small>late</small>}</span>;
+}
+
+export function Reports({ c, items: all, learners, initialItem, onLearner }: { c: ClassDoc; items: Item[]; learners: Learner[]; initialItem?: Item | null; /** Opens a learner's own page; without it, their results open here. */ onLearner?: (id: string) => void }) {
   const answers = useClassAnswers(c.id);
   const attendance = useAttendance(c.id);
   const mistakes = useMistakes(c.id, undefined, true);
@@ -44,6 +51,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
   const [learnerId, setLearnerId] = useState('');
   const [itemId, setItemId] = useState(initialItem?.id ?? '');
   const [type, setType] = useState<'' | Group>('');
+  const [every, setEvery] = useState(false);
   // A lesson with printouts has nothing to report, unless it was taught on screen before.
   const items = useMemo(() => all.filter((i) => hasReports(modeOfItem(i)) || answers.some((a) => a.itemId === i.id) || attendance.some((a) => a.itemId === i.id)), [all, answers, attendance]);
   const list = useMemo(() => items.filter((i) => !type || groupOf(i.type) === type).sort((a, b) => a.order - b.order), [items, type]);
@@ -154,99 +162,103 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
   const done = roster.map((l) => list.map((i) => itemResult(i, byLearner(l.authUid)).status));
   const of = (n: number) => (n === roster.length ? (n === 1 ? 'Your one learner has' : `All ${n} learners have`) : n ? `${n} of ${roster.length} learners ${n === 1 ? 'has' : 'have'}` : 'Nobody has');
   const started = done.filter((x) => x.some((s) => s !== 'not-started')).length, handed = done.filter((x) => x.some((s) => s === 'submitted' || s === 'marked')).length;
-  const classLine = started ? `${of(started)} started. ${of(handed)} handed ${handed ? "something" : "anything"} in.` : 'Nobody has started yet.';
+  const classLine = started ? (handed === started ? `${of(handed)} handed something in.` : `${of(started)} started. ${of(handed)} handed ${handed ? 'something' : 'anything'} in.`) : 'Nobody has started yet.';
 
   const month = monthNumbers(all);
+  // Lessons nobody has started are only counted: a page of “Not started” hides the results there are.
+  const begun = list.filter((i) => roster.some((l) => itemResult(i, byLearner(l.authUid)).status !== 'not-started'));
+  const quiet = begun.length ? list.length - begun.length : 0;
+  const shown = every || !begun.length ? list : begun;
+  const openLearner = (l: Learner) => (onLearner ? onLearner(l.id) : (setLearnerId(l.authUid), setView('learner')));
+  const oneItem = items.find((i) => i.id === itemId) ?? all.find((i) => i.id === itemId);
+  const download = view === 'class' ? (roster.length && list.length ? classReport : null) : view === 'item' ? (oneItem ? () => itemReport(oneItem) : null) : view === 'learner' ? (learnerId ? () => learnerReport(learnerId) : null) : view === 'attendance' ? (liveItems.length ? attendanceReport : null) : view === 'mistakes' ? mistakesReport : null;
   return (
     <div className="rp">
-      {!c.session && <dl className="rp-month" aria-label="This month">
-        <div><dt>{month.taught === 1 ? 'lesson' : 'lessons'} taught this month</dt><dd>{month.taught}</dd></div>
-        <div><dt>self-practice due this month</dt><dd>{month.set}</dd></div>
-      </dl>}
-      <div className="rp-bar">
-        <span className="seg small-seg rp-views" role="tablist">
-          {(
-            [
-              ['class', 'Class'],
-              ...(canMark ? [['mark', pieces.length ? `To mark (${pieces.length})` : 'To mark'] as const] : []),
-              ['learner', 'One learner'],
-              ['item', 'One item'],
-              ['attendance', 'Attendance'],
-              ...(c.session ? [] : [['mistakes', 'Mistake areas'] as const]),
-              ...(!c.session && discussionSettings(c).track ? [['discussion', 'Discussion'] as const] : []),
-            ] as const
-          ).map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? 'on' : ''} onClick={() => setView(k)}>
-              {label}
-            </button>
-          ))}
+      <div className="cw-head">
+        <h2>Reports</h2>
+        <span className="lr-tools">
+          {view === 'class' && items.length > 1 && (
+            <NSelect value={type} onChange={(e) => setType(e.target.value as typeof type)} aria-label="Type">
+              <option value="">Everything</option>
+              {(['lesson', 'self', 'exam'] as const).filter((t) => items.some((i) => groupOf(i.type) === t)).map((t) => (
+                <option key={t} value={t}>
+                  {GROUP_LABEL[t]}
+                </option>
+              ))}
+            </NSelect>
+          )}
+          {download && <ReportDownload make={download} />}
         </span>
-        {(view === 'class' || view === 'learner') && (
-          <NSelect value={type} onChange={(e) => setType(e.target.value as typeof type)} aria-label="Type">
-            <option value="">Everything</option>
-            {(['lesson', 'self', 'exam'] as const).filter((t) => t !== 'exam' || items.some((i) => i.type === 'exam')).map((t) => (
-              <option key={t} value={t}>
-                {GROUP_LABEL[t]}
-              </option>
-            ))}
-          </NSelect>
-        )}
       </div>
+      <span className="seg rp-views" role="tablist" aria-label="Reports">
+        {(
+          [
+            ['class', 'Results'],
+            ...(canMark ? [['mark', 'To mark'] as const] : []),
+            ['attendance', 'Attendance'],
+            ...(c.session ? [] : [['mistakes', 'Common mistakes'] as const]),
+            ...(!c.session && discussionSettings(c).track ? [['discussion', 'Discussion'] as const] : []),
+          ] as const
+        ).map(([k, label]) => {
+          const on = view === k || (k === 'class' && (view === 'learner' || view === 'item'));
+          return (
+            <button key={k} type="button" role="tab" aria-selected={on} className={on ? 'on' : ''} onClick={() => setView(k)}>
+              {label}{k === 'mark' && pieces.length > 0 && <b className="rp-n">{pieces.length}</b>}
+            </button>
+          );
+        })}
+      </span>
 
-      {view === 'class' && (
+      {view === 'class' && (roster.length && list.length ? (
         <>
-          {roster.length > 0 && list.length > 0 && <p className="rp-sum">{classLine}</p>}
-          <div className="rp-scroll">
-            <table className="rp-table">
-              <thead>
-                <tr>
-                  <th>Learner</th>
-                  <th>Average</th>
-                  {list.map((i) => (
-                    <th key={i.id} title={i.title}>
-                      <button type="button" className="rp-th" onClick={() => (setItemId(i.id), setView('item'))}>
-                        <span className="rp-type">{typeName(i)}</span>
-                        {i.title}
-                      </button>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {roster.map((l) => (
-                  <tr key={l.id}>
-                    <td>
-                      <button type="button" className="rp-name" onClick={() => (setLearnerId(l.authUid), setView('learner'))}>
-                        {l.displayName}
-                      </button>
-                    </td>
-                    <td>
-                      <Pct v={avg(l.authUid)} />
-                    </td>
-                    {list.map((i) => {
-                      const r = itemResult(i, byLearner(l.authUid));
-                      return (
-                        <td key={i.id} title={`${STATUS_LABEL[r.status]}${r.late ? ' · late' : ''}`}>
-                          {r.pct === null ? <span className={'rp-status s-' + r.status}><span className={'rp-dot s-' + r.status} aria-hidden="true" />{STATUS_LABEL[r.status]}</span> : <Pct v={r.pct} />}
-                          {r.late && <span className="rp-late">late</span>}
-                        </td>
-                      );
-                    })}
+          <p className="rp-sum">{classLine}{!c.session && (month.taught || month.set) ? ` This month: ${[month.taught ? `${month.taught} ${month.taught === 1 ? 'lesson' : 'lessons'} taught` : '', month.set ? `${month.set} self-practice due` : ''].filter(Boolean).join(' and ')}.` : ''}</p>
+          <div className="cw-topic rp-card">
+            <div className="rp-scroll">
+              <table className="rp-table rp-results">
+                <thead>
+                  <tr>
+                    <th>Learner</th>
+                    <th>Average</th>
+                    {shown.map((i) => (
+                      <th key={i.id} className="rp-col">
+                        <button type="button" className="rp-th" onClick={() => (setItemId(i.id), setView('item'))}>
+                          <span className="rp-type">{typeName(i)}</span>
+                          <span className="rp-title">{i.title}</span>
+                        </button>
+                      </th>
+                    ))}
+                    <th className="rp-rest" aria-hidden="true" />
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {roster.map((l) => (
+                    <tr key={l.id}>
+                      <td>
+                        <button type="button" className="rp-name" onClick={() => openLearner(l)}>{l.displayName}</button>
+                      </td>
+                      <td><Pct v={avg(l.authUid)} /></td>
+                      {shown.map((i) => {
+                        const r = itemResult(i, byLearner(l.authUid));
+                        return <td key={i.id} className="rp-col"><Cell v={r.pct} late={r.late} status={r.status} /></td>;
+                      })}
+                      <td className="rp-rest" aria-hidden="true" />
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {quiet > 0 && (
+              <button type="button" className="rp-more" onClick={() => setEvery((x) => !x)}>
+                {every ? 'Show only what learners have started' : `${quiet} ${quiet === 1 ? 'lesson nobody has' : 'lessons nobody has'} started yet. Show ${quiet === 1 ? 'it' : 'them'}`}
+              </button>
+            )}
           </div>
-          <span className="rp-foot">
-            <span className="hint">Scores are percentages, so versions and tasks of different lengths compare.</span>
-            <ReportDownload make={classReport} />
-          </span>
         </>
-      )}
+      ) : <p className="cw-topic rp-empty">{roster.length ? 'No results yet. When learners work through a lesson or self-practice, their scores appear here.' : 'No learners yet. Add them in Learners and their results appear here.'}</p>)}
 
       {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={answers} start={marking} onClose={() => setMarking(null)} /></Suspense>}
       {view === 'mark' && (pieces.length ? (
-        <ul className="rp-marks">
+        <ul className="cw-topic rp-marks">
           {pieces.map((p) => {
             const words = Object.values(p.answer.responses ?? {}).map(textOf).sort((x, y) => y.length - x.length)[0] ?? '';
             return (
@@ -261,18 +273,11 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
             );
           })}
         </ul>
-      ) : <p className="rp-empty">Nothing to mark. When a learner hands in writing, it appears here for you to read, mark and send back.</p>)}
+      ) : <p className="cw-topic rp-empty">Nothing to mark. When a learner hands in writing, it appears here for you to read, mark and send back.</p>)}
 
       {view === 'learner' && (
         <>
-          <NSelect value={learnerId} onChange={(e) => setLearnerId(e.target.value)} aria-label="Learner" className="rp-pick">
-            <option value="">Choose a learner</option>
-            {roster.map((l) => (
-              <option key={l.id} value={l.authUid}>
-                {l.displayName}
-              </option>
-            ))}
-          </NSelect>
+          <Back onClick={() => setView('class')} title={roster.find((l) => l.authUid === learnerId)?.displayName ?? ''} />
           {learnerId && (
             <>
               <span className="rp-summary">
@@ -288,7 +293,6 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
                 <span>
                   <strong>{mistakes.filter((m) => m.learnerUid === learnerId && !m.done).length}</strong> mistakes to practise again
                 </span>
-                <ReportDownload make={() => learnerReport(learnerId)} />
               </span>
               <table className="rp-table">
                 <thead>
@@ -324,14 +328,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
 
       {view === 'item' && (
         <>
-          <NSelect value={itemId} onChange={(e) => setItemId(e.target.value)} aria-label="Item" className="rp-pick">
-            <option value="">Choose a lesson or self-practice</option>
-            {items.map((i) => (
-              <option key={i.id} value={i.id}>
-                {typeName(i)} · {i.title}
-              </option>
-            ))}
-          </NSelect>
+          <Back onClick={() => setView('class')} title={oneItem?.title ?? ''} type={oneItem ? typeName(oneItem) : ''} />
           {itemId &&
             (() => {
               const item = items.find((i) => i.id === itemId) ?? all.find((i) => i.id === itemId)!;
@@ -353,7 +350,6 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
                     <span>
                       Class average <strong>{mean === null ? '–' : `${mean}%`}</strong>
                     </span>
-                    <ReportDownload make={() => itemReport(item)} />
                   </span>
                   <table className="rp-table">
                     <thead>
@@ -368,7 +364,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
                     <tbody>
                       {rs.map(({ l, r }) => (
                         <tr key={l.id}>
-                          <td>{l.displayName}</td>
+                          <td><button type="button" className="rp-name" onClick={() => openLearner(l)}>{l.displayName}</button></td>
                           <td>
                             <StatusTag s={r.status} late={r.late} />
                           </td>
@@ -390,7 +386,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
       {view === 'attendance' && (
         <>
           {liveItems.length === 0 ? (
-            <p className="hint">Attendance is recorded automatically while you teach live. Nothing yet.</p>
+            <p className="cw-topic rp-empty">No attendance yet. It is kept for you while you teach live.</p>
           ) : (
             <div className="rp-scroll">
               <table className="rp-table">
@@ -422,7 +418,6 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
           )}
           <span className="rp-foot">
             <span className="hint">Minutes a learner was in the lesson while it was live. Click a number to correct it.</span>
-            <ReportDownload make={attendanceReport} disabled={!liveItems.length} />
           </span>
         </>
       )}
@@ -432,11 +427,21 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
           <MistakeAreas learners={roster} items={items} mistakes={mistakes} />
           <span className="rp-foot">
             <span className="hint">Wrong answers in self-practice that each learner hasn’t put right yet.</span>
-            <ReportDownload make={mistakesReport} />
           </span>
         </>
       )}
       {view === 'discussion' && <Participation c={c} learners={roster.map((l) => ({ id: l.id, name: l.displayName }))} />}
+    </div>
+  );
+}
+
+// One lesson's or one learner's results, with the way back to everyone's.
+function Back({ title, type, onClick }: { title: string; type?: string; onClick: () => void }) {
+  return (
+    <div className="rp-back">
+      <button type="button" className="btn link ld-back" onClick={onClick}><UiIcon name="prev" size={14} /> All results</button>
+      <h3>{title}</h3>
+      {type && <span className="rp-type">{type}</span>}
     </div>
   );
 }
@@ -470,6 +475,10 @@ function AttendanceCell({ classId, a, onAdd }: { classId: string; a?: { id: stri
   );
 }
 
+// What a teacher calls each kind of question.
+const QUESTION: Record<string, string> = { gap: 'Gaps', choice: 'Choosing an answer', tf: 'True or false', match: 'Matching', order: 'Putting in order', wordorder: 'Word order', short: 'Short answers', dictation: 'Dictation', categorise: 'Sorting into groups', open: 'Writing', recording: 'Speaking' };
+const questionName = (t: string) => QUESTION[t] ?? t.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_]/g, ' ').replace(/^./, (x) => x.toUpperCase());
+
 function MistakeAreas({ learners, items, mistakes }: { learners: Learner[]; items: Item[]; mistakes: { learnerUid: string; itemId: string; type: string; done?: boolean; wrongCount: number }[] }) {
   const open = mistakes.filter((m) => !m.done);
   const byItem = new Map<string, number>();
@@ -485,24 +494,21 @@ function MistakeAreas({ learners, items, mistakes }: { learners: Learner[]; item
       {open.length === 0 && <p className="hint">No mistakes recorded yet. When a learner gets something wrong in self-practice, it shows here until they put it right.</p>}
       {open.length > 0 && (
         <div className="rp-mist-cols">
-          <div>
-            <span className="eyebrow">Where the class slips most</span>
-            {top(byItem).map(([id, n]) => (
-              <span key={id} className="rp-mist-row">
-                <span>{name(id)}</span>
-                <strong>{n}</strong>
-              </span>
-            ))}
-          </div>
-          <div>
-            <span className="eyebrow">By question type</span>
-            {top(byType).map(([t, n]) => (
-              <span key={t} className="rp-mist-row">
-                <span>{t}</span>
-                <strong>{n}</strong>
-              </span>
-            ))}
-          </div>
+          {([['Lessons with the most mistakes', top(byItem).map(([id, n]) => [name(id), n] as const)], ['Kinds of question', top(byType).map(([t, n]) => [questionName(t), n] as const)]] as const).map(([head, rows]) => {
+            const most = Math.max(...rows.map((x) => x[1]), 1);
+            return (
+              <section key={head} className="cw-topic rp-bars">
+                <h3>{head}</h3>
+                {rows.map(([what, n]) => (
+                  <span key={what} className="rp-mist-row">
+                    <span>{what}</span>
+                    <i style={{ width: `${Math.round((n / most) * 100)}%` }} aria-hidden="true" />
+                    <strong>{n}</strong>
+                  </span>
+                ))}
+              </section>
+            );
+          })}
         </div>
       )}
       <table className="rp-table">

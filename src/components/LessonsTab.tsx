@@ -27,8 +27,10 @@ import { RecapDialog } from './Recap';
 import { ShareDialog } from './ShareDialog';
 import { VideoButton } from './VideoCall';
 import { WorksheetDialog } from './WorksheetDialog';
+import { MoreButton } from './MoreButton';
 import { UiIcon } from './UiIcon';
 import './class-page.css';
+export { MoreButton };
 
 const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkWork })));
 
@@ -36,15 +38,6 @@ type RowData = { onMark?: (item: Item) => boolean; answers: AnswerDoc[]; byLearn
 const countOf = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const failed = (what: string) => void tell(`We couldn’t ${what} just now. Check your connection and try again. Nothing has changed.`);
 
-// The one ⋯ on a row, a topic and the class.
-export function MoreButton({ label, items }: { label: string; items: (button: HTMLElement) => MenuItem[] }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <button type="button" className={'icon-btn cw-more' + (open ? ' on' : '')} aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={(e) => { const b = e.currentTarget; setOpen(true); openMenuAt(b, items(b), () => setOpen(false)); }}>
-      <UiIcon name="more" size={18} />
-    </button>
-  );
-}
 // A choice in a ⋯ that opens a second list in the same place.
 const further = (button: HTMLElement, items: MenuItem[]) => () => { button.focus(); openMenuAt(button, items); };
 

@@ -16,7 +16,6 @@ import { TopBar } from '../components/TopBar';
 import { LessonsTab, MoreButton } from '../components/LessonsTab';
 import type { MenuItem } from '../components/ContextMenu';
 import { InviteLearnersWindow } from '../components/InviteLearners';
-import { UiIcon } from '../components/UiIcon';
 import { joinClassVideo } from '../components/VideoCall';
 import { useOpenCall } from '../lib/calls';
 import { openSearch } from '../search/SearchLauncher';
@@ -26,7 +25,7 @@ import { AnnounceDialog } from '../components/AnnounceDialog';
 import { useClassmates } from '../lib/learners';
 import { LearnersTab } from '../components/LearnersTab';
 import { ClassSettingsDialog } from '../components/ClassSettingsDialog';
-import { DiscussionBoard, DiscussionSettingsPanel } from '../components/Discussion';
+import { DiscussionBoard } from '../components/Discussion';
 import { Reports } from '../components/Reports';
 import { ClassRecordings } from '../components/Recordings';
 import { keepPlace, lessonsInOrder } from '../notebook/lessons';
@@ -211,7 +210,7 @@ export function ClassPage() {
             </nav>
             {!phone && (
               <div className="cw-acts">
-                <button type="button" className="btn" onClick={() => setInviting(true)}><UiIcon name="person" size={16} /> {tr('Invite learners')}</button>
+                <button type="button" className="btn cw-code" aria-label={`Class code ${c.classCode}. How learners get in`} data-tip="How learners get in" onClick={() => setInviting(true)}>Class code <b>{c.classCode}</b></button>
                 <MoreButton label="Class actions" items={() => actions(c)} />
               </div>
             )}
@@ -230,19 +229,13 @@ export function ClassPage() {
             <LearnersTab c={c} learners={learners} pins={pins} own={ownSecret} items={items} openId={learnerOpen} onOpen={setLearnerOpen} startAdding={addNow} portfolio={portfolio} onPortfolio={setPortfolio} />
           ) : tab === 'reports' ? (
             <>
-              <Reports key={resultsItem?.id ?? 'all'} c={c} items={items} learners={learners} initialItem={resultsItem} />
+              <Reports key={resultsItem?.id ?? 'all'} c={c} items={items} learners={learners} initialItem={resultsItem} onLearner={(id) => (goLearners(), setLearnerOpen(id))} />
               <ClassRecordings classId={c.id} />
             </>
           ) : tab === 'discussion' ? (
             user && (
               <div className="disc-tab">
                 <DiscussionBoard c={c} me={{ uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true }} people={[...learners.map((l) => ({ uid: l.authUid, name: l.displayName, learnerId: l.id })), { uid: user.uid, name: 'teacher' }]} open={thread} onOpen={setThread} />
-                {!thread && (
-                  <details className="disc-settings-wrap">
-                    <summary>Board settings</summary>
-                    <DiscussionSettingsPanel c={c} people={learners.map((l) => ({ uid: l.authUid, name: l.displayName, learnerId: l.id }))} />
-                  </details>
-                )}
               </div>
             )
           ) : (
