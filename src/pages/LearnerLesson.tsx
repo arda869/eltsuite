@@ -676,9 +676,10 @@ export function LearnerLesson() {
     if (examState === 'running' && left === 0) submitNow(true);
   }, [examState, left === 0, reconnectTick]); // eslint-disable-line react-hooks/exhaustive-deps
   // When results are released, mark this task so the learner sees how they did.
+  // Only once their answers are here, or the page would show the task empty.
   useEffect(() => {
-    if (examState === 'released' && !checked && !busy && base && qs.length) check();
-  }, [examState, checked, current]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (examState === 'released' && answerReady && !checked && !busy && base && qs.length) check();
+  }, [examState, answerReady, checked, current]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // On the last task Next is Finish, unless the teacher is leading or an exam is being written.
   const canFinish = !!task && !nextOpen && !synced && scope?.kind !== 'item' && (!scope || examState !== 'running' && examState !== 'loading');
