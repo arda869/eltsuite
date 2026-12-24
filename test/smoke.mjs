@@ -7131,6 +7131,12 @@ const J = {
         const wrong = await s.p.evaluate(async () => {
           const bar = document.querySelector('.live-float'), foot = document.querySelector('.frame-foot'), out = [];
           const scroller = document.scrollingElement;
+          // A picture that comes in late makes the page longer: measure once the page has kept its height for a while.
+          for (let high = -1, same = 0, tries = 0; same < 4 && tries < 60; tries++) {
+            const loading = [...document.querySelectorAll('.frame-body img')].some((x) => !x.complete);
+            same = !loading && scroller.scrollHeight === high ? same + 1 : 0; high = scroller.scrollHeight;
+            await new Promise((r) => setTimeout(r, 50));
+          }
           const meet = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
           for (const at of [0, 1e6]) {
             for (const el of [scroller, document.body]) el.scrollTop = at;
