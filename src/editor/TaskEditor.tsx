@@ -149,10 +149,21 @@ function insertDropGap(e: Editor) {
 
 export type Cmd = { key: string; label: string; hint: string; group: 'Questions' | 'Text' | 'Blocks' | 'More' | 'Basic' | 'Media' | 'Writing' | 'Language' | 'Training'; run: (e: Editor) => void };
 
+// Adds an element and chooses it, so its settings, where it is filled in, open by themselves.
+function addChosen(e: Editor, node: { type: string; attrs: Record<string, unknown> }) {
+  const from = e.state.selection.from;
+  e.chain().focus().insertContent([node, { type: 'paragraph' }]).run();
+  let at = -1;
+  e.state.doc.nodesBetween(Math.max(0, from - 2), Math.min(e.state.doc.content.size, from + 4), (n, pos) => {
+    if (at < 0 && n.type.name === node.type) at = pos;
+    return at < 0;
+  });
+  if (at >= 0) e.chain().setNodeSelection(at).run();
+}
 const FLASHDECK_CMD: Cmd = { key: 'flashdeck', label: inlineKind('flashdeck')!.label, hint: inlineKind('flashdeck')!.hint, group: 'Questions', run: (e) => e.chain().focus().insertContent([newFlashDeck(), { type: 'paragraph' }]).run() };
 const flashPreset = (k: InlineKind): Cmd => ({ ...FLASHDECK_CMD, key: k.key, label: k.label, hint: k.hint, run: (e) => e.chain().focus().insertContent([newFlashDeck(k.key), { type: 'paragraph' }]).run() });
 
-const miniCmd = (g: (typeof MINI_GAMES)[number]): Cmd => ({ ...FLASHDECK_CMD, key: 'mini-' + g.k, label: g.name, hint: g.line, run: (e) => e.chain().focus().insertContent([newMiniGame(g.k), { type: 'paragraph' }]).run() });
+const miniCmd = (g: (typeof MINI_GAMES)[number]): Cmd => ({ ...FLASHDECK_CMD, key: 'mini-' + g.k, label: g.name, hint: g.line, run: (e) => addChosen(e, newMiniGame(g.k)) });
 
 const BLOCK_CMDS: Cmd[] = BLOCKS.map((b) => ({ key: 'b-' + b.key, label: b.label, hint: b.hint, group: 'Blocks', run: (e) => e.chain().focus().insertContent([...b.make(), { type: 'paragraph' }]).run() }));
 
@@ -287,14 +298,7 @@ const ALL_COMMANDS: Cmd[] = [
   },
   { key: 'dictcut', label: 'Definition card', hint: 'A standalone word or phrase with a learner-level meaning and examples', group: 'Text', run: (e) => {
       // Added and selected: its bar shows, and its Settings (the definition panel) open by themselves.
-      const from = e.state.selection.from;
-      e.chain().focus().insertContent([{ type: 'dictCut', attrs: { word: '', data: {} } }, { type: 'paragraph' }]).run();
-      let at = -1;
-      e.state.doc.nodesBetween(Math.max(0, from - 2), Math.min(e.state.doc.content.size, from + 4), (n, pos) => {
-        if (at < 0 && n.type.name === 'dictCut') at = pos;
-        return at < 0;
-      });
-      if (at >= 0) e.chain().setNodeSelection(at).run();
+      addChosen(e, { type: 'dictCut', attrs: { word: '', data: {} } });
     } },
   { key: 'tt-analysis', label: 'Language analysis', hint: 'Meaning, form, pronunciation, concept questions, problems and solutions', group: 'Text', run: (e) => e.chain().focus().insertContent([newTT('analysis'), { type: 'paragraph' }]).run() },
   { key:'tt-rehearsal',label:'Microteaching rehearsal',hint:'Rehearse, observe, give feedback and try again',group:'Text',run:e=>e.chain().focus().insertContent([newTT('rehearsal'),{type:'paragraph'}]).run() },

@@ -30,10 +30,12 @@ const IMPORTED = {
 };
 const importedNode = kind => {
   // Import never offers a retired kind; an older lesson file that names one is read as cue cards.
-  const element = kind === 'caseConference' ? { kind: 'ca-caseConference', prompt: '', reason: 'From an older lesson file.', feedback: '', example: false, needs: [], data: {} } : newImportElement('ca-' + kind, '');
+  const element = ['caseConference', 'hangman'].includes(kind) ? { kind: 'ca-' + kind, prompt: '', reason: 'From an older lesson file.', feedback: '', example: false, needs: [], data: {} } : newImportElement('ca-' + kind, '');
   element.data = { ...element.data, instruction: '', ...IMPORTED[kind] };
   checkImportElements([element], false);
-  return Object.values(nativeImportedElements([element], 'all').activities)[0];
+  const made = nativeImportedElements([element], 'all');
+  // Hangman became the minigame Word bridge, with the same words and clues.
+  return kind === 'hangman' ? made.content.find(node => node.type === 'miniGame') : Object.values(made.activities)[0];
 };
 
 const browser = await chromium.launch({ headless: true, ...(process.platform === 'darwin' ? { channel: 'chrome' } : {}) });
@@ -92,7 +94,7 @@ const PLAN = [
     assert.notEqual(halves[0], halves[1], 'one learner has the across words and the other the down words');
     await t.getByRole('button', { name: 'Show both halves', exact: true }).waitFor();
   } },
-  { kind: 'hangman', label: 'Hangman', groups: 'pairs-all', paper: '.pa-tg-hang', live: async () => {
+  { kind: 'hangman', label: 'Hangman', retired: true, groups: 'pairs-all', paper: '.pa-tg-hang', live: async () => {
     await both(p => p.locator('.ca-tg-letters').first().waitFor());
     await a.getByRole('group', { name: 'Suggest a letter' }).getByRole('button', { name: 'A', exact: true }).click(); await stable(a);
     await t.getByText('Suggested: A (1).', { exact: false }).waitFor();
@@ -188,6 +190,8 @@ try {
   // 3. Import: what the import job returns for each one becomes the same activity, ready to start, in the real editor.
   current = 'import';
   const imported = Object.fromEntries(PLAN.map(p => [p.kind, importedNode(p.kind)]));
+  assert.deepEqual([imported.hangman.attrs.mini.game, imported.hangman.attrs.mini.items[0]], ['bridge', { w: 'airport', c: 'A place where planes land.' }], 'an imported Hangman becomes a Word bridge');
+  delete imported.hangman;
   const importCheck = await t.evaluate(async nodes => {
     const { configFromNode, validateActivity } = await import('/src/communicative/model.ts');
     const editor = document.querySelector('.task-editor .ProseMirror').editor, out = {};
@@ -198,14 +202,14 @@ try {
     }
     return out;
   }, imported);
-  for (const { kind, label, retired } of PLAN) assert.deepEqual(importCheck[kind], { kind: retired ? 'cue' : kind, schema: '', issues: [] }, retired ? `an imported ${label} becomes cue cards, ready to start` : `an imported ${label} opens in the editor ready to start`);
+  for (const { kind, label, retired } of PLAN) if (imported[kind]) assert.deepEqual(importCheck[kind], { kind: retired ? 'cue' : kind, schema: '', issues: [] }, retired ? `an imported ${label} becomes cue cards, ready to start` : `an imported ${label} opens in the editor ready to start`);
   pass('all seven come through import ready to start');
 
   // 4. Paper: each one prints, made in the editor or imported, with nothing running off a page.
   current = 'print';
   const html = await t.evaluate(async ({ plan, made, imported }) => {
     const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
-    const items = plan.flatMap(({ kind, label }) => [[label, made[kind]], [label + ' (imported)', imported[kind]]]).map(([title, node]) => ({ kind: 'task', task: flattenTask({ title, instructions: 'Work with your partner.', content: { type: 'doc', content: [node] } }) }));
+    const items = plan.flatMap(({ kind, label }) => [[label, made[kind]], [label + ' (imported)', imported[kind]]]).filter(([, node]) => node).map(([title, node]) => ({ kind: 'task', task: flattenTask({ title, instructions: 'Work with your partner.', content: { type: 'doc', content: [node] } }) }));
     return worksheetHtml('Activities for pairs, groups and teams', items, { media: {}, header: true, key: false, notes: true, paper: 'A4', columns: 1, accent: '#5b8881', className: 'Synthetic test class', level: 'B1' });
   }, { plan: PLAN.map(({ kind, label }) => ({ kind, label })), made: Object.fromEntries(PLAN.map(p => [p.kind, made[p.kind].node])), imported });
   const out = await ctx.newPage(); out.on('pageerror', e => errors.push(e.message));
