@@ -8060,6 +8060,15 @@ const J = {
     await s.p.click('.ttb-dialog button[type=submit]');
     await s.p.keyboard.press('a');
     await see(s.p, '.ttb-srow:has-text("Speaking club")', 'the session in the schedule');
+    // Changing a repeating one asks first: this one, or every time?
+    await s.p.evaluate(async () => { const { addSession } = await import('/src/lib/sessions.ts'); await addSession({ owner: 'teacher1', ownerName: 'Arda', kind: 'meeting', title: 'Every week', start: new Date().setHours(23, 0, 0, 0), mins: 30, repeat: { freq: 'week', every: 1, end: 'count', count: 3 }, online: true, live: null }); });
+    await s.p.locator('.ttb-srow', { hasText: 'Every week' }).nth(1).click();
+    await s.p.locator('.ttb-card').getByRole('button', { name: 'Edit', exact: true }).click();
+    const ask = s.p.locator('.ttb-scope'); await ask.getByRole('radio', { name: /Only this one/ }).waitFor(); await ask.getByRole('button', { name: 'Change', exact: true }).click();
+    await s.p.locator('.ttb-dialog input[type=time]').fill('22:00'); await s.p.locator('.ttb-dialog').getByRole('button', { name: 'Save', exact: true }).click();
+    await s.p.locator('.ttb-dialog').waitFor({ state: 'detached' });
+    const weekly = (await s.p.locator('.ttb-srow', { hasText: 'Every week' }).allInnerTexts()).map((x) => x.match(/\d\d:\d\d/)?.[0]).join();
+    if (weekly !== '23:00,22:00,23:00') throw Error('Only the second time should have moved: ' + weekly);
     // Dragging across the hours of a day adds one there, with the quick card.
     await s.p.keyboard.press('d');
     await see(s.p, '.ttb-col', 'the day view');
@@ -8565,6 +8574,30 @@ const J = {
     await s.p.getByText('Message deleted.', { exact: true }).waitFor();
     await s.p.getByRole('button', { name: 'Undo', exact: true }).click();
     await see(s.p, '.bub.mine .bub-doc:has-text("I’ll read it tonight.")', 'the message again');
+    // Cancel on a reply, or on changing an older message, leaves what was being written.
+    const menuOn = async (name) => { await sent.hover(); await sent.getByRole('button', { name: 'More', exact: true }).click(); await s.p.getByRole('menuitem', { name, exact: true }).click(); };
+    const cancel = async () => { await s.p.locator('.chat-replying').getByRole('button', { name: 'Cancel', exact: true }).click(); await s.p.locator('.chat-replying').waitFor({ state: 'detached' }); };
+    const half = async (when) => { await s.p.waitForTimeout(200); if ((await box.innerText()).trim() !== 'Half a thought') throw Error(`${when} threw away what was being written: ${await box.innerText()}`); };
+    await box.click(); await s.p.keyboard.type('Half a thought');
+    await sent.hover(); await sent.getByRole('button', { name: 'Reply', exact: true }).click(); await cancel(); await half('Cancel on a reply');
+    await menuOn('Edit'); await s.p.waitForFunction(() => document.querySelector('.chat-box .ProseMirror')?.textContent.includes('tonight')); await cancel(); await half('Cancel on an edit');
+    await box.click(); await s.p.keyboard.press('Control+a'); await s.p.keyboard.press('Delete');
+    // Read receipts off: opening the chat and Mark as read tell nobody. A forwarded message is someone else’s words.
+    await s.p.evaluate(async (id) => {
+      const { saveMsgPrefs, sendMsg } = await import('/src/lib/chat.ts'), { doc, getDoc, updateDoc } = await import('/test/mock/firestore.ts');
+      await saveMsgPrefs('teacher1', { receipts: false }); await updateDoc(doc({}, 'chats', id), { read: {} });
+      const c = { id, ...(await getDoc(doc({}, 'chats', id))).data() }, say = (key, name, text, more) => sendMsg(c, { key, name, role: 'teacher' }, { text, content: null, blocks: 0, mentions: [], ...more });
+      await say('teacher1', 'Arda', 'Passed on', { fwd: { name: 'Mia Chan', at: Date.now() } }); await say('t-lena', 'Lena Park', 'Did you see it?');
+    }, d.lenaChat);
+    await s.p.locator('.bub.theirs', { hasText: 'Did you see it?' }).waitFor(); await s.p.reload();
+    await s.p.locator('.bub.theirs', { hasText: 'Did you see it?' }).waitFor(); await s.p.waitForTimeout(400);
+    const now = await s.p.evaluate((id) => JSON.parse(localStorage.mockfs)['chats/' + id], d.lenaChat);
+    if (!(now.seen.teacher1 >= now.lastAt)) throw Error('Opening the chat did not mark it read');
+    if (now.read?.teacher1) throw Error('With read receipts off, the others were still told');
+    const passed = s.p.locator('.bub.mine', { hasText: 'Passed on' }).last(); await passed.hover(); await passed.getByRole('button', { name: 'More', exact: true }).click();
+    await s.p.getByRole('menuitem', { name: 'Delete', exact: true }).waitFor();
+    if (await s.p.getByRole('menuitem', { name: 'Edit', exact: true }).count()) throw Error('A forwarded message can be edited, under the name of whoever wrote it');
+    await s.p.keyboard.press('Escape');
     await s.p.getByRole('button', { name: 'Add', exact: true }).click();
     for (const name of ['File from My Files…', 'Record together…']) await s.p.getByRole('menuitem', { name }).waitFor();
     await s.p.locator('[role^=menuitem]', { hasText: 'Show formatting' }).click();
