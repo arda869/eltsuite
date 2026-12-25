@@ -84,3 +84,4 @@
 - `resource-hub/pictures/uncontrolled-practice-040-one-star/040-a-lenas-view.png` · 2400 × 1600 px · checked
 - `resource-hub/pictures/uncontrolled-practice-040-one-star/040-b-owners-view.png` · 2400 × 1600 px · checked
 - `resource-hub/pictures/uncontrolled-practice-041-heads-for-tails-against/041-toss-a-coin.png` · 2560 × 1440 px · checked
+- `resource-hub/pictures/uncontrolled-practice-042-someone-like-me/042-somewhere-warmer.png` · 2400 × 1600 px · checked
