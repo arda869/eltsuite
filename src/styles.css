@@ -1683,12 +1683,14 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 
 /* Reading texts: paragraph letters and line numbers */
 .tbox.num-paras .tbox-body { counter-reset: para; }
-.tbox.num-paras .tbox-body > p, .tbox.num-paras .tbox-content > p, .tbox.num-paras .ln-text > p { counter-increment: para; position: relative; }
-.tbox.num-paras .tbox-body > p::before, .tbox.num-paras .tbox-content > p::before, .tbox.num-paras .ln-text > p::before { content: counter(para, upper-alpha); position: absolute; left: -26px; top: 0.1em; font: 700 12px/1.6 var(--sans); color: var(--accent-text); }
+.tbox.num-paras .tbox-body > p, .tbox.num-paras .tbox-content > div > p { counter-increment: para; position: relative; }
+.tbox.num-paras .tbox-body > p::before, .tbox.num-paras .tbox-content > div > p::before { content: counter(para, upper-alpha); position: absolute; left: -26px; top: 0.1em; font: 700 12px/1.6 var(--sans); color: var(--accent-text); }
 .tbox.num-paras .tbox-body { padding-left: 26px; }
+/* These looks have their space at the sides inside the body: the letters stand after it. */
+.tbox.num-paras.num-paras:is(.s-browser, .s-email, .s-message) .tbox-body { padding-left: calc(18px * var(--dn-side, 1) + 26px); }
 .ln-wrap { position: relative; padding-left: 30px; }
 .ln-gutter { position: absolute; left: 0; top: 0; bottom: 0; width: 22px; }
-.ln-gutter span { position: absolute; right: 0; font: 12px/1 var(--sans); color: var(--soft); transform: translateY(0.55em); }
+.ln-gutter span { position: absolute; right: 0; font: 12px/1 var(--sans); color: var(--muted); transform: translateY(-50%); }
 .tbox.num-paras .tbox-body > .para, .tbox.num-paras .ln-text > .para { counter-increment: para; position: relative; }
 .tbox.num-paras .tbox-body > .para::before, .tbox.num-paras .ln-text > .para::before { content: counter(para, upper-alpha); position: absolute; left: -26px; top: 0.15em; font: 700 12px/1.6 var(--sans); color: var(--accent-text); }
 .tbox .tbox-body li > .para, .tbox .tbox-body li > p { margin: 0; }
