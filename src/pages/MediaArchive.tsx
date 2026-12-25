@@ -601,6 +601,8 @@ export function MediaArchive() {
       const its=files.filter(e=>e.item&&e.folder!==to).map(e=>e.item!);if(its.length)await moveItems(uid,its,to);
       const ts=files.filter(e=>e.task&&e.folder!==to).map(e=>e.task!.id);if(ts.length)await moveLibTasks(uid,ts,to);
       await Promise.all(files.filter(e=>e.doc&&e.folder!==to).map(e=>setDocPath(e.doc!.id,to)));
+      // Moving the folder you are in takes you along with it.
+      const here=changed.find(f=>inTree(folder,f.from));if(here)setFolder(here.to+folder.slice(here.from.length),true);
       setCut([]);setSel(new Set([...files.map(e=>e.key),...changed.map(f=>'f:'+f.to)]));
     }catch{await tell('We couldn’t finish moving every item. Your files have not been deleted. Check the source and destination folders, then retry any items that remain.');}
     finally{setPasting(false);}
@@ -738,6 +740,7 @@ export function MediaArchive() {
     { label: 'New folder inside', icon: 'plus', onClick: () => void newFolder(f) },
     ...(cutIds.length?[{label:'Paste items here',icon:'folder',disabled:pasting,onClick:()=>void pasteCut(f)} as MenuItem]:[]),
     { label: 'Rename', icon: 'rename', hint: keyHint('F2'), onClick: () => (openFolder(parentOf(f)), startRename('f:' + f)) },
+    { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [], folders: [f] }) },
     { label: 'Download everything in it', icon: 'import', disabled: !countIn(f), onClick: () => void download([], [f]) },
     'sep',
     { label: 'Delete', icon: 'trash', danger: true, onClick: () => void deleteF(f) },
