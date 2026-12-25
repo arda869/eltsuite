@@ -33,7 +33,8 @@ export async function collectEvidence(db, classId) {
       const submissions=answers.docs.map(x=>x.data()).filter(a=>a.checked && a.taskId===t.id);
       const norm=v=>String(v??'').trim().toLowerCase().replace(/[.!?]+$/,'');
       const questions=Object.entries(key).filter(([,k])=>k?.kind!=='brief').slice(0,12).map(([id,k])=>{
-        const attempts=submissions.filter(a=>Object.hasOwn(a.responses??{},id));
+        // An option that has been taken out since is no answer (src/lib/keptPlaces.ts).
+        const attempts=submissions.filter(a=>Object.hasOwn(a.responses??{},id)&&!(k.kind==='mcq'&&k.kept?.cols&&!k.kept.cols.at.includes(a.responses[id])));
         const scored=attempts.map(a=>{const r=a.responses[id];if(k.kind==='mcq')return r===k.correct;if(k.kind==='gap')return (k.answers??[]).some(x=>norm(x)===norm(r));if(k.kind==='order'||k.kind==='drop')return norm(r)===norm(k.answer);return null;}).filter(x=>x!==null);
         return {format:k.kind,attempts:scored.length,correct:scored.filter(Boolean).length};
       }).filter(q=>q.attempts>0);

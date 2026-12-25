@@ -7,7 +7,8 @@ import { Chevron } from '../Chevron';
 import { useDismiss } from '../../lib/useDismiss';
 import { toggleCam, toggleMic, toggleShare, type EngineState, type Tile } from '../../lib/callEngine';
 import type { OpenCall } from '../../lib/calls';
-import { isAnswered, questionIds, scoreQuestion, splitKey, type AnswerKey, type Responses } from '../../lib/questions';
+import { isAnswered, questionIds, scoreQuestion, type AnswerKey, type Responses } from '../../lib/questions';
+import { shownAnswers, shownContent, standing } from '../../lib/keptPlaces';
 import { letterOf, type Work } from '../../lib/roomPlan';
 import './rooms.css';
 
@@ -138,18 +139,19 @@ function answerLines(content: JSONContent | null | undefined): Token[][] {
   if (content) walk(content);
   return out;
 }
-const publicOf = (content: JSONContent | null | undefined) => (content ? splitKey(content).content : null);
+// The learners' copy (openCopy), with what is shown now (keptPlaces.ts).
+const publicOf = (content: JSONContent | null | undefined) => (content ? shownContent(content) : null);
 export function workOf(content: JSONContent | null | undefined, key: AnswerKey | undefined, r: Responses | undefined, at?: number): Work {
-  const qs = questionIds(publicOf(content), r).filter((q) => q.type !== 'reflect');
-  const answered = qs.filter((q) => isAnswered(r?.[q.id])).length;
+  const qs = questionIds(publicOf(content), shownAnswers(content, r ?? {})).filter((q) => q.type !== 'reflect');
+  const now = standing(content, r ?? {}), answered = qs.filter((q) => isAnswered(now[q.id])).length;
   const s = qs.map((q) => scoreQuestion(key?.[q.id], r?.[q.id])).reduce((a, b) => ({ got: a.got + b.got, max: a.max + b.max }), { got: 0, max: 0 });
   return { answered, of: qs.length, right: qs.length && answered === qs.length && s.max > 0 ? s.got === s.max : null, at };
 }
 // The answer in a few words: “Thursday, 4 p.m.”
 export function answerText(content: JSONContent | null | undefined, r: Responses | undefined): string {
   const c = publicOf(content);
-  const nodes = nodesById(c);
-  const all = questionIds(c, r).map((q) => answerLabel(nodes[q.id], r?.[q.id])).filter(Boolean);
+  const nodes = nodesById(c), now = shownAnswers(content, r ?? {});
+  const all = questionIds(c, now).map((q) => answerLabel(nodes[q.id], now[q.id])).filter(Boolean);
   return all.length > 4 ? `${all.slice(0, 4).join(', ')}…` : all.join(', ');
 }
 export function rightText(content: JSONContent | null | undefined, key: AnswerKey | undefined): string {

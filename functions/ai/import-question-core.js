@@ -506,6 +506,300 @@ function sortedRich(rich) {
   return rich ? Object.fromEntries(Object.entries(rich).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : null;
 }
 
+// src/lib/keptPlaces.ts
+var PACK = {
+  categorise: { how: "map", rows: "items", cols: "cats" },
+  label: { how: "map", rows: "points", cols: "labels" },
+  gapped: { how: "map", cols: "options" },
+  matching: { how: "map", rows: "statements", cols: "options" },
+  sentences: { how: "order", rows: "items" },
+  odd: { how: "odd", rows: "words" },
+  pairs: { how: "each", rows: "items" },
+  highlight: { how: "words" },
+  fix: { how: "fix" }
+};
+var howOfNode = (n) => n.type === "choice" || n.type === "mcq" ? "one" : n.type === "match" ? "map" : n.type === "randomPick" ? "cards" : n.type === "reflect" ? "items" : n.type === "pq" ? PACK[String(n.attrs?.kind)]?.how : void 0;
+var howOfEntry = (e) => e.kind === "mcq" || e.kind === "multi" ? "one" : e.kind === "match" ? "map" : e.kind === "pack" ? PACK[String(e.t)]?.how : void 0;
+var places = (p, list) => p?.at ?? list.map((_, i) => i);
+var inOrder = (p, list) => p ? p.at.map((s) => list[s]) : list;
+var spread = (p, list, empty) => {
+  if (!p) return list;
+  const out = Array.from({ length: p.n }, () => empty);
+  p.at.forEach((s, i) => {
+    out[s] = list[i] ?? empty;
+  });
+  return out;
+};
+var toShown = (p, s) => typeof s !== "number" ? -1 : p ? p.at.indexOf(s) : s;
+var toStored = (p, i) => typeof i !== "number" ? -1 : p ? p.at[i] ?? -1 : i;
+var samePlaces = (p, same2, to) => !p ? same2 : to === "shown" ? p.at.map((s) => p.at.indexOf(same2[s])) : spread(p, same2.map((g) => p.at[g]), -1).map((g, i) => g < 0 ? i : g);
+var mark = (s) => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+};
+function common(a, b) {
+  const out = [];
+  let from = 0, endA = a.length, endB = b.length;
+  while (from < endA && from < endB && a[from] === b[from]) out.push([from, from++]);
+  const tail = [];
+  while (endA > from && endB > from && a[endA - 1] === b[endB - 1]) tail.push([--endA, --endB]);
+  const n = endA - from, m = endB - from;
+  if (n && m && n * m <= 4e6) {
+    const best = new Uint32Array((n + 1) * (m + 1)), w = m + 1;
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) best[i * w + j] = a[from + i] === b[from + j] ? best[(i + 1) * w + j + 1] + 1 : Math.max(best[(i + 1) * w + j], best[i * w + j + 1]);
+    for (let i = 0, j = 0; i < n && j < m; ) {
+      if (a[from + i] === b[from + j]) out.push([from + i++, from + j++]);
+      else if (best[(i + 1) * w + j] >= best[i * w + j + 1]) i++;
+      else j++;
+    }
+  }
+  return [...out, ...tail];
+}
+var POINT = /^-?[\d.]+,-?[\d.]+$/;
+function alike(a, b) {
+  if (POINT.test(a) && POINT.test(b)) return true;
+  const [x, y] = [a, b].map((s) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""));
+  if (x.startsWith(y) || y.startsWith(x)) return true;
+  const pairs = (s) => Array.from({ length: s.length - 1 }, (_, i) => s.slice(i, i + 2)), left = pairs(x), right = pairs(y), all = left.length + right.length;
+  let both = 0;
+  for (const p of left) {
+    const at = right.indexOf(p);
+    if (at >= 0) {
+      both++;
+      right.splice(at, 1);
+    }
+  }
+  return both * 4 >= all;
+}
+function settle(before, was, now, sort) {
+  const old = places(before, was), words2 = sort === "text" ? was : inOrder(before, was), gone = { ...before?.gone };
+  let n = Math.max(before?.n ?? 0, was.length);
+  const at = now.map(() => -1), from = now.map(() => -1);
+  const free = new Set(old.map((_, i) => i));
+  const take = (i, k) => {
+    at[i] = old[k];
+    from[i] = k;
+    free.delete(k);
+  };
+  if (sort === "text") for (const [k, i] of common(words2, now)) take(i, k);
+  else now.forEach((w, i) => {
+    if (!w.trim()) return;
+    for (const k of free) if (words2[k] === w) {
+      take(i, k);
+      return;
+    }
+  });
+  if (sort !== "text") now.forEach((w, i) => {
+    if (at[i] >= 0 || !w.trim()) return;
+    const back = Object.keys(gone).find((s) => gone[s] === mark(w));
+    if (back !== void 0) {
+      at[i] = Number(back);
+      delete gone[back];
+    }
+  });
+  if (sort === "mixed") {
+    const left = now.flatMap((_, i) => at[i] < 0 ? [i] : []);
+    if (left.length === 1 && free.size === 1 && alike(words2[[...free][0]], now[left[0]])) take(left[0], [...free][0]);
+  } else if (free.size) for (let i = 0; i < now.length; i++) {
+    if (at[i] >= 0) continue;
+    let end = i;
+    while (end + 1 < now.length && at[end + 1] < 0) end++;
+    const a = i ? from[i - 1] : -1, b = end + 1 < now.length ? from[end + 1] : words2.length, size = end - i + 1;
+    const whole = i === 0 && end === now.length - 1;
+    if ((i === 0 || a >= 0) && (end + 1 === now.length || b >= 0) && b - a - 1 === size && (!whole || size === 1) && Array.from({ length: size }, (_, k) => free.has(a + 1 + k) && !!now[i + k].trim() && !!words2[a + 1 + k].trim() && alike(words2[a + 1 + k], now[i + k])).every(Boolean)) for (let k = 0; k < size; k++) take(i + k, a + 1 + k);
+    i = end;
+  }
+  now.forEach((_, i) => {
+    if (at[i] < 0) {
+      for (const k of free) if (!words2[k].trim()) {
+        take(i, k);
+        break;
+      }
+    }
+  });
+  now.forEach((_, i) => {
+    if (at[i] < 0) at[i] = n++;
+  });
+  if (sort !== "text") {
+    for (const k of free) if (words2[k].trim()) gone[old[k]] = mark(words2[k]);
+  }
+  if (n === at.length && at.every((s, i) => s === i)) return void 0;
+  return { at, n, ...Object.keys(gone).length ? { gone } : {} };
+}
+var UNSEEN = "\u200B";
+var CARD = { type: "pickCard", attrs: { title: "" }, content: [{ type: "paragraph" }] };
+var strings = (x) => Array.isArray(x) ? x.map((v) => String(v ?? "")) : [];
+var cardWords = (n) => {
+  const { attrs, content } = n;
+  return JSON.stringify([attrs?.title ?? "", content ?? []]);
+};
+var aroundGaps = (text, count) => {
+  const out = Array.from({ length: count }, () => ""), parts = text.split(/\{\{(\d+)\}\}/);
+  for (let i = 1; i < parts.length; i += 2) {
+    const g = Number(parts[i]) - 1;
+    if (g >= 0 && g < count) out[g] = [parts[i - 1].trimEnd().slice(-24), parts[i + 1].trimStart().slice(0, 24)].join("_");
+  }
+  return out;
+};
+var gapsAt = (text, to) => text.replace(/\{\{(\d+)\}\}/g, (all, d) => {
+  const g = to(Number(d) - 1);
+  return g >= 0 ? `{{${g + 1}}}` : all;
+});
+var richAt = (rich, list, to) => !rich ? rich : Object.fromEntries(Object.entries(rich).flatMap(([k, v]) => {
+  const m = new RegExp(`^${list}\\.(\\d+)$`).exec(k);
+  if (!m) return [[k, v]];
+  const i = to(Number(m[1]));
+  return i >= 0 ? [[`${list}.${i}`, v]] : [];
+}));
+function partsOf(n) {
+  const a = n.attrs ?? {}, d = a.data ?? {};
+  if (n.type === "match") return { rows: strings(a.left), cols: strings(a.right), sort: { rows: "list", cols: "mixed" } };
+  if (n.type === "randomPick") return { rows: (n.content ?? []).map((c) => cardWords(shownContent(c))), sort: { rows: "list", cols: "list" } };
+  if (n.type !== "pq") return { cols: strings(a.options), sort: { rows: "list", cols: "list" } };
+  switch (a.kind) {
+    case "categorise":
+      return { rows: strings(d.items), cols: strings(d.cats), sort: { rows: "mixed", cols: "list" } };
+    case "label":
+      return { rows: (d.points ?? []).map((p) => `${p?.x},${p?.y}`), cols: strings(d.labels), sort: { rows: "list", cols: "mixed" } };
+    case "gapped":
+      return { rows: aroundGaps(String(d.text ?? ""), Number(d.gaps) || 0), cols: strings(d.options), sort: { rows: "list", cols: "mixed" } };
+    case "matching":
+      return { rows: strings(d.statements), cols: strings(d.options).map((o, i) => String(d.names?.[i] ?? "").trim() || o), sort: { rows: "list", cols: "list" } };
+    case "sentences":
+      return { rows: strings(d.items), sort: { rows: "mixed", cols: "list" } };
+    case "odd":
+      return { rows: strings(d.words), sort: { rows: "mixed", cols: "list" } };
+    case "pairs":
+      return { rows: (d.items ?? []).map((x) => String(x?.say ?? "")), each: (d.items ?? []).map((x) => strings(x?.options)), sort: { rows: "list", cols: "mixed" } };
+    default:
+      return { rows: strings(d.toks), sort: { rows: "text", cols: "list" } };
+  }
+}
+function lists(n, k, to) {
+  const a = { ...n.attrs }, move = (p, list, empty) => to === "shown" ? inOrder(p, list ?? []) : spread(p, list ?? [], empty);
+  const index = (p) => (i) => to === "shown" ? toShown(p, i) : toStored(p, i);
+  delete a.kept;
+  if (to === "stored") a.kept = k;
+  if (n.type === "randomPick") return { ...n, attrs: a, content: move(k.rows, n.content, CARD) };
+  if (n.type === "match") return { ...n, attrs: { ...a, left: move(k.rows, a.left, ""), right: move(k.cols, a.right, "") } };
+  if (n.type !== "pq") return { ...n, attrs: { ...a, options: move(k.cols, a.options, ""), ...a.richWords ? { richWords: richAt(a.richWords, "options", index(k.cols)) } : {} } };
+  const d = { ...a.data }, about = PACK[String(a.kind)];
+  if (about?.cols) d[about.cols] = move(k.cols, d[about.cols], "");
+  if (a.kind === "pairs") {
+    if (to === "shown") d.items = inOrder(k.rows, d.items ?? []).map((x, i) => ({ ...x, options: inOrder(k.each?.[i], x?.options ?? []) }));
+    else d.items = spread(k.rows, (d.items ?? []).map((x, i) => ({ ...x, options: spread(k.each?.[i], x.options ?? [], "") })), { say: "", options: [] });
+  } else if (a.kind === "gapped") {
+    d.text = gapsAt(String(d.text ?? ""), index(k.rows));
+    d.gaps = k.rows ? to === "shown" ? k.rows.at.length : k.rows.n : d.gaps;
+  } else if (about?.rows) d[about.rows] = move(k.rows, d[about.rows], a.kind === "label" ? { x: -50, y: -50 } : "");
+  if (a.kind === "matching") {
+    d.names = move(k.cols, d.names, "");
+    if (a.richWords) a.richWords = richAt(a.richWords, "names", index(k.cols));
+  }
+  return { ...n, attrs: { ...a, data: d } };
+}
+function keyLists(e, k, to) {
+  const how = howOfEntry(e), out = { ...e };
+  delete out.kept;
+  if (to === "stored") out.kept = k;
+  const col = (i) => i < 0 ? i : to === "shown" ? toShown(k.cols, i) : toStored(k.cols, i), row = (i) => i < 0 ? i : to === "shown" ? toShown(k.rows, i) : toStored(k.rows, i);
+  const rows = (list) => to === "shown" ? inOrder(k.rows, list) : spread(k.rows, list, -1);
+  if (how === "one") {
+    out.correct = Array.isArray(e.correct) ? e.correct.map(col).filter((i) => i >= 0) : col(e.correct);
+    if (e.optFb) out.optFb = to === "shown" ? inOrder(k.cols, e.optFb).map((x) => x ?? "") : spread(k.cols, e.optFb, "");
+    if (e.richWords) out.richWords = richAt(e.richWords, "feedback", (i) => col(i));
+  } else if (e.kind === "match") {
+    out.map = rows((e.map ?? []).map(col));
+    if (e.same) out.same = samePlaces(k.cols, e.same, to);
+  } else if (e.kind === "pack") {
+    const x = { ...e.k };
+    if (how === "map") {
+      x.map = rows((x.map ?? []).map(col));
+      if (x.same) x.same = samePlaces(e.t === "categorise" ? k.rows : k.cols, x.same, to);
+    } else if (how === "order") {
+      x.order = (x.order ?? []).map(row);
+      if (x.same) x.same = samePlaces(k.rows, x.same, to);
+    } else if (how === "odd") x.odd = row(x.odd);
+    else if (how === "each") {
+      const each = (i, v) => v < 0 ? v : to === "shown" ? toShown(k.each?.[i], v) : toStored(k.each?.[i], v);
+      x.map = to === "shown" ? inOrder(k.rows, x.map ?? []).map((v, i) => each(i, v)) : rows((x.map ?? []).map((v, i) => each(i, v)));
+    }
+    out.k = x;
+  }
+  return out;
+}
+var CHOOSE = ["choice", "checklist", "single", "multi", "rank"];
+var seen = (type, list) => strings(list).filter((o) => type === "reflect" ? !!o : !!o.trim());
+function settleItem(type, now, was) {
+  if (!was || !CHOOSE.includes(String(now.type)) || !CHOOSE.includes(String(was.type))) return now;
+  const options = seen(type, now.options), kept = settle(was.kept, seen(type, was.options), options, "list");
+  if (!kept) return now;
+  const points = now.points && (now.options ?? []).flatMap((o, i) => o.trim() ? [now.points[i] ?? null] : []);
+  return { ...now, options: spread(kept, options, UNSEEN), ...points ? { points: spread(kept, points, null) } : {}, kept };
+}
+var shownItem = (q) => {
+  if (!q.kept) return q;
+  const { kept, ...rest } = q;
+  return { ...rest, options: inOrder(kept, q.options ?? []), ...q.points ? { points: inOrder(kept, q.points) } : {} };
+};
+var eachNode = (n, see) => {
+  see(n);
+  n.content?.forEach((c) => eachNode(c, see));
+};
+var same = (a, b) => (a.type === b.type || howOfNode(a) === "one" && howOfNode(b) === "one") && a.attrs?.kind === b.attrs?.kind;
+function keepPlaces(content, key, before) {
+  if (!before) return { content, key };
+  const was = /* @__PURE__ */ new Map();
+  eachNode(before, (n) => {
+    if (n.attrs?.id && (howOfNode(n) || n.type === "survey") && !was.has(String(n.attrs.id))) was.set(String(n.attrs.id), n);
+  });
+  if (!was.size) return { content, key };
+  const nextKey = { ...key };
+  const walk = (n) => {
+    const inside = n.content ? { ...n, content: n.content.map(walk) } : n;
+    const id = n.attrs?.id ? String(n.attrs.id) : "", old = id ? was.get(id) : void 0, how = howOfNode(n);
+    if (!old || n.attrs?.example || old.attrs?.example || !same(n, old)) return inside;
+    if (n.type === "survey" || n.type === "reflect") {
+      const list = n.type === "survey" ? "questions" : "items", items = n.attrs[list] ?? [], olds = old.attrs[list] ?? [];
+      const next = items.map((q) => settleItem(n.type, q, olds.find((x) => x.id === q.id)));
+      return next.some((q, i) => q !== items[i]) ? { ...inside, attrs: { ...n.attrs, [list]: next } } : inside;
+    }
+    if (!how || how !== "cards" && !key[id]) return inside;
+    const kept0 = old.attrs?.kept, a = partsOf(old), b = partsOf(how === "cards" ? n : inside), kept = {};
+    const rows = b.rows && settle(kept0?.rows, a.rows ?? [], b.rows, b.sort.rows), cols = b.cols && settle(kept0?.cols, a.cols ?? [], b.cols, b.sort.cols);
+    if (rows) kept.rows = rows;
+    if (cols) kept.cols = cols;
+    if (b.each) {
+      const place = places(rows, b.rows), wasAt = places(kept0?.rows, a.rows ?? []);
+      const each = b.each.map((list, i) => {
+        const s = place[i], k = wasAt.indexOf(s);
+        return k < 0 ? null : settle(kept0?.each?.[k], a.each?.[s] ?? [], list, "mixed") ?? null;
+      });
+      if (each.some(Boolean)) kept.each = each;
+    }
+    if (!kept.rows && !kept.cols && !kept.each) return inside;
+    if (key[id]) nextKey[id] = keyLists(key[id], kept, "stored");
+    return lists(inside, kept, "stored");
+  };
+  return { content: walk(content), key: nextKey };
+}
+var holdsKept = (n) => !!n.attrs?.kept || n.type === "survey" && !!n.attrs?.questions?.some((q) => q.kept) || n.type === "reflect" && !!n.attrs?.items?.some((q) => q.kept) || !!n.content?.some(holdsKept);
+function shownContent(content, { key, surveys = true } = {}) {
+  if (!content || !holdsKept(content)) return content;
+  const walk = (n) => {
+    const out = n.content ? { ...n, content: n.content.map(walk) } : n, a = n.attrs;
+    if (n.type === "survey") return surveys && a?.questions ? { ...out, attrs: { ...a, questions: a.questions.map(shownItem) } } : out;
+    if (n.type === "reflect") return a?.items ? { ...out, attrs: { ...a, items: a.items.map(shownItem) } } : out;
+    if (!a?.kept || key && n.type !== "randomPick" && !key[String(a.id)]) return out;
+    return lists(out, a.kept, "shown");
+  };
+  return walk(content);
+}
+var shownEntry = (e) => e.kept ? keyLists(e, e.kept, "shown") : e;
+var shownKey = (key) => Object.values(key).some((e) => e?.kept) ? Object.fromEntries(Object.entries(key).map(([id, e]) => [id, e && typeof e === "object" ? shownEntry(e) : e])) : key;
+var storedEntry = (e, now) => now?.kept ? keyLists(e, now.kept, "stored") : e;
+
 // src/lib/questions.ts
 function shuffle2(list, seed) {
   let h = 2166136261;
@@ -532,7 +826,7 @@ function mixed(list, seed) {
 var matchOptions = (rights, extras, id) => shuffle2([...rights.filter((r) => r.trim()), ...extras.filter((x) => x.trim()).sort()], id);
 var splitWords = (s) => s.trim().split(/\s+/).filter(Boolean);
 var pairOn = (a) => a.mode === "slots" && !!a.pair && typeof a.pair === "object" && a.pair.off !== true;
-function splitKey(content, keepActivities = false) {
+function splitKey(content, keepActivities = false, before) {
   const key = {};
   const activities = {};
   const dropAnswers = [];
@@ -661,9 +955,10 @@ function splitKey(content, keepActivities = false) {
     if (n.content) out.content = n.content.map(fillBanks);
     return out;
   };
-  return { content: fillBanks(pub), key, activities };
+  return { ...keepPlaces(fillBanks(pub), key, before), activities };
 }
-function mergeKey(content, key) {
+function mergeKey(saved, savedKey) {
+  const content = shownContent(saved, { key: savedKey }), key = shownKey(savedKey);
   const dropped = [];
   const findDrops = (n) => {
     const k = n.type === "dropgap" ? key[n.attrs?.id] : void 0;
@@ -723,5 +1018,8 @@ function mergeKey(content, key) {
 }
 export {
   mergeKey,
-  splitKey
+  shownContent,
+  shownKey,
+  splitKey,
+  storedEntry
 };
