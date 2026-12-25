@@ -2,10 +2,11 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { initializeApp, deleteApp } from 'firebase/app';
-import { getFirestore, connectFirestoreEmulator, collection, doc, setDoc, updateDoc, getDoc, getDocs, query, where, terminate, increment, serverTimestamp, runTransaction, writeBatch, deleteDoc } from 'firebase/firestore';
+import { getFirestore, connectFirestoreEmulator, collection, doc, FieldPath, setDoc, updateDoc, getDoc, getDocs, query, where, terminate, increment, serverTimestamp, runTransaction, writeBatch, deleteDoc } from 'firebase/firestore';
 import { assessCopyForLearner, assessTaskForLearner, resubmitCorrectionForLearner, runExamForLearner, settleExam } from '../functions/learning/assessment.js';
 import { checkSubTaskForLearner } from '../functions/learning/check-subtask.js';
 import { syncClassAccess } from '../functions/learning/class-access.js';
+import { keepSharedAnswers } from '../functions/learning/shared-copy.js';
 import { resolveLearner } from '../functions/learning/join.js';
 import { createInvitationRequest } from '../functions/accounts/invitations.js';
 import { reserveCallRoom, finishCallRoom } from '../functions/learning/call-rooms.js';
@@ -241,6 +242,23 @@ try {
     assessTaskForLearner(admin, { uid: 'learner' }, { classId: 'c1', itemId: 'i1', taskId: 't1' }),
   ]);
   assert.equal((await admin.doc('classes/c1/answers/t1_learner').get()).get('attempts'), 1, 'concurrent checks must count once');
+  // Work done in a group's copy becomes each one's own, and a learner's save puts whole answers in place (saveResponses).
+  await admin.doc('classes/c1/items/i1/tasks/tkeep').set({ kind: 'task', content: { type: 'doc', content: [{ type: 'gap', attrs: { id: 'a.1' } }, { type: 'pq', attrs: { id: 'odd', kind: 'odd' } }] } });
+  await admin.doc('classes/c1/items/i1/tasks/tkeep/private/key').set({ 'a.1': { kind: 'gap', answers: ['went'] } });
+  const made = [{ v: JSON.stringify('went'), b: 'learner', t: 1 }, { v: JSON.stringify({ pick: 1, reason: 'Yes' }), b: 'other', t: 2 }];
+  const live = { 'copies/c1/tkeep/who': { learner: 'g-1', other: 'g-1' }, 'copies/c1/tkeep/c/g-1/r': { tkeep: { 'a%2E1': made[0], odd: made[1] } } };
+  const liveDb = { ref: (path) => ({ child: (c) => liveDb.ref(`${path}/${c}`), get: async () => ({ val: () => live[path] ?? null }) }) };
+  assert.equal(await keepSharedAnswers(admin, liveDb, 'c1', 'i1', ['tkeep']), 2);
+  const keptRef = doc(learner, 'classes/c1/answers/tkeep_learner'), kept = async () => (await admin.doc('classes/c1/answers/tkeep_learner').get()).data();
+  await setDoc(keptRef, { learnerUid: 'learner', learnerId: 'one', itemId: 'i1', taskId: 'tkeep', responses: { odd: { reason: 'No' } }, updatedAt: serverTimestamp() },
+    { mergeFields: ['learnerUid', 'learnerId', 'itemId', 'taskId', 'updatedAt', new FieldPath('responses', 'odd')] });
+  assert.deepEqual((await kept()).responses, { 'a.1': 'went', odd: { reason: 'No' } });
+  await denied('learner cannot say their work came from a group', () => updateDoc(keptRef, { shared: { copy: 'g-9', print: 'x' } }));
+  live['copies/c1/tkeep/c/g-1/done'] = { tkeep: { by: 'other', at: 9 } };
+  await keepSharedAnswers(admin, liveDb, 'c1', 'i1');
+  assert.equal((await kept()).checked, false, 'changed by the learner, so it stays theirs');
+  const both = (await admin.doc('classes/c1/answers/tkeep_other').get()).data();
+  assert.deepEqual([both.checked, both.score, both.submittedAt, both.responses['a.1']], [true, 1, 9, 'went']);
   await admin.doc('classes/c1/items/i1/tasks/tunknown').set({
     kind: 'task', hidden: false, locked: false, afterCheck: 'retry',
     content: { type: 'doc', content: [{ type: 'gap', attrs: { id: 'known' } }, { type: 'gap', attrs: { id: 'unknown' } }] },
