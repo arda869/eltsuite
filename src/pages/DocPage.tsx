@@ -169,7 +169,7 @@ export function DocPage() {
   return (
     <div className={'dp k-' + kind}>
       {kind === 'lesson' ? (
-        <TopBar file short={phone && profile?.role === 'teacher'} app={home.k} path={lesson ? [] : [{ label: home.name, to: home.to }]} note={note} menus={role === 'edit' ? <span ref={setMenuSlot} className="suite-slot" /> : undefined} beside={role === 'edit' ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
+        <TopBar file short={phone && profile?.role === 'teacher'} app={home.k} path={lesson ? [] : [{ label: home.name, to: home.to }]} note={note} menus={role === 'edit' && !phone ? <span ref={setMenuSlot} className="suite-slot" /> : undefined} beside={role === 'edit' ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
             <FileName label="Title" value={title} onType={setTitle} onSave={(name) => renameDoc(d!.id, name)} />
           ) : (
             <span className="dp-title ro">{title || (KIND_LABEL[kind] ?? 'File')}</span>

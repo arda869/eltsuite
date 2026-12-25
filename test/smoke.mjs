@@ -1517,6 +1517,7 @@ const J = {
     await T.waitForFunction(() => !document.querySelector('.copy-row'));
     await has(mia, 0, '', 'The class should start with an empty copy.');
     await box(mia, 0).click(); await mia.keyboard.type('walked');
+    await has(mia, 0, 'walked', 'What Mia types should stay in the class’s copy.');
     await has(leo, 0, 'walked', 'The class should share one copy.'); await has(T, 0, 'walked', 'The teacher should see the class’s copy.');
     await T.locator('.lp-class li').first().getByRole('img', { name: /Written by: Mia/ }).waitFor();
     if (await mia.getByRole('button', { name: /^Check/ }).count()) throw Error('In the class’s copy the teacher shows the answers.');
@@ -7139,7 +7140,8 @@ const J = {
     await s.p.goto(`${BASE}/settings`); await see(s.p, '.set-sec', 'the learner’s settings', 30000);
     const bar = await s.p.evaluate(() => { const shown = (el) => el.getClientRects().length > 0; return { me: Math.round(document.querySelector('.topbar .account-anchor').getBoundingClientRect().right), messages: [...document.querySelectorAll('.topbar :is(a, button)')].filter((el) => shown(el) && /^Messages/.test(el.getAttribute('aria-label') ?? '')).length }; });
     if (bar.me > 390 || bar.messages !== 1) throw Error('The bar of a learner’s Settings doesn’t fit a phone: ' + JSON.stringify(bar));
-    if (await s.p.locator('.set-sec[data-group="teaching"]').count()) throw Error('A learner’s Settings has the group Teaching');
+    // Spelling is a learner's own (their group Writing). Nothing else from the teachers' group Teaching is here.
+    if (await s.p.locator('.set-sec[data-group="teaching"]:not([data-title="Spelling"])').count()) throw Error('A learner’s Settings has a setting for teaching');
     // Every kind of activity, each a task of one lesson.
     await s.p.evaluate(async ({ classId, itemId }) => {
       const { ACTIVITY_KINDS } = await import('/src/communicative/model.ts'), { newCommunicativeActivity: newActivity } = await import('/src/communicative/ActivityEditor.tsx');
@@ -8819,7 +8821,10 @@ const J = {
     // Choose the class, then the window's button adds the lesson to it.
     const addWin = s.p.getByRole('dialog', { name: /to a class/ });
     await addWin.getByRole('radio', { name: /Demo/ }).click();
-    const [c] = await Promise.all([s.ctx.waitForEvent('page', { timeout: 15000 }), addWin.getByRole('button', { name: /^Add to Demo/ }).click()]);
+    await addWin.getByRole('button', { name: /^Add to Demo/ }).click();
+    // The library stays where it was: a notice says where the lesson went and opens it.
+    await s.p.getByText('Added to Demo class.').waitFor({ timeout: 15000 });
+    const [c] = await Promise.all([s.ctx.waitForEvent('page', { timeout: 15000 }), s.p.getByRole('button', { name: 'Open it', exact: true }).click()]);
     await c.locator('.wysiwyg, .ProseMirror').first().waitFor();
     if (!c.url().includes('/class/')) throw Error('The copy did not open in the class: ' + c.url());
     if (await lessonTypeNow(c) !== 'Self-practice') throw Error('The copy in the class is not self-practice.');

@@ -145,6 +145,8 @@ export type TaskPaneProps = {
   onOpenGroups: (start?: string) => void;
   /** Makes Version B of a task that has only one. */
   onMakeVersion?: () => void;
+  /** Version B, C… is open: what can make it easier than the first in one press. */
+  easier?: { fewer?: () => void; wordBox?: () => void };
   classChecksSpelling: boolean;
   /** Saves the task's content with a question's spelling setting changed. */
   onContent: (content: JSONContent) => void;
@@ -154,7 +156,7 @@ export type TaskPaneProps = {
   instruction?: string;
 };
 
-export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, onOpenGroups, onMakeVersion, classChecksSpelling, onContent, exam, before, instruction }: TaskPaneProps) {
+export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, onOpenGroups, onMakeVersion, easier, classChecksSpelling, onContent, exam, before, instruction }: TaskPaneProps) {
   const fam = familyOf(tasks, task);
   const main = fam[0] ?? task;
   const d: Dist = main.dist ?? { mode: 'same', sameId: main.id };
@@ -302,6 +304,16 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
               <div className="tp-everyone">
                 <span>{tr('Everyone gets')}</span>
                 <button type="button" className={tint(everyone)} aria-label={`${tr('Everyone gets')} ${versionName(fam.find((f) => f.id === everyone) ?? main)}. Change it`} title="Click to change" onClick={() => void setDist(nextSameVersion(d, fam))}>{letters[everyone]}</button>
+              </div>
+            )}
+            {/* The open version began as a copy of the first: two quick ways to make it easier. */}
+            {parts.versions && (easier?.fewer || easier?.wordBox) && (
+              <div className="tp-another">
+                <div className="tp-who-head"><span>Make {versionName(task)} easier</span></div>
+                <div className="tp-acts">
+                  {easier.fewer && <button type="button" className="tp-btn" onClick={easier.fewer}>Fewer questions</button>}
+                  {easier.wordBox && <button type="button" className="tp-btn" onClick={easier.wordBox}>Add a word box</button>}
+                </div>
               </div>
             )}
             {/* One learner needs something easier: the way in, before there is a second version. */}

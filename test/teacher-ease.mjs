@@ -90,7 +90,9 @@ try {
     await shot('some-learners');
     await p.locator('.tp-another').getByRole('button', { name: 'Make Version B' }).click();
     await p.locator('.variant-row').first().waitFor();
-    assert.equal(await p.locator('.tp-another').count(), 0);
+    // The offer to make Version B is gone. With B open, the same place offers to make it easier.
+    await p.locator('.tp-another').getByRole('button', { name: 'Make Version B' }).waitFor({ state: 'detached' });
+    await p.locator('.tp-another').getByRole('button', { name: 'Fewer questions' }).waitFor();
     await p.waitForTimeout(600); await shot('version-b');
   });
   await step('A learner just added: how they sign in is there to copy', async () => {
