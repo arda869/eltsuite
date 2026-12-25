@@ -303,6 +303,8 @@
 /* Exam Prep is a dark sheet in dark mode. Keep these overrides after the paper
    rules above so the on-screen task never combines black print ink with dark paper. */
 @media screen {
+  /* A chosen answer in Young learner: the light pen, as in the other styles. */
+  :root[data-theme='dark'] [data-lesson-style='young'] { --pen: #a8c5ff; }
   :root[data-theme='dark'] .task-frame[data-lesson-style='exam'] {
     --x-ink: #eeeae2;
     --x-muted: #bcb5ab;

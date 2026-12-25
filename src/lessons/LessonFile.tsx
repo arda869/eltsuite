@@ -232,14 +232,13 @@ export function AddToClassButton({ d, hasTasks }: { d: SharedDoc; hasTasks: bool
 function StyleDialog({ value, onClose, onSave }: { value: LessonStyle; onClose: () => void; onSave: (v: LessonStyle) => void }) {
   const [v, setV] = useState(value);
   return (
-    <Window title="Lesson style" label="Lesson style" size="sm" onClose={onClose}
+    <Window title="Lesson style" size="lg" onClose={onClose}
       actions={<>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="button" className="btn primary" onClick={() => onSave(v)}>Save</button>
+          <button type="button" className="btn primary" onClick={() => onSave(v)}>Use this style</button>
       </>}
     >
-      <LessonStylePicker value={v} onChange={setV} />
-        <span className="hint">When you add this lesson to a class, it takes the class’s style.</span>
+      <LessonStylePicker value={v} onChange={setV} alone note="In a class, the lesson takes the class’s style." />
     </Window>
   );
 }

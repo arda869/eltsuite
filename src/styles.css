@@ -4468,6 +4468,7 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 :root[data-theme='dark'] .signin .intro p { color: #bdbdbd; }
 :root[data-theme='dark'] .doc .ProseMirror blockquote, :root[data-theme='dark'] .task-body blockquote { color: #bdbdbd; }
 :root[data-theme='dark'] .letter { color: #bdbdbd; }
+:root[data-theme='dark'] .opt.on .letter { color: var(--on-ink); }
 :root[data-theme='dark'] .c-letter { color: #bdbdbd; }
 :root[data-theme='dark'] .match-item.active { background: #2c2c2a; }
 :root[data-theme='dark'] .q-notes { color: #bdbdbd; }
