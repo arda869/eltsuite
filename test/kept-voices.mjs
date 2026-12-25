@@ -1,5 +1,7 @@
 // A voice somebody has recorded is never thrown away, and a player plays at the speed it shows.
 import assert from 'node:assert/strict';
+import { choose } from './recording-editor.mjs';
+import { openSaved } from './recording-everyday.mjs';
 import { film, project } from './video-media.mjs';
 
 const btn = (p, name) => p.getByRole('button', { name, exact: true });
@@ -55,12 +57,16 @@ export async function togetherKept(s, base) {
 }
 
 export async function undoWhileRecording(s, base) {
-  const { p } = s;
+  const { p, demo } = s;
   await microphone(p); await p.setViewportSize({ width: 1440, height: 900 });
-  await p.goto(`${base}/media/recording/new`); await btn(p, 'Start recording').click(); await btn(p, 'Stop recording').waitFor({ timeout: 30000 }); await p.waitForTimeout(1500);
+  await openSaved(p, base, demo);
+  await choose(p, 'Add', 'Recording on a new track'); await p.locator('.sx-start-take').waitFor();
+  const script = p.getByRole('switch', { name: 'Write a script from my voice with AI' }); if (await script.count() && await script.isChecked()) await script.click();
+  await p.locator('.sx-start-take').click(); await btn(p, 'Stop recording').waitFor({ timeout: 30000 }); await p.waitForTimeout(1500);
+  const before = (await names(p)).length;
   await p.evaluate(() => document.activeElement?.blur?.()); await p.keyboard.press('Control+z'); await p.locator('.ed-note', { hasText: 'Stop first' }).waitFor();
-  await p.keyboard.press('Delete'); await btn(p, 'Stop recording').click();
-  await p.locator('.sx-clip').waitFor({ timeout: 30000 }); assert.equal(await p.locator('.sx-clip').count(), 1);
+  await p.keyboard.press('Delete'); await p.evaluate(() => document.activeElement?.blur?.()); await p.keyboard.press('r');
+  await p.waitForFunction((n) => document.querySelectorAll('.sx-clip').length === n, before + 1, { timeout: 30000 });
 }
 
 // The speeds open inside the screen, and the speed shown is the speed played, also when chosen before the sound came.
