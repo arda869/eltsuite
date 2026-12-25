@@ -52,6 +52,17 @@ export function unmarkComment(doc: Y.Doc, id: string) {
   })));
 }
 
+/** A document’s text for a copy of it, without the marks of comments the copy doesn’t have. */
+export function withoutComments(state: Uint8Array): Uint8Array {
+  const doc = new Y.Doc();
+  Y.applyUpdate(doc, state);
+  const ids = new Set<string>();
+  tabFragments(doc).forEach(({ fragment }) => texts(fragment).forEach((t) => t.toDelta().forEach((d: { attributes?: object }) => Object.entries(d.attributes ?? {}).forEach(([k, v]) => { const id = idIn(v, k); if (id) ids.add(id); }))));
+  if (!ids.size) return state;
+  ids.forEach((id) => unmarkComment(doc, id));
+  return Y.encodeStateAsUpdate(doc);
+}
+
 /** Lights the words of the comments people left without a mark, and puts out the marks nobody’s open comment is behind. */
 export const CommentPlaces = Extension.create<{ get: () => Look }>({
   name: 'commentPlaces',

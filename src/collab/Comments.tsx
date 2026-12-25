@@ -28,11 +28,11 @@ export function when(at: number, now = Date.now()) {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) });
 }
 
-function Message({ m, mine, onEdit, onDelete, deleteLabel }: { m: Msg; mine: boolean; onEdit?: (text: string) => void; onDelete?: () => void; deleteLabel: string }) {
+function Message({ m, mine, onEdit, onDelete, deleteLabel }: { m: Msg; mine: boolean; onEdit?: (text: string) => Promise<boolean>; onDelete?: () => void; deleteLabel: string }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(m.text);
   const [menu, setMenu] = useState(false);
-  const save = () => { const t = text.trim(); if (t && t !== m.text) onEdit?.(t); setEditing(false); };
+  const save = () => { const t = text.trim(); setEditing(false); if (t && t !== m.text) void onEdit?.(t).then((ok) => { if (!ok) { setText(t); setEditing(true); } }); };
   return (
     <div className="cm-msg">
       <span className="cm-face"><PersonFace id={m.from ? undefined : m.by} name={m.name} size={28} /></span>
@@ -76,14 +76,14 @@ function Message({ m, mine, onEdit, onDelete, deleteLabel }: { m: Msg; mine: boo
 
 export function CommentThread({ id, t, me, active, onOpen, onReply, onResolve, onReopen, onEdit, onDelete, onHover }: {
   id: string; t: Thread; me: string; active: boolean;
-  onOpen: () => void; onReply: (text: string) => void; onResolve?: () => void; onReopen?: () => void;
-  onEdit: (reply: string | null, text: string) => void; onDelete: (reply: string | null) => void; onHover?: (on: boolean) => void;
+  onOpen: () => void; /** False when it couldn’t be saved: the words stay in the box. */ onReply: (text: string) => Promise<boolean>; onResolve?: () => void; onReopen?: () => void;
+  onEdit: (reply: string | null, text: string) => Promise<boolean>; onDelete: (reply: string | null) => void; onHover?: (on: boolean) => void;
 }) {
   const [text, setText] = useState('');
   const box = useRef<HTMLDivElement>(null);
   const replies = Object.entries(t.r ?? {}).sort((a, b) => a[1].at - b[1].at);
   useEffect(() => { if (active) box.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [active]);
-  const send = () => { const x = text.trim(); if (!x) return; onReply(x); setText(''); };
+  const send = () => { const x = text.trim(); if (!x) return; setText(''); void onReply(x).then((ok) => { if (!ok) setText((now) => now || x); }); };
   return (
     <div
       ref={box}

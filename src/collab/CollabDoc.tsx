@@ -97,6 +97,7 @@ import { newIpa } from '../editor/Ipa';
 import { EmojiTool } from '../emoji/EmojiPicker';
 import { SymbolTool } from '../editor/Symbols';
 import { EditorClassContext } from '../editor/context';
+import { wholeText } from './versions';
 import { CommentPlaces, placesOf, spotAt, tabOfComment, unmarkComment, type Spot } from './commentPlaces';
 import { COMMENT_HOLD, heldRange, holdSelection } from '../editor/holdSelection';
 import { ProsodyTool } from '../editor/Prosody';
@@ -271,7 +272,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const [threads, setThreads] = useState<Record<string, Thread>>({});
   const threadsIn = useRef(false); // the comments have been read
   const [who, setWho] = useState<Record<string, { name: string; color: string }>>({});
-  const [draft, setDraft] = useState<{ quote: string } | null>(null);
+  const [draft, setDraft] = useState<{ quote: string; /** where the words are, should the comment be sent from another tab */ tab?: string; spot?: Spot | null } | null>(null);
   // A comment being written comes in front of an element's settings in the side.
   useEffect(() => { if (draft) frontElementTab(false); }, [draft]);
   const [draftText, setDraftText] = useState('');
@@ -639,7 +640,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const downloadWord = (json: JSONContent, name: string) => { const review = reviewOf(json); if (review) setFileFor({ doc: json, name, review }); else void wordFile(json, name, false); };
   const startComment = () => {
     if (!quote) return;
-    setDraft({ quote });
+    setDraft({ quote, tab: tabId, spot: spotAt(editor, tabId, editor.state.selection.from, editor.state.selection.to) });
     setDraftText('');
     notesNow.current();
   };
@@ -670,18 +671,23 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     const text = draftText.trim();
     if (!text || !draft) return;
     const id = newId();
-    const words = heldRange(editor, COMMENT_HOLD) ?? editor.state.selection;
-    // Somebody who can only comment can’t mark the text: the comment remembers its own place (commentPlaces.ts).
-    const canMark = !!teacher || modes.includes('edit') || modes.includes('suggest'), spot = canMark ? null : spotAt(editor, tabId, words.from, words.to);
-    if (canMark) (words ? editor.chain().setTextSelection(words) : editor.chain())
+    const words = draft.tab === tabId ? heldRange(editor, COMMENT_HOLD) ?? editor.state.selection : null;
+    // The comment remembers its own place too (commentPlaces.ts): somebody who can only comment can’t mark the text.
+    const canMark = !!teacher || modes.includes('edit') || modes.includes('suggest'), spot = words && !(words.from === words.to) ? spotAt(editor, tabId, words.from, words.to) : draft.spot, was = draft;
+    if (canMark && words) editor.chain().setTextSelection(words)
       .command(({ tr }) => (tr.setMeta('collab-ok', true), true))
       .setMark('comment', { id })
       .run();
-    set(collabRef(docKey, `c/${id}`), { by: author.by, name: author.name, color: author.color, text, at: Date.now(), quote: draft.quote, ...(spot ? { spot } : {}) }).catch(() => {});
+    set(collabRef(docKey, `c/${id}`), { by: author.by, name: author.name, color: author.color, text, at: Date.now(), quote: draft.quote, ...(spot ? { spot } : {}) }).catch(() => {
+      if (canMark) unmarkComment(session.doc, id);
+      setDraft(was); setDraftText(text);
+      void tell('We couldn’t save your comment just now. Check your connection and try again. Your words are still here.');
+    });
     setDraft(null);
     setDraftText('');
   };
-  const reply = (id: string, text: string) => text.trim() && set(push(collabRef(docKey, `c/${id}/r`)), { by: author.by, name: author.name, color: author.color, text: text.trim(), at: Date.now() }).catch(() => {});
+  const kept = (job: Promise<unknown>) => job.then(() => true, () => { void tell('We couldn’t save that just now. Check your connection and try again. Your words are still here.'); return false; });
+  const reply = (id: string, text: string) => kept(set(push(collabRef(docKey, `c/${id}/r`)), { by: author.by, name: author.name, color: author.color, text: text.trim(), at: Date.now() }));
   const unmark = (id: string) => {
     if (teacher || modes.includes('edit') || modes.includes('suggest')) unmarkComment(session.doc, id);
   };
@@ -691,7 +697,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     update(collabRef(docKey, `c/${id}`), { resolved: true, resolvedBy: author.by, resolvedAt: Date.now() }).catch(() => {});
   };
   const reopen = (id: string) => update(collabRef(docKey, `c/${id}`), { resolved: false }).catch(() => {});
-  const editComment = (id: string, rid: string | null, text: string) => update(collabRef(docKey, rid ? `c/${id}/r/${rid}` : `c/${id}`), { text, edited: Date.now() }).catch(() => {});
+  const editComment = (id: string, rid: string | null, text: string) => kept(update(collabRef(docKey, rid ? `c/${id}/r/${rid}` : `c/${id}`), { text, edited: Date.now() }));
   const deleteComment = async (id: string, rid: string | null) => {
     if (rid) return void set(collabRef(docKey, `c/${id}/r/${rid}`), null).catch(() => {});
     const n = Object.keys(threads[id]?.r ?? {}).length;
@@ -738,11 +744,12 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const selWords = inEditor || (!sel.empty && !pageSel) ? wordCount((editor.state.doc.cut(sel.from, sel.to).toJSON() ?? { type: 'doc' }) as JSONContent) : pageSel ? pageSel.split(/\s+/).filter(Boolean).length : 0;
   const anySel = selWords > 0;
   // The one word count, from the toolbar and from the menus: a small card under the bar.
-  const counted = wcOpen ? documentStats(editor.getJSON()) : null;
+  const counted = wcOpen ? documentStats({ type: 'doc', content: tabFragments(session.doc).flatMap(({ fragment }) => (yXmlFragmentToProsemirrorJSON(fragment) as JSONContent).content ?? []) }) : null;
   const countCard = counted && (
     <span className="cd-wc" role="status">
       <b>Word count</b>
-      <span className="cd-wc-row"><span>Document</span><b>{wordCount(editor.getJSON())}</b></span>
+      <span className="cd-wc-row"><span>Document</span><b>{counted.words}</b></span>
+      {tabs.length > 1 && <span className="cd-wc-row"><span>This tab</span><b>{wordCount(editor.getJSON())}</b></span>}
       <span className="cd-wc-row"><span>Selected</span><b>{anySel ? selWords : '–'}</b></span>
       <span className="cd-wc-row small"><span>Characters</span><span>{counted.characters}</span></span>
       <span className="cd-wc-row small"><span>Without spaces</span><span>{counted.charactersNoSpaces}</span></span>
@@ -1104,7 +1111,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             ...(tabs.length > 1 ? [{ label: 'Word document (this tab)', icon: 'word', run: () => downloadWord(editor.getJSON(), `${title} – ${tabs.find((t) => t.id === tabId)?.title ?? ''}`) }] : []),
             { label: tabs.length > 1 ? 'PDF (all tabs)' : 'PDF', keys: ['searchable'], icon: 'pdf', run: () => void makePdf({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }) },
             { label: 'With a password…', icon: 'password', keys: ['protect', 'encrypt', 'lock'], run: () => setFileFor({ doc: wholeDoc(), name: title, review: reviewOf(wholeDoc()) }) },
-            { label: 'Plain text (.txt)', icon: 'plainText', run: () => downloadText(editor.getText({ blockSeparator: '\n\n' }), title) },
+            { label: 'Plain text (.txt)', icon: 'plainText', run: () => downloadText(wholeText(session.doc, editor.schema), title) },
           ] },
           { label: tabs.length > 1 ? 'Print (all tabs)' : 'Print', icon: 'print', disabled: !(teacher || canDownload), run: () => printDoc(wholeDoc(), title, exportForRole({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, !!teacher), editor.view.dom) },
           ...(writing ? [] : ['sep' as const, wordCountRow]),

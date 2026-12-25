@@ -135,12 +135,13 @@ export const footnoteNumber = (n: JSONContent) => footnoteNumbers.get(n) ?? 0;
 export type CaseKind = 'sentence' | 'lower' | 'upper' | 'title';
 const titleCase = (s: string) => s.toLowerCase().replace(/(^|[\s\-–—“"(])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
 // Sentence case: a capital after the start of the selection and after . ! ? (as Word does).
+const small = (t: string) => t.replace(/İ/g, 'i').toLowerCase(); // one letter, not an i with a second dot
 function caseOf(text: string, kind: CaseKind, startsSentence: { v: boolean }) {
-  if (kind === 'lower') return text.toLowerCase();
+  if (kind === 'lower') return small(text);
   if (kind === 'upper') return text.toUpperCase();
   if (kind === 'title') return titleCase(text);
   let out = '';
-  for (const ch of text.toLowerCase()) {
+  for (const ch of small(text)) {
     if (startsSentence.v && /\p{L}/u.test(ch)) { out += ch.toUpperCase(); startsSentence.v = false; } else out += ch;
     if (/[.!?]/.test(ch)) startsSentence.v = true;
   }
@@ -155,7 +156,7 @@ export function changeCase(editor: Editor, kind: CaseKind) {
     if (!n.isText) { if (n.isBlock) starts.v = true; return; }
     const a = Math.max(from, pos), b = Math.min(to, pos + n.nodeSize);
     const slice = n.text!.slice(a - pos, b - pos), next = caseOf(slice, kind, starts);
-    if (next !== slice && next.length === slice.length) edits.push({ from: a, to: b, text: next, marks: n.marks });
+    if (next !== slice) edits.push({ from: a, to: b, text: next, marks: n.marks });
   });
   for (const e of edits.reverse()) tr.replaceWith(e.from, e.to, editor.schema.text(e.text, e.marks));
   if (!edits.length) return false;

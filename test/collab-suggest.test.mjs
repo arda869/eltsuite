@@ -1,5 +1,5 @@
 // Suggesting in a Collab document (src/collab/suggest.ts, suggestMerge.ts): whatever changes the text, every word that was
-// there stays, crossed out, every new one is marked, and what isn't words doesn't change. Run: node --test test/suggest-only.test.mjs
+// there stays, crossed out, every new one is marked, and what isn't words doesn't change. Run: node --test test/collab-suggest.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { build } from 'esbuild';
