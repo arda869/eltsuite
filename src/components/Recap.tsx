@@ -153,7 +153,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
               {saved(r)?.status === 'shared' && <i title="Shared"><UiIcon name="check" size={16} /><span className="sr-only">Shared</span></i>}
             </button>)}
           </div>
-          {!noted && <p>We don’t know who was in class, because this lesson wasn’t taught live.</p>}
+          {!noted && <p>We don’t know who was in class, because nobody joined this lesson live.</p>}
         </nav>
         <section className="rc-page" aria-label={`The recap for ${first}`}>
           {cur && <>

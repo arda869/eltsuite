@@ -6210,7 +6210,7 @@ const J = {
     // The recap says who had no attendance recorded and what sharing does, with no box to tick that changes nothing.
     await tools.getByRole('button', { name: /^Lesson recap/ }).click();
     const recap = p.getByRole('dialog', { name: 'Lesson recap' });
-    await recap.getByText('We don’t know who was in class, because nobody opened the lesson on a device.', { exact: true }).waitFor();
+    await recap.getByText('We don’t know who was in class, because nobody joined this lesson live.', { exact: true }).waitFor();
     if (await recap.getByRole('checkbox').count()) throw Error('Lesson recap: a tick box that nothing reads');
     await recap.getByRole('button', { name: 'Close', exact: true }).last().click(); await recap.waitFor({ state: 'detached' });
     // The keys still work: S syncs the class, T opens the timer.
