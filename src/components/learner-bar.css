@@ -47,3 +47,5 @@ html:root .learner-top > .right { flex: 1 1 0; display: flex; align-items: cente
 @keyframes news-in { from { opacity: 0; transform: translateY(-8px); } }
 @media (max-width: 640px) { .news { gap: 8px; padding-inline: 12px; } }
 @media (prefers-reduced-motion: reduce) { .news { animation: none; } }
+/* One line under the bar: the full-width one. */
+html:root .topbar.learner-top { border-bottom-color: transparent; }
