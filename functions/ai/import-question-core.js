@@ -234,6 +234,26 @@ function highlightScript(text) {
   }
   return { toks, groups, turns };
 }
+var sameWords = (list) => new Set(list).size === list.length ? {} : { same: list.map((x) => list.indexOf(x)) };
+function wordSearchLines(r) {
+  const out = /* @__PURE__ */ new Set();
+  for (const x of Array.isArray(r) ? r : []) {
+    const [row, col, dr, dc, len] = String(x).split(",").map(Number);
+    out.add(dr < 0 || dr === 0 && dc < 0 ? (len ? [row + dr * (len - 1), col + dc * (len - 1), -dr || 0, -dc || 0, len] : [row, col, dr, dc]).join(",") : [row, col, dr, dc, ...len ? [len] : []].join(","));
+  }
+  return [...out];
+}
+function otherSpots(grid, size, p) {
+  const own = wordSearchLines([`${p.row},${p.col},${p.dir},${p.word.length}`])[0], out = /* @__PURE__ */ new Set();
+  for (let i = 0; i < grid.length; i++) for (const [dr, dc] of DIRS) {
+    const row = Math.floor(i / size), col = i % size, er = row + dr * (p.word.length - 1), ec = col + dc * (p.word.length - 1);
+    if (er < 0 || er >= size || ec < 0 || ec >= size || [...p.word].some((ch, k) => grid[(row + dr * k) * size + col + dc * k] !== ch)) continue;
+    const line = wordSearchLines([`${row},${col},${dr},${dc},${p.word.length}`])[0];
+    if (line !== own) out.add(line.split(",").slice(0, 4).join(","));
+  }
+  return [...out];
+}
+var typedWords = (d) => ({ typed: (d.words ?? []).map((w) => ({ word: String(w?.word ?? ""), clue: String(w?.clue ?? "") })) });
 function splitPack(t, d, id) {
   switch (t) {
     case "fix": {
@@ -248,7 +268,7 @@ function splitPack(t, d, id) {
       const cats = (d.cats ?? []).map((c) => ({ name: String(c.name ?? ""), items: clean2(c.items).sort() }));
       const all = cats.flatMap((c, ci) => c.items.map((w) => ({ w, ci })));
       const mixed = shuffle(all, id);
-      return { pub: { cats: cats.map((c) => c.name), items: mixed.map((x) => x.w) }, key: { map: mixed.map((x) => x.ci) } };
+      return { pub: { cats: cats.map((c) => c.name), items: mixed.map((x) => x.w) }, key: { map: mixed.map((x) => x.ci), ...sameWords(mixed.map((x) => x.w)) } };
     }
     case "transform":
       return { pub: { first: d.first ?? "", keyWord: String(d.keyWord ?? "").toUpperCase(), before: d.before ?? "", after: d.after ?? "", min: d.min ?? null, max: d.max ?? null }, key: { answers: clean2(d.answers) } };
@@ -260,10 +280,11 @@ function splitPack(t, d, id) {
     case "sentences": {
       const items = clean2(d.items);
       const order = shuffle(items.map((_, i) => i), id);
-      return { pub: { items: order.map((i) => items[i]) }, key: { order: items.map((_, i) => order.indexOf(i)) } };
+      return { pub: { items: order.map((i) => items[i]) }, key: { order: items.map((_, i) => order.indexOf(i)), ...sameWords(order.map((i) => items[i])) } };
     }
     case "label": {
       const pts = (d.points ?? []).filter((p) => String(p.label ?? "").trim());
+      const unnamed = (d.points ?? []).map((p, at) => ({ at, x: p.x, y: p.y, named: !!String(p.label ?? "").trim() })).filter((p) => !p.named).map(({ at, x, y }) => ({ at, x, y }));
       const labels = shuffle([...pts.map((p) => p.label.trim()), ...clean2(d.extras).sort()], id);
       const used = /* @__PURE__ */ new Set();
       const map = pts.map((p) => {
@@ -271,19 +292,19 @@ function splitPack(t, d, id) {
         used.add(i);
         return i;
       });
-      return { pub: { image: d.image ?? "", ...d.imageSize ? { imageSize: d.imageSize } : {}, points: pts.map((p) => ({ x: p.x, y: p.y })), labels }, key: { map } };
+      return { pub: { image: d.image ?? "", ...d.imageSize ? { imageSize: d.imageSize } : {}, points: pts.map((p) => ({ x: p.x, y: p.y })), labels }, key: { map, ...sameWords(labels), ...unnamed.length ? { unnamed } : {} } };
     }
     case "odd": {
       const ws = (d.words ?? []).map((w) => String(w ?? "").trim());
       const keep = ws.map((w, i) => ({ w, i })).filter((x) => x.w).sort((a, b) => a.w < b.w ? -1 : a.w > b.w ? 1 : a.i - b.i);
       const mixed = shuffle(keep, id);
-      return { pub: { words: mixed.map((x) => x.w), reason: !!d.reason }, key: { odd: mixed.findIndex((x) => x.i === d.odd) } };
+      return { pub: { words: mixed.map((x) => x.w), reason: !!d.reason }, key: { odd: mixed.findIndex((x) => x.i === d.odd), ...keep.length < ws.length ? { typed: ws, at: Number(d.odd ?? -1) } : {} } };
     }
     case "gapped": {
       const removed = (d.removed ?? []).map((x) => String(x ?? "").trim());
       const extras = clean2(d.extras).sort();
       const opts = shuffle([...removed.map((r, i) => ({ r, i })), ...extras.map((r) => ({ r, i: -1 }))].filter((x) => x.r), id);
-      return { pub: { text: d.text ?? "", options: opts.map((x) => x.r), gaps: removed.length }, key: { map: removed.map((_, i) => opts.findIndex((x) => x.i === i)) } };
+      return { pub: { text: d.text ?? "", options: opts.map((x) => x.r), gaps: removed.length }, key: { map: removed.map((_, i) => opts.findIndex((x) => x.i === i)), ...sameWords(opts.map((x) => x.r)) } };
     }
     case "matching": {
       const st = (d.statements ?? []).filter((s) => String(s.text ?? "").trim());
@@ -299,15 +320,15 @@ function splitPack(t, d, id) {
     }
     case "crossword": {
       const { placed, rows, cols } = layoutCrossword(d.words ?? []);
-      return { pub: { rows, cols, clues: placed.map((p) => ({ n: p.n, dir: p.dir, row: p.row, col: p.col, len: p.word.length, clue: p.clue })) }, key: { words: placed.map((p) => p.word), layout: placed } };
+      return { pub: { rows, cols, clues: placed.map((p) => ({ n: p.n, dir: p.dir, row: p.row, col: p.col, len: p.word.length, clue: p.clue })) }, key: { words: placed.map((p) => p.word), layout: placed, ...typedWords(d) } };
     }
     case "wordsearch": {
       const { grid, size, placed } = layoutWordSearch(d.words ?? [], id);
-      return { pub: { grid, size, clues: placed.map((p) => ({ clue: p.clue, len: p.word.length })) }, key: { placed: placed.map((p) => ({ row: p.row, col: p.col, dir: p.dir, word: p.word })) } };
+      return { pub: { grid, size, clues: placed.map((p) => ({ clue: p.clue, len: p.word.length })) }, key: { placed: placed.map((p) => ({ row: p.row, col: p.col, dir: p.dir, word: p.word, ...((also) => also.length ? { also } : {})(otherSpots(grid, size, p)) })), ...typedWords(d) } };
     }
     case "snake": {
       const { letters, placed } = layoutSnake(d.words ?? [], d.decoys ?? "", id);
-      return { pub: { letters, count: placed.length, clues: placed.some((p) => p.clue.trim()) ? placed.map((p) => ({ clue: p.clue, len: p.word.length })) : [] }, key: { placed: placed.map((p) => ({ start: p.start, word: p.word, clue: p.clue })), decoys: d.decoys ?? "" } };
+      return { pub: { letters, count: placed.length, clues: placed.some((p) => p.clue.trim()) ? placed.map((p) => ({ clue: p.clue, len: p.word.length })) : [] }, key: { placed: placed.map((p) => ({ start: p.start, word: p.word, clue: p.clue })), decoys: d.decoys ?? "", ...typedWords(d) } };
     }
   }
 }
@@ -337,10 +358,12 @@ function mergePack(t, p, k) {
       return { items: (k.order ?? []).map((i) => p.items[i]) };
     case "label": {
       const used = new Set(k.map);
-      return { image: p.image, points: (p.points ?? []).map((pt, i) => ({ ...pt, label: p.labels[k.map[i]] ?? "" })), extras: (p.labels ?? []).filter((_, i) => !used.has(i)) };
+      const points = (p.points ?? []).map((pt, i) => ({ ...pt, label: p.labels[k.map[i]] ?? "" }));
+      for (const u of k.unnamed ?? []) points.splice(u.at, 0, { x: u.x, y: u.y, label: "" });
+      return { image: p.image, ...p.imageSize ? { imageSize: p.imageSize } : {}, points, extras: (p.labels ?? []).filter((_, i) => !used.has(i)) };
     }
     case "odd":
-      return { words: p.words, odd: k.odd, reason: p.reason };
+      return Array.isArray(k.typed) ? { words: k.typed, odd: k.at ?? -1, reason: p.reason } : { words: p.words, odd: k.odd, reason: p.reason };
     case "gapped": {
       const used = new Set(k.map);
       return { text: p.text, removed: (k.map ?? []).map((i) => p.options[i] ?? ""), extras: (p.options ?? []).filter((_, i) => !used.has(i)) };
@@ -354,12 +377,72 @@ function mergePack(t, p, k) {
     case "pairs":
       return { items: (p.items ?? []).map((it) => ({ say: it.say, options: it.options })), accent: p.accent ?? "RP" };
     case "crossword":
+      if (Array.isArray(k.typed)) return { words: k.typed, from: "" };
       return { words: (p.clues ?? []).map((c, i) => ({ word: k.words?.[i] ?? "", clue: c.clue })), from: "" };
     case "wordsearch":
+      if (Array.isArray(k.typed)) return { words: k.typed, from: "" };
       return { words: (k.placed ?? []).map((pl, i) => ({ word: pl.word, clue: p.clues?.[i]?.clue ?? "" })), from: "" };
     case "snake":
+      if (Array.isArray(k.typed)) return { words: k.typed, decoys: k.decoys ?? "", from: "" };
       return { words: (k.placed ?? []).map((pl) => ({ word: String(pl.word ?? "").toLowerCase(), clue: pl.clue ?? "" })), decoys: k.decoys ?? "", from: "" };
   }
+}
+
+// src/lib/calendar.ts
+var newId = () => Math.random().toString(36).slice(2, 10);
+var WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+var SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+var newCalendar = () => ({
+  type: "calendar",
+  attrs: { id: newId(), title: "", view: "week", start: "", days: 5, weekday: 0, from: 9, to: 17, step: 60, mode: "read", shared: false, review: false, slots: [], expect: [] }
+});
+var calAttrs = (a) => ({
+  ...newCalendar().attrs,
+  ...a ?? {},
+  slots: Array.isArray(a?.slots) ? a.slots : [],
+  expect: Array.isArray(a?.expect) ? a.expect : []
+});
+var pad = (n) => String(n).padStart(2, "0");
+var parseDate = (s) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+};
+var addDays = (d, n) => new Date(d.getTime() + n * 864e5);
+var weekdayOf = (d) => (d.getUTCDay() + 6) % 7;
+function calDays(a) {
+  const start = parseDate(a.start);
+  if (a.view === "month") {
+    if (start) {
+      const first = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
+      const gridStart = addDays(first, -weekdayOf(first));
+      return Array.from({ length: 42 }, (_, i) => {
+        const d = addDays(gridStart, i);
+        return { label: `${WEEKDAYS[weekdayOf(d)]} ${d.getUTCDate()}`, short: String(d.getUTCDate()), date: d, outside: d.getUTCMonth() !== first.getUTCMonth() };
+      });
+    }
+    return Array.from({ length: 35 }, (_, i) => ({ label: `Week ${Math.floor(i / 7) + 1}, ${WEEKDAYS[i % 7]}`, short: String(i + 1) }));
+  }
+  const count = a.view === "day" ? 1 : Math.max(1, Math.min(7, a.days || 5));
+  return Array.from({ length: count }, (_, i) => {
+    if (start) {
+      const d = addDays(start, i);
+      return { label: d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }), short: d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }), date: d };
+    }
+    const w = a.view === "day" ? (a.weekday || 0) % 7 : i % 7;
+    return { label: WEEKDAYS[w], short: SHORT[w] };
+  });
+}
+function calTimes(a) {
+  if (a.view === "month") return [""];
+  const step = a.step === 30 ? 30 : 60;
+  const out = [];
+  for (let m = Math.max(0, a.from) * 60; m < Math.min(24, Math.max(a.from + 1, a.to)) * 60; m += step) out.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
+  return out;
+}
+var onCalendar = (a, at, exact = false) => at.day >= 0 && at.day < calDays(a).length && (a.view === "month" && !exact || calTimes(a).includes(at.time));
+function calKeyOf(a) {
+  const off = [...a.slots.filter((s) => s.blank && !s.example && !onCalendar(a, s)).map((s) => s.id), ...a.expect.filter((x) => x.at.length && !x.at.some((at) => onCalendar(a, at, true))).map((x) => x.id)];
+  return { kind: "calendar", slots: Object.fromEntries(a.slots.filter((x) => x.blank && !x.example).map((x) => [x.id, (x.answers ?? []).filter((v) => v.trim())])), expect: a.expect, review: !!a.review, ...off.length ? { off } : {} };
 }
 
 // src/lib/clock.ts
@@ -473,7 +556,7 @@ function splitKey(content, keepActivities = false) {
         out.attrs = { id, kind: a.kind, data: pub2, ...a.kind === "odd" && a.data?.reason ? { reason: true } : {}, ...a.richWords ? { richWords: a.richWords } : {} };
       } else if (n.type === "calendar" && (a.mode ?? "read") !== "read") {
         const slots = a.slots ?? [];
-        key[id] = { kind: "calendar", slots: Object.fromEntries(slots.filter((x) => x.blank && !x.example).map((x) => [x.id, (x.answers ?? []).filter((v) => v.trim())])), expect: a.expect ?? [], review: !!a.review };
+        key[id] = calKeyOf(calAttrs(a));
         const examples = slots.filter((slot) => slot.blank && slot.example && slot.answers);
         if (examples.length) {
           const entry = key[id];
@@ -488,7 +571,7 @@ function splitKey(content, keepActivities = false) {
         if (pairOn(a)) key[id].pair = true;
       } else if (n.type === "clock" && a.mode !== "show") {
         key[id] = { kind: "clock", answer: normaliseTime(a.answer) };
-        out.attrs = { ...a, answer: "" };
+        out.attrs = { ...a, answer: "", ...normaliseTime(a.time) === normaliseTime(a.answer) ? { time: "12:00" } : {} };
       } else if (n.type === "writing") {
         key[id] = { kind: "writing", model: a.model ?? "" };
         out.attrs = { id, minWords: a.minWords ?? null, maxWords: a.maxWords ?? null, rich: !!a.rich, spellcheck: !!a.spellcheck, points: a.points ?? 5, genre: a.genre ?? "", rubric: a.rubric ?? "none", criteria: a.criteria ?? [] };

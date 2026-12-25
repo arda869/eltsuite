@@ -71,13 +71,14 @@ export function layoutSnake(items: SnakeWord[], decoys: string, seed: string): {
 // ---- Drawing ----------------------------------------------------------------------------------
 export const SNAKE_W = 1000;
 const ROW_H = 150;
-const PER_ROW = 44;
+const PER_ROW = 44, PER_ROW_NARROW = 16;
 export type SnakePoint = { x: number; y: number; a: number };
 
 /** Where each letter sits: rows of a gentle wave, left to right, in a 1000-wide box, the letters
- *  evenly spaced along the curve (not across the page), so steep parts are as easy to read as flat ones. */
-export function snakePoints(n: number): { pts: SnakePoint[]; h: number; step: number; rows: number[][] } {
-  const rows = Math.max(1, Math.ceil(n / PER_ROW));
+ *  evenly spaced along the curve (not across the page), so steep parts are as easy to read as flat ones.
+ *  `narrow`: fewer letters in a row, and bigger, for a phone. */
+export function snakePoints(n: number, narrow = false): { pts: SnakePoint[]; h: number; step: number; rows: number[][] } {
+  const rows = Math.max(1, Math.ceil(n / (narrow ? PER_ROW_NARROW : PER_ROW)));
   const per = Math.ceil(n / rows);
   const amp = 34;
   const k = (Math.PI * 2 * 1.15) / SNAKE_W;
@@ -94,7 +95,7 @@ export function snakePoints(n: number): { pts: SnakePoint[]; h: number; step: nu
   };
   const first = curve(0);
   const len = first[first.length - 1].l;
-  const step = Math.min(30, len / Math.max(1, per));
+  const step = Math.min(narrow ? 56 : 30, len / Math.max(1, per));
   const lead = (len - step * (per - 1)) / 2;
   const pts: SnakePoint[] = [];
   const rowsOut: number[][] = [];
