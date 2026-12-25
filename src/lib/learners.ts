@@ -108,6 +108,12 @@ export async function resetPin(c: ClassDoc, learner: Learner, oldPin: string) {
   return pin;
 }
 
+// Why the current PIN or password wasn’t taken: a lost connection is never called a wrong PIN.
+export const secretProblem = (code = '') =>
+  code === 'auth/network-request-failed' ? 'No connection. Check your internet and try again. Your PIN or password hasn’t changed.'
+    : code === 'auth/too-many-requests' ? 'Too many tries. Wait a few minutes, then try again.'
+      : 'That’s not your current PIN or password.';
+
 // A learner sets their own PIN or a longer password. The teacher no longer sees it: the
 // secrets record only says that the learner chose their own.
 export type OwnSecret = { kind: 'pin' | 'password' };
@@ -118,8 +124,8 @@ export async function changeMySecret(o: { classId: string; classCode: string; le
   if (o.kind === 'password' && o.next.length < 8) throw new Error('Use at least 8 characters.');
   try {
     await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, learnerPassword(o.classCode, o.current)));
-  } catch {
-    throw new Error('That’s not your current PIN or password.');
+  } catch (e) {
+    throw new Error(secretProblem((e as { code?: string }).code));
   }
   await updatePassword(u, learnerPassword(o.classCode, o.next));
   try {

@@ -143,3 +143,11 @@ test("a voice-over goes on its track where it was recorded, and beside a take th
   assert.equal(ops.addTake(quiet, take(0, 1)).tracks.at(-1).name, "Voice-over");
   assert(m.validProject(over) && m.validProject(one));
 });
+test("a clip can be split inside its fades", () => {
+  const c = { ...m.clipFor(asset, 1), out: 3, fadeIn: 1.5, fadeOut: 1.7 };
+  for (const [at, fadeIn, fadeOut] of [[2, 1, 1.7], [3.1, 1.5, 0.9]]) {
+    const [a, b] = m.splitClip(c, at), p = m.blankProject();
+    assert.ok(Math.abs(a.fadeIn - fadeIn) < 1e-9 && Math.abs(b.fadeOut - fadeOut) < 1e-9);
+    assert.equal(m.validProject({ ...p, tracks: [{ ...m.track("video", "Video 1"), clips: [a, b] }] }), true);
+  }
+});

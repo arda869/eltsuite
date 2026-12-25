@@ -25,6 +25,7 @@ import {neverLost,controlsInReach,replacing} from './recording-editor.mjs';
 import { atThePlayhead, keyboardOnly, quickEdits, takes } from './recording-everyday.mjs';
 import { downloads, evenAndSlower, gapsAndMusic, learnerStops, markers, noiseHeard } from './recording-listening.mjs';
 import {oneList,waysIn,oldAddresses,inLessons} from './media-editor.mjs';
+import { speedPlayed, togetherKept, undoWhileRecording, voiceOverKept } from './kept-voices.mjs';
 import {saving,features,voiceOver,finishing,again,onlySound} from './video-mode.mjs';
 import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
 import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './cohesion.mjs';
@@ -141,6 +142,8 @@ async function session(browser, { as = 'teacher', owner = false } = {}) {
   const demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
   activeSession={ctx,p,errors,demo};return activeSession;
 }
+// A refusal the test asked for is logged; nothing else may be.
+const refusedOnly = (s, asked) => { const other = s.errors.filter((e) => !asked.test(e)); if (other.length) throw Error(other.join('; ')); s.errors.length = 0; };
 const see = async (p, sel, what, timeout = 15000) => {
   try {
     await p.locator(sel).first().waitFor({ state: 'visible', timeout });
@@ -2347,6 +2350,10 @@ const J = {
   'Media Editor: one list of recordings and videos, with a filter, search, stars, rename and delete':async b=>{const s=await session(b);await oneList(s,BASE,axe,A11Y_FOUND);return s;},
   'Media Editor, video: Save, Save as a new video, leaving asks, and Discard changes':async b=>{const s=await session(b);await saving(s,BASE);return s;},
   'Media Editor, video: every feature, the menus by mouse and keys, and the same parts as a recording':async b=>{const s=await session(b);await features(s,BASE,axe,A11Y_FOUND);return s;},
+  'Media Editor, video: a voice-over that can’t be sent is kept, and leaving asks':async b=>{const s=await session(b);await voiceOverKept(s,BASE);return s;},
+  'Media Editor, record together: a voice that can’t be sent is kept and sent again, and leaving asks':async b=>{const s=await session(b);await togetherKept(s,BASE);return s;},
+  'Media Editor, recording: undo and delete leave a take that is being recorded alone':async b=>{const s=await session(b);await undoWhileRecording(s,BASE);return s;},
+  'Media Editor: a lesson’s player opens its speeds on the screen and plays the speed it shows':async b=>{const s=await session(b);await speedPlayed(s,BASE);return s;},
   'Media Editor, video: a voice-over plays the video without its sound and lands on the timeline':async b=>{const s=await session(b);await voiceOver(s,BASE);return s;},
   'Media Editor, video: Finish makes one file in My Files and one download, with captions for learners':async b=>{const s=await session(b);await finishing(s,BASE,axe,A11Y_FOUND);return s;},
   'Media Editor, video: finishing again shows the lessons that use it, and a WebM when the MP4 can’t be made':async b=>{const s=await session(b);await again(s,BASE);return s;},
@@ -8479,6 +8486,7 @@ const J = {
     if(await action.isEnabled())throw Error('Blank confirmation enables deletion');
     await dialog.getByText('Your classes, your learners’ accounts and work, and your files go for good.').waitFor();
     if(await dialog.getByText(/super admin|only admin/).count())throw Error('A teacher who runs nothing is told about admins');
+    await dialog.getByText('The teachers you share a class of yours with lose it too.').waitFor();
     await dialog.getByRole('textbox').fill('DELETE');
     await s.p.evaluate(()=>localStorage.setItem('mockDeleteError','Sign out and sign in again before deleting an account. Nothing has been deleted.'));
     await action.click();
@@ -8488,6 +8496,60 @@ const J = {
     await action.click();
     await s.p.waitForFunction(()=>JSON.parse(localStorage.getItem('mockDeleteRequest')||'{}').uid==='teacher1');
     await s.p.getByRole('heading',{name:'You need to sign in to see this.',exact:true}).waitFor();
+    await s.p.getByText('Your account, your classes and your files are being deleted.').waitFor();
+    return s;
+  },
+  'A paused account: one page over everything, and its own words when it is being deleted': async (b) => {
+    const s = await session(b); const p = s.p;
+    const account = (v) => p.evaluate(async (v) => { const f = await import('/test/mock/firestore.ts'); await f.setDoc(f.doc({}, 'accounts/teacher1'), v, { merge: true }); }, v);
+    await p.goto(`${BASE}/class/${s.demo.classId}`);
+    await see(p, 'text=Demo class', 'a class');
+    await account({ suspended: true });
+    await p.getByRole('heading', { name: 'Your account is paused' }).waitFor();
+    await p.getByText('If you were changing something when it was paused, the last change may not be saved.').waitFor();
+    // Nothing else is left on the page to write in: no search, chats or bar.
+    await p.keyboard.press('Control+k');
+    await p.waitForTimeout(400);
+    if (await p.locator('[role=dialog], input, textarea, [contenteditable=true]').count()) throw Error('Something can still be written in while the account is paused');
+    await account({ suspended: true, deletionRequested: true });
+    await p.getByRole('heading', { name: 'Your account is being deleted' }).waitFor();
+    if (await p.getByText('are kept').count()) throw Error('An account being deleted is told that its work is kept');
+    await account({ suspended: false, deletionRequested: false });
+    await see(p, 'text=Demo class', 'the class again');
+    return s;
+  },
+  'Sign in as: a teacher’s own visits, status and time zone stay theirs, and Sign out goes back to the super admin': async (b) => {
+    const s = await session(b, { owner: true });
+    await s.p.evaluate(() => {
+      const a = JSON.parse(localStorage.mockauth); a.zed = { uid: 'zed', email: 'zed@example.com', displayName: 'Zed Moss' }; localStorage.mockauth = JSON.stringify(a);
+      const fs = JSON.parse(localStorage.getItem('mockfs')); fs['users/zed'] = { role: 'teacher', displayName: 'Zed Moss', email: 'zed@example.com', onboarding: 'done', tz: 'Asia/Tokyo' }; fs['zones/zed'] = { tz: 'Asia/Tokyo', at: 1 }; localStorage.setItem('mockfs', JSON.stringify(fs));
+    });
+    const openZed = async () => {
+      await s.p.goto(`${BASE}/admin?tab=teachers&t=zed`);
+      const go = s.p.getByRole('button', { name: 'Sign in as Zed' });
+      await go.waitFor({ timeout: 30000 });
+      const [tab] = await Promise.all([s.ctx.waitForEvent('page'), go.click()]);
+      await see(tab, '.proxy-bar:has-text("Viewing as Zed Moss")', 'the teacher’s view', 30000);
+      return tab;
+    };
+    const tab = await openZed();
+    await tab.goto(`${BASE}/`);
+    await see(tab, '.proxy-bar:has-text("Viewing as Zed Moss")', 'the teacher’s view after a reload', 30000);
+    await tab.goto(`${BASE}/timetable`);
+    await see(tab, '.proxy-bar', 'the teacher’s timetable', 30000);
+    await tab.waitForTimeout(2500);
+    const left = await tab.evaluate(async () => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), d = await import('/test/mock/database.ts');
+      return { zone: fs['zones/zed'].tz, tz: fs['users/zed'].tz, visits: Object.keys(fs).filter((k) => k.startsWith('usage/zed')).length, status: (await d.get(d.ref({}, 'presence/zed'))).val() };
+    });
+    if (left.zone !== 'Asia/Tokyo' || left.tz !== 'Asia/Tokyo') throw Error('Looking as a teacher changed their time zone: ' + JSON.stringify(left));
+    if (left.visits || left.status) throw Error('Looking as a teacher counts as their visit, or shows them online: ' + JSON.stringify(left));
+    // Sign out inside the view ends it: the tab closes, or starts again as the super admin.
+    await tab.getByRole('button', { name: /^Account/ }).click();
+    await tab.getByRole('menuitem', { name: 'Sign out' }).click();
+    if (!tab.isClosed()) await Promise.race([tab.waitForEvent('close', { timeout: 20000 }), tab.waitForFunction(() => !sessionStorage.getItem('ll.proxy') && !document.querySelector('.proxy-bar') && !/view…/.test(document.body.innerText), null, { timeout: 20000 })]);
+    await s.p.reload();
+    await s.p.getByRole('button', { name: 'Sign in as Zed' }).waitFor({ timeout: 30000 });
     return s;
   },
   'Admin account deletion confirmation': async (b) => {
@@ -8754,6 +8816,80 @@ const J = {
     await axe(s.p, 'People: the person over the chat', A11Y_FOUND);
     await s.p.keyboard.press('Escape'); await pane.waitFor({ state: 'hidden' });
     if (!await s.p.getByRole('button', { name: 'About Lena' }).evaluate((el) => el === document.activeElement)) throw Error('Focus did not go back to About Lena');
+    return s;
+  },
+  'People: writing without a connection': async (b) => {
+    const s = await session(b); const d = await seedPeople(s.p, BASE);
+    await s.p.goto(`${BASE}/people?c=${d.lenaChat}`);
+    const box = s.p.locator('.chat-box .ProseMirror'), mine = (words) => s.p.locator('.bub.mine', { hasText: words });
+    const send = async (words) => { await box.click(); await s.p.keyboard.type(words); await s.p.keyboard.press('Enter'); await mine(words).waitFor(); };
+    await box.waitFor();
+    await s.p.evaluate(() => sessionStorage.setItem('mockfs-queue', '1'));
+    await s.ctx.setOffline(true);
+    // One message after another goes in, and each says it is waiting. Deleting one can still be undone.
+    await send('First, on the train'); await send('Second, in the tunnel'); await send('A slip');
+    for (const words of ['First, on the train', 'Second, in the tunnel']) await mine(words).getByRole('img', { name: 'Waiting to send', exact: true }).waitFor();
+    await mine('A slip').hover(); await mine('A slip').getByRole('button', { name: 'More', exact: true }).click(); await s.p.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Undo', exact: true }).click(); await mine('A slip').waitFor();
+    await axe(s.p, 'Messages waiting for a connection', A11Y_FOUND);
+    await s.ctx.setOffline(false);
+    await s.p.getByRole('img', { name: 'Waiting to send', exact: true }).first().waitFor({ state: 'detached' });
+    // Turned down once the connection is back: the words return to the box, above what was written since.
+    await s.p.evaluate(() => sessionStorage.setItem('mockfs-queue', 'refuse'));
+    await s.ctx.setOffline(true); await send('Not wanted'); await box.click(); await s.p.keyboard.type('Something else');
+    await s.ctx.setOffline(false);
+    await s.p.getByText('Your words are back in the chat’s writing box.', { exact: false }).waitFor();
+    if (!/Not wanted\s+Something else/.test(await box.innerText())) throw Error(`The words of a refused message were lost: ${await box.innerText()}`);
+    refusedOnly(s, /permission-denied/);
+    return s;
+  },
+  'People: a learner’s answers that couldn’t be sent': async (b) => {
+    const s = await session(b); const d = await seedPeople(s.p, BASE);
+    await s.p.evaluate(async (id) => {
+      const { sendMsg } = await import('/src/lib/chat.ts'), { doc, getDoc } = await import('/test/mock/firestore.ts');
+      const c = { id, ...(await getDoc(doc({}, 'chats', id))).data() };
+      await sendMsg(c, { key: 'teacher1', name: 'Arda', role: 'teacher' }, { text: 'She to work', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'She ' }, { type: 'gap', attrs: { id: 'q1' } }, { type: 'text', text: ' to work.' }] }] }, key: { q1: { kind: 'gap', answers: ['goes'] } }, blocks: 1, mentions: [] });
+    }, d.miaChat);
+    await s.p.goto(`${BASE}/dev.html?as=Mia`);
+    await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')), null, { timeout: 30000 });
+    await s.p.goto(`${BASE}/people?c=${d.miaChat}`);
+    const bub = s.p.locator('.bub', { hasText: 'to work.' }).last(), go = bub.getByRole('button', { name: 'Send my answers', exact: true });
+    await bub.locator('input').first().click(); await s.p.keyboard.type('goes');
+    await s.p.evaluate((id) => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'set', path: `chats/${id}/msgs/`, count: 1, code: 'unavailable' }])), d.miaChat);
+    await go.click();
+    const notice = s.p.getByRole('alertdialog').or(s.p.getByRole('dialog')).filter({ hasText: 'We couldn’t send your answers just now.' }).filter({ hasText: 'Check your connection and try again. Your answers are still here.' });
+    await notice.waitFor(); if (process.env.SMOKE_SHOT) await s.p.screenshot({ path: process.env.SMOKE_SHOT }); await axe(s.p, 'Answers that couldn’t be sent', A11Y_FOUND);
+    await notice.getByRole('button').last().click();
+    if (await bub.locator('input').first().inputValue() !== 'goes' || await bub.getByText('1 of 1').count()) throw Error('Answers that weren’t sent must stay in the box, with no marks yet');
+    await go.click(); await bub.getByText('1 of 1', { exact: true }).waitFor();
+    refusedOnly(s, /unavailable/);
+    return s;
+  },
+  'Joining and signing in: a lost connection is never called a wrong code or PIN': async (b) => {
+    const s = await session(b);
+    const l = await s.p.evaluate(async (id) => {
+      const { addLearners } = await import('/src/lib/learners.ts'), fs = JSON.parse(localStorage.mockfs), c = { id, ...fs['classes/' + id] };
+      const [a] = await addLearners(c, ['Zoe Diaz']);
+      const now = JSON.parse(localStorage.mockfs); now['inviteCodes/GOOD-2345'] = { maxUses: 1, uses: 0, usedBy: {}, expires: 0, by: 'teacher1', byName: 'Arda', at: Date.now() }; localStorage.mockfs = JSON.stringify(now);
+      sessionStorage.removeItem('mockuid'); localStorage.removeItem('mockuid');
+      return { ...a, code: c.classCode };
+    }, s.demo.classId);
+    const drop = (op, path) => s.p.evaluate(([op, path]) => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op, path, count: 1, code: 'unavailable' }])), [op, path]);
+    await s.p.goto(BASE + '/signin?invite');
+    await s.p.getByLabel('Invitation code').fill('good 2345'); await drop('get', 'inviteCodes/');
+    await s.p.getByRole('button', { name: 'Continue', exact: true }).click();
+    await s.p.getByText('No connection. Check your internet and try again.', { exact: true }).waitFor();
+    await s.p.getByRole('button', { name: 'Continue', exact: true }).click(); await s.p.getByRole('button', { name: 'Create my account' }).waitFor();
+    // A learner signs in, then chooses a PIN of their own.
+    await s.p.goto(`${BASE}/join?code=${l.code}`);
+    await s.p.getByLabel('Your name').fill('zoe diaz'); await s.p.getByLabel('PIN digit 1').click(); await s.p.keyboard.type(l.pin); await s.p.keyboard.press('Enter');
+    await s.p.getByRole('button', { name: 'Later', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Account', exact: true }).click(); await s.p.getByRole('menuitem', { name: 'Change my PIN or password', exact: true }).click();
+    const win = s.p.getByRole('dialog', { name: 'Change how I sign in' });
+    const change = async (now) => { await win.getByLabel('Your current PIN or password').fill(now); await win.getByLabel('New PIN (4 numbers)').fill('4321'); await win.getByLabel('Type it again').fill('4321'); await win.getByRole('button', { name: 'Save', exact: true }).click(); };
+    await change('0000'); await win.getByText('That’s not your current PIN or password.', { exact: true }).waitFor();
+    await drop('set', 'classes/'); await change(l.pin); await win.getByText('We couldn’t save that just now. Check your internet and try again. Your PIN or password hasn’t changed.', { exact: true }).waitFor();
+    await change(l.pin); await win.getByText('Done. Next time, sign in with your new PIN.', { exact: false }).waitFor();
     return s;
   },
   'People: a group someone has left': async (b) => {

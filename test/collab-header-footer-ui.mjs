@@ -262,13 +262,13 @@ try {
   const tbl = parts.map(([n, x]) => (n.includes('header') ? x : '')).find((x) => x.includes('<w:tbl>')) ?? '';
   assert.ok(tbl.includes('Room 12') && (tbl.match(/<w:tr[ >]/g) ?? []).length === 4 && /<w:shd [^>]*w:fill="[0-9A-F]{6}"/.test(tbl) && /w:tblW [^>]*w:type="pct"/.test(tbl), 'Word: the table with its colours and width: ' + tbl.slice(tbl.indexOf('<w:tbl>'), tbl.indexOf('<w:tbl>') + 500));
   assert.match(strFromU8(zip['word/document.xml']), /w:pgNumType[^>]*w:fmt="lowerRoman"/);
-  await menuPick(d, 'File', 'Download', 'PDF, searchable');
-  const save = d.getByRole('button', { name: /^(Save|Download)/ }).first();
+  await menuPick(d, 'File', 'Download', 'PDF');
+  const save = d.getByRole('button', { name: 'Download', exact: true }).last();
   await save.waitFor({ timeout: 90000 });
   const [pdf] = await Promise.all([d.waitForEvent('download'), save.click()]);
   const pdfPages = await words(readFileSync(await pdf.path()));
   for (const [i, t] of pdfPages.entries()) assert.ok(t.includes('Weekend market') && /room 12/i.test(t) && new RegExp(`Page [ivx]+ of ${pdfPages.length}`).test(t), `PDF: header and footer on page ${i + 1}: ${t.slice(0, 80)}`);
-  await d.keyboard.press('Escape');
+  await d.keyboard.press('Escape'); await d.locator('.pv').waitFor({ state: 'detached' }); await d.waitForTimeout(500);
 
   // 11. Suggesting and viewing: a double-click explains, and nothing opens.
   await d.reload();

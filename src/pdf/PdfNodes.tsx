@@ -5,6 +5,7 @@ import { Plugin, TextSelection } from '@tiptap/pm/state';
 import { useEditorClass } from '../editor/context';
 import { openMenuAt } from '../components/ContextMenu';
 import { BOX_W, PdfStack, fromStack, toStack, useSpread } from './PdfStack';
+import { shapeInner } from './shapeDraw';
 import { nearest, rowsBetween, sizeNear, wordsOn } from './markWords';
 import type { PageSize } from './pdfData';
 import { newMedia } from '../editor/MediaNode';
@@ -410,7 +411,7 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
     window.addEventListener('pointerup', up);
   };
   return (
-    <NodeViewWrapper ref={ref} data-page={a.page} data-ex={a.box?.ex} className={'pdf-box tone-' + (a.tone || 'paper') + (a.key ? ' is-key' : '') + (a.fs ? ' sized' : '') + (a.art ? ' has-art is-' + a.art.kind : '') + (selected ? ' on' : '') + (writing ? ' writing' : '')} style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${a.w * 100}%`, ['--mm' as string]: `${(BOX_W * 2.8346) / (pages[a.page]?.w ?? 595)}px`, ['--pdf-w' as string]: `${a.w * BOX_W}px`, ['--pdf-col' as string]: at.pageW / 100, ...(a.fs ? { fontSize: (a.fs * BOX_W) / (pages[a.page]?.w ?? 595) } : {}) }}>
+    <NodeViewWrapper ref={ref} data-page={a.page} data-ex={a.box?.ex} className={boxClass(a) + (selected ? ' on' : '') + (writing ? ' writing' : '')} style={boxStyle(a, pages)}>
       {editable && (
         <span className="pdf-box-bar" contentEditable={false}>
           <span className="pdf-grip" onPointerDown={drag('move')} data-tip="Drag to move" role="img" aria-label="Move">
@@ -536,6 +537,14 @@ function thin(pts: [number, number][]) {
 }
 const pathOf = (pts: [number, number][]) => pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join('');
 // A drawn line, over its page.
+// How a box stands on its page, the same where it is written and where learners see it (TaskRenderer).
+type BoxLook = { page: number; x: number; y: number; w: number; tone?: string; key?: boolean; fs?: number; art?: Art | null };
+export const boxClass = (a: BoxLook) => 'pdf-box tone-' + (a.tone || 'paper') + (a.key ? ' is-key' : '') + (a.fs ? ' sized' : '') + (a.art ? ' has-art is-' + a.art.kind : '');
+export function boxStyle(a: BoxLook, pages: PageSize[]): React.CSSProperties {
+  const at = toStack(pages, a.page, a.x, a.y), wide = pages[a.page]?.w ?? 595;
+  return { left: `${at.left}%`, top: `${at.top}%`, width: `${a.w * 100}%`, ['--mm' as string]: `${(BOX_W * 2.8346) / wide}px`, ['--pdf-w' as string]: `${a.w * BOX_W}px`, ['--pdf-col' as string]: at.pageW / 100, ...(a.fs ? { fontSize: (a.fs * BOX_W) / wide } : {}) };
+}
+
 export function InkSvg({ pages, page, pts, color, thick = 1, onErase }: { thick?: number; pages: PageSize[]; page: number; pts: [number, number][]; color: string; onErase?: () => void }) {
   const at = toStack(pages, page, 0, 0);
   return (
@@ -578,27 +587,6 @@ export const SHAPES: { k: ShapeKind; label: string; icon: string }[] = [
   { k: 'signA', label: 'Learner A sign', icon: '<rect x="4" y="4" width="16" height="16" rx="3" fill="currentColor"/><path d="M9 16.5l3-9 3 9M10 13.5h4" stroke="#fff"/>' },
   { k: 'signB', label: 'Learner B sign', icon: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9.5 7.5h3.2a2.2 2.2 0 0 1 0 4.4H9.5zM9.5 11.9h3.7a2.3 2.3 0 0 1 0 4.6H9.5z"/>' },
 ];
-// The drawing of a shape on its page. The page's shape (taller than wide) is kept, so ticks and
-// arrowheads aren't stretched.
-export function shapeInner(a: Pick<ShapeAttrs, 'kind' | 'x1' | 'y1' | 'x2' | 'y2'>, ratio: number, stroke: string): string {
-  const x1 = a.x1, y1 = a.y1 * ratio, x2 = a.x2, y2 = a.y2 * ratio;
-  const l = Math.min(x1, x2), t = Math.min(y1, y2), w = Math.abs(x2 - x1), h = Math.abs(y2 - y1);
-  const sw = `stroke="${stroke}" fill="none" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"`;
-  if (a.kind === 'line') return `<path d="M${x1} ${y1}L${x2} ${y2}" ${sw}/>`;
-  if (a.kind === 'arrow') {
-    const ang = Math.atan2(y2 - y1, x2 - x1), len = Math.min(0.03, Math.hypot(x2 - x1, y2 - y1) * 0.35);
-    const p = (d: number) => `${x2 - len * Math.cos(ang + d)} ${y2 - len * Math.sin(ang + d)}`;
-    return `<path d="M${x1} ${y1}L${x2} ${y2}M${p(0.45)}L${x2} ${y2}L${p(-0.45)}" ${sw}/>`;
-  }
-  if (a.kind === 'rect') return `<rect x="${l}" y="${t}" width="${w}" height="${h}" rx="${Math.min(w, h) * 0.06}" ${sw}/>`;
-  if (a.kind === 'ellipse') return `<ellipse cx="${l + w / 2}" cy="${t + h / 2}" rx="${w / 2}" ry="${h / 2}" ${sw}/>`;
-  const at = (fx: number, fy: number) => `${l + fx * w} ${t + fy * h}`;
-  if (a.kind === 'tick') return `<path d="M${at(0.1, 0.55)}L${at(0.4, 0.85)}L${at(0.92, 0.15)}" ${sw.replace('2.4', '3.2')}/>`;
-  if (a.kind === 'cross') return `<path d="M${at(0.15, 0.15)}L${at(0.85, 0.85)}M${at(0.85, 0.15)}L${at(0.15, 0.85)}" ${sw.replace('2.4', '3.2')}/>`;
-  const letter = a.kind === 'signA' ? 'A' : 'B';
-  const fill = a.kind === 'signA' ? stroke : '#fff';
-  return `<rect x="${l}" y="${t}" width="${w}" height="${h}" rx="${w * 0.18}" fill="${fill}" stroke="${stroke}" stroke-width="2" vector-effect="non-scaling-stroke"/><text x="${l + w / 2}" y="${t + h * 0.72}" font-family="Karla, Arial, sans-serif" font-weight="800" font-size="${h * 0.68}" text-anchor="middle" fill="${a.kind === 'signA' ? '#fff' : stroke}">${letter}</text>`;
-}
 export function ShapeSvg({ pages, a }: { pages: PageSize[]; a: ShapeAttrs }) {
   const at = toStack(pages, a.page, 0, 0);
   const ratio = pages[a.page] ? pages[a.page].h / pages[a.page].w : 1.414;

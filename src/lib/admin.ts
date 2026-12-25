@@ -20,7 +20,7 @@ export type Account = {
   over?: boolean; // over its space, as measured by scripts/space.mjs
   usedBytes?: number;
   lessonBytes?: number; // what the teacher's lessons take, as measured
-  plan?: Plan; limitGb?: number; suspended?: boolean; org?: string | null; features?: Record<string, boolean>; name?: string; email?: string; note?: string };
+  plan?: Plan; limitGb?: number; suspended?: boolean; deletionRequested?: boolean; deleted?: boolean; org?: string | null; features?: Record<string, boolean>; name?: string; email?: string; note?: string };
 // logo: the square mark, for small places; wide: the long logo, for worksheets and invitations.
 export type Brand = { color?: string; logo?: string; wide?: string };
 // A logo as a PNG data URL, transparency kept, no bigger than max on its longest side.
@@ -379,7 +379,9 @@ type FolderLike = { id: string; drive?: string; access: DriveAccess; own?: boole
 // The files in a folder have the same people as the folder, so a hidden folder hides its files too.
 async function filesFollow(folderId: string, m: ReturnType<typeof membersFor>) {
   const files = await getDocs(query(collection(db, 'sharedDocs'), where('folder', '==', folderId))).catch(() => null);
-  await Promise.all((files?.docs ?? []).map((d) => updateDoc(d.ref, m).catch(() => {})));
+  // Each is noted as given by the folder, so a file moved out of it leaves them behind (folderAccess.ts).
+  const members = Object.fromEntries(Object.entries(m.members).map(([uid, x]) => [uid, { ...x, viaFolder: folderId }]));
+  await Promise.all((files?.docs ?? []).map((d) => updateDoc(d.ref, { members, memberIds: m.memberIds }).catch(() => {})));
 }
 export async function saveDriveAccess(org: Org, f: FolderLike, me: { uid: string }, access: DriveAccess, own = true) {
   const m = membersFor(org, own ? access : driveAccessOf(org, f.drive), f.owner ?? me.uid);

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { signInWithCustomToken, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { signInWithCustomToken, signInWithEmailAndPassword } from 'firebase/auth';
 import { auth, db } from '../lib/firebase';
 import { LessonOver } from '../lessons/LessonOver';
 import { readProxy, writeProxy } from '../lib/proxy';
@@ -11,7 +11,7 @@ import { useAuth } from '../lib/auth';
 export function ProxyGate({ children }: { children: ReactNode }) {
   const [info, setInfo] = useState(readProxy);
   const [error, setError] = useState('');
-  const { user, ready, profile } = useAuth();
+  const { user, ready, profile, signOutNow } = useAuth();
   const navigate = useNavigate();
   // The bar takes room at the top, so lesson screens shrink by its height and still fit the window.
   const bar = useRef<HTMLDivElement>(null);
@@ -40,16 +40,19 @@ export function ProxyGate({ children }: { children: ReactNode }) {
       })
       .catch(() => setError(info.token ? 'We couldn’t sign in as them. The pass is good for an hour: close this tab and try again.' : 'We couldn’t open this learner’s view. Their PIN may have changed. Refresh the Learners list and try again.'));
   }, [info, ready, navigate]);
+  // Closing the view, or Sign out inside it: the tab closes, or starts again as whoever is signed in here.
+  const close = async () => {
+    await signOutNow().catch(() => {});
+    writeProxy(null);
+    window.close();
+    window.location.replace('/');
+  };
+  const left = !!info?.signedIn && !info.guest && ready && !user && !auth.currentUser;
+  useEffect(() => { if (left) void close(); }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!info) return <>{children}</>;
   // Their own name, once their profile is here: a learner's sign-in address is a code nobody would know.
   const name = profile && 'displayName' in profile && profile.displayName ? profile.displayName : info.name.includes('@') ? '' : info.name;
   if (info.guest) return <GuestGate info={info} error={!!error}>{children}</GuestGate>;
-  const close = async () => {
-    await signOut(auth).catch(() => {});
-    writeProxy(null);
-    window.close();
-    setInfo(null);
-  };
   if (!info.signedIn || !user)
     return (
       <main className="signin">

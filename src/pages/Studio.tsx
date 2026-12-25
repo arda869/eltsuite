@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import type { From } from '../lib/openFile';
 import { useAuth } from '../lib/auth';
 import { Loader } from '../components/Loader';
-import { findUses, loadManifest, loadTeacherManifest, replaceSound, soundUrl, useArchive, type ArchiveItem, type Manifest } from '../lib/archive';
+import { changedSince, findUses, loadManifest, loadTeacherManifest, replaceSound, soundUrl, useArchive, type ArchiveItem, type Manifest } from '../lib/archive';
 import { bufferOf, decodeSound } from '../lib/sound';
 import { SoundEditor, type SavedSound, type SoundSource } from '../media/SoundEditor';
 import { EditorBarYours, EditorMark, useMediaPlace } from '../media/EditorBar';
@@ -107,8 +107,8 @@ function SavedRecording() {
     : <><h1>This recording isn’t here any more</h1><p>It may have been deleted, or it isn’t shared with you.</p></>}<Link className="btn primary" to="/media">Open Media Editor</Link></main></div>;
   if (manifest && (manifest.kind === 'link' || manifest.video)) return <div className="studio"><StudioBar title={archived?.name || manifest.title || 'Script and timing'} kind={manifest.video ? 'video' : 'audio'} classId={classId} /><ScriptEditor embedded classId={classId} mediaId={mediaId} manifest={manifest} title={archived?.name || manifest.title} onSave={saveLines} onClose={finish} /></div>;
   return <div className="studio"><main className="studio-sound">{stemWarning&&<p className="hint" role="status">{stemWarning}</p>}{source && item && uid ? <SoundEditor
-    source={source} classId={classId} rec={mediaId} folder={item.folder} backLabel={`Back to ${from?.label ?? 'Media Editor'}`} onBack={finish} onSaved={(_, __, going) => { showToast(`“${item.name}” is up to date.`); if (!going) finish(); }} onSaveScript={saveLines}
-    replace={{ name: item.name, uses: () => findUses(item), run: (blob, meta, progress) => replaceSound(uid, item, blob, meta, progress) }}
+    source={source} classId={classId} rec={mediaId} folder={item.folder} backLabel={`Back to ${from?.label ?? 'Media Editor'}`} onBack={finish} onSaved={(s, __, going) => { showToast(s.mediaId ? `“${s.title}” is in My Files.` : `“${s.title}” is up to date.`); if (!going) finish(); }} onSaveScript={saveLines}
+    replace={{ name: item.name, uses: () => findUses(item), changed: () => changedSince(classId, mediaId, manifest!), run: (blob, meta, progress) => replaceSound(uid, item, blob, meta, progress) }}
   /> : <Loader label="Opening the recording" />}</main></div>;
 }
 

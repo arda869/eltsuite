@@ -39,21 +39,30 @@ export async function makeVideo({ engine, project, projectId, choices: c, uid, s
   const file = blob.type.includes('mp4') ? 'MP4' : 'WebM';
   const tooBig = c.library && blob.size > LIBRARY_LIMIT;
   const out: Finished = { said: '' };
+  let notKept = false;
   if (c.library && !tooBig) {
     const script = captionScript(project), save = at('save');
     save(0);
-    if (c.replace && before) {
-      await replaceSound(uid, before, blob, { script, duration: seconds, videoProject: projectId }, save);
-      Object.assign(out, { archiveId: before.id, mediaId: before.home?.mediaId });
-    } else {
-      const { mediaId } = await saveSound(space, blob, { title: project.title, script, duration: seconds, video: true, videoProject: projectId }, save);
-      out.mediaId = mediaId;
-      out.archiveId = await archiveAdd(uid, { name: project.title, kind: 'video', folder: await resourceFolderForClass(uid, space), tags: [], size: blob.size, home: { classId: space, mediaId }, script, duration: seconds, videoProject: projectId });
+    try {
+      if (c.replace && before) {
+        await replaceSound(uid, before, blob, { script, duration: seconds, videoProject: projectId }, save);
+        Object.assign(out, { archiveId: before.id, mediaId: before.home?.mediaId });
+      } else {
+        const { mediaId } = await saveSound(space, blob, { title: project.title, script, duration: seconds, video: true, videoProject: projectId }, save);
+        out.mediaId = mediaId;
+        out.archiveId = await archiveAdd(uid, { name: project.title, kind: 'video', folder: await resourceFolderForClass(uid, space), tags: [], size: blob.size, home: { classId: space, mediaId }, script, duration: seconds, videoProject: projectId });
+      }
+    } catch (e) {
+      // Making it took as long as the video plays, so it isn't thrown away.
+      console.warn('Video not saved', e);
+      notKept = true;
+      delete out.mediaId;
     }
   }
-  if (c.download || tooBig) download(blob, project.title);
+  if (c.download || tooBig || notKept) download(blob, project.title);
   out.said = note + (tooBig
     ? `This video is over 100 MB, so it isn’t in My Files. The ${file} is in your downloads.`
+    : notKept ? `We couldn’t save the video to My Files. The ${file} is in your downloads, and your project is still here. Check your connection and your space, then try again.`
     : `Your video is ready. ${c.library ? `It’s in My Files${c.download ? `, and the ${file} is in your downloads` : ''}.` : `The ${file} is in your downloads.`}`);
   return out;
 }

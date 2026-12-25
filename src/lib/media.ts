@@ -1,5 +1,6 @@
-import { addDoc, collection, doc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { addDoc, collection, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from './firebase';
+import { onItsWay } from './onItsWay';
 
 // Small audio clips (a word or a sentence) stored as data URLs in Firestore.
 // Kept short so each clip stays well under the 1 MB document limit.
@@ -22,7 +23,14 @@ export async function saveAudio(classId: string, blob: Blob, use?: 'minigame'): 
     r.onerror = () => rej(r.error);
     r.readAsDataURL(blob);
   });
-  const ref = await addDoc(mediaCol(classId), { data, type: blob.type, size: blob.size, ...(use ? { use } : {}), createdAt: serverTimestamp() });
+  const media = { data, type: blob.type, size: blob.size, ...(use ? { use } : {}), createdAt: serverTimestamp() };
+  // For a message without a connection: kept like the message, and sent before it, as it was written first.
+  if (classId.startsWith('chat:')) {
+    const kept = doc(mediaCol(classId));
+    await onItsWay(setDoc(kept, media), (e) => console.error(e), Infinity);
+    return kept.id;
+  }
+  const ref = await addDoc(mediaCol(classId), media);
   return ref.id;
 }
 

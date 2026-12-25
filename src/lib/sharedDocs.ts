@@ -11,6 +11,7 @@ import { newId } from './tasks';
 import { NEW_DOC_PT } from '../collab/documentLayout';
 import { newMini, type MiniGame } from '../minigames/model';
 import { openChat, sendMsg, type Chat, type Person } from './chat';
+import { folderRole, giveByFolder, giveByName, learnersGet, leftFolder, movedMembers } from './folderAccess';
 import type { CollabMode } from '../collab/suggest';
 
 // Collaborative documents a teacher keeps in their files: documents and slides they write with
@@ -39,12 +40,13 @@ export type SharedDoc = {
   title: string;
   kind: DocKind;
   docKey: string;
-  members: Record<string, { role: DocRole; name: string; kind: 'teacher' | 'learner'; linkOnly?: boolean }>;
+  members: Record<string, { role: DocRole; name: string; kind: 'teacher' | 'learner'; linkOnly?: boolean; /** the shared folder that gave it, and what they had by name before (folderAccess.ts) */ viaFolder?: string; byName?: DocRole }>;
   memberIds: string[];
   link?: { mode: 'org' | 'anyone'; role?: DocRole; token: string; orgId: string | null; orgName: string; updatedAt: number } | null;
   classes?: Record<string, { role: DocRole; name: string }>;
   size?: number; // bytes the document takes, counted towards the owner's space
   folder?: string; // a shared folder it is in
+  folderNoted?: string; // that folder's id, when who it gave the file to is noted on `members` (folderAccess.ts)
   ltype?: 'lesson' | 'homework' | 'exam' | 'practice'; // a lesson file: what kind of lesson it becomes in a class
   lessonStyle?: import('./lessonStyle').LessonStyle; // a lesson file: how it looks on screen and on paper (a class uses its own)
   density?: import('./worksheet').Density; // a lesson file: how tightly it sits on screen and on paper (Cozy or Dense)
@@ -163,7 +165,9 @@ export async function shareWith(d: SharedDoc, people: Person[], role: DocRole | 
   const patch: Record<string, any> = { updatedAt: serverTimestamp() }; // eslint-disable-line @typescript-eslint/no-explicit-any
   const uids = await Promise.all(people.map((p) => permissionUid(db, p)));
   people.forEach((p, i) => {
-    patch[`members.${uids[i]}`] = { role: typeof role === 'function' ? role(p, uids[i]) : role, name: p.name, kind: p.role };
+    const was = d.members?.[uids[i]], given = giveByName(was, { role: typeof role === 'function' ? role(p, uids[i]) : role, name: p.name, kind: p.role });
+    // Sent to read (shareToRead) to someone a folder lets in: they do as much as before, and can still read it if it leaves the folder.
+    patch[`members.${uids[i]}`] = typeof role === 'function' && was?.viaFolder ? { ...given, byName: was.byName ?? 'view' } : given;
     if (p.role === 'learner' && p.key !== uids[i] && d.members?.[p.key]) patch[`members.${p.key}`] = deleteField();
   });
   patch.memberIds = [...new Set([...(d.memberIds ?? []).filter((id) => !people.some((p, i) => p.role === 'learner' && p.key === id && id !== uids[i])), ...uids])];
@@ -175,7 +179,7 @@ export async function shareToRead(d: SharedDoc, people: Person[]) {
   const now = { ...d, ...((await getDoc(doc(col, d.id))).data() as Partial<SharedDoc> | undefined) };
   await shareWith(now, people.filter((p) => p.key !== now.owner), (p, uid) => (now.members?.[uid] ?? now.members?.[p.key])?.role ?? 'view');
 }
-export const setMemberRole = (d: SharedDoc, uid: string, role: DocRole) => updateDoc(doc(col, d.id), { [`members.${uid}.role`]: role, ...(role !== 'view' ? { [`members.${uid}.linkOnly`]: deleteField() } : {}) });
+export const setMemberRole = (d: SharedDoc, uid: string, role: DocRole) => updateDoc(doc(col, d.id), { [`members.${uid}.role`]: role, ...(d.members?.[uid]?.byName ? { [`members.${uid}.byName`]: role } : {}), ...(role !== 'view' ? { [`members.${uid}.linkOnly`]: deleteField() } : {}) });
 export const unshare = (d: SharedDoc, uid: string) => updateDoc(doc(col, d.id), { [`members.${uid}`]: deleteField(), memberIds: (d.memberIds ?? []).filter((x) => x !== uid) });
 export const noteClass = (d: SharedDoc, classId: string, name: string, role: DocRole) => updateDoc(doc(col, d.id), { [`classes.${classId}`]: { role, name }, updatedAt: serverTimestamp() });
 
@@ -247,15 +251,15 @@ export function useFolderDocs(f?: SharedFolder | null, uid?: string) {
 }
 // A new file in a folder belongs to the folder's owner and is shared with everyone in it.
 export async function newDocInFolder(f: SharedFolder, me: { uid: string; name: string }, kind: DocKind, extra: { ltype?: SharedDoc['ltype']; mode?: SharedDoc['mode']; title?: string; standaloneLesson?: boolean; originClassId?: string; originItemId?: string } = {}) {
-  const members = Object.fromEntries(Object.entries(f.members ?? {}).filter(([, m]) => m.kind === 'teacher' || kind === 'doc')) as SharedDoc['members'];
-  if (me.uid !== f.owner) members[me.uid] = f.members?.[me.uid] ?? { role: 'edit', name: me.name, kind: 'teacher' };
-  delete members[f.owner];
+  const members = giveByFolder({ kind, owner: f.owner }, f.members ?? {}, f.id);
+  if (me.uid !== f.owner) members[me.uid] ??= { role: 'edit', name: me.name, kind: 'teacher' };
   const r = doc(col);
   await writeNamedFile(r, { owner: f.owner, folder: f.id }, extra.title || untitled(kind), {
     owner: f.owner,
     ownerName: f.ownerName,
     createdBy: me.uid,
     folder: f.id,
+    folderNoted: f.id,
     title: extra.title || untitled(kind),
     kind,
     ...(kind === 'doc' ? { textSize: NEW_DOC_PT } : {}),
@@ -282,15 +286,15 @@ export async function shareFolder(f: SharedFolder, people: Person[], role: DocRo
   staleIds.forEach((id) => { delete folderMembers[id]; });
   const memberIds = [...new Set([...(f.memberIds ?? []).filter((id) => !staleIds.includes(id)), ...uids])];
   await updateDoc(doc(fcol, f.id), { members: folderMembers, memberIds });
-  // Learners get documents and slides; everything else in the folder is for teachers.
+  // Learners get Collab documents; everything else in the folder is for teachers.
   await Promise.all(
     docs
       .filter((d) => d.owner === f.owner)
       .map((d) => {
-        const who = people.map((p, i) => ({ p, uid: uids[i] })).filter(({ p }) => p.role === 'teacher' || d.kind === 'doc');
+        const who = people.map((p, i) => ({ p, uid: uids[i] })).filter(({ p }) => p.role === 'teacher' || learnersGet(d.kind));
         if (!who.length) return null;
         const a = Object.fromEntries(who.map(({ uid }) => [uid, add[uid]]));
-        const members = { ...(d.members ?? {}), ...a };
+        const members = giveByFolder(d, a, f.id);
         staleIds.forEach((id) => { delete members[id]; });
         return updateDoc(doc(col, d.id), { members, memberIds: [...new Set([...(d.memberIds ?? []).filter((id) => !staleIds.includes(id)), ...who.map(({ uid }) => uid)])] });
       }),
@@ -300,28 +304,49 @@ export async function unshareFolder(f: SharedFolder, uid: string, docs: SharedDo
   const { [uid]: _, ...rest } = f.members ?? {};
   void _;
   await updateDoc(doc(fcol, f.id), { members: rest, memberIds: (f.memberIds ?? []).filter((x) => x !== uid) });
-  await Promise.all(docs.filter((d) => d.memberIds?.includes(uid)).map((d) => unshare(d, uid)));
+  // Someone who was given a file by name keeps that file.
+  await Promise.all(docs.filter((d) => d.memberIds?.includes(uid)).map((d) => {
+    const members = leftFolder(d, f.id, uid);
+    return updateDoc(doc(col, d.id), { members, memberIds: Object.keys(members) });
+  }));
+  return docs.filter((d) => leftFolder(d, f.id, uid)[uid]).map((d) => d.title);
+}
+// A person's role in the folder, and in the files the folder gave them. The names of files put in the folder
+// before it was noted who it gave them to come back: those are left as they are.
+export async function setFolderRole(f: SharedFolder, uid: string, role: DocRole, docs: SharedDoc[]): Promise<string[]> {
+  await updateDoc(doc(fcol, f.id), { [`members.${uid}.role`]: role });
+  const left: string[] = [];
+  await Promise.all(docs.map((d) => {
+    const members = folderRole(d, f.id, uid, role);
+    if (!members) return void left.push(d.title);
+    return members[uid] && members[uid].role !== d.members?.[uid]?.role ? updateDoc(doc(col, d.id), { members }) : null;
+  }));
+  return left;
 }
 export const renameFolder = (f: SharedFolder, name: string) => updateDoc(doc(fcol, f.id), { name: name.trim() || f.name });
 export async function moveToFolder(d: SharedDoc, f: SharedFolder | null) {
-  if (!f) return writeNamedFile(doc(col, d.id), { ...d, folder: '' }, d.title, { folder: deleteField() }, false, true);
-  const members = { ...(d.members ?? {}), ...(f.members ?? {}) };
-  await writeNamedFile(doc(col, d.id), { ...d, folder: f.id }, d.title, { folder: f.id, members, memberIds: Object.keys(members) }, false, true);
+  // As it is now, not as the page last showed it: a person added a moment ago in another tab isn't lost.
+  const ref = doc(col, d.id), now = { ...d, ...((await getDoc(ref)).data() as Omit<SharedDoc, 'id'>) }, members = movedMembers(now, f);
+  await writeNamedFile(ref, { ...now, folder: f?.id ?? '' }, now.title, { members, memberIds: Object.keys(members), folder: f ? f.id : deleteField(), folderNoted: f ? f.id : deleteField() }, false, true);
+}
+// Undo a move: the folder it was in, and exactly who could open it then.
+export async function moveBack(d: SharedDoc) {
+  await writeNamedFile(doc(col, d.id), { ...d, folder: d.folder ?? '' }, d.title, { members: d.members ?? {}, memberIds: d.memberIds ?? [], folder: d.folder ?? deleteField(), folderNoted: d.folderNoted ?? deleteField() }, false, true);
 }
 export const removeFolder = (f: SharedFolder) => deleteDoc(doc(fcol, f.id));
 // Undo a folder delete: the folder comes back with the same id, and its files go back into it.
 export async function restoreFolder(f: SharedFolder, docs: SharedDoc[]) {
   const { id, ...rest } = f;
   await setDoc(doc(fcol, id), JSON.parse(JSON.stringify(rest)));
-  for (const d of docs) await moveToFolder(d, f);
+  for (const d of docs) await moveBack(d);
 }
 export async function sendFolderInChat(f: SharedFolder, me: Person, people: Person[], docs: SharedDoc[], note = '') {
   for (const p of people) {
     const chatId = await openChat(me, [p]);
     const c = { id: chatId, ...((await getDoc(doc(db, 'chats', chatId))).data() as Omit<Chat, 'id'>) } as Chat;
     const text = note.trim() || `I shared the folder “${f.name}” with you.`;
-    // Teachers open the folder in Files; learners get a link to each file.
-    const links = p.role === 'teacher' ? [{ label: `Open ${f.name}`, href: `${window.location.origin}/archive?folder=${f.id}` }] : docs.map((d) => ({ label: d.title, href: docLink(d.id) }));
+    // Teachers open the folder in Files; learners get a link to each file they can open.
+    const links = p.role === 'teacher' ? [{ label: `Open ${f.name}`, href: `${window.location.origin}/archive?folder=${f.id}` }] : docs.filter((d) => learnersGet(d.kind)).map((d) => ({ label: d.title, href: docLink(d.id) }));
     await sendMsg(c, me, {
       text: `${text} ${links.map((l) => l.href).join(' ')}`,
       content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }, ...links.map((l) => ({ type: 'paragraph', content: [{ type: 'text', text: l.label, marks: [{ type: 'link', attrs: { href: l.href } }] }] }))] },

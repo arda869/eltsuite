@@ -8,6 +8,7 @@ import { onDisconnect, onValue, ref, remove, set } from 'firebase/database';
 import type { AnswerKey } from './questions';
 import { oldIcon } from '../emoji/icons';
 import { groupWith, groupWithout, managesGroup } from './groupMembers';
+import { onItsWay } from './onItsWay';
 import { isHidden, lastAfter, lastIsHidden, previewOf, reopenedAt, type LastLine } from './chatLast';
 
 // Messages. Learners write to classmates and their teachers; teachers write to learners in
@@ -55,6 +56,7 @@ export type Msg = {
   reactions?: Record<string, string[]>;
   edited?: number;
   deleted?: boolean;
+  waiting?: boolean; // only on this device: written, not sent yet (no connection)
   shareAnswers?: boolean; // the others see everyone's answers once they have answered
   fwd?: { name: string; at: number } | null; // forwarded: who first sent it, and when
 };
@@ -102,7 +104,7 @@ export function useMessageHistory(chatId?: string) {
     return onSnapshot(query(msgsCol(chatId), orderBy('at', 'desc'), limit(pageSize)), { includeMetadataChanges: true }, (s) => {
       if (s.empty && s.metadata.fromCache) return;
       setHasOlder(s.docs.length === pageSize);
-      setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Msg, 'id'>) })).reverse());
+      setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Msg, 'id'>), ...(d.metadata.hasPendingWrites ? { waiting: true } : {}) })).reverse());
     }, () => { setList([]); setHasOlder(false); });
   }, [chatId, pageSize]);
   return { msgs: list, hasOlder, loadOlder: () => setPageSize((size) => size + 200) };
@@ -181,8 +183,9 @@ export function markGot(list: Chat[], me: string) {
   for (const c of list) if (c.last && c.last.by !== me && (c.got?.[me] ?? 0) < c.lastAt) void updateDoc(doc(col, c.id), { [`got.${me}`]: now }).catch(() => {});
 }
 // Where a message of mine has got to with each of the others: sent, delivered, read.
-export type Tick = 'sent' | 'got' | 'read';
+export type Tick = 'waiting' | 'sent' | 'got' | 'read';
 export function tickOf(c: Chat, m: Msg, me: string, receipts: boolean): Tick {
+  if (m.waiting) return 'waiting';
   const others = c.members.filter((k) => k !== me);
   if (!others.length) return 'read';
   if (receipts && others.every((k) => (c.read?.[k] ?? 0) >= m.at)) return 'read';
@@ -215,7 +218,8 @@ const BARE = new Set(['doc', 'paragraph', 'text', 'hardBreak']);
 const hasThing = (n?: JSONContent | null): boolean => !!n && (!BARE.has(n.type ?? 'doc') || (n.content ?? []).some(hasThing));
 export const isEmptyContent = (n?: JSONContent | null) => !plainOf(n).trim() && !hasThing(n);
 
-export async function sendMsg(c: Chat, me: Person, m: Omit<Msg, 'id' | 'by' | 'name' | 'role' | 'at'>) {
+// Without a connection it is kept and sent later (onItsWay). `late` hears of one refused after that.
+export async function sendMsg(c: Chat, me: Person, m: Omit<Msg, 'id' | 'by' | 'name' | 'role' | 'at' | 'waiting'>, late: (e: unknown) => void = notSent) {
   const at = Date.now();
   const clean = JSON.parse(JSON.stringify({ ...m, by: me.key, name: me.name, role: me.role, at }));
   // The message and the chat preview must either both save or both fail. A partial
@@ -224,8 +228,11 @@ export async function sendMsg(c: Chat, me: Person, m: Omit<Msg, 'id' | 'by' | 'n
   const message = doc(msgsCol(c.id));
   batch.set(message, clean);
   batch.update(doc(col, c.id), { lastAt: at, last: { id: message.id, text: previewOf(m), name: me.name, by: me.key, mentions: m.mentions ?? [] }, [`seen.${me.key}`]: at });
-  await batch.commit();
+  await onItsWay(batch.commit(), late);
 }
+const say = (e: unknown, words: string) => { console.error(e); void import('./ask').then(({ tell }) => tell(words)); };
+const notSent = (e: unknown) => say(e, 'We couldn’t send one of your messages. Open the chat and send it again.');
+const notSaved = (e: unknown) => say(e, 'We couldn’t save your change to a message. Open the chat and try again.');
 // Keep search invalidation in the same write as the message change. Otherwise a browser can keep
 // showing a deleted message from its local search cache long after the message itself is gone.
 // The chat's line in the list goes with it (lastAfter), read afresh: someone may have written since.
@@ -235,7 +242,7 @@ const changeMessage = async (c: Chat, m: Msg, patch: DocumentData) => {
   const batch = writeBatch(db);
   batch.update(doc(msgsCol(c.id), m.id), patch);
   batch.update(doc(col, c.id), { searchRev: increment(1), ...(last ? { last } : {}) });
-  await batch.commit();
+  await onItsWay(batch.commit(), notSaved);
 };
 export const editMsg = (c: Chat, m: Msg, patch: Partial<Msg>) => changeMessage(c, m, JSON.parse(JSON.stringify({ ...patch, edited: Date.now() })));
 export const deleteMsg = (c: Chat, m: Msg) => changeMessage(c, m, { deleted: true, content: null, text: '', key: {}, share: null, blocks: 0 });
@@ -351,7 +358,8 @@ export const saveMsgPrefs = (uid: string, p: Partial<Omit<MsgPrefs, 'ready'>>) =
 // Answers to a message's questions. The sender gets all of them; anyone else gets their own, and
 // everyone's once they have answered, if the sender allowed that.
 const answersCol = (chatId: string, msgId: string) => collection(db, 'chats', chatId, 'msgs', msgId, 'answers');
-export const saveAnswer = (chatId: string, msgId: string, a: ChatAnswer) => setDoc(doc(answersCol(chatId, msgId), a.by), JSON.parse(JSON.stringify(a)));
+export const saveAnswer = (chatId: string, msgId: string, a: ChatAnswer) =>
+  onItsWay(setDoc(doc(answersCol(chatId, msgId), a.by), JSON.parse(JSON.stringify(a))), (e) => say(e, 'We couldn’t send your answers. Open the chat and send them again.'));
 export function useAnswers(chatId: string, m: Msg, me: string, on: boolean) {
   const [mine, setMine] = useState<ChatAnswer | null | undefined>(undefined);
   const [all, setAll] = useState<ChatAnswer[] | null>(null);

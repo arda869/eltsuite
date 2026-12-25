@@ -125,7 +125,8 @@ async function copyMedia(db, from, to, id, nested = false) {
   const source = await db.doc(mediaPath(from, id)).get();
   if (!source.exists) return false;
   const { script, ...manifest } = source.data();
-  if (manifest.kind === 'audio' || manifest.kind === 'pdf') for (let part = 0; part < (manifest.parts ?? 0); part++) {
+  if (manifest.kind === 'audio' || manifest.kind === 'pdf') for (let n = 0; n < (manifest.parts ?? 0); n++) {
+    const part = (Number(manifest.first) || 0) + n; // a replaced recording’s pieces don’t start at 0
     const piece = await db.doc(mediaPath(from, `${id}_p${part}`)).get();
     if (piece.exists) await db.doc(mediaPath(to, `${id}_p${part}`)).set(piece.data());
   }
@@ -149,10 +150,12 @@ async function copyPdfFile(db, uid, fileId, classId) {
   const id = `pdf-${fileId}`.slice(0, 140);
   const parts = Number(info.get('parts') ?? 0);
   if (!parts) return '';
+  // New pages on their way in (src/pdf/versions.ts): the file is still the version kept before them.
+  const rev = Number(info.get('rev')) || 0, kept = info.get('writing') && (await db.doc(`sharedDocs/${fileId}/pdf/v${rev}`).get()).exists;
   for (let part = 0; part < parts; part++) {
-    const piece = await db.doc(`sharedDocs/${fileId}/pdf/p${part}`).get();
+    const piece = await db.doc(`sharedDocs/${fileId}/pdf/${kept ? `v${rev}-${part}` : `p${part}`}`).get();
     if (!piece.exists) return '';
-    await db.doc(mediaPath(classId, `${id}_p${part}`)).set(piece.data());
+    await db.doc(mediaPath(classId, `${id}_p${part}`)).set({ ...piece.data(), part });
   }
   await db.doc(mediaPath(classId, id)).set({ kind: 'pdf', title: String(file.get('title') ?? 'PDF').slice(0, 160), size: 0, parts, bytes: Number(info.get('bytes') ?? 0), pages: plain(info.get('pages') ?? []) });
   return id;

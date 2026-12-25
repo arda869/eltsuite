@@ -9,7 +9,7 @@ export type LayerWord = { t: string; x: number; y: number; w: number; h: number;
 // Every word on the page and where it sits, in CSS pixels from the top left of the host. Words that
 // are hidden, or outside the host (cut off by the page edge), are left out. The host may sit in
 // another document (the worksheet's hidden frame).
-export function textLayerWords(host: HTMLElement): LayerWord[] {
+export function textLayerWords(host: HTMLElement, /** the host shows this much more on its right */ more = 0): LayerWord[] {
   const doc = host.ownerDocument;
   const view = doc.defaultView ?? window;
   const box = host.getBoundingClientRect(), out: LayerWord[] = [];
@@ -30,7 +30,7 @@ export function textLayerWords(host: HTMLElement): LayerWord[] {
       const r = [...range.getClientRects()].find((rect) => rect.width > 0 && rect.height > 0);
       if (!r) continue;
       const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-      if (cx < box.left || cx > box.right || cy < box.top || cy > box.bottom) continue;
+      if (cx < box.left || cx > box.right + more || cy < box.top || cy > box.bottom) continue;
       out.push({ t: m[0], x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height });
     }
   }

@@ -10,6 +10,8 @@ import type { TrackRef } from './trackStore';
 // Each raw sound is written once, beside the draft, as 16-bit samples.
 
 export type Draft = { id: string; uid: string; rec: string; at: number; title: string; project: Project; sounds: { id: string; name: string; len: number }[]; refs: TrackRef[]; rate: number };
+// A voice that is recorded but not sent yet (keptTakes.tsx), in the same place and for as long.
+export type KeptTake = { id: string; uid: string; where: string; at: number; name: string; blob: Blob; round?: number; start?: number; duration?: number; from?: number };
 export type DraftWork = Pick<Draft, 'title' | 'project' | 'refs' | 'rate'> & { sources: Record<string, Float32Array>; names: Record<string, string> };
 
 // Where drafts are kept: the browser's own database, or a stand-in for tests. A write that is refused throws.
@@ -21,10 +23,12 @@ export type DraftBox = {
 };
 
 export const KEEP_DAYS = 30;
-const D = 'draft|', S = 'sound|';
+const D = 'draft|', S = 'sound|', V = 'take|';
 const part = (s: string) => encodeURIComponent(s);
 const draftKey = (uid: string, rec: string, id: string) => D + [uid, rec, id].map(part).join('|');
 const soundKey = (uid: string, rec: string, id: string, src: string) => S + [uid, rec, id, src].map(part).join('|');
+
+const takeKey = (t: Pick<KeptTake, 'uid' | 'where' | 'id'>) => V + [t.uid, t.where, t.id].map(part).join('|');
 
 const to16 = (x: Float32Array) => {
   const out = new Int16Array(x.length);
@@ -78,12 +82,26 @@ export function draftStore(box: DraftBox) {
       return { sources, names };
     },
     remove,
+    keepTake: (t: KeptTake) => box.put(takeKey(t), t),
+    dropTake: (t: Pick<KeptTake, 'uid' | 'where' | 'id'>) => box.del([takeKey(t)]),
+    // This teacher's voices for one session or video, oldest first.
+    async takes(uid: string, where: string): Promise<KeptTake[]> {
+      const from = V + part(uid) + '|' + part(where) + '|';
+      const found = await Promise.all((await box.keys()).filter((k) => k.startsWith(from)).map((k) => box.get(k)));
+      return (found.filter(Boolean) as KeptTake[]).sort((a, b) => a.at - b.at);
+    },
     // Drafts nobody has come back to go after 30 days, whoever they belong to.
     async sweep(now = Date.now()) {
       const all = await box.keys();
       const drafts = (await Promise.all(all.filter((k) => k.startsWith(D)).map((k) => box.get(k)))).filter(Boolean) as Draft[];
       for (const d of drafts) if (now - d.at > KEEP_DAYS * 864e5) await remove(d);
-      return drafts.filter((d) => now - d.at <= KEEP_DAYS * 864e5).length;
+      let takes = 0;
+      for (const k of all.filter((x) => x.startsWith(V))) {
+        const t = (await box.get(k)) as KeptTake | undefined;
+        if (!t || now - t.at > KEEP_DAYS * 864e5) await box.del([k]);
+        else takes++;
+      }
+      return takes + drafts.filter((d) => now - d.at <= KEEP_DAYS * 864e5).length;
     },
   };
 }

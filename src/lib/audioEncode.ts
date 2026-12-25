@@ -10,6 +10,15 @@ export const SOUND_QUALITY: { k: SoundQuality; label: string; about: string; kbp
   { k: 'small', label: 'Small', about: 'For speech only, about 0.3 MB a minute', kbps: 32, rate: 22050 },
 ];
 // Space taken as stored: the file, plus a third.
+// The quality this teacher last chose in the Recording editor.
+export const savedQ = (): SoundQuality => {
+  try {
+    const q = localStorage.getItem('ll.soundQuality');
+    return q === 'clear' || q === 'small' ? q : 'standard';
+  } catch {
+    return 'standard';
+  }
+};
 export const storedPerMinute = (q: SoundQuality) => (((SOUND_QUALITY.find((x) => x.k === q)?.kbps ?? 64) * 1000) / 8) * 60 * (4 / 3);
 
 export async function encodeMp3(mono: Float32Array, rate: number, quality: SoundQuality, onProgress?: (p: number) => void): Promise<Blob> {

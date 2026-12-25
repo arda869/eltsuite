@@ -22,7 +22,8 @@ export async function documentClipboard(editor: Editor, action: 'copy' | 'cut' |
       if (after && action === 'plain') editor.view.dispatch(after);
       if (action === 'paste' && typeof navigator.clipboard.read === 'function') { await pasteFromClipboard(editor.view.dom); return; }
       const text = await navigator.clipboard.readText();
-      if (text) editor.chain().focus().insertContent(text.split(/\r?\n/).map((line) => ({ type: 'paragraph', content: line ? [{ type: 'text', text: line }] : [] }))).run();
+      // The same as Ctrl+Shift+V: words go in where the cursor is, and only a new line starts a new paragraph.
+      if (text) editor.view.pasteText(text);
     }
   } catch {
     await tell('Your browser could not access the clipboard. Use the keyboard shortcut for copy, cut or paste. Paste without formatting uses Ctrl+Shift+V (⌘⇧V on Mac).');

@@ -6,14 +6,16 @@ import { collection, deleteDoc, doc, getDocs, setDoc } from 'firebase/firestore'
 import { db } from '../lib/firebase';
 import { tell } from '../lib/ask';
 import { newSharedDoc } from '../lib/sharedDocs';
-import { forgetPdf, loadOriginalPdf, loadPdf, openPdf, pageSizes, saveFilePdf, type PageSize } from './pdfData';
+import { openPages, PROTECTED_OTHER } from './protected';
+import { shownPage } from './shownPage';
+import { dropFilePdf, forgetPdf, loadOriginalPdf, loadPdf, openPdf, pageSizes, saveFilePdf, type PageSize } from './pdfData';
 import { copyEdits, moveEdits, takeEditsAlong } from './edit/records';
 import type { OcrWord } from './ocr';
 import { turnRead } from './edit/scan';
 import { follow, moveUnits, plan, stepOf, turnNote, type PageOp, type Paper, type Step, type Trail, type Unit } from './pagePlan';
 import { moveAb, type Ab } from './screen/abPlan';
 import { moveWords, type Words } from './screen/explain';
-import { bringBack, keepVersion, newRev, tidyVersions } from './versions';
+import { bringBack, keepVersion, newRev, startWriting, stoppedWriting, tidyVersions } from './versions';
 
 // Changing a PDF's pages: turn, move, copy, add, delete; and pages of other files, or a new PDF.
 // The file itself changes, and everything on the pages (boxes, highlights, drawings, shapes, changed
@@ -51,7 +53,7 @@ function rule(page: Pg, paper: Paper, rgb: (r: number, g: number, b: number) => 
 // The file with its pages changed. Pages keep their own objects, so links and the outline still work.
 async function remake(bytes: Uint8Array, op: PageOp): Promise<Uint8Array> {
   const { PDFDocument, PDFName, degrees, rgb } = await lib();
-  const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const pdf = await openPages(bytes);
   const pages = pdf.getPages().slice();
   if (op.kind === 'rotate') op.pages.forEach((n) => pages[n].setRotation(degrees((pages[n].getRotation().angle + 90 * op.dir + 360) % 360)));
   else if (op.kind === 'replace') {
@@ -60,12 +62,12 @@ async function remake(bytes: Uint8Array, op: PageOp): Promise<Uint8Array> {
   } else {
     // What a page has from the list it stood in goes with it.
     for (const p of pages) for (const k of ['Resources', 'MediaBox', 'CropBox', 'Rotate']) { const n = PDFName.of(k); if (!p.node.get(n)) { const v = p.node.getInheritableAttribute(n); if (v) p.node.set(n, v); } }
-    const other = op.kind === 'insert' ? await PDFDocument.load(op.bytes, { ignoreEncryption: true }) : null;
+    const other = op.kind === 'insert' ? await openPages(op.bytes, PROTECTED_OTHER) : null;
     const slots = plan(pages.length, op), took = other ? await pdf.copyPages(other, slots.flatMap((s) => ('from' in s ? [s.from] : []))) : [];
     const next: (Pg | [number, number, Paper])[] = [];
     for (const s of slots) {
       if ('from' in s) next.push(took.shift()!);
-      else if ('blank' in s) { const like = pages[s.like], { width, height } = like.getSize(), side = like.getRotation().angle % 180 !== 0; next.push([side ? height : width, side ? width : height, s.blank]); }
+      else if ('blank' in s) { const like = pages[s.like], { width, height } = shownPage(like); next.push([width, height, s.blank]); }
       else next.push(s.copy ? (await pdf.copyPages(pdf, [s.old]))[0] : pages[s.old]);
     }
     for (let k = pages.length - 1; k >= 0; k--) pdf.removePage(k);
@@ -80,8 +82,11 @@ export async function changePages(editor: Editor, fileId: string, op: PageOp) {
   const src = 'file:' + fileId, rev = Number(attr(block, 'rev')) || 0, sizes = attr<PageSize[]>(block, 'pages') ?? [];
   if (op.kind === 'delete' && op.pages.length >= sizes.length) throw new Error('A PDF needs at least one page.');
   const bytes = op.kind === 'smaller' ? op.bytes : await remake(await loadOriginalPdf(src, '', rev), op), pages = await pageSizes(await openPdf(bytes)), next = newRev(rev);
-  await keepVersion(fileId, rev, sizes);
-  await saveFilePdf(fileId, bytes, pages, next);
+  await startWriting(fileId, rev, next);
+  try {
+    await keepVersion(fileId, rev, sizes);
+    await saveFilePdf(fileId, bytes, pages, next);
+  } catch (e) { void stoppedWriting(fileId); throw e; }
   forgetPdf(src);
   const step = stepOf(sizes.length, op, rev), slots = plan(sizes.length, op);
   const um = yUndoPluginKey.getState(editor.state)?.undoManager;
@@ -202,15 +207,16 @@ export function parsePages(text: string, count: number): number[] {
 }
 
 type Owner = { uid: string; name: string };
-export async function newPdf(owner: Owner, title: string, bytes: Uint8Array): Promise<string> {
-  const pages = await pageSizes(await openPdf(bytes)), id = await newSharedDoc(owner, 'pdf', title);
-  await saveFilePdf(id, bytes, pages);
+export async function newPdf(owner: Owner, title: string, bytes: Uint8Array, path = ''): Promise<string> {
+  const pages = await pageSizes(await openPdf(bytes)), id = await newSharedDoc(owner, 'pdf', title, path);
+  // Half a PDF is no use to anyone: if its pages can't all be kept, the file isn't left behind either.
+  try { await saveFilePdf(id, bytes, pages); } catch (e) { await dropFilePdf(id, bytes).catch(() => {}); throw e; }
   return id;
 }
 // Some pages as a new PDF file in Files (the pages only, without the notes).
 export async function pagesToNewFile(src: string, rev: number, owner: Owner, title: string, pick: number[]): Promise<string> {
   const { PDFDocument } = await lib();
-  const from = await PDFDocument.load(await loadPdf(src, '', rev), { ignoreEncryption: true });
+  const from = await openPages(await loadPdf(src, '', rev));
   const out = await PDFDocument.create();
   (await out.copyPages(from, pick)).forEach((p) => out.addPage(p));
   return newPdf(owner, title, await out.save());
@@ -218,7 +224,7 @@ export async function pagesToNewFile(src: string, rev: number, owner: Owner, tit
 // Several PDFs one after the other.
 export async function joinPdfs(files: Uint8Array[]): Promise<Uint8Array> {
   const { PDFDocument } = await lib(), out = await PDFDocument.create();
-  for (const f of files) { const from = await PDFDocument.load(f, { ignoreEncryption: true }); (await out.copyPages(from, from.getPageIndices())).forEach((p) => out.addPage(p)); }
+  for (const f of files) { const from = await openPages(f); (await out.copyPages(from, from.getPageIndices())).forEach((p) => out.addPage(p)); }
   return out.save();
 }
 // Photos as pages: each fills an A4 page, upright or on its side, whichever suits it.

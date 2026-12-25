@@ -1,0 +1,156 @@
+// A Collab document with other people and other tabs in it, in a real browser with Firebase simulated (test/mock):
+// what somebody who can only suggest or comment may change, footnotes, putting things in with words chosen, versions
+// and comments in several tabs, downloads of every tab, landscape pages on paper, and page numbers on a slow computer.
+// Run: node test/collab-together-ui.mjs (COLLAB_TOGETHER_PORT for the port, BASE_URL to use a server that is running).
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+
+const port = process.env.COLLAB_TOGETHER_PORT || '5371', base = process.env.BASE_URL || 'http://127.0.0.1:' + port;
+const server = process.env.BASE_URL ? null : spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', port, '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore', detached: true });
+const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
+let browser;
+const until = async (f, want, what) => { let got; for (let i = 0; i < 100; i++) { got = await f(); if (JSON.stringify(got) === JSON.stringify(want)) return; await new Promise((r) => setTimeout(r, 100)); } assert.deepEqual(got, want, what); };
+try {
+  for (let i = 0; i < 240; i++) { if (await fetch(base + '/dev.html').then((r) => r.ok, () => false)) break; await new Promise((r) => setTimeout(r, 500)); }
+  browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] }), errors = [];
+  await ctx.addInitScript(() => { window.print = () => { window.__printed = true; }; });
+  const watch = (p) => { p.setDefaultTimeout(30000); p.setDefaultNavigationTimeout(180000); p.on('pageerror', (e) => errors.push(e.message)); return p; };
+  const t = watch(await ctx.newPage());
+  await t.goto(base + '/dev.html?seed&as=teacher&colleagues');
+  await t.waitForFunction(() => !!window.__mockDone && !!localStorage.getItem('mockdemo'), null, { timeout: 180000 });
+
+  const T = (text) => ({ type: 'text', text }), P = (text) => ({ type: 'paragraph', content: text ? [T(text)] : [] });
+  const ed = (p, f, arg) => p.evaluate(`(${f})(document.querySelector('.cd-host .ProseMirror').editor, ${JSON.stringify(arg ?? null)})`);
+  const ready = async (p) => { await p.waitForFunction(() => document.querySelector('.cd-host .ProseMirror')?.editor, null, { timeout: 120000 }); await p.waitForTimeout(700); };
+  const open = async (p, id) => { await p.goto(`${base}/doc/${id}`); await ready(p); };
+  const put = async (p, ...content) => { await ed(p, (e, c) => { e.commands.setContent({ type: 'doc', content: c }); }, content); await p.waitForTimeout(400); };
+  const lines = (p) => ed(p, (e) => { const out = []; e.state.doc.descendants((n) => { if (!n.isTextblock) return true; let s = ''; n.forEach((c) => { const m = c.marks.map((x) => x.type.name); s += c.isText ? (m.includes('suggestDel') ? `[-${c.text}-]` : m.includes('suggestIns') ? `{+${c.text}+}` : c.text) : `<${c.type.name}>`; }); out.push(s); return false; }); return out; });
+  const choose = (p, words, len) => ed(p, (e, [w, n]) => { let at = -1; e.state.doc.descendants((x, pos) => { if (at < 0 && x.isText && x.text.includes(w)) at = pos + x.text.indexOf(w); }); e.commands.focus(); e.commands.setTextSelection({ from: at, to: at + n }); }, [words, len ?? words.length]);
+  const pick = async (p, top, ...path) => {
+    await p.locator('.dp-bar, .dp').first().getByRole('menuitem', { name: top, exact: true }).click();
+    for (const [i, name] of path.entries()) {
+      const menu = p.locator('.document-menu-popup').last();
+      await menu.getByRole('menuitem', { name, exact: true }).or(menu.getByRole('menuitemradio', { name, exact: true })).or(menu.getByRole('menuitemcheckbox', { name, exact: true })).first().click();
+      if (i < path.length - 1) await p.locator('.document-submenu').nth(i).waitFor();
+    }
+    await p.waitForTimeout(250);
+  };
+  const fresh = async (title, ...content) => { const id = await t.evaluate(async (title) => (await import('/src/lib/sharedDocs.ts')).newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'doc', title), title); await open(t, id); if (content.length) await put(t, ...content); return id; };
+  const share = (id, uid, role, name) => t.evaluate(async ([id, uid, role, name]) => { const f = await import('/test/mock/firestore.ts'), r = f.doc({}, 'sharedDocs', id), d = (await f.getDoc(r)).data(), members = { ...d.members, [uid]: { role, name, kind: 'teacher' } }; await f.updateDoc(r, { members, memberIds: Object.keys(members) }); }, [id, uid, role, name]);
+  const as = async (uid) => { const p = watch(await ctx.newPage()); await p.goto(base + '/404.html').catch(() => {}); await p.evaluate((u) => { const a = JSON.parse(localStorage.mockauth), d = JSON.parse(localStorage.mockfs)['users/' + u]; if (!a[u]) { a[u] = { uid: u, email: d.email, displayName: d.displayName }; localStorage.mockauth = JSON.stringify(a); } sessionStorage.setItem('mockuid', u); }, uid); return p; };
+  const newTab = async () => { await t.getByRole('button', { name: 'Add a tab' }).click(); await t.waitForTimeout(700); await t.locator('.cd-host .ProseMirror').click(); };
+  const goTab = async (n) => { await t.locator('.dn-tab-btn').nth(n).click(); await t.waitForTimeout(800); };
+  const sheets = (pdf) => [...pdf.toString('latin1').matchAll(/\/MediaBox ?\[ ?[\d.]+ [\d.]+ ([\d.]+) ([\d.]+) ?\]/g)].map((m) => (Number(m[1]) > Number(m[2]) ? 'landscape' : 'portrait'));
+  const saved = async (id) => { await t.waitForTimeout(500); await open(t, id); };
+
+  const cases = {
+    'somebody who can only suggest': async () => {
+      const id = await fresh('Suggesting', P('The cat sat on the mat.'), { type: 'table', content: [{ type: 'tableRow', content: ['one', 'two'].map((x) => ({ type: 'tableCell', content: [P(x)] })) }] }, P('Last line.'));
+      await share(id, 't-lena', 'suggest', 'Lena Park');
+      const l = await as('t-lena'); await open(l, id);
+      await choose(l, 'cat sat'); await l.keyboard.press('Control+x');
+      await until(() => lines(t).then((x) => x[0]), 'The [-cat sat-] on the mat.', 'a cut is a suggestion');
+      await choose(l, 'Last'); await pick(l, 'Format', 'Change case', 'UPPERCASE');
+      await until(() => lines(t).then((x) => x.at(-1)), '[-Last-]{+LAST+} line.', 'so is a change of case');
+      const layout = () => ed(t, (e) => [...e.view.dom.querySelectorAll('strong, h2')].length + '/' + document.querySelectorAll('.pg-paper').length), before = await layout();
+      await choose(l, 'mat'); await l.keyboard.press('Control+b');
+      await l.locator('.cd-save-status', { hasText: 'only changes to the words count' }).waitFor();
+      assert.equal(await layout(), before, 'how it looks isn’t theirs');
+      await l.getByRole('menuitem', { name: 'File', exact: true }).first().click(); await l.locator('.document-menu-popup').waitFor();
+      assert.equal(await l.getByRole('menuitem', { name: 'Page setup…' }).count(), 0, 'nor is the page');
+      await l.close();
+    },
+    'somebody who can only comment': async () => {
+      const id = await fresh('Commenting', P('The cat sat on the mat.'));
+      await share(id, 't-lena', 'comment', 'Lena Park');
+      const l = await as('t-lena'); await open(l, id);
+      await choose(l, 'sat on'); await l.keyboard.press('Control+Alt+m'); await l.getByRole('textbox', { name: 'Your comment' }).fill('A better verb?'); await l.keyboard.press('Enter');
+      const lit = (p) => p.locator('.cd-host .cm-mark').allInnerTexts();
+      await until(() => lit(t), ['sat on'], 'the owner sees which words it is about');
+      await choose(t, 'The', 0); await t.keyboard.type('Yesterday ');
+      await until(() => lit(l), ['sat on'], 'they stay the same words as others write');
+      await open(l, id); await until(() => lit(l), ['sat on'], 'and are there next time');
+      await l.close();
+    },
+    'a footnote': async () => {
+      const id = await fresh('Notes', P('First line.'), P('Second line.'));
+      await choose(t, 'First line', 0); await t.keyboard.press('Control+Alt+f');
+      const box = t.getByRole('textbox', { name: 'Footnote text' }); await box.waitFor(); await t.waitForTimeout(200); await t.keyboard.type('Taken from a letter');
+      await t.locator('.cd-host p', { hasText: 'Second' }).click();
+      const note = () => ed(t, (e) => { let x = null; e.state.doc.descendants((n) => { if (n.type.name === 'footnote') x = n.attrs.text; }); return x; });
+      await until(note, 'Taken from a letter', 'pressing the text keeps the words');
+      await saved(id); assert.equal(await note(), 'Taken from a letter');
+    },
+    'putting something in with words chosen': async () => {
+      const id = await fresh('Insert', P('Alpha line.'), P('Beta line.'), P('Gamma line.'), P('Delta line.'));
+      await choose(t, 'Beta'); await pick(t, 'Insert', 'Footnote'); await t.keyboard.press('Escape'); await t.waitForTimeout(300);
+      await choose(t, 'Gamma'); await pick(t, 'Insert', 'Bookmark'); await t.keyboard.press('Escape'); await t.waitForTimeout(300);
+      await choose(t, 'Delta'); await pick(t, 'Insert', 'Date'); await t.waitForTimeout(300);
+      const want = ['Alpha line.', 'Beta<footnote> line.', 'Gamma<bookmark> line.', '<dateChip> line.'];
+      assert.deepEqual(await lines(t), want);
+      await saved(id); assert.deepEqual(await lines(t), want, 'it is all still there when the document is opened again');
+    },
+    'versions and comments in several tabs': async () => {
+      await fresh('Tabs', P('Words of tab one.'));
+      await choose(t, 'tab one'); await t.keyboard.press('Control+Alt+m'); await t.getByRole('textbox', { name: 'Your comment' }).fill('Which tab?'); await t.keyboard.press('Enter'); await t.waitForTimeout(400);
+      await pick(t, 'File', 'Version history…'); await t.getByRole('button', { name: 'Save version' }).click();
+      await t.getByRole('dialog').filter({ hasText: 'What do you want to call' }).getByRole('textbox').fill('First'); await t.getByRole('dialog').filter({ hasText: 'What do you want to call' }).getByRole('button', { name: 'Save version' }).click();
+      await t.locator('.dh-pick', { hasText: 'First' }).waitFor(); await t.getByRole('button', { name: 'Close version history' }).click();
+      await choose(t, 'Words of'); await t.keyboard.type('Changed');
+      await newTab(); await t.keyboard.type('Words of tab two.'); await t.waitForTimeout(300);
+      // Restoring from another tab puts it back where it came from.
+      await pick(t, 'File', 'Version history…'); await t.locator('.dh-pick', { hasText: 'First' }).click(); await t.waitForTimeout(900);
+      await t.getByRole('button', { name: 'Restore this version' }).click(); await t.getByRole('button', { name: 'Restore', exact: true }).click();
+      await until(() => lines(t), ['Words of tab one.'], 'the version is back in its own tab');
+      await t.getByRole('button', { name: 'Close version history' }).click();
+      await goTab(1); assert.deepEqual(await lines(t), ['Words of tab two.'], 'and the other tab keeps its text');
+      // A comment in the other tab: pressing it goes there, and done takes its mark away from here.
+      if (!(await t.locator('.cm-card').count())) await t.getByRole('button', { name: 'Comments and suggestions', exact: true }).click();
+      const card = t.locator('.cm-card', { hasText: 'Which tab?' });
+      await card.click(); await until(() => lines(t), ['Words of tab one.'], 'the tab with its words opens');
+      await goTab(1); await card.getByRole('button', { name: 'Mark as done' }).click(); await goTab(0); await until(() => t.locator('.cd-host .cm-mark').count(), 0, 'no mark is left behind');
+      // Every tab is in the text download and in the count.
+      const [file] = await Promise.all([t.waitForEvent('download'), pick(t, 'File', 'Download', 'Plain text (.txt)')]), txt = readFileSync(await file.path(), 'utf8');
+      assert.ok(txt.includes('Words of tab one.') && txt.includes('Words of tab two.'), txt);
+    },
+    'copies, pasting and what is offered': async () => {
+      await fresh('Copying', P('The cat sat.'), P('straße'));
+      await choose(t, 'cat'); await t.keyboard.press('Control+Alt+m'); await t.getByRole('textbox', { name: 'Your comment' }).fill('Hm'); await t.keyboard.press('Enter'); await t.waitForTimeout(400);
+      await t.evaluate(() => navigator.clipboard.writeText('NEW')); await choose(t, 'sat'); await pick(t, 'Edit', 'Paste without formatting');
+      await until(() => lines(t).then((x) => x[0]), 'The cat NEW.', 'plain pasted words stay in the line');
+      await choose(t, 'straße'); await pick(t, 'Format', 'Change case', 'UPPERCASE'); await until(() => lines(t).then((x) => x[1]), 'STRASSE');
+      const was = t.url(); await pick(t, 'File', 'Make a copy'); await t.waitForURL((u) => String(u) !== was); await ready(t);
+      assert.deepEqual(await lines(t), ['The cat NEW.', 'STRASSE']); assert.equal(await t.locator('.cd-host .cm-mark').count(), 0, 'the copy has no marks without comments');
+      const keys = await t.evaluate(async () => (await import('/src/collab/docKit.tsx')).docCommands().map((c) => c.key));
+      assert.deepEqual(keys.filter((k) => /^(flash|mini-|clock)/.test(k)), [], 'what a document can’t hold isn’t offered');
+    },
+    'landscape pages on paper': async () => {
+      await fresh('Turned', P('Portrait text.'), { type: 'docSection', attrs: { columns: 1, newPage: true, orientation: 'landscape' }, content: [P('A wide table goes here. '.repeat(20))] }, P('After words.'));
+      await pick(t, 'View', 'Page layout', 'Pages'); await t.waitForTimeout(800); await pick(t, 'Insert', 'Header and footer', 'Page numbers');
+      await t.locator('.pg-running-footer').first().waitFor(); await t.waitForTimeout(800); await t.keyboard.press('Escape'); await t.waitForTimeout(500);
+      const [w] = await Promise.all([ctx.waitForEvent('page'), pick(t, 'File', 'Print')]); await w.waitForFunction(() => window.__printed, null, { timeout: 60000 });
+      assert.deepEqual(sheets(await w.pdf({ preferCSSPageSize: true })), ['portrait', 'landscape', 'portrait'], 'Print'); await w.close();
+      await t.locator('.dp-bar, .dp').first().getByRole('menuitem', { name: 'File', exact: true }).click(); await t.getByRole('menuitem', { name: 'Download', exact: true }).click(); await t.getByRole('menuitem', { name: /^PDF/ }).first().click();
+      const go = t.getByRole('dialog').last().getByRole('button', { name: /Download/ }).first(); await go.waitFor({ timeout: 90000 });
+      const [f] = await Promise.all([t.waitForEvent('download', { timeout: 90000 }), go.click()]);
+      assert.deepEqual(sheets(readFileSync(await f.path())), ['portrait', 'landscape', 'portrait'], 'PDF');
+    },
+    'page numbers on a slow computer': async () => {
+      const slow = await ctx.newCDPSession(t);
+      await fresh('Slow', P('Some words.')); await pick(t, 'View', 'Page layout', 'Pages'); await t.waitForTimeout(500);
+      await slow.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+      try { await pick(t, 'Insert', 'Header and footer', 'Page numbers'); await until(() => t.locator('.pg-running-footer').first().innerText().then((x) => x.trim(), () => ''), '1', 'the number is there the first time'); } finally { await slow.send('Emulation.setCPUThrottlingRate', { rate: 1 }); }
+    },
+  };
+  let bad = 0;
+  for (const [name, run] of Object.entries(cases)) if (!only || name.includes(only)) try { await run(); console.log('PASS', name); } catch (e) { bad++; console.log('FAIL', name, String(e.message).slice(0, 700)); if (process.env.SHOTS) await t.screenshot({ path: `${process.env.SHOTS}/${name.replace(/\W+/g, '-')}.png` }); await t.keyboard.press('Escape').catch(() => {}); }
+  assert.deepEqual(errors, [], 'no errors on any page');
+  assert.equal(bad, 0, `${bad} failed`);
+  console.log('PASS a document with other people and tabs in it');
+} finally {
+  await browser?.close();
+  if (server) try { process.kill(-server.pid); } catch { /* already gone */ }
+}

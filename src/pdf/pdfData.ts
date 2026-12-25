@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { db } from '../lib/firebase';
 import { mediaCol, mediaDoc } from '../lib/media';
@@ -54,7 +54,12 @@ export async function saveFilePdf(id: string, bytes: Uint8Array, pages: PageSize
   const parts = partsOf(bytes);
   await Promise.all(parts.map((p, k) => setDoc(filePart(id, k), { part: k, data: toBase64(p) })));
   await updateDoc(doc(db, 'sharedDocs', id), { size: Math.round((bytes.length * 4) / 3), updatedAt: serverTimestamp() });
-  await setDoc(doc(db, 'sharedDocs', id, 'pdf', 'info'), { parts: parts.length, bytes: bytes.length, pages, rev });
+  await setDoc(doc(db, 'sharedDocs', id, 'pdf', 'info'), { parts: parts.length, bytes: bytes.length, pages, rev, at: Date.now() }); // and no `writing`: it is whole again
+}
+// A PDF whose upload didn't finish: what was kept of it, and the file.
+export async function dropFilePdf(id: string, bytes: Uint8Array) {
+  await Promise.all(partsOf(bytes).map((_, k) => deleteDoc(filePart(id, k))));
+  await deleteDoc(doc(db, 'sharedDocs', id));
 }
 // A PDF in a class, for a lesson.
 export async function saveClassPdf(classId: string, bytes: Uint8Array, pages: PageSize[], title: string) {
@@ -75,15 +80,20 @@ export function loadOriginalPdf(src: string, classId = '', rev = 0): Promise<Uin
       if (src.startsWith('file:')) {
         const id = src.slice(5);
         const info = await getDoc(doc(db, 'sharedDocs', id, 'pdf', 'info'));
-        const n = Number(info.data()?.parts ?? 0);
+        const n = Number(info.data()?.parts ?? 0), saved = Number(info.data()?.rev) || 0;
         // Open in its editor, and Undo has just gone back past a page change: that version of the file.
-        if (n && isLive(src) && (Number(info.data()?.rev) || 0) !== rev) {
+        if (n && isLive(src) && saved !== rev) {
           const was = await import('./versions').then((v) => v.versionBytes(id, rev));
           if (was) return join(was);
         }
         if (!n) {
           const all = await getDocs(collection(db, 'sharedDocs', id, 'pdf'));
           return join(all.docs.filter((d) => d.id.startsWith('p')).sort((a, b) => a.data().part - b.data().part).map((d) => fromBase64(d.data().data)));
+        }
+        // New pages are on their way in, or stopped half way: until they are all there, the file is as it was before.
+        if (n && info.data()?.writing) {
+          const was = await import('./versions').then((v) => v.versionBytes(id, saved));
+          if (was) return join(was);
         }
         const parts = await Promise.all(Array.from({ length: n }, (_, k) => getDoc(filePart(id, k))));
         return join(parts.map((d) => fromBase64(String(d.data()?.data ?? ''))));

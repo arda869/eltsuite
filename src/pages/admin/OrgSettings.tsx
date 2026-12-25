@@ -267,10 +267,12 @@ export function OrgBrand({ d }: { d: OrgData }) {
       setBusy(k);
       setErr('');
       try {
-        await saveBrand(org, { ...b, [k]: await logoToData(f, k === 'wide' ? 720 : 320) });
+        const logo = await logoToData(f, k === 'wide' ? 720 : 320).catch(() => '');
+        if (!logo) return setErr('We couldn’t use that picture. Try a PNG.');
+        await saveBrand(org, { ...b, [k]: logo });
         d.note('Changed the branding', k === 'wide' ? 'New long logo' : 'New square logo');
       } catch {
-        setErr('We couldn’t use that picture. Try a PNG.');
+        setErr('We couldn’t save that logo just now. Check your connection and try again.');
       } finally {
         setBusy('');
       }
@@ -304,7 +306,7 @@ export function OrgBrand({ d }: { d: OrgData }) {
           {slot('logo', 'Square logo', 'The mark on its own. It’s used everywhere when you have no long logo. A square PNG, at least 256 px.')}
           {slot('wide', 'Long logo', 'The mark with the name beside it, for the top of each page, worksheets, tests, emails and invitations. A wide PNG with a clear background, at least 600 px across.')}
         </div>
-        {err && <p className="error">{err}</p>}
+        {err && <p className="error" role="alert">{err}</p>}
       </Panel>
       <Panel title="How it looks">
         <div className="hq-previews">
