@@ -754,7 +754,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const arm = (t: Partial<Take> & { track: string }) => {
     setTake({ read: false, text: '', old: [], ...t });
     setPick({ kind: 'track', id: t.track });
-    if (document.activeElement?.matches(':focus-visible')) window.setTimeout(() => root.current?.querySelector<HTMLElement>('.sx-takehead ~ .field button, .sx-takehead ~ .field select')?.focus(), 60);
+    if (document.activeElement?.matches(':focus-visible')) window.setTimeout(() => root.current?.querySelector<HTMLElement>('.sx-pane .field button, .sx-pane .field select')?.focus(), 60);
   };
   const [checking, setChecking] = useState(false); // the level on the start screen, once it is asked for
   const check = useMicCheck(!!take || checking, mic);
@@ -824,7 +824,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       setPick(null);
       if (scriptChoice() !== 'closed') setTranscriptOpen(true);
       setRecError('The script is ready. Check the names and the words.');
-    } catch (e) { setRecError((e as Error).message + ' Your recording is kept. Pick the clip and choose Make a script for the selected clip to try again.'); }
+    } catch (e) { setRecError((e as Error).message + ' Your recording is kept. To try again, click the clip and choose Write a script from this clip.'); }
     finally { transcriptionLock.current = false; setTranscribing(false); }
   };
   const startedUploadScript = useRef(false);
@@ -1063,7 +1063,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       if (e.key === 'Tab' || (e.key === 'Enter' && el.matches('.sx-tname, .sx-clip, .sx-line'))) delete root.current?.dataset.by;
       if (e.key === 'Tab' && !mod && !e.altKey) return tab(e, el);
       // Enter on a clip or a line led into its settings: Escape leads back.
-      if (e.key === 'Escape' && fromThing.current && pick?.kind !== 'track' && pick?.id === fromThing.current && el.closest('.sx-insp') && el.getAttribute('aria-expanded') !== 'true') {
+      if (e.key === 'Escape' && fromThing.current && pick?.kind !== 'track' && pick?.id === fromThing.current && el.closest('.sx-pane') && el.getAttribute('aria-expanded') !== 'true') {
         e.preventDefault(), e.stopPropagation(), focusThing(fromThing.current);
         fromThing.current = '';
         return;
@@ -1085,7 +1085,10 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         if (e.key === 'Enter') {
           e.preventDefault(), e.stopPropagation();
           fromThing.current = ringed.dataset.thing!;
-          return (root.current?.querySelector<HTMLElement>(pickedLine ? '.sx-line-text' : '.sx-pane :is(input, button)'))?.focus();
+          const to = root.current?.querySelector<HTMLElement>(pickedLine ? '.sx-line-text' : '.sx-pane :is(input, button)');
+          to?.focus();
+          if (to instanceof HTMLTextAreaElement) to.setSelectionRange(to.value.length, to.value.length); // on from the last word
+          return;
         }
         if (e.key === 'Escape') {
           e.preventDefault(), e.stopPropagation(), setPick(null);
@@ -1865,6 +1868,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       {check.error ? <span className="hint warn" role="alert">{check.error}</span> : <MicMeter check={check} />}
       {flip('Count in 3, 2, 1', counting, setCounting)}
       {flip('Read from a script', take.read, (read) => setTake({ ...take, read }))}
+      {!take.read && !taking.music && flip('Write a script from my voice with AI', autoScript, setAutoScript)}
       {take.read && <textarea aria-label="Script for this take" className="sx-scriptin" rows={8} value={take.text} onChange={(e) => setTake({ ...take, text: e.target.value })} placeholder="Type or paste it here, one sentence to a line." />}
       <button type="button" className="btn primary sx-start-take" onClick={() => void startRec()}>Record from {short(take.a ?? head)}</button>
       <span className="hint">Wear headphones, so the other tracks aren’t recorded again.{take.stop !== undefined ? ` It stops by itself at ${short(take.stop)}.` : ''}</span>

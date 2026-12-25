@@ -138,8 +138,8 @@ export async function oneList(s, base, axe, out) {
 export async function waysIn(s, base, axe, out) {
   const { p, demo } = s;
   await p.setViewportSize({ width: 1440, height: 900 });
-  const blankRecording = async (what) => { await p.locator('.sx .sx-main').waitFor({ timeout: 30000 }); assert.equal(await p.getByLabel('Name', { exact: true }).inputValue(), 'Recording', what); assert.match(await p.locator('.ed-line').innerText(), /Recording · My Files\s*· Not saved yet/); };
-  const blankVideo = async () => { await p.getByLabel('Video name').waitFor({ timeout: 30000 }); assert.match(await p.locator('.ed-line').innerText(), /Video · Media Editor( · Test preview)?\s*· Not saved yet/); };
+  const blankRecording = async (what) => { await p.getByRole('button', { name: 'Start recording', exact: true }).waitFor({ timeout: 30000 }); assert.equal(await p.getByLabel('Name', { exact: true }).inputValue(), 'Recording', what); assert.match(await p.locator('.ed-line').innerText(), /My Files/); };
+  const blankVideo = async () => { await p.getByLabel('Video name').waitFor({ timeout: 30000 }); await p.getByRole('button', { name: 'Upload a video, picture or sound', exact: true }).waitFor(); };
 
   // The same start page as Lessons, Collab and PDF: a row of ways to start, that folds away.
   await p.goto(`${base}/media`); const starts = p.locator('.mk-cards .mk-card'); await starts.first().waitFor();
@@ -166,8 +166,8 @@ export async function waysIn(s, base, axe, out) {
   await p.getByRole('link', { name: 'Back to Media Editor' }).click(); await p.waitForURL('**/media');
   await p.getByRole('button', { name: '+ New', exact: true }).click(); await p.getByRole('button', { name: /^A recording/ }).click(); await blankRecording('New');
   assert.equal(await pathOf(p), '/media/recording/new'); assert.match(await p.title(), /^Media Editor/);
-  const tile = await p.locator('.ed-mark').evaluate((m) => ({ icon: m.querySelector('.app-logo').getBoundingClientRect().width, left: Math.round(m.getBoundingClientRect().left), kind: m.querySelector('.ed-kind').dataset.kind }));
-  assert.deepEqual(tile, { icon: 28, left: 12, kind: 'audio' });
+  const tile = await p.locator('.ed-mark').evaluate((m) => ({ icon: m.querySelector('.app-logo').getBoundingClientRect().width, left: Math.round(m.getBoundingClientRect().left) }));
+  assert.deepEqual(tile, { icon: 28, left: 12 });
   await p.goto(`${base}/media`); await p.getByRole('button', { name: 'Show ways to start' }).click(); await p.locator('.mk-cards').waitFor();
 
   // Home: Recording and Video in the Make menu each open a new one.

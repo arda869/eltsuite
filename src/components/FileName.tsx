@@ -37,12 +37,13 @@ export function FileName({ value, label, onSave, onType, suggest, className = 'd
     if (editing.current && !hears && name && name !== was.current) void Promise.resolve(save?.(name)).catch(() => {});
   }, []);
 
-  const shown = draft ?? value;
+  // A page that hears every letter has it all in `value`, also when it gives the file another name itself.
+  const shown = onSave ? draft ?? value : value;
   const type = (name: string) => { now.current.draft = name; setDraft(name); onType?.(name); };
   const finish = (el: HTMLInputElement) => {
     editing.current = false;
     el.scrollLeft = 0;
-    const typed = now.current.draft ?? value;
+    const typed = onSave ? now.current.draft ?? value : value;
     const name = tidy(typed) || was.current;
     if (name !== typed) onType?.(name);
     if (name === was.current || !onSave) return setDraft(null);

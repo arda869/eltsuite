@@ -11,7 +11,7 @@ export function RecordingTranscript({ project, onLine, onEffect, onSeek, onAdd }
     ...project.lines.map((l) => ({ at: l.a, id: l.id, line: l as Line | null, effect: null as null | { track: string; clip: Clip } })),
     ...project.tracks.filter((t) => t.kind === 'sfx').flatMap((t) => t.clips.filter((c) => c.caption).map((c) => ({ at: c.at, id: c.id, line: null, effect: { track: t.id, clip: c } }))),
   ].sort((a, b) => a.at - b.at);
-  if (!rows.length) return <div className="sx-script-empty"><p>No script yet. Choose Write a script on a clip, or type it yourself.</p><button type="button" className="btn" onClick={onAdd}>Add a line</button></div>;
+  if (!rows.length) return <div className="sx-script-empty"><p>No script yet. Click a clip and choose Write a script from this clip, or type it yourself.</p><button type="button" className="btn" onClick={onAdd}>Add a line</button></div>;
   return (
     <div className="sx-lines" aria-label="Recording script" role="group">
       {rows.map((row) => (

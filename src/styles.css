@@ -6192,7 +6192,7 @@ input.fd-name:hover { box-shadow: 0 0 0 1px var(--hair); }
 .sx-prompter { position: absolute; z-index: 8; left: 168px; right: 0; bottom: 24px; margin: 0 24px; padding: 16px 22px; border-radius: 16px; background: var(--studio-pop); box-shadow: 0 0 0 1px var(--studio-line), 0 16px 40px var(--shadow); display: flex; flex-direction: column; gap: 6px; }
 .sx-prompter p { margin: 0; font: 20px/1.45 var(--serif); color: var(--studio-ink); }
 .sx-prompter p.now { font-size: 28px; color: var(--studio-ink); }
-.sx-prompter p.done { opacity: .45; font-size: 15px; }
+.sx-prompter p.done { color: var(--studio-dim); font-size: 15px; }
 .sx-prompter > span { font-size: 12px; color: var(--accent-text); letter-spacing: .04em; }
 @media (max-width: 900px) {
   .sx .sx-insp { height: auto; max-height: 42vh; box-shadow: inset 0 1px 0 var(--studio-line); }

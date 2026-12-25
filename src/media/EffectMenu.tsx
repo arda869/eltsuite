@@ -108,7 +108,7 @@ export function EffectMenu({ onAdd, onHear, mine = [], more = [], chips }: { onA
                 </div>
               ))}
             </div>
-          ) : <p className="sx-sfxnone" role="status">No sounds match “{q.trim()}”. Try another word, or add your own with Bring in sounds.</p>}
+          ) : <p className="sx-sfxnone" role="status">No sounds match “{q.trim()}”. Try another word, or choose Add, then Sounds from this device.</p>}
           <p className="sx-sfxkeys" aria-hidden="true"><kbd>↑ ↓</kbd> Move <kbd>Enter</kbd> Add at the playhead <kbd>Shift Enter</kbd> Hear it</p>
         </div>,
         document.body,

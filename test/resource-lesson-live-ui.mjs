@@ -95,12 +95,12 @@ try {
   await classSignals.waitFor();
   assert.equal(await classSignals.getByRole('button').count(), 3);
   const classSpacing = await learner.evaluate(() => {
-    const status = document.querySelector('.center-col > .live-who')?.getBoundingClientRect();
-    const frame = document.querySelector('.center-col > .task-frame')?.getBoundingClientRect();
+    const line = document.querySelector('header .live-line')?.innerText;
     const controls = document.querySelector('.live-float')?.getBoundingClientRect();
-    return { gap: frame && status ? frame.top - status.bottom : null, left: controls?.left };
+    return { line, strip: document.querySelectorAll('.center-col > .live-who').length, left: controls?.left };
   });
-  assert.ok(classSpacing.gap >= 6 && classSpacing.gap <= 14, `Class status and task have a compact gap: ${JSON.stringify(classSpacing)}`);
+  assert.match(classSpacing.line ?? '', /^Live/, `the bar says the lesson is live: ${JSON.stringify(classSpacing)}`);
+  assert.equal(classSpacing.strip, 0, 'and nothing about it stands over the task');
   assert.ok(classSpacing.left <= 20, `Class learner controls stay at bottom left: ${JSON.stringify(classSpacing)}`);
   if (screenshots) await learner.screenshot({ path: `${screenshots}/live-class-learner-task.png` });
   await learner.setViewportSize({ width: 390, height: 844 });

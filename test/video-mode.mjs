@@ -4,8 +4,11 @@ import { film, project } from './video-media.mjs';
 import { contrast, savedSound } from './recording-editor.mjs';
 
 const btn = (p, name) => p.getByRole('button', { name, exact: true });
-const line = (p) => p.locator('.ed-line');
-const saved = (p, words) => line(p).filter({ hasText: words }).waitFor({ timeout: 30000 });
+// Nothing in the bar says saved or not: Save is there to press while something isn’t.
+const save = (p) => p.locator('.sx-tools').getByRole('button', { name: 'Save', exact: true });
+const clean = (p) => p.waitForFunction(() => document.querySelector('.sx-tools .primary')?.disabled === false && document.querySelector('.sx-tools [aria-label="Save"]')?.disabled === true, null, { timeout: 30000 });
+const changed = (p) => p.waitForFunction(() => document.querySelector('.sx-tools [aria-label="Save"]')?.disabled === false, null, { timeout: 30000 });
+const pane = (p) => p.getByRole('complementary', { name: 'Settings' });
 const fs = (p, start) => p.evaluate((start) => Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k]) => k.startsWith(start))), start);
 const projects = async (p) => Object.fromEntries(Object.entries(await fs(p, 'users/teacher1/videoProjects/')).map(([k, v]) => [k.split('/').at(-1), v.project]));
 const videos = async (p) => Object.entries(await fs(p, 'users/teacher1/archive/')).filter(([k, v]) => k.split('/').length === 4 && v.kind === 'video').map(([k, v]) => ({ id: k.split('/').at(-1), ...v }));
@@ -13,8 +16,7 @@ const assetCount = async (p) => Object.keys(await fs(p, 'videoAssets/')).filter(
 const open = async (p, url) => { await p.goto(url); await p.locator('.sx-tl').waitFor({ timeout: 60000 }); await p.waitForFunction(() => !document.querySelector('.sx-tools .primary')?.disabled, null, { timeout: 60000 }); };
 const menu = async (p, name) => { const m = p.locator('.sx-menus').getByRole('menuitem', { name, exact: true }); await m.click(); return p.locator('.document-menu-popup'); };
 const choose = async (p, m, item) => { await menu(p, m); await p.locator('.document-menu-popup').getByRole('menuitem', { name: item, exact: true }).click(); };
-const more = async (p, item) => { await p.locator('.sx-tools').getByRole('button', { name: /^More/ }).click(); await p.getByRole('menuitem', { name: item, exact: true }).click(); };
-const seed = async (s, base) => { const { p } = s; await p.setViewportSize({ width: 1440, height: 900 }); await open(p, `${base}/media/video/new`); return film(p, 3); };
+const seed = async (s, base) => { const { p } = s; await p.setViewportSize({ width: 1440, height: 900 }); await p.goto(`${base}/media/video/new`); await btn(p, 'Upload a video, picture or sound').waitFor({ timeout: 60000 }); return film(p, 3); };
 const clips = (p) => p.locator('.sx-tl .sx-clip');
 
 export async function saving(s, base) {
@@ -22,49 +24,49 @@ export async function saving(s, base) {
   const made = await seed(s, base);
   await project(p, made);
   const before = (await projects(p)).trip;
-  await open(p, `${base}/media/video/trip`); await saved(p, 'Saved');
-  // Ctrl S saves, the line says so, and a reload shows it.
-  await p.getByLabel('Video name').fill('Market day'); await saved(p, 'Unsaved changes'); await p.keyboard.press('Control+s'); await saved(p, '· Saved');
+  await open(p, `${base}/media/video/trip`); await clean(p);
+  // Ctrl S saves, there is nothing left to save, and a reload shows it.
+  await p.getByLabel('Video name').fill('Market day'); await changed(p); await p.keyboard.press('Control+s'); await clean(p);
   await p.reload(); await p.locator('.sx-tl').waitFor(); await p.waitForFunction(() => document.querySelector('[aria-label="Video name"]')?.value === 'Market day', null, { timeout: 30000 });
   assert.deepEqual((await projects(p)).trip, { ...before, title: 'Market day' }, 'nothing else in an older project changes');
   // A new version is its own project. The first is as it was, and Undo still works in the copy.
   await p.getByLabel('Video name').fill('Market day out');
-  await more(p, 'Save as a new video…');
+  await choose(p, 'File', 'Save as a new video…');
   const name = p.locator('.ask-scrim input'); assert.equal(await name.inputValue(), 'Market day out, version B');
-  await p.getByText('This one stays as it is.').waitFor();
-  await name.fill('Market for beginners'); await btn(p, 'Save as a new video').click(); await saved(p, '· Saved');
+  await p.getByText('What should the new video be called?').waitFor();
+  await name.fill('Market for beginners'); await name.press('Enter'); await clean(p);
   const all = await projects(p); assert.equal(all.trip.title, 'Market day'); assert.equal(Object.values(all).filter((x) => x.title === 'Market for beginners').length, 1);
   const copy = Object.keys(all).find((k) => all[k].title === 'Market for beginners');
-  await p.waitForURL(`**/media/video/${copy}`); assert.equal(await p.getByLabel('Video name').inputValue(), 'Market for beginners'); assert(await btn(p, 'Undo').isEnabled());
+  await p.waitForURL(`**/media/video/${copy}`); await p.waitForFunction(() => document.querySelector('[aria-label="Video name"]')?.value === 'Market for beginners', null, { timeout: 5000 }); assert(await btn(p, 'Undo').isEnabled());
   // Leaving asks, and each answer does what it says.
   const back = p.getByRole('link', { name: 'Back to Media Editor' });
   await p.getByLabel('Video name').fill('First change'); await back.click(); await btn(p, 'Keep editing').click();
-  assert.equal(await p.getByLabel('Video name').inputValue(), 'First change'); await saved(p, 'Unsaved changes');
+  assert.equal(await p.getByLabel('Video name').inputValue(), 'First change'); await changed(p);
   await back.click(); await p.getByText('You have changes that aren’t saved yet').waitFor(); await btn(p, 'Discard changes').click(); await p.waitForURL('**/media'); assert.equal((await projects(p))[copy].title, 'Market for beginners');
-  await p.locator('.af-open', { hasText: 'Market for beginners' }).dblclick(); await saved(p, '· Saved');
+  await p.locator('.af-open', { hasText: 'Market for beginners' }).dblclick(); await clean(p);
   await p.getByLabel('Video name').fill('Second change'); await p.goBack(); await btn(p, 'Save and leave').click(); await p.locator('.af-open', { hasText: 'Second change' }).waitFor(); assert.equal((await projects(p))[copy].title, 'Second change');
   // Discard changes goes back to what was saved, after asking.
-  await p.locator('.af-open', { hasText: 'Second change' }).dblclick(); await saved(p, '· Saved');
+  await p.locator('.af-open', { hasText: 'Second change' }).dblclick(); await clean(p);
   await p.getByLabel('Video name').fill('Third change'); await choose(p, 'File', 'Discard changes');
   await p.getByText('The video goes back to how it was when you last saved. You can’t undo this.').waitFor();
   await btn(p, 'Keep editing').click(); assert.equal(await p.getByLabel('Video name').inputValue(), 'Third change');
-  await more(p, 'Discard changes'); await btn(p, 'Discard changes').click(); await p.waitForFunction(() => document.querySelector('[aria-label="Video name"]')?.value === 'Second change'); await saved(p, '· Saved');
+  await choose(p, 'File', 'Discard changes'); await btn(p, 'Discard changes').click(); await p.waitForFunction(() => document.querySelector('[aria-label="Video name"]')?.value === 'Second change'); await clean(p);
   // A new video takes its address at its first Save, and carries on where it was.
-  await choose(p, 'File', 'New…'); await p.getByRole('button', { name: /^A video/ }).click(); await p.waitForURL('**/media/video/new'); await saved(p, 'Not saved yet'); await p.getByLabel('Video name').fill('Harbour'); await p.getByLabel('Video name').blur(); await p.keyboard.press('c'); await p.keyboard.press('Control+s'); await saved(p, '· Saved');
-  await p.waitForFunction(() => /video\/[\w-]{8,}$/.test(location.pathname)); assert(await btn(p, 'Undo').isEnabled()); assert.equal(await clips(p).count(), 1); await p.keyboard.press('Control+z'); assert.equal(await clips(p).count(), 0); await p.keyboard.press('Control+y'); await p.keyboard.press('Control+s'); await saved(p, '· Saved');
+  await choose(p, 'File', 'New…'); await p.getByRole('button', { name: /^A video/ }).click(); await p.waitForURL('**/media/video/new'); await btn(p, 'Upload a video, picture or sound').waitFor(); assert.equal(await p.locator('.sx-tl').count(), 0, 'the timeline comes with the first clip'); await p.getByLabel('Video name').fill('Harbour'); await p.getByLabel('Video name').blur(); await p.keyboard.press('c'); await p.keyboard.press('Control+s'); await clean(p);
+  await p.waitForFunction(() => /video\/[\w-]{8,}$/.test(location.pathname)); assert(await btn(p, 'Undo').isEnabled()); assert.equal(await clips(p).count(), 1); await p.keyboard.press('Control+z'); assert.equal(await clips(p).count(), 0); await p.keyboard.press('Control+y'); await p.keyboard.press('Control+s'); await clean(p);
   // The list, with Videos chosen, opens another project.
   await choose(p, 'File', 'Open from the list…'); await p.waitForURL('**/media?show=videos'); assert.equal(await p.getByRole('radio', { name: /^Videos/ }).getAttribute('aria-checked'), 'true');
-  await p.locator('.af-open', { hasText: 'Market day' }).dblclick(); await p.waitForURL('**/media/video/trip'); await saved(p, '· Saved'); assert.equal(await clips(p).count(), 4);
+  await p.locator('.af-open', { hasText: 'Market day' }).dblclick(); await p.waitForURL('**/media/video/trip'); await clean(p); assert.equal(await clips(p).count(), 4);
 }
 
 export async function features(s, base, axe, out) {
   const { p } = s;
   const made = await seed(s, base);
   await project(p, made);
-  await open(p, `${base}/media/video/trip`); await saved(p, 'Saved');
+  await open(p, `${base}/media/video/trip`); await clean(p);
   const now = () => p.evaluate(() => { const v = {}; for (const r of document.querySelectorAll('.sx-row[data-vtrack]')) v[r.querySelector('.sx-tname').textContent] = r.querySelectorAll('.sx-clip').length; return v; });
   // The bar: its tools in order, 36 px high, and what is no longer there.
-  assert.deepEqual(await p.locator('.sx-tools > *').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label'))), ['Shortcuts', 'Record a voice-over', 'Finish', 'Save', 'More: save as, discard changes']);
+  assert.deepEqual(await p.locator('.sx-tools > *').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label'))), ['Save', 'Finish']);
   assert((await p.locator('.sx-bar .sx-tool').evaluateAll((l) => l.map((e) => Math.round(e.getBoundingClientRect().height)))).every((h) => h === 36));
   for (const gone of ['Export', 'Add to library', 'Done', 'More tools']) assert.equal(await btn(p, gone).count(), 0, gone);
   assert.deepEqual(await p.locator('.sx-yours button').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label')).filter(Boolean).slice(0, 3)).then((l) => l.map((x) => x.replace(/ .*/, ''))), ['Messages', 'Help', 'All']);
@@ -74,8 +76,8 @@ export async function features(s, base, axe, out) {
   // The menus hold everything, with the mouse and with the keys alone.
   const items = async (m) => { const l = await (await menu(p, m)).getByRole('menuitem').evaluateAll((x) => x.map((e) => e.querySelector('.ctx-l').textContent)); await p.keyboard.press('Escape'); return l; };
   assert.deepEqual(await items('File'), ['New…', 'Open from the list…', 'Save', 'Save as a new video…', 'Video size and background…', 'Finish the video…', 'Discard changes']);
-  assert.deepEqual(await items('Edit'), ['Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Duplicate', 'Split at the playhead', 'Detach the sound', 'Delete', 'Delete and close the gap', 'Reset the panels']);
-  assert.deepEqual(await items('Add'), ['Upload media…', 'Record a voice-over', 'Caption', 'Pause for a question', 'Video track', 'Sound track', 'Caption track']);
+  assert.deepEqual(await items('Edit'), ['Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Duplicate', 'Split at the playhead', 'Detach the sound', 'Delete', 'Delete and close the gap']);
+  assert.deepEqual(await items('Add'), ['Video, picture or sound…', 'Record a voice-over', 'Caption', 'Pause for a question', 'Video track', 'Sound track', 'Caption track']);
   assert.deepEqual(await items('Help'), ['Search the menus', 'Keyboard shortcuts']);
   await p.locator('.sx-menus').getByRole('menuitem', { name: 'File', exact: true }).focus(); await p.keyboard.press('ArrowDown'); await p.locator('.document-menu-popup[aria-label="File"]').waitFor(); await p.keyboard.press('ArrowRight'); await p.locator('.document-menu-popup[aria-label="Edit"]').waitFor(); await p.keyboard.press('Escape');
   const pick = async (name, n = 0) => { await clips(p).filter({ hasText: name }).nth(n).click({ position: { x: 30, y: 20 } }); };
@@ -89,36 +91,36 @@ export async function features(s, base, axe, out) {
   await p.keyboard.press('Control+x'); assert.equal((await now())['Video 1'], 1); await p.keyboard.press('Control+v'); assert.equal((await now())['Video 1'], 2); await p.keyboard.press('Control+c'); await p.keyboard.press('Control+v'); assert.equal((await now())['Video 1'], 3);
   await p.keyboard.press('Delete'); assert.equal((await now())['Video 1'], 2);
   // Clip settings: speed, volume, frame, position and fades, typed times, another track.
-  await pick('Market', 0); const insp = p.getByRole('complementary', { name: 'Clip settings' });
-  const select = async (label, value) => { await insp.getByRole('button', { name: label }).click(); await p.locator(`.vx .sel-list:visible [role=option][data-value="${value}"]`).click(); };
-  await select('Playback speed', '0.5'); await insp.getByRole('slider').fill('1.5'); await select('Frame', 'cover');
-  await insp.getByText('Position and fades').click(); for (const [l, v] of [['Scale', '0.8'], ['Opacity', '0.9'], ['Horizontal position', '0.4'], ['Vertical position', '0.6'], ['Fade in', '0.2'], ['Fade out', '0.3']]) await insp.getByLabel(l, { exact: true }).fill(v);
-  await insp.getByText('Source and track').click(); await insp.getByLabel('Source in', { exact: true }).fill('0.1'); await insp.getByLabel('Timeline start', { exact: true }).fill('0.5'); await insp.getByLabel('Duration', { exact: true }).fill('2');
+  await pick('Market', 0); const insp = pane(p);
+  const select = async (label, value) => { await insp.getByRole('button', { name: label, exact: true }).click(); await p.locator(`.sel-list:visible [role=option][data-value="${value}"]`).click(); };
+  await select('Speed', '0.5'); await insp.getByRole('slider', { name: 'Volume' }).fill('1.5'); await insp.getByRole('button', { name: 'Fill', exact: true }).or(insp.getByRole('radio', { name: 'Fill', exact: true })).click();
+  for (const [part, rows] of [['Size and place', [['Size', '0.8'], ['Across', '0.4'], ['Down', '0.6'], ['Opacity', '0.9']]], ['Fade in and out', [['Fade in', '0.2'], ['Fade out', '0.3']]]]) { await insp.getByRole('button', { name: part }).click(); for (const [l, v] of rows) await insp.getByLabel(l, { exact: true }).fill(v); }
+  await insp.getByRole('button', { name: 'Exact times' }).click(); for (const [l, v] of [['Use from', '0.1'], ['Starts at', '0.5'], ['Lasts', '2']]) await insp.getByLabel(l, { exact: true }).fill(v);
   await select('Move to track', 't3'); assert.equal((await now())['Video 2'], 1);
   await choose(p, 'Edit', 'Detach the sound'); const sounds = Object.entries(await now()).reduce((n, [, v]) => n + v, 0); assert(sounds >= 6, 'its sound is a clip of its own');
   // Captions, a pause for a question, tracks: add, rename, move, mute, solo, hide, volume.
-  await p.keyboard.press('End'); await p.keyboard.press('c'); await p.getByRole('complementary', { name: 'Clip settings' }).locator('textarea').fill('Look at the stalls.'); await clips(p).filter({ hasText: 'Look at the stalls.' }).waitFor();
-  const n = await p.locator('.sx-row[data-vtrack]').count(); await seek(1); await choose(p, 'Add', 'Pause for a question'); await p.getByText('A three-second pause with a question is on the timeline.').waitFor({ timeout: 30000 }); assert((await p.locator('.sx-row[data-vtrack]').count()) > n);
-  await choose(p, 'Add', 'Sound track'); await btn(p, '+ Video track').click(); await btn(p, '+ Caption track').click(); assert.equal(await p.locator('.sx-tname', { hasText: 'Sound ' }).count() > 0, true);
+  await p.keyboard.press('End'); await p.keyboard.press('c'); await insp.locator('textarea').fill('Look at the stalls.'); await clips(p).filter({ hasText: 'Look at the stalls.' }).waitFor();
+  const n = await p.locator('.sx-row[data-vtrack]').count(); await seek(1); await choose(p, 'Add', 'Pause for a question'); await p.waitForFunction((n) => document.querySelectorAll('.sx-row[data-vtrack]').length > n, n, { timeout: 30000 }); await insp.locator('textarea').waitFor(); // its question is in the pane, ready to change
+  await choose(p, 'Add', 'Sound track'); for (const kind of ['Video track', 'Caption track']) { await p.locator('.sx-ruler').getByRole('button', { name: 'Add', exact: true }).click(); await p.getByRole('menuitem', { name: kind, exact: true }).click(); } // the + over the tracks has the same list assert.equal(await p.locator('.sx-tname', { hasText: 'Sound ' }).count() > 0, true);
   await p.locator('.sx-tname', { hasText: 'Voice-over' }).dblclick(); await p.locator('.ask-scrim input').fill('Narrator'); await btn(p, 'Rename').click(); await btn(p, 'Mute Narrator').click(); await btn(p, 'Solo Narrator').click(); await btn(p, 'Hide Video 2').click(); await p.getByLabel('Narrator volume').fill('0.5');
   assert.equal(await btn(p, 'Mute Narrator').getAttribute('aria-pressed'), 'true'); assert.equal(await btn(p, 'Hide Video 2').getAttribute('aria-pressed'), 'true');
   await p.locator('.sx-tname', { hasText: 'Video 2' }).click(); const order = () => p.locator('.sx-tname').allInnerTexts(); const was = (await order()).indexOf('Video 2'); await btn(p, 'Move up').click(); assert.equal((await order()).indexOf('Video 2'), was - 1);
   // Size and background: in the inspector, and from File.
-  await choose(p, 'File', 'Video size and background…'); const mine = p.getByRole('complementary', { name: 'This video' }); await mine.getByRole('button', { name: 'Size' }).click(); await p.locator('.vx .sel-list:visible [data-value="1920x1080"]').click(); await mine.getByLabel('Background').fill('#223344');
+  await choose(p, 'File', 'Video size and background…'); const mine = pane(p); await mine.getByRole('button', { name: 'Size', exact: true }).click(); await p.locator('.sel-list:visible [data-value="1920x1080"]').click(); await mine.getByLabel('Background').fill('#223344');
   assert.equal(await p.locator('.vx-preview canvas').evaluate((c) => c.width / c.height > 1.7), true);
   // Drag a clip, trim its edge, make a panel wider, zoom, play and loop.
   await p.locator('.sx-tl').evaluate((e) => (e.scrollTop = 0)); const cap = clips(p).filter({ hasText: 'Look at the stalls.' }), box = await cap.boundingBox(); await p.mouse.move(box.x + 30, box.y + 15); await p.mouse.down(); await p.mouse.move(box.x + 90, box.y + 15, { steps: 4 }); await p.mouse.up(); assert((await cap.boundingBox()).x > box.x + 30, 'moved');
   const b2 = await cap.boundingBox(); await p.mouse.move(b2.x + b2.width - 2, b2.y + 15); await p.mouse.down(); await p.mouse.move(b2.x + b2.width - 40, b2.y + 15, { steps: 4 }); await p.mouse.up(); assert((await cap.boundingBox()).width < b2.width - 20, 'trimmed');
-  const panel = p.getByRole('separator', { name: 'Resize the media panel' }), wide = Number(await panel.getAttribute('aria-valuenow')); await panel.focus(); await p.keyboard.press('ArrowRight'); assert.equal(Number(await panel.getAttribute('aria-valuenow')), wide + 10); await choose(p, 'Edit', 'Reset the panels'); assert.equal(Number(await panel.getAttribute('aria-valuenow')), 280);
+  const edge = p.getByRole('separator', { name: 'Resize timeline' }), tall = Number(await edge.getAttribute('aria-valuenow')); await edge.focus(); await p.keyboard.press('ArrowUp'); assert.equal(Number(await edge.getAttribute('aria-valuenow')), tall + 10); await edge.dblclick(); assert.equal(Number(await edge.getAttribute('aria-valuenow')), tall);
   await btn(p, 'Zoom in').click(); assert.match(await p.locator('.daw-zoom-n').innerText(), /×/); await p.locator('.daw-zoom-n').click();
   await btn(p, 'To the start').click(); await btn(p, 'Loop the clip').or(btn(p, 'Loop the video')).click(); await btn(p, 'Play').click(); await btn(p, 'Pause').waitFor(); await p.waitForFunction(() => parseFloat(document.querySelector('.daw-lcd b').textContent.split(':')[1]) > 0.3, null, { timeout: 30000 }); await p.keyboard.press('Space'); await btn(p, 'Play').waitFor();
   // Sharing a file with a colleague, and the keys sheet. Saved, it opens again as it was.
-  await p.locator('.vx-asset-grid article').first().getByRole('button', { name: 'Share' }).click(); await p.getByRole('dialog', { name: /^Share / }).getByRole('button', { name: 'Cancel' }).click();
+  await choose(p, 'Add', 'Video, picture or sound…'); const adding = p.getByRole('dialog', { name: 'Add a video, picture or sound' }); await adding.getByText('From your other videos', { exact: true }).click(); await adding.getByRole('button', { name: /^Share / }).first().click(); await p.getByRole('dialog', { name: /^Share / }).getByRole('button', { name: 'Cancel' }).click(); await p.keyboard.press('Escape'); await adding.waitFor({ state: 'detached' });
   await p.keyboard.press('?'); await p.getByRole('dialog', { name: 'Shortcuts' }).getByText('close the gap on its track').waitFor(); await p.keyboard.press('Escape');
-  await p.keyboard.press('Control+s'); await saved(p, '· Saved'); const kept = (await projects(p)).trip; assert.equal(kept.width, 1920); assert.equal(kept.background, '#223344'); assert.equal(kept.tracks.find((t) => t.name === 'Narrator').gain, 0.5);
+  await p.keyboard.press('Control+s'); await clean(p); const kept = (await projects(p)).trip; assert.equal(kept.width, 1920); assert.equal(kept.background, '#223344'); assert.equal(kept.tracks.find((t) => t.name === 'Narrator').gain, 0.5);
   // The same parts as the Recording editor.
-  const parts = ['.sx-bar', '.daw-transport', '.daw-play', '.daw-lcd', '.daw-meter', '.daw-zoom', '.sx-ruler .sx-tick', '.sx-playhead', '.sx-head-cell .sx-tname', '.sx-ms', '.sx-tvol', '.sx-clip', '.sx-insp, .rt', '.daw-keys'];
-  const has = () => p.evaluate((l) => l.filter((x) => !document.querySelector(x)), parts.slice(0, -2)), missing = await has(); assert.deepEqual(missing, []);
+  const parts = ['.sx-bar', '.daw-transport', '.daw-play', '.daw-lcd', '.daw-meter', '.daw-zoom', '.sx-ruler .sx-tick', '.sx-playhead', '.sx-head-cell .sx-tname', '.sx-ms', '.sx-tvol', '.sx-clip', '.task-side'];
+  const has = () => p.evaluate((l) => l.filter((x) => !document.querySelector(x)), parts), missing = await has(); assert.deepEqual(missing, []);
   const look = () => p.evaluate(() => { const g = (q, k) => getComputedStyle(document.querySelector(q))[k]; return ['.sx-bar', '.daw-transport', '.daw-play', '.sx-tl'].map((q) => g(q, 'backgroundColor')).concat(g('.sx-tool.primary', 'backgroundColor'), g('.sx-name', 'fontFamily'), g('.sx-tool', 'borderRadius')); }), video = await look();
   const { id: rec } = await savedSound(p, s.demo);
   await p.goto(`${base}/media/recording/${rec}`); await p.locator('.sx-tl').waitFor({ timeout: 60000 }); await p.locator('.sx-clip').first().waitFor();
@@ -129,7 +131,7 @@ export async function features(s, base, axe, out) {
 export async function voiceOver(s, base) {
   const { p } = s;
   await project(p, await seed(s, base));
-  await open(p, `${base}/media/video/trip`); await saved(p, 'Saved');
+  await open(p, `${base}/media/video/trip`); await clean(p);
   await p.locator('.vx-preview').click(); // sound needs a click first
   await p.evaluate(() => {
     const ctx = new AudioContext(), tone = ctx.createOscillator(), to = ctx.createMediaStreamDestination(); tone.connect(to); tone.start(); void ctx.resume();
@@ -143,11 +145,11 @@ export async function voiceOver(s, base) {
   await p.keyboard.press('r'); await take();
   assert.deepEqual(await p.evaluate(() => window.outs.map((n) => n.gain?.value)), [0], 'the video’s own sound is off, so the microphone doesn’t hear it');
   assert(await btn(p, 'Split').isDisabled(), 'nothing else changes while it records');
-  await p.keyboard.press('Space'); await p.getByText('Your voice-over is on the timeline.').waitFor({ timeout: 30000 });
+  await p.keyboard.press('Space'); await p.locator('.sx-clip.picked[aria-label^="Voice-over 1"]').waitFor({ timeout: 30000 });
   const mine = await p.locator('.sx-row[data-vtrack]').evaluateAll((l) => l.filter((r) => r.querySelector('.sx-tname').textContent === 'Voice-over').flatMap((r) => [...r.querySelectorAll('.sx-clip')].map((c) => c.getAttribute('aria-label')))); assert.deepEqual(mine[1], 'Voice-over 1 at 0:02.0', mine.join(' | ')); await p.locator('.sx-clip.picked[aria-label^="Voice-over 1"]').waitFor();
   // Heard again when it is played, saved with the project, and one step to undo.
   await p.keyboard.press('Home'); await btn(p, 'Play').click(); await p.waitForFunction(() => parseFloat(document.querySelector('.daw-lcd b').textContent.split(':')[1]) > 0.2, null, { timeout: 30000 }); assert.equal(await p.evaluate(() => window.outs[0].gain.value), 1); await btn(p, 'Pause').click();
-  await p.keyboard.press('Control+s'); await saved(p, '· Saved'); const kept = (await projects(p)).trip.tracks.find((t) => t.name === 'Voice-over').clips; assert.equal(kept.length, 2); assert.equal(kept[1].at, 2); assert(kept[1].out > 0.2, `how long the take is: ${kept[1].out}`);
+  await p.keyboard.press('Control+s'); await clean(p); const kept = (await projects(p)).trip.tracks.find((t) => t.name === 'Voice-over').clips; assert.equal(kept.length, 2); assert.equal(kept[1].at, 2); assert(kept[1].out > 0.2, `how long the take is: ${kept[1].out}`);
   await p.keyboard.press('Control+z'); assert.equal(await clips(p).count(), 4);
 }
 
@@ -157,13 +159,13 @@ const make = async (p, { download = true, library = true } = {}) => {
   if ((await w.getByLabel(/Download a copy/).isChecked()) !== download) await w.getByLabel(/Download a copy/).click();
   await w.getByRole('button', { name: 'Make the video' }).click();
 };
-const ready = (p) => p.locator('.vx-message', { hasText: 'Your video is ready.' }).waitFor({ timeout: 90000 });
+const ready = (p) => p.locator('.ed-note', { hasText: 'Your video is ready.' }).waitFor({ timeout: 90000 });
 
 export async function finishing(s, base, axe, out) {
   const { p, demo } = s;
   const made = await seed(s, base);
   await project(p, made);
-  await open(p, `${base}/media/video/trip`); await saved(p, 'Saved');
+  await open(p, `${base}/media/video/trip`); await clean(p);
   const files = await videos(p), assets = await assetCount(p), saveds = [];
   p.on('download', (d) => saveds.push(d));
   await p.keyboard.press('Control+e'); const w = p.getByRole('dialog', { name: 'Finish the video' }); await w.waitFor();
@@ -172,9 +174,9 @@ export async function finishing(s, base, axe, out) {
   const size = async (v) => { await w.getByRole('button', { name: 'Size' }).click(); await p.locator(`.sel-list:visible [data-value="${v}"]`).click(); };
   await size('720x1280'); await w.getByText('This size is another shape').waitFor(); await size('1920x1080'); assert.equal(await w.getByText('This size is another shape').count(), 0);
   await make(p); await p.getByText('Keep this tab open and in front until it’s ready.').waitFor(); await ready(p);
-  await p.getByText('It’s in My Files, and the MP4 is in your downloads.').waitFor();
+  await p.locator('.ed-note', { hasText: 'It’s in My Files, and the MP4 is in your downloads.' }).waitFor();
   // The way on from here can be read, in both themes.
-  for (const theme of ['dark', 'light']) { await p.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme); for (const part of ['span', 'a', '.sx-x']) assert(await contrast(p.locator(`.vx-message > ${part}`)) >= 4.5, `${part} in ${theme}`); }
+  for (const theme of ['dark', 'light']) { await p.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme); for (const part of ['span', 'button:not(.ed-note-x)', '.ed-note-x']) assert(await contrast(p.locator(`.ed-note > ${part}`)) >= 4.5, `${part} in ${theme}`); }
   // One file in My Files, one download, no second copy, and nothing left of the conversion.
   assert.equal(saveds.length, 1); assert.equal(saveds[0].suggestedFilename(), 'Our market trip.mp4');
   const after = await videos(p); assert.equal(after.length, files.length + 1); const film1 = after.find((v) => !files.some((f) => f.id === v.id));
@@ -214,7 +216,7 @@ async function learnerSees(p) {
 export async function again(s, base) {
   // Finishing again: it shows the lessons that use the video before anything is replaced.
   const { p, demo } = s;
-  const made = await seed(s, base); await project(p, made); await open(p, `${base}/media/video/trip`); await saved(p, 'Saved');
+  const made = await seed(s, base); await project(p, made); await open(p, `${base}/media/video/trip`); await clean(p);
   await p.keyboard.press('Control+e'); await make(p, { download: false }); await ready(p);
   const one = (await videos(p)).find((v) => v.videoProject === 'trip');
   await inLesson(p, demo, one);
@@ -224,7 +226,7 @@ export async function again(s, base) {
   const then = (await videos(p)).filter((v) => v.videoProject === 'trip'); assert.equal(then.length, 1); assert.equal(then[0].home.mediaId, one.home.mediaId); assert.equal(then[0].script.length, 3);
   await p.keyboard.press('Control+e'); await make(p, { download: false }); await ready(p); assert.equal((await videos(p)).filter((v) => v.videoProject === 'trip').length, 2);
   // If the MP4 can't be made, the teacher still gets the video.
-  await p.evaluate(() => localStorage.setItem('mockConvertFail', '1')); const d = p.waitForEvent('download'); await p.keyboard.press('Control+e'); await make(p, { library: false }); assert.equal((await d).suggestedFilename(), 'Our market trip.webm'); await p.getByText('We couldn’t make the MP4 just now').waitFor();
+  await p.evaluate(() => localStorage.setItem('mockConvertFail', '1')); const d = p.waitForEvent('download'); await p.keyboard.press('Control+e'); await make(p, { library: false }); assert.equal((await d).suggestedFilename(), 'Our market trip.webm'); await p.locator('.ed-note', { hasText: 'We couldn’t make the MP4 just now' }).waitFor();
 }
 
 export async function onlySound(s, base) {
@@ -234,16 +236,14 @@ export async function onlySound(s, base) {
   await p.goto(`${base}/media/recording/${rec}`); await p.locator('.sx-clip').first().waitFor({ timeout: 60000 });
   const words = []; const read = async (what) => words.push([what, await p.evaluate(() => document.body.innerText + ' ' + [...document.querySelectorAll('.daw [aria-label], .daw [data-tip], [role=menu] [aria-label]')].map((e) => `${e.getAttribute('aria-label') ?? ''} ${e.dataset.tip ?? ''}`).join(' '))]);
   await read('the editor');
-  for (const name of ['Record', 'Make with AI']) { await p.locator('.sx-tools').getByRole('button', { name, exact: true }).click(); await p.getByRole('menuitem').first().waitFor(); await read(name); await p.keyboard.press('Escape'); }
-  await p.locator('.sx-tools').getByRole('button', { name: /^More/ }).click(); await read('•••');
-  for (const name of ['Discard', 'Save as a new recording']) assert.equal(await p.getByRole('menuitem', { name, exact: true }).count(), 1); await p.keyboard.press('Escape');
+  for (const name of ['File', 'Edit', 'Add']) { const m = await menu(p, name); await m.waitFor(); await read(name); if (name === 'File') for (const row of ['Discard changes', 'Save as a new recording…']) assert.equal(await m.getByRole('menuitem', { name: row, exact: true }).count(), 1); await p.keyboard.press('Escape'); }
   await p.keyboard.press('?'); await read('its shortcuts'); await p.keyboard.press('Escape');
   await p.locator('.sx-clip').first().click({ position: { x: 20, y: 40 } }); await read('a clip'); await p.locator('.sx-clip').first().click({ button: 'right', position: { x: 20, y: 40 } }); await read('a clip’s menu'); await p.keyboard.press('Escape');
   await p.locator('.sx-tname').first().click({ button: 'right' }); await read('a track’s menu'); await p.keyboard.press('Escape');
   for (const [what, text] of words) assert.doesNotMatch(text, /video|canvas|background colour|\bFinish\b/i, what);
-  for (const sel of ['.sx-menus', '.vx-rail', '.vx-preview']) assert.equal(await p.locator(sel).count(), 0);
+  for (const sel of ['.vx-centre', '.vx-preview']) assert.equal(await p.locator(sel).count(), 0);
   // A video dropped here asks what it is for.
   const drop = () => p.evaluate((b) => { const d = new DataTransfer(); d.items.add(new File([new Uint8Array(b)], 'Market.webm', { type: 'video/webm' })); document.querySelector('.daw.sx').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: d })); }, made.bytes);
   const tracks = await p.locator('.sx-voice').count(); await drop(); await p.getByText('Open it as a video, or use only its sound here?').waitFor(); await btn(p, 'Use its sound').click(); await p.waitForFunction((n) => document.querySelectorAll('.sx-voice').length === n + 1, tracks, { timeout: 30000 });
-  await drop(); await btn(p, 'Open as a video').click(); await btn(p, 'Discard recording').click(); await p.waitForURL('**/media/video/new'); await clips(p).filter({ hasText: 'Market.webm' }).waitFor({ timeout: 60000 }); assert.equal(await p.getByLabel('Video name').inputValue(), 'Market');
+  await drop(); await btn(p, 'Open as a video').click(); await btn(p, 'Discard recording').click(); await p.waitForURL('**/media/video/new'); await clips(p).filter({ hasText: 'Market' }).waitFor({ timeout: 60000 }); assert.equal(await p.getByLabel('Video name').inputValue(), 'Market');
 }
