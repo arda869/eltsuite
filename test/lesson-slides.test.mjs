@@ -120,7 +120,7 @@ test('Young learner and Exam Prep', async () => {
 });
 
 // What the fixtures call each element. Some are older ones the window no longer has, still in lessons.
-const KEY = { cuecards: 'activity-cue', shortAnswer: 'gap', 'tt-custom': 'tt-org', 'tt-observe': 'block-observation', 'activity caseConference': 'activity-cue', 'activity hangman': 'gap', picture: 'image', text: 'textbox', boxedText: 'info', 'x media': 'media', 'x inlineMedia': 'inline-video', multi: 'radio', 'x timeline': 'timeline', 'x diagram': 'dg-mind', 'x subTask': 'subtask', 'x pdfBlock': 'pdf', 'x columnBreak': 'column' };
+const KEY = { cuecards: 'activity-cue', shortAnswer: 'gap', 'tt-custom': 'tt-org', 'activity caseConference': 'activity-cue', 'activity hangman': 'gap', picture: 'image', text: 'textbox', boxedText: 'info', 'x media': 'media', 'x inlineMedia': 'inline-video', multi: 'radio', 'x timeline': 'timeline', 'x diagram': 'dg-mind', 'x subTask': 'subtask', 'x pdfBlock': 'pdf', 'x columnBreak': 'column' };
 const keyOf = (kind) => KEY[kind] ?? (kind.startsWith('activity ') ? 'activity-' + kind.slice(9) : kind.startsWith('x reading ') ? 'read-' + kind.slice(10) : kind === 'minigame' ? 'mini-bridge' : kind);
 
 test('everything in the Add window is decided, and does what was decided', async () => {
