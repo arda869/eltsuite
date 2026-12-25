@@ -39,7 +39,7 @@
 .vx-first { position: absolute; }
 .vx-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .sx-pane input[type='color'] { height: 36px; padding: 4px; cursor: pointer; }
-.sx-pane .fold + .fold { margin-top: 0; }
+
 
 /* ---- The add window: files other videos have ---- */
 .va-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }

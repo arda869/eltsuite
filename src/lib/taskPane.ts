@@ -34,21 +34,23 @@ export const typedQuestions = (content: JSONContent | null | undefined) => quest
 const hasPick = (n: JSONContent | null | undefined): boolean => !!n && (n.type === 'randomPick' || !!n.content?.some(hasPick));
 export const offersInteraction = (content: JSONContent | null | undefined) => questionIds(content ?? null).length > 0 || communicativeIn(content).length > 0 || hasPick(content) || spacesIn(content).length > 0;
 
-export type PaneParts = { interaction: boolean; versions: boolean; checking: boolean; spelling: boolean; exam: boolean; any: boolean };
+export type PaneParts = { interaction: boolean; versions: boolean; checking: boolean; spelling: boolean; exam: boolean; /** How it prints: every task has it, in both views. */ paper: boolean; any: boolean };
 /**
  * The parts of the task pane.
  * live: a lesson that is taught live (a class lesson or a lesson file), so it has a Teach live part.
- * paper: the Paper view, where the paper settings sit with the task and the pane has nothing to add.
+ * paper: the Paper view, where the pane has only how the task prints.
+ * any: something about how learners do it or how it is checked (without it the pane says how to fill it).
  * versions: how many versions the task has (1 when it has none).
  * checks: false in a lesson with printouts, which is marked with the answer key, not on screen.
  */
 export function paneParts(o: { live: boolean; paper: boolean; content: JSONContent | null | undefined; versions: number; exam: boolean; checks?: boolean }): PaneParts {
-  if (o.paper) return { interaction: false, versions: false, checking: false, spelling: false, exam: false, any: false };
+  const paper = !!o.content;
+  if (o.paper) return { interaction: false, versions: false, checking: false, spelling: false, exam: false, paper, any: false };
   const interaction = o.live && offersInteraction(o.content);
   const versions = o.live && o.versions > 1;
   const checking = o.checks !== false && hasCorrectAnswer(o.content);
   const spelling = o.checks !== false && typedQuestions(o.content).length > 0;
-  return { interaction, versions, checking, spelling, exam: o.exam, any: interaction || versions || checking || spelling || o.exam };
+  return { interaction, versions, checking, spelling, exam: o.exam, paper, any: interaction || versions || checking || spelling || o.exam };
 }
 
 // Versions ----------------------------------------------------------------------------------------

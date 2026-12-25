@@ -1,4 +1,5 @@
-import { RichAttrField } from './RichAttrField';
+import { PField, PRich } from './ElementPanel';
+import { withRest } from './AtRest';
 import { AttrWords } from '../communicative/richText';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
@@ -53,18 +54,19 @@ export function LinkCardView({ url, title, note, attrs }: { url: string; title: 
   );
 }
 
-function EditView({ node, updateAttributes, selected }: NodeViewProps) {
+function LinkSettings({ attrs, update }: { attrs: Record<string, unknown>; update: (p: Record<string, unknown>) => void }) {
+  const url = String(attrs.url ?? '');
   return (
-    <NodeViewWrapper className={'block-node lc-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <div className="lc-fields">
-        <input value={node.attrs.url} aria-label="Web address" type="url" inputMode="url" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="https://… (YouTube, an audio file or any web page)" onChange={(e) => updateAttributes({ url: e.target.value })} />
-        <input value={node.attrs.title} aria-label="Title (optional)" placeholder="Title (optional)" onChange={(e) => updateAttributes({ title: e.target.value })} />
-        <RichAttrField attrs={node.attrs} field="note" update={updateAttributes} className="el-field-box lc-note-in" label="A note for learners (optional)" placeholder="A note for learners, for example: Watch from 1:20 (optional)" />
-        {node.attrs.url && !safeUrl(node.attrs.url) && <span className="error">The link must start with https://</span>}
-      </div>
-      <LinkCardView url={node.attrs.url} title={node.attrs.title} note={node.attrs.note} attrs={node.attrs} />
-    </NodeViewWrapper>
+    <section className="el-sec"><div className="el-sec-body">
+      <PField label="Web address" value={url} set={(v) => update({ url: v })} placeholder="https://…" />
+      {url.trim() && !safeUrl(url) && <span className="error">Start it with https://</span>}
+      <PField label="Title" value={String(attrs.title ?? '')} set={(v) => update({ title: v })} placeholder={host(url) || 'The name of the page'} />
+      <PRich label="A note for learners" field="note" attrs={attrs} update={update} placeholder="Watch from 1:20 to 2:40." />
+    </div></section>
   );
+}
+function EditView({ node, updateAttributes, selected }: NodeViewProps) {
+  return <NodeViewWrapper className={'block-node lc-node' + (selected ? ' is-selected' : '')} contentEditable={false}><div className="el-panel"><LinkSettings attrs={node.attrs} update={updateAttributes} /></div></NodeViewWrapper>;
 }
 
 export const LinkCard = Node.create({
@@ -75,7 +77,7 @@ export const LinkCard = Node.create({
   addAttributes: () => ({ url: { default: '' }, title: { default: '' }, note: { default: '' } }),
   parseHTML: () => [{ tag: 'div[data-link-card]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-link-card': '' })],
-  addNodeView: () => ReactNodeViewRenderer(EditView),
+  addNodeView: () => ReactNodeViewRenderer(withRest(EditView, 'Web link', { ownPanel: true, empty: (n) => (safeUrl(String(n.attrs.url ?? '')) ? '' : 'Paste a web address in the settings. Learners open it from here.') })),
 });
 
-registerElement('linkCard', { name: 'Web link' });
+registerElement('linkCard', { name: 'Web link', Panel: ({ node, update }) => <LinkSettings attrs={node.attrs} update={update} /> });

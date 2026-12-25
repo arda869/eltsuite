@@ -1,5 +1,5 @@
-import { RowRemove } from './rowKeys';
-import { RichAttrField } from './RichAttrField';
+import { PCheck, PField, PHint, PRich, PSeg, PSelect } from './ElementPanel';
+import { moved, OptionRows, QuestionRows } from './QuestionRows';
 import { NSelect } from '../components/Select';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
@@ -48,162 +48,70 @@ const STARTERS: Record<'self' | 'peer', RItem[]> = {
   ],
 };
 
-function ReflectView({ node, updateAttributes, selected }: NodeViewProps) {
-  const about = (node.attrs.about ?? 'self') as 'self' | 'peer';
-  const items: RItem[] = node.attrs.items ?? [];
-  const pairing = node.attrs.pairing === 'teacher' ? 'teacher' : 'learners';
-  const pairs: Record<string, string> = node.attrs.pairs ?? {};
-  const share = !!node.attrs.share;
+type Setting = { attrs: Record<string, unknown>; update: (p: Record<string, unknown>) => void };
+function ReflectSettings({ attrs, update }: Setting) {
+  const about = (attrs.about ?? 'self') as 'self' | 'peer';
+  const items = (attrs.items ?? []) as RItem[];
+  const pairing = attrs.pairing === 'teacher' ? 'teacher' : 'learners';
+  const pairs = (attrs.pairs ?? {}) as Record<string, string>;
   const { classmates } = useEditorClass();
-  const setPair = (giver: string, receiver: string) => {
-    const next = { ...pairs };
-    if (receiver) next[giver] = receiver;
-    else delete next[giver];
-    updateAttributes({ pairs: next });
-  };
+  const set = (next: RItem[]) => update({ items: next });
+  const patch = (i: number, p: Partial<RItem>) => set(items.map((it, k) => (k === i ? { ...it, ...p } : it)));
   // Everyone gives feedback to the next person in a shuffled circle, so nobody is left out.
   const shufflePairs = () => {
     const ids = classmates.map((c) => c.id).sort(() => Math.random() - 0.5);
-    const next: Record<string, string> = {};
-    ids.forEach((id, i) => ids.length > 1 && (next[id] = ids[(i + 1) % ids.length]));
-    updateAttributes({ pairs: next });
+    update({ pairs: Object.fromEntries(ids.length > 1 ? ids.map((id, i) => [id, ids[(i + 1) % ids.length]]) : []) });
   };
-  const set = (next: RItem[]) => updateAttributes({ items: next });
-  const patch = (i: number, p: Partial<RItem>) => set(items.map((it, k) => (k === i ? { ...it, ...p } : it)));
-  const move = (i: number, d: number) => {
-    const j = i + d;
-    if (j < 0 || j >= items.length) return;
-    const next = [...items];
-    [next[i], next[j]] = [next[j], next[i]];
-    set(next);
-  };
-
   return (
-    <NodeViewWrapper className={'block-node reflect-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <input aria-label={about === 'self' ? 'Title, for example: Look back at the role play' : 'Title, for example: Feedback on your partner’s presentation'} className="r-title" value={node.attrs.title ?? ''} placeholder={about === 'self' ? 'Title, for example: Look back at the role play' : 'Title, for example: Feedback on your partner’s presentation'} onChange={(e) => updateAttributes({ title: e.target.value })} />
+    <>
+      <section className="el-sec"><div className="el-sec-body">
+        <PSeg label="About" value={about} options={[['self', 'Themselves'], ['peer', 'A classmate']]} set={(v) => update({ about: v })} />
+        <PField label="Title" value={String(attrs.title ?? '')} set={(v) => update({ title: v })} placeholder={about === 'self' ? 'Look back at the role play' : 'Your partner’s presentation'} />
+      </div></section>
+      <section className="el-sec"><div className="el-sec-body">
+        {!items.length && <button type="button" className="btn small-btn el-wide" onClick={() => set(STARTERS[about].map((x) => ({ ...x, id: newId() })))}>Use four ready questions</button>}
+        <QuestionRows items={items.map((it) => ({ id: it.id, words: it.prompt, kind: R_TYPES.find((t) => t.key === it.type)?.label ?? '' }))} add="Add a question"
+          onAdd={() => set([...items, newItem(items.at(-1)?.type ?? 'stars')])} onRemove={(i) => set(items.filter((_, k) => k !== i))} onMove={(from, to) => set(moved(items, from, to))}>
+          {(i) => {
+            const it = items[i];
+            return (
+              <>
+                <PRich label="Question" field={`prompt.${it.id}`} text={it.prompt} attrs={attrs} update={update} placeholder="How well did you do?" set={(words, richWords) => update({ items: items.map((x, k) => (k === i ? { ...x, prompt: words } : x)), richWords })} />
+                <PSelect label="They answer with" value={it.type} options={R_TYPES.map((t) => [t.key, t.label] as const)} set={(v) => patch(i, { ...newItem(v, it.prompt), id: it.id })} />
+                {it.type === 'scale' && <>
+                  <PSelect label="Points" value={it.points ?? 5} options={[3, 4, 5, 6, 7, 10].map((n) => [n, `1 to ${n}`] as const)} set={(n) => patch(i, { points: n })} />
+                  <PField label="Low end" value={it.low ?? ''} set={(v) => patch(i, { low: v })} />
+                  <PField label="High end" value={it.high ?? ''} set={(v) => patch(i, { high: v })} />
+                </>}
+                {(it.type === 'choice' || it.type === 'checklist') && <OptionRows label={it.type === 'checklist' ? 'Things to tick' : 'Answers'} placeholder={it.type === 'checklist' ? 'I can…' : 'Answer'} min={1} options={it.options ?? []} set={(options) => patch(i, { options })} />}
+              </>
+            );
+          }}
+        </QuestionRows>
+        {about === 'peer' && <PHint>Write {'{name}'} in a question to show the classmate’s name.</PHint>}
+      </div></section>
       {about === 'peer' && (
-        <div className="r-peer-settings">
-          <span className="seg small-seg" role="radiogroup" aria-label="Who chooses the classmate">
-            <button type="button" role="radio" aria-checked={pairing === 'learners'} className={pairing === 'learners' ? 'on' : ''} onClick={() => updateAttributes({ pairing: 'learners' })}>
-              Learners choose
-            </button>
-            <button type="button" role="radio" aria-checked={pairing === 'teacher'} className={pairing === 'teacher' ? 'on' : ''} onClick={() => updateAttributes({ pairing: 'teacher' })}>
-              I pair them
-            </button>
-          </span>
-          <label className="r-share">
-            <input type="checkbox" checked={share} onChange={() => updateAttributes({ share: !share })} />
-            Send the feedback to the classmate
-            <span className="hint">{share ? 'They see it in this task as soon as it’s written.' : 'Only you see the feedback.'}</span>
-          </label>
-          {pairing === 'teacher' && (
-            <div className="r-pairs">
-              <div className="r-pairs-head">
-                <span className="hint">Who gives feedback to whom</span>
-                <button type="button" className="btn small-btn" onClick={shufflePairs} disabled={classmates.length < 2}>
-                  Pair everyone at random
-                </button>
-              </div>
-              {classmates.length === 0 && <span className="hint">Add learners to the class to pair them.</span>}
-              {classmates.map((g) => (
-                <span key={g.id} className="r-pair">
-                  <span className="r-giver">{g.name}</span>
-                  <span className="r-arrow" aria-hidden="true">→</span>
-                  <NSelect value={pairs[g.id] ?? ''} onChange={(e) => setPair(g.id, e.target.value)} aria-label={`${g.name} gives feedback to`}>
-                    <option value="">Not paired</option>
-                    {classmates
-                      .filter((r) => r.id !== g.id)
-                      .map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.name}
-                        </option>
-                      ))}
-                  </NSelect>
-                </span>
-              ))}
-            </div>
-          )}
-          <span className="hint">Write {'{name}'} in a question to show the classmate’s name.</span>
-        </div>
-      )}
-
-      <div className="r-items">
-        {items.map((it, i) => (
-          <div key={it.id} className="r-item" data-row>
-            <div className="r-item-head">
-              <span className="r-n">{i + 1}</span>
-              <NSelect value={it.type} onChange={(e) => patch(i, { ...newItem(e.target.value as RItemType, it.prompt), id: it.id })} aria-label="Question type">
-                {R_TYPES.map((t) => (
-                  <option key={t.key} value={t.key}>
-                    {t.label}
-                  </option>
-                ))}
-              </NSelect>
-              <RichAttrField attrs={node.attrs} field={`prompt.${it.id}`} text={it.prompt} update={updateAttributes} className="el-field-box r-prompt" label="Question" placeholder="Question"
-                set={(words, richWords) => updateAttributes({ items: items.map((x, k) => (k === i ? { ...x, prompt: words } : x)), richWords })} />
-              <span className="r-move">
-                <button type="button" className="icon-btn" tabIndex={-1} aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>
-                  ↑
-                </button>
-                <button type="button" className="icon-btn" tabIndex={-1} aria-label="Move down" disabled={i === items.length - 1} onClick={() => move(i, 1)}>
-                  ↓
-                </button>
-                <RowRemove name="question" onRemove={() => set(items.filter((_, k) => k !== i))} />
+        <section className="el-sec" aria-label="Partners"><div className="el-sec-body">
+          <PSeg label="Who chooses the classmate" value={pairing} options={[['learners', 'Learners'], ['teacher', 'You']]} set={(v) => update({ pairing: v })} />
+          {pairing === 'teacher' && (classmates.length ? <>
+            <button type="button" className="btn small-btn el-wide" disabled={classmates.length < 2} onClick={shufflePairs}>Pair everyone at random</button>
+            {classmates.map((g) => (
+              <span key={g.id} className="el-pairing"><span>{g.name}</span>
+                <NSelect value={pairs[g.id] ?? ''} aria-label={`${g.name} gives feedback to`} onChange={(e) => { const next = { ...pairs }; if (e.target.value) next[g.id] = e.target.value; else delete next[g.id]; update({ pairs: next }); }}>
+                  <option value="">Not paired</option>
+                  {classmates.filter((r) => r.id !== g.id).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                </NSelect>
               </span>
-            </div>
-            {it.type === 'scale' && (
-              <div className="r-opts">
-                <label className="r-mini">
-                  Points
-                  <NSelect value={it.points ?? 5} onChange={(e) => patch(i, { points: Number(e.target.value) })}>
-                    {[3, 4, 5, 6, 7, 10].map((n) => (
-                      <option key={n}>{n}</option>
-                    ))}
-                  </NSelect>
-                </label>
-                <label className="r-mini">
-                  Low end
-                  <input value={it.low ?? ''} onChange={(e) => patch(i, { low: e.target.value })} />
-                </label>
-                <label className="r-mini">
-                  High end
-                  <input value={it.high ?? ''} onChange={(e) => patch(i, { high: e.target.value })} />
-                </label>
-              </div>
-            )}
-            {(it.type === 'choice' || it.type === 'checklist') && (
-              <div className="r-opts col" data-rows>
-                {(it.options ?? []).map((o, k) => (
-                  <span key={k} className="r-opt" data-row>
-                    <span className={it.type === 'checklist' ? 'r-box' : 'r-dot'} aria-hidden="true" />
-                    <input aria-label={it.type === 'checklist' ? 'A can-do statement' : 'Option'} value={o} placeholder={it.type === 'checklist' ? 'A can-do statement' : 'Option'} onChange={(e) => patch(i, { options: (it.options ?? []).map((x, j) => (j === k ? e.target.value : x)) })} />
-                    <RowRemove name="option" onRemove={() => patch(i, { options: (it.options ?? []).filter((_, j) => j !== k) })} />
-                  </span>
-                ))}
-                <button type="button" className="btn link small" data-row-add style={{ alignSelf: 'flex-start' }} onClick={() => patch(i, { options: [...(it.options ?? []), ''] })}>
-                  + Add option
-                </button>
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-
-      <div className="r-add">
-        <span className="hint">Add a question</span>
-        {R_TYPES.map((t) => (
-          <button key={t.key} type="button" className="btn small-btn" title={t.hint} onClick={() => set([...items, newItem(t.key)])}>
-            + {t.label}
-          </button>
-        ))}
-        {items.length === 0 && (
-          <button type="button" className="btn small-btn primary" onClick={() => set(STARTERS[about].map((x) => ({ ...x, id: newId() })))}>
-            Use a starter set
-          </button>
-        )}
-      </div>
-    </NodeViewWrapper>
+            ))}
+          </> : <PHint>Add learners to the class to pair them.</PHint>)}
+          <PCheck on={!!attrs.share} tip="They see it in this task as soon as it’s written" set={(v) => update({ share: v })}>The classmate sees the feedback</PCheck>
+        </div></section>
+      )}
+    </>
   );
+}
+function ReflectView({ node, updateAttributes, selected }: NodeViewProps) {
+  return <NodeViewWrapper className={'block-node reflect-node' + (selected ? ' is-selected' : '')} contentEditable={false}><div className="el-panel"><ReflectSettings attrs={node.attrs} update={updateAttributes} /></div></NodeViewWrapper>;
 }
 
 export const Reflect = Node.create({
@@ -222,7 +130,7 @@ export const Reflect = Node.create({
   }),
   parseHTML: () => [{ tag: 'div[data-reflect]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-reflect': '' })],
-  addNodeView: () => ReactNodeViewRenderer(withRest(ReflectView, 'Reflection')),
+  addNodeView: () => ReactNodeViewRenderer(withRest(ReflectView, 'Reflection', { ownPanel: true, empty: (n) => (n.attrs.items?.length ? '' : 'Add questions in the settings. Learners answer them here, and only you read the answers.') })),
 });
 
 export const newReflect = (about: 'self' | 'peer' = 'self') => ({ type: 'reflect', attrs: { id: newId(), about, title: '', items: [] } });
@@ -231,6 +139,8 @@ registerElement('reflect', {
   // Older content may have “No correct answer” on: it shows only then, so it can be turned off.
   noAnswer: (n) => !!n.attrs.noCorrectAnswer,
   name: (n) => ((n.attrs.about ?? 'self') === 'self' ? 'Reflection' : 'Peer feedback'),
+  Panel: ({ node, update }) => <ReflectSettings attrs={node.attrs} update={update} />,
+  placesChoices: true,
   choices: ({ node, update }) => [
     { type: 'seg', label: 'About', value: (node.attrs.about as string) || 'self', options: [{ value: 'self', label: 'About themselves' }, { value: 'peer', label: 'About a classmate' }], set: (v) => update({ about: v }) },
   ],

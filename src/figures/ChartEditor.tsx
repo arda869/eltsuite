@@ -1,6 +1,7 @@
 import { Window } from '../components/Window';
 import { NSelect } from '../components/Select';
 import { UiIcon } from '../components/UiIcon';
+import { Glyph } from '../components/CommandIcons';
 import { useEffect, useRef, useState } from 'react';
 import { CHART_PALETTE, drawFigure, type ChartFigure } from './figures';
 import './figures.css';
@@ -17,15 +18,31 @@ function ChartValueInput({name,value,onChange}:{name:string;value:number;onChang
 }
 
 export function ChartEditor({figure:f,onSave,onClose}:{figure:ChartFigure;onSave:(figure:ChartFigure)=>void;/** kept: closed with Done. */onClose:(kept?:boolean)=>void}){
-  // The chart in the task follows each change; Cancel puts it back as it was when the window opened.
-  const start=useRef(f);
-  const cancel=()=>{if(f!==start.current)onSave(start.current);onClose();};
-  const patch=(v:Partial<ChartFigure>)=>onSave({...f,...v});
+  // Every change goes into the task as it is made, as in the map's window. Undo and Redo take back or bring back one
+  // change; what is typed in one go in the same place is one change.
+  const was=useRef<{past:ChartFigure[];future:ChartFigure[];at:number;what:string}>({past:[],future:[],at:0,what:''});
+  const patch=(v:Partial<ChartFigure>)=>{
+    const h=was.current,what=Object.keys(v).join()+(document.activeElement?.getAttribute('aria-label')??''),now=Date.now();
+    if(what!==h.what||now-h.at>900)h.past=[...h.past.slice(-49),f];
+    h.future=[];h.at=now;h.what=what;
+    onSave({...f,...v});
+  };
+  const travel=(to:'undo'|'redo')=>{
+    const h=was.current,from=to==='undo'?h.past:h.future,next=from.at(-1);
+    if(!next)return;
+    if(to==='undo'){h.past=from.slice(0,-1);h.future=[...h.future,f];}else{h.future=from.slice(0,-1);h.past=[...h.past,f];}
+    h.at=0;onSave(next);
+  };
   const cell=(row:number,col:number,v:number)=>{const series=f.series.map((s,i)=>i===col?{...s,values:f.categories.map((_,r)=>r===row?v:s.values[r]||0)}:s);patch({series});};
   const renameSeries=(i:number,name:string)=>patch({series:f.series.map((s,j)=>i===j?{...s,name}:s)});
   const preview=useRef<HTMLCanvasElement>(null);
   useEffect(()=>{const g=preview.current?.getContext('2d');if(g)drawFigure(g,f,800,560);},[f]);
-  return <Window title="Edit chart" steady className="dz-chart-window" bodyClassName="dz-figure-work" contained="keys" outsideCloses={false} onClose={()=>onClose()} actions={<><button type="button" className="btn" onClick={cancel}>Cancel</button><button type="button" className="btn primary" onClick={()=>onClose(true)}>Done</button></>}>
+  return <Window title="Edit chart" steady className="dz-chart-window" bodyClassName="dz-figure-work" contained="keys" outsideCloses={false} onClose={()=>onClose()}
+    headActions={<>
+      <button type="button" className="win-btn" aria-label="Undo" data-tip="Undo" disabled={!was.current.past.length} onClick={()=>travel('undo')}><Glyph icon="undo"/></button>
+      <button type="button" className="win-btn" aria-label="Redo" data-tip="Redo" disabled={!was.current.future.length} onClick={()=>travel('redo')}><Glyph icon="redo"/></button>
+    </>}
+    actions={<button type="button" className="btn primary" onClick={()=>onClose(true)}>Done</button>}>
     <div className="dz-figure-controls">
       <div className="dz-figure-formrow"><Field name="Title" value={f.title} onChange={title=>patch({title})}/><label className="dz-field"><span>Type</span><NSelect value={f.chart} onChange={ev=>patch({chart:ev.target.value as ChartFigure['chart']})}><option value="bars">Bar chart</option><option value="lines">Line graph</option><option value="pie">Pie chart</option><option value="table">Table</option></NSelect></label></div>
       {f.chart==='bars'&&<label className="dz-figure-check"><input type="checkbox" checked={!!f.horizontal} onChange={ev=>patch({horizontal:ev.target.checked})}/> Horizontal bars</label>}

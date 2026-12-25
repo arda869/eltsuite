@@ -71,7 +71,7 @@ export function ListeningTools({ p, heard, rate, levels, onMarker, onOpenMarker,
   const pauses = useMemo(() => (voicesIn ? longPauses(heard.project, voicesIn, keep) : null), [heard.project, voicesIn, keep]);
   const evens = voices.filter((t) => t.even);
   const [open, setOpen] = useState('');
-  const fold = (id: string, title: string, badge: string, inside: ReactNode) => <Fold id={id} title={title} open={open} setOpen={setOpen} badge={badge ? <em>{badge}</em> : undefined}>{inside}</Fold>;
+  const fold = (id: string, title: string, badge: string, inside: ReactNode) => <Fold id={id} title={title} open={open} setOpen={setOpen} badge={badge || undefined}>{inside}</Fold>;
   return (
     <div className="lt">
       {voices.length > 0 && <label className="switch-row"><span>Even out voices</span><input type="checkbox" role="switch" checked={evens.length === voices.length} onChange={(e) => onEven(e.target.checked)} /></label>}

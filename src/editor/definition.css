@@ -1,0 +1,44 @@
+/* The definition panel: beside a word in the text (.def-pop.is-def) and in the settings of a definition card. */
+.def-pop.is-def { width: min(400px, calc(100vw - 16px)); height: min(560px, 80vh); max-height: none; padding: 0; gap: 0; overflow: hidden; border-radius: 16px; scrollbar-gutter: auto; }
+.def-pop-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px 20px; }
+.is-def .def-pop-foot { flex: none; padding: 12px 20px; border-top: 1px solid var(--hair); }
+.is-def .def-pop-foot .btn.primary { margin-left: auto; min-width: 88px; }
+.def-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; margin-bottom: 12px; }
+.def-head > .btn { flex: none; }
+.is-def .def-pop-word { min-width: 0; overflow-wrap: anywhere; font: 600 21px/1.25 var(--serif); letter-spacing: -.01em; color: var(--ink); }
+.def-panel-fields { display: flex; flex-direction: column; gap: 12px; }
+.def-panel-fields[hidden] { display: none; }
+.def-panel .def-field { gap: 6px; font: 500 13px/1.3 var(--sans); color: var(--muted); }
+.def-panel.def-panel.def-panel :is(.def-field input, .def-field textarea, .def-line input, .def-headword, .def-ai-line input) { box-sizing: border-box; width: 100%; margin: 0; padding: 9px 12px; border: 1px solid var(--field-line, var(--hair-strong)); border-radius: 12px; background: var(--paper); color: var(--ink); font: 16px/1.45 var(--serif); }
+.def-panel.def-panel.def-panel :is(.def-field input, .def-line input) { height: 36px; padding-block: 0; font-size: 15px; }
+.def-panel.def-panel.def-panel .def-headword { flex: 1; min-width: 0; height: 40px; padding-block: 0; font: 600 18px/1.3 var(--serif); }
+.def-panel :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; font: 14px/1.45 var(--sans); }
+.def-panel.def-panel.def-panel :is(input, textarea):focus { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 24%, transparent); outline-offset: 0; }
+.def-line { display: flex; align-items: center; gap: 8px; min-height: 36px; font: 500 13px/1.3 var(--sans); color: var(--muted); }
+.def-line > span:first-child { flex: none; width: 104px; }
+.def-line > :is(input, .nsel) { flex: 1; min-width: 0; }
+.def-line .nsel > .sel { box-sizing: border-box; width: 100%; height: 36px; font-size: 14px; }
+.def-trans { display: flex; flex-direction: column; gap: 8px; }
+.def-picture-img { width: 64px; height: 48px; object-fit: cover; border-radius: 8px; }
+.def-panel .el-fold > .el-sec-body { gap: 0; padding-bottom: 0; }
+.def-panel .def-group { gap: 12px; margin-top: 4px; padding: 0 0 8px; border: 0; }
+.def-panel .def-group-title { font: 600 14px/1.3 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink); }
+.def-panel .def-chips { gap: 8px; }
+.def-panel .def-chips button { min-height: 30px; padding: 0 12px; border-radius: 99px; font: 500 13px/1 var(--sans); }
+.def-panel .def-chips button.on { border-color: transparent; background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text); }
+::highlight(def-word) { background-color: color-mix(in srgb, var(--accent) 24%, var(--paper)); }
+/* What the AI did, in a line under the word. */
+.def-ai-line { margin: -4px 0 12px; font: 14px/1.5 var(--sans); color: var(--muted); }
+.def-ai-line p { margin: 0; }
+.def-ai-line p button { padding: 4px 6px; margin: -4px 0; border: 0; border-radius: 8px; background: transparent; color: var(--accent-text); font: 600 14px/1.3 var(--sans); cursor: pointer; }
+.def-ai-line p button:hover { background: var(--menu-hover); }
+.def-ai-line form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.def-ai-line label { display: flex; flex-direction: column; gap: 6px; font: 500 13px/1.3 var(--sans); }
+.def-ai-line label:first-child { flex: 1 1 100%; }
+.def-ai-line input { font: 15px/1.4 var(--sans); }
+.def-fields { padding: 4px 0; }
+/* In the settings pane the word has the whole width, with the button under it. */
+.def-fields .def-head { flex-wrap: wrap; }
+.def-fields .def-panel.def-panel.def-panel .def-headword { flex: 1 1 100%; }
+.el-panel .def-panel.def-panel.def-panel :is(input, textarea):not(:focus) { border-color: var(--hair-strong); }
+.el-panel .def-panel.def-panel.def-panel :is(input, textarea) { border-radius: 8px; }

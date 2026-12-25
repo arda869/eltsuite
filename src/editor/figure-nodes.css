@@ -18,3 +18,7 @@
 .cf.fig-caption-in:hover, .cf.fig-caption-in:focus-within { border-color: var(--hair); background: var(--card, #fff); }
 .cf.fig-caption-in .cf-words.task-instr { font: italic 400 14px/1.4 var(--serif); text-align: center; }
 .cf.fig-caption-in .instr-editor p { margin: 0; font: inherit; text-align: inherit; }
+/* The chart's table of numbers: its headings are names the teacher types, so they read as names. */
+.dz-chart-window .dz-figure-data th { font: 600 13px var(--sans); letter-spacing: 0; text-transform: none; }
+.dz-chart-window .dz-figure-data th:first-child { padding-left: 12px; }
+.dz-chart-window .win-btn:disabled { opacity: .35; cursor: default; }

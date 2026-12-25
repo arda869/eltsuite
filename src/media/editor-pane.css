@@ -33,11 +33,6 @@
 .sx-do:hover:not(:disabled) { background: var(--menu-hover); }
 .sx-do:disabled { opacity: .45; cursor: default; }
 .sx-do.danger, .sx-do.danger svg { color: var(--studio-red); }
-.sx-pane .fold { border-bottom: 0; border-top: 1px solid var(--hair); }
-.sx-pane .fold-h { padding: 12px 0; font: 500 14px var(--sans); }
-.sx-pane .fold-h em { margin-left: auto; font: 500 13px var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
-.sx-pane .fold-h em + .ui-chevron { margin-left: 8px; }
-.sx-pane .fold-b { gap: 12px; padding: 0 0 16px; }
 .sx-pane .lt { gap: 0; padding: 0; border: 0; }
 .sx-pane .lt > .switch-row { padding-bottom: 16px; }
 .sx-pane .lt-levels { margin: -4px 0 16px; font-size: 13px; }

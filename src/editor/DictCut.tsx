@@ -1,6 +1,6 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { useState } from 'react';
+
 import { DefinitionFields, type DefData } from './Definition';
 import { translationsFor, useMyLangs } from '../lib/langs';
 import { DefinitionImage } from './DefinitionImage';
@@ -99,18 +99,13 @@ function EditView({ node, selected }: NodeViewProps) {
 function DictCutPanel({ editor, node, pos, update }: ElementProps) {
   const word: string = node.attrs.word ?? '';
   const data: DefData = node.attrs.data ?? {};
-  const has = (d: DefData) => Object.keys(d).some((k) => !['pos', 'meaning', 'example', 'translation', 'lang', 'trans'].includes(k) && d[k as keyof DefData]);
-  const [more, setMore] = useState(() => has(data));
   // Every change is kept as it is made, like typing. Read the newest data, so quick typing loses nothing.
   const setData = (fn: (d: DefData) => DefData) => update({ data: fn((editor.state.doc.nodeAt(pos)?.attrs.data ?? {}) as DefData) });
   const around = editor.state.doc.textBetween(Math.max(0, pos - 1500), Math.min(editor.state.doc.content.size, pos + 1500), '\n');
   return (
     <div className="def-fields">
-      <label className="def-field">
-        <span>Headword</span>
-        <input value={word} placeholder="reluctant" aria-label="Headword" onChange={(e) => update({ word: e.target.value })} onKeyDown={(e) => e.stopPropagation()} autoFocus={!word} />
-      </label>
-      <DefinitionFields word={word} data={data} setData={setData} more={more} setMore={setMore} context={around} />
+      <DefinitionFields word={word} data={data} setData={setData} context={around}
+        head={<input className="def-headword" value={word} placeholder="Type the word" aria-label="Headword" onChange={(e) => update({ word: e.target.value })} onKeyDown={(e) => e.stopPropagation()} autoFocus={!word} />} />
     </div>
   );
 }

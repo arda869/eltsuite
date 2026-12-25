@@ -17,7 +17,7 @@ import './task-pane.css';
 
 // The pane beside a lesson's task. No tabs: in a lesson taught live it is “Teach live” (Interaction, who
 // works together, the versions partners get, then Checking); in self-practice and older exams only Checking;
-// in the Paper view nothing, because the paper settings sit with the task there (lib/taskPane.ts decides).
+// in the Paper view only how the task prints (lib/taskPane.ts decides). “On paper” is last, in the same place in both views.
 // Every choice is the same picker, like a sharing window: an icon, the choice, one line that says what
 // learners get, and one list to choose from.
 
@@ -91,11 +91,11 @@ export function ChoicePicker<T extends string>({ label, value, options, onChange
     </button>
   );
   const menu = open && (
-    <div ref={list} id={uid} className="tp-menu" role="listbox" aria-label={label} onKeyDown={keys}>
+    <div ref={list} id={uid} className={'tp-menu' + (options.length > 6 ? ' is-long' : '')} role="listbox" aria-label={label} onKeyDown={keys}>
       {options.map((o) => (
         <div key={o.v} role="option" tabIndex={-1} aria-selected={o.v === value} aria-disabled={o.off ? true : undefined} className={'tp-opt' + (o.v === value ? ' is-on' : '') + (o.off ? ' is-off' : '')} onClick={() => pick(o)}>
           {o.icon && <span className="tp-tile" aria-hidden="true">{o.icon}</span>}
-          <span className="tp-opt-text"><b>{o.name}</b><span>{o.off ?? o.what}</span></span>
+          <span className="tp-opt-text"><b>{o.name}</b>{(o.off ?? o.what) && <span>{o.off ?? o.what}</span>}</span>
           {o.v === value && <span className="tp-tick">{TICK}</span>}
         </div>
       ))}
@@ -107,7 +107,7 @@ export function ChoicePicker<T extends string>({ label, value, options, onChange
       <span className="tp-tile" aria-hidden="true">{tile ?? cur?.icon}</span>
       <span className="tp-main">
         {trigger}
-        <span className="tp-sub">{fixed ?? cur?.what}</span>
+        {(fixed ?? cur?.what) && <span className="tp-sub">{fixed ?? cur?.what}</span>}
       </span>
       {menu}
     </div>
@@ -149,12 +149,14 @@ export type TaskPaneProps = {
   /** Saves the task's content with a question's spelling setting changed. */
   onContent: (content: JSONContent) => void;
   exam?: ReactNode;
+  /** How the task prints (PaperSettings.tsx). */
+  paper?: ReactNode;
   before?: ReactNode;
   /** The task's instruction, in plain words: “In pairs…” is pointed out when the task is done alone. */
   instruction?: string;
 };
 
-export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, onOpenGroups, onMakeVersion, classChecksSpelling, onContent, exam, before, instruction }: TaskPaneProps) {
+export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, onOpenGroups, onMakeVersion, classChecksSpelling, onContent, exam, paper, before, instruction }: TaskPaneProps) {
   const fam = familyOf(tasks, task);
   const main = fam[0] ?? task;
   const d: Dist = main.dist ?? { mode: 'same', sameId: main.id };
@@ -270,7 +272,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
     <div className="lesson-settings task-pane">
       {before}
       {live && parts.any && <h2 className="tp-title"><i aria-hidden="true" />Teach live</h2>}
-      {!parts.any && (
+      {!parts.any && !paper && (
         <div className="tp-empty">
           <h3>Nothing to set yet</h3>
           <p>{live ? 'Add a question or an activity to this task. How learners do it and how it is checked appear here.' : 'Add a question with a correct answer to this task. How it is checked appears here.'}</p>
@@ -388,6 +390,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
           </section>
         )}
         {parts.exam && exam && <section className="lesson-setting" data-setting="exam">{exam}</section>}
+        {paper}
       </div>
     </div>
   );

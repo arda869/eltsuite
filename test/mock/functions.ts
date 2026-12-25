@@ -619,7 +619,9 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     return {data:{data:canvas.toDataURL('image/jpeg',0.9),alt:d.brief.alt}};
   }
   if(name==='teachingDefinition') {
-    const canvas=document.createElement('canvas');canvas.width=100;canvas.height=100;canvas.getContext('2d')!.fillRect(0,0,100,100);
+    const canvas=document.createElement('canvas');canvas.width=480;canvas.height=360;
+    const g=canvas.getContext('2d')!,box=(c:string,x:number,y:number,w:number,h:number)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+    box('#cfe3ee',0,0,480,150);box('#7fa56b',0,110,480,250);box('#6aa5c9',150,130,150,230);g.fillStyle='#8fb87a';g.beginPath();g.ellipse(80,330,190,120,0,0,7);g.fill();g.fillStyle='#f2c14e';g.beginPath();g.arc(390,56,28,0,7);g.fill();box('#c8764a',60,250,90,44);box('#f6efe2',72,258,66,28);
     const picture={status:'ready',style:d.classId?'bright':'editorial',data:canvas.toDataURL('image/jpeg')};
     const {fields}=await import('../../functions/definitions/contract.js');
     return {data:{requestId:d.requestId,picture,illustration:{useful:true,prompt:'A grassy bank beside a river.',alt:'A grassy bank beside a river.',reason:'A picture makes this meaning clear.'},data:{...Object.fromEntries(fields.map(k=>[k,''])),pos:'noun',meaning:'The land at the side of a river.',example:'We sat on the river bank.',ipa:'/bæŋk/',collocations:'river bank',mistakes:'Here, bank is land beside water, not a place for money.'},translations:[],needsContext:false,note:'The river context selects the land meaning; wording is kept simple for A1.',level:'A1',ageGroup:'Young learners'}};

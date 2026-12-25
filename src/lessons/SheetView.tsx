@@ -1,16 +1,13 @@
-import type { JSONContent } from '@tiptap/react';
-import { NSelect } from '../components/Select';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { UiIcon } from '../components/UiIcon';
 import { DOTS } from '../editor/nodes';
-import { YOUNG_ICONS, type YoungAction } from './young';
 import { openMenu, type MenuItem } from '../components/ContextMenu';
 import { keyLabel } from '../lib/keys';
 import { PART_PAGE_MM, SHARE_GAP_MM, SHARE_OUT_MM, type SheetLayout } from '../lib/worksheetHtml';
 import { fitActivity } from '../lib/activityFit';
 import { Piece, useShadowCss } from './sheetPiece';
 import { layoutWorksheets } from '../lib/worksheetPages';
-import { placeChoice, placeLabel, type PlaceChoice } from '../communicative/paperKinds';
+import { placeLabel, type PlaceChoice } from '../communicative/paperKinds';
 import type { PaperBreak } from '../lib/worksheet';
 
 // Worksheet view of a lesson: the same tasks, on A4 pages, in one column (Cozy) or two (Dense), in the printed house style
@@ -551,74 +548,6 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
       </div>
       </div>
       {parts.worksheets && <WorksheetPages css={css} html={parts.worksheets} foot={parts.foot} scale={scale} host={host} lessonPages={pages} lines={blocks.map((b) => (b.html?.includes('ws-ref-each') || b.html?.includes('ab-page') ? b.html : '')).join('')} onPick={(id) => blocks.find((b) => b.id === id)?.onClick?.()} />}
-    </div>
-  );
-}
-
-// How the task being edited looks on paper: its gaps, its writing space and an instruction for paper.
-export type Paper = { place?: 'lesson' | 'sheet' | null; gap?: 'fit' | 'short' | 'medium' | 'long'; lines?: number | null; instr?: string; instrDoc?: JSONContent | null; show?: 'both' | 'paper' | 'screen'; icon?: YoungAction | 'same' | 'none' };
-/** Where a communicative activity prints: in the lesson, or on a worksheet of its own. */
-export function PlaceControl({ choice, onPlace }: { choice: PlaceChoice; onPlace: (place: PlaceChoice['on']) => void }) {
-  if (choice.cut) return <p className="sh-pb-place">This one is cut out, so it prints on its own worksheet.</p>;
-  return (
-    <div className="sh-pb-place">
-      <span>{choice.on === 'sheet' ? 'Prints on its own worksheet.' : choice.tight ? 'Prints in the lesson. This board has more room on a worksheet.' : 'Prints in the lesson.'}</span>
-      <button type="button" className="btn small-btn" onClick={() => onPlace(choice.on === 'sheet' ? 'lesson' : 'sheet')}>{placeLabel(choice.on)}</button>
-    </div>
-  );
-}
-
-export function PaperBar({ look, onChange, gaps, writing, online, content, onPlace, young = false }: { content?: JSONContent | null; onPlace: (place: PlaceChoice['on']) => void; look: Paper; onChange: (p: Paper) => void; gaps: boolean; writing: boolean; online: string[]; young?: boolean }) {
-  const set = (p: Partial<Paper>) => onChange({ ...look, ...p });
-  const choice = placeChoice(content, look.place);
-  return (
-    <div className="sh-paperbar" aria-label="On paper">
-      <b className="sh-pb-k">On paper</b>
-      <label className="sh-pb-f">
-        <span>Show it</span>
-        <NSelect value={look.show ?? 'both'} onChange={(e) => set({ show: e.target.value as Paper['show'] })}>
-          <option value="both">On paper and on screen</option>
-          <option value="paper">Only on paper</option>
-          <option value="screen">Only on screen</option>
-        </NSelect>
-      </label>
-      {young && (
-        <label className="sh-pb-f">
-          <span>Print icon</span>
-          <NSelect value={look.icon ?? 'same'} onChange={(e) => set({ icon: e.target.value as Paper['icon'] })}>
-            <option value="same">Same as on screen</option>
-            <option value="none">No icon</option>
-            {YOUNG_ICONS.map((icon) => <option key={icon.id} value={icon.id}>{icon.label}</option>)}
-          </NSelect>
-        </label>
-      )}
-      {gaps && (
-        <label className="sh-pb-f">
-          <span>Gaps</span>
-          <NSelect value={look.gap ?? 'fit'} onChange={(e) => set({ gap: e.target.value as Paper['gap'] })}>
-            <option value="fit">Fit the answer</option>
-            <option value="short">Short</option>
-            <option value="medium">Medium</option>
-            <option value="long">Long</option>
-          </NSelect>
-        </label>
-      )}
-      {writing && (
-        <label className="sh-pb-f">
-          <span>Writing space</span>
-          <NSelect value={look.lines === undefined || look.lines === null ? 'auto' : String(look.lines)} onChange={(e) => set({ lines: e.target.value === 'auto' ? null : Number(e.target.value) })}>
-            <option value="auto">Lines for the word count</option>
-            <option value="0">No lines</option>
-            {[4, 6, 8, 10, 12, 16, 20].map((n) => (
-              <option key={n} value={n}>
-                {n} lines
-              </option>
-            ))}
-          </NSelect>
-        </label>
-      )}
-      {choice && <PlaceControl choice={choice} onPlace={onPlace} />}
-      {online.length > 0 && <span className="sh-pb-online">Online only, not printed: {online.join(', ')}</span>}
     </div>
   );
 }

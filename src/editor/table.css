@@ -48,6 +48,8 @@ table.tbl-measure.is-wide colgroup { display: none; }
 
 /* The settings tab. */
 .tp-panel .el-sec:first-child { padding-top: 8px; }
+/* “Colour” says it: what the row of choices and the colours are is plain. */
+.tp-panel .el-sec[aria-label='Colour'] .el-label { display: none; }
 .tp-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }
 .tp-panel .tp-two :is(.btn, .ne-btn), .tp-panel .el-sec-body > .btn { box-sizing: border-box; width: 100%; height: 36px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 600 12.5px/1.15 var(--sans); color: var(--ink); justify-content: center; white-space: nowrap; }
 .tp-panel .tp-two :is(.btn, .ne-btn):disabled { opacity: .45; }
@@ -57,15 +59,15 @@ table.tbl-measure.is-wide colgroup { display: none; }
 .tp-cm i { position: absolute; right: 12px; top: 0; font: 500 12px/36px var(--sans); color: var(--muted); pointer-events: none; }
 .tp-ticks { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }
 .tp-ticks .el-check { gap: 8px; }
-.tp-styles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.tp-styles button { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 500 12px var(--sans); color: var(--ink); cursor: pointer; }
+.tp-styles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tp-styles button { display: block; padding: 8px 6px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 500 12px var(--sans); color: var(--ink); cursor: pointer; }
 .tp-styles button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 700; }
-.tp-mini { width: 100%; height: 56px; border-collapse: collapse; table-layout: fixed; --tbl-paper: var(--paper, #fff); --tbl-strong: var(--accent-text, var(--accent)); }
+.tp-mini { width: 100%; height: 40px; border-collapse: collapse; table-layout: fixed; --tbl-paper: var(--paper, #fff); --tbl-strong: var(--accent-text, var(--accent)); }
 :root[data-theme='dark'] .tp-mini { --tbl-strong: color-mix(in srgb, var(--accent) 62%, #000); }
-.tp-mini td { height: 14px; vertical-align: middle; color: var(--ink); }
+.tp-mini td { height: 10px; vertical-align: middle; color: var(--ink); }
 .tp-mini i { display: block; width: 62%; height: 2px; margin: 0 auto; border-radius: 2px; background: currentColor; opacity: .55; }
 .tp-colours { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
-.tp-colours button { aspect-ratio: 1; min-width: 0; padding: 0; border: 1px solid rgba(0, 0, 0, .12); border-radius: 6px; cursor: pointer; }
+.tp-colours button { height: 22px; min-width: 0; padding: 0; border: 1px solid rgba(0, 0, 0, .12); border-radius: 6px; cursor: pointer; }
 :root[data-theme='dark'] .tp-colours button { border-color: rgba(255, 255, 255, .2); }
 .tp-colours button.on { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); z-index: 1; }
 .tp-colour-end { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; }

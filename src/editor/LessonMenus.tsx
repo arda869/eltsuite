@@ -28,7 +28,7 @@ export type LessonMenuContext = {
   isFile: boolean;
   canTryAsLearner: boolean;
   isLesson: boolean;
-  // noSettings: this task has nothing in the task pane here (the Paper view, a task with nothing to check).
+  // noSettings: there is no task pane here (a section heading, the lesson plan).
   view: { editing: boolean; learner: boolean; paper: boolean; taskList: boolean; settings: boolean; noSettings?: boolean; notes: boolean; plan?: boolean };
   // The lesson plan (src/lessonPlan): a view of a lesson, and its own print and download window.
   plan?: { show: (on: boolean) => void; print: () => void };

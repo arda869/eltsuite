@@ -1,0 +1,90 @@
+/* The AI windows about a task (TaskWindow.tsx): the asking has the room, then the task has it. */
+.wn.ai-task-window { --wn-w: 1120px; --wn-h: 760px; }
+.wn-body.ai-task-body { display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; }
+.ai-task-room { flex: 1; min-height: 0; display: flex; }
+.ai-task-now, .ai-task-see, .ai-task-ask { flex: 1 1 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; }
+.ai-task-now, .ai-task-see { padding: 20px 24px 32px; }
+.ai-task-now { background: color-mix(in srgb, var(--surface) 45%, var(--paper)); border-right: 1px solid var(--hair); }
+.ai-task-room h3 { margin: 0 0 12px; font: 600 13px/1.3 var(--sans); color: var(--muted); }
+.ai-task-ask { display: flex; }
+.ai-ask-col { width: min(100% - 48px, 640px); margin: auto; padding: 24px 0 32px; }
+.has-now .ai-ask-col { margin-top: 0; }
+.ai-ask-box { display: block; }
+.ai-ask-box > b { display: block; margin: 0 0 12px; font: 600 22px/1.25 var(--serif); letter-spacing: -.01em; color: var(--ink); }
+.has-now .ai-ask-box > b { font-size: 20px; }
+.ai-ask-box textarea { box-sizing: border-box; display: block; width: 100%; margin: 0; padding: 14px 16px; resize: none; border: 1px solid var(--field-line, var(--hair-strong)); border-radius: 16px; background: var(--paper); color: var(--ink); font: 16px/1.5 var(--sans); }
+.ai-ask-box textarea::placeholder { color: var(--muted); opacity: 1; }
+.ai-ask-ideas { display: flex; flex-direction: column; align-items: flex-start; gap: 0; margin: 12px 0 0 -12px; }
+.ai-ask-ideas button { min-height: 36px; padding: 7px 12px; border: 0; border-radius: 12px; background: transparent; color: var(--accent-text); font: 500 14px/1.4 var(--sans); text-align: left; cursor: pointer; }
+.ai-ask-ideas button:hover { background: var(--menu-hover); }
+.ai-ask-ideas button[aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); }
+.ai-ask-facts { display: flex; flex-wrap: wrap; gap: 12px 16px; margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--hair); }
+.ai-ask-fact { display: flex; flex-direction: column; gap: 6px; flex: 1 1 160px; min-width: 0; font: 500 13px/1.3 var(--sans); color: var(--muted); }
+.ai-ask-fact :is(.nsel, .nsel > .sel, input) { width: 100%; box-sizing: border-box; min-width: 0; }
+.ai-ask-fact :is(.nsel > .sel, input) { height: 36px; min-height: 36px; font-size: 14px; }
+.ai-ask-tick { flex-basis: 100%; display: flex; align-items: center; gap: 10px; min-height: 24px; font: 500 14px/1.4 var(--sans); color: var(--ink); cursor: pointer; }
+.ai-ask-tick input { flex: none; margin: 0; width: 16px; height: 16px; accent-color: var(--accent); }
+/* What was asked, in one line, once there is something to look at. */
+.ai-asked { flex: none; display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 14px 24px; border-bottom: 1px solid var(--hair); font: 14px/1.4 var(--sans); color: var(--muted); }
+.ai-asked > span { flex: none; }
+.ai-asked q { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); quotes: '“' '”'; }
+.ai-asked-change { flex: none; margin: -8px 0; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--accent-text); font: 600 14px/1.2 var(--sans); cursor: pointer; }
+.ai-asked-change:hover { background: var(--menu-hover); }
+.ai-task-room[data-place='work'] .ai-task-see { display: flex; flex-direction: column; }
+.ai-task-room[data-place='work'] .ai-task-see > .ai-steps { margin: auto; width: min(100%, 480px); }
+/* The task as learners will see it. */
+.ai-task-card { padding: 24px 28px 28px; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); }
+.ai-task-card > h4 { margin: 0; font: 600 21px/1.3 var(--serif); letter-spacing: -.01em; color: var(--ink); }
+.ai-task-card > .ai-task-instr { margin: 6px 0 16px; font: 600 15px/1.45 var(--sans); color: var(--accent-text); }
+.ai-task-title { display: inline-flex; align-items: center; gap: 8px; }
+/* New words look as they do in a document's version history. */
+.ai-task-see :is(mark, mark.hl) { background: #d9f0dc !important; color: #14532b; text-decoration: underline 2px #3f9a5a; text-underline-offset: 3px; border-radius: 3px; padding: 0 2px; margin: 0 -2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+:root[data-theme='dark'] .ai-task-see :is(mark, mark.hl) { background: #1f4a2e !important; color: #d5f3dc; }
+.ai-task-window:not(.has-now) .ai-task-room[data-place='done'] .ai-task-see > * { max-width: 760px; margin-inline: auto; }
+.ai-task-see > :is(.aik-notice, .ai-task-notes, .lesson-tool-media) { margin-top: 16px; }
+.ai-task-see > .aik-notice:first-child { margin: 0 auto 16px; }
+.ai-task-notes { font: 14px/1.5 var(--sans); color: var(--ink); }
+.ai-task-notes summary { display: flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; font-weight: 600; list-style: none; }
+.ai-task-notes summary::-webkit-details-marker { display: none; }
+.ai-task-notes[open] > summary .ui-chevron.is-side { transform: none; }
+.ai-task-notes p { margin: 4px 0 0; white-space: pre-wrap; }
+/* Where the new task goes: beside the button that puts it there. */
+.ai-task-where { display: flex; align-items: center; gap: 8px; min-width: 0; font: 14px/1.3 var(--sans); color: var(--muted); }
+.ai-task-where .sel { max-width: 280px; height: 36px; }
+/* Two ideas to choose between. */
+.ai-ideas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ai-ideas button { display: flex; flex-direction: column; gap: 8px; padding: 20px 22px; border: 1px solid var(--hair-strong); border-radius: 16px; background: var(--paper); color: var(--ink); text-align: left; cursor: pointer; font: 14px/1.5 var(--sans); }
+.ai-ideas button:hover { background: var(--menu-hover); }
+.ai-ideas button[aria-pressed='true'] { border-color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent-text); background: color-mix(in srgb, var(--accent) 8%, var(--paper)); }
+.ai-ideas b { font: 600 18px/1.3 var(--serif); }
+.ai-ideas span { color: var(--muted); }
+@media (max-width: 700px) {
+  .wn-body.ai-task-body { overflow-y: auto; }
+  .ai-task-room { flex-direction: column; flex: none; min-height: 100%; }
+  .ai-task-now, .ai-task-see, .ai-task-ask { flex: none; overflow: visible; }
+  .ai-task-now { order: 2; border-right: 0; border-top: 1px solid var(--hair); }
+  .ai-task-now, .ai-task-see { padding: 16px; }
+  .ai-ask-col { width: auto; flex: 1; margin: 0 16px; padding: 16px 0 24px; }
+  .ai-asked { padding: 12px 16px; }
+  .ai-ideas { grid-template-columns: minmax(0, 1fr); }
+  .ai-task-card { padding: 18px 18px 22px; }
+}
+/* The answer key: which questions have none, then each answer in its sentence. */
+.ai-missing { list-style: none; margin: 0; padding: 0; display: grid; border-top: 1px solid var(--hair); }
+.ai-missing li { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--hair); font: 16px/1.5 var(--serif); color: var(--ink); }
+.ai-missing small { flex: none; max-width: 40%; font: 13px/1.4 var(--sans); color: var(--muted); }
+.ai-missing-none { margin: 0; font: 15px/1.5 var(--sans); color: var(--muted); }
+.ai-ask-more { display: flex; flex-direction: column; gap: 6px; margin-top: 24px; font: 500 13px/1.3 var(--sans); color: var(--muted); }
+.ai-ask-more em { font-style: normal; font-weight: 400; }
+.ai-ask-more input { box-sizing: border-box; width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--field-line, var(--hair-strong)); border-radius: 12px; background: var(--paper); color: var(--ink); font: 15px/1.4 var(--sans); }
+.ai-ask-more + .ai-ask-facts { border-top: 0; padding-top: 0; margin-top: 16px; }
+.ai-answers { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.ai-answers > li { padding: 16px 20px; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); }
+.ai-answers > li[data-off] > :not(.ai-answer-tick) { opacity: .45; }
+.ai-answers p { margin: 6px 0 0 28px; font: 13px/1.5 var(--sans); color: var(--muted); }
+.ai-answers .answer-review-field, .ai-answers .answer-review-options, .ai-answers .answer-review-values { margin-left: 28px; }
+.ai-answer-tick { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.ai-answer-tick input { flex: none; width: 16px; height: 16px; margin: 4px 0 0; accent-color: var(--accent); }
+.ai-answer-tick > span { flex: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.ai-answer-tick b { font: 500 16px/1.5 var(--serif); color: var(--ink); }
+.ai-answer-tick small { flex: none; max-width: 40%; font: 13px/1.4 var(--sans); color: var(--muted); }

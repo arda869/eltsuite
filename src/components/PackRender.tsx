@@ -376,6 +376,9 @@ function Odd({ id, data, value, onChange, result, locked, num, hideAnswers, attr
   );
 }
 
+/** What learners are told about a gapped text, true to how many sentences are left over. */
+export const gapsHint = (extras: number) => `Put the right sentence in each gap.${extras === 1 ? ' One sentence is extra.' : extras > 1 ? ` ${extras} sentences are extra.` : ''}`;
+
 function Gapped({ id, data, value, onChange, result, locked, num, hideAnswers, attrs, classId }: Props) {
   const opts: string[] = data.options ?? [];
   const n: number = data.gaps ?? 0;
@@ -392,7 +395,7 @@ function Gapped({ id, data, value, onChange, result, locked, num, hideAnswers, a
     <div className="pq-gapped-q">
       <span className="pq-instr-line">
         {num(id)}
-        <span className="hint">Put the right sentence in each gap. One sentence is extra.</span>
+        <span className="hint">{gapsHint(opts.length - n)}</span>
       </span>
       <div className="pq-gapped-text">
         {paras.map((para, pi) => (

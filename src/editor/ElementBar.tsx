@@ -670,7 +670,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     ),
     ...(kind.placesChoices ? [] : valued.filter(([c]) => !c.inPanel)).map(([c, i]) => <span key={i} className="el-choice"><span className="el-label" aria-hidden="true">{c.label}</span>{choiceEl(c, i, false)}</span>),
     !kind.placesChoices && buttons.some(([c]) => !c.inPanel && !c.first) && <span key="buttons" className="el-btns">{buttons.filter(([c]) => !c.inPanel && !c.first).map(([c, i]) => choiceEl(c, i, false))}</span>,
-    flags.length > 0 && <span key="flags" className="el-choice"><span className="el-label" aria-hidden="true">This item</span>{flags}</span>,
+    !kind.placesFlags && flags.length > 0 && <span key="flags" className="el-choice"><span className="el-label" aria-hidden="true">This item</span>{flags}</span>,
   ].filter(Boolean);
   // A panel that places the choices itself asks for each by its label.
   const placed = (label: string) => { const i = choices.findIndex((c) => c.label === label); return i < 0 ? null : choiceEl(choices[i], i, false); };
@@ -690,6 +690,8 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     if (tab.open) tab.open();
     else { setPanel(pos); setShut(null); }
   };
+  // A row taken out of a list in the settings offers Undo in the lesson's own editor (src/editor/rowKeys.tsx).
+  if (panelRef.current) (panelRef.current as HTMLDivElement & { editor?: Editor }).editor = editor;
   const holds = { ref: panelRef, onMouseDown: keep, onKeyDown: (e: React.KeyboardEvent) => { if (e.key !== 'Escape' && (e.target as HTMLElement).closest('.el-panel')) e.stopPropagation(); } };
   const settings = (inTab || sheet) && (
       <div className="el-win-body">

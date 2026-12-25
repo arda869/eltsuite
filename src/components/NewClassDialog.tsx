@@ -93,7 +93,7 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
       </button>
       {more && <div className="nc-extra">
         <ClassDatesFields start={start} end={end} setStart={setStart} setEnd={setEnd} />
-        <LessonStylePicker value={lessonStyle} onChange={setLessonStyle} />
+        <LessonStylePicker value={lessonStyle} onChange={setLessonStyle} colour={themeColor} />
         {training ? <TrainingProfileFields value={trainingProfile} onChange={(v) => { setTrainingProfile(v); setCourse(v.programme); }} /> : <ClassProfileFields value={learningProfile} onChange={setLearningProfile} />}
         {!onlyTraining && !trainer && pick}
       </div>}

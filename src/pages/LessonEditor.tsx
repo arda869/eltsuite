@@ -153,7 +153,8 @@ import { IdentityDialog, IdentityMark, RefsContext, VersionName } from '../compo
 import { anchorOf, lessonIdentities, refTargets, versionLetter, type ActivityIdentity } from '../lib/identity';
 import { placeChoice, type PlaceChoice } from '../communicative/paperKinds';
 import { leaveUndo, showUndo } from '../components/UndoToast';
-import { PaperBar, type Zoom } from '../lessons/SheetView';
+import type { Zoom } from '../lessons/SheetView';
+import { PaperSettings } from '../components/PaperSettings';
 import { PaperPane } from '../lessons/PaperPane';
 import { LessonPlanView } from '../lessonPlan/LessonPlan';
 import { LessonPlanDialog } from '../lessonPlan/LessonPlanDialog';
@@ -416,7 +417,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       await Promise.all(these.map((t) => setTaskFlags(classId, itemId, t.id, { identity: v })));
       setIdOpen(false);
     } catch {
-      void tell('We couldn’t save the activity type just now. Check your connection and try again.');
+      void tell('We couldn’t change the label just now. Check your connection and try again.');
     }
   }
   const vBadge = (t?: Task) => { const l = versionLetter(t?.variant) || (t && !t.variant ? 'A' : ''); return <span className="ver-badge">{l ? <VersionName word={/^learner/i.test(t?.variant ?? '') ? 'Learner' : 'Version'} v={l} /> : <><i aria-hidden="true" />{vLabel(t)}</>}</span>; };
@@ -1911,8 +1912,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const changeMyType = (to: LessonMode) => { if (lessonMode) void switchLessonMode(file ? { fileId: file.id } : { classId, itemId }, lessonMode, to).then((done) => { if (done && mode === 'edit') setSheet(plansOnPaper(to)); }).catch(typeFailed); };
   const nbShown = nb.open && canNotebook;
   const settingsHere = !!task && !!draft && !viewer && !preview && !(teachingHere && !editWhileTeaching);
-  // A task with nothing to set keeps its pane, which says so; the Paper view and a heading have none.
-  const settingsEmpty = settingsHere && (planShown || (nbShown ? c?.status !== 'active' : !pane.any && (paperView || task?.kind === 'section')));
+  // Every task has a pane, with how it prints in both views; a heading has none.
+  const settingsEmpty = settingsHere && (planShown || (nbShown ? c?.status !== 'active' : !pane.any && !pane.paper && task?.kind === 'section'));
   const settingsOpen = settingsHere && !settingsEmpty;
   // The accessibility check stands in the pane until it is closed, as in Collab; with no pane it is a window.
   const a11yInPane = settingsOpen && panels.right && !panels.compact;
@@ -2009,7 +2010,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {isFile && menuBar && besideSlot && createPortal(saveState, besideSlot)}
       {isFile && file && headerSlot && createPortal(<div className="lf-header-controls">
         {!(menuBar && besideSlot) && saveState}
-        {canEdit && <FileLessonAi onTiles={phone || (menuBar && menuSlot) ? setFileAiTiles : undefined} fileId={file.id} onOwnAi={mode === 'edit' && !phone ? openOwnAi : undefined} selectedTaskId={task && task.kind !== 'section' ? task.id : undefined} beforeOpen={async () => { await flush(); }} onApplied={id => { if (id && id !== 'lesson') { const start = rawTasks.find(t => t.id === 'start'); if (start && id !== 'start' && isBlankTask(start)) void deleteTask(classId, itemId, 'start').catch(() => {}); setSelected(id); } setTaskTry(n => n + 1); }} />}
+        {canEdit && <FileLessonAi onTiles={phone || (menuBar && menuSlot) ? setFileAiTiles : undefined} fileId={file.id} onOwnAi={mode === 'edit' && !phone ? openOwnAi : undefined} selectedTaskId={task && task.kind !== 'section' ? task.id : undefined} selectedTask={task && task.kind !== 'section' ? task : undefined} beforeOpen={async () => { await flush(); }} onApplied={id => { if (id && id !== 'lesson') { const start = rawTasks.find(t => t.id === 'start'); if (start && id !== 'start' && isBlankTask(start)) void deleteTask(classId, itemId, 'start').catch(() => {}); setSelected(id); } setTaskTry(n => n + 1); }} />}
         <FileLessonMenu onItems={menuBar && menuSlot ? setFileRows : undefined} phone={phone && profile?.role === 'teacher'} ai={phone ? fileAiTiles : undefined} d={file} canEdit={canEdit} hasTasks={tasks.some(t => t.kind !== 'section')} beforeLive={flush} onWorksheet={canPrint(lessonMode) ? () => void flush().then(ok => { if (ok) setWorksheet(true); }) : undefined} />
       </div>, headerSlot)}
       {isFile && file && viewSlot && createPortal(<>
@@ -2255,6 +2256,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 before={panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleRight}>Close task settings</button>}
                 // Only in an exam. A task already in exam mode elsewhere keeps it, so it can be turned off.
                 exam={item && pane.exam ? <ExamSettings classId={classId} item={item} task={task} /> : undefined}
+                paper={pane.paper ? <PaperSettings key={task.id} content={draft.content} look={task.print ?? {}} online={paperView ? sheetData?.byId[task.id]?.online : undefined} young={lessonStyleOf(c) === 'young'} onChange={(print) => void setTaskFlags(classId, itemId, task.id, { print }).catch(() => void tell('We couldn’t save that just now. Check your connection and try again.'))} onPlace={(place) => setPaperPlace(task.id, place)} /> : undefined}
               />}
             </SettingsPane>
           )}</>}>
@@ -2444,19 +2446,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   />
                 <LessonPaperDivider split={paperSplit} />
                 <section className="sh-right" aria-label="Edit the task">
-                  {task.kind !== 'section' && (
-                    <PaperBar
-                      key={task.id}
-                      content={draft.content}
-                      onPlace={(place) => setPaperPlace(task.id, place)}
-                      look={task.print ?? {}}
-                      onChange={(print) => void setTaskFlags(classId, itemId, task.id, { print })}
-                      gaps={JSON.stringify(draft.content).includes('"type":"gap"') || JSON.stringify(draft.content).includes('"type":"dropgap"')}
-                      writing={JSON.stringify(draft.content).includes('"type":"writing"')}
-                      online={sheetData.byId[task.id]?.online ?? []}
-                      young={lessonStyleOf(c) === 'young'}
-                    />
-                  )}
                   {editFrame}
                 </section>
               </div>
@@ -2522,7 +2511,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {copyingLesson && item && <CopyDialog kind="lesson" fromClass={classId} itemId={itemId} title={item.title} onClose={() => setCopyingLesson(false)} onDone={showToast} />}
       {sharingLesson && item && <ShareDialog what={{ kind: 'lesson', title: item.title, src: { classId, itemId }, item: Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && !['id', 'createdAt', 'updatedAt', 'teachingAt'].includes(k))) }} onClose={() => setSharingLesson(false)} />}
       {copyTask && <CopyDialog kind="task" fromClass={classId} itemId={itemId} taskId={copyTask.id} title={copyTask.title || 'Untitled task'} onClose={() => setCopyTask(null)} onDone={showToast} />}
-      {taskStart&&<LessonToolDialog classId={classId} itemId={itemId} mode="next" onClose={()=>{setTaskStart(false);insertBefore.current=null;}} onApplied={id=>{void finishInserted([id]);setTaskTry(n=>n+1);}} onBlank={()=>{setTaskStart(false);void newBlankTask();}} onImport={()=>{setTaskStart(false);setMaterialImport(true);}}/>}
+      {taskStart&&<LessonToolDialog classId={classId} itemId={itemId} mode="next" onClose={()=>{setTaskStart(false);insertBefore.current=null;}} onApplied={id=>{void finishInserted([id]);setTaskTry(n=>n+1);}}/>}
       {materialImport&&<MaterialImport classId={classId} itemId={itemId} creationType={item?.type||'lesson'} onClose={()=>{setMaterialImport(false);insertBefore.current=null;}} onDone={(_,id)=>{setMaterialImport(false);void finishInserted([id]);showToast('Reviewed task added.');}}/>}
       {hubOpen && <HubPicker classLevel={c?.level ?? ''} onClose={() => { setHubOpen(false); insertBefore.current = null; replaceBlank.current = null; }} onAdd={addFromHub} />}
       {importing && <ImportTasksDialog classId={classId} itemId={itemId} onClose={() => {setImporting(false);insertBefore.current=null;}} onDone={(m, id, ids) => {showToast(m);if(id)void finishInserted(ids??[id]);}} />}
@@ -2551,7 +2540,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           <DraftReview heading={cardDrafts.heading} drafts={cardDrafts.drafts} from="lesson" defaultName={item?.title ? `${item.title}: words` : 'Words from the lesson'} onClose={() => setCardDrafts(null)} onOpenSet={(id) => navigate(`/doc/${id}`)} />
         </Suspense>
       )}
-      {idOpen && task && <IdentityDialog value={task.identity} used={lessonIdentities(tasks)} onSave={(v, scope) => void saveIdentity(v, scope)} onClose={() => setIdOpen(false)} />}
+      {idOpen && task && <IdentityDialog value={task.identity} title={draft?.title ?? task.title} count={task.identity ? 1 + tasks.filter((t) => t.kind !== 'section' && t.identity?.id === task.identity?.id && !familyOf(tasks, task).includes(t)).length : 1} used={lessonIdentities(tasks)} onSave={(v, scope) => void saveIdentity(v, scope)} onClose={() => setIdOpen(false)} />}
     </div></MiniFace.Provider></MiniStyle.Provider>
     </ActivityHalfContext.Provider>
     </TaskInteractionContext.Provider>
