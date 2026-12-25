@@ -16,7 +16,7 @@ import { isLearnerEmail } from '../lib/learners';
 export function InvitePage() {
   const { id } = useParams();
   const inv = useInvite(id);
-  const { user, profile, ready, signOutNow } = useAuth();
+  const { user, profile, ready } = useAuth();
   useEffect(() => {
     if (!ready || !id) return;
     try {
@@ -86,6 +86,7 @@ function About({ inv }: { inv: OrgInvite }) {
 
 function Answer({ inv, me }: { inv: OrgInvite; me: { uid: string; email: string; name: string; learner: boolean } }) {
   const nav = useNavigate();
+  const { signOutNow } = useAuth();
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const mine = me.email.toLowerCase() === inv.email;
