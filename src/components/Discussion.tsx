@@ -25,6 +25,8 @@ import {
   isUnread,
   markSeen,
   muteLearner,
+  nameInNotice,
+  nameToShow,
   react,
   readSeen,
   reply,
@@ -35,6 +37,7 @@ import {
   usePosts,
   useThread,
   useThreads,
+  writer,
   REACTIONS,
   type Me,
   type Post,
@@ -59,7 +62,6 @@ const ago = (ms: number) => {
   return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 };
 // Who wrote it, as the reader would say it.
-const writer = (x: { teacher?: boolean; by: string; byName: string }, me: Me) => (x.by === me.uid ? 'You' : x.teacher ? (me.teacher ? x.byName : 'Your teacher') : x.byName);
 const countOf = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const IMG = /\.(png|jpe?g|gif|webp|svg)(\?.*)?$/i;
 
@@ -257,7 +259,8 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
       const tid = await startThread(c.id, c, me, { title: title.trim() || body.trim().slice(0, 60), body, mentions, link });
       for (const uid of mentions) {
         const p = people.find((x) => x.uid === uid);
-        notify(c.id, { to: p?.learnerId ?? (p ? 'teacher' : ''), fromName: me.name, fromUid: me.uid, what: 'in a discussion', text: body.slice(0, 120), itemId: 'disc', taskId: tid }).catch(() => {});
+        const to = p?.learnerId ?? (p ? 'teacher' : '');
+        notify(c.id, { to, fromName: nameInNotice(me, to, c), fromUid: me.uid, what: 'in a discussion', text: body.slice(0, 120), itemId: 'disc', taskId: tid }).catch(() => {});
       }
       setTitle('');
       setLink(null);
@@ -313,12 +316,12 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
             const unread = isUnread(t, seen) && t.by !== me.uid;
             const inner = (
               <>
-                <Avatar k={t.teacher ? faces.teacher : faces.byLearner[t.learnerId ?? '']} name={t.byName} size={40} />
+                <Avatar k={t.teacher ? faces.teacher : faces.byLearner[t.learnerId ?? '']} name={nameToShow(t, me, c)} size={40} />
                 <span className="disc-row-main">
                   <span className="disc-title">{t.title}{unread && <span className="disc-dot" aria-label="New" />}</span>
                   <span className="disc-line">{t.body}</span>
                   <span className="disc-meta">
-                    {t.pinned && <><UiIcon name="pin" size={14} /> Pinned · </>}{writer(t, me)}{t.link ? ` · about “${t.link.title}”` : ''}
+                    {t.pinned && <><UiIcon name="pin" size={14} /> Pinned · </>}{writer(t, me, c)}{t.link ? ` · about “${t.link.title}”` : ''}
                   </span>
                 </span>
                 <span className="disc-tags">
@@ -377,12 +380,14 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
       await reply(c.id, c, me, tid, text, mentions);
       for (const uid of mentions) {
         const p = people.find((x) => x.uid === uid);
-        notify(c.id, { to: p?.learnerId ?? (p ? 'teacher' : ''), fromName: me.name, fromUid: me.uid, what: 'in a discussion', text: text.slice(0, 120), itemId: 'disc', taskId: tid }).catch(() => {});
+        const to = p?.learnerId ?? (p ? 'teacher' : '');
+        notify(c.id, { to, fromName: nameInNotice(me, to, c), fromUid: me.uid, what: 'in a discussion', text: text.slice(0, 120), itemId: 'disc', taskId: tid }).catch(() => {});
       }
       // tell the thread's author too, unless they wrote the reply
       if (t.by !== me.uid && !mentions.includes(t.by)) {
         const author = people.find((x) => x.uid === t.by);
-        notify(c.id, { to: t.teacher ? 'teacher' : author?.learnerId ?? t.learnerId ?? '', fromName: me.name, fromUid: me.uid, what: `in “${t.title}”`, text: text.slice(0, 120), itemId: 'disc', taskId: tid }).catch(() => {});
+        const to = t.teacher ? 'teacher' : author?.learnerId ?? t.learnerId ?? '';
+        notify(c.id, { to, fromName: nameInNotice(me, to, c), fromUid: me.uid, what: `in “${t.title}”`, text: text.slice(0, 120), itemId: 'disc', taskId: tid }).catch(() => {});
       }
       if (!me.teacher && s.approval) setMsg('Posted. Your teacher will see it first and approve it.');
     } finally {
@@ -395,7 +400,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
     const own = item.by === me.uid;
     const reported = Object.keys(item.reported ?? {}).length;
     const id = p?.id ?? 'thread', person = learnerOf(item.by), first = item.byName.split(' ')[0];
-    const remove = () => void ask(p ? 'Delete this reply? You can’t undo this.' : 'Delete the whole discussion? Every reply in it goes too. You can’t undo this.', { ok: 'Delete', danger: true }).then((yes) => { if (yes) void (p ? deletePost(c.id, tid, p.id) : deleteThread(c.id, tid).then(onBack)); });
+    const remove = () => void ask(p ? 'Delete this reply? You can’t undo this.' : 'Delete the whole discussion? Every reply in it goes too. You can’t undo this.', { ok: 'Delete', danger: true }).then((yes) => { if (yes) void (p ? deletePost(c.id, tid, p) : deleteThread(c.id, tid).then(onBack)); });
     const more: MenuItem[] = [
       ...(own && p ? [{ label: 'Edit', icon: 'edit', onClick: () => setEditing(p.id) }] : []),
       ...(me.teacher && !p ? [
@@ -416,7 +421,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
             {feedbackFor === id ? 'Done' : 'Correct the language'}
           </button>
         )}
-        {more.length > 0 && <MoreButton label={p ? `More for ${writer(item, me)}’s reply` : 'More for this discussion'} items={() => more} />}
+        {more.length > 0 && <MoreButton label={p ? `More for ${writer(item, me, c)}’s reply` : 'More for this discussion'} items={() => more} />}
       </span>
     );
   };
@@ -425,10 +430,10 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
     const x = p ?? t, id = p?.id ?? 'thread';
     return (
       <article className={'post' + (p ? '' : ' op') + (x.hidden ? ' hidden-post' : '')}>
-        <Avatar k={x.teacher ? faces.teacher : faces.byLearner[x.learnerId ?? '']} name={x.byName} size={p ? 32 : 40} />
+        <Avatar k={x.teacher ? faces.teacher : faces.byLearner[x.learnerId ?? '']} name={nameToShow(x, me, c)} size={p ? 32 : 40} />
         <div className="post-main">
           <header className="post-head">
-            <span className="post-by">{writer(x, me)}</span>
+            <span className="post-by">{writer(x, me, c)}</span>
             <span className="post-when">{ago(x.at)}{p?.edited ? ' · edited' : ''}</span>
             {!x.approved && <span className="cw-note wait">{x.by === me.uid ? 'Your teacher is reading it' : 'Only you can see this until you approve it'}</span>}
             {x.hidden && <span className="cw-note">Hidden from learners</span>}

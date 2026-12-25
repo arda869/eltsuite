@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
-import type { ClassDoc } from '../lib/classes';
+import { shownName, type ClassDoc } from '../lib/classes';
 import { theme } from '../lib/themes';
 import { useClassmates } from '../lib/learners';
 import { LearnerBar } from '../components/LearnerBar';
@@ -26,7 +26,7 @@ export function LearnerDiscussion() {
   const t = theme(c?.themeColor);
   if (!user || profile?.role !== 'learner') return null;
   // classmates come from the roster (learnerId + name); their uids are not public, so mentions resolve by name to learnerIds for notices
-  const people: { uid: string; name: string; learnerId?: string }[] = [...classmates.map((m) => ({ uid: m.id === profile.learnerId ? user.uid : 'l_' + m.id, name: m.name, learnerId: m.id })), { uid: c?.teacherId ?? 'teacher', name: 'teacher' }];
+  const people: { uid: string; name: string; learnerId?: string }[] = [...classmates.map((m) => ({ uid: m.id === profile.learnerId ? user.uid : 'l_' + m.id, name: shownName(m.name, m.id, c), learnerId: m.id })), { uid: c?.teacherId ?? 'teacher', name: 'teacher' }];
   return (
     <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
       <NoticeToasts classId={classId} to={profile.learnerId} link={(i, tk) => (i === 'disc' ? `/discuss/${tk}` : `/learn/${i}?task=${tk}`)} />

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, increment, onSnapshot, orderBy, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
 import { db } from './firebase';
-import type { ClassDoc } from './classes';
+import { shownName, type ClassDoc } from './classes';
 
 // Discussion board: one per class. Threads (a prompt from the teacher, or a learner's own
 // thread) with one level of replies. Reactions, @mentions, moderation and private language
@@ -37,6 +37,11 @@ const threads = (classId: string) => collection(db, 'classes', classId, 'threads
 const posts = (classId: string, tid: string) => collection(db, 'classes', classId, 'threads', tid, 'posts');
 
 export type Me = { uid: string; name: string; learnerId?: string; teacher: boolean };
+/** Who wrote it, as `me` may see them: a classmate has the name the class shows other learners (Class settings). */
+export const nameToShow = (x: { teacher?: boolean; byName: string; learnerId?: string }, me: Me, c?: ClassDoc | null) => (me.teacher || x.teacher ? x.byName : shownName(x.byName, x.learnerId ?? '', c));
+export const writer = (x: { teacher?: boolean; by: string; byName: string; learnerId?: string }, me: Me, c?: ClassDoc | null) => (x.by === me.uid ? 'You' : x.teacher && !me.teacher ? 'Your teacher' : nameToShow(x, me, c));
+/** My name in a notice about what I wrote: a classmate gets the name other learners see, a teacher the full one. */
+export const nameInNotice = (me: Me, to: string, c?: ClassDoc | null) => (me.teacher || to === 'teacher' ? me.name : shownName(me.name, me.learnerId ?? '', c));
 export const canPost = (c: ClassDoc | null | undefined, me: Me) => me.teacher || !discussionSettings(c).muted.includes(me.learnerId ?? '');
 export const canStart = (c: ClassDoc | null | undefined, me: Me) => me.teacher || (discussionSettings(c).learnersStart && canPost(c, me));
 
@@ -88,7 +93,11 @@ export const editPost = (classId: string, tid: string, pid: string, body: string
 export const editThread = (classId: string, tid: string, patch: Partial<Pick<Thread, 'title' | 'body' | 'pinned' | 'locked' | 'hidden' | 'approved'>>) => updateDoc(doc(threads(classId), tid), patch);
 export const deleteThread = (classId: string, tid: string) => deleteDoc(doc(threads(classId), tid));
 export const setPost = (classId: string, tid: string, pid: string, patch: Partial<Pick<Post, 'hidden' | 'approved'>>) => updateDoc(doc(posts(classId, tid), pid), patch);
-export const deletePost = (classId: string, tid: string, pid: string) => deleteDoc(doc(posts(classId, tid), pid));
+/** A reply waiting for approval was never counted. */
+export async function deletePost(classId: string, tid: string, p: Pick<Post, 'id' | 'approved'>) {
+  await deleteDoc(doc(posts(classId, tid), p.id));
+  if (p.approved) await updateDoc(doc(threads(classId), tid), { replyCount: increment(-1) }).catch(() => {});
+}
 export async function approvePost(classId: string, tid: string, pid: string) {
   await updateDoc(doc(posts(classId, tid), pid), { approved: true });
   await updateDoc(doc(threads(classId), tid), { lastAt: Date.now(), replyCount: increment(1) }).catch(() => {});

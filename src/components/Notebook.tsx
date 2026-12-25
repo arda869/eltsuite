@@ -5,6 +5,7 @@ import type { JSONContent } from '@tiptap/react';
 import { CEFR, CORE, DefField, GROUPS, POS, TRANSLATION, type DefData } from '../editor/Definition';
 import { speak } from '../lib/media';
 import { updateClass, type ClassDoc, type Item, type Topic } from '../lib/classes';
+import { changedSettings } from '../lib/classSettings';
 import {
   addEntry,
   addMyNote,
@@ -482,7 +483,7 @@ function PageCard({ classId, c, me, e, topics, places }: { classId: string; c: C
 
 function Settings({ c, roster }: { c: ClassDoc; roster: { id: string; name: string }[] }) {
   const s = notebookSettings(c);
-  const set = (patch: Partial<typeof s>) => updateClass(c, { notebook: { ...s, ...patch } });
+  const set = (patch: Partial<typeof s>) => updateClass(c, changedSettings({ notebook: s }, { notebook: { ...s, ...patch } })); // only the one that changed
   const levels: { k: NotebookLevel; label: string; hint: string }[] = [
     { k: 'view', label: 'View only', hint: 'Only you add and edit entries.' },
     { k: 'add', label: 'Learners can add', hint: 'Learners add entries and edit their own.' },
