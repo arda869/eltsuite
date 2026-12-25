@@ -207,6 +207,7 @@ var PACK = {
 };
 var howOfNode = (n) => n.type === "choice" || n.type === "mcq" ? "one" : n.type === "match" ? "map" : n.type === "randomPick" ? "cards" : n.type === "reflect" ? "items" : n.type === "pq" ? PACK[String(n.attrs?.kind)]?.how : void 0;
 var howOfEntry = (e) => e.kind === "mcq" || e.kind === "multi" ? "one" : e.kind === "match" ? "map" : e.kind === "pack" ? PACK[String(e.t)]?.how : void 0;
+var places = (p, list) => p?.at ?? list.map((_, i) => i);
 var inOrder = (p, list) => p ? p.at.map((s) => list[s]) : list;
 var spread = (p, list, empty) => {
   if (!p) return list;
@@ -318,6 +319,25 @@ function turn(how, k, r, to) {
       return r;
   }
 }
+function withGone(how, k, r, before) {
+  const left = (p, list, now) => Array.isArray(list) && p ? [...now, ...list.filter((s) => typeof s === "number" && s >= 0 && !p.at.includes(s) && !now.includes(s))] : now;
+  if (how === "one" && Array.isArray(r)) return left(k.cols, before, r);
+  if (how === "words" && Array.isArray(r)) return left(k.rows, before, r);
+  if (how === "fix" && Array.isArray(r?.pick)) return { ...r, pick: left(k.rows, before?.pick, r.pick) };
+  if (how === "order" && Array.isArray(r) && Array.isArray(before)) {
+    const out = [...r];
+    before.forEach((s, i) => {
+      if (typeof s === "number" && toShown(k.rows, s) < 0 && !out.includes(s)) out.splice(i ? out.indexOf(before[i - 1]) + 1 : 0, 0, s);
+    });
+    return out;
+  }
+  if (how !== "map" && how !== "each" || !Array.isArray(r) || !Array.isArray(before)) return r;
+  const was = turn(how, k, before, "shown"), rows = places(k.rows, r);
+  return r.map((v, s) => {
+    const i = rows.indexOf(s);
+    return v === -1 && typeof before[s] === "number" && (i < 0 || was[i] === -1) ? before[s] : v;
+  });
+}
 var shownItem = (q) => {
   if (!q.kept) return q;
   const { kept, ...rest } = q;
@@ -355,10 +375,13 @@ function turner(content) {
   eachNode(content, (n) => {
     if (n.attrs?.id && (n.attrs.kept || n.type === "reflect")) by.set(String(n.attrs.id), n);
   });
-  return (id, r, to) => {
+  return (id, r, to, before) => {
     const n = by.get(id);
     if (!n || r === void 0 || r === null) return r;
-    if (n.type !== "reflect") return turn(howOfNode(n), n.attrs.kept, r, to);
+    if (n.type !== "reflect") {
+      const how = howOfNode(n), k = n.attrs.kept, v = turn(how, k, r, to);
+      return to === "stored" ? withGone(how, k, v, before) : v;
+    }
     if (!r.ratings) return r;
     const items = n.attrs.items ?? [];
     return { ...r, ratings: Object.fromEntries(Object.entries(r.ratings).map(([k, v]) => {

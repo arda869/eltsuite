@@ -8,6 +8,7 @@ import {
   getDocs,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -18,6 +19,8 @@ import { waitingFlag } from './needs';
 import { db } from './firebase';
 import { hasUnresolvedActivities, splitKey, type AnswerKey, type Responses } from './questions';
 import { turner } from './keptPlaces';
+import { mergeMark } from './markKeeping';
+import { newerOnly, type SaveChange } from './responseSaveQueue';
 import type { Audience, Dist } from './groups';
 import { noteFeature } from '../discovery/store';
 export * from './questions';
@@ -32,6 +35,7 @@ export type Task = {
   instrDoc?: JSONContent | null; // the instruction as rich text, when it has any formatting
   content: JSONContent | null;
   order: number;
+  updatedAt?: { toMillis: () => number } | null; // its words or its right answers were last changed
   hidden: boolean;
   locked: boolean;
   afterCheck?: 'reveal' | 'retry' | 'none'; // show the correct answers, only right/wrong so learners try again, or no checking at all
@@ -212,17 +216,21 @@ export async function setCorrection(classId: string, taskId: string, learnerUid:
   await updateDoc(answerRef(classId, taskId, learnerUid), { [`corrections.${qid}`]: c, ...waitingPatch(a, { corrections: { ...(a?.corrections ?? {}), [qid]: c } }) });
 }
 
-// The teacher's mark and comment for a long answer.
-export async function saveMark(classId: string, taskId: string, learnerUid: string, qid: string, mark: Mark) {
-  const answer = await getDoc(answerRef(classId, taskId, learnerUid));
-  const itemId = answer.data()?.itemId;
-  if (typeof itemId === 'string') {
-    const key = await getDoc(keyRef(classId, itemId, taskId));
-    if (key.data()?.[qid]?.ungraded) mark = { score: null, comment: mark.comment };
-  }
-  const a = answer.data() as AnswerDoc | undefined;
-  await updateDoc(answerRef(classId, taskId, learnerUid), { [`marks.${qid}`]: mark, ...waitingPatch(a, { marks: { ...(a?.marks ?? {}), [qid]: mark } }) });
-  if (mark.score !== null || mark.comment.trim()) noteFeature('assessment', classId + ':' + taskId + ':' + learnerUid);
+// The teacher's mark and comment for a long answer. `was` is what the teacher saw before changing it: what another
+// teacher has changed since stays, and if both changed the same thing nothing is saved and the other mark is given back.
+export async function saveMark(classId: string, taskId: string, learnerUid: string, qid: string, mark: Mark, was?: Mark | null): Promise<Mark | null> {
+  const ref = answerRef(classId, taskId, learnerUid);
+  const theirs = await runTransaction(db, async (tx) => {
+    const a = (await tx.get(ref)).data() as AnswerDoc | undefined, now = a?.marks?.[qid] ?? null;
+    const key = typeof a?.itemId === 'string' ? (await tx.get(keyRef(classId, a.itemId, taskId))).data() : undefined;
+    const mine: Mark = key?.[qid]?.ungraded ? { score: null, comment: mark.comment } : mark;
+    const both = was === undefined ? { mark: mine, clash: false } : mergeMark(was, mine, now);
+    if (both.clash) return now;
+    tx.update(ref, { [`marks.${qid}`]: both.mark, ...waitingPatch(a, { marks: { ...(a?.marks ?? {}), [qid]: both.mark } }) });
+    return null;
+  });
+  if (!theirs && (mark.score !== null || mark.comment.trim())) noteFeature('assessment', classId + ':' + taskId + ':' + learnerUid);
+  return theirs;
 }
 
 export const answerRef = (classId: string, taskId: string, uid: string) => doc(db, 'classes', classId, 'answers', `${taskId}_${uid}`);
@@ -238,6 +246,18 @@ export async function saveResponses(classId: string, base: Omit<AnswerDoc, 'chec
     // Each answer is saved whole, in place of the one before: merged into it, a part a learner took away would come back.
     { mergeFields: [...Object.keys(rest), 'updatedAt', ...(ids.length ? ids.map((id) => new FieldPath('responses', id)) : ['responses'])] },
   );
+}
+/** Saves the answers changed on this device. After a wait, or in an exam, it looks at what is there first: a newer answer
+ *  from another device stays, and is given back. */
+export async function saveChanged(classId: string, base: Omit<AnswerDoc, 'checked' | 'responses'>, responses: Responses, change: SaveChange): Promise<Responses | void> {
+  if (!change.held) return saveResponses(classId, base, responses);
+  const ref = answerRef(classId, base.taskId, base.learnerUid);
+  return runTransaction(db, async (tx) => {
+    const there = (await tx.get(ref)).data() as AnswerDoc | undefined, theirs = there?.responses ?? {};
+    const { save, left } = newerOnly(responses, change, theirs, there?.updatedAt?.toMillis() ?? 0), ids = Object.keys(save);
+    if (ids.length) tx.set(ref, { ...base, responses: Object.fromEntries(ids.map((id) => [id, savable(save[id]) ?? null])), updatedAt: serverTimestamp() }, { mergeFields: [...Object.keys(base), 'updatedAt', ...ids.map((id) => new FieldPath('responses', id))] });
+    return Object.fromEntries(left.map((id) => [id, theirs[id]])) as Responses;
+  });
 }
 /** An answer as the database takes it: it turns down the whole save if any part of one is undefined. */
 export function savable(v: unknown): unknown {

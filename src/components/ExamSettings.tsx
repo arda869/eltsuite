@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { updateItem, type Item } from '../lib/classes';
 import { setTaskFlags, type Task } from '../lib/tasks';
 import { ask } from '../lib/ask';
 import { useRuns, examScope, settleExam } from '../lib/exam';
+import { minutesFrom } from '../lib/examResults';
 import { useExamsSettled } from '../lib/examMarks';
 
 // Task settings for an exam made before exams went: its time limit, and releasing the results.
@@ -12,6 +14,15 @@ export function ExamSettings({ classId, item, task }: { classId: string; item: I
   const done = runs.filter((r) => r.submittedMs).length;
   const minutes = whole ? item.exam?.minutes ?? null : task.exam?.minutes ?? null;
   const setMinutes = (m: number | null) => (whole ? updateItem(classId, item.id, { exam: { minutes: m } }) : setTaskFlags(classId, item.id, task.id, { exam: { ...(task.exam ?? {}), minutes: m } }));
+  // Kept when the teacher has finished typing: on the way from 60 to 90 it says 9, and an exam with nine minutes
+  // would close for everyone who has written longer.
+  const [typed, setTyped] = useState<string | null>(null);
+  const keepMinutes = () => {
+    if (typed === null) return;
+    const next = minutesFrom(typed);
+    setTyped(null);
+    if (next !== undefined && next !== minutes) void setMinutes(next);
+  };
   const released = !!scope?.released;
   useExamsSettled(classId, scope ? [{ scope: scope.id, itemId: item.id, minutes, released: scope.released }] : [], !!scope);
   // Releasing marks the exam once more, with the answer key as it is now, and puts the scores on the learners' answers.
@@ -27,7 +38,7 @@ export function ExamSettings({ classId, item, task }: { classId: string; item: I
     <div className="exam-set">
       <h2>Exam</h2>
       {whole ? (
-        <span className="hint">This whole lesson is an exam. Change it on the class page.</span>
+        <span className="hint">This whole lesson is an exam.</span>
       ) : (
         <label className="switch-row">
           <span>
@@ -41,7 +52,7 @@ export function ExamSettings({ classId, item, task }: { classId: string; item: I
         <>
           <label className="check-row">
             Time limit
-            <input inputMode="numeric" style={{ width: 52 }} value={minutes ?? ''} placeholder="none" onChange={(e) => setMinutes(e.target.value.trim() ? Math.max(1, Math.min(600, Number(e.target.value.replace(/\D/g, '')) || 1)) : null)} />
+            <input inputMode="numeric" style={{ width: 52 }} value={typed ?? minutes ?? ''} placeholder="none" onChange={(e) => setTyped(e.target.value)} onBlur={keepMinutes} onKeyDown={(e) => { if (e.key === 'Enter') keepMinutes(); }} />
             minutes
           </label>
           <span className="hint">

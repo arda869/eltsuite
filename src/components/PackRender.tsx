@@ -6,6 +6,7 @@ import { speak } from '../lib/media';
 import { OfflineAnswers } from '../offline/answers';
 import { snakeBody, snakePoints, snakeRing, SNAKE_W } from '../lib/snake';
 import { useImageSrc } from '../editor/PackNode';
+import { heldAt } from '../lib/keptPlaces';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Data = Record<string, any>;
@@ -33,9 +34,11 @@ type Props = {
 };
 
 // Tap something, then tap where it goes (drag works too).
-function usePick() {
-  const [picked, setPicked] = useState<number | null>(null);
-  return { picked, setPicked };
+// What is picked is known by its words: the teacher may add one before it, or take it out, before it is put down.
+function usePick(list: string[]) {
+  const [held, setHeld] = useState<{ i: number; words: string } | null>(null);
+  const picked = !held ? null : heldAt(held, list);
+  return { picked, setPicked: (i: number | null) => setHeld(i === null ? null : { i, words: list[i] ?? '' }) };
 }
 
 export function PackQuestion(p: Props) {
@@ -140,7 +143,7 @@ function Categorise({ id, data, value, onChange, result, locked, num, hideAnswer
   const cats: string[] = data.cats ?? [];
   const items: string[] = data.items ?? [];
   const a = arr(value, items.length);
-  const { picked, setPicked } = usePick();
+  const { picked, setPicked } = usePick(items);
   const put = (item: number, cat: number) => {
     const next = [...a];
     next[item] = cat;
@@ -311,7 +314,7 @@ function LabelQ({ id, data, value, onChange, result, locked, num, classId = '', 
   const labels: string[] = data.labels ?? [];
   const a = arr(value, pts.length);
   const want = result ? packWant(result, a) : [];
-  const { picked, setPicked } = usePick();
+  const { picked, setPicked } = usePick(labels);
   const place = (pt: number, label: number) => {
     const next = a.map((x) => (x === label ? -1 : x));
     next[pt] = label;
@@ -394,7 +397,7 @@ function Gapped({ id, data, value, onChange, result, locked, num, hideAnswers, a
   const n: number = data.gaps ?? 0;
   const a = arr(value, n);
   const want = result ? packWant(result, a) : [];
-  const { picked, setPicked } = usePick();
+  const { picked, setPicked } = usePick(opts);
   const place = (gap: number, opt: number) => {
     const next = a.map((x) => (x === opt ? -1 : x));
     next[gap] = opt;
