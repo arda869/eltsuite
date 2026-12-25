@@ -5,7 +5,8 @@ import { createPortal } from 'react-dom';
 import type { Editor, JSONContent } from '@tiptap/react';
 import { NodeSelection, TextSelection, type SelectionBookmark, type Transaction } from '@tiptap/pm/state';
 import { HOVER_HIDE_MS } from './hoverTiming';
-import { freshIds, writeClip } from '../lib/clip';
+import { writeClip } from '../lib/clip';
+import { renewed } from './clipboard';
 import { UiIcon } from '../components/UiIcon';
 import { CommandIcon } from '../components/CommandIcons';
 import { deleteWithUndo } from './deleteWithUndo';
@@ -167,7 +168,7 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsO
     editor.view.dispatch(tr.scrollIntoView());
   };
   const dup = () => {
-    const copyNode = editor.schema.nodeFromJSON(freshIds(node.toJSON() as JSONContent));
+    const copyNode = renewed(node);
     editor.view.dispatch(editor.state.tr.insert(pos + node.nodeSize, copyNode).scrollIntoView());
   };
   const up = () => {

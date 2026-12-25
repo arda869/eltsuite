@@ -1,6 +1,6 @@
 import { selectedWords } from './fromWords';
 import {documentClipboard} from '../collab/documentClipboard';
-import { pasteFromClipboard } from './clipboard';
+import { pasteFromClipboard, renewed } from './clipboard';
 import { tell } from '../lib/ask';
 import { keyLabel } from '../lib/keys';
 import type { Editor } from '@tiptap/react';
@@ -202,7 +202,7 @@ export function EditorContextMenu({
   const objectPos = isObject ? from : -1;
   const duplicate = () => {
     const node = editor.state.doc.nodeAt(objectPos);
-    if (node) editor.chain().focus().insertContentAt(objectPos + node.nodeSize, node.toJSON()).run();
+    if (node) editor.chain().focus().insertContentAt(objectPos + node.nodeSize, renewed(node).toJSON()).run();
   };
   const move = (dir: -1 | 1) => {
     const { state, view } = editor;

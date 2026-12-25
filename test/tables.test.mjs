@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { build } from 'esbuild';
 import { writeFile, unlink } from 'node:fs/promises';
-import { getSchema } from '@tiptap/core';
+import { getSchema, Node } from '@tiptap/core';
 import Document from '@tiptap/extension-document';
 import Paragraph from '@tiptap/extension-paragraph';
 import Text from '@tiptap/extension-text';
@@ -139,6 +139,18 @@ test('duplicate, sort and split', () => {
   assert.equal(whole(e).childCount, 6);
   pick(e, 3, 0); O.splitTable(e);
   assert.deepEqual(e.state.doc.content.content.map((n) => [n.type.name, n.childCount]), [['table', 3], ['paragraph', 0], ['table', 3]]);
+});
+test('a row or column that is duplicated gets questions of its own', () => {
+  const Gap = Node.create({ name: 'gap', group: 'inline', inline: true, atom: true, addAttributes: () => ({ id: { default: null } }), renderHTML: () => ['span'] });
+  const withGaps = getSchema([Document, Paragraph, Text, Gap, ...T.TABLE_NODES]);
+  const gapCell = (id) => ({ type: 'tableCell', content: [{ type: 'paragraph', content: [{ type: 'gap', attrs: { id } }] }] });
+  for (const what of ['row', 'column']) {
+    const e = edit(table([['x', 'y']]));
+    e.state = EditorState.create({ doc: withGaps.nodeFromJSON({ type: 'doc', content: [table([[gapCell('g1'), gapCell('g2')], [gapCell('g3'), gapCell('g4')]], null, false)] }) }); e.schema = withGaps;
+    O.duplicateLine(e, 0, what, 1);
+    const ids = []; e.state.doc.descendants((n) => { if (n.type.name === 'gap') ids.push(n.attrs.id); });
+    assert.equal(ids.length, 6); assert.equal(new Set(ids).size, 6, what);
+  }
 });
 test('a cell splits into columns and rows, and merged ones come apart evenly', () => {
   const e = pick(edit(table([['a', 'b'], [cell('1', { colwidth: [200] }), cell('2', { colwidth: [100] })]])), 1, 0);

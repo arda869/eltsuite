@@ -1,5 +1,6 @@
 import { densityOf } from './density';
 import type { Density } from './worksheet';
+import {ownClassIds} from './clip';
 import {rehomeActivityPictures} from '../communicative/privatePictures';
 import { collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
@@ -62,7 +63,7 @@ export async function createLessonFromImport(classId: string, topicId: string | 
 /** Copies a complete version family together. Unassigned companions stay in private bodies until the teacher sets distribution in Classes. */
 export async function appendTasksFromImport(classId: string, itemId: string, tasks: ImportedTask[], startOrder: number) {
   const file = !!fileLessonOf(classId); // a lesson file keeps answers in its content and has no private parts
-  if (!file) tasks=await Promise.all(tasks.map(async task=>({...task,content:await rehomeActivityPictures(task.content,classId)})));
+  if (!file) tasks=await Promise.all(tasks.map(async task=>({...task,content:await rehomeActivityPictures(ownClassIds(task.content),classId)})));
   const refs = tasks.map(() => doc(tasksCol(classId, itemId)));
   const grouped = new Map<string, number[]>();
   tasks.forEach((task, index) => { if (task.family) grouped.set(task.family, [...(grouped.get(task.family) ?? []), index]); });

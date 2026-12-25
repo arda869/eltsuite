@@ -25,6 +25,7 @@ import { useDirectory, type Directory } from '../lib/directory';
 import { mergeKey, questionIds, scoreTask, splitKey, type AnswerKey } from '../lib/questions';
 import type { Responses } from '../lib/tasks';
 import { addTask, tasksCol } from '../lib/tasks';
+import { ownClassIds } from '../lib/clip';
 import { carryMedia, remap } from '../lib/fullcopy';
 import { allTeacherClasses, canEdit } from '../lib/coteach';
 import { ShareFiles } from './people/ShareFiles';
@@ -817,7 +818,7 @@ function CopyElement({ c, m, onClose }: { c: Chat; m: Msg; onClose: () => void }
       const map = await carryMedia('chat:' + c.id, toClass, [full]);
       const ex = await getDocs(tasksCol(toClass, toItem));
       const order = position === 'start' ? Math.min(0,...ex.docs.map(d => Number((d.data() as DocumentData).order ?? 0))) - 1 : ex.docs.reduce((x,d) => Math.max(x,Number((d.data() as DocumentData).order ?? 0)),-1) + 1;
-      const id = await addTask(toClass, toItem, order, 'task', { title: `From ${m.name.split(' ')[0]}`, instructions: '', content: remap(full, map) as JSONContent });
+      const id = await addTask(toClass, toItem, order, 'task', { title: `From ${m.name.split(' ')[0]}`, instructions: '', content: ownClassIds(remap(full, map) as JSONContent) });
       navigate(`/class/${toClass}/lesson/${toItem}?task=${id}`);
     } catch (e) {
       console.error(e);setError('We couldn’t copy that just now. Check your connection and try again.');
