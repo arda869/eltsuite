@@ -97,3 +97,4 @@
 - `resource-hub/pictures/uncontrolled-practice-051-the-small-print/051-the-small-print.png` · 2560 × 1440 px · checked
 - `resource-hub/pictures/uncontrolled-practice-052-lost-and-found/052-lost-property.png` · 2560 × 1440 px · checked
 - `resource-hub/pictures/uncontrolled-practice-053-what-am-i-doing/053-hot-soup.png` · 2400 × 1600 px · checked
+- `resource-hub/pictures/uncontrolled-practice-054-four-difficult-guests/054-the-guests.png` · 2560 × 1440 px · checked
