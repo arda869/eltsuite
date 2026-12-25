@@ -99,6 +99,7 @@ function world() {
   db.rows.set('users/anna/activityMedia/face-1', { type: 'image/png', size: 3, chunks: 1 });
   db.rows.set('users/anna/activityMedia/face-1/chunks/0', { data: 'data:image/png;base64,AA', bytes: 24 });
   realtime.rows.set('collab/story~t', { snap: 'starting text', aw: { someone: 1 } });
+  realtime.rows.set('collabAccess/story~t', { read: { anna: true } });
   const context = { realtime, identities };
   const call = (who, action, params = {}, now = T0, more = {}) => lessonSessionService(db, who, { action, ...params }, now, { ...context, ...more });
   return { db, realtime, identities, context, call };
@@ -129,6 +130,14 @@ test('starting makes a hidden class with the whole lesson, and nothing learners 
   assert.equal(realtime.rows.get(`classOwners/${classId}`), 'anna');
   assert.deepEqual(realtime.rows.get(`collab/story-${classId}~t`), { snap: 'starting text' }, 'a shared document starts from its starting text, fresh in every lesson');
   assert.ok(db.rows.get(`classes/${classId}/collabs/story-${classId}`));
+});
+
+test('the starting text of a shared document comes along only for a teacher who may read it', async () => {
+  const { db, realtime, call } = world();
+  db.rows.get('sharedDocs/file-1').members.ben = { role: 'edit' };
+  const { classId } = await call(ben, 'start', { fileId: 'file-1' });
+  assert.ok(db.rows.get(`classes/${classId}/collabs/story-${classId}`));
+  assert.equal(realtime.rows.has(`collab/story-${classId}~t`), false);
 });
 
 test('a shared editor teaches it too: the owner’s sounds, PDFs and pictures come along on the server', async () => {

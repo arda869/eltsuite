@@ -287,7 +287,9 @@ async function start(db, auth, data, now, context) {
     const fresh = `${key}-${classId}`;
     forward.set(key, fresh);
     documents.push([fresh, attrs, '']);
-    const template = (await context.realtime.ref(`collab/${key}~t`).get()).val();
+    // The starting text comes along when this teacher may read it where it is.
+    const reads = (await context.realtime.ref(`collabAccess/${key}~t/read/${uid}`).get()).val() === true;
+    const template = reads && (await context.realtime.ref(`collab/${key}~t`).get()).val();
     if (template) await context.realtime.ref(`collab/${fresh}~t`).set({ ...(template.u ? { u: template.u } : {}), ...(template.snap ? { snap: template.snap } : {}) });
   }
   const onward = text => {
