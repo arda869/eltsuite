@@ -3422,6 +3422,7 @@ p:has(> .pic-node.pic-align-right, > .react-renderer > .pic-node.pic-align-right
 .doc .ProseMirror .gap-node.is-example::before, .doc .ProseMirror .choice-node.is-example::before { content: '0'; counter-increment: none; }
 .doc .ProseMirror .gap-node.is-example .gap-chip, .doc .ProseMirror .choice-node.is-example .choice-chip { border-style: dashed; color: #2f5fa8; font-family: 'Kalam', cursive; }
 .doc .ProseMirror .gap-node.is-example, .doc .ProseMirror .choice-node.is-example { counter-increment: none; }
+.doc .ProseMirror [data-qn-plain] > .is-example::before, .doc .ProseMirror [data-qn-plain].is-example::before { content: none; }
 /* Block headers: Remove always on the right; hints in normal case */
 .mcq-tools > button:last-child { margin-left: auto; }
 .mcq-tools .hint { text-transform: none; letter-spacing: 0; font-size: 12px; }

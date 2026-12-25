@@ -93,8 +93,11 @@ version of a question type must keep to it. Change these rules only when the own
 - **Question numbering, one style for every question type** (`numberingCss` in `src/lib/themeWorksheet.ts`,
   the end of `src/lessons/themeLayers.css` on screen): task number, then the question number (bold, before
   its gap, sentence or row), then option letters (a, b, c, lighter, in grey). No brackets, no grey cells.
-  Numbers run on through matching rows. A question alone in a numbered line takes the line's number; two or
-  more in one line are its a, b; a task with one question has no number. A question with its options listed
+  Numbers run on through matching rows. Nothing is numbered twice: a line with a number of its own (a numbered
+  list, a number the teacher typed, a table row that starts with its number) has only that one, however many gaps
+  are in it; gaps in a text, a form or a dialogue each have a small number; an example in a numbered line has no 0;
+  a part (a, b) with one question has only its letter; a task with one question has no number
+  (`src/lib/questionNumbers.ts`, one rule for editor, screen and paper). A question with its options listed
   under it has its number at the start of its sentence. Paper (`src/lib/worksheet.ts`) and screen
   (`TaskRenderer`) decide this the same way.
 - **Cozy and Dense** (Density, one choice per lesson, in the Paper view and on the Print screen): Dense places

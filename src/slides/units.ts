@@ -45,7 +45,7 @@ function paragraph(c: Ctx, b: P, names: Names): Unit[] {
 /** A question of the pack (sort, order, label, find the mistake…), as its own piece of the lesson. */
 function packUnits(c: Ctx, node: NonNullable<Block['from']>, made: Block[]): Unit[] | null {
   const { th } = c, kind = String(node.attrs?.kind), data = (node.attrs?.data ?? {}) as Record<string, unknown>;
-  const ps = made.filter((b): b is P => b.kind === 'p'), box = made.find((b) => b.kind === 'box'), lines = made.find((b) => b.kind === 'lines'), first = ps[0]?.runs ?? [], num = first[0]?.num !== undefined || first[0]?.ql ? [first[0]] : [], said = first.slice(num.length);
+  const ps = made.filter((b): b is P => b.kind === 'p'), box = made.find((b) => b.kind === 'box'), lines = made.find((b) => b.kind === 'lines'), first = ps[0]?.runs ?? [], num = first[0]?.num !== undefined ? [first[0]] : [], said = first.slice(num.length);
   const wordsIn = (b: typeof box) => (b?.kind === 'box' ? b.words.map((w, i) => ({ runs: b.rich?.[i] ?? [{ t: w }] })) : []), ans = lines?.kind === 'lines' ? lines.ans : undefined;
   switch (kind) {
     case 'categorise': {
@@ -329,7 +329,7 @@ export async function unitsOf(c: Ctx, blocks: Block[]): Promise<Unit[]> {
     }
     const next = blocks[i + 1];
     if (node?.type === 'order' && b.kind === 'p' && next?.kind === 'lines' && next.from === node) {
-      const at = b.runs.findIndex((r) => r.num !== undefined || r.ql), list = plainRuns(b.runs.filter((r) => r.t !== undefined)).split(' / ').map((t) => t.trim()).filter(Boolean);
+      const at = b.runs.findIndex((r) => r.num !== undefined), list = plainRuns(b.runs.filter((r) => r.t !== undefined)).split(' / ').map((t) => t.trim()).filter(Boolean);
       if (list.length > 1) { out.push(ordering(c, at >= 0 ? [b.runs[at]] : [], list, next.ans)); i++; continue; }
     }
     out.push(...(await blockUnits(c, b, names)));

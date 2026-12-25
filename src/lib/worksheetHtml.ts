@@ -126,7 +126,7 @@ function runs(rs: Run[]): string {
   const inline = rs
     .map((r) => {
       if (r.aref) return refHtml(r.aref);
-      if (r.num !== undefined) return `<b class="qn">${esc(String(r.ql ?? r.num))}</b>`;
+      if (r.num !== undefined) return `<b class="qn">${esc(String(r.num))}</b>`;
       if (r.ol) return `<b class="ml">${esc(r.ol)}</b>`;
       if (r.letters) return `<span class="lgp">${r.letters.split(' ').map((w) => `<span class="lgp-w">${Array.from(w).map((c) => (c === '_' ? '<i></i>' : `<b>${esc(c)}</b>`)).join('')}</span>`).join('')}</span>`;
       if (r.blank) return `<span class="blank" style="width:${Math.min(8, Math.max(2.6, r.blank * 0.2)).toFixed(1)}em"></span>`;
