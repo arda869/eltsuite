@@ -8,6 +8,7 @@ import { onDisconnect, onValue, ref, remove, set } from 'firebase/database';
 import type { AnswerKey } from './questions';
 import { oldIcon } from '../emoji/icons';
 import { groupWith, groupWithout, managesGroup } from './groupMembers';
+import { lastAfter, previewOf, type LastLine } from './chatLast';
 
 // Messages. Learners write to classmates and their teachers; teachers write to learners in
 // their classes and to colleagues. Chats are one to one or groups. A message is rich: the
@@ -30,7 +31,7 @@ export type Chat = {
   at: number;
   lastAt: number;
   searchRev?: number; // incremented when an older message is edited, deleted or restored
-  last?: { id?: string; text: string; name: string; by: string; mentions?: string[] };
+  last?: LastLine;
   seen?: Record<string, number>; // when each person last opened it (for unread counts; private)
   read?: Record<string, number>; // read receipts: as seen, but only from people who share them
   got?: Record<string, number>; // when each person's app last received its messages (delivered)
@@ -212,25 +213,27 @@ export const isEmptyContent = (n?: JSONContent | null) => !plainOf(n).trim() && 
 export async function sendMsg(c: Chat, me: Person, m: Omit<Msg, 'id' | 'by' | 'name' | 'role' | 'at'>) {
   const at = Date.now();
   const clean = JSON.parse(JSON.stringify({ ...m, by: me.key, name: me.name, role: me.role, at }));
-  const preview = m.text.trim() || (m.share ? `Shared “${m.share.title}”` : m.blocks ? 'Sent a task element' : 'Sent a picture');
   // The message and the chat preview must either both save or both fail. A partial
   // send used to leave a message behind while telling the sender to retry it.
   const batch = writeBatch(db);
   const message = doc(msgsCol(c.id));
   batch.set(message, clean);
-  batch.update(doc(col, c.id), { lastAt: at, last: { id: message.id, text: preview.slice(0, 140), name: me.name, by: me.key, mentions: m.mentions ?? [] }, [`seen.${me.key}`]: at });
+  batch.update(doc(col, c.id), { lastAt: at, last: { id: message.id, text: previewOf(m), name: me.name, by: me.key, mentions: m.mentions ?? [] }, [`seen.${me.key}`]: at });
   await batch.commit();
 }
 // Keep search invalidation in the same write as the message change. Otherwise a browser can keep
 // showing a deleted message from its local search cache long after the message itself is gone.
-const changeMessage = (c: Chat, id: string, patch: DocumentData) => {
+// The chat's line in the list goes with it (lastAfter), read afresh: someone may have written since.
+const changeMessage = async (c: Chat, m: Msg, patch: DocumentData) => {
+  const now = await getDoc(doc(col, c.id)).then((s) => (s.exists() ? (s.data() as Chat) : c), () => c);
+  const last = lastAfter(now, { ...m, deleted: false, ...patch });
   const batch = writeBatch(db);
-  batch.update(doc(msgsCol(c.id), id), patch);
-  batch.update(doc(col, c.id), { searchRev: increment(1) });
-  return batch.commit();
+  batch.update(doc(msgsCol(c.id), m.id), patch);
+  batch.update(doc(col, c.id), { searchRev: increment(1), ...(last ? { last } : {}) });
+  await batch.commit();
 };
-export const editMsg = (c: Chat, id: string, patch: Partial<Msg>) => changeMessage(c, id, JSON.parse(JSON.stringify({ ...patch, edited: Date.now() })));
-export const deleteMsg = (c: Chat, id: string) => changeMessage(c, id, { deleted: true, content: null, text: '', key: {}, share: null, blocks: 0 });
+export const editMsg = (c: Chat, m: Msg, patch: Partial<Msg>) => changeMessage(c, m, JSON.parse(JSON.stringify({ ...patch, edited: Date.now() })));
+export const deleteMsg = (c: Chat, m: Msg) => changeMessage(c, m, { deleted: true, content: null, text: '', key: {}, share: null, blocks: 0 });
 // Just after deleting, the sender can bring the message back (the Undo notice, or Ctrl+Z).
 export const UNDO_MS = 60_000;
 const undoable = new Map<string, { chat: string; data: Record<string, unknown>; until: number }>();
@@ -238,12 +241,13 @@ export function deleteWithUndo(c: Chat, m: Msg) {
   const { id: _id, ...rest } = m as Msg & Record<string, unknown>;
   void _id;
   undoable.set(m.id, { chat: c.id, until: Date.now() + UNDO_MS, data: JSON.parse(JSON.stringify({ content: rest.content ?? null, text: rest.text ?? '', key: rest.key ?? {}, share: rest.share ?? null, blocks: rest.blocks ?? 0 })) });
-  return deleteMsg(c, m.id);
+  return deleteMsg(c, m);
 }
-export async function undoDelete(c: Chat, id: string) {
+export async function undoDelete(c: Chat, m: Msg) {
+  const id = m.id;
   const u = undoable.get(id);
   if (!u || u.until < Date.now()) return;
-  await changeMessage(c, id, { ...u.data, deleted: false });
+  await changeMessage(c, m, { ...u.data, deleted: false });
   undoable.delete(id);
 }
 // Quick reactions, under the names the first ones had (src/emoji/icons.ts). Any other emoji is kept as itself.

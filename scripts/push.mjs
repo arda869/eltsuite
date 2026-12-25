@@ -35,7 +35,7 @@ let sent = 0;
 const chats = await db.collection('chats').where('lastAt', '>', now - 6 * 3600e3).get();
 for (const c of chats.docs) {
   const d = c.data();
-  if (!d.last) continue;
+  if (!d.last || d.last.deleted) continue; // taken back before anyone was told
   const patch = {};
   for (const k of d.members ?? []) {
     const list = byKey.get(k);

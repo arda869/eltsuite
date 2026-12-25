@@ -159,15 +159,21 @@ export async function restoreSharedDoc(d: SharedDoc) {
 }
 export const requestDocPurge = (id: string) => updateDoc(doc(col, id), { purgeRequestedAt: Date.now() });
 
-export async function shareWith(d: SharedDoc, people: Person[], role: DocRole) {
+export async function shareWith(d: SharedDoc, people: Person[], role: DocRole | ((p: Person, uid: string) => DocRole)) {
   const patch: Record<string, any> = { updatedAt: serverTimestamp() }; // eslint-disable-line @typescript-eslint/no-explicit-any
   const uids = await Promise.all(people.map((p) => permissionUid(db, p)));
   people.forEach((p, i) => {
-    patch[`members.${uids[i]}`] = { role, name: p.name, kind: p.role };
+    patch[`members.${uids[i]}`] = { role: typeof role === 'function' ? role(p, uids[i]) : role, name: p.name, kind: p.role };
     if (p.role === 'learner' && p.key !== uids[i] && d.members?.[p.key]) patch[`members.${p.key}`] = deleteField();
   });
   patch.memberIds = [...new Set([...(d.memberIds ?? []).filter((id) => !people.some((p, i) => p.role === 'learner' && p.key === id && id !== uids[i])), ...uids])];
   await updateDoc(doc(col, d.id), patch);
+}
+/** Sent in a chat, or as something to copy: people who already have the file keep what they can do with it; the others can view it. */
+export async function shareToRead(d: SharedDoc, people: Person[]) {
+  // Read afresh: the list of files may be older than a change to who has it.
+  const now = { ...d, ...((await getDoc(doc(col, d.id))).data() as Partial<SharedDoc> | undefined) };
+  await shareWith(now, people.filter((p) => p.key !== now.owner), (p, uid) => (now.members?.[uid] ?? now.members?.[p.key])?.role ?? 'view');
 }
 export const setMemberRole = (d: SharedDoc, uid: string, role: DocRole) => updateDoc(doc(col, d.id), { [`members.${uid}.role`]: role, ...(role !== 'view' ? { [`members.${uid}.linkOnly`]: deleteField() } : {}) });
 export const unshare = (d: SharedDoc, uid: string) => updateDoc(doc(col, d.id), { [`members.${uid}`]: deleteField(), memberIds: (d.memberIds ?? []).filter((x) => x !== uid) });

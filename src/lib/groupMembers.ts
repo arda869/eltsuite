@@ -18,3 +18,12 @@ export const groupWith = (g: Group, people: Someone[]) => withNames(g, [...new S
 export const groupWithout = (g: Group, key: string) => withNames(g, g.members.filter((k) => k !== key));
 /** Only the teacher who started a group says who is in it. */
 export const managesGroup = (g: { createdBy?: string; roles: Group['roles'] }, me: string) => g.createdBy === me && g.roles[me] === 'teacher';
+/** Learners from one class only in a group, so their teachers can look after it. Teachers can always be added.
+ *  classOf: the class a learner already in the group is in. A learner we can’t place counts as another class. */
+export function mixesClasses(picked: { role: 'teacher' | 'learner'; classId?: string }[], group?: { members: string[]; roles: Group['roles']; classId?: string | null }, classOf: (key: string) => string | undefined = () => undefined) {
+  const classes = new Set<string>(picked.filter((p) => p.role === 'learner').map((p) => p.classId ?? ''));
+  if (!classes.size) return false;
+  if (group?.classId) classes.add(group.classId);
+  for (const k of group?.members ?? []) if (group!.roles[k] === 'learner') classes.add(classOf(k) ?? group!.classId ?? '');
+  return classes.size > 1;
+}

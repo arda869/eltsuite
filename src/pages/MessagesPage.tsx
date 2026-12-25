@@ -18,7 +18,7 @@ import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { tickOf, type Tick } from '../lib/chat';
-import { managesGroup } from '../lib/groupMembers';
+import { managesGroup, mixesClasses } from '../lib/groupMembers';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { withShownNames, isSelf, taskPartsOf, addToGroup, blocksIn, chatTitle, deleteWithUndo, undoDelete, editMsg, isEmptyContent, leaveGroup, markRead, mentionsOf, openChat, plainOf, react, QUICK_REACTS, WORD_REACTS, renameGroup, sendMsg, setTyping, saveAnswer, useAnswers, enterSendOn, type ChatAnswer, useChats, useMessageHistory, useTyping, chime, AFTER, saveMsgPrefs, setSounds, soundsOn, useMsgPrefs, type Chat, type Msg, type Person } from '../lib/chat';
 import { useDirectory, type Directory } from '../lib/directory';
@@ -94,6 +94,7 @@ export function ChatPeople({ dir, picked, onToggle, exclude = [], single }: { di
   );
 }
 
+const ONE_CLASS = 'Put learners from one class in a group at a time.';
 // New chat: pressing a person opens the chat with them. New group: tick two or more, and name it.
 export function NewChat({ dir, onClose, onOpen, group: asGroup = false }: { dir: Directory; onClose: () => void; onOpen: (id: string) => void; group?: boolean }) {
   const [group, setGroup] = useState(asGroup);
@@ -103,7 +104,7 @@ export function NewChat({ dir, onClose, onOpen, group: asGroup = false }: { dir:
   const [err, setErr] = useState('');
   const toggle = (p: Person) => setPicked((x) => (x.some((y) => y.key === p.key) ? x.filter((y) => y.key !== p.key) : [...x, p]));
   // Learners from one class only in a chat, so their teachers can look after it.
-  const classes = new Set(picked.filter((p) => p.role === 'learner').map((p) => p.classId));
+  const mixed = mixesClasses(picked);
   // Everyone in one class: the chat takes the class's name unless the teacher types another.
   const whole = dir.groups.find((g) => { const ls = g.people.filter((p) => p.role === 'learner'); return ls.length > 1 && ls.every((l) => picked.some((p) => p.key === l.key)); })?.label;
   const usual = whole ?? picked.map((p) => p.name.split(' ')[0]).join(', ');
@@ -131,7 +132,7 @@ export function NewChat({ dir, onClose, onOpen, group: asGroup = false }: { dir:
       note={busy ? <span role="status">Opening the chat…</span> : group ? (picked.length > 1 ? `${picked.length} people and you` : 'Choose at least two people') : undefined}
       actions={group ? <>
         <button type="button" className="btn" onClick={asGroup ? onClose : () => (setGroup(false), setPicked([]))}>{asGroup ? 'Cancel' : 'Back'}</button>
-        <button type="button" className="btn primary" disabled={picked.length < 2 || busy || classes.size > 1} onClick={() => void go(picked)}>Start the group</button>
+        <button type="button" className="btn primary" disabled={picked.length < 2 || busy || mixed} onClick={() => void go(picked)}>Start the group</button>
       </> : undefined}
     >
       {!group && (
@@ -153,7 +154,7 @@ export function NewChat({ dir, onClose, onOpen, group: asGroup = false }: { dir:
         </label>
       )}
       <ChatPeople dir={dir} picked={picked} onToggle={group ? toggle : (p) => void go([p])} single={!group} />
-      {classes.size > 1 && <span className="error" role="alert">Put learners from one class in a group at a time.</span>}
+      {mixed && <span className="error" role="alert">{ONE_CLASS}</span>}
       {err && <span className="error" role="alert">{err}</span>}
     </Window>
   );
@@ -306,7 +307,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
       focusAfterSend.current = keepFocus;
       reset();
       try {
-        if (was.editing) await editMsg(c, was.editing.id, m);
+        if (was.editing) await editMsg(c, was.editing, m);
         else chime('out'), await sendMsg(c, me, { ...m, replyTo: reply });
       } catch (e) {
         console.error(e);
@@ -577,7 +578,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
   const gifAlone = m.text === 'GIF' && !m.blocks && !m.deleted && !m.replyTo && !m.fwd && !m.share;
   const [facing, setFacing] = useState(false);
   // What else can be done with a message: the same menu from its … and from a right-click.
-  const remove = () => void deleteWithUndo(c, m).then(() => showUndo('Message deleted.', () => undoDelete(c, m.id)), () => void tell('We couldn’t delete the message just now. Check your connection and try again.'));
+  const remove = () => void deleteWithUndo(c, m).then(() => showUndo('Message deleted.', () => undoDelete(c, m)), () => void tell('We couldn’t delete the message just now. Check your connection and try again.'));
   const words = m.text && !gifAlone && !fileOf(m) && !callOf(m) ? m.text : '';
   const rows: MenuItem[] = [
     ...(!callOf(m) ? [{ label: 'Forward…', drawn: <ForwardIcon />, onClick: onForward } as MenuItem] : []),
@@ -759,6 +760,8 @@ export function AddToGroup({ c, dir, onClose }: { c: Chat; dir: Directory; onClo
   const [picked, setPicked] = useState<Person[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  // The same rule as a new group: learners from one class only, with those already in it.
+  const mixed = mixesClasses(picked, c, (k) => dir.groups.flatMap((g) => g.people).find((p) => p.key === k && p.classId)?.classId);
   const go = async () => {
     setBusy(true);
     setErr('');
@@ -772,10 +775,10 @@ export function AddToGroup({ c, dir, onClose }: { c: Chat; dir: Directory; onClo
     }
   };
   return (
-    <Window title="Add people" sub={c.title || 'Group'} size="md" steady className="msg-new-win" onClose={onClose} closeDisabled={busy} note={err ? <span className="error" role="alert">{err}</span> : 'They see everything written here so far'}
+    <Window title="Add people" sub={c.title || 'Group'} size="md" steady className="msg-new-win" onClose={onClose} closeDisabled={busy} note={err || mixed ? <span className="error" role="alert">{err || ONE_CLASS}</span> : 'They see everything written here so far'}
       actions={<>
         <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
-        <button type="button" className="btn primary" disabled={!picked.length || busy} onClick={() => void go()}>{picked.length > 1 ? `Add ${picked.length} people` : 'Add'}</button>
+        <button type="button" className="btn primary" disabled={!picked.length || busy || mixed} onClick={() => void go()}>{picked.length > 1 ? `Add ${picked.length} people` : 'Add'}</button>
       </>}>
       <ChatPeople dir={dir} picked={picked} exclude={c.members} onToggle={(p) => setPicked((x) => (x.some((y) => y.key === p.key) ? x.filter((y) => y.key !== p.key) : [...x, p]))} />
     </Window>
