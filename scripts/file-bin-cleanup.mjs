@@ -20,8 +20,8 @@ export async function purgeFileBin(db, rtdb, now = Date.now()) {
           if (space.startsWith('user:') ? space !== `user:${uid}` : !teachesIn((await db.collection('classes').doc(space).get()).data(), uid)) continue;
           const head = space.startsWith('user:') ? db.collection('users').doc(space.slice(5)).collection('media').doc(id) : db.collection('classes').doc(space).collection('media').doc(id);
           const m = await head.get();
-          const parts = Number(m.data()?.parts) || 0;
-          for (let k = 0; k < parts; k++) await head.parent.doc(`${id}_p${k}`).delete();
+          const parts = Number(m.data()?.parts) || 0, first = Number(m.data()?.first) || 0;
+          for (let k = 0; k < parts; k++) await head.parent.doc(`${id}_p${first + k}`).delete();
           await head.delete();
         }
       } else if (data.docKey) {

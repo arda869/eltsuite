@@ -13,10 +13,11 @@ type State = { mine: string | null; def: string | null };
 function SoundRow({ p, accent, target, canChange }: { p: Phoneme; accent: Accent; target: 'mine' | 'default'; canChange: boolean }) {
   const [st, setSt] = useState<State | null>(null);
   const [rec, setRec] = useState(false);
+  const [lost, setLost] = useState(false); // it couldn’t be fetched: not the same as having none
   const recRef = useRef<MediaRecorder | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const uid = auth.currentUser?.uid ?? '';
-  const load = () => void Promise.all([uid ? teacherSound(uid, accent, p.id) : null, defaultSound(accent, p.id)]).then(([mine, def]) => setSt({ mine, def }));
+  const load = () => void Promise.all([uid ? teacherSound(uid, accent, p.id) : null, defaultSound(accent, p.id)]).then(([mine, def]) => (setSt({ mine, def }), setLost(false)), () => setLost(true));
   useEffect(load, [accent, p.id, uid]);
   const play = (src?: string | null) => src && void new Audio(src).play().catch(() => {});
   const keep = async (blob: Blob) => {
@@ -53,7 +54,7 @@ function SoundRow({ p, accent, target, canChange }: { p: Phoneme; accent: Accent
       <span className="snd-sym">{p.sym}</span>
       <Example ex={p.ex} />
       <span className="snd-state">
-        {st === null ? '' : target === 'mine' ? (st.mine ? <b>Yours</b> : st.def ? 'Default' : 'None yet') : st.def ? <b>Default set</b> : 'None yet'}
+        {lost ? <>It didn’t load <button type="button" className="btn link small" onClick={load}>Try again</button></> : st === null ? '' : target === 'mine' ? (st.mine ? <b>Yours</b> : st.def ? 'Default' : 'None yet') : st.def ? <b>Default set</b> : 'None yet'}
       </span>
       <span className="snd-acts">
         <button type="button" className="btn small-btn" disabled={!(have || st?.def)} onClick={() => play(target === 'mine' ? st?.mine ?? st?.def : st?.def)}>

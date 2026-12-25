@@ -1,4 +1,4 @@
-import { copySoundStems, loadTeacherManifestStrict, setManifestScript } from './archive';
+import { copySoundStems, pieceIds, loadTeacherManifestStrict, setManifestScript } from './archive';
 import { addDoc, collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, setDoc, writeBatch, type DocumentData } from 'firebase/firestore';
 import { get, ref, set } from 'firebase/database';
 import { db, rtdb } from './firebase';
@@ -59,9 +59,10 @@ export async function carryMedia(fromClass: string, toClass: string, values: unk
     if (!m?.exists()) continue;
     const d = (await loadTeacherManifestStrict(fromClass,id)) ?? m.data();
     const r = doc(mediaCol(toClass));
-    for (let k = 0; k < (d.kind === 'audio' || d.kind === 'pdf' ? d.parts ?? 0 : 0); k++) {
-      const p = await getDoc(mediaDoc(fromClass, `${id}_p${k}`)).catch(() => null);
-      if (p?.exists()) await setDoc(mediaDoc(toClass, `${r.id}_p${k}`), p.data());
+    const into = pieceIds(r.id, d);
+    if (d.kind === 'audio' || d.kind === 'pdf') for (const [k, piece] of pieceIds(id, d).entries()) {
+      const p = await getDoc(mediaDoc(fromClass, piece)).catch(() => null);
+      if (p?.exists()) await setDoc(mediaDoc(toClass, into[k]), p.data());
     }
     const stems=d.stems?await copySoundStems({classId:fromClass,stems:d.stems},toClass):undefined;
     const {script,...publicManifest}=d;
@@ -114,9 +115,9 @@ export async function lessonBundle(classId: string, itemId: string): Promise<Les
     if(d.stems){ids.add(d.stems.vocals);ids.add(d.stems.instrumental);}
     if (d.kind === 'audio' || d.kind === 'link') {
       media[id] = strip(d);
-      for (let k = 0; k < (d.parts ?? 0); k++) {
-        const p = await getDoc(doc(db, 'classes', classId, 'media', `${id}_p${k}`)).catch(() => null);
-        if (p?.exists()) media[`${id}_p${k}`] = p.data();
+      for (const piece of pieceIds(id, d)) {
+        const p = await getDoc(doc(db, 'classes', classId, 'media', piece)).catch(() => null);
+        if (p?.exists()) media[piece] = p.data();
       }
     } else media[id] = { data: m.data()?.data, type: m.data()?.type, size: d.size };
   }
@@ -150,7 +151,8 @@ export async function importBundle(classId: string, b: LessonBundle, opts: { top
     if (/_p\d+$/.test(id) && all[id.replace(/_p\d+$/, '')]) continue; // a part of a sound, copied with it
     if (m.kind === 'audio' || m.kind === 'link') {
       const r = doc(collection(db, 'classes', classId, 'media'));
-      for (let k = 0; k < (m.parts ?? 0); k++) if (all[`${id}_p${k}`]) await setDoc(doc(db, 'classes', classId, 'media', `${r.id}_p${k}`), all[`${id}_p${k}`]);
+      const into = pieceIds(r.id, m);
+      for (const [k, piece] of pieceIds(id, m).entries()) if (all[piece]) await setDoc(doc(db, 'classes', classId, 'media', into[k]), all[piece]);
       const {script,...publicManifest}=m;
       await setDoc(r, publicManifest);
       if(Array.isArray(script))await setManifestScript(classId,r.id,script);

@@ -125,7 +125,8 @@ async function copyMedia(db, from, to, id, nested = false) {
   const source = await db.doc(mediaPath(from, id)).get();
   if (!source.exists) return false;
   const { script, ...manifest } = source.data();
-  if (manifest.kind === 'audio' || manifest.kind === 'pdf') for (let part = 0; part < (manifest.parts ?? 0); part++) {
+  if (manifest.kind === 'audio' || manifest.kind === 'pdf') for (let n = 0; n < (manifest.parts ?? 0); n++) {
+    const part = (Number(manifest.first) || 0) + n; // a replaced recording’s pieces don’t start at 0
     const piece = await db.doc(mediaPath(from, `${id}_p${part}`)).get();
     if (piece.exists) await db.doc(mediaPath(to, `${id}_p${part}`)).set(piece.data());
   }

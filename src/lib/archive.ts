@@ -131,7 +131,12 @@ export type StemSource = {classId:string;stems:SongStemIds};
 // press Play on) and whether they write an answer.
 // id: the same one while the teacher moves or renames it, so a learner’s written answer stays with it.
 export type PausePoint = { id: string; t: number; name: string; ask?: string; wait?: number; answer?: boolean };
-export type Manifest = { pauses?: PausePoint[]; project?: string; aiGenerated?:boolean; stems?:SongStemIds; kind: 'audio' | 'link'; title?: string; type?: string; size: number; parts?: number; url?: string; script?: ScriptLine[]; duration?: number; video?: boolean; videoProject?: string; public?: boolean; v?: number };
+export type Manifest = { pauses?: PausePoint[]; project?: string; aiGenerated?:boolean; stems?:SongStemIds; kind: 'audio' | 'link'; title?: string; type?: string; size: number; parts?: number; url?: string; script?: ScriptLine[]; duration?: number; video?: boolean; videoProject?: string; public?: boolean; v?: number; first?: number };
+
+// The pieces a sound is kept in, by id. A new version’s pieces are numbered from `first`, so they never go over
+// the ones learners are still playing. A sound that was never replaced has no `first`: its pieces start at 0.
+export const pieceIds = (id: string, m: { parts?: unknown; first?: unknown }) =>
+  Array.from({ length: Number(m.parts ?? 0) || 0 }, (_, k) => `${id}_p${(Number(m.first ?? 0) || 0) + k}`);
 
 const toBase64 = (bytes: Uint8Array) => {
   let s = '';
@@ -147,14 +152,21 @@ export async function saveSound(classId: string, blob: Blob, meta: { title: stri
   let done = 0;
   onProgress?.(0);
   // All parts at once: the database takes them side by side, which is much faster than one by one.
-  await Promise.all(
-    Array.from({ length: parts }, (_, k) => {
-      const chunk = bytes.subarray(k * PART, (k + 1) * PART);
-      return setDoc(mediaRef(classId, `${ref.id}_p${k}`), { part: k, data: toBase64(chunk), size: chunk.length, public: true }).then(() => onProgress?.(++done / (parts + 1)));
-    }),
-  );
+  const sent = await Promise.allSettled(pieceIds(ref.id, { parts }).map((p, k) => {
+    const chunk = bytes.subarray(k * PART, (k + 1) * PART);
+    return setDoc(mediaRef(classId, p), { part: k, data: toBase64(chunk), size: chunk.length, public: true }).then(() => onProgress?.(++done / (parts + 1)));
+  }));
+  let project: string | undefined;
+  try {
+    const failed = sent.find((x) => x.status === 'rejected');
+    if (failed) throw (failed as PromiseRejectedResult).reason;
+    project = await meta.project;
+  } catch (e) {
+    // Nothing points at these pieces, so they don’t stay and take up space.
+    pieceIds(ref.id, { parts }).forEach((p) => void deleteDoc(mediaRef(classId, p)).catch(() => {}));
+    throw e;
+  }
   if (isClassSpace(classId)) await saveClassScript(classId, ref.id, meta.script ?? []);
-  const project = await meta.project;
   const m: Manifest = { kind: 'audio', title: meta.title, type: blob.type || 'audio/mpeg', size: 0, parts, ...(!isClassSpace(classId) ? {script: meta.script ?? []} : {}), duration: meta.duration ?? 0, public: true, ...(meta.video ? { video: true } : {}), ...(meta.videoProject ? { videoProject: meta.videoProject } : {}), ...(meta.stems?{stems:meta.stems}:{}), ...(project?{project}:{}), ...(meta.pauses?.length ? { pauses: meta.pauses } : {}) };
   await setDoc(ref, m);
   onProgress?.(1);
@@ -225,14 +237,22 @@ export async function loadTeacherManifestStrict(classId: string, id: string): Pr
 const blobCache = new Map<string, Promise<string>>();
 export function soundUrl(classId: string, id: string, m: Manifest) {
   const k = classId + '/' + id + '/' + (m.v ?? 0);
-  if (!blobCache.has(k))
-    blobCache.set(
-      k,
-      Promise.all(Array.from({ length: m.parts ?? 1 }, (_, i) => getDoc(mediaRef(classId, `${id}_p${i}`)).then((s) => String(s.data()?.data ?? '')))).then((parts) => {
-        const bytes = parts.map((b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
-        return URL.createObjectURL(new Blob(bytes, { type: m.type || 'audio/mpeg' }));
-      }),
-    );
+  if (!blobCache.has(k)) {
+    const forget = () => { blobCache.delete(k); };
+    const asked = Promise.all(pieceIds(id, { ...m, parts: m.parts ?? 1 }).map((p) => getDoc(mediaRef(classId, p)))).then(async (parts) => {
+      if (parts.some((s) => !s.exists())) {
+        forget();
+        // A piece that has gone because a new version came while this one was being fetched: never play what is left of it.
+        const now = await loadManifest(classId, id);
+        if (m.first || (now?.v ?? 0) !== (m.v ?? 0)) throw Error('A part of this recording is missing.');
+      }
+      const bytes = parts.map((s) => Uint8Array.from(atob(String(s.data()?.data ?? '')), (c) => c.charCodeAt(0)));
+      return URL.createObjectURL(new Blob(bytes, { type: m.type || 'audio/mpeg' }));
+    });
+    blobCache.set(k, asked);
+    // One that couldn’t be fetched is asked for again next time.
+    asked.catch(forget);
+  }
   return blobCache.get(k)!;
 }
 
@@ -254,7 +274,8 @@ export async function copySoundStems(source:StemSource,classId:string):Promise<S
  for(const key of ['vocals','instrumental'] as const){
   const id=source.stems[key],m=await loadTeacherManifestStrict(source.classId,id);if(!m||m.kind!=='audio')throw Error('A saved song track is missing.');
   const r=doc(mediaCol(classId));
-  await Promise.all(Array.from({length:m.parts??1},async(_,i)=>{const part=await getDoc(mediaRef(source.classId,id+'_p'+i));if(!part.exists())throw Error('A saved song track is incomplete.');await setDoc(mediaRef(classId,r.id+'_p'+i),part.data());}));
+  const whole={...m,parts:m.parts??1},into=pieceIds(r.id,whole);
+  await Promise.all(pieceIds(id,whole).map(async(p,i)=>{const part=await getDoc(mediaRef(source.classId,p));if(!part.exists())throw Error('A saved song track is incomplete.');await setDoc(mediaRef(classId,into[i]),part.data());}));
   const {stems:_nested,script,...plain}=m;
   if(isClassSpace(classId))await saveClassScript(classId,r.id,script??[],!!m.aiGenerated);
   await setDoc(r,{...plain,...(!isClassSpace(classId)?{script}:{} )});result[key]=r.id;
@@ -277,12 +298,11 @@ export async function mediaIn(uid: string, item: ArchiveItem, classId: string): 
     const m = await loadTeacherManifestStrict(from.classId, from.mediaId);
     if (!m) throw new Error('missing');
     const ref = doc(mediaCol(classId));
-    await Promise.all(
-      Array.from({ length: m.parts ?? 1 }, async (_, k) => {
-        const p = await getDoc(mediaRef(from.classId, `${from.mediaId}_p${k}`));
-        await setDoc(mediaRef(classId, `${ref.id}_p${k}`), p.data() ?? {});
-      }),
-    );
+    const whole = { ...m, parts: m.parts ?? 1 }, into = pieceIds(ref.id, whole);
+    await Promise.all(pieceIds(from.mediaId, whole).map(async (piece, k) => {
+      const p = await getDoc(mediaRef(from.classId, piece));
+      await setDoc(mediaRef(classId, into[k]), p.data() ?? {});
+    }));
     const stems=m.stems?await copySoundStems({classId:from.classId,stems:m.stems},classId):undefined;
     const {script:_sourceScript,...publicManifest}=m;
     const script=item.script??m.script??[];
@@ -387,28 +407,64 @@ export async function findUses(item: ArchiveItem): Promise<{ cls: string; lesson
   return out;
 }
 
+// Whether somebody has saved a newer version since this one was opened.
+export const changedSince = async (classId: string, mediaId: string, opened: Manifest) => ((await loadManifest(classId, mediaId))?.v ?? 0) !== (opened.v ?? 0);
+
 // Put a new version of a sound in every place it is kept; the lessons that use it change too.
-export async function replaceSound(uid: string, item: ArchiveItem, blob: Blob, meta: { script: ScriptLine[]; duration: number; stemSource?:StemSource; project?: string; pauses?: PausePoint[]; videoProject?: string }, onProgress?: (p: number) => void) {
+// Every piece goes up beside the old ones first, and only then does each place change over in one write. Until
+// that moment learners have the whole old sound, and after it the whole new one. The old pieces go last.
+export async function replaceSound(uid: string, item: ArchiveItem, blob: Blob, meta: { title?: string; script: ScriptLine[]; duration: number; stemSource?:StemSource; project?: string; pauses?: PausePoint[]; videoProject?: string }, onProgress?: (p: number) => void): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const parts = Math.max(1, Math.ceil(bytes.length / PART));
   const places = placesOf(item);
+  const v = Date.now(); // the new version, and the number its pieces start at
   let done = 0;
   const total = places.length * (parts + 1);
-  for (const { classId, mediaId } of places) {
-    const old = await loadManifest(classId, mediaId).catch(() => null);
-    await Promise.all(
-      Array.from({ length: parts }, (_, k) => {
+  const drop = (classId: string, ids: string[]) => Promise.all(ids.map((p) => deleteDoc(mediaRef(classId, p)).catch(() => {})));
+  const waiting = new Set(places);
+  try {
+    // All of them end before anything is tidied up, whichever failed.
+    const all = await Promise.allSettled(places.map(async (place) => {
+      const { classId, mediaId } = place;
+      const old = await loadManifest(classId, mediaId);
+      const sent = await Promise.allSettled(pieceIds(mediaId, { parts, first: v }).map((p, k) => {
         const chunk = bytes.subarray(k * PART, (k + 1) * PART);
-        return setDoc(mediaRef(classId, `${mediaId}_p${k}`), { part: k, data: toBase64(chunk), size: chunk.length, public: true }).then(() => onProgress?.(++done / total));
-      }),
-    );
-    for (let k = parts; k < (old?.parts ?? 0); k++) await deleteDoc(mediaRef(classId, `${mediaId}_p${k}`)).catch(() => {});
-    const {stems:_previous,script:_oldScript,pauses:_oldPauses,...previous}=old??{};const stems=meta.stemSource?await copySoundStems(meta.stemSource,classId):undefined;
-    if(isClassSpace(classId))await saveClassScript(classId,mediaId,meta.script,!!old?.aiGenerated);
-    await setDoc(mediaRef(classId, mediaId), { ...previous, ...(stems?{stems}:{}), ...(meta.project?{project:meta.project}:{}), ...(meta.videoProject?{videoProject:meta.videoProject}:{}), ...(meta.pauses?.length ? { pauses: meta.pauses } : {}), kind: 'audio', type: blob.type || 'audio/mpeg', size: 0, parts, duration: meta.duration, ...(!isClassSpace(classId)?{script:meta.script}:{}), public: true, v: Date.now() });
-    onProgress?.(++done / total);
+        return setDoc(mediaRef(classId, p), { part: k, data: toBase64(chunk), size: chunk.length, public: true }).then(() => onProgress?.(++done / total));
+      }));
+      const failed = sent.find((x) => x.status === 'rejected');
+      if (failed) throw (failed as PromiseRejectedResult).reason;
+      const stems = meta.stemSource ? await copySoundStems(meta.stemSource, classId) : undefined;
+      return { place, old, stems };
+    }));
+    const lost = all.find((x) => x.status === 'rejected');
+    if (lost) throw (lost as PromiseRejectedResult).reason;
+    const ready = all.flatMap((x) => (x.status === 'fulfilled' ? [x.value] : []));
+    for (const { place, old, stems } of ready) {
+      const { classId, mediaId } = place;
+      // The old tracks go with the old sound: kept beside a new one, the editor would open the wrong recording.
+      const {stems:_previous,script:_oldScript,pauses:_oldPauses,project:_oldProject,...previous}=old??{};
+      const change = writeBatch(db);
+      if(isClassSpace(classId))change.set(generatedScriptRef(classId,mediaId),classScript(meta.script,!!old?.aiGenerated));
+      change.set(mediaRef(classId, mediaId), { ...previous, ...(meta.title?{title:meta.title}:{}), ...(stems?{stems}:{}), ...(meta.project?{project:meta.project}:{}), ...(meta.videoProject?{videoProject:meta.videoProject}:{}), ...(meta.pauses?.length ? { pauses: meta.pauses } : {}), kind: 'audio', type: blob.type || 'audio/mpeg', size: 0, parts, first: v, duration: meta.duration, ...(!isClassSpace(classId)?{script:meta.script}:{}), public: true, v });
+      await change.commit();
+      waiting.delete(place);
+      if (old?.kind === 'audio') await drop(classId, pieceIds(mediaId, old));
+      onProgress?.(++done / total);
+    }
+  } catch (e) {
+    // Nothing points at the new pieces of a place that didn’t change over.
+    for (const { classId, mediaId } of waiting) void drop(classId, pieceIds(mediaId, { parts, first: v }));
+    throw e;
   }
-  if (item.id) await updateDoc(doc(col(uid), item.id), { size: Math.round((bytes.length * 4) / 3), duration: meta.duration, script: meta.script, ...(meta.videoProject ? { videoProject: meta.videoProject } : {}), updatedAt: Date.now() });
+  const row = { size: Math.round((bytes.length * 4) / 3), duration: meta.duration, script: meta.script, ...(meta.videoProject ? { videoProject: meta.videoProject } : {}), updatedAt: Date.now() };
+  if (!item.id) return meta.title || item.name;
+  // A new name, with a number after it when the folder has that name already. The recording is saved either way.
+  if (meta.title && meta.title !== item.name) {
+    try { return await writeNamedFile(doc(col(uid), item.id), { owner: uid, path: item.folder }, meta.title, row, false, true); }
+    catch (e) { console.warn('The new name was not kept', e); }
+  }
+  await updateDoc(doc(col(uid), item.id), row);
+  return item.name;
 }
 
 // The file itself, to save on the computer.
