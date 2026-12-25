@@ -50,7 +50,7 @@
 .cal-slot-edit input:not([type="checkbox"]), .cal-key-edit input { flex: 1 1 220px; height: 34px; padding: 0 10px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--card, #fff); color: var(--ink); font: 500 13px var(--sans); }
 .cal-move { display: inline-flex; align-items: center; gap: calc(6px * var(--dn-space, 1)) 6px; color: var(--muted); font: 600 12px var(--sans); }
 .cal-key-edit { flex-direction: column; align-items: stretch; }
-.cal-expect { display: flex; align-items: center; gap: calc(10px * var(--dn-space, 1)) 10px; }
+.cal-expect { display: flex; flex-wrap: wrap; align-items: center; gap: calc(10px * var(--dn-space, 1)) 10px; }
 .cal-expect b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--accent-on, #fff); font: 700 12px var(--sans); }
 .cal-expect span { flex: 0 1 auto; color: var(--ink); font: 600 13px var(--sans); }
 .cal-hint { display: block; }

@@ -123,6 +123,9 @@ test('search says why something matched', () => {
   assert.ok(h.also && /cloze/i.test(h.also));
 });
 
+test('a kind’s own name finds that kind first, so Enter adds what was asked for', () => {
+  for (const [q, key] of [['Word snake', 'pq-snake'], ['Multiple matching', 'pq-matching'], ['Calendar question', 'calendar-q'], ['Word search', 'pq-wordsearch'], ['Set the time', 'clock']]) assert.equal(hitsFor(q)[0]?.key, key, q);
+});
 test('one typo is forgiven, and nothing found says so', () => {
   const r = searchAdds('crosword', { has });
   assert.equal(r.didYouMean, 'crossword');
