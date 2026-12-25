@@ -175,7 +175,11 @@ export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
     next(s);
   };
   setTimeout(() => { if (!active) return; void beforeOperation(target.type === 'collection' && target.path === 'orgs' ? 'listen-orgs-all' : 'listen', target.path)
-    .then(() => { ready = true; fire(); })
+    .then(() => {
+      // The rules let a learner look only at an exam of their own that has started, and a refused listener never tells again.
+      if (target.type === 'document' && /\/examRuns\//.test(target.path) && !all()[target.path]) throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
+      ready = true; fire();
+    })
     .catch((error) => { if (active) onError?.(error); }); }, 0);
   const unsubscribe = subscribe(fire);
   return () => { active = false; unsubscribe(); };
@@ -239,9 +243,10 @@ export function writeBatch() {
 }
 export async function runTransaction<T>(_db: unknown, fn: (t: unknown) => Promise<T>) {
   await beforeOperation('transaction', '');
-  const ops: ((s: Record<string, Data>) => void)[] = [];
-  const t = { get: getDoc, set: (r: DocRef, d: Data, o?: { merge?: boolean }) => (ops.push(setOp(r, d, o)), t), update: (r: DocRef, d: Data) => (ops.push(updOp(r, d)), t), delete: (r: DocRef) => (ops.push(delOp(r)), t) };
+  const ops: ((s: Record<string, Data>) => void)[] = [], sets: string[] = [];
+  const t = { get: getDoc, set: (r: DocRef, d: Data, o?: SetOptions) => (sets.push(r.path), ops.push(setOp(r, d, o)), t), update: (r: DocRef, d: Data) => (ops.push(updOp(r, d)), t), delete: (r: DocRef) => (ops.push(delOp(r)), t) };
   const out = await fn(t);
+  for (const path of sets) await beforeOperation('set', path);
   write(ops);
   return out;
 }

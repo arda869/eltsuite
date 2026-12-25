@@ -8,4 +8,6 @@ export function watchServerTime() {
   watching = true;
   try { onValue(ref(rtdb, '.info/serverTimeOffset'), (s) => { const v = Number(s.val()); if (Number.isFinite(v)) offset = v; }); } catch { /* the device's own clock is used */ }
 }
+/** What the server's clock said just now, from an answer of its own. */
+export const heardServerTime = (at: unknown) => { if (typeof at === 'number' && Number.isFinite(at)) offset = at - Date.now(); };
 export const serverNow = () => Date.now() + offset;

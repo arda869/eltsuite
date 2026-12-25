@@ -340,7 +340,7 @@ export async function runExamForLearner(db, auth, data, now = Date.now()) {
     if (!existing.exists) throw denied();
     if (existing.get('submittedMs')) return { submittedMs: existing.get('submittedMs'), alreadySubmitted: true };
     const run = existing.data(), end = endOf(run, exam.settings.minutes);
-    if (ifOver && (!end || now < end)) return { submittedMs: null };
+    if (ifOver && (!end || now < end)) return { submittedMs: null, now };
     closeRun(tx, root, exam, run, now);
     return { submittedMs: now, run: { ...run, submittedMs: now } };
   });

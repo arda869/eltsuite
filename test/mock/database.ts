@@ -30,7 +30,7 @@ export function onValue(r: Ref, cb: (s: { val: () => unknown; exists: () => bool
   let last = '';
   const fire = () => {
     // The stand-in is always connected.
-    const raw = r.path === '.info/connected' ? true : getAt(tree(), r.path) ?? null;
+    const raw = r.path === '.info/connected' ? true : r.path === '.info/serverTimeOffset' ? Number(localStorage.getItem('mock-server-offset')) || 0 : getAt(tree(), r.path) ?? null;
     const v = r.limit && raw && typeof raw === 'object' ? Object.fromEntries(Object.entries(raw).slice(-r.limit)) : raw;
     const j = JSON.stringify(v);
     if (j === last) return;
