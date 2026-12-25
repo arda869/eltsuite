@@ -70,8 +70,8 @@ export function LearnerJoin(_: { home?: boolean }) {
       try { if (await joinLessonSession(code, name.trim())) return; nav(`/lesson-join/${code}`); return; }
       catch (e) { if (!noSuchCode(e)) throw e; lesson = e; }
       try { const r = await quizApi<Seat>('join', { code, name: name.trim() }); saveSeat({ runId: r.runId, pid: r.pid, token: r.token, name: r.name, member: r.member }); nav(`/game/${code}`); }
-      catch (e) { throw noSuchCode(e) && /ended/.test((lesson as Error).message) ? lesson : e; }
-    } catch (e) { setError(noSuchCode(e) && !/ended/.test((e as Error).message) ? 'We couldn’t find that code. Check it with your teacher.' : (e as Error).message || 'We couldn’t reach ELT Suite just now. Check your connection and try again.'); } finally { setBusy(false); }
+      catch (e) { throw noSuchCode(e) && /ended|finished/.test((lesson as Error).message) ? lesson : e; }
+    } catch (e) { setError(noSuchCode(e) && !/ended|finished/.test((e as Error).message) ? 'We couldn’t find that code. Check it with your teacher.' : (e as Error).message || 'We couldn’t reach ELT Suite just now. Check your connection and try again.'); } finally { setBusy(false); }
   }
 
   async function submit(e: FormEvent) {
