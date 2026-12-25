@@ -473,6 +473,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     const t = revealOf(node);
     return t ? <span className="reveal-ans">{t}</span> : null;
   };
+  // Beside a gap, which never breaks: the shown answer may go to the next line, so a phone shows all of it.
+  const lineChip = (node: JSONContent) => { const chip = revealChip(node); return chip && <><wbr />{chip}</>; };
 
   const resultText = (key: string, id: string, shown: string, right: boolean | null, fix?: string) => (
     <span key={key} className="gap-result" data-qid={id}>
@@ -499,7 +501,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         <span key={key} className="gap-wrap lg-wrap" data-qid={id}>
           {num(id)}
           <LetterGap key={id + pf(id)} pattern={String(node.attrs.pattern)} value={value} disabled={disabled} label={`Question ${said(id)}`} className={pf(id)} onChange={(v) => onChange?.(id, v)} />
-          {revealChip(node)}
+          {lineChip(node)}
         </span>
       );
     return (
@@ -507,7 +509,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         {num(id)}
         <GapInput key={id + pf(id)} className={pf(id)} aria-label={`Question ${said(id)}`} value={value} disabled={disabled} onChange={(e) => onChange?.(id, e.target.value)} />
         {node.attrs?.stem && <span className="wf-stem">{node.attrs.stem}</span>}
-        {revealChip(node)}
+        {lineChip(node)}
       </span>
     );
   };
@@ -743,7 +745,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         >
           {value || ' '}
         </button>
-        {revealChip(node)}
+        {lineChip(node)}
       </span>
     );
   };

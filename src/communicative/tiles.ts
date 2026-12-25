@@ -3,6 +3,7 @@
 // tiles until every touching edge holds a pair.
 import type { ActivityConfig, ActivityIssue } from './model';
 import type { ActivityState } from './state';
+import { wordsKey } from './sameCard';
 
 /** Top, right, bottom, left. */
 export type TileEdges = [string, string, string, string];
@@ -15,7 +16,6 @@ export const tileGrid = (c: ActivityConfig) => {
 };
 /** How many pairs a grid needs: one for every touching edge. */
 export const tilePairsNeeded = (rows: number, cols: number) => rows * (cols - 1) + (rows - 1) * cols;
-const norm = (v: string) => v.trim().toLocaleLowerCase().replace(/\s+/g, ' ');
 
 export function validateTiles(c: ActivityConfig): ActivityIssue[] {
   const out: ActivityIssue[] = [], { rows, cols } = tileGrid(c), need = tilePairsNeeded(rows, cols);
@@ -87,10 +87,10 @@ export function touchingEdges(rows: number, cols: number) {
 /** Check every touching edge: the two words must be the two halves of one of the teacher's pairs. */
 export function checkTileEdges(c: ActivityConfig, s: Pick<ActivityState, 'tileMap' | 'tilePlaces' | 'tileTurns'>): Record<string, boolean> {
   const { rows, cols } = tileGrid(c), faces = tileFaces(c, s), places = s.tilePlaces ?? [];
-  const pairs = new Set(c.items.flatMap(item => [`${norm(item.title)}\u0000${norm(item.match ?? '')}`, `${norm(item.match ?? '')}\u0000${norm(item.title)}`]));
+  const pairs = new Set(c.items.flatMap(item => [`${wordsKey(item.title)}\u0000${wordsKey(item.match ?? '')}`, `${wordsKey(item.match ?? '')}\u0000${wordsKey(item.title)}`]));
   return Object.fromEntries(touchingEdges(rows, cols).map(e => {
     const a = shownEdges(faces, s, places[e.a])[e.aSide], b = shownEdges(faces, s, places[e.b])[e.bSide];
-    return [e.key, !!a.trim() && !!b.trim() && pairs.has(`${norm(a)}\u0000${norm(b)}`)];
+    return [e.key, !!a.trim() && !!b.trim() && pairs.has(`${wordsKey(a)}\u0000${wordsKey(b)}`)];
   }));
 }
 

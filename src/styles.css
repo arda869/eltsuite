@@ -331,6 +331,7 @@ a.btn.primary { color: #ffffff; }
 .task-body h3 { font-size: 16px; font-weight: 600; margin: calc(14px * var(--dn-space, 1)) 0 calc(6px * var(--dn-space, 1)); }
 .q-num { font-family: var(--sans); font-weight: 600; color: var(--accent-text); margin-right: 6px; }
 .gap-wrap { white-space: nowrap; }
+.gap-wrap .reveal-ans { white-space: normal; }
 .gap-input { font: inherit; border: 0; border-bottom: 1.5px solid var(--ink); background: transparent; padding: 0 4px; text-align: center; min-width: 6em; border-radius: 0; }
 .gap-input:focus { outline: none; border-bottom: 2px solid var(--accent); background: var(--paper-soft); }
 .gap-input:disabled { color: var(--soft); border-bottom-color: var(--hair-strong); }
@@ -813,7 +814,7 @@ a.btn.primary { color: #ffffff; }
 .flag-btn:not(.flagged):hover .flag-icon { opacity: 0.45; }
 .flag-btn.listed { top: 0; }
 /* Revealed answers */
-.reveal-ans { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 999px; background: #eef4ef; color: var(--right); font-family: var(--sans); font-size: 13px; font-weight: 600; line-height: 1.5; vertical-align: 0.1em; }
+.reveal-ans { display: inline-block; max-width: 100%; margin-left: 6px; padding: 0 8px; border-radius: 999px; background: #eef4ef; color: var(--right); font-family: var(--sans); font-size: 13px; font-weight: 600; line-height: 1.5; vertical-align: 0.1em; }
 .stack .reveal-ans { margin: 4px 0 0; align-self: flex-start; }
 
 /* Live answers panel (teacher, while teaching) */
@@ -1470,11 +1471,11 @@ mark.hl { color: inherit; padding: 0.05em 0.15em; margin: 0 -0.05em; border-radi
 /* Composer */
 .bd-compose { display: grid; grid-template-columns: auto 1fr; gap: calc(10px * var(--dn-space, 1)) 12px; align-items: start; padding: calc(14px * var(--dn-space, 1)) 14px; border-radius: 16px; background: var(--paper); border: 1px solid rgba(0,0,0,0.07); box-shadow: 0 10px 30px -18px rgba(0,0,0,0.25); }
 .bd-compose textarea { border: 0; outline: none; resize: none; font: 16px/1.5 var(--serif); padding: calc(6px * var(--dn-space, 1)) 0; min-height: 2.6em; field-sizing: content; background: transparent; color: var(--ink); }
-.bd-compose-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: calc(10px * var(--dn-space, 1)) 10px; justify-content: flex-end; }
+.bd-compose-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: calc(10px * var(--dn-space, 1)) 10px; justify-content: flex-end; }
 .bd-av { width: 34px; height: 34px; border-radius: 50%; background: var(--track); color: var(--muted); display: inline-flex; align-items: center; justify-content: center; font: 700 11px var(--sans); letter-spacing: 0.04em; flex: none; }
 .bd-av.me { background: var(--ink); color: var(--on-ink); }
 .from-teacher .bd-av { background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; }
-.bd-send { border-radius: 999px; padding: 0 16px; }
+.bd-send { border-radius: 999px; padding: 0 16px; margin-left: auto; }
 .note-compose { grid-template-columns: 1fr; background: var(--note); border: 0; border-radius: 4px 4px 14px 4px; box-shadow: 0 14px 24px -14px rgba(0,0,0,0.35); transform: rotate(-0.6deg); max-width: 420px; }
 .note-compose textarea { font: 19px/1.45 var(--hand); color: #2c2b29; }
 .note-compose textarea::placeholder { color: rgba(0,0,0,0.35); }
@@ -2236,7 +2237,7 @@ button.pq-col-head { border: 0; background: none; padding: 0; text-align: left; 
 .pq-sent-text { flex: 1; }
 .pq-sent-move { display: flex; gap: 2px; }
 .pq-label-stage { position: relative; max-width: 640px; border-radius: 14px; overflow: visible; }
-.pq-label-stage img { display: block; width: 100%; border-radius: 14px; user-select: none; }
+.pq-label-stage img, .doc .ProseMirror .pq-label-stage img { display: block; width: 100%; max-width: none; margin: 0; border-radius: 14px; user-select: none; }
 .pq-noimg { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 14px; background: var(--surface); color: var(--soft); font-family: var(--sans); }
 .pq-pin { position: absolute; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: calc(6px * var(--dn-space, 1)) 6px; padding: calc(3px * var(--dn-space, 1)) 10px calc(3px * var(--dn-space, 1)) 3px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.94); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
 .pq-pin:not(.filled) { padding-right: 3px; }

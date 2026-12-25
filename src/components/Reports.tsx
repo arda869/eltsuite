@@ -3,7 +3,7 @@ import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from 'react
 import type { ClassDoc, Item } from '../lib/classes';
 import type { Learner } from '../lib/learners';
 import { tr } from '../lib/terms';
-import { addAttendance, correctAttendance, isIn, itemResult, minutesOf, removeAttendance, restoreAttendance, STATUS_LABEL, useAttendance, useClassAnswers, type Attendance, type ItemResult, type Status } from '../lib/reports';
+import { addAttendance, correctAttendance, isIn, itemResult, minutesOf, removeAttendance, restoreAttendance, STATUS_LABEL, useAttendance, useClassAnswers, useKeptShared, type Attendance, type ItemResult, type Status } from '../lib/reports';
 import { mistakeName, useMistakes } from '../lib/mistakes';
 import { discussionSettings, participation } from '../lib/discussion';
 import { useEffect } from 'react';
@@ -13,7 +13,7 @@ import type { Report } from '../lib/reportFiles';
 import { GROUP_LABEL, GROUP_ONE, groupOf, type Group } from '../lib/itemKind';
 import { hasReports, modeOfItem } from '../lib/lessonMode';
 import { monthNumbers } from '../lib/classList';
-import { pieceId, piecesToMark, type Piece } from '../lib/markWork';
+import { namesOf, pieceId, pieceName, piecesToMark, type Piece } from '../lib/markWork';
 import { EXAM_MARKER } from '../lib/needs';
 import { textOf } from '../lib/tasks';
 import { useAuth } from '../lib/auth';
@@ -70,6 +70,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
   // Writing that waits to be read, for the teachers who can mark in this class.
   const { user } = useAuth();
   const canMark = !!user && (c.teacherId === user.uid || c.coTeachers?.[user.uid]?.role === 'co');
+  useKeptShared(c.id, canMark);
   const pieces = useMemo(() => (canMark ? piecesToMark(answers, all, learners) : []), [canMark, answers, all, learners]);
   const [marking, setMarking] = useState<Piece | null>(null);
   // Every name and result leads to what it is about: a learner, a lesson, or the answers themselves.
@@ -178,7 +179,9 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
   const done = roster.map((l) => list.map((i) => itemResult(i, byLearner(l.authUid)).status));
   const of = (n: number) => (n === roster.length ? (n === 1 ? tr('Your one learner has') : tr(`All ${n} learners have`)) : n ? tr(`${n} of ${roster.length} learners ${n === 1 ? 'has' : 'have'}`) : 'Nobody has');
   const started = done.filter((x) => x.some((s) => s !== 'not-started')).length, handed = done.filter((x) => x.some((s) => s === 'submitted' || s === 'marked')).length;
-  const classLine = started ? (handed === started ? `${of(handed)} handed something in.` : `${of(started)} started. ${of(handed)} handed ${handed ? 'something' : 'anything'} in.`) : 'Nobody has started yet.';
+  // One task handed in is not yet the whole lesson.
+  const whole = `finished a whole ${type === 'exam' ? 'exam' : 'lesson'}`;
+  const classLine = started ? (handed === started ? `${of(handed)} ${whole}.` : `${of(started)} started. ${of(handed)} ${whole}${handed ? '' : ' yet'}.`) : 'Nobody has started yet.';
 
   const month = monthNumbers(all);
   // Lessons nobody has started are only counted: a page of “Not started” hides the results there are.
@@ -280,8 +283,8 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
             return (
               <li key={pieceId(p)}>
                 <button type="button" onClick={() => setMarking(p)}>
-                  <b>{p.learner.displayName}</b>
-                  <span className="rp-marks-what"><span>{p.item.title}</span><span className="hint">{words}</span></span>
+                  <b>{pieceName(p)}</b>
+                  <span className="rp-marks-what"><span>{p.item.title}{p.group && ` · ${namesOf(p.group)}`}</span><span className="hint">{words}</span></span>
                   <span className="hint">{p.again ? 'Corrected and sent back' : when(p.answer.submittedAt)}</span>
                   <span className="rp-marks-go">{p.again ? 'Look at it' : 'Mark'}</span>
                 </button>
@@ -356,7 +359,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                 <>
                   <span className="rp-summary">
                     <span>
-                      <strong>{done}</strong> of {roster.length} handed in
+                      <strong>{done}</strong> of {roster.length} handed in {item.type === 'exam' ? 'the exam' : 'every task'}
                     </span>
                     {item.due && (
                       <span>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useDismiss } from '../lib/useDismiss';
 import { isOnline, usePresence } from '../lib/presence';
 import { Avatar } from './avatars';
+import { shortName } from '../lib/shortNames';
 
 // In a live lesson the small line of a learner's bar says so, with how many are here; pressing it shows who.
 export function LiveLine({ classId, itemId, teacherName, selfId }: { classId: string; itemId: string; teacherName?: string; selfId?: string }) {
@@ -19,7 +20,7 @@ export function LiveLine({ classId, itemId, teacherName, selfId }: { classId: st
       {at && (
         <span className="menu ll-who" role="group" aria-label="Who is here" style={{ left: at.left, top: at.top }}>
           <b>{teacherName ?? 'Your teacher'} is teaching</b>
-          {people.map((p) => <span key={p.id} className="ll-one"><Avatar k={p.avatar} name={p.name} size={28} />{p.learnerId === selfId ? 'You' : p.name.split(' ')[0]}</span>)}
+          {people.map((p) => <span key={p.id} className="ll-one"><Avatar k={p.avatar} name={p.name} size={28} />{p.learnerId === selfId ? 'You' : shortName(p.name, here.map((x) => x.name))}</span>)}
         </span>
       )}
     </span>
@@ -30,7 +31,7 @@ export function LiveLine({ classId, itemId, teacherName, selfId }: { classId: st
 export function LiveWho({ classId, itemId, teacherName, selfId, compact }: { classId: string; itemId: string; teacherName?: string; selfId?: string; compact?: boolean }) {
   const all = usePresence(classId);
   const here = all.filter((p) => p.itemId === itemId && isOnline(p));
-  const names = here.map((p) => (p.learnerId === selfId ? 'You' : p.name.split(' ')[0])).sort((a, b) => (a === 'You' ? -1 : b === 'You' ? 1 : a.localeCompare(b)));
+  const names = here.map((p) => (p.learnerId === selfId ? 'You' : shortName(p.name, here.map((x) => x.name)))).sort((a, b) => (a === 'You' ? -1 : b === 'You' ? 1 : a.localeCompare(b)));
   return (
     <div className={'live-who' + (compact ? ' compact' : '')} role="group" aria-label="Live lesson">
       <span className="live-who-top">

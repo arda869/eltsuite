@@ -74,6 +74,15 @@ export function copiesOf(o: Input): Copies {
 export const placesOf = (c: Copies): Record<string, string> =>
   Object.fromEntries(c.list.filter((x) => !isLearnerCopy(x.id)).flatMap((x) => x.people.map((p) => [p.uid, x.id])));
 
+export type Places = Record<string, Record<string, string>>;
+/** The shared copies learners are about to leave, by task: what was written there becomes theirs first. */
+export function placesLeft(before: Places | null, next: Places): Places {
+  const out: Places = {};
+  for (const [task, who] of Object.entries(before ?? {})) for (const [uid, place] of Object.entries(who))
+    if (next[task] && next[task][uid] !== place) (out[task] ??= {})[uid] = place;
+  return out;
+}
+
 // Typing together ---------------------------------------------------------------------------------
 // Each answer is its own record. Two people in the same answer both keep what they typed: a change is
 // what one person added or took away, put into the answer as it is now.

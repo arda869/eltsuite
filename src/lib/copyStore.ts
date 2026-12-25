@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { get, onDisconnect, onValue, ref, remove, runTransaction, set, update } from 'firebase/database';
 import { rtdb } from './firebase';
-import { answerKeyOf, mergeAnswer, questionOf, type Saved } from './copies';
+import { answerKeyOf, mergeAnswer, questionOf, type Places, type Saved } from './copies';
 import type { Pointed, Selected } from './pointAt';
 import type { Response, Responses } from './questions';
 import type { MiniPlace } from '../minigames/together';
 
 // The copies of a task while it is taught live, in the Realtime Database (database.rules.json, "copies"):
 //   copies/{class}/{task}/who/{uid}            which shared copy a learner works in; written by the teacher
+//   copies/{class}/{task}/was/{uid}            the shared copy they were in before that one
 //   copies/{class}/{task}/c/{copy}/r/{version}/{question}   one answer: { v: JSON, b: who wrote it, t: when }
 //   copies/{class}/{task}/c/{copy}/p/{uid}     who is in the copy now, where they are typing, and what they
 //                                              are pointing at (h) or have selected (t)
@@ -172,9 +173,11 @@ export function useBeHere(classId: string, taskId: string, copyId: string, me: M
   return { move, point };
 }
 
-/** The teacher's screen says which shared copy each learner is in, for every task of the lesson. */
-export async function savePlaces(classId: string, places: Record<string, Record<string, string>>) {
-  const patch = Object.fromEntries(Object.entries(places).map(([taskId, who]) => [`${taskId}/who`, Object.keys(who).length ? who : null]));
+/** The teacher's screen says which shared copy each learner is in, for every task of the lesson. `left`: the copies
+ *  they leave now, so the server still knows whose work it was (functions/learning/shared-copy.js). */
+export async function savePlaces(classId: string, places: Places, left: Places = {}) {
+  const patch: Record<string, unknown> = Object.fromEntries(Object.entries(places).map(([taskId, who]) => [`${taskId}/who`, Object.keys(who).length ? who : null]));
+  for (const [taskId, who] of Object.entries(left)) for (const [uid, place] of Object.entries(who)) patch[`${taskId}/was/${uid}`] = place;
   if (Object.keys(patch).length) await update(ref(rtdb, `copies/${classId}`), patch);
 }
 /** Empties a copy for a new start. */
@@ -184,10 +187,11 @@ export const clearCopy = (classId: string, taskId: string, copyId: string) =>
 export const saveBoards = (classId: string, taskId: string, boards: Record<string, Record<string, MiniPlace[]> | null>) =>
   update(ref(rtdb, `${base(classId, taskId)}/c`), Object.fromEntries(Object.entries(boards).map(([copyId, b]) => [`${copyId}/board`, b])));
 
-/** The answers in the shared copy this learner was in, or nothing. */
+/** The answers in the shared copy this learner was in, or nothing. A copy the group checked is kept by the server, with its score. */
 export async function sharedAnswers(classId: string, taskId: string, versionId: string, uid: string): Promise<Record<string, Saved> | null> {
   const place = (await get(ref(rtdb, `${base(classId, taskId)}/who/${uid}`))).val() as string | null;
   if (!place) return null;
   // One read of the whole copy: that is what the rules let its people read.
-  return ((await get(ref(rtdb, `${base(classId, taskId)}/c/${place}`))).val() as CopyData | null)?.r?.[versionId] ?? null;
+  const copy = (await get(ref(rtdb, `${base(classId, taskId)}/c/${place}`))).val() as CopyData | null;
+  return copy?.done?.[versionId] ? null : copy?.r?.[versionId] ?? null;
 }

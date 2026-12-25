@@ -31,6 +31,8 @@ import { miniOf } from '../minigames/MiniTask';
 import { playFrom, rowsOf } from '../minigames/rules';
 import { questionNames } from '../lib/questionNames';
 import { isAnswered, isCorrect, questionIds, scoreQuestion, splitWords, textOf, type AnswerDoc, type AnswerKey, type Response } from '../lib/tasks';
+import { namesOf, type Group } from '../lib/markWork';
+import { shortName } from '../lib/shortNames';
 
 type Props = {
   classId: string;
@@ -38,6 +40,8 @@ type Props = {
   content: JSONContent | null; // public content (as learners see it)
   answerKey: AnswerKey;
   presence: Presence[];
+  /** In an exam: who has handed it in, and whether they can see the results. */
+  exam?: { released: boolean; handedIn: string[] };
   showMarker?: boolean;
   onShowMarker?: (v: boolean) => void;
   seeLearners: boolean;
@@ -130,7 +134,7 @@ type Place = { room: string; focus: string | null; status: Status; open: { learn
 const PLACES = new Map<string, Place>();
 const blankPlace = (): Place => ({ room: 'all', focus: null, status: 'all', open: null, scroll: 0 });
 
-export function LivePanel({ classId, taskId, content, answerKey, presence, revealedIds = [], onRevealQuestion, tab = 'answers', onTab, notes = '', notesEditor, people, top, pane, instead, tools, signals = {}, onSpotlight, codes = DEFAULT_CODES, annotations = [], rooms, only, name: taskName, asks, tagOf, onPopOut, popoutBlocked = false, copies }: Props) {
+export function LivePanel({ classId, taskId, content, answerKey, presence, exam, revealedIds = [], onRevealQuestion, tab = 'answers', onTab, notes = '', notesEditor, people, top, pane, instead, tools, signals = {}, onSpotlight, codes = DEFAULT_CODES, annotations = [], rooms, only, name: taskName, asks, tagOf, onPopOut, popoutBlocked = false, copies }: Props) {
   const placeKey = `${classId}:${taskId}`;
   const [place, setPlaceState] = useState<Place>(() => PLACES.get(placeKey) ?? blankPlace());
   const setPlace = (patch: Partial<Place>) => setPlaceState((current) => { const next = { ...(PLACES.get(placeKey) ?? current), ...patch }; PLACES.set(placeKey, next); return next; });
@@ -237,9 +241,10 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
   }, [focus, answers, answerKey, nodes]);
 
   const tabs: PaneTab[] | undefined = pane?.only ?? (pane && top ? ['people', 'task', 'tools'] : undefined);
-  const nameOf = (uid: string) => allRoster.find((l) => l.authUid === uid)?.displayName.split(' ')[0] ?? '';
+  const everyone = allRoster.map((l) => l.displayName);
+  const nameOf = (uid: string) => shortName(allRoster.find((l) => l.authUid === uid)?.displayName ?? '', everyone);
   // Who has handed in, who is still working, who hasn't started: easy to scan, and a filter.
-  const statusOf = (learnerId: string): Exclude<Status, 'all'> => { const a = byLearner[learnerId]; return a?.checked ? 'answered' : a && Object.values(a.responses ?? {}).some(isAnswered) ? 'working' : 'waiting'; };
+  const statusOf = (learnerId: string): Exclude<Status, 'all'> => { const a = byLearner[learnerId]; return a?.checked || exam?.handedIn.includes(learnerId) ? 'answered' : a && Object.values(a.responses ?? {}).some(isAnswered) ? 'working' : 'waiting'; };
   const counts = roster.reduce((c, l) => { c[statusOf(l.id)]++; return c; }, { answered: 0, working: 0, waiting: 0 } as Record<Exclude<Status, 'all'>, number>);
   // One line written at a recording's pause point (media/PausePoints): not a question of the task, and never marked.
   const wrote = (l: Learner) => Object.entries(byLearner[l.id]?.responses ?? {}).some(([id, r]) => id.startsWith('pause_') && isAnswered(r));
@@ -269,10 +274,10 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
       {onPopOut && (!pane || popoutBlocked) && <div className="lp-popout-control"><button type="button" className="btn small-btn lp-popout-btn" onClick={onPopOut}><WinPopOutIcon />Open in a separate window</button>{popoutBlocked && <span className="hint" role="alert">Your browser blocked the separate window. Allow pop-ups for ELT Suite, then try again. Your controls are still here.</span>}</div>}
       {detail && <AnswerWindow classId={classId} taskId={taskId} learner={detail} answer={byLearner[detail.id]} content={content} answerKey={answerKey} onClose={() => setDetail(null)} onSpotlight={onSpotlight} codes={codes} annotations={annotations}
         about={taskName || 'This task'} task={writingOnly(content) ? asks : undefined} actions={<>
-          {copies?.copies?.list.some((x) => x.id === `l-${detail.authUid}`) && <button type="button" className="btn" onClick={() => { setDetail(null); copies.open(`l-${detail.authUid}`); }}>Open {detail.displayName.split(' ')[0]}’s copy</button>}
+          {copies?.copies?.list.some((x) => x.id === `l-${detail.authUid}`) && <button type="button" className="btn" onClick={() => { setDetail(null); copies.open(`l-${detail.authUid}`); }}>Open {shortName(detail.displayName, everyone)}’s copy</button>}
           <button type="button" className="btn primary" onClick={() => setDetail(null)}>Done</button>
         </>}
-        note={qs.some((q) => q.type === 'writing') && byLearner[detail.id] ? `${detail.displayName.split(' ')[0]} sees your mark when you press Done.` : undefined} />}
+        note={qs.some((q) => q.type === 'writing') && byLearner[detail.id] ? `${shortName(detail.displayName, everyone)} sees your mark when you ${exam && !exam.released ? 'release the results' : 'press Done'}.` : undefined} />}
       {people}
       {instead ?? <>
       {tools}
@@ -365,12 +370,12 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
               <div key={l.id} className={'lg-row st-' + statusOf(l.id) + (visited ? ' is-visited' : '')} role="group" aria-label={l.displayName}>
                 <span role="button" tabIndex={0} onClick={openAll} onKeyDown={(e) => e.key === 'Enter' && openAll()} className={'lg-name clickable' + (g || onlineIds.has(l.id) ? ' online' : '')} title={g ? `${g.people.map((p) => p.name).join(', ')} · click to open their copy` : (onlineIds.has(l.id) ? (here.has(l.id) ? 'On this task' : 'Online') : 'Offline') + ' · click to see all answers'}>
                   {g ? <Faces size={20} max={3} people={g.people.map((p) => ({ id: p.id, name: p.name, avatar: avatars.byLearner[p.id] }))} /> : <><span className="lg-dot" aria-hidden="true" /><Avatar k={avatars.byLearner[l.id]} name={l.displayName} size={20} /></>}
-                  <span className="lg-first">{g ? l.displayName : l.displayName.split(' ')[0]}</span>
+                  <span className="lg-first">{g ? l.displayName : shortName(l.displayName, everyone)}</span>
                   {!g && tagOf?.(l.id) && <span className="lg-tag">{tagOf(l.id)}</span>}
                   {signals[l.authUid]?.hand && <span className="lg-sig" title="Hand up"><Icon name="wave" size="13" /></span>}
                   {signals[l.authUid]?.stuck && <span className="lg-sig stuck" title="Stuck"><UiIcon name="stuck" size={13} /></span>}
                   {!g && qs.some((q) => q.type === 'writing' && !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(a?.responses?.[q.id]) && a?.marks?.[q.id]?.score == null) && <span className="lg-tomark">To mark</span>}
-                  {a?.checked && <span className="lg-done" title="Handed in"><Tick /></span>}
+                  {(a?.checked || exam?.handedIn.includes(l.id)) && <span className="lg-done" title="Handed in"><Tick /></span>}
                 </span>
                 {qs.map((q) => {
                   const r = a?.responses?.[q.id];
@@ -446,9 +451,10 @@ const Cross = () => <svg width="12" height="12" viewBox="0 0 12 12" fill="none" 
 const writingOnly = (content: JSONContent | null) => !!content?.content?.every((n) => n.type === 'writing' || (n.type === 'paragraph' && !n.content?.length));
 
 // One learner's answers for the task, with marking for long answers: while teaching, and from what waits to be marked (MarkWork.tsx).
-export function AnswerWindow({ classId, taskId, learner, answer, content, answerKey, onClose, onSpotlight, codes, annotations, about, task, note, actions }: { about?: string; task?: string; note?: React.ReactNode; actions?: React.ReactNode; classId: string; taskId: string; learner: Learner; answer?: AnswerDoc; content: JSONContent | null; answerKey: AnswerKey; onClose: () => void; onSpotlight?: (qid: string, text: string) => void; codes: Code[]; annotations: Annotation[] }) {
+export function AnswerWindow({ classId, taskId, learner, group, answer, content, answerKey, onClose, onSpotlight, codes, annotations, about, task, note, actions }: { about?: string; task?: string; note?: React.ReactNode; actions?: React.ReactNode; classId: string; taskId: string; learner: Learner; /** The work of a whole group: marks, comments and codes go to each of them. */ group?: Group; answer?: AnswerDoc; content: JSONContent | null; answerKey: AnswerKey; onClose: () => void; onSpotlight?: (qid: string, text: string) => void; codes: Code[]; annotations: Annotation[] }) {
   const questions = questionIds(content);
   const writing = questions.filter((q) => q.type === 'writing');
+  const uids = group ? group.people.map((l) => l.authUid!) : answer ? [answer.learnerUid] : [], who = group ? namesOf(group) : learner.displayName.split(' ')[0];
   const nodes = nodesById(content), names = questionNames(content);
   const [draft, setDraft] = useState<Record<string, Mark>>(() => answer?.marks ?? {});
   const allOpen = questions.length > 0 && questions.every(q => ungradedQuestion(q.id, answerKey, nodes));
@@ -466,12 +472,13 @@ export function AnswerWindow({ classId, taskId, learner, answer, content, answer
     unsaved.current.delete(qid);
     const node = nodes[qid];
     const max = criteriaOf(node?.attrs)?.reduce((sum, criterion) => sum + criterion.max, 0) ?? (Number(node?.attrs?.points) || 5);
-    await saveMark(classId, taskId, answer.learnerUid, qid, ungradedQuestion(qid, answerKey, nodes) ? { score: null, comment: draft[qid]?.comment ?? '' } : { ...(draft[qid] ?? { score: null, comment: '' }), max });
+    const mark: Mark = ungradedQuestion(qid, answerKey, nodes) ? { score: null, comment: draft[qid]?.comment ?? '' } : { ...(draft[qid] ?? { score: null, comment: '' }), max };
+    await Promise.all(uids.map((uid) => saveMark(classId, taskId, uid, qid, mark)));
   }
   saveNow.current = save;
   return (
-    <Window steady title={learner.displayName} label={learner.displayName} size="lg" className="detail-dialog" onClose={onClose} contained note={note} actions={actions}
-      sub={about && !result.max ? about : <>{about && `${about} · `}{!answer ? 'No answers yet' : allOpen ? `No correct answer · ${answer.checked ? 'submitted' : 'in progress'}` : `${result.max ? `${result.got} of ${result.max} correct` : 'No automatic score'}${answer.checked ? ' · checked' : ' · not checked yet'}`}</>}>
+    <Window steady title={group?.name ?? learner.displayName} label={group?.name ?? learner.displayName} size="lg" className="detail-dialog" onClose={onClose} contained note={note} actions={actions}
+      sub={about && !result.max ? (group ? `${who} · ${about}` : about) : <>{group && `${who} · `}{about && `${about} · `}{!answer ? 'No answers yet' : allOpen ? `No correct answer · ${answer.checked ? 'submitted' : 'in progress'}` : `${result.max ? `${result.got} of ${result.max} correct` : 'No automatic score'}${answer.checked ? ' · checked' : ' · not checked yet'}`}</>}>
       {/* Away from a live lesson the writing shows once, in the box to mark, under what the task asked for. */}
       {task && <p className="mark-task">{task}</p>}
       {!(about && writingOnly(content)) && <div className={'detail-body' + (about ? ' is-marking' : '')}>
@@ -503,7 +510,7 @@ export function AnswerWindow({ classId, taskId, learner, answer, content, answer
                 <div key={q.id} className="mark-block">
                 <div className="mk-paper">
                   {typeof nodes[q.id]?.attrs?.prompt === 'string' && nodes[q.id].attrs!.prompt !== task && <p className="mk-asks">{writing.length > 1 && <b>{names[q.id].short}</b>}{nodes[q.id].attrs!.prompt as string}</p>}
-                  {open ? <div className="wr-teacher"><div className="am-text">{textOf(answer.responses?.[q.id])}</div></div> : <WritingReview who={learner.displayName.split(' ')[0]} classId={classId} taskId={taskId} learnerUid={answer.learnerUid} qid={q.id} text={textOf(answer.responses?.[q.id])} corr={answer.corrections?.[q.id]} codes={codes} anns={annotations.filter((a) => a.target === 'answer' && a.qid === q.id && a.learnerUid === answer.learnerUid)} />}
+                  {open ? <div className="wr-teacher"><div className="am-text">{textOf(answer.responses?.[q.id])}</div></div> : <WritingReview who={who} classId={classId} taskId={taskId} learnerUid={answer.learnerUid} uids={uids} qid={q.id} text={textOf(answer.responses?.[q.id])} corr={answer.corrections?.[q.id]} codes={codes} all={annotations} />}
                   <div className="mk-foot">
                     <span className="hint">{count} {count === 1 ? 'word' : 'words'}{min && max ? ` · the task asks for ${min}–${max}` : min ? ` · the task asks for ${min} or more` : max ? ` · the task asks for up to ${max}` : ''}</span>
                     {onSpotlight && isAnswered(answer.responses?.[q.id]) && !open && <button type="button" className="btn small-btn" data-tip="Without the name" onClick={() => (onSpotlight(q.id, `${names[q.id].short}. ${textOf(answer.responses?.[q.id])}`), onClose())}>Show to the class</button>}
@@ -561,14 +568,18 @@ export function AnswerWindow({ classId, taskId, learner, answer, content, answer
 }
 
 // Teacher: codes and comments on a long answer, asking for corrections and approving them.
-function WritingReview({ who, classId, taskId, learnerUid, qid, text, corr, codes, anns }: { who: string; classId: string; taskId: string; learnerUid: string; qid: string; text: string; corr?: Correction; codes: Code[]; anns: Annotation[] }) {
+function WritingReview({ who, classId, taskId, learnerUid, uids, qid, text, corr, codes, all }: { who: string; classId: string; taskId: string; learnerUid: string; /** Everyone whose work this is. */ uids: string[]; qid: string; text: string; corr?: Correction; codes: Code[]; all: Annotation[] }) {
+  const mine = all.filter((a) => a.target === 'answer' && a.qid === qid), anns = mine.filter((a) => a.learnerUid === learnerUid);
+  // A group has one set of codes, kept for each learner.
+  const twins = (id: string) => { const one = anns.find((a) => a.id === id); return one ? mine.filter((a) => uids.includes(a.learnerUid ?? '') && a.start === one.start && a.end === one.end && a.kind === one.kind && a.code === one.code) : []; };
+  const correct = (c: Correction) => void Promise.all(uids.map((uid) => setCorrection(classId, taskId, uid, qid, c)));
   const base = corr?.before ?? text;
   const add = (a: { start: number; end: number; quote: string; kind: Annotation['kind']; code?: string; comment?: string }) =>
-    addAnnotation(classId, {
+    uids.forEach((uid) => addAnnotation(classId, {
       taskId,
       target: 'answer',
       qid,
-      learnerUid,
+      learnerUid: uid,
       start: a.start,
       end: a.end,
       quote: a.quote,
@@ -577,11 +588,11 @@ function WritingReview({ who, classId, taskId, learnerUid, qid, text, corr, code
       ...(a.kind === 'highlight' ? { color: 'yellow' as const } : {}),
       visibility: 'private',
       replies: a.comment ? [{ by: 'teacher', name: 'Teacher', text: a.comment, at: Date.now(), teacher: true }] : [],
-    });
+    }));
   return (
     <div className="wr-teacher">
       {corr?.status === 'resubmitted' && <span className="mk-k">Before</span>}
-      <AnswerMarkup text={base} anns={anns} codes={codes} editable={!corr || corr.status === 'open'} onAdd={add} onRemove={(id) => removeAnnotation(classId, id)} />
+      <AnswerMarkup text={base} anns={anns} codes={codes} editable={!corr || corr.status === 'open'} onAdd={add} onRemove={(id) => { twins(id).forEach((a) => removeAnnotation(classId, a.id)); }} />
       {corr?.status === 'resubmitted' && (
         <>
           <span className="mk-k">After</span>
@@ -591,17 +602,17 @@ function WritingReview({ who, classId, taskId, learnerUid, qid, text, corr, code
       <span className="wr-actions">
         {!corr && !anns.length && <span className="hint">Select words to add a code or a comment.</span>}
         {!corr && anns.length > 0 && (
-          <button type="button" className="btn small-btn" onClick={() => setCorrection(classId, taskId, learnerUid, qid, { status: 'open', before: text, at: Date.now() })}>
+          <button type="button" className="btn small-btn" onClick={() => correct({ status: 'open', before: text, at: Date.now() })}>
             Ask {who} to correct it
           </button>
         )}
         {corr?.status === 'open' && <span className="hint">Waiting for {who}’s corrections.</span>}
         {corr?.status === 'resubmitted' && (
           <>
-            <button type="button" className="btn small-btn primary" onClick={() => setCorrection(classId, taskId, learnerUid, qid, { ...corr, status: 'approved', at: Date.now() })}>
+            <button type="button" className="btn small-btn primary" onClick={() => correct({ ...corr, status: 'approved', at: Date.now() })}>
               Approve
             </button>
-            <button type="button" className="btn small-btn" onClick={() => setCorrection(classId, taskId, learnerUid, qid, { ...corr, status: 'open', at: Date.now() })}>
+            <button type="button" className="btn small-btn" onClick={() => correct({ ...corr, status: 'open', at: Date.now() })}>
               Ask again
             </button>
           </>

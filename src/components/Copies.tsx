@@ -7,6 +7,7 @@ import { movedTo } from '../lib/copies';
 import type { Here, Pointers, Say } from '../lib/copyStore';
 import { PointingLayer, usePointing } from './Pointing';
 import './copies.css';
+import { shortName } from '../lib/shortNames';
 
 // What a shared copy of a task looks like: who is in it (their pictures), and where each person is
 // typing (their cursor, with their name; the teacher's is a little larger) or pointing (Pointing.tsx).
@@ -27,11 +28,10 @@ export function Faces({ people, size, max = 6, label }: { people: Face[]; size: 
 export const facesIn = (people: Record<string, Here>, self: string | undefined, avatars: Record<string, string>): Face[] =>
   Object.entries(people).map(([id, p]) => ({ id, name: p.n, avatar: p.a ?? (p.l ? avatars[p.l] : undefined), you: id === self }));
 
-const firstName = (n: string) => n.split(' ')[0];
 /** A learner's colour is the one they have in every activity (communicative/players.tsx). */
 const colourOf = (uid: string, p: Pick<Here, 'l' | 'teacher'>) => (p.teacher ? 'var(--accent-strong)' : playerColour(playerColours([{ id: uid, name: '', learnerId: p.l ?? undefined }])[uid]));
 /** The name and colour a person has on the task: the same for their cursor and what they point at. */
-const look = (uid: string, p: Here) => ({ name: p.teacher ? p.n : firstName(p.n), tint: colourOf(uid, p) });
+const look = (uid: string, p: Here, people: Record<string, Here>) => ({ name: p.teacher ? p.n : shortName(p.n, Object.values(people).map((x) => x.n)), tint: colourOf(uid, p) });
 
 type TextBox = HTMLInputElement | HTMLTextAreaElement;
 const TYPED = 'input:not([type=radio]):not([type=checkbox]):not([type=range]):not([type=file]):not([type=button]), textarea, [contenteditable=true]';
@@ -130,6 +130,8 @@ export function CopyCursors({ body, people, self, version, onMove, sig, point, p
     mine.current = { box: m.box, value: m.box.value, at };
   }, [sig]);
 
+  const who = useRef(people);
+  who.current = people;
   const others = JSON.stringify(Object.entries(people).filter(([uid, p]) => uid !== self && p.q && (!p.v || p.v === version)));
   const place = useCallback(() => {
     const el = body.current, l = layer.current;
@@ -141,7 +143,7 @@ export function CopyCursors({ body, people, self, version, onMove, sig, point, p
       const box = typeof p.i === 'number' && p.i >= 0 ? boxesIn(q)[p.i] : undefined;
       const at = box ? p.s ?? 0 : 0;
       const r = !box ? q.getBoundingClientRect() : isBox(box) ? rectInBox(box, Math.min(at, box.value.length)) : rectIn(box, at);
-      next.push({ uid, ...look(uid, p), teacher: !!p.teacher, x: r.left - o.left, y: r.top - o.top, h: r.height, ...(box ? {} : { ring: { w: r.width, h: r.height } }) });
+      next.push({ uid, ...look(uid, p, who.current), teacher: !!p.teacher, x: r.left - o.left, y: r.top - o.top, h: r.height, ...(box ? {} : { ring: { w: r.width, h: r.height } }) });
     }
     setFlags((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
   }, [body, others]);
@@ -156,7 +158,7 @@ export function CopyCursors({ body, people, self, version, onMove, sig, point, p
   }, [body, place]);
   const shown = pointing.split(',');
   return (<>
-    <PointingLayer body={body} people={people} self={self} version={version} pointers={pointers} look={look} onShown={setPointing} />
+    <PointingLayer body={body} people={people} self={self} version={version} pointers={pointers} look={(uid, p) => look(uid, p, who.current)} onShown={setPointing} />
     <div ref={layer} className="cp-cursors" aria-hidden="true">
       {flags.map((f) => (
         <span key={f.uid} className={'cp-cur' + (f.teacher ? ' is-teacher' : '') + (f.ring ? ' is-ring' : '') + (shown.includes(f.uid) ? ' is-pointing' : '')} data-who={f.uid}

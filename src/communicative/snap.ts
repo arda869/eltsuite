@@ -6,6 +6,7 @@
 // only the cards that have turned over, as text, so the groups are never given away before the teacher shows them.
 import type { ActivityConfig, ActivityIssue, ActivityItem } from './model';
 import type { ActivityState } from './state';
+import { wordsKey } from './sameCard';
 
 export type SnapPenalty = 'card' | 'wait' | 'none';
 export type SnapCard = { id: string; text: string };
@@ -21,7 +22,6 @@ export const snapRule = (c: ActivityConfig) => SNAP_PENALTIES.find(p => p.v === 
 export const snapQuestion = (c: ActivityConfig) => c.settings.snapQuestion?.trim() || 'Do they match?';
 export const SNAP_CARDS = { min: 6, max: 80 } as const;
 
-const norm = (v: string) => v.trim().toLocaleLowerCase().replace(/\s+/g, ' ');
 /** A group's cards: the first card, then the cards that match it. */
 export const snapGroup = (item: Pick<ActivityItem, 'title' | 'options'>) => [item.title, ...(item.options ?? [])].map(v => v.trim()).filter(Boolean);
 export const snapCardCount = (c: ActivityConfig) => c.items.reduce((n, item) => n + snapGroup(item).length, 0);
@@ -35,9 +35,9 @@ export function validateSnap(c: ActivityConfig): ActivityIssue[] {
   c.items.forEach((item, n) => {
     if (!item.title.trim()) out.push({ field: `items.${n}.title`, message: `Write the first card in group ${n + 1}.` });
     for (const card of snapGroup(item)) {
-      const was = seen.get(norm(card));
+      const was = seen.get(wordsKey(card));
       if (was !== undefined && !out.some(o => o.field === 'items.same')) out.push({ field: 'items.same', message: `“${card}” is in more than one place. Give every card its own words.` });
-      seen.set(norm(card), n);
+      seen.set(wordsKey(card), n);
     }
   });
   const p = c.settings.snapPenalty;
@@ -85,8 +85,8 @@ const groupOf = (s: ActivityState, id?: string) => (id ? s.snapCards?.[id]?.grou
 export function snapMatches(s: ActivityState): boolean {
   const pile = s.snapPile ?? [];
   if (pile.length < 2) return false;
-  const a = groupOf(s, pile[pile.length - 1].id), b = groupOf(s, pile[pile.length - 2].id);
-  return !!a && a === b;
+  const top = pile[pile.length - 1], under = pile[pile.length - 2], a = groupOf(s, top.id), b = groupOf(s, under.id);
+  return (!!a && a === b) || (!!top.text.trim() && wordsKey(top.text) === wordsKey(under.text));
 }
 
 /** Turn over the next card, for everyone at once. */

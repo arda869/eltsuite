@@ -1,7 +1,8 @@
 import { updateItem, type Item } from '../lib/classes';
 import { setTaskFlags, type Task } from '../lib/tasks';
 import { ask } from '../lib/ask';
-import { useRuns, examScope } from '../lib/exam';
+import { useRuns, examScope, settleExam } from '../lib/exam';
+import { useExamsSettled } from '../lib/examMarks';
 
 // Task settings for an exam made before exams went: its time limit, and releasing the results.
 export function ExamSettings({ classId, item, task }: { classId: string; item: Item; task: Task }) {
@@ -12,7 +13,12 @@ export function ExamSettings({ classId, item, task }: { classId: string; item: I
   const minutes = whole ? item.exam?.minutes ?? null : task.exam?.minutes ?? null;
   const setMinutes = (m: number | null) => (whole ? updateItem(classId, item.id, { exam: { minutes: m } }) : setTaskFlags(classId, item.id, task.id, { exam: { ...(task.exam ?? {}), minutes: m } }));
   const released = !!scope?.released;
-  const release = (v: boolean) => (whole ? updateItem(classId, item.id, { examReleased: v }) : setTaskFlags(classId, item.id, task.id, { examReleased: v }));
+  useExamsSettled(classId, scope ? [{ scope: scope.id, itemId: item.id, minutes, released: scope.released }] : [], !!scope);
+  // Releasing marks the exam once more, with the answer key as it is now, and puts the scores on the learners' answers.
+  const release = async (v: boolean) => {
+    await (whole ? updateItem(classId, item.id, { examReleased: v }) : setTaskFlags(classId, item.id, task.id, { examReleased: v }));
+    if (v && scope) await settleExam(classId, scope.id, item.id, true).catch((error) => console.error('Could not mark the exam', error));
+  };
   // A task keeps exam mode until the teacher takes it off. It can't be put on a task any more.
   const stop = async () => {
     if (await ask('Take exam mode off this task? Learners can then check their answers and see the right ones. You can’t undo this.', { ok: 'Take it off' })) await setTaskFlags(classId, item.id, task.id, { exam: null, examReleased: false });
@@ -41,7 +47,7 @@ export function ExamSettings({ classId, item, task }: { classId: string; item: I
           <span className="hint">
             {runs.length} started · {done} handed in. Each learner has one go.
           </span>
-          <button type="button" className={'btn small-btn' + (released ? '' : ' primary')} style={{ alignSelf: 'flex-start' }} onClick={() => release(!released)}>
+          <button type="button" className={'btn small-btn' + (released ? '' : ' primary')} style={{ alignSelf: 'flex-start' }} onClick={() => void release(!released)}>
             {released ? 'Results released · take back' : 'Release the results'}
           </button>
         </>

@@ -250,6 +250,9 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   const again = () => { const p = now.current.play; if (p && !p.d) commit(newPlay(p.k, now.current.clock(), p)); begin(); };
   const calm = state === 'plain' || calmNow();
   const running = inside && !!play && !play.z && (state === 'world' || state === 'plain');
+  // Moved to another copy, or its answers were cleared: the game they were in has gone, so this one starts from its card.
+  const had = useRef(false);
+  useEffect(() => { if (!held) return; if (had.current && !play) { entering.current++; close(); setInside(false); setState('out'); setHits([]); setWaiting(false); } had.current = !!play; }, [held, play, close]);
   // Somebody else in the copy started it: this screen is in it too.
   useEffect(() => { if (still || inside || !others || !play || play.d || play.z) return; root.current?.scrollIntoView({ block: 'center' }); void enter(); }, [still, inside, others, play, enter]);
   // A new play (Play again, pressed by anyone) needs the world of its own order.

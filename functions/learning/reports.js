@@ -4,10 +4,12 @@ import {onDocumentCreated,onDocumentWritten} from 'firebase-functions/v2/firesto
 import {onSchedule} from 'firebase-functions/v2/scheduler';
 import {defineString} from 'firebase-functions/params';
 import {getFirestore,Timestamp} from 'firebase-admin/firestore';
+import {getDatabase} from 'firebase-admin/database';
 import {getAuth} from 'firebase-admin/auth';
 import {HttpsError} from 'firebase-functions/v2/https';
 import {createHash} from 'node:crypto';
 import {collectLearningEvidence} from './collect.js';
+import {keepSharedAnswers} from './shared-copy.js';
 import {generate} from '../ai/provider.js';
 import {canPlan} from '../ai/contract.js';
 import {reserveBudget,settleBudget} from '../ai/budget.js';
@@ -64,17 +66,22 @@ export async function prepareLearningReport(db,ref,{apiKey,model,resolveUser=uid
   await ref.update({status:'completed',aiStatus,completedAt:Timestamp.now()});await watch.delete();
  }catch(e){markCostFailure();await ref.update({status:'completed',aiStatus:'unavailable',error:'AI advice could not be completed. Any recorded evidence below is still available.',completedAt:Timestamp.now()});await watch.delete();}
 }
+const RTDB='https://lesson-lit-default-rtdb.asia-southeast1.firebasedatabase.app';
+// A lesson has ended: what its learners wrote together becomes each one's own, before its report is made.
+// With an emulated Firestore and no emulated Realtime Database there are no copies: never look in the real one.
+const noCopies=()=>!!process.env.FIRESTORE_EMULATOR_HOST&&!process.env.FIREBASE_DATABASE_EMULATOR_HOST;
+const lessonOver=async(db,classId,live,endedAt)=>{if(id(live.itemId)&&!noCopies())await keepSharedAnswers(db,getDatabase(undefined,RTDB),classId,live.itemId);await queueProgress(db,classId,live,endedAt);};
 export const buildLearningReport=onDocumentCreated({document:'classes/{classId}/learningReports/{reportId}',region:'us-central1',secrets:[],timeoutSeconds:540,maxInstances:2},event=>withCosts({uid:event.data.get('teacherUid'),classId:event.params.classId,feature:'coach'},()=>prepareLearningReport(getFirestore(),event.data.ref,{apiKey:undefined,model:model.value()})));
 export const reportEndedLesson=onDocumentWritten({document:'classes/{classId}/live/state',region:'us-central1',maxInstances:2,retry:true},async event=>{
  const db=getFirestore(),before=event.data?.before.data(),after=event.data?.after.data(),classId=event.params.classId;
  const active=db.collection('learningLiveSessions').doc(classId);
  if(after?.teaching&&after.startedAt)await active.set({teaching:true,classId,itemId:after.itemId,startedAt:after.startedAt,updatedAt:after.updatedAt??Timestamp.now()});else await active.delete();
  const restarted=before?.startedAt?.toMillis?.()!==after?.startedAt?.toMillis?.();
- if(before?.teaching&&(!after?.teaching||before.itemId!==after.itemId||restarted))await queueProgress(db,classId,before,Math.min(Date.now(),(before.updatedAt?.toMillis?.()??Date.now())+10*60000));
+ if(before?.teaching&&(!after?.teaching||before.itemId!==after.itemId||restarted))await lessonOver(db,classId,before,Math.min(Date.now(),(before.updatedAt?.toMillis?.()??Date.now())+10*60000));
 });
 export const reportInactiveLessons=onSchedule({schedule:'every 15 minutes',region:'us-central1',maxInstances:1},async()=>{
  const db=getFirestore(),sessions=await db.collection('learningLiveSessions').where('teaching','==',true).get();
- for(const s of sessions.docs){const last=s.get('updatedAt')?.toMillis?.();if(last&&Date.now()-last>10*60000){await queueProgress(db,s.id,s.data(),last+10*60000);await s.ref.delete();}}
+ for(const s of sessions.docs){const last=s.get('updatedAt')?.toMillis?.();if(last&&Date.now()-last>10*60000){try{await lessonOver(db,s.id,s.data(),Date.now());await s.ref.delete();}catch(e){console.error('Could not close a lesson that stopped',e);}}}
  const stale=await db.collection('learningReportJobs').where('status','==','running').get();
  for(const s of stale.docs)if(Date.now()-(s.get('startedAt')?.toMillis?.()??Date.now())>12*60000){const ref=db.doc(s.get('reportPath'));await db.runTransaction(async tx=>{const r=await tx.get(ref);if(r.exists&&r.get('status')==='running')tx.update(ref,{status:'completed',aiStatus:'unavailable',error:'AI advice did not finish. Your recorded evidence is preserved; you can retry the advice.',completedAt:Timestamp.now()});tx.delete(s.ref);});}
 });

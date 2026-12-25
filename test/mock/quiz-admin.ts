@@ -68,6 +68,7 @@ export const adminDb = {
     delete: (r: { path: string }) => raw.delete(fs.doc({}, r.path)),
     update: (r: { path: string }, v: Data) => raw.update(fs.doc({}, r.path), v),
     set: (r: { path: string }, v: Data, o?: { merge?: boolean }) => raw.set(fs.doc({}, r.path), v, o),
+    create: (r: { path: string }, v: Data) => raw.set(fs.doc({}, r.path), v),
   })),
   batch: () => {
     const ops: (() => Promise<unknown>)[] = [];

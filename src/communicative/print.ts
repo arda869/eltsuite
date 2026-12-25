@@ -51,6 +51,9 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
         how(mover === 'coin' ? 'Each group needs a coin to flip, and another coin or a small object for each learner as a counter.' : 'Each group needs a die, and a coin or a small object for each learner as a counter.', BOARD_RULE[mover], 'Learners answer the question on their square. The first to reach Finish wins.')];
     }
     case 'bingo': {
+      // Too few words for different cards: the page says so, where the cards would be.
+      const need = (c.settings.gridSize ?? 4) ** 2 + 1;
+      if (c.items.length < need) return [piece(`<p class="pa-pair-rule">These Bingo cards need at least ${need} words. There ${c.items.length === 1 ? 'is' : 'are'} ${c.items.length} now.</p>`, 'Bingo cards')];
       const count = Math.max(1, Math.min(100, o.cards ?? c.settings.printCards ?? 12));
       const people: Participant[] = Array.from({ length: count }, (_, n) => ({ id: String(n), name: `Card ${n + 1}` }));
       const cards = bingoCards(c, people, random), size = c.settings.gridSize ?? 4;

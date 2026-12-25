@@ -1,5 +1,5 @@
 import type { AnswerKey } from './questions';
-import { doc, serverTimestamp, setDoc, type Timestamp } from 'firebase/firestore';
+import { deleteField, doc, serverTimestamp, setDoc, type Timestamp } from 'firebase/firestore';
 import { db } from './firebase';
 import { noteFeature } from '../discovery/store';
 
@@ -41,9 +41,14 @@ export type Compare = { taskId: string; title: string; answers: { group: string;
 
 export const liveRef = (classId: string) => doc(db, 'classes', classId, 'live', 'state');
 
+// What the last lesson left on the class's screens. Starting to teach clears it, so no answers it showed, poll or
+// clock come back. The answers to a poll are kept with the class's surveys.
+const LEFT_OVER = ['revealed', 'revealedQs', 'timer', 'picked', 'spotlight', 'poll', 'syncRoom', 'roomTask'] as const;
+
 export async function setLive(classId: string, patch: Partial<LiveState>) {
-  await setDoc(liveRef(classId), { ...patch, ...(patch.teaching === true && patch.itemId ? { startedAt: serverTimestamp() } : {}), updatedAt: serverTimestamp() }, { merge: true });
-  if (patch.teaching === true && patch.itemId) noteFeature('live', classId + ':' + patch.itemId);
+  const starts = patch.teaching === true && !!patch.itemId;
+  await setDoc(liveRef(classId), { ...(starts ? Object.fromEntries(LEFT_OVER.map((k) => [k, deleteField()])) : {}), ...patch, ...(starts ? { startedAt: serverTimestamp() } : {}), updatedAt: serverTimestamp() }, { merge: true });
+  if (starts) noteFeature('live', classId + ':' + patch.itemId);
 }
 
 // A lesson counts as live only while the teacher's teaching screen is open: it checks in every

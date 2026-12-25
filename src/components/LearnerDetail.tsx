@@ -44,7 +44,7 @@ export function LearnerDetail({ c, learner, items, pin, portfolio = false, onPor
   const uid = learner.authUid;
   const presence = usePresence(c.id).find((p) => p.id === uid);
   const online = presence ? isOnline(presence) : false;
-  const answers = useMyAnswers(c.id, uid);
+  const answers = useMyAnswers(c.id, uid, true);
   const attendance = useAttendance(c.id).filter((a) => a.uid === uid);
   const mistakes = useMistakes(c.id, undefined, true).filter((m) => m.learnerUid === uid && !m.done);
   const { byLearner } = useLearnerAvatars(c.id);

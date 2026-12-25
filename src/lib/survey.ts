@@ -134,6 +134,16 @@ export function useResponses(classId: string, surveyId?: string) {
   return list;
 }
 
+/** Teacher: every answer to the surveys in one lesson, live. */
+export function useLessonResponses(classId: string, itemId: string) {
+  const [list, setList] = useState<SurveyResponse[]>([]);
+  useEffect(() => {
+    setList([]);
+    return onSnapshot(query(respCol(classId), where('itemId', '==', itemId)), (s) => setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SurveyResponse, 'id'>) }))), () => {});
+  }, [classId, itemId]);
+  return list;
+}
+
 export type QResult = { counts?: number[]; avgRank?: number[]; texts?: string[]; n: number; mean?: number };
 export type Summary = Record<string, QResult>;
 /** In a shared summary of a scored questionnaire: how many learners fall in each score range. Counts only. */

@@ -44,7 +44,8 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
   const answers = useClassAnswers(manage ? '' : c.id);
   const pieces = useMemo(() => (manage || !user || !(c.teacherId === user.uid || c.coTeachers?.[user.uid]?.role === 'co') ? [] : piecesToMark(answers, items, learners)), [manage, user, c, answers, items, learners]);
   const [marking, setMarking] = useState<Piece | null>(null);
-  const waits = (l: Learner) => pieces.filter((x) => x.learner.id === l.id).length;
+  const theirs = (x: Piece, l: Learner) => x.learner.id === l.id || !!x.group?.people.some((p) => p.id === l.id);
+  const waits = (l: Learner) => pieces.filter((x) => theirs(x, l)).length;
   const { byLearner: faces } = useLearnerAvatars(manage ? '' : c.id);
   const myOrg = useMyOrg();
   // A teacher training class in an organisation: its trainees are the organisation's teachers,
@@ -221,7 +222,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
                   <span className={'lr-when' + (on ? ' on' : '')}>{on ? 'Online now' : at ? `Here ${ago(at)}` : 'Hasn’t signed in yet'}</span>
                 </span>
                 {!manage && <LangChips classId={c.id} learner={l} all={learners} />}
-                {waits(l) > 0 && <button type="button" className="cw-note wait" onClick={() => setMarking(pieces.find((x) => x.learner.id === l.id) ?? null)}>{waits(l)} to mark</button>}
+                {waits(l) > 0 && <button type="button" className="cw-note wait" onClick={() => setMarking(pieces.find((x) => theirs(x, l)) ?? null)}>{waits(l)} to mark</button>}
                 {own[l.id] ? (
                   <span className="lr-own" title={tr('Only the learner knows it. If they forget it, you can remove them and add them again, but that starts a new account without their work.')}>Own {own[l.id]}</span>
                 ) : (
