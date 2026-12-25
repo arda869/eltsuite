@@ -219,12 +219,40 @@ var spread = (p, list, empty) => {
 var toShown = (p, s) => typeof s !== "number" ? -1 : p ? p.at.indexOf(s) : s;
 var toStored = (p, i) => typeof i !== "number" ? -1 : p ? p.at[i] ?? -1 : i;
 var samePlaces = (p, same, to) => !p ? same : to === "shown" ? p.at.map((s) => p.at.indexOf(same[s])) : spread(p, same.map((g) => p.at[g]), -1).map((g, i) => g < 0 ? i : g);
+var CARD = { type: "pickCard", attrs: { title: "" }, content: [{ type: "paragraph" }] };
+var gapsAt = (text, to) => text.replace(/\{\{(\d+)\}\}/g, (all, d) => {
+  const g = to(Number(d) - 1);
+  return g >= 0 ? `{{${g + 1}}}` : all;
+});
 var richAt = (rich, list, to) => !rich ? rich : Object.fromEntries(Object.entries(rich).flatMap(([k, v]) => {
   const m = new RegExp(`^${list}\\.(\\d+)$`).exec(k);
   if (!m) return [[k, v]];
   const i = to(Number(m[1]));
   return i >= 0 ? [[`${list}.${i}`, v]] : [];
 }));
+function lists(n, k, to) {
+  const a = { ...n.attrs }, move = (p, list, empty) => to === "shown" ? inOrder(p, list ?? []) : spread(p, list ?? [], empty);
+  const index = (p) => (i) => to === "shown" ? toShown(p, i) : toStored(p, i);
+  delete a.kept;
+  if (to === "stored") a.kept = k;
+  if (n.type === "randomPick") return { ...n, attrs: a, content: move(k.rows, n.content, CARD) };
+  if (n.type === "match") return { ...n, attrs: { ...a, left: move(k.rows, a.left, ""), right: move(k.cols, a.right, "") } };
+  if (n.type !== "pq") return { ...n, attrs: { ...a, options: move(k.cols, a.options, ""), ...a.richWords ? { richWords: richAt(a.richWords, "options", index(k.cols)) } : {} } };
+  const d = { ...a.data }, about = PACK[String(a.kind)];
+  if (about?.cols) d[about.cols] = move(k.cols, d[about.cols], "");
+  if (a.kind === "pairs") {
+    if (to === "shown") d.items = inOrder(k.rows, d.items ?? []).map((x, i) => ({ ...x, options: inOrder(k.each?.[i], x?.options ?? []) }));
+    else d.items = spread(k.rows, (d.items ?? []).map((x, i) => ({ ...x, options: spread(k.each?.[i], x.options ?? [], "") })), { say: "", options: [] });
+  } else if (a.kind === "gapped") {
+    d.text = gapsAt(String(d.text ?? ""), index(k.rows));
+    d.gaps = k.rows ? to === "shown" ? k.rows.at.length : k.rows.n : d.gaps;
+  } else if (about?.rows) d[about.rows] = move(k.rows, d[about.rows], a.kind === "label" ? { x: -50, y: -50 } : "");
+  if (a.kind === "matching") {
+    d.names = move(k.cols, d.names, "");
+    if (a.richWords) a.richWords = richAt(a.richWords, "names", index(k.cols));
+  }
+  return { ...n, attrs: { ...a, data: d } };
+}
 function keyLists(e, k, to) {
   const how = howOfEntry(e), out = { ...e };
   delete out.kept;
@@ -290,6 +318,11 @@ function turn(how, k, r, to) {
       return r;
   }
 }
+var shownItem = (q) => {
+  if (!q.kept) return q;
+  const { kept, ...rest } = q;
+  return { ...rest, options: inOrder(kept, q.options ?? []), ...q.points ? { points: inOrder(kept, q.points) } : {} };
+};
 var itemAnswer = (q, v, to) => {
   if (!q.kept || v === void 0 || v === null) return v;
   const move = (x) => to === "shown" ? toShown(q.kept, x) : toStored(q.kept, x);
@@ -303,6 +336,17 @@ var eachNode = (n, see) => {
   n.content?.forEach((c) => eachNode(c, see));
 };
 var holdsKept = (n) => !!n.attrs?.kept || n.type === "survey" && !!n.attrs?.questions?.some((q) => q.kept) || n.type === "reflect" && !!n.attrs?.items?.some((q) => q.kept) || !!n.content?.some(holdsKept);
+function shownContent(content, { key, surveys = true } = {}) {
+  if (!content || !holdsKept(content)) return content;
+  const walk = (n) => {
+    const out = n.content ? { ...n, content: n.content.map(walk) } : n, a = n.attrs;
+    if (n.type === "survey") return surveys && a?.questions ? { ...out, attrs: { ...a, questions: a.questions.map(shownItem) } } : out;
+    if (n.type === "reflect") return a?.items ? { ...out, attrs: { ...a, items: a.items.map(shownItem) } } : out;
+    if (!a?.kept || key && n.type !== "randomPick" && !key[String(a.id)]) return out;
+    return lists(out, a.kept, "shown");
+  };
+  return walk(content);
+}
 var shownEntry = (e) => e.kept ? keyLists(e, e.kept, "shown") : e;
 var shownByEntry = (e, r) => e.kept ? turn(howOfEntry(e), e.kept, r, "shown") : r;
 function turner(content) {
@@ -437,6 +481,7 @@ export {
   isMarkedByHand,
   questionIds,
   scoreQuestion,
+  shownContent,
   standing,
   toMarkIds
 };

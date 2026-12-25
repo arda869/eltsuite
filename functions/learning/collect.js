@@ -1,4 +1,4 @@
-import {questionIds,scoreQuestion,isAnswered,standing} from './question-core.js';
+import {questionIds,scoreQuestion,isAnswered,shownContent,standing} from './question-core.js';
 import {summariseEvidence} from './evidence.js';
 const plain=n=>typeof n==='string'?n:(n?.text??'')+(n?.content??[]).map(plain).join(' ');
 export async function collectLearningEvidence(db,classId,{itemId,taskId,sessionStart,sessionEnd}={}) {
@@ -18,6 +18,6 @@ export async function collectLearningEvidence(db,classId,{itemId,taskId,sessionS
  records.push({id:snapshot.id,learnerUid:a.learnerUid,itemId:a.itemId,taskId:a.taskId,title:t.title,instruction:t.instructions.slice(0,250),context:plain(t.content).slice(0,400),checked:!!a.checked,score:qs.reduce((n,q)=>n+q.correct,0),total:qs.reduce((n,q)=>n+q.possible,0),questions:qs.slice(0,16),submittedAt:a.submittedAt??null,submissions:telemetry?.submissions??null,observedSince:telemetry?.observedSince?.toMillis?.()??null,activeMs:a.engagement?.version===1?Math.max(0,Math.min(86400000,Number(a.engagement.activeMs)||0)):null});
  }
  let targets=[];
- if(itemId&&!sessionStart){const tasks=await cls.collection('items').doc(itemId).collection('tasks').orderBy('order').get();for(const s of tasks.docs){if(s.get('kind')==='section'||(taskId&&s.id!==taskId)||(!taskId&&s.get('family')&&s.get('family')!==s.id))continue;const t=await getTask(itemId,s.id);targets.push({id:s.id,title:t.title,instructions:t.instructions,content:t.content});}}
+ if(itemId&&!sessionStart){const tasks=await cls.collection('items').doc(itemId).collection('tasks').orderBy('order').get();for(const s of tasks.docs){if(s.get('kind')==='section'||(taskId&&s.id!==taskId)||(!taskId&&s.get('family')&&s.get('family')!==s.id))continue;const t=await getTask(itemId,s.id);targets.push({id:s.id,title:t.title,instructions:t.instructions,content:shownContent(t.content)});}}
  return {targets,learners:learners.docs.map((s,i)=>{const own=records.filter(r=>r.learnerUid===s.get('authUid'));return {id:s.id,code:'L'+(i+1),name:s.get('displayName')??'Learner',summary:summariseEvidence(own),records:own.slice(0,8)};}),sampleLimit:itemId?null:300};
 }

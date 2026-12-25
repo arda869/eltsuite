@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { writeFile, unlink } from 'node:fs/promises';
 import { build } from 'esbuild';
 import { classNeeds, groupWork, itemNeeds } from '../src/lib/needs.ts';
-import { keepForTeacher, keepSharedAnswers } from '../functions/learning/shared-copy.js';
+import { keepForTeacher, keepSharedAnswers, nextAnswer, printOf } from '../functions/learning/shared-copy.js';
 
 const part = (o, path) => path.split('.').reduce((x, k) => x?.[k], o);
 function firestore(docs) {
@@ -142,4 +142,16 @@ test('the teacher’s screen knows which copies learners are about to leave', as
   const { placesLeft } = app;
   assert.deepEqual(placesLeft({ t: { mia: 'g-1', leo: 'class' }, x: { mia: 'class' } }, { t: { leo: 'class' }, x: { mia: 'g-2' } }), { t: { mia: 'g-1' }, x: { mia: 'class' } });
   assert.deepEqual(placesLeft(null, { t: { mia: 'class' } }), {});
+});
+
+test('an answer to an option taken out since is no answer: it is not kept as one, and never stands in the way of one', () => {
+  // “since” (0) was taken out after they answered; “for” is 1 and “ago” is 2, as they always were.
+  const content = { type: 'doc', content: ['a', 'b'].map(id => ({ type: 'choice', attrs: { id, options: ['', 'for', 'ago'], kept: { cols: { at: [2, 1], n: 3 } } } })) };
+  assert.equal(nextAnswer(null, 'class', { a: 0 }, null, content), null, 'nothing they wrote is left');
+  assert.equal(nextAnswer(null, 'class', { a: 0 }, { at: 5 }, content), null, 'also when they had checked it');
+  assert.deepEqual(nextAnswer({ responses: { a: 0 } }, 'class', { a: 1 }, null, content), { responses: { a: 1 }, check: false }, 'their own is empty now');
+  assert.equal(nextAnswer({ responses: { a: 0, b: 2 } }, 'class', { a: 1, b: 1 }, null, content), null, 'their own work stays');
+  const from = { copy: 'g-1', seen: ['g-1'], print: 'changed since' };
+  assert.deepEqual(nextAnswer({ responses: { a: 0, b: 2 }, shared: from }, 'g-1', { a: 1, b: 1 }, null, content).responses, { a: 1, b: 2 });
+  assert.deepEqual(nextAnswer({ responses: { a: 1 }, shared: { ...from, print: printOf({ a: 1 }) } }, 'class', { a: 0, b: 2 }, null, content).responses, { a: 1, b: 2 });
 });

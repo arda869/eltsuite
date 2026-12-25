@@ -1,5 +1,5 @@
 import { reviewedTaskAnswers, taskInsertionOrder, sameReviewedTask } from './task-review.js';
-import { mergeKey, splitKey } from './import-question-core.js';
+import { mergeKey, shownContent, shownKey, splitKey, storedEntry } from './import-question-core.js';
 import { activityMainInstruction } from './activities.js';
 import { editableTaskFields, editSchema, applyTaskTextEdits, editInstructions } from './task-edit.js';
 import { GenerationError } from './errors.js';
@@ -32,11 +32,12 @@ function retainedMedia(content) {
 }
 function previewNative(result) {const native=nativeTask(result.activity,0);if(result.retainedMedia?.length)native.content.content.unshift(...result.retainedMedia);return native;}
 const fail=message=>{throw new HttpsError('failed-precondition',message);};
+// The AI reads and answers a task as it is shown; what is saved keeps every option's place (src/lib/keptPlaces.ts).
 async function sources(item) {
  const list=await item.collection('tasks').orderBy('order').get();
  return Promise.all(list.docs.filter(s=>s.get('kind')!=='section').map(async s=>{
   const [body,key,notes,activities]=await Promise.all([s.ref.collection('private').doc('body').get(),s.ref.collection('private').doc('key').get(),s.ref.collection('private').doc('notes').get(),s.ref.collection('private').doc('activities').get()]);
-  const t=s.data();const privateKey=Object.fromEntries(Object.entries(activities.get('nodes')??{}).map(([id,node])=>[id,{kind:'activity',node}]));const hydrated=mergeKey(t.restricted?body.get('content'):t.content,privateKey);return {id:s.id,title:t.title,instructions:t.instructions??'',instrDoc:t.instrDoc??null,content:hydrated,key:key.data()??{},notes:notes.get('text')??'',family:t.family??null,variants:t.variants??[],variant:t.variant??null,order:t.order,restricted:!!t.restricted};
+  const t=s.data();const privateKey=Object.fromEntries(Object.entries(activities.get('nodes')??{}).map(([id,node])=>[id,{kind:'activity',node}]));const hydrated=mergeKey(shownContent(t.restricted?body.get('content'):t.content),privateKey);return {id:s.id,title:t.title,instructions:t.instructions??'',instrDoc:t.instrDoc??null,content:hydrated,key:shownKey(key.data()??{}),notes:notes.get('text')??'',family:t.family??null,variants:t.variants??[],variant:t.variant??null,order:t.order,restricted:!!t.restricted};
  }));
 }
 export async function taskTools(req,{db,uid,cls,apiKey,model}) {
@@ -121,7 +122,7 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
    const bodySnaps=await Promise.all(currentScope.map(t=>tx.get(item.collection('tasks').doc(t.id).collection('private').doc('body'))));
    const notesSnaps=await Promise.all(currentScope.map(t=>tx.get(item.collection('tasks').doc(t.id).collection('private').doc('notes'))));
    const activitySnaps=await Promise.all(currentScope.map(t=>tx.get(item.collection('tasks').doc(t.id).collection('private').doc('activities'))));
-   const snapshot=currentScope.map((t,i)=>({...t,title:taskSnaps[i].get('title'),instructions:taskSnaps[i].get('instructions')??'',instrDoc:taskSnaps[i].get('instrDoc')??null,content:mergeKey(taskSnaps[i].get('restricted')?bodySnaps[i].get('content'):taskSnaps[i].get('content'),Object.fromEntries(Object.entries(activitySnaps[i].get('nodes')??{}).map(([id,node])=>[id,{kind:'activity',node}]))),key:keySnaps[i].data()??{},notes:notesSnaps[i].get('text')??'',family:taskSnaps[i].get('family')??null,variants:taskSnaps[i].get('variants')??[],variant:taskSnaps[i].get('variant')??null,order:taskSnaps[i].get('order'),restricted:!!taskSnaps[i].get('restricted')}));
+   const snapshot=currentScope.map((t,i)=>({...t,title:taskSnaps[i].get('title'),instructions:taskSnaps[i].get('instructions')??'',instrDoc:taskSnaps[i].get('instrDoc')??null,content:mergeKey(shownContent(taskSnaps[i].get('restricted')?bodySnaps[i].get('content'):taskSnaps[i].get('content')),Object.fromEntries(Object.entries(activitySnaps[i].get('nodes')??{}).map(([id,node])=>[id,{kind:'activity',node}]))),key:shownKey(keySnaps[i].data()??{}),notes:notesSnaps[i].get('text')??'',family:taskSnaps[i].get('family')??null,variants:taskSnaps[i].get('variants')??[],variant:taskSnaps[i].get('variant')??null,order:taskSnaps[i].get('order'),restricted:!!taskSnaps[i].get('restricted')}));
    if(hash(snapshot)!==old.sourceHash)fail('This activity changed. Generate a fresh draft before applying it.');
    if(old.mode==='edit') {
     const from=currentScope[0],ref=item.collection('tasks').doc(from.id),updated=applyTaskTextEdits(from,result.edits);
@@ -136,7 +137,7 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
     tx.update(job,{appliedTaskId:from.id,appliedAt:Timestamp.now(),appliedEdit:{title:updated.title,instructions:updated.instructions,instrDoc:updated.instructions===from.instructions?from.instrDoc:null,content:updated.content,key:updated.key,notes:updated.notes,activities:separated.activities,restricted:!!from.restricted}});return;
    }
    if(old.mode==='answers') {
-    for(const t of currentScope){const additions=reviewedAnswers.filter(e=>e.taskId===t.id);if(additions.length)tx.set(item.collection('tasks').doc(t.id).collection('private').doc('key'),{...t.key,...Object.fromEntries(additions.map(e=>[e.questionId,t.key?.[e.questionId]?.kept?{...e.key,kept:t.key[e.questionId].kept}:e.key]))});}
+    for(const [i,t] of currentScope.entries()){const saved=keySnaps[i].data()??{},additions=reviewedAnswers.filter(e=>e.taskId===t.id);if(additions.length)tx.set(item.collection('tasks').doc(t.id).collection('private').doc('key'),{...saved,...Object.fromEntries(additions.map(e=>[e.questionId,storedEntry(e.key,saved[e.questionId])]))});}
     tx.update(job,{appliedTaskId:old.sourceIds[0]??'lesson',appliedAt:Timestamp.now()});return;
    }
    const last=await tx.get(item.collection('tasks').orderBy('order','desc').limit(1));

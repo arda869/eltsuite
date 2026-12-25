@@ -209,3 +209,23 @@ test('a learners’ copy read again, as the marking window and the group rooms d
     assert.deepEqual(plain(m.openCopy(doc(before[i]), {}, true).content), first.content, 'a lesson file holds the teacher’s own copy');
   });
 });
+
+test('the server: an exam handed in, trying again, and the learning report count such an answer as none', async () => {
+  const { resultOf } = await import('../functions/learning/assessment.js');
+  const t = taskOf(choice(['since', 'for', 'ago'], 1));
+  t.save(choice(['ago', 'for'], 1));
+  const writing = { type: 'writing', attrs: { id: 'w', points: 10 } }, paper = { content: doc(...t.content.content, writing), key: { ...t.key, w: { kind: 'writing', model: '' } }, sharedPicks: {} };
+  const of = (responses) => { const { score, total, toMark, blank } = resultOf(paper, responses, {}, true); return { score, total, toMark, blank }; };
+  assert.deepEqual(of({ q1: 1, w: 'Here.' }), { score: 1, total: 1, toMark: ['w'], blank: undefined });
+  assert.deepEqual(of({ q1: 0 }), of({}), 'handed in with only that answer is the same as handed in empty');
+  assert.deepEqual(of({}), { score: 0, total: 1, toMark: [], blank: { w: 10 } });
+});
+
+test('an answer key the AI fills in for a task as it is shown is saved in the places kept', () => {
+  const t = taskOf(choice(['since', 'for', 'ago'], 1));
+  t.save(choice(['ago', 'for'], 1));
+  const shown = m.shownContent(t.content).content[0].attrs.options;
+  assert.deepEqual(shown, ['ago', 'for']);
+  const made = m.storedEntry({ kind: 'mcq', correct: shown.indexOf('ago') }, t.key.q1);
+  assert.equal(m.scoreQuestion(made, 2).got, 1); assert.equal(m.scoreQuestion(made, 1).got, 0);
+});

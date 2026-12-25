@@ -798,6 +798,7 @@ function shownContent(content, { key, surveys = true } = {}) {
 }
 var shownEntry = (e) => e.kept ? keyLists(e, e.kept, "shown") : e;
 var shownKey = (key) => Object.values(key).some((e) => e?.kept) ? Object.fromEntries(Object.entries(key).map(([id, e]) => [id, e && typeof e === "object" ? shownEntry(e) : e])) : key;
+var storedEntry = (e, now) => now?.kept ? keyLists(e, now.kept, "stored") : e;
 
 // src/lib/questions.ts
 function shuffle2(list, seed) {
@@ -1019,5 +1020,6 @@ export {
   mergeKey,
   shownContent,
   shownKey,
-  splitKey
+  splitKey,
+  storedEntry
 };

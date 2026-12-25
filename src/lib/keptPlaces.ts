@@ -358,6 +358,8 @@ export function shownContent<T extends JSONContent | null | undefined>(content: 
 /** The answer key as it is shown. */
 export const shownEntry = <E extends object>(e: E): E => ((e as Data).kept ? keyLists(e as Data, (e as Data).kept, 'shown') as E : e);
 export const shownKey = <K extends Record<string, any>>(key: K): K => (Object.values(key).some((e) => e?.kept) ? Object.fromEntries(Object.entries(key).map(([id, e]) => [id, e && typeof e === 'object' ? shownEntry(e) : e])) as K : key);
+/** A question's new key, made from its lists as they are shown, in the places kept by the one it has now. */
+export const storedEntry = <E extends object>(e: E, now: object | null | undefined): E => ((now as Data | null)?.kept ? keyLists(e as Data, (now as Data).kept, 'stored') as E : e);
 /** An answer as it is shown, from the key alone. */
 export const shownByEntry = (e: object, r: any): any => ((e as Data).kept ? turn(howOfEntry(e as Data), (e as Data).kept, r, 'shown') : r);
 

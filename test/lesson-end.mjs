@@ -25,7 +25,7 @@ if (!process.env.LESSON_END_INSIDE) {
     writeFileSync(join(dir, 'functions/.env'), 'ELT_AI_MODEL=none\n'); // asked for at the start; nobody here may use AI
     const from = (f) => JSON.stringify(new URL(`../functions/learning/${f}`, import.meta.url).href);
     writeFileSync(join(dir, 'functions/index.js'), `import { initializeApp } from 'firebase-admin/app';\ninitializeApp();\n`
-      + `export { reportEndedLesson, buildLearningReport } from ${from('reports.js')};\nexport { observeLearnerResponses } from ${from('observations.js')};\nexport { assessTask } from ${from('assessment.js')};\n`);
+      + `export { reportEndedLesson, buildLearningReport } from ${from('reports.js')};\nexport { observeLearnerResponses } from ${from('observations.js')};\nexport { assessTask, manageExam } from ${from('assessment.js')};\n`);
     writeFileSync(join(dir, 'firebase.json'), JSON.stringify({
       firestore: { rules: 'firestore.rules' }, database: { rules: 'database.rules.json' }, functions: [{ source: 'functions', codebase: 'default', runtime: 'nodejs22' }],
       emulators: { ...Object.fromEntries(Object.entries(PORTS).map(([k, port]) => [k, { port }])), hub: { port: 4461 }, logging: { port: 4561 }, ui: { enabled: false }, singleProjectMode: false },
@@ -171,6 +171,62 @@ await D.copies.child('old1/c/class/r/old1').update(said('mia', { b: 'later' }));
 assert.deepEqual(await keep(teacher, { classId: 'four' }), { kept: 0 });
 assert.deepEqual(await D.answers(), old);
 passed('Reports fills an old lesson once');
+
+// 7. After a group and a class have answered, the teacher takes an option out and moves another; then the lesson
+// ends. The task is saved as the editor saves it: the same question, and where its options were before.
+const bundle = await (await import('esbuild')).build({ stdin: { contents: "export * from './src/lib/questions.ts'; export * from './src/lib/keptPlaces.ts';", resolveDir: ROOT, loader: 'ts' }, bundle: true, platform: 'neutral', format: 'esm', write: false, logLevel: 'error' });
+const { splitKey } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const pick = (id, options, right) => ({ type: 'choice', attrs: { id, options, correct: options.indexOf(right), multi: false, display: 'radio' } });
+const plain = (v) => JSON.parse(JSON.stringify(v)), saved = (content, before) => { const x = plain(splitKey(content, false, before)); return { content: x.content, key: x.key }; };
+const asked = saved(body(pick('a', ['since', 'for', 'ago'], 'for'), pick('b', ['since', 'for', 'ago'], 'ago')));
+const changed = saved(body(pick('a', ['ago', 'for'], 'for'), pick('b', ['ago', 'for'], 'ago')), asked.content);
+const change = (path) => { const b = db.batch(); b.update(db.doc(path), { content: changed.content }); b.set(db.doc(`${path}/private/key`), changed.key); return b.commit(); };
+const F = await makeClass('six', ['mia', 'leo', 'ana', 'zed'], { l: { l1: asked, l2: asked, l3: asked } });
+// Zed had answered one of them by himself before, with the option that goes; Ana with one that stays.
+await F.root.collection('answers').doc('l2_zed').set({ learnerUid: 'zed', learnerId: 'L-zed', itemId: 'l', taskId: 'l2', responses: { a: 0 }, checked: false, updatedAt: Timestamp.fromMillis(1000) });
+await F.root.collection('answers').doc('l2_ana').set({ learnerUid: 'ana', learnerId: 'L-ana', itemId: 'l', taskId: 'l2', responses: { a: 2 }, checked: false, updatedAt: Timestamp.fromMillis(1000) });
+await teach('six', 'l');
+await F.copies.set({
+  l1: { who: { mia: 'g-1', leo: 'g-1' }, c: { 'g-1': { r: { l1: said('mia', { a: 1, b: 0 }) }, done: { l1: { by: 'mia', at: 5 } } } } }, // “for”, and “since”, which goes
+  l2: { who: { mia: 'class', leo: 'class', ana: 'class', zed: 'class' }, c: { class: { r: { l2: said('leo', { a: 1, b: 2 }) } } } },
+  l3: { who: { mia: 'class', leo: 'class' }, c: { class: { r: { l3: said('leo', { a: 0 }) } } } }, // only “since”
+});
+await until('the lesson to be known as live', async () => (await db.doc('learningLiveSessions/six').get()).exists);
+await Promise.all(['l1', 'l2', 'l3'].map((t) => change(`classes/six/items/l/tasks/${t}`)));
+await setLive('six', END);
+const [sixth] = await reported(F, 1), six = await F.answers();
+for (const u of ['mia', 'leo']) {
+  assert.deepEqual([six[`l1_${u}`].responses, six[`l1_${u}`].score, six[`l1_${u}`].total, six[`l1_${u}`].checked], [{ a: 1, b: 0 }, 1, 2, true], '“for” is still right, “since” is no answer');
+  assert.deepEqual(six[`l2_${u}`].responses, { a: 1, b: 2 });
+  assert.equal(six[`l3_${u}`], undefined, 'nothing is left of what they wrote there');
+}
+assert.deepEqual(six.l2_zed.responses, { a: 1, b: 2 }, 'his only answer had gone, so the class’s is his');
+assert.deepEqual(six.l2_ana.responses, { a: 2 }, 'her own answer stays');
+const mia6 = JSON.parse(sixth.reportsJson).find((x) => x.name === 'mia').records.find((x) => x.taskId === 'l1');
+assert.deepEqual(mia6.questions.map((q) => [q.id, q.answered, q.correct]), [['a', true, 1], ['b', false, 0]]);
+passed('an option taken out and another moved while they work: every answer means what it meant, one to the option that went is none');
+
+// 8. The same in an exam that closes by itself, and in one where nothing else was answered.
+const call = async (who, name, data) => { const r = await (await fetch(`http://127.0.0.1:${PORTS.functions}/${PROJECT}/us-central1/${name}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${who.token}` }, body: JSON.stringify({ data }) })).json(); return r.result ?? r.error; };
+const G = await makeClass('seven', ['half', 'gone', 'none'], { ex: { e1: { ...asked, content: body(...asked.content.content[0].content, { type: 'writing', attrs: { id: 'w', points: 10 } }), key: { ...asked.key, w: { kind: 'writing', model: '' } } } } });
+await G.root.collection('items').doc('ex').set({ type: 'exam', title: 'Exam', exam: { minutes: 10 } });
+const started = Date.now() - 60 * 60000;
+for (const [u, responses] of [['half', { a: 1, b: 0 }], ['gone', { a: 0, b: 0 }], ['none', null]]) {
+  await G.root.collection('examRuns').doc(`i_ex_${u}`).set({ scope: 'i_ex', uid: u, learnerId: `L-${u}`, name: u, startMs: started, submittedMs: null });
+  if (responses) await G.root.collection('answers').doc(`e1_${u}`).set({ learnerUid: u, learnerId: `L-${u}`, itemId: 'ex', taskId: 'e1', responses, checked: false, updatedAt: Timestamp.fromMillis(started) });
+}
+const w = { type: 'writing', attrs: { id: 'w', points: 10 } }, withWriting = saved(body(pick('a', ['ago', 'for'], 'for'), pick('b', ['ago', 'for'], 'ago'), w), body(...asked.content.content[0].content, w));
+await db.doc('classes/seven/items/ex/tasks/e1').update({ content: withWriting.content }); await db.doc('classes/seven/items/ex/tasks/e1/private/key').set(withWriting.key);
+assert.deepEqual(await call(teacher, 'manageExam', { classId: 'seven', scope: 'i_ex', action: 'settle' }), { closed: 3, marked: 3 });
+const marks = Object.fromEntries((await G.root.collection('examMarks').get()).docs.map((d) => [d.get('learnerUid'), d.get('tasks').e1]));
+assert.deepEqual([marks.half.score, marks.half.total, marks.half.blank], [1, 2, { w: 10 }]);
+assert.deepEqual(marks.gone, marks.none, 'an exam with only such answers is marked as one handed in empty');
+assert.deepEqual([marks.none.score, marks.none.total, marks.none.blank], [0, 2, { w: 10 }]);
+await G.root.collection('items').doc('ex').update({ examReleased: true });
+assert.equal((await call(teacher, 'manageExam', { classId: 'seven', scope: 'i_ex', action: 'settle', again: true })).marked, 3);
+const released = await G.answers();
+for (const u of ['half', 'gone', 'none']) assert.deepEqual([released[`e1_${u}`].checked, released[`e1_${u}`].score, released[`e1_${u}`].total, released[`e1_${u}`].responses], [true, marks[u].score, 2, u === 'half' ? { a: 1, b: 0 } : u === 'gone' ? { a: 0, b: 0 } : {}]);
+passed('an exam that closes by itself after an option was taken out: the same meaning, before the results and when they are released');
 
 // A class of 30 with 20 tasks, half as a whole class and half in groups of three that checked their work.
 const people = Array.from({ length: 30 }, (_, i) => `p${i}`), tasks = Array.from({ length: 20 }, (_, i) => `big${i}`);
