@@ -28,13 +28,13 @@ export function when(at: number, now = Date.now()) {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) });
 }
 
-function Message({ m, mine, onEdit, onDelete, deleteLabel }: { m: Msg; mine: boolean; onEdit?: (text: string) => void; onDelete?: () => void; deleteLabel: string }) {
+function Message({ m, mine, onEdit, onDelete }: { m: Msg; mine: boolean; onEdit?: (text: string) => void; onDelete?: () => void }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(m.text);
   const [menu, setMenu] = useState(false);
   const items = (): MenuItem[] => [
     ...(onEdit ? [{ label: 'Edit', icon: 'edit', onClick: () => { setText(m.text); setEditing(true); } }] : []),
-    ...(onDelete ? [{ label: deleteLabel, icon: 'trash', danger: true, onClick: onDelete }] : []),
+    ...(onDelete ? [{ label: 'Delete', icon: 'trash', danger: true, onClick: onDelete }] : []),
   ];
   const save = () => { const t = text.trim(); if (t && t !== m.text) onEdit?.(t); setEditing(false); };
   return (
@@ -105,12 +105,12 @@ export function CommentThread({ id, t, me, active, onOpen, onReply, onResolve, o
           <button type="button" className="cm-btn" onClick={(e) => { e.stopPropagation(); onReopen(); }}>Open again</button>
         )}
       </span>
-      <Message m={t} mine={t.by === me} onEdit={t.from ? undefined : (x) => onEdit(null, x)} onDelete={() => onDelete(null)} deleteLabel="Delete this comment" />
+      <Message m={t} mine={t.by === me} onEdit={t.from ? undefined : (x) => onEdit(null, x)} onDelete={() => onDelete(null)} />
       {replies.length > 0 && !active && (
         <span className="cm-count">{replies.length === 1 ? '1 reply' : `${replies.length} replies`}</span>
       )}
       {active && replies.map(([rid, r]) => (
-        <Message key={rid} m={r} mine={r.by === me} onEdit={r.from ? undefined : (x) => onEdit(rid, x)} onDelete={() => onDelete(rid)} deleteLabel="Delete" />
+        <Message key={rid} m={r} mine={r.by === me} onEdit={r.from ? undefined : (x) => onEdit(rid, x)} onDelete={() => onDelete(rid)} />
       ))}
       {active && !t.resolved && (
         <span className="cm-reply" onClick={(e) => e.stopPropagation()}>
