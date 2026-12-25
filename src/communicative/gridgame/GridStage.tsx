@@ -210,7 +210,7 @@ export function GridStage(p: Props) {
   const mineSaid = saidBy(g, selfId), practise = mineSaid.again.slice(0, 5);
   const cover = g.step === 'won' && !watching && closed !== key && s.phase === 'running' ? <div className="mini-cover gg-end"><div className="mini-card" role="dialog" aria-label="The end of the game"><h3>{g.winner === 'none' ? 'It’s a draw' : g.winner === me ? 'You win' : `${nameOf(them)} ${g.sides[them].who.length > 1 ? 'win' : 'wins'} this time`}</h3>
     {!ships && g.secret!.pictures[them] && <p>{`Their picture: ${g.secret!.pictures[them]!.name}. Yours: ${g.secret!.pictures[me]?.name ?? ''}.`}</p>}
-    <p>{`You said ${mineSaid.said} ${isLetters(w) ? (mineSaid.said === 1 ? 'point' : 'points') : mineSaid.said === 1 ? 'sentence' : 'sentences'}. ${mineSaid.first} right first time.`}</p>
+    <p>{`${isLetters(w) ? 'You said or marked' : 'You said'} ${mineSaid.said} ${isLetters(w) ? (mineSaid.said === 1 ? 'point' : 'points') : mineSaid.said === 1 ? 'sentence' : 'sentences'}. ${mineSaid.first} right first time.`}</p>
     {practise.length > 0 && <div className="gg-again"><b>Say these again</b><ul>{practise.map((x) => <li key={x.cell}>{text(x.cell)}{drive && soundOn && again([text(x.cell)])}</li>)}</ul></div>}
     <div className="mini-row"><button type="button" className="mini-go" autoFocus disabled={!canAct} onClick={() => { warm(); send({ type: 'gridNext' }); }}>Play again</button><button type="button" className="mini-other" onClick={() => setClosed(key)}>{ships ? 'Look at the seas' : 'Look at the pictures'}</button></div></div></div> : null;
   const lit = firing && big === 'theirs' ? cell : ships && g.step === 'answer' ? g.ships!.pending!.cell : telling && big === 'mine' && mine ? next ?? null : null;
