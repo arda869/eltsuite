@@ -42,3 +42,13 @@ test('a protected PDF is refused with its reason, not written into', async () =>
     await assert.rejects(openPages(await plain.save()), (e) => e instanceof ProtectedPdf && /protected by whoever made it/.test(e.message));
   } finally { await unlink(out).catch(() => {}); }
 });
+test('a PDF with no changes to its words is copied without being opened to change, so a protected one can be', async () => {
+  const out = 'test/.client-built.mjs';
+  await build({ entryPoints: ['src/pdf/edit/client.ts'], outfile: out, bundle: true, format: 'esm', platform: 'node', plugins: [{ name: 'alone', setup(b) {
+    b.onResolve({ filter: /\/(pdfData|records)$/ }, () => ({ path: 'none', namespace: 'none' }));
+    b.onLoad({ filter: /.*/, namespace: 'none' }, () => ({ contents: 'export const loadOriginalPdf = async (...a) => a; export const loadPicture = null;' }));
+  } }] });
+  try { // no Worker here: asking the engine would throw
+    assert.deepEqual(await (await import('./.client-built.mjs')).editedFile({ src: 'file:a', rev: 3 }, []), ['file:a', '', 3]);
+  } finally { await unlink(out).catch(() => {}); }
+});
