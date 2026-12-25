@@ -76,6 +76,7 @@ import { answeredOf } from '../lib/questionNames';
 import { theme } from '../lib/themes';
 import { useLiveAudioSetup } from '../lib/liveAudio';
 import { isLive, isSynced, liveRef, revealedCount, revealedSingles, revealedSubset, type LiveState } from '../lib/live';
+import { keepPlace, keptPlace } from '../lib/livePlace';
 import { LearnerBar } from '../components/LearnerBar';
 import { NotHere } from '../components/NotHere';
 import { NoticeToasts } from '../components/NoticeToasts';
@@ -142,6 +143,7 @@ export function LearnerLesson() {
   const submittingExamRef = useRef(false);
   const [reconnectTick, setReconnectTick] = useState(0);
   const [live, setLiveState] = useState<LiveState | null>(null);
+  const [liveKnown, setLiveKnown] = useState(false);
   useLiveAudioSetup(classId, isLive(live) && live?.itemId === itemId, false);
   const panels = usePanels('ll.learnerPanels');
   const timer = useRef<number>();
@@ -254,7 +256,7 @@ export function LearnerLesson() {
     const at = (id: string) => { const t = entryFor(id); return t && !t.locked && t.kind !== 'section' ? t.id : ''; };
     const left = away.current, back = left && left.to === current && Date.now() - left.at < 15000 ? at(left.family) : '';
     if (left && (back || left.to !== current)) away.current = null;
-    const next = back || at(current) || (tasks.find((t) => !t.locked && t.kind !== 'section')?.id ?? '');
+    const next = back || at(current) || (!current && at(keptPlace(user?.uid, itemId))) || (tasks.find((t) => !t.locked && t.kind !== 'section')?.id ?? '');
     if (current && !back && !at(current) && next) away.current = { family: rawTasks.find((t) => t.id === current)?.family ?? current, to: next, at: Date.now() };
     setCurrent(next);
   }, [tasks]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -262,7 +264,7 @@ export function LearnerLesson() {
 
   useEffect(() => {
     if (!classId) return;
-    return onSnapshot(liveRef(classId), (s) => setLiveState(s.exists() ? (s.data() as LiveState) : null), () => {});
+    return onSnapshot(liveRef(classId), (s) => { setLiveState(s.exists() ? (s.data() as LiveState) : null); setLiveKnown(true); }, () => {});
   }, [classId]);
   usePresenceBeat(classId, user?.uid, { name: profile?.role === 'learner' ? profile.displayName : '', learnerId, itemId, taskId: current, avatar: profile?.avatar, live: isLive(live) && live?.itemId === itemId });
   const myRoom = live?.groupSetId ? roomOf(groupSets.find((g) => g.id === live.groupSetId), learnerId) : undefined;
@@ -272,6 +274,10 @@ export function LearnerLesson() {
   const synced = !selfPaced && ((isSynced(live, itemId) && !live?.syncRoom) || !!roomTarget);
   const syncTo = entryFor(roomTarget ?? live?.taskId)?.id;
   const liveHere = isLive(live) && live?.itemId === itemId;
+  // Taught live, a learner who reloads or comes back is in the task they were in (keptPlace), until the lesson ends.
+  useEffect(() => {
+    if (liveKnown && user && itemId && (current || !liveHere)) keepPlace(user.uid, itemId, liveHere ? current : '');
+  }, [liveKnown, liveHere, current, itemId, user?.uid]);
   // A Flashcards race the teacher started in this live lesson: the questions come to this screen.
   const race = useRace(classId);
   const callScreenOn = useLessonScreen() !== false;
