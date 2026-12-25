@@ -32,6 +32,8 @@ import { ocrWordsOf, pageHasText, readPage, saveOcrPage, useOcr, type OcrPage } 
 import { useScanReading, type ScanReading } from './useScanReading';
 import { scanEdits, wordsLeft } from './edit/scan';
 import { findHits, forgetTexts, markHits, pageTexts, type Hit } from './pdfSearch';
+import { ProtectedPdf, stillPictures } from './protected';
+import { PagesBusy } from './versions';
 import { changePages, joinPdfs, newPdf, pagesToNewFile, trailOf, usePageHistory, type PageOp } from './pageTools';
 import type { Unit } from './pagePlan';
 import type { MenuItem } from '../components/ContextMenu';
@@ -349,7 +351,7 @@ function Inner({ d, canEdit, canComment, me, fileRows, menuSlot, besideSlot, too
     if ((pageBusy && !going) || undoing || !(await te.close())) return false;
     setPageBusy(busy);
     try { await changePages(editor, d.id, op); if (done) showUndo(done, () => { editor.commands.undo(); }); return true; }
-    catch (e) { console.error(e); void tell(e instanceof Error && /at least one page/.test(e.message) ? e.message : 'We couldn’t change the pages just now. Check your connection and try again. Your PDF is unchanged.'); return false; }
+    catch (e) { console.error(e); void tell(e instanceof Error && /at least one page/.test(e.message) ? e.message : e instanceof ProtectedPdf || e instanceof PagesBusy ? e.message : 'We couldn’t change the pages just now. Check your connection and try again. Your PDF is unchanged.'); return false; }
     finally { setPageBusy(''); }
   };
   const explain = useExplain({ of: open === 'words' ? copyOf : null, words: setup.words, put: (words) => put({ words }), pageOp, empty: (n) => { let none = true; editor?.state.doc.firstChild?.forEach((x) => { if (x.attrs.page === n) none = false; }); return none; }, active: open === 'words' });
@@ -372,7 +374,7 @@ function Inner({ d, canEdit, canComment, me, fileRows, menuSlot, besideSlot, too
     try {
       const id = await pagesToNewFile(srcNow, revNow, me, `${d.title || 'PDF'} (${list.length === 1 ? 'page' : 'pages'} ${ranges(list)})`, list);
       if (w) w.location.href = `/doc/${id}`; else nav(`/doc/${id}`);
-    } catch (e) { console.error(e); w?.close(); void tell('We couldn’t make the new PDF just now. Try again. This PDF is unchanged.'); }
+    } catch (e) { console.error(e); w?.close(); void tell(e instanceof ProtectedPdf ? e.message : 'We couldn’t make the new PDF just now. Try again. This PDF is unchanged.'); }
     finally { setPageBusy(''); }
   };
   const canvases = () => Array.from(stage?.querySelectorAll<HTMLElement>('.pdf-page') ?? []);
@@ -424,8 +426,9 @@ function Inner({ d, canEdit, canComment, me, fileRows, menuSlot, besideSlot, too
           goOn();
         }
       }
-      let bytes = await annotatedPdf(await loadPdf(src, '', revNow), editor, { answers: !hasKey || showKey, ocr: words });
-      if (hasHeader(setup.header) || setup.words) bytes = await (await import('./edit/client')).finishPdf(bytes, null, [...headerStamps(setup.header, pages, undefined, await edgesOf(fileRef, pages, te.edits)), ...wordStamps(setup.words, pages)]);
+      const more = hasHeader(setup.header) || !!setup.words;
+      let bytes = await annotatedPdf(await loadPdf(src, '', revNow), editor, { answers: !hasKey || showKey, ocr: words, asItIs: !more });
+      if (more) bytes = stillPictures(bytes, await (await import('./edit/client')).finishPdf(bytes, null, [...headerStamps(setup.header, pages, undefined, await edgesOf(fileRef, pages, te.edits)), ...wordStamps(setup.words, pages)]));
       if (how === 'download') savePdf(bytes, d.title || 'PDF');
       else openForPrint(bytes);
     } catch (e) {

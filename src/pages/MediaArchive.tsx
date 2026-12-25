@@ -448,7 +448,7 @@ export function MediaArchive() {
       const leaf = n.replace(/\//g, '-');
       if (leaf === leafOf(f)) return;
       const to = parentOf(f) ? `${parentOf(f)}/${leaf}` : leaf;
-      if (allFolders.some((x) => x.toLocaleLowerCase() === to.toLocaleLowerCase())) return void tell('A folder with that name already exists here.');
+      if (allFolders.some((x) => x !== f && x.toLocaleLowerCase() === to.toLocaleLowerCase())) return void tell('A folder with that name already exists here.');
       let folderRenamed = false;
       try {
         await renameFolder(uid, f, to, all, allFolders);
@@ -646,7 +646,7 @@ export function MediaArchive() {
   });
   // Every file opens in this tab; Ctrl or ⌘ and Enter, or the middle button, opens a new one.
   const open = useOpenFile(section === 'home' ? 'My Files' : section === 'library' ? libName(myOrg) : folder ? leafOf(folder) : PLACE_NAME[recent ? 'recent' : starredView ? 'starred' : section] ?? 'My Files');
-  const openHand = (h: HandIn) => void import('../lib/uploadPlan').then(({ fileUrl }) => fileUrl(h.classId, h).then((u) => window.open(u, '_blank')));
+  const openHand = (h: HandIn) => void import('../lib/uploads').then(({ fileUrl }) => fileUrl(h.classId, h).then((u) => window.open(u, '_blank')));
   // A picture opens over the page, with the other pictures in the same list either side of it.
   const pictureOf = (en: Entry) => (en.hand ? (en.kind === 'image' ? pictureOfHandIn(en.hand) : null) : en.doc ? (isImageFile(en.doc) ? pictureOfDoc(en.doc) : null) : en.item?.kind === 'image' ? pictureOfItem(en.item) : null);
   const openPicture = (en: Entry, among: Entry[]) => {
@@ -867,7 +867,8 @@ export function MediaArchive() {
         onPointerDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           e.stopPropagation();
-          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+          // preventDefault: the same key press must not also press the button of a message this opens.
+          if (e.key === 'Enter') (e.preventDefault(), (e.target as HTMLInputElement).blur());
           if (e.key === 'Escape') setRenaming(null);
         }}
         onBlur={(e) => void doRename(key, e.target.value)}

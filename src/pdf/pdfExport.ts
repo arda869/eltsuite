@@ -2,6 +2,9 @@ import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { MARK_COLORS, inkColor } from './colours';
 import type { Art } from './Art';
+import { arePictures, asPictures, notePictures, openPages, PROTECTED_COPY, ProtectedPdf } from './protected';
+import { shownPage } from './shownPage';
+import { tell } from '../lib/ask';
 import { latin, textLayerWords, type LayerWord } from '../lib/pdfText';
 
 // The PDF as it looks in ELT Suite: the original pages, untouched and sharp, with the highlights and
@@ -25,30 +28,32 @@ function markRgb(k: string): [number, number, number] {
   return [n[0] / 255, n[1] / 255, n[2] / 255];
 }
 
-export type ExportChoice = { answers: boolean; ocr?: Record<number, import('./ocr').OcrPage> };
+// asItIs: nothing is written into it afterwards, so a protected PDF without notes can go out untouched.
+export type ExportChoice = { answers: boolean; asItIs?: boolean; ocr?: Record<number, import('./ocr').OcrPage> };
 
 export async function annotatedPdf(bytes: Uint8Array, editor: Editor, opts: ExportChoice): Promise<Uint8Array> {
-  const [{ PDFDocument, rgb, BlendMode, StandardFonts, pushGraphicsState, popGraphicsState, concatTransformationMatrix }, { toPng }] = await Promise.all([import('pdf-lib/dist/pdf-lib.esm.js'), import('html-to-image')]); // the self-contained ES module build
-  const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const [{ rgb, BlendMode, StandardFonts, pushGraphicsState, popGraphicsState, concatTransformationMatrix }, { toPng }] = await Promise.all([import('pdf-lib/dist/pdf-lib.esm.js'), import('html-to-image')]); // the self-contained ES module build
   let block: PMNode | null = null;
   editor.state.doc.descendants((n) => { if (!block && n.type.name === 'pdfBlock') block = n; return !block; });
   if (!block) return bytes;
   const b = block as PMNode;
+  // A protected PDF can't be written into: with nothing to add it goes out as it is, otherwise as pictures of its pages.
+  const plain = await openPages(bytes).catch((e) => { if (e instanceof ProtectedPdf) return null; throw e; });
+  if (!plain && opts.asItIs && !b.childCount) return bytes;
+  const pdf = plain ?? (await asPictures(bytes));
   const first = Number(b.attrs.first) || 0;
   const pageAt = (i: number) => pdf.getPage(Math.min(pdf.getPageCount() - 1, first + i));
-  // A turned page (Page tools, or a scan saved sideways): notes are kept as the page shows, so we
+  // A turned or cropped page (Page tools, or a scan saved sideways): notes are kept as the page shows, so we
   // draw in the page as shown, through a transform to the page's own coordinates.
   type P = ReturnType<typeof pdf.getPage>;
   const turned = new Set<P>();
   const shown = (page: P) => {
-    const { width, height } = page.getSize();
-    const r = ((page.getRotation().angle % 360) + 360) % 360;
-    if (r && !turned.has(page)) {
+    const s = shownPage(page);
+    if (s.to && !turned.has(page)) {
       turned.add(page);
-      const m = r === 90 ? [0, 1, -1, 0, width, 0] : r === 180 ? [-1, 0, 0, -1, width, height] : [0, -1, 1, 0, 0, height];
-      page.pushOperators(pushGraphicsState(), concatTransformationMatrix(m[0], m[1], m[2], m[3], m[4], m[5]));
+      page.pushOperators(pushGraphicsState(), concatTransformationMatrix(...s.to));
     }
-    return r === 90 || r === 270 ? { width: height, height: width } : { width, height };
+    return s;
   };
   const jobs: Promise<void>[] = [];
   // A text box's words, for the invisible text drawn over its picture.
@@ -159,7 +164,8 @@ export async function annotatedPdf(bytes: Uint8Array, editor: Editor, opts: Expo
     }
   }
   turned.forEach((page) => page.pushOperators(popGraphicsState()));
-  return pdf.save();
+  const out = await pdf.save();
+  return plain ? out : notePictures(out);
 }
 
 function findPos(editor: Editor, node: PMNode): number | null {
@@ -177,6 +183,7 @@ export function savePdf(bytes: Uint8Array, name: string) {
   a.click();
   a.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  if (arePictures(bytes)) void tell(PROTECTED_COPY);
 }
 
 export function printPdf(bytes: Uint8Array) {

@@ -29,7 +29,7 @@ export function usePdfMaking(starter: ReturnType<typeof useMake>) {
   });
   const photos = (l: File[]) => { setChosen(l); setJoining('photos'); }, joinPick = () => { setChosen([]); setJoining('pdfs'); };
   const fromPhotos = (l: File[], title: string, clean: boolean) => run(clean ? 'Cleaning up the photos…' : 'Making the pages…', 'We couldn’t use one of those photos. Try JPG or PNG pictures.', title, async () => photosToPdf(l, clean ? (await import('./screen/CleanScan')).cleanPicture : undefined));
-  const join = (files: File[], title: string) => run('Joining the PDFs…', 'We couldn’t join those PDFs. One of them may be damaged or have a password.', title, async () => {
+  const join = (files: File[], title: string) => run('Joining the PDFs…', 'We couldn’t join those PDFs. One of them may be damaged, protected or have a password.', title, async () => {
     const big = files.find((f) => f.size > MAX_PDF);
     if (big) throw new Error(tooBig(big.name), { cause: 'say' });
     return joinPdfs(await Promise.all(files.map(async (f) => new Uint8Array(await f.arrayBuffer()))));
