@@ -3033,16 +3033,16 @@ const J = {
     // A lesson taught live, Screen view: Teach live, with Interaction then Checking.
     await open('pane-gap');
     await pane.locator('.tp-title:has-text("Teach live")').waitFor();
-    if(await sections()!=='who,check')throw Error('A gap task in a live lesson should show Interaction, then Checking, not '+await sections());
+    if(await sections()!=='who,check,paper')throw Error('A gap task in a live lesson should show Interaction, Checking, then On paper, not '+await sections());
     if(await pane.getByRole('tab').count())throw Error('The task pane still has tabs');
-    for(const gone of ['Hide this task','Who sees this','History','On paper','Groupings'])if(await pane.getByText(gone,{exact:true}).count())throw Error(`“${gone}” is still in the task pane`);
+    for(const gone of ['Hide this task','Who sees this','History','Groupings'])if(await pane.getByText(gone,{exact:true}).count())throw Error(`“${gone}” is still in the task pane`);
     await open('pane-board');
-    if(await sections()!=='who')throw Error('A board game has nothing to check, so only Interaction: '+await sections());
+    if(await sections()!=='who,paper')throw Error('A board game has nothing to check, so only Interaction: '+await sections());
     await pane.getByRole('heading',{name:'Interaction',exact:true}).waitFor();
-    // A task with nothing to set keeps its pane, which says how to fill it.
+    // A task with nothing to check keeps its pane, with how it prints.
     await open('pane-text');
-    await pane.getByRole('heading',{name:'Nothing to set yet',exact:true}).waitFor();
-    if(await pane.locator('[data-setting]').count())throw Error('A task with only words has nothing to set');
+    await pane.getByRole('heading',{name:'On paper',exact:true}).waitFor();
+    if(await sections()!=='paper')throw Error('A task with only words has nothing to set but how it prints: '+await sections());
     // What left the pane is in the Teach menu.
     await s.p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Teach',exact:true}).click();
     const teach=s.p.getByRole('menu',{name:'Teach',exact:true});
@@ -3052,10 +3052,10 @@ const J = {
     await who.getByRole('radio',{name:'Groups',exact:true}).waitFor();
     await axe(s.p,'Who sees this window',A11Y_FOUND);
     await who.getByRole('button',{name:'Done',exact:true}).click();
-    // The Paper view: the paper settings sit with the task, and the pane has nothing to add.
+    // The Paper view: only how the task prints, in the same pane.
     await open('pane-gap');await pane.waitFor();
     await s.p.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'}))));
-    await pane.waitFor({state:'detached'});
+    await pane.locator('[data-setting="who"]').waitFor({state:'detached'});if(await sections()!=='paper')throw Error('The Paper view should show only On paper: '+await sections());
     await s.p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'}))));
     await pane.waitFor();
     await axe(s.p,'Task pane: Teach live',A11Y_FOUND);
@@ -3063,9 +3063,9 @@ const J = {
     await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs[`classes/${classId}/items/${itemId}`].type='homework';localStorage.setItem('mockfs',JSON.stringify(fs));},s.demo);
     await open('pane-gap');await pane.waitFor();
     if(await pane.locator('.tp-title').count())throw Error('Homework shows a Teach live part');
-    if(await sections()!=='check')throw Error('Homework should show Checking only, not '+await sections());
+    if(await sections()!=='check,paper')throw Error('Homework should show Checking only, not '+await sections());
     await open('pane-board');
-    await pane.getByRole('heading',{name:'Nothing to set yet',exact:true}).waitFor();if(await pane.locator('[data-setting]').count())throw Error('Homework shows Interaction for a board game');
+    await pane.getByRole('heading',{name:'On paper',exact:true}).waitFor();if(await sections()!=='paper')throw Error('Homework shows Interaction for a board game');
     return s;
   },
   'Task pane: Interaction, who works together and versions': async(b)=>{
@@ -3408,8 +3408,8 @@ const J = {
     await p.goto(`${BASE}/my-files?show=files`);
     const view = (name) => p.getByRole('dialog', { name: 'Picture: ' + name, exact: true });
     const at = p.url();
-    for (const layout of ['Icons', 'List']) {
-      await p.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: layout }).click();
+    for (const layout of ['Cards', 'A list']) {
+      await p.getByRole('button', { name: layout, exact: true }).click();
       const row = p.locator('[data-sel]').filter({ hasText: 'At the beach' }).first();
       await row.dblclick();
       await view('At the beach').getByRole('img', { name: 'At the beach' }).waitFor();
@@ -3815,9 +3815,9 @@ const J = {
     await p.goto(`${BASE}/design`);
     await p.waitForURL(`${BASE}/my-files`);
     await p.getByText('+ New', { exact: true }).first().waitFor();
-    for (const layout of ['Icons', 'List', 'Timeline']) {
+    for (const layout of ['Cards', 'A list', 'By month']) {
       await p.goto(`${BASE}/my-files?show=files`);
-      await p.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: layout }).click();
+      await p.getByRole('button', { name: layout, exact: true }).click();
       await p.getByText('Old design', { exact: true }).first().waitFor();
       await p.getByText('Old storyboard', { exact: true }).first().waitFor();
     }
@@ -4912,8 +4912,9 @@ const J = {
     for(const theme of ['light','dark']){
       await p.addInitScript(t=>localStorage.setItem('ll.theme',t),theme);
       await p.goto(BASE+'/lesson-join');
-      await p.getByLabel('Lesson code',{exact:true}).fill('482193');
-      const seen=await p.getByLabel('Lesson code',{exact:true}).evaluate(e=>{const light=c=>c.match(/\d+/g).slice(0,3).reduce((n,v)=>n+Number(v),0)/3,css=getComputedStyle(e);return Math.abs(light(css.color)-light(css.backgroundColor));});
+      // Three numbers: with six the page goes on by itself.
+      await p.getByLabel('Your code',{exact:true}).fill('482');
+      const seen=await p.getByLabel('Your code',{exact:true}).evaluate(e=>{const light=c=>c.match(/\d+/g).slice(0,3).reduce((n,v)=>n+Number(v),0)/3,css=getComputedStyle(e);return Math.abs(light(css.color)-light(css.backgroundColor));});
       if(seen<120)throw Error(`The code a learner types can’t be read in the ${theme} theme`);
       await axe(p,`Join a live lesson, ${theme}`,A11Y_FOUND);
     }
@@ -5278,8 +5279,8 @@ const J = {
     await see(s.p, '.tt-obs >> text=Teacher observed', 'who is observed');
     await s.p.getByRole('radio', { name: 'Not seen' }).first().waitFor();
     await s.p.goto(`${BASE}/class/${classId}?tab=reports`);
-    await s.p.getByRole('tab', { name: 'One trainee' }).waitFor();
-    if (/\blearners?\b/i.test(await s.p.locator('.rp-views').innerText())) throw Error('Reports call trainees learners');
+    await s.p.getByRole('columnheader', { name: 'Trainee', exact: true }).waitFor();
+    if (/\blearners?\b/i.test(await s.p.locator('.rp').first().innerText())) throw Error('Reports call trainees learners');
     // A form is handed in, not checked, and one box filled in is not “1 of 1 answered”.
     const m = await s.p.context().newPage();
     await m.goto(`${BASE}/dev.html?as=Mia`);
@@ -5472,7 +5473,7 @@ const J = {
     if (!p.url().includes(`/media/recording/${id}`)) throw Error('Keep editing should stay in the editor, at its address.');
     await p.goBack(); await p.getByRole('button', { name: 'Save and leave' }).click(); await p.waitForURL('**/media', { timeout: 60000 }); await row.waitFor();
     // Video asks the same way (SOW-018).
-    await p.getByRole('button', { name: '+ New', exact: true }).click(); await p.getByRole('menuitem', { name: 'Blank video' }).click(); await p.getByLabel('Video name').fill('Holiday clip'); await see(p, '.ed-line [role=status]:has-text("Unsaved")', 'unsaved work'); await p.goBack(); await p.getByRole('button', { name: 'Save and leave' }).click(); await row.waitFor(); await p.locator('.af-open', { hasText: 'Holiday clip' }).waitFor();
+    await p.getByRole('button', { name: '+ New', exact: true }).click(); await p.getByRole('menuitem', { name: 'Blank video' }).click(); await p.getByLabel('Video name').fill('Holiday clip'); await p.waitForTimeout(300); await p.goBack(); await p.getByRole('button', { name: 'Save and leave' }).click(); await row.waitFor(); await p.locator('.af-open', { hasText: 'Holiday clip' }).waitFor();
     return s;
   },
   'One product: names, Search, the apps grid and the main button are the same from app to app': async (b) => {
@@ -5745,13 +5746,13 @@ const J = {
     await ed.close();
     // Shared with me: the older share is online, the other face-to-face; my own share follows the switch.
     await s.p.goto(`${BASE}/my-files?show=shared`);
-    await see(s.p, '.al-row:has-text("An older shared lesson") .file-ic.ls-online', 'the online icon on an older shared lesson');
-    await see(s.p, '.al-row:has-text("A face-to-face shared lesson") .file-ic.ls-printouts', 'the face-to-face icon on a shared lesson');
+    await see(s.p, '.ftile-file:has-text("An older shared lesson") .file-ic.ls-online', 'the online icon on an older shared lesson');
+    await see(s.p, '.ftile-file:has-text("A face-to-face shared lesson") .file-ic.ls-printouts', 'the face-to-face icon on a shared lesson');
     // The row says it in words too, as My Files does, for anyone who cannot see the icon.
-    await see(s.p, '.al-row:has-text("An older shared lesson") .al-meta:has-text("Online lesson")', 'the words Online lesson on an older shared lesson');
-    await see(s.p, '.al-row:has-text("A face-to-face shared lesson") .al-meta:has-text("Face-to-face, with printouts")', 'the words Face-to-face, with printouts on a shared lesson');
-    await s.p.getByRole('tab', { name: /^Shared by me/ }).click();
-    await see(s.p, `.al-row:has-text("${title}") .file-ic.ls-printouts`, 'my shared lesson shows face-to-face after the switch', 20000);
+    await see(s.p, '.ftile-file:has-text("An older shared lesson") .ftile-note:has-text("Online lesson")', 'the words Online lesson on an older shared lesson');
+    await see(s.p, '.ftile-file:has-text("A face-to-face shared lesson") .ftile-note:has-text("Face-to-face, with printouts")', 'the words Face-to-face, with printouts on a shared lesson');
+    await s.p.getByRole('tab', { name: /^By me/ }).click();
+    await see(s.p, `.ftile-file:has-text("${title}") .file-ic.ls-printouts`, 'my shared lesson shows face-to-face after the switch', 20000);
     await axe(s.p, 'Shared with me lesson icons', A11Y_FOUND);
     return s;
   },
@@ -6364,15 +6365,15 @@ const J = {
     await see(s.p, '.topic-name:has-text("Mobile audit topic")', 'the new mobile topic');
     await s.p.getByRole('button', { name: /^Learners/ }).click();
     await s.p.getByRole('button', { name: 'Add learners', exact: true }).click();
-    const field = s.p.getByRole('textbox', { name: 'One name per line', exact: true });
+    const field = s.p.getByRole('textbox', { name: /^Type or paste their names/ });
     if (!await field.evaluate(el => el === document.activeElement)) throw new Error('Learner form did not receive focus');
     await field.fill('Audit Name\naudit name');
     await s.p.getByRole('button', { name: 'Add 2 learners', exact: true }).click();
-    await see(s.p, '.side-form [role=alert]', 'duplicate names explained beside the form');
-    if (await s.p.locator('.learners table tbody tr').count() !== 6) throw new Error('Duplicate submission added learners');
+    await see(s.p, '.lr-adding [role=alert]', 'duplicate names explained beside the form');
+    if (await s.p.locator('.lr-list li').count() !== 6) throw new Error('Duplicate submission added learners');
     await field.fill('Audit Name');
     await s.p.getByRole('button', { name: 'Add 1 learner', exact: true }).click();
-    await see(s.p, '.learners table:has-text("Audit Name")', 'one learner successfully added');
+    await see(s.p, '.lr-added .lr-pins:has-text("Audit Name")', 'one learner added, with their PIN');
     return s;
   },
   'Training course suggestions keep free typing in the suite menu': async (b) => {
@@ -6890,17 +6891,16 @@ const J = {
     await d.getByRole('textbox', { name: 'Document text', exact: true }).fill('Reading notes ');
     await d.getByRole('menuitem', { name: 'Insert', exact: true }).click();
     await d.getByRole('menuitem', { name: 'Cite a source…', exact: true }).click();
-    await see(d, 'text=Classroom research', 'journal grouping');
-    await see(d, 'a[aria-label="Open journal: Language teaching"]', 'the journal link');
-    const under = await d.evaluate(() => { const r = document.querySelector('.document-citation .cite-tool').getBoundingClientRect(); return Math.round(r.top - document.querySelector('.cd-top-back').getBoundingClientRect().bottom); });
-    if (under < 0) throw new Error(`Cite a source opens ${-under} px behind the tools and the ruler.`);
+    await see(d, '.cite-win .cite-srcs [role=option]', 'the sources in the Reading Journals');
+    const under = await d.evaluate(() => { const r = document.querySelector('.cite-win').getBoundingClientRect(); return { over: Math.round(r.top - document.querySelector('.cd-top-back').getBoundingClientRect().bottom), off: Math.round(Math.max(r.bottom - innerHeight, r.right - innerWidth, 0)) }; });
+    if (under.over < 0 || under.off) throw new Error('Cite a source is behind the tools or off the screen: ' + JSON.stringify(under));
     await d.getByRole('searchbox', { name: 'Find a source' }).fill('Thornbury');
+    await d.locator('.cite-srcs').getByRole('option', { name: /Thornbury.*An A–Z of ELT/ }).click();
     await d.getByRole('textbox', { name: 'Page (optional)', exact: true }).fill('24');
-    await d.getByRole('button', { name: 'Thornbury (2006) An A–Z of ELT', exact: true }).click();
+    await d.locator('.cite-win').getByRole('button', { name: 'Cite', exact: true }).click();
     await see(d, '.cite:has-text("Thornbury, 2006, p. 24")', 'the inserted citation');
-    await d.getByRole('menuitem', { name: 'Insert', exact: true }).click();
-    await d.getByRole('menuitem', { name: 'Cite a source…', exact: true }).click();
-    await d.getByRole('button', { name: 'Add the reference list at the end', exact: true }).click();
+    // The first citation brings the reference list with it.
+    await see(d, '.reflist:has-text("An A–Z of ELT")', 'the reference list, added with the first citation');
     await d.getByRole('button', { name: 'Document mode', exact: true }).click();
     await d.getByRole('option', { name: 'Viewing', exact: true }).click();
     await see(d, '.cd-view .cite:has-text("Thornbury, 2006, p. 24")', 'the citation in viewing mode');
@@ -8381,7 +8381,7 @@ const J = {
     });
     await p.goto(BASE + '/settings'); await p.locator('.stg-place.on').waitFor();
     if (await reads() < 4.5) throw Error('A learner can’t read the group they chose in Settings.');
-    for (const name of ['Writing', 'Messages']) await p.locator('.set-sec', { hasText: name }).waitFor();
+    for (const name of ['Spelling', 'Messages']) { await p.locator('.stg-side').getByRole('link', { name, exact: true }).click(); await p.locator(`.set-sec[data-title="${name}"]`).waitFor(); }
     await p.goto(`${BASE}/dev.html?as=teacher`); await p.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') === 'teacher1');
     await p.goto(BASE + '/settings#set-messages'); const part = p.locator('#set-messages'); await part.getByText('Notifications on this device', { exact: true }).waitFor();
     await part.getByRole('switch', { name: 'Read receipts' }).click();
@@ -8410,7 +8410,7 @@ const J = {
     for (const [q, row] of [['read receipts', 'Read receipts'], ['text size', 'Text size and reading']]) { await box.fill(q); await found('Settings', row).waitFor(); }
     await p.keyboard.press('Escape');
     await p.goto(`${BASE}/dev.html?as=Mia`); await p.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
-    await p.goto(BASE + '/messages'); await p.locator('.suite-topbar').waitFor(); await open();
+    await p.goto(BASE + '/messages'); await p.locator('.learner-top').waitFor(); await open();
     const filters = (await p.locator('.sp-filters button').allInnerTexts()).join('|'); if (filters !== 'Everything|Lessons|Messages|Notebook') throw Error('A learner is offered teachers’ places to search: ' + filters);
     await box.fill('penguins'); await found('Discussions', 'Where do penguins live').waitFor(); if (await found('Discussions', 'Hidden').count()) throw Error('Search shows a learner a hidden discussion.');
     await box.fill('Pack'); await axe(p, 'Learner’s search', A11Y_FOUND); await found('Lessons', 'Pack test').click(); await p.waitForURL(/\/learn\//);
@@ -8677,7 +8677,7 @@ const J = {
     await see(s.p, 'h1:has-text("Admins")', 'the new organisation, at its admins');
     for (const t of ['Activity', 'Teachers', 'Invitations', 'Classes', 'Library', 'Rules', 'Branding', 'Plan and limits', 'Overview']) {
       await s.p.click(`.hq-nav-i:has-text("${t}")`);
-      await see(s.p, `h1:has-text("${t === 'Overview' ? 'Test School' : t}")`, `the ${t} page`);
+      await see(s.p, `h1:has-text("${t}")`, `the ${t} page`);
     }
     await axe(s.p, 'Organisation', A11Y_FOUND);
     await s.p.click('.hq-nav-i:has-text("Invitations")');

@@ -31,7 +31,7 @@ import { theme } from '../lib/themes';
 import type { ClassDoc } from '../lib/classes';
 import { hasCollab } from '../lib/copy';
 import { GROUP_ONE, groupOf } from '../lib/itemKind';
-import { lessonModeOf, modeOfItem, type LessonMode } from '../lib/lessonMode';
+import { lessonModeOf, MODE_LABEL, modeOfItem, type LessonMode } from '../lib/lessonMode';
 import { Loader } from '../components/Loader';
 import { UiIcon } from '../components/UiIcon';
 import { CopyDialog } from '../components/CopyDialog';
@@ -359,16 +359,18 @@ export function SharedPlace({ uid, lessons, onOpenLesson }: { uid: string; lesso
   const nameOf = (id: string) => colleagues?.find((c) => c.id === id)?.name.split(' ')[0] ?? 'a colleague';
   const waiting = byMe ? outShares === null || myDocs === null : inShares === null || theirDocs === null;
   const withWhom = (names: string[]) => (names.length > 2 ? `With ${names[0]} and ${names.length - 1} more` : names.length ? `With ${names.join(' and ')}` : 'Not shared with anyone');
+  const wordsFor = (x: Parameters<typeof modeOfItem>[0]) => { const m = modeOfItem(x); return m ? MODE_LABEL[m] : undefined; };
   const items: (GridItem & { at: number })[] = [
     ...(byMe ? [] : lessons).map((l) => ({
       id: `l:${l.classId}/${l.itemId}`, at: Date.now(), name: l.title, to: `/class/${l.classId}/lesson/${l.itemId}`, icon: <FileIcon kind="lesson" size={20} sub={modeOfItem(l) ?? l.type} />,
-      preview: <FilePreview p={{ kind: 'lesson', title: l.title, colour: kindColour('lesson') }} />, note: `In ${l.className}, with you as a teacher`, open: (e?: Click) => onOpenLesson(l, e),
+      preview: <FilePreview p={{ kind: 'lesson', title: l.title, colour: kindColour('lesson') }} />, note: `In ${l.className}, with you as a teacher`, what: wordsFor(l), open: (e?: Click) => onOpenLesson(l, e),
     })),
     ...docs.map((d) => ({
       id: 'd:' + d.id, at: d.updatedAt?.toMillis?.() ?? 0, name: d.title, to: `/doc/${d.id}`,
       icon: <FileIcon kind={d.kind as FileKind} size={20} sub={d.kind === 'lesson' ? modeOfItem(d) ?? undefined : undefined} />,
       preview: <FilePreview p={{ kind: d.kind as FileKind, title: d.title, colour: kindColour(d.kind as FileKind), img: worldOf(d) }} />,
       lead: byMe ? undefined : <Avatar k={d.owner} name={d.ownerName} size={22} />,
+      what: d.kind === 'lesson' ? wordsFor(d) : KIND_LABEL[d.kind],
       note: byMe ? withWhom(Object.values(d.members ?? {}).map((m) => m.name.split(' ')[0])) : d.ownerName,
       open: (e?: Click) => { if (!openDocPicture(d, docs, e)) go(`/doc/${d.id}`, e); },
       menu: (): MenuItem[] => [
@@ -383,6 +385,7 @@ export function SharedPlace({ uid, lessons, onOpenLesson }: { uid: string; lesso
         id: 's:' + x.id, at: x.updated ?? x.at ?? 0, name: x.title ?? 'No name', to: `/s/${x.id}`, icon: <FileIcon kind={kind} size={20} sub={taught ?? (x.item?.type as string | undefined)} />,
         preview: <FilePreview p={{ kind, title: x.title ?? '', colour: kindColour(kind) }} />,
         lead: byMe ? undefined : <Avatar k={(x as Share).owner} name={x.ownerName} size={22} />,
+        what: taught ? MODE_LABEL[taught] : undefined,
         note: byMe ? ((x as Share).mode === 'link' ? 'Anyone with the link' : withWhom(((x as Share).people ?? []).map(nameOf))) : [x.ownerName, sharedOn(x.updated ?? x.at)].filter(Boolean).join(' · '),
         open: (e?: Click) => go(`/s/${x.id}`, e),
         menu: (): MenuItem[] => [

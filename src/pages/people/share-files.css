@@ -19,7 +19,7 @@
 .pp-who .pp-rename h2 { margin: 0; }
 .pp-who-edit { position: absolute; top: 50%; left: calc(100% + 4px); transform: translateY(-50%); display: grid; place-items: center; width: 30px; height: 30px; flex: none; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--muted); cursor: pointer; }
 .pp-who-edit:hover { background: var(--menu-hover); color: var(--ink); }
-.pp-thing-main > .pp-add-ic { display: grid; place-items: center; flex: none; width: 30px; height: 30px; box-sizing: border-box; border-radius: 50%; background: var(--row-on); color: var(--accent-text); }
+.pp-thing-main > .pp-add-ic { display: grid; place-items: center; flex: none; width: 30px; height: 30px; box-sizing: border-box; border-radius: 50%; background: var(--row-on); color: color-mix(in srgb, var(--accent-text) 80%, var(--ink)); }
 .pp-thing .mb, .pp-thing > .icon-btn { margin-left: auto; flex: none; }
 .pp-leave { margin: 16px 0 0; }
 /* The windows opened from People have its colour, as the page behind them does. */

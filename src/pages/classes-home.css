@@ -11,7 +11,7 @@
 .ch-next-main { position: relative; background: var(--cover-1, #ecebe7); }
 .ch-next-text { position: relative; display: flex; flex-direction: column; align-items: flex-start; max-width: 58%; padding: 32px; }
 .ch-next-text p { margin: 0; }
-.ch-when { display: flex; align-items: center; gap: 8px; color: var(--accent-text); font: 700 14px/1.4 var(--sans); }
+.ch-when { display: flex; align-items: center; gap: 8px; color: color-mix(in srgb, var(--accent-text) 88%, var(--ink)); font: 700 14px/1.4 var(--sans); }
 .ch-next h2 { margin: 4px 0; font: 600 32px/1.15 var(--serif); letter-spacing: -.01em; overflow-wrap: anywhere; text-wrap: balance; }
 .ch-what { color: var(--muted); font: 14.5px/1.4 var(--sans); }
 .ch-next-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }

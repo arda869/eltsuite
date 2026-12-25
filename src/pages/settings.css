@@ -14,7 +14,7 @@
 .stg-place > .ui-icon { flex: none; color: var(--muted); }
 .stg-place > .stg-go { display: none; margin-left: auto; color: var(--muted); }
 .stg-place:hover { background: var(--menu-hover); }
-.stg-place.on { background: var(--row-on); color: var(--accent-text); font-weight: 600; }
+.stg-place.on { background: var(--row-on); color: color-mix(in srgb, var(--accent-text) 80%, var(--ink)); font-weight: 600; }
 .stg-place.on > .ui-icon { color: inherit; }
 .stg-place:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .stg-place.is-first { position: relative; margin-top: 17px; }

@@ -14,7 +14,7 @@
 .pp .chat-acts { display: flex; align-items: center; gap: 8px; flex: none; }
 .pp .chat-acts .icon-btn { display: grid; place-items: center; width: 36px; height: 36px; min-height: 36px; box-sizing: border-box; padding: 0; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); }
 .pp .chat-acts .icon-btn:hover:not(:disabled) { background: var(--menu-hover); }
-.pp .chat-acts .icon-btn.on { border-color: transparent; background: var(--row-on); color: var(--accent-text); }
+.pp .chat-acts .icon-btn.on { border-color: transparent; background: var(--row-on); color: color-mix(in srgb, var(--accent-text) 80%, var(--ink)); }
 .pp .chat-body { padding: 20px 24px; }
 .pp .chat-day-h { background: none; color: var(--muted); font: 400 12px var(--sans); }
 .pp .bub { max-width: min(430px, 84%); }

@@ -107,7 +107,7 @@ function SavedRecording() {
     : <><h1>This recording isn’t here any more</h1><p>It may have been deleted, or it isn’t shared with you.</p></>}<Link className="btn primary" to="/media">Open Media Editor</Link></main></div>;
   if (manifest && (manifest.kind === 'link' || manifest.video)) return <div className="studio"><StudioBar title={archived?.name || manifest.title || 'Script and timing'} kind={manifest.video ? 'video' : 'audio'} classId={classId} /><ScriptEditor embedded classId={classId} mediaId={mediaId} manifest={manifest} title={archived?.name || manifest.title} onSave={saveLines} onClose={finish} /></div>;
   return <div className="studio"><main className="studio-sound">{stemWarning&&<p className="hint" role="status">{stemWarning}</p>}{source && item && uid ? <SoundEditor
-    source={source} classId={classId} rec={mediaId} folder={item.folder} backLabel={`Back to ${from?.label ?? 'Media Editor'}`} onBack={finish} onSaved={() => { showToast(`“${item.name}” is up to date.`); finish(); }} onSaveScript={saveLines}
+    source={source} classId={classId} rec={mediaId} folder={item.folder} backLabel={`Back to ${from?.label ?? 'Media Editor'}`} onBack={finish} onSaved={(_, __, going) => { showToast(`“${item.name}” is up to date.`); if (!going) finish(); }} onSaveScript={saveLines}
     replace={{ name: item.name, uses: () => findUses(item), run: (blob, meta, progress) => replaceSound(uid, item, blob, meta, progress) }}
   /> : <Loader label="Opening the recording" />}</main></div>;
 }
@@ -121,7 +121,7 @@ export function SoundUploadStudio() {
   const { from, finish } = useFinish();
   const [source] = useState<SoundSource>(() => ({ blank: true, recorded: true, name: 'Recording', buffer: new AudioBuffer({ length: 1, sampleRate: 48000 }) }));
   if (!user) return <Loader label="Opening the Recording editor" />;
-  const onSaved = (s: SavedSound) => { showToast(`“${s.title}” is in My Files.`); finish(); };
+  const onSaved = (s: SavedSound, _leaving?: boolean, going?: boolean) => { showToast(`“${s.title}” is in My Files.`); if (!going) finish(); };
   return <div className="studio"><main className="studio-sound"><SoundEditor source={source} classId={'user:' + user.uid} backLabel={`Back to ${from?.label ?? 'Media Editor'}`} start={start === 'speech' || start === 'song' ? start : undefined} onBack={finish} onSaved={onSaved} /></main></div>;
 }
 

@@ -196,7 +196,7 @@ export function HomeView({ head, make, tools, picks, folders, files, view, ready
           </div>
         ) : (
           <div className="ftile-grid">
-            {files.map((f) => <FileTile key={f.key} id={f.key} name={f.name} title={f.title} picks={picks} menu={f.menu} drag={f.drag} icon={<FileIcon kind={f.kind} size={20} sub={f.sub} />} preview={<FilePreview p={f.preview} />} marks={f.marks} lead={avatar(f)} note={f.reason} />)}
+            {files.map((f) => <FileTile key={f.key} id={f.key} name={f.name} title={f.title} picks={picks} menu={f.menu} drag={f.drag} icon={<FileIcon kind={f.kind} size={20} sub={f.sub} />} preview={<FilePreview p={f.preview} />} marks={f.marks} lead={avatar(f)} note={f.reason} what={f.kindLabel} />)}
           </div>
         )}
       </section>

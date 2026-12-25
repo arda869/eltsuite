@@ -1,4 +1,4 @@
-import { type DragEvent, type MouseEvent, type ReactNode } from 'react';
+import { useId, type DragEvent, type MouseEvent, type ReactNode } from 'react';
 import { FileLink, type Click } from '../lib/openFile';
 import { usePicks, type Picks } from '../lib/filePicks';
 import { openMenu, openMenuAt, type MenuItem } from './ContextMenu';
@@ -34,26 +34,28 @@ export function PickBox({ id, name, picks }: { id: string; name: string; picks: 
   );
 }
 
-function Main({ id, name, picks, title, to, label, children }: Pick<Common, 'id' | 'name' | 'picks' | 'title'> & { to?: string; label?: string; children: ReactNode }) {
+function Main({ id, name, picks, title, to, label, about, children }: Pick<Common, 'id' | 'name' | 'picks' | 'title'> & { to?: string; label?: string; /** The words under it, read after its name. */ about?: string; children: ReactNode }) {
   // While it is renamed, the tile holds a text box, so it isn't a button.
   if (title) return <span className="ftile-main">{children}</span>;
-  const own = { className: 'ftile-main', 'data-main': true, 'aria-describedby': HOW, ...picks.press(id) };
+  const own = { className: 'ftile-main', 'data-main': true, 'aria-describedby': about ? `${about} ${HOW}` : HOW, ...picks.press(id) };
   return to
     ? <FileLink to={to} label={label} draggable={false} {...own} aria-label={picks.sel.has(id) ? `${name}, chosen` : name}>{children}</FileLink>
     : <button type="button" {...own} aria-label={name} aria-pressed={picks.sel.has(id)}>{children}</button>;
 }
 
-export function FileTile({ id, name, picks, title, menu, drag, cut, className = '', icon, preview, lead, note, marks, to, label, acts }: Common & {
+export function FileTile({ id, name, picks, title, menu, drag, cut, className = '', icon, preview, lead, note, what, marks, to, label, acts }: Common & {
   icon: ReactNode; preview: ReactNode; /** Before the note: whose it is. */ lead?: ReactNode; /** Why it is here, or its kind and when it changed. */ note?: ReactNode;
   /** Small signs over the preview: shared, a length. */ marks?: ReactNode;
+  /** What it is, when the note doesn't say it: its icon in words. */ what?: string;
   /** Its address, when it has one. */ to?: string; label?: string; /** More buttons before its ⋮. */ acts?: ReactNode;
 }) {
+  const about = useId();
   return (
     <article data-sel={id} data-cut={cut || undefined} className={`ma-card ftile-file ${picks.sel.has(id) ? 'chosen ' : ''}${className}`} onContextMenu={menu && picks.menu(id, (e) => openMenu(e, menu()))} {...drag}>
-      <Main id={id} name={name} picks={picks} title={title} to={to} label={label}>
-        <span className="ftile-h">{icon}{title ?? <b className="ftile-name" title={name}>{name}</b>}</span>
+      <Main id={id} name={name} picks={picks} title={title} to={to} label={label} about={what || note ? about : undefined}>
+        <span className="ftile-h"><span className="ftile-ic" data-tip={what}>{icon}</span>{title ?? <b className="ftile-name" title={name}>{name}</b>}</span>
         <span className="ftile-prev">{preview}{marks}</span>
-        {(note || lead) && <span className="ftile-f">{lead}<span className="ftile-note">{note}</span></span>}
+        {(note || lead || what) && <span className="ftile-f">{lead}<span className="ftile-note" id={about}>{what && <span className="sr-only">{what}. </span>}{note}</span></span>}
       </Main>
       {canHover() && <PickBox id={id} name={name} picks={picks} />}
       <span className="ftile-acts">{acts}{menu && <MoreButton name={name} menu={menu} />}</span>
@@ -91,7 +93,7 @@ export const BarButton = ({ icon, label, onClick, menu }: { icon: string; label:
     /* In a narrow bar only the icon shows, so its name is a tip. */ onPointerEnter={(e) => (e.currentTarget.offsetWidth < 40 ? e.currentTarget.setAttribute('data-tip', label) : e.currentTarget.removeAttribute('data-tip'))}><UiIcon name={icon} size={14} /> {label}</button>
 );
 
-export type GridItem = { id: string; name: string; icon: ReactNode; preview: ReactNode; lead?: ReactNode; note?: ReactNode; to?: string; open: (e?: Click) => void; menu?: () => MenuItem[] };
+export type GridItem = { id: string; name: string; icon: ReactNode; preview: ReactNode; lead?: ReactNode; note?: ReactNode; what?: string; to?: string; open: (e?: Click) => void; menu?: () => MenuItem[] };
 /** A page's grid of files under its heading, with everything a grid of files does. */
 export function TileGrid({ items, heading, from, bar }: { items: GridItem[]; heading?: ReactNode; /** What the file's mark says it goes back to. */ from?: string; bar?: (chosen: Set<string>, picks: Picks) => ReactNode }) {
   const picks = usePicks(items.map((i) => i.id), (k, e) => items.find((i) => i.id === k)?.open(e));
@@ -108,7 +110,7 @@ export function TileGrid({ items, heading, from, bar }: { items: GridItem[]; hea
       </div>
       <PickHow />
       <div className="ftile-grid">
-        {items.map((i) => <FileTile key={i.id} id={i.id} name={i.name} picks={picks} icon={i.icon} preview={i.preview} lead={i.lead} note={i.note} to={i.to} label={from} menu={i.menu} />)}
+        {items.map((i) => <FileTile key={i.id} id={i.id} name={i.name} picks={picks} icon={i.icon} preview={i.preview} lead={i.lead} note={i.note} what={i.what} to={i.to} label={from} menu={i.menu} />)}
       </div>
     </>
   );

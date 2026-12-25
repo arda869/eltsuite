@@ -159,6 +159,8 @@
 .class-page .rp-sum { margin: 0; color: var(--muted); font-weight: 400; }
 .rp-card { overflow: hidden; }
 .class-page .rp .rp-marks { overflow: hidden; } .class-page .rp-marks li:last-child { border-bottom: 0; } .class-page .rp-marks button { padding: 8px 16px; }
+/* Words for screen readers in a cell stay inside the part that scrolls. */
+.class-page .rp-scroll { position: relative; }
 .class-page .rp-table { font-size: 14px; }
 .class-page .rp-table th { padding: 12px 16px; vertical-align: bottom; white-space: normal; text-transform: none; letter-spacing: 0; font-size: 13px; }
 .class-page .rp-table td { height: 52px; padding: 4px 16px; box-sizing: border-box; }

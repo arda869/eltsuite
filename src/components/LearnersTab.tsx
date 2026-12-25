@@ -254,7 +254,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
           <ul className="lr-pins">{joined.map((a) => <li key={a.name}><span>{a.name}</span><b>{a.pin}</b></li>)}</ul>
         </Window>
       ) : (
-        <Window size="sm" steady title={tr('Add learners')} onClose={close} className="lr-adding" note={error || undefined} actions={<>
+        <Window size="sm" steady title={tr('Add learners')} onClose={close} className="lr-adding" note={error ? <span className="error" role="alert">{error}</span> : undefined} actions={<>
           <button type="button" className="btn" disabled={busy === 'add'} onClick={close}>Cancel</button>
           <button type="submit" form="lr-add" className="btn primary" disabled={busy === 'add' || nTyped + nPicked === 0}>{busy === 'add' ? 'Adding…' : tr(nTyped + nPicked === 1 ? 'Add 1 learner' : `Add ${nTyped + nPicked || ''} learners`).replace('  ', ' ')}</button>
         </>}>

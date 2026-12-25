@@ -67,7 +67,7 @@ export function openers({ p, B, demo, menu }) {
   const insert = async (what) => { await add(); await wn().getByRole('combobox').or(wn().getByRole('searchbox')).first().fill(what); await rest(p, 400); await p.keyboard.press('Enter'); await rest(p, 1200); };
   const classMenu = async (item) => { await go(cls); await p.getByRole('button', { name: 'Class actions' }).first().click(); await p.getByRole('menuitem', { name: item }).click(); await wn().waitFor(); return wn(); };
   const lessonMenu = async (item, then) => { await go(cls); await p.getByText('Present perfect: experiences').first().waitFor(); await p.getByRole('button', { name: /^(More|Lesson options|Options|Actions)/ }).last().click(); await p.getByRole('menuitem', { name: item }).first().click(); if (then) await p.getByRole('menuitem', { name: then }).first().click(); await wn().waitFor(); return wn(); };
-  const speech = async (item) => { await go(B + '/test/speech/fixture.html?as=teacher'); await p.getByRole('button', { name: 'Make with AI', exact: true }).click(); await p.getByRole('menuitem', { name: item, exact: true }).click(); await wn().waitFor(); return wn(); };
+  const speech = async (item) => { await go(B + '/test/speech/fixture.html?as=teacher'); await p.locator('.sx-menus').getByRole('menuitem', { name: 'Add', exact: true }).click(); await p.getByRole('menuitem', { name: item, exact: true }).click(); await wn().waitFor(); return wn(); };
   const people = async (item) => { await go(B + '/messages'); await p.getByRole('button', { name: /^New/ }).first().click(); await p.getByRole('menuitem', { name: item, exact: true }).click(); await wn().waitFor(); return wn(); };
   let activity, set;
   const hub = async (button) => {
@@ -114,7 +114,7 @@ export function openers({ p, B, demo, menu }) {
     'Share (Collab)': async () => { await doc(); await p.getByRole('button', { name: 'Share', exact: true }).click(); await wn().waitFor(); return wn(); },
     'Search the menus': async () => { await doc(); await p.keyboard.press('Alt+/'); const d = p.locator('.ms-dialog'); await d.waitFor(); return d; },
     'Class settings': () => classMenu('Class settings'),
-    'Invite learners': async () => { await go(cls); await p.getByRole('button', { name: /Invite/ }).first().click(); await wn().waitFor(); return wn(); },
+    'Invite learners': async () => { await go(cls); await p.locator('.cw-code').click(); await wn().waitFor(); return wn(); },
     'Copy to another class': () => lessonMenu(/^Copy…/, /^To another class/),
     'Lesson recap': () => lessonMenu(/^Lesson recap/),
     'Set a date': () => lessonMenu(/^Set a date/),
@@ -128,9 +128,9 @@ export function openers({ p, B, demo, menu }) {
     'Move to a folder': async () => { await go(B + '/my-files?show=files'); await p.getByText(/^Term plan/).first().click({ button: 'right' }); await p.getByRole('menuitem', { name: /^Move/ }).first().click(); await wn().waitFor(); return wn(); },
     'Share (My Files)': async () => { await go(B + '/my-files?show=files'); await p.getByText(/^Term plan/).first().click({ button: 'right' }); await p.getByRole('menuitem', { name: /^Share/ }).first().click(); await wn().waitFor(); return wn(); },
     'Search everything (Ctrl+K)': async () => { await go(B + '/classes'); await p.getByRole('button', { name: 'Make a class', exact: true }).first().waitFor(); await p.keyboard.press('Control+k'); const d = p.locator('.sp-back > .sp'); await d.waitFor(); return d; },
-    'Make a song': () => speech('Make song'),
-    'Make a dialogue': () => speech('Make speech'),
-    'Discover': async () => { await go(B + '/classes'); await p.getByRole('button', { name: 'Help', exact: true }).click(); await p.getByRole('menuitem', { name: /^Feature tips/ }).click(); const d = p.locator('#discovery-panel'); await d.waitFor(); return d; },
+    'Make a song': () => speech('Song…'),
+    'Make a dialogue': () => speech('Speech…'),
+    'Discover': async () => { await go(B + '/classes'); await p.getByRole('button', { name: 'Help', exact: true }).click(); const d = p.getByRole('dialog', { name: 'Help', exact: true }); await d.waitFor(); await d.getByRole('navigation', { name: 'Help views' }).getByRole('button', { name: 'Feature tips', exact: true }).click(); await d.waitFor(); return d; },
     'Resource Hub: activity': () => hub(),
     'Resource Hub: add to a class': () => hub('Add to a class'),
     'Resource Hub: adapt': () => hub('Adapt for my class'),

@@ -34,11 +34,11 @@ export async function filesSelect(s, b, base, axe, out) {
   await types.getByRole('checkbox', { name: /^Collab documents/ }).check(); await item('Alpha notes').waitFor(); await types.getByRole('checkbox', { name: 'Any type' }).check(); await types.getByRole('checkbox', { name: /^Collab documents/ }).check(); await p.keyboard.press('Escape');
   await item('Bravo words').waitFor({ state: 'detached' }); await p.reload(); await item('Bravo words').waitFor();
 
-  for (const layout of ['Icons', 'List']) {
-    await p.goto(base + '/my-files?show=files'); await p.getByRole('radio', { name: layout, exact: true }).click();
+  for (const layout of ['Cards', 'A list']) {
+    await p.goto(base + '/my-files?show=files'); await p.getByRole('button', { name: layout, exact: true }).click();
     await item('Alpha notes').click(); assert.deepEqual(await chosen(), ['Alpha notes'], layout);
     await bar.getByRole('button', { name: 'Open', exact: true }).waitFor();
-    if (layout === 'Icons') await axe(p, 'A file chosen in My Files', out);
+    if (layout === 'Cards') await axe(p, 'A file chosen in My Files', out);
     // Ctrl adds and takes away; Shift takes everything between; a plain click starts again.
     await item('Charlie plan').click({ modifiers: ['ControlOrMeta'] }); assert.deepEqual(await chosen(), ['Alpha notes', 'Charlie plan'], layout);
     await item('Alpha notes').click({ modifiers: ['ControlOrMeta'] }); assert.deepEqual(await chosen(), ['Charlie plan'], layout);
@@ -51,7 +51,7 @@ export async function filesSelect(s, b, base, axe, out) {
     await item('Alpha notes').click(); await p.keyboard.press('Escape'); assert.deepEqual(await chosen(), []);
     // Two clicks open, and so does Enter; the arrows move and Space chooses.
     await item('Delta letter').dblclick(); await p.waitForURL('**/doc/*'); await p.locator('.ProseMirror').waitFor(); await p.goBack(); await item(order[0]).waitFor();
-    await item(order[0]).click(); await p.keyboard.press(layout === 'List' ? 'ArrowDown' : 'ArrowRight'); 
+    await item(order[0]).click(); await p.keyboard.press(layout === 'A list' ? 'ArrowDown' : 'ArrowRight'); 
     assert.deepEqual(await chosen(), [order[1]], `${layout}: the arrow goes to the next file`);
     await p.keyboard.press('Space'); assert.deepEqual(await chosen(), [], `${layout}: Space lets go`); await p.keyboard.press('Space');
     await p.keyboard.press('Enter'); await p.waitForURL('**/doc/*'); await p.goBack(); await item(order[0]).waitFor();
@@ -64,7 +64,7 @@ export async function filesSelect(s, b, base, axe, out) {
   await head.getByRole('button', { name: 'Name', exact: true }).click(); assert.equal(await head.getAttribute('aria-sort'), 'ascending'); assert.deepEqual(await inOrder(), names);
   await head.getByRole('button', { name: 'Name', exact: true }).click(); assert.equal(await head.getAttribute('aria-sort'), 'descending'); assert.deepEqual(await inOrder(), [...names].reverse());
   // Several dragged into a folder together, and one Undo.
-  await p.getByRole('radio', { name: 'Icons', exact: true }).click();
+  await p.getByRole('button', { name: 'Cards', exact: true }).click();
   await item('Alpha notes').click(); await item('Charlie plan').click({ modifiers: ['ControlOrMeta'] });
   await item('Alpha notes').dragTo(p.locator('.ma-fcard', { hasText: 'Spring term' })); await item('Alpha notes').waitFor({ state: 'detached' }); assert.equal(await item('Charlie plan').count(), 0, 'both moved');
   await p.getByRole('button', { name: 'Undo', exact: true }).click(); await item('Alpha notes').waitFor(); await item('Charlie plan').waitFor();

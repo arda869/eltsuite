@@ -81,7 +81,7 @@ type Picked = { kind: 'clip'; track: string; id: string } | { kind: 'line'; id: 
 const newTrack = (name: string, kind: Track['kind'] = 'voice'): Track => ({ id: newId(), name, kind, clips: [], gain: 1, mute: false, solo: false, noise: 0, echo: 0 });
 
 // rec: which recording this is, for its draft: its media id, or 'new'.
-type EditorProps = { source: SoundSource; classId: string; onSaved: (s: SavedSound, leaving?: boolean) => void; onBack: () => void; backLabel: string; folder?: string; replace?: ReplaceTarget; onSaveScript?: (lines: ScriptLine[]) => Promise<void>; rec?: string; /** Opens Make speech or Make song at once. */ start?: 'speech' | 'song'; /** Where a video chosen here goes, when it isn't to video mode's own page. */ onOpenVideo?: (f: File) => void };
+type EditorProps = { source: SoundSource; classId: string; onSaved: (s: SavedSound, leaving?: boolean, /** The teacher is on the way somewhere else: go nowhere. */ going?: boolean) => void; onBack: () => void; backLabel: string; folder?: string; replace?: ReplaceTarget; onSaveScript?: (lines: ScriptLine[]) => Promise<void>; rec?: string; /** Opens Make speech or Make song at once. */ start?: 'speech' | 'song'; /** Where a video chosen here goes, when it isn't to video mode's own page. */ onOpenVideo?: (f: File) => void };
 
 const lengthOf = (p: Project) => { const t = Math.round(projectLen(p)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 
@@ -1233,7 +1233,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       const { mediaId, archiveId } = await store(made, name, (stage, q) => setSaving({ stage, p: base + q * (1 - base) }));
       const { sc } = made;
       await endDraft();
-      onSaved({ mediaId, archiveId, title: name, script: sc }, leaving.current === 'mark');
+      onSaved({ mediaId, archiveId, title: name, script: sc }, leaving.current === 'mark', typeof leaving.current === 'function');
       if (typeof leaving.current === 'function') leaving.current();
     } catch (e) {
       console.error(e);
@@ -1280,7 +1280,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       setSaving({ stage: 'Replacing it everywhere', p: base });
       await replace.run(blob, { script: sc, duration, pauses, ...(stemSource?{stemSource}:{}), ...(project?{project}:{}) }, (q) => setSaving({ stage: 'Replacing it everywhere', p: base + q * (0.99 - base) }));
       await endDraft();
-      onSaved({ mediaId: '', archiveId: '', title: replace.name, script: sc }, leaving.current === 'mark');
+      onSaved({ mediaId: '', archiveId: '', title: replace.name, script: sc }, leaving.current === 'mark', typeof leaving.current === 'function');
       if (typeof leaving.current === 'function') leaving.current();
     } catch (e) {
       console.error(e);
