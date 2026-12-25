@@ -1,3 +1,4 @@
+import { localDay } from './days';
 import { markStep } from '../start/steps';
 import {
   collection,
@@ -210,5 +211,5 @@ export function classDates(c: Pick<ClassDoc, 'dates'>): string {
   return a ? `From ${f(a)}` : b ? `Until ${f(b)}` : '';
 }
 // Whether the course is on today: before it starts, running, or finished.
-export const classPhase = (c: Pick<ClassDoc, 'dates'>, today = new Date().toISOString().slice(0, 10)): 'soon' | 'on' | 'done' | '' =>
+export const classPhase = (c: Pick<ClassDoc, 'dates'>, today = localDay()): 'soon' | 'on' | 'done' | '' =>
   !c.dates?.start && !c.dates?.end ? '' : c.dates?.start && today < c.dates.start ? 'soon' : c.dates?.end && today > c.dates.end ? 'done' : 'on';

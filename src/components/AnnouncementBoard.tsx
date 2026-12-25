@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAnnouncements, type Announcement } from '../lib/announce';
+import { serverNow } from '../lib/serverTime';
 
 // The class announcements board on the learner's home screen: pinned messages first, then the
 // history. Unread ones are marked until the learner opens the board.
@@ -20,7 +21,7 @@ export function AnnouncementBoard({ classId, learnerId }: { classId: string; lea
   const rest = list.filter((a) => !a.pinned);
   useEffect(() => {
     if (!open) return;
-    const now = Date.now();
+    const now = serverNow();
     setSeenAt(now);
     try {
       localStorage.setItem(key, String(now));

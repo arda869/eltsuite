@@ -1,3 +1,4 @@
+import { localDay } from './days';
 import { useEffect, useMemo, useState } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { db } from './firebase';
@@ -61,7 +62,7 @@ export function useKeptShared(classId: string, on: boolean, itemId?: string) {
 }
 export const correctAttendance = (classId: string, a: Attendance, minutes: number | null, note = '') => setDoc(doc(db, 'classes', classId, 'attendance', a.id), { corrected: minutes, note }, { merge: true });
 export const addAttendance = (classId: string, itemId: string, learner: { id: string; uid: string; name: string }, minutes: number) =>
-  setDoc(doc(db, 'classes', classId, 'attendance', `${itemId}_${learner.uid}`), { itemId, learnerId: learner.id, uid: learner.uid, name: learner.name, day: new Date().toISOString().slice(0, 10), firstAt: Date.now(), lastAt: Date.now(), minutes: 0, corrected: minutes, note: 'added by the teacher' }, { merge: true });
+  setDoc(doc(db, 'classes', classId, 'attendance', `${itemId}_${learner.uid}`), { itemId, learnerId: learner.id, uid: learner.uid, name: learner.name, day: localDay(), firstAt: Date.now(), lastAt: Date.now(), minutes: 0, corrected: minutes, note: 'added by the teacher' }, { merge: true });
 // Back to not recorded. Only for a record the teacher added: minutes counted in the lesson are never thrown away.
 export const removeAttendance = (classId: string, id: string) => deleteDoc(doc(db, 'classes', classId, 'attendance', id));
 export const restoreAttendance = (classId: string, { id, ...a }: Attendance) => setDoc(doc(db, 'classes', classId, 'attendance', id), a);

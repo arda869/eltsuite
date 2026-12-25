@@ -1,3 +1,4 @@
+import { localDay } from '../lib/days';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
@@ -88,7 +89,7 @@ export function DeckResults({ classId, deckKey, cfg, cards, use, title, closed }
   const csv = () => {
     const cell = (v: string | number) => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
     const lines = [['Learner', 'First opened', 'Last opened', 'Cards known', 'Said they know', 'Right with help', 'Right on their own', 'Earlier progress', 'Marked right themselves', 'Nearly right', 'Not answered', 'Cards', 'Ways used', 'Hardest for them', 'Status', 'Practice time (minutes)', 'Best Test score', 'Race answers right', 'Race answers', 'Game answers right', 'Game answers'],
-      ...named.map((r) => { const m = sumOf(r); return [r.name, r.firstAt ? new Date(r.firstAt).toISOString().slice(0, 10) : '', r.lastAt ? new Date(r.lastAt).toISOString().slice(0, 10) : '', m.known, m.confidence, m.assisted, m.unaided, m.earlier, m.override, m.near, m.skipped, cards.length, modesOf(r).join('; '), hardFor(r).join('; '), STATUS_LABEL[learnerStatus(rule, recOf(r), ids)], Math.round(r.time / 60000), r.test ? r.test.best : '', m.race.r, m.race.r + m.race.w, m.game.r, m.game.r + m.game.w]; }),
+      ...named.map((r) => { const m = sumOf(r); return [r.name, r.firstAt ? localDay(r.firstAt) : '', r.lastAt ? localDay(r.lastAt) : '', m.known, m.confidence, m.assisted, m.unaided, m.earlier, m.override, m.near, m.skipped, cards.length, modesOf(r).join('; '), hardFor(r).join('; '), STATUS_LABEL[learnerStatus(rule, recOf(r), ids)], Math.round(r.time / 60000), r.test ? r.test.best : '', m.race.r, m.race.r + m.race.w, m.game.r, m.game.r + m.game.w]; }),
       ...notStarted.map((l) => [l.name, '', '', 0, 0, 0, 0, 0, 0, 0, 0, cards.length, '', '', STATUS_LABEL['not started'], 0, '', 0, 0, 0, 0])];
     downloadCsv('Flashcard progress', lines.map((l) => l.map(cell).join(',')).join('\n'));
   };

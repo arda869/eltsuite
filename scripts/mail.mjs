@@ -298,7 +298,7 @@ if (R) {
       const send = async (g, method) => {
         const cancel = method === 'CANCEL';
         const kind = cancel ? 'Cancelled' : g.h ? 'Updated' : 'Invitation';
-        const subject = `${kind}: ${s.title || 'Meeting'}, ${new Date(s.start).toLocaleString('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+        const subject = `${kind}: ${s.title || 'Meeting'}, ${new Date(s.start).toLocaleString('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' })}`;
         const facts = [`<b>When:</b> ${L.esc(when(s.start))}–${L.esc(endClock)} (${L.esc(zoneName)})`, repeats ? `<b>Repeats:</b> ${L.esc(repeats)}` : '', `<b>Where:</b> ${L.esc(where)}`].filter(Boolean);
         const body = L.pad(
           L.kicker(cancel ? 'Cancelled' : g.h ? 'Changed' : 'You’re invited') +
@@ -313,7 +313,7 @@ if (R) {
           from: FROM,
           to: g.email,
           subject,
-          html: L.frame({ title: subject, preview: cancel ? 'This meeting is cancelled.' : `${owner} · ${when(s.start)}`, body, footer: `You get this because ${L.esc(owner)} added ${L.esc(g.email)} to a meeting in ELT Suite.` }),
+          html: L.frame({ title: subject, preview: cancel ? 'This meeting is cancelled.' : `${owner} · ${when(s.start)} (${zoneName})`, body, footer: `You get this because ${L.esc(owner)} added ${L.esc(g.email)} to a meeting in ELT Suite.` }),
           icalEvent: {
             method,
             filename: cancel ? 'cancel.ics' : 'invite.ics',

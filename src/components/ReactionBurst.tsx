@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Signal } from '../lib/session';
 import { Icon } from '../editor/Icons';
 import { REACTIONS } from './LiveExtras';
+import { serverNow } from '../lib/serverTime';
 
 // Learners' quick reactions float up on the teacher's screen for a moment.
 export function ReactionBurst({ signals }: { signals: Record<string, Signal> }) {
@@ -13,7 +14,7 @@ export function ReactionBurst({ signals }: { signals: Record<string, Signal> }) 
       if (!s.reaction || !s.reactionAt || seen.current[uid] === s.reactionAt) continue;
       const first = seen.current[uid] === undefined;
       seen.current[uid] = s.reactionAt;
-      if (first && Date.now() - s.reactionAt > 4000) continue;
+      if (first && serverNow() - s.reactionAt > 4000) continue;
       fresh.push({ id: uid + s.reactionAt, icon: REACTIONS.find((r) => r.key === s.reaction)?.icon ?? 'smile', name: s.name.split(' ')[0], x: 10 + Math.random() * 80 });
     }
     if (!fresh.length) return;

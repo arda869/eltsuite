@@ -59,7 +59,7 @@ export function RecapView({ r, learnerLinks, comment }: { r: Omit<Recap, 'uid' |
           {r.homework.map((h) => (
             <li key={h.id}>
               {learnerLinks ? <Link to={`/learn/${h.id}`}>{h.title}</Link> : <b>{h.title}</b>}
-              {h.due && <span>Due {new Date(h.due).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span>}
+              {h.due && <span>Due {new Date(h.due).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).replace(' at ', ', ')}</span>}
             </li>
           ))}
         </ul>

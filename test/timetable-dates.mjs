@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import ts from 'typescript';
-const source = readFileSync(new URL('../src/pages/timetable/dates.ts', import.meta.url), 'utf8');
-const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
-const { span, step, spanTitle } = await import('data:text/javascript;base64,' + Buffer.from(outputText).toString('base64'));
+import { build } from 'esbuild';
+const out = await build({ entryPoints: [new URL('../src/pages/timetable/dates.ts', import.meta.url).pathname], bundle: true, write: false, format: 'esm' });
+const { span, step, spanTitle } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 for (const zone of ['Asia/Hong_Kong', 'America/New_York', 'Europe/London']) {
   process.env.TZ = zone;
   for (const date of ['2026-10-30T12:00:00', '2026-12-31T12:00:00', '2026-03-07T12:00:00', '2026-10-24T12:00:00']) {

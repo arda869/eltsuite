@@ -1,3 +1,4 @@
+import { localDay } from '../lib/days';
 import { Window } from '../components/Window';
 import { ParagraphStyle } from './word/paragraphStyle';
 import { ListStyles } from './word/listStyles';
@@ -20,7 +21,7 @@ const fmtDate = (iso: string) => {
   const d = new Date(iso + 'T12:00:00');
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
 };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDay();
 
 // ---------------------------------------------------------------------------------- date chip
 function DateView({ node, updateAttributes, editor }: NodeViewProps) {

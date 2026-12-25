@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { collection, doc, increment, onSnapshot, serverTimestamp, setDoc, type Timestamp } from 'firebase/firestore';
+import { collection, doc, getDoc, increment, onSnapshot, serverTimestamp, setDoc, type Timestamp } from 'firebase/firestore';
 import { useRef } from 'react';
+import { localDay } from './days';
 import { db } from './firebase';
+import { serverNow } from './serverTime';
 import { useOpenCall } from './calls';
 
 export type Presence = { id: string; name: string; learnerId: string; itemId: string; taskId: string; avatar?: string; at?: Timestamp; video?: boolean };
 
+const SAME_LESSON = 12 * 3600e3;
 // Learners send a heartbeat every 30 seconds while the app is open.
 export function usePresenceBeat(classId: string, uid: string | undefined, info: { name: string; learnerId: string; itemId: string; taskId: string; avatar?: string; live?: boolean }) {
   const { name, learnerId, itemId, taskId, avatar = '', live = false } = info;
@@ -15,15 +18,23 @@ export function usePresenceBeat(classId: string, uid: string | undefined, info: 
   useEffect(() => {
     if (!classId || !uid) return;
     const ref = doc(db, 'classes', classId, 'presence', uid);
-    const beat = () => {
+    const beat = async () => {
       if (document.visibilityState === 'hidden') return;
       setDoc(ref, { name, learnerId, itemId, taskId, avatar, at: serverTimestamp(), ...(video ? { video: true } : {}) }).catch(() => {});
       // Attendance: while in a lesson, add the half minute since the last beat.
-      if (itemId && learnerId && live) setDoc(doc(db, 'classes', classId, 'attendance', `${itemId}_${uid}`), { itemId, learnerId, uid, name, day: new Date().toISOString().slice(0, 10), firstAt: lastFirst.current[itemId] ?? Date.now(), lastAt: Date.now(), minutes: increment(0.5) }, { merge: true }).catch(() => {});
-      if (itemId && !lastFirst.current[itemId]) lastFirst.current[itemId] = Date.now();
+      if (!itemId || !learnerId || !live) return;
+      const mine = doc(db, 'classes', classId, 'attendance', `${itemId}_${uid}`), now = serverNow();
+      // When they came is kept when the page is opened again in the same lesson, also when that is after midnight.
+      if (!lastFirst.current[itemId]) {
+        lastFirst.current[itemId] = now;
+        const was = Number((await getDoc(mine).catch(() => null))?.data()?.firstAt);
+        if (was < now && now - was < SAME_LESSON) lastFirst.current[itemId] = was;
+      }
+      const firstAt = lastFirst.current[itemId];
+      setDoc(mine, { itemId, learnerId, uid, name, day: localDay(firstAt), firstAt, lastAt: now, minutes: increment(0.5) }, { merge: true }).catch(() => {});
     };
-    beat();
-    const t = window.setInterval(beat, 30000);
+    void beat();
+    const t = window.setInterval(() => void beat(), 30000);
     document.addEventListener('visibilitychange', beat);
     return () => {
       window.clearInterval(t);
@@ -32,7 +43,7 @@ export function usePresenceBeat(classId: string, uid: string | undefined, info: 
   }, [classId, uid, name, learnerId, itemId, taskId, avatar, live, video]);
 }
 
-export const isOnline = (p: Presence) => Date.now() - (p.at?.toMillis?.() ?? Date.now()) < 75000;
+export const isOnline = (p: Presence) => { const now = serverNow(); return now - (p.at?.toMillis?.() ?? now) < 75000; };
 
 export function usePresence(classId: string, enabled = true) {
   const [list, setList] = useState<Presence[]>([]);

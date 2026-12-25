@@ -1,4 +1,4 @@
-import { load, mutate, subscribe } from './store';
+import { load, mutate, serverTime, subscribe } from './store';
 
 // In-memory (localStorage) Firestore stand-in for screenshots and multi-tab tests.
 type Data = Record<string, unknown>;
@@ -41,7 +41,7 @@ const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 function apply(prev: unknown, v: unknown): unknown {
   if (v && typeof v === 'object' && SENT in (v as Data)) {
     const s = v as Data;
-    if (s[SENT] === 'ts') return { __ts: Date.now() };
+    if (s[SENT] === 'ts') return { __ts: serverTime() };
     if (s[SENT] === 'union') return [...(Array.isArray(prev) ? prev : []), ...(s.v as unknown[]).map(freeze).filter((x) => !(Array.isArray(prev) && prev.some((p) => eq(p, x))))];
     if (s[SENT] === 'remove') return (Array.isArray(prev) ? prev : []).filter((p) => !(s.v as unknown[]).some((x) => eq(freeze(x), p)));
     if (s[SENT] === 'inc') return ((prev as number) ?? 0) + (s.n as number);

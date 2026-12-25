@@ -18,7 +18,9 @@ export function ItemDateWindow({ c, item, onClose }: { c: ClassDoc; item: Item; 
   async function save(clear = false) {
     if (busy) return;
     const link = url.trim();
-    const ms = !clear && at ? new Date(at).getTime() : null;
+    // Unchanged, the moment is kept: in the hour that comes twice, the words alone would give the first of the two.
+    const was = lesson ? item.schedule?.at : item.due;
+    const ms = clear || !at ? null : was && at === toLocal(was) ? was : new Date(at).getTime();
     if (ms && withLink && link && !/^https:\/\//i.test(link)) return setError('The video link should start with https://');
     setBusy(true);
     setError('');

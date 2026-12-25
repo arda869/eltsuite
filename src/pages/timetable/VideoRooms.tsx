@@ -1,3 +1,4 @@
+import { dayDiff } from '../../lib/days';
 import { useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { UiIcon } from '../../components/UiIcon';
@@ -8,7 +9,7 @@ import type { ClassDoc } from '../../lib/classes';
 import { strongAccent } from '../../lib/lessonStyle';
 import { external, joinText, joinUrl } from '../../lib/meetings';
 import type { Presence } from '../../lib/presence';
-import { dayKey, isNow, type Occurrence } from '../../lib/sessions';
+import { isNow, type Occurrence } from '../../lib/sessions';
 import { theme } from '../../lib/themes';
 import { clock, shortDay } from './dates';
 import type { Calls } from './useCalls';
@@ -18,7 +19,7 @@ import type { Calls } from './useCalls';
 
 export type Room = { key: string; name: string; line: string; color: string; icon: 'video' | 'phone'; hot: boolean; button?: string; label?: string; off?: boolean; go?: () => void };
 
-const when = (t: number) => (dayKey(t) === dayKey(Date.now()) ? 'today' : dayKey(t) === dayKey(Date.now() + 864e5) ? 'tomorrow' : shortDay(t)) + ', ' + clock(t);
+const when = (t: number) => (['today', 'tomorrow'][dayDiff(Date.now(), t)] ?? shortDay(t)) + ', ' + clock(t);
 
 export function useRooms({ classes, coming, waiting, calls, teachesOnline, onStart }: { classes: ClassDoc[]; coming: Occurrence[]; waiting: Record<string, Presence[]>; calls: Calls; teachesOnline: (o: Occurrence) => boolean; onStart: (o: Occurrence) => void }): Room[] {
   const open = useOpenCall();

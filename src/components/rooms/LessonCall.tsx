@@ -1,3 +1,5 @@
+import { dayDiff } from '../../lib/days';
+import { serverNow } from '../../lib/serverTime';
 import { PaneTabs, type PaneTab } from '../PaneTabs';
 import { RecordingNotice } from '../LessonRecording';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -71,8 +73,7 @@ const readPlan = (key: string): Plan | null => {
 };
 const lastSeen = (ms?: number) => {
   if (!ms) return 'Not seen in this class yet';
-  const day = (d: number) => new Date(d).setHours(0, 0, 0, 0);
-  const n = Math.round((day(Date.now()) - day(ms)) / 864e5);
+  const n = dayDiff(ms, Date.now());
   const d = new Date(ms);
   return 'Last seen ' + (n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 7 ? `on ${d.toLocaleDateString('en-GB', { weekday: 'long' })}` : `on ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`);
 };
@@ -91,9 +92,9 @@ export function LessonCall(p: Props) {
   const [shownTab, setTab] = useState<PaneTab>('people');
   const tab = shownTab === 'tools' && !p.tools ? 'people' : shownTab;
   useEffect(() => { if (p.openTools) setTab('tools'); }, [p.openTools]);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(serverNow());
   useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    const t = window.setInterval(() => setNow(serverNow()), 1000);
     return () => window.clearInterval(t);
   }, []);
 
@@ -798,7 +799,7 @@ function Missing({ list, face, seen, open, now }: { list: { id: string; name: st
   const [all, setAll] = useState(false);
   const calling = (id: string) => now - (rang[id] ?? 0) < 45_000;
   const ring = (id: string) => {
-    setRang((r) => ({ ...r, [id]: Date.now() }));
+    setRang((r) => ({ ...r, [id]: serverNow() }));
     void ringPerson(id, { url: open.url, title: open.title, kind: open.kind, classId: open.classId ?? null, code: open.code ?? null, byName: callMe().name }).catch(() => (setRang((r) => ({ ...r, [id]: 0 })), void tell('We couldn’t call them just now. Try again.')));
   };
   return (
