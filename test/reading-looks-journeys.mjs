@@ -134,6 +134,69 @@ export const readingLooksJourneys = (session, BASE, slash) => ({
     }
     return s;
   },
+  'Line numbers in a reading text stand beside every fifth line, as a learner and on paper, and count on over a page': async (b) => {
+    const s = await session(b), { p } = s;
+    const say = (t) => ({ type: 'paragraph', content: t ? [{ type: 'text', text: t }] : [] }), long = 'We left the harbour at six in the morning while the town was still asleep, and only a few people stood on the quay to say goodbye. ';
+    const part = [say(long.repeat(3)), { type: 'heading', attrs: { level: 3 }, content: [{ type: 'text', text: 'A new day' }] }, say('Short.'), say(long.repeat(4))];
+    const text = (style, n = 1) => ({ type: 'textBox', attrs: { style, tone: 'grey', label: 'At sea', meta: '', side: 'left', symbol: '', numbering: 'lines' }, content: Array.from({ length: n }, () => part).flat() });
+    // Counted another way: a new line starts where a word is lower than the one before it.
+    const wrong = () => {
+      const texts = {}, out = [];
+      document.querySelectorAll('.ln-wrap').forEach((w, i) => (texts[w.dataset.ln ?? i] ??= []).push(w));
+      for (const parts of Object.values(texts)) {
+        const lines = [], nums = [];
+        for (const w of parts) {
+          let last = -1e9;
+          for (const walk = document.createTreeWalker(w.querySelector('.ln-text'), NodeFilter.SHOW_TEXT); walk.nextNode();) for (const m of walk.currentNode.data.matchAll(/\S+/g)) {
+            const r = document.createRange(); r.setStart(walk.currentNode, m.index); r.setEnd(walk.currentNode, m.index + 1);
+            const at = r.getBoundingClientRect(), y = (at.top + at.bottom) / 2;
+            if (at.height && y > last + 9) { lines.push(y); last = y; }
+          }
+          for (const n of w.querySelectorAll('.ln-gutter span')) { const at = n.getBoundingClientRect(); nums.push([+n.textContent, (at.top + at.bottom) / 2]); }
+        }
+        if (nums.length !== Math.floor(lines.length / 5)) out.push(`${nums.length} numbers for ${lines.length} lines`);
+        nums.forEach(([n, y], i) => { if (n !== (i + 1) * 5 || Math.abs(lines[n - 1] - y) > 4) out.push(`${n} is ${Math.round(y - lines[n - 1])} px from its line`); });
+      }
+      return { texts: Object.keys(texts).length, parts: document.querySelectorAll('.ln-wrap').length, out };
+    };
+    const styles = ['paper', 'box', 'email', 'feature', 'cutting'];
+    const lettered = [['email', { look: 'window' }], ['email', { look: 'simple' }], ['browser']].map(([k, more = null]) => { const b = text(k); return { ...b, attrs: { ...b.attrs, numbering: 'paras', more } }; });
+    await lesson(s, BASE, [...styles.map((k) => text(k)), ...lettered]);
+    await p.locator('.tbox.s-paper').first().waitFor();
+    await p.getByRole('button', { name: 'As a learner', exact: true }).first().click();
+    for (const width of [1100, 390]) {
+      await p.setViewportSize({ width, height: 900 });
+      await until(p, async () => { const saw = await p.evaluate(wrong); return saw.texts === styles.length && !saw.out.length; }, `A line number is beside the wrong line at ${width} px`);
+    }
+    // A paragraph's letter is 26 px before it: it needs that much room, and a little more, inside the box.
+    const room = await p.evaluate(() => [...document.querySelectorAll('.task-body .num-paras .tbox-body > :is(p, .para)')].map((e) => Math.round(e.getBoundingClientRect().left - e.closest('.tbox').getBoundingClientRect().left)));
+    if (room.length < lettered.length || room.some((x) => x < 38)) throw Error('Paragraph letters touch the edge of an email or a web page: ' + room);
+    for (const [density, size, style] of [['cozy'], ['dense'], ['cozy', 'xl'], ['cozy', 'normal', 'exam']]) {
+      const html = await p.evaluate(async ({ boxes, density, size, style }) => {
+        const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
+        return worksheetHtml('Lines', boxes.map((box) => ({ kind: 'task', task: flattenTask({ title: 'Read', instructions: 'Read the text.', content: { type: 'doc', content: [box] } }) })), { header: true, key: false, paper: 'A4', density, columns: density === 'dense' ? 2 : 1, accent: '#5b6b46', media: {}, ...(size ? { size } : {}), ...(style ? { lessonStyle: style } : {}) });
+      }, { boxes: [text('paper', 6), ...styles.map((k) => text(k))], density, size, style });
+      const out = await b.newPage({ viewport: { width: 1300, height: 1200 } });
+      await out.goto(`${BASE}/dev.html`); await out.setContent(html);
+      await out.waitForFunction(() => window.__laidOut, null, { timeout: 40000 });
+      const saw = await out.evaluate(wrong);
+      await out.close();
+      if (saw.texts !== styles.length + 1 || saw.parts <= saw.texts || saw.out.length) throw Error(`Line numbers on paper, ${[density, size, style].filter(Boolean).join(', ')}: ${JSON.stringify(saw)}`);
+    }
+    return s;
+  },
+  'A lesson plan: a framework keeps the stages typed, and one Undo takes only the framework back': async (b) => {
+    const s = await session(b), { p } = s;
+    const id = await lesson(s, BASE, [{ type: 'tt', attrs: { kind: 'plan', mode: 'template', data: {} } }, { type: 'paragraph' }]);
+    const stages = async () => { const d = (await saved(s, id)).find((n) => n.type === 'tt').attrs.data; return [0, 1, 2, 3, 4].map((i) => d[`s${i}.stage`] ?? ''); };
+    await field(p).locator('.tt-plan .c-stage').first().getByRole('textbox').click(); await p.keyboard.type('My warmer');
+    await until(p, async () => (await stages())[0] === 'My warmer', 'The stage typed was not saved.');
+    await field(p).getByRole('button', { name: 'PPP', exact: true }).click();
+    await until(p, async () => { const x = await stages(); return x[0] === 'My warmer' && x.slice(1).every(Boolean); }, 'The framework should fill the empty stages and keep the one typed.');
+    await p.keyboard.press('ControlOrMeta+z');
+    await until(p, async () => { const x = await stages(); return x[0] === 'My warmer' && !x.slice(1).some(Boolean); }, 'One Undo should take back the framework, not what was typed.');
+    return s;
+  },
   'Reading looks in a Collab document: added from the menu, typed in and kept': async (b) => {
     const s = await session(b), { p } = s;
     const id = await p.evaluate(async () => {

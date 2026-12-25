@@ -10,6 +10,7 @@ const list = { type: 'bulletList', content: ['one', 'two'].map((t) => ({ type: '
 const box = (style, label) => ({ type: 'textBox', attrs: { style, tone: 'sand', label, meta: '', side: 'left', symbol: '!' }, content: [p('Use this with a length of time.'), list, p('The last line.')] });
 const boxes = [['info', 'Good to know'], ['box', 'Tip'], ['exam', 'Questions 1 to 4'], ['sticky', ''], ['email', 'Sunday'], ['browser', 'News'], ['notebook', 'My notes'], ['message', 'Sam'], ['speech', 'Alex'], ...['label', 'ribbon', 'notepad', 'owl'].map((look) => ['info', 'Good to know', look])]
   .map(([k, l, look]) => { const one = box(k, l); if (look) one.attrs.more = { look }; return { id: 'box-' + (look ?? k), title: 'A box', instructions: 'Look at the box.', content: [one] }; });
+boxes.push({ id: 'box-line-numbers', title: 'A box', instructions: 'Look at the box.', content: [{ ...box('box', 'Tip'), attrs: { ...box('box', 'Tip').attrs, numbering: 'lines' }, content: Array.from({ length: 6 }, (_, i) => p(`Line ${i + 1}.`)) }] });
 const b = await chromium.launch(), STYLES = ['adult', 'young', 'exam'], found = {};
 let bad = 0, all = [];
 // The lesson style belongs to the class, so each style has a browser (and a class) of its own.

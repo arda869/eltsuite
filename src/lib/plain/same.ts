@@ -35,7 +35,8 @@ const PLAY: Attrs = { gridSize: 4, boardStyle: 'snake', seconds: 60, scoring: tr
 export const usualOf = (type: string): Attrs => ({ ...DEFAULTS[type], ...(type === 'communicativeActivity' ? { settings: PLAY } : type === 'miniGame' ? { mini: MINI } : {}) });
 export const PLAIN_DEFAULTS = DEFAULTS;
 
-const IDS = new Set(['id', 'activityItemId', 'docKey', 'sessionId', 'anchor', 'snap', 'fresh', 'missing', 'copiedAt', 'order', 'rev']);
+const IDS = new Set(['id', 'activityItemId', 'docKey', 'sessionId', 'anchor', 'snap', 'fresh', 'missing', 'copiedAt', 'order', 'rev',
+  'moved']); // where a box's words were in an earlier look (readingLooks.ts): the words themselves are in the text
 const empty = (v: unknown): boolean => v === undefined || v === null || v === '' || v === false || (Array.isArray(v) ? !v.length : typeof v === 'object' && !Object.keys(v as object).length);
 export const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
