@@ -194,8 +194,18 @@ test('very long text stays readable: the torn edge keeps its size on a tall card
   assert.ok(points.length > 20);
   for (const y of points) assert.match(y, /^(0|100%|min\([\d.]+%, [\d.]+px\)|calc\(100% - min\([\d.]+%, [\d.]+px\)\))$/);
   assert.doesNotMatch(css('activities.css'), /\.ca-torn \.ca-strip \{[^}]*polygon/);
-  for (const [file, rule] of [['writing-puzzles.css', '.pw-sheet {'], ['writing-puzzles.css', '.pw-story {'], ['december-activities.css', '.ca-fsw .ca-fsw-q {']]) {
+  for (const [file, rule] of [['writing-puzzles.css', '.pw-sheet {'], ['pieces.css', '.ca-cue, .ca-taboo-word {'], ['writing-puzzles.css', '.pw-story {'], ['december-activities.css', '.ca-fsw .ca-fsw-q {']]) {
     const at = css(file).indexOf(rule); assert.ok(at >= 0, rule);
     assert.match(css(file).slice(at, css(file).indexOf('}', at)), /overflow-wrap: anywhere/, rule);
   }
+});
+
+test('pictures and long words keep to their own card: dominoes, Pelmanism, bingo and matching tiles', () => {
+  const css = name => readFileSync(new URL('../src/communicative/' + name, import.meta.url), 'utf8');
+  const rule = (file, selector) => { const at = css(file).indexOf('\n' + selector); assert.ok(at >= 0, selector); return css(file).slice(at, css(file).indexOf('}', at)); };
+  assert.match(rule('pieces.css', '.ca-domino > span:has(> .ca-pic) {'), /flex-direction: column/); // the words keep the width of their half
+  assert.match(rule('pieces.css', '.ca .ca-memory .ca-mcard .face .ca-pic {'), /min-height: 0/); // the picture gives way to the words
+  assert.match(rule('pieces.css', '.ca-bingo .ca-cell {'), /min-width: 0/); // a tall square never runs over the next one
+  assert.match(rule('writing-puzzles.css', '.ft-edge {'), /max-height: \d+px/);
+  assert.match(css('TileBoard.tsx'), /ft-edge[^>]*data-fit-words/);
 });
