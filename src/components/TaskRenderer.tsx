@@ -479,7 +479,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     <span key={key} className="gap-result" data-qid={id}>
       {num(id)}
       <span className={right === null ? 'ans' : right ? 'ans right' : 'ans wrong'}>{shown || '—'}</span>
-      <span className="sr-only">{right === null ? 'Your teacher will check this one.' : right ? 'Correct.' : 'Not right.'}{right === false && !hideAnswers && fix ? ' The answer is' : ''}</span>
+      <span className="sr-only">{right === null ? (shown ? 'Your teacher will check this one.' : 'No answer.') : right ? 'Correct.' : 'Not right.'}{right === false && !hideAnswers && fix ? ' The answer is' : ''}</span>
       {right === true ? TICK : right === false && !hideAnswers && fix && <span className="fix">{fix}</span>}
     </span>
   );

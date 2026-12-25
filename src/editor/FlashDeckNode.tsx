@@ -11,7 +11,7 @@ import { withRest } from './AtRest';
 function Setup({ node, update }: Pick<ElementProps, 'node' | 'update'>) {
   const use = (node.attrs.use ?? null) as DeckUse | null;
   return <>
-    {use?.race && <p className="hint deck-race-note">In Teach live, choose Activities, then Flashcards race. Teams see the race on the classroom screen and answer on their phones.</p>}
+    {use?.race && <p className="hint deck-race-note">In Teach live, open Tools, then Flashcards race. Teams see the race on the classroom screen and answer on their phones.</p>}
     <DeckSetup deck={(node.attrs.deck ?? null) as Deck | null} use={use} onDeck={(d) => update({ deck: d, ...(node.attrs.use ? {} : { use: NEW_USE }) })} onUse={(u) => update({ use: u })} />
   </>;
 }
