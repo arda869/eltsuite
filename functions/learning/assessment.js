@@ -1,6 +1,6 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { getDatabase } from 'firebase-admin/database';
+import { getDatabaseWithUrl } from 'firebase-admin/database';
 import { isAnswered, questionIds, scoreQuestion, toMarkIds } from './question-core.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { keepForTeacher } from './shared-copy.js';
@@ -185,8 +185,8 @@ export async function assessCopyForLearner(db, realtime, auth, data, now = Date.
 
 const RTDB = 'https://lesson-lit-default-rtdb.asia-southeast1.firebasedatabase.app';
 export const assessTask = onCall({ region: 'us-central1', maxInstances: 10 }, request => request.data?.shared === true && request.data?.action === 'keep'
-  ? keepForTeacher(getFirestore(), getDatabase(undefined, RTDB), request.auth, request.data) : request.data?.shared === true
-  ? assessCopyForLearner(getFirestore(), getDatabase(undefined, RTDB), request.auth, request.data)
+  ? keepForTeacher(getFirestore(), getDatabaseWithUrl(RTDB), request.auth, request.data) : request.data?.shared === true
+  ? assessCopyForLearner(getFirestore(), getDatabaseWithUrl(RTDB), request.auth, request.data)
   : assessTaskForLearner(getFirestore(), request.auth, request.data));
 
 export async function resubmitCorrectionForLearner(db, auth, data, now = Date.now()) {
