@@ -176,12 +176,12 @@ export function BoxFrame({ attrs, children: kids, editable, onMeta, counts, phot
       }
       return (
         <div className={cls}>
-          <div className="tbox-mailhead" {...ce}>
+          {(editable || attrs.meta || attrs.label) && <div className="tbox-mailhead" {...ce}>
             {(editable || attrs.meta) && <span className="k">From</span>}
             {field('meta', 'Sara', 'v')}
             {(editable || attrs.label) && <span className="k">Subject</span>}
             {field('label', 'Greetings from Lisbon', 'v')}
-          </div>
+          </div>}
           <div className="tbox-body">{children}</div>
         </div>
       );
@@ -375,7 +375,7 @@ function TextBoxPanel(p: ElementProps) {
               </span>
             </div>
           )}
-          {attrs.style !== 'exam' && colour}
+          {!['exam', 'speech'].includes(attrs.style) && colour}
           {attrs.style === 'email' && <PSeg label="Look" value={moreOf(node.attrs).look === 'window' ? 'window' : 'simple'} options={[['simple', 'Simple'], ['window', 'In a window']] as const} set={(look) => update({ more: { ...moreOf(node.attrs), look } })} />}
           {['box', 'exam', 'paper', 'browser', 'email', 'notebook'].includes(attrs.style) && (
             <PSeg label="Numbering" value={attrs.numbering ?? 'none'} options={[['none', 'None'], ['paras', 'Paragraph letters'], ['lines', 'Line numbers']] as const} set={(v) => update({ numbering: v })} />

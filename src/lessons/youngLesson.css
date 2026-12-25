@@ -276,10 +276,6 @@
 [data-lesson-style='young'] .task-body .word-count.off { background: var(--yl-pick); color: var(--yl-strong); }
 
 /* Word banks, word order and pins: tiles you pick up ------------------------------------------- */
-[data-lesson-style='young'] .task-body .word-bank {
-  display: flex; flex-wrap: wrap; align-items: center; gap: calc(12px * var(--dn-space, 1)) 12px; margin: calc(4px * var(--dn-space, 1)) 0 calc(22px * var(--dn-space, 1)); padding: calc(16px * var(--dn-space, 1)) 16px; border: 0; border-radius: 22px;
-  background: var(--yl-tray); box-shadow: inset 0 2px 0 color-mix(in srgb, var(--ink) 5%, transparent);
-}
 [data-lesson-style='young'] .task-body .bank-word {
   display: inline-flex; align-items: center; justify-content: center; min-height: 52px; min-width: 52px; padding: 6px 20px; margin: 0;
   border-radius: 16px; border: 2px solid var(--yl-line); background: var(--yl-surface); box-shadow: 0 4px 0 var(--yl-key);
@@ -302,7 +298,6 @@
 [data-lesson-style='young'] .task-body .match-help {
   display: inline-flex; align-items: center; gap: 8px; margin: 0; font: 700 15px/1.35 var(--yl-label); color: var(--yl-soft);
 }
-[data-lesson-style='young'] .task-body .bank-hint { flex-basis: 100%; order: 99; margin-left: 2px; }
 [data-lesson-style='young'] .task-body :is(.bank-hint, .match-help)::before { content: ''; flex: none; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--yl-i-hand) center / contain no-repeat; mask: var(--yl-i-hand) center / contain no-repeat; }
 
 /* Gaps for words from the bank. */
@@ -604,16 +599,6 @@
 [data-lesson-style='young'] .task-body .stacked-choice .stack:not(:has(> .opt:nth-child(4):last-child)) { grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); }
 [data-lesson-style='young'] .task-body .match-q { max-width: none; }
 
-/* The word box: one strip across the page. The word the example used is crossed out. */
-[data-lesson-style='young'] .task-body .word-bank {
-  gap: calc(8px * var(--dn-space, 1)) 12px; margin: 0 0 calc(24px * var(--dn-space, 1)); padding: calc(12px * var(--dn-space, 1)) 16px;
-  border: var(--yl-b) solid var(--yl-frame); border-radius: 20px; background: var(--yl-stage); box-shadow: none;
-}
-[data-lesson-style='young'] .task-body .word-bank .bank-word { min-height: 44px; padding: 4px 16px; border-radius: 12px; box-shadow: 0 3px 0 var(--yl-key); }
-[data-lesson-style='young'] .task-body .word-bank .bank-word.used { opacity: .45; }
-[data-lesson-style='young'] .task-body .word-bank .bank-word.in-example { text-decoration: line-through 2px; color: var(--yl-soft); }
-[data-lesson-style='young'] .task-body .word-bank .bank-hint { flex-basis: auto; margin: 0 0 0 auto; font-size: 14px; }
-
 /* Talking: every line in a bubble as long as its words, the speaker's name on its edge. The second
    speaker's bubbles stand a little to the right, so a child can follow who says what. */
 [data-lesson-style='young'] .dialogue .dl { position: relative; display: block; width: fit-content; max-width: min(94%, 640px); margin: 0 0 calc(12px * var(--dn-space, 1)); padding-top: 14px; }
@@ -666,7 +651,6 @@
   [data-lesson-style='young'] .slash-sep { display: none; }
   [data-lesson-style='young'] .pp { gap: 16px 12px; }
   [data-lesson-style='young'] .pp-body p:has(> .pic-rendered:only-child) { min-height: 116px; }
-  [data-lesson-style='young'] .task-body .word-bank .bank-hint { flex-basis: 100%; margin: 0; }
   [data-lesson-style='young'] .task-body .stacked-choice .stack { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   [data-lesson-style='young'] .dialogue .dl { max-width: 96%; }
   [data-lesson-style='young'] .task-body table:not(.cal-grid, .tbl-set) :is(td, th) { padding: 8px; }
@@ -677,5 +661,5 @@
 }
 
 /* A young learner's speech bubble is the same one, rounder and with bigger words. (one-look: written here on purpose.) */
-[data-lesson-style='young'] .tbox.one-look.s-speech .bubble { padding: calc(12px * var(--dn-space, 1)) 20px; border-radius: 20px; border-top-right-radius: 0; font-size: 18px; }
+[data-lesson-style='young'] .tbox.one-look.s-speech .bubble { padding: calc(12px * var(--dn-space, 1)) calc(20px * var(--dn-side, 1)); border-radius: 20px; border-top-right-radius: 0; font-size: 18px; }
 [data-lesson-style='young'] .tbox.one-look.s-speech.side-right .bubble { border-radius: 20px; border-top-left-radius: 0; }

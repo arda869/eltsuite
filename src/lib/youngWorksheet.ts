@@ -84,10 +84,6 @@ export function youngSheetCss(origin = '') {
 .unit table:not(.tbl-set) :is(td, th) + :is(td, th) { border-left: .7pt solid var(--tint-line); }
 .unit table:not(.tbl-set) th { font-weight: 700; }
 .unit table:not(.tbl-set) tr:first-child > :is(td, th) { border-top: 0; border-bottom: 0; background: var(--accent-strong); color: #fff; font: 800 11pt/1.4 Karla, sans-serif; }
-/* The word box: one strip across the page; the word the example used is crossed out. */
-.wordbox { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.4mm 9mm; margin: 0 0 4mm; padding: 2.4mm 5mm; border: 1.2pt solid var(--accent) !important; border-radius: 4mm; background: #fff; }
-.wordbox span { padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none; font-weight: 700; }
-.wordbox span.w-used { text-decoration: line-through; text-decoration-thickness: 1.2pt; color: #8a857f; }
 /* A place to draw, with the writing beside it. */
 .draw-box { height: 58mm; border: 1.2pt solid var(--accent); border-radius: 4mm; }
 .q-gap { white-space: nowrap; }

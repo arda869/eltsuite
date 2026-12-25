@@ -753,7 +753,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     const words: string[] = [...((node.attrs?.words ?? []) as string[])].sort((x, y) => x.localeCompare(y, undefined, { sensitivity: 'base' }));
     const remaining = [...placedWords];
     return (
-      <div key={key} className="word-bank" aria-label="Word bank">
+      <div key={key} className="word-bank-row">
+      <div className="word-bank one-look" role="group" aria-label="Words to use">
         {words.map((w, i) => {
           const usedAt = remaining.findIndex((p) => normalise(p) === normalise(w));
           const used = usedAt >= 0;
@@ -784,6 +785,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             </button>
           );
         })}
+      </div>
         {!locked && <span className="hint bank-hint">{picked ? 'Now tap a gap.' : 'Tap a word, then tap a gap. Or drag it.'}</span>}
       </div>
     );

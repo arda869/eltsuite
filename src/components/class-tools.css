@@ -73,9 +73,9 @@
 .pp-lines .btn { align-self: flex-start; }
 .pp-ends { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .poll-pane > .btn.primary { justify-content: center; width: 100%; height: 36px; }
-.pp-count { display: flex; align-items: baseline; gap: 8px; }
+.pp-count { display: flex; align-items: baseline; gap: calc(8px * var(--dn-space, 1)) 8px; }
 .pp-count b { font: 700 24px/1 var(--sans); font-variant-numeric: tabular-nums; }
-.poll-pane .sv-results { gap: 12px; margin: 0; }
+.poll-pane .sv-results { gap: calc(12px * var(--dn-space, 1)) 12px; margin: 0; }
 .poll-pane .sv-q-prompt { font-size: 15px; }
 .poll-pane .sv-bar-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
 .poll-pane .sv-bar-row .sv-bar { grid-column: 1 / -1; grid-row: 2; height: 8px; }

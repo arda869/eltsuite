@@ -264,14 +264,14 @@ export function tileEls(th: Theme, at: At, P: number, on = false, o: { line?: st
 }
 
 type Pill = { runs: Run[]; used?: boolean };
-/** Words to use, each in a pill. bank: between two lines. tray: in the dashed box they are taken from. big: words
+/** Words to use, each in a pill. bank: plain words in one pale strip, the same in every lesson style. tray: in the dashed box they are taken from. big: words
  * to choose one of. In Exam Prep they are plain words in a box. moved: on the answer slide they are somewhere else.
  * hand: a learner wrote them. */
 export function pills(c: Ctx, list: Pill[], o: { right?: number; as?: 'bank' | 'tray' | 'big' | 'plain'; moved?: boolean; hand?: boolean } = {}): Unit {
-  const { th } = c, as = o.as ?? 'plain', young = th.style === 'young', exam = th.style === 'exam', held = as === 'bank' || as === 'tray';
+  const { th } = c, as = o.as ?? 'plain', young = th.style === 'young', exam = th.style === 'exam', bank = as === 'bank', held = bank || as === 'tray';
   const plan = (size: number, full: number) => {
-    const P = px(th, size), s = Math.max(LEAST, Math.round(size * (as === 'big' ? 1.04 : 0.98))), h = (as === 'big' ? 36 : young ? 38 : 27.5) * P, side = (as === 'big' ? 16 : young ? 14 : exam ? 8 : 12.5) * P, gap = (as === 'big' || exam ? 9 : 6.5) * P, down = (young ? 12 : 7) * P;
-    const padX = exam || young || as === 'tray' ? 9 * P : 0, padY = (held ? (young ? 10 : as === 'tray' ? 8 : 8) : 0) * P * (th.space < 1 ? 0.7 : 1), w = full - (held ? padX * 2 : 0), rows: { i: number; x: number; w: number; paras: (m: Mode) => Para[] }[][] = [[]];
+    const P = px(th, size), s = Math.max(LEAST, Math.round(size * (as === 'big' ? 1.04 : 0.98))), h = (as === 'big' ? 36 : young && !bank ? 38 : 27.5) * P, side = (as === 'big' ? 16 : bank ? 10 : young ? 14 : exam ? 8 : 12.5) * P, gap = (as === 'big' || exam ? 9 : 6.5) * P, down = (bank ? 2 : young ? 12 : 7) * P;
+    const padX = held || exam || young ? 9 * P : 0, padY = (held ? (young && !bank ? 10 : 7) : 0) * P * (th.space < 1 ? 0.7 : 1), w = full - (held ? padX * 2 : 0), rows: { i: number; x: number; w: number; paras: (m: Mode) => Para[] }[][] = [[]];
     let x = 0;
     list.forEach((item, i) => {
       const paras = (m: Mode): Para[] => {
@@ -284,7 +284,7 @@ export function pills(c: Ctx, list: Pill[], o: { right?: number; as?: 'bank' | '
       rows[rows.length - 1].push({ i, x, w: wide, paras });
       x += wide + gap;
     });
-    return { P, h, rows, down, padX: held ? padX : 0, padY, all: rows.length * h + (rows.length - 1) * down + padY * 2 + (young ? 4 * P : 0) };
+    return { P, h, rows, down, padX: held ? padX : 0, padY, all: rows.length * h + (rows.length - 1) * down + padY * 2 + (young && !bank ? 4 * P : 0) };
   };
   return {
     kind: 'block', gap: near(th, 0.7),
@@ -292,13 +292,11 @@ export function pills(c: Ctx, list: Pill[], o: { right?: number; as?: 'bank' | '
     draw: (size, at, mode) => {
       const p = plan(size, at.w), out: El[] = [], box = { x: at.x, y: at.y, w: at.w, h: p.all };
       if (as === 'tray') out.push({ k: 'shape', name: 'Words to move', shape: 'round', radius: 12 * p.P, ...box, line: exam ? th.ink : th.line, lw: 1, dash: true });
-      else if (as === 'bank' && young) out.push({ k: 'shape', name: 'Word box', shape: 'round', radius: 16 * p.P, ...box, fill: th.tint, line: mix(th.bright, th.card, 0.45), lw: 1.5 });
-      else if (as === 'bank' && exam) out.push({ k: 'shape', name: 'Word box', shape: 'rect', ...box, fill: th.card, line: th.ink, lw: 1 });
-      else if (as === 'bank') [at.y, at.y + p.all].forEach((y) => out.push({ k: 'line', name: 'Word box', x1: at.x, y1: y, x2: at.x + at.w, y2: y, color: th.hair, lw: 1 }));
+      else if (bank) out.push({ k: 'shape', name: 'Word box', shape: 'round', radius: 4 * p.P, ...box, fill: th.tint2 });
       if (!o.moved || mode === 'ask') p.rows.forEach((row, r) => row.forEach((it) => {
         const on = mode === 'answers' && o.right === it.i, spot = { x: at.x + p.padX + it.x, y: at.y + p.padY + r * (p.h + p.down), w: it.w, h: p.h };
         if (young) out.push(...tileEls(th, spot, p.P, on, { radius: 12 }), ...textEls('Word', it.paras(mode), spot, th, { valign: 'middle' }));
-        else if (exam) out.push(...textEls('Word', it.paras(mode), spot, th, { valign: 'middle', ...(on ? { shape: 'rect', line: th.pen, lw: 1.5 } : {}) }));
+        else if (exam || bank) out.push(...textEls('Word', it.paras(mode), spot, th, { valign: 'middle', ...(on ? { shape: 'rect', line: th.pen, lw: 1.5 } : {}) }));
         else out.push(...card('Word', it.paras(mode), spot, th, { radius: p.h / 2, pad: [0, 0.04, 0, 0.04], line: on ? th.pen : th.line, lw: on ? 1.5 : 1 }));
       }));
       return out;

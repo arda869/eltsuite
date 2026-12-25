@@ -132,7 +132,6 @@
 .task-frame[data-lesson-style='exam'] .match-right .match-item { border-radius: 0; }
 .task-frame[data-lesson-style='exam'] .match-help { font: 400 13px var(--exam-face); color: var(--x-muted); }
 /* Word bank and drop gaps (Part 6 boxes) */
-.task-frame[data-lesson-style='exam'] .word-bank { border: 1px solid var(--x-ink); border-radius: 0; }
 .task-frame[data-lesson-style='exam'] .bank-word { border-radius: 0 !important; border: 1px solid transparent !important; background: none !important; font: 400 16px var(--exam-face) !important; color: var(--x-ink) !important; box-shadow: none !important; }
 .task-frame[data-lesson-style='exam'] .bank-word.picked { border-color: var(--x-ink) !important; background: var(--x-wash) !important; }
 .task-frame[data-lesson-style='exam'] .bank-word.used { color: #9a9a9a !important; text-decoration: line-through; }
@@ -535,7 +534,6 @@
    Its boxes take their line from the space the thing already has. Check: test/exam-same-room.mjs. */
 .task-frame[data-lesson-style='exam'] .task-body .opt { padding-inline: 6px; margin-inline: -9px 0; }
 .task-frame[data-lesson-style='exam'] .task-body .letter { width: 22px !important; height: 22px !important; }
-.task-frame[data-lesson-style='exam'] .word-bank { padding-inline: 12px; }
 .task-frame[data-lesson-style='exam'] .match-right { margin-block: -1px; padding: 0 14px !important; }
 .task-frame[data-lesson-style='exam'] .match-slot { width: 30px !important; height: 24px !important; box-sizing: border-box; }
 .task-frame[data-lesson-style='exam'] :is(.lg-slot, .lg-given) { margin-left: -1px !important; }

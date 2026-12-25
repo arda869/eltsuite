@@ -58,7 +58,7 @@ export function examSheetCss(origin = '', cols = 1) {
 .callout .c-label { display: block; text-align: center; color: var(--accent-strong) !important; font-weight: 700 !important; font-size: 1.12em; text-transform: none; letter-spacing: 0; }
 .callout .c-label { text-align: left; text-transform: uppercase; letter-spacing: .1em; font-size: .8em; }
 .dgw-t, .dgw-l { color: var(--ink); }
-.wordbox span, .kw { border-color: #111; border-radius: 0; }
+.kw { border-color: #111; border-radius: 0; }
 /* A form or a table: an ink box outside, thin grey lines inside. */
 .unit table.grid:not(.tbl-set, .lines-none) { border: ${line}; }
 .unit table.grid:not(.tbl-set) :is(td, th) { padding-inline: 2.4mm; vertical-align: middle; }

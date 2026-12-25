@@ -107,7 +107,7 @@
 .cf.tl-title-in .instr-editor p, .cf.tl-sentence-in .instr-editor p { margin: 0; font: inherit; text-align: inherit; }
 /* A diagram's title, end labels and box labels: the words keep the look of the field they replaced. */
 .cf.dg-cell-label .cf-words.task-instr, .cf.dg-end-in .cf-words.task-instr, .cf.dg-title-in .cf-words.task-instr { font: inherit; line-height: 1.35; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit; }
-.cf.dg-title-in { height: auto; min-height: 32px; padding: 5px 10px; justify-content: center; }
+.cf.dg-title-in { height: auto; min-height: 32px; padding: calc(5px * var(--dn-space, 1)) 10px; justify-content: center; }
 .cf.dg-title-in:hover, .cf.dg-title-in:focus-within { border-color: var(--hair-strong); background: var(--paper); }
 .cf.dg-end-in { min-width: 4ch; }
 .cf.dg-end-in:focus-within { border-bottom-color: var(--dg-ink); }

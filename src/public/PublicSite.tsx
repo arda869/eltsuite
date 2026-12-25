@@ -37,7 +37,8 @@ export function MainButton({ className = '' }: { className?: string }) {
 }
 
 // title: what the browser tab says, when it isn't the name of a public page.
-export function PublicLayout({ children, title }: { children: ReactNode; title?: string }) {
+// about, found: a page whose address isn't in TITLES (a Resource Hub activity) says what it is, and may be found in a search.
+export function PublicLayout({ children, title, about = DESCRIPTION, found = false }: { children: ReactNode; title?: string; about?: string; found?: boolean }) {
   const [menu, setMenu] = useState(false);
   const location = useLocation();
   const toggle = useRef<HTMLButtonElement>(null);
@@ -54,14 +55,14 @@ export function PublicLayout({ children, title }: { children: ReactNode; title?:
     let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.append(canonical); }
     canonical.href = url;
-    const tags = [['property', 'og:title', document.title], ['property', 'og:description', DESCRIPTION], ['property', 'og:url', url], ['name', 'description', DESCRIPTION], ['name', 'robots', TITLES[location.pathname] ? 'index,follow' : 'noindex,nofollow']];
+    const tags = [['property', 'og:title', document.title], ['property', 'og:description', about], ['property', 'og:url', url], ['name', 'description', about], ['name', 'robots', found || TITLES[location.pathname] ? 'index,follow' : 'noindex,nofollow']];
     for (const [attr, key, value] of tags) {
       let meta = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
       if (!meta) { meta = document.createElement('meta'); meta.setAttribute(attr, key); document.head.append(meta); }
       meta.content = value;
     }
     return () => { canonical?.remove(); document.head.querySelector('meta[name="robots"]')?.remove(); };
-  }, [location.pathname, title]);
+  }, [location.pathname, title, about, found]);
   return (
     <div className="pub pub-v2">
       <a className="pub-skip" href="#public-main">Skip to content</a>

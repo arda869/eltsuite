@@ -227,7 +227,7 @@ export function textBox(c: Ctx, b: Callout, label: Run[] | null, inner: Unit[], 
   const kick = label ? (s: number) => [{ ...paraOf(c, label.map((r) => (r.t && th.style !== 'exam' ? { ...r, t: r.t.toUpperCase() } : r)), th.style === 'exam' ? s : small(s, 0.7), 'ask', { bold: true, label: true, color: th.style === 'exam' ? th.accent : tone.ink, ...(th.style === 'exam' ? { align: 'center' as const } : {}) }) }].map((p) => (th.style === 'exam' ? p : { ...p, runs: p.runs.map((r) => ({ ...r, track: r.size * 0.07 })) })) : null;
   const fill = young ? th.tint : tone.fill;
   switch (b.style) {
-    case 'speech': return [spoken(c, label ?? [], inner, { right: a.side === 'right', fill: tone.fill, ink: tone.ink, round })];
+    case 'speech': return [spoken(c, label ?? [], inner, { right: a.side === 'right', fill: th.tint2, ink: th.accent, round })];
     case 'message': return [bubble(c, label ?? [], inner, { right: a.side === 'right', fill: young ? '' : tone.fill, ink: tone.ink, time: b.style === 'message' ? String(a.meta ?? '') : '' })];
     case 'paper': return [boxed(c, null, [...title(), ...inner], { fill: grey ? PAPER.fill : tone.fill, line: PAPER.line, radius: 0, pad: [22, 26], shadow: true, torn: th.style !== 'exam' })];
     case 'browser': return [boxed(c, null, [...title(), ...inner], { fill: grey ? th.card : tone.fill, line: th.line, pad: [14, 20], shadow: true, head: chrome(c, String(a.meta ?? ''), grey ? th.surface : mix(tone.fill, '#e8e8e6', 0.3), true) })];
@@ -272,14 +272,14 @@ const strong = (u: Unit, th: Ctx['th']): Unit => {
 function spoken(c: Ctx, name: Run[], inner: Unit[], o: { right: boolean; fill: string; ink: string; round: boolean }): Unit {
   const { th } = c;
   const plan = (s: number, w: number) => {
-    const P = px(th, s), ph = (o.round ? 20 : 14) * P, pv = (o.round ? 12 : 9) * P, tail = 11 * P, most = Math.min(w * 0.76, 640 * P) - ph * 2, said = name.length ? [paraOf(c, name, small(s, 0.8), 'ask', { bold: true, label: true, color: o.ink })] : [];
-    const words = inner.every((u) => u.paras) ? inner.flatMap((u) => (['ask', 'answers'] as Mode[]).map((m) => widest(u.paras!(s, most, m), most))) : [most], iw = Math.min(most, Math.max(1, ...words, said.length ? widest(said, most) : 0) + 0.05), nh = said.length ? heightOf(said, iw) : 0;
-    return { P, ph, pv, tail, iw, said, nh, h: nh + stackH(inner, s, iw) + pv * 2 };
+    const P = px(th, s), ph = (o.round ? 20 : 14) * P, pv = (o.round ? 12 : 9) * P, tail = 11 * P, step = 104 * P, most = Math.min(w * 0.76, 640 * P) - ph * 2, said = name.length ? [paraOf(c, name, small(s, 0.8), 'ask', { bold: true, label: true, color: o.ink })] : [];
+    const words = inner.every((u) => u.paras) ? inner.flatMap((u) => (['ask', 'answers'] as Mode[]).map((m) => widest(u.paras!(s, most, m), most))) : [most], iw = Math.min(most, Math.max(step + 12 * P - ph * 2, ...words, said.length ? widest(said, most) : 0) + 0.05), nh = said.length ? heightOf(said, iw) : 0;
+    return { P, ph, pv, tail, step, iw, said, nh, h: nh + stackH(inner, s, iw) + pv * 2 };
   };
   return {
     kind: 'text', gap: near(th, 0.5), h: (s, w) => plan(s, w).h,
     draw: (s, at, mode) => {
-      const p = plan(s, at.w), w = p.iw + p.ph * 2, x = o.right ? at.x + at.w - w : at.x, y = at.y;
+      const p = plan(s, at.w), w = p.iw + p.ph * 2, x = o.right ? at.x + Math.min(p.step, at.w - w) : at.x, y = at.y;
       return [
         { k: 'shape', name: 'Point', shape: 'path', x: o.right ? x - p.tail : x + w - 0.01, y, w: p.tail + 0.01, h: 14 * p.P, fill: o.fill, paths: [o.right ? [[0, 0], [1, 0], [1, 1]] : [[0, 0], [1, 0], [0, 1]]] },
         { k: 'shape', name: 'Corner', shape: 'rect', x: o.right ? x : x + w / 2, y, w: w / 2, h: p.h / 2, fill: o.fill },

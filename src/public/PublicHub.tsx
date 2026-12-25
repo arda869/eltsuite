@@ -95,7 +95,7 @@ export function PublicResourcesPage() {
       <main id="public-main" className="pub-page ph">
         <header className="ph-intro">
           <h1>Resource Hub</h1>
-          <p className="ht-lede">Ready activities for English teachers, written to be adapted. Look through some of them now. {open ? 'Make a free account to use the full collection.' : 'Teachers with an account can use the full collection. Accounts are by invitation for now.'}</p>
+          <p className="ht-lede">Ready activities for English teachers, written to be adapted. Look through some of them now. {open ? 'Make a free account to use up to 10 activities, and keep them.' : 'Teachers with an account can use many more. Accounts are by invitation for now.'}</p>
         </header>
         <section className="ph-find" aria-label="Search and filters">
           <div className="rh-search" role="search">
@@ -199,9 +199,9 @@ export function PublicActivityPage() {
   }, [card]);
   const activity = useMemo(() => card?.open ? activityOfCard(card) : null, [card]);
   if (failed) return (
-    <PublicLayout><main id="public-main" className="pub-page pa"><div className="ph-empty"><h1>We couldn’t load this activity.</h1><p>Check your connection and try again.</p><div className="pub-actions"><button type="button" className="pub-button" onClick={() => setAgain((n) => n + 1)}>Try again</button><Link className="pub-secondary" to="/resources">Browse the Resource Hub</Link></div></div></main></PublicLayout>
+    <PublicLayout title="Resource Hub"><main id="public-main" className="pub-page pa"><div className="ph-empty"><h1>We couldn’t load this activity.</h1><p>Check your connection and try again.</p><div className="pub-actions"><button type="button" className="pub-button" onClick={() => setAgain((n) => n + 1)}>Try again</button><Link className="pub-secondary" to="/resources">Browse the Resource Hub</Link></div></div></main></PublicLayout>
   );
-  if (card === undefined) return <PublicLayout><main id="public-main" className="pub-page pa"><p role="status">One moment…</p></main></PublicLayout>;
+  if (card === undefined) return <PublicLayout title="Resource Hub"><main id="public-main" className="pub-page pa"><p role="status">One moment…</p></main></PublicLayout>;
   if (!card) return (
     <PublicLayout><main id="public-main" className="pub-page pa"><div className="ph-empty"><h1>We couldn’t find that activity.</h1><p>It may have moved. Look for it in the Resource Hub.</p><Link className="pub-secondary" to="/resources">Browse the Resource Hub</Link></div></main></PublicLayout>
   );
@@ -215,7 +215,7 @@ export function PublicActivityPage() {
   );
   const copy = async () => { try { await navigator.clipboard.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { setCopied(false); } };
   return (
-    <PublicLayout>
+    <PublicLayout title={card.title} about={card.summary || undefined} found>
       <main id="public-main" className="pub-page pa">
         <Link className="pa-back" to="/resources"><UiIcon name="back" size={16} />Resource Hub</Link>
         <header className="pa-head">

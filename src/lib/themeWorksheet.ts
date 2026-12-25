@@ -10,8 +10,7 @@ export function themeWorksheetCss(style: LessonStyle | undefined) {
     .ml { color: #111 !important; }
     .blank { border-bottom: .8pt dotted #111 !important; }
     .m-ans { display: inline-block; flex: none; box-sizing: border-box; width: 9mm; height: 1.4em; margin-block: -.1em; border: .7pt solid #111; border-bottom-width: .7pt; vertical-align: middle; margin-left: 2.4mm; }
-    .ws-box .tbox.s-paper, .callout, .sortcol, .dgw-c, .wordbox { background: #fff !important; border: .7pt solid #111 !important; border-radius: 0 !important; box-shadow: none !important; transform: none !important; }
-    .wordbox span { border: 0 !important; background: none !important; }
+    .ws-box .tbox.s-paper, .callout, .sortcol, .dgw-c { background: #fff !important; border: .7pt solid #111 !important; border-radius: 0 !important; box-shadow: none !important; transform: none !important; }
     .kw.stem { font: 700 9.6pt ${EXAM_FACE}; letter-spacing: .04em; }
     .lgp-w i, .lgp-w b { display: inline-flex !important; align-items: center; justify-content: center; font: 700 9pt ${EXAM_FACE}; text-transform: uppercase; border: .7pt solid #111 !important; border-radius: 0 !important; margin-left: -.7pt !important; width: 5mm !important; height: 1.4em !important; }
   `;

@@ -1,18 +1,18 @@
 /* AI conversation: a card like every other item's, in the suite's own colours and the class's one. */
-.speak-card { margin: 12px 0; padding: 24px; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); color: var(--ink); }
-.speak-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.speak-card { margin: calc(12px * var(--dn-space, 1)) 0; padding: calc(24px * var(--dn-space, 1)) 24px; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); color: var(--ink); }
+.speak-heading { display: flex; align-items: baseline; justify-content: space-between; gap: calc(16px * var(--dn-space, 1)) 16px; }
 .speak-card .speak-heading h3 { margin: 0; font-family: var(--serif); font-size: 22px; font-weight: 600; line-height: 1.25; letter-spacing: 0; }
 .speak-duration { flex: none; padding: 4px 12px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 12%, var(--paper)); color: var(--accent-text, var(--ink)); font: 600 12px/1.5 var(--sans); }
-.speak-scenario { margin: 8px 0 0 !important; font-family: var(--serif); font-size: 16px; line-height: 1.6; }
-.speak-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px 24px; margin: 16px 0 0; }
+.speak-scenario { margin: calc(8px * var(--dn-space, 1)) 0 0 !important; font-family: var(--serif); font-size: 16px; line-height: 1.6; }
+.speak-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: calc(16px * var(--dn-space, 1)) 24px; margin: calc(16px * var(--dn-space, 1)) 0 0; }
 .speak-facts dt { font: 500 12px/1.5 var(--sans); color: var(--muted); }
 .speak-facts dd { margin: 0; font-family: var(--serif); font-size: 15px; line-height: 1.5; }
-.speak-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 24px 0 8px; }
-.speak-start { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; padding: 8px 24px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; font: 600 14px/1.4 var(--sans); cursor: pointer; }
+.speak-controls { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8px * var(--dn-space, 1)) 8px; margin: calc(24px * var(--dn-space, 1)) 0 calc(8px * var(--dn-space, 1)); }
+.speak-start { display: inline-flex; justify-content: center; align-items: center; gap: calc(8px * var(--dn-space, 1)) 8px; min-height: 44px; padding: calc(8px * var(--dn-space, 1)) 24px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; font: 600 14px/1.4 var(--sans); cursor: pointer; }
 .speak-card button:disabled { opacity: .5; cursor: default; }
 .speak-card :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.speak-note { margin: 8px 0 !important; font: 400 12.5px/1.6 var(--sans) !important; color: var(--muted) !important; }
-.speak-live { display: flex; gap: 16px; align-items: center; margin: 24px 0; padding: 16px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 8%, var(--paper)); font-family: var(--sans); }
+.speak-note { margin: calc(8px * var(--dn-space, 1)) 0 !important; font: 400 12.5px/1.6 var(--sans) !important; color: var(--muted) !important; }
+.speak-live { display: flex; gap: calc(16px * var(--dn-space, 1)) 16px; align-items: center; margin: calc(24px * var(--dn-space, 1)) 0; padding: calc(16px * var(--dn-space, 1)) 16px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 8%, var(--paper)); font-family: var(--sans); }
 .speak-live strong { font-size: 14px; }
 .speak-live p { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
 .speak-live output { margin-left: auto; white-space: nowrap; font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
@@ -24,31 +24,31 @@
 .speak-orb span:nth-child(5) { animation-delay: .6s; }
 @keyframes speaking-wave { 50% { transform: scaleY(.45); } }
 @media (prefers-reduced-motion: reduce) { .speak-orb span { animation: none; } }
-.speak-choices { margin: 24px 0 0; padding: 0; border: 0; }
+.speak-choices { margin: calc(24px * var(--dn-space, 1)) 0 0; padding: 0; border: 0; }
 .speak-choices legend { padding: 0; font: 600 14px/1.5 var(--sans); }
-.speak-choices label { display: flex; gap: 12px; align-items: center; margin: 8px 0 0; padding: 12px 16px; border: 1px solid var(--hair); border-radius: 12px; font-family: var(--serif); cursor: pointer; }
+.speak-choices label { display: flex; gap: calc(12px * var(--dn-space, 1)) 12px; align-items: center; margin: calc(8px * var(--dn-space, 1)) 0 0; padding: calc(12px * var(--dn-space, 1)) 16px; border: 1px solid var(--hair); border-radius: 12px; font-family: var(--serif); cursor: pointer; }
 .speak-choices label:hover { background: var(--menu-hover); }
 .speak-choices label.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--paper)); }
 .speak-choices input { flex: 0 0 18px; width: 18px; height: 18px; accent-color: var(--accent); }
 .speak-choices label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-.speak-preview-reply { display: flex; align-items: end; gap: 8px; margin: 16px 0; font-family: var(--sans); }
+.speak-preview-reply { display: flex; align-items: end; gap: calc(8px * var(--dn-space, 1)) 8px; margin: calc(16px * var(--dn-space, 1)) 0; font-family: var(--sans); }
 .speak-preview-reply label { flex: 1; font-size: 12.5px; color: var(--muted); }
 .speak-preview-reply input { display: block; width: 100%; height: 36px; margin-top: 4px; padding: 0 12px; box-sizing: border-box; border: 1px solid var(--field-line, var(--hair-strong)); border-radius: 10px; background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; }
-.speak-feedback { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--hair); font-family: var(--serif); font-size: 15px; line-height: 1.6; }
-.speak-feedback h4 { margin: 0 0 8px; font-size: 18px; font-weight: 600; }
+.speak-feedback { margin-top: calc(24px * var(--dn-space, 1)); padding-top: calc(16px * var(--dn-space, 1)); border-top: 1px solid var(--hair); font-family: var(--serif); font-size: 15px; line-height: 1.6; }
+.speak-feedback h4 { margin: 0 0 calc(8px * var(--dn-space, 1)); font-size: 18px; font-weight: 600; }
 .speak-feedback small { font: 400 12.5px/1.6 var(--sans); color: var(--muted); }
-.speak-next { margin: 16px 0; padding: 12px 16px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 8%, var(--paper)); }
+.speak-next { margin: calc(16px * var(--dn-space, 1)) 0; padding: calc(12px * var(--dn-space, 1)) 16px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 8%, var(--paper)); }
 .speak-next p { margin: 4px 0; }
-.speak-next blockquote { margin: 8px 0 0; font-style: italic; }
-.speak-turns { display: grid; gap: 8px; max-height: 360px; margin: 16px 0 !important; padding: 0 !important; overflow: auto; list-style: none; }
-.speak-turns li { margin-right: 24px; padding: 8px 16px; border-radius: 12px; background: var(--surface); }
+.speak-next blockquote { margin: calc(8px * var(--dn-space, 1)) 0 0; font-style: italic; }
+.speak-turns { display: grid; gap: calc(8px * var(--dn-space, 1)) 8px; max-height: 360px; margin: 16px 0 !important; padding: 0 !important; overflow: auto; list-style: none; }
+.speak-turns li { margin-right: 24px; padding: calc(8px * var(--dn-space, 1)) 16px; border-radius: 12px; background: var(--surface); }
 .speak-turns li.learner { margin: 0 0 0 24px; background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
 .speak-turns span { font: 600 12px/1.5 var(--sans); color: var(--muted); }
 .speak-turns p { margin: 0; font-family: var(--serif); font-size: 14.5px; line-height: 1.5; }
-.speak-transcript summary { margin-top: 16px; font: 500 13px/1.5 var(--sans); cursor: pointer; }
-.speak-error { padding: 8px 16px; border-radius: 12px; background: color-mix(in srgb, var(--wrong) 10%, var(--paper)); font: 400 13px/1.5 var(--sans); }
+.speak-transcript summary { margin-top: calc(16px * var(--dn-space, 1)); font: 500 13px/1.5 var(--sans); cursor: pointer; }
+.speak-error { padding: calc(8px * var(--dn-space, 1)) 16px; border-radius: 12px; background: color-mix(in srgb, var(--wrong) 10%, var(--paper)); font: 400 13px/1.5 var(--sans); }
 .speak-roster { display: grid; gap: 4px; }
-.speak-learner { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.speak-learner { display: flex; align-items: center; gap: calc(12px * var(--dn-space, 1)) 12px; width: 100%; padding: calc(8px * var(--dn-space, 1)) 12px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .speak-learner:hover { background: var(--menu-hover); }
 .speak-avatar { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 16%, var(--paper)); font-weight: 700; }
 .speak-learner strong { display: block; font-size: 14px; }
@@ -56,15 +56,15 @@
 .speak-learner small::first-letter { text-transform: uppercase; }
 .speak-learner.help small { color: var(--accent-text, var(--accent)); font-weight: 600; }
 .speak-learner > span:last-child { margin-left: auto; font-size: 12.5px; color: var(--muted); }
-.speak-review { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--hair); }
+.speak-review { margin-top: calc(16px * var(--dn-space, 1)); padding-top: calc(16px * var(--dn-space, 1)); border-top: 1px solid var(--hair); }
 .speak-review h4 { margin: 0; font-size: 16px; }
 /* In a window of its own the card needs no frame round it. */
 .speak-window .speak-card { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
 /* Its settings: whether learners can start. */
-.speak-on { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; font-size: 13px; }
+.speak-on { display: flex; align-items: center; justify-content: space-between; gap: calc(8px * var(--dn-space, 1)) 8px; margin: 0; font-size: 13px; }
 .speak-class .el-two .btn { justify-content: center; }
 @media (max-width: 600px) {
-  .speak-card { padding: 16px; }
+  .speak-card { padding: calc(16px * var(--dn-space, 1)) 16px; }
   .speak-live { flex-wrap: wrap; }
   .speak-live > div:nth-child(2) { flex: 1; min-width: 130px; }
   .speak-controls .speak-start { width: 100%; }
