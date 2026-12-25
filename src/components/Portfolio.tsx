@@ -32,7 +32,7 @@ const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 // Portfolio on a learner's page (Learners, then the learner).
 export function LearnerPortfolioPage({ c, learner, items }: { c: ClassDoc; learner: Learner; items: Item[] }) {
   const { user } = useAuth();
-  const answers = useMyAnswers(c.id, learner.authUid);
+  const answers = useMyAnswers(c.id, learner.authUid, true);
   const [docs, setDocs] = useState<(Piece | (Profile & { id: string }))[] | null>(null);
   const [files, setFiles] = useState<FileRec[]>([]);
   useEffect(() => onSnapshot(col(c.id), (s) => setDocs(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Piece, 'id'>) })).filter((d) => d.learnerId === learner.id)), () => setDocs([])), [c.id, learner.id]);

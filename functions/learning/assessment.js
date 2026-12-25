@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getDatabase } from 'firebase-admin/database';
-import { questionIds, scoreQuestion, toMarkIds } from './question-core.js';
+import { isAnswered, questionIds, scoreQuestion, toMarkIds } from './question-core.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { keepForTeacher } from './shared-copy.js';
 
@@ -13,6 +13,58 @@ export const waitingFor = (toMark, marks, corrections) =>
 
 const validId = value => typeof value === 'string' && value.length > 0 && value.length < 150 && !value.includes('/');
 const denied = () => new HttpsError('permission-denied', 'This assessment is not available to you.');
+
+// A task's content, key and class picks: what is needed to score it for anybody.
+export async function readTask(root, taskRef, t) {
+  const content = t.restricted ? (await taskRef.collection('private').doc('body').get()).get('content') : t.content;
+  const key = (await taskRef.collection('private').doc('key').get()).data() ?? {};
+  const picks = [];
+  const visit = node => {
+    if (node?.type === 'randomPick' && node.attrs?.play === 'class' && node.attrs?.id) picks.push(String(node.attrs.id));
+    node?.content?.forEach(visit);
+  };
+  visit(content);
+  const sharedPicks = {};
+  await Promise.all(picks.map(async id => {
+    const pick = await root.collection('picks').doc(`${taskRef.id}_${id}`).get();
+    if (pick.exists) sharedPicks[id] = { h: pick.get('h') ?? [], b: pick.get('b') ?? [] };
+  }));
+  return { content, key, sharedPicks };
+}
+
+// What a long answer is marked out of (src/lib/rubric.ts and AnswerWindow keep the same rule).
+const outOf = a => {
+  const criteria = a?.rubric === 'cambridge' ? 20 : a?.rubric && a.rubric !== 'none'
+    ? (a.criteria ?? []).filter(c => c.name?.trim()).reduce((sum, c) => sum + (Number(c.max) || 0), 0) : 0;
+  return criteria || Number(a?.points) || 5;
+};
+
+// One learner's score for a task. `exam`: long answers left empty are kept in `blank`, so a
+// handed-in exam counts them as nothing out of their marks (itemResult in src/lib/reports.ts).
+export function resultOf({ content, key, sharedPicks }, responses, agreed, exam = false) {
+  const scored = { ...responses, ...agreed };
+  const questions = questionIds(content, { ...responses, ...sharedPicks });
+  const total = questions.reduce((sum, q) => {
+    const score = scoreQuestion(key[q.id], scored[q.id]) ?? { got: 0, max: 0 };
+    return { score: sum.score + score.got, total: sum.total + score.max };
+  }, { score: 0, total: 0 });
+  const blank = {};
+  if (exam) {
+    const empty = new Set(questions.filter(q => q.type === 'writing' && !key[q.id]?.ungraded && !isAnswered(responses[q.id])).map(q => q.id));
+    const visit = node => {
+      if (node?.type === 'writing' && empty.has(node.attrs?.id)) blank[node.attrs.id] = outOf(node.attrs);
+      node?.content?.forEach(visit);
+    };
+    visit(content);
+  }
+  return { ...total, ungradedIds: Object.keys(key).filter(id => key[id]?.ungraded), toMark: toMarkIds(questions, key, responses), ...(Object.keys(blank).length ? { blank } : {}) };
+}
+
+// The fields an answer gets when it is checked.
+export const checkedFields = (answer, result, at, due) => ({
+  ...result, waiting: waitingFor(result.toMark, answer?.marks, answer?.corrections), checked: true, submittedAt: at,
+  attempts: (answer?.attempts ?? 0) + 1, updatedAt: FieldValue.serverTimestamp(), late: !!due && at > due,
+});
 
 export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
   const uid = auth?.uid;
@@ -33,24 +85,14 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
   if (i.hidden || i.locked || t.hidden || t.locked || t.kind === 'section'
       || (t.restricted && !(t.allowed ?? []).includes(member.get('learnerId')))) throw denied();
   const scope = i.type === 'exam' ? `i_${itemId}` : t.exam ? `t_${taskId}` : null;
+  let handedIn = null;
   if (scope) {
     const run = await root.collection('examRuns').doc(`${scope}_${uid}`).get();
+    handedIn = run.get('submittedMs') ?? null;
     if (!run.exists || !run.get('submittedMs') || !(i.type === 'exam' ? i.examReleased : t.examReleased)) throw denied();
   }
-  const content = t.restricted ? (await taskRef.collection('private').doc('body').get()).get('content') : t.content;
-  const key = (await taskRef.collection('private').doc('key').get()).data() ?? {};
+  const { content, key, sharedPicks } = await readTask(root, taskRef, t);
   const agreed = await agreedPairResponses(root, taskId, uid, key);
-  const picks = [];
-  const visit = node => {
-    if (node?.type === 'randomPick' && node.attrs?.play === 'class' && node.attrs?.id) picks.push(String(node.attrs.id));
-    node?.content?.forEach(visit);
-  };
-  visit(content);
-  const sharedPicks = {};
-  await Promise.all(picks.map(async id => {
-    const pick = await root.collection('picks').doc(`${taskId}_${id}`).get();
-    if (pick.exists) sharedPicks[id] = { h: pick.get('h') ?? [], b: pick.get('b') ?? [] };
-  }));
   const parts = [];
   const collectParts = node => { if (node?.type === 'subTask') parts.push(node); node?.content?.forEach(collectParts); };
   collectParts(content);
@@ -58,6 +100,12 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
   // operation. A concurrent save retries this calculation against the final saved answers.
   return db.runTransaction(async tx => {
     const answer = await tx.get(answerRef);
+    // A part of a handed-in exam that was left empty has nothing saved. Its results are shared too.
+    if (!answer.exists && scope && action === 'check') {
+      tx.set(answerRef, { learnerUid: uid, learnerId: member.get('learnerId'), itemId, taskId, responses: {},
+        ...checkedFields(null, resultOf({ content, key, sharedPicks }, {}, agreed, true), handedIn, i.due) });
+      return { key, checked: true };
+    }
     if (!answer.exists || answer.get('learnerUid') !== uid || answer.get('itemId') !== itemId
         || answer.get('learnerId') !== member.get('learnerId')) throw denied();
     const responses = answer.get('responses') ?? {};
@@ -73,7 +121,10 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
         throw new HttpsError('failed-precondition', 'Check each part of this activity separately.');
     }
     if (action === 'reset') {
-      if (!answer.get('checked') || t.afterCheck !== 'retry' || scope) throw denied();
+      // Self-practice can be done again from the start as often as the learner likes. Anywhere else
+      // the teacher chooses it (Checking: Try again), and what was right stays.
+      const again = t.afterCheck === 'retry' || (i.type === 'practice' && all && t.afterCheck !== 'none');
+      if (!answer.get('checked') || !again || scope) throw denied();
       const kept = {};
       if (!all) for (const q of questions) {
         const score = scoreQuestion(key[q.id], scored[q.id]) ?? { got: 0, max: 0 };
@@ -84,12 +135,7 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
       return { responses: kept, checked: false, key: null };
     }
     if (!answer.get('checked')) {
-      const total = questions.reduce((sum, q) => {
-        const score = scoreQuestion(key[q.id], scored[q.id]) ?? { got: 0, max: 0 };
-        return { score: sum.score + score.got, total: sum.total + score.max };
-      }, { score: 0, total: 0 });
-      const toMark = toMarkIds(questions, key, responses);
-      tx.update(answerRef, { ...total, ungradedIds: Object.keys(key).filter(id => key[id]?.ungraded), toMark, waiting: waitingFor(toMark, answer.get('marks'), answer.get('corrections')), checked: true, submittedAt: now, attempts: (answer.get('attempts') ?? 0) + 1, updatedAt: FieldValue.serverTimestamp(), late: !!i.due && now > i.due });
+      tx.update(answerRef, checkedFields(answer.data(), resultOf({ content, key, sharedPicks }, responses, agreed, !!scope), handedIn ?? now, i.due));
     }
     return { key, checked: true };
   });
@@ -166,26 +212,132 @@ export async function resubmitCorrectionForLearner(db, auth, data, now = Date.no
 export const resubmitCorrection = onCall({ region: 'us-central1', maxInstances: 10 }, request =>
   resubmitCorrectionForLearner(getFirestore(), request.auth, request.data));
 
+// Words written before the time ended may still be on their way when it does. The rules (examStillOpen in
+// firestore.rules) take them for this long after the end; then the exam closes with what is saved.
+export const EXAM_GRACE_MS = 60_000;
+const endOf = (run, minutes) => (minutes ? run.startMs + minutes * 60_000 : null);
+
+// An exam and its tasks: a whole lesson (i_), or one task (t_).
+async function readExam(root, scope, itemId) {
+  const id = scope.slice(2), whole = scope.startsWith('i_');
+  const itemRef = root.collection('items').doc(whole ? id : itemId);
+  const item = await itemRef.get();
+  const task = whole ? null : await itemRef.collection('tasks').doc(id).get();
+  const settings = !item.exists ? null : whole ? (item.get('type') === 'exam' ? item.get('exam') ?? {} : null) : task.exists ? task.get('exam') ?? null : null;
+  return { scope, whole, itemRef, item, task, settings, released: !!(whole ? item : task)?.get('examReleased') };
+}
+async function examTasks(root, exam) {
+  const list = exam.whole ? (await exam.itemRef.collection('tasks').get()).docs : [exam.task];
+  const found = await Promise.all(list.map(async t => {
+    const data = t.data();
+    if (data.kind === 'section') return null;
+    const read = await readTask(root, exam.itemRef.collection('tasks').doc(t.id), data);
+    return { id: t.id, data, ...read };
+  }));
+  return found.filter(Boolean);
+}
+
+function closeRun(tx, root, exam, run, at) {
+  tx.update(root.collection('examRuns').doc(`${exam.scope}_${run.uid}`), { submittedMs: at, submittedAt: FieldValue.serverTimestamp() });
+  if (!exam.whole) return;
+  // Progress screens read class answers. A server-only marker makes hand-in visible even
+  // when no question has been checked and without releasing the exam's answer key.
+  tx.set(root.collection('answers').doc(`__exam_${exam.item.id}_${run.uid}`), {
+    learnerUid: run.uid, learnerId: run.learnerId, itemId: exam.item.id, taskId: '__exam__',
+    responses: {}, checked: false, examSubmittedMs: at, waiting: true, updatedAt: FieldValue.serverTimestamp(),
+  });
+}
+
+// Marks what one learner handed in. Until the results are released the scores are kept where only the class's
+// teachers can read them (examMarks); then they are written on the learner's answers, as Check does.
+async function markRun(db, root, exam, tasks, run) {
+  const marks = {}, answerOf = id => root.collection('answers').doc(`${id}_${run.uid}`);
+  const theirs = tasks.filter(({ data: t }) => !t.restricted || (t.allowed ?? []).includes(run.learnerId));
+  const saved = new Map(await Promise.all(theirs.map(async task => {
+    const answer = await answerOf(task.id).get();
+    return [task.id, answer.exists && answer.get('itemId') === exam.item.id ? answer.data() : null];
+  })));
+  const familyOf = task => task.data.family ?? task.id;
+  const written = new Set(theirs.filter(task => saved.get(task.id)).map(familyOf)), counted = new Set();
+  for (const task of theirs) {
+    const t = task.data, mine = saved.get(task.id), answerRef = answerOf(task.id), family = familyOf(task);
+    // An empty task counts when the learner could open it, and once for all its versions.
+    if (!mine && (t.hidden || t.locked || t.print?.show === 'paper' || written.has(family) || counted.has(family))) continue;
+    if (!mine) counted.add(family);
+    const agreed = await agreedPairResponses(root, task.id, run.uid, task.key);
+    const result = resultOf(task, mine?.responses ?? {}, agreed, true);
+    if (!questionIds(task.content, { ...(mine?.responses ?? {}), ...task.sharedPicks }).length) continue;
+    marks[task.id] = result;
+    if (exam.released) await db.runTransaction(async tx => {
+      const now = await tx.get(answerRef);
+      if (now.exists && now.get('checked')) return;
+      const fields = checkedFields(now.exists ? now.data() : null, result, run.submittedMs, exam.item.get('due'));
+      if (now.exists) tx.update(answerRef, fields);
+      else tx.set(answerRef, { learnerUid: run.uid, learnerId: run.learnerId, itemId: exam.item.id, taskId: task.id, responses: {}, ...fields });
+    });
+  }
+  await root.collection('examMarks').doc(`${exam.scope}_${run.uid}`).set({
+    scope: exam.scope, learnerUid: run.uid, learnerId: run.learnerId, itemId: exam.item.id, submittedMs: run.submittedMs,
+    released: exam.released, tasks: marks, markedAt: FieldValue.serverTimestamp(),
+  });
+}
+
+// For the class's teachers: hands in every exam whose time is over, and marks what isn't marked yet. `again` marks
+// all of it again, for when the results are released: the teacher may have put an answer right since.
+export async function settleExam(db, auth, data, now = Date.now()) {
+  const uid = auth?.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
+  const { classId, scope, itemId, again = false } = data ?? {};
+  if (!validId(classId) || !validId(scope) || !/^[it]_[^/]+$/.test(scope) || (scope.startsWith('t_') && !validId(itemId)))
+    throw new HttpsError('invalid-argument', 'Choose an exam.');
+  const root = db.doc(`classes/${classId}`), cls = await root.get();
+  if (!cls.exists || (cls.get('teacherId') !== uid && cls.get('coTeachers')?.[uid]?.role !== 'co')) throw denied();
+  const exam = await readExam(root, scope, itemId);
+  if (!exam.settings) throw denied();
+  const [runs, marked] = await Promise.all(['examRuns', 'examMarks'].map(c => root.collection(c).where('scope', '==', scope).get()));
+  const have = new Map(marked.docs.map(d => [d.get('learnerUid'), d.data()]));
+  const todo = [];
+  let closed = 0;
+  for (const doc of runs.docs) {
+    const run = doc.data(), end = endOf(run, exam.settings.minutes);
+    if (!run.submittedMs) {
+      if (!end || now <= end + EXAM_GRACE_MS) continue;
+      const at = await db.runTransaction(async tx => {
+        const fresh = await tx.get(root.collection('examRuns').doc(`${scope}_${run.uid}`));
+        if (!fresh.exists || fresh.get('submittedMs')) return fresh.exists ? fresh.get('submittedMs') : null;
+        closeRun(tx, root, exam, run, end);
+        return end;
+      });
+      if (!at) continue;
+      run.submittedMs = at; closed++;
+    }
+    const old = have.get(run.uid);
+    if (again || !old || old.submittedMs !== run.submittedMs || (exam.released && !old.released)) todo.push(run);
+  }
+  if (todo.length) {
+    const tasks = await examTasks(root, exam);
+    for (let n = 0; n < todo.length; n += 5) await Promise.all(todo.slice(n, n + 5).map(run => markRun(db, root, exam, tasks, run)));
+  }
+  return { closed, marked: todo.length };
+}
+
 export async function runExamForLearner(db, auth, data, now = Date.now()) {
   const uid = auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
   if (auth.token?.proxyBy) throw denied();
-  const { classId, scope, action } = data ?? {};
+  // `ifOver`: hand in only when the time is over by the server's clock, for a device whose own clock is wrong.
+  const { classId, scope, action, ifOver = false } = data ?? {};
   if (!validId(classId) || !validId(scope) || !['start', 'submit'].includes(action) || !/^[it]_[^/]+$/.test(scope))
     throw new HttpsError('invalid-argument', 'Choose an exam.');
   if (scope.startsWith('t_') && !validId(data.itemId)) throw new HttpsError('invalid-argument', 'Choose an exam task.');
   const root = db.doc(`classes/${classId}`);
   const member = await root.collection('members').doc(uid).get();
   if (!member.exists) throw denied();
-  const kind = scope.slice(0, 1), id = scope.slice(2);
-  const item = await root.collection('items').doc(kind === 'i' ? id : data.itemId).get();
-  const task = kind === 't' ? await root.collection('items').doc(data.itemId).collection('tasks').doc(id).get() : null;
-  const settings = kind === 'i' && item?.get('type') === 'exam' ? item.get('exam')
-    : kind === 't' && task?.exists ? task.get('exam') : null;
-  if (!item.exists || !settings || item.get('hidden') || item.get('locked')
-      || (kind === 't' && (task.get('hidden') || task.get('locked')))) throw denied();
+  const exam = await readExam(root, scope, data.itemId);
+  if (!exam.settings || exam.item.get('hidden') || exam.item.get('locked')
+      || (!exam.whole && (exam.task.get('hidden') || exam.task.get('locked')))) throw denied();
   const runRef = root.collection('examRuns').doc(`${scope}_${uid}`);
-  return db.runTransaction(async tx => {
+  const result = await db.runTransaction(async tx => {
     const existing = await tx.get(runRef);
     if (action === 'start') {
       if (existing.exists) return { ...existing.data(), alreadyStarted: true };
@@ -195,18 +347,18 @@ export async function runExamForLearner(db, auth, data, now = Date.now()) {
     }
     if (!existing.exists) throw denied();
     if (existing.get('submittedMs')) return { submittedMs: existing.get('submittedMs'), alreadySubmitted: true };
-    tx.update(runRef, { submittedMs: now, submittedAt: FieldValue.serverTimestamp() });
-    if (kind === 'i') {
-      // Progress screens read class answers. A server-only marker makes hand-in visible even
-      // when no question has been checked and without releasing the exam's answer key.
-      tx.create(root.collection('answers').doc(`__exam_${id}_${uid}`), {
-        learnerUid: uid, learnerId: member.get('learnerId'), itemId: id, taskId: '__exam__',
-        responses: {}, checked: false, examSubmittedMs: now, waiting: true, updatedAt: FieldValue.serverTimestamp(),
-      });
-    }
-    return { submittedMs: now };
+    const run = existing.data(), end = endOf(run, exam.settings.minutes);
+    if (ifOver && (!end || now < end)) return { submittedMs: null };
+    closeRun(tx, root, exam, run, now);
+    return { submittedMs: now, run: { ...run, submittedMs: now } };
   });
+  if (!result.run) return result;
+  // The exam is handed in whatever happens here: what isn't marked now is marked when a teacher opens the class.
+  try { await markRun(db, root, exam, await examTasks(root, exam), result.run); }
+  catch (error) { console.error('Could not mark an exam as it was handed in', error); }
+  return { submittedMs: result.submittedMs };
 }
 
-export const manageExam = onCall({ region: 'us-central1', maxInstances: 10 }, request =>
-  runExamForLearner(getFirestore(), request.auth, request.data));
+export const manageExam = onCall({ region: 'us-central1', maxInstances: 10, timeoutSeconds: 120 }, request => request.data?.action === 'settle'
+  ? settleExam(getFirestore(), request.auth, request.data)
+  : runExamForLearner(getFirestore(), request.auth, request.data));

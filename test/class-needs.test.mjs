@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { answerNeeds, classNeeds, itemNeeds, needsLabels, waitingChange, waitingFlag } from '../src/lib/needs.ts';
+import { nextSettling, withExamMarks } from '../src/lib/examResults.ts';
 import { questionIds, toMarkIds } from '../functions/learning/question-core.js';
 import { waitingFor } from '../functions/learning/assessment.js';
 
@@ -70,6 +71,36 @@ test('a class adds up its waiting work, and a lesson names the first task to ope
   assert.deepEqual(itemNeeds(answers, lesson), { mark: 2, corrections: 1, taskId: 't1' });
   assert.deepEqual(itemNeeds(answers, exam), { mark: 1, corrections: 0, taskId: null });
   assert.deepEqual(classNeeds([], [lesson]), { mark: 0, corrections: 0 });
+});
+
+test('a handed-in exam with writing to mark is the writing, and it opens there', () => {
+  const marker = (learnerId) => ({ itemId: 'ex', taskId: '__exam__', learnerId, checked: false, examSubmittedMs: 5 });
+  const essay = (learnerId, over = {}) => answer({ itemId: 'ex', taskId: 'essay', learnerId, ...over });
+  const answers = [marker('one'), essay('one'), marker('two'), essay('two', { marks: { w1: { score: 9, comment: '' } } })];
+  assert.deepEqual(itemNeeds(answers, exam), { mark: 2, corrections: 0, taskId: 'essay' }, 'one piece each, not two for the first learner');
+  assert.deepEqual(classNeeds(answers, [exam]), { mark: 2, corrections: 0 });
+});
+
+test('the scores of a handed-in exam are put on the answers, empty parts too', () => {
+  const answers = [{ learnerUid: 'u', learnerId: 'l', itemId: 'ex', taskId: 't1', responses: { a: 'x' }, checked: false }, { learnerUid: 'v', learnerId: 'm', itemId: 'ex', taskId: 't1', responses: {}, checked: true, score: 4, total: 4 }];
+  const marks = [{ scope: 'i_ex', learnerUid: 'u', learnerId: 'l', itemId: 'ex', submittedMs: 9, tasks: { t1: { score: 2, total: 4, toMark: ['w'] }, t2: { score: 0, total: 3 } } }, { scope: 'i_ex', learnerUid: 'v', learnerId: 'm', itemId: 'ex', submittedMs: 9, tasks: { t1: { score: 1, total: 4 } } }];
+  const out = withExamMarks(answers, marks);
+  assert.equal(out.length, 3);
+  assert.deepEqual([out[0].checked, out[0].score, out[0].toMark, out[0].responses], [true, 2, ['w'], { a: 'x' }]);
+  assert.equal(out[1].score, 4, 'an answer already checked keeps its own score');
+  assert.deepEqual([out[2].taskId, out[2].learnerId, out[2].score, out[2].total, out[2].checked], ['t2', 'l', 0, 3, true]);
+  assert.equal(withExamMarks(answers, []), answers);
+});
+
+test('an exam needs the server when it is handed in and not marked, or its time ran out', () => {
+  const e = { scope: 'i_ex', minutes: 10, released: false }, run = (over) => ({ scope: 'i_ex', uid: 'u', learnerId: 'l', startMs: 0, submittedMs: null, ...over });
+  const mark = { scope: 'i_ex', learnerUid: 'u', submittedMs: 5, released: false, tasks: {} };
+  assert.equal(nextSettling(e, [run({ submittedMs: 5 })], [], 100), 100, 'handed in before exams were marked by themselves');
+  assert.equal(nextSettling(e, [run({ submittedMs: 5 })], [mark], 100), null);
+  assert.equal(nextSettling({ ...e, released: true }, [run({ submittedMs: 5 })], [mark], 100), 100);
+  assert.equal(nextSettling(e, [run()], [], 100), 661000, 'after the end and the allowance for the last words');
+  assert.equal(nextSettling(e, [run()], [], 900000), 900000);
+  assert.equal(nextSettling({ ...e, minutes: null }, [run()], [], 900000), null);
 });
 
 test('labels show only what waits', () => {

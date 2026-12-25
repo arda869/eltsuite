@@ -434,25 +434,13 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     await set(ref(rtdb, `classTeachers/${d.classId}`), Object.fromEntries(Object.entries(c.coTeachers ?? {}).filter(([, entry]) => (entry as {role?:string}).role === 'co').map(([id]) => [id, true])));
     return { data: { owner: c.teacherId } };
   }
-  if (name === 'manageExam') {
-    const { getAuth } = await import('./auth');
-    const uid = getAuth().currentUser?.uid;
-    if (!uid) throw Error('Sign in first.');
-    const path = `classes/${d.classId}/examRuns/${d.scope}_${uid}`;
-    const existing = (await getDoc(doc(db, path))).data();
-    if (d.action === 'start') {
-      if (existing) return { data: existing };
-      const member = (await getDoc(doc(db, `classes/${d.classId}/members/${uid}`))).data();
-      if (!member) throw Error('This exam is not available to you.');
-      const run = { scope: d.scope, uid, learnerId: member.learnerId, name: member.displayName ?? '', startMs: Date.now(), submittedMs: null };
-      await setDoc(doc(db, path), run);
-      return { data: run };
-    }
-    if (!existing) throw Error('This exam is not available to you.');
-    const submittedMs = Date.now();
-    await setDoc(doc(db, path), { submittedMs }, { merge: true });
-    if (d.scope.startsWith('i_')) await setDoc(doc(db, `classes/${d.classId}/answers/__exam_${d.scope.slice(2)}_${uid}`), { learnerUid: uid, learnerId: existing.learnerId, itemId: d.scope.slice(2), taskId: '__exam__', responses: {}, checked: false, examSubmittedMs: submittedMs, waiting: true });
-    return { data: { submittedMs } };
+  // The server's own code, over the stand-in database: what it refuses is refused here too.
+  if (name === 'manageExam' || (name === 'assessTask' && !d.shared)) {
+    const [A, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/learning/assessment.js'), import('./quiz-admin'), import('./auth')]);
+    const auth = { uid: getAuth().currentUser?.uid, token: {} };
+    const run = name === 'assessTask' ? A.assessTaskForLearner : d.action === 'settle' ? A.settleExam : A.runExamForLearner;
+    try { return { data: await run(adminDb as never, auth as never, d as never) }; }
+    catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
   }
   if (name === 'assessTask' && d.shared) {
     // The server's own code, over the stand-in databases.
@@ -463,35 +451,6 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     });
     if (d.action === 'keep') return { data: await keepForTeacher(adminDb as never, { ref: at } as never, { uid: getAuth().currentUser?.uid, token: {} } as never, d as never) };
     return { data: await assessCopyForLearner(adminDb as never, { ref: at } as never, { uid: getAuth().currentUser?.uid, token: {} } as never, d as never) };
-  }
-  if (name === 'assessTask') {
-    const { getAuth } = await import('./auth');
-    const uid = getAuth().currentUser?.uid;
-    const answerPath = `classes/${d.classId}/answers/${d.taskId}_${uid}`;
-    const taskPath = `classes/${d.classId}/items/${d.itemId}/tasks/${d.taskId}`;
-    const answer = (await getDoc(doc(db, answerPath))).data();
-    const task = (await getDoc(doc(db, taskPath))).data();
-    if (!uid || !answer || !task || answer.learnerUid !== uid) throw Error('This task is not available to you.');
-    const { questionIds, scoreTask, scoreQuestion, toMarkIds } = await import('../../src/lib/questions');
-    const { waitingFlag } = await import('../../src/lib/needs');
-    const content = task.restricted ? (await getDoc(doc(db, `${taskPath}/private/body`))).data()?.content : task.content;
-    const key = (await getDoc(doc(db, `${taskPath}/private/key`))).data() ?? {};
-    const qs = questionIds(content, answer.responses ?? {});
-    // As on the server: Find a time together is scored from the pair's recorded agreement.
-    const [{ agreedPairResponses }, { adminDb }] = await Promise.all([import('../../functions/learning/calendar-pair-answers.js'), import('./quiz-admin')]);
-    const scored = { ...(answer.responses ?? {}), ...(await agreedPairResponses(adminDb.doc(`classes/${d.classId}`), d.taskId, uid, key)) };
-    if (d.action === 'reset') {
-      const kept: Record<string, unknown> = {};
-      if (!d.all) for (const q of qs) {
-        const s = scoreQuestion(key[q.id], answer.responses?.[q.id]);
-        if ((s.max > 0 && s.got === s.max) || q.type === 'writing') if (q.id in (answer.responses ?? {})) kept[q.id] = answer.responses[q.id];
-      }
-      await setDoc(doc(db, answerPath), { responses: kept, checked: false, checkedParts: [], score: 0, total: 0, toMark: [], waiting: waitingFlag({ corrections: answer.corrections }) }, { merge: true });
-      return { data: { key: null, checked: false, responses: kept } };
-    }
-    const toMark = toMarkIds(qs, key, answer.responses ?? {});
-    if (!answer.checked) await setDoc(doc(db, answerPath), { ...scoreTask(qs, key, scored), toMark, waiting: waitingFlag({ toMark, marks: answer.marks, corrections: answer.corrections }), ungradedIds: Object.keys(key).filter(id=>key[id]?.ungraded), checked: true, submittedAt: Date.now(), attempts: (answer.attempts ?? 0) + 1 }, { merge: true });
-    return { data: { key, checked: true } };
   }
   if (name === 'resubmitCorrection') {
     const { getAuth } = await import('./auth');

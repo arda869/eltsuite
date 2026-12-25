@@ -85,3 +85,30 @@ test('a development effect cleanup and restart still autosaves edits', async () 
   assert.equal(queue.status('a'),'saved');
   queue.dispose();
 });
+
+test('a save that is turned down says so, and letting go keeps nothing for later', async () => {
+  let deny = true;
+  const disk = storage(), saved = [];
+  const queue = new ResponseSaveQueue('class:exam:u', async (_base, responses) => { if (deny) throw Object.assign(new Error('no'), { code: 'permission-denied' }); saved.push(responses); }, () => {}, disk);
+  queue.update(base('a'), { q: 'too late' });
+  assert.equal(await queue.flushAll(), false);
+  assert.equal(queue.refused(), true);
+  queue.letGo();
+  assert.equal(queue.refused(), false);
+  assert.equal(queue.hasUnsaved('a'), false);
+  assert.equal(queue.draft('a', base('a')), null, 'the late words don’t come back when the exam is opened again');
+  assert.equal(await queue.flushAll(), true);
+  deny = false;
+  queue.update(base('a'), { q: 'next' });
+  assert.equal(await queue.flush('a'), true);
+  assert.deepEqual(saved, [{ q: 'next' }]);
+  queue.dispose();
+});
+
+test('a save that is only held up isn’t taken for one that was turned down', async () => {
+  const queue = new ResponseSaveQueue('class:exam:u', async () => { throw Object.assign(new Error('later'), { code: 'unavailable' }); }, () => {}, storage());
+  queue.update(base('a'), { q: 'x' });
+  assert.equal(await queue.flush('a'), false);
+  assert.equal(queue.refused(), false);
+  queue.dispose();
+});

@@ -3,9 +3,9 @@
 // It runs on the server, so it never waits for a learner's browser, or for the teacher's laptop to stay open.
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
-import { isAnswered, questionIds, scoreQuestion, toMarkIds } from './question-core.js';
+import { isAnswered } from './question-core.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
-import { waitingFor } from './assessment.js';
+import { checkedFields, readTask, resultOf } from './assessment.js';
 
 const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const plain = v => (Array.isArray(v) ? v.map(plain) : isObject(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, plain(v[k])])) : v);
@@ -47,24 +47,6 @@ export function nextAnswer(mine, copy, theirs, done) {
   return same(responses, own) && !check ? null : { responses, check };
 }
 
-async function paperOf(root, taskRef, t) {
-  const secret = taskRef.collection('private');
-  const [body, key] = await Promise.all([t.restricted ? secret.doc('body').get() : null, secret.doc('key').get()]);
-  const content = body ? body.get('content') : t.content, picks = {}, ids = [];
-  const visit = node => { if (node?.type === 'randomPick' && node.attrs?.play === 'class' && node.attrs?.id) ids.push(String(node.attrs.id)); node?.content?.forEach(visit); };
-  visit(content);
-  await Promise.all(ids.map(async id => { const p = await root.collection('picks').doc(`${taskRef.id}_${id}`).get(); if (p.exists) picks[id] = { h: p.get('h') ?? [], b: p.get('b') ?? [] }; }));
-  return { content, key: key.data() ?? {}, picks };
-}
-
-/** The same fields as when a learner checks alone (assessTaskForLearner). */
-function checkedTogether({ content, key, picks }, responses, agreed, at, due) {
-  const questions = questionIds(content, { ...responses, ...picks }), scored = { ...responses, ...agreed };
-  const sum = questions.reduce((n, q) => { const s = scoreQuestion(key[q.id], scored[q.id]) ?? { got: 0, max: 0 }; return { score: n.score + s.got, total: n.total + s.max }; }, { score: 0, total: 0 });
-  const toMark = toMarkIds(questions, key, responses);
-  return { ...sum, ungradedIds: Object.keys(key).filter(id => key[id]?.ungraded), toMark, waiting: waitingFor(toMark, null, null), checked: true, submittedAt: at, late: !!due && at > due };
-}
-
 /** One task and its versions. `family`: its tasks, the main one first or not. Returns how many answers were written. */
 async function keepTask(db, realtime, classId, item, familyId, family, now) {
   const root = db.doc(`classes/${classId}`), at = realtime.ref(`copies/${classId}/${familyId}`);
@@ -96,7 +78,7 @@ async function keepTask(db, realtime, classId, item, familyId, family, now) {
       if (!some(theirs) || !(came || Object.values(copy.r[task.id]).some(x => x?.b === uid))) continue;
       const name = done ? await nameOf(place) : '';
       const taskRef = root.collection('items').doc(item.id).collection('tasks').doc(task.id);
-      const paper = done ? await (papers[task.id] ??= paperOf(root, taskRef, t)) : null;
+      const paper = done ? await (papers[task.id] ??= readTask(root, taskRef, t)) : null;
       const agreed = done ? await agreedPairResponses(root, task.id, uid, paper.key) : {};
       const ref = root.collection('answers').doc(`${task.id}_${uid}`);
       await db.runTransaction(async tx => {
@@ -109,7 +91,7 @@ async function keepTask(db, realtime, classId, item, familyId, family, now) {
         if (!next) return;
         const fields = {
           responses: next.responses, shared: { copy: place, seen: [...new Set([...seen, place])], print: printOf(next.responses), ...(next.check ? { done: done.at, name } : {}) }, updatedAt: FieldValue.serverTimestamp(),
-          ...(next.check ? { ...checkedTogether(paper, next.responses, agreed, done.at ?? now, item.get('due')), attempts: (mine?.attempts ?? 0) + 1 } : {}),
+          ...(next.check ? { ...checkedFields(mine, resultOf(paper, next.responses, agreed), done.at ?? now, item.get('due')) } : {}),
         };
         if (snap.exists) tx.update(ref, { learnerUid: uid, learnerId, itemId: item.id, taskId: task.id, ...fields });
         else tx.set(ref, { learnerUid: uid, learnerId, itemId: item.id, taskId: task.id, checked: false, ...fields });

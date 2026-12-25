@@ -42,7 +42,7 @@ import { isProxyTab } from '../lib/proxy';
 import { collection } from 'firebase/firestore';
 import type { Topic } from '../lib/classes';
 import { PollCard } from '../components/Poll';
-import { examScope, fmt, startExam, submitExam, timeLeft, useMyRun } from '../lib/exam';
+import { EXAM_GRACE_MS, examScope, fmt, startExam, submitExam, timeLeft, useMyRun } from '../lib/exam';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { doc, getDoc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
@@ -140,6 +140,9 @@ export function LearnerLesson() {
   const [ownKey, setKey] = useState<AnswerKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [submittingExam, setSubmittingExam] = useState(false);
+  // The next try at handing in an exam whose time is up, and whether its last words came too late.
+  const [examTry, setExamTry] = useState(0);
+  const [examCut, setExamCut] = useState(false);
   const submittingExamRef = useRef(false);
   const [reconnectTick, setReconnectTick] = useState(0);
   const [live, setLiveState] = useState<LiveState | null>(null);
@@ -652,8 +655,18 @@ export function LearnerLesson() {
   // An exam is done without the notebook.
   const canNotebook = !session && !!c && !!user && !!item && !item.locked && item.type !== 'exam' && examState !== 'running' && examState !== 'before';
   const nb = useLearnerNotebook(live, liveHere, synced, canNotebook);
-  const examLocked = examState === 'before' || examState === 'submitted' || examState === 'loading' || (examState === 'released' && !checked);
+  const examLocked = (examState === 'running' && left === 0) || examState === 'before' || examState === 'submitted' || examState === 'loading' || (examState === 'released' && !checked);
   examLockedRef.current = examLocked;
+  // The teacher's marks and comments in an exam wait for its results.
+  const sealed = !!scope && !scope.released;
+  // The words that came too late go from the page too, so it shows what the teacher has.
+  async function showHandedIn() {
+    if (!user) return;
+    saves.letGo();
+    setExamCut(true);
+    const kept = await getDoc(answerRef(classId, current, user.uid)).catch(() => null);
+    if (kept) setResponses((kept.data() as AnswerDoc | undefined)?.responses ?? {});
+  }
   async function submitNow(auto = false) {
     if (!scope || !user || submittingExamRef.current) return;
     if (!auto && !(await ask(scope.kind === 'item' ? 'Hand in the whole exam? You can’t change your answers after this.' : 'Hand in this exam? You can’t change your answers after this.'))) return;
@@ -665,21 +678,37 @@ export function LearnerLesson() {
       const examTasks = scope.kind === 'item' ? tasks : task ? [task] : [];
       for (const examTask of examTasks) saves.draft(examTask.id, { learnerUid: user.uid, learnerId, itemId, taskId: examTask.id });
       const saved = scope.kind === 'item' ? await saves.flushAll() : await saves.flush(current);
-      if (!saved) {
+      const over = scope.minutes && run ? Date.now() - run.startMs - scope.minutes * 60000 : -1;
+      const refused = saves.refused();
+      // The time is over and the last words can't be saved any more: the exam goes in with what is saved.
+      const without = !saved && (refused || over > EXAM_GRACE_MS) && navigator.onLine;
+      if (!saved && !without) {
+        setCheckError(over >= 0 ? 'Your time is up. We’re still saving your last answers. Stay on this page and we’ll hand in your exam.' : 'The exam was not handed in because some answers could not be saved. Reconnect and try again.');
+        if (over >= 0) window.setTimeout(() => setExamTry((n) => n + 1), 3000);
+        return;
+      }
+      // Refused while this device still shows time: only the server's clock knows whether it is over.
+      if ((await submitExam(classId, scope.id, user.uid, itemId, refused && over < 0)) === null) {
         setCheckError('The exam was not handed in because some answers could not be saved. Reconnect and try again.');
         return;
       }
-      await submitExam(classId, scope.id, user.uid, itemId);
+      if (without) await showHandedIn();
     } catch {
-      setCheckError('Your answers were saved, but the exam was not handed in. Check your connection and try again.');
+      setCheckError(auto ? 'Your time is up, but we couldn’t hand in your exam just now. Stay on this page and we’ll try again.' : 'Your answers were saved, but the exam was not handed in. Check your connection and try again.');
+      if (auto) window.setTimeout(() => setExamTry((n) => n + 1), 5000);
     } finally {
       submittingExamRef.current = false;
       setSubmittingExam(false);
     }
   }
+  const savesRefused = examState === 'running' && saves.refused();
   useEffect(() => {
-    if (examState === 'running' && left === 0) submitNow(true);
-  }, [examState, left === 0, reconnectTick]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (examState === 'running' && (left === 0 || savesRefused)) void submitNow(true);
+  }, [examState, left === 0, savesRefused, reconnectTick, examTry]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Handed in while this device was away: its unsaved words were too late.
+  useEffect(() => {
+    if ((examState === 'submitted' || examState === 'released') && !submittingExamRef.current && saves.hasUnsaved(current)) void showHandedIn();
+  }, [examState, current, answerReady]); // eslint-disable-line react-hooks/exhaustive-deps
   // When results are released, mark this task so the learner sees how they did.
   // Only once their answers are here, or the page would show the task empty.
   useEffect(() => {
@@ -917,8 +946,8 @@ export function LearnerLesson() {
                   layout={task.layout ?? 'single'}
                   colScroll={task.colScroll ?? 'separate'}
                   flags={flags}
-                  teacherMarks={marks}
-                  writingReview={{ anns, corrections, codes: c?.codes ?? DEFAULT_CODES, onResubmit: resubmit }}
+                  teacherMarks={sealed ? {} : marks}
+                  writingReview={{ anns: sealed ? [] : anns, corrections: sealed ? {} : corrections, codes: c?.codes ?? DEFAULT_CODES, onResubmit: resubmit }}
                   shared={shared}
                   pickTogether={interactionOf(familyOf(tasks, task)[0] ?? task) === 'class'}
                   classmates={classmates}
@@ -944,7 +973,7 @@ export function LearnerLesson() {
                     {left !== null ? `${fmt(left)} left` : 'Exam'} · {answered} of {numbered} answered
                   </span>{notSaved}</span>
                 ) : scope && examState === 'submitted' ? (
-                  <span className="hint">{tr('Handed in. Your teacher will share the results soon.')}</span>
+                  <span className="hint" role="status">{tr(examCut ? 'Your time is up and your exam is handed in. The last words you wrote came too late to be saved. Tell your teacher.' : 'Handed in. Your teacher will share the results soon.')}</span>
                 ) : neutralResult || (checked && qs.length > 0 && !counted) ? (
                   <span className="hint" role="status">{tr('Your teacher has your answers.')}</span>
                 ) : checked && key && showScore ? (

@@ -379,7 +379,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const choices = useClassLevels(cls, famMain?.dist?.mode === 'choose' && fam.length > 1 ? famMain.id : undefined);
   const vLabel = (t?: Task) => (!t ? '' : t.variant && /^[A-Z]$/.test(t.variant) ? `Version ${t.variant}` : t.variant ?? 'Version A');
   const gridOnly: string[] | null = !task || task.kind === 'section' ? null : fam.length > 1 && famMain?.dist?.mode === 'choose' ? Object.entries(choices).filter(([, tid]) => tid === task.id).map(([lid]) => lid) : task.allowed ?? null;
-  const examRuns = useRuns(cls, examScope(item, task)?.id);
+  const examHere = examScope(item, task);
+  const examRuns = useRuns(cls, examHere?.id);
+  const examNow = useMemo(() => (examHere ? { released: examHere.released, handedIn: examRuns.filter((r) => r.submittedMs).map((r) => r.learnerId) } : undefined), [examHere?.id, examHere?.released, examRuns]); // eslint-disable-line react-hooks/exhaustive-deps
   // References inside tasks: the lesson's activities by their anchors, and this activity's versions.
   const refList = useMemo(() => refTargets(tasks), [tasks]);
   // Learner A, B, C… can be referred to anywhere in the lesson once any task has those versions.
@@ -1839,6 +1841,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               asks={task.instructions}
               answerKey={previewKey.key}
               presence={inLesson}
+              exam={examNow}
               seeLearners={seeLearners}
               revealedIds={singles}
               onRevealQuestion={toggleSingle}
