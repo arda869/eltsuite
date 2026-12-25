@@ -90,6 +90,7 @@
 .ca-pair-acc-form label { display: flex; flex-direction: row; align-items: flex-start; gap: 8px; }
 .ca-pair-q { font: 400 16px/1.45 var(--serif); }
 .ca-pair-q p { margin: 0; }
+.ca-pair-acc-form .ca-pair-q { flex: 1; min-width: 0; }
 .ca-pair-acc-wrap > .btn { margin-top: 12px; }
 .ca-pair-accounts { display: flex; flex-direction: column; gap: 8px; }
 .ca-pair-acc-head { display: grid; grid-template-columns: minmax(0, 1fr) repeat(var(--pair-cols, 2), minmax(0, 1fr)); gap: 12px; padding: 0 16px; font: 700 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--accent-text); }

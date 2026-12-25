@@ -28,7 +28,8 @@ import { WordRows } from './WordRows';
 import { changeWithUndo } from '../editor/rowKeys';
 import { isBlankMaze, configFromNode, versionLetter, type ActivityConfig, type ActivityItem, type ActivitySettings } from './model';
 import { savedSettings, wayOfSettings } from './way';
-import { useTaskInteraction } from './wayContext';
+import { SpotPanel } from './SpotPanel';
+import { useActivityHalf, useTaskInteraction } from './wayContext';
 
 // The edit window of an activity that is edited on its own look (ActivityTyping.tsx), in the one edit window
 // (src/editor/ElementBar.tsx): the chosen part first, then the whole activity, More settings, and everything
@@ -73,7 +74,7 @@ const wanted = (c: ActivityConfig, item: ActivityItem, key: string) => (c.kind =
 function ActivityPanel({ editor, node, pos, update }: ElementProps) {
   const c = configFromNode(node.toJSON(), useTaskInteraction());
   const s = c.settings, way = wayOfSettings(c.kind, s);
-  const { classId } = useEditorClass();
+  const { classId } = useEditorClass(), half = useActivityHalf();
   const set = (patch: Partial<ActivitySettings>) => update({ settings: savedSettings({ ...s, ...patch }, { ...node.attrs.settings, ...patch }) });
   const chosen = useChosenPart(c.id);
   // “Add a card” and “Try it” are the element's choices (elementsMore.tsx): the small bar shows the same two.
@@ -153,7 +154,8 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
           </div>
         </section>
       )}
-      <section className="el-sec ca-panel-all" aria-label="The whole activity">
+      {c.kind === 'spot' && <SpotPanel c={c} half={half} editor={editor} pos={pos} set={set} />}
+      {c.kind !== 'spot' && <section className="el-sec ca-panel-all" aria-label="The whole activity">
         <h4 className="el-sec-title">{c.kind === 'speaking' ? 'The timer' : 'The whole activity'}</h4>
         <div className="el-sec-body ca-panel-settings">
           <ActivitySettingsMain {...settings} />
@@ -163,7 +165,7 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
           {/* Everything on the small bar is here too, with no part chosen as well. */}
           {!item && choice(addPartLabel(c.kind)) && <div className="ca-panel-acts">{choice(addPartLabel(c.kind))}</div>}
         </div>
-      </section>
+      </section>}
       <section className="el-sec el-sec-more ca-fold" aria-label="More settings">
         <button type="button" className="el-more-toggle el-fold-top" aria-expanded={more} onClick={() => setMore(v => !v)}><Chevron side open={more} /><b>More settings</b><small>{moreLine(c.kind)}</small></button>
         {more && <div className="el-sec-body ca-panel-settings"><ActivitySettingsMore {...settings} /></div>}

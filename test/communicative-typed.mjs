@@ -39,6 +39,26 @@ try {
    await p.locator('.task-editor .ProseMirror').first().focus();await p.keyboard.press(UNDO);await node.locator('.ca-typing-look').filter({hasText:'0:30'}).waitFor();assert.ok(!(await doc()).includes('"seconds":75'),'speaking: undo did not take the typing back');
    console.log('PASS speaking looks the same at rest and while editing; its time is typed where it is, and undone');continue;
   }
+  if(kind==='spot'){
+   // Pictures, not words: the look is learner A's picture, and the differences are marked on picture B at the right.
+   const row=p.locator('.task-row:not(.variant-row):not(.half-row)',{hasText:'Typed '+kind});await row.getByRole('button').first().click();await p.locator('.ca-typing-look:visible').first().waitFor();if(!await rest.isVisible())await row.getByRole('button').first().click();
+   const still=rest.locator('.ca-typing-look');await still.locator('.ca-spot img').waitFor();await p.waitForTimeout(500);const before=await still.boundingBox(),pic=await still.locator('.ca-spot').first().boundingBox();
+   await p.mouse.click(pic.x+pic.width/2,pic.y+pic.height/2);await win.waitFor();const after=await node.locator('.ca-typing-look').boundingBox(),picAfter=await node.locator('.ca-spot').first().boundingBox();
+   assert.ok(['x','y','width','height'].every(k=>Math.abs(before[k]-after[k])<=2.5&&Math.abs(pic[k]-picAfter[k])<=2.5),'spot: the look moved or changed size when editing began: '+JSON.stringify({before,after,pic,picAfter}));
+   const marks=()=>p.evaluate(()=>{let out=[];document.querySelector('.task-editor .ProseMirror').editor.state.doc.descendants(n=>{if(n.type.name==='communicativeActivity')out=n.attrs.settings.differences??[];});return out;});
+   assert.equal((await marks()).length,1,'spot: clicking the picture only selects it');
+   const surface=win.getByRole('group',{name:/^Picture B\./});await surface.scrollIntoViewIfNeeded();const at=await surface.boundingBox();await p.mouse.click(at.x+at.width*0.25,at.y+at.height*0.25);await p.waitForTimeout(200);
+   let now=await marks();assert.equal(now.length,2);assert.ok(Math.abs(now[1].x-25)<=1&&Math.abs(now[1].y-25)<=1&&now[1].radius===5,'spot: the mark is where the picture was pressed: '+JSON.stringify(now[1]));
+   await surface.focus();for(let i=0;i<4;i++)await p.keyboard.press('ArrowRight');await p.keyboard.press('Enter');await p.waitForTimeout(200);now=await marks();assert.equal(now.length,3);assert.deepEqual([now[2].x,now[2].y],[70,50],'spot: the keyboard marks a point too');
+   await win.getByRole('textbox',{name:'Name of difference 3',exact:true}).fill('A new tree');assert.equal((await marks())[2].label,'A new tree');
+   await surface.getByRole('button',{name:'Remove mark 2',exact:true}).click();await p.waitForTimeout(200);assert.equal((await marks()).length,2,'spot: a ring takes its mark away');
+   await win.getByRole('textbox',{name:'Description of picture A',exact:true}).fill('A square');assert.equal((await marks()).length,2,'spot: a description keeps the marks');
+   await p.waitForTimeout(700); // a change of its own to undo: quick ones in a row are undone together
+   await win.getByRole('button',{name:/^Fit and print/}).first().click();await win.getByRole('radio',{name:'Show it all',exact:true}).click();await p.waitForTimeout(200);assert.equal((await marks()).length,0,'spot: another fit clears the marks');
+   await p.locator('.task-editor .ProseMirror').first().focus();await p.keyboard.press(UNDO);await p.waitForTimeout(300);assert.equal((await marks()).length,2,'spot: undo brings the marks back');
+   for(const name of ['Try it','See it on paper'])assert.equal(await win.getByRole('button',{name,exact:true}).count(),1);
+   console.log('PASS spot looks the same at rest and while editing; differences are marked, named, removed and undone at the right');continue;
+  }
   const noun=d.nouns[kind],one=d.oneCard.includes(kind);let word=d.words[kind][one?0:1];
   // At rest: the task shows what a learner sees, not a form and not the try-out.
   const row=p.locator('.task-row:not(.variant-row):not(.half-row)',{hasText:'Typed '+kind});
@@ -107,7 +127,7 @@ try {
   await node.locator('.ca-typing-look').filter({hasNotText:word+' two'}).waitFor();assert.ok(!(await doc()).includes(word+' two'),kind+': undo did not take the typing back');
   console.log('PASS',kind,'edit window on the screen with the chosen part first; keyboard typing and undo');
   // Everything as a list: the table, in the edit window.
-  await node.locator('.ca-typing').click({position:{x:4,y:4}});await win.locator('.ca-panel-all').waitFor();
+  await node.locator('.ca-typing').click({position:{x:4,y:4}});await win.locator('.ca-panel-foot').waitFor();
   // Everything as a list: its own larger window, opened from the tab (the tab is too narrow for it).
   const toggle=win.locator('.ca-panel-list .el-more-toggle'),listWin=p.locator('.ca-list-win');await toggle.click();await listWin.locator('.ig').waitFor();
   {const r=await listWin.boundingBox(),v=p.viewportSize();assert.ok(r.width>=560&&r.x>=0&&r.y>=0&&r.x+r.width<=v.width&&r.y+r.height<=v.height,kind+': the list’s window is small or off the screen: '+JSON.stringify(r));}

@@ -4,7 +4,8 @@ import { newId } from '../lib/tasks';
 import type { GridChange } from './ItemGrid';
 import { mainWords, ownTitle } from './richFields';
 import { FISH_SETS, fishSets, sameSet } from './goFish';
-import type { ActivityItem, ActivityKind, ActivitySettings } from './model';
+import { configFromNode, sameActivityPictureFrame, type ActivityItem, type ActivityKind, type ActivitySettings } from './model';
+import { savedSettings } from './way';
 
 // Changes to an activity's cards, each as one step so one undo takes it back. The lesson editor's activity
 // (ActivityEditor.tsx) and its edit window (ActivityPanel.tsx) both write through these.
@@ -76,6 +77,18 @@ export function setPictureAt(editor: Editor, pos: number, n: number, key: 'pictu
       const next = json.filter(x => x !== old);
       tr.replaceWith(at + 1, at + card.nodeSize - 1, (next.length ? next : [{ type: 'paragraph' }]).map(x => state.schema.nodeFromJSON(x)));
     }
+    return true;
+  });
+}
+
+/** One of the two pictures of Spot the difference. The differences belong to the picture as it lies in its frame:
+ * another picture, or another fit, clears them. Its description doesn't. */
+export function setSpotPicture(editor: Editor, pos: number, n: number, picture: ActivityItem['picture']) {
+  const at = cardPos(editor, pos, n), was = editor.state.doc.nodeAt(pos)?.child(n).attrs.picture as ActivityItem['picture']; if (at === null) return;
+  editor.commands.command(({ tr }) => {
+    tr.setNodeMarkup(at, undefined, { ...tr.doc.nodeAt(at)!.attrs, picture: picture ?? null });
+    const now = tr.doc.nodeAt(pos);
+    if (now && !sameActivityPictureFrame(picture, was)) tr.setNodeMarkup(pos, undefined, { ...now.attrs, settings: savedSettings({ ...configFromNode(now.toJSON()).settings, differences: [] }, now.attrs.settings) });
     return true;
   });
 }

@@ -22,6 +22,7 @@
 .gc-steps { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--surface); list-style: none; font: 400 14.5px/1.4 var(--serif); }
 .gc-steps.many { columns: 2; column-gap: 16px; }
 .gc-steps li { display: flex; gap: 8px; margin-bottom: 6px; break-inside: avoid; }
+.gc-steps li > span { flex: 1; min-width: 0; }
 .gc-steps li > b { flex: none; min-width: 18px; font: 800 13px/1.55 var(--sans); color: var(--accent-text); }
 .gc-things { display: grid; grid-template-columns: repeat(var(--gc-across, 3), minmax(0, 1fr)); gap: 12px 14px; align-content: start; container-type: inline-size; }
 .gc-thing { position: relative; aspect-ratio: 68 / 48; rotate: var(--gc-tilt, 0deg); }

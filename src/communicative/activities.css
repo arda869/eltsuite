@@ -361,6 +361,7 @@
 .ca-cues { display: grid; gap: calc(14px * var(--dn-space, 1)) 14px; }
 .ca-slider-label { display: grid; gap: 8px; margin-top: 20px; }
 .ca-slider-label input { width: 100%; min-height: 44px; }
+.ca-spot-none { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 16px; color: var(--muted); font: 400 15px/1.45 var(--sans); text-align: center; text-wrap: balance; }
 .ca-spot > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 50%; }
 .ca-coordinate { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 .ca-coordinate label { display: grid; gap: 4px; }

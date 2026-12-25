@@ -68,3 +68,11 @@
 .el-panel .ca-num > input { flex: 1; min-width: 0; }
 .el-panel .el-field > .ca-swatches { display: flex; gap: 4px; }
 .el-panel .ca-panel-part .el-field input[type="range"] { width: 100%; margin: 0; accent-color: var(--accent); }
+/* Nothing to set for the whole activity: no heading with nothing under it. */
+.ca-panel-all:has(> .ca-panel-settings:empty) { display: none; }
+/* The differences, marked at the right on the learners' own picture surface, with rings the size of this smaller picture. */
+.ca-pane-spot .ca-spot { box-shadow: none; border-radius: 12px; cursor: crosshair; }
+.ca-pane-spot .ca-spot .ca-ring { width: 24px; height: 24px; min-height: 0; border: 0; background: var(--accent); color: #fff; font: 700 11px/24px var(--sans); box-shadow: 0 0 0 2px #fff; }
+.ca-pane-spot .ca-spot .ca-spot-cursor { width: 24px; height: 24px; border-color: var(--accent); }
+/* An activity that fills the task leaves no space for the page to add under it: the task doesn't scroll by a line. */
+.frame-body .doc .ProseMirror:has(.ca-typing-look[data-room]) { min-height: 0; }

@@ -14,13 +14,13 @@ import { tileGrid, touchingEdges } from './tiles';
 
 /** The kinds edited on their own look. The others still open the older form. */
 export const TYPED_KINDS: readonly ActivityKind[] = ['bingo', 'taboo', 'dominoes', 'memory', 'findSomeone', 'survey', 'cue', 'strips', 'ranking', 'goFish', 'ships', 'secretPicture',
-  'opinion', 'speaking', 'backToBoard', 'sealedBids', 'findPartner', 'snap', 'counters', 'tiles', 'passWrite', 'formFill'];
+  'opinion', 'speaking', 'backToBoard', 'sealedBids', 'findPartner', 'snap', 'counters', 'tiles', 'passWrite', 'formFill', 'spot', 'compareAccounts', 'guessChart'];
 export const isTypedKind = (kind: ActivityKind) => TYPED_KINDS.includes(kind);
 
 /** Kinds that show a learner one card at a time: the look shows the card that is chosen. */
 export const ONE_CARD_KINDS: readonly ActivityKind[] = ['taboo', 'cue', 'opinion', 'backToBoard', 'sealedBids', 'findPartner', 'snap', 'passWrite'];
-/** Kinds whose parts can't be added or taken away: a timer has none. */
-export const FIXED_KINDS: readonly ActivityKind[] = ['speaking'];
+/** Kinds whose parts can't be added or taken away: a timer has none, and Spot the difference has its two pictures. */
+export const FIXED_KINDS: readonly ActivityKind[] = ['speaking', 'spot'];
 
 /** What one item is called: “This word”, “Add a card”, “See all 24 words as a list”. */
 const NOUNS: Partial<Record<ActivityKind, [string, string]>> = {
@@ -94,7 +94,7 @@ export type Look = { config: ActivityConfig; state: ActivityState; selfId: strin
 /** What a missing word looks like on the look, so a new or unfinished activity keeps its shape. */
 export const MISSING = '…';
 /** Kinds drawn from a moment of the activity set out here, so they show what learners see before every part is filled in. */
-type Moment = (c: ActivityConfig, row: number, seat: string, other: string) => Partial<ActivityState>;
+type Moment = (c: ActivityConfig, row: number, seat: string, other: string, half?: 'A' | 'B') => Partial<ActivityState>;
 const MOMENTS: Partial<Record<ActivityKind, Moment>> = {
   opinion: () => ({}),
   speaking: () => ({}),
@@ -113,13 +113,19 @@ const MOMENTS: Partial<Record<ActivityKind, Moment>> = {
   // The first line of the story that starts with this opening line.
   passWrite: (c, row, seat, other) => ({ passOrder: [seat, other], passed: [], round: 0, stories: [seat, other].map((_, n) => ({ id: `story-${n + 1}`, starter: c.items[row].title.trim(), lines: [] })) }),
   formFill: () => ({}),
+  // Both pictures side by side with the differences ringed, as learners compare them at the end. One learner's half: their own picture.
+  spot: (_c, _row, seat, _other, half) => (half ? { assignments: { [seat]: [half === 'B' ? '1' : '0'] } } : { phase: 'revealed' }),
+  // Their own form, before they hand it in.
+  compareAccounts: () => ({}),
+  // The list of what to write, and the chart to write it on.
+  guessChart: (c, _row, seat, other) => ({ cards: Object.fromEntries([seat, other].map(id => [id, c.items.map(i => i.id)])), assignments: { [seat]: [other], [other]: [seat] }, round: 0 }),
 };
 export const hasMoment = (kind: ActivityKind) => !!MOMENTS[kind];
 /** Whether the look shows “…” where a part of an item has no words yet. An opening line can be left out, a space with
  * a picture needs no words, and Start and Finish say so themselves. */
 export function shownMissing(c: ActivityConfig, it: ActivityItem, key: string): boolean {
   if (!hasMoment(c.kind)) return false;
-  if (key === 'title') return !it.title.trim() && !it.picture?.src && !it.special && !['speaking', 'passWrite'].includes(c.kind);
+  if (key === 'title') return !it.title.trim() && !it.picture?.src && !it.special && !['speaking', 'passWrite', 'spot'].includes(c.kind);
   if (key === 'match') return !it.match?.trim() && !it.matchPicture?.src && ['findPartner', 'tiles'].includes(c.kind);
   if (key === 'options') return !it.options?.some(o => o.trim()) && (c.kind === 'snap' || c.kind === 'formFill' && ['tick', 'choice'].includes(it.fieldKind ?? ''));
   return false;
@@ -145,7 +151,7 @@ export function markTiles(root: HTMLElement, c: ActivityConfig) {
 function momentLook(c: ActivityConfig, ready: ActivityState, moment: Moment, row: number, half?: 'A' | 'B'): Look {
   const [seat, other] = half === 'B' ? ['preview-b', 'preview-a'] : ['preview-a', 'preview-b'];
   const full = dotted(c), shown = c.kind === 'opinion' ? { ...full, items: full.items.slice(row, row + 1) } : full;
-  const run: ActivityState = { ...ready, phase: 'running', endsAt: null, ...moment(shown, row, seat, other) };
+  const run: ActivityState = { ...ready, phase: 'running', endsAt: null, ...moment(shown, row, seat, other, half) };
   return { config: configForLearner(shown, run, seat), state: stateForLearner(shown, run, seat), selfId: seat, teacher: false };
 }
 
@@ -158,7 +164,7 @@ export function learnerLook(c: ActivityConfig, opts: { half?: 'A' | 'B'; row?: n
   const random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   try { ready = initialActivity(c, LOOK_PEOPLE, random); } catch { return null; }
   const moment = MOMENTS[c.kind];
-  if (moment && c.items.length) return momentLook(c, ready, moment, Math.max(0, Math.min(c.items.length - 1, opts.row ?? 0)), opts.half);
+  if (moment && (c.items.length || c.kind === 'spot')) return momentLook(c, ready, moment, Math.max(0, Math.min(c.items.length - 1, opts.row ?? 0)), opts.half);
   // Go fish: every set laid out, as everyone sees them after a game, finished or not.
   // Battleships and Secret picture: the whole grid with its sentences.
   if ((c.kind === 'goFish' || isGrid(c.kind)) && c.items.length) return { config: c, state: { ...ready, phase: 'revealed' }, selfId: opts.half === 'B' ? 'preview-b' : 'preview-a', teacher: false };

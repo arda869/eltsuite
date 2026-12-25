@@ -68,7 +68,7 @@ export function Picture({ item }: { item: ActivityItem }) {
   }, [layout, src]);
   return src ? <img ref={img} className={`ca-pic${layout && ` pl-${layout}`}`} src={src} alt={item.picture?.alt} style={{ objectFit: item.picture?.fit ?? 'cover', objectPosition: item.picture?.position ?? '50% 50%' }} /> : null;
 }
-function SpotPicture({ picture }: { picture: ActivityPicture }) { const url = useImageSrc(useContext(MediaClass), picture.src); return url ? <img className="pic" src={url} alt={picture.alt} style={{width:'100%',height:'100%',maxWidth:'none',maxHeight:'none',margin:0,objectFit:picture.fit ?? 'cover',objectPosition:picture.position ?? '50% 50%'}} /> : <p role="status">Loading your picture…</p>; }
+function SpotPicture({ picture }: { picture: ActivityPicture }) { const url = useImageSrc(useContext(MediaClass), picture.src); if (!picture.src) return <p className="ca-spot-none">No picture yet. Add one at the right.</p>; return url ? <img className="pic" src={url} alt={picture.alt} style={{width:'100%',height:'100%',maxWidth:'none',maxHeight:'none',margin:0,objectFit:picture.fit ?? 'cover',objectPosition:picture.position ?? '50% 50%'}} /> : <p role="status">Loading your picture…</p>; }
 function Useful({ text, item }: { text?: string; item?: ActivityItem }) {
   const lines = (text ?? '').split('\n').filter(Boolean);
   return text?.trim() ? <div className="ca-useful"><span>Useful language</span><ul>{(item ? listWords(item, 'useful', lines, /\s*·\s*|\n/) : lines).map((line, n) => <li key={n}>{line}</li>)}</ul></div> : null;

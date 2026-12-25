@@ -5,6 +5,7 @@ import { emptyNote, learnerLook, listOf, listOne, listWords, locateParts, markTi
 import './activity-typing.css';
 import { hasEditPoint, peekEditPoint, takeEditPoint } from './editPoint';
 import type { ActivityConfig, ActivitySettings } from './model';
+import { thingToWrite } from './paperShapes';
 
 // Any activity in the lesson editor, drawn as a learner sees it, at rest and while editing. Clicked, the words
 // of a card, square or question take typing where they are; the edit window beside it has the rest. It is the
@@ -145,6 +146,8 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
       if (c.kind === 'tiles') markTiles(root, c);
       const wanted = c.items.flatMap((item, n) => (oneCard && n !== row ? [] : cols.flatMap((col): Wanted[] => {
         const text = col.get(item) || (shownMissing(c, item, col.key) ? MISSING : c.kind === 'counters' && item.special ? counterLabel(item) : '');
+        // What to write is on the look without “Write” in front of it.
+        if (c.kind === 'guessChart') return [{ row: n, key: col.key, text: thingToWrite(text) }];
         return listOf(col.key) ? listWords(col.key, text).map((word, i) => ({ row: n, key: col.key, i, text: word })) : [{ row: n, key: col.key, text }];
       })));
       wanted.unshift(...own.map((w): Wanted => ({ row: WHOLE, key: w.key, text: w.shown })));
@@ -159,8 +162,9 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
         const col = cols.find(x => x.key === f.key), all = f.row === WHOLE ? own.find(w => w.key === f.key) : undefined;
         // The words keep their place: the same side, the same first line.
         const before = t.left - room.left, after = room.right - t.right;
-        const align = Math.abs(before - after) <= 3 ? 'center' : before < after ? 'left' : 'right';
         const line = (parseFloat(cs.lineHeight) || 0) * k, lines = Math.max(1, Math.round(t.height / (line || t.height || 1)));
+        // Lines that fill their room start at the left, unless they are written in the middle.
+        const align = Math.abs(before - after) <= 3 && !(lines > 1 && before <= 3 && /left|start/.test(cs.textAlign)) ? 'center' : before <= after + 3 ? 'left' : 'right';
         const lead = line ? Math.max(0, (line * lines - t.height) / 2) : 0;
         const text = all?.shown ?? col?.get(c.items[f.row]) ?? '';
         const label = all ? `${all.label}: ${text}. Press Enter to type on it.` : f.i === undefined ? `${col?.label ?? 'Words'}, ${noun} ${f.row + 1}: ${text}. Press Enter to type on it.` : `${col?.label ?? 'Words'}, ${listOne(c.kind, f.key)} ${f.i + 1}, ${noun} ${f.row + 1}: ${listWords(f.key, text)[f.i] ?? ''}. Press Enter to type on it.`;
