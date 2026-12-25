@@ -3,7 +3,8 @@ import type { Block, CutCard, Run } from '../lib/worksheet';
 import { genreLabel } from '../lib/rubric';
 import { isReading } from '../editor/readingLooks';
 import { FACES } from '../lib/surveyScore';
-import { CARD, mix, px, SLIDE, type El } from './deck';
+import { CARD, mix, px, SLIDE, themeOf, type El } from './deck';
+import { lookOf } from './look';
 import { heightOf, plainOf, widest } from './text';
 import { liveUnits } from './live';
 import { diagramUnits } from './diagrams';
@@ -218,7 +219,10 @@ function chip(c: Ctx, t: string): Unit {
   return { kind: 'text', gap: near(th, 0.5), keep: true, h: (size) => 26 * px(th, size), draw: (size, at) => textEls('Kind of text', said(size), { x: at.x, y: at.y, w: widest(said(size)) + 24 * px(th, size), h: at.h }, th, { shape: th.radius ? 'round' : 'rect', radius: at.h / 2, fill: th.surface, valign: 'middle' }) };
 }
 
-async function calloutUnits(c: Ctx, b: Extract<Block, { kind: 'callout' }>): Promise<Unit[]> {
+/** Every box but a reading text looks the same in every lesson style: drawn as in a regular lesson. */
+const regular = (c: Ctx): Ctx => (c.th.style === 'adult' ? c : { ...c, th: themeOf(lookOf(c.th.bright, 'adult'), 'adult', { embed: c.th.hand === 'kalam', dense: c.th.space < 1 }) });
+async function calloutUnits(from: Ctx, b: Extract<Block, { kind: 'callout' }>): Promise<Unit[]> {
+  const c = b.box && !b.part && !b.closed && b.style !== 'paper' && !isReading(b.style) ? regular(from) : from;
   if (b.part) return partUnits(c, b);
   if (b.style === 'names') return unitsOf(c, b.blocks);
   if (b.box) partsKnow(b);
@@ -229,7 +233,7 @@ async function calloutUnits(c: Ctx, b: Extract<Block, { kind: 'callout' }>): Pro
     return [closedBox(c, label ?? [{ t: 'What’s the answer?' }], inner)];
   }
   if (b.box && isReading(b.style)) return readingUnits(c, b, inner);
-  return textBox(c, b, label, inner);
+  return textBox(c, b, label, inner, from.th.style === 'young');
 }
 /** Something learners open: its button, and under it what it says, on the answer slide. */
 function closedBox(c: Ctx, label: Run[], inner: Unit[]): Unit {

@@ -14,6 +14,7 @@ const PHOTO = photo('#b9cfdb', '#8aa0a4');
 type Sample = { attrs?: Partial<BoxAttrs>; more?: BoxMore; content: JSONContent[] };
 const SAMPLES: Record<string, Sample> = {
   box: { attrs: { label: 'Before you read', tone: 'sand' }, content: [para('Look at the title. What do you think the text is about? Tell a partner.')] },
+  exam: { attrs: { label: 'Write about a trip' }, content: [para('Say where you went, who you went with and what you did there.')] },
   notebook: { attrs: { label: 'Monday 3rd May' }, content: [para('Today I got up late and missed the bus. I walked to school in the rain.')] },
   sticky: { content: [para('Bring your dictionary on Friday.')] },
   email: { attrs: { label: 'Greetings from Lisbon', meta: 'Sara' }, more: { look: 'window', extra: 'to me · 09:14' }, content: [para('Hi Tom, the weather is great and the food is even better.')] },

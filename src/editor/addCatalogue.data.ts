@@ -485,6 +485,11 @@ export const CARD_DATA: AddCardData[] = [
     "line": "A plain coloured box for any text."
    },
    {
+    "key": "read-exam",
+    "name": "Exam box",
+    "line": "A white box with a thin black line and its title in the middle."
+   },
+   {
     "key": "read-notebook",
     "name": "Notebook",
     "line": "Lined paper with a margin: diaries and notes."
@@ -586,12 +591,6 @@ export const CARD_DATA: AddCardData[] = [
     "key": "b-aims",
     "name": "Lesson aims",
     "line": "Learners see what they will do in this lesson.",
-    "startAs": "info"
-   },
-   {
-    "key": "b-rule",
-    "name": "Remember",
-    "line": "A short rule with its form.",
     "startAs": "info"
    },
    {

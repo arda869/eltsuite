@@ -14,7 +14,7 @@ export const DECIDED = {
     pq-transform pq-highlight pq-gapped pq-label pq-dictation writing pq-pairs pq-crossword pq-wordsearch pq-snake reveal
     activity-strips activity-findPartner activity-dominoes activity-tiles activity-memory activity-snap activity-goFish activity-logicGrid activity-sealedBids
     flashdeck flash-flip flash-learn flash-write flash-spell flash-match flash-test flash-race`),
-  ...all('text', `textbox read-box read-notebook read-sticky read-email read-browser read-message info b-useful b-tip b-didyouknow b-note b-aims b-rule b-notice b-watch
+  ...all('text', `textbox read-box read-exam read-notebook read-sticky read-email read-browser read-message info b-useful b-tip b-didyouknow b-note b-aims b-notice b-watch
     read-feature read-cutting read-interview read-profiles read-quiz read-review read-guide read-postcard read-ads read-menu dialogue b-dialogue b-glossary
     pq-speaking b-discuss survey survey-scored reflect b-cando peer cite dictcut b-wordbox stress ipa phoncard b-pron subst heading h1 h2 h3 text list numbered checklist quote
     subtask pdf tt-plan studio-plan block-plan tt-analysis studio-language tt-loop tt-rehearsal tt-exam tt-reflection tt-observe tt-org studio-reflection block-reflection

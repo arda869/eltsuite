@@ -10,7 +10,7 @@ const B = (text: string) => T(text, [{ type: 'bold' }]);
 const UL = (...items: string[]): JSONContent => ({ type: 'bulletList', content: items.map((i) => ({ type: 'listItem', content: [P(T(i))] })) });
 const OL = (...items: string[]): JSONContent => ({ type: 'orderedList', content: items.map((i) => ({ type: 'listItem', content: [P(T(i))] })) });
 const box = (style: Parameters<typeof newTextBox>[0], tone: Parameters<typeof newTextBox>[1], label: string, symbol: string, content: JSONContent[]): JSONContent => ({ ...newTextBox(style, tone, label, symbol), content });
-const bubble = (side: 'left' | 'right', name: string, text: string): JSONContent => ({ type: 'textBox', attrs: { style: 'speech', tone: side === 'left' ? 'grey' : 'sky', label: name, meta: '', side, symbol: '' }, content: [P(T(text))] });
+const bubble = (side: 'left' | 'right', name: string, text: string): JSONContent => ({ type: 'textBox', attrs: { style: 'speech', tone: side === 'left' ? 'sky' : 'sand', label: name, meta: '', side, symbol: '' }, content: [P(T(text))] });
 
 export type Block = { key: string; label: string; hint: string; make: () => JSONContent[] };
 
@@ -19,7 +19,6 @@ export const BLOCKS: Block[] = [
   { key: 'useful', label: 'Useful language', hint: 'Phrases grouped by function', make: () => [box('info', 'sage', 'Useful language', '✎', [P(B('Agreeing')), UL('I couldn’t agree more.', 'That’s a good point.'), P(B('Disagreeing politely')), UL('I see what you mean, but…', 'I’m not sure about that.')])] },
   { key: 'dialogue', label: 'Model dialogue', hint: 'Speech bubbles with speaker names', make: () => [bubble('left', 'Sam', 'Have you ever been to Japan?'), bubble('right', 'Ana', 'Yes, I have. I went there last year.'), bubble('left', 'Sam', 'Really? What was it like?')] },
   { key: 'note', label: 'Note paper', hint: 'A sticky note for examples or a list', make: () => [box('sticky', 'sand', '', '', [UL('milk', 'eggs', 'bread'), P()])] },
-  { key: 'rule', label: 'Remember', hint: 'A short grammar rule with the form', make: () => [box('info', 'sand', 'Remember', '!', [P(B('have / has + past participle')), P(T('I have finished. She has never seen it.'))])] },
   { key: 'notice', label: 'Notice', hint: 'Guided discovery with an answer to reveal', make: () => [box('info', 'grey', 'Notice', '?', [P(T('Look at the sentences. Which ones talk about a finished time?')), OL('I have been to Rome.', 'I went to Rome in 2019.'), newReveal('Show the answer', 'Sentence 2 talks about a finished time (in 2019).')])] },
   { key: 'tip', label: 'Tip', hint: 'A study, exam or learning tip (rename the label)', make: () => [box('info', 'sage', 'Exam tip', '★', [P(T('Read all the options before you choose. Underline the key words in the question.'))])] },
   { key: 'watch', label: 'Watch out', hint: 'A common mistake and the correct form', make: () => [box('info', 'rose', 'Watch out', '≠', [P(T('I have seen him yesterday.', [{ type: 'strike' }]), T('  →  '), B('I saw him yesterday.'))])] },

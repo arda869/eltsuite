@@ -453,7 +453,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         (node.content ?? []).forEach((ln, k) => {
           const who = sp[Number(ln.attrs?.who) || 0] ?? '';
           if (lessonStyle === 'young') {
-            cur.push({ kind: 'callout', label: who, tone: 'grey', symbol: '', style: 'speech', box: { style: 'speech', label: who, side: Number(ln.attrs?.who) % 2 ? 'right' : 'left' }, blocks: [{ kind: 'p', runs: runsOf(ln.content), list, mark: k === 0 ? mark : list ? '' : undefined }] });
+            cur.push({ kind: 'callout', label: who, tone: Number(ln.attrs?.who) % 2 ? 'sand' : 'sky', symbol: '', style: 'speech', box: { style: 'speech', tone: Number(ln.attrs?.who) % 2 ? 'sand' : 'sky', label: who, side: Number(ln.attrs?.who) % 2 ? 'right' : 'left' }, blocks: [{ kind: 'p', runs: runsOf(ln.content), list, mark: k === 0 ? mark : list ? '' : undefined }] });
           } else {
           cur.push({ kind: 'p', runs: [{ t: who + '   ', bold: true }, ...runsOf(ln.content)], list, mark: k === 0 ? mark : list ? '' : undefined });
           }

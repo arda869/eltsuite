@@ -722,11 +722,6 @@ const PREVIEW: Record<string, () => ReactNode> = {
       <span className="gl-bubble r">Yes, I have.</span>
     </span>
   ),
-  'b-rule': () => (
-    <Box label="Remember" sym="!" tone="sand">
-      <Sent>have / has + past participle</Sent>
-    </Box>
-  ),
   'b-notice': () => (
     <Box label="Notice" sym="?" tone="grey">
       <Lines n={1} />

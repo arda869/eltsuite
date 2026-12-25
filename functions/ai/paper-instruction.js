@@ -25,6 +25,7 @@ export const PRINTS_AS = {
   textbox: 'a text box prints as a reading text in a frame',
   'read-box': 'a box prints as a reading text in its own style',
   'read-notebook': 'a notebook prints as a reading text in its own style',
+  'read-exam': 'an exam box prints as a white box with a black line',
   'read-sticky': 'a sticky note prints as a reading text in its own style',
   'read-email': 'an email prints as a reading text in its own style',
   'read-browser': 'a web page prints as a reading text in its own style',

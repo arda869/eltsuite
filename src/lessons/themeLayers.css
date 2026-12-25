@@ -190,14 +190,8 @@
 .task-frame[data-lesson-style='exam'] .ipa, .task-frame[data-lesson-style='exam'] .ipa-play { color: var(--x-ink); }
 /* Text boxes, realia, lesson boxes: black-ruled, square, no tint */
 .task-frame[data-lesson-style='exam'] .tbox { border-radius: 0 !important; box-shadow: none !important; transform: none !important; }
-.task-frame[data-lesson-style='exam'] .tbox:is(.s-info, .s-box, .s-paper, .s-email, .s-browser, .s-sticky) { border: 1px solid var(--x-ink) !important; background: #fff !important; }
-.task-frame[data-lesson-style='exam'] .tbox.s-sticky::after { content: none !important; }
-.task-frame[data-lesson-style='exam'] .tbox.s-info { border-left: 4px solid var(--x-accent) !important; }
-.task-frame[data-lesson-style='exam'] .tbox-ihead .tbox-rule { display: none; }
-.task-frame[data-lesson-style='exam'] .tbox-symbol { color: var(--x-ink) !important; background: none !important; }
+.task-frame[data-lesson-style='exam'] .tbox.s-paper { border: 1px solid var(--x-ink) !important; background: #fff !important; }
 .task-frame[data-lesson-style='exam'] .tbox-title { font: 700 15px var(--exam-face) !important; color: var(--x-ink) !important; text-transform: none; letter-spacing: 0; }
-.task-frame[data-lesson-style='exam'] .tbox .bubble { border-radius: 0 !important; border: 1px solid var(--x-ink) !important; background: #fff !important; }
-.task-frame[data-lesson-style='exam'] .tbox-chrome { background: var(--x-soft) !important; border-bottom: 1px solid var(--x-ink); border-radius: 0 !important; }
 /* Dialogue as a transcript */
 .task-frame[data-lesson-style='exam'] .dialogue .dl { border-bottom: 1px solid #d8d8d8; }
 .task-frame[data-lesson-style='exam'] .dialogue .dl-who { font: 700 15px var(--exam-face) !important; color: var(--x-ink) !important; background: none !important; }
@@ -231,7 +225,7 @@
 .task-frame[data-lesson-style='exam'] .flag-btn:hover { border-color: var(--x-ink) !important; }
 .task-frame[data-lesson-style='exam'] .flag-btn.flagged .flag-icon { color: var(--x-accent); }
 /* Visible focus everywhere */
-.task-frame[data-lesson-style='exam'] :is(button, input, textarea, [tabindex]):focus-visible { outline: 3px solid var(--x-accent) !important; outline-offset: 2px; }
+.task-frame[data-lesson-style='exam'] :is(button, input, textarea, [tabindex]:not([contenteditable='true'])):focus-visible { outline: 3px solid var(--x-accent) !important; outline-offset: 2px; }
 /* Phones: one column, bigger gaps between rows */
 @media (max-width: 640px) {
   .task-frame[data-lesson-style='exam'] .para:has(.wf-stem) p { flex-wrap: wrap; }
@@ -432,9 +426,6 @@
 .task-frame[data-lesson-style='exam'] .pq-mm-row { border-bottom-color: var(--x-line); }
 /* Box titles, tips, speaker names and track labels: the class colour. Lines stay ink. */
 .task-frame[data-lesson-style='exam'] .tbox-title { color: var(--x-strong) !important; }
-.task-frame[data-lesson-style='exam'] .tbox.s-info { border-left: 1px solid var(--x-ink) !important; }
-.task-frame[data-lesson-style='exam'] .tbox.s-info .tbox-title { font-size: 12px !important; letter-spacing: .1em !important; text-transform: uppercase !important; }
-.task-frame[data-lesson-style='exam'] .tbox:not(.s-info) .tbox-title { display: block; text-align: center; }
 .task-frame[data-lesson-style='exam'] .dialogue .dl-who { color: var(--x-strong) !important; font-size: 12px !important; letter-spacing: .08em; text-transform: uppercase; }
 /* Reading texts: open, between two ink lines, in the house serif. */
 .task-frame[data-lesson-style='exam'] .frame-body .paper-wrap { filter: none; }
@@ -534,6 +525,8 @@
   --serif: var(--own-serif); --sans: var(--own-sans); --ipa-font: var(--own-ipa);
   --ink: var(--own-ink); --muted: var(--own-muted); --paper: var(--own-paper); --card: var(--own-card); --surface: var(--own-surface); --hair: var(--own-hair); --hair-strong: var(--own-hair-strong);
 }
+:where(.task-frame[data-lesson-style]) :where(.one-look) { color: var(--ink); }
+:where(.task-frame:is([data-lesson-style='young'], [data-lesson-style='exam'])) :where(.ca) { font-size: 16px; line-height: calc(1.7 * var(--dn-line, 1)); }
 .rd-clear .task-frame:is([data-lesson-style='young'], [data-lesson-style='exam']) :is(.ca, .one-look) { --serif: 'Atkinson Hyperlegible', Karla, system-ui, sans-serif; --sans: var(--serif); }
 
 /* ------------------------------------------------------------------ EXAM PREP TAKES THE SAME ROOM

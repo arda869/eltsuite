@@ -716,8 +716,6 @@ a.btn.primary { color: #ffffff; }
 .tbox .speaker { font-family: var(--sans); font-size: 12px; font-weight: 600; color: var(--tone-ink); margin: 0 0 4px 12px; }
 .tbox.side-right .speaker { margin: 0 12px 4px 0; text-align: right; }
 .tbox .bubble { position: relative; background: var(--tone); padding: calc(12px * var(--dn-space, 1)) 16px; border-radius: 18px; max-width: min(100%, 560px); }
-.tbox.s-speech .bubble::after { content: ''; position: absolute; bottom: -8px; left: 22px; border: 9px solid transparent; border-top-color: var(--tone); border-bottom: 0; }
-.tbox.s-speech.side-right .bubble::after { left: auto; right: 22px; }
 .tbox.s-message .bubble { border-radius: 18px 18px 18px 4px; font-family: var(--sans); font-size: 15px; }
 .tbox.s-message.side-right .bubble { border-radius: 18px 18px 4px 18px; }
 .tbox .time { font-family: var(--sans); font-size: 12px; color: var(--soft); margin: 4px 8px 0; }
@@ -733,7 +731,7 @@ a.btn.primary { color: #ffffff; }
 .task-columns.separate .col { max-height: calc(100vh - 290px); overflow: auto; }
 .small-seg { display: inline-flex; }
 .small-seg button { height: 24px; font-size: 12px; }
-.tbox-node .tbox.s-speech .speaker, .tbox-node .tbox.s-message .speaker { min-width: 180px; }
+.tbox-node .tbox.s-message .speaker { min-width: 180px; }
 .tbox-node .tbox.side-right .speaker input { text-align: right; }
 .pop-type { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
 /* The word a learner is dragging from a word bank (TaskRenderer): a pill made off the screen for the drag picture */
@@ -1425,11 +1423,23 @@ mark.hl { color: inherit; padding: 0.05em 0.15em; margin: 0 -0.05em; border-radi
 /* The title field is as tall as the title it shows, so the callout doesn't move when you click away. */
 .tbox.s-info input.tbox-title { height: 20px; min-height: 0; line-height: 20px; }
 /* Conversations: left bubbles start at the edge, right bubbles all start at the same indent */
-.tbox.s-speech .bubble, .tbox.s-message .bubble { max-width: 80%; }
-.tbox.s-speech.side-right, .tbox.s-message.side-right { align-items: flex-start; padding-left: 20%; }
-.tbox.s-speech.side-right .bubble, .tbox.s-message.side-right .bubble { max-width: 100%; }
+.tbox.s-message .bubble { max-width: 80%; }
+.tbox.s-message.side-right { align-items: flex-start; padding-left: 20%; }
+.tbox.s-message.side-right .bubble { max-width: 100%; }
 .tbox.side-right .speaker { margin: 0 0 4px 12px; text-align: left; }
 .tbox-node .tbox.side-right .speaker input { text-align: left; }
+/* Speech bubbles: a pale tint, nearly square, the point at the side towards the other speaker, level with the first
+   line. The answer steps in from the right. The name, when there is one, is over the words in the bubble's own colour. */
+.tbox.s-speech .bubble { max-width: min(76%, 560px); padding: calc(8px * var(--dn-space, 1)) 14px calc(9px * var(--dn-space, 1)); border-radius: 4px; border-top-right-radius: 0; font-family: var(--sans); font-size: 16px; font-style: normal; line-height: 1.45; }
+.tbox.s-speech.side-right { align-items: flex-end; }
+.tbox.s-speech.side-right .bubble { border-radius: 4px; border-top-left-radius: 0; }
+.tbox.s-speech .bubble::after { content: ''; position: absolute; top: 0; left: 100%; width: 11px; height: 14px; background: var(--tone); clip-path: polygon(0 0, 100% 0, 0 100%); }
+.tbox.s-speech.side-right .bubble::after { left: auto; right: 100%; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.tbox.s-speech .speaker { display: block; margin: 0 0 1px; font: 700 13px/1.4 var(--sans); text-align: left; color: var(--tone-ink); }
+.tbox.s-speech input.speaker { field-sizing: content; min-width: 14ch; max-width: 100%; }
+.tbox.s-speech .tbox-body :is(p, .para) { margin: 0; }
+.tbox.s-speech:is(.t-sky) { --tone: #e2eef8; --tone-ink: #1f5f94; }
+.tbox.s-speech:is(.t-sand) { --tone: #fcebd6; --tone-ink: #93500b; }
 .tbox.s-message.side-right .time { align-self: flex-start; }
 
 /* ===== Message board and post-it wall ===== */
@@ -4499,6 +4509,15 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 :root[data-theme='dark'] .task-table.lines-all td + td, :root[data-theme='dark'] .task-table.lines-all th + th, :root[data-theme='dark'] .task-table.lines-all td + th, :root[data-theme='dark'] .task-table.lines-all th + td, :root[data-theme='dark'] .doc .ProseMirror table.lines-all td + td, :root[data-theme='dark'] .doc .ProseMirror table.lines-all th + th { border-left: 1px solid #505049; }
 :root[data-theme='dark'] .doc .ProseMirror table.lines-none th, :root[data-theme='dark'] .doc .ProseMirror table.lines-none td { border-bottom: 1px dashed #4c4c4c; }
 :root[data-theme='dark'] .task-table.striped tr:nth-child(even) td:not([style*="background"]), :root[data-theme='dark'] .doc .ProseMirror table[data-striped]:not(.tbl-set) tr:nth-child(even) td:not([data-bg]) { background: #2d2d29; }
+:root[data-theme='dark'] .tbox.s-speech.t-sky { --tone: #24384a; --tone-ink: #9fcbee; }
+:root[data-theme='dark'] .tbox.s-speech.t-sand { --tone: #43321f; --tone-ink: #efc089; }
+:root[data-theme='dark'] .tbox.lk { --pop: #8d74d6; --pop-line: #5a4d80; --pop-soft: #28243a; }
+:root[data-theme='dark'] .tbox.lk.t-mist { --pop: #6f8598; --pop-line: #4b5a67; --pop-soft: #262b30; }
+:root[data-theme='dark'] .tbox.lk.t-sand { --pop: #d08a3c; --pop-line: #6d5230; --pop-soft: #30281c; }
+:root[data-theme='dark'] .tbox.lk.t-sage { --pop: #55a877; --pop-line: #3b6048; --pop-soft: #202e25; }
+:root[data-theme='dark'] .tbox.lk.t-sky { --pop: #5a9fd4; --pop-line: #38597a; --pop-soft: #1f2a35; }
+:root[data-theme='dark'] .tbox.lk.t-rose { --pop: #db7189; --pop-line: #733f4c; --pop-soft: #352227; }
+:root[data-theme='dark'] .tbox.lk:is(.lk-label, .lk-ribbon) .tbox-title, :root[data-theme='dark'] .tbox.lk:is(.lk-owl, .lk-notepad) .tbox-symbol { color: #17140f; }
 :root[data-theme='dark'] .tbox.s-info.t-grey { --tone: #2e2e28; --tone-line: #505049; --tone-ink: #bebebb; }
 :root[data-theme='dark'] .note-compose textarea { color: #bfbdbb; }
 :root[data-theme='dark'] .bd-note-text { color: #bfbdbb; }
@@ -4739,6 +4758,50 @@ body.is-resizing-pic, body.is-resizing-pic * { cursor: ew-resize !important; use
 .tbox .tbox-body :is(ul, ol) { margin: 2px 0; }
 .tbox .tbox-body li > p, .tbox .tbox-body li > .para { margin: 0; }
 .tbox-title { margin-bottom: calc(3px * var(--dn-space, 1)); }
+
+/* Exam box: white, one thin line, the title in the middle. The same in every lesson style. */
+.tbox.s-exam { padding: calc(10px * var(--dn-space, 1)) 18px calc(11px * var(--dn-space, 1)); border: 1px solid var(--ink); border-radius: 0; background: var(--paper); font-family: var(--sans); font-size: 16px; }
+.tbox.s-exam .tbox-title { display: block; width: 100%; font: 700 16px/1.4 var(--sans); letter-spacing: 0; text-transform: none; text-align: center; color: var(--ink); }
+
+/* The livelier information boxes: a brighter colour for each tone, white inside, so they print lightly. */
+.tbox.lk { --pop: #6b4fb3; --pop-line: #cfc4ea; --pop-soft: #f4f1fb; position: relative; background: var(--paper); box-shadow: none; }
+.tbox.lk.t-mist { --pop: #4b6072; --pop-line: #c5d0d9; --pop-soft: #f1f4f6; }
+.tbox.lk.t-sand { --pop: #b25a08; --pop-line: #f1cb9c; --pop-soft: #fff6ea; }
+.tbox.lk.t-sage { --pop: #2b7a4b; --pop-line: #b0dabf; --pop-soft: #eff9f2; }
+.tbox.lk.t-sky { --pop: #1d6cae; --pop-line: #aad2f0; --pop-soft: #eef7fd; }
+.tbox.lk.t-rose { --pop: #b93a57; --pop-line: #f2bac6; --pop-soft: #fdf1f3; }
+.tbox.lk .tbox-rule { display: none; }
+.tbox.lk .tbox-title { font: 800 15px/1.3 var(--sans); letter-spacing: 0; text-transform: none; color: #fff; max-width: none; }
+.tbox.lk input.tbox-title::placeholder { color: rgba(255, 255, 255, .8); letter-spacing: 0; }
+.tbox.lk .tbox-symbol { width: 22px; height: 22px; border: 0; background: #fff; color: var(--pop); font: 800 14px/1 var(--sans); }
+.tbox.lk .tbox-body li::marker { color: var(--pop); }
+.tbox-art { display: block; position: absolute; pointer-events: none; }
+.tbox.lk input.tbox-title { max-width: 100%; height: 22px; padding: 0 2px 0 0; line-height: 22px; }
+.tbox.s-exam input.tbox-title, .tbox.s-speech input.speaker { height: auto; min-height: 0; padding: 0; }
+.tbox.s-exam input.tbox-title { line-height: 1.4; }
+/* Label: the title in a pill on the frame's own line. */
+.tbox.lk-label { margin-top: calc(22px * var(--dn-space, 1)); padding: 22px 20px 12px; border: 2px solid var(--pop); border-radius: 18px; }
+.tbox.lk-label .tbox-ihead { position: absolute; top: -16px; left: 16px; max-width: calc(100% - 32px); height: 30px; margin: 0; padding: 0 14px 0 4px; border-radius: 99px; background: var(--pop); box-shadow: 0 0 0 3px var(--paper); }
+.tbox.lk-label .tbox-ihead:not(:has(.tbox-symbol)) { padding-left: 14px; }
+.tbox.lk-label:not(:has(.tbox-title)):not(:has(.tbox-symbol)) .tbox-ihead { display: none; }
+/* Ribbon: a band that folds round the side of the box. */
+.tbox.lk-ribbon { margin-left: 10px; padding: 12px 20px 14px; border: 2px solid var(--pop-line); border-radius: 14px; }
+.tbox.lk-ribbon .tbox-ihead { position: relative; width: fit-content; max-width: 100%; min-height: 32px; margin: 0 0 8px -32px; padding: 0 34px 0 16px; background: var(--pop); clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%); }
+.tbox.lk-ribbon::before { content: ''; position: absolute; left: -12px; top: 44px; border: 5px solid transparent; border-top-color: color-mix(in srgb, var(--pop) 55%, #000); border-right-color: color-mix(in srgb, var(--pop) 55%, #000); }
+/* Notepad: rings along the top and a pencil across the corner. */
+.tbox.lk-notepad { margin-top: calc(18px * var(--dn-space, 1)); margin-bottom: calc(24px * var(--dn-space, 1)); padding: 20px 22px 16px; border: 2px solid var(--pop-line); border-radius: 12px; background: linear-gradient(var(--pop-soft) 0 44px, transparent 44px), var(--paper); }
+.tbox.lk-notepad::before { content: ''; position: absolute; left: 18px; right: 18px; top: -11px; height: 22px; background: var(--pop); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Cellipse cx='11' cy='11' rx='3.6' ry='9.4' fill='none' stroke='%23000' stroke-width='2.2'/%3E%3C/svg%3E") 0 0 / 22px 22px round no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Cellipse cx='11' cy='11' rx='3.6' ry='9.4' fill='none' stroke='%23000' stroke-width='2.2'/%3E%3C/svg%3E") 0 0 / 22px 22px round no-repeat; }
+.tbox.lk-notepad .tbox-title { color: var(--pop); }
+.tbox.lk-notepad input.tbox-title::placeholder { color: color-mix(in srgb, var(--pop) 60%, transparent); }
+.tbox.lk-notepad .tbox-symbol { background: var(--pop); color: #fff; }
+.tbox.lk-notepad .tbox-ihead { min-height: 24px; margin-bottom: 8px; }
+.tbox-pencil { right: 10px; bottom: -11px; width: 84px; height: 26px; }
+/* Owl: it looks over the top of the box. */
+.tbox.lk-owl { margin-top: calc(48px * var(--dn-space, 1)); padding: 14px 20px 14px; border: 2px solid var(--pop-line); border-radius: 18px; background: var(--pop-soft); }
+.tbox.lk-owl .tbox-title { color: var(--pop); font-size: 17px; }
+.tbox.lk-owl input.tbox-title::placeholder { color: color-mix(in srgb, var(--pop) 60%, transparent); }
+.tbox.lk-owl .tbox-symbol { background: var(--pop); color: #fff; }
+.tbox-owl { right: 22px; top: -51px; width: 72px; height: 51px; }
 
 /* Tables are as wide as what is in them (up to the full width) */
 .doc .ProseMirror table:where(:not(.ca-typing-look *)), .task-table { width: max-content !important; min-width: 0; max-width: 100%; table-layout: auto; }

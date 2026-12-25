@@ -71,10 +71,10 @@ export const isDense = (opts: Pick<Options, 'density' | 'paper'>) => opts.densit
 export function sheetLayout(opts: Pick<Options, 'density' | 'paper' | 'lessonStyle' | 'columns'>): SheetLayout {
   const small = opts.paper === 'A5';
   if (isDense(opts)) {
-    const cols = opts.lessonStyle === 'exam' ? 1 : 2;
+    const cols = 2;
     return { dense: true, cols, side: 11, band: 20, pad: 5, foot: 14, gap: cols === 2 ? 7 : 0, unitGap: opts.lessonStyle === 'young' ? 8 : 4.5, sectionGap: 2 };
   }
-  const cols = opts.lessonStyle === 'exam' ? 1 : opts.columns ?? 2;
+  const cols = opts.columns ?? 2;
   return { dense: false, cols, side: small ? 10 : 13, band: 30, pad: small ? 5 : 7, foot: small ? 11 : 14, gap: cols === 2 ? (small ? 6 : 9) : 0, unitGap: small ? 3.5 : 5, sectionGap: small ? 2 : 3 };
 }
 
@@ -82,12 +82,12 @@ export function sheetLayout(opts: Pick<Options, 'density' | 'paper' | 'lessonSty
 // its own sizes; Exam Prep keeps its exam type), writing lines 6.8mm apart, smaller QR codes and a
 // lower header band with the same contents.
 function denseCss(opts: Options) {
-  const own = opts.lessonStyle === 'young' || opts.lessonStyle === 'exam';
+  const own = opts.lessonStyle === 'young';
   const L = sheetLayout(opts), line = opts.lessonStyle === 'young' ? 9 : 6.8, mm = (n: number) => n.toFixed(2) + 'mm';
   // A few lines too many for the page: everything a little closer (densePlan.ts), the type the same size.
   const closer = [1, 2].map((t) => `.unit.unit.t${t} { line-height: ${own ? [1.42, 1.34][t - 1] : [1.24, 1.18][t - 1]}; padding-bottom: ${mm(L.unitGap * TIGHT[t])}; }
 .unit.unit.section.t${t} { padding-bottom: ${mm(L.sectionGap * TIGHT[t])}; }
-.t${t} p { margin-bottom: ${mm(1.1 * TIGHT[t])}; } .t${t} .ex-head { margin-bottom: ${mm((opts.lessonStyle ? 2.8 : 1.2) * TIGHT[t])}; } .t${t} .line { height: ${mm(line * [1, 0.94, 0.89][t])}; }`).join('\n');
+.t${t} p { margin-bottom: ${mm(1.1 * TIGHT[t])}; } .t${t} .ex-head { margin-bottom: ${mm((own ? 2.8 : 1.2) * TIGHT[t])}; } .t${t} .line { height: ${mm(line * [1, 0.94, 0.89][t])}; }`).join('\n');
   return `
 /* Dense */
 .band { height: 20mm; }
@@ -707,7 +707,7 @@ table.puzzle td i { position: absolute; top: .2mm; left: .5mm; font: 700 5pt Kar
 .ws-ref b { font: 800 .95em/1.4 Karla, sans-serif; color: var(--accent-ink); }
 .ws-ref .ws-ref-what { font: 600 .9em/1.4 Karla, sans-serif; }
 /* An activity in its task (a survey, a maze, a grid): as wide as the page, not indented under the instruction. */
-.ex-body > .pa-piece { margin: 1mm 0 0; --pa-w: ${room(pw - 2 * L.side - (opts.lessonStyle === 'young' ? 11 : opts.lessonStyle === 'exam' ? 0 : 6))}mm; }
+.ex-body > .pa-piece { margin: 1mm 0 0; --pa-w: ${room(pw - 2 * L.side - 6)}mm;${opts.lessonStyle === 'young' ? ' margin-left: -5mm;' : opts.lessonStyle === 'exam' ? ' margin-left: 5.8mm;' : ''} }
 .ex-body > .pa-piece:has(.pa-timer-line) { margin-left: 0; }
 .ex-body > .pa-piece:not(:first-child) { margin-top: 3mm; } .ex-body > .pa-piece + .pa-piece { margin-top: 5mm; }
 
@@ -874,7 +874,7 @@ h1 { color: var(--ink); }
 .key .ex-body p { margin-bottom: .6mm; }
 ${teacherPages(opts) ? teacherCss(opts, L, small) : ''}
 ${opts.lessonStyle === 'young' ? youngSheetCss(opts.origin) : ''}
-${opts.lessonStyle === 'exam' ? examSheetCss(opts.origin) : ''}
+${opts.lessonStyle === 'exam' ? examSheetCss(opts.origin, cols) : ''}
 ${themeWorksheetCss(opts.lessonStyle)}
 ${numberingCss(opts.lessonStyle)}
 ${boardShapesCss}
@@ -959,10 +959,10 @@ img.bw-version { filter: grayscale(1); }
 .section h2::before { background: #fff !important; border: 1.2pt solid #1d1b18; }
 .ex-n { box-shadow: none !important; }
 .callout .c-label { background: #fff !important; color: #1d1b18 !important; border: .9pt solid #1d1b18; }
-.tbox.s-speech .speaker, .tbox.s-info .tbox-title { color: #1d1b18 !important; }
+.tbox.s-speech .speaker, .tbox.s-info:not(.lk-label, .lk-ribbon) .tbox-title { color: #1d1b18 !important; }
 .wordbox span::before { background: #fff !important; border-right: .9pt solid #1d1b18; }
 /* Text boxes in a colour (Remember, Watch out, reading texts): white, their lines and words in ink. */
-.tbox { --tone: #fff !important; --tone-line: #1d1b18 !important; --tone-ink: #1d1b18 !important; --bx-page: #fff !important; --bx-deep: #1d1b18 !important; }
+.tbox { --pop: #1d1b18 !important; --pop-line: #1d1b18 !important; --pop-soft: #fff !important; --tone: #fff !important; --tone-line: #1d1b18 !important; --tone-ink: #1d1b18 !important; --bx-page: #fff !important; --bx-deep: #1d1b18 !important; }
 .tbox.s-sticky { border: 1pt solid #1d1b18; box-shadow: none !important; }
 .unit table:not(.tbl-set) th, .unit table:not(.tbl-set) tr:first-child > td { background: #fff !important; }
 /* A styled table keeps its light and dark: greys in place of colours. */
@@ -972,7 +972,7 @@ img.bw-version { filter: grayscale(1); }
 // Speech bubbles in black and white are outlined, without the point a fill would draw. (Young learner draws its own.)
 const BUBBLE_MONO_CSS = `
 .tbox.s-speech .bubble { background: #fff !important; border: 1pt solid #1d1b18; }
-.tbox.s-speech .bubble::after { display: none; }
+.tbox.s-speech .bubble::after { top: -1pt; background: #1d1b18; }
 `;
 
 // Exam Prep in black and white: its labels, numbers and titles are ink too.
@@ -984,12 +984,9 @@ const EXAM_MONO_CSS = `
 const YOUNG_MONO_CSS = `
 .ex-ans { color: #262420; }
 .ex-n { background: #fff !important; color: #1d1b18 !important; border: 1.2pt solid #1d1b18; box-sizing: border-box; }
-.tbox.s-speech .bubble { border-color: #1d1b18 !important; }
-.tbox.s-speech .bubble::after { border-color: #1d1b18 !important; }
-.tbox.s-speech.side-right .bubble { border-width: 2pt; }
-.callout, .tbox.s-info { border: 1pt solid #1d1b18 !important; }
+.callout { border: 1pt solid #1d1b18 !important; }
 .band:not(.ws-band) .band-title h1, .section h2 { background: #fff !important; color: #1d1b18 !important; border: 1.2pt solid #1d1b18; border-left: 0; }
-.callout > .c-label, .tbox.s-info .tbox-ihead { background: #fff !important; color: #1d1b18 !important; border: .9pt solid #1d1b18; }
+.callout > .c-label { background: #fff !important; color: #1d1b18 !important; border: .9pt solid #1d1b18; }
 .tbox.s-info .tbox-title { border: 0; }
 .tbox.s-info .tbox-symbol { background: #1d1b18 !important; color: #fff !important; }
 .unit table:not(.tbl-set) { border-color: #1d1b18; }
@@ -1677,6 +1674,8 @@ const BOX_CSS = `:root { --ink: #262420; --muted: #66615b; --soft: #868686; --fa
 .ws-box .tbox { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 ${rulesFor(appCss, (s) => /\.tbox|paper-wrap/.test(s))}
 .ws-box .tbox.s-info .tbox-body { font-size: 10.5pt; line-height: 1.5; }
+.ws-box .tbox.s-exam, .ws-box .tbox.s-exam .tbox-body { font-family: var(--sans); font-size: 10.2pt; line-height: 1.4; } .ws-box .tbox.s-exam .tbox-title { font-size: 10.2pt; }
+.ws-box .tbox.s-speech { padding: 0; font-size: 10pt; } .ws-box .tbox.s-speech .bubble { padding: 1.4mm 3.4mm 1.6mm; font-size: 10pt; line-height: 1.4; } .ws-box .tbox.s-speech .speaker { font-size: 8pt; } .ws-box:has(> .tbox.s-speech) { margin: 0 3mm 1.2mm 0; }
 .ws-box .tbox.s-message .bubble { font-family: var(--sans); font-size: 10pt; }
 .ws-box .tbox.s-notebook { line-height: 1.65; } .ws-box .tbox.s-notebook .tbox-title { font-size: 1em; line-height: 1.65; }
 .ws-box .paper-wrap { filter: drop-shadow(0 0 .6px rgba(51,48,44,.45)); } .ws-box .paper-wrap .tbox.s-paper { transform: none; }`;

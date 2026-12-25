@@ -321,6 +321,10 @@ export const taskCatalogue = [
     "description": "A plain coloured box with an optional label, for any short text."
   },
   {
+    "key": "read-exam",
+    "description": "A white box with a thin black line and its title in the middle, as in an exam paper."
+  },
+  {
     "key": "read-notebook",
     "description": "A lined page with a margin, for a diary, notes or a letter."
   },
@@ -475,10 +479,6 @@ export const taskCatalogue = [
   {
     "key": "b-dialogue",
     "description": "A model dialogue in speech bubbles with speaker names."
-  },
-  {
-    "key": "b-rule",
-    "description": "A short grammar rule with the form."
   },
   {
     "key": "b-notice",

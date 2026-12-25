@@ -28,18 +28,13 @@ export function youngSheetCss(origin = '') {
 .ex-cont { font: 600 8pt/1.3 Karla, sans-serif; color: #6f6a64; white-space: nowrap; }
 .ex-head .subex-l { margin-right: -1.6mm; }
 .col { display: flow-root; }
-.callout, .tbox.s-info, .tbox.s-box, .tbox.s-email, .tbox.s-browser { background: var(--tint); border-color: var(--accent); }
-.tbox.s-email .tbox-body, .tbox.s-browser .tbox-body { background: #fff; }
-.tbox.s-sticky { position: relative; transform: none; border: 1pt solid var(--accent); background: var(--tint); border-radius: 4mm; box-shadow: none; }
+.callout { background: var(--tint); border-color: var(--accent); }
 .unit .ws-box .tbox.bx.bx.bx { --bx-head: var(--serif); --bx-hw: 700; --bx-tt: none; }
 .unit .ws-box .tbox.bx.bx.bx.ty-hand { --bx-head: Kalam, var(--serif); }
 .unit .ws-box .tbox.bx .bx-cut { font-family: var(--serif); }
 .unit .ws-box .tbox.bx :is(.bx-head, .bx-head2, .bx-paper, .bx-meet-a) { font-family: var(--serif); font-weight: 700; text-transform: none; }
 .unit .ws-box .tbox.bx .bx-meet-a { font-style: normal; } .unit .ws-box .tbox.bx .bx-hand { font-family: Kalam, var(--serif); }
 .unit .ws-box .tbox.bx.s-ads .bx-title { font-family: var(--serif); font-weight: 700; font-style: normal; text-transform: none; }
-.tbox.s-sticky .tbox-body { font-family: Kalam, 'Atkinson Hyperlegible', sans-serif; }
-.tbox.s-sticky .tbox-title { color: var(--accent-ink); }
-.tbox.s-sticky::after { content: none; }
 .pn { border-radius: 2mm 0 0 0; }
 .kicker { border-bottom: 1pt solid var(--accent); padding-bottom: 1mm; }
 /* The page, laid out as on screen (the end of src/lessons/youngLesson.css). The lesson opens with its title
@@ -79,25 +74,10 @@ export function youngSheetCss(origin = '') {
 .stack { display: flex; flex-wrap: wrap; gap: 1mm 6mm; margin-top: 1mm; margin-bottom: 2.4mm; }
 .stack > span { flex: 0 1 auto; min-width: 29%; }
 .unit .match { grid-template-columns: 1fr 1fr; column-gap: 14mm; row-gap: 2mm; }
-/* Talking: a bubble as long as its words, the name on its edge; the second speaker stands to the right. */
-.ws-box:has(> .tbox.s-speech) { margin: 0 0 1mm; }
-.tbox.s-speech { position: relative; display: block; width: fit-content; max-width: 92%; padding: 3.2mm 0 0; }
-.tbox.s-speech.side-right { margin-left: 14mm; padding-left: 0; }
-.tbox.s-speech .bubble { position: relative; margin: 0; padding: 3mm 5mm 2mm; max-width: 100%; border: 1.2pt solid var(--accent); border-radius: 4mm 4mm 4mm .8mm; background: #fff; overflow-wrap: anywhere; font-weight: 400; }
-.tbox.s-speech.side-right .bubble { border-color: var(--ink); border-radius: 4mm 4mm .8mm 4mm; }
-.tbox.s-speech .bubble p { margin: 0; }
-.tbox.s-speech .bubble::after { content: none; }
-.tbox.s-speech .speaker { position: absolute; z-index: 1; top: 0; left: 4mm; min-width: 7mm; margin: 0; padding: .7mm 3mm .9mm; border-radius: 99px; background: var(--accent-strong); color: #fff; font: 800 10pt/1.1 Karla, sans-serif; text-align: center; box-shadow: 0 0 0 .7mm #fff; }
-.tbox.s-speech.side-right .speaker { background: var(--ink); }
-.tbox.s-speech:not(:has(.speaker)) { padding-top: 0; } .tbox.s-speech:not(:has(.speaker)) .bubble { padding-top: 2mm; }
 /* Remember and Watch out: white, with the label on the frame's line. */
-.callout:has(> .c-label), .tbox.s-info { position: relative; margin-top: 4.4mm; padding: 5mm 5mm 3mm; border: 1.2pt solid var(--accent) !important; border-radius: 4mm; background: #fff; }
-.callout > .c-label, .tbox.s-info .tbox-ihead { position: absolute; top: -3.2mm; left: 4mm; display: inline-flex; align-items: center; gap: 1.6mm; height: 6.2mm; margin: 0; padding: 0 3.4mm; border-radius: 99px; background: var(--accent-strong); color: #fff !important; font: 800 10pt/1 Karla, sans-serif; text-transform: none; letter-spacing: 0; box-shadow: 0 0 0 .7mm #fff; }
+.callout:has(> .c-label) { position: relative; margin-top: 4.4mm; padding: 5mm 5mm 3mm; border: 1.2pt solid var(--accent) !important; border-radius: 4mm; background: #fff; }
+.callout > .c-label { position: absolute; top: -3.2mm; left: 4mm; display: inline-flex; align-items: center; gap: 1.6mm; height: 6.2mm; margin: 0; padding: 0 3.4mm; border-radius: 99px; background: var(--accent-strong); color: #fff !important; font: 800 10pt/1 Karla, sans-serif; text-transform: none; letter-spacing: 0; box-shadow: 0 0 0 .7mm #fff; }
 .callout.names { border: 1pt solid var(--accent); border-radius: 4mm; background: #fff; }
-.tbox.s-info .tbox-ihead:has(.tbox-symbol) { padding-left: .8mm; }
-.tbox.s-info .tbox-symbol { display: inline-grid; place-items: center; flex: none; width: 4.6mm; height: 4.6mm; margin: 0; border: 0; border-radius: 50%; background: #fff; color: var(--accent-strong); font: 800 9pt/1 Karla, sans-serif; }
-.tbox.s-info .tbox-title { padding: 0; background: none; color: #fff !important; font: 800 10pt/1 Karla, sans-serif; text-transform: none; letter-spacing: 0; }
-.tbox.s-info .tbox-rule { display: none; }
 /* Tables: the whole width, a solid head row, rows high enough to write in. */
 .unit table:not(.tbl-set) { width: 100%; border-collapse: separate; border-spacing: 0; border: 1.2pt solid var(--accent-strong); border-radius: 3mm; overflow: hidden; }
 .unit table:not(.tbl-set) :is(td, th) { padding: 2mm 3mm; border: 0; border-top: .7pt solid var(--tint-line); background: #fff; font: 400 12pt/1.4 var(--serif); }
@@ -114,8 +94,11 @@ export function youngSheetCss(origin = '') {
 .ws-side { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8mm; align-items: stretch; }
 .ws-side-draw { display: flex; flex-direction: column; } .ws-side-draw .draw-box { flex: 1; height: auto; min-height: 58mm; }
 .ws-side-write > p { line-height: 2; }
-/* A board game is read in the same letters as the rest of the page, as on screen. */
-.unit .pa-sq { font-family: 'Atkinson Hyperlegible', Verdana, sans-serif; }
+/* Boxes and activities are the same in every lesson style (one-look, src/editor/TextBox.tsx). */
+.unit .tbox.s-speech .bubble { padding: 2mm 4.5mm; border-radius: 4.5mm; border-top-right-radius: 0; font-size: 12pt; }
+.unit .tbox.s-speech.side-right .bubble { border-radius: 4.5mm; border-top-left-radius: 0; }
+.unit :is(.one-look, .pa-piece) { --serif: Fraunces, Georgia, serif; font-family: var(--serif); }
+.unit .pa-piece { font-size: 10.2pt; }
 /* Labels and marks with white words use the class colour's strong shade (4.5:1 or more). */
 .mb-max, .total .mb-max, .pn { background: var(--accent-strong) !important; }
 /* The example's answer, written in by hand in the class colour. */

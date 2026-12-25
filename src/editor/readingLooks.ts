@@ -52,8 +52,8 @@ export type BoxMore = {
   speakers?: 'qa' | 'names';
   asks?: string;
   answersName?: string;
-  /** Email only: in a window, like a web page in a browser. */
-  look?: 'simple' | 'window';
+  /** An email: in a window, like a web page in a browser. An information box: one of the livelier looks (INFO_LOOKS). */
+  look?: 'simple' | 'window' | InfoLook;
 };
 
 type Spec = {
@@ -83,6 +83,16 @@ export const READING: Record<ReadingStyle, Spec> = {
 export const isReading = (style: unknown): style is ReadingStyle => typeof style === 'string' && Object.prototype.hasOwnProperty.call(READING, style);
 export const TYPE_NAMES: Record<HeadType, string> = { glossy: 'Glossy', bold: 'Bold', house: 'Plain', classic: 'Classic', hand: 'Hand', mixed: 'Mixed' };
 
+/** The livelier looks of an information box, made for young learners and there in every lesson style. */
+export type InfoLook = 'label' | 'ribbon' | 'notepad' | 'owl';
+export const INFO_LOOKS: { key: InfoLook | ''; label: string }[] = [
+  { key: '', label: 'Simple' },
+  { key: 'label', label: 'Label' },
+  { key: 'ribbon', label: 'Ribbon' },
+  { key: 'notepad', label: 'Notepad' },
+  { key: 'owl', label: 'Owl' },
+];
+export const infoLook = (attrs: Record<string, unknown> | undefined): InfoLook | '' => { const k = moreOf(attrs).look; return k && k !== 'simple' && k !== 'window' ? k : ''; };
 export const moreOf = (attrs: Record<string, unknown> | undefined): BoxMore => (attrs?.more && typeof attrs.more === 'object' ? (attrs.more as BoxMore) : {});
 export const headType = (style: ReadingStyle, m: BoxMore): HeadType => (m.type && READING[style].types.includes(m.type) ? m.type : READING[style].types[0]);
 /** Columns: a newspaper story has up to three, a feature two; line numbers need one column. */

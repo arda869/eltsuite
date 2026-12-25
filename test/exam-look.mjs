@@ -48,7 +48,7 @@ try {
     const one = await p.evaluate(() => {
       const $ = (s) => document.querySelector(`.task-frame ${s}`), style = (s) => getComputedStyle($(s));
       return {
-        part: $('.x-part').innerText.replace(/\s+/g, ' ').trim(), label: contrast($('.x-part-n')), solid: style('.x-part-n').backgroundColor === style('.q-num').color,
+        part: ($('.x-part-n').innerText + ' ' + $('.x-part-qs').innerText).replace(/\s+/g, ' ').trim(), label: contrast($('.x-part-n')), solid: style('.x-part-n').backgroundColor === style('.q-num').color,
         instruction: getComputedStyle($('.task-instr p') ?? $('.task-instr')).fontStyle, number: +style('.q-num').fontWeight, numberContrast: contrast($('.q-num')),
         rows: [...document.querySelectorAll('.stacked-choice')].map((c) => new Set([...c.querySelectorAll('.opt')].map((o) => Math.round(at(o).y))).size),
         passage: style('.tbox.s-paper p').fontFamily, questions: style('.stacked-choice .opt').fontFamily,

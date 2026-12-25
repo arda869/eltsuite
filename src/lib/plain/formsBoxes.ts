@@ -19,6 +19,7 @@ type Look = { style: string; n: string; also?: string[]; title?: string[]; meta?
 const looks: Look[] = [
   { style: 'paper', n: 'reading text', also: ['text', 'article', 'story', 'reading'], eg: '{reading text: A morning by the sea\nIt was still dark when Nadia opened the window.\n}', tell: 'a title, then the text' },
   { style: 'box', n: 'plain box', also: ['box', 'text box', 'textbox'], eg: '{plain box: Before you start\nBring a photo of your home town.\n}' },
+  { style: 'exam', n: 'exam box', eg: '{exam box: Write about a trip\nSay where you went and what you did there.\n}' },
   { style: 'notebook', n: 'notebook', eg: '{notebook: My week\nMonday: call the bank.\n}' },
   { style: 'sticky', n: 'sticky note', eg: '{sticky note:\nDon’t forget the keys.\n}' },
   { style: 'email', n: 'email', also: ['e mail', 'letter'], title: ['subject'], meta: 'from', more: [['to and time', 'extra', ['to', 'time']]], eg: '{email: Greetings from Lisbon; from: Sara\nHi Tom,\nThe weather is great and the food is even better.\n}', tell: 'the subject, who it is from, then the text' },
@@ -111,6 +112,7 @@ const boxSettings = (x: Look): Setting[] => [
   ...(x.style === 'review' ? [{ n: 'stars', also: ['rating'], p: 'more.rating', t: 'number' as const }] : []),
   ...(x.style === 'email' ? [{ n: 'simple look', p: 'more.look', t: 'flag' as const, read: () => 'simple', write: (v: unknown) => (v === 'simple' ? '' : null) }] : []),
   { n: 'colour', also: ['color'], p: 'tone', t: TONES }, { n: 'symbol', p: 'symbol', t: 'text', read: (t) => (nameKey(t) === 'none' ? '' : field(t)), write: (v) => v || 'none' },
+  ...(x.style === 'info' ? [{ n: 'look', p: 'more.look', t: { label: 'label', ribbon: 'ribbon', notepad: 'notepad', owl: 'owl' } }] : []),
   { n: 'numbers', also: ['numbered'], p: 'numbering', t: { lines: 'lines', paragraphs: 'paras', none: 'none' } },
   { n: 'as wide as its text', p: 'width', t: 'flag', read: () => 'fit', write: (v) => (v === 'fit' ? '' : null) },
   { n: 'on the right', p: 'side', t: 'flag', read: () => 'right', write: (v) => (v === 'right' ? '' : null) },

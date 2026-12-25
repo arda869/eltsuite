@@ -2,22 +2,24 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { registerElement, type ElementProps } from './elementKinds';
-import { ElementPanel, PSeg } from './ElementPanel';
+import type { Editor, JSONContent } from '@tiptap/react';
+import { ElementPanel, PField, PSeg, PSelect } from './ElementPanel';
 import { useEditorClass } from './context';
 import { BoxMedia, ReadingFrame } from './ReadingFrame';
 import { ReadingPanel } from './ReadingPanel';
 import { addPiece, PhotoPlace, piecesIn, setBoxStyle } from './ReadingPart';
-import { firstWords, isReading, moreOf, READING, startContent, type BoxMore, type ReadingStyle } from './readingLooks';
+import { firstWords, INFO_LOOKS, infoLook, isReading, moreOf, READING, startContent, type BoxMore, type ReadingStyle } from './readingLooks';
 
 // A container for reading texts and model answers, shown in one of several styles. The ones that look
 // like a page of a magazine, a menu or a postcard are drawn in ReadingFrame.tsx.
 
-export type BoxStyle = 'info' | 'box' | 'paper' | 'browser' | 'email' | 'notebook' | 'sticky' | 'speech' | 'message' | ReadingStyle;
+export type BoxStyle = 'info' | 'box' | 'exam' | 'paper' | 'browser' | 'email' | 'notebook' | 'sticky' | 'speech' | 'message' | ReadingStyle;
 export type BoxTone = 'grey' | 'mist' | 'sand' | 'sage' | 'sky' | 'rose';
 
 export const BOX_STYLES: { key: BoxStyle; label: string }[] = [
   { key: 'info', label: 'Information box' },
   { key: 'box', label: 'Plain box' },
+  { key: 'exam', label: 'Exam box' },
   { key: 'paper', label: 'Reading text' },
   { key: 'browser', label: 'Web page' },
   { key: 'email', label: 'Email' },
@@ -77,6 +79,30 @@ function LineNumbered({ children }: { children: ReactNode }) {
   );
 }
 
+// The small drawings of the livelier information boxes, on screen and on paper.
+const Owl = () => (
+  <svg className="tbox-art tbox-owl" viewBox="0 0 88 62" aria-hidden="true" focusable="false" {...({ contentEditable: false } as object)}>
+    <path d="M14 62V30C14 13 27 5 44 5s30 8 30 25v32z" fill="#9a6a43" />
+    <path d="M14 26C11 17 11 8 13 1c7 2 13 5 18 9zM74 26c3-9 3-18 1-25-7 2-13 5-18 9z" fill="#7c5231" />
+    <path d="M30 62c-2-8 4-15 14-15s16 7 14 15z" fill="#f3dcb8" />
+    <circle cx="31" cy="30" r="14" fill="#fff6e6" /><circle cx="57" cy="30" r="14" fill="#fff6e6" />
+    <circle cx="33" cy="31" r="7" fill="#2b2622" /><circle cx="55" cy="31" r="7" fill="#2b2622" />
+    <circle cx="35.5" cy="28.5" r="2.4" fill="#fff" /><circle cx="57.5" cy="28.5" r="2.4" fill="#fff" />
+    <path d="M44 34l5.5 6.5L44 47l-5.500-6.500z" fill="#f2a72e" />
+    <path d="M37 54q3.500 3 7 0t7 0" fill="none" stroke="#c9a476" strokeWidth="2" strokeLinecap="round" />
+    <path d="M4 62c-1-9 4-15 11-15s10 6 9 15zM64 62c-1-9 2-15 9-15s12 6 11 15z" fill="#7c5231" />
+  </svg>
+);
+const Pencil = () => (
+  <svg className="tbox-art tbox-pencil" viewBox="0 0 84 26" aria-hidden="true" focusable="false" {...({ contentEditable: false } as object)}>
+    <g transform="rotate(-9 42 13)">
+      <rect x="4" y="8" width="8" height="10" rx="3" fill="#ec8f96" /><rect x="11" y="8" width="6" height="10" fill="#c3c7cc" />
+      <path d="M17 8h46v3.300H17z" fill="#ffd45e" /><path d="M17 11.300h46v3.400H17z" fill="#f7b92f" /><path d="M17 14.700h46V18H17z" fill="#dd9a17" />
+      <path d="M63 8l15 5-15 5z" fill="#f3d9b1" /><path d="M73 11.300l5 1.700-5 1.700z" fill="#2b2622" />
+    </g>
+  </svg>
+);
+
 // Shared frame used by both the editor and the learner view.
 export function BoxFrame({ attrs, children: kids, editable, onMeta, counts, photoPlace, paper, preview }: { attrs: BoxAttrs; children: ReactNode; editable?: boolean; onMeta?: (patch: Partial<BoxAttrs>) => void; counts?: { items: number; results: number }; photoPlace?: ReactNode; paper?: boolean; /** A small picture of it: nothing in it can be pressed. */ preview?: boolean }) {
   let children = kids;
@@ -94,12 +120,15 @@ export function BoxFrame({ attrs, children: kids, editable, onMeta, counts, phot
     ) : null;
 
   const cls = `tbox s-${attrs.style} t-${attrs.tone ?? 'grey'} side-${attrs.side ?? 'left'}` + (attrs.numbering && attrs.numbering !== 'none' ? ' num-' + attrs.numbering : '') + (attrs.width === 'fit' ? ' w-fit' : '')
-    + (['info', 'box', 'sticky', 'speech'].includes(attrs.style) ? ' one-look' : ''); // these look the same in every lesson style (postcss.config.mjs)
+    + (attrs.style === 'info' && infoLook(attrs as never) ? ` lk lk-${infoLook(attrs as never)}` : '')
+    + (attrs.style === 'paper' ? '' : ' one-look'); // all but a reading text look the same in every lesson style (postcss.config.mjs)
   if (attrs.numbering === 'lines' && !editable) children = <LineNumbered>{children}</LineNumbered>;
   switch (attrs.style) {
     case 'info':
       return (
         <div className={cls}>
+          {infoLook(attrs as never) === 'owl' && <Owl />}
+          {infoLook(attrs as never) === 'notepad' && <Pencil />}
           <div className="tbox-ihead">
             {attrs.symbol && (
               <span className="tbox-symbol" aria-hidden="true" {...ce}>
@@ -148,15 +177,24 @@ export function BoxFrame({ attrs, children: kids, editable, onMeta, counts, phot
       return (
         <div className={cls}>
           <div className="tbox-mailhead" {...ce}>
-            <span className="k">From</span>
+            {(editable || attrs.meta) && <span className="k">From</span>}
             {field('meta', 'Sara', 'v')}
-            <span className="k">Subject</span>
+            {(editable || attrs.label) && <span className="k">Subject</span>}
             {field('label', 'Greetings from Lisbon', 'v')}
           </div>
           <div className="tbox-body">{children}</div>
         </div>
       );
+    // Someone talking: a small point at the side towards the other speaker, and their name, if any, over the words.
     case 'speech':
+      return (
+        <div className={cls}>
+          <div className="bubble">
+            {field('label', 'Name (optional)', 'speaker')}
+            <div className="tbox-body">{children}</div>
+          </div>
+        </div>
+      );
     case 'message':
       return (
         <div className={cls}>
@@ -280,6 +318,16 @@ export const TextBox = Node.create({
   addNodeView: () => ReactNodeViewRenderer(TextBoxView),
 });
 
+/** A new box as this lesson starts it: a plain box is an exam box in an Exam Prep lesson, and an information box
+ *  has its label on the frame in a Young learner one. Every look is there to choose in every lesson. */
+export function boxForLesson(editor: Editor, box: JSONContent): JSONContent {
+  const style = (editor.view.dom.closest('[data-lesson-style]') as HTMLElement | null)?.dataset.lessonStyle, a = box.attrs ?? {};
+  if (box.type !== 'textBox') return box;
+  if (style === 'exam' && a.style === 'box') return { ...box, attrs: { ...a, style: 'exam' } };
+  if (style === 'young' && a.style === 'info' && !infoLook(a)) return { ...box, attrs: { ...a, more: { ...moreOf(a), look: 'label' } } };
+  return box;
+}
+
 export const newTextBox = (style: BoxStyle = 'box', tone: BoxTone = isReading(style) ? READING[style].tone : 'grey', label = '', symbol = '!') => ({
   type: 'textBox',
   attrs: { style, tone, label, meta: firstWords(style), side: 'left', symbol },
@@ -314,6 +362,7 @@ function TextBoxPanel(p: ElementProps) {
     <ElementPanel
       look={
         <>
+          {attrs.style === 'info' && <PSelect label="Frame" value={infoLook(node.attrs)} options={INFO_LOOKS.map((l) => [l.key, l.label] as const)} set={(look) => update({ more: look ? { ...moreOf(node.attrs), look } : null })} />}
           {attrs.style === 'info' && (
             <div className="el-field">
               <span className="el-label">Symbol</span>
@@ -326,13 +375,16 @@ function TextBoxPanel(p: ElementProps) {
               </span>
             </div>
           )}
-          {colour}
-          {attrs.style === 'email' && <PSeg label="Look" value={moreOf(node.attrs).look ?? 'simple'} options={[['simple', 'Simple'], ['window', 'In a window']] as const} set={(look) => update({ more: { ...moreOf(node.attrs), look } })} />}
-          {['box', 'paper', 'browser', 'email', 'notebook'].includes(attrs.style) && (
+          {attrs.style !== 'exam' && colour}
+          {attrs.style === 'email' && <PSeg label="Look" value={moreOf(node.attrs).look === 'window' ? 'window' : 'simple'} options={[['simple', 'Simple'], ['window', 'In a window']] as const} set={(look) => update({ more: { ...moreOf(node.attrs), look } })} />}
+          {['box', 'exam', 'paper', 'browser', 'email', 'notebook'].includes(attrs.style) && (
             <PSeg label="Numbering" value={attrs.numbering ?? 'none'} options={[['none', 'None'], ['paras', 'Paragraph letters'], ['lines', 'Line numbers']] as const} set={(v) => update({ numbering: v })} />
           )}
           {!['speech', 'message'].includes(attrs.style) && (
             <PSeg label="Width" value={attrs.width ?? 'full'} options={[['full', 'Full width'], ['fit', 'Fit the text']] as const} set={(v) => update({ width: v })} />
+          )}
+          {(attrs.style === 'speech' || attrs.style === 'message') && (
+            <PField label="Speaker’s name" value={attrs.label ?? ''} placeholder="Leave empty for no name" set={(label) => update({ label })} />
           )}
           {(attrs.style === 'speech' || attrs.style === 'message') && (
             <PSeg label="Bubble side" value={attrs.side ?? 'left'} options={[['left', 'From the left'], ['right', 'From the right']] as const} set={(v) => update({ side: v })} />

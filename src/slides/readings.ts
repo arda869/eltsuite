@@ -222,12 +222,13 @@ function board(c: Ctx, notes: Callout[], cork: string, deep: string): Unit {
 // ------------------------------------------------------------------ boxes
 
 /** A box in a text: a note, a page, a web page, an email, a notebook, a sticky note, or something said. */
-export function textBox(c: Ctx, b: Callout, label: Run[] | null, inner: Unit[]): Unit[] {
+export function textBox(c: Ctx, b: Callout, label: Run[] | null, inner: Unit[], round = false): Unit[] {
   const { th } = c, a = b.box ?? {}, tone = toneOf(th, b.tone), grey = !th.look.tones[b.tone] || b.tone === 'grey', young = th.style === 'young', title = (gap = 0) => (label ? [words(c, label, { bold: true, scale: 1.06, keep: true, gap })] : []);
   const kick = label ? (s: number) => [{ ...paraOf(c, label.map((r) => (r.t && th.style !== 'exam' ? { ...r, t: r.t.toUpperCase() } : r)), th.style === 'exam' ? s : small(s, 0.7), 'ask', { bold: true, label: true, color: th.style === 'exam' ? th.accent : tone.ink, ...(th.style === 'exam' ? { align: 'center' as const } : {}) }) }].map((p) => (th.style === 'exam' ? p : { ...p, runs: p.runs.map((r) => ({ ...r, track: r.size * 0.07 })) })) : null;
   const fill = young ? th.tint : tone.fill;
   switch (b.style) {
-    case 'speech': case 'message': return [bubble(c, label ?? [], inner, { right: a.side === 'right', fill: young ? '' : tone.fill, ink: tone.ink, time: b.style === 'message' ? String(a.meta ?? '') : '' })];
+    case 'speech': return [spoken(c, label ?? [], inner, { right: a.side === 'right', fill: tone.fill, ink: tone.ink, round })];
+    case 'message': return [bubble(c, label ?? [], inner, { right: a.side === 'right', fill: young ? '' : tone.fill, ink: tone.ink, time: b.style === 'message' ? String(a.meta ?? '') : '' })];
     case 'paper': return [boxed(c, null, [...title(), ...inner], { fill: grey ? PAPER.fill : tone.fill, line: PAPER.line, radius: 0, pad: [22, 26], shadow: true, torn: th.style !== 'exam' })];
     case 'browser': return [boxed(c, null, [...title(), ...inner], { fill: grey ? th.card : tone.fill, line: th.line, pad: [14, 20], shadow: true, head: chrome(c, String(a.meta ?? ''), grey ? th.surface : mix(tone.fill, '#e8e8e6', 0.3), true) })];
     case 'email': {
@@ -241,6 +242,7 @@ export function textBox(c: Ctx, b: Callout, label: Run[] | null, inner: Unit[]):
     }
     case 'notebook': return [boxed(c, null, [...title(), ...inner.map((u, i) => (i || label ? { ...u, gap: 0 } : u))], { fill: grey ? th.card : tone.fill, line: th.hair, radius: 6, pad: [14, 18], inset: 28, ruled: '#dfe6ee' })];
     case 'sticky': return [narrow(c, (cc) => boxed(cc, kick, inner, { fill: tone.fill === th.look.tones.grey.fill ? '#f8f1c9' : tone.fill, pad: [18, 20], radius: 2, shadow: true }), inner, 380)];
+    case 'exam': return [{ ...boxed(c, label ? (s: number) => [paraOf(c, label, s, 'ask', { bold: true, label: true, color: th.ink, align: 'center' })] : null, inner, { fill: th.card, line: '#111111', radius: 0 }), stands: true }];
     case 'info': return [{ ...boxed(c, kick, inner, { fill: grey && !young ? '#f6f6f4' : fill, bar: tone.ink, ...(b.symbol ? { symbol: { t: b.symbol, color: tone.ink } } : {}) }), stands: true }];
     default: return [{ ...boxed(c, kick, inner, { fill }), stands: true }];
   }
@@ -266,6 +268,28 @@ const strong = (u: Unit, th: Ctx['th']): Unit => {
   const paras: NonNullable<Unit['paras']> = (s, w, m) => u.paras!(s, w, m).map((p) => ({ ...p, runs: p.runs.map((r) => (r.mark || r.face === th.hand || r.t === '\t' ? r : { ...r, bold: true })) }));
   return { ...u, paras, split: undefined, h: (s, w) => Math.max(heightOf(paras(s, w, 'ask'), w), heightOf(paras(s, w, 'answers'), w)), draw: (s, at, m) => textEls('Text', paras(s, at.w, m), at, th) };
 };
+/** A speech bubble: a pale tint with its point at the side towards the other speaker, and the name, if any, over the words. */
+function spoken(c: Ctx, name: Run[], inner: Unit[], o: { right: boolean; fill: string; ink: string; round: boolean }): Unit {
+  const { th } = c;
+  const plan = (s: number, w: number) => {
+    const P = px(th, s), ph = (o.round ? 20 : 14) * P, pv = (o.round ? 12 : 9) * P, tail = 11 * P, most = Math.min(w * 0.76, 640 * P) - ph * 2, said = name.length ? [paraOf(c, name, small(s, 0.8), 'ask', { bold: true, label: true, color: o.ink })] : [];
+    const words = inner.every((u) => u.paras) ? inner.flatMap((u) => (['ask', 'answers'] as Mode[]).map((m) => widest(u.paras!(s, most, m), most))) : [most], iw = Math.min(most, Math.max(1, ...words, said.length ? widest(said, most) : 0) + 0.05), nh = said.length ? heightOf(said, iw) : 0;
+    return { P, ph, pv, tail, iw, said, nh, h: nh + stackH(inner, s, iw) + pv * 2 };
+  };
+  return {
+    kind: 'text', gap: near(th, 0.5), h: (s, w) => plan(s, w).h,
+    draw: (s, at, mode) => {
+      const p = plan(s, at.w), w = p.iw + p.ph * 2, x = o.right ? at.x + at.w - w : at.x, y = at.y;
+      return [
+        { k: 'shape', name: 'Point', shape: 'path', x: o.right ? x - p.tail : x + w - 0.01, y, w: p.tail + 0.01, h: 14 * p.P, fill: o.fill, paths: [o.right ? [[0, 0], [1, 0], [1, 1]] : [[0, 0], [1, 0], [0, 1]]] },
+        { k: 'shape', name: 'Corner', shape: 'rect', x: o.right ? x : x + w / 2, y, w: w / 2, h: p.h / 2, fill: o.fill },
+        { k: 'shape', name: 'Speech bubble', shape: 'round', radius: (o.round ? 20 : 4) * p.P, x, y, w, h: p.h, fill: o.fill },
+        ...(p.said.length ? textEls('Speaker', p.said, { x: x + p.ph, y: y + p.pv, w: p.iw, h: p.nh }, th) : []),
+        ...drawStack(inner, s, { x: x + p.ph, y: y + p.pv + p.nh, w: p.iw, h: p.h - p.pv * 2 - p.nh }, mode, th),
+      ];
+    },
+  };
+}
 /** What someone says, in a speech bubble with their name: above it, or on its edge for a Young learner. */
 function bubble(c: Ctx, name: Run[], said1: Unit[], o: { right: boolean; fill: string; ink: string; time: string }): Unit {
   const { th } = c, young = th.style === 'young', inner = young ? said1.map((u) => strong(u, th)) : said1, exam = th.style === 'exam', color = o.right ? th.ink : th.accent;

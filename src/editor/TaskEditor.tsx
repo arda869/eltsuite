@@ -116,7 +116,7 @@ import { Mention, MentionMenu, useMentionMenu } from './Mention';
 import { LessonLink, LINK_LABEL, LinkPop, type LinkPlace } from './LessonLink';
 import { ActivityRefNode } from './ActivityRef';
 import { PickCard, RandomPick, newRandomPick } from './RandomPick';
-import { READ_NAMES, READ_STYLES, TextBox, newTextBox, readingBox } from './TextBox';
+import { boxForLesson, READ_NAMES, READ_STYLES, TextBox, newTextBox, readingBox } from './TextBox';
 import { BoxLine, TextBoxPart } from './ReadingPart';
 import { ColumnBreak, DropGap, Match, Order, WordBank, Writing, newColumnBreak, newDropGap, newMatch, newOrder, newWordBank, newWriting } from './blocks';
 import { InsertGallery } from './InsertGallery';
@@ -191,7 +191,7 @@ const flashPreset = (k: InlineKind): Cmd => ({ ...FLASHDECK_CMD, key: k.key, lab
 
 const miniCmd = (g: (typeof MINI_GAMES)[number]): Cmd => ({ ...FLASHDECK_CMD, key: 'mini-' + g.k, label: g.name, hint: g.line, run: (e) => addChosen(e, newMiniGame(g.k)) });
 
-const BLOCK_CMDS: Cmd[] = BLOCKS.map((b) => ({ key: 'b-' + b.key, label: b.label, hint: b.hint, group: 'Blocks', run: (e) => e.chain().focus().insertContent([...b.make(), { type: 'paragraph' }]).run() }));
+const BLOCK_CMDS: Cmd[] = BLOCKS.map((b) => ({ key: 'b-' + b.key, label: b.label, hint: b.hint, group: 'Blocks', run: (e) => e.chain().focus().insertContent([...b.make().map((n) => boxForLesson(e, n)), { type: 'paragraph' }]).run() }));
 
 const ALL_COMMANDS: Cmd[] = [
   ...COMMUNICATIVE_INSERTS,
@@ -295,8 +295,8 @@ const ALL_COMMANDS: Cmd[] = [
   { key: 'pagebreak', label: 'Page break', hint: 'On paper, what comes next starts a new page', group: 'Text', run: (e) => e.chain().focus().insertContent([{ type: 'docPageBreak' }, { type: 'paragraph' }]).run() },
   { key: 'column', label: 'Next column', hint: 'Start the second column (two-column layout)', group: 'Text', run: (e) => e.chain().focus().insertContent([newColumnBreak(), { type: 'paragraph' }]).run() },
   { key: 'textbox', label: 'Reading text', hint: 'A sheet of paper with a torn edge: letters, stories and articles', group: 'Text', run: (e) => e.chain().focus().insertContent([newTextBox('paper'), { type: 'paragraph' }]).run() },
-  ...READ_STYLES.map((style): Cmd => ({ key: 'read-' + style, label: READ_NAMES[style], hint: '', group: 'Text', run: (e) => e.chain().focus().insertContent([readingBox(style), { type: 'paragraph' }]).run() })),
-  { key: 'info', label: 'Information box', hint: 'Grammar rules, tips, useful language', group: 'Text', run: (e) => e.chain().focus().insertContent([newTextBox('info', 'sand', 'Grammar', '!'), { type: 'paragraph' }]).run() },
+  ...READ_STYLES.map((style): Cmd => ({ key: 'read-' + style, label: READ_NAMES[style], hint: '', group: 'Text', run: (e) => e.chain().focus().insertContent([boxForLesson(e, readingBox(style)), { type: 'paragraph' }]).run() })),
+  { key: 'info', label: 'Information box', hint: 'Grammar rules, tips, useful language', group: 'Text', run: (e) => e.chain().focus().insertContent([boxForLesson(e, newTextBox('info', 'sand', 'Grammar', '!')), { type: 'paragraph' }]).run() },
   {
     key: 'stress',
     label: 'Word stress',

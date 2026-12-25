@@ -154,13 +154,13 @@ test('the AI catalogue still lists every element', async () => {
 test('ways to start an element are no entries of their own, and search finds every old name', () => {
   const keys = new Set(ADD_CARDS.flatMap((c) => c.kinds.map((k) => k.key).filter(Boolean)));
   const any = (q) => { const h = searchAdds(q, { has: (k) => keys.has(k) }).hits; return h.map((x) => x.key); };
-  for (const [key, start] of [['lettergap', 'gap'], ['wordform', 'gap'], ['truefalse', 'radio'], ['notgiven', 'radio'], ['calendar-q', 'calendar'], ['calendar-pair', 'calendar'], ['clock', 'clock-show'], ['panels-bubbles', 'panels'], ['b-aims', 'info'], ['b-rule', 'info'], ['b-tip', 'info'], ['flash-flip', 'flashdeck'], ['flash-test', 'flashdeck']]) {
+  for (const [key, start] of [['lettergap', 'gap'], ['wordform', 'gap'], ['truefalse', 'radio'], ['notgiven', 'radio'], ['calendar-q', 'calendar'], ['calendar-pair', 'calendar'], ['clock', 'clock-show'], ['panels-bubbles', 'panels'], ['b-aims', 'info'], ['b-tip', 'info'], ['flash-flip', 'flashdeck'], ['flash-test', 'flashdeck']]) {
     assert.ok(isStartAs(key), `${key} starts ${start}`);
     assert.equal(cardOfKey(key), cardOfKey(start), `${key} is on the card of ${start}`);
     assert.ok(!realKinds(cardOfKey(key)).some((k) => k.key === key), `${key} is not an entry of its own`);
     assert.ok(startKinds(cardOfKey(key)).some((k) => k.key === key));
   }
-  for (const [q, key] of [['word formation', 'wordform'], ['letter gaps', 'lettergap'], ['true or false', 'truefalse'], ['not given', 'notgiven'], ['find a time together', 'calendar-pair'], ['set the time', 'clock'], ['speech bubbles', 'panels-bubbles'], ['lesson aims', 'b-aims'], ['grammar box', 'info'], ['remember', 'b-rule'], ['watch out', 'b-watch']])
+  for (const [q, key] of [['word formation', 'wordform'], ['letter gaps', 'lettergap'], ['true or false', 'truefalse'], ['not given', 'notgiven'], ['find a time together', 'calendar-pair'], ['set the time', 'clock'], ['speech bubbles', 'panels-bubbles'], ['lesson aims', 'b-aims'], ['grammar box', 'info'], ['remember', 'info'], ['watch out', 'b-watch']])
     assert.ok(any(q).slice(0, 3).includes(key), `“${q}” finds ${key}: ${any(q).slice(0, 4)}`);
   assert.ok(!cardOfKey('flash-race').kinds.find((k) => k.key === 'flash-race').startAs, 'the race stays its own kind');
 });

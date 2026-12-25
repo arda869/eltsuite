@@ -2,7 +2,7 @@ import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection } from '@tiptap/pm/state';
 import { newId } from '../lib/tasks';
-import { newTextBox } from './TextBox';
+import { boxForLesson, newTextBox } from './TextBox';
 
 // What a gap's small bar offers (and its tab): another gap, and a word box for the task's gaps.
 
@@ -41,7 +41,7 @@ export function wordBoxForGaps(editor: Editor) {
   if (box < 0) {
     box = Math.max(0, first);
     words.sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
-    const made = { ...newTextBox('box', 'grey', WORD_BOX, ''), content: [{ type: 'paragraph', ...(words.length ? { content: [{ type: 'text', text: words.join('  ·  ') }] } : {}) }] };
+    const made = { ...boxForLesson(editor, newTextBox('box', 'grey', WORD_BOX, '')), content: [{ type: 'paragraph', ...(words.length ? { content: [{ type: 'text', text: words.join('  ·  ') }] } : {}) }] };
     editor.view.dispatch(editor.state.tr.insert(box, editor.schema.nodeFromJSON(made)));
   }
   editor.chain().setNodeSelection(box).scrollIntoView().run();
