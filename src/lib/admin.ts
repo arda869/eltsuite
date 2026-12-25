@@ -283,6 +283,7 @@ export async function setTeacherOrg(t: Teacher, org: Org | null, from?: Org | nu
   const { arrayRemove, arrayUnion } = await import('firebase/firestore');
   const email = lower(t.email ?? '');
   const wasAdmin = !!email && !!from?.adminEmails.includes(email);
+  if (org && from?.id === org.id && org.teachers[t.uid]) return; // already there: their job title, tags and space stay
   if (from && from.id !== org?.id) await updateDoc(doc(db, 'orgs', from.id), { [`teachers.${t.uid}`]: deleteField(), ...(wasAdmin ? { adminEmails: arrayRemove(email) } : {}) });
   if (org) await updateDoc(doc(db, 'orgs', org.id), { [`teachers.${t.uid}`]: { name: t.name, email: t.email }, ...(wasAdmin && from?.id !== org.id ? { adminEmails: arrayUnion(email) } : {}) });
   await saveAccount(t, org ? { org: org.id, plan: org.plan, limitGb: org.limitGb } : ON_THEIR_OWN());

@@ -443,7 +443,7 @@ function TagsPanel({ d }: { d: OrgData }) {
       <div className="hq-taglist">
         {tags.map(([id, t]) =>
           edit === id ? (
-            <input key={id} className="hq-in hq-tag-in" autoFocus defaultValue={t.name} aria-label={`New name for ${t.name}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) void saveTags(org, { ...(org.tags ?? {}), [id]: { name: v.slice(0, 40) } }).then(() => d.note('Renamed a tag', `${t.name} to ${v}`)); setEdit(''); }} onKeyDown={(e) => (e.key === 'Enter' || e.key === 'Escape') && (e.target as HTMLInputElement).blur()} />
+            <input key={id} className="hq-in hq-tag-in" autoFocus defaultValue={t.name} aria-label={`New name for ${t.name}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) void saveTags(org, { ...(org.tags ?? {}), [id]: { name: v.slice(0, 40) } }).then(() => d.note('Renamed a tag', `${t.name} to ${v}`)); setEdit(''); }} onKeyDown={(e) => { if (e.key === 'Escape') e.currentTarget.value = t.name; if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur(); }} />
           ) : (
             <span key={id} className="hq-tagbig">
               <button type="button" onClick={() => setEdit(id)} aria-label={`Rename ${t.name}`}>

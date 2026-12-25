@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { appCode } from './app-code.mjs';
 
-const app = await appCode("export { acceptInvite, onlyAdmin, orgNow, removeOrg, staysAdmin } from './src/lib/admin'; export { codeProblem, joinWithCode, readCode } from './src/lib/codes'; export { friendlyAuthError } from './src/lib/authErrors';");
+const app = await appCode("export { acceptInvite, onlyAdmin, orgNow, removeOrg, setTeacherOrg, staysAdmin } from './src/lib/admin'; export { codeProblem, joinWithCode, readCode } from './src/lib/codes'; export { friendlyAuthError } from './src/lib/authErrors';");
 const { put, get, faults } = app;
 const tia = { uid: 'tia', name: 'Tia', email: 'Tia@example.com' };
 const start = async (admins = ['tia@example.com', 'zed@example.com']) => {
@@ -73,4 +73,11 @@ test('moving an admin to another organisation is known, to say so before it happ
   assert.equal(app.staysAdmin(tia, from, from), false);
   assert.equal(app.staysAdmin({ email: 'kay@example.com' }, from, to), false);
   assert.equal(app.staysAdmin(tia, null, to), false);
+});
+test('moving teachers together leaves the ones already there as they were', async () => {
+  const kay = { name: 'Kay', email: 'kay@example.com', title: 'Senior teacher', tags: ['t1'], gb: 5, trainer: true };
+  await put('orgs/k', { name: 'Kestrel', plan: 'school', limitGb: 50, adminEmails: [], teachers: { kay } });
+  const org = { id: 'k', ...(await get('orgs/k')) };
+  await app.setTeacherOrg({ uid: 'kay', name: 'Kay', email: 'kay@example.com' }, org, org);
+  assert.deepEqual((await get('orgs/k')).teachers.kay, kay);
 });
