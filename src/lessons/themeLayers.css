@@ -71,34 +71,31 @@
   --hair: #bdbdbd; --hair-strong: #111;
   border-color: var(--own-hair); /* the card itself is the same in every style */
 }
-.task-frame[data-lesson-style='exam'] :is(.task-body, .frame-body .ProseMirror) { font-size: 16px; line-height: calc(2 * var(--dn-line, 1)); color: var(--x-ink); }
-.task-frame[data-lesson-style='exam'] .task-body p { margin: 0 0 .5em; }
+.task-frame[data-lesson-style='exam'] :is(.task-body, .frame-body .ProseMirror) { font-size: 16px; color: var(--x-ink); }
 
 /* Numbers: "(1)" bold, on the line, not superscript */
 .task-frame[data-lesson-style='exam'] .q-num { font: 700 1em var(--exam-face) !important; vertical-align: baseline !important; line-height: inherit !important; color: var(--x-ink) !important; margin: 0 4px 0 2px !important; position: static !important; top: auto !important; }
 .task-frame[data-lesson-style='exam'] .para .q-num::before, .task-frame[data-lesson-style='exam'] .gap-wrap > .q-num::before { content: '('; }
 .task-frame[data-lesson-style='exam'] .para .q-num::after, .task-frame[data-lesson-style='exam'] .gap-wrap > .q-num::after { content: ')'; }
 /* Gaps: dotted line, at least 8em, a 44px hit area that doesn't change line height */
-.task-frame[data-lesson-style='exam'] .gap-input { border: 0 !important; border-bottom: 1.5px dotted var(--x-ink) !important; border-radius: 0 !important; min-width: 8em; padding: 10px 6px 2px !important; margin: -8px 0 0; background: transparent !important; }
+.task-frame[data-lesson-style='exam'] .gap-input { border: 0 !important; border-bottom: 1.5px dotted var(--x-ink) !important; border-radius: 0 !important; background: transparent !important; }
 .task-frame[data-lesson-style='exam'] .gap-input:focus { background: var(--x-wash) !important; border-bottom: 2px solid var(--x-accent) !important; outline: none; }
 .task-frame[data-lesson-style='exam'] .gap-result .fix { font-weight: 700; color: var(--x-ink); margin-left: 4px; }
 .task-frame[data-lesson-style='exam'] .gap-result .fix::before { content: '→ '; font-weight: 400; }
 /* Letter gaps: joined capital-letter boxes (Part 2 style) */
-.task-frame[data-lesson-style='exam'] .lg-word { gap: 0 !important; }
-.task-frame[data-lesson-style='exam'] :is(.lg-slot, .lg-given) { width: 30px !important; height: 36px !important; border: 1px solid var(--x-ink) !important; margin-left: -1px !important; border-radius: 0 !important; background: #fff !important; font: 700 17px var(--exam-face) !important; text-transform: uppercase; text-align: center; display: inline-flex; align-items: center; justify-content: center; }
+.task-frame[data-lesson-style='exam'] :is(.lg-slot, .lg-given) { border: 1px solid var(--x-ink) !important; border-radius: 0 !important; background: #fff !important; font: 700 17px var(--exam-face) !important; text-transform: uppercase; text-align: center; display: inline-flex; align-items: center; justify-content: center; }
 .task-frame[data-lesson-style='exam'] .lg-given { background: var(--x-soft) !important; }
 .task-frame[data-lesson-style='exam'] .lg-slot:focus { outline: 2px solid var(--x-accent); outline-offset: -2px; position: relative; z-index: 1; }
 /* Word form stem: capitals in a right-hand column */
-.task-frame[data-lesson-style='exam'] .para:has(.wf-stem) p { display: flex; align-items: baseline; gap: 10px; }
-.task-frame[data-lesson-style='exam'] .wf-stem { margin-left: auto !important; min-width: 7em; text-align: right; font: 700 15px var(--exam-face) !important; text-transform: uppercase; letter-spacing: .04em; background: none !important; border: 0 !important; color: var(--x-ink) !important; padding: 0 !important; }
+.task-frame[data-lesson-style='exam'] .wf-stem { text-align: right; font: 700 15px var(--exam-face) !important; text-transform: uppercase; letter-spacing: .04em; background: none !important; border: 0 !important; color: var(--x-ink) !important; }
 /* Options in the line: brackets, chosen one boxed */
-.task-frame[data-lesson-style='exam'] .slash-opt { min-height: 40px; padding: 0 6px !important; border: 1.5px solid transparent !important; border-radius: 0 !important; margin: 0 !important; font: 400 16px var(--exam-face) !important; color: var(--x-ink) !important; background: none !important; }
+.task-frame[data-lesson-style='exam'] .slash-opt { border: 1.5px solid transparent !important; border-radius: 0 !important; font: 400 16px var(--exam-face) !important; color: var(--x-ink) !important; background: none !important; }
 .task-frame[data-lesson-style='exam'] .slash-opt.on { border-color: var(--pen) !important; color: var(--pen) !important; background: var(--x-wash) !important; }
 .task-frame[data-lesson-style='exam'] .slash-opt.right { border-color: var(--x-ink) !important; font-weight: 700 !important; }
 .task-frame[data-lesson-style='exam'] .slash-opt.wrong { text-decoration: line-through; color: var(--x-muted) !important; }
 /* A–D: bold capitals, no circles; whole row is the target */
-.task-frame[data-lesson-style='exam'] .letter { width: 28px !important; height: 28px !important; border: 1.5px solid transparent !important; border-radius: 0 !important; background: none !important; color: var(--x-ink) !important; font: 700 16px var(--exam-face) !important; text-transform: uppercase; }
-.task-frame[data-lesson-style='exam'] .opt { min-height: max(34px, calc(44px * var(--dn-space, 1))); padding: 2px 10px 2px 6px !important; margin-left: -6px; border-left: 3px solid transparent; }
+.task-frame[data-lesson-style='exam'] .letter { border: 1.5px solid transparent !important; border-radius: 0 !important; background: none !important; color: var(--x-ink) !important; font: 700 16px var(--exam-face) !important; text-transform: uppercase; }
+.task-frame[data-lesson-style='exam'] .opt { border-left: 3px solid transparent; }
 .task-frame[data-lesson-style='exam'] .opt:hover { background: var(--x-soft); }
 .task-frame[data-lesson-style='exam'] .opt.on { border-left-color: var(--x-accent); background: var(--x-wash); }
 .task-frame[data-lesson-style='exam'] .opt.on .letter { border-color: var(--pen) !important; background: var(--pen) !important; color: #fff !important; }
@@ -108,14 +105,13 @@
 .task-frame[data-lesson-style='exam'] .opt.wrong > span:last-child { color: var(--x-muted) !important; }
 .task-frame[data-lesson-style='exam'] .opt.wrong .letter { color: var(--x-muted) !important; }
 .task-frame[data-lesson-style='exam'] .opt input:focus-visible + :is(.letter, .radio) { outline: 3px solid var(--x-accent); outline-offset: 2px; }
-.task-frame[data-lesson-style='exam'] .mcq-q legend { font: 700 16px/1.5 var(--exam-face); display: flex; gap: 10px; }
-.task-frame[data-lesson-style='exam'] .mcq-q .opts { display: grid; gap: 2px; margin-left: 30px; }
+.task-frame[data-lesson-style='exam'] .mcq-q legend { font-family: var(--exam-face); font-size: 16px; display: flex; gap: .4em; }
+.task-frame[data-lesson-style='exam'] .mcq-q .opts { display: grid; }
 .task-frame[data-lesson-style='exam'] .mcq-q .opt .letter + span::before { content: none; }
 .task-frame[data-lesson-style='exam'] .mcq-q legend .q-num::before, .task-frame[data-lesson-style='exam'] .mcq-q legend .q-num::after { content: none; }
-.task-frame[data-lesson-style='exam'] .inline-choice.d-letters .opt { min-height: 40px; }
 /* True / false / not given: square boxes */
 .task-frame[data-lesson-style='exam'] :is(.d-truefalse, .d-tfng) .letter { display: none !important; }
-.task-frame[data-lesson-style='exam'] :is(.d-truefalse, .d-tfng) .opt { border: 1px solid var(--x-ink) !important; margin: 0 -1px 0 0 !important; padding: 0 14px !important; min-height: 40px; font: 700 14px var(--exam-face); border-left-width: 1px !important; }
+.task-frame[data-lesson-style='exam'] :is(.d-truefalse, .d-tfng) .opt { border: 1px solid var(--x-ink) !important; font: 700 14px var(--exam-face); border-left-width: 1px !important; }
 .task-frame[data-lesson-style='exam'] :is(.d-truefalse, .d-tfng) .opt.on { background: var(--x-wash); box-shadow: inset 0 -3px var(--x-accent); }
 .task-frame[data-lesson-style='exam'] :is(.d-truefalse, .d-tfng) .opt.right { background: var(--x-ink); color: #fff; }
 .task-frame[data-lesson-style='exam'] :is(.d-truefalse, .d-tfng) .opt.right > span:last-child { color: #fff !important; }
@@ -127,27 +123,27 @@
 .task-frame[data-lesson-style='exam'] .radio { border: 1.5px solid var(--x-ink) !important; }
 .task-frame[data-lesson-style='exam'] .opt.on .radio { box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 8px var(--x-ink) !important; }
 /* Matching: grey number cell joined to an answer cell (Part 7) */
-.task-frame[data-lesson-style='exam'] .match-left .match-item { min-height: 44px; border-radius: 0; }
-.task-frame[data-lesson-style='exam'] .match-slot { width: 40px !important; height: 34px !important; border: 1px solid var(--x-ink) !important; border-radius: 0 !important; background: #fff !important; font: 700 16px var(--exam-face) !important; text-transform: uppercase; display: inline-flex; align-items: center; justify-content: center; }
-.task-frame[data-lesson-style='exam'] .match-left > li > .q-num { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; background: var(--x-cell); margin: 0 !important; }
+.task-frame[data-lesson-style='exam'] .match-left .match-item { border-radius: 0; }
+.task-frame[data-lesson-style='exam'] .match-slot { border: 1px solid var(--x-ink) !important; border-radius: 0 !important; background: #fff !important; font: 700 16px var(--exam-face) !important; text-transform: uppercase; display: inline-flex; align-items: center; justify-content: center; }
+.task-frame[data-lesson-style='exam'] .match-left > li > .q-num { display: inline-flex; align-items: center; justify-content: center; background: var(--x-cell); }
 .task-frame[data-lesson-style='exam'] .match-left > li { display: flex; align-items: center; }
 .task-frame[data-lesson-style='exam'] .match-item.active { box-shadow: inset 3px 0 var(--x-accent); background: var(--x-wash); }
 .task-frame[data-lesson-style='exam'] .match-right { border: 1px solid var(--x-ink); padding: calc(8px * var(--dn-space, 1)) 14px !important; }
-.task-frame[data-lesson-style='exam'] .match-right .match-item { min-height: 40px; border-radius: 0; }
+.task-frame[data-lesson-style='exam'] .match-right .match-item { border-radius: 0; }
 .task-frame[data-lesson-style='exam'] .match-help { font: 400 13px var(--exam-face); color: var(--x-muted); }
 /* Word bank and drop gaps (Part 6 boxes) */
-.task-frame[data-lesson-style='exam'] .word-bank { border: 1px solid var(--x-ink); padding: calc(10px * var(--dn-space, 1)) 14px; border-radius: 0; gap: calc(6px * var(--dn-space, 1)) 14px; }
-.task-frame[data-lesson-style='exam'] .bank-word { border-radius: 0 !important; border: 1px solid transparent !important; background: none !important; font: 400 16px var(--exam-face) !important; min-height: 40px; padding: 0 8px !important; color: var(--x-ink) !important; box-shadow: none !important; }
+.task-frame[data-lesson-style='exam'] .word-bank { border: 1px solid var(--x-ink); border-radius: 0; }
+.task-frame[data-lesson-style='exam'] .bank-word { border-radius: 0 !important; border: 1px solid transparent !important; background: none !important; font: 400 16px var(--exam-face) !important; color: var(--x-ink) !important; box-shadow: none !important; }
 .task-frame[data-lesson-style='exam'] .bank-word.picked { border-color: var(--x-ink) !important; background: var(--x-wash) !important; }
 .task-frame[data-lesson-style='exam'] .bank-word.used { color: #9a9a9a !important; text-decoration: line-through; }
-.task-frame[data-lesson-style='exam'] .drop-slot { border: 1px solid var(--x-ink) !important; border-radius: 0 !important; min-height: 34px; min-width: 7em; background: #fff !important; font: 400 16px var(--exam-face); vertical-align: middle; }
+.task-frame[data-lesson-style='exam'] .drop-slot { border: 1px solid var(--x-ink) !important; border-radius: 0 !important; background: #fff !important; font: 400 16px var(--exam-face); vertical-align: middle; }
 .task-frame[data-lesson-style='exam'] .drop-slot.ready { box-shadow: 0 0 0 3px var(--x-wash), 0 0 0 4px var(--x-accent); }
-.task-frame[data-lesson-style='exam'] .gap-wrap:has(.drop-slot) > .q-num { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 34px; background: var(--x-cell); margin: 0 -1px 0 0 !important; vertical-align: middle !important; }
+.task-frame[data-lesson-style='exam'] .gap-wrap:has(.drop-slot) > .q-num { display: inline-flex; align-items: center; justify-content: center; background: var(--x-cell); vertical-align: middle !important; }
 .task-frame[data-lesson-style='exam'] .gap-wrap:has(.drop-slot) > .q-num::before, .task-frame[data-lesson-style='exam'] .gap-wrap:has(.drop-slot) > .q-num::after { content: none; }
 .task-frame[data-lesson-style='exam'] .bank-hint { font: 400 13px var(--exam-face); color: var(--x-muted); }
-.task-frame[data-lesson-style='exam'] .order-line { border-bottom: 1.5px dotted var(--x-ink); border-radius: 0; background: none; min-height: 44px; }
+.task-frame[data-lesson-style='exam'] .order-line { border-bottom: 1.5px dotted var(--x-ink); border-radius: 0; background: none; }
 /* Pack questions */
-.task-frame[data-lesson-style='exam'] :is(.pq-tok, .pq-odd-chip) { font: 400 16px var(--exam-face); border-radius: 0; border: 1px solid transparent; background: none; padding: calc(4px * var(--dn-space, 1)) 3px; min-height: 40px; color: var(--x-ink); }
+.task-frame[data-lesson-style='exam'] :is(.pq-tok, .pq-odd-chip) { font: 400 16px var(--exam-face); border-radius: 0; border: 1px solid transparent; background: none; color: var(--x-ink); }
 .task-frame[data-lesson-style='exam'] :is(.pq-tok.on, .pq-odd-chip.on) { border-color: var(--x-ink); background: var(--x-wash); }
 .task-frame[data-lesson-style='exam'] .pq-tok.hl.on { background: none; border-color: transparent; text-decoration: underline 2px var(--x-ink); text-underline-offset: 4px; }
 .task-frame[data-lesson-style='exam'] .pq-key { display: block; width: fit-content; border: 0; padding: 0; margin: calc(6px * var(--dn-space, 1)) 0 calc(4px * var(--dn-space, 1)) 30px; font: 700 16px var(--exam-face); text-transform: uppercase; letter-spacing: .04em; background: none; color: var(--x-ink); }
@@ -155,20 +151,20 @@
 .task-frame[data-lesson-style='exam'] .pq-second { margin-left: 30px; }
 .task-frame[data-lesson-style='exam'] .pq-tr-input { min-width: 14em !important; }
 .task-frame[data-lesson-style='exam'] .pq-count { display: inline-block; margin-left: 30px; font: 700 12px var(--exam-face); color: var(--x-ink); border: 1px solid var(--x-ink); padding: 1px 8px; }
-.task-frame[data-lesson-style='exam'] .pq-gslot { display: inline-flex; align-items: stretch; border: 1px solid var(--x-ink); border-radius: 0; min-height: 34px; padding: 0; background: #fff; vertical-align: middle; }
-.task-frame[data-lesson-style='exam'] .pq-gslot-n { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; background: var(--x-cell); font: 700 15px var(--exam-face); }
-.task-frame[data-lesson-style='exam'] .pq-gslot-letter { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; font: 700 16px var(--exam-face); }
+.task-frame[data-lesson-style='exam'] .pq-gslot { display: inline-flex; align-items: stretch; border: 1px solid var(--x-ink); border-radius: 0; background: #fff; vertical-align: middle; }
+.task-frame[data-lesson-style='exam'] .pq-gslot-n { display: inline-flex; align-items: center; justify-content: center; background: var(--x-cell); font: 700 15px var(--exam-face); }
+.task-frame[data-lesson-style='exam'] .pq-gslot-letter { display: inline-flex; align-items: center; justify-content: center; font: 700 16px var(--exam-face); }
 .task-frame[data-lesson-style='exam'] .pq-gslot.ready { box-shadow: 0 0 0 3px var(--x-wash), 0 0 0 4px var(--x-accent); }
-.task-frame[data-lesson-style='exam'] .pq-option { font: 400 15px/1.6 var(--exam-face); min-height: 40px; display: flex; gap: 10px; align-items: center; }
+.task-frame[data-lesson-style='exam'] .pq-option { font-family: var(--exam-face); font-size: 15px; display: flex; gap: 10px; align-items: center; }
 .task-frame[data-lesson-style='exam'] .pq-option .letter { flex: none; }
 .task-frame[data-lesson-style='exam'] .pq-option.used { color: #8a8a8a; }
 .task-frame[data-lesson-style='exam'] .pq-option.picked { background: var(--x-wash); box-shadow: inset 3px 0 var(--x-accent); }
-.task-frame[data-lesson-style='exam'] .pq-mm-row { display: grid; grid-template-columns: 1fr auto; gap: calc(16px * var(--dn-space, 1)) 16px; align-items: center; padding: calc(6px * var(--dn-space, 1)) 0; border-bottom: 1px solid #d8d8d8; }
+.task-frame[data-lesson-style='exam'] .pq-mm-row { display: grid; grid-template-columns: 1fr auto; align-items: center; border-bottom: 1px solid #d8d8d8; }
 .task-frame[data-lesson-style='exam'] .pq-mm-opts { display: inline-flex; }
-.task-frame[data-lesson-style='exam'] .pq-mm-opt { width: 40px; height: 40px; border: 1px solid var(--x-ink); margin-left: -1px; border-radius: 0; background: #fff; font: 700 15px var(--exam-face); color: var(--x-ink); }
+.task-frame[data-lesson-style='exam'] .pq-mm-opt { border: 1px solid var(--x-ink); border-radius: 0; background: #fff; font: 700 15px var(--exam-face); color: var(--x-ink); }
 .task-frame[data-lesson-style='exam'] .pq-mm-opt.on { background: var(--x-ink); color: #fff; }
 .task-frame[data-lesson-style='exam'] .pq-sent { border: 1px solid var(--x-ink); border-radius: 0; margin-top: -1px; }
-.task-frame[data-lesson-style='exam'] .pq-sent-n { background: var(--x-cell); font: 700 15px var(--exam-face); min-width: 34px; text-align: center; }
+.task-frame[data-lesson-style='exam'] .pq-sent-n { background: var(--x-cell); font: 700 15px var(--exam-face); text-align: center; }
 .task-frame[data-lesson-style='exam'] .pq-col { border: 1px solid var(--x-ink); border-radius: 0; background: #fff; }
 .task-frame[data-lesson-style='exam'] .pq-col-head { font: 700 14px var(--exam-face); border-bottom: 1px solid var(--x-ink); background: var(--x-soft); color: var(--x-ink); }
 .task-frame[data-lesson-style='exam'] .pq-chip { border-radius: 0 !important; }
@@ -203,7 +199,7 @@
 .task-frame[data-lesson-style='exam'] .tbox .bubble { border-radius: 0 !important; border: 1px solid var(--x-ink) !important; background: #fff !important; }
 .task-frame[data-lesson-style='exam'] .tbox-chrome { background: var(--x-soft) !important; border-bottom: 1px solid var(--x-ink); border-radius: 0 !important; }
 /* Dialogue as a transcript */
-.task-frame[data-lesson-style='exam'] .dialogue .dl { border-bottom: 1px solid #d8d8d8; padding: 4px 0; }
+.task-frame[data-lesson-style='exam'] .dialogue .dl { border-bottom: 1px solid #d8d8d8; }
 .task-frame[data-lesson-style='exam'] .dialogue .dl-who { font: 700 15px var(--exam-face) !important; color: var(--x-ink) !important; background: none !important; }
 .task-frame[data-lesson-style='exam'] .dialogue .dl-text { background: none !important; border: 0 !important; }
 /* Tables, parts, reveal, diagrams */
@@ -211,7 +207,7 @@
 .task-frame[data-lesson-style='exam'] .frame-body :is(.task-table, .ProseMirror table):not(.tbl-set) th { background: var(--x-soft) !important; color: var(--x-ink); font: 700 14px var(--exam-face); }
 .task-frame[data-lesson-style='exam'] .subtask .st-band { background: #fff; border-bottom: 1px solid var(--x-ink); }
 .task-frame[data-lesson-style='exam'] .subtask .st-l { color: var(--x-ink); }
-.task-frame[data-lesson-style='exam'] .reveal-btn { border: 1px solid var(--x-ink); border-radius: 0; min-height: 40px; padding: 0 14px; font: 700 14px var(--exam-face); color: var(--x-ink); }
+.task-frame[data-lesson-style='exam'] .reveal-btn { border: 1px solid var(--x-ink); border-radius: 0; font: 700 14px var(--exam-face); color: var(--x-ink); }
 .task-frame[data-lesson-style='exam'] .dg:is(.k-mind, .k-flow, .k-tree, .k-cycle, .k-compare) .dg-cell { border-radius: 0 !important; border-color: var(--x-ink) !important; background: #fff !important; }
 .task-frame[data-lesson-style='exam'] .dg:is(.k-mind, .k-flow, .k-tree, .k-cycle, .k-compare) .dg-cell.main { background: var(--x-soft) !important; }
 .task-frame[data-lesson-style='exam'] .dg-title { font: 700 15px var(--exam-face); color: var(--x-ink); }
@@ -221,7 +217,7 @@
 .task-frame[data-lesson-style='exam'] .pq-cw-cell { border-radius: 0; border-color: var(--x-ink); }
 .task-frame[data-lesson-style='exam'] .pq-ws-cell.marked { background: var(--x-soft); outline: 1px solid var(--x-ink); }
 /* Writing: ruled area, live count against the range, autosave */
-.task-frame[data-lesson-style='exam'] .writing-q textarea { border: 1px solid var(--x-ink); border-radius: 0; font-size: 18px; line-height: 32px; background: #fff repeating-linear-gradient(#fff 0 31px, #cfcfcf 31px 32px); padding: 0 12px; min-height: 170px; }
+.task-frame[data-lesson-style='exam'] .writing-q textarea { border: 1px solid var(--x-ink); border-radius: 0; font-size: 18px; background: #fff repeating-linear-gradient(#fff 0 calc(1.6em * var(--dn-line, 1) - 1px), #cfcfcf calc(1.6em * var(--dn-line, 1) - 1px) calc(1.6em * var(--dn-line, 1))) 0 10px local; }
 .task-frame[data-lesson-style='exam'] .writing-q textarea:focus { outline: 2px solid var(--x-accent); outline-offset: 2px; }
 .task-frame[data-lesson-style='exam'] .word-count { font: 700 13px var(--exam-face); color: var(--x-ink); }
 /* Speaking, audio, frame foot */
@@ -231,7 +227,7 @@
 .task-frame[data-lesson-style='exam'] .btn:not(.task-tools .btn) { border-radius: 2px !important; }
 .task-frame[data-lesson-style='exam'] .btn.primary:not(:disabled) { background: var(--x-ink) !important; border-color: var(--x-ink) !important; color: #fff !important; }
 /* Flag for review on the question number */
-.task-frame[data-lesson-style='exam'] .flag-btn { min-height: 32px; border: 1px solid transparent !important; padding: 0 2px; border-radius: 0; }
+.task-frame[data-lesson-style='exam'] .flag-btn { border: 1px solid transparent !important; border-radius: 0; }
 .task-frame[data-lesson-style='exam'] .flag-btn:hover { border-color: var(--x-ink) !important; }
 .task-frame[data-lesson-style='exam'] .flag-btn.flagged .flag-icon { color: var(--x-accent); }
 /* Visible focus everywhere */
@@ -262,16 +258,15 @@
 /* ------------------------------------------------------------------ ALIGNMENT FIXES (audit of every element in every theme) */
 /* Letter gaps: given letter and slots share one box size and one baseline */
 .task-frame[data-lesson-style='exam'] .lg-word { display: inline-flex; align-items: center; vertical-align: middle; }
-.task-frame[data-lesson-style='exam'] :is(.lg-slot, .lg-given) { box-sizing: border-box; padding: 0 !important; line-height: 1; }
+.task-frame[data-lesson-style='exam'] :is(.lg-slot, .lg-given) { box-sizing: border-box; }
 /* Options in the line: the number sits outside the control, options share one height */
 .task-frame[data-lesson-style='exam'] .slash-choice > .q-num { margin-right: 6px !important; }
 /* Choice in the line: number clear of the first option */
 .task-frame[data-lesson-style='exam'] .inline-choice.d-letters > .q-num { margin-right: 10px !important; }
-.task-frame[data-lesson-style='exam'] .inline-choice .opt { margin-left: 0; }
 /* Placed words stay handwriting on the line, as in Default: no chip around them */
 /* Gapped text: one frame per sentence, letters centred on the first line */
-.task-frame[data-lesson-style='exam'] .pq-options { margin-top: 12px; padding: 0; list-style: none; }
-.task-frame[data-lesson-style='exam'] .pq-option { border: 1px solid var(--x-ink); border-radius: 0; margin: -1px 0 0; padding: 4px 12px; box-shadow: none; }
+.task-frame[data-lesson-style='exam'] .pq-options { list-style: none; }
+.task-frame[data-lesson-style='exam'] .pq-option { border: 1px solid var(--x-ink); border-radius: 0; box-shadow: none; }
 /* Number of a writing question is a label, not a bar */
 /* Word stress keeps Default's mark; themes only tint the strong syllable */
 /* Parts a, b, c: keep Default's full-width band; no extra frame to fall out of line */
@@ -332,7 +327,7 @@
     color: var(--x-ink) !important;
   }
   :root[data-theme='dark'] .task-frame[data-lesson-style='exam'] .writing-q textarea {
-    background: var(--paper) repeating-linear-gradient(var(--paper) 0 31px, #55514b 31px 32px);
+    background: var(--paper) repeating-linear-gradient(var(--paper) 0 calc(1.6em * var(--dn-line, 1) - 1px), #55514b calc(1.6em * var(--dn-line, 1) - 1px) calc(1.6em * var(--dn-line, 1))) 0 10px local;
     color: var(--x-ink);
   }
   :root[data-theme='dark'] .task-frame[data-lesson-style='exam'] :is(.btn.primary:not(:disabled), .opt.right .letter, .pq-mm-opt.on) {
@@ -351,14 +346,13 @@
 .task-frame[data-lesson-style='exam'] .match-left > li > .q-num,
 .task-frame[data-lesson-style='exam'] .gap-wrap:has(.drop-slot) > .q-num {
   display: inline-block !important; width: auto !important; min-width: 0 !important; height: auto !important; padding: 0 !important;
-  background: none !important; border: 0 !important; border-radius: 0 !important; font: 700 1em/inherit var(--exam-face) !important;
+  background: none !important; border: 0 !important; border-radius: 0 !important; font-family: var(--exam-face) !important; font-size: 1em !important; font-weight: 700 !important; line-height: inherit !important;
   color: var(--x-ink) !important; margin: 0 6px 0 2px !important; vertical-align: baseline !important; position: static !important; top: auto !important;
 }
 .task-frame[data-lesson-style='exam'] .q-num::before, .task-frame[data-lesson-style='exam'] .q-num::after { content: none !important; }
-.task-frame[data-lesson-style='exam'] .match-left > li > .q-num { min-width: 1.6em !important; margin: 0 4px 0 0 !important; }
 /* Word formation: the word to change stays beside its gap */
 .task-frame[data-lesson-style='exam'] .para:has(.wf-stem) p { display: block; }
-.task-frame[data-lesson-style='exam'] .wf-stem { margin-left: 10px !important; min-width: 0; text-align: left; }
+.task-frame[data-lesson-style='exam'] .wf-stem { text-align: left; }
 
 /* Teenagers: a bold number in a small highlighter tag with a dark outline, the same size and on the
    same line everywhere. */
@@ -370,7 +364,6 @@
 .task-frame[data-lesson-style='exam'] .pq-mm-row { grid-template-columns: subgrid; }
 @media (max-width: 640px) { .task-frame[data-lesson-style='exam'] .pq-mm-row { display: grid; grid-template-columns: subgrid; } }
 /* The options of a question numbered at the start of its sentence sit under the sentence, not under the number. */
-.task-frame:is([data-lesson-style='exam']) .para.q-lead .stacked-choice { margin-left: 1.75em; }
 [data-lesson-style='young'] .task-body .para.q-lead .stacked-choice { grid-template-columns: minmax(0, 1fr); margin-left: 0; }
 
 /* Numbered lists in a task: the numbers look like question numbers (Karla, bold, in the accent), and
@@ -403,30 +396,26 @@
 /* The instruction is in italics however it was written; what is in bold stands upright. */
 /* One readable width for reading and answering. Boards, pictures and activities keep theirs. */
 .task-frame[data-lesson-style='exam'] .frame-body .task-body :is(.para, .mcq-q, .writing-q, .tbox, .pq-mm-q, .match-q, blockquote, ul, ol) { max-width: var(--x-w); }
-.task-frame[data-lesson-style='exam'] .frame-body :is(.task-body, .ProseMirror) :is(h1, h2, h3, h4) { margin: calc(24px * var(--dn-space, 1)) 0 calc(8px * var(--dn-space, 1)); text-align: left; font: 700 17px/1.35 var(--exam-face); color: var(--x-ink); }
-.task-frame[data-lesson-style='exam'] .frame-body :is(.task-body, .ProseMirror) > :is(h1, h2, h3, h4):first-child { margin-top: 0; }
+.task-frame[data-lesson-style='exam'] .frame-body :is(.task-body, .ProseMirror) :is(h1, h2, h3, h4) { text-align: left; font: 700 17px/1.35 var(--exam-face); color: var(--x-ink); }
 /* Question numbers: bold, in the class colour, clear of the words on both sides. */
 .task-frame[data-lesson-style='exam'] .q-num, .task-frame[data-lesson-style='exam'] .match-left > li > .q-num, .task-frame[data-lesson-style='exam'] .gap-wrap:has(.drop-slot) > .q-num { font-family: var(--exam-face) !important; font-weight: 700 !important; font-size: 1em !important; color: var(--x-strong) !important; margin: 0 .4em 0 0 !important; }
 .task-frame[data-lesson-style='exam'] .gap-wrap > .q-num { margin-left: .2em !important; }
 .task-frame[data-lesson-style='exam'] .mcq-q legend { align-items: baseline; }
 .task-frame[data-lesson-style='exam'] .mcq-q legend > .q-num { top: 0; line-height: inherit !important; min-height: 0; }
 .task-frame[data-lesson-style='exam'] .match-left > li > .q-num { text-align: left; }
-.task-frame[data-lesson-style='exam'] .match-left > li > .flag-btn { padding: 0; border: 0 !important; }
+.task-frame[data-lesson-style='exam'] .match-left > li > .flag-btn { border: 0 !important; }
 .task-frame[data-lesson-style='exam'] .frame-body ol > li::marker { font-family: var(--exam-face); font-size: 1em; font-weight: 700; color: var(--x-strong); }
 /* The same number while the task is being written. */
 .task-frame[data-lesson-style='exam'] .frame-body .doc .ProseMirror :is(.gap-node, .choice-node, .drop-node, p[data-qn-lead])::before { top: 0; margin: 0 .4em 0 .2em; font-family: var(--exam-face); font-size: 1em !important; font-weight: 700; line-height: inherit !important; color: var(--x-strong); }
 .task-frame[data-lesson-style='exam'] .frame-body .doc .ProseMirror p[data-qn-lead]::before { margin-left: 0; }
 /* A question is as plain as its statement: the number and the letters carry the weight. */
 .task-frame[data-lesson-style='exam'] .mcq-q legend { font-weight: 400; }
-.task-frame[data-lesson-style='exam'] .mcq-q { margin-block: calc(4px * var(--dn-space, 1)) calc(18px * var(--dn-space, 1)); }
-.task-frame[data-lesson-style='exam'] .opt { min-height: 36px; }
-@media (pointer: coarse) { .task-frame[data-lesson-style='exam'] .opt { min-height: 44px; } }
 /* Two or three options (True, False, Not given) stand in one row under the statement, in columns that
    line up from question to question; four or more stay in a list. */
 .task-frame[data-lesson-style='exam'] .stacked-choice .stack:not(:has(> .opt:nth-of-type(4))) { display: grid; grid-template-columns: repeat(3, minmax(116px, auto)); justify-content: start; gap: 0 4px; max-width: var(--x-w); }
 .task-frame[data-lesson-style='exam'] .stacked-choice .stack:not(:has(> .opt:nth-of-type(4))) > :not(.opt) { grid-column: 1 / -1; }
 /* Gaps on screen: a boxed answer field, the number in front. */
-.task-frame[data-lesson-style='exam'] .gap-input { border: 1.5px solid var(--x-ink) !important; border-radius: 0 !important; min-height: 32px; padding: 2px 8px !important; margin: 2px 0; vertical-align: middle; }
+.task-frame[data-lesson-style='exam'] .gap-input { border: 1.5px solid var(--x-ink) !important; border-radius: 0 !important; vertical-align: middle; }
 .task-frame[data-lesson-style='exam'] .gap-input:focus { border-color: var(--x-strong) !important; }
 /* The chosen answer, in the class colour. */
 .task-frame[data-lesson-style='exam'] .opt.on { border-left-color: var(--x-strong); }
@@ -449,21 +438,19 @@
 .task-frame[data-lesson-style='exam'] .dialogue .dl-who { color: var(--x-strong) !important; font-size: 12px !important; letter-spacing: .08em; text-transform: uppercase; }
 /* Reading texts: open, between two ink lines, in the house serif. */
 .task-frame[data-lesson-style='exam'] .frame-body .paper-wrap { filter: none; }
-.task-frame[data-lesson-style='exam'] .frame-body .tbox.s-paper { padding: calc(16px * var(--dn-space, 1)) 0 calc(12px * var(--dn-space, 1)); border: 0 !important; border-top: 2px solid var(--x-ink) !important; border-bottom: 1px solid var(--x-ink) !important; }
+.task-frame[data-lesson-style='exam'] .frame-body .tbox.s-paper { border: 0 !important; border-top: 2px solid var(--x-ink) !important; border-bottom: 1px solid var(--x-ink) !important; }
 .task-frame[data-lesson-style='exam'] .frame-body .tbox.s-paper .tbox-body, .task-frame[data-lesson-style='exam'] .frame-body .tbox.s-paper .tbox-body *:not(.q-num, input, button) { font-family: 'Fraunces', Georgia, serif !important; }
 .task-frame[data-lesson-style='exam'] .frame-body .tbox.s-paper .tbox-title { margin-bottom: calc(8px * var(--dn-space, 1)); font: 700 22px/1.25 'Fraunces', Georgia, serif !important; text-align: left; color: var(--x-ink) !important; }
-.task-frame[data-lesson-style='exam'] .frame-body .tbox.s-paper .tbox-body { font-size: 16.5px; line-height: calc(1.62 * var(--dn-line, 1)); }
-.task-frame[data-lesson-style='exam'] .frame-body .tbox.s-paper .tbox-body p { margin-bottom: calc(12px * var(--dn-space, 1)); }
+.task-frame[data-lesson-style='exam'] .frame-body .tbox.s-paper .tbox-body { font-size: 16.5px; }
 /* The part line is already over a text that opens the task. */
-.task-frame[data-lesson-style='exam'] .frame-body :is(.task-body, .ProseMirror) > .paper-wrap:first-child .tbox.s-paper, .task-frame[data-lesson-style='exam'] .frame-body :is(.task-body, .ProseMirror) > .react-renderer:first-child .tbox.s-paper { padding-top: 0; border-top-width: 0 !important; }
+.task-frame[data-lesson-style='exam'] .frame-body :is(.task-body, .ProseMirror) > .paper-wrap:first-child .tbox.s-paper, .task-frame[data-lesson-style='exam'] .frame-body :is(.task-body, .ProseMirror) > .react-renderer:first-child .tbox.s-paper { border-top-width: 0 !important; }
 /* A form or a table: an ink box outside, thin grey lines inside. */
 .task-frame[data-lesson-style='exam'] .frame-body :is(.task-table, .ProseMirror table):not(.tbl-set, .lines-none) { border: 1px solid var(--x-ink); }
-.task-frame[data-lesson-style='exam'] .frame-body :is(.task-table, .ProseMirror table):not(.tbl-set) :is(td, th) { padding: calc(8px * var(--dn-space, 1)) 16px !important; border-color: var(--x-line) !important; vertical-align: middle; }
+.task-frame[data-lesson-style='exam'] .frame-body :is(.task-table, .ProseMirror table):not(.tbl-set) :is(td, th) { border-color: var(--x-line) !important; vertical-align: middle; }
 .task-frame[data-lesson-style='exam'] .frame-body :is(.task-table, .ProseMirror table):not(.tbl-set) th { background: none !important; border-bottom: 1px solid var(--x-ink) !important; font: 700 16px/1.35 var(--exam-face); letter-spacing: 0; text-transform: none; }
 .task-frame[data-lesson-style='exam'] .frame-body :is(.task-table, .ProseMirror table):not(.tbl-set, .lines-none) tr:last-child > td { border-bottom: 0 !important; }
 /* A cue card: a plain square card, flat on the page. */
-.task-frame[data-lesson-style='exam'] .cue-card { padding: 20px 24px; border: 1px solid var(--x-ink); border-radius: 0; background: var(--paper, #fff); box-shadow: none; color: var(--x-ink); }
-.task-frame[data-lesson-style='exam'] .cue-spread { padding: 0 0 8px; }
+.task-frame[data-lesson-style='exam'] .cue-card { border: 1px solid var(--x-ink); border-radius: 0; background: var(--paper, #fff); box-shadow: none; color: var(--x-ink); }
 .task-frame[data-lesson-style='exam'] .cue-spread.one { grid-template-columns: minmax(0, 520px); }
 .task-frame[data-lesson-style='exam'] .cue-spread .cue-card, .task-frame[data-lesson-style='exam'] .cue-spread .cue-card:hover { transform: none; box-shadow: none; }
 .task-frame[data-lesson-style='exam'] .cue-card::before, .task-frame[data-lesson-style='exam'] .cue-spread.one .cue-n { content: none; display: none; }
@@ -471,14 +458,12 @@
 .task-frame[data-lesson-style='exam'] .cue-kicker { padding: 0; background: none; color: var(--x-strong); }
 .task-frame[data-lesson-style='exam'] .cue-face :is(p, li) { font-size: 16px; }
 .task-frame[data-lesson-style='exam'] .cue-face .cue-lead { font-weight: 700; }
-.task-frame[data-lesson-style='exam'] .cue-points { margin: 4px 0 10px 24px; }
 .task-frame[data-lesson-style='exam'] .cue-points li::before { background: var(--x-ink); }
 .task-frame[data-lesson-style='exam'] .cue-face .cue-close { font-style: normal; }
 .task-frame[data-lesson-style='exam'] .cue-face .cue-note { border-top-color: var(--x-line); font: italic 400 14px/1.45 var(--exam-face); color: var(--x-muted); }
 /* Charts and maps line up with the text, and there is room for a whole answer under them. */
 .task-frame[data-lesson-style='exam'] .frame-body .task-body .fig-block { max-width: 640px; margin: 16px 0; }
 .task-frame[data-lesson-style='exam'] .frame-body :is(.fig-block, .fig-preview) .fig-canvas, .task-frame[data-lesson-style='exam'] .frame-body .fig-preview { border: 0; border-radius: 0; }
-.task-frame[data-lesson-style='exam'] .writing-q textarea { min-height: 322px; }
 /* The foot is the same in every style; the time left is in the class colour. */
 .task-frame[data-lesson-style='exam'] .exam-clock { font: 700 14px var(--exam-face); font-variant-numeric: tabular-nums; color: var(--x-strong); }
 .task-frame[data-lesson-style='exam'] .btn.primary:not(:disabled) { background: var(--x-strong) !important; border-color: var(--x-strong) !important; }
@@ -502,8 +487,6 @@
   .task-frame[data-lesson-style='exam'] .exam-clock { font-size: 12px; }
   .task-frame[data-lesson-style='exam'] .stacked-choice .stack:not(:has(> .opt:nth-of-type(4))) { display: flex; flex-flow: row wrap; }
   .task-frame[data-lesson-style='exam'] .stacked-choice .stack:not(:has(> .opt:nth-of-type(4))) > .opt { padding-right: 10px; }
-  .task-frame[data-lesson-style='exam'] .frame-body :is(.task-table, .ProseMirror table):not(.tbl-set) :is(td, th) { padding: calc(8px * var(--dn-space, 1)) 10px !important; }
-  .task-frame[data-lesson-style='exam'] .mcq-q .opts { margin-left: 12px; padding-left: 0; }
 }
 
 /* ================================================================== THE SAME IN EVERY STYLE
@@ -552,3 +535,36 @@
   --ink: var(--own-ink); --muted: var(--own-muted); --paper: var(--own-paper); --card: var(--own-card); --surface: var(--own-surface); --hair: var(--own-hair); --hair-strong: var(--own-hair-strong);
 }
 .rd-clear .task-frame:is([data-lesson-style='young'], [data-lesson-style='exam']) :is(.ca, .one-look) { --serif: 'Atkinson Hyperlegible', Karla, system-ui, sans-serif; --sans: var(--serif); }
+
+/* ------------------------------------------------------------------ EXAM PREP TAKES THE SAME ROOM
+   A lesson switched from regular to Exam Prep has no more lines and no more pages. Heights, line spacing and
+   the space between things are the regular ones: never set them for Exam Prep, only letters, lines and colours.
+   Its boxes take their line from the space the thing already has. Check: test/exam-same-room.mjs. */
+.task-frame[data-lesson-style='exam'] .task-body .opt { padding-inline: 6px; margin-inline: -9px 0; }
+.task-frame[data-lesson-style='exam'] .task-body .letter { width: 22px !important; height: 22px !important; }
+.task-frame[data-lesson-style='exam'] .word-bank { padding-inline: 12px; }
+.task-frame[data-lesson-style='exam'] .match-right { margin-block: -1px; padding: 0 14px !important; }
+.task-frame[data-lesson-style='exam'] .match-slot { width: 30px !important; height: 24px !important; box-sizing: border-box; }
+.task-frame[data-lesson-style='exam'] :is(.lg-slot, .lg-given) { margin-left: -1px !important; }
+.task-frame[data-lesson-style='exam'] .lg-word { gap: 0 !important; }
+.task-frame[data-lesson-style='exam'] .dialogue .dl { border-bottom: 0; box-shadow: 0 1px #d8d8d8; }
+.task-frame[data-lesson-style='exam'] .pq-mm-opt { margin-left: -1px; }
+/* Gaps, as in the computer test: a thin box with its number inside, in the middle until there is an answer. */
+.task-frame[data-lesson-style='exam'] .task-body .gap-wrap:not(.lg-wrap) { position: relative; display: inline-block; line-height: 1.3; vertical-align: baseline; }
+.task-frame[data-lesson-style='exam'] .task-body .gap-wrap .gap-input, .task-frame[data-lesson-style='exam'] .task-body .gap-wrap .drop-slot {
+  box-sizing: border-box; min-width: 8em; min-height: 24px; height: 24px; margin: -2px 2px; padding: 0 8px !important; border: 1px solid var(--x-ink) !important; border-radius: 2px !important;
+  background: var(--paper, #fff) !important; text-align: center; line-height: 1.3; vertical-align: baseline;
+}
+.task-frame[data-lesson-style='exam'] .task-body .gap-wrap > .q-num:has(+ :is(.gap-input, .drop-slot)) { position: absolute !important; z-index: 1; left: 2px; top: -2px !important; width: 8em !important; height: 24px !important; margin: 0 !important; line-height: 24px !important; text-align: center; pointer-events: none; }
+.task-frame[data-lesson-style='exam'] .task-body .gap-wrap > .q-num:has(+ :is(.gap-input:not(:placeholder-shown), .gap-input:focus, .drop-slot.filled)) { width: auto !important; left: 9px; }
+.task-frame[data-lesson-style='exam'] .task-body .gap-wrap > .q-num + :is(.gap-input:not(:placeholder-shown), .gap-input:focus, .drop-slot.filled) { padding: 0 8px 0 2em !important; }
+.task-frame[data-lesson-style='exam'] .task-body .gap-wrap .gap-input:focus { box-shadow: inset 0 0 0 1px var(--x-strong); border-color: var(--x-strong) !important; }
+/* Choices in the line, as in the test: bold, with a slash between them. The chosen one is in a box. */
+.task-frame[data-lesson-style='exam'] .task-body .slash-opt { padding: 0 3px !important; font-weight: 700 !important; border-width: 1px !important; line-height: 1.35 !important; }
+.task-frame[data-lesson-style='exam'] .task-body .slash-sep { color: var(--x-ink); font-weight: 700; }
+.task-frame[data-lesson-style='exam'] .task-body .inline-choice:not(.d-radio) { margin: 0; }
+.task-frame[data-lesson-style='exam'] .task-body .inline-choice:not(.d-radio) .opt { margin: 0 !important; padding: 0 3px !important; border: 1px solid transparent !important; font: 700 16px/1.35 var(--exam-face); }
+.task-frame[data-lesson-style='exam'] .task-body .inline-choice:not(.d-radio) .opt .letter { display: none !important; }
+.task-frame[data-lesson-style='exam'] .task-body .inline-choice:not(.d-radio) .opt + .opt { margin-left: 15px !important; }
+.task-frame[data-lesson-style='exam'] .task-body .inline-choice:not(.d-radio) .opt + .opt::before { content: '/'; position: absolute; left: -11px; }
+.task-frame[data-lesson-style='exam'] .task-body :is(.slash-opt.on, .inline-choice:not(.d-radio) .opt.on) { border-color: var(--x-strong) !important; background: var(--x-wash) !important; box-shadow: none; }

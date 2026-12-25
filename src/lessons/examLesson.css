@@ -56,7 +56,6 @@
   font-family: var(--exam-face);
   font-weight: 800;
 }
-.task-frame[data-lesson-style='exam'] .mcq-q { margin-block: calc(14px * var(--dn-space, 1)) calc(22px * var(--dn-space, 1)); }
 .task-frame[data-lesson-style='exam'] .mcq-q legend { font-weight: 700; }
 .task-frame[data-lesson-style='exam'] .mcq-node { box-shadow: inset 2px 0 var(--exam-blue); }
 .task-frame[data-lesson-style='exam'] .subtask { border-color: var(--exam-line); }
@@ -110,7 +109,4 @@
   :root[data-theme='dark'] .task-frame[data-lesson-style='exam'] .rich-answer-doc {
     color: var(--pen);
   }
-}
-@media (max-width: 640px) {
-  .task-frame[data-lesson-style='exam'] :is(.task-body, .frame-body .ProseMirror, .frame-body .task-editor .doc) { font-size: 15px; }
 }
