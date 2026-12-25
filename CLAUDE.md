@@ -249,7 +249,9 @@ Colleagues off its parts are not shown. The Messages button in the top bar opens
 A Collab document's tabs are separate shared texts in the same Y.Doc (`src/collab/tabs.ts`): the first
 tab is the existing `default` fragment, others are `tab-<id>`, listed in the `tabList` array. Learners
 who can open a document see its tabs. Downloads, Print and the folder export include every tab
-(`allTabsJSON`). Version history snapshots the open tab. Page setup (`src/collab/PageSetup.tsx`) keeps
+(`allTabsJSON`). A version in version history is one tab, says
+which (`tab`), and is packed when long (`src/collab/versions.ts`). What somebody who can only suggest may change is
+decided in one place, where changes enter the text (`suggest.ts`, `suggestMerge.ts`), never on a button. Page setup (`src/collab/PageSetup.tsx`) keeps
 exact margins per side (`layout.margin`, px at 96 per inch) and a page colour (`layout.pageColour`);
 `marginsOf` falls back to the old presets. Every control in a toolbar row has one height.
 
