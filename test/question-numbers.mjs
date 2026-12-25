@@ -34,8 +34,9 @@ assert.deepEqual(N.answeredOf(mixed, { a: 0, b: [1, 2, 0], c: 'I went' }), { ans
 assert.deepEqual(N.answeredOf(null, null), { answered: 0, of: 0 });
 // The line's own number, also after a line with no question, and a, b for two in one line.
 assert.deepEqual(short(task({ type: 'orderedList', content: [line(q('gap', 'e', { example: true })), line(q('gap', 'f')), line(q('gap', 'g'), q('gap', 'h'))] })), ['2', '3a', '3b']);
+const words = { mini: { items: [{ w: 'cat' }] } }; // a game with no words yet asks nothing
 // What has no number in the task has a word, so it never takes another question's number.
-assert.deepEqual(short(task(text(q('gap', 'i')), q('upload', 'j'), text(q('gap', 'k')), q('miniGame', 'l'), q('miniGame', 'm'))), ['1', 'Files', '2', 'Game 1', 'Game 2']);
+assert.deepEqual(short(task(text(q('gap', 'i')), q('upload', 'j'), text(q('gap', 'k')), q('miniGame', 'l', words), q('miniGame', 'm', words))), ['1', 'Files', '2', 'Game 1', 'Game 2']);
 assert.deepEqual(short(task(q('writing', 'n'))), ['1']);
 // In words, the gaps of one line are its first and second answer: the line shows only its own number.
 const two = task({ type: 'orderedList', content: [line(q('gap', 'o'), q('gap', 'p')), line(q('gap', 'r'))] });
@@ -80,4 +81,28 @@ const part = (instr, ...content) => ({ type: 'subTask', attrs: { id: instr, inst
 same(task(part('A', text(g('a'))), part('B', text(g('b'), w(' '), g('c')))), ['', '2', '3'], [2, 3]);
 // Matching keeps a number for each row, in a numbered line too.
 assert.deepEqual(shows(task(q('match', 'm', { pairs: [{}, {}, {}] }), text(g('a')))), ['1', '4']);
+// A numbered list with questions goes on from the question before it; a list without any keeps its own numbers.
+const starts = (d) => { const n = R.numberQuestions(d), out = []; const find = (x) => { if (x.type === 'orderedList') out.push(n.starts.get(x)); x.content?.forEach(find); }; find(d); return out; };
+const listsOnPaper = (d) => { const out = []; const read = (bs) => bs.forEach((b) => { if (b.kind === 'list' && b.ordered) out.push(b.start ?? 1); if (b.blocks) read(b.blocks); }); read(S.flattenWithSections([{ id: 't', kind: 'task', title: '', content: d }])[0].task.blocks); return out; };
+const lists = (d, want) => { assert.deepEqual(starts(d), want); const on = listsOnPaper(d); if (on.length) assert.deepEqual(on, want); };
+const goesOn = task(text(g('a')), text(g('b')), ol(line(g('c')), line(g('d'))), text(g('e')));
+lists(goesOn, [3]);
+same(goesOn, ['1', '2', '', '', '5'], [1, 2, 5], ['1 a', '2 b', '3 c', '4 d', '5 e']);
+lists(task(text(g('a')), ol(line(w('Read.')), line(w('Write.')))), [1]);
+lists(task(text(g('a')), ol(line(g('b'))), text(g('c')), ol(line(g('d')))), [2, 4]);
+lists(task(text(g('a')), ol(line(g('b'))), { type: 'orderedList', attrs: { start: 10 }, content: [line(g('c'))] }, ol(line(g('d')))), [2, 10, 11]);
+lists(task(text(g('a')), { type: 'orderedList', attrs: { listType: 'a' }, content: [line(g('b'))] }), [1]);
+lists(task(ol(line(g('a')), line(g('b'))), ol(line(g('c')))), [1, 3]);
+lists(task(text(g('a')), text(g('b')), part('B', ol(line(g('c')), line(g('d'))))), [1]);
+// Matching set as an example: numbers of its own from 0, whatever was before it. The options have the letters they have on screen.
+const pairs = [{ left: 'big', right: 'zoo' }, { left: 'small', right: 'ant' }, { left: 'old', right: 'moss' }];
+const blocks = (d) => S.flattenWithSections([{ id: 't', kind: 'task', title: '', content: d }])[0].task;
+const example = JSON.stringify(blocks(task(text(g('a')), text(g('b')), q('match', 'm', { pairs, example: true }))).blocks);
+assert.match(example, /0 [a-c]/); assert.doesNotMatch(example, /3 [a-c]/);
+const learner = { type: 'match', attrs: { id: 'm', left: ['big', 'small', 'old'], right: ['zoo', 'ant', 'moss'] } };
+assert.deepEqual(blocks(task(learner)).blocks.find((b) => b.kind === 'match').right, learner.attrs.right, 'the learners’ own order, never sorted');
+// How many words a transformation takes is on paper too.
+const change = (d) => JSON.stringify(blocks(task({ type: 'pq', attrs: { id: 'k', kind: 'transform', data: { first: 'It is my first visit.', keyWord: 'never', before: 'I', after: 'here.', answers: ['have never been'], ...d } } })).blocks);
+assert.match(change({ min: 2, max: 5 }), /2–5 words, using the word in capitals/);
+assert.doesNotMatch(change({ min: null, max: null }), /using the word/);
 console.log('one number a question: ok');

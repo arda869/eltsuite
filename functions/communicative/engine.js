@@ -283,24 +283,48 @@ function shuffle(list2, seed) {
   if (a.length > 1 && a.every((x, i) => x === list2[i])) a.push(a.shift());
   return a;
 }
-var norm2 = (s) => String(s ?? "").normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "").trim();
+var norm2 = (s) => {
+  const t = String(s ?? "").normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim();
+  return t.replace(/[.!?,;:]+$/, "").trim() || t;
+};
 var words = (s) => String(s ?? "").trim().split(/\s+/).filter(Boolean);
+var bareWord = (w) => w.replace(/^[“"‘'(]+|[.,!?;:…”"’')]+$/g, "") || w;
+var plainWord = (w) => norm2(bareWord(w));
+function wordsAt(toks, wrong, near) {
+  const want = wrong.map(plainWord), at = !want.length ? [] : toks.map((_, i) => i).filter((i) => want.every((w, k) => plainWord(toks[i + k] ?? "") === w));
+  return typeof near === "number" ? at.reduce((best, i) => best < 0 || Math.abs(i - near) < Math.abs(best - near) ? i : best, -1) : at[0] ?? -1;
+}
 var clean2 = (l) => Array.isArray(l) ? l.map((x) => String(x ?? "").trim()).filter(Boolean) : [];
 function tokenise(text) {
   const toks = [];
   const groups = [];
+  const tight = [], lines2 = [];
   const re = /\{\{([^}]*)\}\}/g;
   let last = 0;
-  const push = (s) => words(s).forEach((w) => toks.push(w));
+  let space = "";
+  const push = (s) => {
+    for (const part of s.split(/(\s+)/)) {
+      if (!part) continue;
+      if (!part.trim()) {
+        space += part;
+        continue;
+      }
+      const breaks = space.split("\n").length - 1;
+      if (toks.length && !space) tight.push(toks.length);
+      for (let i = 0; toks.length && i < breaks; i++) lines2.push(toks.length);
+      toks.push(part);
+      space = "";
+    }
+  };
   for (const m of text.matchAll(re)) {
     push(text.slice(last, m.index));
-    const g = [];
-    words(m[1]).forEach((w) => (g.push(toks.length), toks.push(w)));
-    if (g.length) groups.push(g);
+    const from = toks.length;
+    push(m[1]);
+    if (toks.length > from) groups.push(toks.slice(from).map((_, k) => from + k));
     last = m.index + m[0].length;
   }
   push(text.slice(last));
-  return { toks, groups };
+  return { toks, groups, tight, lines: lines2 };
 }
 var cleanWord = (w) => String(w ?? "").toUpperCase().replace(/[^A-ZÀ-ÿ]/g, "");
 function layoutCrossword(items) {
@@ -428,15 +452,16 @@ function layoutWordSearch(items, seed) {
   return { grid: cells, size, placed };
 }
 function highlightScript(text) {
-  const toks = [], groups = [], turns = [];
+  const toks = [], groups = [], tight = [], turns = [];
   for (const line of text.split(/\r?\n/).filter((x) => x.trim())) {
     const match = /^\s*([^:{}\n]{1,60}):\s*(.*)$/.exec(line);
     const part = tokenise(match ? match[2] : line), start = toks.length;
     toks.push(...part.toks);
     groups.push(...part.groups.map((g) => g.map((i) => i + start)));
+    tight.push(...part.tight.map((i) => i + start));
     turns.push({ speaker: match?.[1].trim() || "", start, end: toks.length });
   }
-  return { toks, groups, turns };
+  return { toks, groups, tight, turns };
 }
 var sameWords = (list2) => new Set(list2).size === list2.length ? {} : { same: list2.map((x) => list2.indexOf(x)) };
 function wordSearchLines(r) {
@@ -463,23 +488,22 @@ function splitPack(t, d, id) {
     case "fix": {
       const toks = words(d.sentence);
       const wrong = words(d.wrong);
-      let at = -1;
-      for (let i = 0; i + wrong.length <= toks.length && wrong.length; i++) if (wrong.every((w, k) => norm2(w) === norm2(toks[i + k]))) at = i, i = toks.length;
+      const at = wordsAt(toks, wrong, d.at);
       const range = at < 0 ? [] : wrong.map((_, k) => at + k);
       return { pub: { toks }, key: { range, fixes: clean2(d.fixes) } };
     }
     case "categorise": {
       const cats = (d.cats ?? []).map((c) => ({ name: String(c.name ?? ""), items: clean2(c.items).sort() }));
       const all = cats.flatMap((c, ci) => c.items.map((w) => ({ w, ci })));
-      const mixed = shuffle(all, id);
-      return { pub: { cats: cats.map((c) => c.name), items: mixed.map((x) => x.w) }, key: { map: mixed.map((x) => x.ci), ...sameWords(mixed.map((x) => x.w)) } };
+      const mixed2 = shuffle(all, id);
+      return { pub: { cats: cats.map((c) => c.name), items: mixed2.map((x) => x.w) }, key: { map: mixed2.map((x) => x.ci), ...sameWords(mixed2.map((x) => x.w)) } };
     }
     case "transform":
       return { pub: { first: d.first ?? "", keyWord: String(d.keyWord ?? "").toUpperCase(), before: d.before ?? "", after: d.after ?? "", min: d.min ?? null, max: d.max ?? null }, key: { answers: clean2(d.answers) } };
     case "highlight": {
       const script = d.format === "dialogue" || d.format !== "text" && String(d.text ?? "").split(/\r?\n/).filter((line) => /^\s*[^:{}\n]{1,60}:\s*\S/.test(line)).length >= 2 ? highlightScript(d.text ?? "") : null;
-      const { toks, groups } = script ?? tokenise(d.text ?? "");
-      return { pub: { instruction: d.instruction ?? "", toks, penalty: !!d.penalty, ...script ? { format: "dialogue", turns: script.turns } : {} }, key: { groups: groups.map((tokens) => ({ tokens })), penalty: !!d.penalty } };
+      const read = script ?? tokenise(d.text ?? ""), { toks, groups, tight } = read, lines2 = "lines" in read ? read.lines : [];
+      return { pub: { instruction: d.instruction ?? "", toks, tight, ...lines2.length ? { lines: lines2 } : {}, penalty: !!d.penalty, ...script ? { format: "dialogue", turns: script.turns } : {} }, key: { groups: groups.map((tokens) => ({ tokens })), penalty: !!d.penalty } };
     }
     case "sentences": {
       const items = clean2(d.items);
@@ -501,8 +525,8 @@ function splitPack(t, d, id) {
     case "odd": {
       const ws = (d.words ?? []).map((w) => String(w ?? "").trim());
       const keep = ws.map((w, i) => ({ w, i })).filter((x) => x.w).sort((a, b) => a.w < b.w ? -1 : a.w > b.w ? 1 : a.i - b.i);
-      const mixed = shuffle(keep, id);
-      return { pub: { words: mixed.map((x) => x.w), reason: !!d.reason }, key: { odd: mixed.findIndex((x) => x.i === d.odd), ...keep.length < ws.length ? { typed: ws, at: Number(d.odd ?? -1) } : {} } };
+      const mixed2 = shuffle(keep, id);
+      return { pub: { words: mixed2.map((x) => x.w), reason: !!d.reason }, key: { odd: mixed2.findIndex((x) => x.i === d.odd), ...keep.length < ws.length ? { typed: ws, at: Number(d.odd ?? -1) } : {} } };
     }
     case "gapped": {
       const removed = (d.removed ?? []).map((x) => String(x ?? "").trim());
@@ -2229,6 +2253,12 @@ function shuffle2(list2, seed) {
   }
   return a;
 }
+function mixed(list2, seed) {
+  const a = shuffle2(list2, seed);
+  if (a.length > 1 && a.every((x, i) => x === list2[i])) a.push(a.shift());
+  return a;
+}
+var matchOptions = (rights, extras, id) => shuffle2([...rights.filter((r) => r.trim()), ...extras.filter((x) => x.trim()).sort()], id);
 var splitWords = (s) => s.trim().split(/\s+/).filter(Boolean);
 var pairOn = (a) => a.mode === "slots" && !!a.pair && typeof a.pair === "object" && a.pair.off !== true;
 function splitKey(content, keepActivities = false) {
@@ -2271,7 +2301,7 @@ function splitKey(content, keepActivities = false) {
       } else if (n.type === "match") {
         const pairs = (a.pairs ?? []).filter((p) => p.left.trim() || p.right.trim());
         const extras = (a.extras ?? []).filter((x) => x.trim());
-        const rights = shuffle2([...pairs.map((p) => p.right).filter((r) => r.trim()), ...extras], id);
+        const rights = matchOptions(pairs.map((p) => p.right), extras, id);
         const used = /* @__PURE__ */ new Set();
         const map = pairs.map((p) => {
           if (!p.right.trim()) return -1;
@@ -2279,7 +2309,7 @@ function splitKey(content, keepActivities = false) {
           used.add(i);
           return i;
         });
-        key[id] = { kind: "match", map };
+        key[id] = { kind: "match", map, ...sameWords(rights) };
         out.attrs = { id, left: pairs.map((p) => p.left), right: rights, ...a.richWords ? { richWords: a.richWords } : {} };
       } else if (n.type === "dropgap") {
         key[id] = { kind: "drop", answer: (a.answer ?? "").trim() };
@@ -2288,7 +2318,7 @@ function splitKey(content, keepActivities = false) {
       } else if (n.type === "order") {
         const sentence = (a.sentence ?? "").trim();
         key[id] = { kind: "order", answer: sentence };
-        out.attrs = { id, words: shuffle2(splitWords(sentence), id) };
+        out.attrs = { id, words: mixed(splitWords(sentence), id) };
       } else if (n.type === "pq") {
         const { pub: pub2, key: k } = splitPack(a.kind, a.data ?? {}, id);
         if (k) key[id] = { kind: "pack", t: a.kind, k };
@@ -2354,7 +2384,8 @@ function splitKey(content, keepActivities = false) {
     const out = { ...n };
     if (n.type === "wordbank") {
       const extras = (n.attrs?.extras ?? []).filter((x) => x.trim());
-      out.attrs = { ...n.attrs, words: shuffle2([...dropAnswers, ...extras], "bank" + dropAnswers.join("|")) };
+      const { extras: _extras, ...rest } = n.attrs ?? {};
+      out.attrs = { ...rest, words: [...dropAnswers, ...extras].sort() };
     }
     if (n.content) out.content = n.content.map(fillBanks);
     return out;

@@ -495,13 +495,16 @@ function ChoiceView(p: NodeViewProps) {
   const opening = useRef(0);
   useEffect(() => {
     if (!open) return;
-    const t = window.setTimeout(() => {
+    // The options are editors of their own and can take a moment to be there: wait for them, for a second at most.
+    let t = 0, tries = 0;
+    const go = () => {
       if (!fresh && !clicked.current) return;
-      clicked.current = false;
       const el = field(opening.current) ?? field(0);
-      if (!el || el.contains(document.activeElement)) return;
-      focusEnd(el);
-    }, 30);
+      if (!el) { if (++tries < 30) t = window.setTimeout(go, 30); return; }
+      clicked.current = false;
+      if (!el.contains(document.activeElement)) focusEnd(el);
+    };
+    t = window.setTimeout(go, 30);
     return () => window.clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);

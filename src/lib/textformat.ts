@@ -6,6 +6,7 @@ import { listLabel } from './listLabel';
 // as a [[raw]] block, so an export can always be imported again without losing work.
 import type { JSONContent } from '@tiptap/react';
 import { newId } from './tasks';
+import { wordsAt } from './pack';
 import { tableKept, withKept, type TableLike } from './tableModel';
 
 // openBoxes: a reveal box prints open (Collab, where it is a toggle, not an answer). fromHub: see Task.
@@ -135,7 +136,9 @@ function packExport(kind: string, d: Record<string, any>, out: string[]) {
     case 'fix': {
       const w = String(d.wrong ?? '').trim();
       const s = String(d.sentence ?? '');
-      const marked = w && s.includes(w) ? s.replace(w, `*${w}*`) : s;
+      const toks = s.trim().split(/\s+/), many = w.split(/\s+/).length, from = w ? wordsAt(toks, w.split(/\s+/), d.at) : -1;
+      const found = toks.slice(from, from + many).join(' '), inner = found.includes(w) ? w : found;
+      const marked = from < 0 ? s : [...toks.slice(0, from), found.replace(inner, () => `*${inner}*`), ...toks.slice(from + many)].join(' ');
       out.push('[[fix]]', `${marked} = ${list(d.fixes).join('|')}`, '[[/fix]]', '');
       return;
     }
@@ -292,7 +295,10 @@ function packImport(kind: string, a: Record<string, string>, content: string[], 
           const f = (fixes[0] ?? '').toLowerCase();
           wrong = toks.filter((t) => t.toLowerCase() !== f).sort((p, q) => dist(p.toLowerCase().replace(/[.,!?]$/, ''), f) - dist(q.toLowerCase().replace(/[.,!?]$/, ''), f))[0] ?? '';
         }
-        return node('fix', { sentence, wrong, fixes });
+        // Which of the same words the stars are round.
+        const from = mark ? (m[1].slice(0, mark.index).trimStart().match(/\s+/g) ?? []).length : -1, toks = sentence.split(/\s+/);
+        const later = from > 0 && wordsAt(toks, wrong.split(/\s+/)) !== from && wordsAt(toks, wrong.split(/\s+/), from) === from;
+        return node('fix', { sentence, wrong, ...(later ? { at: from } : {}), fixes });
       });
     case 'categorise': {
       const cats = lines.map(({ x, k }) => {
