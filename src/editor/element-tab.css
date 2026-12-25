@@ -112,9 +112,6 @@ body:has(.el-win.el-sheet) :is(.as-strip, .ct > .ct-ask) { position: static; }
   body:has(.lesson-editor-shell) > .el-win.el-sheet { top: 144px; }
 }
 /* Forms drawn in the settings: one column in the pane's width. */
-.el-form .speak-setup { padding: 12px; border-radius: 12px; }
-.el-form .speak-setup h3 { font-size: 18px; margin: 8px 0; }
-.el-form .speak-setup-grid { grid-template-columns: 1fr; }
 /* Random pick's settings: short labelled groups, then its cards. */
 .pick-panel .el-sec { display: flex; flex-direction: column; gap: 8px; }
 /* The first group has the same room above it as the others (12 px under the line that ends the choices above). */

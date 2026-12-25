@@ -233,16 +233,6 @@ html:root[data-theme='dark'] .rad-status.is-published { background: color-mix(in
 :root[data-theme='dark'] .rh-teach-prep p { color: var(--muted); }
 :root[data-theme='dark'] .rh-teach-timer button+button { background: var(--paper); color: color-mix(in srgb, #4e5324 55%, #fff); border-color: var(--hair); }
 
-/* speaking/speaking.css */
-:root[data-theme='dark'] .speak-card,
-:root[data-theme='dark'] .speak-setup { background: var(--paper); border-color: var(--hair); }
-:root[data-theme='dark'] .speak-duration { background: color-mix(in srgb, #dcece3 22%, var(--paper)); }
-:root[data-theme='dark'] .speak-card .btn,
-:root[data-theme='dark'] .speak-setup .btn { background: var(--paper); color: color-mix(in srgb, #244e3b 55%, #fff); border-color: var(--hair); }
-:root[data-theme='dark'] .speak-live { background: var(--paper); border-color: var(--hair); }
-:root[data-theme='dark'] .speak-next { background: color-mix(in srgb, #eef5ed 22%, var(--paper)); }
-:root[data-theme='dark'] .speak-setup { background: var(--surface); }
-
 /* styles.css */
 :root[data-theme='dark'] .dc-say:hover { background: var(--selected); }
 :root[data-theme='dark'] .tbox.s-info .reveal-body { background: var(--paper); }
