@@ -38,3 +38,4 @@
 - `resource-hub/pictures/uncontrolled-practice-014-near-my-home/014-4-bus-stop.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-015-i-think-you-do/015-guess-first.png` · 2400 × 1600 px · checked
 - `resource-hub/pictures/uncontrolled-practice-016-which-bike/016-tomas.png` · 2400 × 1600 px · checked
+- `resource-hub/pictures/uncontrolled-practice-017-whats-next/017-plans.png` · 2560 × 1440 px · checked
