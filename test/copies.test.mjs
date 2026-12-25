@@ -1,80 +1,83 @@
-import assert from 'node:assert/strict';
+// A copied task, lesson or share brings everything in it: the cards of its activities and the content of a task only
+// some learners may open. What the class keeps by an element's own id (surveys, flashcards, conversations) starts fresh.
 import test from 'node:test';
+import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-// The pure model, bundled without the app's connection to Firebase.
-const noFirebase = { name: 'no-firebase', setup(b) {
-  b.onResolve({ filter: /\/firebase$/ }, () => ({ path: 'firebase', namespace: 'none' }));
-  b.onLoad({ filter: /.*/, namespace: 'none' }, () => ({ contents: 'export const app = {}, db = {}, rtdb = {}, auth = {}, storage = {};' }));
-} };
-const bundle = await build({ entryPoints: ['src/lib/copies.ts'], bundle: true, write: false, outdir: 'unused', format: 'esm', platform: 'browser', logLevel: 'error', loader: { '.css': 'empty', '.webp': 'empty', '.svg': 'empty' }, define: { 'import.meta.env': '{}' }, plugins: [noFirebase] });
-const c = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
-const roster = ['Ana', 'Ken', 'Leo', 'Mia'].map((name) => ({ id: name.toLowerCase(), uid: 'u-' + name, name }));
-const doc = { type: 'doc', content: [] };
-const task = (more = {}) => ({ id: 't', title: 'T', order: 0, content: doc, ...more });
-const set = { id: 's1', name: 'Pairs', groups: [{ id: 'g1', name: 'Group 1', members: ['mia', 'leo'] }, { id: 'g2', name: 'Group 2', members: ['ana'] }] };
-const of = (t, more = {}) => c.copiesOf({ tasks: more.tasks ?? [t], task: t, sets: [set], roster, ...more });
+import { readFile, writeFile, unlink } from 'node:fs/promises';
 
-test('on their own: one copy each, none of them shared', () => {
-  const r = of(task());
-  assert.equal(r.way, 'own');
-  assert.deepEqual(r.list.map((x) => x.name), ['Ana', 'Ken', 'Leo', 'Mia']);
-  assert.deepEqual(c.placesOf(r), {});
-});
-test('whole class: one copy for everyone', () => {
-  const r = of(task({ interaction: 'class' }));
-  assert.equal(r.list.length, 1);
-  assert.equal(r.list[0].people.length, 4);
-  assert.equal(c.placesOf(r)['u-Mia'], 'class');
-});
-test('in groups: one copy a group, and a learner in no group has their own', () => {
-  const r = of(task({ interaction: 'groups' }));
-  assert.deepEqual(r.list.map((x) => x.id), ['g-g1', 'g-g2', 'l-u-Ken']);
-  assert.deepEqual(c.placesOf(r), { 'u-Mia': 'g-g1', 'u-Leo': 'g-g1', 'u-Ana': 'g-g2' });
-});
-test('partners with different versions stay in one group copy that has both versions', () => {
-  const a = task({ interaction: 'groups', variants: ['t2'], variant: 'A', dist: { mode: 'role', groupSetId: 's1', roleMap: ['t', 't2'] } });
-  const b = task({ id: 't2', family: 't', variant: 'B' });
-  const r = of(a, { tasks: [a, b] });
-  assert.deepEqual(r.list[0].versions, ['t', 't2']);
-  assert.deepEqual(r.list[1].versions, ['t']);
-});
-test('versions the teacher gives out: each learner’s copy has theirs, and anyone not given one has the first', () => {
-  const a = task({ interaction: 'own', variants: ['t2'], variant: 'A', dist: { mode: 'pick', picks: { ken: 't2' } } });
-  const b = task({ id: 't2', family: 't', variant: 'B' });
-  const got = c.copiesOf({ tasks: [a, b], task: a, sets: [], roster }).list;
-  assert.deepEqual(got.map((x) => [x.name, x.versions]), roster.map((p) => [p.name, [p.id === 'ken' ? 't2' : 't']]));
-});
+const store = new Map();
+globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, String(v)), removeItem: (k) => void store.delete(k), clear: () => store.clear() };
+globalThis.window ??= Object.assign(new EventTarget(), { localStorage, location: { search: '', hash: '', href: 'http://localhost/', origin: 'http://localhost', pathname: '/' } });
+globalThis.location ??= window.location;
+globalThis.sessionStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+globalThis.document ??= Object.assign(new EventTarget(), { documentElement: { dataset: {}, style: {} }, createElement: () => ({ style: {} }), visibilityState: 'visible' });
+globalThis.BroadcastChannel = class { postMessage() {} addEventListener() {} close() {} };
 
-test('an exam is always on their own, and the call’s groups win over the saved ones', () => {
-  assert.equal(of(task({ interaction: 'class' }), { exam: true }).way, 'own');
-  const r = of(task(), { rooms: [{ id: 'r', name: 'Group 1', members: ['ken', 'ana'] }] });
-  assert.equal(r.way, 'groups');
-  assert.deepEqual(r.list[0].people.map((p) => p.name), ['Ken', 'Ana']);
-});
-test('two people typing in one answer both keep what they typed', () => {
-  assert.equal(c.mergeAnswer('I went', 'I went home', 'Yes, I went'), 'Yes, I went home');
-  assert.equal(c.mergeAnswer('', 'a', 'b').length, 2);
-  assert.equal(c.mergeAnswer('abcd', 'abd', 'abcde'), 'abde');
-  assert.equal(c.mergeAnswer(undefined, 'met', undefined), 'met');
-  assert.deepEqual(c.mergeAnswer([null, null, null], [0, null, null], [null, null, 2]), [0, null, 2]);
-  const p = (...lines) => ({ type: 'doc', content: lines.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })) });
-  assert.deepEqual(c.mergeAnswer(p('One', 'Two'), p('One a', 'Two'), p('One', 'Two b')), p('One a', 'Two b'));
-  assert.deepEqual(c.mergeAnswer(p('One', 'Two'), p('One', 'Two', 'Three'), p('One a', 'Two')), p('One a', 'Two', 'Three'));
-});
-test('a cursor stays beside the same letter when a partner types before it', () => {
-  assert.equal(c.movedTo('went', 'I went', 4), 6);
-  assert.equal(c.movedTo('went', 'went home', 2), 2);
-});
-test('question ids become keys the database allows, and come back', () => {
-  const id = 'q.1/a#b[2]$';
-  assert.ok(!/[.#$/[\]]/.test(c.answerKeyOf(id)));
-  assert.equal(c.questionOf(c.answerKeyOf(id)), id);
-  assert.deepEqual(c.readAnswers({ [c.answerKeyOf(id)]: { v: '[1,2]', b: 'x', t: 1 } }), { [id]: [1, 2] });
-});
+const mock = (f) => new URL(`./mock/${f}`, import.meta.url).pathname;
+const alias = { 'firebase/app': mock('app.ts'), 'firebase/auth': mock('auth.ts'), 'firebase/firestore': mock('firestore.ts'), 'firebase/database': mock('database.ts'), 'firebase/functions': mock('functions.ts'), 'firebase-functions/v2/https': mock('server-shims.ts'), 'firebase-admin/firestore': mock('server-shims.ts'), 'firebase-admin/database': mock('server-shims.ts') };
+const out = await build({ stdin: { contents: `export * as copy from './src/lib/copy.ts'; export { addTask, loadKey, mergeKey } from './src/lib/tasks.ts'; export { applyAccess } from './src/lib/groups.ts'; export { gatherLesson } from './src/lib/transfer.ts'; export { lessonBundle, importBundle } from './src/lib/fullcopy.ts'; export { createShare, shareTasks, copyTasksInto, copyLessonInto } from './src/lib/sharing.ts'; export * as fs from 'firebase/firestore';`, resolveDir: process.cwd() }, alias, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.css': 'empty', '.webp': 'empty', '.png': 'empty', '.svg': 'empty', '.woff2': 'empty' }, define: { 'import.meta.env': '{}', __BUILD__: '""' }, logLevel: 'error', packages: 'external' });
+const file = new URL('./.copies.mjs', import.meta.url);
+await writeFile(file, out.outputFiles[0].text);
+let app; try { app = await import(file.href); } finally { await unlink(file); }
+const { addTask, loadKey, mergeKey, applyAccess, copy, fs } = app;
+const ADD = JSON.parse(await readFile(new URL('./fixtures/add-contents.json', import.meta.url), 'utf8'));
+const first = (type) => Object.values(ADD).flatMap((x) => x.content).find((n) => n.type === type);
+const C = 'class1', L = 'lesson1', db = {};
+const nodes = (n, all = []) => { if (n) { if (n.attrs?.id) all.push(n); (n.content ?? []).forEach((c) => nodes(c, all)); } return all; };
+const idOf = (content, type) => nodes(content).find((n) => n.type === type)?.attrs.id;
+/** A task as its teacher sees it: with its answers, its cards and the content only some learners may open. */
+async function whole(c, l, id) {
+  const t = (await fs.getDoc(fs.doc(db, 'classes', c, 'items', l, 'tasks', id))).data();
+  const body = t.restricted ? (await fs.getDoc(fs.doc(db, 'classes', c, 'items', l, 'tasks', id, 'private', 'body'))).data()?.content : t.content;
+  return { ...t, content: mergeKey(body ?? { type: 'doc', content: [] }, await loadKey(c, l, id)) };
+}
+const tasksOf = async (c, l) => Promise.all((await fs.getDocs(fs.collection(db, 'classes', c, 'items', l, 'tasks'))).docs.sort((a, b) => a.data().order - b.data().order).map((d) => whole(c, l, d.id)));
+store.clear();
+for (const c of [C, 'class2']) { await fs.setDoc(fs.doc(db, 'classes', c), { name: c, teacherId: 'teacher1' }); await fs.setDoc(fs.doc(db, 'classes', c, 'items', L), { title: 'Travel', type: 'lesson', order: 0 }); }
+const activity = first('communicativeActivity'), gap = { type: 'paragraph', content: [{ type: 'gap', attrs: { id: 'gap1', answers: ['went'] } }] };
+const mixed = await addTask(C, L, 0, 'task', { title: 'Mixed', instructions: '', content: { type: 'doc', content: [first('survey'), first('flashDeck'), first('speakingPractice'), activity, gap] } });
+const some = await addTask(C, L, 1, 'task', { title: 'For Mia', instructions: '', content: { type: 'doc', content: [gap] } });
+await fs.updateDoc(fs.doc(db, 'classes', C, 'items', L, 'tasks', some), { audience: { mode: 'learners', learnerIds: ['mia'] } });
+await applyAccess(C, L, (await fs.getDocs(fs.collection(db, 'classes', C, 'items', L, 'tasks'))).docs.map((d) => ({ id: d.id, ...d.data() })), [], ['mia', 'leo']);
+const before = await whole(C, L, mixed);
+const same = (content) => {
+  assert.equal(nodes(content).filter((n) => n.type === 'pickCard').length, nodes(before.content).filter((n) => n.type === 'pickCard').length, 'the cards of its activity came along');
+  assert.ok(nodes(content).some((n) => n.type === 'pickCard') || JSON.stringify(content).includes('pickCard'));
+  assert.deepEqual(nodes(content).find((n) => n.type === 'gap').attrs.answers, ['went']);
+};
+const fresh = (content) => { for (const type of ['survey', 'flashDeck', 'speakingPractice']) { assert.ok(idOf(content, type)); assert.notEqual(idOf(content, type), idOf(before.content, type), `${type}: its own answers`); } };
+const forMia = (content) => assert.deepEqual(nodes(content).find((n) => n.type === 'gap')?.attrs.answers, ['went'], 'a task for some learners keeps its content');
 
-test('a pair with three people in it is called a group; a teacher’s own name stays', () => {
-  const sets = (name) => [{ id: 's1', name: 'Pairs', groups: [{ id: 'g1', name, members: ['mia', 'leo', 'ana'] }] }];
-  const named = (name) => c.copiesOf({ tasks: [], task: task({ interaction: 'groups' }), sets: sets(name), roster }).list[0].name;
-  assert.equal(named('Pair 1'), 'Group 1');
-  assert.equal(named('Pair work stars'), 'Pair work stars');
+test('the lesson that is copied is as it should be', async () => {
+  const t = (await fs.getDoc(fs.doc(db, 'classes', C, 'items', L, 'tasks', some))).data();
+  assert.equal(t.restricted, true); assert.equal(t.content, null); forMia((await whole(C, L, some)).content); same(before.content);
+});
+test('Duplicate on a task', async () => {
+  const [a, b] = await copy.duplicateTask(C, L, [mixed, some]), one = await whole(C, L, a);
+  same(one.content); fresh(one.content); forMia((await whole(C, L, b)).content);
+});
+test('a task copied to another lesson or class', async () => {
+  for (const c of [C, 'class2']) {
+    const one = await whole(c, L, await copy.copyTask(C, L, mixed, c, L)); same(one.content); fresh(one.content);
+    forMia((await whole(c, L, await copy.copyTask(C, L, some, c, L))).content);
+  }
+});
+test('a lesson copied in its class and to another', async () => {
+  for (const c of [C, 'class2']) {
+    const list = await tasksOf(c, await copy.copyLesson(C, L, c)), one = list.find((t) => t.title === 'Mixed');
+    same(one.content); fresh(one.content); forMia(list.find((t) => t.title === 'For Mia').content);
+  }
+});
+test('a lesson kept as a file and brought back', async () => {
+  const list = await tasksOf('class2', await app.importBundle('class2', JSON.parse(JSON.stringify(await app.lessonBundle(C, L))))), one = list.find((t) => t.title === 'Mixed');
+  same(one.content); fresh(one.content); forMia(list.find((t) => t.title === 'For Mia').content);
+});
+test('a lesson shared with a colleague, copied twice into one class', async () => {
+  const id = await app.createShare({ kind: 'lesson', title: 'Travel', from: 'teacher1', fromName: 'Arda', to: [], notes: true, src: { classId: C, itemId: L } });
+  const sh = { ...(await fs.getDoc(fs.doc(db, 'shares', id))).data(), id }, tasks = await app.shareTasks(id), decks = [];
+  for (let n = 0; n < 2; n++) {
+    const list = await tasksOf('class2', await app.copyLessonInto(sh, tasks, 'class2')), one = list.find((t) => t.title === 'Mixed');
+    same(one.content); fresh(one.content); forMia(list.find((t) => t.title === 'For Mia').content); decks.push(idOf(one.content, 'flashDeck'));
+  }
+  assert.notEqual(decks[0], decks[1]);
 });

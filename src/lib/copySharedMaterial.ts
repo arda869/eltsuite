@@ -7,6 +7,8 @@ import { newSharedDoc, type SharedDoc } from './sharedDocs';
 import { copyMediaToArchive, sharePlan, type Share, type SharedTask } from './sharing';
 import { copyState } from '../collab/provider';
 import { newId } from './tasks';
+import { mediaDoc } from './media';
+import { unpackActivityPictures } from '../communicative/privatePictures';
 import { fileLesson, placePlan } from './lessonPlanStore';
 
 async function ownDocuments(node: JSONContent): Promise<JSONContent> {
@@ -30,6 +32,8 @@ export async function copySharedMaterial(share: Share, tasks: SharedTask[], owne
     await copyState(`${share.src.docKey}~t`,`${made.docKey}~t`);
     return '/doc/' + id;
   }
+  // The pictures of its activities are private again in their new home, not among its other media.
+  tasks = await unpackActivityPictures(tasks,'user:' + owner.uid,async id => (await getDoc(mediaDoc('share:' + share.id,id)).catch(() => null))?.data());
   const media = await carryMedia('share:' + share.id,'user:' + owner.uid,tasks.map(task => [task.data,task.key]));
   const prepared = await Promise.all(tasks.map(async task => {
     const data = remap(task.data,media) as SharedTask['data'];

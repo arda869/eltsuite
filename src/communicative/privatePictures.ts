@@ -1,4 +1,4 @@
-import {collection,doc,getDoc,writeBatch,serverTimestamp} from 'firebase/firestore';
+import {collection,doc,getDoc,writeBatch,serverTimestamp,type DocumentData} from 'firebase/firestore';
 import {getFunctions,httpsCallable} from 'firebase/functions';
 import {app,db} from '../lib/firebase';
 import {mediaDoc} from '../lib/media';
@@ -54,11 +54,33 @@ export async function resolveActivityPicture(classId:string,src:string):Promise<
 
 function mapSources<T>(value:T,map:(src:string)=>string,parentKey=''):T{
   if(Array.isArray(value))return value.map(v=>mapSources(v,map,parentKey)) as T;
-  if(!value||typeof value!=='object')return value;
+  // A time, or anything else that isn’t plain content, stays as it is.
+  if(!value||typeof value!=='object'||Object.getPrototypeOf(value)!==Object.prototype)return value;
   const node=value as Record<string,unknown>;
   return Object.fromEntries(Object.entries(node).map(([key,child])=>[key,
     (key==='src'||key==='bw')&&['picture','matchPicture','imageAttrs'].includes(parentKey)&&typeof child==='string'?map(child):mapSources(child,map,key==='attrs'&&['picture','image'].includes(String(node.type))?'imageAttrs':key)
   ])) as T;
+}
+// A shared or downloaded lesson is opened by people who can't read its class, so the private pictures of its
+// activities travel with it, and are private again in the class or files it is copied into.
+const TRAVELLING='activity_';
+export const travels=(mediaId:string)=>mediaId.startsWith(TRAVELLING);
+/** One that can no longer be read stays as it is: the rest of the lesson still travels. */
+export async function packActivityPictures<T>(value:T,classId:string,keep:(mediaId:string,picture:DocumentData)=>unknown):Promise<T>{
+  const packed=new Map<string,string>(),sources=new Set<string>();
+  mapSources(value,src=>{if(src.startsWith(privatePrefix))sources.add(src);return src;});
+  for(const src of sources){
+    const data=await resolveActivityPicture(classId,src).catch(()=>'');if(!data.startsWith('data:'))continue;
+    const id=TRAVELLING+parsePrivate(src,classId).assetId;
+    await keep(id,{data,type:data.slice(5,data.indexOf(';')),size:Math.round(data.length*.75)});packed.set(src,'media:'+id);
+  }
+  return packed.size?mapSources(value,src=>packed.get(src)??src):value;
+}
+export async function unpackActivityPictures<T>(value:T,space:string,read:(mediaId:string)=>Promise<DocumentData|undefined>|DocumentData|undefined):Promise<T>{
+  const placed=new Map<string,string>(),sources=new Set<string>();
+  mapSources(value,src=>{if(src.startsWith('media:')&&travels(src.slice(6)))sources.add(src);return src;});
+  for(const src of sources){const picture=await read(src.slice(6));if(picture)placed.set(src,await saveData(space,String(picture.data),String(picture.type),Number(picture.size)));}
+  return placed.size?mapSources(value,src=>placed.get(src)??src):value;
 }
 // Copy before saving a portable library task into a destination class. Both reads and
 // writes use the signed-in teacher's rules; possession of a source ID grants nothing.
