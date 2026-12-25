@@ -1,7 +1,5 @@
 /* The Recording editor's listening tools: the part of the settings, markers on the ruler, and the small cards. */
 .lt { display: flex; flex-direction: column; gap: 16px; padding-top: 16px; border-top: 1px solid var(--studio-line); }
-.lt-part { display: flex; flex-direction: column; gap: 8px; }
-.lt-part h5 { margin: 0; font: 700 13px var(--sans); color: var(--studio-ink); }
 .lt-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .lt-row > .hint { flex: 1; min-width: 0; }
 .lt-row .sel { flex: 1; min-width: 0; height: 30px; min-height: 30px; }
@@ -32,16 +30,8 @@
 .sx-card :is(input[type=text], textarea) { box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid var(--studio-edge); border-radius: 8px; background: var(--studio-field); color: var(--studio-ink); font: 13px/1.4 var(--sans); }
 .sx-card input[type=text] { height: 36px; }
 .sx-card textarea { resize: vertical; min-height: 56px; }
-.sx-card .hint, .lt-files .hint { color: var(--studio-dim); }
+.sx-card .hint { color: var(--studio-dim); }
 .sx-card .btn { background: var(--studio-field); border-color: var(--studio-edge); color: var(--studio-ink); }
-
-.lt-files { box-sizing: border-box; width: 340px; gap: 8px; overflow-y: auto; }
-.lt-files strong:not(:first-child) { margin-top: 8px; }
-.lt-file { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--studio-edge); border-radius: 8px; background: var(--studio-field); color: var(--studio-ink); font: 13px var(--sans); text-align: left; cursor: pointer; }
-.lt-file b { font-weight: 600; }
-.lt-file span { font-size: 12px; color: var(--studio-dim); }
-.lt-file:hover:not(:disabled) { border-color: var(--accent); }
-.lt-file:disabled { cursor: default; }
 
 .lt-slow { display: flex; flex-direction: column; gap: 12px; }
 .lt-slow p { margin: 0; }

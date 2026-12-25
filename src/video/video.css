@@ -116,7 +116,7 @@
 .wn.vf { --wn-w: 560px; --wn-h: 640px; }
 .vx-window label { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
 .vf-list { display: flex; flex-direction: column; gap: 8px; }
-.vf-list > h3 { margin: 0; font: 700 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text); }
+.vf-list > h3 { margin: 8px 0 0; font: 600 14px var(--sans); color: var(--ink); }
 .vf-two { display: grid; grid-template-columns: 1fr 1.6fr; gap: 12px; }
 .vf-two label { display: grid !important; gap: 4px; margin: 0 !important; color: var(--muted); }
 .vf-uses { margin: 0; padding: 0 0 0 20px; font-size: 13px; line-height: 1.6; }

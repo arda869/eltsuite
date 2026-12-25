@@ -68,7 +68,7 @@ html:root .deck-file .deck-how { width: 36px; height: 36px; }
   .deck-table tbody :is(th, td), .deck-table .deck-facts-r td { height: auto; padding: 0 !important; width: auto !important; }
   .deck-who-t .deck-one { grid-template-columns: minmax(0, 1fr) 36px; }
   .deck-who-t .deck-one > * { grid-column: 1; } .deck-who-t .deck-one > .deck-more-c { grid-column: 2; grid-row: 1; }
-  .deck-who-t .deck-one > td:not(.deck-more-c), .deck-row-none > td { padding-left: 40px !important; }
+  .deck-who-t .deck-one > td:not(.deck-more-c), .deck-table tbody .deck-row-none > td { padding-left: 40px !important; }
   .deck-who-t .deck-one > td[data-k]:not([data-k='Cards known'])::before { content: attr(data-k) ': '; font: 14px var(--sans); color: var(--muted); }
   .deck-words tbody tr { grid-template-columns: 18px minmax(0, 1fr); } .deck-words tbody tr > :not(.deck-tick) { grid-column: 2; }
   .deck-words td.deck-missed::before { content: 'Missed it: '; color: var(--muted); }

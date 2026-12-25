@@ -213,7 +213,7 @@ export function DeckResults({ classId, deckKey, cfg, cards, use, title, closed }
                   <tr key={s.id} className={'deck-one' + (on ? ' on' : '')} onClick={() => toggle(s.id)}>
                     <td className="deck-tick"><input type="checkbox" checked={on} onClick={(e) => e.stopPropagation()} onChange={() => toggle(s.id)} aria-label={`Choose “${label}”`} /></td>
                     <th scope="row" className="deck-word"><span className="deck-word-f">{label}</span>{p.back && <span className="deck-word-b">{p.back}</span>}</th>
-                    <td data-k="Know it"><span className="deck-known"><span className="st-bar" aria-hidden="true"><i className="k" style={{ width: `${Math.round(s.average * 100)}%` }} /></span><span className="deck-n">{s.known} of {s.started}</span></span></td>
+                    <td data-k="Know it"><span className="deck-known"><span className="st-bar" aria-hidden="true"><i className="k" style={{ width: `${(s.known / Math.max(1, s.started)) * 100}%` }} /><i className="l" style={{ width: `${Math.max(0, s.average - s.known / Math.max(1, s.started)) * 100}%` }} /></span><span className="deck-n">{s.known} of {s.started}</span></span></td>
                     <td data-k="Missed it" className="deck-missed">{s.tried ? <span title={missedLabel(s)}>{s.missed} of {s.tried}</span> : <span className="hint">No answers yet</span>}</td>
                   </tr>
                 );

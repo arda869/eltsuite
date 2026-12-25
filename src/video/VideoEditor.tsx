@@ -54,6 +54,11 @@ const KEYS: KeyGroup[] = [
 ];
 const plainName = (n: string) => n.replace(/\.(mp4|m4v|mov|webm|mp3|m4a|wav|ogg|png|jpe?g|webp|gif)$/i, "");
 // A new video has one track of each kind. More come from Add.
+// Our own words are shown as they are. An error from the browser or the network is said in plain ones.
+const told = (e: unknown, instead: string) => {
+  const x = e as Error & { code?: unknown }, code = String(x?.code ?? "");
+  return x?.constructor === Error || (code.startsWith("functions/") && !code.endsWith("internal")) ? x.message : instead;
+};
 const newVideo = (): VideoProject => ({ ...blankProject(), tracks: [track("caption", "Captions"), track("video", "Video 1"), track("audio", "Sound 1")] });
 const KIND_NAMES = { video: "Video", audio: "Sound", caption: "Caption" } as const;
 
@@ -207,7 +212,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       } catch (e) {
         if (gone) return;
         setBusy("");
-        say((e as Error).message);
+        say(told(e, "We couldn’t open this video just now. Check your connection and try again."));
         setReady(true);
       }
     })();
@@ -305,7 +310,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       addAssets(list);
       setAdding("");
     } catch (e) {
-      say((e as Error).message);
+      say(told(e, "We couldn’t add that just now. Check your connection and try again. Your video is still here."));
     } finally {
       setBusy("");
     }
@@ -338,7 +343,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       addAssets(list);
       setAdding("");
     } catch (e) {
-      say((e as Error).message);
+      say(told(e, "We couldn’t add that just now. Check your connection and try again. Your video is still here."));
     } finally {
       setBusy("");
     }
@@ -575,7 +580,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       setSelected(question.clips[0].id); // its words are in the pane, ready to change
       chooseTrack(question.id);
     } catch (e) {
-      say((e as Error).message);
+      say(told(e, "We couldn’t add the question just now. Try again. Your video is still here."));
     } finally {
       setBusy("");
     }
@@ -760,8 +765,9 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       }
       if (made.mediaId && made.archiveId) onSaved?.({ mediaId: made.mediaId, archiveId: made.archiveId, title: project.title });
     } catch (e) {
-      if (alive.current) say((e as Error).message);
-      else showToast((e as Error).message);
+      const why = told(e, "We couldn’t finish the video just now. Try again. Your video is still here.");
+      if (alive.current) say(why);
+      else showToast(why);
     } finally {
       if (alive.current) setMaking(null);
     }

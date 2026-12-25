@@ -98,7 +98,6 @@ html:root .studio-bar { gap: var(--id-gap); }
 html:root .ed-mark { --ed-ink: var(--ink); --ed-dim: var(--muted); --ed-tile: color-mix(in srgb, #3f7a50 14%, var(--paper)); --ed-glyph: color-mix(in srgb, #3f7a50 80%, var(--ink)); --app: #3f7a50; display: flex; align-items: center; gap: var(--id-gap); flex: 0 1 auto; min-width: 0; color: var(--ed-ink); }
 html:root .sx-bar .ed-mark { --ed-ink: var(--studio-ink); --ed-dim: var(--studio-dim); --ed-tile: var(--studio-on); --ed-glyph: var(--accent-text); }
 html:root .ed-mark .suite-icon .app-logo { width: 28px !important; height: 28px !important; }
-html:root .ed-kind { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--ed-tile); --si-d: var(--ed-glyph); --si-l: color-mix(in srgb, var(--ed-glyph) 55%, transparent); --si-w: var(--studio-bg, var(--paper)); }
 html:root .ed-names { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
 /* The title and the small line: one above the other, or side by side where the menus are under them. */
 html:root .ed-stack { display: contents; }
@@ -109,7 +108,7 @@ html:root .ed-line > [role='status'] { flex: none; white-space: pre; }
 html:root .ed-names input.sx-name { height: 26px; min-height: 0; margin: 0 0 0 -7px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; box-shadow: none; font: 500 20px/24px var(--serif); letter-spacing: -.01em; }
 html:root .ed-title { display: block; min-width: 0; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 20px/24px var(--serif); letter-spacing: -.01em; }
 /* A phone that opens an editor anyway: the top left keeps a line of its own, the tools sit under it. */
-@media (max-width: 640px) { html:root .ed-mark { flex: 1 1 0; } html:root .ed-kind { display: none; } }
+@media (max-width: 640px) { html:root .ed-mark { flex: 1 1 0; } }
 
 @media (max-width: 700px) {
   html:root { --id-gap: 8px; }

@@ -492,7 +492,7 @@ function Write({ cfg, cards, study, opts, onClose }: AskProps) {
           <button type="button" className="btn primary" autoFocus onClick={onClose}>Finish</button>
         </>} />
         : <QuestionCard key={turn} kind={askedIn(s)} label={ask === 'back' ? 'Write the meaning' : undefined} s={s} answer={s.back} accent={opts.accent} fb={fb} onWrite={answerWith} onNext={next} onOverride={fb?.a ? override : undefined}>
-          <span className="fl-left">{done} of {usable.length} {usable.length === 1 ? 'word' : 'words'}</span>
+          <span className="fl-left">{done} of {usable.length} {usable.length === 1 ? 'word' : 'words'} written</span>
         </QuestionCard>}
     </Full>
   );
