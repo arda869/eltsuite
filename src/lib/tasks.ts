@@ -32,6 +32,7 @@ export type Task = {
   instrDoc?: JSONContent | null; // the instruction as rich text, when it has any formatting
   content: JSONContent | null;
   order: number;
+  updatedAt?: { toMillis: () => number } | null; // its words or its right answers were last changed
   hidden: boolean;
   locked: boolean;
   afterCheck?: 'reveal' | 'retry' | 'none'; // show the correct answers, only right/wrong so learners try again, or no checking at all

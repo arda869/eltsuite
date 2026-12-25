@@ -353,15 +353,27 @@ export function LearnerLesson() {
   const revealN = revealedCount(live, itemId, current);
   const singles = revealedSingles(live, itemId, current);
   const [revealKey, setRevealKey] = useState<AnswerKey | null>(null);
+  const showing = revealN !== 0 || singles.length > 0;
+  useEffect(() => { setRevealKey(null); }, [showing, classId, itemId, current]);
+  // The teacher may put a right answer right while the answers are showing, or after a learner has checked: the
+  // answers are read again when the task changes, once the teacher pauses.
+  const changed = tasks.find((t) => t.id === current)?.updatedAt?.toMillis?.() ?? 0;
+  const lastSeen = useRef({ task: '', changed: 0 }), checkedNow = useRef(false);
+  checkedNow.current = ownChecked;
   useEffect(() => {
-    setRevealKey(null);
-    if ((!revealN && !singles.length) || !classId || !current) return;
+    const again = lastSeen.current.task === current && lastSeen.current.changed !== changed;
+    lastSeen.current = { task: current, changed };
+    if (!classId || !current || (!showing && !(again && checkedNow.current))) return;
     let active = true;
-    loadKey(classId, itemId, current)
-      .then((answerKey) => { if (active) setRevealKey(answerKey); })
-      .catch(() => { if (active) setRevealKey(null); });
-    return () => { active = false; };
-  }, [revealN !== 0 || singles.length > 0, classId, itemId, current]); // eslint-disable-line react-hooks/exhaustive-deps
+    const timer = window.setTimeout(() => {
+      loadKey(classId, itemId, current).then((answerKey) => {
+        if (!active) return;
+        if (showing) setRevealKey(answerKey);
+        if (checkedNow.current) setKey(answerKey);
+      }).catch(() => {});
+    }, again ? 600 : 0);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [showing, changed, classId, itemId, current]);
 
   // Load this learner's saved answers for the current task.
   useEffect(() => {
