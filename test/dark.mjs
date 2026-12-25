@@ -26,7 +26,10 @@ export const scan = (p, where) => p.evaluate((where) => {
 }, where);
 
 const hoverCheck = (p, where) => p.evaluate((where) => {
-  const el = document.querySelector(':hover:not(:has(:hover))'); if (!el) return null;
+  let el = document.querySelector(':hover:not(:has(:hover))');
+  // A drawn line in a small picture of a page has no words of its own: what counts is what it lies in.
+  while (el?.tagName === 'I' && !el.textContent.trim()) el = el.parentElement;
+  if (!el) return null;
   const rgba = c => { const m = c.match(/[\d.]+/g); if (!m) return null; let [r, g, b, a = 1] = m.map(Number); if (c.startsWith('color(')) { r *= 255; g *= 255; b *= 255; } return { r, g, b, a }; };
   const L = ({ r, g, b }) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
   let bg; for (let e = el; e; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor); if (c && c.a > .6) { bg = c; break; } }

@@ -1,10 +1,10 @@
 .dz-map-layer-panel,.dz-map-marker-key{display:grid;gap:10px;min-width:0;color:var(--dz-ink,#302e31);font-family:var(--sans,Arial,sans-serif)}
 .dz-layer-list{display:grid;gap:0;min-width:0}
 .dz-layer-row{display:grid;grid-template-columns:16px minmax(0,1fr);position:relative;align-items:center;column-gap:8px;min-height:36px;padding:0 8px;border-radius:10px}
-.dz-layer-row .dz-layer-actions{position:absolute;right:4px;top:3px}.dz-layer-row:has(.kept) .dz-layer-name{padding-right:56px}.dz-layer-row:is(:hover,:focus-within) .dz-layer-name{padding-right:112px}
+.dz-layer-row .dz-layer-actions{position:absolute;right:4px;top:3px;pointer-events:none}.dz-layer-row .dz-layer-actions button{pointer-events:auto}.dz-layer-row:has(.kept) .dz-layer-name{padding-right:56px}.dz-layer-row:is(:hover,:focus-within) .dz-layer-name{padding-right:112px}
 .dz-layer-row:hover{background:var(--menu-hover)}
 /* A row says what it is. What can be done to it comes with the pointer, the keyboard or a finger. */
-@media(hover:hover){.dz-layer-row:not(:hover,:focus-within) .dz-layer-actions button:not(.kept){opacity:0;pointer-events:none}}
+@media(hover:hover){.dz-layer-row:not(:hover,:focus-within) .dz-layer-actions button:not(.kept){opacity:0}}
 @media(hover:none){.dz-layer-row .dz-layer-name{padding-right:112px}}
 .dz-layer-row.is-selected{background:color-mix(in srgb,var(--accent) 14%,var(--paper))}.dz-layer-row.is-hidden{opacity:.57}
 .dz-layer-check{display:grid;place-items:center}.dz-layer-check input{width:15px;height:15px;cursor:pointer}

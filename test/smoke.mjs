@@ -1230,31 +1230,32 @@ const J = {
       if(Math.abs(before.height-after.height)>0.5||Math.abs(titleBefore.width-titleAfter.width)>0.5)throw Error('Hover changed the row or title dimensions');
     }
     await s.p.mouse.move(0,0);
-    // There is no Apps button: every app is listed in your menu (the avatar), on every screen.
-    if(await s.p.getByRole('button',{name:'Apps',exact:true}).count())throw Error('The bar still has an Apps button');
+    // Every app is in the grid beside your picture, on every screen.
     const accountHit=await s.p.locator('.suite-topbar .avatar').evaluate(el=>{const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,viewport:innerWidth,hit:el===document.elementFromPoint(x,y)||el.contains(document.elementFromPoint(x,y))};});
     if(!accountHit.hit)throw Error('Your menu is obscured at tablet width: '+JSON.stringify(accountHit));
-    await s.p.locator('.suite-topbar .avatar').click();
+    const grid=s.p.getByRole('button',{name:'All apps',exact:true});await grid.click();
     const apps=s.p.getByRole('group',{name:'Apps',exact:true});
     await apps.getByRole('menuitem',{name:'Resource Hub',exact:true}).waitFor();
-    if(await apps.getByRole('menuitem',{name:/Companion/}).count())throw Error('Teacher’s Companion is still in your menu');
-    await axe(s.p,'Apps in your menu',A11Y_FOUND);
+    if(await apps.getByRole('menuitem',{name:/Companion/}).count())throw Error('Teacher’s Companion is still in the apps');
+    await axe(s.p,'All apps',A11Y_FOUND);
     await s.p.keyboard.press('Escape');
     await s.p.goto(BASE+'/');
     for (const width of [320,390]) {
       await s.p.setViewportSize({width,height:720});
-      await s.p.locator('.suite-topbar .avatar').click();
-      const menu=s.p.locator('.account-anchor > .menu');
-      await menu.waitFor();
-      const fit=await menu.evaluate((el)=>{const r=el.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1;});
-      if(!fit)throw Error(`Your menu with the apps does not fit a ${width}px phone`);
-      await axe(s.p,`Apps in your menu at ${width}px`,A11Y_FOUND);
-      await s.p.keyboard.press('Escape');
+      for(const [open,where] of [[s.p.locator('.suite-topbar .avatar'),'.account-anchor > .menu'],[grid,'.apps-grid-menu']]){
+        await open.click();
+        const menu=s.p.locator(where);
+        await menu.waitFor();
+        const fit=await menu.evaluate((el)=>{const r=el.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1;});
+        if(!fit)throw Error(`${where} does not fit a ${width}px phone`);
+        await axe(s.p,`${where} at ${width}px`,A11Y_FOUND);
+        await s.p.keyboard.press('Escape');
+      }
     }
-    await s.p.locator('.suite-topbar .avatar').click();
+    await grid.click();
     await s.p.getByRole('group',{name:'Apps',exact:true}).getByRole('menuitem',{name:'My Files',exact:true}).click();
     await s.p.waitForURL('**/my-files');
-    if(await s.p.locator('.account-anchor > .menu').count())throw Error('Your menu stayed open after going to an app');
+    if(await s.p.locator('.apps-grid-menu').count())throw Error('The apps stayed open after going to an app');
     return s;
   },
   'Reserved shortcuts and device choices stay with their teacher': async b => {
@@ -2236,7 +2237,7 @@ const J = {
   },
   'Signing out clears the teacher online tab': async b => {
     const s = await session(b);
-    await s.p.goto(BASE + '/settings');
+    await s.p.goto(BASE + '/settings#set-account');
     await s.p.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('mockrtdb') || '{}').presence?.teacher1?.c || {}).length > 0);
     await s.p.getByRole('button', { name: 'Sign out', exact: true }).click();
     await s.p.waitForFunction(() => !Object.keys(JSON.parse(localStorage.getItem('mockrtdb') || '{}').presence?.teacher1?.c || {}).length);
@@ -2405,11 +2406,11 @@ const J = {
     await openPlanning(s.p);
     await aiJob(s.p,'Make a task with AI').click();
     const dialog=s.p.getByRole('dialog',{name:'Make a task with AI'});
-    await dialog.getByRole('button',{name:'Start blank',exact:true}).waitFor();
-    if(!await dialog.getByRole('button',{name:'Start blank',exact:true}).isEnabled())throw Error('Blank task choice was hidden or disabled');
-    await dialog.getByRole('button',{name:'Import a task',exact:true}).waitFor();
-    if(await s.p.getByRole('region',{name:'AI activity'}).getByText('AI is working').count())throw Error('Opening a blank task started AI without a choice');
-    await dialog.getByRole('button',{name:'Start blank',exact:true}).click();
+    await dialog.getByRole('button',{name:'Make the task',exact:true}).waitFor();
+    if(await dialog.locator('.ai-live, .ai-working').count()||await s.p.getByRole('region',{name:'AI activity'}).getByText('AI is working').count())throw Error('Opening the window started AI without a choice');
+    // Closed, nothing is made; a blank task is still one press away in Add a task.
+    await dialog.getByRole('button',{name:'Close',exact:true}).click();await dialog.waitFor({state:'detached'});
+    await insert.locator('summary').click();await addTask.getByRole('button',{name:'New task',exact:true}).click();
     await s.p.locator('.task-row.on').filter({hasText:'New task'}).waitFor();
     await s.p.waitForFunction(() => document.querySelector('input[aria-label="Task title"]')?.value === 'New task');
     await s.p.waitForTimeout(1000);
@@ -3286,7 +3287,7 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await openPlanning(s.p);
     await aiJob(s.p,'Suggest next task').click();
-    const dialog=s.p.getByRole('dialog',{name:'Suggest next task'});
+    const dialog=s.p.getByRole('dialog',{name:'Make a task with AI'});
     await dialog.getByRole('button',{name:'Check progress'}).click();
     await dialog.getByRole('alert').getByText(/voice service has run out of credit/).waitFor();
     const retry=dialog.getByRole('button',{name:'Retry after credit is restored'});
@@ -3591,7 +3592,7 @@ const J = {
     if (await map.getByRole('tab', { name: 'Select', exact: true }).count() !== 1 || await map.getByRole('button', { name: 'Done', exact: true }).count() !== 1) throw Error('Map tools and Done are not immediately available');
     // The right side has what is chosen, and everything on the map in its other tab.
     const pane = map.getByRole('tablist', { name: 'Settings', exact: true }), everything = () => pane.getByRole('tab', { name: 'Everything on it', exact: true }).click(), chosen = () => pane.getByRole('tab').first().click();
-    const pick = async name => { await everything(); await map.locator('.dz-layer-main').filter({ hasText: name }).click(); await chosen(); };
+    const pick = async name => { await everything(); await map.locator('.dz-layer-main').filter({ hasText: name }).click({ position: { x: 40, y: 12 } }); await chosen(); };
     // The tools are a rail down the left; each opens its section beside it (board 08, row 36).
     await map.getByRole('tab', { name: 'Symbols', exact: true }).click();
     if (await map.getByRole('group', { name: 'Symbol appearance', exact: true }).getByRole('button', { name: 'Plain' }).getAttribute('aria-pressed') !== 'true') throw Error('New map symbols do not start with the plain background');
@@ -3672,7 +3673,7 @@ const J = {
     await map.getByRole('button', { name: 'Finish line' }).click();
     await everything();
     // Pressing a name chooses only that one; the box beside each adds to what is chosen.
-    await map.locator('.dz-layer-main').filter({ hasText: 'Library' }).click();
+    await map.locator('.dz-layer-main').filter({ hasText: 'Library' }).click({ position: { x: 40, y: 12 } });
     await map.getByRole('checkbox', { name: 'Select Road' }).check();
     await chosen();
     await map.getByRole('region', { name: 'The things chosen' }).getByRole('button', { name: 'Group', exact: true }).click();
@@ -3739,8 +3740,9 @@ const J = {
     }), s.demo);
     await design.reload();
     const reopened = await openFigure(s, 'map');
+    await reopened.getByRole('tab', { name: 'Everything on it', exact: true }).click();
     await reopened.locator('.dz-layer-main').filter({ hasText: 'Library' }).waitFor();
-    await reopened.getByRole('button', { name: 'Cancel' }).click();
+    await reopened.getByRole('button', { name: 'Done', exact: true }).click();
     return s;
   },
   'Pictures from Wikimedia Commons keep their credit, in a document and a lesson, for learners too': async (b) => {
@@ -4033,7 +4035,7 @@ const J = {
     const bar=p.locator('.pub-header');
     const main=bar.locator('.pub-header-main');
     if(await main.innerText()!=='Ask for an invitation')throw Error('Main button should ask for an invitation while sign-up is closed');
-    if(!String(await main.getAttribute('href')).startsWith('mailto:arda@eltsuite.com?subject=ELT%20Suite%20invitation%20request'))throw Error('Main button does not go to the invitation request');
+    await main.click();const ask=p.getByRole('dialog',{name:'Ask for an invitation',exact:true});await ask.getByLabel('Your name',{exact:true}).waitFor();await ask.getByRole('button',{name:'Cancel',exact:true}).click();await ask.waitFor({state:'detached'});
     if(await bar.getByRole('link',{name:'Learner? Join a class'}).getAttribute('href')!=='https://learn.eltsuite.com/')throw Error('Learners’ link is wrong');
     for(const el of await bar.locator('.pub-header-actions > :visible').all()){const h=Math.round((await el.boundingBox()).height);if(h!==36)throw Error('Header control is '+h+' px, not 36');}
     await nav.getByRole('link',{name:'Resource Hub'}).click();await p.waitForURL(BASE+'/resources');
@@ -4056,7 +4058,7 @@ const J = {
       if(!box||box.y+box.height>64||box.x+box.width>w)throw Error('Sign in is not in the phone bar at '+w);
       if(await nav.isVisible())throw Error('The menu is open before it is asked for');
       await bar.getByRole('button',{name:'Menu'}).click();
-      for(const n of ['Home','Resource Hub','Tour','Pricing','About','Ask for an invitation','Learner? Join a class'])if(!await nav.getByRole('link',{name:n,exact:true}).isVisible())throw Error(n+' is not in the phone menu at '+w);
+      for(const n of ['Home','Resource Hub','Tour','Pricing','About','Ask for an invitation','Learner? Join a class'])if(!await nav.getByRole(n==='Ask for an invitation'?'button':'link',{name:n,exact:true}).isVisible())throw Error(n+' is not in the phone menu at '+w);
       if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Header overflows at '+w);
       await axe(p,'Public header phone menu '+w,A11Y_FOUND);
       await p.keyboard.press('Escape');
@@ -4114,8 +4116,10 @@ const J = {
     await hero.getByRole('heading',{level:1,name:'The complete teaching workspace.'}).waitFor();
     if(await p.getByRole('heading',{level:1}).count()!==1)throw Error('The home page has more than one main heading');
     if((await hero.locator('.hp-lede').innerText()).trim()!=='Find an activity, adapt it for your learners, then teach it live or print it.')throw Error('The hero line is not the agreed copy');
-    const main=hero.getByRole('link',{name:'Ask for an invitation'});
-    if(!String(await main.getAttribute('href')).startsWith('mailto:arda@eltsuite.com?subject='))throw Error('The main button does not ask for an invitation while sign-up is closed');
+    // The main button opens a short form while sign-up is closed; closing it leaves the page as it was.
+    await hero.getByRole('button',{name:'Ask for an invitation',exact:true}).click();
+    const ask=p.getByRole('dialog',{name:'Ask for an invitation',exact:true});await ask.getByLabel('Your name',{exact:true}).waitFor();await axe(p,'Ask for an invitation',A11Y_FOUND);
+    await ask.getByRole('button',{name:'Cancel',exact:true}).click();await ask.waitFor({state:'detached'});
     if(await hero.getByText('Free plan. No card needed.').count())throw Error('The free plan note shows while sign-up is closed');
     if(await hero.getByRole('link',{name:'Browse the Resource Hub'}).getAttribute('href')!=='/resources')throw Error('Browse the Resource Hub does not go to /resources');
     // Five tabs, keyboard first, and nothing moves on by itself.
@@ -4700,7 +4704,7 @@ const J = {
     if(startA<0||startB<=startA)throw Error('The PDF should hold Worksheet A, then Worksheet B from a new page: '+pdfPages.map(t=>t.slice(0,60)).join(' | '));
     if(!pdfPages.slice(startB).join(' ').includes('Only learner B sees this sentence.')||pdfPages.slice(startA,startB).join(' ').includes('Only learner B sees this sentence.'))throw Error('Each version in the PDF should hold its own tasks');
     if(!pdfPages.slice(startB).join(' ').includes('The second B sentence.'))throw Error('Worksheet B should hold every activity’s B version');
-    await pv.getByRole('button',{name:'Close',exact:true}).click();await p.getByRole('button',{name:'Close without saving',exact:true}).click();await pv.waitFor({state:'hidden'});
+    await pv.getByRole('button',{name:'Close',exact:true}).click();await pv.waitFor({state:'hidden'});
     await p.keyboard.press('Escape');await ws.waitFor({state:'hidden'}).catch(async()=>{await ws.getByRole('button',{name:'Cancel'}).click().catch(()=>p.mouse.click(5,5));});
     await p.locator('.task-row').first().click();
     await p.waitForFunction(()=>![...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('Only learner B sees this sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Selecting the main task still shows Version B')});
@@ -4831,15 +4835,13 @@ const J = {
     // Pricing: Free, Teacher at £10 a month and Schools by email, prices only, the 13th month and the questions.
     await p.goto(BASE+'/pricing');
     await p.getByRole('heading',{name:'Pricing',level:1}).waitFor();
-    for(const [where,found] of [['cards',await p.locator('.pr-plans h2').allTextContents()],['table',await p.locator('.pr-table thead th').allTextContents()]])if(found.join('|')!=='Free|Teacher|Schools')throw Error('Pricing plans are not Free, Teacher and Schools in the '+where);
+    for(const [where,found] of [['cards',await p.locator('.pr-plans h2').evaluateAll(l=>l.map(h=>h.firstChild.textContent))],['table',await p.locator('.pr-table thead th').allTextContents()]])if(found.join('|')!=='Free|Teacher|Schools')throw Error('Pricing plans are not Free, Teacher and Schools in the '+where);
     await p.locator('.pr-plans').getByText('a month, VAT included').waitFor();
     await p.getByText('Stay with us for 12 months and your 13th month is on us. You don’t need to do anything.').waitFor();
     if(await p.locator('.pr-questions h3').count()!==6)throw Error('Pricing needs its six questions');
     if(!String(await p.locator('.pr-plans').getByRole('link',{name:'Email us'}).getAttribute('href')).startsWith('mailto:arda@eltsuite.com?subject='))throw Error('Schools can’t email us from Pricing');
     if(await p.locator('a[href*="checkout"],a[href*="subscribe"]').count())throw Error('Pricing contains a purchase link before checkout opens');
-    for(const link of await p.locator('.pr-plans .pub-main-button').all()){
-      if(!String(await link.getAttribute('href')).startsWith('mailto:arda@eltsuite.com?subject='))throw Error('Pricing invitation action is not usable');
-    }
+    await p.locator('.pr-plans .pub-main-button').first().click();await p.getByRole('dialog',{name:'Ask for an invitation',exact:true}).getByRole('button',{name:'Cancel',exact:true}).click();
     await axe(p,'Public pricing desktop',A11Y_FOUND);
     await p.goto(BASE+'/');
     if(await p.getByRole('link',{name:/Buy now|Subscribe|Start free trial/}).count())throw Error('Unapproved purchase action');
@@ -4862,7 +4864,8 @@ const J = {
     await nav.getByRole('link',{name:'Pricing'}).click();
     await p.waitForURL(BASE+'/pricing');
     if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Public page overflows on mobile');
-    if(!await p.locator('.pr-table-wrap').first().evaluate(e=>e.scrollWidth>e.clientWidth))throw Error('Pricing comparison should scroll inside its panel on mobile');
+    // On a phone the comparison shows one plan at a time, chosen above it, so nothing scrolls sideways.
+    if(await p.locator('.pr-table-wrap').first().evaluate(e=>e.scrollWidth>e.clientWidth+1)||await p.locator('.pr-table tbody tr').first().locator('td:visible').count()!==1)throw Error('The pricing comparison should show one plan at a time on a phone');
     await axe(p,'Public pricing phone',A11Y_FOUND);
     await p.locator('.pub-header').getByRole('link',{name:'Sign in',exact:true}).click();
     await p.getByLabel('Email',{exact:true}).waitFor();
@@ -4894,13 +4897,12 @@ const J = {
     // The address on the teacher's quiz screen: a learner types it, then the code.
     for(const path of ['/quiz','/game?site=learn']){
       await p.goto(BASE+path);
-      await p.getByLabel('Game code',{exact:true}).waitFor();
+      await p.getByLabel('Your code',{exact:true}).waitFor();
     }
-    await p.getByLabel('Game code',{exact:true}).fill('654321');
-    await p.getByRole('button',{name:'Next',exact:true}).click();
-    await see(p,'#qz-name','nickname entry after typing the code');
+    await p.getByLabel('Your code',{exact:true}).pressSequentially('654321'); // six figures go on by themselves
+    await p.getByLabel('Your name',{exact:true}).waitFor();
     await p.goto(BASE+'/game/654321?site=main');
-    await see(p,'#qz-name','nickname entry from a shared link');
+    await p.getByLabel('Your name',{exact:true}).waitFor();
     if(errors.length)throw Error(errors.join('; '));
     return {ctx,errors};
   },
@@ -5129,8 +5131,8 @@ const J = {
     if(process.env.SONG_SCREENSHOT)await s.p.screenshot({path:process.env.SONG_SCREENSHOT});await axe(s.p,'Song lyric approval',A11Y_FOUND);
     await d.getByRole('button',{name:'Make song',exact:true}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
     const request=await s.p.evaluate(()=>JSON.parse(localStorage.getItem('mockSongLastRequest')));if(request.name!=='recordingSong'||request.brief.lyrics!==words||request.approved!==true)throw Error('Approved lyrics changed');
-    await d.getByRole('button',{name:'Add song to timeline',exact:true}).click();await d.waitFor({state:'hidden'});await s.p.getByRole('button',{name:'Script',exact:true}).click();await see(s.p,'.recording-script-rows textarea','song script');
-    const scriptLines=await s.p.locator('.recording-script-rows textarea').evaluateAll(els=>els.map(el=>el.value));
+    await d.getByRole('button',{name:'Add song to timeline',exact:true}).click();await d.waitFor({state:'hidden'});await s.p.getByRole('tab',{name:'Script',exact:true}).click();await see(s.p,'textarea[aria-label^="Script at"]','song script');
+    const scriptLines=await s.p.locator('textarea[aria-label^="Script at"]').evaluateAll(els=>els.map(el=>el.value));
     if(scriptLines.join('\n')!==words.trim())throw Error('Timeline lost the lyric lines');return s;
   },
   'Songs: failures preserve words, completed previews recover and phone layout fits': async (b) => {
@@ -5357,8 +5359,8 @@ const J = {
     const result = await s.p.locator('#result').innerText();
     if (result.includes('FAIL')) throw new Error(result);
     await s.p.goto(BASE + '/archive');
-    await s.p.locator('.suite-topbar .avatar').click();
-    await see(s.p, '.menu-apps-list a[role="menuitem"]:has-text("My Files")', 'My Files in the apps in your menu');
+    await s.p.getByRole('button', { name: 'All apps', exact: true }).click();
+    await see(s.p, '.menu-apps-list a[role="menuitem"]:has-text("My Files")', 'My Files in the apps grid');
     if (await s.p.locator('.menu-apps-list a[href="/library"]').count()) throw new Error('Organisation library still appears as a separate app.');
     if (await s.p.locator('.menu-apps-list a[href="/my-files"]').innerText().then((text) => !text.includes('My Files'))) throw new Error('The My Files app still has its old name.');
     await s.p.keyboard.press('Escape');
@@ -5404,7 +5406,7 @@ const J = {
     await s.p.goto(BASE + '/library?f=drive-demo');
     await see(s.p, 'nav[aria-label="Harbour School Files"]', 'libraries inside My Files');
     await see(s.p, '.ma-main h1', 'the selected organisation folder');
-    await s.p.locator('.suite-topbar .avatar').click();
+    await s.p.getByRole('button', { name: 'All apps', exact: true }).click();
     if (await s.p.locator('.menu-apps-list a[href="/library"]').count()) throw new Error('Organisation accounts still have a separate Library app.');
     await s.p.keyboard.press('Escape');
     await axe(s.p, 'Unified Files library', A11Y_FOUND);
@@ -5488,7 +5490,7 @@ const J = {
       if (main) {
         await p.getByRole('button', { name: main, exact: true }).first().waitFor();
         // The next lesson's own card has its main action too, Teach live: that one isn't the page's.
-        const filled = await p.locator('main .btn.primary, .af .btn.primary, .shell > :not(.suite-topbar) .btn.primary').evaluateAll((l) => [...new Set(l)].filter((e) => e.offsetWidth && !e.matches('.th-teach')).map((e) => e.innerText.trim()));
+        const filled = await p.locator('main .btn.primary, .af .btn.primary, .shell > :not(.suite-topbar) .btn.primary').evaluateAll((l) => [...new Set(l)].filter((e) => e.offsetWidth && !e.closest('.ch-next-acts')).map((e) => e.innerText.trim()));
         if (filled.join('|') !== main) throw Error(`${name} should have one filled button, “${main}”: ${filled.join(', ')}`);
       }
     }
@@ -5534,7 +5536,7 @@ const J = {
     if (await selected() !== 'New folder') throw Error('Right-click: the name isn’t selected');
     await p.keyboard.type('Unit 1'); await p.keyboard.press('Enter'); await isOne(['Term 1 materials', 'Unit 1'], 'Right-click');
     // + New, in the folder that is now open.
-    await p.getByRole('button', { name: '+ New', exact: true }).click(); await p.getByRole('menuitem', { name: 'Folder', exact: true }).click(); await box.waitFor();
+    await p.getByRole('button', { name: '+ New', exact: true }).click(); await p.getByRole('menuitem', { name: 'New folder', exact: true }).click(); await box.waitFor();
     await p.keyboard.type('Unit 2'); await p.keyboard.press('Enter'); await isOne(['Term 1 materials', 'Unit 1', 'Unit 2'], '+ New');
     // Move to…, for a document in the folder.
     await p.evaluate(async () => { const { newSharedDoc, setDocPath } = await import('/src/lib/sharedDocs.ts'); const id = await newSharedDoc({ uid: 'teacher1', name: 'Test teacher' }, 'doc', 'Plan to move', 'Term 1 materials'); await setDocPath(id, 'Term 1 materials'); });
@@ -5616,7 +5618,7 @@ const J = {
     await sheet.getByRole('menuitem', { name: 'Cancel', exact: true }).click();
     await sheet.waitFor({ state: 'detached' });
     await s.p.getByRole('button', { name: 'New', exact: true }).click();
-    await s.p.locator('.ctx-sheet').getByRole('menuitem', { name: 'Folder', exact: true }).waitFor();
+    await s.p.locator('.ctx-sheet').getByRole('menuitem', { name: 'New folder', exact: true }).waitFor();
     await s.p.keyboard.press('Escape');
     await axe(s.p, 'My Files on a phone', A11Y_FOUND);
     return s;
@@ -5664,7 +5666,7 @@ const J = {
     await see(f2f, '.lf-topbar-actions button[aria-label="As a learner"]', 'As a learner after switching to online');
     await f2f.close();
     await s.p.goto(`${BASE}/my-files?show=files`);
-    await s.p.getByRole('radio', { name: 'List', exact: true }).click();
+    await s.p.getByRole('button', { name: 'A list', exact: true }).click();
     await see(s.p, '.ma-lrow:has-text("Online lesson") .file-ic.ls-online', 'the online lesson icon in My Files');
     await axe(s.p, 'Lesson modes in My Files', A11Y_FOUND);
     return s;
@@ -6175,7 +6177,7 @@ const J = {
     // The recap says who had no attendance recorded and what sharing does, with no box to tick that changes nothing.
     await tools.getByRole('button', { name: /^Lesson recap/ }).click();
     const recap = p.getByRole('dialog', { name: 'Lesson recap' });
-    await recap.getByText(/^No attendance was recorded for .*To leave someone out, share with the others one by one\.$/).waitFor();
+    await recap.getByText('We don’t know who was in class, because nobody opened the lesson on a device.', { exact: true }).waitFor();
     if (await recap.getByRole('checkbox').count()) throw Error('Lesson recap: a tick box that nothing reads');
     await recap.getByRole('button', { name: 'Close', exact: true }).last().click(); await recap.waitFor({ state: 'detached' });
     // The keys still work: S syncs the class, T opens the timer.
@@ -7014,9 +7016,9 @@ const J = {
       const lum = (c) => c.slice(0, 3).map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
       return els.map((el) => { let bg = [0, 0, 0, 0]; for (let e = el; e && bg[3] < 1; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor), left = 1 - bg[3]; bg = [0, 1, 2].map((i) => bg[i] + c[i] * c[3] * left).concat(bg[3] + c[3] * left); } const a = lum(rgba(getComputedStyle(el).color)), z = lum(bg); return { words: el.innerText.trim(), x: (Math.max(a, z) + 0.05) / (Math.min(a, z) + 0.05) }; });
     });
-    await p.goto(`${BASE}/class/${C}?tab=discussion`); await p.locator('.tag-pill').first().waitFor(); await p.locator('.pin-label').first().waitFor();
-    const labels = await clear('.tag-pill, .pin-label'); if (labels.length < 2 || labels.some((l) => l.x < 4.5)) throw Error('Labels in Discussion are hard to read: ' + JSON.stringify(labels));
-    if (await p.locator('.pin-label').first().evaluate((el) => { const r = el.getBoundingClientRect(), row = el.closest('.disc-row').getBoundingClientRect(); return r.left < row.left || r.right > row.right || getComputedStyle(el).position === 'absolute'; })) throw Error('Pinned hangs outside its card.');
+    await p.goto(`${BASE}/class/${C}?tab=discussion`); await p.locator('.disc-tags .cw-note').first().waitFor(); await p.locator('.disc-row.pinned .disc-meta', { hasText: 'Pinned' }).waitFor();
+    const labels = await clear('.disc-tags .cw-note, .disc-meta'); if (labels.length < 2 || labels.some((l) => l.x < 4.5)) throw Error('Labels in Discussion are hard to read: ' + JSON.stringify(labels));
+    if (await p.locator('.disc-row.pinned .disc-meta').evaluate((el) => { const r = el.getBoundingClientRect(), row = el.closest('.disc-row').getBoundingClientRect(); return r.left < row.left || r.right > row.right || getComputedStyle(el).position === 'absolute'; })) throw Error('Pinned hangs outside its card.');
     await p.locator('.cw-code').click(); await p.getByRole('button', { name: 'Show the QR code' }).click(); await p.locator('.join-projector-qr img').waitFor();
     const buttons = await clear('.join-projector .btn'); if (buttons.length < 2 || buttons.some((l) => l.x < 4.5)) throw Error('The buttons beside the QR code are hard to read: ' + JSON.stringify(buttons));
     // A new class that has been started isn't thrown away by Escape.
@@ -7176,7 +7178,7 @@ const J = {
     const hello = await s.p.evaluate(() => { const card = document.querySelector('.lh-hero').getBoundingClientRect(), words = document.querySelector('.lh-hello').getBoundingClientRect(); return { card: Math.round(card.bottom), words: Math.round(words.bottom), high: Math.round(words.height) }; });
     if (hello.high < 40 || hello.words > hello.card + 1) throw Error('The class card cuts off the greeting on a phone: ' + JSON.stringify(hello));
     // Settings, for a learner: their picture (with Sign out) is on the screen, and Messages is there once.
-    await s.p.goto(`${BASE}/settings`); await see(s.p, '.set-sec', 'the learner’s settings', 30000);
+    await s.p.goto(`${BASE}/settings`); await see(s.p, '.stg-place', 'the learner’s settings', 30000);
     const bar = await s.p.evaluate(() => { const shown = (el) => el.getClientRects().length > 0; return { me: Math.round(document.querySelector('.topbar .account-anchor').getBoundingClientRect().right), messages: [...document.querySelectorAll('.topbar :is(a, button)')].filter((el) => shown(el) && /^Messages/.test(el.getAttribute('aria-label') ?? '')).length }; });
     if (bar.me > 390 || bar.messages !== 1) throw Error('The bar of a learner’s Settings doesn’t fit a phone: ' + JSON.stringify(bar));
     // Spelling is a learner's own (their group Writing). Nothing else from the teachers' group Teaching is here.
@@ -7439,8 +7441,8 @@ const J = {
     await see(s.p, '.deck-pick-b', 'the teacher’s flashcard sets');
     await s.p.locator('.deck-pick-b').first().click();
     await see(s.p, '.deck-head:has-text("4 cards")', 'the set brought in');
-    const matchWay = s.p.getByRole('button', { name: 'Match', exact: true }); if (await matchWay.getAttribute('aria-pressed') !== 'true') throw Error('Match should be on to start with.'); await matchWay.click();
-    await s.p.getByRole('radio', { name: 'Pairs or groups', exact: true }).click();
+    const matchWay = s.p.getByRole('button', { name: 'Match', exact: true }); if (await matchWay.getAttribute('aria-pressed') !== 'true') throw Error('Match should be on to start with.'); await matchWay.click(); await s.p.getByRole('button', { name: 'Learn', exact: true }).click();
+    await s.p.getByRole('button', { name: /^Play with/ }).click(); await s.p.getByRole('option', { name: 'Pairs or groups', exact: true }).click();
     await axe(s.p, 'Add flashcards to a class', A11Y_FOUND);
     if (process.env.DECK_SHOTS) await s.p.screenshot({ path: process.env.DECK_SHOTS + '/add.png', fullPage: true });
     await s.p.getByRole('button', { name: 'Add self-practice', exact: true }).click();
@@ -7486,9 +7488,9 @@ const J = {
     await learner.close();
     // The teacher sets the cards for individual learners: now each learner's own progress is saved in the class.
     await asTeacher();
-    await s.p.getByRole('button', { name: 'Change the set or how it’s used', exact: true }).click();
-    await s.p.getByRole('radio', { name: 'Individual learners', exact: true }).click();
-    await s.p.getByRole('button', { name: 'Done', exact: true }).click();
+    // How it's used is in the pane at the right, and each change is kept as it is made.
+    await s.p.getByRole('button', { name: /^Play with/ }).click(); await s.p.getByRole('option', { name: 'Individual learners', exact: true }).click();
+    await s.p.waitForFunction(({ c, i }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/${i}`].deckUse.who === 'individual', { c: s.demo.classId, i: itemId });
     learner = await asMia();
     await sortAll(learner);
     const saved = await savedOf(learner);
@@ -7532,8 +7534,8 @@ const J = {
     await see(s.p, '.el-win .deck-head:has-text("Weather words"):has-text("4 cards")', 'the new set in the lesson');
     const made = await s.p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); const set = Object.entries(fs).find(([k, v]) => /^sharedDocs\/[^/]+$/.test(k) && v.kind === 'flash' && v.title === 'Weather words'); return set ? Object.keys(fs).filter(k => k.startsWith(set[0] + '/cards/')).map(k => fs[k].f) : null; });
     if (!made || made.length !== 4 || !made.some(f => f.word === 'windy' && f.meaning === 'lots of wind') || !made.some(f => f.word === 'stormy' && f.meaning === 'thunder and rain')) throw Error('The new set was not saved in Files with its cards: ' + JSON.stringify(made));
-    await s.p.locator('.el-win').getByRole('radio', { name: 'Whole class', exact: true }).click();
-    await s.p.locator('.el-win').getByRole('checkbox', { name: /^Test/ }).check();
+    await s.p.locator('.el-win').getByRole('button', { name: /^Play with/ }).click(); await s.p.getByRole('option', { name: 'Whole class', exact: true }).click();
+    const testWay = s.p.locator('.el-win').getByRole('button', { name: 'Test', exact: true }); if (await testWay.getAttribute('aria-pressed') !== 'true') await testWay.click();
     if (process.env.DECK_SHOTS) await s.p.locator('.deck-node').screenshot({ path: process.env.DECK_SHOTS + '/node.png' });
     const node = await editor.evaluate(el => el.editor.getJSON().content.find(n => n.type === 'flashDeck')?.attrs);
     if (node?.deck?.cards?.length !== 4 || node.deck.title !== 'Weather words' || node.use?.who !== 'class' || !node.use.ways.includes('test')) throw Error('The lesson element did not keep the set and choices: ' + JSON.stringify(node?.use));
@@ -8006,7 +8008,7 @@ const J = {
     await s.p.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some(m => m?.text === 'GIF' && JSON.stringify(m.content).includes('media.giphy.com/media/cat-one/giphy.gif')));
     // A reaction sits clear of the message's time.
     const sent = s.p.locator('.bub.mine').last();
-    await sent.locator('.bub-emo button').first().dispatchEvent('click');
+    await sent.getByRole('button', { name: 'React', exact: true, includeHidden: true }).dispatchEvent('click'); await sent.locator('.bub-emo button').first().dispatchEvent('click');
     await sent.locator('.bub-reacts').waitFor();
     if (await sent.evaluate(el => el.querySelector('.bub-reacts').getBoundingClientRect().top < el.querySelector('.bub-meta').getBoundingClientRect().bottom)) throw Error('A reaction covers the time of the message.');
     return s;
@@ -8281,7 +8283,7 @@ const J = {
   },
   'Account deletion confirmation': async (b) => {
     const s = await session(b);
-    await s.p.goto(`${BASE}/settings`);
+    await s.p.goto(`${BASE}/settings#set-sign-in-and-security`);
     await s.p.getByRole('button',{name:'Delete…',exact:true}).click();
     const dialog=s.p.getByRole('dialog',{name:'Delete account',exact:true});
     const action=dialog.getByRole('button',{name:'Delete my account',exact:true});
@@ -9779,21 +9781,21 @@ const J = {
     await s.p.goto(BASE + '/classes', { waitUntil: 'load' });
     const has = (id) => s.p.evaluate((id) => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).some((k) => k.startsWith('classes/' + id)), id);
     // The class past its 30 days goes by itself; the others are out of sight until asked for.
-    const link = s.p.getByRole('button', { name: 'Recently deleted (2)' });
-    await link.waitFor();
+    const more = s.p.getByRole('button', { name: 'More for Classes', exact: true }), link = s.p.getByRole('menuitem', { name: 'Recently deleted (2)' });
+    await more.click(); await link.waitFor();
     if (await has('bin-old')) throw Error('A class past its 30 days was left behind.');
     if (await s.p.getByText('Autumn class').count()) throw Error('Deleted classes show on the Classes page.');
     await link.click();
     const w = s.p.getByRole('dialog', { name: 'Recently deleted' });
     await w.getByText('Goes for good in 27 days').waitFor();
     await w.getByRole('button', { name: 'Restore Autumn class' }).click();
-    await s.p.locator('.class-card', { hasText: 'Autumn class' }).waitFor();
+    await s.p.locator('.ch-card', { hasText: 'Autumn class' }).waitFor();
     await w.getByRole('button', { name: 'Delete Spring class for good' }).click();
     await s.p.getByRole('alertdialog').or(s.p.getByRole('dialog', { name: /Delete Spring class for good/ })).getByRole('button', { name: /^Delete/ }).last().click();
     await w.getByText('No deleted classes.').waitFor();
     if (await has('bin-b')) throw Error('“Delete for good” left some of the class behind.');
     await w.getByRole('button', { name: 'Close' }).click();
-    if (await s.p.getByRole('button', { name: /Recently deleted/ }).count()) throw Error('An empty Recently deleted still shows.');
+    if (await more.count()) { await more.click(); if (await s.p.getByRole('menuitem', { name: /Recently deleted/ }).count()) throw Error('An empty Recently deleted still shows.'); }
     return s;
   },
   'Lesson editor blocks task switching after a failed save and restores the draft': async b => {
@@ -10048,8 +10050,8 @@ const J = {
     await s.p.goto(BASE + '/guide#gu-live');
     await see(s.p, '.hm', 'an old Guide bookmark opens Home');
     if (new URL(s.p.url()).pathname !== '/') throw Error('An old Guide bookmark stayed at ' + s.p.url());
-    await s.p.locator('.suite-topbar .avatar').click();
-    await see(s.p, '.menu-apps-list a[role=menuitem]:has-text("People")', 'the apps in the menu');
+    await s.p.getByRole('button', { name: 'All apps', exact: true }).click();
+    await see(s.p, '.menu-apps-list a[role=menuitem]:has-text("People")', 'the apps in the grid');
     if (await s.p.locator('.menu-apps-list a', { hasText: 'Guide' }).count()) throw Error('The Guide is still in the apps');
     await s.p.keyboard.press('Escape');
     await see(s.p, '.gs-line', 'Get started appears on Home');
@@ -10079,9 +10081,9 @@ const J = {
       await s.p.locator('.suite-topbar .avatar').waitFor();
     }
     if (await s.p.getByText(/Companion/).count()) throw Error('Home still mentions Teacher’s Companion');
-    await s.p.locator('.suite-topbar .avatar').click();
+    await s.p.getByRole('button',{name:'All apps',exact:true}).click();
     await s.p.getByRole('group',{name:'Apps',exact:true}).getByRole('menuitem',{name:'Resource Hub',exact:true}).waitFor();
-    for (const gone of [/Companion/, 'Development Studio', 'Reading Journal']) if (await s.p.getByRole('menuitem',{name:gone,exact:true}).count()) throw Error(`${gone} is in your menu`);
+    for (const gone of [/Companion/, 'Development Studio', 'Reading Journal']) if (await s.p.getByRole('menuitem',{name:gone,exact:true}).count()) throw Error(`${gone} is in the apps`);
     await s.p.keyboard.press('Escape');
     await s.p.goto(BASE + '/settings');
     await see(s.p, '.set-card', 'Settings');
@@ -10635,7 +10637,6 @@ const J = {
     const file = await sizes(readFileSync(await dl.path()));
     if (file !== 'PLPPPLPP') throw Error('The PDF has other page directions: ' + file);
     await pv.getByRole('button', { name: 'Close', exact: true }).click();
-    await p.getByRole('button', { name: 'Close without saving', exact: true }).click();
     await pv.waitFor({ state: 'hidden' });
     // Only Version A, for learners: no answer key and no notes.
     await ws.getByRole('checkbox', { name: 'Version B', exact: true }).uncheck();

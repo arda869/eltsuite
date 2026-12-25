@@ -89,7 +89,9 @@ export async function teachFile(s, base, { shot = async () => {}, axe = async ()
   const way = async (name) => { await T.locator('.cp-way .tp-pick').click(); await T.locator('.cp-way').getByRole('option', { name: new RegExp('^' + name) }).click(); };
   await box(mia, 0).fill('went'); await box(leo, 0).fill('goes');
   await tab(T, 'Task');
-  await wait(T.locator('.lg-row', { hasText: 'Mia' }).locator('.lg-count', { hasText: '1 of 3' }), 'how far Mia is');
+  const cells = T.locator('.lg-row', { hasText: 'Mia' }).locator('.lg-cell');
+  await wait(cells.locator('xpath=self::*[not(contains(concat(" ", @class, " "), " empty "))]'), 'how far Mia is');
+  if (await cells.count() !== 3 || await cells.and(T.locator('.empty')).count() !== 2) throw Error('Mia has answered one of three.');
   await shot(T, 'teacher'); await shot(mia, 'guest'); await axe(T, 'Teaching a lesson file'); await axe(mia, 'A guest in the lesson');
   await row('Mia').locator('button').click(); await has(T, 0, 'went', 'The teacher should see what Mia wrote.');
   await T.locator('.task-list .task-row:not(.copy-row) .task-pick', { hasText: 'Yesterday' }).first().click();
