@@ -1,0 +1,1242 @@
+{
+  "format": "elt-suite-prepared-lesson",
+  "version": 1,
+  "lesson": {
+    "title": "Four difficult guests",
+    "mode": "printouts",
+    "tasks": [
+      {
+        "title": "Four difficult guests",
+        "instructions": "Four people are coming to dinner on Saturday. You have £20. Can you make them all happy?",
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "table",
+              "attrs": {
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          374
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Read about your guests. With your partner, plan a main dish and something sweet."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Write your shopping list and the total. Don’t spend more than £20."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Show another pair. They check: can every guest eat it?"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          306
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u54pic1",
+                                "src": "data:image/png;base64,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",
+                                "alt": "Four dinner guests stand at the front door.",
+                                "placement": {
+                                  "widthMm": 70,
+                                  "heightMm": 39.4,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 457
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "Your guests",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Aunt Rosa",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " doesn’t eat meat or fish."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Ben",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " is six. This month he eats only yellow food."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Grandpa",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " doesn’t like onions, and he always wants something sweet."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Ms Park",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " is your boss. She loves fish and she doesn’t eat pasta."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 5,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a chicken  "
+                                },
+                                {
+                                  "type": "text",
+                                  "text": "£6",
+                                  "marks": [
+                                    {
+                                      "type": "bold"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "fish  "
+                                },
+                                {
+                                  "type": "text",
+                                  "text": "£7",
+                                  "marks": [
+                                    {
+                                      "type": "bold"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "rice  "
+                                },
+                                {
+                                  "type": "text",
+                                  "text": "£1",
+                                  "marks": [
+                                    {
+                                      "type": "bold"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "pasta  "
+                                },
+                                {
+                                  "type": "text",
+                                  "text": "£1",
+                                  "marks": [
+                                    {
+                                      "type": "bold"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "potatoes  "
+                                },
+                                {
+                                  "type": "text",
+                                  "text": "£2",
+                                  "marks": [
+                                    {
+                                      "type": "bold"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "cheese  "
+                                },
+                                {
+                                  "type": "text",
+                                  "text": "£3",
+                                  "marks": [
+                                    {
+                                      "type": "bold"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "eggs  "
+                                },
+                                {
+                                  "type": "text",
+                                  "text": "£2",
+                                  "marks": [
+                                    {
+                                      "type": "bold"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "tomatoes  "
+                                },
+                                {
+                                  "type": "text",
+                                  "text": "£2",
+                                  "marks": [
+                                    {
+                                      "type": "bold"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "onions  "
+                                },
+                                {
+                                  "type": "text",
+                                  "text": "£1",
+                                  "marks": [
+                                    {
+                                      "type": "bold"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "sweetcorn  "
+                                },
+                                {
+                                  "type": "text",
+                                  "text": "£1",
+                                  "marks": [
+                                    {
+                                      "type": "bold"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "bananas  "
+                                },
+                                {
+                                  "type": "text",
+                                  "text": "£1",
+                                  "marks": [
+                                    {
+                                      "type": "bold"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "lemons  "
+                                },
+                                {
+                                  "type": "text",
+                                  "text": "£1",
+                                  "marks": [
+                                    {
+                                      "type": "bold"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "bread  "
+                                },
+                                {
+                                  "type": "text",
+                                  "text": "£1",
+                                  "marks": [
+                                    {
+                                      "type": "bold"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "butter  "
+                                },
+                                {
+                                  "type": "text",
+                                  "text": "£2",
+                                  "marks": [
+                                    {
+                                      "type": "bold"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "ice cream  "
+                                },
+                                {
+                                  "type": "text",
+                                  "text": "£3",
+                                  "marks": [
+                                    {
+                                      "type": "bold"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a chocolate cake  "
+                                },
+                                {
+                                  "type": "text",
+                                  "text": "£5",
+                                  "marks": [
+                                    {
+                                      "type": "bold"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 9,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Main dish"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Something sweet"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Shopping list"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Total"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "£"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "Useful language",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "We need some eggs. · We don’t need any onions. · How much is the cheese?"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Ben can’t eat that. It isn’t yellow. · What about…? · Good idea."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "notes": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners plan a dinner for four difficult guests with £20. They agree a menu and a shopping list, then another pair checks that every guest can eat."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To agree a dinner that four very different guests can all eat, without spending more than £20."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Preparation"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Copy one worksheet for each pair."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Language"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Some",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and "
+                },
+                {
+                  "type": "text",
+                  "text": "any",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "; "
+                },
+                {
+                  "type": "text",
+                  "text": "How much…?",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and "
+                },
+                {
+                  "type": "text",
+                  "text": "How many…?",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "We need some rice. We don’t need any meat.",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "How much is the fish? How many eggs do we need?",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Procedure"
+                }
+              ]
+            },
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Tell the class four people are coming to your home for dinner, and one eats only yellow food. Ask "
+                        },
+                        {
+                          "type": "text",
+                          "text": "What can I cook?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " Take ideas."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Write "
+                        },
+                        {
+                          "type": "text",
+                          "text": "We need some…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", "
+                        },
+                        {
+                          "type": "text",
+                          "text": "We don’t need any…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " and "
+                        },
+                        {
+                          "type": "text",
+                          "text": "How much is / are…?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " on the board. Model and drill."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Put learners in pairs and give out the worksheets. Learners read about the guests. Ask "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Who doesn’t eat meat? What does Ben eat?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Check the food words with the price list. Elicit which things are yellow."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Demonstrate with a strong learner. Suggest pasta with cheese and decide together which guests can eat it."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Pairs plan a main dish and something sweet, write the shopping list and add up the prices. Set a time limit of twelve minutes."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Monitor and help. Check that learners talk about each guest and don’t only write."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Put pairs together in groups of four. Each pair presents its dinner. The other pair checks each guest and the total."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Get feedback. Ask which dinner Ben would like best. Then go through any problems you noted."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Extra idea"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners tell their partner about a real guest who is difficult to cook for, or say what they can’t or won’t eat themselves."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "hub": {
+    "collectionId": "upr",
+    "resourceType": "activity",
+    "number": "054",
+    "title": "Four difficult guests",
+    "summary": "Learners plan a dinner and a shopping list for four difficult guests with only £20.",
+    "focus": "Some and any, How much…? How many…?: We need some rice. We don’t need any meat.",
+    "level": "A2",
+    "minutes": 25,
+    "interaction": "Pairs, Small groups",
+    "prep": "Print",
+    "mode": "Face-to-face and online",
+    "energy": 2,
+    "description": "One guest doesn’t eat meat, one eats only yellow food, one hates onions and one is the boss. Pairs agree a menu and a shopping list from a price list, and another pair checks that everyone can eat.",
+    "leadIn": "Ask learners what they cook when friends come for dinner. Is there anything they never eat?"
+  }
+}

@@ -1,0 +1,1200 @@
+{
+  "format": "elt-suite-prepared-lesson",
+  "version": 1,
+  "lesson": {
+    "title": "How organised are you?",
+    "mode": "printouts",
+    "tasks": [
+      {
+        "title": "How organised are you?",
+        "instructions": "Is your partner organised? Guess first, then ask the questions and find out.",
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "table",
+              "attrs": {
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          415
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Ask your partner the questions. Circle their answers."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Add up the points: a = 2, b = 1, c = 0."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Read your partner the result. Is it true?"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          265
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u27pic1",
+                                "src": "data:image/png;base64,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",
+                                "alt": "A tidy desk and a messy desk, side by side.",
+                                "placement": {
+                                  "widthMm": 60,
+                                  "heightMm": 33.8,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 391
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 6,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "b"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "c"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": " How often do you lose your keys or your phone?"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hardly ever"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Sometimes"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Every week"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": " When do you pack for a trip?"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "A few days before"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "The night before"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "An hour before I leave"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": " Do you write a shopping list?"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Always"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Sometimes"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Never"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "4",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": " How often are you late?"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hardly ever"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Sometimes"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Usually"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "5",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": " Where are your photos?"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "In folders with names"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "On my phone, somewhere"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "I don’t know"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "6",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": " How often do you tidy your desk or table?"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Every day"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Once a week"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "When I can’t find something"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "7",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": " Do you know what you’re doing next Saturday?"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Yes, it’s in my diary"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "I have an idea"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "No"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "8",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": " How do you remember birthdays?"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "They’re in my calendar"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Other people tell me"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "I usually forget"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "Results",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "12 to 16: Very organised.",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Your friends ask you for the plan. You probably have a list for today."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "6 to 11: Organised enough.",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " You have a system and it usually works."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "0 to 5: Relaxed.",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " You find things in the end, and your life is never boring."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "My partner’s points:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " ______   "
+                },
+                {
+                  "type": "text",
+                  "text": "Is the result true?",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " ______________________________________"
+                }
+              ]
+            }
+          ]
+        },
+        "notes": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners interview a partner with a questionnaire, add up the points and read out the result. The partner says if it is true."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To find out how organised a partner is, and check a guess."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Preparation"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Copy one worksheet for each learner."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Language"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Present simple with adverbs of frequency"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "How often do you lose your keys? Hardly ever.",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "I usually pack the night before. I never write a list.",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Procedure"
+                }
+              ]
+            },
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Ask the class "
+                        },
+                        {
+                          "type": "text",
+                          "text": "How often are you late for class?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " Write "
+                        },
+                        {
+                          "type": "text",
+                          "text": "always, usually, sometimes, hardly ever, never",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " on the board in a line. Model and drill."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Ask learners to guess: is their partner very organised, quite organised or not organised? They write their guess at the top of the page."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Give out the worksheets. Check "
+                        },
+                        {
+                          "type": "text",
+                          "text": "pack",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", "
+                        },
+                        {
+                          "type": "text",
+                          "text": "tidy",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " and "
+                        },
+                        {
+                          "type": "text",
+                          "text": "diary",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": "."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Demonstrate with a strong learner. Ask the first question, circle the answer and ask "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Really? When did you last lose them?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Put learners in pairs. One asks all eight questions and circles the answers. Then they swap. Set a time limit of twelve minutes."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Monitor and help. Check that learners answer in full sentences and add a detail."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Learners add up their partner’s points and read the result to them. The partner says if it’s true and why."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Get feedback. Ask who guessed right about their partner. Then go through any problems you noted."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Extra idea"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Pairs write two more questions for the quiz, each with three answers, and try them on another pair."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "hub": {
+    "collectionId": "upr",
+    "resourceType": "activity",
+    "number": "027",
+    "title": "How organised are you?",
+    "summary": "Learners interview a partner about everyday habits, add up the points and read out the result.",
+    "focus": "Present simple with adverbs of frequency: How often…? hardly ever, usually, never",
+    "level": "A2",
+    "minutes": 25,
+    "interaction": "Pairs",
+    "prep": "Print",
+    "mode": "Face-to-face and online",
+    "energy": 1,
+    "description": "Eight questions about keys, lists, photos and birthdays, each with three answers. Learners guess how organised their partner is, ask the questions, add up the score and see if the result is true.",
+    "leadIn": "Ask learners what is in their bag or pockets right now. Do they know without looking?"
+  }
+}

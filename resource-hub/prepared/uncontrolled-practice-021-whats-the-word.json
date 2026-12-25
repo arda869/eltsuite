@@ -1,0 +1,1356 @@
+{
+  "format": "elt-suite-prepared-lesson",
+  "version": 1,
+  "lesson": {
+    "title": "What’s the word?",
+    "mode": "printouts",
+    "tasks": [
+      {
+        "title": "What’s the word?",
+        "instructions": "Play in a group of four. Describe your words, but don’t say them.",
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "table",
+              "attrs": {
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          394
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Take one card. Don’t show it."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Take turns. Describe one word on your card. The others say the word."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Everyone with that word crosses it off. Three in a line wins."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          286
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u21pic1",
+                                "src": "data:image/png;base64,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",
+                                "alt": "A woman describes scissors with her hands. Two people try to guess.",
+                                "placement": {
+                                  "widthMm": 64,
+                                  "heightMm": 36,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 417
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Card 1",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 7,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a fridge"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a neighbour"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a charger"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a key"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a library"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "scissors"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a towel"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a pharmacy"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a dentist"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Card 2",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 7,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a wallet"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a fridge"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a pharmacy"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a pilot"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "scissors"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "an umbrella"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a key"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a kitchen"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a neighbour"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Card 3",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 7,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a towel"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a waiter"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a fridge"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "scissors"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a kitchen"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a pillow"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a library"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a wallet"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a pilot"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Card 4",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 7,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a pillow"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a kitchen"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "scissors"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a fridge"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a waiter"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a towel"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a neighbour"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "an umbrella"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a pharmacy"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "Useful language",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "It’s a thing for … · It’s a place where you … · It’s a person who …"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "notes": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners play bingo in groups of four. They describe the words on their cards without saying them, and everyone crosses off the words they hear described."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To get the group to say a word without saying it yourself."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Preparation"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Copy one worksheet for each group of four and cut it into four cards."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Language"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Describing people, places and things"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "It’s a thing for cutting paper. It’s a place where you buy medicine.",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "It’s a person who works in a restaurant.",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Procedure"
+                }
+              ]
+            },
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Describe "
+                        },
+                        {
+                          "type": "text",
+                          "text": "a teacher",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", "
+                        },
+                        {
+                          "type": "text",
+                          "text": "a bank",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " and "
+                        },
+                        {
+                          "type": "text",
+                          "text": "a pen",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " without saying the words. The class guesses. Write the three frames on the board: "
+                        },
+                        {
+                          "type": "text",
+                          "text": "It’s a person who…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", "
+                        },
+                        {
+                          "type": "text",
+                          "text": "It’s a place where…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", "
+                        },
+                        {
+                          "type": "text",
+                          "text": "It’s a thing for …ing",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ". Model and drill."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Put learners in groups of four and give each learner a different card. They check their nine words and keep the card secret."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Demonstrate with one group. Describe a word. The first learner to say it is right, and everyone who has the word crosses it off."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Learners take turns to describe one word from their card. They mustn’t say the word or point."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "The first learner with three crosses in a line says "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Bingo",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ". Groups then play on until one card is full."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Monitor and help. Check that learners use the frames and that everybody listens for their own words."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "If a group finishes early, they swap cards and play again."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Get feedback. Ask which words were hard to describe and how they did it. Then go through any problems you noted."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Extra idea"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Each learner writes three new words on the back of the card. The group plays one more round with them."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "hub": {
+    "collectionId": "upr",
+    "resourceType": "activity",
+    "number": "021",
+    "title": "What’s the word?",
+    "summary": "Learners describe the words on their bingo cards without saying them, and cross off the words they hear.",
+    "focus": "Describing: It’s a thing for…, a place where…, a person who…",
+    "level": "A2/B1",
+    "minutes": 20,
+    "interaction": "Small groups",
+    "prep": "Print and cut",
+    "mode": "Face-to-face and online",
+    "energy": 2,
+    "description": "Four different bingo cards of everyday things, places and people. There is no caller: learners take turns to describe a word, the group names it, and everyone who has it crosses it off.",
+    "leadIn": "Describe something in the classroom without saying its name. Who can say the word first?"
+  }
+}

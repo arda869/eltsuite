@@ -1,0 +1,998 @@
+{
+  "format": "elt-suite-prepared-lesson",
+  "version": 1,
+  "lesson": {
+    "title": "More than half?",
+    "mode": "printouts",
+    "tasks": [
+      {
+        "title": "More than half?",
+        "instructions": "How well do you know your class? Guess first, then find out.",
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "table",
+              "attrs": {
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          415
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  With a partner, guess. Is each sentence true for your class? Write Yes or No."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Ask as many people as you can. Make a mark for each “yes” answer."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Count. How many of your guesses were right?"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          265
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u19pic1",
+                                "src": "data:image/png;base64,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",
+                                "alt": "Five people. Three of them have a hand up.",
+                                "placement": {
+                                  "widthMm": 60,
+                                  "heightMm": 33.8,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 391
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 9,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "More than half of us…"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Our guess"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "“Yes” answers"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Right?"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "…had coffee this morning."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "…got up before seven today."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "…cooked dinner last night."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "…went to bed after midnight last night."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "…walked for more than twenty minutes yesterday."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "…spoke English outside class this week."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "…bought something online this week."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "…talked to an animal this week."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "We guessed",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " ____ "
+                },
+                {
+                  "type": "text",
+                  "text": "out of eight.",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "Useful language",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Did you cook dinner last night? "
+                    },
+                    {
+                      "type": "text",
+                      "text": "B:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Yes, I did. I made soup."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Did you talk to an animal this week? "
+                    },
+                    {
+                      "type": "text",
+                      "text": "B:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Yes, I did. My cat. She didn’t answer."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "notes": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners guess what more than half of the class did, then ask around to check their guesses."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To check a set of guesses about the class by asking everyone."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Preparation"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Copy one worksheet for each learner."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Language"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Past simple yes / no questions and short answers"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Did you have coffee this morning? Yes, I did. / No, I didn’t.",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "More than half of us cooked dinner last night.",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Procedure"
+                }
+              ]
+            },
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Write "
+                        },
+                        {
+                          "type": "text",
+                          "text": "More than half of us had breakfast today",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " on the board. Ask the class: true or false? Then ask "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Did you have breakfast today?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " and count hands."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Model and drill the question and the short answers. Elicit the questions for two lines on the sheet."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Give out the worksheets. In pairs, learners guess "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Yes",
+                          "marks": [
+                            {
+                              "type": "bold"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " or "
+                        },
+                        {
+                          "type": "text",
+                          "text": "No",
+                          "marks": [
+                            {
+                              "type": "bold"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " for each line and write it in the first column."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Tell the class how many people are in the room, and what number is more than half."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Learners stand up and ask as many people as they can. They put a mark in the second column for each "
+                        },
+                        {
+                          "type": "text",
+                          "text": "yes",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " answer. Set a time limit of ten minutes."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Monitor and help. Check that learners ask full questions and use "
+                        },
+                        {
+                          "type": "text",
+                          "text": "did",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " in the answers."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Learners sit down with their partner, count the marks and see how many guesses were right."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Get feedback. Go through the lines with a show of hands. Ask which answer surprised them most. Then go through any problems you noted."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Extra idea"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Pairs write two more sentences about the class and check them with a show of hands."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "hub": {
+    "collectionId": "upr",
+    "resourceType": "activity",
+    "number": "019",
+    "title": "More than half?",
+    "summary": "Learners guess what more than half of the class did, then ask around the class to check.",
+    "focus": "Past simple questions and short answers: Did you…? Yes, I did. No, I didn’t.",
+    "level": "A2",
+    "minutes": 25,
+    "interaction": "Pairs, Mingle",
+    "prep": "Print",
+    "mode": "Face-to-face and online",
+    "energy": 3,
+    "description": "Eight sentences about the class. Pairs guess which are true for more than half of the class, then everyone asks the questions and counts the answers.",
+    "leadIn": "Ask the class to guess how many people in the room are wearing something blue. Count together."
+  }
+}
