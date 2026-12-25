@@ -7,6 +7,7 @@ import { PART_PAGE_MM, SHARE_GAP_MM, SHARE_OUT_MM, type SheetLayout } from '../l
 import { fitActivity, foldColumns } from '../lib/activityFit';
 import { SHARES, TIGHT, planDense, planPages, type PlanUnit, type Split } from '../lib/densePlan';
 import { Piece, useShadowCss } from './sheetPiece';
+import { numberLines } from '../lib/lineNumbers';
 import { layoutWorksheets } from '../lib/worksheetPages';
 import { placeLabel, type PlaceChoice } from '../communicative/paperKinds';
 import type { PaperBreak } from '../lib/worksheet';
@@ -416,6 +417,7 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
         k.style.top = `${top + G.dy(p.slot) + extraFor(p.slot)}px`;
         k.style.left = `${G.dx(p.slot)}px`;
         k.style.width = `${across[i] ? G.fullW : G.width(p.slot)}px`;
+        pieceOf(k)?.querySelectorAll<HTMLElement>('.ln-wrap').forEach((w) => numberLines([w]));
         // With two columns, a task longer than its column goes on at the top of the next one: the rest
         // of it is drawn there.
         const end = top + p.h;

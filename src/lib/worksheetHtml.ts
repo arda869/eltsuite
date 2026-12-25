@@ -24,6 +24,7 @@ import { isReading } from '../editor/readingLooks';
 import readingCss from '../editor/reading-styles.css?raw';
 import { MARK } from '../components/Wordmark';
 import { currentOrg } from './admin';
+import { numberLines } from './lineNumbers';
 import appCss from '../styles.css?raw';
 import extrasCss from './extras.css?raw';
 import { translationsFor } from './langs';
@@ -1080,6 +1081,10 @@ export const houseFoot = (words: string) => `<footer class="foot"><div class="fo
 // the footer, and each item (a section or a task) printed on its own, in order.
 export function inlineWorksheetHtml(task: WsTask, pictures: Options['media'] = {}, sounds: Options['sounds'] = {}) {
   MEDIA = pictures; SOUNDS = sounds; QR_ON = true; MONO = false; MEDIA_NO = {};
+  LINES = false;
+  try { return inlineHtml(task); } finally { LINES = true; }
+}
+function inlineHtml(task: WsTask) {
   const cards = (task.cutouts ?? []).flatMap(set => set.cards.map(card =>
     `<section class="paper-card"><strong>${card.titleRuns ? runs(card.titleRuns) : esc(card.title)}</strong>${card.blocks.map(block).join('')}</section>`
   ));
@@ -1404,6 +1409,14 @@ ${templates}
   var fitActivity = ${fitActivity.toString()};
   var foldColumns = ${foldColumns.toString()};
   var layoutWorksheets = ${layoutWorksheets.toString()};
+  var numberLines = ${numberLines.toString()};
+  // Every reading text with line numbers has a number of its own, so its parts on two pages count as one text.
+  [].forEach.call(document.querySelectorAll('template'), function (t, i) { [].forEach.call(t.content.querySelectorAll('.ln-wrap'), function (w, k) { w.setAttribute('data-ln', i + '-' + k); }); });
+  function numberTexts() {
+    var texts = {};
+    [].forEach.call(rootEl.querySelectorAll('.ln-wrap'), function (w) { var k = w.getAttribute('data-ln'); (texts[k] = texts[k] || []).push(w); });
+    Object.keys(texts).forEach(function (k) { numberLines(texts[k]); });
+  }
   var over = function (col) { return col.scrollHeight > col.clientHeight + 1; };
   // Move the last parts of el into restEl (an empty copy of it) until the column is no longer too
   // full, going inside the last part when it is too tall on its own. Pictures, tables and drawings
@@ -1699,6 +1712,7 @@ ${templates}
     // The first pass starts image loading. Its pages are replaced once images and fonts are ready,
     // so PDF capture must wait for the final pass for every lesson style.
     if (preparing) return;
+    numberTexts();
     window.__laidOut = true;
     if (window.__autoPrint) setTimeout(function () { window.print(); }, 120);
   }
@@ -1756,7 +1770,9 @@ function rulesFor(css: string, keep: (sel: string) => boolean) {
 const BOX_CSS = `:root { --ink: #262420; --muted: #66615b; --soft: #868686; --faint: #9c9c9c; --hair: rgba(38,36,32,.12); --hair-strong: rgba(51,48,44,.2); --surface: #f4f4f3; --paper: #fff; --paper-soft: #fafaf8; --serif: Fraunces, Georgia, serif; --sans: Karla, Arial, sans-serif; }
 .ws-box { break-inside: avoid; margin: calc(1.5mm * var(--dn-space, 1)) 0 calc(3mm * var(--dn-space, 1)); font-size: 10pt; } .ws-box .tbox { margin: 0; font-size: 10.5pt; line-height: 1.5; } .ws-box .tbox-body p { margin: 0 0 .8mm; } .ws-box .tbox { padding-top: calc(2.6mm * var(--dn-space, 1)); padding-bottom: calc(2.8mm * var(--dn-space, 1)); } .ws-box .tbox-body > :last-child { margin-bottom: 0; }
 .ws-box .tbox { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-${rulesFor(appCss, (s) => /\.tbox|paper-wrap/.test(s))}
+${rulesFor(appCss, (s) => /\.tbox|paper-wrap|\.ln-/.test(s))}
+.ws-box .ln-wrap { padding-left: 8mm; } .ws-box .ln-gutter { width: 5mm; } .ws-box .ln-gutter span { font-size: 8pt; }
+.ph-card .ph-card-play { display: none; } /* nothing to press on paper */
 .ws-box .tbox.s-info .tbox-body { font-size: 10.5pt; line-height: 1.5; }
 .ws-box .tbox.s-exam, .ws-box .tbox.s-exam .tbox-body { font-family: var(--sans); font-size: 10.2pt; line-height: 1.4; } .ws-box .tbox.s-exam .tbox-title { font-size: 10.2pt; }
 .ws-box .tbox.s-speech { --step: 20mm; padding: 0; font-size: 10pt; } .ws-box .tbox.s-speech .bubble { padding: calc(1.4mm * var(--dn-space, 1)) 3.4mm calc(1.6mm * var(--dn-space, 1)); font-size: 10pt; line-height: 1.4; } .ws-box .tbox.s-speech.side-right { padding-left: var(--step); } .ws-box .tbox.s-speech .speaker { font-size: 8pt; } .ws-box:has(> .tbox.s-speech) { margin: 0 3mm calc(1.2mm * var(--dn-space, 1)) 0; }
@@ -1770,9 +1786,12 @@ function pieceHtml(p: BoxPiece, inner: string) {
   const html = renderToStaticMarkup(createElement(BoxMedia.Provider, { value: { resolve: printedPhoto } }, createElement(ReadingPiece, { kind: p.kind, src: p.src, alt: p.alt, n: p.n, style: p.style, noTitle: p.noTitle, contact: p.contact, children: createElement('span', { 'data-ws-slot': '' }) })));
   return html.replace('<span data-ws-slot=""></span>', () => inner);
 }
+// Line numbers are put in by the sheet's script once it is laid out (lineNumbers.ts). Where the text stands on its
+// own, with no script (Word, slides, a Collab document), a text has its paragraph letters instead.
+let LINES = true;
 function boxHtml(a: Record<string, unknown>, inner: string) {
   const attrs = { style: 'box', tone: 'grey', label: '', meta: '', side: 'left', symbol: '', numbering: 'none', ...a } as BoxAttrs;
   const reading = isReading(attrs.style);
-  const html = renderToStaticMarkup(createElement(BoxMedia.Provider, { value: { resolve: printedPhoto } }, createElement(BoxFrame, { attrs: { ...attrs, numbering: attrs.numbering === 'lines' ? 'paras' : attrs.numbering }, paper: true, counts: reading ? { items: (inner.match(/class="bx-part bx-item/g) ?? []).length, results: (inner.match(/class="bx-part bx-result/g) ?? []).length } : undefined, children: createElement('span', { 'data-ws-slot': '' }) })));
+  const html = renderToStaticMarkup(createElement(BoxMedia.Provider, { value: { resolve: printedPhoto } }, createElement(BoxFrame, { attrs: { ...attrs, numbering: attrs.numbering === 'lines' && !LINES ? 'paras' : attrs.numbering }, paper: true, counts: reading ? { items: (inner.match(/class="bx-part bx-item/g) ?? []).length, results: (inner.match(/class="bx-part bx-result/g) ?? []).length } : undefined, children: createElement('span', { 'data-ws-slot': '' }) })));
   return `<div class="ws-box">${html.replace('<span data-ws-slot=""></span>', () => inner)}</div>`;
 }
