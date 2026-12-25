@@ -7,7 +7,7 @@ import { db } from './firebase';
 // them all in the Sound editor, one track per person, lined up in time, and saves the result in
 // their own resources library. Everyone should wear headphones, so the others are not recorded.
 
-export type Session = { chatId?: string; id: string; host: string; hostName: string; title: string; members: string[]; names: Record<string, string>; state: 'waiting' | 'counting' | 'recording' | 'stopped'; round: number; startAt?: number; createdAt: number };
+export type Session = { chatId?: string; id: string; host: string; hostName: string; title: string; members: string[]; names: Record<string, string>; state: 'waiting' | 'counting' | 'recording' | 'stopped'; round: number; startAt?: number; createdAt: number; ended?: boolean };
 export type Peer = { video?: boolean; uid: string; name: string; seen: number; mic: boolean; offset?: number; uploading?: number };
 export type Take = { id: string; uid: string; name: string; round: number; parts: number; type: string; start: number; duration: number };
 
@@ -164,6 +164,7 @@ export function watchTakes(id: string, on: (t: Take[]) => void): Unsubscribe {
 export async function loadTake(id: string, t: Take): Promise<Blob> {
   const ref = doc(sessions, id, 'takes', t.id);
   const parts = await Promise.all(Array.from({ length: t.parts }, (_, k) => getDoc(doc(ref, 'parts', String(k)))));
+  if (parts.some((p) => !p.exists())) throw new Error('A part of this track is missing.');
   const b64 = parts.map((p) => String(p.data()?.data ?? '')).join('');
   const bin = atob(b64);
   const u8 = new Uint8Array(bin.length);

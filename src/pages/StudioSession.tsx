@@ -12,6 +12,11 @@ import { EditorMark, EditorTool } from '../media/EditorBar';
 import '../media/recording-start.css';
 import { connectAudio, DEFAULT_STUDIO_MINUTES, endSession, joinSession, LIVE_RATE, loadTake, saveLive, sessionLink, setSession, uploadTake, watchLive, watchPeers, watchSession, watchStudioLimit, watchTakes, type Live, type Peer, type Session, type Take } from '../lib/studio';
 import { decodeSound } from '../lib/sound';
+import { useLeaveGuard } from '../lib/leaveGuard';
+import { newId } from '../lib/tasks';
+import { useUnloadWarning } from '../media/unsavedWork';
+import { KeptTakes, useKeptTakes, type KeptTake } from '../media/keptTakes';
+import { NSelect } from '../components/Select';
 import { SoundEditor, type SoundSource } from '../media/SoundEditor';
 import { openChat, sendMsg, setQuiet, type Chat, type Person } from '../lib/chat';
 import { createSession } from '../lib/studio';
@@ -151,6 +156,22 @@ export function StudioSession() {
   // ------------------------------------------------------------ recording a round
   const rec = useRef<{ r: MediaRecorder; chunks: Blob[]; start: number; round: number } | null>(null);
   const [count, setCount] = useState(0);
+  // My voice, from the moment it stops until it is in the session.
+  const voices = useKeptTakes(me?.uid, 'together:' + id);
+  const [sending, setSending] = useState('');
+  const sendTake = async (t: KeptTake) => {
+    if (!me) return;
+    setSending(t.id);
+    setStatus('Sending your track…');
+    try {
+      await uploadTake(id, me, t.round ?? 0, t.blob, t.start ?? 0, t.duration ?? 0, (p) => setStatus(`Sending your track… ${Math.round(p * 100)}%`));
+      await voices.drop(t);
+      setStatus('');
+    } catch {
+      setStatus('We couldn’t send your track.');
+    }
+    setSending('');
+  };
   const round = s?.round ?? 0;
   const recording = s?.state === 'recording';
   const limitMs = limitMin * 60000;
@@ -201,43 +222,57 @@ export function StudioSession() {
       const wait = localStart - Date.now();
       if (wait <= 0) begin();
       else {
-        rec.current = { r: null as unknown as MediaRecorder, chunks: [], start: 0, round: s.round };
+        const waiting = { r: null as unknown as MediaRecorder, chunks: [], start: 0, round: s.round };
+        rec.current = waiting;
         const tick = window.setInterval(() => setCount(Math.max(0, Math.ceil((localStart - Date.now()) / 1000))), 100);
         const t = window.setTimeout(() => (window.clearInterval(tick), begin()), wait);
-        return () => (window.clearTimeout(t), window.clearInterval(tick));
+        // Stopped, or the microphone changed, before it began: no number is left on the screen.
+        return () => { window.clearTimeout(t); window.clearInterval(tick); setCount(0); if (rec.current === waiting) rec.current = null; };
       }
     }
     if (s.state === 'stopped' && rec.current && rec.current.round === s.round && rec.current.r) {
       const { r, chunks, start, round: rd } = rec.current;
       rec.current = { ...rec.current, r: null as unknown as MediaRecorder };
       r.onstop = async () => {
-        const blob = new Blob(chunks, { type: r.mimeType || 'audio/webm' });
-        setStatus('Sending your track…');
-        try {
-          await uploadTake(id, me, rd, blob, start, (Date.now() + offset.current - start) / 1000, (p) => setStatus(`Sending your track… ${Math.round(p * 100)}%`));
-          setStatus('');
-        } catch {
-          setStatus('We couldn’t send your track. Check your connection and try again.');
-        }
+        // Kept in this browser first, and sent from there.
+        const take: KeptTake = { id: newId(), uid: me.uid, where: 'together:' + id, at: Date.now(), name: `${s.title || 'Recording session'}, your voice${rd > 1 ? ` ${rd}` : ''}`, blob: new Blob(chunks, { type: r.mimeType || 'audio/webm' }), round: rd, start, duration: (Date.now() + offset.current - start) / 1000 };
+        setSending(take.id);
+        await voices.keep(take);
+        await sendTake(take);
       };
       r.stop();
     }
   }, [s?.state, s?.round, s?.startAt, mic, me]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Left over from before a reload: sent now, unless it had arrived after all.
+  const sentOld = useRef(false);
+  const ended = !!s?.ended;
+  useEffect(() => {
+    if (!s || ended || !me || !voices.loaded || sentOld.current) return;
+    sentOld.current = true;
+    void (async () => { for (const t of voices.list) if (t.id !== sending) await sendTake(t); })();
+  }, [!!s, ended, me, voices.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const startRound = async () => {
+    if (takes.length && !(await ask('Record again? What you’ve recorded so far stays here, and you can open it until the session ends.', { ok: 'Record again', danger: false }))) return;
     setSaved(false);
+    setPickRound(0);
     // Everyone starts at the same moment, three seconds from now on the shared clock.
     await setSession(id, { state: 'recording', round: round + 1, startAt: Date.now() + offset.current + 3200 });
     setStatus('');
   };
   const stopRound = () => setSession(id, { state: 'stopped' });
   const roundTakes = takes.filter((t) => t.round === round);
+  // Every recording made here can still be opened: the last one, unless another is chosen.
+  const [pickRound, setPickRound] = useState(0);
+  const rounds = [...new Set(takes.map((t) => t.round))].sort((a, b) => a - b);
+  const openRound = pickRound && rounds.includes(pickRound) ? pickRound : round;
+  const openTakes = takes.filter((t) => t.round === openRound);
   // Only the voices this round really has: someone who never recorded isn’t waited for.
   const expected = (s?.members ?? []).filter((u) => roundTakes.some((t) => t.uid === u) || live.some((l) => l.uid === u && l.round === round && l.peaks.length));
   const openEditor = async () => {
     setStatus('Opening the tracks…');
     try {
-      const list = await Promise.all(roundTakes.map(async (t) => ({ t, buffer: await decodeSound(await loadTake(id, t)) })));
+      const list = await Promise.all(openTakes.map(async (t) => ({ t, buffer: await decodeSound(await loadTake(id, t)) })));
       if (!list.length) return setStatus('No tracks yet.');
       const t0 = Math.min(...list.map((x) => x.t.start));
       const mine = list.find((x) => x.t.uid === me?.uid) ?? list[0];
@@ -262,14 +297,25 @@ export function StudioSession() {
     return onSnapshot(doc(db, 'chats', s.chatId), (d) => setChat(d.exists() ? ({ id: d.id, ...(d.data() as Omit<Chat, 'id'>) }) : null), () => setChat(null));
   }, [s?.chatId]);
 
+  // Leaving: a voice being recorded goes, and one being sent waits in this browser.
+  const recordingMine = recording && !!mic;
+  useUnloadWarning(recordingMine || !!sending);
+  const leave = async (go: () => void) => {
+    if (recordingMine) { if (!(await ask('Leave while you’re recording? Your voice in this round goes. The others can carry on. You can’t undo this.', { ok: 'Leave the session', danger: true }))) return; }
+    else if (sending && !(await ask('Leave while your voice is being sent? We’ve kept it in this browser. Open this session here again to send it.', { ok: 'Leave the session', danger: false }))) return;
+    go();
+  };
+  useLeaveGuard(recordingMine || !!sending, (go) => void leave(go));
+
   if (s === undefined || !me) return <Loader label="Opening the session" />;
-  if (s === null)
+  if (s === null || (s.ended && !editing))
     return (
       <div className="studio">
         <header className="studio-bar">
           <EditorMark kind="audio" kindName="Record together" back={{ to: '/media', label: 'Back to Media Editor' }}><b className="ed-title">Recording session</b></EditorMark>
         </header>
-        <main className="dp-msg"><h1>This session isn’t here any more</h1><p>It has ended, or you’re not invited to it.</p><Link className="btn primary" to="/media">Open Media Editor</Link></main>
+        <main className="dp-msg"><h1>This session isn’t here any more</h1><p>It has ended, or you’re not invited to it.</p><Link className="btn primary" to="/media">Open Media Editor</Link>
+          <KeptTakes list={voices.list} say={() => 'It wasn’t sent before the session ended. Download it to keep it.'} drop={(t) => void voices.drop(t)} /></main>
       </div>
     );
   if (editing)
@@ -289,6 +335,7 @@ export function StudioSession() {
   const myLevel = levels[me.uid] ?? 0;
   const stopped = s.state === 'stopped' && round > 0;
   const missing = expected.filter((u) => u !== me.uid && !roundTakes.some((t) => t.uid === u)).map(nameOf);
+  const unsent = voices.list.some((t) => t.round === round);
   const isHere = (u: string) => u === me.uid || peers.some((p) => p.uid === u && Date.now() - p.seen < 15000);
   const end = async () => {
     if (!(await ask('End the session? The tracks here go for everyone who hasn’t kept their own copy. You can’t undo this.', { ok: 'End the session', danger: true }))) return;
@@ -303,8 +350,7 @@ export function StudioSession() {
           // Your voice is sent when the round stops, so leaving in the middle of one loses it.
           if (e.metaKey || e.ctrlKey) return;
           e.preventDefault();
-          if (!recording) return navigate('/media');
-          void ask('Leave while you’re recording? Your voice in this round goes. The others can carry on. You can’t undo this.', { ok: 'Leave the session', danger: true }).then((yes) => { if (yes) navigate('/media'); });
+          void leave(() => navigate('/media'));
         } }}><b className="ed-title">{s.title || 'Recording session'}</b></EditorMark>
         <span className="sx-fill" />
         <span className="sx-tools"><EditorTool icon="link" label="Copy link" tip="Copy the link for anyone invited" onClick={() => void copyText(sessionLink(id)).then(() => showToast('The link is copied. Send it to anyone invited.'))} /></span>
@@ -355,13 +401,14 @@ export function StudioSession() {
             </section>
           )}
 
+          {!recording && <KeptTakes list={voices.list.filter((t) => t.id !== sending)} say={() => 'It isn’t sent yet. We’ve kept it in this browser.'} again={sending ? undefined : (t) => void sendTake(t)} drop={(t) => void voices.drop(t)} />}
           <footer className="rt-foot">
             <div className="rt-say" role="status">
               {micError ? <><b role="alert">{micError}</b><button type="button" className="btn" onClick={() => setAskMic((n) => n + 1)}>Try again</button></>
                 : count > 0 ? <><b className="rt-time">{count}</b><span>Everyone starts together</span></>
                 : recording ? <><b className="rt-time" role="timer" aria-live="off">{mmss(elapsed)}</b>{left < 60000 && <span>Stops by itself in {mmss(left)}</span>}</>
                   : saved ? <><b>It’s in My Files</b><span>Each voice is on its own track. Everyone here can open the same tracks.</span></>
-                    : stopped ? <><b>{missing.length ? `Waiting for ${missing.join(' and ')}…` : 'Everyone’s voice is here'}</b>{status && <span>{status}</span>}</>
+                    : stopped ? <><b>{sending ? 'Sending your voice' : unsent ? 'Your voice isn’t sent yet' : missing.length ? `Waiting for ${missing.join(' and ')}…` : 'Everyone’s voice is here'}</b>{status && <span>{status}</span>}</>
                       : <><b>{host ? 'Press record when everyone is here' : `${nameOf(s.host)} starts the recording`}</b><span>{camError || status || 'Wear headphones, so each track has only one voice.'}</span></>}
             </div>
             <div className="rt-controls">
@@ -369,8 +416,9 @@ export function StudioSession() {
               {stopped ? (
                 <span className="rt-next">
                   {again}
+                  {rounds.length > 1 && <NSelect aria-label="Which recording to open" value={String(openRound)} onChange={(e) => { setPickRound(Number(e.target.value)); setSaved(false); }}>{rounds.map((r) => <option key={r} value={String(r)}>{`Recording ${r}`}</option>)}</NSelect>}
                   {saved ? host && <button type="button" className="btn primary" onClick={() => void end()}>End the session</button>
-                    : <button type="button" className={'btn' + (missing.length ? '' : ' primary')} onClick={() => void openEditor()} disabled={!roundTakes.length}>{missing.length ? `Open without ${missing.map((n) => n.split(' ')[0]).join(' and ')}` : 'Open the tracks'}</button>}
+                    : <button type="button" className={'btn' + (missing.length ? '' : ' primary')} onClick={() => void openEditor()} disabled={!openTakes.length}>{missing.length && openRound === round ? `Open without ${missing.map((n) => n.split(' ')[0]).join(' and ')}` : 'Open the tracks'}</button>}
                 </span>
               ) : host ? (
                 <button type="button" className={'rs-rec rt-rec' + (recording ? ' on' : '')} disabled={!recording && !mic} onClick={() => void (recording ? stopRound() : startRound())} aria-label={recording ? 'Stop recording' : 'Start recording'}><i /></button>

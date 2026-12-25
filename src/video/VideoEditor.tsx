@@ -10,7 +10,7 @@ import { showToast } from "../components/Window";
 import type { From } from "../lib/openFile";
 import { useLeaveGuard } from "../lib/leaveGuard";
 import { isMac, keyLabel } from "../lib/keys";
-import { askText } from "../lib/ask";
+import { ask, askText } from "../lib/ask";
 import { useAuth } from "../lib/auth";
 import { useMyOrg } from "../lib/admin";
 import { useColleagues } from "../lib/sharing";
@@ -20,6 +20,7 @@ import { fitStretch, keepPlace } from "../lib/timelineEdits";
 import { useEditorLeft } from "../media/returnFocus";
 import { ClipBox, HEAD_W, Playhead, Ruler, TrackHead, Transport, zoomWheel } from "../media/Timeline";
 import { EditorNote } from "../media/EditorNote";
+import { KeptTakes, useKeptTakes, type KeptTake } from "../media/keptTakes";
 import { NewMedia, type NewKind } from "../media/NewMedia";
 import { askDiscard, askGoBack, askLeave, useUnloadWarning } from "../media/unsavedWork";
 import { archiveGet, loadManifest, useArchive, type ArchiveItem } from "../lib/archive";
@@ -316,7 +317,8 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     }
   };
   // to: "video" opens the file as this video; "take" puts a voice-over on the timeline, where it was recorded.
-  const upload = async (files: File[], to?: "video" | "take", at = 0) => {
+  // True once everything is in.
+  const upload = async (files: File[], to?: "video" | "take", at = 0): Promise<boolean> => {
     engine.current?.pause();
     setBusy("Uploading…");
     say("");
@@ -325,12 +327,12 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       for (const f of files) {
         const info = await mediaInfo(f);
         const id = await saveAsset(f, { ...fileMeta, name: f.name, kind: info.kind, duration: info.duration }, (n) => setBusy(`Uploading ${f.name} · ${Math.round(n * 100)}%`));
-        if (!alive.current) return;
+        if (!alive.current) return false;
         const asset = { id, name: f.name, kind: info.kind, duration: info.duration } as VideoAsset;
         if (to === "video") {
           oneClip(plainName(f.name), asset);
           setDirty(true);
-          return;
+          return true;
         }
         const take = clipFor(asset, at), taken = to === "take" && addTake(projectRef.current, take);
         if (taken && validProject(taken)) {
@@ -342,11 +344,23 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       }
       addAssets(list);
       setAdding("");
+      return true;
     } catch (e) {
-      say(told(e, "We couldn’t add that just now. Check your connection and try again. Your video is still here."));
+      say(to === "take" ? "We couldn’t add your voice-over just now. We’ve kept it in this browser." : told(e, "We couldn’t add that just now. Check your connection and try again. Your video is still here."));
+      return false;
     } finally {
       setBusy("");
     }
+  };
+  // A voice-over, from the moment it stops until it is on the timeline: kept in this browser first, and added from
+  // there. A video that was never saved has no place of its own yet, so its voice-overs wait under “new”.
+  const voicePlace = (saved: boolean) => `video:${saved || (routeId && routeId !== "new") ? projectId : "new"}`;
+  const voices = useKeptTakes(uid || undefined, voicePlace(kept));
+  const [addingTake, setAddingTake] = useState("");
+  const addVoice = async (t: KeptTake) => {
+    setAddingTake(t.id);
+    if (await upload([new File([t.blob], t.name, { type: t.blob.type })], "take", t.from ?? 0)) await voices.drop(t);
+    if (alive.current) setAddingTake("");
   };
   const began = useRef(false);
   useEffect(() => {
@@ -606,7 +620,9 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         engine.current?.pause();
         setTakeAt(null);
         const n = library.filter((a) => a.owner === uid && a.name.startsWith("Voice-over")).length + 1;
-        void upload([new File(chunks, `Voice-over ${n}`, { type: r.mimeType })], "take", from);
+        const take: KeptTake = { id: newId(), uid, where: voicePlace(kept), at: Date.now(), name: `Voice-over ${n}`, blob: new Blob(chunks, { type: r.mimeType }), from };
+        setAddingTake(take.id);
+        void voices.keep(take).then(() => addVoice(take));
       };
       say("");
       setBegun(true);
@@ -654,6 +670,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       await saveProject(uid, as.id, as.project);
       if (projectRef.current === now) setDirty(false);
       setKept(true);
+      if (!kept) void voices.move(`video:${as.id}`);
       if (address && !onSaved && routeId !== as.id) {
         becomes(as.id);
         navigate(`/media/video/${as.id}`, { replace: true, state: from ? { from } : undefined });
@@ -701,16 +718,18 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     if (dirty && (await askGoBack())) reopen();
   };
   const exit = () => (onBack ? onBack() : navigate(from?.to ?? "/media", { state: from?.state }));
-  const free = useUnloadWarning(dirty || !!making || takeAt !== null);
+  const free = useUnloadWarning(dirty || !!making || recording || !!addingTake);
   const leave = async (go: () => void) => {
     if (making?.stage === "record") return;
+    if (recording && !(await ask("Leave while you’re recording? Your voice-over so far goes. You can’t undo this.", { ok: "Leave", danger: true }))) return;
+    if (addingTake && !(await ask("Leave while your voice-over is being added? We’ve kept it in this browser. Open this video here again to add it.", { ok: "Leave", danger: false }))) return;
     if (dirty) {
       const a = await askLeave("video");
       if (a === "stay" || (a === "save" && !(await save(false)))) return;
     }
     go();
   };
-  useLeaveGuard(dirty, (go) => void leave(go));
+  useLeaveGuard(dirty || recording || !!addingTake, (go) => void leave(go));
   const goTo = (to: string) => void leave(() => navigate(to));
   const newMedia = (k: NewKind) => {
     setAsking(false);
@@ -937,6 +956,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         main={{ label: "Finish", icon: "export", tip: `Finish the video (${keyLabel("Mod+E")})`, disabled: !ready || locked || !long, onClick: openFinish }}
       />
       <input ref={sourceInput} type="file" multiple accept="video/*,audio/*,image/*" hidden onChange={(e) => { void upload(Array.from(e.target.files || [])); e.target.value = ""; }} />
+      {!recording && ready && <KeptTakes list={voices.list.filter((t) => t.id !== addingTake)} say={() => "It isn’t in the video yet. We’ve kept it in this browser."} again={locked ? undefined : (t) => void addVoice(t)} againLabel="Add it" drop={(t) => void voices.drop(t)} />}
       {!begun ? <VideoStart busy={busy} error={message} onUpload={() => sourceInput.current?.click()} onFiles={() => setAdding("files")} onVoice={() => void record()} /> : (
       <SidePaneLayout panels={panels} label="Settings" tabs={[["video", "Video"], ...(thing ? [["picked", thing] as ["picked", string]] : [])]} tab={paneTab} onTab={setPaneTab} pane={pane}>
       <main className="vx-centre">
