@@ -8,6 +8,7 @@ import { auth } from '../lib/firebase';
 import { formatBytes } from '../lib/archive';
 import { acceptFor, allowed, canPreview, FILE_KINDS, fileUrl, kindOf, removeFile, sendFile, shrinkPhoto, SIZES, type FileKind, type SentFile } from '../lib/uploads';
 import { UiIcon } from '../components/UiIcon';
+import { useCloseGuard } from '../components/SaveState';
 import { registerElement, type ElementProps } from './elementKinds';
 import { ElementPanel, PCheck, PHint } from './ElementPanel';
 import { RichAttrField } from './RichAttrField';
@@ -41,7 +42,7 @@ function FileRow({ classId, f, onRemove }: { classId: string; f: SentFile; onRem
       }
     } catch {
       w?.close();
-      void tell('We couldn’t open the file.');
+      void tell('We couldn’t open that file. Check your connection and try again.');
     }
   };
   return (
@@ -89,21 +90,26 @@ export function UploadBox({ classId, a, value, onChange, disabled, sample }: { c
   const latest = useRef(files);
   latest.current = files;
 
+  // Closed now, a file still on its way would never arrive: the browser asks first.
+  useCloseGuard(busy.length > 0);
+
   const add = async (list: FileList | File[]) => {
     setError('');
+    // Every file that couldn't go is named, not only the last one.
+    const wrong: string[] = [], say = (t: string) => { wrong.push(t); setError(wrong.join(' ')); };
     const uid = auth.currentUser?.uid;
     if (!uid || !onChange) return setError('Sign in to hand in files.');
     const all = Array.from(list);
     const take = all.slice(0, Math.max(0, room));
-    if (all.length > take.length) setError(`You can send ${max === 1 ? 'one file' : `up to ${max} files`}.`);
+    if (all.length > take.length) say(`You can send ${max === 1 ? 'one file' : `up to ${max} files`}.`);
     for (const f0 of take) {
       if (!allowed(kinds, f0)) {
-        setError(`${f0.name} isn’t a kind of file this task takes.`);
+        say(`${f0.name} isn’t a kind of file this task takes.`);
         continue;
       }
       const f = a.shrink ? await shrinkPhoto(f0) : f0;
       if (f.size > maxB) {
-        setError(`${f.name} is ${formatBytes(f.size)}. Files can be up to ${a.maxMB} MB.`);
+        say(`${f.name} is ${formatBytes(f.size)}. Files can be up to ${a.maxMB} MB.`);
         continue;
       }
       setBusy((b) => [...b, { name: f.name, p: 0 }]);
@@ -112,7 +118,7 @@ export function UploadBox({ classId, a, value, onChange, disabled, sample }: { c
         onChange({ files: [...latest.current, sent] });
         latest.current = [...latest.current, sent];
       } catch {
-        setError(`${f.name} couldn’t be sent. Check your connection and try again.`);
+        say(`${f.name} couldn’t be sent. Check your connection and try again.`);
       }
       setBusy((b) => b.filter((x) => x.name !== f.name));
     }

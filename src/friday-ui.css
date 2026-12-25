@@ -450,6 +450,7 @@ body .dp .cd-main.has-nav .dn { top: 160px; max-height: calc(100dvh - 220px); }
 .cm-margin:hover { background: color-mix(in srgb, var(--accent-text) 8%, var(--paper)); }
 @keyframes cm-pop { from { transform: scale(.7); opacity: 0; } }
 .cm-mark { cursor: pointer; transition: background .12s; }
+.cm-mark:has(.cm-off) { background: none; border: 0; cursor: inherit; }
 @media print { .cm-margin { display: none; } .cm-mark { background: none; border: 0; } }
 /* Room for comment threads beside the page on wide windows. */
 @media (min-width: 1200px) {

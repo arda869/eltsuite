@@ -1,5 +1,6 @@
 import type { PDFPage } from 'pdf-lib';
 import { openPdf } from '../pdfData';
+import { openPages, stillPictures } from '../protected';
 import { sidesOf, type Layout } from './impose';
 
 // Save paper and ink: two pages on a sheet, a booklet, and black and white without grey backgrounds.
@@ -14,7 +15,7 @@ export async function placed(out: Awaited<ReturnType<(typeof import('pdf-lib'))[
   return { w, h, draw: (to: PDFPage, x: number, y: number, k: number) => to.drawPage(em, { x: x + (r === 180 ? b.width : r === 270 ? b.height : 0) * k, y: y + (r === 90 ? b.width : r === 180 ? b.height : 0) * k, xScale: k, yScale: k, rotate: degrees(-r) }) };
 }
 export async function impose(bytes: Uint8Array, how: Layout, paper: PaperSize): Promise<Uint8Array> {
-  const { PDFDocument } = await lib(), from = await PDFDocument.load(bytes, { ignoreEncryption: true }), out = await PDFDocument.create(), pages = await Promise.all(from.getPages().map((p) => placed(out, p)));
+  const { PDFDocument } = await lib(), from = await openPages(bytes), out = await PDFDocument.create(), pages = await Promise.all(from.getPages().map((p) => placed(out, p)));
   const [short, long] = PAPER[paper], wide = pages[0].w > pages[0].h;
   for (const side of sidesOf(pages.length, how)) {
     // Upright pages lie side by side on a sheet on its side; wide ones go one above the other.
@@ -25,7 +26,7 @@ export async function impose(bytes: Uint8Array, how: Layout, paper: PaperSize): 
       p.draw(sheet, (across ? i * cw : 0) + (cw - p.w * k) / 2, (ch < H ? (1 - i) * ch : 0) + (ch - p.h * k) / 2, k);
     });
   }
-  return out.save();
+  return stillPictures(bytes, await out.save());
 }
 
 // How dark a grey prints. Paper, tints and pale panels print as nothing; words print darker than they were.

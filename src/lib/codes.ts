@@ -114,7 +114,8 @@ export async function joinWithCode(c: InviteCode, me: { uid: string; name: strin
 export async function readCode(typed: string): Promise<InviteCode | null> {
   const code = cleanCode(typed);
   if (code.length < 8) return null;
-  const s = await getDoc(doc(db, 'inviteCodes', code));
+  // A lost connection has the sign-in page's own code for it, so the form says so.
+  const s = await getDoc(doc(db, 'inviteCodes', code)).catch((e) => { throw e?.code === 'unavailable' ? Object.assign(new Error('No connection'), { code: 'auth/network-request-failed' }) : e; });
   return s.exists() ? { ...(s.data() as Omit<InviteCode, 'code'>), code: s.id } : null;
 }
 

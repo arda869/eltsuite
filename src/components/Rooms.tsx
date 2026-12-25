@@ -8,6 +8,7 @@ import { CallScreen } from './CallScreen';
 import { useLocation } from 'react-router-dom';
 import { quietNow } from '../lib/status';
 import { tell } from '../lib/ask';
+import { isSupportTab } from '../lib/proxy';
 import { useTeacherSessions } from '../lib/sessions';
 import { UiIcon } from './UiIcon';
 import type { MenuItem } from './ContextMenu';
@@ -18,6 +19,9 @@ import { PersonFace } from './avatars';
 
 // Everywhere in the app: the call you have open, and calls coming in to you.
 export function CallHost() {
+  return isSupportTab() ? null : <Calls />;
+}
+function Calls() {
   const { user, profile } = useAuth();
   const loc = useLocation();
   const me = profile?.role === 'learner' ? profile.learnerId : user?.uid;

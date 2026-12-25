@@ -2,6 +2,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { latin } from '../../lib/pdfText';
 import type { PageSize } from '../pdfData';
 import { openPdf } from '../pdfData';
+import { stillPictures } from '../protected';
 import { finishPdf } from '../edit/client';
 import { edgesOf } from './edges';
 import { headerStamps, topLine, type Rect } from './header';
@@ -51,7 +52,8 @@ export async function abCopy(of: CopyOf, who: Who, ab: Ab | undefined, titles: R
   if (!keep.length) throw new Error(`${learnerName(who)} has no pages.`);
   // The meaning of a word that only the other learner sees would give it away.
   const w = of.words, words = w && { ...w, list: w.list.filter((x) => keep.includes(x.page) && !(hide[x.page] ?? []).some((p) => (x.x ?? -1) >= p.x - 0.005 && (x.x ?? -1) < p.x + p.w && (x.y ?? -1) >= p.y - 0.005 && (x.y ?? -1) < p.y + p.h)) };
-  let bytes = await learnersCopy({ ...of, words }, keep);
+  const first = await learnersCopy({ ...of, words }, keep);
+  let bytes = first;
   const sizes = keep.map((n) => of.pages[n]), cut = keep.flatMap((n, i) => (hide[n] ? [i] : []));
   if (cut.length) {
     const { PDFDocument, StandardFonts } = await import('pdf-lib/dist/pdf-lib.esm.js'), pdf = await openPdf(bytes.slice()), from = await PDFDocument.load(bytes), out = await PDFDocument.create(), whole = keep.map((_, i) => i).filter((i) => !cut.includes(i)), took = await out.copyPages(from, whole);
@@ -66,5 +68,5 @@ export async function abCopy(of: CopyOf, who: Who, ab: Ab | undefined, titles: R
     bytes = await out.save();
   }
   const all = await edgesOf(of.file, of.pages, of.edits), edges = Object.fromEntries(keep.map((n, i) => [i, all[n] ?? []]));
-  return finishPdf(bytes, keep.map((_, i) => i), topLine(learnerName(who), sizes, edges, headerStamps(of.header, of.pages, keep, all)));
+  return stillPictures(first, await finishPdf(bytes, keep.map((_, i) => i), topLine(learnerName(who), sizes, edges, headerStamps(of.header, of.pages, keep, all))));
 }

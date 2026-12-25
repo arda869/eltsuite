@@ -12,7 +12,7 @@ import { moreRef, openMore, type MenuItem } from '../components/ContextMenu';
 // all on the card. Threads marked as done stay in the Done list and can be opened again.
 
 export type Msg = { by: string; name: string; color: string; text: string; at: number; edited?: number; from?: 'word' };
-export type Thread = Msg & { quote?: string; resolved?: boolean; resolvedBy?: string; resolvedAt?: number; r?: Record<string, Msg> };
+export type Thread = Msg & { quote?: string; resolved?: boolean; resolvedBy?: string; resolvedAt?: number; /** Where its words are, when they aren’t marked in the text (commentPlaces.ts). */ spot?: { tab: string; a: string; b: string }; r?: Record<string, Msg> };
 
 // “Just now”, “5 min ago”, “14:05”, “Yesterday 14:05”, “24 Nov”.
 export function when(at: number, now = Date.now()) {
@@ -28,7 +28,7 @@ export function when(at: number, now = Date.now()) {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) });
 }
 
-function Message({ m, mine, onEdit, onDelete }: { m: Msg; mine: boolean; onEdit?: (text: string) => void; onDelete?: () => void }) {
+function Message({ m, mine, onEdit, onDelete }: { m: Msg; mine: boolean; onEdit?: (text: string) => Promise<boolean>; onDelete?: () => void }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(m.text);
   const [menu, setMenu] = useState(false);
@@ -36,7 +36,7 @@ function Message({ m, mine, onEdit, onDelete }: { m: Msg; mine: boolean; onEdit?
     ...(onEdit ? [{ label: 'Edit', icon: 'edit', onClick: () => { setText(m.text); setEditing(true); } }] : []),
     ...(onDelete ? [{ label: 'Delete', icon: 'trash', danger: true, onClick: onDelete }] : []),
   ];
-  const save = () => { const t = text.trim(); if (t && t !== m.text) onEdit?.(t); setEditing(false); };
+  const save = () => { const t = text.trim(); setEditing(false); if (t && t !== m.text) void onEdit?.(t).then((ok) => { if (!ok) { setText(t); setEditing(true); } }); };
   return (
     <div className="cm-msg" data-menu-row>
       <span className="cm-face"><PersonFace id={m.from ? undefined : m.by} name={m.name} size={28} /></span>
@@ -77,14 +77,14 @@ function Message({ m, mine, onEdit, onDelete }: { m: Msg; mine: boolean; onEdit?
 
 export function CommentThread({ id, t, me, active, onOpen, onReply, onResolve, onReopen, onEdit, onDelete, onHover }: {
   id: string; t: Thread; me: string; active: boolean;
-  onOpen: () => void; onReply: (text: string) => void; onResolve?: () => void; onReopen?: () => void;
-  onEdit: (reply: string | null, text: string) => void; onDelete: (reply: string | null) => void; onHover?: (on: boolean) => void;
+  onOpen: () => void; /** False when it couldn’t be saved: the words stay in the box. */ onReply: (text: string) => Promise<boolean>; onResolve?: () => void; onReopen?: () => void;
+  onEdit: (reply: string | null, text: string) => Promise<boolean>; onDelete: (reply: string | null) => void; onHover?: (on: boolean) => void;
 }) {
   const [text, setText] = useState('');
   const box = useRef<HTMLDivElement>(null);
   const replies = Object.entries(t.r ?? {}).sort((a, b) => a[1].at - b[1].at);
   useEffect(() => { if (active) box.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [active]);
-  const send = () => { const x = text.trim(); if (!x) return; onReply(x); setText(''); };
+  const send = () => { const x = text.trim(); if (!x) return; setText(''); void onReply(x).then((ok) => { if (!ok) setText((now) => now || x); }); };
   return (
     <div
       ref={box}

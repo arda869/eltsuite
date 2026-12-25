@@ -1,6 +1,6 @@
 import { DateTimeField } from './DateTimeField';
 import { useEffect, useState } from 'react';
-import { closeUnlessTyped } from '../lib/ask';
+import { closeUnlessTyped, tell } from '../lib/ask';
 import { Window } from './Window';
 import { Avatar } from './avatars';
 import { MoreButton } from './MoreButton';
@@ -68,8 +68,12 @@ export function AnnounceDialog({ classId, roster, live, onClose }: { classId: st
     try {
       setErr('');
       const mail = byEmail && body ? { email: { subject: subject.trim() || suggestedEmailSubject(text), content: body, byUid: user?.uid ?? '', byName: user?.displayName || 'Your teacher' } } : {};
-      const sent = await postAnnouncement(classId, { ...mail, text: text.trim() || plainOf(body).slice(0, 400), ...(link.trim() ? { link: link.trim() } : {}), to: all ? 'all' : picked, chime: withChime, pinned, ...(laterAt > Date.now() ? { sendAt: laterAt } : {}), byName: (user?.displayName || 'Teacher').split(' ')[0] });
+      const sent = await postAnnouncement(classId, { ...mail, text: text.trim() || plainOf(body).slice(0, 400), ...(link.trim() ? { link: link.trim() } : {}), to: all ? 'all' : picked, chime: withChime, pinned, ...(laterAt > Date.now() ? { sendAt: laterAt } : {}), byName: (user?.displayName || 'Teacher').split(' ')[0] }, (e) => {
+        console.error(e);
+        void tell('We couldn’t send your announcement. Check your connection, then write it again.');
+      });
       if (laterAt > Date.now()) showUndo('It goes out ' + toLocal(laterAt) + '.', () => cancelScheduled(classId, sent.id));
+      else if (!navigator.onLine) showUndo('You’re offline. It goes out when you’re back online.', () => retract(classId, sent.id));
       else showUndo('Sent to ' + (all ? 'the whole class' : picked.length === 1 ? nameOf(picked[0]) : picked.length + ' learners') + '.', () => retract(classId, sent.id));
       onClose();
     } catch (e) {

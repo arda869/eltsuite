@@ -136,3 +136,15 @@ test('faces and thumbs on paper are the ones on screen: five in a survey, four i
   assert.equal(one('survey', { id: 's', questions: [q('thumbs')] }), 3);
   assert.equal(one('reflect', { id: 's', items: [q('faces')] }), 4);
 });
+
+test('shapes, pictures and codes on a PDF page print with it, and the answer key does not', () => {
+  const box = (attrs, words = '') => ({ type: 'pdfBox', attrs: { page: 0, x: 0.1, y: 0.1, w: 0.3, ...attrs }, content: [P(words || ' ')] });
+  const flat = M.flattenTask(task({ type: 'pdfBlock', attrs: { src: 'media:one', pages: [{ w: 595, h: 842 }], title: 'Map' }, content: [
+    { type: 'pdfShape', attrs: { page: 0, kind: 'tick', x1: 0.1, y1: 0.1, x2: 0.2, y2: 0.2, color: 'ink' } },
+    box({ art: { kind: 'qr', url: 'https://example.org/a', title: 'Listen', video: false } }),
+    box({ key: true, art: { kind: 'pic', src: 'data:image/png;base64,KEY', alt: 'key', ar: 1 } }),
+    box({ key: true }, 'the answers')] }));
+  const { key } = flat.blocks.flatMap((b) => b.runs ?? []).find((r) => r.pic).pic, drawn = JSON.parse(key.slice(key.indexOf('#') + 1));
+  assert.deepEqual(drawn.map((d) => [d.type, d.kind ?? d.art.title]), [['pdfShape', 'tick'], ['pdfBox', 'Listen']]);
+  assert.doesNotMatch(JSON.stringify(flat), /the answers|KEY/);
+});

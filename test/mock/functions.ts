@@ -532,6 +532,11 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if (d.action === 'check') await setDoc(doc(db, answerPath), { checkedParts, ...(complete ? { checked: true, ...scoreTask(all, fullKey, answer.responses ?? {}), toMark: toMarkIds(all, fullKey, answer.responses ?? {}), waiting: waitingFlag({ toMark: toMarkIds(all, fullKey, answer.responses ?? {}), marks: answer.marks, corrections: answer.corrections }), submittedAt: Date.now(), attempts: (answer.attempts ?? 0) + 1 } : {}) }, { merge: true });
     return { data: { checkedParts, key, complete } };
   }
+  if (name === 'signInAs') {
+    const u = JSON.parse(localStorage.getItem('mockauth') || '{}')[d.uid];
+    if (!u) throw Object.assign(new Error('There is no account like that.'), { code: 'functions/not-found' });
+    return { data: { token: 'pass:' + d.uid, name: u.displayName } };
+  }
   if(name==='deleteAccount'){if(localStorage.getItem('mockDeleteError'))throw Error(localStorage.getItem('mockDeleteError')!);localStorage.setItem('mockDeleteRequest',JSON.stringify(d));return {data:{accepted:true}};}
   if(name==='deleteLearnerIdentity'){
     const {getAuth}=await import('./auth');

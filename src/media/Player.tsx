@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { loadManifest, loadTeacherManifest, soundUrl, useManifest, youTubeId, type Manifest, type ScriptLine } from '../lib/archive';
 import { expandSavedSongScript } from '../lib/songScript';
 import { UiIcon } from '../components/UiIcon';
+import { FloatBy } from '../components/FloatBy';
 import { decodeSound, fmtTime, peaks as peaksOf, toMono } from '../lib/sound';
 import { broadcast, useLiveAudio } from '../lib/liveAudio';
 import { PauseCard, PauseTicks, usePausePoints, type PauseUse } from './PausePoints';
@@ -81,6 +82,7 @@ export function useEngine(classId: string, mediaId: string, given?: Manifest | n
   const [broken, setBroken] = useState(false), [tries, setTries] = useState(0);
   const retry = () => { setError(''); setBroken(false); setTries((n) => n + 1); };
   const [rate, setRateState] = useState(1);
+  const rateRef = useRef(1);
   const [hostEl, setHostEl] = useState<HTMLElement | null>(null);
   const el = useRef<HTMLMediaElement | null>(null);
   const yt = useRef<any>(null);
@@ -92,6 +94,8 @@ export function useEngine(classId: string, mediaId: string, given?: Manifest | n
   const chooseVocals=(on:boolean)=>{setError('');if(el.current)switchPosition.current={time:el.current.currentTime,playing:!el.current.paused};setReady(false);setVocalsOn(on);};
   useEffect(()=>{setVocalsOn(!m?.stems?.vocalsOff);switchPosition.current=null;},[classId,mediaId,m?.stems?.vocalsOff]);
 
+  // The teacher replaced it: what was said about the old one no longer counts.
+  useEffect(() => { setError(''); setBroken(false); }, [m?.v]);
   // A sound or video element (stored sound, or a file on the web).
   useEffect(() => {
     if (!m || ytId) return;
@@ -99,6 +103,8 @@ export function useEngine(classId: string, mediaId: string, given?: Manifest | n
     let cancelled = false;
     const media: HTMLMediaElement = video ? document.createElement('video') : new Audio();
     media.preload = 'metadata';
+    // A new sound starts at the speed on the button (loading a file goes back to the default one).
+    media.defaultPlaybackRate = media.playbackRate = rateRef.current;
     if (media instanceof HTMLVideoElement) {
       media.playsInline = true;
       media.className = 'mp-video';
@@ -168,6 +174,7 @@ export function useEngine(classId: string, mediaId: string, given?: Manifest | n
         events: {
           onReady: (e: any) => {
             setReady(true);
+            if (rateRef.current !== 1) e.target.setPlaybackRate?.(rateRef.current);
             setDuration(e.target.getDuration?.() || 0);
           },
           onStateChange: (e: any) => {
@@ -213,8 +220,9 @@ export function useEngine(classId: string, mediaId: string, given?: Manifest | n
   }, []);
   const setRate = useCallback((r: number) => {
     setRateState(r);
+    rateRef.current = r;
     if (yt.current) yt.current.setPlaybackRate?.(r);
-    else if (el.current) el.current.playbackRate = r;
+    else if (el.current) el.current.defaultPlaybackRate = el.current.playbackRate = r;
   }, []);
   // Volume, remembered on this device for every player.
   const [volume, setVolumeState] = useState(() => {
@@ -237,8 +245,9 @@ export function useEngine(classId: string, mediaId: string, given?: Manifest | n
     else if (el.current) el.current.volume = out;
   }, []);
   useEffect(() => {
-    if (el.current) el.current.volume = volume;
-    else if (yt.current) yt.current.setVolume?.(Math.round(volume * 100));
+    const out = mutedRef.current || duckedRef.current ? 0 : volume;
+    if (el.current) el.current.volume = out;
+    else if (yt.current) yt.current.setVolume?.(Math.round(out * 100));
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   // Silent for a moment without changing the volume setting (a speaker who is switched off).
   const volRef = useRef(volume);
@@ -293,7 +302,7 @@ export function useWave(classId: string, mediaId: string, m: Manifest | null | u
             const top = p.reduce((a, v) => Math.max(a, v), 0.001);
             return p.map((v) => Math.min(1, v / top));
           })
-          .catch(() => null),
+          .catch(() => { waveCache.delete(key); return null; }),
       );
     let live = true;
     setW(null);
@@ -542,7 +551,7 @@ function VolumeMenu({ volume, onVolume }: { volume: number; onVolume: (v: number
         </svg>
       </button>
       {open && (
-        <span className="mp-speed-menu mp-vol-menu" role="dialog" aria-label="Volume">
+        <FloatBy className="mp-speed-menu mp-vol-menu" role="dialog" label="Volume">
           <span className="mp-speed-head">Volume</span>
           <span className="mp-vol-row">
             <button type="button" className="mp-vol-mute" onClick={() => (volume > 0 ? ((before.current = volume), onVolume(0)) : onVolume(before.current || 1))}>
@@ -551,7 +560,7 @@ function VolumeMenu({ volume, onVolume }: { volume: number; onVolume: (v: number
             <input type="range" min={0} max={1} step={0.05} value={volume} onChange={(ev) => onVolume(Number(ev.target.value))} aria-label="Volume" />
             <b>{Math.round(volume * 100)}%</b>
           </span>
-        </span>
+        </FloatBy>
       )}
     </span>
   );
@@ -574,7 +583,7 @@ function SpeedMenu({ rate, onRate }: { rate: number; onRate: (r: number) => void
         {speedLabel(rate)}
       </button>
       {open && (
-        <span className="mp-speed-menu" role="menu">
+        <FloatBy className="mp-speed-menu" role="menu">
           <span className="mp-speed-head">Speed</span>
           {SPEEDS.map((r) => (
             <button
@@ -591,7 +600,7 @@ function SpeedMenu({ rate, onRate }: { rate: number; onRate: (r: number) => void
               {r === 1 ? 'Normal' : speedLabel(r)}
             </button>
           ))}
-        </span>
+        </FloatBy>
       )}
     </span>
   );

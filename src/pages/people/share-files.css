@@ -9,6 +9,8 @@
 .sf-tick { display: grid; place-items: center; width: 22px; height: 22px; box-sizing: border-box; border: 1.5px solid var(--field-line); border-radius: 50%; color: #fff; }
 .fb-item.on .sf-tick { border-color: transparent; background: color-mix(in srgb, var(--accent) 72%, #000); }
 /* In a message's menu and buttons (MessagesPage.tsx): three buttons, and the faces when React is pressed. */
+/* They touch the message, so the strip that joins them to it is not needed: it covered the message’s first line, and a gap there couldn’t be clicked. */
+.bub-tools.is-few::after { content: none !important; }
 .bub-tools.is-few { gap: 2px; padding: 3px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); box-shadow: 0 4px 14px -6px rgba(0, 0, 0, .28); }
 :root .bub-tools.is-few .bt-i, :root .bub-tools.is-few .bub-emo button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0 !important; border-radius: 9px; color: var(--muted); }
 :root .bub-tools.is-few .bt-i:hover, :root .bub-tools.is-few .bt-i[aria-expanded="true"] { background: var(--menu-hover); color: var(--ink); }

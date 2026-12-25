@@ -118,9 +118,11 @@ export const clipFor = (asset: VideoAsset, at: number): VideoClip => ({
 export function splitClip(c: VideoClip, t: number): VideoClip[] {
   if (t <= c.at + 0.02 || t >= end(c) - 0.02) return [c];
   const middle = c.in + (t - c.at) * (c.speed || 1);
+  // A fade that runs past the cut is shortened to the piece it is in.
+  const a = { ...c, out: middle, fadeOut: 0 }, b = { ...c, id: id(), at: t, in: middle, fadeIn: 0 };
   return [
-    { ...c, out: middle, fadeOut: 0 },
-    { ...c, id: id(), at: t, in: middle, fadeIn: 0 },
+    { ...a, fadeIn: Math.min(c.fadeIn, length(a)) },
+    { ...b, fadeOut: Math.min(c.fadeOut, length(b)) },
   ];
 }
 export function validProject(p: VideoProject): boolean {

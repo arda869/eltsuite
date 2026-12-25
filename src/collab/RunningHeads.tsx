@@ -15,6 +15,7 @@ import { TableInsert } from '../editor/TableInsert';
 import { newId } from '../lib/tasks';
 import { ask, tell } from '../lib/ask';
 import { DOC_NODES, addPictures } from './docKit';
+import { KeepRedo } from './keepRedo';
 import { DocTab, DocumentIndent, DocumentSection, PageBreak, sectionRunning } from './DocumentStructure';
 import { ShowMarks } from './marks';
 import { BUILD } from './guard';
@@ -56,7 +57,7 @@ export function useRunningHeads({ session, layout, setLayout, body, canEdit, den
   const [heights, setHeights] = useState<Record<string, number>>({});
   const [pages, setPages] = useState<PageRun[]>([FIRST_RUN]);
   const [logo, setLogo] = useState<RunCtx['logo']>(null);
-  const point = useRef<Point | null>(null), opened = useRef(0);
+  const point = useRef<Point | null>(null), opened = useRef(0), settled = useRef(false);
   const useLogo = !!at || Object.values(running).some((j) => hasField(j, 'logo'));
   useEffect(() => {
     if (!useLogo) return;
@@ -80,6 +81,7 @@ export function useRunningHeads({ session, layout, setLayout, body, canEdit, den
     ensureRich(doc);
     point.current = where;
     opened.current = Date.now();
+    settled.current = false;
     setAt(next);
   };
   const close = (focus = true) => { setAt(null); setPane(false); setEditor(null); if (focus) body?.view.focus(); };
@@ -109,9 +111,12 @@ export function useRunningHeads({ session, layout, setLayout, body, canEdit, den
   // Writing in the text again leaves the header; the menus give the text its focus back as they close, just after opening.
   useEffect(() => {
     if (!body || !at) return;
-    const back = () => { if (Date.now() - opened.current < 600) window.setTimeout(() => editor?.view.focus(), 0); else close(false); };
-    body.on('focus', back);
-    return () => { body.off('focus', back); };
+    // On a slow computer that can be long after, so what counts is whether the header has been written in yet, or the text pressed.
+    const back = () => { if (!settled.current || Date.now() - opened.current < 600) window.setTimeout(() => editor?.view.focus(), 0); else close(false); };
+    const here = () => { settled.current = true; }, dom = body.view.dom;
+    body.on('focus', back); editor?.on('focus', here); dom.addEventListener('pointerdown', here, true);
+    if (editor?.isFocused) here();
+    return () => { body.off('focus', back); editor?.off('focus', here); dom.removeEventListener('pointerdown', here, true); };
   }, [body, editor, !!at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const count = pages.length;
@@ -242,6 +247,7 @@ function RunningEditor({ hf, field, page, part, stride, size, side, zoom }: { hf
       RunKeys.configure({ close: () => live.current.close() }),
       Placeholder.configure({ placeholder: part === 'header' ? 'Write the header' : 'Write the footer' }),
       Collaboration.configure({ document: hf.session.doc, field: runField(field) }),
+      KeepRedo,
       CollaborationCursor.configure({ provider: hf.session.provider, user: { name: hf.me.name || 'Someone', color: hf.color, uid: hf.me.uid, build: BUILD } }),
     ],
     editorProps: {

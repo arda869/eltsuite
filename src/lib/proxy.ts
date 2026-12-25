@@ -17,6 +17,9 @@ export const isProxyTab = () => {
     return false;
   }
 };
+// A super admin looking at ELT Suite as a teacher or a learner (openAsUser): what they do is done as them, but being
+// here is not. Their visits, whether they are online, their time zone and their calls stay their own.
+export const isSupportTab = () => { const p = readProxy(); return !!p && !p.guest && !p.classId; };
 // A learner who joined a live lesson with its code (lib/lessonSession.ts): signed in for this tab only.
 export const isGuestTab = () => !!readProxy()?.guest;
 export function readProxy(): ProxyInfo | null {
@@ -81,10 +84,11 @@ export async function openAsUser(opts: { uid: string; name: string; path?: strin
   } catch (e) {
     w.close();
     const code = (e as { code?: string }).code ?? '';
-    if (code.includes('not-found') && !code.includes('functions/not-found')) return 'There is no account like that any more.';
     if (code.includes('permission-denied')) return (e as Error).message || 'Only super admins can do this.';
     const msg = (e as Error).message || '';
     if (code.includes('failed-precondition')) return msg;
+    // Our own function's words, or no function there at all.
+    if (code.includes('not-found') && /account/.test(msg)) return 'There is no account like that any more.';
     if (code.includes('functions/not-found')) return 'The ELT Suite server isn’t set up yet, so signing in as someone isn’t available. (functions/not-found)';
     return `We couldn’t sign you in as ${opts.name}. Send this to support: ${code || 'no code'}${msg && msg !== code ? ` · ${msg}` : ''}`;
   }

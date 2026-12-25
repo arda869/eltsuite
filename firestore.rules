@@ -11,7 +11,8 @@ service cloud.firestore {
     // A teacher's account as the owner of ELT Suite keeps it: paused, or over its space (see
     // scripts/space.mjs, which measures every teacher's files a few times an hour).
     function acct(uid) { return exists(/databases/$(database)/documents/accounts/$(uid)) ? get(/databases/$(database)/documents/accounts/$(uid)).data : {}; }
-    function active() { return signedIn() && acct(request.auth.uid).get('suspended', false) != true; }
+    // A super admin is never paused, here or on the screen (PausedGate).
+    function active() { return signedIn() && (acct(request.auth.uid).get('suspended', false) != true || isOwner()); }
     // Who may change things now: a learner, or a teacher whose account is not paused. A paused
     // teacher still reads what is theirs; everything a teacher writes asks this or active().
     function working() { return signedIn() && (learnerAccount() || active()); }

@@ -110,13 +110,27 @@ function match(d: Data, c: Constraint) {
   }
   return true;
 }
+// As the real database does it: a write made without a connection shows here at once, but its promise waits until the
+// connection is back. For a test that sets 'mockfs-queue' in the tab and turns the connection off; 'refuse' then
+// turns the new documents down when it is back.
+const queued = new Set<string>();
+const queues = () => !navigator.onLine && !!sessionStorage.getItem('mockfs-queue');
+async function sent(paths: string[], made: string[]) {
+  if (!paths.some((p) => queued.has(p))) return;
+  await new Promise((r) => window.addEventListener('online', r, { once: true }));
+  await new Promise((r) => setTimeout(r, 50));
+  const refuse = sessionStorage.getItem('mockfs-queue') === 'refuse';
+  paths.forEach((p) => queued.delete(p));
+  mutate(KEY, (s) => { if (refuse) made.forEach((p) => delete s[p]); });
+  if (refuse) throw Object.assign(new Error('permission-denied'), { code: 'permission-denied' });
+}
 const snapDoc = (path: string, d?: Data) => ({
   id: path.split('/').pop()!,
   ref: mkDoc(path),
   exists: () => !!d,
   data: () => (d ? (revive(JSON.parse(JSON.stringify(d))) as Data) : undefined),
   get: (f: string) => (d ? revive(field(d, f)) : undefined),
-  metadata: { hasPendingWrites: false, fromCache: false },
+  metadata: { hasPendingWrites: queued.has(path), fromCache: false },
 });
 function runQuery(q: Q | CollRef) {
   const store = all();
@@ -155,7 +169,7 @@ export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
   const fire = () => {
     if (!ready || !active) return;
     const s = target.type === 'document' ? snapDoc(target.path, all()[target.path]) : runQuery(target);
-    const key = target.type === 'document' ? JSON.stringify(all()[target.path] ?? null) : JSON.stringify((s as ReturnType<typeof runQuery>).docs.map((d) => [d.id, d.data()]));
+    const key = target.type === 'document' ? JSON.stringify(all()[target.path] ?? null) : JSON.stringify((s as ReturnType<typeof runQuery>).docs.map((d) => [d.id, d.data(), d.metadata.hasPendingWrites]));
     if (key === last) return;
     last = key;
     next(s);
@@ -204,7 +218,7 @@ const updOp = (r: DocRef, d: Data) => (s: Record<string, Data>) => {
   s[r.path] = t;
 };
 const delOp = (r: DocRef) => (s: Record<string, Data>) => void delete s[r.path];
-export async function setDoc(r: DocRef, d: Data, opt?: SetOptions) { await beforeOperation('set', r.path); write([setOp(r, d, opt)]); }
+export async function setDoc(r: DocRef, d: Data, opt?: SetOptions) { await beforeOperation('set', r.path); if (queues()) queued.add(r.path); write([setOp(r, d, opt)]); await sent([r.path], [r.path]); }
 export class FieldPath { parts: string[]; constructor(...parts: string[]) { this.parts = parts; } }
 export async function updateDoc(r: DocRef, d: Data | FieldPath, value?: unknown) {
   if (d instanceof FieldPath) d = { [d.parts.join('.')]: value };
@@ -214,11 +228,12 @@ export async function addDoc(c: CollRef, d: Data) { const r = doc(c); write([set
 export function writeBatch() {
   const ops: ((s: Record<string, Data>) => void)[] = [];
   let firstPath = '';
+  const paths: string[] = [], made: string[] = [];
   const b = {
-    set: (r: DocRef, d: Data, o?: { merge?: boolean }) => (firstPath ||= r.path, ops.push(setOp(r, d, o)), b),
-    update: (r: DocRef, d: Data) => (firstPath ||= r.path, ops.push(updOp(r, d)), b),
+    set: (r: DocRef, d: Data, o?: { merge?: boolean }) => (firstPath ||= r.path, paths.push(r.path), made.push(r.path), ops.push(setOp(r, d, o)), b),
+    update: (r: DocRef, d: Data) => (firstPath ||= r.path, paths.push(r.path), ops.push(updOp(r, d)), b),
     delete: (r: DocRef) => (firstPath ||= r.path, ops.push(delOp(r)), b),
-    commit: async () => { await beforeOperation('batch', firstPath); write(ops); },
+    commit: async () => { await beforeOperation('batch', firstPath); if (queues()) paths.forEach((p) => queued.add(p)); write(ops); await sent(paths, made); },
   };
   return b;
 }

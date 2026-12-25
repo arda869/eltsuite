@@ -1,0 +1,72 @@
+import { uploadPicture, type PicQuality } from '../editor/PackNode';
+import { archiveAdd, saveSound } from './archive';
+import { encodeSound, keepAsIs, type SoundQuality } from './audioEncode';
+import { MAX_FILE, saveAnyFile } from './fileStore';
+import { decodeSound } from './sound';
+import { CantAdd, type UploadKind } from './uploadPlan';
+
+// One file, kept in My Files as what it is: a picture, a PDF to write on, a sound or video to play, or the
+// file itself. What can't be taken says why (CantAdd). The PDF tools load only when there is a PDF.
+export type SaveOptions = { me: { uid: string; name: string }; folder: string; picture: PicQuality; sound: SoundQuality };
+export const MOST_VIDEO = 100 * 1024 * 1024, MOST_MINUTES = 20;
+const bare = (name: string) => name.replace(/\.[a-z0-9]+$/i, '').trim();
+const big = (n: number) => new CantAdd(`it’s over ${n} MB, the most one file here can be. Make it smaller, then add it again.`);
+
+export async function saveUpload(f: File, kind: UploadKind, o: SaveOptions): Promise<string | void> {
+  const space = 'user:' + o.me.uid;
+  try {
+    if (kind === 'picture') {
+      await createImageBitmap(f).then((b) => b.close()).catch(() => { throw new CantAdd('we couldn’t open it as a picture. Save it as a JPG or PNG, then add it again.'); });
+      await uploadPicture(space, f, o.picture, undefined, o.folder, true);
+      return;
+    }
+    if (kind === 'pdf') return await savePdf(f, o);
+    if (kind === 'sound') return await saveSoundFile(f, space, o);
+    if (kind === 'video') return await saveVideoFile(f, space, o);
+    if (f.size > MAX_FILE) throw big(30);
+    return await saveAnyFile(o.me, f, o.folder);
+  } catch (e) {
+    if ((e as { code?: string })?.code === 'permission-denied') throw new CantAdd('there may not be enough space left for it. Delete something you don’t need, then add it again.');
+    throw e;
+  }
+}
+
+async function savePdf(f: File, o: SaveOptions) {
+  const [{ MAX_PDF, openPdf }, { newPdf }] = await Promise.all([import('../pdf/pdfData'), import('../pdf/pageTools')]);
+  if (f.size > MAX_PDF) throw new CantAdd('it’s over 30 MB, the most a PDF here can be. Make it smaller first, for example by saving it with smaller pictures.');
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  await openPdf(bytes).then((p) => p.destroy?.()).catch((e: Error) => {
+    throw new CantAdd(e?.name === 'PasswordException' ? 'it opens only with a password. Save a copy without the password, then add that.' : 'we couldn’t open it as a PDF. Check that it opens on your device, then add it again.');
+  });
+  return newPdf(o.me, bare(f.name) || 'PDF', bytes, o.folder);
+}
+
+async function saveSoundFile(f: File, space: string, o: SaveOptions) {
+  const buffer = await decodeSound(f).catch(() => { throw new CantAdd('we couldn’t open it as a sound. Try an MP3, M4A or WAV file.'); });
+  const duration = buffer.duration;
+  if (duration > MOST_MINUTES * 60) throw new CantAdd(`it’s ${Math.round(duration / 60)} minutes long. Sounds can be up to ${MOST_MINUTES} minutes, so make it shorter first.`);
+  const blob = keepAsIs(f, duration, o.sound) ? new Blob([f], { type: f.type || (/\.(m4a|aac)$/i.test(f.name) ? 'audio/mp4' : 'audio/mpeg') }) : (await encodeSound(f, o.sound)).blob;
+  await listed(blob, 'audio', bare(f.name) || 'Recording', duration, space, o);
+}
+
+async function saveVideoFile(f: File, space: string, o: SaveOptions) {
+  if (f.size > MOST_VIDEO) throw big(100);
+  const duration = await videoLength(f).catch(() => { throw new CantAdd('we couldn’t play it here. Save it as an MP4, then add it again.'); });
+  await listed(new Blob([f], { type: f.type || 'video/mp4' }), 'video', bare(f.name) || 'Video', duration, space, o);
+}
+
+async function listed(blob: Blob, kind: 'audio' | 'video', name: string, duration: number, space: string, o: SaveOptions) {
+  const { mediaId, bytes } = await saveSound(space, blob, { title: name, duration, ...(kind === 'video' ? { video: true } : {}) });
+  await archiveAdd(o.me.uid, { kind, name, folder: o.folder, tags: [], size: Math.round((bytes * 4) / 3), home: { classId: space, mediaId }, script: [], duration });
+}
+
+function videoLength(f: File) {
+  return new Promise<number>((resolve, reject) => {
+    const v = document.createElement('video'), url = URL.createObjectURL(f), done = (go: () => void) => { window.clearTimeout(t); v.removeAttribute('src'); URL.revokeObjectURL(url); go(); };
+    const t = window.setTimeout(() => done(() => reject(new Error('The video did not open'))), 30000);
+    v.preload = 'metadata';
+    v.onloadedmetadata = () => { const s = v.duration, seen = v.videoWidth > 0; done(() => (seen ? resolve(Number.isFinite(s) ? s : 0) : reject(new Error('No picture')))); };
+    v.onerror = () => done(() => reject(new Error('Not a video this browser plays')));
+    v.src = url;
+  });
+}

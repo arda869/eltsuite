@@ -196,8 +196,8 @@ try {
   const count = d.getByRole('dialog', { name: 'Word count' }).or(d.locator('.cd-wc')).first(); await count.waitFor();
   assert.ok(await count.evaluate((el) => { const r = el.getBoundingClientRect(); return [0.05, 0.5, 0.95].every((x) => el.contains(document.elementFromPoint(r.x + r.width * x, r.y + r.height / 2))); }), 'the word count is over the pane');
   await d.keyboard.press('Escape');
-  await d.locator('.cd-pagebar').getByRole('button', { name: 'Add an icon', exact: true }).click();
-  const icons = d.locator('.cd-pagebar .emo-pop'); await icons.waitFor();
+  await d.locator('.cd-pagebar').getByRole('button', { name: 'Emoji', exact: true }).click();
+  const icons = d.getByRole('dialog', { name: 'Emoji' }); await icons.waitFor();
   assert.equal(await onTop(icons), 0, 'every icon can be pressed'); await d.keyboard.press('Escape');
 
   const zoomTo = async (name) => { await d.getByRole('button', { name: 'Zoom percentage', exact: true }).click(); await d.getByRole('option', { name, exact: true }).click(); };

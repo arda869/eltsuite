@@ -89,7 +89,8 @@ export async function layPages(w: Window, paper: RunPaper, html: (json: JSONCont
   const flow = doc.createElement('div'), old = [...body.children].filter((c) => c.tagName !== 'SCRIPT' && c.tagName !== 'STYLE');
   body.prepend(flow);
   const css = doc.createElement('style');
-  css.textContent = lineCss + `body { margin: 0; column-count: 1; } .pgx { position: relative; isolation: isolate; overflow: hidden; break-after: page; } .pgx > svg:first-child { z-index: -2; } .pgx:last-of-type { break-after: auto; } .pgx.landscape { page: pgxl; } .pgx.portrait { page: pgxp; } .pgx * { break-before: auto !important; break-after: auto !important; break-inside: auto !important; } .pgx-view, .hfx { position: absolute; } .pgx-view { overflow: hidden; } .pgx-view > * { position: absolute !important; margin: 0 !important; box-sizing: border-box; } @page { size: ${m.css} ${layout.orientation}; margin: 0; } @page pgxl { size: ${m.css} landscape; margin: 0; } @page pgxp { size: ${m.css} portrait; margin: 0; }`;
+  // No columns at all, not one: a body in one column is a box of its own, and the pages in it lose their turned sheets.
+  css.textContent = lineCss + `body { margin: 0; column-count: auto; } .pgx { position: relative; isolation: isolate; overflow: hidden; break-after: page; } .pgx > svg:first-child { z-index: -2; } .pgx:last-of-type { break-after: auto; } .pgx.landscape { page: pgxl; } .pgx.portrait { page: pgxp; } .pgx * { break-before: auto !important; break-after: auto !important; break-inside: auto !important; } .pgx-view, .hfx { position: absolute; } .pgx-view { overflow: hidden; } .pgx-view > * { position: absolute !important; margin: 0 !important; box-sizing: border-box; } @page { size: ${m.css} ${layout.orientation}; margin: 0; } @page pgxl { size: ${m.css} landscape; margin: 0; } @page pgxp { size: ${m.css} portrait; margin: 0; }`;
   doc.getElementById('native-pages')?.remove();
   doc.head.append(css);
   for (const l of leaves) {
@@ -209,7 +210,7 @@ async function layColumns(w: Window, paper: RunPaper, html: (json: JSONContent) 
   await ready(doc);
   const width = m.w - m.m.left - m.m.right, land = layout.orientation === 'landscape', css = land ? 'width:297mm;height:209.9mm' : 'width:210mm;height:296.9mm';
   const style = doc.createElement('style');
-  style.textContent = lineCss + `body { margin: 0; column-count: 1; } @page { size: ${m.css} ${layout.orientation}; margin: 0; } .pgx { position: relative; overflow: hidden; break-after: page; } .pgx:last-of-type { break-after: auto; } .pgx-view { position: absolute; overflow: hidden; } .hfx { position: absolute; } .pgx-flow { column-fill: auto; column-gap: ${gap}px; } .pgx-flow .doc-page-break, .pgx-flow [data-break-before="true"], .pgx-flow section[data-new-page] { break-before: column; }`;
+  style.textContent = lineCss + `body { margin: 0; column-count: auto; } @page { size: ${m.css} ${layout.orientation}; margin: 0; } .pgx { position: relative; overflow: hidden; break-after: page; } .pgx:last-of-type { break-after: auto; } .pgx-view { position: absolute; overflow: hidden; } .hfx { position: absolute; } .pgx-flow { column-fill: auto; column-gap: ${gap}px; } .pgx-flow .doc-page-break, .pgx-flow [data-break-before="true"], .pgx-flow section[data-new-page] { break-before: column; }`;
   doc.getElementById('native-pages')?.remove();
   doc.head.append(style);
   const probe = doc.createElement('div');

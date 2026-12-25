@@ -60,8 +60,8 @@ export async function askChoice(message: string, o: Opts & More & { ok: string }
   const v = await open({ kind: 'ask', message, ok: o.ok, cancel: o.cancel ?? 'Cancel', danger: !!o.danger, value: '', alt: o.alt, list: o.list, after: o.after, foot: o.foot });
   return v === 'alt' ? 'alt' : v ? 'ok' : 'cancel';
 }
-export function tell(message: string) {
-  return open({ kind: 'tell', message, ok: 'Got it', cancel: '', danger: false, value: '' }) as Promise<void>;
+export function tell(message: string, o: Pick<More, 'list' | 'after'> = {}) {
+  return open({ kind: 'tell', message, ok: 'Got it', cancel: '', danger: false, value: '', ...o }) as Promise<void>;
 }
 // Closing a window by a click outside it or Escape: if something was typed, ask first.
 export async function closeUnlessTyped(typed: boolean, close: () => void, question = 'Discard what you typed?', o: Opts = { ok: 'Discard', cancel: 'Keep writing' }) {

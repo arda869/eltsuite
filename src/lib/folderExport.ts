@@ -77,6 +77,9 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
     await document.fonts.ready;
     if (host.querySelector('.eq')) await (await import('../collab/math/equationCss')).equationPictures(host);
     if (layout?.hyphenate) writeHyphens(host);
+    // A section on its side: as wide as a turned page, on pages of its own.
+    const wide = metrics ? metrics.h - metrics.m.left - metrics.m.right : 0;
+    if (layout && (layout.columns ?? 1) === 1) turnSections(host, layout.orientation, wide);
     // A picture of the text, cut into A4 pages between blocks so no line is split.
     const scale = 2;
     const pageW = metrics ? metrics.w * .75 : 595.28, pageH = metrics ? metrics.h * .75 : 841.89, m = metrics ? metrics.margin * .75 : 50;
@@ -86,8 +89,9 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
     const room = (pageH - mt - mb) / k; // CSS pixels a page holds
     // Which section each page starts in, for its header and footer.
     const ids: RunIds[] = [idsAt(host.querySelector('.doc-export > :not(style)')?.closest('section') ? host.querySelector('.doc-export > section') : null)];
-    const roomOf = (page: number) => runs?.room(page, ids[page] ?? ids[ids.length - 1]) ?? { top: mt / k, bottom: mb / k };
-    const holds = (page: number) => (metrics ? metrics.h - roomOf(page).top - roomOf(page).bottom : room);
+    const turned: boolean[] = [!!host.querySelector('.doc-export > :not(style)')?.closest('[data-turned]')];
+    const roomOf = (page: number) => runs?.room(page, ids[page] ?? ids[ids.length - 1], !!turned[page]) ?? { top: mt / k, bottom: mb / k };
+    const holds = (page: number) => (metrics ? (turned[page] ? metrics.w : metrics.h) - roomOf(page).top - roomOf(page).bottom : room);
     const top = host.getBoundingClientRect().top;
     let total = host.offsetHeight;
     const things = host.querySelector('[data-place]') ? await import('../collab/word/things') : null;
@@ -114,7 +118,7 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
       const pdfx = host.querySelector<HTMLElement>('.pdfx')!;
       const blocks = ([...pdfx.children] as HTMLElement[]).flatMap((c) => (c.tagName === 'STYLE' ? [] : c.classList.contains('doc-export') ? ([...c.children] as HTMLElement[]).filter((x) => x.tagName !== 'STYLE') : [c]));
       const flowMap = () => mapFlow(blocks, (r) => ({ top: r.top - top, bottom: r.bottom - top }), { lines: true, rows: true });
-      const cut = (map: ReturnType<typeof mapFlow>) => paginate(map.total, (page, gap) => { if (page) ids[page] = gap >= 0 ? idsAt(map.targets[gap].el) : ids[page - 1]; return holds(page); }, map.gaps);
+      const cut = (map: ReturnType<typeof mapFlow>) => paginate(map.total, (page, gap) => { if (page) { const el = gap >= 0 ? map.targets[gap].el : null; ids[page] = el ? idsAt(el) : ids[page - 1]; turned[page] = el ? isTurned(el) : turned[page - 1]; } return holds(page); }, map.gaps);
       // Things that stand free on the page, with the words round them, as on screen (collab/objects).
       const root = host.querySelector<HTMLElement>('.doc-export'), left = host.getBoundingClientRect().left;
       if (metrics && root && things) {
@@ -137,30 +141,38 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
       cutPages();
     }
     const pdf = new jsPDF({ unit: 'pt', format: metrics ? [pageW, pageH] : 'a4', orientation: layout?.orientation === 'landscape' ? 'landscape' : 'portrait' });
-    const shown = pages.filter((p, i) => p.to - p.from >= 2 || free.some((t) => t.page === i));
+    const keep = pages.map((p, i) => p.to - p.from >= 2 || free.some((t) => t.page === i)), shown = pages.filter((_, i) => keep[i]), sideways = pages.map((_, i) => !!turned[i]).filter((_, i) => keep[i]);
+    if (sideways[0]) { pdf.addPage([pageH, pageW], pageH > pageW ? 'landscape' : 'portrait'); pdf.deletePage(1); }
     const thingsOf = (p: (typeof pages)[number]) => free.filter((t) => Math.min(t.page, pages.length - 1) === pages.indexOf(p)).sort((a, b) => layerOf(a.thing.p) - layerOf(b.thing.p));
     const pics = free.length ? await things!.thingPictures(free, h2c.default, 2, plainColours) : [];
-    const words = textLayerWords(host);
-    const drawn = runs ? await runs.draw(shown.map((_, i) => ids[i] ?? ids[ids.length - 1] ?? NO_IDS), h2c.default, backed ? null : pageColour || '#fff') : null;
-    const back = backed ? await pageCanvas(pageSvg(layout!, metrics!.w, metrics!.h, metrics!.m, await markPicture(layout!, about.space ?? '')), metrics!.w, metrics!.h, scale, pageColour || '#fff') : null;
+    const words = textLayerWords(host, sideways.some(Boolean) ? Math.max(0, wide - host.offsetWidth) : 0);
+    const drawn = runs ? await runs.draw(shown.map((_, i) => ids[i] ?? ids[ids.length - 1] ?? NO_IDS), sideways, h2c.default, backed ? null : pageColour || '#fff') : null;
+    const backOf = async (w: number, h: number) => pageCanvas(pageSvg(layout!, w, h, metrics!.m, await markPicture(layout!, about.space ?? '')), w, h, scale, pageColour || '#fff');
+    const backs = backed ? [await backOf(metrics!.w, metrics!.h), sideways.some(Boolean) ? await backOf(metrics!.h, metrics!.w) : null] : [];
+    let back: HTMLCanvasElement | null = null;
     // What is behind a part of the page, with the part drawn over it.
     const over = (part: HTMLCanvasElement, x: number, y: number) => { if (!back) return part; const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = part.width; c.height = part.height; g.fillStyle = pageColour || '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(back, -Math.round(x * scale), -Math.round(y * scale)); g.drawImage(part, 0, 0); return c; };
     const set = readLines(layout?.lineNumbers), pageOf = (y: number) => { let found = 0; shown.forEach((p, n) => { if (p.from <= y + 1) found = n; }); return found; };
     const lines = set ? numberLines(textLinesIn(host.querySelector('.doc-export') ?? host, (r) => ({ top: r.top - top, bottom: r.bottom - top, left: r.left - host.getBoundingClientRect().left })), set, (l) => pageOf(l.top)) : [];
     // A slice of the flow as a picture. Render only this part: a tall document can exceed the
     // browser's canvas limit even when every individual page fits comfortably.
+    let textW = host.offsetWidth;
     const slice = (y: number, h: number, clear = false) => h2c.default(host, {
-      scale, y, height: Math.ceil(h), width: host.offsetWidth,
-      useCORS: true, backgroundColor: clear || backed ? null : pageColour || '#fff', windowWidth: metrics ? metrics.w : 595,
+      scale, y, height: Math.ceil(h), width: textW,
+      useCORS: true, backgroundColor: clear || backed ? null : pageColour || '#fff', windowWidth: metrics ? Math.max(metrics.w, textW) : 595,
       onclone: d => {
         d.querySelectorAll<HTMLElement>('[data-pdfhost]').forEach(x => { x.style.clipPath = 'none'; if (clear) x.style.background = 'none'; });
         plainColours(d);
       },
     });
+    const across = pageW, tall = pageH;
     for (let i = 0; i < shown.length; i++) {
       const { from, to, repeat } = shown[i];
       const h = to - from, lift = repeat ? repeat.height : 0, mt = roomOf(i).top * k;
-      if (i) pdf.addPage();
+      const pageW = sideways[i] ? tall : across, pageH = sideways[i] ? across : tall;
+      textW = sideways[i] ? wide : host.offsetWidth;
+      back = backs[sideways[i] ? 1 : 0] ?? null;
+      if (i) if (metrics) pdf.addPage([pageW, pageH], pageW > pageH ? 'landscape' : 'portrait'); else pdf.addPage();
       if (pageColour) { pdf.setFillColor(pageColour); pdf.rect(0, 0, pageW, pageH, 'F'); }
       if (back) pdf.addImage(back.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, pageW, pageH, 'page', 'FAST');
       if (repeat) {
@@ -194,6 +206,26 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
   }
 }
 
+// Sections turned the other way from the document: laid out as wide as their page, with a page of their own before and after.
+function turnSections(host: HTMLElement, orientation: string, width: number) {
+  for (const s of host.querySelectorAll<HTMLElement>('section[data-doc-section][data-orient]')) {
+    if (s.dataset.orient === orientation || s.parentElement?.closest('section[data-doc-section]')) continue;
+    s.dataset.turned = '';
+    s.style.width = width + 'px';
+    s.setAttribute('data-new-page', '');
+    const next = s.nextElementSibling;
+    if (!next || next.matches('[data-new-page], [data-doc-page-break], .doc-page-break, style')) continue;
+    const stop = document.createElement('div');
+    stop.setAttribute('data-doc-page-break', '');
+    s.after(stop);
+  }
+}
+// A page break belongs to what follows it.
+function isTurned(el: HTMLElement) {
+  while (el.matches('[data-doc-page-break], .doc-page-break') && el.nextElementSibling) el = el.nextElementSibling as HTMLElement;
+  return !!el.closest('[data-turned]');
+}
+
 // The headers and footers of a PDF. Each page's is written out with its own number, all of them one
 // under another, and drawn together, so a long document takes no longer.
 async function headsFor(layout: Layout, brand: Brand | null, title: string, about: { author?: string; space?: string }, box: HTMLElement, body: HTMLElement) {
@@ -208,8 +240,9 @@ async function headsFor(layout: Layout, brand: Brand | null, title: string, abou
   const loaded = (el: HTMLElement) => Promise.all([...el.querySelectorAll('img')].map((i) => (i.complete ? null : new Promise((r) => { i.onload = r; i.onerror = r; }))));
   // Pictures carry their size, so a header can be measured before they load.
   const run = pageRunner(paper, (j) => emojiHtml(runningHtml(j, o)), (h) => { probe.innerHTML = h; return probe.offsetHeight; });
+  const widthOf = (page: number, turned: boolean[]) => (turned[page] ? m.h - m.m.left - m.m.right : width);
   type Drawn = { part: 'header' | 'footer'; h: number; picture: string; words: ReturnType<typeof textLayerWords> };
-  const draw = async (ids: RunIds[], h2c: typeof import('html2canvas').default, paperColour: string | null): Promise<Drawn[][]> => {
+  const draw = async (ids: RunIds[], turned: boolean[], h2c: typeof import('html2canvas').default, paperColour: string | null): Promise<Drawn[][]> => {
     const out: Drawn[][] = ids.map(() => []);
     probe.remove();
     const wanted = ids.flatMap((x, page) => (['header', 'footer'] as const).map((part) => ({ page, part, html: run.at(part, page, ids.length, x) }))).filter((x) => x.html);
@@ -221,21 +254,23 @@ async function headsFor(layout: Layout, brand: Brand | null, title: string, abou
         const { html, ...x } = wanted[at++], el = document.createElement('div');
         el.className = 'hfx';
         el.innerHTML = html;
+        el.style.width = widthOf(x.page, turned) + 'px';
         box.append(el);
         rows.push({ ...x, el });
       }
       await loaded(box);
-      const c = await h2c(box, { scale: 2, useCORS: true, backgroundColor: paperColour, width, windowWidth: m.w, onclone: (d: Document) => { d.querySelectorAll<HTMLElement>('[data-pdfhost]').forEach((x) => (x.style.clipPath = 'none')); plainColours(d); } });
+      const most = Math.max(...rows.map((r) => widthOf(r.page, turned)));
+      const c = await h2c(box, { scale: 2, useCORS: true, backgroundColor: paperColour, width: most, windowWidth: Math.max(m.w, most), onclone: (d: Document) => { d.querySelectorAll<HTMLElement>('[data-pdfhost]').forEach((x) => (x.style.clipPath = 'none')); plainColours(d); } });
       for (const r of rows) {
         const h = r.el.offsetHeight, part = document.createElement('canvas');
-        part.width = c.width; part.height = Math.max(1, Math.round(h * 2));
+        part.width = Math.round(widthOf(r.page, turned) * 2); part.height = Math.max(1, Math.round(h * 2));
         part.getContext('2d')!.drawImage(c, 0, -Math.round(r.el.offsetTop * 2));
         out[r.page].push({ part: r.part, h, picture: paperColour ? part.toDataURL('image/jpeg', 0.92) : part.toDataURL('image/png'), words: textLayerWords(r.el) });
       }
     }
     return out;
   };
-  return { room: (page: number, ids: RunIds) => run.room(page, ids, width, m.h), draw };
+  return { room: (page: number, ids: RunIds, turned: boolean) => run.room(page, ids, turned ? m.h - m.m.left - m.m.right : width, turned ? m.w : m.h), draw };
 }
 
 async function collabDoc(d: SharedDoc, brand: Brand | null): Promise<OutFile[]> {

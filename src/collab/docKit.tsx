@@ -182,6 +182,9 @@ const from = (key: string, group: Cmd['group'], over: Partial<Cmd> = {}): Cmd | 
 };
 const block = (e: Editor, n: object) => e.chain().focus().insertContent([n, { type: 'paragraph' }]).run();
 
+// Played in a lesson, which keeps the learners’ cards and scores. A document has no such elements (DOC_NODES), so they
+// aren’t offered there: chosen, they added nothing and took the empty line with them.
+export const NEEDS_LESSON = /^(flash|mini-|clock)/;
 // TaskEditor also embeds documents. Read its commands after module initialization.
 let cachedCommands:Cmd[]|undefined;
 export function docCommands():Cmd[]{
@@ -236,7 +239,7 @@ const DOC_ALL: (Cmd | null)[] = [
   from('map', 'Media'),
   from('calendar', 'Media'),
   ...DG_KINDS.map((k) => from('dg-' + k, 'Language')),
-  ...COMMANDS.filter((c) => c.group === 'Questions' && !['collab', 'upload', 'board', 'postits'].includes(c.key)).map((c) => ({ ...c })),
+  ...COMMANDS.filter((c) => c.group === 'Questions' && !['collab', 'upload', 'board', 'postits'].includes(c.key) && !NEEDS_LESSON.test(c.key)).map((c) => ({ ...c })),
   from('tt-analysis', 'Training'),
   from('tt-plan', 'Training'),
   from('tt-loop', 'Training'),

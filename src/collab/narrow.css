@@ -10,7 +10,7 @@
 @media (max-width: 860px) {
   body .dp.k-doc .cd-main.has-nav.has-nav, body .dp.k-doc .cd-main.has-nav.has-nav.no-side { grid-template-columns: minmax(0, 1fr); }
   body .dp.k-doc .cd-main.has-nav.has-nav > .cd-page { grid-column: 1; }
-  html:root .dp .cd-save-status:not(.error) { display: none; }
+  html:root .dp .cd-save-status:not(.error):not(.left-out) { display: none; }
   html:root .dp-bar .cd-navbtn { order: -1; margin-right: 8px; }
   html:root .dp-bar .cd-navbtn.on { border-color: var(--dp, var(--accent)); color: var(--dp, var(--accent)); }
   body .dp.k-doc .cd-side > .cd-side-x { position: absolute; top: 12px; right: 12px; }

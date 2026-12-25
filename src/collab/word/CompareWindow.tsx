@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { readVersion } from '../versions';
 import type { JSONContent } from '@tiptap/react';
 import type { Schema } from '@tiptap/pm/model';
 import { get, limitToLast, query } from 'firebase/database';
@@ -14,7 +15,7 @@ import { layoutOf } from '../runningStore';
 import { makeComparison, sideFrom, sideOf, type Side } from './compareRun';
 import './files.css';
 
-type Version = { id: string; name: string; author: string; at: number; content: string; layout: string };
+type Version = { id: string; name: string; author: string; at: number; content: string; layout: string; tabTitle?: string };
 const when = (at: number) => new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const times = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -38,7 +39,7 @@ export function CompareWindow({ doc, docKey, title, me, schema, here, onClose }:
       if (from === 'version') {
         const v = versions!.find((x) => x.id === chosen)!;
         self = { name: title || 'This document', doc: here(), layout: layoutOf(doc) };
-        other = { name: `${v.name}, ${when(v.at)}`, doc: JSON.parse(v.content) as JSONContent, layout: JSON.parse(v.layout) as Layout };
+        other = { name: `${v.name}, ${when(v.at)}`, doc: readVersion(v.content), layout: JSON.parse(v.layout) as Layout };
       } else {
         const d = docs!.find((x) => x.id === chosen)!;
         self = sideOf(doc, title || 'This document');
@@ -79,7 +80,7 @@ export function CompareWindow({ doc, docKey, title, me, schema, here, onClose }:
           <div id="wf-list" className="wf-list" role="tabpanel" aria-labelledby={'wf-tab-' + from}>
             {from === 'doc' ? docs === null ? <p className="hint">One moment…</p> : docs.length ? docs.slice(0, 100).map((d) => row(d.id, d.title, `${d.owner === me.uid ? 'Yours' : d.ownerName}${d.updatedAt?.toMillis ? ' · changed ' + when(d.updatedAt.toMillis()) : ''}`, true))
               : <p className="hint">{failed ? 'We couldn’t load your documents just now. Close this and try again.' : q ? 'No Collab document has that name.' : 'No other Collab documents yet. Make one, or upload a Word file to My Files, and it will appear here.'}</p>
-              : versions === null ? <p className="hint">One moment…</p> : versions.length ? versions.map((v) => row(v.id, v.name, `${when(v.at)} · ${v.author}`))
+              : versions === null ? <p className="hint">One moment…</p> : versions.length ? versions.map((v) => row(v.id, v.name, `${when(v.at)} · ${v.tabTitle && v.tabTitle !== 'Tab 1' ? v.tabTitle + ' · ' : ''}${v.author}`))
               : <p className="hint">No earlier versions yet. Save one in File, Version history, and it will appear here.</p>}
           </div>
           {from === 'doc' ? <fieldset className="cc wf-two"><legend>Which came first?</legend>

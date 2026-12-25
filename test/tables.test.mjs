@@ -127,7 +127,8 @@ test('rows and columns move, with merged cells kept in one piece', () => {
   assert.deepEqual(words(m), [['p', 'q'], ['tall', 'x'], ['y']]);
   whole(m);
   assert.equal(O.moveLine(m, 0, 'row', 0, 2), false, 'nothing lands in the middle of a merged cell');
-  assert.ok(m.metas.every(Boolean), 'moving a row is not a suggestion of new words');
+  // A table’s shape isn’t for somebody who can only suggest: nothing here steps round the suggesting rule (suggest.ts).
+  assert.ok(m.metas.every((x) => !x), 'moving a row goes through the suggesting rule');
 });
 test('duplicate, sort and split', () => {
   const e = edit(table([['Name', 'Score'], ['Cem', '9'], ['Ada', '10'], ['Bo', ''], ['Élan', '1,200']]));

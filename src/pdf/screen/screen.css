@@ -259,6 +259,7 @@
 .cps-p .pdf-thumb { width: 100%; border-radius: 0; box-shadow: none; }
 .cps .sk-page { position: relative; aspect-ratio: 210 / 297; }
 .cps-say { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; padding: 4px 16px; border-radius: 12px; background: #2f2c28; color: #fff; white-space: nowrap; }
+.cps-say .btn, .cps-say .btn:hover { border-color: transparent; background: #fff; color: #2f2c28; }
 
 /* An exercise to make a task from */
 .rtt-ex { position: absolute; padding: 0; border: 0; border-radius: 8px; background: transparent; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--app-c, var(--accent)) 45%, transparent); cursor: pointer; }

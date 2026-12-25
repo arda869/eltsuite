@@ -435,7 +435,6 @@ createRoot(document.getElementById('root')!).render(
         </Routes>
         </Suspense>
         </RouteErrorBoundary>
-        </PausedGate>
         <Suspense fallback={null}>
           <HelpAssistant />
           <ChatDock />
@@ -447,13 +446,14 @@ createRoot(document.getElementById('root')!).render(
           <CallHost />
           <LiveStartWatch />
         </Suspense>
-        <AskHost />
         <SearchHost />
         <UndoHost />
         <PasteNotesHost />
-        <ToastHost />
         <GoneNotice />
         <MenuHost />
+        </PausedGate>
+        <AskHost />
+        <ToastHost />
         </ProxyGate>
       </BrowserRouter>
     </AuthProvider>

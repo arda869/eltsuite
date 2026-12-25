@@ -73,7 +73,7 @@ export function fileUrl(classId: string, f: SentFile) {
   if (!cache.has(k))
     cache.set(
       k,
-      Promise.all(Array.from({ length: f.parts }, (_, i) => getDoc(fileRef(classId, `${f.id}_p${i}`)).then((s) => String(s.data()?.data ?? '')))).then((parts) => {
+      Promise.all(Array.from({ length: f.parts }, (_, i) => getDoc(fileRef(classId, `${f.id}_p${i}`)).then((s) => { const data = s.data()?.data; if (!data && f.size) throw new Error('A part of the file is missing.'); return String(data ?? ''); }))).then((parts) => {
         const bytes = parts.map((b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
         return URL.createObjectURL(new Blob(bytes, { type: f.type }));
       }),
