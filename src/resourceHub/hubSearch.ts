@@ -2,6 +2,8 @@
 // filters allow, never bring back something a filter leaves out. Level codes typed in the search
 // (“C2”, “b1”) work as a level, and a range such as “A2–B1” covers every level in it.
 export const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
+/** The levels an activity can have, in the order teachers see them. A class can still be C1 or C2. */
+export const HUB_LEVELS = ['A1', 'A2', 'A2–B1', 'B1', 'B2'];
 export type HubFilterValues = { level: string; aim: string; time: string; online: boolean; interaction: string; prep: string; kind: string };
 export type Searchable = { title: string; focus: string; aim?: string; summary: string; level: string; interaction: string; minutes: number; prep: string; mode: string; resourceType?: string };
 
@@ -16,13 +18,22 @@ export function levelsCovered(level: string): string[] {
   if (ranged) { const [a, b] = [Math.min(...found), Math.max(...found)]; return LEVELS.slice(a, b + 1); }
   return [...new Set(found.map((i) => LEVELS[i]))];
 }
+/** One of the Hub's levels however its range is written (“A2-B1”, “A2/B1”); anything else as it is. */
+export const hubLevel = (level: string) => HUB_LEVELS.find((l) => l === level.toUpperCase().replace(/\s/g, '').replace(/[—/-]/g, '–')) ?? level;
+/** Whether a resource suits a chosen level. A2 finds everything that covers A2; A2–B1 needs both. */
+export const suitsLevel = (level: string, chosen: string) => { const covered = levelsCovered(level); return levelsCovered(chosen).every((l) => covered.includes(l)); };
+/** The level typed in a search: “A2–B1” or “A2/B1” is one level, otherwise the first code. */
+export function levelTyped(query: string): string {
+  const both = query.match(/\bA2\s*[–—/-]\s*B1\b/i);
+  return both ? 'A2–B1' : levelsIn(query)[0] ?? '';
+}
 /** Level codes typed in the search box. */
 export const levelsIn = (query: string) => [...new Set((query.toUpperCase().match(/\b[ABC][12]\b/g) ?? []))];
 
 export function matchesHub(r: Searchable, query: string, f: HubFilterValues): boolean {
   const covered = levelsCovered(r.level);
   // The filters first: each must hold.
-  if (f.level && !covered.includes(f.level)) return false;
+  if (f.level && !suitsLevel(r.level, f.level)) return false;
   const words = plain(`${r.title} ${r.focus} ${r.aim ?? ''} ${r.summary} ${r.interaction} ${r.level}`);
   if (f.aim && !words.includes(plain(f.aim))) return false;
   if (f.time && r.minutes > Number.parseInt(f.time, 10)) return false;
@@ -32,7 +43,7 @@ export function matchesHub(r: Searchable, query: string, f: HubFilterValues): bo
   if (f.kind && (f.kind === 'Lessons') !== (r.resourceType === 'lesson')) return false;
   // Then the keywords, which can only narrow further. A typed level must be one the resource covers.
   const typed = levelsIn(query);
-  if (typed.length && !typed.some((l) => covered.includes(l))) return false;
+  if (typed.length && !(levelTyped(query) === 'A2–B1' ? suitsLevel(r.level, 'A2–B1') : typed.some((l) => covered.includes(l)))) return false;
   const terms = plain(query.replace(/\b[ABCabc][12]\b/g, ' ')).split(/[^\p{L}\p{N}]+/u).filter((t) => t.length > 2 && !STOP.has(t));
   return terms.every((t) => words.includes(t));
 }

@@ -6,6 +6,7 @@ import { TopBar } from '../components/TopBar';
 import { Loader } from '../components/Loader';
 import { INTERACTION_PATTERNS, MultiSelect, interactionList, interactionText } from '../components/MultiSelect';
 import { HubSuitsField } from './HubSuitsField';
+import { HUB_LEVELS, hubLevel } from './hubSearch';
 import { Select } from '../components/Select';
 import { DestinationPicker } from '../components/WorkWindows';
 import { Window } from '../components/Window';
@@ -241,7 +242,7 @@ function LinkedResource({ id, uid }: { id: string; uid: string }) {
         {!isLesson && <label>Activity number<input value={draft.number} disabled={locked} onChange={event => patch({ number: event.target.value })} placeholder="For example: 051" /></label>}
         <label>Language focus<input value={draft.focus} onChange={event => patch({ focus: event.target.value })} /></label>
         <label>Aim<input value={draft.aim ?? ''} onChange={event => patch({ aim: event.target.value })} placeholder="What learners can do by the end" /></label>
-        <label>Level<input value={draft.level} onChange={event => patch({ level: event.target.value })} placeholder="For example: A2–B1" /></label>
+        <label>Level<Select value={hubLevel(draft.level)} options={(!draft.level || HUB_LEVELS.includes(hubLevel(draft.level)) ? HUB_LEVELS : [...HUB_LEVELS, draft.level]).map(level => ({ v: level, label: level }))} onChange={value => patch({ level: value })} label="Level" /></label>
         <label>Time in minutes<input type="number" min={1} max={240} value={draft.minutes} onChange={event => patch({ minutes: Number(event.target.value) })} /></label>
         <label>Interaction<MultiSelect label="Interaction" options={INTERACTION_PATTERNS} value={interactionList(draft.interaction)} onChange={list => patch({ interaction: interactionText(list) })} /></label>
         <label>Preparation<Select value={draft.prep} options={[{ v: 'No prep', label: 'No prep' }, { v: 'Print', label: 'Print' }, { v: 'Print and cut', label: 'Print and cut' }]} onChange={value => patch({ prep: value })} label="Preparation" /></label>

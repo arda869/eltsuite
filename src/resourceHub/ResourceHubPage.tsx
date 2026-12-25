@@ -25,7 +25,7 @@ import { usePublishedHubResources } from './usePublishedHubResources';
 import { usePublishedHubCollections } from './usePublishedHubCollections';
 import { useHubPick, useHubUsage, rankUses, usesIn } from './hubHighlights';
 import { useTeachLive } from './hubTeachLive';
-import { LEVELS, levelsCovered } from './hubSearch';
+import { HUB_LEVELS, levelTyped, suitsLevel } from './hubSearch';
 import { classFacts, classFit } from './classFit';
 import { LevelChip } from './LevelChip';
 import '../pages/files-home.css';
@@ -39,7 +39,6 @@ import './hub.css';
 // were. Every view is in the address (?collection, ?activity, ?q, ?level, ?saved, ?mine, ?recent,
 // ?list, ?lp, ?time, ?group, ?medium, ?sort, ?view).
 
-const SHOWN_LEVELS = LEVELS.filter(level => level !== 'C2');
 const NEW_DAYS = 14;
 const DAY = 86_400_000;
 const PICKED = 3;
@@ -215,7 +214,7 @@ export function ResourceHubPage() {
 
   // Search and filters: the words first, then the level and the rest. Matches at the chosen level come
   // first, then the same words at other levels. A level typed in the box (“B1”) works as the level filter.
-  const typedLevel = (query.toUpperCase().match(/\b[ABC][12]\b/) ?? [])[0] ?? '';
+  const typedLevel = levelTyped(query);
   const level = route.level || typedLevel;
   const terms = termsOf(query);
   const listOf: Record<ListKind, HubActivity[]> = { popular, picked, new: fresh };
@@ -225,8 +224,8 @@ export function ResourceHubPage() {
     && (!route.group || grouping(item.interaction) === route.group)
     && (!route.medium || mediumOf(item) === 'Screen and Paper' || (route.medium === 'screen' ? mediumOf(item) === 'Screen' : mediumOf(item) === 'Paper'));
   const wordMatches = scope.filter(item => passes(item) && (!terms.length || matchesWords(item, terms)));
-  const atLevel = level ? wordMatches.filter(item => levelsCovered(item.level).includes(level)) : wordMatches;
-  const otherLevels = level && terms.length ? wordMatches.filter(item => !levelsCovered(item.level).includes(level)) : [];
+  const atLevel = level ? wordMatches.filter(item => suitsLevel(item.level, level)) : wordMatches;
+  const otherLevels = level && terms.length ? wordMatches.filter(item => !suitsLevel(item.level, level)) : [];
   const filtering = FILTERS.some(key => !!value(key)) || terms.length > 0 || !!typedLevel;
   useEffect(() => { if (query.trim()) recordHubSearch(query, atLevel.length + otherLevels.length); }, [query, atLevel.length, otherLevels.length]);
   const sort: Sort = route.sort || (selectedCollection && !filtering ? 'order' : route.list ? 'order' : 'used');
@@ -243,7 +242,7 @@ export function ResourceHubPage() {
   const filter = (key: Param, label: string, options: { v: string; label: string }[]) => <Select className={'ma-tool wide' + (value(key) ? ' on' : '')} label={label} placeholder={label} value={key === 'level' ? route.level : value(key)} options={[{ v: ANY, label: `Any ${label.toLowerCase()}` }, ...options]} onChange={next => change({ [key]: next === ANY ? '' : next })} listWidth={key === 'lp' ? 280 : undefined} />;
   const orders = [{ v: 'used' as Sort, label: 'Most used' }, { v: 'new' as Sort, label: 'Newest first' }, { v: 'title' as Sort, label: 'A to Z' }, ...(selectedCollection || route.list ? [{ v: 'order' as Sort, label: route.list ? 'As listed' : 'Collection order' }] : [])];
   const CHOICES: { key: Param; label: string; options: { v: string; label: string }[] }[] = [
-    { key: 'level', label: 'Level', options: SHOWN_LEVELS.map(item => ({ v: item, label: item })) },
+    { key: 'level', label: 'Level', options: HUB_LEVELS.map(item => ({ v: item, label: item })) },
     { key: 'lp', label: 'Language point', options: distinct(item => item.focus).map(item => ({ v: item, label: item })) },
     { key: 'time', label: 'Time', options: TIMES.map(({ v, label }) => ({ v, label })) },
     { key: 'group', label: 'Grouping', options: distinct(item => grouping(item.interaction)).map(item => ({ v: item, label: item })) },
@@ -350,7 +349,7 @@ export function ResourceHubPage() {
     <h2 className="hb-side-kick">Collections</h2>
     <ul>{collections.map(collection => { const count = activities.filter(item => item.collectionId === collection.id).length; return <li key={collection.id}><button type="button" className={'is-coll' + (route.collection === collection.id ? ' on' : '')} aria-current={route.collection === collection.id ? 'page' : undefined} onClick={() => openCollection(collection.id)}><img src={collectionArt(collection)} alt="" /><span>{collection.title}</span><em>{count || (published.items && !published.error ? 'Soon' : '')}</em></button></li>; })}</ul>
     <h2 className="hb-side-kick" id="hb-side-levels">Levels</h2>
-    <div className="hb-side-levels" role="group" aria-labelledby="hb-side-levels">{SHOWN_LEVELS.map(item => <button key={item} type="button" aria-pressed={route.level === item} className={route.level === item ? 'on' : ''} style={{ '--lv': collectionLevelColour(item) } as CSSProperties} onClick={() => change({ level: route.level === item ? '' : item })}>{item}</button>)}</div>
+    <div className="hb-side-levels" role="group" aria-labelledby="hb-side-levels">{HUB_LEVELS.map(item => <button key={item} type="button" aria-pressed={route.level === item} className={route.level === item ? 'on' : ''} style={{ '--lv': collectionLevelColour(item) } as CSSProperties} onClick={() => change({ level: route.level === item ? '' : item })}>{item}</button>)}</div>
     {isSuper === true && <Link className="hb-side-admin" to="/resource-hub/admin">Publishing</Link>}
   </nav>;
 

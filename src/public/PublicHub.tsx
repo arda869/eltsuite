@@ -11,7 +11,7 @@ import { HUB_COLLECTIONS } from '../resourceHub/catalog';
 import { ResourceLivePreview } from '../resourceHub/ResourceLivePreview';
 import type { HubEditorSection, HubResourceDraft } from '../resourceHub/hubEditorData';
 import { getPublicCard, subscribePublicShelf, type PublicHubCard } from '../resourceHub/hubPublicShelf';
-import { LEVELS, levelsIn, matchesHub, type HubFilterValues } from '../resourceHub/hubSearch';
+import { HUB_LEVELS, levelsIn, matchesHub, type HubFilterValues } from '../resourceHub/hubSearch';
 import { MainButton, PublicLayout } from './PublicSite';
 import { UiIcon } from '../components/UiIcon';
 import { useSignUpOpen } from '../lib/signup';
@@ -47,7 +47,7 @@ function useShelf() {
 type Key = keyof HubFilterValues;
 const ANY: HubFilterValues = { level: '', aim: '', time: '', online: false, interaction: '', prep: '', kind: '' };
 const CHOICES: Record<Exclude<Key, 'online'>, { label: string; any: string; options: string[] }> = {
-  level: { label: 'Level', any: 'All levels', options: [...LEVELS] },
+  level: { label: 'Level', any: 'All levels', options: HUB_LEVELS },
   aim: { label: 'Language focus or skill', any: 'Any focus or skill', options: ['Speaking', 'Grammar', 'Vocabulary', 'Listening', 'Reading', 'Writing', 'Pronunciation'] },
   time: { label: 'Time', any: 'Any length', options: ['10 minutes or less', '20 minutes or less', '30 minutes or less', '45 minutes or less', '60 minutes or less'] },
   interaction: { label: 'Interaction', any: 'Any interaction', options: ['Pairs', 'Small groups', 'Whole class', 'Teams'] },

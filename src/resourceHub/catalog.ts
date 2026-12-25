@@ -72,9 +72,9 @@ export const collectionArt = (collection: Pick<HubCollection, 'art' | 'artLevel'
 const pack = (art: PackArt, artLevel: string) => ({ art, artLevel, cover: collectionArt({ art, artLevel }) });
 
 export const HUB_COLLECTIONS: HubCollection[] = [
-  { id: 'upr', title: 'Uncontrolled Practice', promise: 'Free speaking practice. Learners use the language their own way, with a real reason to talk.', ...pack('tangle', 'B1'), accent: '#529c9b', level: 'A1–C1', status: 'available' },
-  { id: 'otg', title: 'Outside the gap', promise: 'Each task starts as a gap-fill. Then the answer leaves the gap and becomes a real conversation.', ...pack('breakout', 'B2'), accent: '#738dc0', level: 'A1–C1', status: 'available' },
-  { id: 'ust', title: 'Unstressed', promise: 'Complete listening lessons. Learners practise hearing the words that almost disappear in natural speech.', ...pack('beats', 'C1'), accent: '#a07bac', level: 'A1–C1', status: 'coming-soon' },
+  { id: 'upr', title: 'Uncontrolled Practice', promise: 'Free speaking practice. Learners use the language their own way, with a real reason to talk.', ...pack('tangle', 'B1'), accent: '#529c9b', level: 'A1–B2', status: 'available' },
+  { id: 'otg', title: 'Outside the gap', promise: 'Each task starts as a gap-fill. Then the answer leaves the gap and becomes a real conversation.', ...pack('breakout', 'B2'), accent: '#738dc0', level: 'A1–B2', status: 'available' },
+  { id: 'ust', title: 'Unstressed', promise: 'Complete listening lessons. Learners practise hearing the words that almost disappear in natural speech.', ...pack('beats', 'C1'), accent: '#a07bac', level: 'A1–B2', status: 'coming-soon' },
 ];
 
 export const HUB_COLLECTION_IDS = HUB_COLLECTIONS.map(collection => collection.id);
