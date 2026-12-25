@@ -10,3 +10,4 @@
 - `resource-hub/pictures/uncontrolled-practice-006-who-can-help/006-1-bake-a-cake.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-006-who-can-help/006-2-play-an-instrument.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-006-who-can-help/006-3-take-photos.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-007-morning-twins/007-morning-twins.png` · 2400 × 1600 px · checked
