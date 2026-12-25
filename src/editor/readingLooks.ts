@@ -58,7 +58,7 @@ export type BoxMore = {
   moved?: Moved[];
 };
 /** One thing moved into the text: what it became there (a paragraph, a longer title or a picture), and the fields it came from. */
-type Moved = { t?: string; title?: string; pic?: string; bold?: boolean; end?: boolean; f: Record<string, unknown> };
+type Moved = { t?: string; title?: string; pic?: string; bold?: boolean; end?: boolean; f: Record<string, unknown>; /** The look it came from. */ by: string };
 
 type Spec = {
   label: string;
@@ -305,8 +305,8 @@ function ownWords(n: JSONContent, bold: boolean): string | null {
 }
 
 /** Put back in the frame what an earlier change of look moved into the text, unless the teacher has changed it since. */
-function unmove(attrs: Record<string, unknown>, m: BoxMore, content: JSONContent[]): { content: JSONContent[]; back: Set<string> } {
-  const back = new Set<string>(), out = [...content];
+function unmove(attrs: Record<string, unknown>, m: BoxMore, content: JSONContent[]): { content: JSONContent[]; back: Map<string, string> } {
+  const back = new Map<string, string>(), out = [...content];
   for (const x of m.moved ?? []) {
     const holder = (k: string) => (OF_BOX.includes(k) ? attrs : (m as Record<string, unknown>));
     if (Object.keys(x.f).some((k) => holder(k)[k] && !(x.title !== undefined && k === 'label'))) continue;
@@ -318,7 +318,7 @@ function unmove(attrs: Record<string, unknown>, m: BoxMore, content: JSONContent
       if (x.pic && pictureIn(out[at])!.attrs!.alt) x.f.alt = pictureIn(out[at])!.attrs!.alt;
       out.splice(at, 1);
     }
-    for (const [k, v] of Object.entries(x.f)) { holder(k)[k] = v; back.add(k); }
+    for (const [k, v] of Object.entries(x.f)) { holder(k)[k] = v; back.set(k, x.by); }
   }
   delete m.moved;
   return { content: out, back };
@@ -335,31 +335,35 @@ export function boxInStyle(node: JSONContent, style: string): JSONContent {
   const m = structuredClone(moreOf(attrs)) as BoxMore & Record<string, unknown>;
   const { content, back } = unmove(attrs, m, node.content ?? []);
   const has = new Set(placesOf(style, m)), moved: Moved[] = [], before: JSONContent[] = [], after: JSONContent[] = [];
-  const had = new Set([...placesOf(from, m), ...back]);
+  const had = new Set([...placesOf(from, m), ...back.keys()]);
+  // Who an email is from, a web address and a time are nobody else's small line, and no other look's is theirs.
+  const source = back.get('meta') ?? from;
+  const ownSmallLine = source !== style && [source, style].some((k) => ['browser', 'email', 'message'].includes(k));
+  if (ownSmallLine) has.delete('meta');
   // Turned off by the teacher in the old look: it stays out of sight.
   if (from === 'review' && m.verdictOn === false) had.delete('verdict');
   if (from === 'postcard' && m.stamp === false) had.delete('extra');
   const of = (k: string) => (OF_BOX.includes(k) ? attrs : m)[k];
   // A look's own first word (“Interview”) is not the teacher's: it waits for the look to come back.
-  const goes = (k: string) => had.has(k) && !has.has(k) && !!String(of(k) ?? '').trim() && !(k === 'meta' && of(k) === firstWords(from) && !(TWO_PART.includes(from) && attrs.label));
+  const goes = (k: string) => had.has(k) && !has.has(k) && !!String(of(k) ?? '').trim() && !(k === 'meta' && !placesOf(style, m).includes(k) && of(k) === firstWords(source) && !(TWO_PART.includes(source) && attrs.label));
   const take = (keys: string[]) => Object.fromEntries(keys.map((k) => { const v = of(k); if (OF_BOX.includes(k)) attrs[k] = ''; else delete m[k]; return [k, v]; }));
   const put = (t: string, f: Record<string, unknown>, end = false, bold = false) => {
     const words = t.trim();
     (end ? after : before).push(bold ? boldLine(text(words)) : para(withLines(words)));
-    moved.push({ t: words, f, ...(end ? { end } : {}), ...(bold ? { bold } : {}) });
+    moved.push({ t: words, f, by: source, ...(end ? { end } : {}), ...(bold ? { bold } : {}) });
   };
   const say = (k: string) => String(of(k) ?? '').replace(/\s*\n\s*/g, ', ').trim();
-  if (goes('meta') && attrs.label && TWO_PART.includes(from)) {
+  if (goes('meta') && attrs.label && TWO_PART.includes(source)) {
     const title = `${say('meta')} ${say('label')}`;
     const f = take(['meta', 'label']);
-    if (has.has('label')) { attrs.label = title; moved.push({ title, f }); } else put(title, f, false, true);
+    if (has.has('label')) { attrs.label = title; moved.push({ title, f, by: source }); } else put(title, f, false, true);
   } else if (goes('label')) put(say('label'), take(['label']), false, true);
   const small = ['paper', 'meta', 'rating', 'extra', 'price'].filter((k) => (k === 'rating' ? had.has(k) && !has.has(k) && !!ratingOf(m) : goes(k)));
   if (small.length) { const t = small.map((k) => (k === 'rating' ? starsOf(m) : say(k))).join(' · '); put(t, take(small)); }
   if (goes('src')) {
     const pic = String(attrs.src);
     before.push(picturePara(pic, m.alt, m.credit));
-    moved.push({ pic, f: take(['src', 'alt', 'credit', 'suiteRef'].filter((k) => of(k))) });
+    moved.push({ pic, by: source, f: take(['src', 'alt', 'credit', 'suiteRef'].filter((k) => of(k))) });
   }
   for (const k of ['caption', 'intro', 'byline']) if (goes(k)) put(say(k), take([k]));
   if (goes('verdict')) put(`Verdict: ${say('verdict')}`, take(['verdict']), true);

@@ -49,6 +49,15 @@ test('changing the look never hides a line of the frame, and going back puts eac
     if (!L.READING[from].part) assert.deepEqual(back.content.filter((n) => !L.isBlank(n)).map(words), box.content.map(words), `${from} to ${to} and back`);
   }
 });
+test('a date or a town is never shown as who an email is from, and the sender is never a headline’s date', () => {
+  assert.equal(L.boxInStyle(LOOKS.cutting, 'email').attrs.meta, '');
+  assert.equal(L.boxInStyle(LOOKS.guide, 'browser').attrs.label, '48 hours in Lisbon');
+  const mail = { type: 'textBox', attrs: { style: 'email', label: 'Hello', meta: 'Sara' }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hi.' }] }] };
+  const cut = L.boxInStyle(mail, 'cutting');
+  assert.equal(cut.attrs.meta, '');
+  assert.ok(words({ content: cut.content }).includes('Sara'));
+  assert.deepEqual([L.boxInStyle(L.boxInStyle(cut, 'box'), 'email').attrs.meta, L.boxInStyle(cut, 'message').attrs.meta], ['Sara', '']);
+});
 test('words from the frame the teacher has changed in the text stay as they are', () => {
   const next = L.boxInStyle(LOOKS.feature, 'box'), at = next.content.findIndex((n) => words(n).startsWith('Foroneweek'));
   next.content[at] = { type: 'paragraph', content: [{ type: 'text', text: 'For two weeks.' }] };
