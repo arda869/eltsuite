@@ -46,7 +46,7 @@
 /* Lesson boxes and info boxes: symbol in a circle, thicker border */
 /* Diagrams: rounded, coloured cells */
 [data-lesson-style='young'] .dg:is(.k-mind, .k-flow, .k-tree, .k-cycle, .k-compare) .dg-cell { border-radius: 18px !important; border-width: 2px !important; }
-[data-lesson-style='young'] .dg:is(.k-mind, .k-flow, .k-tree, .k-cycle, .k-compare) .dg-cell.main { background: var(--yl-sun) !important; }
+[data-lesson-style='young'] .dg:is(.k-mind, .k-flow, .k-tree, .k-cycle, .k-compare) .dg-cell.main { background: var(--yl-sun) !important; color: #262420; }
 /* Puzzles, reflection, survey */
 [data-lesson-style='young'] .pq-cw-grid { --cw-cell: 40px !important; }
 [data-lesson-style='young'] .pq-cw-list li.on { background: var(--yl-sky); border-radius: 8px; }
