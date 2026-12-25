@@ -14,7 +14,7 @@ export function needsEditorialRepair(review) {
 
 // Each paid operation is reserved first. Do not expose failed drafts as completed
 // lessons or replace the caller's last accepted content when repair cannot pass.
-export async function editUntilReady({value,review,repair,check,reserve,deadline,maxRepairs=2,now=Date.now,checkpoint=async()=>{},pendingReview=null}) {
+export async function editUntilReady({value,review,repair,check,reserve,deadline,maxRepairs=2,now=Date.now,checkpoint=async()=>{},pendingReview=null,changed=()=>{}}) {
  const usage=[];let repairs=0;
  while(true) {
   if(deadline-now()<15000)throw new GenerationError('editorial');
@@ -33,7 +33,7 @@ export async function editUntilReady({value,review,repair,check,reserve,deadline
    try {
     const revised=await repair(value,feedback,deadline-now());usage.push(revised.usage);
     try {check(revised.value);} catch(cause) {const error=new GenerationError('editorial_patch');error.detail=String(cause.message||'Invalid replacement').slice(0,500);throw error;}
-    value=revised.value;await checkpoint({value,usage:[...usage],repairs,pendingReview:null});break;
+    value=revised.value;changed(value);await checkpoint({value,usage:[...usage],repairs,pendingReview:null});break;
    } catch(error) {
     if(!(error instanceof GenerationError)||error.reason!=='editorial_patch')throw error;
     if(error.usage)usage.push(error.usage);

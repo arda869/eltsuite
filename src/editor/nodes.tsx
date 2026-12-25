@@ -1,7 +1,10 @@
+import { justPasted } from './justPasted';
 import { withRest } from './AtRest';
 import { BlockMenu } from './BlockMenu';
 import { useEditorClass } from './context';
-import { mergeAttributes, Node } from '@tiptap/core';
+import { InputRule, mergeAttributes, Node } from '@tiptap/core';
+import { Plugin } from '@tiptap/pm/state';
+import { closeHistory } from '@tiptap/pm/history';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
 import { newId } from '../lib/tasks';
@@ -14,7 +17,7 @@ import { ElementPanel, PCheck, PField, PHint, PNotes, PRich } from './ElementPan
 import { RichAttrField } from './RichAttrField';
 import { shiftRichList } from './richWords';
 import { AttrWords } from '../communicative/richText';
-import { addGapAfter, wordBoxForGaps } from './gapQuick';
+import { addGapAfter, gapToText, looksLikeSentence, wordBoxForGaps } from './gapQuick';
 
 const LETTERS = 'abcdefghij';
 
@@ -180,12 +183,15 @@ export function Grip({ editor, getPos }: { editor: NodeViewProps['editor']; getP
 
 // Gap fill ---------------------------------------------------------------------
 
+// Gaps made by typing ___: the cursor stays in the sentence, so the teacher can finish it first.
+const typedGaps = new Set<string>();
+
 function GapView(p: NodeViewProps) {
   const { node, selected } = p;
   const answers: string[] = node.attrs.answers ?? [];
   // A new gap is ready to type in at once. Afterwards a click selects it and its answers are typed
   // where they stand, in the gap; everything else is in Settings (GapPanel), from its bar.
-  const [fresh, setFresh] = useState(answers.length === 0);
+  const [fresh, setFresh] = useState(answers.length === 0 && !typedGaps.has(node.attrs.id) && !justPasted());
   const [focused, setFocused] = useState(false);
   // A letter gap shows lines, not its answer: chosen, it keeps them, and its answer is typed in its settings.
   const editing = fresh || focused || (selected && !node.attrs.letters);
@@ -264,7 +270,7 @@ function GapView(p: NodeViewProps) {
 }
 
 // A gap's Settings: the answer rules, help, and word formation under More.
-export function GapPanel({ node, update }: ElementProps) {
+export function GapPanel({ editor, node, pos, update }: ElementProps) {
   const first = () => ((node.attrs.answers ?? []) as string[])[0] ?? '';
   return (
     <ElementPanel
@@ -273,6 +279,7 @@ export function GapPanel({ node, update }: ElementProps) {
           {node.attrs.letters
             ? <PField label="Right answers" value={((node.attrs.answers ?? []) as string[]).join(' | ')} placeholder="answer | other answer" aria="Right answers, separated by |" set={(v) => { const list = v.split('|').map((x) => x.trim()).filter(Boolean); update({ answers: list, pattern: makePattern(list[0] ?? '', !!node.attrs.firstLetter) }); }} />
             : <PHint>Type the answers in the gap. Put | between other accepted answers.</PHint>}
+          {!node.attrs.letters && looksLikeSentence(first()) && <div className="el-warn" role="status"><p>This looks like a whole sentence. Learners would have to type all of it. Put it in the text, then choose the word to hide and press Gap.</p><button type="button" className="btn small-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => gapToText(editor, pos, node)}>Put it in the text</button></div>}
           {node.attrs.letters && <PHint>Put | between other accepted answers. The lines follow the first one.</PHint>}
           <PCheck on={!!node.attrs.caseSensitive} set={(v) => update({ caseSensitive: v })}>Capital letters must match</PCheck>
           <PCheck on={!!node.attrs.letters} set={(v) => update({ letters: v, pattern: v ? makePattern(first(), !!node.attrs.firstLetter) : '' })}>One line for each letter</PCheck>
@@ -287,7 +294,7 @@ export function GapPanel({ node, update }: ElementProps) {
 }
 
 registerElement('gap', {
-  name: (n) => (n.attrs.stem ? 'Word formation' : n.attrs.letters ? 'Letter gaps' : 'Gap'),
+  name: (n) => (n.attrs.stem ? 'Word formation' : 'Gap'),
   example: true,
   noAnswer: true,
   choices: ({ editor, node, pos }) => [
@@ -326,6 +333,34 @@ export const Gap = Node.create({
   },
   addNodeView() {
     return ReactNodeViewRenderer(GapView);
+  },
+  // Three underscores make a gap, as teachers draw one by hand; any typed after them join it. Undo brings the
+  // underscores back.
+  addInputRules() {
+    return [
+      new InputRule({
+        find: /_$/,
+        handler: ({ state, range }) => {
+          const { nodeBefore, parent, parentOffset } = state.doc.resolve(range.from);
+          if (nodeBefore?.type === this.type) return null;
+          if (!parent.textBetween(0, parentOffset, undefined, '\ufffc').endsWith('__')) return null;
+          const $from = state.doc.resolve(range.from - 2);
+          if (!$from.parent.canReplaceWith($from.index(), $from.index(), this.type)) return null;
+          const id = newId();
+          typedGaps.add(id);
+          closeHistory(state.tr).replaceWith(range.from - 2, range.to, this.type.create({ id, answers: [] }));
+        },
+      }),
+    ];
+  },
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        props: {
+          handleTextInput: (view, from, _to, text) => text === '_' && typedGaps.has(view.state.doc.resolve(from).nodeBefore?.attrs.id),
+        },
+      }),
+    ];
   },
 });
 
@@ -437,7 +472,7 @@ function ChoiceView(p: NodeViewProps) {
   const filled = options.filter((o) => o.trim());
   // New choices are ready to type in. Afterwards a click selects them and puts the cursor in the
   // option clicked; the settings are in its bar and Settings (ChoicePanel).
-  const [fresh, setFresh] = useState(filled.length === 0);
+  const [fresh, setFresh] = useState(filled.length === 0 && !justPasted());
   const [focused, setFocused] = useState(false);
   const open = selected || fresh || focused;
   const inputs = useRef<(HTMLElement | null)[]>([]);
@@ -595,6 +630,8 @@ export function ChoicePanel({ node, update }: ElementProps) {
 }
 
 registerElement('choice', {
+  // “Show as” also has the other ways a new one can start (True or false), so there is no “Start as” beside it.
+  ownStart: { choice: 'Show as', same: { radio: 'radio', dropdown: 'dropdown' } },
   name: (n) => {
     const o = ((n.attrs.options ?? []) as string[]).map((x) => x.trim().toLowerCase()).join('|');
     return o === 'true|false' ? 'True or false' : o === 'true|false|not given' ? 'True, false or not given' : 'Multiple choice';
@@ -609,7 +646,7 @@ registerElement('choice', {
       { type: 'select', label: 'Mark the answer', quick: true, value: multi || !right.length ? '' : String(right[0]),
         options: options.map((o, i) => ({ value: String(i), label: (o.trim() || `Option ${i + 1}`) + (multi && right.includes(i) ? ' (an answer)' : '') })),
         set: (v) => { const i = Number(v); if (!Number.isInteger(i) || i < 0) return; update({ correct: multi ? (right.includes(i) ? right.filter((x) => x !== i) : [...right, i].sort((x, y) => x - y)) : i, noCorrectAnswer: false }); } },
-      { type: 'seg', label: 'Show as', value: node.attrs.display === 'radio' ? 'radio' : 'dropdown', options: DISPLAYS.map((d) => ({ value: d.key, label: d.label })), set: (v) => update({ display: v }) },
+      { type: 'select', label: 'Show as', value: node.attrs.display === 'radio' ? 'radio' : 'dropdown', options: DISPLAYS.map((d) => ({ value: d.key, label: d.label })), set: (v) => update({ display: v }) },
     ];
   },
   example: true,

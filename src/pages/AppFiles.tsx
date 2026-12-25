@@ -1,8 +1,10 @@
+import { FindBox, ViewSwitch } from '../components/FilesBar';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { FileLink, useOpenFile } from '../lib/openFile';
 import { TopBar } from '../components/TopBar';
+import { CopyDialog } from '../components/CopyDialog';
 import { MainNav } from './ColleaguesPage';
 import { Loader } from '../components/Loader';
 import { FileIcon, type FileKind } from '../components/FileIcon';
@@ -45,6 +47,7 @@ import type { MakingApp } from '../startPages/types';
 import './app-files.css';
 const RecordTogether = lazy(() => import('./StudioSession').then((m) => ({ default: m.RecordTogether })));
 const ShareDialog = lazy(() => import('./DocPage').then((m) => ({ default: m.ShareDialog })));
+const ShareMedia = lazy(() => import('../components/ShareDialog').then((m) => ({ default: (p: { item: ArchiveItem; onClose: () => void }) => <m.ShareDialog what={m.shareOfMedia(p.item)} onClose={p.onClose} /> })));
 const CopyToClass = lazy(() => import('../lessons/LessonFile').then((m) => ({ default: m.CopyToClass })));
 
 // Lessons, Collab, Reading Journal, PDF and Media Editor as apps of their own, the way Docs and Slides are
@@ -55,7 +58,7 @@ const CopyToClass = lazy(() => import('../lessons/LessonFile').then((m) => ({ de
 export type AppKey = 'lessons' | 'collab' | 'reading' | 'pdf' | 'media' | 'minigames';
 type Tab = 'recent' | 'mine' | 'shared' | 'library' | 'starred';
 type Sort = { by: 'name' | 'where' | 'length' | 'who' | 'at'; up: boolean };
-type Entry = { id: string; star: string; title: string; kind: FileKind; who: string; where?: string; at: number; to: string; doc?: SharedDoc; lesson?: KindKey; media?: Media };
+type Entry = { id: string; star: string; title: string; kind: FileKind; who: string; where?: string; at: number; to: string; doc?: SharedDoc; lesson?: KindKey; /** A lesson in a class of your own. */ inClass?: { classId: string; itemId: string }; media?: Media };
 // Media Editor's rows: a recording or a finished video (item), or a video being made (project).
 type Media = { is: 'audio' | 'video'; line: string; length: number; words: string; item?: ArchiveItem; project?: SavedProject };
 
@@ -71,17 +74,20 @@ const APP: Record<AppKey, { name: string; kinds: DocKind[]; color: string; empty
 const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', pdf: 'Filter these PDFs', minigames: 'Filter these minigames', media: 'Filter this list' };
 const MINE: Record<AppKey, string> = { lessons: 'My lessons', collab: 'My documents', reading: 'My journals', pdf: 'My PDFs', minigames: 'My minigames', media: 'My Files' };
 const MAKE: Record<MakingApp | 'media', string> = { lessons: 'Make a lesson', collab: 'Make a document', pdf: 'Start a PDF', minigames: 'Make a minigame', media: 'Make a recording or a video' };
+/** Media Editor's ways to start, in the New menu. */
+const WAY_ICON: Record<string, string> = { recording: 'mic', video: 'video', speech: 'announce', song: 'music', together: 'groups' };
 const ms = (d: SharedDoc) => d.updatedAt?.toMillis?.() ?? 0;
 const full = (t: number) => (t ? new Date(t).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '');
 /** Where a file is, when it isn't simply in the teacher's files. */
 const whereOf = (e: Entry) => e.where ?? (e.doc?.path ? e.doc.path.split('/').at(-1)! : '');
 const words = new Intl.Collator('en-GB', { sensitivity: 'base', numeric: true });
 
+const NO_LESSONS: ClassLesson[] = [];
+
 export function AppFiles({ app }: { app: AppKey }) {
   const { user } = useAuth();
   const uid = user?.uid ?? '';
   const a = APP[app];
-  const appOn = useAppOn();
   const { mine, withMe, failed, retry } = useMyDocs(uid || undefined);
   const archive = useArchive(app === 'media' ? uid : null, true);
   const projects = useVideoProjects(app === 'media' ? uid : null);
@@ -96,8 +102,12 @@ export function AppFiles({ app }: { app: AppKey }) {
   };
   // Documents and slides written inside a class's lessons live with the class, not in your files.
   const { lib } = useLibrary(app === 'collab' ? uid : undefined);
-  // Lessons made in a class live with the class too.
-  const { list: inClass, withMe: classWithMe } = useClassLessons(app === 'lessons' ? uid : undefined);
+  // Lessons made in a class live with the class too, and go with it while Classes is off for this teacher.
+  const withClasses = useAppOn()('classes');
+  const [copying, setCopying] = useState<Entry | null>(null);
+  const [copied, setCopied] = useState(0);
+  const fromClasses = useClassLessons(app === 'lessons' ? uid : undefined, copied);
+  const inClass = withClasses ? fromClasses.list : NO_LESSONS, classWithMe = withClasses ? fromClasses.withMe : NO_LESSONS;
   const org = useMyOrg();
   const drives = useDrive(org);
   const stars = useStars(uid);
@@ -106,9 +116,10 @@ export function AppFiles({ app }: { app: AppKey }) {
   const [q, setQ] = useState('');
   // Newest change first until a heading is chosen; starred files keep the order they were starred in.
   const [sort, setSort] = useState<Sort | null>(null);
-  const { view } = useStartPrefs();
+  const { view, folded } = useStartPrefs();
   const [browsing, setBrowsing] = useState(false);
   const [sharing, setSharing] = useState<SharedDoc | null>(null);
+  const [sharingMedia, setSharingMedia] = useState<ArchiveItem | null>(null);
   const [adding, setAdding] = useState<SharedDoc | null>(null);
   const starter = useMake();
   const [making, setMaking] = useState<'ask' | 'together' | null>(null);
@@ -121,7 +132,7 @@ export function AppFiles({ app }: { app: AppKey }) {
 
   const lists = useMemo(() => {
     const ofDoc = (d: SharedDoc): Entry => ({ id: d.id, star: d.id, title: d.title, kind: d.kind as FileKind, who: d.owner === uid ? '' : d.ownerName, at: ms(d), to: `/doc/${d.id}`, doc: d, ...(d.kind === 'lesson' ? { lesson: kindOfItem({ type: d.ltype, mode: d.mode }) } : {}) });
-    const ofLesson = (l: ClassLesson): Entry => ({ id: lessonStar(l.classId, l.itemId), star: lessonStar(l.classId, l.itemId), title: l.title, kind: 'lesson', who: l.owner ?? '', where: l.topic ? `${l.className}, ${l.topic}` : l.className, at: l.at, to: `/class/${l.classId}/lesson/${l.itemId}`, lesson: kindOfItem(l) });
+    const ofLesson = (l: ClassLesson): Entry => ({ id: lessonStar(l.classId, l.itemId), star: lessonStar(l.classId, l.itemId), title: l.title, kind: 'lesson', who: l.owner ?? '', where: l.topic ? `${l.className}, ${l.topic}` : l.className, at: l.at, to: `/class/${l.classId}/lesson/${l.itemId}`, lesson: kindOfItem(l), ...(l.shared ? {} : { inClass: { classId: l.classId, itemId: l.itemId } }) });
     const ofItem = (r: ArchiveItem): Entry => {
       const is = r.kind as 'audio' | 'video';
       return { id: 'a:' + r.id, star: 'a:' + r.id, title: r.name, kind: is, who: '', at: r.updatedAt ?? r.createdAt, to: !r.home || r.link ? `/my-files?show=files&q=${encodeURIComponent(r.name)}` : is === 'audio' ? `/media/recording/${r.id}` : `/media/video/file-${r.id}`, media: { is, line: lineOf(r), length: r.duration ?? 0, words: (r.script ?? []).map((l) => l.text).join(' '), item: r } };
@@ -199,9 +210,10 @@ export function AppFiles({ app }: { app: AppKey }) {
           : app === 'pdf'
           ? [{ label: 'New PDF', menu: true, run: (el) => openMenuAt(el, pdfs.menu) }]
           : app === 'minigames'
-          ? [{ label: 'New minigame', menu: true, run: (el) => openMenuAt(el, miniGroups().flatMap((s, _, all) => s.games.map((g, i): MenuItem => ({ label: g.name, icon: 'minigames', group: i || all.length < 2 ? undefined : s.name, onClick: () => starter.blankMini(g.k) })))) }]
+          ? [{ label: 'New minigame', menu: true, run: (el) => openMenuAt(el, miniGroups().flatMap((s, _, all) => s.games.map((g, i): MenuItem => ({ label: g.name, drawn: <span className="mk-gamepic"><GameWorld game={g.k} /></span>, group: i || all.length < 2 ? undefined : s.name, onClick: () => starter.blankMini(g.k) })))) }]
           : [
-              { label: 'New', run: () => setMaking('ask') },
+              // With the ways to start on the page, the button is the same list as a menu. Hidden, it asks what to make.
+              folded.media ? { label: 'New', run: () => setMaking('ask') } : { label: 'New', menu: true, run: (el) => openMenuAt(el, cards.map((c): MenuItem => ({ label: c.name, icon: WAY_ICON[c.id], onClick: () => c.onPick(el) }))) },
             ];
 
   const makeMedia = (k: NewKind) => {
@@ -215,7 +227,7 @@ export function AppFiles({ app }: { app: AppKey }) {
   const cards: MakeCard[] = app === 'media' ? [
     { id: 'recording', name: 'Blank recording', about: 'Record your voice or add sounds', art: <RecordingArt />, onPick: () => makeMedia('recording') },
     { id: 'video', name: 'Blank video', about: 'Pictures, video, sound and captions', art: <VideoArt />, onPick: () => makeMedia('video') },
-    { id: 'speech', name: 'Speech from a script', about: 'AI voices read your dialogue', art: <SpeechArt />, onPick: () => open('/media/recording/new?start=speech') },
+    { id: 'speech', name: 'Make speech', about: 'AI voices read your dialogue', art: <SpeechArt />, onPick: () => open('/media/recording/new?start=speech') },
     { id: 'song', name: 'Song', about: 'AI sings the words you choose', art: <SongArt />, onPick: () => open('/media/recording/new?start=song') },
     { id: 'together', name: 'Record together', about: 'On a call with colleagues', art: <TogetherArt />, onPick: () => makeMedia('together') },
   ] : !starts ? [] : starts === 'pdf' ? pdfs.cards : starts === 'minigames' ? [
@@ -269,7 +281,12 @@ export function AppFiles({ app }: { app: AppKey }) {
     return [
       { label: 'Open', icon: 'open', onClick: () => open(e.to) },
       { label: stars[e.star] ? 'Remove the star' : 'Star', icon: 'star', onClick: () => void setStar(uid, e.star, !stars[e.star]) },
+      ...(e.inClass ? [
+        { label: 'Go to the class', icon: 'classes', onClick: () => open(`/class/${e.inClass!.classId}`) },
+        { label: 'Copy to a class…', icon: 'copyall', onClick: () => setCopying(e) },
+      ] : []),
       ...(m?.item || m?.project ? [
+        ...(m.item ? [{ label: 'Share…', icon: 'person', onClick: () => setSharingMedia(m.item!) }] : []),
         { label: 'Rename…', icon: 'rename', onClick: () => void renameMedia(e) },
         ...(m.item ? [{ label: m.item.link ? 'Open the link' : 'Download', icon: m.item.link ? 'link' : 'import', onClick: () => void downloadItem(m.item!).catch(() => void tell('We couldn’t download it just now. Check your connection and try again.')) }] : []),
         'sep' as const,
@@ -280,7 +297,7 @@ export function AppFiles({ app }: { app: AppKey }) {
         { label: 'Rename…', icon: 'rename', onClick: () => void rename(d) },
       ] : []),
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),
-      ...(own && d.kind === 'lesson' ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAdding(d) }] : []),
+      ...(own && withClasses && d.kind === 'lesson' ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAdding(d) }] : []),
       ...(own && !inLibrary ? [
         { label: 'Show in My Files', icon: 'folder', onClick: () => open(`/my-files?show=files${d.path ? '&in=' + encodeURIComponent(d.path) : ''}`) },
         'sep' as const,
@@ -296,19 +313,6 @@ export function AppFiles({ app }: { app: AppKey }) {
   const whereText = (e: Entry) => whereOf(e) || (e.doc && e.doc.owner === uid ? 'My Files' : '');
   const people = (d?: SharedDoc) => (d && d.owner === uid && d.memberIds?.length ? `Shared with ${d.memberIds.length}` : '');
 
-  // An app that isn't turned on for this teacher.
-  if (!appOn(app === 'reading' ? 'files' : app))
-    return (
-      <div className="shell af-shell" style={{ ['--app' as string]: a.color }}>
-        <TopBar {...(app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>
-        <PageFrame className="af" label={a.name}>
-          <div className="af-empty">
-            <strong>{a.name} isn’t turned on for you yet</strong>
-            <span className="hint">It’s new, and only some teachers have it for now.</span>
-          </div>
-        </PageFrame>
-      </div>
-    );
   const buttons = news.map((n, i) => (
     <button key={n.label} type="button" ref={app === 'media' ? backToNew : undefined} className={'btn ' + (i < news.length - 1 ? 'ghost' : 'primary')} disabled={!!busy} aria-haspopup={n.menu ? 'menu' : undefined} onClick={(e) => n.run(e.currentTarget)}>
       {/^New/.test(n.label) ? '+ ' : ''}{n.label}
@@ -336,7 +340,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       <PageFrame className="af" label={a.name}>
         <h1 className="sr-only">{a.name}</h1>
         {starts || app === 'media' ? (
-          <MakeRow app={app} title={MAKE[starts ?? 'media']} cards={cards} busy={!!busy} kinds={starts === 'minigames' ? { label: 'Kinds of game', list: miniGroups(), on: gameGroup, onPick: (k) => setGameGroup(k as MiniGroup) } : undefined} {...(starts ? { more: () => setBrowsing(true) } : { things: 'ways to start' })} actions={<span className="af-head">{buttons}</span>} />
+          <MakeRow app={app} title={MAKE[starts ?? 'media']} cards={cards} busy={!!busy} across={starts === 'minigames' ? Math.max(...miniGroups().map((g) => g.games.length)) : undefined} kinds={starts === 'minigames' ? { label: 'Kinds of game', list: miniGroups(), on: gameGroup, onPick: (k) => setGameGroup(k as MiniGroup) } : undefined} {...(starts ? { more: () => setBrowsing(true) } : { things: 'ways to start' })} actions={<span className="af-head">{buttons}</span>} />
         ) : (
           <header className="af-head">
             <span className="af-grow" />
@@ -362,18 +366,8 @@ export function AppFiles({ app }: { app: AppKey }) {
               </button>
             ))}
           </span>
-          <label className={'af-q' + (q ? ' on' : '')}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="6.5" />
-              <path d="M16 16l4.5 4.5" />
-            </svg>
-            <input type="search" placeholder={FILTER[app]} aria-label={FILTER[app]} value={q} onChange={(e) => setQ(e.target.value)} />
-          </label>
-          <span className="af-view" role="group" aria-label="Show files as">
-            {([['list', 'viewList', 'A list'], ['cards', 'viewGrid', 'Cards']] as const).map(([k, ico, label]) => (
-              <button key={k} type="button" aria-pressed={view === k} aria-label={label} data-tip={label} onClick={() => setStartPrefs({ view: k })}><UiIcon name={ico} size={17} /></button>
-            ))}
-          </span>
+          <FindBox label={FILTER[app]} value={q} onChange={setQ} />
+          <ViewSwitch value={view} onPick={(k) => setStartPrefs({ view: k === 'list' ? 'list' : 'cards' })} />
         </div>
         </div>
         <PickHow />
@@ -440,8 +434,8 @@ export function AppFiles({ app }: { app: AppKey }) {
               <FileIcon kind={app === 'media' ? (show === 'video' ? 'video' : 'audio') : (a.kinds[0] as FileKind)} size={44} />
             </span>
             {app === 'media' ? <MediaEmpty tab={tab} show={show} searching={!!s} library={libName(org)} onNew={() => (show === 'all' ? setMaking('ask') : makeMedia(show === 'video' ? 'video' : 'recording'))} /> : <>
-            <strong>{s ? 'Nothing matches' : tab === 'starred' ? 'Nothing starred yet' : tab === 'shared' ? 'Nothing shared with you yet' : tab === 'library' ? 'Nothing in the library yet' : `No ${things} yet`}</strong>
-            <span className="hint">{s ? 'Try other words, or look in all your files with Search at the top.' : tab === 'starred' ? 'Star a file to find it here quickly.' : tab === 'shared' ? `When someone shares ${app === 'lessons' ? 'a lesson' : 'a file'} with you, it appears here.` : tab === 'library' ? 'What your organisation’s teachers add to it appears here.' : a.empty}</span>
+            <strong>{s ? 'Nothing matches' : tab === 'starred' ? 'Nothing starred yet' : tab === 'shared' ? 'Nothing shared with you yet' : tab === 'library' ? `Nothing in ${libName(org)} yet` : `No ${things} yet`}</strong>
+            <span className="hint">{s ? 'Try other words, or look in all your files with Search at the top.' : tab === 'starred' ? 'Star a file to find it here quickly.' : tab === 'shared' ? `When someone shares ${app === 'lessons' ? 'a lesson' : 'a file'} with you, it appears here.` : tab === 'library' ? 'What your organisation’s teachers add there appears here.' : a.empty}</span>
             </>}
           </div>
         )}
@@ -449,6 +443,8 @@ export function AppFiles({ app }: { app: AppKey }) {
       {app === 'pdf' && <>{pdfs.inputs}<PdfDrop onDrop={pdfs.drop} />{pdfs.joining && <JoinPdfs key={pdfs.joining} photos={pdfs.joining === 'photos'} making={pdfs} onClose={() => pdfs.setJoining('')} />}</>}
       {browsing && starts && <TemplateBrowser list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} busy={busy} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
+      {sharingMedia && <Suspense fallback={null}><ShareMedia item={sharingMedia} onClose={() => setSharingMedia(null)} /></Suspense>}
+      {copying?.inClass && <CopyDialog kind="lesson" fromClass={copying.inClass.classId} itemId={copying.inClass.itemId} title={copying.title} onClose={() => setCopying(null)} onDone={(said) => { setCopied((n) => n + 1); void tell(said); }} />}
       {adding && <Suspense fallback={null}><CopyToClass docId={adding.id} title={adding.title} type={adding.ltype} mode={adding.mode} onClose={() => setAdding(null)} /></Suspense>}
       {making === 'ask' && <NewMedia onPick={makeMedia} onClose={() => setMaking(null)} />}
       {making === 'together' && <Suspense fallback={null}><RecordTogether onClose={() => setMaking(null)} /></Suspense>}

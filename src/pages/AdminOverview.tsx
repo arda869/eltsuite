@@ -4,7 +4,7 @@ import { Avatar } from '../components/avatars';
 import { PLANS } from '../lib/admin';
 import { givenGb, limitGbOf, orgAttention, orgSetup, superAttention, usedOf, type Attention } from './admin/attention';
 import { EventList, orgEvents } from './admin/OrgActivity';
-import { GB, Meter, PageHead, Panel, daysSince, dateStr, fmtBytes, fmtGb, plural } from './admin/ui';
+import { GB, Meter, PageHead, Panel, daysSince, dateStr, fmtBytes, fmtGb, plural, Search } from './admin/ui';
 import type { Go, OrgData, SuperData } from './admin/types';
 import type { OrgClass } from '../lib/admin';
 
@@ -114,51 +114,54 @@ export function OrgOverview({ d, go }: { d: OrgData; go: Go }) {
   const learners = active.reduce((n, c) => n + (c.learnerCount ?? 0), 0);
   const teachers = Object.keys(org.teachers);
   const used = teachers.reduce((n, uid) => n + (accounts[uid]?.usedBytes ?? 0), 0);
-  const given = givenGb(org);
   const waiting = invites.filter((i) => i.status === 'pending').length;
   const old = invites.filter((i) => i.status === 'pending' && daysSince(i.at) >= 7).length;
   const big = [...active].sort((a, b) => (b.learnerCount ?? 0) - (a.learnerCount ?? 0)).slice(0, 6);
   const recent = orgEvents(d).slice(0, 6);
   const trainers = teachers.filter((uid) => org.teachers[uid].trainer).length;
+  // A new organisation, with nobody in it yet: what to do first, and nothing else to look at.
+  const fresh = !d.loading && !teachers.length;
+  const start = setup.some((s) => !s.done) && (
+    <Panel title={`Getting ${org.name} ready`} className={'hq-setup' + (fresh ? ' first' : '')}>
+      <ol>
+        {setup.map((s) => (
+          <li key={s.k} className={s.done ? 'done' : ''}>
+            <span className="hq-setup-m" aria-hidden="true">
+              {s.done && <UiIcon name="check" size={14} />}
+            </span>
+            {s.done ? (
+              <span>{s.label}</span>
+            ) : (
+              <button type="button" className={s === setup[0] && fresh ? 'btn primary' : 'btn link'} onClick={() => go({ tab: s.tab })}>
+                {s.label}
+              </button>
+            )}
+            {s.done && <span className="hq-sr">, done</span>}
+          </li>
+        ))}
+      </ol>
+    </Panel>
+  );
   return (
     <div className="hq-page">
-      <PageHead title={org.name} lede={`${today()}.${d.loading ? '' : items.length ? ` ${plural(items.filter((i) => !i.low).length || items.length, 'thing')} worth a look.` : ' Nothing needs you today.'}`} />
+      <PageHead title="Overview" lede={today()} />
+      {fresh && start}
+      {!d.loading && !fresh && <Ledger items={items} go={go} calm="Every teacher has a class, every class has learners, nobody is short of space and no invitation is waiting long." />}
       <Figures
         items={[
           { n: teachers.length, icon: 'person', label: 'Teachers', sub: [plural(org.adminEmails.length, 'admin'), org.allow?.trainers ? plural(trainers, 'trainer') : ''].filter(Boolean).join(', '), go: () => go({ tab: 'teachers' }) },
           { n: d.loading ? '…' : active.length, icon: 'classes', label: 'Classes', sub: !active.length ? 'None yet' : !learners ? 'No learners yet' : `About ${Math.round(learners / active.length)} learners a class`, go: () => go({ tab: 'classes' }) },
           { n: d.loading ? '…' : learners, icon: 'groups', label: 'Learners', sub: teachers.length && learners ? `About ${Math.round(learners / teachers.length)} for each teacher` : learners ? undefined : 'Teachers add their names in a class' },
-          { n: fmtBytes(used), icon: 'archive', label: 'Space used', sub: `${fmtGb(given)} given out of ${fmtGb(org.limitGb)}`, go: () => go({ tab: 'space' }) },
+          { n: fmtBytes(used), icon: 'archive', label: 'Space used', sub: `of ${fmtGb(org.limitGb)}`, go: () => go({ tab: 'space' }) },
           { n: waiting, icon: 'message', label: 'Invitations waiting', sub: waiting ? (old ? `${old} for more than a week` : 'All sent this week') : 'Nobody is waiting', go: () => go({ tab: 'invites' }) },
         ]}
       />
-      {!d.loading && <Ledger items={items} go={go} calm="Every teacher has a class, every class has learners, nobody is short of space and no invitation is waiting long." />}
-      {setup.some((s) => !s.done) && (
-        <Panel title={`Getting ${org.name} ready`} className="hq-setup">
-          <ol>
-            {setup.map((s) => (
-              <li key={s.k} className={s.done ? 'done' : ''}>
-                <span className="hq-setup-m" aria-hidden="true">
-                  {s.done ? '✓' : ''}
-                </span>
-                {s.done ? (
-                  <span>{s.label}</span>
-                ) : (
-                  <button type="button" className="btn link" onClick={() => go({ tab: s.tab })}>
-                    {s.label}
-                  </button>
-                )}
-                {s.done && <span className="hq-sr">, done</span>}
-              </li>
-            ))}
-          </ol>
-        </Panel>
-      )}
+      {!fresh && start}
       <div className="hq-grid">
-        <Panel title="Learners by level" action={<button type="button" className="btn link small" onClick={() => go({ tab: 'classes' })}>Classes</button>}>
+        {learners > 0 && <Panel title="Learners by level" action={<button type="button" className="btn link small" onClick={() => go({ tab: 'classes' })}>Classes</button>}>
           <Bars data={byLevel(active)} unit="learners" />
-        </Panel>
-        <Panel title="Largest classes">
+        </Panel>}
+        <Panel title="Largest classes" className={learners > 0 ? '' : 'wide'}>
           {big.length ? (
             <ul className="hq-rank">
               {big.map((c) => (
@@ -225,7 +228,8 @@ export function SuperOverview({ d, go }: { d: SuperData; go: Go }) {
   const orgName = (id?: string | null) => orgs.find((o) => o.id === id)?.name ?? '';
   return (
     <div className="hq-page">
-      <PageHead title="Your admin workspace" lede={`${today()}.${d.loading ? '' : items.length ? ` ${plural(items.filter((i) => !i.low).length || items.length, 'thing')} worth a look.` : ' Nothing needs you today.'}`} />
+      <PageHead title="Overview" lede={today()} actions={<form className="hq-findt" role="search" onSubmit={(e) => { e.preventDefault(); go({ tab: 'teachers', q: findTeacher.trim() }); }}><Search value={findTeacher} onChange={setFindTeacher} placeholder="Find a teacher by name or email" label="Find a teacher by name or email" /></form>} />
+      {!d.loading && <Ledger items={items} go={go} calm="No account is full, every organisation has an admin and gives out only the space it has." />}
       <Figures
         items={[
           { n: teachers.length, icon: 'person', label: 'Teachers', sub: `${fresh} new this week`, go: () => go({ tab: 'teachers' }) },
@@ -233,22 +237,10 @@ export function SuperOverview({ d, go }: { d: SuperData; go: Go }) {
           { n: d.loading ? '…' : active.length, icon: 'classes', label: 'Classes' },
           { n: d.loading ? '…' : learners, icon: 'groups', label: 'Learners' },
           { n: fmtBytes(used), icon: 'archive', label: 'Space used', sub: 'Files, as last measured' },
-          { n: paused, icon: 'lock', label: 'Paused', sub: paused ? 'Accounts you paused' : 'No account paused', go: paused ? () => go({ tab: 'teachers', f: 'paused' }) : undefined },
+          ...(paused ? [{ n: paused, icon: 'lock', label: 'Paused', sub: 'Accounts you paused', go: () => go({ tab: 'teachers', f: 'paused' }) }] : []),
         ]}
       />
-      {!d.loading && <Ledger items={items} go={go} calm="No account is full, every organisation has an admin and gives out only the space it has." />}
-      <section className="hq-start" aria-labelledby="hq-start-title">
-        <div className="hq-start-head"><div><h2 id="hq-start-title">What do you need to do?</h2><p>Start with a teacher, an organisation or a setting.</p></div><form className="hq-find" onSubmit={e=>{e.preventDefault();go({tab:'teachers',q:findTeacher.trim()});}}><label className="hq-sr" htmlFor="admin-find-teacher">Find a teacher by name or email</label><input id="admin-find-teacher" value={findTeacher} onChange={e=>setFindTeacher(e.target.value)} placeholder="Teacher’s name or email"/><button className="btn" type="submit"><UiIcon name="person" size={16}/>Find teacher</button></form></div>
-        <div className="hq-start-grid">{[
-          {title:'Manage a teacher',text:'Account, plan, apps and teaching privileges.',icon:'person',tab:'teachers'},
-          {title:'Invite teachers',text:'Make invitation codes and see who has joined.',icon:'link',tab:'codes'},
-          {title:'Teacher trainers',text:'Independent teachers with training-course access.',icon:'classes',tab:'teachers',f:'trainers'},
-          {title:'Manage an organisation',text:'People, classes, policies and shared resources.',icon:'groups',tab:'orgs'},
-          {title:'Review AI usage',text:'Allowances, access and usage in one place.',icon:'board',tab:'ai'},
-          {title:'Set up the product',text:'Which apps teachers see, and the sounds everyone hears.',icon:'suite',tab:'apps'},
-        ].map(x=><button type="button" key={x.title} className="hq-start-card" onClick={()=>go({tab:x.tab,f:x.f})}><span className="hq-start-ic" aria-hidden="true"><UiIcon name={x.icon} size={18}/></span><span><b>{x.title}</b><span>{x.text}</span></span><span aria-hidden="true">→</span></button>)}</div>
-      </section>
-      <details className="hq-insights"><summary>Usage and growth details</summary><div className="hq-grid">
+      <div className="hq-grid">
         <Panel title="New teachers" action={<span className="hint">a bar a week</span>}>
           <Bars data={weeks} unit="teachers" />
         </Panel>
@@ -327,7 +319,7 @@ export function SuperOverview({ d, go }: { d: SuperData; go: Go }) {
             ))}
           </ul>
         </Panel>
-      </div></details>
+      </div>
     </div>
   );
 }

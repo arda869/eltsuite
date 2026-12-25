@@ -1,3 +1,4 @@
+import { demoReady } from './demo-ready.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
@@ -21,12 +22,7 @@ const browser = await chromium.launch({ headless: true, ...(process.platform ===
 try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const teacher = await context.newPage();
-  await teacher.goto(`${base}/dev.html?seed&as=teacher`);
-  await teacher.waitForFunction(() => {
-    if (!window.__mockDone) return false;
-    return !!localStorage.getItem('mockdemo');
-  }, null, { timeout: 180000 });
-  await teacher.waitForLoadState('networkidle');
+  await demoReady(teacher, `${base}/dev.html?seed&as=teacher`);
   if (screenshots) {
     const demo = await teacher.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
     await teacher.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
@@ -34,29 +30,32 @@ try {
     await teacher.screenshot({ path: `${screenshots}/class-lesson-editor-1280.png` });
   }
   await teacher.evaluate(() => localStorage.setItem('rll.fixture', JSON.stringify({ code: '482193', run: { runId: 'fixture-run', resourceId: 'fixture-resource', title: 'Standalone conversation lesson', edition: 1, status: 'lobby', currentTaskId: null, taskIds: ['task-1'], taskTitles: { 'task-1': 'First task' }, startedAt: Date.now(), endedAt: null, participantCount: 0, joinOpen: true, expired: false }, participants: [], answers: [] })));
+  // The old page for teaching a Hub lesson live has gone: a Hub lesson goes live in the lesson editor.
   await teacher.goto(`${base}/resource-hub/lesson/live/fixture-run`);
-  await teacher.getByText('482193').waitFor();
-  assert.equal(await teacher.getByRole('img', { name: /QR code to join lesson/ }).count(), 1);
-  if (screenshots) await teacher.screenshot({ path: `${screenshots}/live-lesson-teacher-lobby.png` });
+  await teacher.waitForURL('**/resource-hub');
+  // Learners who joined a lesson of that kind keep their page; what they send, and the next task, are in the lesson's record.
+  const record = () => teacher.evaluate(() => JSON.parse(localStorage.getItem('rll.fixture')));
+  const until = async (what, test) => { for (let i = 0; i < 50; i++) { if (test(await record())) return; await new Promise(resolve => setTimeout(resolve, 200)); } throw new Error(what); };
+  const change = (run) => teacher.evaluate((run) => { const saved = JSON.parse(localStorage.getItem('rll.fixture')); saved.run = { ...saved.run, ...run }; localStorage.setItem('rll.fixture', JSON.stringify(saved)); }, run);
 
   const learner = await context.newPage();
   await learner.goto(`${base}/lesson-join/482193`);
-  await learner.getByRole('heading', { name: 'Ready to learn together?' }).waitFor();
+  await learner.getByRole('heading', { name: 'What’s your name?' }).waitFor();
   if (screenshots) await learner.screenshot({ path: `${screenshots}/live-lesson-learner-join.png` });
   await learner.getByLabel('Your name').fill('Mia');
-  await learner.getByRole('button', { name: 'Join lesson' }).click();
+  await learner.getByRole('button', { name: 'Join', exact: true }).click();
   await learner.getByRole('heading', { name: 'You’re in.' }).waitFor();
   assert.equal(await learner.getByRole('group', { name: 'Tell your teacher' }).getByRole('button').count(), 3);
   await learner.getByRole('button', { name: 'Raise your hand' }).click();
-  await teacher.getByText('Hand raised').waitFor({ timeout: 10000 });
+  await until('the raised hand is sent', saved => saved.participants[0]?.signal?.hand);
   await learner.getByRole('button', { name: 'I’m stuck: tell your teacher' }).click();
-  await teacher.getByText('Needs help').waitFor({ timeout: 10000 });
+  await until('“I’m stuck” is sent', saved => saved.participants[0]?.signal?.stuck);
   await learner.getByRole('button', { name: 'Send a reaction' }).click();
   await learner.getByRole('button', { name: 'Got it' }).click();
-  await teacher.getByText('Got it').waitFor({ timeout: 10000 });
+  await until('the reaction is sent', saved => saved.participants[0]?.signal?.reaction);
   if (screenshots) await learner.screenshot({ path: `${screenshots}/live-lesson-learner-waiting.png` });
-  await teacher.getByText('Mia').waitFor({ timeout: 10000 });
-  await teacher.getByRole('button', { name: 'Start first task' }).click();
+  assert.equal((await record()).participants[0].name, 'Mia');
+  await change({ status: 'running', currentTaskId: 'task-1' });
   await learner.getByRole('heading', { name: 'First task' }).waitFor({ timeout: 10000 });
   const spacing = await learner.evaluate(() => {
     const status = document.querySelector('.rll-compact-live-bar')?.getBoundingClientRect();
@@ -73,12 +72,10 @@ try {
   await learner.locator('#rll-task-list').waitFor({ timeout: 2000 });
   if (screenshots) await learner.screenshot({ path: `${screenshots}/live-lesson-learner-task.png` });
   await learner.getByRole('button', { name: 'Send answer' }).click();
-  await teacher.getByText('0 / 1').waitFor({ timeout: 10000 });
-  await teacher.getByRole('button', { name: 'End the lesson' }).click();
-  await teacher.getByRole('dialog', { name: 'End the lesson?' }).getByRole('button', { name: 'End the lesson' }).click();
-  await teacher.getByRole('heading', { name: 'Lesson finished' }).waitFor();
-  await teacher.getByRole('link', { name: 'View results' }).click();
-  await teacher.getByRole('heading', { name: 'Previous live lessons' }).waitFor();
+  await until('the answer is sent', saved => saved.answers.length === 1);
+  await change({ status: 'ended', endedAt: Date.now() });
+  await teacher.goto(`${base}/resource-hub/lesson/fixture-resource/history?run=fixture-run`);
+  await teacher.getByRole('heading', { name: 'Teaching history' }).first().waitFor({ state: 'attached' });
   await teacher.getByRole('button', { name: /First task/ }).click();
   await teacher.getByText('Question 1').first().waitFor();
   if (screenshots) await teacher.screenshot({ path: `${screenshots}/live-lesson-teaching-history.png` });
@@ -94,12 +91,12 @@ try {
   await classSignals.waitFor();
   assert.equal(await classSignals.getByRole('button').count(), 3);
   const classSpacing = await learner.evaluate(() => {
-    const status = document.querySelector('.center-col > .live-who')?.getBoundingClientRect();
-    const frame = document.querySelector('.center-col > .task-frame')?.getBoundingClientRect();
+    const line = document.querySelector('header .live-line')?.innerText;
     const controls = document.querySelector('.live-float')?.getBoundingClientRect();
-    return { gap: frame && status ? frame.top - status.bottom : null, left: controls?.left };
+    return { line, strip: document.querySelectorAll('.center-col > .live-who').length, left: controls?.left };
   });
-  assert.ok(classSpacing.gap >= 6 && classSpacing.gap <= 14, `Class status and task have a compact gap: ${JSON.stringify(classSpacing)}`);
+  assert.match(classSpacing.line ?? '', /^Live/, `the bar says the lesson is live: ${JSON.stringify(classSpacing)}`);
+  assert.equal(classSpacing.strip, 0, 'and nothing about it stands over the task');
   assert.ok(classSpacing.left <= 20, `Class learner controls stay at bottom left: ${JSON.stringify(classSpacing)}`);
   if (screenshots) await learner.screenshot({ path: `${screenshots}/live-class-learner-task.png` });
   await learner.setViewportSize({ width: 390, height: 844 });
@@ -138,9 +135,9 @@ try {
   assert.ok(settings && outline && Math.abs(settings.y - outline.y) <= 1, 'the task settings rail aligns with the task list');
   // Columns come from the “Next column” line in the task; the task settings have no Layout tab (owner, December).
   assert.equal(await teacher.getByRole('tab', { name: 'Layout', exact: true }).count(), 0, 'the task settings have no Layout tab');
-  // The pane has no tabs (owner, December): paper settings sit with the task in the Paper view only.
+  // The pane has no tabs (owner, December). How the task prints is in it in both views.
   assert.equal(await teacher.getByRole('complementary', { name: 'Task settings' }).getByRole('tab').count(), 0, 'the task settings have no tabs');
-  assert.equal(await teacher.locator('.lesson-file-shell .task-side .sh-paperbar').count(), 0, 'paper settings are not in the Screen pane');
+  assert.equal(await teacher.locator('.lesson-file-shell .task-side [data-setting="paper"]').count(), 1, 'how the task prints is in its settings, once');
   await teacher.setViewportSize({ width: 900, height: 800 });
   const narrowHeader = await teacher.locator('.dp.k-lesson > .suite-topbar').boundingBox();
   const narrowView = await teacher.getByRole('button', { name: 'As a learner', exact: true }).boundingBox();
@@ -189,7 +186,10 @@ try {
   await teacher.locator('.lesson-file-shell .pn .ProseMirror').getByText('Private teaching reminder').waitFor();
   await teacher.setViewportSize({ width: 390, height: 844 });
   assert.equal(await teacher.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, 'standalone editor fits a phone without horizontal overflow');
-  assert.equal(await teacher.getByRole('button', { name: 'As a learner', exact: true }).isVisible(), true, 'As a learner stays available on a phone');
+  // A phone always shows the lesson as learners see it, so there is nothing to switch to and nothing to type in.
+  await teacher.getByText('Answers aren’t saved', { exact: true }).waitFor();
+  assert.equal(await teacher.getByRole('button', { name: 'As a learner', exact: true }).count(), 0, 'no As a learner button on a phone');
+  assert.equal(await teacher.locator('.frame-body .ProseMirror').count(), 0, 'a lesson is read on a phone, not written');
   assert.equal(await teacher.getByRole('button', { name: 'More', exact: true }).isVisible(), true, 'the Lesson menu stays available on a phone');
   if (screenshots) await teacher.screenshot({ path: `${screenshots}/live-lesson-file-mobile.png` });
   await teacher.setViewportSize({ width: 1280, height: 850 });

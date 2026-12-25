@@ -16,12 +16,12 @@ html:root .topbar.suite-topbar { padding-inline: var(--suite-gutter, 12px); }
 /* The mark: icon, then path above name */
 html:root .suite-mark { display: flex; flex-direction: row; align-items: center; gap: var(--id-gap); padding: 0; margin: 0; min-width: 0; flex: 0 1 auto; color: var(--ink); text-decoration: none; }
 html:root .suite-icon { position: relative; display: grid; place-items: center; flex: none; width: var(--id-icon); height: var(--id-icon); border-radius: 8px; color: inherit; text-decoration: none; }
-html:root .suite-icon > :is(.app-logo, svg:first-child), html:root .wordmark .wm-mark { width: var(--id-icon) !important; height: var(--id-icon) !important; flex: none; }
+html:root .suite-icon > :is(.app-logo, svg:first-child), html:root .wordmark:not(.big) .wm-mark { width: var(--id-icon) !important; height: var(--id-icon) !important; flex: none; }
 html:root .suite-back { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 8px; background: var(--app, var(--ink)); color: #fff; opacity: 0; transition: opacity 120ms ease; pointer-events: none; }
 html:root :is(.suite-icon.can-back:is(:hover, :focus-visible), a:is(:hover, :focus-visible) > .suite-mark .suite-icon.can-back) .suite-back { opacity: 1; }
 html:root .suite-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 html:root .suite-names { display: flex; flex-direction: column; justify-content: center; gap: 0; min-width: 0; }
-html:root .suite-path { display: flex; align-items: center; gap: 4px; min-width: 0; height: 14px; font: 600 11.5px/14px var(--sans); letter-spacing: .01em; color: var(--muted); white-space: nowrap; overflow: hidden; }
+html:root .suite-path { display: flex; align-items: center; gap: 4px; min-width: 0; height: 14px; font: 600 12px/14px var(--sans); letter-spacing: .01em; color: var(--muted); white-space: nowrap; overflow: hidden; }
 /* The way here sits close over the name, as one label. The name keeps its full line, so no letter is cut. */
 html:root .suite-path + b.suite-title { margin-top: -4px; }
 html:root .suite-path :is(a, .suite-k) { padding: 0; margin: 0; font: inherit; letter-spacing: inherit; text-transform: none; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
@@ -43,10 +43,29 @@ html:root .suite-topbar > .crumbs { margin-left: 4px; padding-left: 16px; border
 /* The right of every bar: Search on start pages and places, then Messages, Help and you */
 html:root .account-anchor { position: relative; display: inline-flex; align-items: center; flex: none; }
 html:root .account-anchor > .avatar { width: 36px; height: 36px; min-width: 36px; }
-html:root .account-anchor > .menu { top: calc(100% + 6px); right: 0; min-width: 360px; max-width: calc(100vw - 16px); box-sizing: border-box; max-height: calc(100vh - 80px); overflow-y: auto; }
-html:root .menu-apps-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4px; padding: 4px 0 8px; margin-bottom: 4px; border-bottom: 1px solid var(--hair); }
-html:root .menu-apps-list > .menu-label { grid-column: 1 / -1; }
-html:root .menu-apps-list > .menu-app { display: flex; align-items: center; gap: 8px; min-height: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Your menu: you, your status on one line, then settings and signing out. */
+html:root .account-menu { padding: 8px; }
+html:root .account-menu > .menu-you { gap: 12px; padding: 8px; min-height: 56px; }
+html:root .menu-you > span:last-child { display: grid; min-width: 0; }
+html:root .menu-you strong { font-size: 15px; }
+html:root .menu-you .hint { overflow: hidden; text-overflow: ellipsis; }
+html:root .menu-face { display: grid; place-items: center; flex: none; width: 40px; height: 40px; overflow: hidden; border-radius: 50%; background: var(--tint); color: var(--accent-text); font: 600 16px var(--serif); }
+html:root .menu-face img { width: 100%; height: 100%; object-fit: cover; }
+html:root .account-menu .theme-choice { min-height: 36px; padding: 0 8px; }
+html:root .account-menu .theme-choice > .hint { display: inline-flex; align-items: center; gap: 12px; font-size: inherit; color: var(--ink); }
+html:root .account-menu > .menu-legal { padding: 8px; }
+html:root .account-menu > .menu-status { padding: 0 0 8px; margin: 0 0 8px; }
+html:root .account-menu :is(.menu-status > .menu-link, .menu-you ~ .menu-link) { min-height: 36px; gap: 12px; padding: 0 8px; }
+html:root .menu-status .pz-i { margin: 0 3px; }
+html:root .menu-now { margin-left: auto; color: var(--muted); }
+html:root .account-menu > .menu-status > .menu-set { min-height: 48px; padding: 4px 8px; }
+html:root .menu-set > span:nth-child(2) { display: grid; }
+html:root .menu-set .hint { font-size: 12px; font-weight: 400; }
+html:root .menu-set > .ui-icon { margin-left: auto; color: var(--accent-text); }
+html:root .menu-status > .menu-set.on::after { content: none; }
+html:root .account-anchor > .menu { top: calc(100% + 6px); right: 0; min-width: 320px; max-width: calc(100vw - 16px); box-sizing: border-box; max-height: calc(100vh - 80px); overflow-y: auto; }
+html:root .menu-apps-list { display: grid; }
+html:root .menu-apps-list > .menu-app { display: flex; align-items: center; overflow: hidden; text-overflow: ellipsis; }
 html:root .menu-apps-list > .menu-app .app-logo { flex: none; }
 html:root .pml .icon-tool[aria-current='page'] { background: var(--tint, var(--surface)); color: var(--accent-text, var(--ink)); }
 
@@ -55,10 +74,9 @@ html:root .dp-bar { gap: var(--id-gap); padding-inline: var(--suite-gutter, 12px
 html:root .dp-bar > .dp-acts { margin-left: auto; gap: 8px; }
 html:root .dp-bar .dp-acts > .dp-slot { display: inline-flex; align-items: center; gap: 8px; }
 
-/* A lesson file: Saved, Actions, SuiteScript, ••• in that order */
+/* A lesson file: Saved, Actions, ••• in that order */
 html:root .dp.k-lesson .lf-header-controls > .save-state { order: 0; }
 html:root .dp.k-lesson .lf-header-controls > .lf-ai-tools { order: 1; }
-html:root .dp.k-lesson .lf-header-controls > .lesson-script-menu { order: 2; }
 html:root .dp.k-lesson .lf-header-controls > .lf-lesson-menu { order: 3; }
 
 /* The lesson's own buttons: the eye (As a learner), then Add to a class, beside comments and Share */
@@ -78,26 +96,24 @@ html:root .mode-btn.is-primary:not(.live):hover { filter: brightness(.95); }
    the kind, where it lives and whether it is saved. --ed-* follow the bar it sits in: dark or light. */
 html:root .studio-bar { gap: var(--id-gap); }
 html:root .ed-mark { --ed-ink: var(--ink); --ed-dim: var(--muted); --ed-tile: color-mix(in srgb, #3f7a50 14%, var(--paper)); --ed-glyph: color-mix(in srgb, #3f7a50 80%, var(--ink)); --app: #3f7a50; display: flex; align-items: center; gap: var(--id-gap); flex: 0 1 auto; min-width: 0; color: var(--ed-ink); }
-html:root .sx-bar .ed-mark { --ed-ink: var(--studio-ink); --ed-dim: var(--studio-dim); --ed-tile: rgba(255, 255, 255, .09); --ed-glyph: var(--studio-ink); }
+html:root .sx-bar .ed-mark { --ed-ink: var(--studio-ink); --ed-dim: var(--studio-dim); --ed-tile: var(--studio-on); --ed-glyph: var(--accent-text); }
 html:root .ed-mark .suite-icon .app-logo { width: 28px !important; height: 28px !important; }
-html:root .ed-kind { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--ed-tile); --si-d: var(--ed-glyph); --si-l: color-mix(in srgb, var(--ed-glyph) 55%, transparent); --si-w: var(--studio-bg, var(--paper)); }
 html:root .ed-names { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
 /* The title and the small line: one above the other, or side by side where the menus are under them. */
 html:root .ed-stack { display: contents; }
 html:root .ed-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
-html:root .ed-line { display: flex; min-width: 0; height: 14px; font: 600 11.5px/14px var(--sans); letter-spacing: .01em; color: var(--ed-dim); white-space: nowrap; }
+html:root .ed-line { display: flex; min-width: 0; height: 14px; font: 600 12px/14px var(--sans); letter-spacing: .01em; color: var(--ed-dim); white-space: nowrap; }
 html:root .ed-line > span:first-child { overflow: hidden; text-overflow: ellipsis; }
 html:root .ed-line > [role='status'] { flex: none; white-space: pre; }
 html:root .ed-names input.sx-name { height: 26px; min-height: 0; margin: 0 0 0 -7px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; box-shadow: none; font: 500 20px/24px var(--serif); letter-spacing: -.01em; }
 html:root .ed-title { display: block; min-width: 0; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 20px/24px var(--serif); letter-spacing: -.01em; }
 /* A phone that opens an editor anyway: the top left keeps a line of its own, the tools sit under it. */
-@media (max-width: 640px) { html:root .ed-mark { flex: 1 1 0; } html:root .ed-kind { display: none; } }
+@media (max-width: 640px) { html:root .ed-mark { flex: 1 1 0; } }
 
 @media (max-width: 700px) {
   html:root { --id-gap: 8px; }
   html:root .suite-mark b.suite-title, html:root .suite-mark b.suite-title[style], html:root .suite-mark.dark b.suite-title { font-size: 17px; max-width: 46vw; }
   html:root .suite-path { max-width: 46vw; }
-  html:root .menu-apps-list { grid-template-columns: 1fr; }
   html:root .account-anchor > .menu { min-width: 0; }
   /* A file on a phone: the title has its own line, the tools sit under it */
   html:root .dp > .dp-bar { flex-wrap: wrap; row-gap: 6px; height: auto; min-height: var(--suite-header-height, 64px); max-height: none; overflow: visible; }
@@ -150,8 +166,8 @@ html:root .menu-apps-list.is-tiles > .menu-app.is-here { background: color-mix(i
 @media (max-width: 720px) { html:root .suite-topbar.is-file .apps-grid-anchor, html:root .dp-bar .apps-grid-anchor { display: none; } }
 
 /* Start pages: the main button in the deep shade, and the open item in a side list filled with it */
-html:root[data-app-bar] :is(.classes-shell .th-head .btn.primary, .af-shell .af-head .btn.primary, .lib-shell .ma-add .btn.primary, .msg-side-top .btn.primary) { height: 36px; min-height: 36px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--app-deep); border-radius: 18px; background: var(--app-deep); color: #fff; }
-html:root[data-app-bar] :is(.classes-shell .th-head .btn.primary, .af-shell .af-head .btn.primary, .lib-shell .ma-add .btn.primary, .msg-side-top .btn.primary):hover { filter: brightness(.94); }
+html:root[data-app-bar] :is(.classes-shell .th-head .btn.primary, .af-shell .af-head .btn.primary, .lib-shell :is(.ma-add, .ff-acts, .fd-acts) .btn.primary, .msg-side-top .btn.primary) { height: 36px; min-height: 36px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--app-deep); border-radius: 18px; background: var(--app-deep); color: #fff; }
+html:root[data-app-bar] :is(.classes-shell .th-head .btn.primary, .af-shell .af-head .btn.primary, .lib-shell :is(.ma-add, .ff-acts, .fd-acts) .btn.primary, .msg-side-top .btn.primary):hover { filter: brightness(.94); }
 html:root[data-app-bar] .lib-shell .ma-fab { background: var(--app-deep); color: #fff; }
 html:root[data-app-bar] .lib-shell .ma-nav button.on { background: var(--app-deep); color: #fff; }
 html:root[data-app-bar] .lib-shell .ma-nav button.on :is(.ui-icon, b) { color: #fff; }
@@ -159,7 +175,7 @@ html:root[data-app-bar] .af-shell .af-tabs { align-items: center; }
 html:root[data-app-bar] .af-shell .af-tabs button { height: 36px; border-radius: 18px; padding: 0 16px; }
 html:root[data-app-bar] .af-shell .af-tabs button.on { background: var(--app-deep); color: #fff; }
 html:root[data-app-bar] .af-shell .af-tabs button.on::after { display: none; }
-html:root[data-app-bar] .af-shell .af-tabs button.on .af-n { background: rgba(255, 255, 255, .22); color: #fff; }
+html:root[data-app-bar] .af-shell .af-tabs button.on .af-n { background: rgba(0, 0, 0, .22); color: #fff; }
 
 @media (max-width: 700px) {
   /* A phone: Search becomes a round button; the place's name gives way before anything wraps */
@@ -195,8 +211,10 @@ html:root:has(.suite-mark.has-menus) { --suite-header-height: 92px; --pill-base:
 html:root[data-theme='dark']:has(.suite-mark.has-menus) { --pill-base: var(--page); }
 html:root[data-app-bar]:has(.suite-mark.has-menus) { --app-line: var(--row-rule); }
 html:root[data-theme='dark']:has(.suite-mark.has-menus) { --row-rule: rgba(255, 255, 255, .07); }
-html:root[data-app-bar]:has(:is(.dp.k-doc, .dp.k-pdf, .dp.k-flash, .dp.k-minigame)) { --accent: var(--app-c); --accent-text: var(--app-deep); --accent-strong: var(--app-deep); }
+html:root[data-app-bar]:has(:is(.dp.k-doc, .dp.k-pdf, .dp.k-flash, .dp.k-minigame)) { --accent: var(--app-c); --accent-text: color-mix(in srgb, var(--app-deep) 86%, #000); --accent-strong: var(--app-deep); }
 html:root[data-theme='dark'][data-app-bar]:has(:is(.dp.k-doc, .dp.k-pdf, .dp.k-flash, .dp.k-minigame)) .btn.primary:not(:disabled) { background: var(--app-deep); border-color: var(--app-deep); color: #fff; }
+/* People too: white words on its purple in dark. */
+html:root[data-theme='dark'] .pp-shell:not(.is-learner) .btn.primary:not(:disabled) { background: var(--app-deep); border-color: var(--app-deep); color: #fff; }
 html:root .suite-mark.has-menus, html:root :is(.topbar.suite-topbar, .dp-bar) > .suite-mark.has-menus { --id-icon: 32px; gap: 14px; align-self: center; }
 html:root .suite-mark.has-menus > .suite-icon > :is(.app-logo, svg:first-child) { width: 32px !important; height: 32px !important; }
 /* The title and menus stay on a narrower screen, where a lesson's bar otherwise keeps only its icon. */
@@ -211,7 +229,7 @@ html:root :is(.topbar.suite-topbar, .dp-bar) > .suite-mark.has-menus { height: 5
 html:root .suite-menu-row { order: 99; box-sizing: border-box; display: flex; align-items: center; flex: 0 0 calc(100% + 2 * var(--suite-gutter, 12px)); height: 36px; min-width: 0; margin: 0 calc(-1 * var(--suite-gutter, 12px)); padding: 0 var(--suite-gutter, 12px); border-top: 1px solid var(--row-rule); }
 html:root .suite-line { display: flex; align-items: center; gap: 10px; min-width: 0; height: 22px; }
 html:root .suite-mark.has-menus b.suite-title, html:root .suite-mark.has-menus b.suite-title[style] { flex: 0 1 auto; font: 500 18px/22px var(--serif); }
-html:root .suite-mark.has-menus .suite-title :is(input.dp-title, .dp-title) { height: 20px; min-height: 20px; line-height: 20px; color: inherit; }
+html:root .suite-mark.has-menus .suite-title :is(input.dp-title, .dp-title) { height: 24px; min-height: 24px; line-height: 24px; margin-block: -2px; color: inherit; }
 html:root .suite-line .save-state { flex: none; display: inline-flex; align-items: center; gap: 8px; font: 500 12px/24px var(--sans); color: var(--soft); white-space: nowrap; }
 html:root .suite-line .suite-note { flex: 0 1 auto; min-width: 0; font: 500 12px/24px var(--sans); color: var(--soft); white-space: nowrap; }
 html:root .suite-slot { display: contents; }
@@ -300,6 +318,8 @@ html:root .tb-box.pg-size-controls > button:hover { background: var(--tools-pill
 /* + Add: the same box, its words and icon in the app's deeper shade. */
 html:root :is(.lesson-tools-row, .cd-pagebar, .toolbar, .ne-bar) .tb-add.tb-box.tb-box { color: var(--app-deep, var(--accent-strong, var(--accent-text))); }
 html:root[data-theme='dark'] :is(.lesson-tools-row, .cd-pagebar, .toolbar, .ne-bar) .tb-add.tb-box.tb-box { color: var(--ink); }
+html:root :is(.lesson-tools-row, .cd-pagebar, .toolbar, .ne-bar) .tb-add.tb-box.tb-box:hover:not(:disabled) { color: var(--app-deep, var(--accent-strong, var(--accent-text))); }
+html:root[data-theme='dark'] :is(.lesson-tools-row, .cd-pagebar, .toolbar, .ne-bar) .tb-add.tb-box.tb-box:hover:not(:disabled) { color: var(--ink); }
 html:root .tb-add.tb-box > svg { width: 14px; height: 14px; }
 
 /* ----------------------------------------------------------------------------------------------
@@ -332,18 +352,18 @@ html:root .ctx-menu.ctx-sheet { animation: ctx-rise .18s ease-out; }
 
 /* One highlight for "this one" in every menu and dropdown list: a faint ink pill, 8 px round, with the
    item's own colours. No accent bar, no app colour. The pill is also the keyboard focus mark. Dark
-   editors (Recording and Studio, Video, calls, SuiteScript) use the dark value. */
+   uses its own value. */
 :root { --menu-hover-light: rgba(38, 36, 32, .06); --menu-hover-dark: rgba(255, 255, 255, .08); --menu-hover: var(--menu-hover-light); }
-:root[data-theme='dark'], body:has(.sx), .sx, .vx { --menu-hover: var(--menu-hover-dark); }
+:root[data-theme='dark'] { --menu-hover: var(--menu-hover-dark); }
 /* One mark for "you are here" in every list at the side: the row takes the toolbar's tint. No bar on its left. */
 html { --row-on: color-mix(in srgb, var(--app-c, var(--accent)) 16%, var(--paper, #fff)); }
 html:root :is(
   .menu :is(button, a, [role^='menuitem']),
   :is(.ctx-menu, .sx-menu, .fm-menu, .lt-menu, .document-menu-popup, .block-menu) [role^='menuitem'],
-  .ctx-item, .sel-o, .slash-item, .mention-item, .sp-row, .ms-hit, .add-result, .wpp-opt, .sm-o,
-  :is(.ks-menu, .vs-menu, .timer-menu, .lb-menu, .mp-speed-menu, .cd-dl-menu, .sl-menu, .ss-source__suggest-list) button,
+  .ctx-item, .sel-o, .slash-item, .mention-item, .sp-row[aria-selected='true'], .ms-hit, .add-result, .wpp-opt, .sm-o,
+  :is(.ks-menu, .vs-menu, .timer-menu, .lb-menu, .mp-speed-menu, .cd-dl-menu, .sl-menu) button,
   .ma-add-menu > button, .help-menu-pop > :is(button, a), .tour-menu a
-):is(:hover, :focus-visible, .ctx-item:focus, .ctx-sub.open, .hi, .sel-o.on:not(:has(.sel-box)), .sm-o.on, .menu-status > .on, .slash-item.on, .mention-item.on, .ms-hit.on, .add-result.on, .ss-source__suggest-list button.on, [aria-selected='true']:is(.sp-row, .ms-hit, .slash-item, .mention-item, .add-result)):not(:disabled, [aria-disabled='true'], .off) {
+):is(:hover, :focus-visible, .ctx-item:focus, .ctx-sub.open, .hi, .sel-o.on:not(:has(.sel-box)), .sm-o.on, .menu-status > .on, .slash-item.on, .mention-item.on, .ms-hit.on, .add-result.on, [aria-selected='true']:is(.sp-row, .ms-hit, .slash-item, .mention-item, .add-result)):not(:disabled, [aria-disabled='true'], .off) {
   background: var(--menu-hover); border-radius: 8px; box-shadow: none; outline: none;
 }
 /* The pill sits 4 px from the menu's sides. A phone's action sheet, the apps grid and Messages' settings

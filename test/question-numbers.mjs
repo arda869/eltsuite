@@ -37,4 +37,47 @@ assert.deepEqual(short(task({ type: 'orderedList', content: [line(q('gap', 'e', 
 // What has no number in the task has a word, so it never takes another question's number.
 assert.deepEqual(short(task(text(q('gap', 'i')), q('upload', 'j'), text(q('gap', 'k')), q('miniGame', 'l'), q('miniGame', 'm'))), ['1', 'Files', '2', 'Game 1', 'Game 2']);
 assert.deepEqual(short(task(q('writing', 'n'))), ['1']);
+// In words, the gaps of one line are its first and second answer: the line shows only its own number.
+const two = task({ type: 'orderedList', content: [line(q('gap', 'o'), q('gap', 'p')), line(q('gap', 'r'))] });
+assert.deepEqual(Object.values(N.questionNames(two)).map((n) => n.long), ['Question 1, first answer', 'Question 1, second answer', 'Question 2']);
 console.log('question names: ok');
+
+// Nothing is numbered twice: what each question shows as its number, on screen and on paper.
+await build({ entryPoints: ['src/lib/questionNumbers.ts'], bundle: true, outfile: 'node_modules/.cache/question-rule-test.mjs', format: 'esm', platform: 'node', logLevel: 'silent' });
+const R = await import(new URL('../node_modules/.cache/question-rule-test.mjs', import.meta.url));
+const { S } = await import('./lesson-slides-kit.mjs');
+const w = (t) => ({ type: 'text', text: t }), g = (id, attrs = {}) => q('gap', id, { answers: [id], ...attrs });
+const shows = (d) => { const n = R.numberQuestions(d); return Object.keys(n.numbers).map((id) => R.questionLabel(n, id)); };
+const paper = (d) => {
+  const t = S.flattenWithSections([{ id: 't', kind: 'task', title: '', content: d }])[0].task, nums = [];
+  const read = (bs) => bs.forEach((b) => { (b.runs ?? []).forEach((r) => r.num !== undefined && nums.push(r.num)); if (b.blocks) read(b.blocks); });
+  read(t.blocks);
+  return { nums, key: t.answers.map((x) => [x.label ?? String(x.n), x.text].filter(Boolean).join(' ')) };
+};
+const ol = (...items) => ({ type: 'orderedList', content: items }), cell = (...c) => ({ type: 'tableCell', content: [text(...c)] }), row = (...c) => ({ type: 'tableRow', content: c });
+const same = (d, screen, nums, key) => { assert.deepEqual(shows(d), screen); const p = paper(d); assert.deepEqual(p.nums, nums); if (key) assert.deepEqual(p.key, key); };
+
+// A numbered list: the line's number is enough, however many gaps are in it.
+same(task(ol(line(w('We '), g('a'), w(' here since '), g('b')), line(w('She '), g('c')))), ['', '', ''], [], ['1 a, b', '2 c']);
+// Numbers the teacher typed count too, with a two-line exchange under one of them.
+same(task(text(w('1  A Where '), g('a'), w(' you '), g('d'), w('?')), text(w('B At home. I '), g('b')), text(w('2  A He '), g('c'))), ['', '', '', ''], [], ['1 a, d, b', '2 c']);
+same(task(text(w('3) He '), g('a'), w(' tea.')), { type: 'paragraph' }, text(w('Mia '), g('b'))), ['', '4'], [4], ['3 a', '4 b']);
+same(task(text(w('1 I '), g('a'), { type: 'hardBreak' }, w('2 You '), g('b'))), ['', ''], []);
+// A number that only starts the sentence is not a line number.
+same(task(text(w('10 people '), g('a'), w(' and '), g('b'))), ['1', '2'], [1, 2]);
+// A table: with a number in front of each row, nothing in the cells; without, small numbers.
+same(task({ type: 'table', content: [row(cell(w('1')), cell(g('a')), cell(g('b'))), row(cell(w('2')), cell(g('c')), cell(w('went')))] }), ['', '', ''], []);
+assert.deepEqual(shows(task({ type: 'table', content: [row(cell(w('go')), cell(g('a'))), row(cell(w('see')), cell(g('b')))] })), ['1', '2']);
+// Running text and dialogue lines: a small number before each gap.
+same(task(text(w('Dear Mia, I '), g('a'), w(' and '), g('b')), text(w('Love, '), g('c'))), ['1', '2', '3'], [1, 2, 3], ['1 a', '2 b', '3 c']);
+// After numbered lines the numbers go on from the last line.
+same(task(ol(line(g('a'), g('b')), line(g('c'))), text(g('d'))), ['', '', '', '3'], [3], ['1 a, b', '2 c', '3 d']);
+// An example in a numbered line has no 0; in running text it keeps it.
+assert.deepEqual(paper(task(ol(line(w('I '), g('x', { example: true })), line(g('a'))))).nums, []);
+assert.deepEqual(paper(task(text(w('I '), g('x', { example: true }), w(' and '), g('a')))).nums, [0, 1]);
+// A part with one question has its letter only.
+const part = (instr, ...content) => ({ type: 'subTask', attrs: { id: instr, instr }, content });
+same(task(part('A', text(g('a'))), part('B', text(g('b'), w(' '), g('c')))), ['', '2', '3'], [2, 3]);
+// Matching keeps a number for each row, in a numbered line too.
+assert.deepEqual(shows(task(q('match', 'm', { pairs: [{}, {}, {}] }), text(g('a')))), ['1', '4']);
+console.log('one number a question: ok');

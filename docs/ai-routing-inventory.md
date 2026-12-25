@@ -81,7 +81,7 @@ OpenAI options include GPT 6.2 Astra, GPT 6.2 Sol, GPT 6.1 Sol, GPT 6.1 Terra an
 | Action | Default | Compatible choices |
 | --- | --- | --- |
 | Lesson illustrations (`lesson_image`) | GPT Image 2.5 Flare | OpenAI: GPT Image 2.5 Flare; OpenAI: GPT Image 2.5 Sunburst; Google Cloud: Gemini 3.1 Flash Image; Google Cloud: Gemini 3 Pro Image |
-| SuiteScript pictures (`brief_image`) | GPT Image 2.5 Sunburst | OpenAI: GPT Image 2.5 Flare; OpenAI: GPT Image 2.5 Sunburst; Google Cloud: Gemini 3.1 Flash Image; Google Cloud: Gemini 3 Pro Image |
+| Pictures for a task (`brief_image`) | GPT Image 2.5 Sunburst | OpenAI: GPT Image 2.5 Flare; OpenAI: GPT Image 2.5 Sunburst; Google Cloud: Gemini 3.1 Flash Image; Google Cloud: Gemini 3 Pro Image |
 | Definition pictures (`definition_image`) | GPT Image 2.5 Sunburst | OpenAI: GPT Image 2.5 Flare; OpenAI: GPT Image 2.5 Sunburst; Google Cloud: Gemini 3.1 Flash Image; Google Cloud: Gemini 3 Pro Image |
 | Video character pictures (`video_character_image`) | GPT Image 2.5 Sunburst | OpenAI: GPT Image 2.5 Flare; OpenAI: GPT Image 2.5 Sunburst; Google Cloud: Gemini 3.1 Flash Image; Google Cloud: Gemini 3 Pro Image |
 | Imported picture recreation (`import_picture`) | GPT Image 2.5 Flare | OpenAI: GPT Image 2.5 Flare; OpenAI: GPT Image 2.5 Sunburst; Google Cloud: Gemini 3.1 Flash Image; Google Cloud: Gemini 3 Pro Image |

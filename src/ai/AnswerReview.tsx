@@ -36,9 +36,29 @@ export function AnswerReviewEditor({node,value,onChange}:{node?:JSONContent;valu
   return <Values value={editable} label="Answer" onChange={next=>onChange(value.kind==='pack'?{...value,k:next}:{...value,...next as Record<string,unknown>})}/>;
 }
 
-/** Mark altered text without changing the saved proposal or introducing any answer content. */
+/** The words round a question, with a line where its answer goes: “They ____ (see) the sea.” */
+export function sentenceOf(content:JSONContent,id:string):string {
+  const text=(node:JSONContent):string=>node.attrs?.id===id?(String(node.attrs?.prompt??'')||'____'):node.text??(node.attrs?.id?'____':(node.content??[]).map(text).join(''));
+  const find=(node:JSONContent):JSONContent|undefined=>{for(const child of node.content??[]){if(child.attrs?.id===id)return node;const found=find(child);if(found)return found;}return undefined;};
+  const home=find(content);
+  return home&&home.type!=='doc'?text(home).replace(/\s+/g,' ').trim():'This question';
+}
+
+/** Mark the words that are new, without changing the saved proposal or introducing any answer content. */
 export function markedProposal(before:JSONContent,after:JSONContent):JSONContent {
-  const texts=new Set<string>();const collect=(node:JSONContent)=>{if(node.text)texts.add(node.text);node.content?.forEach(collect);};collect(before);
-  const mark=(node:JSONContent):JSONContent=>node.text&&!texts.has(node.text)?{...node,marks:[...(node.marks??[]),{type:'highlight',attrs:{color:'yellow'}}]}:node.content?{...node,content:node.content.map(mark)}:node;
-  return mark(after);
+  const words=(node:JSONContent):string[]=>node.text?node.text.match(/\S+/g)??[]:(node.content??[]).flatMap(words);
+  const old=words(before),now=words(after);
+  if(old.length*now.length>4e6)return after;
+  // The longest run of words both have, in order: anything else in the new one is new.
+  const row=old.length+1,best=new Uint16Array(row*(now.length+1));
+  for(let a=old.length-1;a>=0;a--)for(let b=now.length-1;b>=0;b--)best[a+b*row]=old[a]===now[b]?best[a+1+(b+1)*row]+1:Math.max(best[a+1+b*row],best[a+(b+1)*row]);
+  const fresh:boolean[]=[];for(let a=0,b=0;b<now.length;b++){while(a<old.length&&old[a]!==now[b]&&best[a+1+b*row]>=best[a+(b+1)*row])a++;fresh.push(!(a<old.length&&old[a]===now[b]));if(!fresh[b])a++;}
+  let at=0;
+  const mark=(node:JSONContent):JSONContent[]=>{
+    if(!node.text)return [node.content?{...node,content:node.content.flatMap(mark)}:node];
+    const out:{text:string;on:boolean}[]=[];
+    for(const part of node.text.match(/\s+|\S+/g)??[]){const space=!part.trim(),on=space?!!out.at(-1)?.on&&!!fresh[at]:fresh[at++];if(out.at(-1)?.on===on)out.at(-1)!.text+=part;else out.push({text:part,on});}
+    return out.map(piece=>({...node,text:piece.text,marks:piece.on?[...(node.marks??[]),{type:'highlight',attrs:{color:'yellow'}}]:node.marks}));
+  };
+  return mark(after)[0];
 }

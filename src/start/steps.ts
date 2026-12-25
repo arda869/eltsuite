@@ -9,17 +9,18 @@ import { auth, db } from '../lib/firebase';
 // Kept on the teacher's own profile: users/{uid}.start = { done: { [step]: time }, hidden }.
 
 export type StepId = 'class' | 'learners' | 'lesson' | 'files' | 'doc' | 'record' | 'activity' | 'hub' | 'search';
-export type Step = { id: StepId; title: string; about: string; to: string; tips: string[] };
+// app: the app the step is done in. A step whose app is off for this teacher is left out.
+export type Step = { id: StepId; app?: string; title: string; about: string; to: string; tips: string[] };
 
 export const STEPS: Step[] = [
-  { id: 'class', title: 'Make your first class', about: 'A home for one group of learners.', to: '/classes', tips: ['Press Make a class and give it a name and a level.', 'Choose a colour and a cover. Your printed worksheets use them too.'] },
-  { id: 'learners', title: 'Add your learners', about: 'Names first. Each one gets a PIN.', to: '/classes', tips: ['In your class, open Learners and press Add learners. Write one name on each line.', 'Each learner gets a PIN. Print PIN cards gives you a card for each one.', 'They sign in with the class code, their name and their PIN. No email needed.'] },
-  { id: 'lesson', title: 'Write your first lesson', about: 'Tasks for the screen and the page, in one place.', to: '/classes', tips: ['Open a class and press Make a lesson.', 'Type / in a task to add gaps, matching, pictures and more.', 'Switch to Worksheet to see the printed version.'] },
-  { id: 'files', title: 'Keep a picture in My Files', about: 'Everything you upload, ready to use again.', to: '/my-files', tips: ['Press New, then Upload, and choose a picture from your computer.', 'Make folders for your units. Add windows open in the folder you used last.'] },
-  { id: 'doc', title: 'Write a Collab document', about: 'Write together, with comments and suggestions.', to: '/collab', tips: ['Make a document and press Share to invite a colleague.', 'Questions you add print as a worksheet, with an answer key at the end.'] },
-  { id: 'record', title: 'Record a listening', about: 'Record, tidy and add a script for karaoke.', to: '/media', tips: ['Press Record and read your script aloud.', 'Trim the start and end, then save. It goes to My Files.'] },
-  { id: 'activity', title: 'Try a speaking activity', about: 'Find someone who, bingo, cue cards and more.', to: '/classes', tips: ['In a lesson, type / and choose Speaking activities.', 'Teach it live: learners see their own cards on their devices.'] },
-  { id: 'hub', title: 'Find a lesson in the Resource Hub', about: 'Ready-made lessons to copy into a class.', to: '/resource-hub', tips: ['Search by topic or level.', 'Press Copy to a class to make it yours to change.'] },
+  { id: 'class', app: 'classes', title: 'Make your first class', about: 'A home for one group of learners.', to: '/classes', tips: ['Press Make a class and give it a name and a level.', 'Choose a colour and a cover. Your printed worksheets use them too.'] },
+  { id: 'learners', app: 'classes', title: 'Add your learners', about: 'Names first. Each one gets a PIN.', to: '/classes', tips: ['In your class, open Learners and press Add learners. Write one name on each line.', 'Each learner gets a PIN. Print PIN cards gives you a card for each one.', 'They sign in with the class code, their name and their PIN. No email needed.'] },
+  { id: 'lesson', app: 'classes', title: 'Write your first lesson', about: 'Tasks for the screen and the page, in one place.', to: '/classes', tips: ['Open a class and press Make a lesson.', 'Type / in a task to add gaps, matching, pictures and more.', 'Switch to Paper to see it printed.'] },
+  { id: 'files', app: 'files', title: 'Keep a picture in My Files', about: 'Everything you upload, ready to use again.', to: '/my-files', tips: ['Press New, then Upload, and choose a picture from your computer.', 'Make folders for your units. Add windows open in the folder you used last.'] },
+  { id: 'doc', app: 'collab', title: 'Write a Collab document', about: 'Write together, with comments and suggestions.', to: '/collab', tips: ['Make a document and press Share to invite a colleague.', 'Questions you add print as a worksheet, with an answer key at the end.'] },
+  { id: 'record', app: 'media', title: 'Record a listening', about: 'Record, tidy and add a script for karaoke.', to: '/media', tips: ['Press Record and read your script aloud.', 'Trim the start and end, then save. It goes to My Files.'] },
+  { id: 'activity', app: 'classes', title: 'Try a speaking activity', about: 'Find someone who, bingo, cue cards and more.', to: '/classes', tips: ['In a lesson, press Add to task and look under Communicative activities.', 'Teach it live: learners see their own cards on their devices.'] },
+  { id: 'hub', app: 'resourcehub', title: 'Find a lesson in the Resource Hub', about: 'Ready-made lessons to copy into a class.', to: '/resource-hub', tips: ['Search by topic or level.', 'Press Copy to a class to make it yours to change.'] },
   { id: 'search', title: 'Find anything with Ctrl+K', about: 'Files, messages, lessons and learners.', to: '', tips: ['Press Ctrl+K (⌘K on a Mac) on any screen.', 'Type a few letters. Every word must match.'] },
 ];
 

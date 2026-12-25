@@ -1,0 +1,62 @@
+// Communicative activities and every box but a reading text look exactly the same in a
+// regular, a Young learner and an Exam Prep lesson, and a task starts the same way: title, instruction, line, task.
+// Every element's real look is compared, as a learner sees it. Run against the test server: BASE_URL, ONLY=<part of a name>.
+import { chromium } from 'playwright';
+import { demoReady } from './demo-ready.mjs';
+import { TASKS, seedDense } from './dense-lesson.mjs';
+const B = process.env.BASE_URL || 'http://127.0.0.1:5199', only = process.env.ONLY;
+const p = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }, { type: 'text', text: ' bold', marks: [{ type: 'bold' }] }] });
+const list = { type: 'bulletList', content: ['one', 'two'].map((t) => ({ type: 'listItem', content: [p(t)] })) };
+const box = (style, label) => ({ type: 'textBox', attrs: { style, tone: 'sand', label, meta: '', side: 'left', symbol: '!' }, content: [p('Use this with a length of time.'), list, p('The last line.')] });
+const boxes = [['info', 'Good to know'], ['box', 'Tip'], ['exam', 'Questions 1 to 4'], ['sticky', ''], ['email', 'Sunday'], ['browser', 'News'], ['notebook', 'My notes'], ['message', 'Sam'], ['speech', 'Alex'], ...['label', 'ribbon', 'notepad', 'owl'].map((look) => ['info', 'Good to know', look])]
+  .map(([k, l, look]) => { const one = box(k, l); if (look) one.attrs.more = { look }; return { id: 'box-' + (look ?? k), title: 'A box', instructions: 'Look at the box.', content: [one] }; });
+const b = await chromium.launch(), STYLES = ['adult', 'young', 'exam'], found = {};
+let bad = 0, all = [];
+// The lesson style belongs to the class, so each style has a browser (and a class) of its own.
+async function look(style) {
+  const c = await b.newContext({ viewport: { width: 1180, height: 860 }, reducedMotion: 'reduce' }), t = await c.newPage(), seen = found[style] = {};
+  const demo = await demoReady(t, B + '/dev.html?seed&as=teacher');
+  const kinds = await t.evaluate(async () => {
+    const { communicativeFixture } = await import('/test/communicative-fixtures.ts'), { OFFERED_KINDS } = await import('/src/communicative/model.ts');
+    return OFFERED_KINDS.filter((k) => k !== 'maze').map((k) => ({ k, n: communicativeFixture(k) }));
+  });
+  all = [...boxes, ...kinds.map((x) => ({ id: 'ca-' + x.k, title: x.k, instructions: 'Work together.', content: [x.n] }))].filter((x) => !only || x.id.includes(only));
+  while (look.busy) await new Promise((r) => setTimeout(r, 50));
+  look.busy = true; TASKS.splice(0, TASKS.length, ...all.map((x) => structuredClone(x))); // seedDense reads TASKS when it is called
+  const id = await seedDense(t, demo, { style }); look.busy = false;
+  await t.goto('about:blank');
+  const m = await c.newPage(); m.setDefaultTimeout(60000);
+  await m.goto(B + '/dev.html?as=Mia'); await m.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') !== 'teacher1'); await m.waitForLoadState('networkidle');
+  for (const x of all) {
+      await m.goto(`${B}/learn/${id}?task=${x.id}`); await m.locator('.task-body :is(.ca, .one-look)').first().waitFor(); if (x.id.startsWith('ca-')) await m.locator('.task-body .fb-on').first().waitFor({ timeout: 6000 }).catch(() => {}); /* fitted to its frame */ await m.waitForTimeout(700);
+      seen[x.id] = await m.evaluate((style) => {
+        const f = document.querySelector('.task-frame');
+        if (f.dataset.lessonStyle !== style) throw new Error(`This lesson is ${f.dataset.lessonStyle}, not ${style}`);
+        const y = f.getBoundingClientRect().top, at = (s) => { const r = f.querySelector(s).getBoundingClientRect(); return `${Math.round(r.top - y)} ${Math.round(r.height)}`; };
+        const props = ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight', 'letterSpacing', 'textTransform', 'textAlign', 'color', 'backgroundColor', 'borderTopWidth', 'borderTopStyle', 'borderTopColor', 'borderLeftWidth', 'borderRadius', 'boxShadow', 'padding', 'margin', 'fill', 'stroke', 'display'];
+        const looks = {};
+        for (const root of f.querySelectorAll('.task-body :is(.ca, .one-look)')) for (const e of [root, ...root.querySelectorAll('*')]) {
+          // People have their own colours, and who is there differs. A game with a look of its own (.mini) starts in the one for its age group.
+          if (e.closest('.avatar, .sticker, .ca-token, .plp, .ct-counter, .mini') || !e.getClientRects().length) continue;
+          const s = getComputedStyle(e), key = e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/).join('.') : '');
+          looks[key] ??= Object.fromEntries(props.map((q) => [q, s[q]]));
+        }
+        return { looks, head: `title ${at('.task-title').split(' ')[0]}, instruction ${at('.task-instr').split(' ')[0]}, head ${at('.frame-head')}, task ${at('.frame-body').split(' ')[0]}` };
+      }, style);
+  }
+  await c.close();
+}
+try {
+  await Promise.all(STYLES.map(look));
+  for (const x of all) {
+    const seen = Object.fromEntries(STYLES.map((s) => [s, found[s][x.id]])), wrong = [];
+    if (!Object.keys(seen.adult.looks).length) wrong.push('nothing to compare');
+    // A young learner's speech bubble is rounder, with bigger words: chosen by the owner.
+    for (const style of x.id === 'box-speech' ? ['exam'] : ['young', 'exam']) {
+      if (seen[style].head !== seen.adult.head) wrong.push(`${style}: starts differently: ${seen[style].head} (regular: ${seen.adult.head})`);
+      for (const [key, look] of Object.entries(seen[style].looks)) for (const [q, v] of Object.entries(look)) if (seen.adult.looks[key] && seen.adult.looks[key][q] !== v) wrong.push(`${style}: ${key} ${q}: ${v} (regular: ${seen.adult.looks[key][q]})`);
+    }
+    bad += wrong.length; console.log(wrong.length ? '✗' : '✓', x.id); for (const w of wrong.slice(0, 12)) console.log('   ', w);
+  }
+} finally { await b.close(); }
+console.log(bad ? `${bad} differences` : 'The same in every style.'); process.exitCode = bad ? 1 : 0;

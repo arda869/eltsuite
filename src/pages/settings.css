@@ -1,0 +1,86 @@
+/* Settings: two cards like People, the places on the left and one short page on the right. */
+.stg { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: start; padding: 8px 0 48px; }
+:is(.stg-side, .stg-main) { box-sizing: border-box; min-width: 0; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); }
+:root .stg > .stg-side { position: sticky; top: 8px; align-self: start; margin: 0; padding: 12px; }
+:root .stg > .stg-main { width: auto; margin: 0; }
+.stg-search { display: flex; align-items: center; gap: 8px; height: 36px; box-sizing: border-box; padding: 0 8px 0 12px; border: 1px solid var(--hair-strong); border-radius: 10px; color: var(--muted); }
+.stg-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.stg .stg-search input { flex: 1; min-width: 0; height: 100%; min-height: 0; padding: 0; border: 0 !important; outline: 0 !important; box-shadow: none !important; background: none; color: var(--ink); font: 400 13.5px var(--sans); }
+.stg-search input::placeholder { color: var(--muted); opacity: 1; }
+.stg-search button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.stg-search button:hover { background: var(--menu-hover); color: var(--ink); }
+.stg-nav { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; }
+.stg-place { display: flex; align-items: center; gap: 12px; min-height: 40px; box-sizing: border-box; padding: 0 12px; border-radius: 10px; color: var(--ink); font: 500 14px var(--sans); text-decoration: none; }
+.stg-place > .ui-icon { flex: none; color: var(--muted); }
+.stg-place > .stg-go { display: none; margin-left: auto; color: var(--muted); }
+.stg-place:hover { background: var(--menu-hover); }
+.stg-place.on { background: var(--row-on); color: color-mix(in srgb, var(--accent-text) 80%, var(--ink)); font-weight: 600; }
+.stg-place.on > .ui-icon { color: inherit; }
+.stg-place:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.stg-place.is-first { position: relative; margin-top: 17px; }
+.stg-place.is-first::before { content: ''; position: absolute; inset: -9px 12px auto; border-top: 1px solid var(--hair); }
+.stg-place.is-you { min-height: 60px; padding: 0 8px; }
+.stg-me-av { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; }
+.stg-me-t { min-width: 0; }
+.stg-me-t > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stg-me-t b { font: 600 15px/1.35 var(--sans); color: var(--ink); }
+.stg-me-t span { font: 400 12.5px/1.4 var(--sans); color: var(--muted); }
+.stg-place.on .stg-me-t span { color: color-mix(in srgb, var(--ink) 76%, transparent); }
+
+:root .stg > .stg-main { align-self: stretch; padding: 32px 40px 40px; }
+.stg-back { display: none; }
+.stg-title { margin: 0 0 16px; font: 600 26px/1.2 var(--serif); letter-spacing: -.01em; color: var(--ink); }
+.stg .set-sec { display: block; margin: 0; padding: 0; border: 0; scroll-margin-top: 112px; }
+.stg .set-sec[hidden] { display: none; }
+.stg .set-sec + .set-sec { margin-top: 32px; }
+/* A page whose first heading would only repeat its title starts right under it. */
+.stg .set-sec > h3.sr-only { margin: 0; }
+.stg .set-sec > h3.sr-only + * { margin-top: 0; }
+.stg-k { margin: 0 0 4px; font: 700 11px/1.4 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+/* Plain rows on the page: no card inside the card. */
+:root .stg .set-card { border-radius: 0; box-shadow: none; background: none; overflow: visible; }
+:root .stg .set-row { min-height: 60px; box-sizing: border-box; padding: 12px 0; gap: 24px; }
+:root .stg .set-row:hover { background: none; }
+:root .stg .set-row-t b { font: 600 14.5px/1.4 var(--sans); }
+:root .stg .set-row-t .hint { max-width: 56ch; font-size: 13px; line-height: 1.45; }
+:root .stg .set-card > :not(.set-row):not(hr):not(button):not(.btn) { padding: 12px 0; }
+:root .stg .set-card > .teacher-password { padding: 0; }
+:root .stg .set-card > .set-me { gap: 20px; padding: 4px 0 20px; background: none; }
+:root .stg .set-me .set-av { width: 80px; height: 80px; box-shadow: none; }
+.stg .set-av-i { width: 100%; height: 100%; font: 600 20px var(--serif); }
+.stg .set-me .set-av-i { font-size: 32px; }
+:root .stg .set-me .set-name { font: 600 20px/1.3 var(--sans); }
+.stg .set-foot-note { border-top: 1px solid var(--hair); }
+/* One switch, whichever part it is in. */
+:root .stg :is(.set-toggle, input.switch) { width: 44px; height: 26px; }
+@media (max-width: 1024px) { .stg { grid-template-columns: 248px minmax(0, 1fr); } :root .stg > .stg-main { padding: 24px; } }
+@media (max-width: 760px) {
+  .stg { display: block; padding-top: 4px; }
+  :root .stg > .stg-side { position: static; padding: 0; border: 0; background: none; }
+  :root .stg > .stg-main { display: none; min-height: 0; padding: 0; border: 0; background: none; }
+  :root .stg.is-open > .stg-main { display: block; }
+  :root .stg.is-open > .stg-side { display: none; }
+  .stg-search { height: 44px; border-radius: 12px; background: var(--paper); }
+  .stg-nav { gap: 0; margin-top: 16px; }
+  .stg-place, .stg-place.on { min-height: 52px; padding: 0 16px; border: 1px solid var(--hair); border-width: 0 1px 1px; border-radius: 0; background: var(--paper); color: var(--ink); font: 500 16px var(--sans); }
+  .stg-place.on > .ui-icon { color: var(--muted); }
+  .stg-place > .stg-go { display: grid; }
+  .stg-place.is-first { margin-top: 24px; }
+  .stg-place.is-first::before { display: none; }
+  .stg-place:is(.is-first, .is-you) { border-top-width: 1px; border-radius: 16px 16px 0 0; }
+  .stg-place:has(+ .is-first), .stg-place:last-child { border-radius: 0 0 16px 16px; }
+  .stg-place:is(.is-you, .is-first:last-child) { border-radius: 16px; }
+  .stg-place.is-you { min-height: 76px; }
+  .stg-place.is-you + .is-first { margin-top: 16px; }
+  .stg-me-t b { font-size: 17px; }
+  .stg-back { display: inline-flex; align-items: center; gap: 4px; height: 44px; margin: 0 0 4px -8px; padding: 0 12px 0 4px; border: 0; border-radius: 10px; background: none; color: var(--accent-text); font: 600 15px var(--sans); cursor: pointer; }
+  .stg-title { margin-bottom: 12px; font-size: 28px; }
+  :root .stg .set-card { padding: 0 16px; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); }
+  .stg-k { margin: 0 16px 8px; }
+  :root .stg .set-card > .set-me { padding: 16px 0; }
+  :root .stg .set-row { gap: 12px; }
+  /* A row of choices goes under its name. */
+  :root .stg .set-row:has(.seg, .set-sizes, .theme-choice, .set-email, .nsel) { flex-wrap: wrap; row-gap: 8px; }
+  :root .stg .set-row:has(.seg, .set-sizes, .theme-choice, .set-email, .nsel) > .set-row-t { flex: 1 1 100%; }
+  :root .stg .set-me-acts { justify-content: flex-start; }
+}

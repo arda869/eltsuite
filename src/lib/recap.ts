@@ -6,13 +6,15 @@ import type { Item } from './classes';
 import type { AnswerDoc, Task } from './tasks';
 import type { Entry } from './notebook';
 import { isSelfPractice } from './itemKind';
+import { questionIds } from './questions';
 import { minutesOf, type Attendance } from './reports';
 
 // After class, one recap per learner: tasks covered with scores, new vocabulary from the class
 // notebook, the teacher's comment, self-practice and attendance. The teacher reviews the drafts, then
 // shares them with learners. A parent can be given a private link.
 
-export type RecapTask = { id: string; title: string; done: boolean; score: number | null; total: number | null };
+/** talk: the task has nothing to answer, so it was done in class and is never “not done”. Older recaps don't say. */
+export type RecapTask = { id: string; title: string; done: boolean; talk?: boolean; score: number | null; total: number | null };
 export type RecapVocab = { word: string; meaning?: string; example?: string };
 export type RecapHomework = { id: string; title: string; due: number | null };
 export type Recap = {
@@ -76,7 +78,7 @@ export function buildRecaps(inp: Inputs, existing: Record<string, Recap>): Recap
       const marks = Object.entries(a?.marks ?? {}).filter(([id]) => !a?.ungradedIds?.includes(id)).map(([, mark]) => mark);
       const extra = marks.reduce((s, m) => s + (m.score ?? 0), 0);
       const done = !!a && (a.checked || Object.keys(a.responses ?? {}).length > 0);
-      return { id: t.id, title: t.title, done, score: a?.checked ? (a.score ?? 0) + extra : null, total: a?.checked ? (a.total ?? 0) + marks.reduce((sum, m) => sum + (m.score === null ? 0 : m.max ?? Math.max(5, m.score ?? 0)), 0) : null };
+      return { id: t.id, title: t.title, done, ...(!done && t.content && !t.restricted && !questionIds(t.content).length ? { talk: true } : {}), score: a?.checked ? (a.score ?? 0) + extra : null, total: a?.checked ? (a.total ?? 0) + marks.reduce((sum, m) => sum + (m.score === null ? 0 : m.max ?? Math.max(5, m.score ?? 0)), 0) : null };
     });
     const att = inp.attendance.find((a) => a.itemId === inp.item.id && a.uid === l.uid);
     return {

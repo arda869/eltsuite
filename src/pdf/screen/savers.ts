@@ -2,7 +2,7 @@ import type { PDFPage } from 'pdf-lib';
 import { openPdf } from '../pdfData';
 import { sidesOf, type Layout } from './impose';
 
-// Print savers: two pages on a sheet, a booklet, and black and white without grey backgrounds.
+// Save paper and ink: two pages on a sheet, a booklet, and black and white without grey backgrounds.
 const lib = () => import('pdf-lib/dist/pdf-lib.esm.js');
 export const PAPER = { a4: [595.28, 841.89], a3: [841.89, 1190.55] } as const;
 export type PaperSize = keyof typeof PAPER;

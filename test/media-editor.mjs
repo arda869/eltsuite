@@ -122,7 +122,7 @@ export async function oneList(s, base, axe, out) {
   // Ctrl+K: once as an app, and each file under Media Editor.
   await p.keyboard.press('Control+k'); const find = p.getByRole('combobox').first();
   for (const word of ['media editor', 'recordings', 'video editor']) {
-    await find.fill(word); const apps = p.getByRole('listbox', { name: 'Results' }).locator('.sp-group[aria-label="Apps"] .sp-title');
+    await find.fill(word); const apps = p.getByRole('region', { name: 'Results' }).locator('.sp-group[aria-label="Apps"] .sp-title');
     await apps.filter({ hasText: 'Media Editor' }).waitFor(); assert.equal((await apps.allInnerTexts()).filter((t) => /Media Editor|^Recordings|^Video/.test(t)).length, 1, word);
   }
   await find.fill('pomegranates'); await p.locator('[role=option]', { hasText: 'Market tour' }).getByText(/Media Editor · Video/).waitFor();
@@ -138,18 +138,21 @@ export async function oneList(s, base, axe, out) {
 export async function waysIn(s, base, axe, out) {
   const { p, demo } = s;
   await p.setViewportSize({ width: 1440, height: 900 });
-  const blankRecording = async (what) => { await p.locator('.sx .sx-main').waitFor({ timeout: 30000 }); assert.equal(await p.getByLabel('Name', { exact: true }).inputValue(), 'Recording', what); assert.match(await p.locator('.ed-line').innerText(), /Recording · My Files\s*· Not saved yet/); };
-  const blankVideo = async () => { await p.getByLabel('Video name').waitFor({ timeout: 30000 }); assert.match(await p.locator('.ed-line').innerText(), /Video · Being made( · Test preview)?\s*· Not saved yet/); };
+  const blankRecording = async (what) => { await p.getByRole('button', { name: 'Start recording', exact: true }).waitFor({ timeout: 30000 }); assert.equal(await p.getByLabel('Name', { exact: true }).inputValue(), 'Recording', what); assert.match(await p.locator('.ed-line').innerText(), /My Files/); };
+  const blankVideo = async () => { await p.getByLabel('Video name').waitFor({ timeout: 30000 }); await p.getByRole('button', { name: 'Upload a video, picture or sound', exact: true }).waitFor(); };
 
   // The same start page as Lessons, Collab and PDF: a row of ways to start, that folds away.
   await p.goto(`${base}/media`); const starts = p.locator('.mk-cards .mk-card'); await starts.first().waitFor();
-  assert.deepEqual(await starts.locator('b').allInnerTexts(), ['Blank recording', 'Blank video', 'Speech from a script', 'Song', 'Record together']);
+  assert.deepEqual(await starts.locator('b').allInnerTexts(), ['Blank recording', 'Blank video', 'Make speech', 'Song', 'Record together']);
   await p.getByRole('button', { name: 'Hide ways to start' }).click(); await starts.first().waitFor({ state: 'detached' });
   await p.getByRole('button', { name: 'Show ways to start' }).click(); await starts.first().waitFor();
-  await p.getByRole('button', { name: /^Speech from a script/ }).click(); await p.getByRole('dialog', { name: /spoken dialogue/i }).waitFor({ timeout: 30000 });
+  await p.getByRole('button', { name: /^Make speech/ }).click(); await p.getByRole('dialog', { name: 'Make speech' }).waitFor({ timeout: 30000 });
   await p.goto(`${base}/media`); await p.getByRole('button', { name: /^Song/ }).click(); await p.getByRole('dialog', { name: /song/i }).waitFor({ timeout: 30000 });
-  // New asks one thing, by keyboard alone.
+  // New is the same choices as a menu while the cards show. With the cards hidden it asks one thing, by keyboard alone.
   await p.goto(`${base}/media`); await p.getByRole('button', { name: '+ New', exact: true }).click();
+  assert.deepEqual(await p.getByRole('menu').getByRole('menuitem').evaluateAll((all) => all.map((x) => x.querySelector('.ui-icon') ? x.innerText.split('\n')[0].trim() : 'no icon')), ['Blank recording', 'Blank video', 'Make speech', 'Song', 'Record together']);
+  await p.keyboard.press('Escape'); await p.getByRole('menu').waitFor({ state: 'detached' });
+  await p.getByRole('button', { name: 'Hide ways to start' }).click(); await p.getByRole('button', { name: '+ New', exact: true }).click();
   const win = p.getByRole('dialog', { name: 'A recording or a video?' }); await win.waitFor();
   await axe(p, 'A recording or a video?', out);
   const on = () => p.evaluate(() => document.activeElement?.querySelector('strong')?.textContent);
@@ -163,20 +166,14 @@ export async function waysIn(s, base, axe, out) {
   await p.getByRole('link', { name: 'Back to Media Editor' }).click(); await p.waitForURL('**/media');
   await p.getByRole('button', { name: '+ New', exact: true }).click(); await p.getByRole('button', { name: /^A recording/ }).click(); await blankRecording('New');
   assert.equal(await pathOf(p), '/media/recording/new'); assert.match(await p.title(), /^Media Editor/);
-  const tile = await p.locator('.ed-mark').evaluate((m) => ({ icon: m.querySelector('.app-logo').getBoundingClientRect().width, left: Math.round(m.getBoundingClientRect().left), kind: m.querySelector('.ed-kind').dataset.kind }));
-  assert.deepEqual(tile, { icon: 28, left: 12, kind: 'audio' });
+  const tile = await p.locator('.ed-mark').evaluate((m) => ({ icon: m.querySelector('.app-logo').getBoundingClientRect().width, left: Math.round(m.getBoundingClientRect().left) }));
+  assert.deepEqual(tile, { icon: 28, left: 12 });
+  await p.goto(`${base}/media`); await p.getByRole('button', { name: 'Show ways to start' }).click(); await p.locator('.mk-cards').waitFor();
 
-  // Home: whole rows, and Recording and Video each open a new one.
-  await p.goto(base + '/'); const make = p.locator('.hm-make'); await make.waitFor();
-  assert.deepEqual(await make.locator('b').allInnerTexts(), ['Lesson', 'Collab document', 'Flashcards', 'Reading Journal', 'Recording', 'Video', 'PDF']);
-  for (const width of [390, 1024, 1440]) {
-    await p.setViewportSize({ width, height: 900 }); await p.waitForTimeout(200);
-    // Every row ends where the card does: seven things in one row, or four and three.
-    const ends = await make.evaluate((m) => { const by = {}; for (const e of m.querySelectorAll('.hm-make-it')) { const r = e.getBoundingClientRect(); by[Math.round(r.top)] = Math.round(r.right); } return Object.values(by).map((x) => Math.round(m.getBoundingClientRect().right) - x); });
-    assert.ok(ends.every((x) => Math.abs(x) <= 1), `Make something leaves a gap at ${width} px: ${ends}`);
-  }
-  await make.getByRole('link', { name: 'Recording' }).click(); await blankRecording('Home');
-  await p.goto(base + '/'); await make.getByRole('link', { name: 'Video' }).click(); await blankVideo();
+  // Home: Recording and Video in the Make menu each open a new one.
+  const homeMake = async (name) => { await p.goto(base + '/'); await p.locator('.hm-make').click(); await p.getByRole('menuitem', { name, exact: true }).click(); };
+  await homeMake('Recording'); await blankRecording('Home');
+  await homeMake('Video'); await blankVideo();
 
   // The shortcuts.
   const keys = async (a, z) => { await p.goto(`${base}/classes`); await p.locator('.suite-topbar').waitFor(); await p.waitForTimeout(500); await p.keyboard.press(a); await p.keyboard.press(z); };
@@ -190,8 +187,7 @@ export async function waysIn(s, base, axe, out) {
 
   // My Files' New menu has one group.
   await p.goto(`${base}/my-files`); await p.getByRole('button', { name: /^\+? ?New$/ }).first().click();
-  await p.locator('.ctx-group', { hasText: 'Media Editor' }).waitFor();
-  for (const name of ['Recording', 'Video', 'Record together']) await p.getByRole('menuitem', { name: new RegExp('^' + name) }).first().waitFor();
+  for (const name of ['Recording', 'Video']) await p.getByRole('menuitem', { name: new RegExp('^' + name) }).first().waitFor();
   await p.keyboard.press('Escape');
   void demo;
 }

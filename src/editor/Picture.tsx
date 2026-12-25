@@ -535,7 +535,6 @@ export const Picture = Node.create({
   addAttributes: () => ({
     src: { default: '' },
     // Keep the checked source while the class uses its own copy of the bytes.
-    // The reference is rechecked before a later SuiteScript copy/export.
     suiteRef: { default: '', renderHTML: () => ({}) },
     alt: { default: '' },
     // A picture only for decoration: screen readers skip it and the accessibility check accepts no description.
@@ -721,8 +720,8 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
         {segOf(PIC_MARKS, mark, setMark, 'Label in the corner')}
       </div>
       <label className="field aw-desc">
-        <span>Description</span>
-        <input aria-label="Description shown below the picture" value={alt} placeholder="Optional, shown under the picture" onChange={(e) => setAlt(e.target.value)} />
+        <span>Caption</span>
+        <input aria-label="Caption" value={alt} placeholder="Shown under the picture" onChange={(e) => setAlt(e.target.value)} />
       </label>
     </>
   );
@@ -777,6 +776,6 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
 }
 
 // Choose from My Files: folders, search, one or several at once (see FileBrowser).
-export function ArchivePicker({ uid, kind, multiple, onPick, busy, onUpload }: { uid?: string; kind: ArchiveItem['kind'] | 'sound'; multiple?: boolean; onPick: (items: ArchiveItem[]) => void; busy?: boolean; onUpload?: () => void }) {
-  return <FileBrowser uid={uid} kind={kind} multiple={multiple} onPick={onPick} busy={busy} onUpload={onUpload} addLabel={(n) => (kind === 'image' ? (n > 1 ? `Add ${n} pictures` : 'Add picture') : 'Add')} />;
+export function ArchivePicker({ uid, kind, multiple, onPick, busy, onUpload }: { uid?: string; kind: ArchiveItem['kind'] | 'sound' | 'media'; multiple?: boolean; onPick: (items: ArchiveItem[]) => void; busy?: boolean; onUpload?: () => void }) {
+  return <FileBrowser uid={uid} kind={kind} multiple={multiple} onPick={onPick} busy={busy} onUpload={onUpload} addLabel={(n) => (kind === 'image' ? (n > 1 ? `Add ${n} pictures` : 'Add picture') : kind === 'media' && n > 1 ? `Add ${n} files` : 'Add')} />;
 }

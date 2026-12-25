@@ -7,7 +7,7 @@ import { UiIcon } from './UiIcon';
 // pictures or recordings in the folder. It opens in the folder you used last time for that kind of
 // thing. Pick one, or several when the window allows it.
 
-export type BrowseKind = ArchiveItem['kind'] | 'sound';
+export type BrowseKind = ArchiveItem['kind'] | 'sound' | 'media'; // media: pictures, recordings and videos
 const KEY = (kind: BrowseKind) => `ll.addFolder.${kind}`;
 const lastFolder = (kind: BrowseKind) => { try { return localStorage.getItem(KEY(kind)) ?? ''; } catch { return ''; } };
 const keepFolder = (kind: BrowseKind, f: string) => { try { localStorage.setItem(KEY(kind), f); } catch { /* fine */ } };
@@ -25,7 +25,7 @@ export function FileBrowser({ uid, kind, multiple, onPick, busy, onUpload, addLa
   const [at, setAtState] = useState(() => lastFolder(kind));
   const [picked, setPicked] = useState<string[]>([]);
   const setAt = (f: string) => { setAtState(f); keepFolder(kind, f); };
-  const fits = (i: ArchiveItem) => !i.deletedAt && (kind === 'sound' ? i.kind === 'audio' || i.kind === 'video' : i.kind === kind);
+  const fits = (i: ArchiveItem) => !i.deletedAt && (kind === 'sound' || kind === 'media' ? i.kind === 'audio' || i.kind === 'video' || (kind === 'media' && i.kind === 'image' && !i.link) : i.kind === kind);
   const mine = useMemo(() => (all ?? []).filter(fits), [all, kind]); // eslint-disable-line react-hooks/exhaustive-deps
   // Every folder, with the ones above it, so a path can be walked.
   const folders = useMemo(() => {
@@ -82,7 +82,7 @@ export function FileBrowser({ uid, kind, multiple, onPick, busy, onUpload, addLa
         )}
         {items.length === 0 ? (
           <div className="fb-empty">
-            <b>{s ? `Nothing in My Files matches “${q.trim()}”.` : mine.length ? (pics ? 'No pictures in this folder.' : 'No recordings or videos in this folder.') : pics ? 'No pictures in My Files yet.' : 'No recordings or videos in My Files yet.'}</b>
+            <b>{s ? `Nothing in My Files matches “${q.trim()}”.` : mine.length ? (pics ? 'No pictures in this folder.' : kind === 'media' ? 'Nothing for a video in this folder.' : 'No recordings or videos in this folder.') : pics ? 'No pictures in My Files yet.' : kind === 'media' ? 'No pictures, recordings or videos in My Files yet.' : 'No recordings or videos in My Files yet.'}</b>
             <span>{s ? 'Try another word, or a folder above.' : 'Upload one and it’s kept here, ready to use again.'}</span>
             {onUpload && !s && <button type="button" className="fb-up primary" onClick={onUpload}><UiIcon name="upload" size={15} /> Upload</button>}
           </div>
@@ -95,7 +95,7 @@ export function FileBrowser({ uid, kind, multiple, onPick, busy, onUpload, addLa
                   {pics ? (
                     <span className="fb-thumb">{it.thumb || it.link ? <img src={it.thumb || it.link} alt="" loading="lazy" /> : <UiIcon name="picture" size={22} />}{multiple && <i className="fb-tick" aria-hidden="true">{on ? <UiIcon name="check" size={14} /> : null}</i>}</span>
                   ) : (
-                    <span className="fb-kind"><UiIcon name={it.kind === 'video' ? 'video' : 'music'} size={18} /></span>
+                    <span className="fb-kind">{it.kind === 'image' && it.thumb ? <img src={it.thumb} alt="" loading="lazy" /> : <UiIcon name={it.kind === 'video' ? 'video' : it.kind === 'image' ? 'picture' : 'music'} size={18} />}</span>
                   )}
                   <span className="fb-name">{it.name}</span>
                   <span className="fb-meta">

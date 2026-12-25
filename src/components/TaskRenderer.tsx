@@ -13,10 +13,11 @@ import { GapInput } from './GapInput';
 import { DeckPlayer } from '../flash/DeckPlayer';
 import { MiniTask } from '../minigames/MiniTask';
 import { dropSourceNumbers, olStarts } from '../lib/olNumbers';
-import { LocalActivity, LocalActivityMode } from '../communicative/LocalActivity';
+import { LocalActivity, LocalActivityMode, LocalTimer } from '../communicative/LocalActivity';
 import { LiveActivity } from '../communicative/LiveActivity';
-import { TimerNode } from '../communicative/ActivityStage';
+import { OfflineAnswers } from '../offline/answers';
 import { OfflineMedia } from '../offline/OfflineMedia';
+import { OfflineNote } from '../offline/OfflineNote';
 import type { PauseUse } from '../media/PausePoints';
 import {Concordance,concordanceRows} from '../linguistics/Concordance';
 import {studioDefinition} from '../collab/studioForms';
@@ -87,7 +88,7 @@ import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
 import { BoxMedia, ReadingContent, countPieces } from '../editor/ReadingFrame';
 import { drawnCards, isAnswered, normalise, pickState, questionIds, scoreQuestion, splitKey, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
 import { PickStage, type PickLook } from './PickStage';
-import { NUMBERED_TYPES, numberQuestions, paragraphLead, questionLeads, readOnlyClock } from '../lib/questionNumbers';
+import { NUMBERED_TYPES, numberedExamples, numberQuestions, paragraphLead, questionLeads, readOnlyClock, saidNumber } from '../lib/questionNumbers';
 import type { SharedPick } from '../lib/picks';
 import type { SentFeedback } from '../lib/feedback';
 
@@ -133,7 +134,7 @@ type Props = {
   writingReview?: { anns: Annotation[]; corrections: Record<string, Correction>; codes: Code[]; onResubmit: (qid: string) => void };
   liveHere?: boolean; // learners: the teacher is teaching this lesson now
   asExample?: boolean; // an example question, shown answered and numbered 0
-  numberAs?: Record<string, { n: number; listed?: boolean; sub?: string }>; // a question's number in the whole task, when only part of it is drawn (the lesson editor)
+  numberAs?: Record<string, { n: number; listed?: boolean }>; // a question's number in the whole task, when only part of it is drawn (the lesson editor)
   reviewAllParts?: boolean; // author review: inspect every part without changing learner progression
 };
 
@@ -207,10 +208,15 @@ function marks(text: ReactNode, m: JSONContent['marks'], space?:string) {
     else if (mark.type === 'italic') out = <em>{out}</em>;
     else if (mark.type === 'underline') out = <u>{out}</u>;
     else if (mark.type === 'strike') out = <s>{out}</s>;
+    // Only an earlier version of a document has these here (collab/DocumentHistory.tsx): what it changed.
+    else if (mark.type === 'suggestIns') out = <ins data-was="">{out}</ins>;
+    else if (mark.type === 'suggestDel') out = <del data-was="">{out}</del>;
     else if (mark.type === 'link' && /^https:\/\//i.test(mark.attrs?.href ?? '')) out = <a href={mark.attrs!.href} target="_blank" rel="noopener noreferrer" className="web-link">{out}</a>;
     else if (mark.type === 'textColor') out = <span style={{ color: textColor(mark.attrs?.color) }}>{out}</span>;
     else if (mark.type === 'fontStyle') out = <span style={{ ...(mark.attrs?.family ? { fontFamily: `'${mark.attrs.family}'` } : {}), ...(mark.attrs?.pt ? { fontSize: `${mark.attrs.pt}pt` } : {}) }}>{out}</span>;
     else if (mark.type === 'highlight') out = <mark className="hl" style={{ backgroundColor: highlightBg(mark.attrs?.color) }}>{out}</mark>;
+    // Only on the page a teacher watches while the AI works (src/ai/live): words arriving, crossed out or written in.
+    else if (mark.type === 'aiLive') out = liveMark(mark.attrs, out);
     else if (mark.type === 'glabel') out = <span {...glabelAttrs(mark.attrs)}>{out}</span>;
     else {
       const p = prosodyAttrs(mark.type, mark.attrs);
@@ -219,6 +225,11 @@ function marks(text: ReactNode, m: JSONContent['marks'], space?:string) {
   }
   if (def) out = <DefWord space={space} word={String(text)} data={(def.attrs?.data ?? {}) as DefData}>{out}</DefWord>;
   return out;
+}
+
+function liveMark(a: Record<string, unknown> | undefined, inner: ReactNode, key?: string) {
+  const Tag = a?.k === 'old' ? 'del' : a?.k === 'fresh' ? 'ins' : a?.block ? 'div' : 'span';
+  return <Tag key={key} className={'ai-live-' + String(a?.k) + (a?.pen ? ' has-pen' : '') + (a?.gap ? ' is-gap' : '') + (a?.block ? ' is-block' : '')} data-step={a?.i as number | undefined} data-s={a?.s as string | undefined}>{inner}</Tag>;
 }
 
 // True on phone-sized screens.
@@ -254,6 +265,8 @@ export function questionCount(content: JSONContent | null | undefined): number {
 
 export function TaskRenderer({ content: contentIn, responses: responsesIn, onChange, results: resultsIn, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedIn, revealedBeside, flags, onToggleFlag, shared, pickTogether, onSharedDraw, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received, classId, itemId, taskId, boardMe, teacherMarks, writingReview, liveHere, asExample, numberAs, reviewAllParts }: Props) {
   const offlineActivity = useContext(LocalActivityMode);
+  // A downloaded lesson: a minigame is played on the teacher's own screen.
+  const onThisScreen = useContext(OfflineAnswers);
   // A coursebook's own numbers before gaps are left out: we number the questions.
   const content = useMemo(() => intonRunsDeep(dropSourceNumbers(contentIn)), [contentIn]);
   // Numbered lists carry on through the task, so no two questions share a number.
@@ -345,9 +358,10 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
   if (numberAs) for (const [qid, at] of Object.entries(numberAs)) {
     numbering.numbers[qid] = at.n;
     if (at.listed) numbering.listed.add(qid); else numbering.listed.delete(qid);
-    if (at.sub) numbering.subOf[qid] = at.sub; else delete numbering.subOf[qid];
   }
-  const { numbers, listed, subOf } = numbering;
+  const { numbers, listed } = numbering;
+  const plainExamples = numberedExamples(content);
+  const said = (id: string) => saidNumber(numbering, id);
   // Questions whose number is drawn at the start of their sentence (see 'paragraph').
   const leadNum = new Set<string>();
   const leads = questionLeads(content);
@@ -370,24 +384,24 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
   );
   const numBase = (id: string, offset = 0) => {
     const flagged = flags?.includes(id);
-    if (onToggleFlag && offset === 0 && !checkedId(id))
+    // The only question of a task has no number, so nothing to tap: an unseen button above the writing box marked it.
+    const alone = listed.has(id) && Object.keys(numbers).length === 1 && !flagged;
+    if (onToggleFlag && offset === 0 && !checkedId(id) && !alone)
       return (
         <button
           type="button"
           className={'q-num flag-btn' + (flagged ? ' flagged' : '') + (listed.has(id) ? ' listed' : '')}
-          title={flagged ? 'Remove flag' : 'Flag to come back later'}
-          aria-label={`Question ${numbers[id]}: ${flagged ? 'flagged, tap to remove the flag' : 'tap to flag it for later'}`}
+          title={flagged ? 'You marked this to look at again. Tap to take the mark away' : 'Mark it to look at again'}
+          aria-label={`Question ${said(id)}: ${flagged ? 'you marked it to look at again. Tap to take the mark away' : 'mark it to look at again'}`}
           aria-pressed={flagged}
           onClick={() => onToggleFlag(id)}
         >
-          {!listed.has(id) && (subOf[id] ?? numbers[id])}
+          {!listed.has(id) && numbers[id]}
           <span className="flag-icon">{FLAG}</span>
         </button>
       );
     return listed.has(id) && offset === 0 ? null : (
-      <sup className={'q-num' + (subOf[id] && offset === 0 ? ' q-sub' : '')} aria-hidden="true">
-        {subOf[id] && offset === 0 ? subOf[id] : numbers[id] + offset}
-      </sup>
+      <sup className="q-num" aria-hidden="true">{numbers[id] + offset}</sup>
     );
   };
 
@@ -425,7 +439,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     if (radio)
       return (
         <span key={key} className="example-q radio" data-bk={key}>
-          <sup className="q-n">0</sup>
+          {!plainExamples.has(node) && <sup className="q-n">0</sup>}
           {options.map((o, i) => (
             <span key={i} className={'ex-opt' + (correct.includes(i) ? ' on' : '')}>
               <span className="ex-dot" aria-hidden="true" />
@@ -437,7 +451,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       );
     return (
       <span key={key} className="example-q" data-bk={key} title="Example">
-        <sup className="q-n">0</sup>
+        {!plainExamples.has(node) && <sup className="q-n">0</sup>}
         <span className="ex-answer">{answer || '…'}</span>
         {a.stem && <span className="wf-stem">{a.stem}</span>}
       </span>
@@ -464,7 +478,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     <span key={key} className="gap-result" data-qid={id}>
       {num(id)}
       <span className={right === null ? 'ans' : right ? 'ans right' : 'ans wrong'}>{shown || '—'}</span>
-      <span className="sr-only">{right === null ? 'No answer key yet. Your teacher can review this answer.' : right ? 'Correct.' : 'Not right.'}{right === false && !hideAnswers && fix ? ' The answer is' : ''}</span>
+      <span className="sr-only">{right === null ? 'Your teacher will check this one.' : right ? 'Correct.' : 'Not right.'}{right === false && !hideAnswers && fix ? ' The answer is' : ''}</span>
       {right === true ? TICK : right === false && !hideAnswers && fix && <span className="fix">{fix}</span>}
     </span>
   );
@@ -484,14 +498,14 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       return (
         <span key={key} className="gap-wrap lg-wrap" data-qid={id}>
           {num(id)}
-          <LetterGap key={id + pf(id)} pattern={String(node.attrs.pattern)} value={value} disabled={disabled} label={`Question ${numbers[id]}`} className={pf(id)} onChange={(v) => onChange?.(id, v)} />
+          <LetterGap key={id + pf(id)} pattern={String(node.attrs.pattern)} value={value} disabled={disabled} label={`Question ${said(id)}`} className={pf(id)} onChange={(v) => onChange?.(id, v)} />
           {revealChip(node)}
         </span>
       );
     return (
       <span key={key} className="gap-wrap" data-qid={id}>
         {num(id)}
-        <GapInput key={id + pf(id)} className={pf(id)} aria-label={`Question ${numbers[id]}`} value={value} disabled={disabled} onChange={(e) => onChange?.(id, e.target.value)} />
+        <GapInput key={id + pf(id)} className={pf(id)} aria-label={`Question ${said(id)}`} value={value} disabled={disabled} onChange={(e) => onChange?.(id, e.target.value)} />
         {node.attrs?.stem && <span className="wf-stem">{node.attrs.stem}</span>}
         {revealChip(node)}
       </span>
@@ -554,7 +568,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         else onChange?.(id, chosen.includes(i) ? '' : i);
       };
       return (
-        <span key={key} className="slash-choice" data-qid={id} role={multi ? 'group' : 'radiogroup'} aria-label={`Question ${numbers[id]}`}>
+        <span key={key} className="slash-choice" data-qid={id} role={multi ? 'group' : 'radiogroup'} aria-label={`Question ${said(id)}`}>
           {num(id)}
           {shown.map(({ o, i }, k) => {
             const state = optionState(id, i, chosen, correct);
@@ -584,7 +598,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     }
     if (display === 'radio')
       return (
-        <span key={key} className="stacked-choice" data-qid={id} role={multi ? 'group' : 'radiogroup'} aria-label={`Question ${numbers[id]}`}>
+        <span key={key} className="stacked-choice" data-qid={id} role={multi ? 'group' : 'radiogroup'} aria-label={`Question ${said(id)}`}>
           {!leadNum.has(id) && <span className="stack-num">{num(id)}</span>}
           <span className="stack">
             {choiceOptions(id, options, multi, display, a)}
@@ -593,7 +607,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         </span>
       );
     return (
-      <span key={key} className={'inline-choice d-' + display} data-qid={id} role={multi ? 'group' : 'radiogroup'} aria-label={`Question ${numbers[id]}`}>
+      <span key={key} className={'inline-choice d-' + display} data-qid={id} role={multi ? 'group' : 'radiogroup'} aria-label={`Question ${said(id)}`}>
         {num(id)}
         {choiceOptions(id, options, multi, display, a)}
         {revealChip(node)}
@@ -664,7 +678,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
                   {checkedId(id) ? (
                     <span className="gap-result">
                       <span className={unkeyed ? 'ans' : ok ? 'ans right' : 'ans wrong'}>{c >= 0 ? LETTERS[c] : '—'}</span>
-                      <span className="sr-only">{unkeyed ? 'No answer key yet. Your teacher can review this answer.' : ok ? 'Correct.' : 'Not right.'}{!ok && !hideAnswers && map[i] >= 0 ? ' The answer is' : ''}</span>
+                      <span className="sr-only">{unkeyed ? 'Your teacher will check this one.' : ok ? 'Correct.' : 'Not right.'}{!ok && !hideAnswers && map[i] >= 0 ? ' The answer is' : ''}</span>
                       {ok ? TICK : !hideAnswers && map[i] >= 0 && <span className="fix">{LETTERS[map[i]]}</span>}
                     </span>
                   ) : (
@@ -712,7 +726,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
           key={id + pf(id)}
           className={'drop-slot' + (value ? ' filled' : '') + (picked ? ' ready' : '') + pf(id)}
           disabled={disabled}
-          aria-label={value ? `Question ${numbers[id]}: ${value}. Tap to remove` : `Question ${numbers[id]}: empty. Pick a word, then tap here`}
+          aria-label={value ? `Question ${said(id)}: ${value}. Tap to remove` : `Question ${said(id)}: empty. Pick a word, then tap here`}
           onClick={() => {
             if (picked) {
               onChange?.(id, picked);
@@ -739,7 +753,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     const words: string[] = [...((node.attrs?.words ?? []) as string[])].sort((x, y) => x.localeCompare(y, undefined, { sensitivity: 'base' }));
     const remaining = [...placedWords];
     return (
-      <div key={key} className="word-bank" aria-label="Word bank">
+      <div key={key} className="word-bank-row">
+      <div className="word-bank one-look" role="group" aria-label="Words to use">
         {words.map((w, i) => {
           const usedAt = remaining.findIndex((p) => normalise(p) === normalise(w));
           const used = usedAt >= 0;
@@ -770,6 +785,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             </button>
           );
         })}
+      </div>
         {!locked && <span className="hint bank-hint">{picked ? 'Now tap a gap.' : 'Tap a word, then tap a gap. Or drag it.'}</span>}
       </div>
     );
@@ -792,7 +808,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         <div key={key} className="order-q" data-qid={id}>
           {num(id)}
           <span className={score.max === 0 ? 'ans' : ok ? 'ans right' : 'ans wrong'}>{placed.join(' ') || '—'}</span>
-          <span className="sr-only">{score.max === 0 ? 'No answer key yet. Your teacher can review this answer.' : ok ? 'Correct.' : 'Not right.'}{!ok && score.max > 0 && !hideAnswers && entry?.kind === 'order' ? ' The answer is' : ''}</span>
+          <span className="sr-only">{score.max === 0 ? 'Your teacher will check this one.' : ok ? 'Correct.' : 'Not right.'}{!ok && score.max > 0 && !hideAnswers && entry?.kind === 'order' ? ' The answer is' : ''}</span>
           {ok ? TICK : score.max > 0 && !hideAnswers && entry?.kind === 'order' && <span className="fix">{entry.answer}</span>}
           {notesFor(node)}
         </div>
@@ -835,7 +851,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     const corr = writingReview?.corrections?.[id];
     const myAnns = (writingReview?.anns ?? []).filter((a) => a.target === 'answer' && a.qid === id);
     const fixing = corr?.status === 'open';
-    const wLocked = lockedId(id) && !fixing;
+    const wLocked = lockedId(id) && !fixing, handedIn = checkedId(id) && !fixing;
     return (
       <div key={key} className="writing-q">
         {num(id)}
@@ -860,11 +876,11 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             value={raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as JSONContent) : null}
             onChange={(v) => onChange?.(id, v)}
             disabled={wLocked}
-            label={`Question ${numbers[id]}`}
+            label={`Question ${said(id)}`}
           />
         ) : (
           <textarea
-            aria-label={`Question ${numbers[id]}`}
+            aria-label={`Question ${said(id)}`}
             value={typeof raw === 'string' ? raw : text}
             disabled={wLocked}
             rows={8}
@@ -873,11 +889,9 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             placeholder="Write your answer here"
           />
         )}
-        <span className={'word-count' + (under || over ? ' off' : '')}>
+        <span className={'word-count' + (!handedIn && (under || over) ? ' off' : '')}>
           {count} {count === 1 ? 'word' : 'words'}
-          {aim ? ` · ${aim}` : ''}
-          {under ? ' · keep going' : over ? ' · too long' : ''}
-          {checkedId(id) && !fixing ? ' · sent to your teacher' : ''}
+          {handedIn ? (writingReview ? '. Your teacher has it.' : '') : <>{aim ? ` · ${aim}` : ''}{under ? ' · keep going' : over ? ' · too long' : ''}</>}
         </span>
         {fixing && (
           <button type="button" className="btn small-btn primary" style={{ alignSelf: 'flex-start' }} onClick={() => writingReview?.onResubmit(id)}>
@@ -979,6 +993,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         return <div key={key} className="reflist"><h2 className="reflist-h">{refsTitle(citationStyle)}</h2>{citationSources.map((source, i) => <p className="reflist-item" key={source.id || i}>{reference(source, citationStyle, i + 1).map((piece, j) => piece.i ? <i key={j}>{piece.t}</i> : <span key={j}>{piece.t}</span>)}</p>)}</div>;
       case 'doc':
         return <>{kids()}{docRefs && node === content && <ReadEnds refs={docRefs.refs} keys={docRefs.keys} />}</>;
+      case 'aiLive':
+        return liveMark(node.attrs, kids(), key);
       case 'toc':
         return docRefs ? <ReadList key={key} node={node} {...docRefs} /> : null;
       case 'crossRef':
@@ -1044,7 +1060,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         const pages = (node.attrs?.pages ?? []) as PageSize[];
         return (
           <div key={key} className="pdf-block" data-bk={key}>
-            <PdfStack src={String(node.attrs?.src ?? '')} classId={classId ?? ''} pages={pages} first={Number(node.attrs?.first) || 0}>
+            <PdfStack src={String(node.attrs?.src ?? '')} pics={node.attrs?.pics as string[] | undefined} classId={classId ?? ''} pages={pages} first={Number(node.attrs?.first) || 0}>
               <div className="pdf-layer">
                 {(node.content ?? []).map((c, i) => {
                   const a = c.attrs ?? {};
@@ -1182,7 +1198,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       }
       case 'communicativeActivity':
         // A timer is a tool: it runs where it is, for whoever starts it, and starts nothing for the class.
-        if (node.attrs?.kind === 'speaking' && !node.attrs?.sealed) return <TimerNode key={key} node={node} teacher={!!teacher} />;
+        if (node.attrs?.kind === 'speaking' && !node.attrs?.sealed) return <LocalTimer key={key} node={node} classId={classId} teacher={!!teacher} />;
         if (offlineActivity) return <LocalActivity key={key} node={node} classId={classId} renderItem={item => (item.content ?? []).map((child,n) => render(child,key+'.offline.'+item.id+'.'+n))} />;
         return <LiveActivity key={key} node={node} classId={classId} itemId={itemId} taskId={taskId} teacher={teacher} renderItem={item => (item.content ?? []).map((child, n) => render(child, key + '.activity.' + item.id + '.' + n))} />;
       case 'randomPick': {
@@ -1261,7 +1277,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             </div>
             <div className="st-body">{kids()}</div>
             {(onCheckSubTask || checkedSubTasks) && partQs.length > 0 && <div className="st-check-row">
-              {partChecked ? <span className="st-check-result" role="status">Part {subLetter(i)} checked{partScore.max > 0 ? ` · ${Math.round(partScore.got * 10) / 10} of ${partScore.max} correct` : ' · sent to your teacher'}</span> :
+              {partChecked ? <span className="st-check-result" role="status">Part {subLetter(i)} checked{partScore.max > 0 ? ` · ${Math.round(partScore.got * 10) / 10} of ${partScore.max} correct` : ' · your teacher has it'}</span> :
                 <button type="button" className="btn primary" disabled={!!disabled || !!checkingSubTask || !partQs.some((q) => isAnswered(responses[q.id]))} onClick={() => onCheckSubTask?.(partId)}>{checkingSubTask === partId ? 'Checking…' : partQs.every((q) => q.type === 'writing' || q.type === 'reflect') ? `Hand in part ${subLetter(i)}` : `Check part ${subLetter(i)}`}</button>}
               {!partChecked && !partQs.some((q) => isAnswered(responses[q.id])) && <span className="hint">Answer a question in this part to check it.</span>}
             </div>}
@@ -1272,7 +1288,9 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       case 'offlineGame':
         return <p key={key} className="placeholder">This game isn’t available offline any more.</p>;
       case 'offlineMedia':
-        return <OfflineMedia key={key} src={node.attrs?.src||''} video={node.attrs?.video} title={node.attrs?.title} script={node.attrs?.script} scriptMode={node.attrs?.scriptMode} inline={node.attrs?.inline} mute={node.attrs?.mute} pauses={node.attrs?.pauses}/>;
+        return <OfflineMedia key={key} {...(node.attrs as Parameters<typeof OfflineMedia>[0])} />;
+      case 'offlineNote':
+        return <OfflineNote key={key} {...(node.attrs as Parameters<typeof OfflineNote>[0])} />;
       case 'classroomGame':
         return <p key={key} className="placeholder">Your teacher may start a game. You’ll see a Join button at the top of the lesson.</p>;
       case 'gameBlock':
@@ -1312,6 +1330,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       // A minigame: played, or what was answered in it. It never counts towards marks.
       case 'miniGame': {
         const id = String(node.attrs?.id ?? key);
+        if (onThisScreen) return <div key={key} data-bk={key} className="task-mini"><MiniTask attrs={node.attrs} value={onThisScreen.responses[id]} onChange={(v) => onThisScreen.write(id, v as Response)} /></div>;
         return (
           <div key={key} data-qid={id} data-bk={key} className="task-mini">
             <MiniTask attrs={node.attrs} space={classId} value={responses[id]} onChange={onChange ? (v) => onChange(id, v as Response) : undefined} locked={lockedId(id) && (!!teacher || !onChange || !!results || checkedId(id))} still={!!reviewAllParts || lockedId(id)} />
@@ -1423,7 +1442,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       case 'board':
         return <Board key={key} attrs={node.attrs as BoardAttrs} me={boardMe} preview={!boardMe} />;
       case 'icon':
-        return <Icon key={key} name={node.attrs?.name} tone={node.attrs?.tone} />;
+        return <Icon key={key} name={node.attrs?.name} />;
       case 'sym':
         return <Sym key={key} text={node.attrs?.text ?? '+'} shape={node.attrs?.shape ?? 'box'} tone={node.attrs?.tone ?? 'ink'} />;
       case 'ipa':

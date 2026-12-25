@@ -76,6 +76,8 @@
 /* Learner's main action: one big button at the bottom of the element */
 .ca-go { height: 48px; width: 100%; font-size: 15px; border-radius: 12px; }   /* with .btn.primary */
 .ca-kind-dominoes .ca-chain, .ca-kind-strips .ca-strips { margin-bottom: calc(14px * var(--dn-space, 1)); }
+/* The agreement and the check are two buttons: one main, and room between them. */
+.ca-kind-strips .ca-agreement-card { margin-bottom: 12px; }
 .ca-kind-dominoes .ca-go + [role="status"], .ca-kind-strips .ca-go + [role="status"] { margin: 10px 0 0; }
 
 /* ---------- Private content: hidden things are charcoal, like card backs ---------- */
@@ -88,19 +90,12 @@
 .ca-pic { display: block; width: 100%; aspect-ratio: 4/3; border-radius: 10px; object-fit: cover; background: var(--surface); }
 .ca-pic.empty { display: grid; place-items: center; color: var(--faint); font-size: 12px; border: 1.5px dashed var(--hair-strong); background: var(--paper-soft); }
 
-/* ---------- Editor: settings beside a live preview ---------- */
-.ca-editor { display: grid; grid-template-columns: minmax(300px, 400px) 1fr; gap: 0; border: 1px solid var(--hair); border-radius: 16px; overflow: hidden; background: var(--paper); }
-.ca-editor-side { padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; border-right: 1px solid var(--hair); }
+/* ---------- Editor: the preview window ---------- */
 .ca-editor-preview { padding: 16px 20px; background: var(--paper-soft); display: flex; flex-direction: column; gap: 10px; }
 .ca-row { display: flex; align-items: center; justify-content: space-between; gap: calc(12px * var(--dn-space, 1)) 12px; font-size: 13px; }
 .ca-row > span { font-weight: 500; }
 .ca-row .hint { display: block; font-size: 12px; }
 .ca-items { display: flex; flex-direction: column; gap: 6px; }
-.ca-item { display: grid; grid-template-columns: 16px 34px 1fr auto; align-items: center; gap: calc(8px * var(--dn-space, 1)) 8px; padding: calc(5px * var(--dn-space, 1)) 6px; border: 1px solid var(--hair); border-radius: 10px; background: var(--paper); }
-.ca-item .grip { color: var(--faint); cursor: grab; font-size: 14px; text-align: center; }
-.ca-item .thumb { width: 34px; height: 26px; border-radius: 6px; background: var(--surface); border: 1px dashed var(--hair-strong); display: grid; place-items: center; color: var(--faint); font-size: 12px; }
-.ca-item input { border: 0; font: 400 14px var(--serif); color: var(--ink); background: transparent; min-width: 0; outline: none; }
-.ca-item .pair { color: var(--soft); font-size: 12px; }
 .ca-paste { border: 1.5px dashed var(--hair-strong); border-radius: 10px; padding: 10px 12px; font-size: 12px; color: var(--muted); background: var(--paper-soft); }
 .ca-paste b { color: var(--ink); }
 .ca-switch { width: 36px; height: 20px; border-radius: 999px; border: 0; background: var(--track); position: relative; cursor: pointer; flex: none; }
@@ -319,7 +314,6 @@
 
 @media (prefers-reduced-motion: reduce) { .ca *, .ca *::before, .ca *::after { animation: none !important; transition: none !important; } }
 @media (max-width: 640px) {
-  .ca-editor { grid-template-columns: 1fr; } .ca-editor-side { border-right: 0; border-bottom: 1px solid var(--hair); }
   .ca-speak { grid-template-columns: 1fr; justify-items: center; text-align: center; }
   .ca-domino { width: 100%; }
 }
@@ -332,11 +326,9 @@
 /* Board on the shared screen: lower squares so the whole board fits */
 
 /* Interactive controls extend the supplied reference components. */
-.ca-setting, .ca-item label, .ca-paste label { display: flex; flex-direction: column; gap: 5px; font: 400 13px var(--sans); }
+.ca-setting, .ca-paste label { display: flex; flex-direction: column; gap: 5px; font: 400 13px var(--sans); }
 .ca-setting + .ca-setting, .ca-setting + .ca-switch { margin-top: 12px; }
-.ca-setting input, .ca-setting textarea, .ca-setting select, .ca-item input, .ca-item textarea, .ca-item select { width: 100%; min-width: 0; min-height: 38px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); padding: 8px 10px; }
-.ca-item-settings { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,250px),1fr)); gap: 10px; margin-block: 16px; }
-.ca-item-settings .ca-item { display: flex; flex-direction: column; align-items: stretch; gap: calc(8px * var(--dn-space, 1)) 8px; padding: calc(12px * var(--dn-space, 1)) 12px; border: 1px solid var(--hair); border-radius: 12px; }
+.ca-setting input, .ca-setting textarea, .ca-setting select { width: 100%; min-width: 0; min-height: 38px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); padding: 8px 10px; }
 .ca-validation, .ca-error { padding: 12px; border-left: 3px solid var(--accent); background: var(--tint); margin-block: 12px; font-size: 13px; }
 .ca-validation ul { margin: 6px 0 0; padding-left: 20px; }
 .ca-run, .ca-you, .ca-turn { margin-bottom: 14px; }
@@ -359,11 +351,11 @@
 .ca-cues { display: grid; gap: calc(14px * var(--dn-space, 1)) 14px; }
 .ca-slider-label { display: grid; gap: 8px; margin-top: 20px; }
 .ca-slider-label input { width: 100%; min-height: 44px; }
+.ca-spot-none { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 16px; color: var(--muted); font: 400 15px/1.45 var(--sans); text-align: center; text-wrap: balance; }
 .ca-spot > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 50%; }
 .ca-coordinate { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 .ca-coordinate label { display: grid; gap: 4px; }
 .ca-coordinate input { width: 90px; min-height: 44px; }
-.ca-spot-editor .ca-ring { min-width: 44px; min-height: 44px; cursor: pointer; background: transparent; }
 .ca-fsw-detail input { display: block; width: 100%; min-height: 38px; }
 .ca-bingo .ca-cell .ca-pic { max-height: 65px; }
 .ca-nca { display: inline-block; margin-inline: 5px; color: var(--muted); font: 600 11px var(--sans); }
@@ -380,11 +372,6 @@
 .ca-picture-comparison .ca-spot { min-width:0; }
 .ca-assignments { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.75rem; }
 @media(max-width:640px) { .ca-picture-comparison {grid-template-columns:1fr;} }
-.ca-picture-field:focus-visible {outline:2px solid var(--accent);outline-offset:3px;}
-.ca-crop-preview {width:min(100%,18rem);aspect-ratio:4/3;overflow:hidden;border-radius:10px;background:var(--paper-soft);}
-.ca-crop-preview img {width:100%;height:100%;display:block;}
-.ca-crop-controls {display:flex;flex-wrap:wrap;gap:.75rem;}
-.ca-crop-controls label {flex:1;min-width:8rem;}
 .ca-version-panels {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1rem;}
 .ca-version-panels > section {min-width:0;padding:1rem;}
 .ca-version-panels .task-render {min-width:0;}
@@ -403,27 +390,13 @@
 .ca-share-screen .hint {flex-basis:100%;margin:0;}
 .ca-share-screen .ca-setting {min-width:12rem;}
 .spotlight .ca {max-height:65dvh;overflow:auto;}
-.ca-item-settings details.ca-item {display:block;}
-.ca-item-settings details.ca-item > summary {cursor:pointer;font-weight:600;padding:4px 0;}
-.ca-item-settings details.ca-item > :not(summary) {margin-top:10px;}
 
 /* =====================================================================================
    2026-11 feedback pass
    ===================================================================================== */
 
-/* ---------- Editor: less height, settings side by side ---------- */
-.ca-editor { grid-template-columns: minmax(280px, 360px) 1fr; }
-.ca-editor-side { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-content: start; gap: 10px 12px; padding: 14px 16px; }
-.ca-editor-side > :is(.ca-switch, details, .ca-paste), .ca-editor-side > .ca-setting:first-child, .ca-editor-side > .ca-setting:has(textarea) { grid-column: 1 / -1; }
-.ca-editor-side .ca-setting + .ca-setting, .ca-editor-side .ca-setting + .ca-switch { margin-top: 0; }
-.ca-editor-side .ca-setting small { color: var(--muted); font-size: 11px; }
 .ca-paste { display: flex; flex-direction: column; gap: 6px; }
 .ca-paste textarea { min-height: 0; }
-.ca-time-input { display: flex; align-items: center; gap: 6px; } .ca-time-input input { width: 64px !important; } .ca-time-input span { color: var(--muted); font-size: 12px; }
-.ca-item-settings-head { grid-column: 1 / -1; margin: 0; font: 700 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.ca-item-settings { gap: 6px 10px; margin-block: 10px; }
-.ca-item-settings details.ca-item { padding: calc(8px * var(--dn-space, 1)) 12px; }
-.ca-item-settings details.ca-item > summary { font: 600 13px var(--sans); }
 /* The timer has no cards to write. */
 .ca-editing-speaking .ca-rich-items, .ca-editing-speaking .ca-rich-items + div { display: none; }
 
@@ -531,59 +504,21 @@ button.ca-die.ready:hover { transform: translateY(-2px) rotate(-4deg); }
 .ca-paper-frame { width: 100%; height: min(78vh, 980px); border: 1px solid var(--hair); border-radius: 12px; background: #e9e7e2; }
 /* On paper the preview takes the whole width of the activity: the settings sit above it in
    columns, and the page is drawn as large as the space allows. */
-.ca-editor.on-paper { grid-template-columns: 1fr; }
-.ca-editor.on-paper .ca-editor-side { border-right: 0; border-bottom: 1px solid var(--hair); columns: 3 240px; column-gap: 24px; }
-.ca-editor.on-paper .ca-editor-side > * { break-inside: avoid; }
-.ca-editor.on-paper .ca-editor-preview { padding: 16px 20px 20px; }
 .ca-paper-full { margin-left: auto; }
 .ca-paper.is-full { position: fixed; inset: 16px; z-index: 400; padding: 14px 16px 16px; border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 100vmax rgba(30, 26, 20, .45), 0 24px 64px rgba(30, 26, 20, .3); }
 .ca-paper.is-full .ca-paper-frame { flex: 1; min-height: 0; }
 /* On paper the preview takes the whole width of the activity (every kind): the settings sit above
    it in columns, and the page is drawn as large as the space allows. */
-.ca-editor.on-paper { grid-template-columns: 1fr; }
-.ca-editor.on-paper .ca-editor-side { border-right: 0; border-bottom: 1px solid var(--hair); columns: 3 240px; column-gap: 24px; }
-.ca-editor.on-paper .ca-editor-side > * { break-inside: avoid; }
-.ca-editor.on-paper .ca-editor-preview { padding: 16px 20px 20px; }
 .ca-paper-full { margin-left: auto; }
 .ca-paper.is-full { position: fixed; inset: 16px; z-index: 400; padding: 14px 16px 16px; border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 100vmax rgba(30, 26, 20, .45), 0 24px 64px rgba(30, 26, 20, .3); }
 .ca-paper.is-full .ca-paper-frame { flex: 1; min-height: 0; }
-/* At rest (clicked away): the activity as it looks when teaching; click to edit again. */
-.ca-editor-node.ca-at-rest > :not(.ca-rest):not(.mcq-tools):not(.ca-sum-head):not(.ca-retired) { display: none !important; }
-/* Kept for older lessons: an activity that is no longer offered says so, open or at rest. */
-.ca-editor-node > .ca-retired { order: 1; margin: 4px 0 8px; }
-.ca-rest { position: relative; cursor: pointer; border-radius: 16px; }
+/* On a rest look nothing can be pressed. */
 .ca-rest-stage { pointer-events: none; }
-.ca-rest-edit { position: absolute; top: 10px; right: 10px; padding: 4px 10px; border-radius: 99px; background: var(--ink); color: var(--paper); font: 600 12px var(--sans); opacity: 0; transition: opacity .15s; }
-.ca-rest:hover .ca-rest-edit { opacity: 1; }
-.ca-rest:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent); }
 /* Errors before starting, folded away. */
 details.ca-validation > summary { cursor: pointer; font-weight: 600; }
 /* Preview in a window of its own. */
-.ca-preview-open { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
 .wn.ca-preview-win { --wn-w: 1100px; --wn-h: 860px; }
 .ca-preview-win .ca-editor-preview { display: block !important; width: 100%; }
-/* The settings use the whole width now the preview opens in its own window. */
-.ca-editor { grid-template-columns: 1fr !important; }
-.ca-editor-side { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); border-right: 0 !important; }
-.ca-editor-side .ca-colour-setting, .ca-editor-side > details, .ca-editor-side textarea { grid-column: 1 / -1; }
-.ca-editor-node.ca-at-rest { display: flex; flex-direction: column; }
-.ca-editor-node.ca-at-rest > .mcq-tools { order: 1; }
-.ca-editor-node.ca-at-rest > .ca-rest { order: 2; }
-/* Spot the difference, marking: A beside B, numbered rings, the list of differences to name. */
-.ca-spot-mark { display: flex; flex-direction: column; gap: calc(12px * var(--dn-space, 1)) 12px; margin: calc(10px * var(--dn-space, 1)) 0; padding: calc(14px * var(--dn-space, 1)) 14px; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); }
-.ca-spot-mark-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: calc(8px * var(--dn-space, 1)) 12px; }
-.ca-spot-count { margin-left: auto; padding: 2px 10px; border-radius: 99px; background: var(--tint, #f3ece6); color: var(--accent-text); font: 700 12px var(--sans); }
-.ca-spot-pair { display: grid; grid-template-columns: 1fr 1fr; gap: calc(14px * var(--dn-space, 1)) 14px; }
-.ca-spot-pair figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
-.ca-spot-pair figcaption { font: 700 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-.ca-spot-editor { cursor: crosshair; }
-.ca-spot-mark .ca-ring { display: grid; place-items: center; color: #fff; font: 800 12px var(--sans); }
-.ca-spot-mark .ca-ring.ghost { opacity: .45; pointer-events: none; }
-.ca-spot-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: calc(8px * var(--dn-space, 1)) 8px; }
-.ca-spot-list li { display: flex; align-items: center; gap: 8px; }
-.ca-spot-list input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--hair-strong); border-radius: 8px; font: inherit; }
-.ca-spot-n { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: #fff; font: 800 12px var(--sans); }
-@media (max-width: 700px) { .ca-spot-pair { grid-template-columns: 1fr; } }
 .ca-faces { padding-left: 3px; }
 .ca-room { overflow: visible; }
 .ca-live-host .ca-paper { padding: calc(16px * var(--dn-space, 1)) 24px calc(24px * var(--dn-space, 1)); display: flex; flex-direction: column; gap: calc(12px * var(--dn-space, 1)) 12px; align-items: flex-start; }

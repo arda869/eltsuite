@@ -10,9 +10,9 @@ export type StatusSet = 'auto' | 'away' | 'teaching' | 'busy' | 'hidden';
 export type Status = { state: 'online' | 'away' | 'offline'; at?: number; cls?: string | null; call?: boolean | null; set?: StatusSet };
 // What a person chose to show: automatic, away, do not disturb, or offline to others.
 export const STATUS_SETS: { k: StatusSet; label: string; hint: string }[] = [
-  { k: 'auto', label: 'Automatic', hint: 'Online, away, in class or on a call, as it happens' },
+  { k: 'auto', label: 'Automatic', hint: 'Online, away or in class, as it happens' },
   { k: 'away', label: 'Away', hint: 'Until you change it' },
-  { k: 'teaching', label: 'Teaching', hint: 'Shown as in class; message sounds are off' },
+  { k: 'teaching', label: 'Teaching', hint: 'Message sounds are off' },
   { k: 'busy', label: 'Do not disturb', hint: 'Message sounds are off' },
   { k: 'hidden', label: 'Appear offline', hint: 'Others see you as offline' },
 ];

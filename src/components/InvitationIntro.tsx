@@ -36,10 +36,8 @@ export function InvitationIntro({ invitation: inv, organisation = false, childre
       <h1>{existing ? `Join your colleagues at ${org}` : copy.title}</h1>
       {inv?.name && <p>Hello {inv.name.trim().split(/\s+/)[0]},</p>}
       <p>{sentence}</p>
-      {!existing && <p>{copy.intro}</p>}
+      {!existing && <p className="inv-more">{copy.intro}</p>}
       <ul className="inv-benefits">{benefits.map(text => <li key={text}>{text}</li>)}</ul>
-      {/* Only where the form is below this text: beside it, the form is already there. */}
-      <a className="btn primary inv-jump" href="#teacher-sign-in">{existing ? 'Sign in to see the invitation' : 'Create my account'}</a>
       {inv?.email && <p className="hint">{existing ? `Sign in with ${inv.email}. You can say yes or no there.` : `Choose a password, or use Google with ${inv.email}.`}</p>}
       {children}
     </div>

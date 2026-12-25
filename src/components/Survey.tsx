@@ -317,10 +317,10 @@ export function LearnerSurvey({ classId, surveyId, questions, anonymous, me, ite
         <button type="button" className="btn primary" disabled={busy || answered === 0 || done === null || (!!total && !total.complete)} onClick={send}>
           {busy ? 'Sending…' : profiles ? 'Send and see my result' : 'Send'}
         </button>
-        {anonymous && <span className="hint">Anonymous: your teacher sees the answers but not who wrote them.</span>}
+        {anonymous && <span className="hint">Your teacher sees the answers, but not your name.</span>}
       </span>
       {sendError && <p role="alert" className="error">{sendError}</p>}
-      {!sendError && !profiles && answered === 0 && <p className="hint">Answer at least one question to send this survey.</p>}
+      {!sendError && !profiles && answered === 0 && <p className="hint">{questions.length === 1 ? 'Choose or write an answer. Then press Send.' : 'Answer at least one question. Then press Send.'}</p>}
       {!sendError && total && !total.complete && <p className="hint">Answer every question to see your result. There are no right or wrong answers.</p>}
     </div>
   );
@@ -345,8 +345,8 @@ export function TeacherResults({ classId, surveyId, questions, anonymous, title,
         <button type="button" className={'btn small-btn' + (shared ? ' on-accent' : '')} onClick={() => shareResults(classId, surveyId, shared ? null : summary)}>
           {shared ? 'Shown to the class · hide' : 'Show results to the class'}
         </button>
-        <button type="button" className="btn small-btn" disabled={!responses.length} onClick={() => downloadCsv(title, toCsv(questions, responses, anonymous, profiles))}>
-          CSV
+        <button type="button" className="btn small-btn" disabled={!responses.length} onClick={() => downloadCsv(title, toCsv(questions, responses, anonymous, profiles))} data-tip="Opens in a spreadsheet">
+          Download the results
         </button>
       </span>
       <ResultsView

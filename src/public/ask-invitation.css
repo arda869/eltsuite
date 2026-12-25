@@ -1,0 +1,7 @@
+/* Ask for an invitation (AskInvitation.tsx). */
+.ask-inv { display: grid; gap: 16px; }
+.ask-inv .field { display: grid; gap: 6px; }
+.ask-inv .field i { font-style: normal; font-weight: 400; color: var(--soft); }
+.ask-inv p { margin: 0; line-height: 1.5; }
+.ask-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+button.ask-link { display: inline; padding: 0; border: 0; background: none; color: #8c5331; font: inherit; font-weight: 700; text-align: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

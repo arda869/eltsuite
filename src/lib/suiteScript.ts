@@ -1,12 +1,11 @@
-import { prettyCommand } from './suiteScriptPretty';
 import type { JSONContent } from '@tiptap/react';
-import { suiteScriptSafeMeta, suiteScriptValidMeta } from './suiteScriptMeta';
+import { suiteScriptValidMeta } from './suiteScriptMeta';
 import { calAttrs, calDays, calTimes, WEEKDAYS, type CalSlot } from './calendar';
-import { isPair, pairFree, pairSlots } from './calendarPair';
-import { BRIEF_KINDS, briefNode, briefOf, makeCommand } from './mediaBrief';
+import { pairSlots } from './calendarPair';
+import { BRIEF_KINDS, briefNode, briefOf } from './mediaBrief';
 
-// SuiteScript is deliberately plain text. The first line is the opt-in marker;
-// ordinary prose and ordinary clipboard text remain ordinary editor content.
+// The older text form of tasks. ELT Suite writes the plain form now (lib/plain); this only reads what teachers kept.
+// The first line is the opt-in marker; ordinary prose and ordinary clipboard text remain ordinary editor content.
 export const SUITE_SCRIPT_HEADER = 'SuiteScript v1';
 export const SUITE_SCRIPT_MAX_CHARS = 200_000;
 const MAX_BLOCKS = 2_000;
@@ -15,7 +14,7 @@ const MAX_NESTING = 32;
 const KNOWN = new Set(['bold', 'italic', 'underline', 'strike', 'marked', 'break', 'stress', 'element', 'heading', 'numbered', 'bullet', 'question', 'audio', 'video', 'image', 'pdf', 'collab', 'timeline', 'chart', 'map', 'calendar', 'activity', 'endactivity', 'task', 'instructions', 'content', 'teacherNotes', 'paperInstructions', 'endtask', 'make']);
 export type SuiteScriptTypes = Record<string, string>;
 export type SuiteScriptParse = { content: JSONContent[]; errors: string[] };
-const questionLabel = (node: JSONContent, labels: SuiteScriptTypes) =>
+export const questionLabel = (node: JSONContent, labels: SuiteScriptTypes) =>
   (node.type === 'gap' ? (node.attrs?.letters ? labels['gap:letters'] : node.attrs?.stem ? labels['gap:stem'] : undefined) : undefined)
   ?? (node.type === 'choice' && node.attrs?.display === 'radio' && JSON.stringify(node.attrs?.options) === '["True","False","Not given"]' ? labels['choice:notgiven'] : undefined)
   ?? (node.type === 'choice' && node.attrs?.display === 'radio' && JSON.stringify(node.attrs?.options) === '["True","False"]' ? labels['choice:truefalse'] : undefined)
@@ -27,99 +26,6 @@ const questionLabel = (node: JSONContent, labels: SuiteScriptTypes) =>
   ?? (node.type === 'pack' ? labels[`pq:${node.attrs?.kind}`] : undefined)
   ?? (node.type === 'investigation' ? labels[`investigation:${node.attrs?.family}`] : undefined)
   ?? labels[node.type ?? ''];
-
-const encoded = (value: unknown) => JSON.stringify(value);
-const command = (name: string, value: unknown) => `@${name}(${encoded(value)})`;
-const quoteLiteral = (value: string) => value.replace(/@/g, '@@');
-// Native elements can contain tables, timelines and nested question settings.
-// Keep small commands compact, but show larger structures one field per line so
-// teachers can read and fold them without changing their underlying data.
-function nativeCommand(name: 'element' | 'question', node: JSONContent, label?: string): string {
-  const prefix = label === undefined ? '' : `type: ${encoded(label)}, `;
-  const compact = `@${name}(${prefix}data: ${encoded(node)})`;
-  if (compact.length <= 110) return compact;
-  // Long elements open on readable lines, the way Format lays them out.
-  return prettyCommand(compact, true) ?? compact;
-}
-
-function fileCommand(node: JSONContent): string {
-  const name = node.type === 'picture' ? 'image' : node.type === 'pdfBlock' ? 'pdf' : node.type === 'collab' ? 'collab' : node.attrs?.kind === 'video' ? 'video' : 'audio';
-  const meta = suiteScriptSafeMeta(node);
-  const fields = [encoded(node.attrs?.suiteRef)];
-  if (node.type === 'inlineMedia') fields.push('inline: true');
-  if (Object.keys(meta).length) fields.push(`meta: ${encoded(meta)}`);
-  if (node.content?.length) fields.push(`content: ${encoded(node.content)}`);
-  return `@${name}(${fields.join(', ')})`;
-}
-
-function inline(nodes: JSONContent[], labels: SuiteScriptTypes): string {
-  return nodes.map(node => {
-    if (node.type === 'text') {
-      const text = node.text ?? '';
-      const marks = node.marks ?? [];
-      if (!marks.length) return quoteLiteral(text);
-      if (marks.length === 1 && ['bold', 'italic', 'underline', 'strike'].includes(marks[0].type ?? '') && !marks[0].attrs) return command(marks[0].type!, text);
-      return `@marked(text: ${encoded(text)}, marks: ${encoded(marks)})`;
-    }
-    if (node.type === 'hardBreak') return '@break()';
-    if (node.type === 'mediaBrief') return makeCommand(briefOf(node.attrs?.brief as Record<string, unknown>));
-    if (node.type === 'stress' && Array.isArray(node.attrs?.syllables) && node.attrs.syllables.length > 0 && (node.attrs.style ?? 'box') === 'box') return `@stress(${node.attrs.syllables.map(encoded).join(', ')}, stressed: ${Number(node.attrs.stressed ?? 0) + 1})`;
-    if (node.attrs?.suiteRef && ['media', 'inlineMedia', 'picture', 'pdfBlock', 'collab'].includes(node.type ?? '')) {
-      return fileCommand(node);
-    }
-    const label = questionLabel(node, labels);
-    if (label) {
-      return nativeCommand('question', node, label);
-    }
-    if (node.type === 'media' || node.type === 'inlineMedia') {
-      const kind = node.attrs?.kind === 'video' ? 'video' : 'audio';
-      return `@${kind}(data: ${encoded(node)})`;
-    }
-    return nativeCommand('element', node);
-  }).join('');
-}
-
-function block(node: JSONContent, labels: SuiteScriptTypes): string {
-  // A copied native file keeps its checked reference in suiteRef. Do not emit
-  // its class-owned media ID, document key or URL through generic JSON.
-  if (node.attrs?.suiteRef && ['media', 'inlineMedia', 'picture', 'pdfBlock', 'collab'].includes(node.type ?? '')) {
-    return fileCommand(node);
-  }
-  if (node.type === 'timeline') {
-    const attrs = node.attrs ?? {};
-    const marks = Array.isArray(attrs.items) ? attrs.items as Record<string, unknown>[] : [];
-    const markLines = marks.map(mark => {
-      const fields = ['kind', 'x', 'x2', 'label', 'side', 'color', 'count']
-        .filter(key => mark[key] !== undefined)
-        .map(key => `${key}: ${encoded(mark[key])}`);
-      return `    { ${fields.join(', ')} }`;
-    });
-    const marksText = markLines.length ? `[\n${markLines.join(',\n')}\n  ]` : '[]';
-    return `@timeline(\n  title: ${encoded(attrs.title ?? '')},\n  sentence: ${encoded(attrs.sentence ?? '')},\n  now: ${encoded(attrs.now ?? 600)},\n  showNow: ${encoded(attrs.showNow ?? true)},\n  ends: ${encoded(attrs.ends ?? true)},\n  marks: ${marksText}\n)`;
-  }
-  if (node.type === 'chart' || node.type === 'map') return figureCommand(node);
-  if (node.type === 'calendar') return calendarCommand(node);
-  if (node.type === 'paragraph') {
-    const children = node.content ?? [];
-    // A lone generic @element would otherwise be read as a block, losing its
-    // paragraph wrapper (and making an inline node invalid in Tiptap).
-    if (children.length === 1 && inline(children, labels).startsWith('@element(')) return nativeCommand('element', node);
-    return inline(children, labels);
-  }
-  if (node.type === 'heading' && node.content?.every(child => child.type === 'text' && !child.marks)) return node.attrs?.level === 1 ? command('heading', (node.content ?? []).map(child => child.text ?? '').join('')) : command('heading', { level: node.attrs?.level ?? 1, text: (node.content ?? []).map(child => child.text ?? '').join('') });
-  if ((node.type === 'bulletList' || node.type === 'orderedList') && !node.attrs && node.content?.every(child => child.type === 'listItem' && child.content?.length === 1 && child.content[0].type === 'paragraph')) {
-    const name = node.type === 'bulletList' ? 'bullet' : 'numbered';
-    return node.content.map(child => `@${name}(data: ${encoded(child)})`).join('\n');
-  }
-  const label = questionLabel(node, labels);
-  if (label) return nativeCommand('question', node, label);
-  if (['gap', 'choice', 'mcq', 'pack', 'communicativeActivity'].includes(node.type ?? '')) return inline([node], labels);
-  return nativeCommand('element', node);
-}
-
-export function toSuiteScript(content: JSONContent[], labels: SuiteScriptTypes = {}): string {
-  return `${SUITE_SCRIPT_HEADER}\n${content.map(node => block(node, labels)).join('\n')}`;
-}
 
 // Teachers copy whole answers from AI chats: a sentence before the code, the code in one or more
 // code blocks (sometimes with a "suitescript" or "Copy code" line), a sentence after. This finds
@@ -239,28 +145,6 @@ const MAP_LINES = ['road', 'river', 'footpath', 'wall', 'fence', 'bridge', 'area
 const MAP_PATTERNS = new Set(['none', 'hatch', 'cross', 'dots', 'grey']);
 const MAP_ITEM_KEYS = new Set(['kind', 'x', 'y', 'w', 'h', 'points', 'label', 'icon', 'fill', 'dashed', 'rotation', 'iconStyle', 'iconColor', 'style', 'pattern', 'entries', 'panel']);
 const MAP_OPTIONAL = ['ink', 'paper', 'showBorder', 'panels'] as const;
-// Values as a teacher would write them: { x: 0.2, y: 0.5 } rather than {"x":0.2,"y":0.5}.
-function readable(v: unknown): string {
-  if (Array.isArray(v)) return `[${v.map(readable).join(', ')}]`;
-  if (v && typeof v === 'object') { const e = Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined); return e.length ? `{ ${e.map(([k, x]) => `${/^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k)}: ${readable(x)}`).join(', ')} }` : '{}'; }
-  return JSON.stringify(v);
-}
-function figureCommand(node: JSONContent): string {
-  const f = (node.attrs?.figure ?? {}) as Record<string, unknown>;
-  const caption = String(node.attrs?.caption ?? '');
-  if (node.type === 'chart') {
-    const series = Array.isArray(f.series) ? (f.series as Record<string, unknown>[]).map(item => `    { name: ${encoded(item.name ?? '')}, values: ${encoded(item.values ?? [])}${item.color ? `, color: ${encoded(item.color)}` : ''}${item.dashed !== undefined ? `, dashed: ${encoded(item.dashed)}` : ''} }`) : [];
-    const fields = [`type: ${encoded(f.chart ?? 'bars')}`, `title: ${encoded(f.title ?? '')}`, `categories: ${encoded(f.categories ?? [])}`, `series: [\n${series.join(',\n')}\n  ]`,
-      ...CHART_OPTIONAL.filter(key => f[key] !== undefined).map(key => `${key}: ${encoded(f[key])}`), ...(caption ? [`caption: ${encoded(caption)}`] : [])];
-    return `@chart(\n  ${fields.join(',\n  ')}\n)`;
-  }
-  const items = Array.isArray(f.items) ? (f.items as Record<string, unknown>[]).filter(item => !item.hidden).map(item => {
-    const parts = [...MAP_ITEM_KEYS].filter(key => item[key] !== undefined).map(key => `${key}: ${readable(item[key])}`);
-    return `    { ${parts.join(', ')} }`;
-  }) : [];
-  const fields = [`title: ${encoded(f.title ?? '')}`, `items: [\n${items.join(',\n')}\n  ]`, ...MAP_OPTIONAL.filter(key => f[key] !== undefined).map(key => `${key}: ${readable(f[key])}`), ...(caption ? [`caption: ${encoded(caption)}`] : [])];
-  return `@map(\n  ${fields.join(',\n  ')}\n)`;
-}
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isColour = (v: unknown) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
 const CHART_PALETTE_DEFAULT = ['#443a40', '#9b86b5', '#6e9aa0', '#d69b68', '#b9c0ad', '#c76d6d'];
@@ -336,33 +220,7 @@ function mapNode(args: ReturnType<typeof parseArgs>): JSONContent {
   return { type: 'map', attrs: { id: 'suiteScript', figure, caption: (n.caption as string | undefined) ?? '' } };
 }
 
-// Calendars: the view, the dates or an undated week, the times, the events and blanks, and how
-// learners answer. Answers stay under teacherOnly. Days are written as a teacher would say them:
-// a date for a dated calendar, a weekday for an undated week, a number for an undated month.
-const dayName = (a: ReturnType<typeof calAttrs>, day: number): string | number => {
-  const d = calDays(a)[day];
-  if (a.start && d?.date) return d.date.toISOString().slice(0, 10);
-  if (a.view === 'month') return day + 1;
-  return a.view === 'day' ? WEEKDAYS[(a.weekday || 0) % 7] : WEEKDAYS[day % 7];
-};
-function calendarCommand(node: JSONContent): string {
-  const a = calAttrs(node.attrs);
-  const slot = (x: CalSlot) => {
-    const parts = [`day: ${encoded(dayName(a, x.day))}`, ...(a.view !== 'month' ? [`time: ${encoded(x.time)}`] : []), ...(x.end ? [`end: ${encoded(x.end)}`] : []),
-      ...(x.blank ? ['blank: true'] : [`text: ${encoded(x.text)}`]), ...(x.blank && x.example ? ['example: true'] : []), ...(!x.blank && x.locked === false ? ['locked: false'] : []),
-      ...(x.options?.length ? [`options: ${encoded(x.options)}`] : []), ...(x.blank && x.answers?.some(v => v.trim()) ? [`teacherOnly: { answers: ${encoded(x.answers.filter(v => v.trim()))} }`] : [])];
-    return `    { ${parts.join(', ')} }`;
-  };
-  const fields = [`title: ${encoded(a.title)}`, `view: ${encoded(a.view)}`, `start: ${encoded(a.start)}`,
-    ...(a.view === 'week' ? [`days: ${a.days}`] : []), ...(a.view === 'day' && !a.start ? [`weekday: ${encoded(WEEKDAYS[(a.weekday || 0) % 7])}`] : []),
-    ...(a.view !== 'month' ? [`from: ${encoded(`${String(a.from).padStart(2, '0')}:00`)}`, `to: ${encoded(`${String(a.to).padStart(2, '0')}:00`)}`, `step: ${a.step === 30 ? 30 : 60}`] : []),
-    `mode: ${encoded(a.mode)}`, ...(a.shared ? ['shared: true'] : []), ...(a.review ? ['review: true'] : []),
-    ...(node.attrs?.spellingOverride ? ['spellingOverride: true'] : []), ...(node.attrs?.noCorrectAnswer ? ['noCorrectAnswer: true'] : []),
-    `slots: [\n${a.slots.map(slot).join(',\n')}\n  ]`,
-    ...(isPair(a) ? [`pair: ${encoded({ free: pairFree(a) })}`] : []),
-    ...(a.expect.length ? [`teacherOnly: { agreed: [\n${a.expect.map(ex => `    { at: [${ex.at.map(at => `{ day: ${encoded(dayName(a, at.day))}${a.view !== 'month' ? `, time: ${encoded(at.time)}` : ''} }`).join(', ')}]${ex.answers.some(v => v.trim()) ? `, answers: ${encoded(ex.answers.filter(v => v.trim()))}` : ''} }`).join(',\n')}\n  ] }`] : [])];
-  return `@calendar(\n  ${fields.join(',\n  ')}\n)`;
-}
+// Calendars: the view, the dates or an undated week, the times, the events and blanks, and how learners answer.
 function calendarNode(args: ReturnType<typeof parseArgs>): JSONContent {
   if (args.positional.length) throw new Error('@calendar uses named fields.');
   const allowed = new Set(['title', 'view', 'start', 'days', 'weekday', 'from', 'to', 'step', 'mode', 'shared', 'review', 'spellingOverride', 'noCorrectAnswer', 'slots', 'teacherOnly', 'pair']);

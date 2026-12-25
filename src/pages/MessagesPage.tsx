@@ -4,10 +4,11 @@ import '../components/message-windows.css';
 import './people/chat.css';
 import { CallButtons } from '../components/Rooms';
 import { GifPicker } from '../components/GifPicker';
-import { CallCard, FileCard, callOf, fileOf } from '../components/MsgCards';
+import { CallCard, FileCard, callOf, fileOf, sentAsCopy } from '../components/MsgCards';
 import { NSelect } from '../components/Select';
 import { whoLine } from '../lib/directory';
-import { ask, tell } from '../lib/ask';
+import { ask, askText, tell } from '../lib/ask';
+import { showUndo } from '../components/UndoToast';
 import { FileIcon, type FileKind } from '../components/FileIcon';
 import { startSessionWith } from './StudioSession';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -18,17 +19,15 @@ import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { tickOf, type Tick } from '../lib/chat';
 import { managesGroup } from '../lib/groupMembers';
-import { openMenuAt, type MenuItem } from '../components/ContextMenu';
-import { withShownNames, isSelf, taskPartsOf, addToGroup, blocksIn, chatTitle, deleteWithUndo, undoDelete, undoUntil, editMsg, isEmptyContent, leaveGroup, markRead, mentionsOf, openChat, plainOf, react, QUICK_REACTS, WORD_REACTS, renameGroup, sendMsg, setTyping, saveAnswer, useAnswers, enterSendOn, type ChatAnswer, useChats, useMessageHistory, useTyping, chime, AFTER, saveMsgPrefs, setSounds, soundsOn, useMsgPrefs, type Chat, type Msg, type Person } from '../lib/chat';
+import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
+import { withShownNames, isSelf, taskPartsOf, addToGroup, blocksIn, chatTitle, deleteWithUndo, undoDelete, editMsg, isEmptyContent, leaveGroup, markRead, mentionsOf, openChat, plainOf, react, QUICK_REACTS, WORD_REACTS, renameGroup, sendMsg, setTyping, saveAnswer, useAnswers, enterSendOn, type ChatAnswer, useChats, useMessageHistory, useTyping, chime, AFTER, saveMsgPrefs, setSounds, soundsOn, useMsgPrefs, type Chat, type Msg, type Person } from '../lib/chat';
 import { useDirectory, type Directory } from '../lib/directory';
 import { mergeKey, questionIds, scoreTask, splitKey, type AnswerKey } from '../lib/questions';
 import type { Responses } from '../lib/tasks';
 import { addTask, tasksCol } from '../lib/tasks';
 import { carryMedia, remap } from '../lib/fullcopy';
 import { allTeacherClasses, canEdit } from '../lib/coteach';
-import { createShare } from '../lib/sharing';
-import { useArchive } from '../lib/archive';
-import { loadLibrary } from './ArchiveLibrary';
+import { ShareFiles } from './people/ShareFiles';
 import { TaskEditor } from '../editor/TaskEditor';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { TopBar } from '../components/TopBar';
@@ -38,7 +37,11 @@ import { SharedWindow } from './SharedPage';
 import { PersonFace } from '../components/avatars';
 import { AppSetupDialog } from '../components/AppSetup';
 import { setClip, writeClip, type Clip } from '../lib/clip';
-import { Icon, IconGrid, iconByKey } from '../editor/Icons';
+import { Icon } from '../editor/Icons';
+import { Emoji } from '../emoji/Emoji';
+import { EmojiWindow } from '../emoji/EmojiPicker';
+import { oldIcon, reactionKey } from '../emoji/icons';
+import { isEmoji } from '../emoji/parse';
 import { useDismiss } from '../lib/useDismiss';
 import type { ClassDoc } from '../lib/classes';
 
@@ -58,23 +61,26 @@ const initial = (n: string) => n.trim().slice(0, 1).toUpperCase() || '?';
 
 // Choosing people to write to: the shared people picker (board 08, rows 27 and 31), with each class
 // as a group (Everyone or None beside its name) and the role and class under each name.
-function ChatPeople({ dir, picked, onToggle, exclude = [] }: { dir: Directory; picked: Person[]; onToggle: (p: Person) => void; exclude?: string[] }) {
+export function ChatPeople({ dir, picked, onToggle, exclude = [], single }: { dir: Directory; picked: Person[]; onToggle: (p: Person) => void; exclude?: string[]; single?: boolean }) {
   const byKey = new Map<string, Person>();
   const options: PersonOption[] = [];
+  // A learner is in each of their classes, so a whole class can be chosen; a teacher is there once.
   for (const g of dir.groups) for (const p of g.people) {
-    if (exclude.includes(p.key)) continue;
+    if (exclude.includes(p.key) || (p.role === 'teacher' && byKey.has(p.key))) continue;
     byKey.set(p.key, p);
-    options.push({ key: p.key, name: p.name, sub: `${p.role === 'teacher' ? 'Teacher' : 'Learner'} · ${g.label}`, group: g.label });
+    const what = p.role === 'teacher' ? whoLine(dir, p.key, 'teacher').replace(/^Teacher · /, '') : '';
+    options.push({ key: p.key, name: p.name, sub: what === 'Teacher' ? '' : what, face: <PersonFace id={p.key} name={p.name} size={36} />, group: g.label });
   }
-  const chosen = picked.map((p) => ({ key: p.key, name: p.name }));
+  const chosen = picked.map((p) => ({ key: p.key, name: p.name, face: <PersonFace id={p.key} name={p.name} size={22} /> }));
   return (
     <>
       <PeoplePicker
         label="Search names"
         placeholder="Search a name or class…"
         options={options}
-        picked={chosen}
-        groupToggle
+        picked={single ? [] : chosen}
+        single={single}
+        groupToggle={{ only: (o) => byKey.get(o.key)?.role === 'learner', label: 'All learners' }}
         autoFocus
         loading={dir.loading}
         onPick={(o) => { const p = byKey.get(o.key); if (p && !picked.some((x) => x.key === p.key)) onToggle(p); }}
@@ -87,8 +93,9 @@ function ChatPeople({ dir, picked, onToggle, exclude = [] }: { dir: Directory; p
   );
 }
 
-// group: starting a group chat: pick two or more people and name it.
-export function NewChat({ dir, onClose, onOpen, group = false }: { dir: Directory; onClose: () => void; onOpen: (id: string) => void; group?: boolean }) {
+// New chat: pressing a person opens the chat with them. New group: tick two or more, and name it.
+export function NewChat({ dir, onClose, onOpen, group: asGroup = false }: { dir: Directory; onClose: () => void; onOpen: (id: string) => void; group?: boolean }) {
+  const [group, setGroup] = useState(asGroup);
   const [picked, setPicked] = useState<Person[]>([]);
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
@@ -96,18 +103,22 @@ export function NewChat({ dir, onClose, onOpen, group = false }: { dir: Director
   const toggle = (p: Person) => setPicked((x) => (x.some((y) => y.key === p.key) ? x.filter((y) => y.key !== p.key) : [...x, p]));
   // Learners from one class only in a chat, so their teachers can look after it.
   const classes = new Set(picked.filter((p) => p.role === 'learner').map((p) => p.classId));
-  const go = async () => {
+  // Everyone in one class: the chat takes the class's name unless the teacher types another.
+  const whole = dir.groups.find((g) => { const ls = g.people.filter((p) => p.role === 'learner'); return ls.length > 1 && ls.every((l) => picked.some((p) => p.key === l.key)); })?.label;
+  const usual = whole ?? picked.map((p) => p.name.split(' ')[0]).join(', ');
+  const go = async (people: Person[]) => {
+    if (busy) return;
     setBusy(true);
     setErr('');
     try {
-      onOpen(await openChat(dir.me, picked, title));
+      onOpen(await openChat(dir.me, people, people.length > 1 ? title.trim() || whole || '' : ''));
     } catch (e) {
       console.error(e);
-      setErr('We couldn’t start the chat. Try again.');
+      setErr('We couldn’t start the chat. Check your connection and try again.');
       setBusy(false);
     }
   };
-  const heading = group ? 'New group' : 'New message';
+  const heading = group ? 'New group' : 'New chat';
   return (
     <Window
       title={heading}
@@ -116,27 +127,32 @@ export function NewChat({ dir, onClose, onOpen, group = false }: { dir: Director
       size="md"
       steady
       className="msg-new-win"
-      note={busy ? <span role="status">Opening the chat…</span> : picked.length ? `${picked.length} chosen${picked.length > 1 ? ' · a group' : group ? ' · choose at least two' : ''}` : group ? 'Choose at least two people' : 'Choose one person, or more for a group'}
-      actions={<>
-        <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        <button type="button" className="btn primary" disabled={picked.length < (group ? 2 : 1) || busy || classes.size > 1} onClick={go}>{picked.length > 1 ? 'Start the group' : 'Start'}</button>
-      </>}
+      note={busy ? <span role="status">Opening the chat…</span> : group ? (picked.length > 1 ? `${picked.length} people and you` : 'Choose at least two people') : undefined}
+      actions={group ? <>
+        <button type="button" className="btn" onClick={asGroup ? onClose : () => (setGroup(false), setPicked([]))}>{asGroup ? 'Cancel' : 'Back'}</button>
+        <button type="button" className="btn primary" disabled={picked.length < 2 || busy || classes.size > 1} onClick={() => void go(picked)}>Start the group</button>
+      </> : undefined}
     >
-      {!group && <button type="button" className="msg-self-row" disabled={busy} onClick={() => void ((setBusy(true), openChat(dir.me, [])).then(onOpen).catch(() => (setErr('We couldn’t start the chat. Try again.'), setBusy(false))))}>
-        <span className="msg-av self"><UiIcon name="pen" size={15} /></span>
-        <span className="sh-pt">
-          <b>Notes to self</b>
-          <span className="hint">Jot things down, save links and materials for later</span>
-        </span>
-      </button>}
-      <ChatPeople dir={dir} picked={picked} onToggle={toggle} />
-      {(group || picked.length > 1) && (
-        <label className="field">
+      {!group && (
+        <div className="msg-starts">
+          <button type="button" className="msg-self-row" onClick={() => setGroup(true)}>
+            <span className="msg-av self"><UiIcon name="groups" size={17} /></span>
+            <span className="sh-pt"><b>Make a group</b><span className="hint">A chat for two people or more</span></span>
+          </button>
+          <button type="button" className="msg-self-row" disabled={busy} onClick={() => void go([])}>
+            <span className="msg-av self"><UiIcon name="pen" size={15} /></span>
+            <span className="sh-pt"><b>Notes to self</b><span className="hint">Links and ideas to keep for later</span></span>
+          </button>
+        </div>
+      )}
+      {group && (
+        <label className="field msg-group-name">
           <span>Group name</span>
-          <input aria-label={picked.map((p) => p.name.split(' ')[0]).join(', ') || 'Group name'} value={title} placeholder={picked.map((p) => p.name.split(' ')[0]).join(', ')} onChange={(e) => setTitle(e.target.value)} />
+          <input aria-label="Group name" value={title} placeholder={usual || 'For example, B2 teachers'} onChange={(e) => setTitle(e.target.value)} />
         </label>
       )}
-      {classes.size > 1 && <span className="error" role="alert">Put learners from one class in a chat at a time.</span>}
+      <ChatPeople dir={dir} picked={picked} onToggle={group ? toggle : (p) => void go([p])} single={!group} />
+      {classes.size > 1 && <span className="error" role="alert">Put learners from one class in a group at a time.</span>}
       {err && <span className="error" role="alert">{err}</span>}
     </Window>
   );
@@ -144,7 +160,7 @@ export function NewChat({ dir, onClose, onOpen, group = false }: { dir: Director
 
 // In the People app the chat has the whole of its bar: a line about the person (page.sub), the button
 // for the person beside it (page.about) and what else you can do with the chat (page.more).
-export type ChatPage = { face?: ReactNode; sub: ReactNode; more: MenuItem[]; about?: { label: string; open: boolean; toggle: () => void } };
+export type ChatPage = { face?: ReactNode; sub: ReactNode; more: MenuItem[]; about?: { label: string; open: boolean; toggle: () => void }; /** The pane beside the chat is there, so its menu needn’t repeat it. */ pane?: boolean };
 
 export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: Person; dir: Directory; teacher: boolean; onBack: () => void; page?: ChatPage }) {
   const { msgs, hasOlder, loadOlder } = useMessageHistory(c.id);
@@ -210,7 +226,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   const [replyTo, setReplyTo] = useState<Msg | null>(null);
   const [editing, setEditing] = useState<Msg | null>(null);
   const [busy, setBusy] = useState(false);
-  const [settings, setSettings] = useState(false);
+  const [addingTo, setAddingTo] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [copying, setCopying] = useState<Msg | null>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -318,15 +334,28 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     days[days.length - 1][1].push(m);
   }
   const title = chatTitle(c, me.key);
-  const hint = isSelf(c) ? 'Write a note…' : c.kind === 'group' ? 'Write to the group…' : `Write to ${title.split(' ')[0]}…`;
-  // The + in the writing box: what else can go in a message.
+  const hint = isSelf(c) ? 'Write a note…' : c.kind === 'group' ? 'Write to the group…' : `Write to ${title === 'Your teacher' ? 'your teacher' : title.split(' ')[0]}…`;
+  // A group with no pane beside it (a small window, a learner’s chat) is looked after from its menu.
+  const groupRows: MenuItem[] = [
+    ...(me.role === 'teacher' ? [{ label: 'Rename the group…', icon: 'edit', onClick: () => void renameTheGroup(c) }] satisfies MenuItem[] : []),
+    ...(managesGroup(c, me.key) ? [{ label: 'Add people…', icon: 'plus', onClick: () => setAddingTo(true) }] satisfies MenuItem[] : []),
+    { label: 'Leave the group…', icon: 'signOut', onClick: () => void leaveTheGroup(c, me.key).then((gone) => gone && onBack()) },
+  ];
+  // The + in the writing box: what else can go in a message. The same menu for everyone, with what their class allows.
+  const plus = () => boxRef.current?.querySelector<HTMLElement>('.chat-plus')?.focus();
+  // The writing box opens its own windows, so what is chosen goes where the cursor is, with words round it.
+  const inBox = (what: 'picture' | 'questions') => {
+    const editor = boxRef.current?.querySelector<HTMLElement & { editor?: unknown }>('.ProseMirror')?.editor;
+    if (editor) window.dispatchEvent(what === 'picture' ? new CustomEvent('ll:add-picture', { detail: editor }) : new CustomEvent('ll:add-open', { detail: { editor, start: 'questions' } }));
+  };
+  const write = () => window.setTimeout(() => boxRef.current?.querySelector<HTMLElement>('.ProseMirror')?.focus(), 60);
   const adds: MenuItem[] = [
-    ...(teacher && colleaguesHere.length ? [
-      { label: 'Share material…', icon: 'link', onClick: () => (boxRef.current?.querySelector<HTMLElement>('.chat-plus')?.focus(), setSharing(true)) },
-      { label: 'Record together…', icon: 'mic', onClick: () => void startSessionWith(me, colleaguesHere.map((k) => ({ key: k, name: c.names[k] ?? 'Colleague', role: 'teacher' as const })), '', c) },
-      'sep',
-    ] as MenuItem[] : []),
-    { label: elementsOk ? 'Formatting and questions' : 'Formatting', icon: 'textSize', checked: rich, onClick: () => (setRich(!rich), window.setTimeout(() => boxRef.current?.querySelector<HTMLElement>('.ProseMirror')?.focus(), 60)) },
+    { label: 'Picture…', icon: 'picture', onClick: () => inBox('picture') },
+    ...(teacher && !isSelf(c) ? [{ label: 'File from My Files…', icon: 'folder', onClick: () => (plus(), setSharing(true)) } as MenuItem] : []),
+    ...(elementsOk ? [{ label: 'Question to answer…', icon: 'task', onClick: () => inBox('questions') } as MenuItem] : []),
+    ...(teacher && colleaguesHere.length ? [{ label: 'Record together…', icon: 'mic', onClick: () => void startSessionWith(me, colleaguesHere.map((k) => ({ key: k, name: c.names[k] ?? 'Colleague', role: 'teacher' as const })), '', c) } as MenuItem] : []),
+    'sep',
+    { label: 'Show formatting', icon: 'textSize', checked: rich, onClick: () => (setRich(!rich), write()) },
   ];
   return (
     <div className={'chat' + (c.kind === 'dm' ? ' is-dm' : '')}>
@@ -347,17 +376,14 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
                 <UiIcon name="info" size={18} />
               </button>
             )}
-            <button type="button" className="icon-btn" aria-label="More" data-tip="More" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, [...(c.kind === 'group' ? [{ label: 'Group settings', icon: 'settings', checked: settings, onClick: () => setSettings((x) => !x) } as MenuItem] : []), ...page.more])}>
+            <button type="button" className="icon-btn" aria-label="More" data-tip="More" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, [...(c.kind === 'group' && !page.pane ? groupRows : []), ...page.more])}>
               <UiIcon name="more" size={18} />
             </button>
           </span>
         ) : c.kind === 'group' && (
-          <button type="button" className="btn small-btn" onClick={() => setSettings((s) => !s)}>
-            Group
-          </button>
+          <button type="button" className="icon-btn" aria-label="More" data-tip="More" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, groupRows)}><UiIcon name="more" size={18} /></button>
         )}
       </header>
-      {settings && c.kind === 'group' && <GroupSettings c={c} me={me} dir={dir} onLeave={() => (leaveGroup(c, me.key), onBack())} />}
       <div className="chat-body" tabIndex={0} role="region" aria-label="Message history" onScroll={(event) => {
         const el = event.currentTarget;
         nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100;
@@ -465,7 +491,8 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
           </span>
         )}
       </div>
-      {sharing && <ShareMaterial c={c} me={me} to={colleaguesHere} onClose={() => setSharing(false)} />}
+      {addingTo && <AddToGroup c={c} dir={dir} onClose={() => setAddingTo(false)} />}
+      {sharing && <ShareFiles c={c} me={me} onClose={() => setSharing(false)} />}
       {forwarding && <ForwardDialog m={forwarding} from={c} me={me} onClose={() => setForwarding(null)} />}
       {info && <MsgInfo m={info} c={c} me={me} receipts={receipts} onClose={() => setInfo(null)} />}
       {openShare && <SharedWindow id={openShare} onClose={() => setOpenShare('')} />}
@@ -475,7 +502,6 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
 }
 
 function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpenShare, onForward, onInfo, receipts }: { m: Msg; c: Chat; me: Person; first: boolean; last?: boolean; teacher: boolean; onReply: () => void; onEdit: () => void; onCopy: () => void; onOpenShare: (id: string) => void; onForward: () => void; onInfo: () => void; receipts: boolean }) {
-  const [armed, setArmed] = useState(false);
   const mine = m.by === me.key;
   const who = c.names[m.by] ?? m.name; // as the class shows it
   const [responses, setResponses] = useState<Responses>({});
@@ -503,7 +529,6 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
   };
   const first1 = (n: string) => n.split(' ')[0];
   const tagged = m.mentions?.includes(me.key);
-  const [copied, setCopied] = useState(false);
   // On a phone, as in WhatsApp: swipe a message right to reply; swipe your own left for when it
   // was sent, delivered and read.
   const [swipe, setSwipe] = useState<{ dx: number }>({ dx: 0 });
@@ -549,10 +574,18 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
   const taskOnly = (): Clip => ({ v: 1, space: 'chat:' + c.id, content: m.content ? taskPartsOf(mergeKey(m.content, m.key ?? {}), (x) => questionIds({ type: 'doc', content: [x] }).length > 0) : [] });
   const hasTask = !!m.blocks && taskOnly().content.length > 0;
   const gifAlone = m.text === 'GIF' && !m.blocks && !m.deleted && !m.replyTo && !m.fwd && !m.share;
-  const copy = async () => {
-    const t = taskOnly();
-    if (await writeClip(t, plainOf({ type: 'doc', content: t.content }))) setCopied(true), window.setTimeout(() => setCopied(false), 1500);
-  };
+  const [facing, setFacing] = useState(false);
+  // What else can be done with a message: the same menu from its … and from a right-click.
+  const remove = () => void deleteWithUndo(c, m).then(() => showUndo('Message deleted.', () => undoDelete(c, m.id)), () => void tell('We couldn’t delete the message just now. Check your connection and try again.'));
+  const words = m.text && !gifAlone && !fileOf(m) && !callOf(m) ? m.text : '';
+  const rows: MenuItem[] = [
+    ...(!callOf(m) ? [{ label: 'Forward…', drawn: <ForwardIcon />, onClick: onForward } as MenuItem] : []),
+    ...(hasTask ? [{ label: 'Copy the task', icon: 'copyall', onClick: () => { const t = taskOnly(); void writeClip(t, plainOf({ type: 'doc', content: t.content })); } } as MenuItem]
+      : words ? [{ label: 'Copy', icon: 'copyall', onClick: () => void navigator.clipboard?.writeText(words).catch(() => {}) } as MenuItem] : []),
+    ...(teacher && m.blocks ? [{ label: 'Add to a lesson…', icon: 'import', onClick: onCopy } as MenuItem] : []),
+    ...(mine && !isSelf(c) ? [{ label: 'Message info', icon: 'info', onClick: onInfo } as MenuItem] : []),
+    ...(mine ? ['sep', { label: 'Edit', icon: 'edit', onClick: onEdit }, { label: 'Delete', icon: 'trash', danger: true, onClick: remove }] as MenuItem[] : []),
+  ];
   return (
     <div
       data-mid={m.id}
@@ -563,16 +596,18 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
       onTouchMove={swipeMove}
       onTouchEnd={swipeEnd}
       onTouchCancel={() => setSwipe({ dx: 0 })}
+      onMouseLeave={() => setFacing(false)}
+      onContextMenu={(e) => { if (m.deleted || (e.target as HTMLElement).closest('a, input, textarea') || window.getSelection()?.toString()) return; openMenu(e, [{ label: 'Reply', icon: 'reply', onClick: onReply }, ...rows]); }}
     >
       {swipe.dx > 0 && <span className="bub-swipe-ic r" style={{ opacity: Math.min(1, swipe.dx / 60) }} aria-hidden="true"><UiIcon name="reply" size={16} /></span>}
       {swipe.dx < 0 && <span className="bub-swipe-ic l" style={{ opacity: Math.min(1, -swipe.dx / 60) }} aria-hidden="true">i</span>}
       {/* Like a messaging app: the picture by the last message of a run, the name over the first (in groups), the time inside the bubble. */}
-      {!mine && (last ? <span className="bub-av">{initial(who)}</span> : <span className="bub-av-space" />)}
+      {!mine && (last ? <span className="bub-av" aria-hidden="true"><PersonFace id={m.by} name={who} size={28} /></span> : <span className="bub-av-space" />)}
       <div className="bub-col">
         {first && !mine && c.kind === 'group' && (
           <span className="bub-who">
             <b>{who.split(' ')[0]}</b>
-            {m.role === 'teacher' && <span className="ld-tag">Teacher</span>}
+            {m.role === 'teacher' && Object.values(c.roles).includes('learner') && <span className="ld-tag">Teacher</span>}
           </span>
         )}
         <div className={'bub-box' + (m.fwd ? ' fwd' : '') + (gifAlone ? ' is-gif' : '')} onClick={(e) => !m.deleted && !(e.target as HTMLElement).closest('button, a, input, textarea, select, label, .ProseMirror [contenteditable], [role=button]') && setSel((v) => !v)}>
@@ -584,7 +619,6 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
           {m.deleted ? (
             <span className="hint bub-del">
               Message deleted
-              {mine && <UndoDelete c={c} id={m.id} />}
             </span>
           ) : (
             <>
@@ -656,7 +690,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
               ) : !mine && (
                 <span className="hint bub-answers-note">{m.shareAnswers ? 'Answer to see everyone’s answers.' : `Only ${first1(who)} sees the answers.`}</span>
               ))}
-              {fileOf(m) && <FileCard id={fileOf(m)!} hint={m.file} />}
+              {fileOf(m) && <FileCard id={fileOf(m)!} hint={m.file} copy={!mine && sentAsCopy(m)} />}
               {m.share && (
                 <button type="button" className="bub-share" onClick={() => onOpenShare(m.share!.id)}>
                   <FileIcon kind={(m.share.kind as FileKind) || 'lesson'} size={36} />
@@ -680,53 +714,27 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
           <span className="bub-reacts">
             {Object.entries(m.reactions).filter(([, l]) => l.length).map(([k, l]) => (
               <button key={k} type="button" className={'bub-react' + (l.includes(me.key) ? ' on' : '')} onClick={() => react(c, m, k, me.key)} title={l.map((x) => (x === me.key ? 'You' : c.names[x] ?? '')).join(', ')}>
-                {iconByKey(k) ? <Icon name={k} size="16" /> : WORD_REACTS[k] ?? k} <b>{l.length}</b>
+                {oldIcon(k) ? <Icon name={k} size="17" /> : isEmoji(k) ? <Emoji char={k} label={k} size="17" /> : WORD_REACTS[k] ?? k} <b>{l.length}</b>
               </button>
             ))}
           </span>
         )}
         {!m.deleted && (
-          <span className="bub-tools">
-            <button type="button" className="bt-i" onClick={onReply} aria-label="Reply" data-tip="Reply">
-              <UiIcon name="reply" size={16} />
-            </button>
-            {!callOf(m) && (
-              <button type="button" className="bt-i" onClick={onForward} aria-label="Forward" data-tip="Forward to another chat">
-                <ForwardIcon />
-              </button>
-            )}
-            {mine && !isSelf(c) && (
-              <button type="button" className="bt-i" onClick={onInfo} aria-label="Message info" data-tip="When it was sent, delivered and read">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.01" /></svg>
-              </button>
-            )}
-            <span className="bub-emo">
-              {QUICK_REACTS.map((k) => (
-                <button key={k} type="button" className={(m.reactions?.[k] ?? []).includes(me.key) ? 'on' : ''} onClick={() => react(c, m, k, me.key)} aria-label={iconByKey(k)?.label} data-tip={iconByKey(k)?.label}>
-                  <Icon name={k} size="17" />
-                </button>
-              ))}
-              <MoreReacts onPick={(k) => react(c, m, k, me.key)} />
-            </span>
-            {hasTask && (
-              <button type="button" className={'bt-i' + (copied ? ' on' : '')} onClick={copy} aria-label="Copy the task" data-tip={copied ? 'Copied' : 'Copy the task, to paste into a lesson or another message'}>
-                <UiIcon name={copied ? 'check' : 'copyall'} size={16} />
-              </button>
-            )}
-            {teacher && !!m.blocks && (
-              <button type="button" className="bt-i" onClick={onCopy} aria-label="Copy to a lesson" data-tip="Copy to a lesson">
-                <UiIcon name="import" size={16} />
-              </button>
-            )}
-            {mine && (
+          <span className={'bub-tools is-few' + (facing ? ' is-open' : '')}>
+            {facing ? (
+              <span className="bub-emo" role="group" aria-label="React">
+                {QUICK_REACTS.map((k, i) => (
+                  <button key={k} type="button" autoFocus={!i} className={(m.reactions?.[k] ?? []).includes(me.key) ? 'on' : ''} onClick={() => (react(c, m, k, me.key), setFacing(false))} aria-label={oldIcon(k)?.[1]} data-tip={oldIcon(k)?.[1]}>
+                    <Icon name={k} size="19" />
+                  </button>
+                ))}
+                <MoreReacts onPick={(k) => (react(c, m, k, me.key), setFacing(false))} />
+              </span>
+            ) : (
               <>
-                <button type="button" className="bt-i" onClick={onEdit} aria-label="Edit" data-tip="Edit">
-                  <UiIcon name="edit" size={16} />
-                </button>
-                {/* Delete asks once, in place: a second click deletes it for everyone. */}
-                <button type="button" className={'bt-i' + (armed ? ' bt-armed' : '')} onClick={() => (armed ? (setArmed(false), void deleteWithUndo(c, m)) : (setArmed(true), window.setTimeout(() => setArmed(false), 3000)))} aria-label={armed ? 'Click again to delete for everyone' : 'Delete'} data-tip={armed ? 'Click again to delete for everyone' : 'Delete'}>
-                  {armed ? <span className="bt-sure">Delete?</span> : <UiIcon name="trash" size={16} />}
-                </button>
+                <button type="button" className="bt-i" onClick={onReply} aria-label="Reply" data-tip="Reply"><UiIcon name="reply" size={17} /></button>
+                <button type="button" className="bt-i" onClick={() => setFacing(true)} aria-label="React" data-tip="React" aria-expanded={false}><UiIcon name="react" size={17} /></button>
+                <button type="button" className="bt-i" aria-label="More" data-tip="More" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, rows)}><UiIcon name="more" size={17} /></button>
               </>
             )}
           </span>
@@ -736,141 +744,39 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
   );
 }
 
-function GroupSettings({ c, me, dir, onLeave }: { c: Chat; me: Person; dir: Directory; onLeave: () => void }) {
-  const [name, setName] = useState(c.title ?? '');
-  const [adding, setAdding] = useState<Person[] | null>(null);
-  return (
-    <div className="chat-settings">
-      <label className="field">
-        Group name
-        <span className="sh-link">
-          <input value={name} onChange={(e) => setName(e.target.value)} />
-          <button type="button" className="btn small-btn" disabled={!name.trim() || name === c.title} onClick={() => renameGroup(c, name)}>
-            Save
-          </button>
-        </span>
-      </label>
-      <span className="chat-members">
-        {c.members.map((k) => (
-          <span key={k} className="ap-chip">
-            {k === me.key ? 'You' : c.names[k]}
-          </span>
-        ))}
-      </span>
-      {adding ? (
-        <>
-          <ChatPeople dir={dir} picked={adding} exclude={c.members} onToggle={(p) => setAdding((x) => (x!.some((y) => y.key === p.key) ? x!.filter((y) => y.key !== p.key) : [...x!, p]))} />
-          <span className="sh-foot">
-            <button type="button" className="btn" onClick={() => setAdding(null)}>
-              Cancel
-            </button>
-            <button type="button" className="btn primary" disabled={!adding.length} onClick={() => { const people = adding; setAdding(null); void addToGroup(c, people).catch(() => tell('We couldn’t add them just now. Check your connection and try again.')); }}>
-              {adding.length === 1 ? 'Add 1 person' : adding.length ? `Add ${adding.length} people` : 'Add people'}
-            </button>
-          </span>
-        </>
-      ) : (
-        <span className="sh-foot" style={{ justifyContent: 'flex-start' }}>
-          {managesGroup(c, me.key) && <button type="button" className="btn small-btn" onClick={() => setAdding([])}>
-            + Add people
-          </button>}
-          <button type="button" className="btn link small" onClick={() => void ask('Leave this group? You’ll stop getting its messages.', { ok: 'Leave group' }).then((ok) => { if (ok) onLeave(); })}>
-            Leave the group
-          </button>
-        </span>
-      )}
-    </div>
-  );
+// Looking after a group: in its pane on the right in People, or from its menu where there is no pane.
+export async function renameTheGroup(c: Chat) {
+  const name = await askText('Rename the group', c.title ?? '', { ok: 'Rename' });
+  if (name?.trim() && name.trim() !== c.title) await renameGroup(c, name).catch(() => tell('We couldn’t rename the group just now. Check your connection and try again.'));
 }
-
-// Teachers: send a lesson, task, shared document or media to colleagues in the chat.
-function ShareMaterial({ c, me, to, onClose }: { c: Chat; me: Person; to: string[]; onClose: () => void }) {
-  const { user } = useAuth();
-  const archive = useArchive(user?.uid);
-  const [tab, setTab] = useState<'lesson' | 'task' | 'doc' | 'media'>('lesson');
-  const [lib, setLib] = useState<Awaited<ReturnType<typeof loadLibrary>> | null>(null);
-  const [q, setQ] = useState('');
-  const [busy, setBusy] = useState('');
-  const [selected,setSelected] = useState<Record<string, Row>>({});
-  const [error,setError] = useState('');
-  useEffect(() => {
-    if (user) loadLibrary(user.uid).then(setLib, () => setLib({ classes: [], tasks: [], docs: [] }));
-  }, [user]);
-  const lessons = useMemo(() => {
-    const seen = new Map<string, { classId: string; itemId: string; title: string; className: string }>();
-    for (const t of lib?.tasks ?? []) if (!seen.has(t.classId + t.itemId)) seen.set(t.classId + t.itemId, { classId: t.classId, itemId: t.itemId, title: t.itemTitle, className: t.className });
-    return [...seen.values()];
-  }, [lib]);
-  const s = q.trim().toLowerCase();
-  type Row = { id: string; title: string; sub: string; go: () => Parameters<typeof createShare>[0] };
-  const base = { owner: me.key, ownerName: me.name, ownerEmail: user?.email ?? '', mode: 'people' as const, people: to, notes: false, about: '' };
-  const rows: Row[] =
-    tab === 'lesson'
-      ? lessons.map((l) => ({ id: l.classId + l.itemId, title: l.title, sub: l.className, go: () => ({ ...base, kind: 'lesson', title: l.title, src: { classId: l.classId, itemId: l.itemId } }) }))
-      : tab === 'task'
-        ? (lib?.tasks ?? []).map((t) => ({ id: t.classId + t.id, title: t.title, sub: `${t.className} · ${t.itemTitle}`, go: () => ({ ...base, kind: 'task', title: t.title, about: t.instructions, src: { classId: t.classId, itemId: t.itemId, taskId: t.id } }) }))
-        : tab === 'doc'
-          ? (lib?.docs ?? []).map((d) => ({ id: d.classId + d.key, title: d.title, sub: `${d.className} · ${d.kind === 'slides' ? 'Slides' : 'Collab document'}`, go: () => ({ ...base, kind: 'doc', title: d.title, src: { classId: d.classId, docKey: d.key, docKind: d.kind } }) }))
-          : (archive ?? []).map((a) => ({ id: a.id, title: a.name, sub: a.kind === 'image' ? 'Picture' : a.kind === 'audio' ? 'Sound' : 'Video', go: () => ({ ...base, kind: 'media', title: a.name, src: { archiveId: a.id }, archive: JSON.parse(JSON.stringify({ kind: a.kind, name: a.name, tags: a.tags, size: a.size, link: a.link, home: a.home, thumb: a.thumb, script: a.script, duration: a.duration })) }) }));
-  const list = rows.filter((r) => !s || `${r.title} ${r.sub}`.toLowerCase().includes(s)).slice(0, 80);
-  const send = async () => {
-    setError('');
+export async function leaveTheGroup(c: Chat, me: string) {
+  if (!(await ask(`Leave “${chatTitle(c, me)}”? You’ll stop getting its messages. Someone in it can add you again.`, { ok: 'Leave the group' }))) return false;
+  await leaveGroup(c, me);
+  return true;
+}
+export function AddToGroup({ c, dir, onClose }: { c: Chat; dir: Directory; onClose: () => void }) {
+  const [picked, setPicked] = useState<Person[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const go = async () => {
+    setBusy(true);
+    setErr('');
     try {
-      for (const [key,row] of Object.entries(selected)) {
-        setBusy(key);
-        const share = row.go();
-        const id = await createShare(share);
-        await sendMsg(c,me,{text:'',content:null,share:{id,title:share.title,kind:share.kind,ownerName:me.name}});
-        setSelected(current => {const next = {...current};delete next[key];return next;});
-      }
+      await addToGroup(c, picked);
       onClose();
-    } catch (e) {console.error(e);setError('Some material could not be shared. Your remaining selection is ready to try again.');}
-    finally {setBusy('');}
+    } catch (e) {
+      console.error(e);
+      setErr('We couldn’t add them just now. Check your connection and try again.');
+      setBusy(false);
+    }
   };
   return (
-    <Window steady title="Share material" label="Share material" size="md" className="it-dialog" onClose={onClose} contained
+    <Window title="Add people" sub={c.title || 'Group'} size="md" steady className="msg-new-win" onClose={onClose} closeDisabled={busy} note={err ? <span className="error" role="alert">{err}</span> : 'They see everything written here so far'}
       actions={<>
-        <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="button" className="btn primary" disabled={!!busy || !Object.keys(selected).length} onClick={() => void send()}>{busy ? 'Sharing…' : `Share ${Object.keys(selected).length || ''} ${Object.keys(selected).length === 1 ? 'item' : 'items'}`}</button>
-      </>}
-    >
-      <span className="hint">Colleagues in this chat get a read-only copy they can copy into their own classes.</span>
-        <span className="seg small-seg" role="tablist" aria-label="Material type">
-          {(
-            [
-              ['lesson', 'Lessons'],
-              ['task', 'Tasks'],
-              ['doc', 'Collab documents'],
-              ['media', 'Media'],
-            ] as const
-          ).map(([k, l]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
-              {l}
-            </button>
-          ))}
-        </span>
-        <input aria-label="Search" className="ma-search" type="search" value={q} placeholder="Search" onChange={(e) => setQ(e.target.value)} />
-        <div className="it-list share-material-grid">
-          {!lib && tab !== 'media' ? (
-            <span className="hint">Gathering your materials…</span>
-          ) : list.length === 0 ? (
-            <span className="hint">Nothing here yet.</span>
-          ) : (
-            list.map((r) => (
-              <button key={r.id} type="button" className="it-row" aria-pressed={!!selected[tab + ':' + r.id]} disabled={!!busy} onClick={() => setSelected(current => {const next = {...current};const key = tab + ':' + r.id;if(next[key])delete next[key];else next[key]=r;return next;})}>
-                <span className="it-t">
-                  <b>{r.title}</b>
-                  <span className="hint">{r.sub}</span>
-                </span>
-                <span className="share-material-tick" aria-hidden="true">{selected[tab + ':' + r.id] ? '✓' : '+'}</span>
-              </button>
-            ))
-          )}
-        </div>
-        <div className="destination-summary"><strong>{Object.keys(selected).length} selected</strong><br/>For {to.map(id => c.names[id] || 'a colleague').join(', ')}. Recipients can view the material and make their own copy.</div>
-        {error && <p role="alert" className="error">{error}</p>}
+        <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
+        <button type="button" className="btn primary" disabled={!picked.length || busy} onClick={() => void go()}>{picked.length > 1 ? `Add ${picked.length} people` : 'Add'}</button>
+      </>}>
+      <ChatPeople dir={dir} picked={picked} exclude={c.members} onToggle={(p) => setPicked((x) => (x.some((y) => y.key === p.key) ? x.filter((y) => y.key !== p.key) : [...x, p]))} />
     </Window>
   );
 }
@@ -925,7 +831,7 @@ function CopyElement({ c, m, onClose }: { c: Chat; m: Msg; onClose: () => void }
         <button type="button" className="btn primary" disabled={busy || !toItem} onClick={go}>{busy ? 'Copying…' : 'Copy'}</button>
       </>}>
         <span className="hint">The message becomes a new task in the lesson you choose, with its answers.</span>
-        <DestinationPicker label={stage === 'class' ? 'Classes' : 'Lessons'} items={stage === 'class' ? classes.map(item => ({id:item.id,label:item.name,icon:'groups'})) : lessons.map(item => ({id:item.id,label:item.title,detail:classes.find(cls => cls.id === toClass)?.name,icon:'lesson'}))} selected={stage === 'class' ? toClass : toItem} onSelect={id => {if(stage === 'class'){setToClass(id);setStage('lesson');}else setToItem(id);}} breadcrumbs={stage === 'class' ? 'Your classes' : <>Your classes / {classes.find(item => item.id === toClass)?.name}</>} onBack={stage === 'lesson' ? () => setStage('class') : undefined}/>
+        <DestinationPicker opens={stage === 'class'} label={stage === 'class' ? 'Classes' : 'Lessons'} items={stage === 'class' ? classes.map(item => ({id:item.id,label:item.name,icon:'groups'})) : lessons.map(item => ({id:item.id,label:item.title,detail:classes.find(cls => cls.id === toClass)?.name,icon:'lessonDevices'}))} selected={stage === 'class' ? toClass : toItem} onSelect={id => {if(stage === 'class'){setToClass(id);setStage('lesson');}else setToItem(id);}} breadcrumbs={stage === 'class' ? 'Your classes' : <>Your classes / {classes.find(item => item.id === toClass)?.name}</>} onBack={stage === 'lesson' ? () => setStage('class') : undefined}/>
         <label className="field"><span>Position in lesson</span><NSelect value={position} onChange={event => setPosition(event.target.value as 'start'|'end')} aria-label="Position in lesson"><option value="end">At the end</option><option value="start">At the start</option></NSelect></label>
         <div className="destination-summary">{classes.find(item => item.id === toClass)?.name || 'Choose a class'} / {lessons.find(item => item.id === toItem)?.title || 'Choose a lesson'} · {position === 'start' ? 'First task' : 'Last task'}</div>
         {error && <p className="error" role="alert">{error}</p>}
@@ -951,17 +857,13 @@ export function PrivateMessages() {
 
 function MoreReacts({ onPick }: { onPick: (k: string) => void }) {
   const [open, setOpen] = useState(false);
-  const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false));
+  const button = useRef<HTMLButtonElement>(null);
   return (
-    <span className="bub-more" ref={ref}>
-      <button type="button" aria-label="More emoji" title="More emoji" onClick={() => setOpen((o) => !o)}>
-        +
+    <span className="bub-more">
+      <button ref={button} type="button" aria-label="More emoji" data-tip="More emoji" aria-haspopup="dialog" aria-expanded={open} onMouseDown={(e) => open && e.stopPropagation()} onClick={() => setOpen((o) => !o)}>
+        <UiIcon name="plus" size={14} />
       </button>
-      {open && (
-        <span className="hl-pop emo-pop bub-emo-pop">
-          <IconGrid onPick={(k) => (onPick(k), setOpen(false))} />
-        </span>
-      )}
+      {open && <EmojiWindow anchor={button} onClose={() => setOpen(false)} onPick={(emoji) => onPick(reactionKey(emoji))} />}
     </span>
   );
 }
@@ -1024,22 +926,6 @@ export function MsgSettings({ uid }: { uid: string }) {
         </span>
       )}
     </span>
-  );
-}
-
-// "Undo" next to a message you deleted, for a minute.
-function UndoDelete({ c, id }: { c: Chat; id: string }) {
-  const [until, setUntil] = useState(() => undoUntil(id));
-  useEffect(() => {
-    if (!until) return;
-    const t = window.setTimeout(() => setUntil(0), Math.max(0, until - Date.now()));
-    return () => window.clearTimeout(t);
-  }, [until]);
-  if (!until) return null;
-  return (
-    <button type="button" className="btn link small bub-undo" onClick={(e) => (e.stopPropagation(), void undoDelete(c, id))}>
-      Undo
-    </button>
   );
 }
 

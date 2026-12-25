@@ -24,7 +24,7 @@ export type BarChoice = (
   | { type: 'seg'; label: string; value: string; options: { value: string; label: string; tip?: string }[]; set: (value: string) => void }
   | { type: 'select'; label: string; value: string; options: { value: string; label: string }[]; set: (value: string) => void }
   | { type: 'button'; label: string; tip?: string; pressed?: boolean; disabled?: boolean; run: () => void }
-) & { quick?: boolean; /** The element's own settings place it in the tab (`useElementChoice`), not the row at the top. */ inPanel?: boolean };
+) & { quick?: boolean; /** The element's own settings place it in the tab (`useElementChoice`), not the row at the top. */ inPanel?: boolean; /** A button that comes before everything else in the tab: what the element is drawn in. */ first?: boolean };
 /** The small bar's buttons, two at most: the choices marked quick, or, for a kind that marks none, its first two
  * (a kind lists what is used most first). They are the tab's own choices, so the bar never offers what the tab lacks. */
 export const quickChoices = (choices: BarChoice[]) => { const quick = choices.filter((c) => c.quick); return (quick.length ? quick : choices).slice(0, 2); };
@@ -43,6 +43,8 @@ export type ElementKind = {
   /** Its Settings panel puts each choice where it belongs among its sections (with useElementChoice),
    * so the tab draws no row of choices above it. Each choice must be placed: a test checks the small bar's are. */
   placesChoices?: boolean;
+  /** Its Settings panel holds “Example” and “No correct answer” itself (PMarking), so the tab draws no row for them. */
+  placesFlags?: boolean;
   /** Whether this one has anything to set (when only some of its kind do). */
   hasPanel?: (node: PMNode) => boolean;
   /** The bar also shows while the cursor is anywhere inside the element (boxes, tables, lists). */

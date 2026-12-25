@@ -1,3 +1,4 @@
+import { UiIcon } from '../components/UiIcon';
 import { useEffect, useLayoutEffect, useState } from 'react';
 
 // Light, dark, or the same as the device. Kept on this device.
@@ -70,7 +71,7 @@ export function ThemeChoice({ inMenu = false }: { inMenu?: boolean }) {
   const [p, set] = useThemePref();
   return (
     <span className="theme-choice" role={inMenu ? 'group' : 'radiogroup'} aria-label="Appearance">
-      <span className="hint">Appearance</span>
+      <span className="hint">{inMenu && <UiIcon name="design" size={15} />}Appearance</span>
       <span className="seg small-seg">
         {(
           [

@@ -7,7 +7,7 @@ private key, answer, submission, progress or rich-document migration runs on a t
 Screen styles opt in at the lesson frame. Shared documents, messages, app navigation,
 class pages and standalone applications do not acquire the style. Existing game stages
 retain their own typefaces. Karla headings reuse the bundled font; body text uses local
-Atkinson Hyperlegible, short notes use local Kalam, and IPA uses a separate local Noto
+Playpen Sans (Atkinson Hyperlegible with the clearer typeface), short notes use local Kalam, and IPA uses a separate local Noto
 Sans face. Font licences accompany the files.
 
 WorksheetDialog carries class style and colour into browser print and PDF. useSheet

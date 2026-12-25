@@ -9,7 +9,7 @@
 .si-page { fill: var(--si-tile); stroke: var(--si-edge); stroke-width: 1.2; }
 .si-fold { fill: var(--si-edge); }
 /* The ending of a file ELT Suite has no app for (DOCX), on its page. */
-.file-ic-l { position: absolute; left: 51%; bottom: 9%; transform: translateX(-50%); color: color-mix(in srgb, var(--app) 80%, #000); font: 700 10px/1.2 var(--sans); letter-spacing: .04em; white-space: nowrap; }
+.file-ic-l { position: absolute; left: 51%; bottom: 9%; transform: translateX(-50%); color: color-mix(in srgb, var(--app) 80%, #000); font: 700 12px/1.2 var(--sans); letter-spacing: .04em; white-space: nowrap; }
 :root[data-theme='dark'] .file-ic-l { color: var(--si-d); }
 /* The app you are in is on a tint of its own colour in the apps grid, so its tile turns white there. */
 .menu-app:is([aria-current], .on, .is-on) .app-logo { --si-tile: #fff; }

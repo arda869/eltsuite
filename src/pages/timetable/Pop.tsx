@@ -1,4 +1,5 @@
 import { Window } from '../../components/Window';
+import { CALENDAR_KEYS } from '../../components/Shortcuts';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -140,21 +141,6 @@ export function ScopeAsk({ req, onDone }: { req: ScopeReq; onDone: () => void })
   );
 }
 
-export const SHORTCUTS: [string[], string][] = [
-  [['t'], 'Today'],
-  [['j', 'n'], 'Next day, week or month'],
-  [['k', 'p'], 'The one before'],
-  [['d'], 'Day view'],
-  [['3'], '3-day view'],
-  [['w'], 'Week view'],
-  [['m'], 'Month view'],
-  [['a'], 'Schedule view'],
-  [['c'], 'Add a class or meeting'],
-  [['e'], 'Edit the open session'],
-  [['Delete', 'Backspace'], 'Take out the open session'],
-  [['Esc'], 'Close'],
-  [['?'], 'These shortcuts'],
-];
 export function Shortcuts({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === '?' && (e.preventDefault(), onClose());
@@ -164,7 +150,7 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
   return (
     <Window title="Keyboard shortcuts" label="Keyboard shortcuts" size="sm" className="ttb-keys" onClose={onClose}>
       <dl>
-          {SHORTCUTS.map(([keys, what]) => (
+          {CALENDAR_KEYS.map(([keys, what]) => (
             <div key={what}>
               <dt>
                 {keys.map((k, i) => (

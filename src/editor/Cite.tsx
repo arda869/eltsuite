@@ -5,7 +5,11 @@ import { usePopPos } from './usePopPos';
 import { CITE_STYLES, inText, isNumbered, orderFor, refsTitle, shortName, type CiteStyle, type Source } from '../lib/cite';
 import { useAuth } from '../lib/auth';
 import { type SharedDoc, useMyDocs } from '../lib/sharedDocs';
-import { allSources, Ref, type ReadSource } from '../pd/PdReading';
+import { allSources, blank, keepSource, Ref, SourceForm, type ReadSource } from '../pd/PdReading';
+import { Glyph } from '../components/CommandIcons';
+import { UiIcon } from '../components/UiIcon';
+import { WinCloseIcon, Window } from '../components/Window';
+import './cite.css';
 
 // Citations in a document, from the teacher's PD reading, and the reference list made from them.
 
@@ -103,88 +107,99 @@ export const RefListNode = Node.create({
   addNodeView: () => ReactNodeViewRenderer(RefListView),
 });
 
-// The toolbar button: find a source in your Reading Journal and cite it.
+// Cite a source: a small window by the cursor. Choose a source, add the page, cite it. A source that isn't in a
+// Reading Journal yet can be added from here, and is kept in one.
 export function CiteTool({ editor, openRequest = 0 }: { editor: Editor; openRequest?: number }) {
   const { user } = useAuth();
   const { mine, withMe } = useMyDocs(user?.uid);
   const style = useCiteStyle();
   const [open, setOpen] = useState(false);
-  useEffect(() => { if (openRequest) setOpen(true); }, [openRequest]);
-  useEffect(() => { if (!open) return; const close = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false); document.addEventListener('keydown', close); return () => document.removeEventListener('keydown', close); }, [open]);
-  // "/" then Citation opens this.
-  useEffect(() => {
-    const f = () => setOpen(true);
-    window.addEventListener('ll:cite', f);
-    return () => window.removeEventListener('ll:cite', f);
-  }, []);
+  const [adding, setAdding] = useState(false);
+  const [err, setErr] = useState('');
   const [all, setAll] = useState<{ src: ReadSource; file: SharedDoc }[] | null>(null);
   const [q, setQ] = useState('');
   const [page, setPage] = useState('');
-  const ref = useRef<HTMLSpanElement>(null);
-  const pos = usePopPos(ref, open, 360);
+  const [pick, setPick] = useState('');
+  const ref = useRef<HTMLSpanElement>(null), pop = useRef<HTMLDivElement>(null);
+  const at = useRef<HTMLElement>(null);
+  const [spot, setSpot] = useState({ left: 0, top: 0, height: 0 });
+  // It opens by the words being written.
+  const show = () => {
+    const near = () => editor.view.coordsAtPos(editor.state.selection.to), seen = (r: { top: number; bottom: number }) => r.top > 130 && r.bottom < window.innerHeight - 40;
+    if (!seen(near())) { const n = editor.view.domAtPos(editor.state.selection.to).node; (n instanceof Element ? n : n.parentElement)?.scrollIntoView({ block: 'center' }); }
+    const r = near();
+    setSpot({ left: r.left, top: r.top, height: r.bottom - r.top });
+    setErr(''); setPage(''); setQ(''); setPick(''); setOpen(true);
+  };
+  useEffect(() => { if (openRequest) show(); }, [openRequest]);
+  useEffect(() => {
+    // "/" then Citation opens this.
+    window.addEventListener('ll:cite', show);
+    return () => window.removeEventListener('ll:cite', show);
+  });
+  const pos = usePopPos(at, open && !adding, 380, 8, pop);
   const files = useMemo(() => [...new Map([...(mine ?? []), ...(withMe ?? [])].map((f) => [f.id, f])).values()], [mine, withMe]);
   useEffect(() => {
-    if (!open) return;
+    if (!open || adding) return;
     let active = true;
-    void allSources(files).then((list) => active && setAll(list));
-    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as globalThis.Node) && setOpen(false);
-    document.addEventListener('mousedown', close);
-    return () => { active = false; document.removeEventListener('mousedown', close); };
-  }, [open, files]);
-  const s = q.trim().toLowerCase();
-  const found = (all ?? []).filter((x) => !s || `${shortName(x.src)} ${x.src.title} ${x.file.title}`.toLowerCase().includes(s));
-  const groups = [...new Map(found.map((x) => [x.file.id, x.file])).values()].sort((a, b) => a.title.localeCompare(b.title));
+    void allSources(files).then((list) => active && setAll((was) => [...list, ...(was ?? []).filter((x) => !list.some((y) => y.src.id === x.src.id))]));
+    const away = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as globalThis.Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); editor.commands.focus(); } };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', esc);
+    return () => { active = false; document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); };
+  }, [open, adding, files]);
+  const words = q.trim().toLowerCase();
+  const found = (all ?? []).filter((x) => !words || `${shortName(x.src)} ${x.src.title} ${x.file.title}`.toLowerCase().includes(words));
+  const chosen = found.find((x) => x.src.id === pick);
   let hasList = false;
-  editor.state.doc.descendants((n) => {
-    if (n.type.name === 'refList') hasList = true;
-  });
+  editor.state.doc.descendants((n) => { if (n.type.name === 'refList') hasList = true; });
+  const cite = (src: ReadSource) => {
+    const { $from } = editor.state.selection, gap = /\S$/.test($from.parent.textBetween(0, $from.parentOffset, undefined, '\ufffc'));
+    editor.chain().focus().insertContent([...(gap ? [{ type: 'text', text: ' ' }] : []), { type: 'cite', attrs: { src: strip(src), page: page.trim(), narrative: false } }]).run();
+    // The first citation brings the reference list with it.
+    if (!hasList) editor.chain().command(({ tr, state }) => { const { refList, paragraph } = state.schema.nodes; if (refList) tr.insert(tr.doc.content.size, [refList.create(), paragraph.create()]); return true; }).run();
+    setOpen(false);
+  };
+  const add = async (s: Omit<ReadSource, 'id'>) => {
+    const file = files.find((f) => f.kind === 'pd' && f.owner === user?.uid);
+    try {
+      const src = await keepSource(file, { uid: user!.uid, name: user!.displayName || 'Teacher' }, s);
+      setAll((was) => [{ src, file: file ?? ({ id: '', title: 'Reading Journal' } as SharedDoc) }, ...(was ?? [])]);
+      setPick(src.id); setQ(''); setAdding(false);
+    } catch { setErr('We couldn’t keep that source just now. Check your connection and try again.'); setAdding(false); }
+  };
   return (
     <span className="hl-tool" ref={ref}>
-      <button type="button" className={'tool' + (open ? ' on' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)} title="Cite a source from your Reading Journal" aria-label="Cite a source">
-        <span className="ti-row">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M3 5.5C6 4.5 9 4.6 12 6.2v13.3c-3-1.6-6-1.7-9-.7zM21 5.5c-3-1-6-.9-9 .7v13.3c3-1.6 6-1.7 9-.7z" />
-          </svg>
-          <span>Cite</span>
-        </span>
+      <button type="button" className={'tool' + (open ? ' on' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => (open ? setOpen(false) : show())} aria-label="Cite a source" data-tip="Cite a source">
+        <span className="ti-row"><Glyph icon="cite" size={16} /><span>Cite</span></span>
       </button>
-      {open && (
-        <span className="hl-pop cite-tool" style={pos}>
-          <input className="cite-q" type="search" aria-label="Find a source" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a source: author, title" autoFocus />
-          <span className="cite-list">
-            {all === null ? (
-              <span className="hint">Opening your Reading Journal…</span>
-            ) : found.length ? (
-              groups.map((file) => (<span className="cite-group" key={file.id}>
-                <span className="cite-group-title"><b>{file.title}</b><a href={'/doc/' + file.id} target="_blank" rel="noopener noreferrer" aria-label={'Open journal: ' + file.title}>Open journal ↗</a></span>
-                {found.filter((x) => x.file.id === file.id).map((x) => (
-                <button
-                  key={x.file.id + x.src.id}
-                  type="button"
-                  className="cite-row"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => (editor.chain().focus().insertContent({ type: 'cite', attrs: { src: strip(x.src), page, narrative: false } }).run(), setPage(''), setOpen(false))}
-                >
-                  <b>{shortName(x.src)}</b>
-                  <span>{x.src.title}</span>
-                </button>
-              ))}</span>))
-            ) : (
-              <span className="hint cite-empty">{all.length ? 'Nothing matches.' : 'No sources yet. Add them in a Reading Journal file, in the resources library.'}</span>
-            )}
-          </span>
-          <label className="cite-page">
-            <span>Page</span>
-            <input aria-label="Page (optional)" value={page} onChange={(e) => setPage(e.target.value)} placeholder="optional" />
-          </label>
-          <span className="hint">In {CITE_STYLES.find((c) => c.k === style)?.label ?? style}: {all?.[0] ? inText(all[0].src, style, page || '12') : '(Thornbury, 2006, p. 12)'}</span>
-          {!hasList && (
-            <button type="button" className="btn small-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => (editor.chain().focus('end').insertContent([{ type: 'refList' }, { type: 'paragraph' }]).run(), setOpen(false))}>
-              Add the reference list at the end
-            </button>
-          )}
-        </span>
+      {open && <i ref={at} aria-hidden="true" style={{ position: 'fixed', width: 1, pointerEvents: 'none', ...spot }} />}
+      {open && !adding && (
+        <div className="cite-win" role="dialog" aria-label="Cite a source" ref={pop} style={{ position: 'fixed', ...(pos ?? { left: 0, top: 0, visibility: 'hidden' }) }}>
+          <header><h2>Cite a source</h2><button type="button" className="win-x" aria-label="Close" onClick={() => setOpen(false)}><WinCloseIcon /></button></header>
+          {all && !all.length ? <div className="cite-none">
+            <p><b>No sources yet</b>Add the book, article or web page you want to cite. It’s kept in your Reading Journal, so you can cite it again.</p>
+            {err && <p className="error" role="alert">{err}</p>}
+            <button type="button" className="btn primary" onClick={() => setAdding(true)}>Add a source</button>
+          </div> : <>
+            <label className="cite-find"><UiIcon name="search" size={16} /><input type="search" aria-label="Find a source" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Author or title" autoFocus /></label>
+            <div className="cite-srcs" role="listbox" aria-label="Your sources">
+              {all === null ? <p className="hint">One moment…</p> : found.length ? found.map((x) => (
+                <button key={x.file.id + x.src.id} type="button" role="option" aria-selected={pick === x.src.id} className={'cite-src' + (pick === x.src.id ? ' on' : '')} onClick={() => setPick(x.src.id)} onDoubleClick={() => cite(x.src)}>
+                  <b>{shortName(x.src)}</b><span>{x.src.title}</span>
+                </button>)) : <p className="hint">Nothing matches. Try another word, or add the source.</p>}
+            </div>
+            {err && <p className="error" role="alert">{err}</p>}
+            <div className="cite-how">
+              <label><span>Page</span><input aria-label="Page (optional)" value={page} disabled={!chosen} onChange={(e) => setPage(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && chosen) cite(chosen.src); }} placeholder="Optional" /></label>
+              <span>{chosen ? <><small>{CITE_STYLES.find((c) => c.k === style)?.label ?? style}</small>{inText(chosen.src, style, page.trim())}</> : <small>Choose a source</small>}</span>
+            </div>
+            <footer><button type="button" className="btn" onClick={() => setAdding(true)}>Add a source</button><button type="button" className="btn primary" disabled={!chosen} onClick={() => chosen && cite(chosen.src)}>Cite</button></footer>
+          </>}
+        </div>
       )}
+      {adding && <Window steady title="Add a source" label="Add a source" size="md" className="cite-add" onClose={() => setAdding(false)}><SourceForm init={blank()} style={style} onSave={(s) => void add(s)} onCancel={() => setAdding(false)} /></Window>}
     </span>
   );
 }

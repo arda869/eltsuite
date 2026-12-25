@@ -22,10 +22,24 @@ export async function documentSharing(s, base, axe, out) {
   const dialog = p.getByRole('dialog', { name: /Share/ });
   await dialog.getByRole('button', { name: 'Who can open it with the link' }).waitFor();
   assert.equal(await dialog.locator('.dp-found').count(), 0, 'People search should stay closed before typing');
+  // While someone is picked, the foot's main button sends. Cancel shares with nobody. Done comes back after either.
+  const foot = (name) => dialog.getByRole('button', { name, exact: true }), amira = () => p.evaluate(() => !!JSON.parse(localStorage.getItem('mockfs'))['sharedDocs/sd-plan'].members['t-amira']);
+  const pickAmira = async () => {
+    await dialog.getByRole('combobox', { name: /^Add colleagues/ }).fill('Amira');
+    await p.getByRole('option', { name: /Amira Haddad/ }).click();
+    await dialog.getByRole('listbox').waitFor({ state: 'detached' });
+    await foot('Send').waitFor();
+    assert.equal(await foot('Done').count(), 0, 'Done would close the window and share with nobody');
+  };
+  await foot('Done').waitFor();
+  await pickAmira(); await foot('Cancel').click(); await foot('Done').waitFor();
+  assert.equal(await amira(), false, 'Cancel shares with nobody');
+  await pickAmira(); await foot('Send').click(); await foot('Done').waitFor();
+  assert.equal(await amira(), true, 'Send shares with the person picked');
   await dialog.getByRole('button', { name: 'Who can open it with the link' }).click();
   await p.getByRole('option', { name: 'Harbour School' }).click();
   await dialog.getByRole('button', { name: 'What people with the link can do' }).click();
-  await p.getByRole('option', { name: 'Suggester' }).click();
+  await p.getByRole('option', { name: 'Can suggest' }).click();
   await p.waitForFunction(() => JSON.parse(localStorage.getItem('mockfs'))['sharedDocs/sd-plan'].link?.role === 'suggest');
   await p.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await dialog.getByRole('button', { name: 'Copy link' }).click();

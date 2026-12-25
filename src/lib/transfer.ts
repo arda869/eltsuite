@@ -1,3 +1,5 @@
+import { densityOf } from './density';
+import type { Density } from './worksheet';
 import {rehomeActivityPictures} from '../communicative/privatePictures';
 import { collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
@@ -5,7 +7,7 @@ import { activityContentRef, fileLessonOf, keyRef, hasUnresolvedActivities, load
 import { exportLesson, type ExportTask, type ImportedTask } from './textformat';
 
 // Reads a lesson with answers and notes, ready for text export.
-export async function gatherLesson(classId: string, itemId: string): Promise<{ title: string; tasks: ExportTask[] }> {
+export async function gatherLesson(classId: string, itemId: string): Promise<{ title: string; tasks: ExportTask[]; density: Density }> {
   const file = fileLessonOf(classId);
   const item = await getDoc(file ? doc(db, 'sharedDocs', file) : doc(db, 'classes', classId, 'items', itemId));
   const snap = await getDocs(query(tasksCol(classId, itemId), orderBy('order')));
@@ -21,7 +23,7 @@ export async function gatherLesson(classId: string, itemId: string): Promise<{ t
     if(hasUnresolvedActivities(content)) throw new Error('The saved activity cards could not be loaded. Reopen the lesson and try again.');
     tasks.push({ id: t.id, ...(t.fromHub ? { fromHub: true } : {}), family: t.family, variant: t.variant, print: t.print ?? null, ylIcon: t.ylIcon, title: t.title, instructions: t.instructions, instrDoc: t.instrDoc ?? null, hidden: t.hidden, locked: t.locked, layout: t.layout, kind: t.kind, exam: t.exam ?? null, notes, ...(notesDoc ? { notesDoc } : {}), content });
   }
-  return { title: (item.data()?.title as string) ?? 'Lesson', tasks };
+  return { title: (item.data()?.title as string) ?? 'Lesson', tasks, density: densityOf(item.data()) };
 }
 
 export async function lessonText(classId: string, itemId: string, withNotes: boolean) {

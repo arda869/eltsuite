@@ -92,8 +92,8 @@ body:has(.el-win.el-sheet) :is(.as-strip, .ct > .ct-ask) { position: static; }
 .el-panel .dlg-speaker input { flex: 1; min-width: 0; height: 36px; }
 .el-panel .dlg-speaker .ne-btn { flex: none; width: 36px; height: 36px; padding: 0; }
 /* The older cue cards' form, in their settings: one card under another, in the tab's width. */
-.el-win .el-form .cue-edit-list { display: grid; gap: 12px; }
-.el-win .el-form .cue-edit-row { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.el-win .el-form .cue-edit-list { display: grid; gap: calc(12px * var(--dn-space, 1)) 12px; }
+.el-win .el-form .cue-edit-row { display: grid; grid-template-columns: 1fr; gap: calc(8px * var(--dn-space, 1)) 8px; }
 
 /* Collab in a window too narrow for its pane: the element's settings share the right-hand side with the comments. The tabs and the settings reach the
    side's edges; the comments keep their own spacing. */
@@ -112,9 +112,6 @@ body:has(.el-win.el-sheet) :is(.as-strip, .ct > .ct-ask) { position: static; }
   body:has(.lesson-editor-shell) > .el-win.el-sheet { top: 144px; }
 }
 /* Forms drawn in the settings: one column in the pane's width. */
-.el-form .speak-setup { padding: 12px; border-radius: 12px; }
-.el-form .speak-setup h3 { font-size: 18px; margin: 8px 0; }
-.el-form .speak-setup-grid { grid-template-columns: 1fr; }
 /* Random pick's settings: short labelled groups, then its cards. */
 .pick-panel .el-sec { display: flex; flex-direction: column; gap: 8px; }
 /* The first group has the same room above it as the others (12 px under the line that ends the choices above). */

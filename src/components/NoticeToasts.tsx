@@ -1,14 +1,29 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useNewNotices } from '../lib/notices';
+import { useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../lib/auth';
+import { useTeacherClasses } from '../lib/coteach';
+import { useTags, type Tag } from '../lib/notices';
+import { useMessagesHidden } from './messagesList';
 
-// Small cards in the corner when someone tags you.
-export function NoticeToasts({ classId, to, link }: { classId: string; to: string; link: (itemId: string, taskId: string) => string }) {
-  const list = useNewNotices(classId, to);
-  const [gone, setGone] = useState<Set<string>>(new Set());
+// Small cards in the corner when someone tags you. A card waits until you open or dismiss it.
+function TagCards({ classIds, to, link }: { classIds: string[]; to: string; link: (n: Tag) => string }) {
+  const { user } = useAuth();
+  const { tags, markSeen } = useTags(classIds, to, user?.uid);
   const navigate = useNavigate();
-  const shown = list.filter((n) => !gone.has(n.id)).slice(-3);
+  const loc = useLocation();
+  // The discussion that is open already shows it.
+  const here = tags.filter((n) => n.itemId === 'disc' && n.taskId && (loc.pathname === `/discuss/${n.taskId}` || new URLSearchParams(loc.search).get('thread') === n.taskId));
+  useEffect(() => { if (here.length) markSeen(here); }, [here.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = tags.filter((n) => !here.includes(n)).slice(-3);
   if (!shown.length) return null;
+  const go = (n: Tag) => {
+    // Every tag about the same thing is seen with it.
+    markSeen(tags.filter((x) => x.itemId === n.itemId && x.taskId === n.taskId));
+    const to = link(n);
+    // A class that is open already reads its address only as it opens.
+    if (loc.pathname.startsWith('/class/') && to.split('?')[0] === loc.pathname) window.location.assign(to);
+    else navigate(to);
+  };
   return (
     <div className="toasts" aria-live="polite">
       {shown.map((n) => (
@@ -18,10 +33,10 @@ export function NoticeToasts({ classId, to, link }: { classId: string; to: strin
             <strong>{n.fromName || 'Someone'}</strong> tagged you {n.what}
             {n.text && <span className="toast-text">“{n.text.length > 90 ? n.text.slice(0, 88) + '…' : n.text}”</span>}
             <span className="toast-actions">
-              <button type="button" className="btn small-btn primary" onClick={() => (navigate(link(n.itemId, n.taskId)), setGone((g) => new Set(g).add(n.id)))}>
+              <button type="button" className="btn small-btn primary" onClick={() => go(n)}>
                 Go there
               </button>
-              <button type="button" className="btn link small" onClick={() => setGone((g) => new Set(g).add(n.id))}>
+              <button type="button" className="btn link small" onClick={() => markSeen([n])}>
                 Dismiss
               </button>
             </span>
@@ -30,4 +45,19 @@ export function NoticeToasts({ classId, to, link }: { classId: string; to: strin
       ))}
     </div>
   );
+}
+
+/** A learner's, on their pages. */
+export function NoticeToasts({ classId, to, link }: { classId: string; to: string; link: (itemId: string, taskId: string) => string }) {
+  return <TagCards classIds={classId ? [classId] : []} to={to} link={(n) => link(n.itemId, n.taskId)} />;
+}
+
+/** A teacher's, on every page and for all their classes. Not while teaching live: they wait until the lesson ends. */
+export function TeacherTags() {
+  const { user, profile } = useAuth();
+  const teacher = profile?.role === 'teacher';
+  const { classes } = useTeacherClasses(teacher ? user?.uid : undefined);
+  const live = useMessagesHidden();
+  if (!teacher || live || !classes?.length) return null;
+  return <TagCards classIds={classes.filter((c) => c.status === 'active').map((c) => c.id)} to="teacher" link={(n) => (n.itemId === 'disc' ? `/class/${n.classId}?tab=discussion&thread=${n.taskId}` : `/class/${n.classId}/lesson/${n.itemId}?task=${n.taskId}`)} />;
 }

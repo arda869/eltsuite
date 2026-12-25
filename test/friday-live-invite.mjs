@@ -51,7 +51,7 @@ try {
   await popup.getByRole('button', { name: 'Show this answer to the class' }).click();
   await page.waitForFunction(({ classId, taskId }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/live/state`]?.revealedQs?.[taskId]?.length === 1, { classId: demo.classId, taskId: questionTaskId });
   if (!await page.getByText('Live answers are in their own window.').count()) throw Error('Main window did not show dock state');
-  await popup.getByRole('button', { name: 'Dock live answers' }).click();
+  await popup.getByRole('button', { name: 'Put it back in the lesson' }).click();
   await page.getByRole('button', { name: 'Open in a separate window' }).waitFor();
   const [popup2] = await Promise.all([ctx.waitForEvent('page'), page.getByRole('button', { name: 'Open in a separate window' }).click()]);
   await popup2.locator('.live-popout-shell .live-panel').waitFor();

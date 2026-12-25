@@ -1,9 +1,6 @@
 import { tr } from '../lib/terms';
-export type TTKind = 'analysis' | 'plan' | 'observe' | 'loop' | 'rehearsal' | 'exam' | 'reflection' | 'custom';
-// An organisation's own form: its fields, in order. A copy goes into each form placed in a lesson,
-// so it stays as it was even if the admins change the form later.
-export type TTField = { id: string; label: string; kind: 'short' | 'long' | 'rating' | 'check'; hint?: string };
-export type TTFormDef = { id: string; name: string; about?: string; fields: TTField[] };
+import { DEVELOPMENT_FORMS, type TTField, type TTFormDef, type TTKind } from './developmentForms';
+export { DEVELOPMENT_FORMS, type TTField, type TTFormDef, type TTKind };
 export const TT_KINDS: { k: TTKind; label: string; about: string }[] = [
   { k: 'analysis', label: 'Language analysis', about: tr('Meaning, form and pronunciation, concept-checking questions, and problems learners may have with solutions') },
   { k: 'plan', label: 'Lesson plan', about: 'Aims, assumptions and the stages with aims, procedure, interaction and timing' },
@@ -21,27 +18,5 @@ export const CRITERIA: { g: string; items: { id: string; t: string }[] }[] = [
   { g: 'Learners', items: [{ id: 's1', t: tr('Participation and teacher input serve the lesson aims') }, { id: 's2', t: 'Interaction patterns fit the task and include everyone' }, { id: 's3', t: tr('Rapport, and every learner included') }] },
 ];
 export const RATINGS = ['Not yet', 'Achieved', 'Strong'];
-
-export const DEVELOPMENT_FORMS: Partial<Record<TTKind, TTFormDef>> = {
- rehearsal:{id:'rehearsal',name:'Microteaching rehearsal',fields:[
-  {id:'focus',label:'Teaching move and intended learner outcome',kind:'long'},
-  {id:'script',label:'Your instructions, model and checking questions',kind:'long'},
-  {id:'criteria',label:'What will your observer look for?',kind:'long'},
-  {id:'evidence',label:'What actually happened? Record words or actions',kind:'long'},
-  {id:'feedback',label:'Peer feedback: evidence and its effect',kind:'long'},
-  {id:'retry',label:'What will you change in the second rehearsal?',kind:'long'}]},
- exam:{id:'exam',name:'Exam practice debrief',fields:[
-  {id:'demand',label:'What did the task require?',kind:'long'},
-  {id:'timing',label:'Time planned, time used and pacing decision',kind:'short'},
-  {id:'evidence',label:'Evidence supporting your answer',kind:'long'},
-  {id:'review',label:'Compare with the key or criteria: what explains the difference?',kind:'long'},
-  {id:'strategy',label:'Separate a knowledge gap from an exam-technique issue',kind:'long'},
-  {id:'next',label:'Your next focused practice task',kind:'long'}]},
- reflection:{id:'reflection',name:'Reflective inquiry',fields:[
-  {id:'question',label:'A focused question about your practice',kind:'long'},
-  {id:'evidence',label:'Observed evidence, including a counter-example if available',kind:'long'},
-  {id:'interpretation',label:'Possible explanations and what remains uncertain',kind:'long'},
-  {id:'change',label:'One feasible change and your rationale',kind:'long'},
-  {id:'check',label:'How and when will you check its effect?',kind:'long'},
-  {id:'followup',label:'Follow-up evidence and next decision',kind:'long'}]},
-};
+/** In an observation, what the lesson gave no chance to see. Kept last: a rating is saved as its place here. */
+export const OBSERVED = [...RATINGS, 'Not seen'];

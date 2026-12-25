@@ -259,12 +259,17 @@ export function ProsodyTool({ editor }: { editor: Editor }) {
   useEffect(() => {
     if (!open) return;
     setLooks(looksIn(editor));
-    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as globalThis.Node) && setOpen(false);
+    // It stays while the next words are chosen in the text, so a sentence can be marked in one go. Writing,
+    // Escape or a click anywhere else closes it.
+    const close = (e: MouseEvent) => { const t = e.target as globalThis.Node; if (ref.current && !ref.current.contains(t) && !editor.view.dom.contains(t)) setOpen(false); };
+    const write = (e: KeyboardEvent) => { if (e.key === 'Escape' || (editor.view.dom.contains(e.target as globalThis.Node) && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || ['Enter', 'Backspace', 'Delete'].includes(e.key)))) setOpen(false); };
     const sel = () => tick((x) => x + 1);
     document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', write);
     editor.on('selectionUpdate', sel);
     return () => {
       document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', write);
       editor.off('selectionUpdate', sel);
     };
   }, [open, editor]);
@@ -316,7 +321,7 @@ export function ProsodyTool({ editor }: { editor: Editor }) {
 
   return (
     <span className="hl-tool pro-tool" ref={ref}>
-      <button type="button" className={'tool' + (open || ss || it || sd ? ' on' : '')} data-tip="Pronunciation: IPA, word stress, sentence stress, intonation, linking and sounds" aria-label="Pronunciation" aria-haspopup="dialog" aria-expanded={open} onMouseDown={keep} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className={'tool' + (open || ss || it || sd ? ' on' : '')} data-tip="Pronunciation: IPA, word stress, sentence stress, intonation, linking and sounds" aria-label="Pronunciation" data-closes-itself aria-haspopup="dialog" aria-expanded={open} onMouseDown={keep} onClick={() => setOpen((o) => !o)}>
         <Glyph icon="ipa" />
       </button>
       {open && (

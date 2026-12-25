@@ -1,6 +1,7 @@
 // Quicker everyday editing in recordings (SOW-027): the keyboard, speech at the playhead, reading from a script on
 // any take, the count-in and the microphone, zooming, Shift Delete, the effects and saving with its tracks.
 import assert from 'node:assert/strict';
+import { choose, tab } from './recording-editor.mjs';
 
 const button = (p, name) => p.getByRole('button', { name, exact: true });
 const clip = (id, at, len, more = {}) => ({ id, src: 'main', a: at % 5, b: (at % 5) + len, at, gain: 1, fx: '', fadeIn: 0, fadeOut: 0, ...more });
@@ -33,11 +34,9 @@ async function openSaved(p, base, demo, project = DIALOGUE, { seconds = 12, name
   return id;
 }
 const ready = async (p, clips) => {
-  await p.locator('.sx .sx-main').waitFor({ timeout: 30000 });
+  await p.locator('.sx .sx-tl').waitFor({ timeout: 30000 });
   await p.waitForFunction((n) => document.querySelectorAll('.sx-clip').length === n, clips);
-  await p.evaluate(() => { localStorage.setItem('ll.scriptPanel', 'closed'); });
-  const script = p.locator('.sx-tools').getByRole('button', { name: 'Script', exact: true });
-  if (await script.getAttribute('aria-expanded') === 'true') await script.click();
+  await tab(p, 'Sound').click();
   await p.evaluate(() => document.activeElement?.blur?.());
 };
 // Names say where things are, as a screen reader hears them.
@@ -69,6 +68,7 @@ const fakeMic = (p) => p.evaluate(() => {
   const keep = (s) => { window.mic.tracks.push(...s.getTracks()); const clone = s.clone.bind(s); s.clone = () => keep(clone()); return s; };
   navigator.mediaDevices.getUserMedia = async () => { const to = ctx.createMediaStreamDestination(); gain.connect(to); return keep(to.stream); };
 });
+const quiet = (p) => p.evaluate(() => document.activeElement?.blur?.());
 const live = (p) => p.evaluate(() => window.mic.live());
 
 // ------------------------------------------------------------ the keyboard
@@ -85,7 +85,7 @@ export async function keyboardOnly(s, base, axe, out) {
   const seen = [];
   for (let i = 0; i < 100; i++) {
     await p.keyboard.press('Tab');
-    const where = await p.evaluate(() => { const e = document.activeElement; return { name: e.getAttribute('aria-label') || e.innerText?.trim() || '', out: e !== document.body && !e.closest('.sx'), kind: e.closest('.daw-transport') ? 'transport' : e.matches('.sx-clip, .sx-line') ? 'thing' : e.closest('.sx-tl') ? 'head' : e.closest('.sx-insp') ? 'settings' : 'bar' }; });
+    const where = await p.evaluate(() => { const e = document.activeElement; return { name: e.getAttribute('aria-label') || e.innerText?.trim() || '', out: e !== document.body && !e.closest('.sx'), kind: e.closest('.daw-transport') ? 'transport' : e.matches('.sx-clip, .sx-line') ? 'thing' : e.closest('.sx-tl') ? 'head' : e.closest('.side-pane, .task-side') ? 'settings' : 'bar' }; });
     assert.equal(where.out, false, `Tab left the editor for “${where.name}”`);
     seen.push(where);
   }
@@ -107,7 +107,7 @@ export async function keyboardOnly(s, base, axe, out) {
   await p.waitForFunction(() => [...document.querySelectorAll('.sx [role=status]')].some((x) => x.textContent.trim() === 'Tom’s clip now starts at 0:10.3.'));
   // Enter opens its settings, a key changes the volume, Escape goes back to the clip.
   await p.keyboard.press('Enter'); assert.equal(await focused(p), 'Clip volume');
-  await p.keyboard.press('ArrowRight'); await p.waitForFunction(() => document.querySelector('.sx-insp .daw-val').textContent === '105%');
+  await p.keyboard.press('ArrowRight'); await p.waitForFunction(() => document.querySelector('.sx-pane .sx-set b').textContent === '105%');
   await axe(p, 'Recording editor: a clip’s settings from the keyboard', out);
   await p.keyboard.press('Escape'); assert.equal(await focused(p), 'Tom, clip, 0:10.3 to 0:14.3');
   await axe(p, 'Recording editor: a clip reached with the keyboard', out);
@@ -127,9 +127,9 @@ export async function keyboardOnly(s, base, axe, out) {
   await p.keyboard.press('Enter'); assert.equal(await focused(p), 'What is said'); await p.keyboard.type(' Really'); await p.keyboard.press('Escape');
   assert.match(await focused(p), /^Maya, line, 0:15\.0 to 0:19\.0: Was it any good\? Really$/); await p.keyboard.press('Control+z');
 
-  // The chosen effect, noise and echo say that they are pressed.
-  await p.keyboard.press('Shift+Tab'); await button(p, 'On the phone').click();
-  assert.equal(await button(p, 'On the phone').getAttribute('aria-pressed'), 'true'); assert.equal(await button(p, 'None').getAttribute('aria-pressed'), 'false'); await p.keyboard.press('Control+z');
+  // The voice is a list; noise and echo say that they are pressed.
+  await p.keyboard.press('Shift+Tab'); await button(p, 'Voice').click(); await p.locator('.sel-list:visible').getByText('On the phone', { exact: true }).click();
+  assert.match(await button(p, 'Voice').innerText(), /On the phone/); await quiet(p); await p.keyboard.press('Control+z');
   await p.locator('.sx-tname', { hasText: 'Maya' }).click();
   for (const g of ['Background noise', 'Room echo']) assert.equal(await p.getByRole('group', { name: g }).getByRole('button', { name: 'Leave' }).getAttribute('aria-pressed'), 'true');
 
@@ -139,7 +139,7 @@ export async function keyboardOnly(s, base, axe, out) {
   assert(Math.abs(secs(await head(p)) - secs(was) - 1) < 0.011, 'the playhead moved a second'); await has(p, 'Maya, clip, 0:07.2 to 0:09.4');
   // Nor does its menu, closed with Escape, hand the clip to the arrows.
   await p.locator('.sx-clip').nth(1).click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Duplicate' }).waitFor(); await p.keyboard.press('Escape'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(150); await has(p, 'Maya, clip, 0:07.2 to 0:09.4');
-  await button(p, 'Shortcuts').click(); assert.match(await p.locator('.sx-keys').innerText(), /With the keyboard[\s\S]*Remove the picked clip and close the gap[\s\S]*Zoom to the selection/i); await p.keyboard.press('Escape');
+  await quiet(p); await p.keyboard.press('?'); assert.match(await p.locator('.sx-keys').innerText(), /With the keyboard[\s\S]*Remove the picked clip and close the gap[\s\S]*Zoom to the selection/i); await p.keyboard.press('Escape');
 
   // Closing puts the keyboard on + New.
   while (await button(p, 'Undo').isEnabled()) await button(p, 'Undo').click();
@@ -158,7 +158,7 @@ export async function quickEdits(s, base, axe, out) {
   await p.locator('.sx-clip[aria-label^="Tom, clip, 0:10"]').click(); await p.keyboard.press('Shift+Delete');
   for (const n of ['Maya, clip, 0:11.0 to 0:15.0', 'Tom, clip, 0:16.0 to 0:18.0', 'Maya, line, 0:11.0 to 0:15.0: Was it any good?', 'Tom, line, 0:16.0 to 0:18.0: Very good.', 'Maya, clip, 0:07.2 to 0:09.4']) await has(p, n);
   assert.equal(await lines.count(), 4, 'its own line went with it');
-  assert.equal(await p.locator('.daw-keys').innerText(), 'Clip removed and the gap closed. Ctrl Z puts it back.');
+  assert.equal(await p.locator('.ed-note span').innerText(), 'Clip removed and the gap closed. Ctrl Z puts it back.');
   await p.keyboard.press('Control+z'); await has(p, 'Tom, clip, 0:10.0 to 0:14.0'); await has(p, 'Maya, clip, 0:15.0 to 0:19.0'); assert.equal(await lines.count(), 5);
   // Delete alone leaves the gap. The menu has both.
   const tom = p.locator('.sx-clip[aria-label^="Tom, clip, 0:10"]');
@@ -190,22 +190,22 @@ export async function quickEdits(s, base, axe, out) {
   await openSaved(p, base, demo); await playhead(p, 11);
 
   // Effects: type to find one, Enter adds it at the playhead.
-  await p.evaluate(() => document.activeElement?.blur()); await button(p, '+ Effect').focus(); await p.keyboard.press('Enter');
+  await p.evaluate(() => document.activeElement?.blur()); await button(p, 'Add a sound effect').focus(); await p.keyboard.press('Enter');
   const find = p.getByRole('combobox', { name: 'Search the sounds' }); await find.waitFor(); assert(await find.evaluate((e) => e === document.activeElement));
   await axe(p, 'Recording editor: effects', out);
   await p.keyboard.type('door'); assert.match(await p.locator('.sx-sfxlist').innerText(), /Found[\s\S]*Doorbell/i); await axe(p, 'Recording editor: effects found', out);
   await p.keyboard.press('Enter'); await find.waitFor({ state: 'detached' }); await has(p, 'Sound effects, clip, 0:11.0 to 0:12.6');
-  const pick = async (word) => { await button(p, '+ Effect').click(); await find.waitFor(); await find.fill(word); await p.keyboard.press('Enter'); await find.waitFor({ state: 'detached' }); };
+  const pick = async (word) => { await button(p, 'Add a sound effect').click(); await find.waitFor(); await find.fill(word); await p.keyboard.press('Enter'); await find.waitFor({ state: 'detached' }); };
   await pick('CAFE'); await pick('cups');
-  await openSaved(p, base, demo); await button(p, '+ Effect').click();
+  await openSaved(p, base, demo); await button(p, 'Add a sound effect').click();
   assert.match(await p.locator('.sx-sfxg').first().innerText(), /^used lately\s+Cups and spoons[\s\S]*Café chatter[\s\S]*Doorbell/i);
   await button(p, 'Hear Doorbell').first().waitFor();
-  await find.fill('zebra'); assert.equal(await p.locator('.sx-sfxnone').innerText(), 'No sounds match “zebra”. Try another word, or add your own with Bring in sounds.'); await axe(p, 'Recording editor: no effect found', out);
-  await p.keyboard.press('Escape'); await find.waitFor({ state: 'detached' }); assert.equal(await focused(p), '+ Effect');
+  await find.fill('zebra'); assert.equal(await p.locator('.sx-sfxnone').innerText(), 'No sounds match “zebra”. Try another word, or choose Add, then Sounds from this device.'); await axe(p, 'Recording editor: no effect found', out);
+  await p.keyboard.press('Escape'); await find.waitFor({ state: 'detached' }); assert.equal(await focused(p), 'Add a sound effect');
 
   // Whatever the window, the list is inside it and under the transport, its search box is seen and its rows scroll.
   for (const [width, height] of [[1440, 900], [1024, 768], [1024, 560], [1440, 420]]) {
-    await p.setViewportSize({ width, height }); await p.waitForTimeout(150); await button(p, '+ Effect').scrollIntoViewIfNeeded(); await button(p, '+ Effect').click(); await find.waitFor();
+    await p.setViewportSize({ width, height }); await p.waitForTimeout(150); await button(p, 'Add a sound effect').scrollIntoViewIfNeeded(); await button(p, 'Add a sound effect').click(); await find.waitFor();
     const at = () => p.evaluate(() => { const b = (s) => document.querySelector(s).getBoundingClientRect(), l = document.querySelector('.sx-sfxlist'); return { pop: b('.sx-sfxpop'), bar: b('.daw-transport').bottom, find: b('.sx-sfxfind'), scrolls: l.scrollHeight > l.clientHeight, list: l.clientHeight }; });
     const inside = (g, when) => { const said = `${width} by ${height}, ${when}: ${JSON.stringify(g)}`; assert(g.pop.top >= g.bar && g.pop.bottom <= height && g.pop.left >= 0 && g.pop.right <= width, 'the effects list is outside its place at ' + said); assert(g.find.top >= g.pop.top && g.find.bottom <= g.pop.bottom && g.list >= 60 && g.scrolls, 'its search box or its list can’t be used at ' + said); };
     inside(await at(), 'opened'); for (let i = 0; i < 20; i++) await p.keyboard.press('ArrowDown'); await p.waitForTimeout(100); inside(await at(), 'further down');
@@ -225,20 +225,20 @@ export async function takes(s, base, axe, out) {
   await p.setViewportSize({ width: 1440, height: 900 });
   await openSaved(p, base, demo); await fakeMic(p);
   await p.evaluate(() => localStorage.removeItem('ll.countIn'));
-  const auto = p.getByRole('checkbox', { name: 'Make a script after recording' }); await auto.uncheck();
   const rest = (await names(p)).filter((n) => !n.startsWith('Recording'));
   // A new track: its settings open, its head says Armed, and the microphone is heard before anything is recorded.
-  await playhead(p, 2); await button(p, '+ Recording track').click(); await p.locator('.sx-armed').waitFor();
-  assert.match(await p.locator('.sx-takehead').innerText(), /^Speaker 1 · new track/i);
-  const meter = p.locator('.sx-insp').getByRole('meter', { name: 'Microphone level' });
-  await p.locator('.sx-insp .sx-level', { hasText: 'Good level' }).waitFor(); assert(Number(await meter.getAttribute('aria-valuenow')) > 5); await p.locator('.sx-micline').waitFor();
-  await p.evaluate(() => window.mic.gain(0)); await p.locator('.sx-insp .sx-level', { hasText: 'Too quiet' }).waitFor(); await p.evaluate(() => window.mic.gain(0.4));
+  await playhead(p, 2); await choose(p, 'Add', 'Recording on a new track'); await p.locator('.sx-armed').waitFor();
+  assert.match(await p.locator('.sx-pane h4').innerText(), /^Speaker 1$/i);
+  await p.getByRole('switch', { name: 'Write a script from my voice with AI' }).uncheck();
+  const meter = p.locator('.sx-pane').getByRole('meter', { name: 'Microphone level' });
+  await p.locator('.sx-pane .sx-level', { hasText: 'Good level' }).waitFor(); assert(Number(await meter.getAttribute('aria-valuenow')) > 5);
+  await p.evaluate(() => window.mic.gain(0)); await p.locator('.sx-pane .sx-level', { hasText: 'Too quiet' }).waitFor(); await p.evaluate(() => window.mic.gain(0.4));
   // Closed, the microphone is let go.
-  assert.equal(await live(p), 1); await button(p, 'Close').click(); await p.waitForFunction(() => window.mic.live() === 0); await p.locator('.sx-armed').waitFor({ state: 'detached' });
+  assert.equal(await live(p), 1); await tab(p, 'Sound').click(); await p.waitForFunction(() => window.mic.live() === 0); await p.locator('.sx-armed').waitFor({ state: 'detached' });
 
   // Read from the script: three lines, each timed as it is read, on the new track. Nothing else changes.
-  await p.locator('.sx-tools').getByRole('button', { name: 'Record', exact: true }).click(); await p.getByRole('menuitem', { name: /^Read from the script/ }).click();
-  const read = p.getByRole('switch', { name: 'Read from the script' }); await read.waitFor(); assert(await read.isChecked());
+  await choose(p, 'Add', 'Recording from a script');
+  const read = p.getByRole('switch', { name: 'Read from a script' }); await read.waitFor(); assert(await read.isChecked());
   await p.getByLabel('Script for this take').fill('Good evening.\nThe doors open at seven.\nPlease have your tickets ready.');
   await axe(p, 'Recording editor: the settings of a take', out);
   await p.keyboard.press('Escape'); await p.keyboard.press('r');
@@ -257,8 +257,8 @@ export async function takes(s, base, axe, out) {
 
   // A stretch of Maya’s track: the box has its line, and only that stretch is new.
   await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.locator('.sx-tname', { hasText: 'Maya' }).click(); await select(p, 7.2, 9.4);
-  await p.locator('.sx-tools').getByRole('button', { name: 'Record', exact: true }).click(); await p.getByRole('menuitem', { name: /^Read from the script/ }).click();
-  assert.equal(await p.getByLabel('Script for this take').inputValue(), 'Which film did you watch?'); assert.match(await p.locator('.sx-takehead').innerText(), /^Maya · 0:07\.\d to 0:09\.\d/i);
+  await choose(p, 'Add', 'Recording from a script');
+  assert.equal(await p.getByLabel('Script for this take').inputValue(), 'Which film did you watch?'); assert.match(await p.locator('.sx-pane h4').innerText(), /^Maya, 0:07\.\d to 0:09\.\d/i);
   await p.keyboard.press('r'); await now.waitFor(); await p.waitForTimeout(1200); await p.keyboard.press('r');
   await p.waitForFunction(() => [...document.querySelectorAll('.sx-clip')].filter((x) => /^Maya, clip, 0:0[789]/.test(x.getAttribute('aria-label'))).length === 2, null, { timeout: 15000 });
   const all = await names(p), take = all.find((n) => /^Maya, clip, 0:07/.test(n)), said = all.find((n) => /^Maya, line, 0:07/.test(n));
@@ -267,7 +267,7 @@ export async function takes(s, base, axe, out) {
 
   // The count-in: off to start with; on, it counts three seconds without a sound and Escape stops it.
   await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); const clips = await p.locator('.sx-clip').count();
-  await button(p, '+ Recording track').click(); const count = p.getByRole('switch', { name: 'Count in 3, 2, 1' }); assert.equal(await count.isChecked(), false); await count.click();
+  await choose(p, 'Add', 'Recording on a new track'); const count = p.getByRole('switch', { name: 'Count in 3, 2, 1' }); assert.equal(await count.isChecked(), false); await count.click();
   await p.evaluate(() => document.activeElement?.blur()); await p.keyboard.press('r');
   const big = p.locator('.sx-count'); await big.waitFor(); assert.match((await big.innerText()).replace(/\s+/g, ' '), /^Recording starts in 3… Press Escape to stop\.$/); await axe(p, 'Recording editor: counting in', out);
   await p.waitForFunction(() => /2…/.test(document.querySelector('.sx-count')?.textContent)); await p.keyboard.press('Escape'); await big.waitFor({ state: 'detached' }); await p.waitForTimeout(500);
@@ -276,11 +276,13 @@ export async function takes(s, base, axe, out) {
   await p.waitForTimeout(800); await p.keyboard.press('r'); await p.waitForFunction((n) => document.querySelectorAll('.sx-clip').length === n + 1, clips, { timeout: 15000 });
   const last = (await names(p)).filter((n) => /^Speaker \d, clip/.test(n)).at(-1), len = /0:([\d.]+) to 0:([\d.]+)/.exec(last); assert(len[2] - len[1] < 2, `nothing from the count is in the take: ${last}`);
 
-  // Kept after a reload, on the start screen too. Off again, R starts at once.
+  // Kept after a reload, on the start screen too, where the microphone has a window of its own. Off again, R starts at once.
   await p.goto(`${base}/media/recording/new?as=teacher`);
-  await p.locator('.sx-start').waitFor(); await fakeMic(p); assert(await count.isChecked()); await p.getByLabel(/^Optional\. Paste it here/).waitFor();
-  assert.equal(await live(p), 0, 'the start screen asks before it opens the microphone'); await button(p, 'Check the microphone').click(); await p.locator('.sx-level', { hasText: 'Good level' }).waitFor(); await axe(p, 'Recording editor: the start screen with the microphone checked', out);
-  await count.click(); await p.evaluate(() => document.activeElement?.blur()); await p.keyboard.press('r'); await button(p, 'Stop recording').first().waitFor({ timeout: 1500 }); await p.waitForTimeout(600); await p.keyboard.press('r');
+  await button(p, 'Start recording').waitFor(); await fakeMic(p); await p.getByText('Press record and start talking').waitFor(); await axe(p, 'Recording editor: the start screen', out);
+  assert.equal(await live(p), 0, 'the start screen asks before it opens the microphone'); await p.locator('.rs-mic').click();
+  const own = p.getByRole('dialog', { name: 'Microphone' }); await own.locator('.sx-level', { hasText: 'Good level' }).waitFor(); assert(await count.isChecked()); await axe(p, 'Recording editor: the microphone', out);
+  await count.click(); await own.getByRole('switch', { name: 'Write a script from my voice with AI' }).uncheck(); await button(own, 'Done').click(); await own.waitFor({ state: 'detached' }); await p.waitForFunction(() => window.mic.live() === 0);
+  await quiet(p); await p.keyboard.press('r'); await button(p, 'Stop recording').first().waitFor({ timeout: 1500 }); await p.waitForTimeout(600); await p.keyboard.press('r');
   await p.locator('.sx-clip').first().waitFor({ timeout: 15000 }); await p.waitForFunction(() => window.mic.live() === 0);
 }
 
@@ -289,11 +291,11 @@ export async function atThePlayhead(s, base, axe, out, ai) {
   const { p, demo } = s;
   await p.setViewportSize({ width: 1440, height: 900 });
   await openSaved(p, base, demo); await p.evaluate(() => ['speech', 'song'].forEach((k) => localStorage.removeItem('ll.addAt.' + k)));
-  const before = await names(p), menu = async (name) => { await button(p, 'Make with AI').click(); await p.getByRole('menuitem', { name, exact: true }).click(); };
+  const before = await names(p), menu = (name) => choose(p, 'Add', name === 'Make song' ? 'Song…' : 'Speech…');
   const added = async () => (await names(p)).filter((n) => !before.includes(n));
   const speak = async (words, where) => {
     await menu('Make speech'); await p.getByLabel('Dialogue line 1', { exact: true }).fill(words);
-    await button(p, 'Regenerate line 1').click(); await ai.review(p, 'Speech and dialogue'); await button(p, 'Listen to line 1').waitFor();
+    await button(p, 'Make the voice for line 1').click(); await ai.review(p, 'Speech and dialogue'); await button(p, 'Listen to line 1').waitFor();
     if (where) await p.getByRole('radio', { name: where }).check();
     await axe(p, 'Make speech: where it goes', out);
     await button(p, 'Add to timeline').click(); await p.getByRole('radio', { name: 'At the end' }).waitFor({ state: 'detached' });

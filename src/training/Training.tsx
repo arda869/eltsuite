@@ -1,4 +1,4 @@
-import { TT_KINDS, CRITERIA, RATINGS, DEVELOPMENT_FORMS, type TTKind, type TTFormDef } from './formDefinitions';
+import { TT_KINDS, CRITERIA, OBSERVED, RATINGS, DEVELOPMENT_FORMS, type TTKind, type TTFormDef } from './formDefinitions';
 export { TT_KINDS, CRITERIA, type TTField, type TTKind, type TTFormDef } from './formDefinitions';
 import { NSelect } from '../components/Select';
 import { tr } from '../lib/terms';
@@ -78,7 +78,7 @@ export function Analysis({ v, set, ro }: { v: Data; set: (k: string, x: string) 
       </label>
       <label className="tt-f">
         <span className="tt-mfp p">Pronunciation</span>
-        <Area label="Pronunciation" v={v.pron ?? ''} k="pron" set={(x) => set('pron', x)} ph="/aɪv bɪn tə/ weak form of been, linking I‿have" rows={3} ro={ro} />
+        <Area label="Pronunciation" v={v.pron ?? ''} k="pron" set={(x) => set('pron', x)} ph="/aɪv bɪn tə ˈpærɪs/ weak forms of been and to" rows={3} ro={ro} />
       </label>
       <label className="tt-f wide"><span>Use, register and appropriacy</span><Area label="Use, register and appropriacy" v={v.appropriacy ?? ''} k="appropriacy" set={x=>set('appropriacy',x)} ph="Who uses this, with whom, and in which contexts? What changes with register?" ro={ro}/></label>
       <div className="tt-f wide">
@@ -86,7 +86,7 @@ export function Analysis({ v, set, ro }: { v: Data; set: (k: string, x: string) 
         {ro ? (
           <ol className="tt-ccq">{ccqs.filter((x) => x.trim()).map((x, i) => <li key={i}>{x}</li>)}</ol>
         ) : (
-          <Area label="Concept-checking questions, with answers" v={v.ccqs ?? ''} set={(x) => set('ccqs', x)} ph={'Did she go to Paris? Yes.\nDo we know when? No.\nIs it important when? No.'} rows={4} />
+          <Area label="Concept-checking questions, with answers" v={v.ccqs ?? ''} set={(x) => set('ccqs', x)} ph={'Did I go to Paris? Yes.\nDo we know when? No.\nIs it important when? No.'} rows={4} />
         )}
       </div>
       <div className="tt-f wide">
@@ -112,11 +112,49 @@ export function Analysis({ v, set, ro }: { v: Data; set: (k: string, x: string) 
             </tbody>
           </table>
         ) : (
-          <Area label="Anticipated problems and solutions" v={v.problems ?? ''} set={(x) => set('problems', x)} ph={tr('Learners say “I have been to Paris last year” | Timeline: finished time needs the past simple')} rows={3} />
+          <Problems v={v.problems ?? ''} set={(x) => set('problems', x)} />
         )}
-        {!ro && <span className="hint">One per line: the problem, then | and the solution.</span>}
       </div>
     </div>
+  );
+}
+
+// Each problem beside its solution. Saved as it always was: one a line, with | between the two.
+function Problems({ v, set }: { v: string; set: (x: string) => void }) {
+  const rows = v.split('\n').map((x) => { const i = x.indexOf('|'); return i < 0 ? [x.trim(), ''] : [x.slice(0, i).trim(), x.slice(i + 1).trim()]; });
+  const box = useRef<HTMLDivElement>(null);
+  const [local, setLocal] = useState(rows);
+  const said = (r: string[][]) => r.map(([p, s]) => (p || s ? `${p.trim()} | ${s.trim()}` : '')).join('\n');
+  useEffect(() => { if (said(local) !== said(rows)) setLocal(rows); }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
+  const put = (next: string[][]) => (setLocal(next), set(said(next)));
+  const one = (i: number, k: 0 | 1, x: string) => put(local.map((r, j) => (j === i ? (k ? [r[0], clean(x)] : [clean(x), r[1]]) : r)));
+  return (
+    <div className="tt-pairs" ref={box}>
+      <span className="tt-pairs-h">Problem</span><span className="tt-pairs-h">Solution</span>
+      {local.map(([p, s], i) => [
+        <Area key={`p${i}`} label={`Problem ${i + 1}`} v={p} set={(x) => one(i, 0, x)} ph={i ? '' : tr('Learners say “I have been to Paris last year”')} />,
+        <Area key={`s${i}`} label={`Solution ${i + 1}`} v={s} set={(x) => one(i, 1, x)} ph={i ? '' : 'Timeline: finished time needs the past simple'} />,
+      ])}
+      <span className="tt-rowacts">
+        <button type="button" className="btn small-btn" onClick={() => (put([...local, ['', '']]), requestAnimationFrame(() => box.current?.querySelector<HTMLElement>(`[aria-label="Problem ${local.length + 1}"]`)?.focus()))}>+ Add a problem</button>
+        {local.length > 1 && <button type="button" className="btn link small" onClick={() => put(local.slice(0, -1))}>Remove the last one</button>}
+      </span>
+    </div>
+  );
+}
+const clean = (x: string) => x.replace(/ ?[|\n] ?/g, ' ');
+
+/** The length of the lesson, from what is written under “Level and length”: “B1, 45 minutes”, “1 hour”, “1.5 h”. */
+export const minutesSaid = (x: string): number => {
+  const m = /(\d+(?:[.,]\d+)?)\s*(min|m\b|hour|hr|h\b)/i.exec(x);
+  return m ? Math.round(Number(m[1].replace(',', '.')) * (/^m/i.test(m[2]) ? 1 : 60)) : 0;
+};
+function Total({ v, n }: { v: Data; n: number }) {
+  const total = Array.from({ length: n }, (_, i) => parseInt(v[`s${i}.time`] ?? '', 10) || 0).reduce((a, b) => a + b, 0), lesson = minutesSaid(v.level ?? ''), out = total - lesson;
+  return (
+    <span className="hint" role="status">
+      Total: {total} minutes.{lesson > 0 && total > 0 && out !== 0 && ` The lesson is ${lesson}: ${Math.abs(out)} ${out > 0 ? 'too many' : 'left'}.`}
+    </span>
   );
 }
 
@@ -199,9 +237,7 @@ function Plan({ v, set, ro, stagesFrom }: { v: Data; set: (k: string, x: string)
                 Remove the last stage
               </button>
             )}
-            <span className="hint">
-              Total: {Array.from({ length: n }, (_, i) => parseInt(v[`s${i}.time`] ?? '', 10) || 0).reduce((a, b) => a + b, 0)} minutes
-            </span>
+            <Total v={v} n={n} />
           </span>
         )}
       </div>
@@ -214,8 +250,8 @@ function Observe({ v, set, ro }: { v: Data; set: (k: string, x: string) => void;
     <div className="tt-obs">
       <div className="tt-grid">
         <label className="tt-f">
-          <span>{tr('Teacher')}</span>
-          <Area label={tr('Teacher')} v={v.who ?? ''} k="who" set={(x) => set('who', x)} rows={1} ro={ro} />
+          <span>Teacher observed</span>
+          <Area label="Teacher observed" v={v.who ?? ''} k="who" set={(x) => set('who', x)} rows={1} ro={ro} />
         </label>
         <label className="tt-f">
           <span>Observer</span>
@@ -233,7 +269,7 @@ function Observe({ v, set, ro }: { v: Data; set: (k: string, x: string) => void;
             <div key={c.id} className="tt-crit-row">
               <span className="tt-crit-t">{c.t}</span>
               <span className="tt-rate" role="radiogroup" aria-label={c.t}>
-                {RATINGS.map((r, i) => (
+                {OBSERVED.map((r, i) => (
                   <button key={r} type="button" role="radio" aria-checked={v[`r.${c.id}`] === String(i)} disabled={ro} className={'r' + i + (v[`r.${c.id}`] === String(i) ? ' on' : '')} onClick={() => set(`r.${c.id}`, v[`r.${c.id}`] === String(i) ? '' : String(i))}>
                     {r}
                   </button>
@@ -244,7 +280,7 @@ function Observe({ v, set, ro }: { v: Data; set: (k: string, x: string) => void;
           ))}
         </div>
       ))}
-      <div className="tt-grid">
+      <div className="tt-grid two">
         <label className="tt-f">
           <span>Strengths</span>
           <Area label="Strengths" v={v.strengths ?? ''} k="strengths" set={(x) => set('strengths', x)} rows={3} ro={ro} />
@@ -387,7 +423,7 @@ function TTView({ node, updateAttributes, editor, selected, getPos }: NodeViewPr
       onMouseDownCapture={(e: MouseEvent<HTMLElement>) => { swallow.current = firstClick(e); if (swallow.current) { e.preventDefault(); e.stopPropagation(); choose(); } }}
       onClickCapture={(e: MouseEvent<HTMLElement>) => { if (swallow.current) { swallow.current = false; e.preventDefault(); e.stopPropagation(); } }}>
       <RichAttrField className="tt-title" attrs={node.attrs} field="title" update={updateAttributes} label="Title (optional)" placeholder="Title (optional)" />
-      {!shared && <span className="hint">{a.kind === 'loop' ? 'Trainees see a closed box; they open it after you model the technique.' : a.mode === 'model' ? 'Fill it in: trainees read it.' : 'Fill in what trainees start with, or leave it empty: each trainee completes their own.'}</span>}
+      {!shared && <span className="hint">{a.kind === 'loop' ? 'Trainees see a closed box; they open it after you model the technique.' : a.mode === 'model' ? 'Fill it in: trainees read it.' : a.kind === 'observe' ? 'Each trainee completes their own, about a lesson they watch. To write about one trainee, add this form to a Collab document and share it with them.' : 'Fill in what trainees start with, or leave it empty: each trainee completes their own.'}</span>}
       {/* A click on a field's name goes to its words, never to a button in the field's bar. */}
       <div className={'tt k-' + a.kind} onClickCapture={(e) => {
         const t = e.target as HTMLElement, name = t.closest('label.tt-f');
@@ -471,6 +507,8 @@ export function TimeNotes({ classId, noteKey, time, seek, teacher }: { classId: 
 
 // Is this class a teacher training course? Cached, for the editor and what trainees see.
 const kinds: Record<string, string> = {};
+/** A downloaded lesson says itself what kind of class it came from. */
+export const knowClassKind = (classId: string, kind: string) => { kinds[classId] = kind; };
 export function useTrainingClass(classId?: string) {
   const [k, setK] = useState(classId ? kinds[classId] ?? '' : '');
   useEffect(() => {
@@ -492,6 +530,6 @@ registerElement('tt', {
   noAnswer: true,
   choices: ({ editor, node, update }) =>
     node.attrs.kind !== 'loop' && !editor.extensionManager.extensions.some((e) => e.name === 'collaboration')
-      ? [{ type: 'seg', label: 'How trainees use it', value: String(node.attrs.mode ?? 'model'), options: [{ value: 'model', label: 'A model to read' }, { value: 'complete', label: 'For trainees to complete' }], set: (v) => update({ mode: v }) }]
+      ? [{ type: 'seg', label: 'How trainees use it', value: String(node.attrs.mode ?? 'model'), options: [{ value: 'model', label: 'They read it' }, { value: 'complete', label: 'They fill it in' }], set: (v) => update({ mode: v }) }]
       : [],
 });

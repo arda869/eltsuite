@@ -22,7 +22,8 @@
 .printed-sheet iframe { display:block; width:100%; border:0; background:none; }
 .printed-sheet.is-reader { background:#fff; box-shadow:0 1px 2px rgba(38,36,32,.12); }
 .hb-pv-stage.is-screen { display:flex; flex-direction:column; align-items:center; gap:16px; }
-.hb-pv-stage.is-screen > * { width:min(100%,760px); }
+/* The cards keep their height, and the stage scrolls. */
+.hb-pv-stage.is-screen > * { flex:none; width:min(100%,760px); }
 .hb-pv-msg { padding:48px 24px; text-align:center; }
 .hb-pv-foot { flex:none; display:flex; align-items:center; justify-content:center; height:36px; margin:0; border-top:1px solid var(--hair); color:var(--muted); font:500 12px var(--sans); }
 

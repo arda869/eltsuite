@@ -1,8 +1,9 @@
 import { GapInput } from './GapInput';
 import { AttrWords, attrParts, ListWords, RichInline } from '../communicative/richText';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { diffWords, highlightGroups, packAnswerText, scorePack, type PackKey, type PackKind, type Placed } from '../lib/pack';
 import { speak } from '../lib/media';
+import { OfflineAnswers } from '../offline/answers';
 import { snakeBody, snakePoints, snakeRing, SNAKE_W } from '../lib/snake';
 import { useImageSrc } from '../editor/PackNode';
 
@@ -194,24 +195,25 @@ function Transform({ id, data, value, onChange, result, locked, num, hideAnswers
         {num(id)}
         <AttrWords attrs={attrs} field="first" text={String(data.first ?? '')} classId={classId} />
       </p>
-      <span className="pq-key">{data.keyWord}</span>
       <p className="pq-second">
         <AttrWords attrs={attrs} field="before" text={String(data.before ?? '')} classId={classId} />{' '}
         {result ? (
           <span className="gap-result">
             <span className={s?.max === 0 ? 'ans' : s?.got ? 'ans right' : 'ans wrong'}>{v || '—'}</span>
-            {s?.max === 0 ? <span className="sr-only">No answer key yet. Your teacher can review this answer.</span> : s?.got ? TICK : !hideAnswers && <span className="fix">{result.k.answers?.[0]}</span>}
+            {s?.max === 0 ? <span className="sr-only">Your teacher will check this one.</span> : s?.got ? TICK : !hideAnswers && <span className="fix">{result.k.answers?.[0]}</span>}
           </span>
         ) : (
           <GapInput min={14} className="pq-tr-input" aria-label="Your answer" value={v} disabled={locked} onChange={(e) => onChange?.(e.target.value)} />
         )}{' '}
+        {/* The word to use sits by the gap, so a question takes two lines, not three. */}
+        {data.keyWord && <><span className="pq-key">{data.keyWord}</span>{' '}</>}
         <AttrWords attrs={attrs} field="after" text={String(data.after ?? '')} classId={classId} />
+        {range && (
+          <span className={'hint pq-count' + ((data.max && n > data.max) || (data.min && v && n < data.min) ? ' off' : '')}>
+            {n} {n === 1 ? 'word' : 'words'} · {range}, using the word in capitals
+          </span>
+        )}
       </p>
-      {range && (
-        <span className={'hint pq-count' + ((data.max && n > data.max) || (data.min && v && n < data.min) ? ' off' : '')}>
-          {n} {n === 1 ? 'word' : 'words'} · {range}, using the word in capitals
-        </span>
-      )}
     </div>
   );
 }
@@ -375,6 +377,9 @@ function Odd({ id, data, value, onChange, result, locked, num, hideAnswers, attr
   );
 }
 
+/** What learners are told about a gapped text, true to how many sentences are left over. */
+export const gapsHint = (extras: number) => `Put the right sentence in each gap.${extras === 1 ? ' One sentence is extra.' : extras > 1 ? ` ${extras} sentences are extra.` : ''}`;
+
 function Gapped({ id, data, value, onChange, result, locked, num, hideAnswers, attrs, classId }: Props) {
   const opts: string[] = data.options ?? [];
   const n: number = data.gaps ?? 0;
@@ -391,7 +396,7 @@ function Gapped({ id, data, value, onChange, result, locked, num, hideAnswers, a
     <div className="pq-gapped-q">
       <span className="pq-instr-line">
         {num(id)}
-        <span className="hint">Put the right sentence in each gap. One sentence is extra.</span>
+        <span className="hint">{gapsHint(opts.length - n)}</span>
       </span>
       <div className="pq-gapped-text">
         {paras.map((para, pi) => (
@@ -574,8 +579,9 @@ function Dictation({ id, data, value, onChange, result, locked, num, hideAnswers
       return 0;
     }
   });
-  const limit = Number(data.replays) || 2;
-  const left = limit >= 99 ? Infinity : Math.max(0, limit - plays);
+  // In a downloaded lesson the class listens to this device, as often as the teacher likes.
+  const here = !!useContext(OfflineAnswers), limit = Number(data.replays) || 2;
+  const left = here || limit >= 99 ? Infinity : Math.max(0, limit - plays);
   const play = () => {
     if (left <= 0 || result) return;
     speak(data.say ?? '', data.accent === 'GA' ? 'GA' : 'RP');
@@ -593,7 +599,7 @@ function Dictation({ id, data, value, onChange, result, locked, num, hideAnswers
     <div className="pq-dict">
       <span className="pq-dict-head">
         {num(id)}
-        <button type="button" className="btn small-btn pq-play" disabled={locked || !!result || left <= 0} onClick={play}>
+        <button type="button" className="btn small-btn pq-play" disabled={(locked && !here) || !!result || left <= 0} onClick={play}>
           {SPEAKER} {plays === 0 ? 'Listen' : 'Listen again'}
         </button>
         <span className="hint">{result ? '' : left === Infinity ? 'Replay as often as you like' : left > 0 ? `${left} ${left === 1 ? 'play' : 'plays'} left` : 'No plays left'} · {data.count ?? '?'} words</span>
@@ -653,7 +659,7 @@ function Pairs({ id, data, value, onChange, result, locked, num, hideAnswers }: 
 export function Crossword({ id, data, value, onChange, result, locked, num, hideAnswers, given }: Pick<Props, 'id' | 'data' | 'value' | 'onChange' | 'result' | 'locked' | 'num' | 'hideAnswers'> & { given?: Record<string, string> }) {
   const rows: number = data.rows ?? 0;
   const cols: number = data.cols ?? 0;
-  const clues: { n: number; dir: string; row: number; col: number; len: number; clue: string }[] = data.clues ?? [];
+  const clues: { n: number; dir: string; row: number; col: number; len: number; clue: ReactNode }[] = data.clues ?? [];
   const cells: Record<string, string> = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const [active, setActive] = useState<number | null>(null);
   const inGrid = new Map<string, { n?: number; clues: number[] }>();

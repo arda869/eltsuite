@@ -105,7 +105,7 @@ export const WIDE_KINDS: ActivityKind[] = ['board', 'opinion', 'findSomeone', 'p
 
 /** A task written in two or more versions, and an ordinary task's own cards to cut out. */
 export const VERSIONS_PAPER: PaperKind = { form: 'halves', line: 'One each: ', each: 'One set for each pair' };
-export const CARDS_PAPER: PaperKind = { form: 'cards', line: 'Cards to cut out', each: 'One set for each group' };
+export const CARDS_PAPER: PaperKind = { form: 'cards', line: 'Cards to cut out, on their own page after the lesson', each: 'One set for each group' };
 
 /** "A or B", "A, B or C". */
 export const lettersLine = (letters: string[]) => letters.join(', ').replace(/, ([^,]*)$/, ' or $1');

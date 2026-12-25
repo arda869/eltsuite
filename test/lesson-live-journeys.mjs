@@ -70,7 +70,7 @@ export const lessonLiveJourneys = ({ session, axe, BASE, out }) => ({
     await axe(p, 'Class video: folded', out);
     // Editing during the lesson: the settings' tabs come in under the same pictures.
     await fold.click();
-    await p.locator('.task-frame').getByRole('button', { name: 'Edit', exact: true }).click();
+    await p.locator('.task-frame').getByRole('button', { name: 'Edit the lesson', exact: true }).click();
     await p.locator('.task-side.folds .cv').waitFor(); await steady('Editing');
     await p.locator('.ProseMirror .match-q, .ProseMirror .node-match, .ProseMirror .ar-rest').first().click();
     const el = p.locator('.el-tabs [role="tab"]').nth(1);

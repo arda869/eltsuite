@@ -25,7 +25,7 @@ export function ReadingPanel({ editor, node, pos, space, update, colour }: Eleme
   const results = piecesIn(node, 'result');
   const words = (p: PieceAt) => plainWords((p.node.firstChild?.toJSON() ?? {}) as JSONContent).trim();
   const drop = async (p: PieceAt, what: string) => {
-    if (!isBlank(p.node.toJSON() as JSONContent) && !(await ask(`Remove ${words(p) ? `“${words(p)}”` : `this ${what}`}? Its text${p.node.attrs.src ? ' and photo go' : ' goes'} too.`, { ok: 'Remove' }))) return;
+    if (!isBlank(p.node.toJSON() as JSONContent) && !(await ask(`Remove this ${what}? ${[words(p) ? `“${words(p)}”` : 'Its text', ...(what === 'question' ? ['its answers'] : []), ...(p.node.attrs.src ? ['its photo'] : [])].join(', ').replace(/, ([^,]*)$/, ' and $1')} ${words(p) || !p.node.attrs.src && what !== 'question' ? 'goes' : 'go'} too. You can’t undo this.`, { ok: 'Remove' }))) return;
     removePiece(editor, pos, p.pos);
   };
   const typed = <PSeg<HeadType> label={look.typeName} value={headType(style, m)} options={look.types.map((t) => [t, TYPE_NAMES[t]] as const)} set={(type) => set({ type })} />;

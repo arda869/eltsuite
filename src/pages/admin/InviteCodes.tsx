@@ -1,11 +1,17 @@
 import { copyText } from '../../lib/copyText';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Window } from '../../components/Window';
+import { MoreButton } from '../../components/MoreButton';
+import { UiIcon } from '../../components/UiIcon';
+import type { MenuItem } from '../../components/ContextMenu';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
 import { ask } from '../../lib/ask';
+import { Chevron } from '../../components/Chevron';
 import { Select } from '../../components/Select';
 import { limitMessage, orgHasRoom, PLANS, type Org } from '../../lib/admin';
 import { codeLink, codeState, deleteCode, makeCode, resendCode, setCodeOff, updateCodeAccess, useCodes, type InviteAccess, type InviteCode } from '../../lib/codes';
-import { Empty, PageHead, Panel, Setting, Switch, ago, dateStr, useNote } from './ui';
+import { Empty, PageHead, Panel, Setting, Switch, ago, dateStr, plural, useNote } from './ui';
 import { setSignUpOpen, useSignUp } from '../../lib/signup';
 import { deleteInvitationRequest, inviteFromRequest, useInvitationRequests, type InvitationRequest } from '../../lib/invitationRequests';
 
@@ -21,7 +27,6 @@ const LASTS: { v: string; label: string }[] = [
   { v: '90', label: '90 days' },
   { v: '0', label: 'No end' },
 ];
-const STATE: Record<ReturnType<typeof codeState>, string> = { open: 'Open', used: 'Used up', expired: 'Run out', off: 'Turned off' };
 
 function InvitePermissions({ access, orgName, onChange }: {
   access: InviteAccess;
@@ -30,8 +35,8 @@ function InvitePermissions({ access, orgName, onChange }: {
 }) {
   return (
     <fieldset className="ic-access">
-      <legend>Plan and access for the invited teacher</legend>
-      {orgName ? <span className="hint">Inherits the plan from {orgName}.</span> : (
+      <legend>Plan and access</legend>
+      {orgName ? <span className="hint">Their plan comes from {orgName}.</span> : (
         <Select
           value={access.plan ?? 'free'}
           options={PLANS.filter(p => p.k !== 'school').map(p => ({ v: p.k, label: p.label, hint: p.about }))}
@@ -40,12 +45,12 @@ function InvitePermissions({ access, orgName, onChange }: {
         />
       )}
       <label><input type="checkbox" checked={!!access.aiAccess} onChange={e => onChange({ ...access, aiAccess: e.target.checked })} /> AI features</label>
-      {!orgName && <label><input type="checkbox" checked={!!access.teacherTrainer} onChange={e => onChange({ ...access, teacherTrainer: e.target.checked })} /> Make teacher-training courses and enrol trainees</label>}
+      {!orgName && <label><input type="checkbox" checked={!!access.teacherTrainer} onChange={e => onChange({ ...access, teacherTrainer: e.target.checked })} /> Can make teacher training classes</label>}
     </fieldset>
   );
 }
 
-export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
+export function InviteCodes({ org, orgs, way, making: makingNow = false, onMaking }: { org?: Org | null; orgs?: Org[]; way?: ReactNode; making?: boolean; onMaking?: (v: boolean) => void }) {
   const { user, profile } = useAuth();
   const superView = !org; // Super Admin: every code, for any organisation
   const list = useCodes(true, org?.id ?? null);
@@ -61,7 +66,12 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
   const [made, setMade] = useState('');
   const [toast, say] = useNote();
   const signUp = useSignUp();
+  const [params] = useSearchParams();
   const [opening, setOpening] = useState(false);
+  const [mine, setMine] = useState(params.get('new') === '1');
+  const making = makingNow || mine;
+  const setMaking = (v: boolean) => { setMine(v); onMaking?.(v); if (v) setMade(''); };
+  const [giving, setGiving] = useState<InvitationRequest | null>(null);
   const turnSignUp = async (v: boolean) => {
     if (v && !(await ask('Open sign-up? Anyone can then make a teacher account without an invitation, and the public pages say “Sign up free”. You can turn it off again at any time.', { ok: 'Open sign-up' }))) return;
     setOpening(true);
@@ -90,9 +100,9 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
       setEmail('');
       setName('');
       setAccess({});
-      say(clean ? `Code ${code} made. We’ll usually email it to ${clean} within 15 minutes.` : `Code ${code} made.`);
+      say(clean ? `Code ${code} made. We’ll usually email it to ${clean} within five minutes.` : `Code ${code} made.`);
     } catch {
-      say(full ? limitMessage(target!, 'teachers') : 'That didn’t work. Try again.');
+      say(full ? limitMessage(target!, 'teachers', superView ? 'super' : 'admin') : 'We couldn’t make the code just now. Check your connection and try again.');
     }
     setBusy(false);
   };
@@ -103,9 +113,9 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
     );
   const remove = async (c: InviteCode) => {
     if (!(await ask(`Delete the code ${c.code}? Nobody can use it any more. Accounts already made with it stay. You can’t undo this.`, { ok: 'Delete code', danger: true }))) return;
-    await deleteCode(c.code).then(() => say(`${c.code} is deleted.`), () => say('That didn’t work. Try again.'));
+    await deleteCode(c.code).then(() => say(`${c.code} is deleted.`), () => say('We couldn’t delete that just now. Check your connection and try again.'));
   };
-  const toggle = (c: InviteCode) => void setCodeOff(c.code, !c.off).then(() => say(c.off ? `${c.code} is on again.` : `${c.code} is turned off.`), () => say('That didn’t work. Try again.'));
+  const toggle = (c: InviteCode) => void setCodeOff(c.code, !c.off).then(() => say(c.off ? `${c.code} is on again.` : `${c.code} is turned off.`), () => say('We couldn’t change that code just now. Check your connection and try again.'));
   // Teachers who asked for an invitation on the public homepage (super admins only).
   const requests = useInvitationRequests(superView);
   const [requestAccess, setRequestAccess] = useState<Record<string, InviteAccess>>({});
@@ -116,41 +126,26 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
     setSending(r.id);
     try {
       const code = await inviteFromRequest(r, me, requestAccess[r.id]);
-      say(`Code ${code} made for ${r.name}. We’ll usually email it to ${r.email} within 15 minutes.`);
+      say(`Code ${code} made for ${r.name}. We’ll usually email it to ${r.email} within five minutes.`);
     } catch {
-      say('That didn’t work. Try again.');
+      say('We couldn’t make the code just now. Check your connection and try again.');
     }
     setSending('');
   };
   const dismiss = async (r: InvitationRequest) => {
     if (!(await ask(`Delete the request from ${r.name}? They won’t hear from us about it. You can’t undo this.`, { ok: 'Delete request', danger: true }))) return;
-    await deleteInvitationRequest(r.id).then(() => say('Request deleted.'), () => say('That didn’t work. Try again.'));
+    await deleteInvitationRequest(r.id).then(() => say('Request deleted.'), () => say('We couldn’t delete that just now. Check your connection and try again.'));
   };
   const requestRow = (r: InvitationRequest) => (
-    <li key={r.id} className={'ic-row' + (r.invited ? ' closed' : '')}>
-      <span className="ic-main">
-        <b>{r.name}</b>
-        <span className={'hq-tag' + (r.invited ? ' quiet' : '')}>{r.invited ? 'Invited' : 'Waiting'}</span>
+    <li key={r.id} className="ic-req">
+      <span>
+        <b className="ic-t">{r.name}</b>
+        <span className="ic-s">{[r.email, r.place, r.teaches].filter(Boolean).join(' · ')}</span>
+        {r.note && <span className="ic-s">“{r.note}”</span>}
       </span>
-      <div className="ic-about">
-        <span>{[r.email, r.place, r.teaches].filter(Boolean).join(' · ')}</span>
-        {!r.invited && <InvitePermissions
-          access={requestAccess[r.id] ?? {}}
-          onChange={access => setRequestAccess(current => ({ ...current, [r.id]: access }))}
-        />}
-        {r.note && <span className="ic-used">“{r.note}”</span>}
-        <span>{`asked ${ago(r.at)}`}{r.invited ? ` · code ${r.invited} sent${r.invitedBy ? ` by ${r.invitedBy}` : ''}${r.invitedAt ? `, ${ago(r.invitedAt)}` : ''}` : ''}</span>
-      </div>
-      <span className="hq-reg-acts">
-        {!r.invited && (
-          <button type="button" className="btn primary small" disabled={!!sending} onClick={() => void invite(r)}>
-            {sending === r.id ? 'Sending…' : 'Send invitation'}
-          </button>
-        )}
-        <button type="button" className="btn small" onClick={() => void dismiss(r)}>
-          Delete
-        </button>
-      </span>
+      <span className="ic-s">{r.invited ? `Invited ${r.invitedAt ? ago(r.invitedAt) : ''}` : `Asked ${ago(r.at)}`}</span>
+      {!r.invited && <button type="button" className="btn small-btn" disabled={!!sending} onClick={() => void invite(r)}>{sending === r.id ? 'Sending…' : 'Send invitation'}</button>}
+      <MoreButton label={`More for ${r.name}`} items={() => [...(r.invited ? [] : [{ label: 'Choose plan and access…', onClick: () => setGiving(r) } as MenuItem, 'sep' as const]), { label: 'Delete the request', danger: true, onClick: () => void dismiss(r) }]} />
     </li>
   );
   const open = list?.filter((c) => codeState(c) === 'open') ?? [];
@@ -167,158 +162,98 @@ export function InviteCodes({ org, orgs }: { org?: Org | null; orgs?: Org[] }) {
       setSavingAccess(false);
     }
   };
-  const row = (c: InviteCode) => {
-    const st = codeState(c);
-    const people = Object.values(c.usedBy ?? {});
-    return (
-      <li key={c.code} className={'ic-row' + (st !== 'open' ? ' closed' : '')}>
-        <span className="ic-main">
-          <code className="ic-code">{c.code}</code>
-          <span className={'hq-tag' + (st === 'open' ? '' : ' quiet')}>{STATE[st]}</span>
-        </span>
-        <div className="ic-about">
-          <span>
-            {[c.email ? `for ${c.name ? `${c.name}, ` : ''}${c.email}` : c.name ? `for ${c.name}` : 'anyone with the code', superView ? (c.orgName ? `joins ${c.orgName}` : 'no organisation') : ''].filter(Boolean).join(' · ')}
-          </span>
-          <span>
-            {superView && !c.org && (c.plan === 'teacher' ? 'Teacher plan · ' : 'Free plan · ')}
-            {c.aiAccess && 'AI features · '}
-            {c.teacherTrainer && 'Teacher training · '}
-            {`used ${c.uses ?? 0} of ${c.maxUses}`}
-            {c.expires ? ` · ${c.expires < Date.now() ? 'ran out' : 'until'} ${dateStr(c.expires)}` : ' · no end'}
-            {c.email ? (c.mailed ? ` · emailed ${ago(c.mailed)}` : ' · email going out soon') : ''}
-            {` · made by ${c.byName}, ${ago(c.at)}`}
-          </span>
-          {people.length > 0 && <span className="ic-used">Accounts made: {people.map((p) => p.name || p.email).join(', ')}</span>}
-          {superView && st === 'open' && editing?.code === c.code && (
-            <div>
-              <InvitePermissions access={editing.access} orgName={c.org ? c.orgName || 'their organisation' : undefined} onChange={access => setEditing({ code: c.code, access })} />
-              <button type="button" className="btn primary small" disabled={savingAccess} onClick={() => void saveAccess(c, editing.access)}>Save access</button>
-              <button type="button" className="btn small" disabled={savingAccess} onClick={() => setEditing(null)}>Cancel</button>
-            </div>
-          )}
-        </div>
-        <span className="hq-reg-acts">
-          {st === 'open' && (
-            <>
-              {superView && editing?.code !== c.code && <button type="button" className="btn link small" disabled={savingAccess} onClick={() => setEditing({ code: c.code, access: { plan: c.plan, aiAccess: c.aiAccess, teacherTrainer: c.teacherTrainer } })}>Edit plan and access</button>}
-              <button type="button" className="btn link small" onClick={() => copy(c.code, 'The code is')}>
-                Copy code
-              </button>
-              <button type="button" className="btn link small" onClick={() => copy(codeLink(c.code), 'The link is')}>
-                Copy link
-              </button>
-              {c.email && c.mailed ? (
-                <button type="button" className="btn link small" onClick={() => void resendCode(c.code).then(() => say(`The email to ${c.email} is queued to send again.`))}>
-                  Send again
-                </button>
-              ) : null}
-            </>
-          )}
-          {(st === 'open' || st === 'off') && (
-            <button type="button" className="btn small" onClick={() => toggle(c)}>
-              {c.off ? 'Turn on' : 'Turn off'}
-            </button>
-          )}
-          <button type="button" className="btn small" onClick={() => void remove(c)}>
-            Delete
-          </button>
-        </span>
-      </li>
-    );
-  };
-  return (
-    <div className="hq-page">
-      <PageHead
-        title="Invitation codes"
-        lede={
-          superView && signUp?.open
-            ? 'Sign-up is open: anyone can make a teacher account. Codes still work, and a code for an organisation also makes the teacher one of its teachers.'
-            : superView
-            ? 'ELT Suite is open by invitation for now. A new teacher types a code in on the sign-in page (“I have an invitation”) to make their account. A code for an organisation also makes them one of its teachers.'
-            : `New teachers type one of these codes in on the sign-in page (“I have an invitation”) to make their account and join ${org!.name}.`
-        }
-      />
+  const table = (codes: InviteCode[]) => (
+    <div className="hq-table-wrap ic-table">
+      <table className="hq-table">
+        <thead><tr><th>Code</th><th>Who it’s for</th><th>Used</th><th>Until</th><th><span className="hq-sr">Actions</span></th></tr></thead>
+        <tbody>
+          {codes.map((c) => {
+            const st = codeState(c), people = Object.values(c.usedBy ?? {}).map((x) => x.name || x.email);
+            const gives = [superView && c.orgName ? `Joins ${c.orgName}` : '', superView && !c.org ? (c.plan === 'teacher' ? 'Teacher plan' : 'Free plan') : '', c.aiAccess ? 'AI features' : '', c.teacherTrainer ? 'Teacher training' : ''].filter(Boolean).join(' · ');
+            return (
+              <tr key={c.code} className="still">
+                <td data-label="Code"><code className="ic-code">{c.code}</code></td>
+                <td data-label="Who it’s for"><span className="ic-t">{c.name || c.email || 'Anyone with the code'}</span>{(gives || (c.name && c.email)) && <span className="ic-s">{[c.name ? c.email : '', gives].filter(Boolean).join(' · ')}</span>}</td>
+                <td data-label="Used"><span className="ic-t">{`${c.uses ?? 0} of ${c.maxUses}`}</span>{people.length > 0 && <span className="ic-s">{new Intl.ListFormat('en-GB').format(people.length > 2 ? [people[0], plural(people.length - 1, 'other')] : people)}</span>}</td>
+                <td data-label="Until"><span className="ic-t">{st === 'off' ? 'Turned off' : st === 'used' ? 'Used up' : c.expires ? dateStr(c.expires) : 'No end'}</span>{st === 'expired' && <span className="ic-s">Run out</span>}</td>
+                <td className="hq-acts" data-label="">
+                  {st === 'open' && <button type="button" className="btn small-btn" onClick={() => copy(codeLink(c.code), 'The link is')}>Copy link</button>}{' '}
+                  <MoreButton label={`More for ${c.code}`} items={() => [
+                    ...(st === 'open' ? [{ label: 'Copy the code', onClick: () => copy(c.code, 'The code is') }, ...(superView ? [{ label: 'Change plan and access…', onClick: () => setEditing({ code: c.code, access: { plan: c.plan, aiAccess: c.aiAccess, teacherTrainer: c.teacherTrainer } }) }] : []), ...(c.email && c.mailed ? [{ label: 'Send the email again', onClick: () => void resendCode(c.code).then(() => say(`The email to ${c.email} is queued to send again.`)) }] : [])] as MenuItem[] : []),
+                    ...(st === 'open' || st === 'off' ? [{ label: c.off ? 'Turn on' : 'Turn off', onClick: () => toggle(c) } as MenuItem] : []),
+                    ...(st === 'open' || st === 'off' ? ['sep' as const] : []),
+                    { label: 'Delete the code', danger: true, onClick: () => void remove(c) },
+                  ]} />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+  const edited = editing && list?.find((c) => c.code === editing.code);
+  const makeButton = <button type="button" className={'btn' + (superView || !open.length ? ' primary' : '')} onClick={() => setMaking(true)}><UiIcon name="plus" size={15} /> Make a code</button>;
+  const body = (
+    <>
+      {superView && (requests === null || requests.length > 0) && (
+        <Panel title="Asking for an invitation">
+          {!waiting.length ? <p>Nobody is waiting.</p> : <ul className="ic-reqs">{waiting.map(requestRow)}</ul>}
+          {invited.length > 0 && <details className="ic-done"><summary>Already invited ({invited.length}) <Chevron /></summary><ul className="ic-reqs">{invited.map(requestRow)}</ul></details>}
+        </Panel>
+      )}
+      {list === null ? null : !open.length ? <Empty title="No open codes" text={superView ? 'Make a code, then send the link to a teacher.' : 'Good for a staff meeting: everyone types the same code and joins at once.'} action={superView ? undefined : makeButton} /> : table(open)}
+      {closed.length > 0 && <details className="ic-done"><summary>Used, run out or turned off ({closed.length}) <Chevron /></summary>{table(closed)}</details>}
       {superView && (
-        <Panel title="Sign-up">
-          <Setting
-            title="Open sign-up"
-            about={signUp?.open ? `On${signUp.at?.toDate ? ` since ${dateStr(signUp.at.toDate().getTime())}` : ''}. Anyone can make a teacher account without an invitation.` : 'Off. New teachers need an invitation code or an organisation’s invitation.'}
-          >
-            <Switch on={!!signUp?.open} disabled={!signUp || opening} onChange={(v) => void turnSignUp(v)} label="Open sign-up" />
+        <Panel>
+          <Setting title="Let anyone sign up" about={signUp?.open ? `On${signUp.at?.toDate ? ` since ${dateStr(signUp.at.toDate().getTime())}` : ''}. Anyone can make a teacher account without an invitation.` : 'Off. New teachers need an invitation.'}>
+            <Switch on={!!signUp?.open} disabled={!signUp || opening} onChange={(v) => void turnSignUp(v)} label="Let anyone sign up" />
           </Setting>
         </Panel>
       )}
-      {superView && (
-        <Panel title={`Invitation requests${waiting.length ? ` (${waiting.length})` : ''}`}>
-          {requests === null ? null : !waiting.length ? (
-            <Empty title="No requests waiting" text="When a teacher asks for an invitation on the homepage, they appear here. Send an invitation and we email them a code for their address." />
+      {making && (
+        <Window title={made ? 'Your code is ready' : 'Make a code'} size="sm" steady onClose={() => setMaking(false)} actions={made ? (
+          <><button type="button" className="btn" onClick={() => copy(made, 'The code is')}>Copy the code</button><button type="button" className="btn primary" onClick={() => copy(codeLink(made), 'The link is')}>Copy the link</button></>
+        ) : (
+          <><button type="button" className="btn" onClick={() => setMaking(false)}>Cancel</button><button type="button" className="btn primary" disabled={!emailOk || !usesOk || busy || (full && !superView)} onClick={() => void make()}>{busy ? 'One moment…' : 'Make the code'}</button></>
+        )}>
+          {made ? (
+            <div className="ic-new" role="status"><code>{made}</code><p>{clean ? '' : 'Teachers type it in on the sign-in page, under “I have an invitation”. The link does it for them.'}</p></div>
           ) : (
-            <ul className="hq-supers ic-list">{waiting.map(requestRow)}</ul>
+            <div className="ic-win">
+              {superView && <label className="ic-f"><span>Organisation</span><Select value={forOrg} options={[{ v: '', label: 'None: a teacher on their own' }, ...(orgs ?? []).map((o) => ({ v: o.id, label: o.name }))]} onChange={setForOrg} label="Organisation" /></label>}
+              <div className="ic-2">
+                <label className="ic-f"><span>For how many teachers</span><input className="hq-in" type="number" min={1} max={500} value={clean ? '1' : uses} disabled={!!clean} onChange={(e) => setUses(e.target.value)} /></label>
+                <label className="ic-f"><span>Lasts</span><Select value={days} options={LASTS} onChange={setDays} label="How long the code lasts" /></label>
+              </div>
+              {superView && <label className="ic-f"><span>Email it to (optional)</span><input className="hq-in" type="email" autoComplete="off" placeholder="name@school.example" value={email} onChange={(e) => setEmail(e.target.value)} /></label>}
+              {superView && <InvitePermissions access={access} orgName={target?.name} onChange={setAccess} />}
+              {!emailOk && <span className="hint">Check the email.</span>}
+              {!usesOk && <span className="hint">Choose from 1 to 500 teachers.</span>}
+              {full && <span className="hint ic-full">{superView ? `${target!.name} is at its limit of teachers: nobody can join it with a code until you raise the limit in its Plan and limits.` : limitMessage(target!, 'teachers', 'admin')}</span>}
+            </div>
           )}
-          {invited.length > 0 && (
-            <details className="ic-done">
-              <summary>Already invited ({invited.length})</summary>
-              <ul className="hq-supers ic-list">{invited.map(requestRow)}</ul>
-            </details>
-          )}
-        </Panel>
+        </Window>
       )}
-      <Panel title="Make a code">
-        <div className="ic-form">
-          {superView && (
-            <label className="ic-f">
-              <span>Organisation</span>
-              <Select value={forOrg} options={[{ v: '', label: 'None: a teacher on their own' }, ...(orgs ?? []).map((o) => ({ v: o.id, label: o.name }))]} onChange={setForOrg} label="Organisation" />
-            </label>
-          )}
-          <label className="ic-f">
-            <span>Only for this email (optional)</span>
-            <input className="hq-in" type="email" autoComplete="off" placeholder="We email the code there" value={email} onChange={(e) => setEmail(e.target.value)} />
-          </label>
-          <label className="ic-f">
-            <span>Their name (optional)</span>
-            <input className="hq-in" autoComplete="off" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <label className="ic-f small">
-            <span>How many teachers</span>
-            <input className="hq-in" type="number" min={1} max={500} value={clean ? '1' : uses} disabled={!!clean} onChange={(e) => setUses(e.target.value)} />
-          </label>
-          <label className="ic-f small">
-            <span>Lasts</span>
-            <Select value={days} options={LASTS} onChange={setDays} label="How long the code lasts" />
-          </label>
-        </div>
-        {superView && <InvitePermissions access={access} orgName={target?.name} onChange={setAccess} />}
-        {!emailOk && <span className="hint">Check the email.</span>}
-        {!usesOk && <span className="hint">Choose from 1 to 500 teachers.</span>}
-        {full && <span className="hint ic-full">{superView ? `${target!.name} is at its limit of teachers: nobody can join it with a code until you raise the limit.` : limitMessage(target!, 'teachers')}</span>}
-        <div className="ic-go">
-          <button type="button" className="btn primary" disabled={!emailOk || !usesOk || busy || (full && !superView)} onClick={() => void make()}>
-            {busy ? 'One moment…' : 'Make code'}
-          </button>
-          {made && (
-            <span className="ic-made" role="status">
-              <code className="ic-code big">{made}</code>
-              <button type="button" className="btn link small" onClick={() => copy(made, 'The code is')}>
-                Copy code
-              </button>
-              <button type="button" className="btn link small" onClick={() => copy(codeLink(made), 'The link is')}>
-                Copy link
-              </button>
-            </span>
-          )}
-        </div>
-      </Panel>
-      <Panel title={`Open codes${open.length ? ` (${open.length})` : ''}`}>
-        {list === null ? null : !open.length ? <Empty title="No open codes" text="Codes you make appear here until they’re used up, run out or turned off." /> : <ul className="hq-supers ic-list">{open.map(row)}</ul>}
-      </Panel>
-      {closed.length > 0 && (
-        <Panel title={`Used, run out or turned off (${closed.length})`}>
-          <ul className="hq-supers ic-list">{closed.map(row)}</ul>
-        </Panel>
+      {editing && edited && (
+        <Window title={`Plan and access for ${edited.code}`} size="sm" onClose={() => setEditing(null)} actions={<><button type="button" className="btn" onClick={() => setEditing(null)}>Cancel</button><button type="button" className="btn primary" disabled={savingAccess} onClick={() => void saveAccess(edited, editing.access)}>Save</button></>}>
+          <div className="ic-win"><InvitePermissions access={editing.access} orgName={edited.org ? edited.orgName || 'their organisation' : undefined} onChange={(v) => setEditing({ code: edited.code, access: v })} /></div>
+        </Window>
+      )}
+      {giving && (
+        <Window title={`Plan and access for ${giving.name}`} size="sm" onClose={() => setGiving(null)} actions={<><button type="button" className="btn" onClick={() => setGiving(null)}>Cancel</button><button type="button" className="btn primary" onClick={() => { const r = giving; setGiving(null); void invite(r); }}>Send invitation</button></>}>
+          <div className="ic-win"><InvitePermissions access={requestAccess[giving.id] ?? {}} onChange={(v) => setRequestAccess((all) => ({ ...all, [giving.id]: v }))} /></div>
+        </Window>
       )}
       {toast}
+    </>
+  );
+  // In an organisation, this is the second half of Invitations: the page and its title are OrgInvites’.
+  if (org) return <>{way}{body}</>;
+  return (
+    <div className="hq-page">
+      <PageHead title="Invitations" lede={signUp?.open ? 'Anyone can sign up at the moment. Codes still work.' : 'New teachers need an invitation. Send them a code, or its link.'} actions={makeButton} />
+      {body}
     </div>
   );
 }

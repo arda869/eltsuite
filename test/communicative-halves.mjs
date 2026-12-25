@@ -55,7 +55,7 @@ try {
  await p.getByRole('button',{name:'New pair work',exact:false}).first().click();await p.locator('.task-editor .ProseMirror:visible').first().waitFor();
  assert.equal(await p.locator('.task-row.on:not(.half-row) + .half-row').count(),0);
  await p.locator('.task-editor .ProseMirror').first().focus();
- const trigger=p.locator('.lesson-tools-row .tb-add').first(),dialog=p.getByRole('dialog',{name:'Add to the task'});await trigger.click();if(!await dialog.isVisible())await trigger.click();
+ const trigger=p.locator('.lesson-tools-row .tb-add').first(),dialog=p.getByRole('dialog',{name:'Add to task'});await trigger.click();if(!await dialog.isVisible())await trigger.click();
  await dialog.getByRole('searchbox',{name:'Search what you can add'}).fill('spot the difference');await dialog.getByRole('option',{name:'Add spot the difference',exact:true}).click();
  await p.locator('.task-row.on:not(.half-row) + .half-row').waitFor({timeout:30000});
  assert.equal(await p.locator('.task-row.on:not(.half-row) + .half-row + .half-row').count(),1,'a new spot the difference has learner B as soon as it is added');

@@ -52,7 +52,7 @@ export function ProxyGate({ children }: { children: ReactNode }) {
   };
   if (!info.signedIn || !user)
     return (
-      <div className="signin">
+      <main className="signin">
         <div className="card">
           <h1>Opening {info.name.split(' ')[0]}’s view…</h1>
           {error && <span className="error">{error}</span>}
@@ -62,7 +62,7 @@ export function ProxyGate({ children }: { children: ReactNode }) {
             </button>
           )}
         </div>
-      </div>
+      </main>
     );
   return (
     <>
@@ -96,7 +96,7 @@ function GuestGate({ info, error, children }: { info: NonNullable<ReturnType<typ
   // The code page: back to the lesson with the same code; another code joins that lesson instead.
   if (joining) return !over && info.signedIn && pathname.split('/')[2] === info.code ? <Navigate to={info.path} replace /> : <>{children}</>;
   if (over) return <div className="shell"><main className="guest-over"><LessonOver /></main></div>;
-  if (!info.signedIn || !user || !ready) return <div className="signin"><div className="card"><h1>Opening your lesson…</h1></div></div>;
+  if (!info.signedIn || !user || !ready) return <main className="signin"><div className="card"><h1>Opening your lesson…</h1></div></main>;
   if (!pathname.startsWith('/learn/')) return <Navigate to={info.path} replace />;
   return <>{children}</>;
 }

@@ -64,15 +64,19 @@ async function openTask(p, title, kind) {
   await node.waitFor();
   return node;
 }
-const promptRows = async node => {
-  const rows = await node.locator('.ig-row:not(.ig-head):not(.ig-ghost)').count();
-  const out = [];
-  // Word cells use the card editor (an editable field, not an input).
-  for (let r = 0; r < rows; r++) out.push(await node.locator(`[data-cell="${r}:0"]`).evaluate(e => e instanceof HTMLInputElement ? e.value : e.innerText.replace(/\n+$/, '')));
-  return out;
-};
-// At rest the activity is a summary: its items, numbered.
-const summaryItems = async node => (await node.locator('.ca-sum-items > li').allTextContents()).map(text => text.replace(/^\d+\s*/, '').trim());
+// What the activity holds, whichever way it is drawn: its items in order, and its useful language.
+const inActivity = (node, read) => node.evaluate((el, read) => {
+  const { editor } = el.closest('.ProseMirror'), kind = [...el.classList].find(name => name.startsWith('ca-editing-')).slice('ca-editing-'.length);
+  let found; editor.state.doc.descendants(n => { if (n.type.name === 'communicativeActivity' && n.attrs.kind === kind) found = n.toJSON(); return !found; });
+  return read === 'useful' ? found.attrs.settings.useful : found.content.map(item => item.attrs.title);
+}, read);
+const promptRows = node => inActivity(node, 'items');
+const usefulOf = node => inActivity(node, 'useful');
+// A click on the activity opens its settings on the right, with the button for the Hub's ideas at the end.
+async function ideasOf(p, node) {
+  await node.locator('.ca-part').first().click();
+  return p.locator('.ca-panel-ideas');
+}
 
 try {
   if (server) {
@@ -106,8 +110,8 @@ try {
   const fitOn = async id => { await p.goto(`${base}/resource-hub?activity=${id}`); const line = p.locator('.hb-act-fit'); await line.waitFor(); return (await line.innerText()).replace(/\s+/g, ' ').trim(); };
   assert.equal(await fitOn('otg-063'), 'Fits Marta and B1 Tuesday');
   assert.equal(await fitOn('otg-061'), 'Marta: not for one-to-one · Fits B1 Tuesday and A2 Teens');
-  // An activity no editor has checked matches on the level only, and says so.
-  assert.equal(await fitOn('otg-064'), 'Fits Marta · Suitability not checked yet');
+  // An activity no editor has checked matches on the level only. That is our note, so a teacher isn't told.
+  assert.equal(await fitOn('otg-064'), 'Fits Marta');
   await shot(p.locator('.hb-act-side'), '3.06-activity-fit-line');
   await axe(p, '.hb-act-side', 'The fit line on an activity');
 
@@ -151,7 +155,7 @@ try {
   await shot(dialog, '3.07-adapt-review');
   await axe(p, '[role=dialog]', 'Adapt for my class, the review');
   await dialog.getByRole('button', { name: 'Add it to the class' }).click();
-  await dialog.getByText('Ready in A2 Teens').waitFor();
+  await dialog.getByText('It’s in A2 Teens').waitFor();
   const added = await p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); return Object.entries(fs).filter(([key]) => /^classes\/fit-teens\/items\/[^/]+\/tasks\//.test(key)).map(([, value]) => JSON.stringify(value)).join(' '); });
   assert.match(added, /How do you get to school\?/);
   assert.match(added, /How often do you help at home\?/);
@@ -170,14 +174,13 @@ try {
   // The button shows how many Hub activities of the same kind there are.
   for (const [title, kind, count] of [['Class survey', 'survey', '1'], ['At the shop', 'cue', '1'], ['Talk about last weekend', 'findSomeone', '2']]) {
     const node = await openTask(t, title, kind);
-    const button = node.getByRole('button', { name: /^Ideas from the Resource Hub/ });
+    const button = await ideasOf(t, node);
     await button.waitFor({ timeout: 20000 });
-    assert.equal(await button.locator('.ca-hub-ideas-n').innerText(), count, `${kind}: ideas from the Hub`);
+    assert.equal(await button.innerText(), `Ideas from the Resource Hub (${count})`, `${kind}: ideas from the Hub`);
   }
   const fsw = t.locator('.ca-editor-node.ca-editing-findSomeone').first();
-  const ideasButton = fsw.getByRole('button', { name: /^Ideas from the Resource Hub/ });
-  await fsw.locator('.ca-sum-head').scrollIntoViewIfNeeded();
-  await shot(fsw, '4.03-ideas-button');
+  const ideasButton = t.locator('.ca-panel-ideas');
+  await shot(t, '4.03-ideas-button');
   await ideasButton.click();
   const drawer = t.getByRole('dialog', { name: 'Find someone who · from the Hub' });
   await drawer.waitFor();
@@ -204,7 +207,7 @@ try {
   await shot(drawer, '4.03-drawer-preview');
   await axe(t, '.hub-ideas', 'Ideas from the Resource Hub');
   // Use this: the Hub's prompts first, the teacher's two after them, nothing else lost. Undo puts it back.
-  assert.deepEqual(await summaryItems(fsw), ['has a pet', 'can swim']);
+  assert.deepEqual(await promptRows(fsw), ['has a pet', 'can swim', '', '', '', '']);
   await weekendIdea.getByRole('button', { name: 'Use this' }).click();
   await drawer.waitFor({ state: 'detached' });
   const used = fsw.locator('.ca-hub-used');
@@ -212,15 +215,14 @@ try {
   assert.deepEqual(await promptRows(fsw), ['went to the cinema', 'cooked something new', 'met an old friend', 'slept in a tent', 'played a sport', 'read a whole book', 'has a pet', 'can swim']);
   assert.equal(await t.evaluate(() => document.activeElement?.textContent), 'Undo');
   // The teacher's own settings stay; the activity had no useful language, so it takes the Hub's.
-  const useful = fsw.locator('.ca-editor-side > label.ca-setting', { hasText: 'Useful language' }).locator('textarea');
-  assert.equal(await useful.inputValue(), 'Did you…? · Yes, I did. · No, I didn’t. · What did you…?');
+  assert.equal(await usefulOf(fsw), 'Did you…? · Yes, I did. · No, I didn’t. · What did you…?');
   await used.scrollIntoViewIfNeeded();
   await shot(fsw, '4.03-used');
   await axe(t, '.ca-editor-node.ca-editing-findSomeone', 'An activity with an idea in it');
   await used.getByRole('button', { name: 'Undo' }).click();
   await used.waitFor({ state: 'detached' });
   assert.deepEqual(await promptRows(fsw), ['has a pet', 'can swim', '', '', '', '']);
-  assert.equal(await t.evaluate(() => document.activeElement?.classList.contains('ca-hub-ideas')), true, 'Undo hands focus back to the ideas button');
+  assert.equal(await t.evaluate(() => document.activeElement?.classList.contains('ca-panel-ideas')), true, 'Undo hands focus back to the ideas button');
   // Escape closes the drawer and returns to the button.
   await ideasButton.click();
   await drawer.waitFor();
@@ -231,7 +233,7 @@ try {
   }
   await t.keyboard.press('Escape');
   await drawer.waitFor({ state: 'detached' });
-  assert.equal(await t.evaluate(() => document.activeElement?.classList.contains('ca-hub-ideas')), true);
+  assert.equal(await t.evaluate(() => document.activeElement?.classList.contains('ca-panel-ideas')), true);
 
   // Adapt for my class, in place: the cost first, then each change to keep, then into the activity.
   await ideasButton.click();
@@ -280,19 +282,22 @@ try {
   await drawer.waitFor({ state: 'detached' });
   assert.equal(await used.locator('span').innerText(), 'Added 6 prompts from your adapted version of “Weekend stories”. Your 2 prompts are after them.');
   assert.deepEqual((await promptRows(fsw)).slice(0, 3), ['went to a concert', 'cooked something new', 'met an old friend']);
-  assert.equal(await useful.inputValue(), 'Did you…? · Yes, I did. · No, I didn’t. · Where did you…?');
+  assert.equal(await usefulOf(fsw), 'Did you…? · Yes, I did. · No, I didn’t. · Where did you…?');
   const hubCopy = await t.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))['resourceHubPublished/fit-weekend']));
   assert.match(hubCopy, /went to the cinema/, 'the Hub activity is unchanged');
   assert.doesNotMatch(hubCopy, /went to a concert/);
   await used.scrollIntoViewIfNeeded();
   await shot(fsw, '4.03-adapted-used');
   // Undo is only offered while the activity is as the idea left it: after another edit it would take that edit too.
-  await fsw.locator('.ig [data-cell="1:0"]').fill('tried a new café');
+  await fsw.locator('.ca-part[data-part="1:title"]').first().click();
+  await t.keyboard.press('Control+a');
+  await t.keyboard.type('tried a new café');
+  await t.keyboard.press('Enter');
   await used.waitFor({ state: 'detached' });
   assert.deepEqual((await promptRows(fsw)).slice(0, 3), ['went to a concert', 'tried a new café', 'met an old friend']);
   // A story in strips works as a set, so the Hub's takes the place of the teacher's, and the button says so first.
   const strips = await openTask(t, 'A story in order', 'strips');
-  const stripIdeas = strips.getByRole('button', { name: /^Ideas from the Resource Hub/ });
+  const stripIdeas = await ideasOf(t, strips);
   await stripIdeas.waitFor({ timeout: 20000 });
   assert.deepEqual(await promptRows(strips), ['My first line', 'My second line']);
   await stripIdeas.click();
@@ -384,8 +389,8 @@ try {
   await field.scrollIntoViewIfNeeded();
   await shot(field, '3.06-editor-suits');
   await axe(editor.p, '.rhe-suits-field', 'What an activity suits, in Publishing');
-  await editor.p.getByRole('button', { name: 'Save', exact: true }).click();
-  await editor.p.getByText('Saved.').waitFor();
+  // The details keep themselves, a second after the last change.
+  await editor.p.waitForFunction(() => JSON.parse(localStorage.getItem('mockfs'))['resourceHubDrafts/fitd'].suits?.sizes?.length === 2);
   const saved = await editor.p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))['resourceHubDrafts/fitd'].suits);
   assert.deepEqual(saved, { learners: ['adults', 'teens'], sizes: ['small', 'large'] });
   // Publish copies it to the copy teachers see, and their activity page reads it: a one-to-one class is ruled out.
@@ -407,7 +412,7 @@ try {
   // In a task too: Use this and Preview, but no Adapt for my class.
   await plain.p.goto(`${base}/class/${plain.demo.classId}/lesson/${plain.demo.itemId}?as=teacher`);
   const plainNode = await openTask(plain.p, 'Class survey', 'survey');
-  await plainNode.getByRole('button', { name: /^Ideas from the Resource Hub/ }).click();
+  await (await ideasOf(plain.p, plainNode)).click();
   const plainDrawer = plain.p.getByRole('dialog', { name: 'Survey · from the Hub' });
   await plainDrawer.getByRole('button', { name: 'Use this' }).waitFor();
   assert.equal(await plainDrawer.getByRole('button', { name: 'Adapt for my class' }).count(), 0);
@@ -416,10 +421,11 @@ try {
   await plain.p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); delete fs['resourceHubPublished/fit-habits']; localStorage.setItem('mockfs', JSON.stringify(fs)); });
   await plain.p.reload();
   const cueNode = await openTask(plain.p, 'At the shop', 'cue');
-  await cueNode.getByRole('button', { name: /^Ideas from the Resource Hub/ }).waitFor({ timeout: 20000 });
+  await (await ideasOf(plain.p, cueNode)).waitFor({ timeout: 20000 });
   const surveyNode = await openTask(plain.p, 'Class survey', 'survey');
-  await surveyNode.locator('.ca-sum-head').waitFor();
-  assert.equal(await surveyNode.getByRole('button', { name: /^Ideas from the Resource Hub/ }).count(), 0);
+  const noIdeas = await ideasOf(plain.p, surveyNode);
+  await plain.p.locator('.ca-panel-foot').getByRole('button', { name: 'See it on paper' }).waitFor();
+  assert.equal(await noIdeas.count(), 0);
   void demo;
   await plain.context.close();
 

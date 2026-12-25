@@ -54,12 +54,15 @@ const usableJpeg = async (src: string) => {
   return marks > 12;
 };
 
+// Stands for a picture that can't be loaded: without it, one broken picture stops the whole page being drawn.
+const NO_PICTURE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
 /** One printed page as a JPEG, drawn by the browser itself (through SVG), so every colour and font comes out as on screen. */
 async function pagePicture(page: HTMLElement, d: Document, index: number, pixelRatio: number, quality: number): Promise<string> {
   const h2i = await import('html-to-image');
   const r = page.getBoundingClientRect();
   if (r.width < 100 || r.height < 100) throw new Error(`Worksheet page ${index + 1} has no printable size. Please try again.`);
-  const options = { quality, backgroundColor: '#ffffff', cacheBust: false, width: Math.round(r.width), height: Math.round(r.height), style: { margin: '0', boxShadow: 'none', transform: 'none' } };
+  const options = { imagePlaceholder: NO_PICTURE, quality, backgroundColor: '#ffffff', cacheBust: false, width: Math.round(r.width), height: Math.round(r.height), style: { margin: '0', boxShadow: 'none', transform: 'none' } };
   let jpg = '';
   try { jpg = await h2i.toJpeg(page, { ...options, pixelRatio }); } catch { /* retry below */ }
   if (!(await usableJpeg(jpg))) {
@@ -70,7 +73,11 @@ async function pagePicture(page: HTMLElement, d: Document, index: number, pixelR
     // renderer for those pages rather than putting a zero-size image into the PDF.
     const { default: html2canvas } = await import('html2canvas');
     plainColours(d);
-    const canvas = await html2canvas(page, { scale: Math.max(.5, Math.min(1.5, pixelRatio)), backgroundColor: '#ffffff', useCORS: true, logging: false });
+    // The canvas belongs to the worksheet's own document, where its typefaces are loaded.
+    const scale = Math.max(.5, Math.min(1.5, pixelRatio)), canvas = d.createElement('canvas');
+    canvas.width = Math.floor(r.width * scale);
+    canvas.height = Math.floor(r.height * scale);
+    await html2canvas(page, { canvas, scale, backgroundColor: '#ffffff', useCORS: true, logging: false });
     jpg = canvas.toDataURL('image/jpeg', quality);
   }
   if (!(await usableJpeg(jpg))) throw new Error(`Worksheet page ${index + 1} could not be drawn. No PDF was saved; please try again.`);
@@ -115,6 +122,7 @@ export const pdfName = (...parts: (string | undefined | false)[]) =>
 // html2canvas cannot read colours written as color(srgb …), which is how browsers report
 // color-mix(). Before the picture is taken, every such colour is written out as rgb().
 const PROPS = ['color', 'background-color', 'background-image', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color', 'outline-color', 'box-shadow', 'text-shadow', 'fill', 'stroke', 'text-decoration-color', 'column-rule-color', 'caret-color'];
+const CORNERS = ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius'];
 const toRgb = (v: string) =>
   v.replace(/color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.e-]+%?))?\)/g, (_m, r, g, b, a) => {
     const c = (x: string) => Math.round(Math.max(0, Math.min(1, Number(x))) * 255);
@@ -124,11 +132,30 @@ const toRgb = (v: string) =>
 export function plainColours(doc: Document) {
   const win = doc.defaultView;
   if (!win) return;
+  const rules: string[] = [];
   for (const el of Array.from(doc.querySelectorAll<HTMLElement | SVGElement>('*'))) {
     const cs = win.getComputedStyle(el);
     for (const p of PROPS) {
       const v = cs.getPropertyValue(p);
       if (v && v.includes('color(')) el.style.setProperty(p, toRgb(v), 'important');
     }
+    // Corners written as a sum (“min(14px, 16%)”) can't be read either: they're worked out for the box's size.
+    for (const p of CORNERS) {
+      const v = cs.getPropertyValue(p);
+      if (!v.includes('(')) continue;
+      const box = el.getBoundingClientRect(), side = Math.min(box.width, box.height);
+      const parts = [...v.matchAll(/([\d.]+)(px|%)/g)].map(([, n, unit]) => (unit === '%' ? (side * Number(n)) / 100 : Number(n)));
+      el.style.setProperty(p, `${parts.length ? Math.min(...parts) : 0}px`, 'important');
+    }
+    // What a style draws before and after an element (a board's arrows) has no style of its own to write on: it gets a rule.
+    for (const side of ['::before', '::after']) {
+      const drawn = win.getComputedStyle(el, side);
+      if (drawn.content === 'none' || drawn.content === 'normal') continue;
+      const own = PROPS.flatMap((p) => { const v = drawn.getPropertyValue(p); return v.includes('color(') ? [`${p}:${toRgb(v)} !important`] : []; });
+      if (!own.length) continue;
+      if (!el.dataset.plain) el.dataset.plain = String(rules.length + 1);
+      rules.push(`[data-plain="${el.dataset.plain}"][data-plain]${side}{${own.join(';')}}`);
+    }
   }
+  if (rules.length) { const sheet = doc.createElement('style'); sheet.textContent = rules.join('\n'); doc.head.append(sheet); }
 }

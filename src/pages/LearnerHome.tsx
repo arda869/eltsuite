@@ -13,8 +13,6 @@ import { useAuth } from '../lib/auth';
 import { AnnouncementBoard } from '../components/AnnouncementBoard';
 import { useMyRecaps } from '../lib/recap';
 import { LearnerBar } from '../components/LearnerBar';
-import { LearnerNav } from './ColleaguesPage';
-import { useUnread } from '../lib/chat';
 import { CoverArt } from '../components/Covers';
 import { isProxyTab } from '../lib/proxy';
 import { isUnread, readSeen, useThreads } from '../lib/discussion';
@@ -48,11 +46,11 @@ function whenText(at: number) {
   const today = new Date();
   const tomorrow = new Date(today.getTime() + 86400000);
   const same = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const time = d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
   if (at < Date.now()) return `Started at ${time}`;
   if (same(d, today)) return `Today at ${time}`;
   if (same(d, tomorrow)) return `Tomorrow at ${time}`;
-  return `${d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })} at ${time}`;
+  return `${d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} at ${time}`;
 }
 
 export function LearnerHome({ classId, name }: { classId: string; name: string }) {
@@ -65,7 +63,6 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const [loadError, setLoadError] = useState(false);
   const topics = topicsData ?? [];
   const items = itemsData ?? [];
-  const unreadMsgs = useUnread(profile?.role === 'learner' ? profile.learnerId : undefined);
   // First visit: invite the learner to choose a picture.
   const [askPicture, setAskPicture] = useState(() => {
     if (isProxyTab()) return false; // a teacher viewing as the learner is not asked to choose their picture
@@ -123,6 +120,14 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   // Progress: lessons worked on and where to carry on. Scores stay in teacher reports.
   const lessons = visible.filter((i) => i.type === 'lesson' && !onPaper(i));
   const lessonsDone = lessons.filter((i) => answers.some((a) => a.itemId === i.id && (a.checked || a.examSubmittedMs || Object.keys(a.responses ?? {}).length))).length;
+  // Work already done, newest first, so a learner can open it again and read what the teacher wrote.
+  const lastAt = (id: string) => Math.max(0, ...answers.filter((a) => a.itemId === id).map((a) => a.updatedAt?.toMillis?.() ?? 0));
+  const past = visible
+    .filter((i) => !onPaper(i) && !lockedItem(i) && i.type !== 'flashcards')
+    .map((i) => ({ i, r: itemResult(i, answers), at: lastAt(i.id) }))
+    .filter(({ r }) => r.status === 'submitted' || r.status === 'marked')
+    .sort((a, b) => b.at - a.at);
+  const [allPast, setAllPast] = useState(false);
   const lastAnswer = [...answers].filter((a) => visible.some((i) => i.id === a.itemId)).sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0))[0];
   const carryOn = lastAnswer ? visible.find((i) => i.id === lastAnswer.itemId && !lockedItem(i)) : undefined;
   const latestThreads = threads.filter((x) => x.approved && !x.hidden).slice(0, 3);
@@ -154,7 +159,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
       <AnnouncementCards classId={classId} learnerId={profile?.role === 'learner' ? profile.learnerId : ''} />
       <NoticeToasts classId={classId} to={profile?.role === 'learner' ? profile.learnerId : ''} link={(i, tk) => (i === 'disc' ? `/discuss/${tk}` : `/learn/${i}?task=${tk}`)} />
-      <LearnerBar classId={classId} c={c} places={<LearnerNav on="home" unreadMsgs={unreadMsgs} unreadThreads={unreadThreads} />} />
+      <LearnerBar classId={classId} c={c} title="Home" on="home" />
       {profile && !profile.avatar && askPicture && <AvatarPicker classIds={[classId]} onClose={closePicture} />}
 
       {c === null || c?.status === 'deleted' ? (
@@ -369,8 +374,20 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                 <i style={{ width: lessons.length ? `${(lessonsDone / lessons.length) * 100}%` : 0 }} />
               </div>
               <span className="hint">
-                {lessonsDone} of {lessons.length} {lessons.length === 1 ? 'lesson' : 'lessons'} worked on
+                You’ve started {lessonsDone} of {lessons.length} {lessons.length === 1 ? 'lesson' : 'lessons'}
               </span>
+              {past.length > 0 && <>
+                <h3 className="lh-past-h">Work you’ve done</h3>
+                <ul className="lh-past">
+                  {(allPast ? past : past.slice(0, 4)).map(({ i, r }) => (
+                    <li key={i.id}>
+                      <Link to={`/learn/${i.id}`}>{i.title}</Link>
+                      <span className="hint">{i.type === 'exam' && i.examReleased ? 'Results ready' : STATUS_LABEL[r.status]}</span>
+                    </li>
+                  ))}
+                </ul>
+                {past.length > 4 && <button type="button" className="btn link small" aria-expanded={allPast} onClick={() => setAllPast((x) => !x)}>{allPast ? 'Show fewer' : `Show all ${past.length}`}</button>}
+              </>}
             </section>
             {profile?.role === 'learner' && <AnnouncementBoard classId={classId} learnerId={profile.learnerId} />}
           {profile?.role === 'learner' && <SharedRecordings classId={classId} />}
@@ -383,7 +400,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                     <Link to={`/recap/${r.itemId}`}>
                       <span className="recap-list-title">{r.lessonTitle}</span>
                       <span className="hint">
-                        {new Date(r.date).toLocaleDateString([], { day: 'numeric', month: 'short' })}
+                        {new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
                         {r.comment ? tr(' · with a comment from your teacher') : ''}
                       </span>
                     </Link>

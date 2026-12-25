@@ -3,20 +3,15 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { writeFile, unlink } from 'node:fs/promises';
 
-// A whole lesson or task opens in SuiteScript even when a task holds a command written over many
+// A whole lesson or task in the older text form reads even when a task holds a command written over many
 // lines, such as a board game. Only section and task markers are read line by line.
-const built = await build({ entryPoints: ['src/lib/suiteScriptBundle.ts'], bundle: true, packages: 'external', platform: 'node', format: 'esm', write: false });
+const built = await build({ stdin: { contents: "export * from './src/lib/suiteScriptBundle'; export { toSuiteScriptBundle, prettySuiteScript } from './test/old-suitescript';", resolveDir: process.cwd() }, bundle: true, packages: 'external', platform: 'node', format: 'esm', write: false });
 const file = new URL('./.suite-script-multiline-bundle.mjs', import.meta.url);
 await writeFile(file, built.outputFiles[0].text);
-const { parseSuiteScriptBundle, toSuiteScriptBundle } = await import(file.href);
+const { parseSuiteScriptBundle, toSuiteScriptBundle, prettySuiteScript } = await import(file.href);
 await unlink(file);
-const built2 = await build({ entryPoints: ['src/lib/suiteScriptFormat.ts'], bundle: true, packages: 'external', platform: 'node', format: 'esm', write: false });
-const file2 = new URL('./.suite-script-multiline-format.mjs', import.meta.url);
-await writeFile(file2, built2.outputFiles[0].text);
-const { formatSuiteScript } = await import(file2.href);
-await unlink(file2);
-// As the editor shows it: formatted, so long commands run over several lines.
-const shown = (bundle) => formatSuiteScript(toSuiteScriptBundle(bundle), {}, bundle.kind);
+// As the editor copied it: laid out, so long commands run over several lines.
+const shown = (bundle) => prettySuiteScript(toSuiteScriptBundle(bundle));
 
 const board = { type: 'communicativeActivity', attrs: { id: 'opinion-board', kind: 'board', instruction: 'Roll the die and move.', settings: { mode: 'groups', mover: 'die' } }, content: [
   { type: 'pickCard', attrs: { title: 'Should children have a mobile phone?' } },

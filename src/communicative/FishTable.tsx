@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useImageSrc } from '../editor/PackNode';
 import type { MiniLook } from '../minigames/model';
-import { Sounds } from '../minigames/sound';
+import { Sounds, type Sound } from '../minigames/sound';
 import { MINI_WHOLE } from '../minigames/together';
 import '../minigames/minigames.css';
+import '../minigames/simple.css';
 import type { Engine } from '../minigames/three/open';
 import type { Art, Face } from './fish3d/cards';
 import { handPlaces, MINI, tableLayout, type Box } from './fish3d/layout';
 import type { SeatView, TableView, TableWorld } from './fish3d/table';
-import { fishArt } from './fishPictures';
+import { cutOut, fishArt } from './fishPictures';
 import type { ActivityItem } from './model';
 import { PlayerPiece } from './players';
 import './fishTable.css';
@@ -36,8 +37,8 @@ const plainColour = (c: string, el: Element | null) => { const v = /^var\((--[\w
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** One picture for the cards, from the teacher's files or ours. */
-function Load({ item, classId, onImage }: { item: ActivityItem; classId: string; onImage: (id: string, image: HTMLImageElement) => void }) {
-  const src = useImageSrc(classId, fishArt(item)?.src ?? '');
+function Load({ item, classId, paper, onImage }: { item: ActivityItem; classId: string; /** Cut out, for the simple look. */ paper: boolean; onImage: (id: string, image: HTMLImageElement) => void }) {
+  const drawn = useImageSrc(classId, fishArt(item)?.src ?? ''), src = paper && drawn ? cutOut(drawn) : drawn;
   useEffect(() => { if (!src) return; let on = true; const i = new Image(); if (/^https?:/.test(src)) i.crossOrigin = 'anonymous'; i.onload = () => { if (on) onImage(item.id, i); }; i.src = src; return () => { on = false; }; }, [src, item.id, onImage]);
   return null;
 }
@@ -72,8 +73,8 @@ export default function FishTable({ hand: held, ...rest }: Props) {
   useEffect(() => {
     if (!sized) return; let on = true; setReady(false);
     // The names are painted on boards, so our own letters have to be here first.
-    const letters = Promise.all(['600 90px Fraunces', '90px "Lilita One"', '700 50px Karla'].map((f) => document.fonts.load(f).catch(() => [])));
-    void Promise.all([import('./fish3d/open'), letters]).then(([{ openTable }]) => openTable(canvas.current!, p.look, { calm: calm(), accent: now.current.accent, sound: (s) => sounds.current?.play(s), face, placed: (x) => setPlaces(x) }, box(room.current), () => now.current.onFail())).then((e) => {
+    const open3d = p.look !== 'simple', letters = Promise.all(['600 90px Fraunces', '90px "Lilita One"', '700 50px Karla'].map((f) => document.fonts.load(f).catch(() => [])));
+    void Promise.all([open3d ? import('./fish3d/open') : import('./paper/table'), letters]).then(([m]) => { const api = { calm: calm(), accent: now.current.accent, sound: (s: Sound) => sounds.current?.play(s), face, placed: (x: typeof places) => setPlaces(x) }, at = box(room.current); return 'openTable' in m ? m.openTable(canvas.current!, p.look as 'young', api, at, () => now.current.onFail()) : m.openPaperTable(canvas.current!, api, at); }).then((e) => {
       if (!on) { e.dispose(); return; }
       engine.current = e; e.world.lay(room.current); e.world.show(view()); e.run(true); setReady(true);
       if (import.meta.env.DEV) Object.assign(window, { fishEngine: e });
@@ -114,7 +115,7 @@ export default function FishTable({ hand: held, ...rest }: Props) {
   return <div className={`mini gft is-${l.how}${full ? ' is-full' : ''}`} data-look={p.look} data-game="goFish" data-ready={ready || undefined} ref={root} tabIndex={-1} onPointerDownCapture={() => sounds.current?.warm()} onKeyDown={(e) => { if (e.key === 'Escape' && full) { e.stopPropagation(); setWhole(false); } }}>
     <div className="mini-back" aria-hidden="true" />
     <canvas key={p.look} ref={canvas} className="mini-canvas" aria-hidden="true" />
-    {p.items.map((i) => <Load key={i.id} item={i} classId={p.classId} onImage={onImage} />)}
+    {p.items.map((i) => <Load key={i.id} item={i} classId={p.classId} paper={p.look === 'simple'} onImage={onImage} />)}
     <div className="gft-portraits" ref={portraits} aria-hidden="true">{p.seats.map((x) => x.person && <span key={x.id} data-face={x.id}><PlayerPiece player={x.person} colour={x.colourNo} size={64} /></span>)}</div>
     {ready && <>
       <ul role="list" className="gft-seats" aria-label={p.hand ? 'The other players' : 'Players'}>{p.seats.map((x) => places[x.id] && <li key={x.id} data-seat={x.id} style={at(places[x.id])}>

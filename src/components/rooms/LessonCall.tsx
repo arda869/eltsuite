@@ -330,6 +330,7 @@ export function LessonCall(p: Props) {
 
   const leave = async () => {
     if (running && !(await ask('Leave the call? Your groups keep working without you. Bring everyone back first if you’ve finished.', { ok: 'Leave the call' }))) return;
+    if (!running && s.tiles.some((t) => !t.local && roster.some((r) => r.id === t.key)) && !(await ask('Leave the call? Your learners stay in it without you.', { ok: 'Leave the call' }))) return;
     if (at) void tellGroup(c.id, rooms, null, null).catch(() => {});
     if (s.sharing) toggleShare();
     leaveCall();

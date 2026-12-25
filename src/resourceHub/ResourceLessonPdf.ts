@@ -59,7 +59,7 @@ const GENERIC = /^(?:teacher(?:’|')?s?(?:’|')? ?(?:notes|guide)|notes|teachi
 
 /** The teacher's pages of a Hub activity: the page the Preview window shows and the page Download PDF
  * prints are this same document. `notes` false leaves only the answers. Null when there is nothing on them. */
-export async function teacherSheetHtml(activity: HubActivity, collection: HubCollection | undefined, { notes = true, teacherIds, learnerIds, paper = 'a4', colour = 'colour', density = 'cozy' }: { notes?: boolean; teacherIds?: string[]; learnerIds?: string[]; paper?: 'a4' | 'letter'; colour?: 'colour' | 'mono'; density?: Density } = {}): Promise<string | null> {
+export async function teacherSheetHtml(activity: HubActivity, collection: HubCollection | undefined, { notes = true, lesson = false, teacherIds, learnerIds, paper = 'a4', colour = 'colour', density = 'cozy' }: { notes?: boolean; /** With the learners' pages before them. */ lesson?: boolean; teacherIds?: string[]; learnerIds?: string[]; paper?: 'a4' | 'letter'; colour?: 'colour' | 'mono'; density?: Density } = {}): Promise<string | null> {
   const sections = activity.editorSections ?? [];
   const keyIds = learnerIds ?? sections.filter(section => section.audience === 'learner').map(section => section.id);
   const chosen = { ...activity, editorSections: sections.filter(section => section.audience === 'learner' || !teacherIds || teacherIds.includes(section.id)) };
@@ -71,8 +71,16 @@ export async function teacherSheetHtml(activity: HubActivity, collection: HubCol
     return said ? [{ ...said, title: GENERIC.test(section.title.trim()) ? '' : section.title.trim(), key: section.kind === 'answer-key' }] : [];
   });
   guide.intro = loose.filter(item => !item.key); guide.answers = loose.filter(item => item.key);
-  const html = worksheetHtml(activity.title, rows, { ...base, key: true, notes, lesson: false, sheets: [], guide });
-  return /<template id="u-key">\s*<\/template>/.test(html) ? null : html;
+  const html = worksheetHtml(activity.title, rows, { ...base, key: true, notes, ...(lesson ? {} : { lesson: false, sheets: [] }), guide });
+  return !lesson && /<template id="u-key">\s*<\/template>/.test(html) ? null : html;
+}
+
+/** The pages chosen in the print window, as one document to look at: the learners' pages, then the teacher's. */
+export async function packSheetHtml(activity: HubActivity, collection: HubCollection | undefined, { learnerIds, teacherIds, colour, density }: { learnerIds: string[]; teacherIds: string[]; colour: 'colour' | 'mono'; density: Density }): Promise<string> {
+  const every = (activity.editorSections ?? []).filter(section => section.audience === 'learner').map(section => section.id);
+  if (teacherIds.length) return (await teacherSheetHtml(activity, collection, { teacherIds, learnerIds: learnerIds.length ? learnerIds : every, colour, density, lesson: learnerIds.length > 0 })) ?? '';
+  const { rows, base } = await sheetParts({ activity, collection, keyIds: learnerIds, paper: 'a4', colour, density });
+  return worksheetHtml(activity.title, rows, base);
 }
 
 /** Which teacher's pages an activity has. */

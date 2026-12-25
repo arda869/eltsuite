@@ -101,7 +101,7 @@ try {
   current = 'gallery';
   await t.locator('.task-editor .ProseMirror > p').last().click();
   await t.locator('.lesson-tools-row .tb-add').first().click();
-  const gallery = t.getByRole('dialog', { name: 'Add to the task', exact: true });
+  const gallery = t.getByRole('dialog', { name: 'Add to task', exact: true });
   await gallery.getByRole('tab', { name: 'Pictures and diagrams', exact: true }).click();
   await gallery.locator('.gallery-card:has([data-preview="clock-show"])').waitFor();
   if (await gallery.locator('.gallery-card:has([data-preview="clock"])').count()) throw Error('Set the time is still its own entry in the Add window.');

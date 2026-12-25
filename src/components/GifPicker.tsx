@@ -24,6 +24,12 @@ async function search(key: string, q: string, offset = 0): Promise<Gif[]> {
     .map((x) => ({ id: String(x.id), alt: x.alt_text || x.title || 'GIF', full: x.images.downsized.url, tiny: x.images.fixed_width.url, w: x.images.fixed_width.width || 200, h: x.images.fixed_width.height || 200 }));
 }
 
+/** Checks a GIPHY key with one search, then keeps it for everyone. Also used in Super Admin → Keys. */
+export async function saveGifKey(candidate: string) {
+  await search(candidate, 'hello');
+  await setDoc(doc(db, 'admin', 'gif'), { giphyKey: candidate }, { merge: true });
+}
+
 // Existing searches keep working until the owner adds the GIPHY key.
 async function searchTenor(key: string, q: string): Promise<Gif[]> {
   const u = new URL(`https://tenor.googleapis.com/v2/${q.trim() ? 'search' : 'featured'}`);
@@ -145,8 +151,7 @@ export function GifPicker({ space, onPick, onClose }: { space: string; onPick: (
     const candidate = newKey.trim();
     setBusy(true); setErr('');
     try {
-      await search(candidate, 'hello');
-      await setDoc(doc(db, 'admin', 'gif'), { giphyKey: candidate }, { merge: true });
+      await saveGifKey(candidate);
       setKey(candidate);
       setEditingKey(false);
       setNewKey('');

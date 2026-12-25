@@ -78,7 +78,7 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
       return [piece(grid(shuffled(c.items, random).map(item => card(`${picture(item, o)}<span>${text(item, o)}</span>`, 'pa-strip')), 1, 24), 'Story strips', true)];
     case 'cue': {
       // A role card: what kind of card it is, its name and a letter in a ring, then what the teacher wrote.
-      const kinds: Record<string, string> = { secret: 'Secret objective', opinion: 'Opinion', problem: 'Problem', character: 'Character' };
+      const kinds: Record<string, string> = { information: 'Information', secret: 'Secret objective', opinion: 'Opinion', problem: 'Problem', character: 'Character' };
       if (!sheet) {
         // In the lesson: one card for everyone, or short boxes to choose from.
         const box = (item: ActivityItem, n: number) => `<div class="pa-card">${c.items.length > 1 ? `<b class="pa-letter">${String.fromCharCode(65 + n % 26)}</b>` : ''}<div>${item.title.trim() ? `<h3>${words(item, o, 'title', item.title)}</h3>` : ''}${picture(item, o)}<div class="pa-role-text">${text(item, o) === esc(item.title) ? '' : text(item, o)}</div>${useful(item.useful || (n ? '' : c.settings.useful), item, o)}</div></div>`;

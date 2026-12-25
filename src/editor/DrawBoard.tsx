@@ -79,4 +79,4 @@ function DrawBoardPanel({ node, space, update }: ElementProps) {
   );
 }
 
-registerElement('drawBoard', { name: 'Board', Panel: DrawBoardPanel });
+registerElement('drawBoard', { name: 'Drawing board', Panel: DrawBoardPanel });

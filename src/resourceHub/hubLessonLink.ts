@@ -4,7 +4,7 @@ import { db } from '../lib/firebase';
 import { familyOf, isVariant } from '../lib/groups';
 import { mediaDoc } from '../lib/media';
 import type { Task } from '../lib/tasks';
-import { getResourceDraft, publishResource, saveResourceDraft, sendResourceForReview, validateResource, type HubEditorSection, type HubResourceDraft, type HubResourceEdition } from './hubEditorData';
+import { getResourceDraft, publishResource, saveResourceDraft, validateResource, type HubEditorSection, type HubResourceDraft, type HubResourceEdition } from './hubEditorData';
 
 /* A Resource Hub lesson or activity is published from a standalone lesson (a lesson file in My Files),
  * made in the same lesson editor as Classes. Publishing copies what the lesson holds now: each task
@@ -102,8 +102,7 @@ export async function publishFromLesson(draft: HubResourceDraft, savedRevision: 
   if (problems.length) throw new Error(problems.join(' '));
   await check?.(ready);
   const next = await saveResourceDraft(ready, savedRevision);
-  await sendResourceForReview(draft.id, next.revision);
-  const edition = await publishResource(draft.id, next.revision + 1, uid);
+  const edition = await publishResource(draft.id, next.revision, uid);
   return { edition, draft: await getResourceDraft(draft.id) };
 }
 

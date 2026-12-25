@@ -7,14 +7,18 @@ import { saveImage } from '../lib/media';
 // Class covers: ready-made illustrations in greys with the class colour, or an uploaded picture.
 // Stored on the class as cover: "preset:<key>" or "media:<id>".
 
-const G1 = '#ecebe7';
-const G2 = '#dedbd5';
-const G3 = '#c9c5be';
+// The greys and the white have their own colours in the dark theme (styles.css, --cover-…).
+const W = 'var(--cover-0, #fff)';
+const G1 = 'var(--cover-1, #ecebe7)';
+const G2 = 'var(--cover-2, #dedbd5)';
+const G3 = 'var(--cover-3, #c9c5be)';
 const A = 'var(--accent)';
-const AL = 'color-mix(in srgb, var(--accent) 45%, white)';
+const AL = 'color-mix(in srgb, var(--accent) 45%, var(--cover-mix, white))';
+// On paper and in slides a cover always has its light colours.
+const light = (markup: string) => markup.replace(/var\(--cover-\w+, ([^()]+)\)/g, '$1');
 
 const PRESETS: { key: string; label: string; art: ReactNode }[] = [
-  { key: 'open-floor', label: 'Open floor', art: <><rect width="600" height="200" fill={G1} />{[[318, 82], [470, 44], [190, 158]].map(([x, y], voice) => [64, 46, 28, 12].map((radius, ring) => <circle key={`${voice}-${ring}`} cx={x} cy={y} r={radius * (voice ? .9 : 1.15)} fill={ring === 3 ? voice ? G3 : A : 'none'} stroke={voice ? G3 : ring % 2 ? AL : A} strokeWidth={ring === 3 ? 0 : 7} opacity={voice ? .9 : 1} />))}<circle cx="470" cy="44" r="9" fill="#fff" /><circle cx="190" cy="158" r="9" fill="#fff" /></> },
+  { key: 'open-floor', label: 'Open floor', art: <><rect width="600" height="200" fill={G1} />{[[318, 82], [470, 44], [190, 158]].map(([x, y], voice) => [64, 46, 28, 12].map((radius, ring) => <circle key={`${voice}-${ring}`} cx={x} cy={y} r={radius * (voice ? .9 : 1.15)} fill={ring === 3 ? voice ? G3 : A : 'none'} stroke={voice ? G3 : ring % 2 ? AL : A} strokeWidth={ring === 3 ? 0 : 7} opacity={voice ? .9 : 1} />))}<circle cx="470" cy="44" r="9" fill={W} /><circle cx="190" cy="158" r="9" fill={W} /></> },
   {
     key: 'waves',
     label: 'Waves',
@@ -58,13 +62,13 @@ const PRESETS: { key: string; label: string; art: ReactNode }[] = [
     art: (
       <>
         <rect width="600" height="200" style={{ fill: G1 }} />
-        <path d="M90 40h170a22 22 0 0 1 22 22v46a22 22 0 0 1-22 22H150l-30 26v-26h-30a22 22 0 0 1-22-22V62a22 22 0 0 1 22-22z" fill="#fff" />
+        <path d="M90 40h170a22 22 0 0 1 22 22v46a22 22 0 0 1-22 22H150l-30 26v-26h-30a22 22 0 0 1-22-22V62a22 22 0 0 1 22-22z" fill={W} />
         <path d="M320 70h190a22 22 0 0 1 22 22v40a22 22 0 0 1-22 22h-40v26l-30-26H320a22 22 0 0 1-22-22V92a22 22 0 0 1 22-22z" style={{ fill: A }} />
         {[120, 160, 200].map((x) => (
           <circle key={x} cx={x} cy="85" r="9" style={{ fill: G3 }} />
         ))}
-        <rect x="340" y="102" width="150" height="10" rx="5" fill="#fff" opacity=".9" />
-        <rect x="340" y="122" width="100" height="10" rx="5" fill="#fff" opacity=".7" />
+        <rect x="340" y="102" width="150" height="10" rx="5" fill={W} opacity=".9" />
+        <rect x="340" y="122" width="100" height="10" rx="5" fill={W} opacity=".7" />
       </>
     ),
   },
@@ -92,7 +96,7 @@ const PRESETS: { key: string; label: string; art: ReactNode }[] = [
         <circle cx="450" cy="60" r="30" style={{ fill: AL }} />
         <path d="M0 200 L130 80 L230 170 L330 60 L460 200z" style={{ fill: G3 }} />
         <path d="M200 200 L380 95 L520 180 L600 120 V200z" style={{ fill: G2 }} />
-        <path d="M330 60 L360 88 L340 84 L320 96 L305 84z" fill="#fff" />
+        <path d="M330 60 L360 88 L340 84 L320 96 L305 84z" fill={W} />
         <path d="M0 200 C150 170 300 190 600 175 V200z" style={{ fill: A }} />
       </>
     ),
@@ -118,7 +122,7 @@ const PRESETS: { key: string; label: string; art: ReactNode }[] = [
           <g key={i}>
             <rect x={x} y={y} width={w} height={200 - y} style={{ fill: i % 3 === 1 ? A : i % 2 ? G3 : G2 }} />
             {Array.from({ length: Math.floor((200 - y) / 26) }, (_, k) => (
-              <rect key={k} x={x + 8} y={y + 10 + k * 26} width={w - 16} height="8" rx="2" fill="#fff" opacity={i % 3 === 1 ? 0.6 : 0.5} />
+              <rect key={k} x={x + 8} y={y + 10 + k * 26} width={w - 16} height="8" rx="2" fill={W} opacity={i % 3 === 1 ? 0.6 : 0.5} />
             ))}
           </g>
         ))}
@@ -143,7 +147,7 @@ const PRESETS: { key: string; label: string; art: ReactNode }[] = [
         ].map(([x, y, r, f], i) => (
           <g key={i} transform={`translate(${x} ${y}) rotate(${r})`}>
             <path d="M0 -40 C30 -20 30 20 0 40 C-30 20 -30 -20 0 -40z" style={{ fill: f as string }} />
-            <path d="M0 -36 V36" stroke="#fff" strokeWidth="2" opacity=".6" />
+            <path d="M0 -36 V36" stroke={W} strokeWidth="2" opacity=".6" />
           </g>
         ))}
       </>
@@ -157,7 +161,7 @@ const PRESETS: { key: string; label: string; art: ReactNode }[] = [
         <rect width="600" height="200" style={{ fill: G1 }} />
         <path d="M40 160 C160 60 300 170 420 70" fill="none" style={{ stroke: G3 }} strokeWidth="3" strokeDasharray="8 10" />
         <path d="M420 70 l70 -30 -30 70 -12 -26z" style={{ fill: A }} />
-        <path d="M448 84 l42 -44" stroke="#fff" strokeWidth="2" />
+        <path d="M448 84 l42 -44" stroke={W} strokeWidth="2" />
         <path d="M90 50 l40 -16 -16 40 -8 -14z" style={{ fill: G3 }} />
         <path d="M250 150 l34 -14 -14 34 -6 -12z" style={{ fill: AL }} />
       </>
@@ -278,7 +282,7 @@ export function CoverPicker({ classId, value, onChange }: { classId: string; val
     <div className="field">
       <span className="row-between">
         Cover
-        <button type="button" className="btn link small" onClick={() => file.current?.click()}>
+        <button type="button" className="btn small-btn" onClick={() => file.current?.click()}>
           Upload a picture…
         </button>
       </span>
@@ -309,9 +313,9 @@ export async function coverMarkup(cover: string | null | undefined, classId: str
   }
   const key = cover?.startsWith('collection:') ? 'open-floor' : cover?.startsWith('preset:') ? cover.slice(7) : 'waves';
   const p = PRESETS.find((x) => x.key === key) ?? PRESETS.find(x => x.key === 'waves')!;
-  return renderToStaticMarkup(
+  return light(renderToStaticMarkup(
     <svg viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
       {p.art}
     </svg>,
-  );
+  ));
 }

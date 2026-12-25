@@ -93,8 +93,11 @@ version of a question type must keep to it. Change these rules only when the own
 - **Question numbering, one style for every question type** (`numberingCss` in `src/lib/themeWorksheet.ts`,
   the end of `src/lessons/themeLayers.css` on screen): task number, then the question number (bold, before
   its gap, sentence or row), then option letters (a, b, c, lighter, in grey). No brackets, no grey cells.
-  Numbers run on through matching rows. A question alone in a numbered line takes the line's number; two or
-  more in one line are its a, b; a task with one question has no number. A question with its options listed
+  Numbers run on through matching rows. Nothing is numbered twice: a line with a number of its own (a numbered
+  list, a number the teacher typed, a table row that starts with its number) has only that one, however many gaps
+  are in it; gaps in a text, a form or a dialogue each have a small number; an example in a numbered line has no 0;
+  a part (a, b) with one question has only its letter; a task with one question has no number
+  (`src/lib/questionNumbers.ts`, one rule for editor, screen and paper). A question with its options listed
   under it has its number at the start of its sentence. Paper (`src/lib/worksheet.ts`) and screen
   (`TaskRenderer`) decide this the same way.
 - **Cozy and Dense** (Density, one choice per lesson, in the Paper view and on the Print screen): Dense places
@@ -189,6 +192,19 @@ our own words and stand alone: never put a title, author, publisher, link, file 
 for anything they were drawn from in that file, any prompt or any server code. What the model is never
 told, it can't repeat to a teacher. `test/ai/task-quality.test.mjs` checks this. Keep the principles
 short: a long checklist made tasks longer and worse.
+
+## Tasks as plain text
+
+A task can be pasted and copied as text: `# Title`, the instruction, an empty line, then the content, with elements in
+curly brackets (`{gap: booking / reservation}`). There is no editor for it: pasting makes the real elements in one step
+that Undo takes back. `src/lib/plain/` is the form and has no screens or Firebase: `forms*.ts` lists every element with
+its everyday name and example, `read.ts` and `write.ts` turn text into content and back, `task.ts` reads whole tasks,
+`guide.ts` is what “Use your own AI” copies. What an element can’t say in words is written `kept: <code>` and comes
+back from the same lesson (`kept.ts`). `src/editor/plainPaste.ts` pastes in an editor, `src/lessons/plainTasks.ts` in a
+lesson. In a document learners can open, right answers are left out of what is pasted. A new editor element needs a
+form there too: `test/plain-registry.mjs` checks every Add entry (`--write` updates its fixture) and
+`test/plain-text.test.mjs` the rest. The guide never names a source, publisher or product. SuiteScript, the older form,
+is only read (`src/lib/oldScript.ts`, `suiteScript*.ts`), and teachers don’t see its name.
 
 ## Importing a task
 

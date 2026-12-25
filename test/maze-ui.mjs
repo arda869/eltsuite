@@ -1,6 +1,6 @@
 // Language mazes on screen, against the app with stand-ins for Firebase: a learner finds the way with the
 // arrows and the arrow keys, a wrong turn says so and lets them try again, and a phone gets big buttons.
-// MAZE_SHOTS=<folder> also saves screenshots. MAZE_PORT changes the port (5306).
+// MAZE_SHOTS=<folder> also saves screenshots. MAZE_PORT changes the port (5306); BASE_URL uses a test server that is running already.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -9,10 +9,10 @@ import { chromium } from 'playwright';
 
 const require = createRequire(import.meta.url);
 
-const port = Number(process.env.MAZE_PORT || 5306), base = `http://127.0.0.1:${port}`;
+const port = Number(process.env.MAZE_PORT || 5306), base = process.env.BASE_URL ?? `http://127.0.0.1:${port}`;
 const shots = process.env.MAZE_SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { stdio: 'pipe' });
+const server = process.env.BASE_URL ? null : spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { stdio: 'pipe' });
 let browser, step = 'setup';
 const errors = [];
 const shot = async (page, name, options = {}) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png`, ...options }); };
@@ -120,13 +120,16 @@ try {
   await maker.getByRole('button', { name: 'Back to the maze', exact: true }).click();
   await add.click();
   await maker.waitFor({ state: 'detached' });
-  const made = teacher.locator('.ca-maze-made');
-  await made.getByText('Word maze · 4 × 6 · 7 on the way out · 7 wrong turns').waitFor();
-  assert.equal(await made.locator('.ca-mz-sq.on').count(), 7);
-  assert.equal(await teacher.locator('.ca-editor-node .ca-grid-wrap:not(.ca-maze-made)').count(), 0, 'a made maze has no grid of cells to fill in');
-  await made.scrollIntoViewIfNeeded();
+  // Its settings are in its tab at the right; the maze itself is drawn as learners get it.
+  const tab = teacher.locator('.el-win'), choose = () => teacher.locator('.ca-editor-node .ca-typing').click({ position: { x: 3, y: 3 } });
+  await choose();
+  await tab.getByText('Word maze · 4 × 6 · 7 on the way out · 7 wrong turns').waitFor();
+  await tab.getByRole('button', { name: /^The way out/ }).click();
+  assert.equal(await tab.locator('.ca-pane-words li').count(), 7);
+  assert.equal(await tab.getByRole('button', { name: /as a list$/ }).count(), 0, 'a made maze has no grid of cells to fill in');
+  assert.equal(await teacher.locator('.ca-editor-node .ca-mz-sq .ca-mz-word').count(), 14, 'the maze is drawn with every word');
   await shot(teacher, '4.05-maze-added');
-  await made.getByRole('button', { name: 'Change the maze', exact: true }).click();
+  await tab.getByRole('button', { name: 'Change the maze', exact: true }).first().click();
   const change = teacher.getByRole('dialog', { name: 'Change the maze' });
   await change.getByRole('button', { name: 'Save the maze', exact: true }).waitFor();
   assert.equal(await change.locator('.mm-chips.way .mm-chip').count(), 7, 'changing the maze starts from its words');
@@ -134,7 +137,8 @@ try {
 
   step = 'an older maze';
   await teacher.getByRole('button', { name: /Older maze(?:$|\s)/ }).first().click();
-  await teacher.locator('.ca-editor-node .block-label').first().click();
+  { const edit = teacher.getByRole('button', { name: 'Edit task', exact: true }); if (await edit.isVisible()) await edit.click(); }
+  await choose();
   await teacher.getByRole('button', { name: 'Make a new maze in three steps', exact: true }).click();
   const older = teacher.getByRole('dialog', { name: 'Make a maze' });
   await older.waitFor();
@@ -145,9 +149,10 @@ try {
 
   step = 'a sound maze in the maker';
   await teacher.getByRole('button', { name: /Linking sounds maze(?:$|\s)/ }).first().click();
-  await teacher.locator('.ca-editor-node .block-label').first().click();
-  await teacher.locator('.ca-maze-made').getByText('Sound maze · 4 × 6 · 7 on the way out · 4 wrong turns').waitFor();
-  await teacher.getByRole('button', { name: 'Change the maze', exact: true }).click();
+  { const edit = teacher.getByRole('button', { name: 'Edit task', exact: true }); if (await edit.isVisible()) await edit.click(); }
+  await choose();
+  await tab.getByText('Sound maze · 4 × 6 · 7 on the way out · 4 wrong turns').waitFor();
+  await tab.getByRole('button', { name: 'Change the maze', exact: true }).first().click();
   const sound = teacher.getByRole('dialog', { name: 'Change the maze' });
   await sound.locator('.mm-rows li').nth(6).waitFor();
   assert.equal(await sound.getByRole('radio', { name: /Sound maze/ }).getAttribute('aria-checked'), 'true');
@@ -293,5 +298,5 @@ try {
   throw e;
 } finally {
   await browser?.close();
-  server.kill();
+  server?.kill();
 }

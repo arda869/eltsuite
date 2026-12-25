@@ -16,7 +16,7 @@ import { LocalActivityMode } from '../communicative/LocalActivity';
 import { UiIcon } from './UiIcon';
 
 // Find a task to add in the Add a task window: one search across every lesson in the teacher's
-// classes and the Resource Hub, or the classes listed one by one (From my classes). Choosing a
+// classes and the Resource Hub, or the classes listed one by one (From another lesson). Choosing a
 // result shows it beside the list, as learners would see it, before anything is added.
 
 export type FoundTask =
@@ -36,7 +36,7 @@ const textOf = (node: JSONContent | null | undefined, out: string[] = []): strin
 const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
 
 // Every task in the teacher's classes, read once and kept for a minute, so moving between Search and
-// From my classes (or opening the window again) doesn't read it all again.
+// From another lesson (or opening the window again) doesn't read it all again.
 const cache = new Map<string, Promise<Klass[]>>();
 function loadClasses(uid: string): Promise<Klass[]> {
   if (!cache.has(uid)) {

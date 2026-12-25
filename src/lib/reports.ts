@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { collection, doc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { db } from './firebase';
 import type { Item } from './classes';
 import type { AnswerDoc } from './tasks';
@@ -49,11 +49,15 @@ export function useAttendance(classId: string, on = true) {
 export const correctAttendance = (classId: string, a: Attendance, minutes: number | null, note = '') => setDoc(doc(db, 'classes', classId, 'attendance', a.id), { corrected: minutes, note }, { merge: true });
 export const addAttendance = (classId: string, itemId: string, learner: { id: string; uid: string; name: string }, minutes: number) =>
   setDoc(doc(db, 'classes', classId, 'attendance', `${itemId}_${learner.uid}`), { itemId, learnerId: learner.id, uid: learner.uid, name: learner.name, day: new Date().toISOString().slice(0, 10), firstAt: Date.now(), lastAt: Date.now(), minutes: 0, corrected: minutes, note: 'added by the teacher' }, { merge: true });
+// Back to not recorded. Only for a record the teacher added: minutes counted in the lesson are never thrown away.
+export const removeAttendance = (classId: string, id: string) => deleteDoc(doc(db, 'classes', classId, 'attendance', id));
+export const restoreAttendance = (classId: string, { id, ...a }: Attendance) => setDoc(doc(db, 'classes', classId, 'attendance', id), a);
 
 export type Status = 'not-started' | 'in-progress' | 'submitted' | 'marked';
 export const STATUS_LABEL: Record<Status, string> = { 'not-started': 'Not started', 'in-progress': 'In progress', submitted: 'Handed in', marked: 'Marked' };
 
 // One learner's result on one item.
+export const isIn = (s: Status) => s === 'submitted' || s === 'marked';
 export type ItemResult = { status: Status; score: number; total: number; pct: number | null; late: boolean; tasksDone: number; tasksTotal: number; submittedAt?: number };
 export function itemResult(item: Item, answers: AnswerDoc[]): ItemResult {
   const mine = answers.filter((a) => a.itemId === item.id);

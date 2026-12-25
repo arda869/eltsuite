@@ -3,12 +3,19 @@ import { AI_FEATURES } from '../../functions/ai/features.js';
 import { AI_ACTIONS, AI_ACTION_GROUPS, ALL_MODELS } from '../../functions/ai/models.js';
 import { addDoc, collection, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
 import { ref, set } from 'firebase/database';
+import { streamOf } from './live';
 import { db, rtdb } from '../../src/lib/firebase';
-import { suiteScriptExcerpt, validateExcerptResult, spliceExcerpt, excerptChanges } from '../../functions/ai/suite-script-excerpt.js';
 // Test-only callable stand-in. Production builds never import this module.
 export const getFunctions = () => ({});
 const mediaScriptSessions = new Map<string,number>();
-export const httpsCallable = (_app: unknown, name: string) => async (d: any) => {
+// `.stream` answers the same way, with the work shown as it happens when a test asks for it (mock/live.ts).
+export const httpsCallable = (_app: unknown, name: string) => {
+  const call = callable(_app, name);
+  // What was asked for, once each: a test can see that a job is never asked for twice.
+  const plain = (d: any) => { ((window as any).__liveCalls ??= []).push({ name, action: d?.action ?? '', requestId: d?.requestId, streamed: false }); return call(d); };
+  return Object.assign(plain, localStorage.getItem('mockLive') === 'off' ? {} : { stream: streamOf(name, call as never) });
+};
+const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data: any }> => {
   // Resource Hub figures: only the daily totals teachers read for “Most used this month”.
   if (name === 'recordResourceHubMetric') {
     if (['download', 'copy', 'live'].includes(d.kind)) {
@@ -346,6 +353,20 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     const paper = String(d.instruction).replace(/\bClick( on)?\b/g, 'Circle').replace(/\bType\b/g, 'Write').replace(/\bDrag\b/g, 'Write');
     return { data: { paper, same: paper === d.instruction } };
   }
+  if (name === 'lessonPlanDraft') {
+    // The same checks as the real job (functions/ai/lesson-plan-core.js) on a fixed answer. What was sent is kept.
+    const core = await import('../../functions/ai/lesson-plan-core.js');
+    const input = core.lessonPlanInput(d);
+    localStorage.setItem('mockLessonPlanDraft', JSON.stringify(input));
+    if (sessionStorage.getItem('mockLessonPlanFails')) throw new Error('We couldn’t fill in the plan just now. Try again in a moment. Your plan hasn’t changed.');
+    const pair = (p: string, s: string) => ({ p, s });
+    return { data: core.checkLessonPlan({
+      aim: 'talk about their experiences with the present perfect', subaims: 'Write a short text about an experience', assumptions: 'Learners know the past simple',
+      problems: [pair('The cards may take longer than planned.', 'Give each pair three cards.')],
+      language: [{ target: 'Present perfect for experiences', sentence: 'I have been to Tokyo twice.', meaning: 'At some time before now; we don’t say when.', ccqs: 'Do we know when? No.', form: 'subject + have/has + past participle', pron: '/aɪv bɪn/', use: 'Neutral', problems: { meaning: pair('They add a finished time.', 'Use a timeline.'), form: pair('', ''), pron: pair('', ''), use: pair('', '') } }],
+      stages: input.want.stages.map((id: string) => ({ id, aim: 'To prepare learners for the main task' })), tasks: input.want.tasks.map((id: string) => ({ id, minutes: 9 })),
+    }, input) };
+  }
   if (name === 'flashcardDrafts') {
     // The same checks as the real job (functions/ai/flashcard-drafts-core.js) on a fixed answer, which
     // has a single word and a repeat in it to be dropped. What was sent is kept for the journeys.
@@ -598,7 +619,9 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     return {data:{data:canvas.toDataURL('image/jpeg',0.9),alt:d.brief.alt}};
   }
   if(name==='teachingDefinition') {
-    const canvas=document.createElement('canvas');canvas.width=100;canvas.height=100;canvas.getContext('2d')!.fillRect(0,0,100,100);
+    const canvas=document.createElement('canvas');canvas.width=480;canvas.height=360;
+    const g=canvas.getContext('2d')!,box=(c:string,x:number,y:number,w:number,h:number)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+    box('#cfe3ee',0,0,480,150);box('#7fa56b',0,110,480,250);box('#6aa5c9',150,130,150,230);g.fillStyle='#8fb87a';g.beginPath();g.ellipse(80,330,190,120,0,0,7);g.fill();g.fillStyle='#f2c14e';g.beginPath();g.arc(390,56,28,0,7);g.fill();box('#c8764a',60,250,90,44);box('#f6efe2',72,258,66,28);
     const picture={status:'ready',style:d.classId?'bright':'editorial',data:canvas.toDataURL('image/jpeg')};
     const {fields}=await import('../../functions/definitions/contract.js');
     return {data:{requestId:d.requestId,picture,illustration:{useful:true,prompt:'A grassy bank beside a river.',alt:'A grassy bank beside a river.',reason:'A picture makes this meaning clear.'},data:{...Object.fromEntries(fields.map(k=>[k,''])),pos:'noun',meaning:'The land at the side of a river.',example:'We sat on the river bank.',ipa:'/bæŋk/',collocations:'river bank',mistakes:'Here, bank is land beside water, not a place for money.'},translations:[],needsContext:false,note:'The river context selects the land meaning; wording is kept simple for A1.',level:'A1',ageGroup:'Young learners'}};
@@ -720,28 +743,6 @@ export const httpsCallable = (_app: unknown, name: string) => async (d: any) => 
     if(d.action==='finish'){const feedback={focusFeedback:'You gave a reason for your choice using because.',evidence:['I would choose the park because it is quieter.'],communication:'You kept the conversation moving.',nextStep:'Add a second reason to develop your answer.',retryPrompt:'Another reason is…'};await setDoc(doc({},'classes',d.classId,'speakingActivities',d.activityId,'sessions',d.sessionId),{feedback,status:'complete',feedbackState:'complete'},{merge:true});return {data:{feedback}};}
   }
   if (name !== 'lessonAssistant') throw Error('Unsupported test callable');
-  if (d.action === 'suiteScriptRepair') {
-    // A fake fixer stands in for the model: it only sees the excerpt, like the real one.
-    const segments = suiteScriptExcerpt(d.source, d.problems);
-    if (!segments.length) throw Error('Fix with AI needs the line of at least one problem.');
-    localStorage.setItem('suiteRepair.request', JSON.stringify({ excerpts: segments, problems: d.problems, scope: d.scope }));
-    localStorage.setItem('suiteRepair.calls', String(Number(localStorage.getItem('suiteRepair.calls') || 0) + 1));
-    await new Promise(resolve => setTimeout(resolve, 150));
-    if (localStorage.getItem('suiteRepair.fail')) throw Error('The syntax repair could not be prepared. Your source and the last working lesson are unchanged. Try again or continue editing.');
-    const depth = (line: string) => { let n = 0, quoted = false; for (let i = 0; i < line.length; i++) { const c = line[i]; if (quoted) { if (c === '\\') i++; else if (c === '"') quoted = false; } else if (c === '"') quoted = true; else if ('([{'.includes(c)) n++; else if (')]}'.includes(c)) n--; } return n; };
-    const fix = (text: string) => {
-      const lines = text.split('\n').filter(line => !/^\s*SuiteScript v1\b/.test(line)).map(line => line.replace(/:\s*yes\b/g, ': true').replace(/:\s*no\b/g, ': false'));
-      const open = depth(lines.join('\n'));
-      // Only a short command left open on its own line is closed; a long block is left as it is.
-      const at = open > 0 ? lines.findIndex(line => /^\s*@/.test(line) && depth(line) > 0 && depth(line) === open && /["\w]\s*$/.test(line)) : -1;
-      if (at >= 0) lines[at] += ')'.repeat(open);
-      return lines.join('\n');
-    };
-    const value = { segments: segments.map(segment => ({ id: segment.id, text: fix(segment.text) })), summary: 'Closed the open command and used true for a yes or no setting.' };
-    const replacements = validateExcerptResult(value, segments);
-    const source = spliceExcerpt(d.source, segments, replacements);
-    return { data: { status: 'completed', suggestion: { source, summary: value.summary, lines: segments.reduce((sum, segment) => sum + segment.to - segment.from + 1, 0), changes: excerptChanges(segments, replacements) } } };
-  }
   if (['fileTaskAiDraft', 'fileTaskAiStatus', 'fileTaskAiApply'].includes(d.action)) {
     const fixture = JSON.parse(localStorage.getItem('fileAi.fixture') || 'null');
     if (!fixture) throw Error('No file AI fixture');

@@ -9,11 +9,12 @@
 .ct-tile svg { color: var(--accent-text); }
 .ct-tile:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--tint); }
 .ct-tile.on { border-color: var(--accent); background: var(--tint); color: var(--accent-text); font-weight: 600; }
-.ct-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-label { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.2; text-align: center; }
 .ct-label .timer-left { margin: 0; padding: 0; background: none; font: inherit; font-variant-numeric: tabular-nums; }
 :is(.class-tools, .lp-video) .vc-join { justify-content: center; width: 100%; height: 36px; }
 :root .classes-shell :is(.class-tools, .lp-video) .vc-soon { max-width: none; }
-.suite-topbar:has(.tb-teach) .class-tools .vc-soon, .suite-topbar:has(.tb-teach) .class-tools .vc-soon .vc-pending-label { display: inline-flex; }
+.vc-join[aria-disabled='true'], .vc-join[aria-disabled='true']:hover { border-color: var(--hair); background: none; color: var(--soft); box-shadow: none; cursor: default; }
+.suite-topbar:has(.tb-teach) .class-tools .vc-soon { display: inline-flex; }
 :is(.class-tools, .lp-video) .menu-anchor { display: block; }
 :is(.class-tools, .lp-video) .menu-anchor > .btn { justify-content: center; width: 100%; height: 36px; }
 :is(.class-tools, .lp-video) .menu-anchor > .menu { position: static; width: 100%; min-width: 0; margin-top: 8px; box-shadow: none; }
@@ -46,6 +47,59 @@
 .live-panel[data-tab] > .lp-people .person { gap: 8px; min-height: 36px; padding: 0 8px; border-radius: 10px; font-size: 13px; color: var(--ink); }
 .live-panel[data-tab] > .lp-people .person.away { color: var(--muted); }
 .live-panel[data-tab] > .lp-people .ptask { margin-left: auto; padding: 0; border: 0; font-size: 12px; color: var(--muted); }
+.lp-people .psig { display: flex; align-items: center; gap: 4px; color: var(--accent-text); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.live-panel[data-tab] > .lp-people .person:has(.psig) { padding-block: 6px; }
+.lp-people .ptask { white-space: nowrap; }
+.lp-people .person > .pseen { flex: none; margin-left: auto; }
+.lp-people .person > .ptask + .pseen { margin-left: 0; }
 .rm-tabs .timer-left { padding: 0; background: none; font: inherit; font-variant-numeric: tabular-nums; }
 .live-panel > .lp-video:empty { display: none; }
 .rm-body > .class-tools { padding: 0; border: 0; }
+/* Show the answers, under the task (ShowAnswers.tsx): one button, and its other ways in a menu that opens upwards. */
+.show-answers { display: inline-flex; margin-right: 8px; }
+.show-answers > .btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; white-space: nowrap; }
+.show-answers > .btn:first-child { border-radius: 8px 0 0 8px; }
+.show-answers > .sa-more { margin-left: -1px; padding: 0 8px; border-radius: 0 8px 8px 0; }
+.show-answers > .menu { top: auto; bottom: calc(100% + 8px); right: 0; }
+.show-answers .hint { display: block; font-size: 12px; }
+@media (max-width: 640px) { .show-answers { margin-right: 0; } .show-answers > .btn:first-child { padding-inline: 10px; font-size: 13px; } }
+/* A poll, under the tools (Poll.tsx): the task stays in view while learners answer. */
+.poll-pane { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--card); font: 13px/1.4 var(--sans); }
+.poll-pane .field { gap: 4px; margin: 0; }
+.poll-pane .field > span { font: 600 12px/1.4 var(--sans); color: var(--muted); }
+.poll-pane :is(textarea, input:not([type='checkbox'])) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 36px; padding: 7px 10px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--field, var(--paper)); color: var(--ink); font: 14px/1.4 var(--sans); }
+.poll-pane textarea { resize: none; field-sizing: content; }
+.pp-lines { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.pp-lines .btn { align-self: flex-start; }
+.pp-ends { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.poll-pane > .btn.primary { justify-content: center; width: 100%; height: 36px; }
+.pp-count { display: flex; align-items: baseline; gap: calc(8px * var(--dn-space, 1)) 8px; }
+.pp-count b { font: 700 24px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.poll-pane .sv-results { gap: calc(12px * var(--dn-space, 1)) 12px; margin: 0; }
+.poll-pane .sv-q-prompt { font-size: 15px; }
+.poll-pane .sv-bar-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
+.poll-pane .sv-bar-row .sv-bar { grid-column: 1 / -1; grid-row: 2; height: 8px; }
+.pp-after { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+
+/* Teaching from a phone: the class (who is here, their answers) opens over the task from the foot of the screen. */
+@media (max-width: 759px) {
+  html:root :is(.classes-shell, .side-pane-shell) .compact-panels > .live-panel.task-side { left: 0; right: 0; bottom: 0; width: 100%; padding: 8px 12px calc(16px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 16px 16px 0 0; animation: pt-up .22s ease-out; }
+  .compact-panels > .live-panel .rm-tabs .pop { width: 36px; height: 36px; }
+  .lp-over { position: sticky; top: -8px; z-index: 3; display: flex; align-items: center; justify-content: space-between; margin: -8px 0 8px; padding: 8px 0 4px; background: var(--paper); font: 700 17px/1.2 var(--sans); }
+  .lp-over .pop { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--ink); cursor: pointer; }
+  .lp-over .pop:is(:hover, :focus-visible) { background: var(--menu-hover); }
+  .compact-panels > .live-panel .lp-people .session-people { gap: 8px 16px; }
+  .compact-panels > .live-panel .person { gap: 6px; padding: 0; }
+  .compact-panels > .live-panel .person.away { opacity: .6; }
+  .compact-panels > .live-panel .person.away .ptask { display: none; }
+  .compact-panels > .live-panel .lgrid :is(.lg-row:not(.is-visited) .lg-name, .lg-head > *) { background: var(--paper); }
+  /* Under the task: back, the answers, on. Tapping a question still shows its answer. */
+  .frame-foot:has(.show-answers) > .hint, .frame-foot > .hint:empty { display: none; }
+  .frame-foot:has(> .hint:empty) > .foot-acts { flex: 1; display: flex; justify-content: space-between; }
+  .frame-foot:has(.show-answers) > .foot-acts { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .foot-acts:has(.show-answers) > [aria-label^="Previous"] { order: -1; }
+  .foot-acts > .show-answers { flex: 1; justify-content: center; min-width: 0; }
+  .foot-acts > .show-answers > .btn { flex: none; width: auto; }
+}
+@keyframes pt-up { from { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .compact-panels > .live-panel { animation: none !important; } }

@@ -1,4 +1,4 @@
-import { toolsMix } from '../lib/appTint';
+import { wearAppColour } from '../lib/appTint';
 import { HelpMenu } from '../help/HelpMenu';
 import { SearchLauncher, SearchPill } from '../search/SearchLauncher';
 import { strongAccent } from '../lib/lessonStyle';
@@ -16,13 +16,12 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Fragment } from 'react';
 import { useAuth } from '../lib/auth';
 import { Mark } from './Wordmark';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
-import { notSession } from '../lib/classes';
-import { db } from '../lib/firebase';
 import { Avatar } from './avatars';
-import { AvatarPicker } from './AvatarPicker';
+import { LearnerBar } from './LearnerBar';
 import { MessagesButton } from './MessagesButton';
+import { onPeople } from './messagesList';
 import { UiIcon } from './UiIcon';
+import { Chevron } from './Chevron';
 import { TextSizePanel } from './TextSizeControl';
 import { AppSetupDialog } from './AppSetup';
 import { isStandalone } from '../lib/push';
@@ -44,6 +43,7 @@ export type Here = {
   noApps?: boolean; // teaching live: no apps grid
   file?: boolean; // inside a file or lesson: no Search button (Ctrl+K still opens it)
   app?: string; // the app whose icon shows, when the address doesn't say (a file in /doc/…)
+  kicker?: ReactNode; // in place of the path: teaching from a phone, “Live · 6 here”
   note?: ReactNode; // a few words after the path, such as whose file it is and what you can do
   // Inside a lesson or a document, as in Google Slides: its menus (File, Edit…) under its title, in
   // place of the path, and what sits beside the title (Saved). The icon still goes back up the path.
@@ -52,6 +52,8 @@ export type Here = {
   // A file that has an app of its own inside another's list (a flashcard set in My Files): its icon and colour.
   look?: { icon: IconName; colour: string };
   end?: ReactNode; // teaching live: “End the lesson”, between Help and you
+  heading?: boolean; // the title is this page's heading: nothing else on it is one (a lesson being written)
+  short?: boolean; // a lesson on a phone: Messages and Help are in its ••• menu, so its name has room
 };
 
 // The app a bar belongs to: its key, name, colour and start page. An app's own key (a file in /doc/…)
@@ -71,8 +73,10 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
   // Start pages and places: Search in the middle, then Messages, Help, the apps and you. Inside a file or lesson,
   // the same without Search (Ctrl+K still searches). Learners have a small Search button.
   const start = !!user && !!profile && teacher && !here.file;
+  // A learner's bar is the same on every page (LearnerBar.tsx).
+  if (user && profile?.role === 'learner') return <LearnerBar classId={profile.classId} title={here.title ?? app.name} on={onPeople(pathname) ? 'messages' : null}>{children}</LearnerBar>;
   return (
-    <header className={'topbar suite-topbar' + (here.file ? ' is-file' : '') + (start ? ' is-start' : '') + (className ? ' ' + className : '')}>
+    <header className={'topbar suite-topbar' + (here.file ? ' is-file' : '') + (start ? ' is-start' : '') + (!teacher && children ? ' has-tabs' : '') + (className ? ' ' + className : '')}>
       {start ? (
         <div className="bar-left">
           <AppMark {...here} />
@@ -93,8 +97,8 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
       )}
       <div className="right">
         {user && profile && !here.file && !start && <SearchLauncher />}
-        <MessagesButton />
-        <HelpMenu />
+        {!here.short && <MessagesButton />}
+        {!here.short && <HelpMenu />}
         {teacher && !!user && !here.noApps && <AppsGridButton current={app.k} />}
         {here.end}
         <AccountMenu />
@@ -103,17 +107,16 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
   );
 }
 
-// Every app this person can open, as links: a short list in your menu, and large tiles behind the apps grid.
-function AppsList({ onPick, tiles, current }: { onPick: () => void; tiles?: boolean; current?: string }) {
+// Every app this person can open, as large tiles behind the apps grid.
+function AppsList({ onPick, current }: { onPick: () => void; current?: string }) {
   const apps = useSuiteApps();
   if (apps.length < 2) return null;
   return (
-    <div className={'menu-apps-list' + (tiles ? ' is-tiles' : '')} role="group" aria-label="Apps">
-      {!tiles && <span className="menu-label">Apps</span>}
+    <div className="menu-apps-list is-tiles" role="group" aria-label="Apps">
       {apps.map((a) => (
-        <Link key={a.k} role="menuitem" className={'menu-link menu-app' + (tiles && a.k === current ? ' is-here' : '')} aria-current={tiles && a.k === current ? 'page' : undefined} to={a.to!} onClick={onPick} onMouseEnter={a.warm} onFocus={a.warm} data-tip={a.about}>
-          <AppLogo k={a.k} size={tiles ? 52 : 20} />
-          {tiles ? <span>{a.name}</span> : a.name}
+        <Link key={a.k} role="menuitem" className={'menu-link menu-app' + (a.k === current ? ' is-here' : '')} aria-current={a.k === current ? 'page' : undefined} to={a.to!} onClick={onPick} onMouseEnter={a.warm} onFocus={a.warm} data-tip={a.about}>
+          <AppLogo k={a.k} size={52} />
+          <span>{a.name}</span>
         </Link>
       ))}
     </div>
@@ -160,28 +163,24 @@ export function AppsGridButton({ current }: { current?: string }) {
       </button>
       {open && (
         <div className="menu apps-grid-menu" role="menu" aria-label="All apps">
-          <AppsList tiles current={current} onPick={() => setOpen(false)} />
+          <AppsList current={current} onPick={() => setOpen(false)} />
         </div>
       )}
     </div>
   );
 }
 
-// You, at the right of every bar: your status, the apps, settings and signing out.
+// A status's dot; Automatic shows what it is now.
+const StatusDot = ({ k, dot }: { k: string; dot?: string }) => <span className={'pz-i pz-' + (k === 'auto' ? dot ?? 'online' : k === 'hidden' ? 'off' : k === 'teaching' ? 'class' : k)} aria-hidden="true" />;
+
+// You, at the right of every bar: your name, your status, settings and signing out. The apps have their own button beside it.
 export function AccountMenu() {
   const navigate = useNavigate();
   const { user, profile, signOutNow } = useAuth();
   const [open, setOpen] = useState(false);
-  const [picking, setPicking] = useState(false);
   const [reading, setReading] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [installing, setInstalling] = useState(false);
-  const [classIds, setClassIds] = useState<string[]>([]);
-  useEffect(() => {
-    if (!user || profile?.role !== 'teacher') return;
-    const u1 = onSnapshot(query(collection(db, 'classes'), where('teacherId', '==', user.uid)), (s) => setClassIds((cur) => [...new Set([...cur, ...s.docs.filter((d) => notSession(d.data())).map((d) => d.id)])]), () => {});
-    const u2 = onSnapshot(query(collection(db, 'classes'), where('teacherIds', 'array-contains', user.uid)), (s) => setClassIds((cur) => [...new Set([...cur, ...s.docs.filter((d) => notSession(d.data())).map((d) => d.id)])]), () => {});
-    return () => (u1(), u2());
-  }, [user, profile?.role]);
   const ref = useRef<HTMLDivElement>(null);
   const isTeacher = profile?.role === 'teacher';
   const mine = useStatus(isTeacher && user ? [user.uid] : [])[user?.uid ?? ''];
@@ -222,23 +221,32 @@ export function AccountMenu() {
           {isTeacher && mine && <span className={'pz pz-' + dot} aria-hidden="true" />}
         </button>
         {open && (
-          <div className="menu" role="menu">
-            <div className="who">
-              <strong>{name}</strong>
-              <span className="hint">{learnerAcct ? 'Learner' : user?.email}</span>
-            </div>
+          <div className="menu account-menu" role="menu">
+            {/* You: your name, address and picture, which open in Settings. */}
+            <Link role="menuitem" className="menu-link menu-you" to="/settings#set-group-you" onClick={() => setOpen(false)}>
+              <span className="menu-face" aria-hidden="true">{profile?.avatar ? <Avatar k={profile.avatar} size={40} /> : user?.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : initials(name)}</span>
+              <span>
+                <strong>{name}</strong>
+                <span className="hint">{learnerAcct ? 'Learner' : user?.email}</span>
+              </span>
+            </Link>
             {isTeacher && (
               <div className="menu-status" role="group" aria-label="Your status">
-                {STATUS_SETS.map((o) => (
-                  <button key={o.k} type="button" role="menuitemradio" aria-checked={set === o.k} className={'menu-link' + (set === o.k ? ' on' : '')} onClick={() => setMyStatus(o.k)} data-tip={o.hint}>
-                    <span className={'pz-i pz-' + (o.k === 'auto' ? 'online' : o.k === 'hidden' ? 'off' : o.k === 'teaching' ? 'class' : o.k)} aria-hidden="true" />
-                    {o.label}
+                <button type="button" role="menuitem" className="menu-link" aria-expanded={choosing} onClick={() => setChoosing((v) => !v)}>
+                  <StatusDot k={set} dot={dot} />
+                  Status
+                  <span className="menu-now">{STATUS_SETS.find((o) => o.k === set)?.label}</span>
+                  <Chevron open={choosing} />
+                </button>
+                {choosing && STATUS_SETS.map((o) => (
+                  <button key={o.k} type="button" role="menuitemradio" aria-checked={set === o.k} className={'menu-link menu-set' + (set === o.k ? ' on' : '')} onClick={() => { setMyStatus(o.k); setChoosing(false); }}>
+                    <StatusDot k={o.k} />
+                    <span>{o.label}<span className="hint">{o.hint}</span></span>
+                    {set === o.k && <UiIcon name="check" size={15} />}
                   </button>
                 ))}
               </div>
             )}
-            {/* Every app, one step away from any screen: the same list as the apps grid. */}
-            <AppsList onPick={() => setOpen(false)} />
             <Link role="menuitem" className="menu-link" to="/settings" onClick={() => setOpen(false)}>
               <UiIcon name="settings" size={15} />
               Settings
@@ -248,7 +256,7 @@ export function AccountMenu() {
               <UiIcon name="textSize" size={15} />
               Text size and reading
             </button>
-            {reading && <TextSizePanel inline />}
+            {reading && <TextSizePanel inline more={<Link role="menuitem" className="menu-link" to="/settings#set-text-size-and-reading" onClick={() => setOpen(false)}>More in Settings</Link>} />}
             {/* On a phone: put the app on the home screen, so it opens like any other app. */}
             {!isStandalone() && (
               <span className="show-phone">
@@ -269,7 +277,6 @@ export function AccountMenu() {
             </span>
           </div>
         )}
-      {picking && <AvatarPicker classIds={classIds} onClose={() => setPicking(false)} />}
       {installing && <AppSetupDialog onClose={() => setInstalling(false)} />}
     </div>
   );
@@ -277,23 +284,23 @@ export function AccountMenu() {
 
 // Top left, one way everywhere: the app's icon, then a small line with the way here above this place's
 // name. The icon goes up one step, to the last place in the small line; Home shows ELT Suite's mark.
-export function AppMark({ title, path, file, app: appKey, note, menus, beside, look }: Here) {
+export function AppMark({ title, path, file, app: appKey, note, menus, beside, look, kicker, heading }: Here) {
   const { pathname, state } = useLocation();
   // The tab shows the app's icon, as the page does.
   useEffect(() => {
     const a = appAt(pathname);
     setAppFavicon(a ? { color: a.color, icon: a.icon } : null);
   }, [pathname]);
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const app = hereApp(pathname, appKey);
-  // Learners, who have no apps, see ELT Suite's own mark and go home. Settings and the notebook are
+  // Learners and visitors, who have no apps, see ELT Suite's own mark and go home. Settings and the notebook are
   // not in the app list, so they get a tile in the same style.
-  const learner = profile?.role === 'learner';
+  const learner = !user || profile?.role === 'learner';
   const home = pathname === '/';
   const listed = !!app.k && SUITE_APPS.some((a) => a.k === app.k);
   // A file opened from somewhere says so (“from” in the link's state); otherwise its app's start.
   const from = (state as { from?: Crumb } | null)?.from;
-  const way: Crumb[] = learner ? [] : path ?? (home || pathname === app.to.split('?')[0] ? [] : [{ label: app.name, to: app.to }]);
+  const way: Crumb[] = learner ? [] : path ?? (home || pathname === app.to.split('?')[0] || (title ?? app.name) === app.name ? [] : [{ label: app.name, to: app.to }]);
   const trail = from && file && !learner ? [from] : way;
   const up: Crumb = trail.length ? trail[trail.length - 1] : { label: 'Home', to: '/' };
   const name = title ?? (home ? 'Home' : app.name);
@@ -305,7 +312,7 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside, l
   const mark = useRef<HTMLDivElement>(null);
   useMenusFit(mark, menus !== undefined);
   return (<>
-    <div ref={mark} className={'suite-mark' + (home ? ' is-home' : '') + (menus !== undefined ? ' has-menus' : '')} style={{ ['--app' as string]: look?.colour ?? app.color }}>
+    <div ref={mark} className={'suite-mark' + (home ? ' is-home' : '') + (menus !== undefined ? ' has-menus' : '')} style={user ? { ['--app' as string]: look?.colour ?? app.color } : undefined}>
       <Link to={learner ? '/' : up.to} state={learner ? undefined : up.state} className={'suite-icon' + (back ? ' can-back' : '')} aria-label={home || learner ? 'ELT Suite Home' : `Back to ${up.label}`} data-tip={home ? 'Home' : learner ? 'Home' : `Back to ${up.label}`}>
         {icon}
         {back && <span className="suite-back" aria-hidden="true"><UiIcon name="back" size={16} /></span>}
@@ -313,22 +320,22 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside, l
       {menus !== undefined ? (
         <span className="suite-names">
           <span className="suite-line">
-            <b className="suite-title">{name}</b>
+            <b className="suite-title" {...(heading ? { role: 'heading', 'aria-level': 1 } : {})}>{name}</b>
             {beside}
             {note && <span className="suite-note">{note}</span>}
           </span>
         </span>
       ) : <span className="suite-names">
         <nav className="suite-path" aria-label="Breadcrumb">
-          {trail.length ? trail.map((c, i) => (
+          {kicker ?? (trail.length ? trail.map((c, i) => (
             <Fragment key={c.to + i}>
               {i > 0 && <span className="suite-sep" aria-hidden="true">·</span>}
               <Link to={c.to} state={c.state}>{c.label}</Link>
             </Fragment>
-          )) : home ? <span className="suite-k">ELT Suite</span> : <Link className="suite-k" to="/">ELT Suite</Link>}
+          )) : home ? <span className="suite-k">ELT Suite</span> : <Link className="suite-k" to="/">ELT Suite</Link>)}
           {note && <span className="suite-note">{note}</span>}
         </nav>
-        <b className="suite-title">{name}</b>
+        <b className="suite-title" {...(heading ? { role: 'heading', 'aria-level': 1 } : {})}>{name}</b>
       </span>}
     </div>
     {/* A file's menus (File, Edit, View…) are a row of their own under the title row, across the bar. */}
@@ -381,19 +388,6 @@ export function useWindowColour(color: string) {
 // The app's colour for the bar and the start page's side list, on the page root so both can use it.
 // Learners, who have no apps, keep the plain bar.
 export function useAppColour(color: string | null) {
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    if (!color) return;
-    root.style.setProperty('--app-c', color);
-    root.style.setProperty('--app-deep', strongAccent(color));
-    // Every app's tools bar at the same strength (src/lib/appTint.ts).
-    root.style.setProperty('--tools-mix', `${(toolsMix(color) * 100).toFixed(1)}%`);
-    root.dataset.appBar = '';
-    return () => {
-      root.style.removeProperty('--app-c');
-      root.style.removeProperty('--app-deep');
-      root.style.removeProperty('--tools-mix');
-      delete root.dataset.appBar;
-    };
-  }, [color]);
+  // Every app's tools bar at the same strength.
+  useLayoutEffect(() => (color ? wearAppColour(color) : undefined), [color]);
 }

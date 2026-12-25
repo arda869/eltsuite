@@ -9,6 +9,7 @@ import { validateCounters } from './counters';
 import { validateFish } from './goFish';
 import { isGrid, validateGrid, type GridSettings } from './gridgame/game';
 import type { SpokenLine } from '../lib/spokenLines';
+import type { MiniLook } from '../minigames/model';
 import { settingsForWay, wayOf, type Interaction } from './way';
 
 export const ACTIVITY_KINDS = ['board', 'bingo', 'dominoes', 'memory', 'strips', 'cue', 'survey', 'findSomeone', 'ranking', 'opinion', 'spot', 'taboo', 'speaking', 'guessChart', 'languageMaze', 'logicGrid', 'formFill', 'passWrite', 'tiles', 'snap', 'counters', 'goFish', 'ships', 'secretPicture', ...PAIR_KINDS] as const;
@@ -40,7 +41,7 @@ export type ActivityPicture = { src: string; alt: string; fit?: 'cover' | 'conta
 export type ActivityItem = {
   id: string; title: string; content?: JSONContent[]; picture?: ActivityPicture; matchPicture?: ActivityPicture;
   dominoRight?: {text:string;picture?:ActivityPicture}; match?: string; call?: string; useful?: string; taboo?: string[];
-  cardType?: 'character' | 'secret' | 'opinion' | 'problem' | 'evidence' | 'role';
+  cardType?: 'character' | 'information' | 'secret' | 'opinion' | 'problem' | 'evidence' | 'role';
   special?: 'start' | 'finish' | 'back' | 'miss' | 'again'; move?: number;
   question?: string; followUp?: string; options?: string[];
   fieldKind?: 'short' | 'long' | 'tick' | 'choice' | 'rating' | 'date'; accepted?: string[]; required?: boolean; fullWidth?: boolean;
@@ -85,7 +86,7 @@ export type ActivitySettings = {
   counterOccupied?: 'block' | 'share' | 'bump'; counterWin?: 'finish' | 'all' | 'points'; counterPoints?: number;
   counterCount?: 1 | 2 | 3; counterAccept?: 'most' | 'all' | 'teacher';
   fishForm?: 'do' | 'got'; fishLook?: boolean; fishLabels?: boolean; // Go fish: the question, naming the pictures before the first deal, words on the cards
-  look?: 'young' | 'adult'; // how a game with a world of its own looks (none: the class's)
+  look?: MiniLook; // how a game with a world of its own looks (none: the class's)
   computers?: number; // how many computer players join a learner who is on their own (computerPlayer.ts)
   sounds?: SpokenLine[]; // recordings of what the computer players say (src/lib/sayAloud.ts)
   speaking?: boolean; // learners can ask by speaking when they play the computer; on when not set
@@ -237,7 +238,7 @@ export function configFromNode(node: JSONContent, interaction?: Interaction | nu
     id: String(attrs.id ?? ''), kind, instruction: String(attrs.instruction ?? ''),
     settings: settingsForWay(kind, { ...(['ranking', 'opinion', 'cue', 'findSomeone', 'survey', 'speaking', 'passWrite'].includes(kind) ? { noCorrectAnswer: true } : {}), ...attrs.settings }, wayOf(kind, interaction, attrs.settings?.mode), !!interaction),
     items: (node.content ?? []).map((card, n) => ({
-      ...card.attrs, id: String(card.attrs?.activityItemId ?? `${attrs.id}:${n}`), title: String(card.attrs?.title || plainText(card.content)), content: card.content, // an empty title falls back to the card's text
+      ...card.attrs, id: String(card.attrs?.activityItemId ?? `${attrs.id}:${n}`), title: String(card.attrs?.title || (kind === 'cue' ? '' : plainText(card.content))), content: card.content, // an empty title falls back to the card's text; a cue card's title is its own, so its words never show twice
     })),
   };
   if (kind === 'spot' && (config.items.length || !config.settings.versions?.length)) {

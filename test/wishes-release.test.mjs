@@ -5,13 +5,12 @@ import { BOARD_RULE, boardMoverOf, initialActivity, stateForLearner, transition,
 import * as server from '../functions/ai/import-question-core.js';
 import { checkImageBrief, imagePrompt } from '../functions/ai/brief-image.js';
 
-const modules = ['suiteScript', 'suiteScriptGuide', 'questions', 'snake', 'pack', 'textformat'];
-const bundle = await build({ stdin: { contents: modules.map(m => `export * from './src/lib/${m}.ts'`).join('\n'), resolveDir: process.cwd() }, bundle: true, format: 'esm', platform: 'node', write: false, plugins: [{ name: 'offline-task-id', setup(b) {
+const modules = ['suiteScript', 'questions', 'snake', 'pack', 'textformat'];
+const bundle = await build({ stdin: { contents: modules.map(m => `export * from './src/lib/${m}.ts'`).join('\n') + "\nexport { toSuiteScript } from './test/old-suitescript.ts';", resolveDir: process.cwd() }, bundle: true, format: 'esm', platform: 'node', write: false, plugins: [{ name: 'offline-task-id', setup(b) {
   b.onResolve({ filter: /^\.\/tasks$/ }, a => a.importer.endsWith('/textformat.ts') ? {path:'task-id',namespace:'fixture'} : null);
   b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:'export const newId = () => crypto.randomUUID()'}));
 } }] });
 const api = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
-const guide = api.suiteScriptGuide([]);
 const parse = body => {
   const result = api.parseSuiteScript('SuiteScript v1\n' + body);
   assert.deepEqual(result.errors, [], body);
@@ -22,13 +21,79 @@ const roundTrip = body => {
   assert.deepEqual(api.parseSuiteScript(api.toSuiteScript(content)), { content, errors: [] });
   return content;
 };
-const snippets = name => [...guide.matchAll(new RegExp('^@' + name + '\\((?:[^\\n]*\\)$|[\\s\\S]*?^\\))','gm'))].map(m => m[0]);
+// A chart and a map, a picture and sounds still to make, as the older guide wrote them.
+const briefs = [String.raw`@make(
+  kind: "image",
+  style: "Suite Ink",
+  size: "4:3",
+  use: "print",
+  alt: "A busy station platform at 8.15 with a clock, a train and four people",
+  scene: "Eye-level view along a station platform. The platform clock on the left shows 8.15. A red train waits on the right with its doors open. A woman in a yellow coat runs towards it with a suitcase. A man reads a timetable on the wall. Two children sit on a bench eating sandwiches.",
+  absent: "No words on signs except the platform number 3. No other clocks."
+)`, String.raw`@make(
+  kind: "recording",
+  title: "Booking a table",
+  voices: [
+    { role: "Waiter", voice: "a calm man in his forties", accent: "Scottish", pace: "steady" },
+    { role: "Guest", voice: "a cheerful young woman", accent: "Australian", pace: "quick" }
+  ],
+  lines: [
+    { role: "Waiter", say: "Good evening. Do you have a booking?", direction: "polite, a little tired" },
+    { role: "Guest", say: "Yes, for two, at eight. The name is Ellis.", direction: "friendly", pause: 0.8 },
+    { role: "Waiter", say: "Ah yes, Ellis. Follow me, please." }
+  ],
+  pronunciation: "Ellis: EL-iss",
+  effects: [{ sound: "cafe", at: "before line 1" }]
+)`, String.raw`@make(
+  kind: "song",
+  title: "What time is it?",
+  audience: "Young learners",
+  level: "A1",
+  genre: "bright pop with ukulele",
+  tempo: "110 bpm",
+  vocals: "a child-friendly solo voice with the class answering",
+  seconds: 60,
+  keep: ["half past seven", "quarter to nine"],
+  lyrics: [
+    { part: "Verse 1", lines: ["Wake up, wake up, it's half past seven", "Time for breakfast, time to go"] },
+    { part: "Chorus", lines: ["What time is it? What time is it?", "It's quarter to nine, let's go!"] }
+  ],
+  notes: "Clap on the second beat in the chorus."
+)`, String.raw`@make(kind: "sound", sound: "doorbell", seconds: 2, plays: "Before the dialogue starts")`];
+const figures = [String.raw`@chart(
+  type: "bars",
+  title: "How we travel to school",
+  categories: ["Walk", "Bus", "Car", "Bike"],
+  series: [
+    { name: "Class A", values: [12, 8, 5, 3] },
+    { name: "Class B", values: [9, 11, 4, 2] }
+  ],
+  unit: "learners",
+  caption: "Source: a class survey"
+)`, String.raw`@map(
+  title: "Riverside village",
+  items: [
+    { kind: "river", points: [{ x: 0, y: 0.12 }, { x: 0.5, y: 0.08 }, { x: 1, y: 0.14 }], label: "River", style: "waves" },
+    { kind: "road", points: [{ x: 0, y: 0.6 }, { x: 1, y: 0.6 }], label: "High Street" },
+    { kind: "road", points: [{ x: 0.5, y: 0.6 }, { x: 0.5, y: 0.95 }], label: "Mill Lane", style: "track" },
+    { kind: "roundabout", x: 0.5, y: 0.6, w: 0.1, h: 0.12 },
+    { kind: "building", x: 0.25, y: 0.38, w: 0.16, h: 0.14, label: "Library" },
+    { kind: "building", x: 0.75, y: 0.38, w: 0.16, h: 0.14, label: "", pattern: "hatch" },
+    { kind: "area", points: [{ x: 0.6, y: 0.7 }, { x: 0.95, y: 0.7 }, { x: 0.95, y: 0.95 }, { x: 0.6, y: 0.95 }], label: "Allotments", dashed: true },
+    { kind: "tree", x: 0.12, y: 0.82 },
+    { kind: "icon", x: 0.3, y: 0.82, w: 0.06, h: 0.08, icon: "parking", label: "Car park", iconStyle: "boxed" },
+    { kind: "marker", x: 0.75, y: 0.38, label: "A", style: "circle" },
+    { kind: "key", x: 0.85, y: 0.82, w: 0.24, h: 0.1, label: "Key", entries: [{ sym: "hatch", label: "Factory" }] },
+    { kind: "compass", x: 0.92, y: 0.24 }
+  ],
+  caption: "Label the map. Write the correct letter."
+)`];
 const calendar = fields => '@calendar(' + fields + ')';
 const slots = 'mode: "slots", slots: [{day:"Monday", time:"09:00", blank:true, options:["Free","Busy"], teacherOnly:{answers:["Free","Available"]}}, {day:"Tuesday", time:"10:00", blank:true, example:true, teacherOnly:{answers:["Lunch","Meal"]}}]';
 const create = 'mode:"create", slots:[], teacherOnly:{agreed:[{at:[{day:"Monday", time:"09:00"},{day:"Friday",time:"14:00"}],answers:["Rehearse","Practise"]},{at:[{day:"Tuesday",time:"10:00"}]}]}';
 
-test('guide figures and every calendar view survive copy and paste', () => {
-  for (const type of ['chart','map']) { const examples=snippets(type); assert.ok(examples.length); examples.forEach(roundTrip); }
+test('figures and every calendar view survive copy and paste', () => {
+  figures.forEach(roundTrip);
   for (const fields of [slots, create, 'shared:true, review:true, '+create, 'view:"week",start:"2026-03-02", slots:[{day:"2026-03-03",time:"10:00",text:"Meet"}]', 'view:"day",weekday:"Thursday",slots:[{day:"Thursday",time:"09:00",text:"Lunch"}]','view:"month",slots:[{day:12,text:"Concert"}]']) roundTrip(calendar(fields));
 });
 
@@ -64,7 +129,7 @@ test('calendar public copies, server splitting, teacher restoration and scoring 
 });
 
 test('media briefs round trip, stay in the key and have no score',()=>{
-  const examples=snippets('make');assert.equal(examples.length,4);
+  const examples=briefs;assert.equal(examples.length,4);
   for(const example of examples){
     const content=roundTrip(example), brief=content[0].content[0];assert.equal(brief.type,'mediaBrief');
     const doc={type:'doc',content};const {content:pub,key}=server.splitKey(doc);

@@ -1,3 +1,4 @@
+import { justPasted } from './justPasted';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
@@ -39,7 +40,7 @@ const GA = {
 };
 const CONSONANTS: Sym[][] = [
   [['p', 'pea'], ['b', 'boat'], ['t', 'tea'], ['d', 'dog'], ['tʃ', 'cheese'], ['dʒ', 'June'], ['k', 'car'], ['ɡ', 'go']],
-  [['f', 'fly'], ['v', 'video'], ['θ', 'think'], ['ð', 'this'], ['s', 'see'], ['z', 'zoo'], ['ʃ', 'shall'], ['ʒ', 'television']],
+  [['f', 'fly'], ['v', 'video'], ['θ', 'think'], ['ð', 'this'], ['s', 'see'], ['z', 'zoo'], ['ʃ', 'shall'], ['ʒ', 'vision']],
   [['m', 'man'], ['n', 'now'], ['ŋ', 'sing'], ['h', 'hat'], ['l', 'love'], ['r', 'red'], ['w', 'wet'], ['j', 'yes']],
 ];
 const GA_EXTRA: Sym[] = [['ɾ', 'water (flap t)'], ['ʔ', 'button (glottal stop)']];
@@ -149,7 +150,7 @@ function Recorder({ classId, audioId, onSaved, accent }: { classId: string; audi
       <input ref={fileRef} type="file" accept="audio/*" hidden onChange={(e) => e.target.files?.[0] && store(e.target.files[0])} />
       {audioId && !rec && (
         <button type="button" className="btn small-btn" onClick={() => playAudio(classId, audioId)}>
-          ▶ Play
+          {SPEAKER} Play
         </button>
       )}
       {msg && <span className="hint">{msg}</span>}
@@ -209,7 +210,7 @@ function IpaView(p: NodeViewProps) {
   const listen = (node.attrs.listen ?? 'off') as Listen['mode'];
   // The transcription is typed between its slashes, in the sentence; the phonemic chart opens under it
   // as a keyboard while you type. Accent is in the bar, listening in Settings (IpaPanel).
-  const [fresh, setFresh] = useState(!text);
+  const [fresh, setFresh] = useState(!text && !justPasted());
   const [focused, setFocused] = useState(false);
   // Chosen, it keeps the look learners see. “Type the sounds” (its bar and settings) opens it here with the chart.
   const [typing, setTyping] = useState(false);
@@ -250,7 +251,7 @@ function IpaView(p: NodeViewProps) {
         >
           <span className="ipa-input">
             <span className="ipa-slash">/</span>
-            <input aria-label="Transcription" ref={inputRef} value={text} size={Math.max(6, text.length + 1)} placeholder="type or tap" spellCheck={false} onChange={(e) => set(e.target.value)} onKeyDown={(e) => {
+            <input aria-label="Transcription" ref={inputRef} value={text} size={text ? Math.max(6, text.length + 1) : 12} placeholder="type or tap" spellCheck={false} onChange={(e) => set(e.target.value)} onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
                 setFresh(false);
@@ -371,7 +372,7 @@ export function IpaField({ value, onChange, word }: { value: string; onChange: (
       <span className="ipa-field-row">
         <span className="ipa-input">
           <span className="ipa-slash">/</span>
-          <input aria-label="Transcription" ref={inputRef} value={bare} placeholder="rɪˈlʌktənt" spellCheck={false} onChange={(e) => set(e.target.value)} onKeyDown={(e) => e.stopPropagation()} onFocus={() => setChart(true)} />
+          <input aria-label="Transcription" ref={inputRef} value={bare} placeholder="Not added yet" spellCheck={false} onChange={(e) => set(e.target.value)} onKeyDown={(e) => e.stopPropagation()} onFocus={() => setChart(true)} />
           <span className="ipa-slash">/</span>
         </span>
         <button type="button" className={'btn small-btn' + (chart ? ' on' : '')} aria-expanded={chart} onClick={() => setChart((v) => !v)}>
@@ -379,7 +380,7 @@ export function IpaField({ value, onChange, word }: { value: string; onChange: (
         </button>
         {word?.trim() && (
           <button type="button" className="btn small-btn" onClick={() => speak(word, accent)} data-tip={`Hear “${word}” (${accentLabel(accent)})`}>
-            ▶ Listen
+            {SPEAKER} Listen
           </button>
         )}
       </span>

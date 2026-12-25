@@ -62,3 +62,10 @@ export const FreshIds = Extension.create({
     ];
   },
 });
+
+/** Paste from a menu: the same as Ctrl+V, so elements and whole tasks come in the same way. */
+export async function pasteFromClipboard(el: HTMLElement) {
+  const data = new DataTransfer();
+  for (const item of await navigator.clipboard.read()) for (const type of ['text/html', 'text/plain']) if (item.types.includes(type)) data.setData(type, await (await item.getType(type)).text());
+  el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+}

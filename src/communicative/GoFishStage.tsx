@@ -15,6 +15,7 @@ import { firstName, playerColour, PlayerPiece, usePinned } from './players';
 import type { ActivityAction, ActivityState } from './state';
 import { useComputerTurn } from './useComputerTurn';
 import { useRoom } from './useRoom';
+import { isMiniLook } from '../minigames/model';
 import { MiniStyle } from '../minigames/together';
 import type { TableCard, TableSeat } from './FishTable';
 import './goFish.css';
@@ -25,8 +26,8 @@ import './goFish.css';
 
 // The 3D table comes with a game, not with the page.
 const FishTable = lazy(() => import('./FishTable'));
-// A device that couldn't draw it once gets the plain table for the rest of the visit.
-let plainOnly = false;
+// A device that couldn't draw it once gets the plain table for the rest of the visit. The simple look needs no 3D.
+let can3D: boolean | undefined;
 
 type Props = {
   c: ActivityConfig; s: ActivityState; selfId: string; teacher: boolean; canAct: boolean; send: (action: ActivityAction) => void; classId: string; colours: Record<string, number>;
@@ -71,7 +72,7 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
   const key = `${f?.round ?? 0}:${f?.n ?? 0}`, step = f?.step, mine = !!me && mover?.id === me.id;
   const alone = !!f?.seats.some(x => x.computer), others = useMemo(() => { const all = f?.seats ?? [], at = me ? all.findIndex(x => x.id === me.id) : -1; return at < 0 ? all : [...all.slice(at + 1), ...all.slice(0, at)]; }, [f?.seats, me]);
 
-  const usual = useContext(MiniStyle), look = c.settings.look === 'young' || c.settings.look === 'adult' ? c.settings.look : usual, [plain, setPlain] = useState(() => (plainOnly ||= !canDraw())), [paused, setPaused] = useState(false);
+  const usual = useContext(MiniStyle), look = isMiniLook(c.settings.look) ? c.settings.look : usual, [plain, setPlain] = useState(() => !(look === 'simple' ? canDraw(true) : (can3D ??= canDraw()))), [paused, setPaused] = useState(false);
   // What the learner has chosen so far this turn.
   const [picked, setPicked] = useState(''), [want, setWant] = useState(''), [to, setTo] = useState(''), [tell, setTell] = useState(''), [maybe, setMaybe] = useState<string[]>([]), [slow, setSlow] = useState(false);
   // Help: the first letters, then the whole question. Typing: when a learner can't speak now. `form` is the right way to say what was just understood.
@@ -305,7 +306,7 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
         mood={step === 'won' && f.winner ? { key: `${key}:win`, seat: f.winner, is: 'win' } : f.last && step === 'please' ? { key: `${f.round}:${f.last.n}:yes`, seat: f.last.to, is: 'yes' } : f.last && !f.last.yes && !f.ask ? { key: `${f.round}:${f.last.n}:no`, seat: f.last.to, is: 'no' } : null}
         minis={building && pickedItem ? choices.map(i => ({ item: i, on: want === i.id, press: () => { setTell(''); setHelp(0); setWant(i.id); } })) : []}
         plate={plate} bubble={said} acts={acts} extra={maybe.length > 0 ? <>{maybe.map(id => item(id)).filter((i): i is ActivityItem => !!i).map(i => <button type="button" key={i.id} aria-label={i.title} disabled={!canAct} onClick={() => meant(i.id, to)}><FishPicture item={i} classId={classId} /></button>)}</> : undefined}
-        pause={alone && drive ? { on: paused, set: v => { setPaused(v); if (v) aloud.current?.stop(); } } : undefined} sound={soundOn} setSound={setSoundOn} onFail={() => { plainOnly = true; setPlain(true); }} /></Suspense>
+        pause={alone && drive ? { on: paused, set: v => { setPaused(v); if (v) aloud.current?.stop(); } } : undefined} sound={soundOn} setSound={setSoundOn} onFail={() => { if (look !== 'simple') can3D = false; setPlain(true); }} /></Suspense>
       <p className="sr-only" role="status" aria-live="polite">{s.phase === 'running' ? status : ''}</p>
     </div>;
   }

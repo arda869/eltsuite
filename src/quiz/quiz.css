@@ -1,4 +1,5 @@
 /* Games: a stage of its own for the big screen, phones and lessons. Ink green, paper cards, serif letters. */
+html:has(.qz-stage) { scrollbar-gutter: auto; }
 .qz-stage {
   --qz-ink: #f6efe2;
   --qz-soft: rgba(246, 239, 226, 0.72);
@@ -257,7 +258,7 @@ button.qz-card:active:not(:disabled) { transform: translateY(2px); box-shadow: i
 /* Phones and lessons ------------------------------------------------------------------------------ */
 .qz-phone { font-size: 17px; }
 .qz-join { margin: auto; width: min(420px, 100%); padding: 24px 20px; display: grid; gap: 22px; }
-.qz-join .qz-brand { text-align: center; font-size: 22px; }
+.qz-join .qz-brand { display: flex; align-items: center; justify-content: center; gap: 8px; font: 800 22px/1.2 var(--sans); }
 .qz-form { display: grid; gap: 12px; background: var(--qz-paper); color: var(--qz-paper-ink); border-radius: 16px; padding: 22px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35); }
 .qz-form label { font-weight: 800; }
 .qz-form .qz-btn { background: var(--qz-accent); color: #fff; }

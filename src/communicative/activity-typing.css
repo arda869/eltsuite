@@ -30,12 +30,11 @@
 .el-panel .ca-panel-settings .ca-setting > small { font-size: 12px; line-height: 1.45; color: var(--muted); }
 .el-panel .ca-panel-settings .ca-setting input:not([type="checkbox"]), .el-panel .ca-panel-settings .ca-setting textarea, .el-panel .ca-panel-item input:not([type="checkbox"]), .el-panel .ca-panel-item textarea { box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 400 14px var(--sans); color: var(--ink); }
 .el-panel .ca-panel-settings .ca-switch, .el-panel .ca-panel-item .ca-switch { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 30px; margin: 0; font: 400 13px var(--sans); color: var(--ink); }
-.el-panel .ca-panel-settings .ca-colour-setting { flex-direction: row; align-items: center; justify-content: space-between; min-height: 36px; font-size: 13px; color: var(--ink); }
 .el-panel .ca-panel-item:empty { display: none; }
 .el-panel .ca-panel-item { display: flex; flex-direction: column; gap: 8px; }
 .ca-panel-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .el-panel .ca-panel-acts .ne-btn { height: 30px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 600 12px var(--sans); color: var(--ink); cursor: pointer; }
-.el-panel .ca-panel-acts .ca-panel-remove { border-color: transparent; color: var(--muted); padding-left: 0; }
+.el-panel .ca-panel-acts .ca-panel-remove { border-color: transparent; background: transparent; color: var(--muted); padding-left: 0; }
 /* At rest the look sits exactly where it does while editing (the editor's block has 10px above it and 4px inside). */
 .lesson-task-surface__preview .ca.ca-typed { position: relative; top: 14px; margin-top: 0; margin-bottom: 14px; }
 .ui-chevron.ca-chev-before { transform: rotate(90deg); }
@@ -52,11 +51,34 @@
 /* What the whole window always offers, at its foot: the try-out, the paper view, ideas. */
 .el-panel .ca-panel-foot { position: sticky; bottom: -12px; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; margin: 12px -16px -12px; padding: 12px 16px; border-top: 1px solid var(--hair); background: var(--paper); }
 .el-panel .ca-panel-foot .ne-btn { height: 30px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 600 12px var(--sans); color: var(--ink); cursor: pointer; }
-.el-panel .ca-panel-settings .ca-colour-setting .ca-swatches { flex-wrap: nowrap; gap: 4px; }
 /* A bingo card takes its size from the screen's height in a lesson; here, from the room the look has. */
 .ca-typing-look .ca[data-fit]:not(:has(.ca-call)) .ca-bingo { width: min(100%, 440px, calc(var(--ca-fit) - 100px)); }
-/* A paragraph on the look has the space under it that it has in a lesson, not the editor's own. */
-.doc .ProseMirror .ca-typing-look p { margin-bottom: 12px; }
-.doc .ProseMirror .ca-typing-look .ca-agreement-card p { margin: 0; }
 /* Not ready to start: the box learners wait at, which never scrolls. */
 .ca-typing-look[data-room] > .ca-typing-zoom > .ca-typing-frame:has(.gb-table) { overflow: hidden; }
+/* What is seldom changed is under one line, as in every item's settings (element-bar.css, .el-fold): the line says what is there. */
+.el-panel .ca-fold { padding: 0; }
+.el-panel .ca-fold + .ca-fold { margin-top: 0; }
+.el-panel .el-fold + .ca-fold { margin-top: 0; }
+.el-panel .ca-fold > .el-fold-top { justify-content: flex-start; width: calc(100% + 16px); height: 40px; padding: 0 8px; color: var(--ink); }
+.el-panel .ca-fold > .el-fold-top > .ui-icon, .el-panel .ca-fold > .el-fold-top > svg { flex: none; color: var(--muted); }
+.el-panel .ca-fold > .el-sec-body { padding: 4px 0 16px; }
+.el-panel .ca-num { display: flex; align-items: center; gap: 8px; font: 400 13px var(--sans); color: var(--muted); }
+.el-panel .ca-num > input { flex: 1; min-width: 0; }
+.el-panel .el-field > .ca-swatches { display: flex; gap: 4px; }
+.el-panel .ca-panel-part .el-field input[type="range"] { width: 100%; margin: 0; accent-color: var(--accent); }
+/* Nothing to set for the whole activity: no heading with nothing under it. */
+.ca-panel-all:has(> .ca-panel-settings:empty) { display: none; }
+/* The differences, marked at the right on the learners' own picture surface, with rings the size of this smaller picture. */
+.ca-pane-spot .ca-spot { box-shadow: none; border-radius: 12px; cursor: crosshair; }
+.ca-pane-spot .ca-spot .ca-ring { width: 24px; height: 24px; min-height: 0; border: 0; background: var(--accent); color: #fff; font: 700 11px/24px var(--sans); box-shadow: 0 0 0 2px #fff; }
+.ca-pane-spot .ca-spot .ca-spot-cursor { width: 24px; height: 24px; border-color: var(--accent); }
+/* An activity that fills the task leaves no space for the page to add under it: the task doesn't scroll by a line. */
+.frame-body .doc .ProseMirror:has(.ca-typing-look[data-room]) { min-height: 0; }
+/* An older maze's way out, square by square. */
+.ca-pane-way { display: grid; gap: 4px; }
+.ca-pane-way button { aspect-ratio: 1; min-width: 0; padding: 0; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: 700 12px var(--sans); cursor: pointer; }
+.ca-pane-way button:hover:not(:disabled) { background: var(--menu-hover); }
+.ca-pane-way button.on { border-color: transparent; background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text); }
+.ca-pane-way button:disabled { opacity: .45; cursor: default; }
+.ca-pane-words { margin: 0; padding-left: 24px; font: 400 14px/1.6 var(--serif); color: var(--ink); }
+.ca-pane-words li::marker { font: 600 12px var(--sans); color: var(--muted); }

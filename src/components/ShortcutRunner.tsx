@@ -19,7 +19,7 @@ export function ShortcutRunner() {
     let first = '';
     let timer = 0;
     const run = async (c: Cmd) => {
-      if (c.id === 'copy-suite-script') { window.dispatchEvent(new Event('ll:copy-suitescript')); return; }
+      if (c.id === 'copy-suite-script') { window.dispatchEvent(new Event('ll:copy-as-text')); return; }
       if (c.make && user) {
         const id = await newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, c.make);
         return navigate('/doc/' + id);

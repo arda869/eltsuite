@@ -27,7 +27,38 @@ try {
  const rectOf=(root,words)=>root.evaluate((el,words)=>{const walk=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);for(let t=walk.nextNode();t;t=walk.nextNode()){if((t.textContent??'').trim()!==words)continue;const range=document.createRange();range.selectNodeContents(t);const r=range.getBoundingClientRect();if(r.width&&r.height)return {x:r.x,y:r.y,width:r.width,height:r.height};}return null;},words);
  const shows=(words)=>node.locator('.ca-typing-look').filter({hasText:words}).waitFor();
  const doc=()=>p.locator('.task-editor .ProseMirror').first().evaluate(el=>JSON.stringify(el.editor.getJSON()));
- for(const kind of d.kinds){
+ for(const kind of d.kinds.filter(k=>!process.env.KINDS||process.env.KINDS.split(',').includes(k))){
+  if(kind==='speaking'){
+   // A timer has no words of its own: its time is what is typed, where it is.
+   const row=p.locator('.task-row:not(.variant-row):not(.half-row)',{hasText:'Typed '+kind});await row.getByRole('button').first().click();await p.locator('.ca-typing-look:visible').first().waitFor();if(!await rest.isVisible())await row.getByRole('button').first().click();
+   const still=rest.locator('.ca-typing-look');await still.waitFor();await p.waitForTimeout(500);const at=await rectOf(still,'0:30'),before=await still.boundingBox();assert.ok(at,'speaking: the time is not on the look at rest');
+   await p.mouse.click(at.x+at.width/2,at.y+at.height/2);await box.waitFor();assert.equal(await box.inputValue(),'0:30');const after=await node.locator('.ca-typing-look').boundingBox();
+   assert.ok(Math.abs(before.x-after.x)<=1&&Math.abs(before.y-after.y)<=2.5&&Math.abs(before.width-after.width)<=1&&Math.abs(before.height-after.height)<=1,'speaking: the look moved or changed size when editing began: '+JSON.stringify({before,after}));
+   await box.fill('1:15');await box.press('Escape');await box.waitFor({state:'detached'});assert.ok((await doc()).includes('"seconds":75'),'speaking: the typed time is not in the lesson');await shows('1:15');
+   await win.waitFor();const parts=await win.locator('.el-sec').evaluateAll(list=>list.map(sec=>sec.getAttribute('aria-label')??''));assert.equal(parts[0],'The whole activity');assert.equal(parts[1],'More settings');for(const name of ['Try it','See it on paper'])assert.equal(await win.getByRole('button',{name,exact:true}).count(),1);
+   await p.locator('.task-editor .ProseMirror').first().focus();await p.keyboard.press(UNDO);await node.locator('.ca-typing-look').filter({hasText:'0:30'}).waitFor();assert.ok(!(await doc()).includes('"seconds":75'),'speaking: undo did not take the typing back');
+   console.log('PASS speaking looks the same at rest and while editing; its time is typed where it is, and undone');continue;
+  }
+  if(kind==='spot'){
+   // Pictures, not words: the look is learner A's picture, and the differences are marked on picture B at the right.
+   const row=p.locator('.task-row:not(.variant-row):not(.half-row)',{hasText:'Typed '+kind});await row.getByRole('button').first().click();await p.locator('.ca-typing-look:visible').first().waitFor();if(!await rest.isVisible())await row.getByRole('button').first().click();
+   const still=rest.locator('.ca-typing-look');await still.locator('.ca-spot img').waitFor();await p.waitForTimeout(500);const before=await still.boundingBox(),pic=await still.locator('.ca-spot').first().boundingBox();
+   await p.mouse.click(pic.x+pic.width/2,pic.y+pic.height/2);await win.waitFor();const after=await node.locator('.ca-typing-look').boundingBox(),picAfter=await node.locator('.ca-spot').first().boundingBox();
+   assert.ok(['x','y','width','height'].every(k=>Math.abs(before[k]-after[k])<=2.5&&Math.abs(pic[k]-picAfter[k])<=2.5),'spot: the look moved or changed size when editing began: '+JSON.stringify({before,after,pic,picAfter}));
+   const marks=()=>p.evaluate(()=>{let out=[];document.querySelector('.task-editor .ProseMirror').editor.state.doc.descendants(n=>{if(n.type.name==='communicativeActivity')out=n.attrs.settings.differences??[];});return out;});
+   assert.equal((await marks()).length,1,'spot: clicking the picture only selects it');
+   const surface=win.getByRole('group',{name:/^Picture B\./});await surface.scrollIntoViewIfNeeded();const at=await surface.boundingBox();await p.mouse.click(at.x+at.width*0.25,at.y+at.height*0.25);await p.waitForTimeout(200);
+   let now=await marks();assert.equal(now.length,2);assert.ok(Math.abs(now[1].x-25)<=1&&Math.abs(now[1].y-25)<=1&&now[1].radius===5,'spot: the mark is where the picture was pressed: '+JSON.stringify(now[1]));
+   await surface.focus();for(let i=0;i<4;i++)await p.keyboard.press('ArrowRight');await p.keyboard.press('Enter');await p.waitForTimeout(200);now=await marks();assert.equal(now.length,3);assert.deepEqual([now[2].x,now[2].y],[70,50],'spot: the keyboard marks a point too');
+   await win.getByRole('textbox',{name:'Name of difference 3',exact:true}).fill('A new tree');assert.equal((await marks())[2].label,'A new tree');
+   await surface.getByRole('button',{name:'Remove mark 2',exact:true}).click();await p.waitForTimeout(200);assert.equal((await marks()).length,2,'spot: a ring takes its mark away');
+   await win.getByRole('textbox',{name:'Description of picture A',exact:true}).fill('A square');assert.equal((await marks()).length,2,'spot: a description keeps the marks');
+   await p.waitForTimeout(700); // a change of its own to undo: quick ones in a row are undone together
+   await win.getByRole('button',{name:/^Fit and print/}).first().click();await win.getByRole('radio',{name:'Show it all',exact:true}).click();await p.waitForTimeout(200);assert.equal((await marks()).length,0,'spot: another fit clears the marks');
+   await p.locator('.task-editor .ProseMirror').first().focus();await p.keyboard.press(UNDO);await p.waitForTimeout(300);assert.equal((await marks()).length,2,'spot: undo brings the marks back');
+   for(const name of ['Try it','See it on paper'])assert.equal(await win.getByRole('button',{name,exact:true}).count(),1);
+   console.log('PASS spot looks the same at rest and while editing; differences are marked, named, removed and undone at the right');continue;
+  }
   const noun=d.nouns[kind],one=d.oneCard.includes(kind);let word=d.words[kind][one?0:1];
   // At rest: the task shows what a learner sees, not a form and not the try-out.
   const row=p.locator('.task-row:not(.variant-row):not(.half-row)',{hasText:'Typed '+kind});
@@ -59,10 +90,10 @@ try {
    assert.ok(b.x>=editing.x-1&&b.x+b.width<=editing.x+editing.width+1&&b.y>=editing.y-3,kind+': the typing box leaves the look: '+JSON.stringify(b));
    assert.ok(b.x<=target.x+1&&b.x+b.width>=target.x+target.width-1&&Math.abs((b.y+b.height/2)-(target.y+target.height/2-(atRest.y-editing.y)))<=Math.max(6,b.height/2),kind+': the typing box is not over its words: '+JSON.stringify({b,target,now:await node.locator('.ca-typing-look').evaluate((el,w)=>[...el.querySelectorAll('*')].filter(e=>e.children.length===0&&e.textContent.trim()===w).map(e=>{const r=e.getBoundingClientRect();return e.tagName+'.'+e.className+' '+Math.round(r.x)+','+Math.round(r.y)+' '+Math.round(r.width)+'x'+Math.round(r.height)+' '+getComputedStyle(e).fontSize+' vis '+getComputedStyle(e).visibility+' op '+getComputedStyle(e).opacity}),word),part:await p.locator('.ca-part').evaluateAll(l=>l.map(e=>e.dataset.part+' '+e.style.left+','+e.style.top+' '+e.style.width)).then(l=>l.slice(0,4))}));
    // A card is a small part of the look. A strip, a question or a thing to rank is a row of the activity's own column: the box stays inside that row, beside the side column, never across it.
-   if(['findSomeone','survey','strips','ranking'].includes(kind)){const view=await node.locator('.ca-typing-look .fb-view').first().boundingBox();assert.ok(b.x>=view.x-1&&b.x+b.width<=view.x+view.width+1,kind+': the typing box is wider than its row: '+JSON.stringify({b,view}));}
+   if(['findSomeone','survey','strips','ranking','opinion','sealedBids','passWrite'].includes(kind)){const view=await node.locator('.ca-typing-look .fb-view').first().boundingBox();assert.ok(b.x>=view.x-1&&b.x+b.width<=view.x+view.width+1,kind+': the typing box is wider than its row: '+JSON.stringify({b,view}));}
    else assert.ok(b.width<=editing.width*0.6,kind+': the typing box is wider than a card: '+JSON.stringify(b));}
   // All of the activity is on show: nothing is cut and nothing scrolls inside the look (the owner's rule for every activity).
-  {const cut=await node.locator('.ca-typing-look').evaluate(look=>{const a=look.getBoundingClientRect(),f=look.querySelector('.ca-typing-frame');const out=[...look.querySelectorAll('.ca-stage-main *, .as-side *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&!e.closest('[hidden]')&&(r.bottom>a.bottom+1||(r.right>a.right+1&&!e.closest('.fb-paged')));}).slice(0,3).map(e=>e.className.toString().slice(0,40)+' '+Math.round(e.getBoundingClientRect().bottom-a.bottom));return {out,scroll:f?f.scrollHeight-f.clientHeight:0,pages:look.querySelectorAll('.fb-pages, .fb-pager').length};});
+  {const cut=await node.locator('.ca-typing-look').evaluate(look=>{const a=look.getBoundingClientRect(),f=look.querySelector('.ca-typing-frame');const out=[...look.querySelectorAll('.ca-stage-main *, .as-side *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&!e.closest('[hidden], details:not([open]) > :not(summary)')&&(r.bottom>a.bottom+1||(r.right>a.right+1&&!e.closest('.fb-paged')));}).slice(0,3).map(e=>e.className.toString().slice(0,40)+' '+Math.round(e.getBoundingClientRect().bottom-a.bottom));return {out,scroll:f?f.scrollHeight-f.clientHeight:0,pages:look.querySelectorAll('.fb-pages, .fb-pager').length};});
    assert.deepEqual(cut.out,[],kind+': part of the activity is cut off: '+JSON.stringify(cut));assert.ok(cut.scroll<=1,kind+': the look scrolls: '+JSON.stringify(cut));}
   console.log('PASS',kind,'looks the same at rest and while editing; one click on a word starts typing');
   // The edit window: beside it, on the screen, the chosen part first, and it never says who sees it.
@@ -96,7 +127,7 @@ try {
   await node.locator('.ca-typing-look').filter({hasNotText:word+' two'}).waitFor();assert.ok(!(await doc()).includes(word+' two'),kind+': undo did not take the typing back');
   console.log('PASS',kind,'edit window on the screen with the chosen part first; keyboard typing and undo');
   // Everything as a list: the table, in the edit window.
-  await node.locator('.ca-typing').click({position:{x:4,y:4}});await win.locator('.ca-panel-all').waitFor();
+  await node.locator('.ca-typing').click({position:{x:4,y:4}});await win.locator('.ca-panel-foot').waitFor();
   // Everything as a list: its own larger window, opened from the tab (the tab is too narrow for it).
   const toggle=win.locator('.ca-panel-list .el-more-toggle'),listWin=p.locator('.ca-list-win');await toggle.click();await listWin.locator('.ig').waitFor();
   {const r=await listWin.boundingBox(),v=p.viewportSize();assert.ok(r.width>=560&&r.x>=0&&r.y>=0&&r.x+r.width<=v.width&&r.y+r.height<=v.height,kind+': the list’s window is small or off the screen: '+JSON.stringify(r));}
@@ -125,7 +156,7 @@ try {
    else{await box.press('Escape');await box.waitFor({state:'detached'});}
    console.log('PASS taboo words are typed one a line, where they are');
   }
-  if(one){
+  if(one&&d.counts[kind]>1){
    // One card at a time: the next card is shown on the same look.
    await win.getByRole('button',{name:'The next '+noun,exact:true}).click();
    await shows(d.words[kind][1]);

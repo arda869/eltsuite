@@ -1,10 +1,11 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { onCall } from '../costs/callable.js';
 import { routedImageResponse } from './image-provider.js';
+import { liveStage } from './live.js';
 import { styleDirection } from './picture-styles.js';
 import { authorizeTeacher, reserveSpeech } from '../speech/access.js';
 
-// A picture from a SuiteScript brief (@make kind "image"), made only when the teacher clicks Generate
+// The picture a task has a place for (a “picture to make”), made only when the teacher clicks Generate
 // in the placeholder's brief. The brief's style name picks its art direction (picture-styles.js).
 const STYLES = { 'suite photo': 'photo', 'suite bright': 'bright', 'suite storybook': 'storybook', 'suite editorial': 'editorial', 'suite ink': 'ink' };
 const SIZES = { '1:1': '1024x1024', '4:3': '1536x1024', '3:2': '1536x1024', '16:9': '1536x1024', '3:4': '1024x1536', '2:3': '1024x1536' };
@@ -35,6 +36,7 @@ export const briefImage = onCall({ region: 'us-central1', secrets: [], maxInstan
   await authorizeTeacher(req);
   const brief = checkImageBrief(req.data);
   await reserveSpeech(req.auth, 'lessonImage');
+  liveStage('pictures');
   let response;
   try {
     response = await routedImageResponse('brief_image', {

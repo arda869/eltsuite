@@ -1,3 +1,5 @@
+import { showDone } from '../components/UndoToast';
+import type { ActionTile } from '../ai/ActionsPanel';
 import { canTeachLive, modeOfItem, storedModeOf, type LessonMode } from '../lib/lessonMode';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type { DocumentMenuItem } from '../components/DocumentMenuBar';
@@ -10,7 +12,8 @@ import { addItem, type ClassDoc, type Item } from '../lib/classes';
 import { allTeacherClasses } from '../lib/coteach';
 import { lessonTaskBody } from '../lib/libtasks';
 import { newSharedDoc, type SharedDoc } from '../lib/sharedDocs';
-import type { Paper } from './SheetView';
+import { fileLesson, loadPlan, placePlan } from '../lib/lessonPlanStore';
+import type { PaperLook } from '../lib/tasks';
 import { LessonStylePicker } from '../components/LessonStylePicker';
 import { lessonStyleOf, type LessonStyle } from '../lib/lessonStyle';
 import { useAuth } from '../lib/auth';
@@ -29,7 +32,7 @@ import { Window } from '../components/Window';
 // A small QR mark.
 export const QrGlyph = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 4 }}><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1" /><rect x="14" y="3.5" width="6.5" height="6.5" rx="1" /><rect x="3.5" y="14" width="6.5" height="6.5" rx="1" /><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 20.5h2M20.5 14v2" /></svg>;
 
-export type LessonRow = { id: string; order: number; kind: 'task' | 'section'; title: string; instructions: string; instrDoc?: JSONContent | null; content: JSONContent; print?: Paper | null; layout?: 'single' | 'two' | 'two-wide' | 'media'; colScroll?: 'separate' | 'together'; interaction?: import('../lib/interaction').Interaction | null; teacherNotes?: string; teacherNotesDoc?: JSONContent | null; anchor?: string; identity?: ActivityIdentity | null };
+export type LessonRow = { id: string; order: number; kind: 'task' | 'section'; title: string; instructions: string; instrDoc?: JSONContent | null; content: JSONContent; print?: PaperLook | null; layout?: 'single' | 'two' | 'two-wide' | 'media'; colScroll?: 'separate' | 'together'; interaction?: import('../lib/interaction').Interaction | null; teacherNotes?: string; teacherNotesDoc?: JSONContent | null; anchor?: string; identity?: ActivityIdentity | null };
 const rowsCol = (id: string) => collection(db, 'sharedDocs', id, 'tasks');
 const notesCol = (id: string) => collection(db, 'sharedDocs', id, 'taskNotes');
 const EMPTY: JSONContent = { type: 'doc', content: [{ type: 'paragraph' }] };
@@ -70,17 +73,19 @@ export async function saveLessonToFiles(owner: { uid: string; name: string }, cl
   return id;
 }
 
-async function addToClass(rows: LessonRow[], c: ClassDoc, title: string, type: Item['type'] = 'lesson', mode?: LessonMode) {
+async function addToClass(fileId: string, rows: LessonRow[], c: ClassDoc, title: string, type: Item['type'] = 'lesson', mode?: LessonMode) {
   const itemId = await addItem(c.id, null, title, Date.now(), type);
   // The class lesson starts in the file's mode; the class can change it in the lesson's details.
   if (mode) await updateDoc(doc(db, 'classes', c.id, 'items', itemId), { mode });
   let i = 0;
+  const ids: Record<string, string> = {};
   for (const r of rows) {
-    const taskId = await addTask(c.id, itemId, i++, r.kind, { title: r.title, instructions: r.instructions, content: r.content ?? EMPTY });
+    const taskId = ids[r.id] = await addTask(c.id, itemId, i++, r.kind, { title: r.title, instructions: r.instructions, content: r.content ?? EMPTY });
     // The row's anchor goes with it, so references between its tasks still find them in the class.
     await updateDoc(taskRef(c.id, itemId, taskId), JSON.parse(JSON.stringify({ anchor: r.anchor || r.id, ...(r.identity ? { identity: r.identity } : {}), ...(r.interaction ? { interaction: r.interaction } : {}), ...(r.instrDoc ? { instrDoc: r.instrDoc } : {}), ...(r.print ? { print: r.print } : {}), layout: r.layout ?? 'single', colScroll: r.colScroll ?? 'separate' })));
-    if (r.teacherNotes) await setDoc(doc(taskRef(c.id, itemId, taskId), 'private', 'notes'), { text: r.teacherNotes });
+    if (r.teacherNotes) await setDoc(doc(taskRef(c.id, itemId, taskId), 'private', 'notes'), { text: r.teacherNotes, doc: r.teacherNotesDoc ?? null });
   }
+  await placePlan(await loadPlan(...fileLesson(fileId)), c.id, itemId, ids, 'other');
   return itemId;
 }
 
@@ -88,13 +93,13 @@ async function addToClass(rows: LessonRow[], c: ClassDoc, title: string, type: I
 export function CopyToClass({ docId, title, type, mode, onClose }: { docId: string; title: string; type?: Item['type']; mode?: LessonMode; onClose: () => void }) {
   const [rows, setRows] = useState<LessonRow[] | null>(null);
   useEffect(() => { void Promise.all([getDocs(query(rowsCol(docId), orderBy('order'))), getDocs(notesCol(docId)).catch(() => null)]).then(([tasks, notes]) => {
-    const noteMap = Object.fromEntries(notes?.docs.map(entry => [entry.id, String(entry.get('text') ?? '')]) ?? []);
-    setRows(tasks.docs.map(entry => ({ id: entry.id, ...(entry.data() as Omit<LessonRow, 'id'>), teacherNotes: noteMap[entry.id] ?? '' })));
+    const noteMap = Object.fromEntries(notes?.docs.map(entry => [entry.id, { teacherNotes: String(entry.get('text') ?? ''), teacherNotesDoc: (entry.get('doc') as JSONContent | undefined) ?? null }]) ?? []);
+    setRows(tasks.docs.map(entry => ({ id: entry.id, ...(entry.data() as Omit<LessonRow, 'id'>), ...(noteMap[entry.id] ?? { teacherNotes: '' }) })));
   }).catch(() => setRows([])); }, [docId]);
-  return rows ? <AddToClass rows={rows} title={title} type={type} mode={mode} onClose={onClose} /> : null;
+  return rows ? <AddToClass fileId={docId} rows={rows} title={title} type={type} mode={mode} onClose={onClose} /> : null;
 }
 
-function AddToClass({ rows, title, type, mode, onClose }: { rows: LessonRow[]; title: string; type?: Item['type']; mode?: LessonMode; onClose: () => void }) {
+function AddToClass({ fileId, rows, title, type, mode, onClose }: { fileId: string; rows: LessonRow[]; title: string; type?: Item['type']; mode?: LessonMode; onClose: () => void }) {
   const { user } = useAuth();
   const [classes, setClasses] = useState<ClassDoc[] | null>(null);
   const [busy, setBusy] = useState('');
@@ -109,8 +114,8 @@ function AddToClass({ rows, title, type, mode, onClose }: { rows: LessonRow[]; t
     if (!taskCount || !picked) return;
     setBusy(picked.id);
     try {
-      const itemId = await addToClass(chosen, picked, title, type, mode);
-      window.open(`/class/${picked.id}/lesson/${itemId}`, '_blank');
+      const itemId = await addToClass(fileId, chosen, picked, title, type, mode);
+      showDone(`Added to ${picked.name}.`, 'Open it', () => void window.open(`/class/${picked.id}/lesson/${itemId}`, '_blank'));
       onClose();
     } catch (e) {
       console.error(e);
@@ -162,11 +167,12 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot, menuSlot, besideS
 // `onItems`: the lesson's menus show these rows (Teach and Format), so there's no ••• button; the
 // windows still open from here.
 export type FileMenuRows = { teach: DocumentMenuItem[]; format: DocumentMenuItem[] };
-export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, onItems }: { d: SharedDoc; canEdit: boolean; hasTasks: boolean; beforeLive: () => Promise<boolean>; onWorksheet?: () => void; onItems?: (rows: FileMenuRows) => void }) {
+export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, onItems, phone = false, ai = [] }: { /** On a phone the bar keeps the lesson's name: what stood in it is here, with what AI can do. */ phone?: boolean; ai?: ActionTile[]; d: SharedDoc; canEdit: boolean; hasTasks: boolean; beforeLive: () => Promise<boolean>; onWorksheet?: () => void; onItems?: (rows: FileMenuRows) => void }) {
   const navigate = useNavigate();
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveError, setLiveError] = useState('');
   const [styling, setStyling] = useState(false);
+  const [adding, setAdding] = useState(false);
   const fileOrigin = d as SharedDoc & { originClassId?: string; sourceClassId?: string; classId?: string };
   const standaloneLive = canEdit && d.standaloneLesson === true && !fileOrigin.originClassId && !fileOrigin.sourceClassId && !fileOrigin.classId;
   const style = lessonStyleOf(d);
@@ -192,7 +198,9 @@ export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, 
       // Online or face-to-face is switched under the lesson's title, in the editor (one control).
       ...(standaloneLive && canTeachLive(modeOfItem(d)) ? [{ label: liveBusy ? 'Starting…' : 'Teach live', icon: 'present', hint: 'Learners join with a code', disabled: liveBusy || !hasTasks, onClick: () => void startLive() }, { label: 'Teaching history', icon: 'history', onClick: () => navigate(`/lesson-file/${encodeURIComponent(d.id)}/history`) }, 'sep' as const] : []),
       ...(onWorksheet ? [{ label: 'Worksheet…', icon: 'print', hint: 'Print, PDF or Word, with an answer key', disabled: !hasTasks, onClick: onWorksheet }] : []),
-      { label: 'Visual style…', icon: 'design', hint: { adult: 'Adult', exam: 'Exam Prep', young: 'Young learner' }[style], disabled: !canEdit, onClick: () => setStyling(true) },
+      { label: 'Lesson style…', icon: 'design', hint: { adult: 'Adult', exam: 'Exam Prep', young: 'Young learner' }[style], disabled: !canEdit, onClick: () => setStyling(true) },
+      ...(ai.length ? ['sep' as const, ...ai.map((t) => ({ label: t.name, icon: t.id === 'resume' ? 'history' : 'ai', disabled: t.disabled, onClick: () => t.onClick() }))] : []),
+      ...(phone ? ['sep' as const, { label: 'Add to a class…', icon: 'classes', disabled: !hasTasks, onClick: () => setAdding(true) }, 'sep' as const, { label: 'Messages', icon: 'message', onClick: () => void beforeLive().then((ok) => { if (ok) navigate('/people'); }) }, { label: 'Help', icon: 'help', onClick: () => { window.dispatchEvent(new Event('elt-open-help')); } }] : []),
   ];
   // The same rows in the lesson's menus: going live and its history in Teach, the look in Format.
   const report = useRef(onItems); report.current = onItems;
@@ -205,6 +213,7 @@ export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, 
   return <>
     {!onItems && <IconBtn icon="more" label="More" className="lf-lesson-menu" aria-haspopup="menu" onClick={event => openMenuAt(event.currentTarget, rows)} />}
     {liveError && <span role="alert" className="rll-error">{liveError}</span>}
+    {adding && <CopyToClass docId={d.id} title={d.title} type={d.ltype} mode={storedModeOf(d)} onClose={() => setAdding(false)} />}
     {styling && <StyleDialog value={style} onClose={() => setStyling(false)} onSave={(v) => void updateDoc(doc(db, 'sharedDocs', d.id), { lessonStyle: v }).then(() => setStyling(false))} />}
   </>;
 }
@@ -223,14 +232,13 @@ export function AddToClassButton({ d, hasTasks }: { d: SharedDoc; hasTasks: bool
 function StyleDialog({ value, onClose, onSave }: { value: LessonStyle; onClose: () => void; onSave: (v: LessonStyle) => void }) {
   const [v, setV] = useState(value);
   return (
-    <Window title="Visual style" label="Visual style" size="sm" onClose={onClose}
+    <Window title="Lesson style" size="lg" onClose={onClose}
       actions={<>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="button" className="btn primary" onClick={() => onSave(v)}>Save</button>
+          <button type="button" className="btn primary" onClick={() => onSave(v)}>Use this style</button>
       </>}
     >
-      <LessonStylePicker value={v} onChange={setV} />
-        <span className="hint">When you add this lesson to a class, it takes the class’s style.</span>
+      <LessonStylePicker value={v} onChange={setV} alone note="In a class, the lesson takes the class’s style." />
     </Window>
   );
 }

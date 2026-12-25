@@ -3,6 +3,10 @@ import { createPortal } from 'react-dom';
 import { OrgLimitsPanel } from './OrgLimits';
 import { MultiSelect, Select } from '../../components/Select';
 import { PROFILE_ICONS, ProfileIcon } from '../../components/ProfileIcons';
+import { AppLogo } from '../../components/AppGrid';
+import { Chevron } from '../../components/Chevron';
+import { UiIcon } from '../../components/UiIcon';
+import { Wordmark } from '../../components/Wordmark';
 import { ask } from '../../lib/ask';
 import {
   APP_LIST,
@@ -11,6 +15,7 @@ import {
   EMAIL_CHOICES,
   NAME_CHOICES,
   PLANS,
+  appDefault,
   emailChoicesOf,
   logoToData,
   nameChoicesOf,
@@ -21,6 +26,7 @@ import {
   saveOutside,
   savePerTeacher,
   savePolicy,
+  useFeatures,
   type OrgPolicy,
   type Plan,
   type ProfileField,
@@ -28,17 +34,25 @@ import {
 import { RECORDING_DAYS, watchRecordingSwitches } from '../../lib/recordings';
 import { GB, GbInput, Meter, PageHead, Panel, Setting, Switch, fmtBytes, fmtGb, plural } from './ui';
 import { givenGb, orgGbOf } from './attention';
+import { askAppOff } from './askAppOff';
+import { AskEltSuite } from './AskEltSuite';
 import type { Go, OrgData } from './types';
 
 // ------------------------------------------------------------------ rules
 export function OrgRules({ d }: { d: OrgData }) {
   const { org } = d;
   const p = org.policy ?? {};
+  const everyone = useFeatures();
   // Offered once a super admin has turned recording on.
   const [recording, setRecording] = useState(false);
   useEffect(() => watchRecordingSwitches((s) => setRecording(s.on === true)), []);
   const set = (x: OrgPolicy, what: string) => void savePolicy(org, x).then(() => d.note('Changed a rule', what));
   const on = (v: boolean) => (v ? 'on' : 'off');
+  const teachers = Object.keys(org.teachers).length;
+  const changeApp = async (k: { k: string; name: string }, v: boolean) => {
+    if (!v && teachers && !(await askAppOff(k.name, `${plural(teachers, 'teacher')} in ${org.name}`))) return;
+    set({ apps: { ...(p.apps ?? {}), [k.k]: v } }, `${k.name}: ${on(v)}`);
+  };
   return (
     <div className="hq-page">
       <PageHead title="Rules" lede={`What teachers in ${org.name} can do, and the settings their new classes start with. Classes keep the settings they already have.`} />
@@ -89,10 +103,10 @@ export function OrgRules({ d }: { d: OrgData }) {
       <Panel title="Apps">
         <p className="hint">The apps your teachers have. Anything not in your plan shows as off.</p>
         {APP_LIST.filter((k) => !EARLY_APPS.has(k.k) || org.allow?.apps?.[k.k] === true).map((k) => {
-          const blocked = org.allow?.apps?.[k.k] === false;
+          const off = org.allow?.apps?.[k.k] === false ? 'Not part of your plan' : org.allow?.apps?.[k.k] !== true && !(everyone[k.k] ?? appDefault(k.k)) ? 'Off in ELT Suite for now' : '';
           return (
-            <Setting key={k.k} title={k.name} about={blocked ? 'Not part of your plan' : k.about}>
-              <Switch on={!blocked && (p.apps?.[k.k] ?? true)} disabled={blocked} onChange={(v) => set({ apps: { ...(p.apps ?? {}), [k.k]: v } }, `${k.name}: ${on(v)}`)} label={k.name} />
+            <Setting key={k.k} title={k.name} about={off || k.about}>
+              <Switch on={!off && (p.apps?.[k.k] ?? true)} disabled={!!off} onChange={(v) => void changeApp(k, v)} label={k.name} />
             </Setting>
           );
         })}
@@ -128,16 +142,16 @@ function Levels({ d }: { d: OrgData }) {
           <span key={c} className="hq-tagbig">
             {i > 0 && (
               <button type="button" className="hq-tag-x" aria-label={`Move ${c} earlier`} onClick={() => save({ custom: custom.map((x, j) => (j === i - 1 ? c : j === i ? custom[i - 1] : x)) }, `Moved ${c}`)}>
-                ‹
+                <Chevron side size={12} className="hq-back-chev" />
               </button>
             )}
             <span className="hq-tag-label">{c}</span>
             <button type="button" className="hq-tag-x" aria-label={`Remove ${c}`} onClick={() => save({ custom: custom.filter((x) => x !== c), ...(custom.length === 1 ? { cefr: true } : {}) }, `Removed ${c}`)}>
-              ×
+              <UiIcon name="close" size={14} />
             </button>
           </span>
         ))}
-        <input className="hq-in hq-tag-in" value={add} onChange={(e) => setAdd(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), put())} onBlur={put} placeholder="+ Your own, for example: Beginner 1" aria-label="Add a level" />
+        <input className="hq-in hq-tag-in" value={add} onChange={(e) => setAdd(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), put())} onBlur={put} placeholder="Your own, for example: Beginner 1" aria-label="Add a level" />
       </div>
       {l.cefr !== false && !custom.length && <p className="hint">Add a level of your own before switching CEFR off.</p>}
     </div>
@@ -175,16 +189,16 @@ function ProfileFields({ d }: { d: OrgData }) {
           <Select value={f.kind} options={KINDS} onChange={(kind) => set(f.id, { kind }, `${f.label}: ${KINDS.find((k) => k.v === kind)?.label}`)} label={`Kind of answer for ${f.label}`} />
           <span className="hq-pf-move">
             <button type="button" className="icon-btn" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${f.label} up`}>
-              ↑
+              <UiIcon name="moveUp" size={14} />
             </button>
             <button type="button" className="icon-btn" disabled={i === fields.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${f.label} down`}>
-              ↓
+              <UiIcon name="moveDown" size={14} />
             </button>
           </span>
           <Switch on={f.on} onChange={(on) => set(f.id, { on }, `${f.label}: ${on ? 'asked' : 'not asked'}`)} label={`Ask for ${f.label}`} />
           {f.custom ? (
             <button type="button" className="icon-btn" onClick={() => save(fields.filter((x) => x.id !== f.id), `Deleted ${f.label}`)} aria-label={`Delete ${f.label}`}>
-              ×
+              <UiIcon name="close" size={14} />
             </button>
           ) : (
             <span className="hq-pf-gap" />
@@ -192,7 +206,7 @@ function ProfileFields({ d }: { d: OrgData }) {
         </div>
       ))}
       <button type="button" className="btn small-btn hq-pf-add" onClick={() => save([...fields, { id: 'c' + Date.now().toString(36), label: 'New question', icon: 'star', kind: 'short', on: true, custom: true }], 'Added a question')}>
-        + Add a question
+        <UiIcon name="plus" size={13} /> Add a question
       </button>
       {pick && <IconPicker at={pick.r} value={fields.find((f) => f.id === pick.id)?.icon ?? ''} onPick={(icon) => (set(pick.id, { icon }, 'Changed an icon'), setPick(null))} onClose={() => setPick(null)} />}
     </div>
@@ -239,6 +253,7 @@ function IconPicker({ at, value, onPick, onClose }: { at: DOMRect; value: string
 export function OrgBrand({ d }: { d: OrgData }) {
   const { org } = d;
   const b = org.brand ?? {};
+  const src = b.wide || b.logo;
   const [busy, setBusy] = useState<'' | 'logo' | 'wide'>('');
   const [err, setErr] = useState('');
   const save = (x: Partial<typeof b>, what: string) => void saveBrand(org, { ...b, ...x }).then(() => d.note('Changed the branding', what));
@@ -283,11 +298,11 @@ export function OrgBrand({ d }: { d: OrgData }) {
   );
   return (
     <div className="hq-page">
-      <PageHead title="Branding" lede={`Your logo, for every teacher in ${org.name}: at the top of each page, and on worksheets, tests and invitations.`} />
+      <PageHead title="Branding" lede={`Your logo, for every teacher in ${org.name}: at the top of each page, and on worksheets, tests, emails and invitations.`} />
       <Panel title="Logos">
         <div className="hq-logos">
-          {slot('logo', 'Square logo', 'The mark on its own, for small places: next to ELT Suite at the top of the screen. A square PNG, at least 256 px.')}
-          {slot('wide', 'Long logo', 'The mark with the name beside it, for worksheets, tests and invitations. A wide PNG with a clear background, at least 600 px across.')}
+          {slot('logo', 'Square logo', 'The mark on its own. It’s used everywhere when you have no long logo. A square PNG, at least 256 px.')}
+          {slot('wide', 'Long logo', 'The mark with the name beside it, for the top of each page, worksheets, tests, emails and invitations. A wide PNG with a clear background, at least 600 px across.')}
         </div>
         {err && <p className="error">{err}</p>}
       </Panel>
@@ -295,30 +310,37 @@ export function OrgBrand({ d }: { d: OrgData }) {
         <div className="hq-previews">
           <figure className="hq-pv">
             <div className="hq-pv-bar">
-              {b.logo ? <img src={b.logo} alt="" /> : <span className="hq-side-mark org" aria-hidden="true">{org.name.slice(0, 1)}</span>}
-              <span>
+              <AppLogo k="classes" size={28} />
+              <span className="hq-pv-names">
                 <small>ELT Suite</small>
                 <b>Classes</b>
               </span>
-              <i className="hq-pv-btn">Start teaching</i>
+              {src && (
+                <span className={'org-logo' + (b.wide ? ' wide' : '')}>
+                  <img src={src} alt="" />
+                </span>
+              )}
             </div>
-            <figcaption>The top of each page</figcaption>
+            <figcaption>The top of each page{src ? '' : ', with no logo yet'}</figcaption>
           </figure>
           <figure className="hq-pv">
             <div className="hq-pv-sheet">
-              <span>
-                <b>Unit 4: Present perfect</b>
-                <small>Name ______________ Class ________</small>
+              <span className="hq-pv-band">
+                <span>
+                  <small>Name</small>
+                  <b>Unit 4: Present perfect</b>
+                </span>
+                <span className="hq-pv-chip">{src ? <img src={src} alt="" /> : <Wordmark />}</span>
               </span>
-              {b.wide || b.logo ? <img src={b.wide || b.logo} alt="" /> : <small>{org.name}</small>}
+              <span className="hq-pv-lines" aria-hidden="true"><i /><i /><i /></span>
             </div>
             <figcaption>A worksheet</figcaption>
           </figure>
           <figure className="hq-pv">
             <div className="hq-pv-inv">
-              {b.wide || b.logo ? <img src={b.wide || b.logo} alt="" /> : <b>{org.name}</b>}
-              <span>Join {org.name} in ELT Suite</span>
-              <i className="hq-pv-btn">Say yes</i>
+              {src ? <img src={src} alt="" /> : <Wordmark />}
+              <span>Join your colleagues at {org.name}?</span>
+              <i className="hq-pv-btn">Join {org.name}</i>
             </div>
             <figcaption>An invitation</figcaption>
           </figure>
@@ -332,14 +354,13 @@ export function OrgBrand({ d }: { d: OrgData }) {
 export function OrgSpace({ d, go }: { d: OrgData; go: Go }) {
   const { org, owner, accounts } = d;
   const bought = org.limitGb;
-  const toTeachers = Object.keys(org.teachers).reduce((n, uid) => n + orgGbOf(org, uid), 0);
+  const perTeacher = org.perTeacherGb ?? 1;
   const toLibrary = Object.values(org.drives ?? {}).reduce((n, x) => n + (x.quotaGb ?? 0), 0);
   const given = givenGb(org);
   const used = Object.keys(org.teachers).reduce((n, uid) => n + (accounts[uid]?.usedBytes ?? 0), 0);
-  const free = Math.max(0, bought - given);
-  const pct = (gb: number) => `${Math.min(100, (gb / Math.max(bought, given, 1)) * 100)}%`;
   const plan = PLANS.find((p) => p.k === org.plan);
   const custom = Object.entries(org.teachers).filter(([, t]) => t.gb !== undefined);
+  const overs = Object.entries(org.teachers).map(([uid, t]) => ({ uid, t })).filter(({ uid }) => (accounts[uid]?.usedBytes ?? 0) > orgGbOf(org, uid) * GB);
   const top = Object.entries(org.teachers)
     .map(([uid, t]) => ({ uid, t, used: accounts[uid]?.usedBytes ?? 0, gb: orgGbOf(org, uid) }))
     .sort((a, b) => b.used / (b.gb || 1) - a.used / (a.gb || 1))
@@ -348,51 +369,26 @@ export function OrgSpace({ d, go }: { d: OrgData; go: Go }) {
   return (
     <div className="hq-page">
       <PageHead title="Plan and limits" lede={`What ${org.name} has from ELT Suite, what it uses, and how its space is shared out.`} />
-      <OrgLimitsPanel org={org} owner={owner} usedBytes={used} note={d.note} />
+      <OrgLimitsPanel org={org} owner={owner} note={d.note} />
       <Panel title="Space">
-        <div className="hq-stack" role="img" aria-label={`${bought} GB in all: ${toTeachers} GB given to teachers, ${toLibrary} GB to the library, ${free} GB not given out. ${fmtBytes(used)} used by teachers.`}>
-          <i className="t" style={{ width: pct(toTeachers) }}>
-            <i className="u" style={{ width: `${Math.min(100, (used / GB / Math.max(toTeachers, 0.001)) * 100)}%` }} />
-          </i>
-          <i className="l" style={{ width: pct(toLibrary) }} />
-          {given > bought && <i className="x" style={{ width: pct(given - bought) }} />}
-        </div>
-        <dl className="hq-legend">
-          <div>
-            <dt>
-              <i className="u" /> Used by teachers
-            </dt>
-            <dd>{fmtBytes(used)}</dd>
-          </div>
-          <div>
-            <dt>
-              <i className="t" /> Given to teachers
-            </dt>
-            <dd>{fmtGb(toTeachers)}</dd>
-          </div>
-          <div>
-            <dt>
-              <i className="l" /> Given to the library
-            </dt>
-            <dd>{fmtGb(toLibrary)}</dd>
-          </div>
-          <div>
-            <dt>
-              <i className="f" /> Not given out
-            </dt>
-            <dd>{given > bought ? <span className="hq-late">{fmtGb(given - bought)} too much</span> : fmtGb(free)}</dd>
-          </div>
-          <div>
-            <dt>In all</dt>
-            <dd>
-              <b>{fmtGb(bought)}</b>
-            </dd>
-          </div>
-        </dl>
-        <Setting title="Space for each teacher" about={custom.length ? `Unless you give a teacher their own amount: ${custom.map(([, t]) => `${t.name || t.email} has ${fmtGb(t.gb ?? 0)}`).join(', ')}.` : 'Unless you give a teacher their own amount, in Teachers.'}>
-          <GbInput value={org.perTeacherGb ?? 1} onSave={(gb) => void savePerTeacher(org, gb).then(() => d.note('Changed the space for each teacher', `${gb} GB`))} max={org.limitGb} label="Space for each teacher in GB" />
+        <p className="hq-spaceline">
+          <b>{fmtBytes(used)}</b> used of {fmtGb(bought)}
+        </p>
+        <Meter used={used} of={bought * GB} />
+        <p className="hint">{used >= bought * GB ? `All the space is used, so nobody in ${org.name} can add files until there’s room. Nothing is deleted.` : 'Files, lessons and media of all your teachers, and the library. When all of it is used, nobody can add files until there’s room.'}</p>
+        <Setting
+          title="Space for each teacher"
+          about={`Each teacher can use up to ${fmtGb(perTeacher)}${custom.length ? `, except ${custom.map(([, t]) => `${t.name || t.email} (${fmtGb(t.gb ?? 0)})`).join(', ')}` : '. You can give one teacher their own amount in Teachers'}.`}
+        >
+          <GbInput value={perTeacher} onSave={(gb) => void savePerTeacher(org, gb).then(() => d.note('Changed the space for each teacher', `${gb} GB`))} max={org.limitGb} label="Space for each teacher in GB" />
         </Setting>
-        <Setting title="Space for the library" about="Each library section has its own amount.">
+        {overs.length > 0 && (
+          <p className="hq-warn" role="status">
+            {overs.length === 1 ? '1 teacher uses' : `${overs.length} teachers use`} more than {overs.every(({ t }) => t.gb === undefined) ? fmtGb(perTeacher) : 'their space'}. They keep their files but can’t add more.
+          </p>
+        )}
+        {given > bought && <p className="hint">Together, the amounts for teachers and the library come to {fmtGb(given)}, more than the {fmtGb(bought)} you have. That works until {fmtGb(bought)} is used.</p>}
+        <Setting title="Space for the library" about={toLibrary ? `${fmtGb(toLibrary)} in all. Each section has its own amount.` : 'Each section has its own amount.'}>
           <button type="button" className="btn small-btn" onClick={() => go({ tab: 'library' })}>
             Library
           </button>
@@ -422,10 +418,6 @@ export function OrgSpace({ d, go }: { d: OrgData; go: Go }) {
             <dd>{plan?.label ?? org.plan}</dd>
           </div>
           <div>
-            <dt>Space</dt>
-            <dd>{fmtGb(bought)}</dd>
-          </div>
-          <div>
             <dt>Teachers</dt>
             <dd>{Object.keys(org.teachers).length}</dd>
           </div>
@@ -435,8 +427,14 @@ export function OrgSpace({ d, go }: { d: OrgData; go: Go }) {
           </div>
         </dl>
         <p className="hint">
-          Apps included: {allowed.map((a) => a.name).join(', ')}.{allowed.length < APP_LIST.length ? ` Not included: ${APP_LIST.filter((a) => !allowed.includes(a)).map((a) => a.name).join(', ')}.` : ''} {owner ? '' : 'For more space or apps, ask ELT Suite.'}
+          Apps included: {allowed.map((a) => a.name).join(', ')}.{allowed.length < APP_LIST.length ? ` Not included: ${APP_LIST.filter((a) => !allowed.includes(a)).map((a) => a.name).join(', ')}.` : ''}
         </p>
+        {!owner && (
+          <div className="hq-asks">
+            <span className="hint">ELT Suite sets the plan.</span>
+            <AskEltSuite org={org.name} subject="our plan" about={`Tell us what ${org.name} needs, more space or another app. We’ve started the email for you.`} say={[`We would like to change the plan of ${org.name}.`, '', 'What we need: ']} />
+          </div>
+        )}
       </Panel>
       {owner && <OwnerSettings d={d} />}
     </div>
@@ -450,7 +448,7 @@ function OwnerSettings({ d }: { d: OrgData }) {
   useEffect(() => setName(org.name), [org.name]);
   const allow = (x: NonNullable<typeof org.allow>, what: string) => void saveOrg(org.id, { allow: { ...(org.allow ?? {}), ...x } }).then(() => d.note('Changed the plan', what));
   return (
-    <Panel title="Set by you, the owner" className="hq-owner">
+    <Panel title="Set by ELT Suite" className="hq-owner">
       <Setting title="Name of the organisation">
         <input className="hq-in" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name.trim() !== org.name && void saveOrg(org.id, { name: name.trim() }).then(() => d.note('Renamed the organisation', name.trim()))} aria-label="Name of the organisation" maxLength={80} />
       </Setting>

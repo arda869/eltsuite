@@ -1,4 +1,6 @@
 import { FoldTop } from '../components/FoldTop';
+import { openMenuAt, type MenuItem } from '../components/ContextMenu';
+import { isSubmenu, type DocumentMenuItem } from '../components/DocumentMenuBar';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode, WheelEvent } from 'react';
 
 // What the Recording editor and video mode share under the bar: the transport, the ruler, the playhead, the
@@ -20,9 +22,12 @@ const Line = ({ d, w = 1.8 }: { d: string[]; w?: number }) => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d.map((x) => <path key={x} d={x} />)}</svg>
 );
 
+export const PlayIcon = ({ size = 12 }: { size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z" fill="currentColor" /></svg>;
+export const PlusIcon = () => <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>;
+
 export type TransportProps = {
   head: number;
-  total: number;
+  total: number | null; // null while a recording grows past its end
   playing: boolean;
   // The words on the round button while it plays: Stop goes back to where it was, Pause stays.
   stopWord?: string;
@@ -72,7 +77,7 @@ export function Transport({ head, total, playing, stopWord = 'Stop', nudgeKeys =
       </span>
       <span className="daw-lcd" aria-live="off">
         <b>{clock(head)}</b>
-        <span>/ {clock(total)}</span>
+        {total !== null && <span>/ {clock(total)}</span>}
         {record.note && <em className="rec">● {record.note}</em>}
       </span>
       {mic ?? <span className="daw-meter" aria-hidden="true" title="Level">
@@ -111,14 +116,17 @@ export function Transport({ head, total, playing, stopWord = 'Stop', nudgeKeys =
 
 // The times along the top. Only the part that shows is drawn.
 // children: what sits on it, such as markers.
-export function Ruler({ label, pps, scroll, width, onPointerDown, children }: { children?: ReactNode; label: string; pps: number; scroll: number; width: number; onPointerDown: (e: PointerEvent) => void }) {
+// add: what the + beside the word Tracks offers, the same list as the Add menu.
+const asRows = (items: DocumentMenuItem[]): MenuItem[] => items.flatMap((i): MenuItem[] => (i === 'sep' ? [i] : isSubmenu(i) ? [] : [{ label: i.label, icon: i.icon, hint: i.hint, disabled: i.disabled, danger: i.danger, onClick: i.run }]));
+export function Ruler({ label, add, pps, scroll, width, onPointerDown, children }: { children?: ReactNode; label: string; add?: DocumentMenuItem[]; pps: number; scroll: number; width: number; onPointerDown: (e: PointerEvent) => void }) {
   const step = STEPS.find((s) => s * pps >= 70) ?? 600;
   const ticks: number[] = [];
   for (let t = Math.floor(scroll / pps / step) * step; t <= (scroll + width) / pps + step; t += step) ticks.push(+t.toFixed(3));
   return (
     <div className="sx-row sx-ruler" onPointerDown={onPointerDown}>
       <span className="sx-head-cell">
-        <span className="hint">{label}</span>
+        <span className="sx-tracks-l">{label}</span>
+        {add && <button type="button" className="sx-addto" aria-label="Add" data-tip="Add" aria-haspopup="menu" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => openMenuAt(e.currentTarget, asRows(add))}><PlusIcon /></button>}
       </span>
       <span className="sx-lane">
         {ticks.map((t) => (
@@ -164,13 +172,13 @@ export function TrackHead({ name, onPick, onRename, onMenu, mute, solo, eye, gai
           </button>
         )}
         {mute && (
-          <button type="button" className={'sx-ms' + (mute.on ? ' on' : '')} onClick={(e) => act(e, mute.onClick)} aria-label={'Mute ' + name} aria-pressed={mute.on} data-tip="Mute (M)">
-            M
+          <button type="button" className={'sx-ms' + (mute.on ? ' on' : '')} onClick={(e) => act(e, mute.onClick)} aria-label={'Mute ' + name} aria-pressed={mute.on} data-tip={mute.on ? 'Hear this track again (M)' : 'Mute this track (M)'}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12.5 19V5L7.5 9.5z" />{mute.on ? <path d="M16.5 9.5l5 5M21.5 9.5l-5 5" /> : <path d="M16 9a4.2 4.2 0 0 1 0 6M18.8 6.5a8 8 0 0 1 0 11" />}</svg>
           </button>
         )}
         {solo && (
-          <button type="button" className={'sx-ms' + (solo.on ? ' on solo' : '')} onClick={(e) => act(e, solo.onClick)} aria-label={'Solo ' + name} aria-pressed={solo.on} data-tip="Solo (S)">
-            S
+          <button type="button" className={'sx-ms' + (solo.on ? ' on solo' : '')} onClick={(e) => act(e, solo.onClick)} aria-label={'Solo ' + name} aria-pressed={solo.on} data-tip={solo.on ? 'Hear every track (S)' : 'Hear only this track (S)'}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 15.5V13a8 8 0 0 1 16 0v2.5" /><rect x="3" y="14" width="4" height="6.5" rx="1.6" /><rect x="17" y="14" width="4" height="6.5" rx="1.6" /></svg>
           </button>
         )}
         {children}

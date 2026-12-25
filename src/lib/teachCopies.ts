@@ -118,7 +118,7 @@ export async function setTaskWay(classId: string, itemId: string, fam: Task[], t
       patch.grouping = set.id;
     }
     const dist: Dist | null | undefined = patch.dist ?? main.dist;
-    if (set && fam.length > 1 && (!dist || dist.mode === 'random')) patch.dist = { mode: 'role', groupSetId: set.id, roleMap: fam.map((t) => t.id) };
+    if (set && fam.length > 1 && (!dist || dist.mode === 'random' || (dist.mode === 'pick' && !Object.keys(dist.picks ?? {}).length))) patch.dist = { mode: 'role', groupSetId: set.id, roleMap: fam.map((t) => t.id) };
   }
   await Promise.all([
     ...fam.slice(1).map((t) => setTaskFlags(classId, itemId, t.id, { interaction: to, ...(patch.grouping ? { grouping: patch.grouping } : {}) })),

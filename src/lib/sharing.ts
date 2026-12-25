@@ -9,6 +9,8 @@ import { copySoundStems, archiveAdd, archiveGet, loadTeacherManifestStrict, setM
 import { newId } from './tasks';
 import { modeOfItem } from './lessonMode';
 import { copyOfItem, withoutExam } from './itemKind';
+import { loadPlan, placePlan } from './lessonPlanStore';
+import { planForCopy, readPlan } from './lessonPlan';
 
 // Colleagues and sharing. Teachers connect through an invitation link (never by searching
 // names). A teacher shares a lesson, a task, a shared document or a piece of media as a
@@ -122,6 +124,10 @@ async function fillShare(id: string, s: Omit<Share, 'id'>) {
       if (data.kind !== 'section') count++;
     }
     await copyMediaKeep(classId, space, ids);
+    // The lesson plan goes with the notes it is made of, without what is only this class's or this teacher's.
+    const plan = s.kind === 'lesson' && s.notes ? await loadPlan(classId, itemId) : null, planRow = doc(db, 'shares', id, 'plan', 'plan');
+    if (plan) await setDoc(planRow, planForCopy(readPlan(plan), Object.fromEntries(snap.docs.map((t) => [t.id, t.id])), 'colleague'));
+    else await deleteDoc(planRow).catch(() => {});
   }
   if (s.kind === 'media' && s.archive?.home) await copyMediaKeep(s.archive.home.classId, space, [s.archive.home.mediaId]);
   return count;
@@ -150,7 +156,7 @@ export async function refreshShare(sh: Share) {
 }
 export const setShareAccess = (id: string, mode: Share['mode'], people: string[]) => updateDoc(doc(db, 'shares', id), { mode, people });
 export async function stopShare(id: string) {
-  for (const sub of ['tasks', 'media']) {
+  for (const sub of ['tasks', 'media', 'plan']) {
     const s = await getDocs(collection(db, 'shares', id, sub)).catch(() => null);
     for (const d of s?.docs ?? []) await deleteDoc(d.ref).catch(() => {});
   }
@@ -196,6 +202,8 @@ export async function shareTasks(id: string): Promise<SharedTask[]> {
   return s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SharedTask, 'id'>) })).sort((a, b) => a.order - b.order);
 }
 
+export const sharePlan = async (id: string): Promise<DocumentData | null> => (await getDoc(doc(db, 'shares', id, 'plan', 'plan')).catch(() => null))?.data() ?? null;
+
 // Making my own copy
 async function carry(space: string, toClass: string, values: unknown[]) {
   const ids = new Set<string>();
@@ -223,9 +231,11 @@ export async function copyTasksInto(sh: Share, tasks: SharedTask[], toClass: str
   const existing = await getDocs(tasksCol(toClass, toItem));
   let order = existing.docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;
   let first = '';
+  const ids: Record<string, string> = {};
   for (const t of tasks) {
     const r = doc(tasksCol(toClass, toItem));
     first ||= r.id;
+    ids[t.id] = r.id;
     const b = writeBatch(db);
     const data: DocumentData = withoutExam(remap(t.data, map) as DocumentData);
     delete data.family;
@@ -235,6 +245,8 @@ export async function copyTasksInto(sh: Share, tasks: SharedTask[], toClass: str
     if (t.notes) b.set(notesRef(toClass, toItem, r.id), { ...t.notes, updatedAt: serverTimestamp() });
     await b.commit();
   }
+  // A whole lesson, made as a lesson of its own, brings its plan. Added to a lesson that has tasks, it keeps that lesson's plan.
+  if (sh.kind === 'lesson' && existing.empty) await placePlan(await sharePlan(sh.id), toClass, toItem, ids, 'colleague');
   return first;
 }
 export async function copyLessonInto(sh: Share, tasks: SharedTask[], toClass: string) {

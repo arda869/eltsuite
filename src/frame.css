@@ -26,7 +26,7 @@ html:has(body .shell, body .dp), html:has(body .shell, body .dp) body { height: 
   .shell.wide > .lesson-layout.learner .frame-body { overflow: visible; }
   .lesson-layout.learner .frame-foot { position: sticky; z-index: 5; bottom: 0; background: var(--paper); }
   /* Hand, stuck and reaction share the row with Previous and Next, so a phone on its side loses one row, not two. */
-  .lesson-layout.learner > .center-col:has(> .live-float:not(:has(.picked-banner))) .frame-foot { padding-block: 6px; padding-left: 164px; }
+  .lesson-layout.learner > .center-col:has(> .live-float:not(:has(.picked-banner))) .frame-foot { padding-block: 6px; padding-left: 200px; }
   .lesson-layout.learner > .center-col > .live-float:not(:has(.picked-banner)) { position: sticky; inset: auto auto 0 0; z-index: 6; width: max-content; margin-top: -56px; padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); background: none; }
 }
 @media print {

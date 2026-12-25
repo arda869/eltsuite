@@ -16,6 +16,8 @@ export type PaneGroup = { id: string; name: string; people: { id: string; name: 
 export type PaneExtras = {
   /** The one next step for this activity, when it has one (“Compare versions”, “Play again”). */
   next?: PaneCommand;
+  /** What else the teacher does in this step, under it: “Skip”, “Show the answers”. */
+  more?: PaneCommand[];
   /** Everything else, by section, in the ••• menu. */
   menu?: { title?: string; items: PaneCommand[] }[];
   /** Something the teacher should see first: an error, a screen being shown, groups that changed. */
@@ -82,6 +84,7 @@ export function ProgressPanel({ config: c, state: s, selected, onSelect, extras 
     </header>
     {extras.notices}
     {extras.next && <button type="button" className="btn primary lr-next" disabled={extras.next.disabled} onClick={extras.next.onClick}>{extras.next.label}</button>}
+    {!!extras.more?.length && <div className="lr-more-now">{extras.more.map(m => <button key={m.label} type="button" className="btn" disabled={m.disabled} title={m.note} onClick={m.onClick}>{m.label}</button>)}</div>}
     <div className="lr-line"><span>{parts.join(' · ')}</span><span className="lr-meter" role="progressbar" aria-label="The group’s progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(overall * 100)}><i style={{ width: `${overall * 100}%` }} /></span></div>
     {extras.groups && extras.groups.length > 1 && <ul className="lr-groups" aria-label="Groups">{extras.groups.map(g => <li key={g.id}>
       <button type="button" className={g.id === extras.groupId ? 'on' : ''} aria-pressed={g.id === extras.groupId} onClick={() => extras.onGroup?.(g.id)} title={`Show ${g.name}’s game`}>

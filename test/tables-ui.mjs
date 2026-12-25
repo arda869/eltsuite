@@ -76,7 +76,7 @@ async function journey(place, shots) {
   say(`${place}: widths, borders that drag, the corner, exact sizes and place`);
 
   // Rows and columns: handles select, drag moves, + adds, Tab at the end adds.
-  await pick('Table width', 'Page width'); await press('Fit the row');
+  await pick('Table width', 'Page width'); await press('Fit the words');
   await cell(3, 1).hover(); await p.locator('.tbl-handle.row').click(); await p.waitForTimeout(100);
   assert.equal(await table().locator('.selectedCell').count(), 3, 'a click on a row’s handle chooses the row');
   assert.equal(await p.locator('body > .block-menu').count(), 0, 'and opens nothing');
@@ -182,7 +182,7 @@ try {
   await pop.locator('[data-sz="4 3"]').hover(); assert.match(await pop.locator('.tp-size').innerText(), /^3 × 4/); assert.deepEqual(await box(pop), size, 'the picker keeps its size'); assert.equal(await pop.getByLabel('Columns').inputValue() + ' × ' + await pop.getByLabel('Rows').inputValue(), '3 × 4', 'the boxes say the size of the squares'); await shot('03-size-picker');
   await pop.locator('[data-sz="4 3"]').click(); await p.keyboard.type('First'); assert.equal((await cell(0, 0).innerText()).trim().toLowerCase(), 'first', 'the cursor is in the first cell');
   let j = await json(); assert.deepEqual([j.content.length, j.content[0].content.length, j.content[0].content[0].type, j.attrs.fit], [4, 3, 'tableHeader', 'page']);
-  await p.getByRole('menuitem', { name: 'Table', exact: true }).first().click(); await p.locator('.document-menu-popup').getByRole('menuitem', { name: 'Insert table', exact: true }).click(); const sub = p.locator('.document-submenu .tp-pick'); await sub.waitFor(); await inside(sub, 'The picker in the menu');
+  await p.getByRole('menuitem', { name: 'Table', exact: true }).first().click(); await p.locator('.document-menu-popup').getByRole('menuitem', { name: 'Insert table', exact: true }).click(); const sub = p.locator('.document-submenu .tbl-pick'); await sub.waitFor(); await inside(sub, 'The picker in the menu');
   await sub.getByLabel('Columns').fill('7'); await sub.getByLabel('Rows').fill('2'); await sub.getByRole('button', { name: 'Insert' }).click(); await p.waitForTimeout(200);
   const all = await p.evaluate(() => { const out = []; document.querySelector('.cd-text').editor.state.doc.descendants((n) => { if (n.type.name === 'table') out.push([n.childCount, n.firstChild.childCount]); }); return out; });
   assert.ok(all.some(([r, c]) => r === 2 && c === 7), 'the exact size');

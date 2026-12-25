@@ -12,10 +12,10 @@
 .ram-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ram-seg { display: inline-flex; align-items: center; height: 36px; padding: 3px; gap: 2px; border: 1px solid var(--ram-line); border-radius: 10px; background: var(--surface, #f4f3ee); box-sizing: border-box; }
 .ram-seg button { height: 100%; padding: 0 11px; border: 0; border-radius: 7px; background: transparent; color: var(--ram-muted); font: 600 12.5px/1 var(--sans); cursor: pointer; white-space: nowrap; }
-.ram-seg button:hover { color: var(--ram-ink); }
+.ram-seg button:hover { background: var(--menu-hover); color: var(--ram-ink); }
 .ram-seg button[aria-pressed="true"] { background: var(--ram-card); color: var(--ram-ink); box-shadow: 0 1px 4px #302e281f; }
 .ram-btn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 13px; border: 1px solid var(--ram-line); border-radius: 10px; background: var(--ram-card); color: var(--ram-ink); font: 700 12.5px var(--sans); cursor: pointer; box-sizing: border-box; }
-.ram-btn:hover:not(:disabled) { border-color: var(--ram-opens); color: var(--ram-opens); }
+.ram-btn:hover:not(:disabled) { background: var(--menu-hover); }
 .ram-btn:disabled { opacity: .5; cursor: default; }
 .ram-btn.ram-icon { width: 36px; padding: 0; justify-content: center; }
 .ram :is(button, input, select):focus-visible { outline: 2px solid var(--ram-opens); outline-offset: 2px; }
@@ -27,7 +27,7 @@
 .ram-tile strong { color: var(--ram-ink); font: 600 30px/1.1 var(--serif); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .ram-spark { width: 100%; height: 24px; align-self: end; }
 .ram-spark polyline { fill: none; stroke: var(--ram-opens); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; opacity: .75; }
-.ram-delta { color: var(--ram-muted); font: 500 11.5px/1.3 var(--sans); }
+.ram-delta { color: var(--ram-muted); font: 500 12px/1.3 var(--sans); }
 .ram-delta b { color: var(--ram-ink); }
 .ram-ring-row { display: flex; align-items: center; gap: 10px; }
 .ram-ring { width: 40px; height: 40px; transform: rotate(-90deg); }
@@ -50,7 +50,7 @@
 
 /* The chart: a y-scale of round numbers, paired bars, a tooltip that follows the pointer. */
 .ram-chart { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
-.ram-yaxis { display: flex; flex-direction: column; justify-content: space-between; height: 200px; margin-top: -6px; color: var(--ram-muted); font: 500 11px var(--sans); text-align: right; font-variant-numeric: tabular-nums; }
+.ram-yaxis { display: flex; flex-direction: column; justify-content: space-between; height: 200px; margin-top: -6px; color: var(--ram-muted); font: 500 12px var(--sans); text-align: right; font-variant-numeric: tabular-nums; }
 .ram-plot { position: relative; min-width: 0; }
 .ram-chart svg { display: block; width: 100%; height: 200px; overflow: visible; }
 .ram-chart .b-opens { fill: var(--ram-opens); }
@@ -69,10 +69,10 @@
 .ram-top-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
 .ram-top-list li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid #f1efe9; }
 .ram-top-list li:last-child { border-bottom: 0; }
-.ram-rank { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--ram-soft); color: var(--ram-opens); font: 800 11.5px var(--sans); }
+.ram-rank { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--ram-soft); color: var(--ram-opens); font: 800 12px var(--sans); }
 .ram-top-t, .ram-top-v { display: flex; flex-direction: column; min-width: 0; }
 .ram-top-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ram-ink); font: 700 13px/1.3 var(--sans); }
-.ram-top-t small, .ram-top-v small { color: var(--ram-muted); font: 500 11.5px var(--sans); }
+.ram-top-t small, .ram-top-v small { color: var(--ram-muted); font: 500 12px var(--sans); }
 .ram-top-v { align-items: flex-end; }
 .ram-top-v b { color: var(--ram-ink); font: 700 14px var(--sans); font-variant-numeric: tabular-nums; }
 
@@ -100,10 +100,10 @@
 .ram th, .ram td { padding: 10px 12px; border-bottom: 1px solid #f1efe9; text-align: right; font: 500 13px var(--sans); font-variant-numeric: tabular-nums; color: var(--ram-ink); }
 .ram th.l, .ram td.l, .ram tbody th { text-align: left; }
 .ram thead th { position: sticky; top: 0; z-index: 1; padding: 0; background: var(--surface, #f4f3ee); }
-.ram thead th button { width: 100%; height: 38px; padding: 0 12px; border: 0; background: transparent; color: var(--ram-muted); font: 700 11px/1 var(--sans); letter-spacing: .04em; text-align: inherit; cursor: pointer; white-space: nowrap; }
+.ram thead th button { width: 100%; height: 38px; padding: 0 12px; border: 0; background: transparent; color: var(--ram-muted); font: 700 12px/1 var(--sans); letter-spacing: .04em; text-align: inherit; cursor: pointer; white-space: nowrap; }
 .ram thead th button:hover { color: var(--ram-ink); }
 .ram tbody th { max-width: 320px; font-weight: 700; }
-.ram tbody th small { display: block; font-weight: 500; color: var(--ram-muted); font-size: 11.5px; }
+.ram tbody th small { display: block; font-weight: 500; color: var(--ram-muted); font-size: 12px; }
 .ram tbody tr:hover > * { background: #faf9f5; }
 .ram tbody tr:last-child th, .ram tbody tr:last-child td { border-bottom: 0; }
 .ram-empty, .ram-error { margin: 4px 0; color: var(--ram-muted); font: 500 13px var(--sans); }

@@ -10,8 +10,8 @@ walk('src');
 const lines = files.flatMap((p) => readFileSync(p, 'utf8').split('\n').map((text, i) => ({ where: `${p}:${i + 1}`, text })));
 
 test('menus use the drawn chevron, never a ▾ ▴ ▸ ⌄ character', () => {
-  // Print bullets are not menus: the dictation example marker, a printed link and the bullets the PDF editor recognises.
-  const allowed = /^src\/components\/Chevron\.tsx:|^src\/lib\/extras\.css:|^src\/lib\/worksheet\.ts:|^src\/pdf\/edit\/blocks\.ts:/;
+  // Print bullets are not menus: the marker before a dictionary example (also on slides), a printed link and the bullets the PDF editor recognises.
+  const allowed = /^src\/components\/Chevron\.tsx:|^src\/lib\/extras\.css:|^src\/lib\/worksheet\.ts:|^src\/slides\/units\.ts:|^src\/pdf\/edit\/blocks\.ts:/;
   const found = lines.filter((l) => /[▾▴▸⌄]/.test(l.text) && !allowed.test(l.where)).map((l) => l.where);
   assert.deepEqual(found, []);
 });

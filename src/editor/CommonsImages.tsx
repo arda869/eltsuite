@@ -64,8 +64,8 @@ export function CommonsImages({ onPick, find = '' }: { onPick: (blob: Blob, titl
             }}
           >
             <img src={p.thumb} alt={p.title} loading="lazy" />
-            <strong>{p.title}</strong>
-            <small>{p.credit}</small>
+            <strong title={p.title}>{p.title}</strong>
+            <small title={p.credit}>{p.credit}</small>
           </button>
         ))}
       </div>

@@ -18,7 +18,7 @@ const EDITOR_TO_IMPORT = {
   upload: 'upload', board: 'board', postits: 'postits', drawboard: 'drawboard', collab: 'collab', survey: 'survey',
   'mini-bridge': 'minigame', 'mini-popup': 'minigame', 'mini-maze': 'minigame', 'mini-balloon': 'minigame', 'mini-fruit': 'minigame', 'mini-sort': 'minigame', 'mini-safari': 'minigame', 'mini-drums': 'minigame', 'mini-potato': 'minigame', 'mini-train': 'minigame', 'mini-bugs': 'minigame', 'mini-echo': 'minigame', 'mini-noughts': 'minigame', 'mini-odd': 'minigame', 'mini-missing': 'minigame', 'mini-track': 'minigame',
   flashdeck: 'flashdeck', drawcard: 'drawcard', wheel: 'wheel', boxes: 'boxes', speaking: 'speaking', dialogue: 'dialogue', textbox: 'boxedText',
-  ...Object.fromEntries(['box', 'notebook', 'sticky', 'email', 'browser', 'message', ...READING_LOOKS].map((style) => ['read-' + style, 'boxedText'])),
+  ...Object.fromEntries(['box', 'exam', 'notebook', 'sticky', 'email', 'browser', 'message', ...READING_LOOKS].map((style) => ['read-' + style, 'boxedText'])),
   info: 'boxedText', heading: 'heading', list: 'list', numbered: 'list', quote: 'quote', reveal: 'reveal', table: 'table',
   ipa: 'ipa', stress: 'stress', subst: 'subst', phonchart: 'phonchart', phoncard: 'phoncard', phonhow: 'phoncard',
   dictcut: 'dictcut', linkcard: 'linkcard', image: 'picture', chart: 'chart', map: 'map', calendar: 'calendar', 'calendar-q': 'calendar', 'calendar-pair': 'calendar-pair', clock: 'clock', 'clock-show': 'clock', 'survey-scored': 'survey-scored', cuecards: 'cuecards', panels: 'panels', 'panels-bubbles': 'panels',
@@ -26,7 +26,7 @@ const EDITOR_TO_IMPORT = {
   'pq-sentences': 'pq-sentences', 'pq-label': 'pq-label', 'pq-odd': 'pq-odd', 'pq-gapped': 'pq-gapped',
   'pq-matching': 'pq-matching', 'pq-speaking': 'pq-speaking', 'pq-dictation': 'pq-dictation', 'pq-pairs': 'pq-pairs',
   'pq-crossword': 'pq-crossword', 'pq-wordsearch': 'pq-wordsearch', 'pq-snake': 'pq-snake',
-  'tt-analysis': 'tt-analysis', 'tt-plan': 'tt-plan', 'tt-loop': 'tt-loop', 'tt-rehearsal': 'tt-rehearsal', 'tt-exam': 'tt-exam',
+  'tt-analysis': 'tt-analysis', 'tt-plan': 'tt-plan', 'tt-loop': 'tt-loop', 'tt-rehearsal': 'tt-rehearsal', 'tt-exam': 'tt-exam', 'tt-observe': 'tt-observe',
   'tt-reflection': 'tt-reflection',
   ...Object.fromEntries(['board','bingo','dominoes','memory','strips','cue','survey','findSomeone','ranking','opinion','spot','taboo','speaking','guessChart','languageMaze','logicGrid','formFill','sealedBids','compareAccounts','findPartner','backToBoard','pairedCrossword','passWrite','tiles','snap','counters','goFish','ships','secretPicture'].map(kind=>['communicative-'+kind,'ca-'+kind])),
 };

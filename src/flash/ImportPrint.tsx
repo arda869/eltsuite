@@ -1,3 +1,4 @@
+import { emojiHtml } from '../emoji/pictures';
 import { Window } from '../components/Window';
 import { useMemo, useState } from 'react';
 import { addRows, plainOf, type Card, type CardValue, type FlashConfig } from '../lib/flash';
@@ -28,8 +29,10 @@ export function parseImport(text: string, sep: Sep, cardSep: CardSep, customSep 
   return cards.map((r) => r.replace(/\r?\n/g, cardSep === 'blank' ? ' ' : '\n').trim()).filter(Boolean).map((r) => splitOne(r).map((x) => x.trim()));
 }
 // Guess the separators from what was pasted.
-function guess(text: string): { sep: Sep; card: CardSep } {
+function guess(text: string): { sep: Sep; card: CardSep; cut?: string } {
   const lines = text.split(/\r?\n/).filter(Boolean);
+  // One line of words with commas between them is a list of words, not one card.
+  if (lines.length === 1 && text.split(',').length > 2 && !/[;\t]|\s[-–—]\s/.test(text)) return { sep: 'tab', card: 'custom', cut: ',' };
   const card: CardSep = lines.length <= 1 && text.includes(';') ? 'semicolon' : 'line';
   const rows = card === 'line' ? lines : text.split(';');
   const share = (re: RegExp) => rows.filter((l) => re.test(l)).length / Math.max(1, rows.length);
@@ -49,7 +52,7 @@ export function ImportCards({ set, cfg, count, onClose, quizlet }: { set: string
   // Columns go to the front fields, then the back fields, then the rest, in the set's order.
   const order = [...cfg.front, ...cfg.back, ...cfg.fields.map((f) => f.id)].filter((id, i, a) => a.indexOf(id) === i).filter((id) => ['text', 'rich', 'ipa', 'tag'].includes(cfg.fields.find((f) => f.id === id)?.type ?? ''));
   const names = order.map((id) => cfg.fields.find((f) => f.id === id)?.name ?? '');
-  const paste = (t: string) => { setText(t); if (!touched) { const g = guess(t); setSep(g.sep); setCardSep(g.card); } };
+  const paste = (t: string) => { setText(t); if (!touched) { const g = guess(t); setSep(g.sep); setCardSep(g.card); if (g.cut) setCustomCard(g.cut); } };
   const add = async () => {
     setBusy(true);
     const data = rows.map((r) => Object.fromEntries(order.map((id, i) => [id, (r[i] ?? '') as CardValue]).filter(([, v]) => v !== '')) as Record<string, CardValue>);
@@ -66,7 +69,7 @@ export function ImportCards({ set, cfg, count, onClose, quizlet }: { set: string
       </>}
     >
       {quizlet && <ol className="fi-steps"><li>In Quizlet, open your set and choose Export.</li><li>Keep “Between term and definition” as Tab and “Between rows” as New line.</li><li>Copy the text, then paste it below.</li></ol>}
-        <p className="hint">Paste a list from a spreadsheet, a document or another flashcard site. Each card goes on its own line, with the front and the back separated by a tab, comma or dash.</p>
+        {!quizlet && <p className="hint">Paste a list from a spreadsheet, a document or another flashcard site. Each card goes on its own line, with the front and the back separated by a tab, comma or dash.</p>}
         <textarea className="fs-in fi-text" value={text} onChange={(e) => paste(e.target.value)} placeholder={'take off\tleave the ground\nlook after\ttake care of\nput off\tmake something happen later'} aria-label="Cards to import" autoFocus rows={8} spellCheck={false} />
         <div className="fi-seps">
           <fieldset><legend>Between the front and the back</legend>
@@ -151,7 +154,7 @@ function writeCards(w: Window, cfg: FlashConfig, cards: Card[], title: string, h
   // Printed cut-out cards show their pictures, so the pictures' credits are printed with them.
   const credits = how === 'cards' ? [...new Set(cards.map((c) => c.credit).filter((c): c is string => !!c))] : [];
   if (credits.length) pages.push(`<section class="credits"><h2>Picture credits</h2>${credits.map((c) => `<p>${esc(c)}</p>`).join('')}</section>`);
-  w.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>
+  w.document.write(emojiHtml(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <style>
 @font-face{font-family:Fraunces;src:url('${location.origin}/fonts/Fraunces.ttf') format('truetype');font-weight:100 900;font-display:block}
 @font-face{font-family:Karla;src:url('${location.origin}/fonts/Karla.ttf') format('truetype');font-weight:200 800;font-display:block}
@@ -181,6 +184,6 @@ body{margin:0;font:10.2pt/1.5 Fraunces,Georgia,serif;color:#262420}
 .credits{width:210mm;padding:16mm 18mm;font:6.8pt/1.5 Karla,Arial,sans-serif;color:#66615b;overflow-wrap:anywhere}
 .credits h2{margin:0 0 3mm;font:800 7pt Karla,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:${accent}}.credits p{margin:0 0 1.5mm;break-inside:avoid}
 @media screen{body{background:#e6e4e0}.sheet,.list,.credits{margin:8mm auto;background:#fff;box-shadow:0 1mm 4mm rgba(0,0,0,.12)}}
-</style>${marks ? `<style>${marks.css}</style>` : ''}</head><body>${pages.join('')}<script>document.fonts.ready.then(()=>setTimeout(()=>print(),200))</script></body></html>`);
+</style>${marks ? `<style>${marks.css}</style>` : ''}</head><body>${pages.join('')}<script>document.fonts.ready.then(()=>setTimeout(()=>print(),200))</script></body></html>`));
   w.document.close();
 }

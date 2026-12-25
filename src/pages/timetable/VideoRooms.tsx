@@ -50,7 +50,7 @@ export function useRooms({ classes, coming, waiting, calls, teachesOnline, onSta
     const inIt = open?.classId === c.id;
     const soon = !!nx && isNow(nx);
     const base = { key: 'c:' + c.id, name: c.name, color: strongAccent(theme(c.themeColor).accent), icon: 'video' as const, at: nx?.start ?? Infinity };
-    if (!c.video?.url) return { ...base, line: 'Setting up the room', hot: false };
+    if (!c.video?.url) return { ...base, line: 'Ready in a few minutes', hot: false };
     if (c.video.paused) return { ...base, line: 'Paused until next month', hot: false };
     // A lesson in the classroom has no video, so its room stays shut while it is on.
     if (soon && !online) return { ...base, line: now >= nx!.start ? 'In person now' : `In person at ${clock(nx!.start)}`, hot: false };

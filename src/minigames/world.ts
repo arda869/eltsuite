@@ -58,6 +58,8 @@ export type WorldApi = {
   reply: (v: string) => void; now: () => Ctx | null;
   /** A picture of the game's own, as an address that can be drawn. '' when it can't be had. */
   picture: (src: string) => Promise<string>;
+  /** Somebody's profile picture, once it has come. Only the simple look draws people. */
+  face: (id: string) => { img: HTMLImageElement | null };
   /** Whether this screen gave the last `steer`. It is the one that says what came of it, so nothing counts twice
    * because of a slow connection; another screen may say it a moment later, if that one has gone. */
   mine: () => boolean;

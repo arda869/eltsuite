@@ -1,3 +1,4 @@
+import { CantOpen } from '../components/CantOpen';
 import { PageFrame } from '../components/PageFrame';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
@@ -8,6 +9,7 @@ import type { ClassDoc } from '../lib/classes';
 import { theme } from '../lib/themes';
 import { Wordmark } from '../components/Wordmark';
 import { LearnerBar } from '../components/LearnerBar';
+import { NotHere } from '../components/NotHere';
 import { RecapView } from '../components/Recap';
 import { loadRecap, readShared, recapId, type Recap } from '../lib/recap';
 
@@ -30,9 +32,9 @@ export function LearnerRecap() {
   if (!user || profile?.role !== 'learner') return null;
   return (
     <div className="shell narrow" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
-      <LearnerBar classId={classId} c={c} here="Recap" />
+      <LearnerBar classId={classId} c={c} title="Recap" />
       <PageFrame kind="read" style={{ ['--read-width' as string]: '720px' }}>
-        {r === undefined ? <p className="hint">Loading…</p> : r === null || r.status !== 'shared' ? <p className="placeholder">This recap isn’t ready yet.</p> : <RecapView r={r} learnerLinks />}
+        {r === undefined ? <p className="hint" role="status">One moment…</p> : r === null || r.status !== 'shared' ? <NotHere title="Your recap isn’t ready yet" home>You’ll see it here when your teacher shares it.</NotHere> : <RecapView r={r} learnerLinks />}
       </PageFrame>
     </div>
   );
@@ -45,16 +47,17 @@ export function SharedRecap() {
   useEffect(() => {
     readShared(token).then(setR, () => setR(null));
   }, [token]);
+  if (r === null) return <CantOpen title="This link doesn’t work any more">Ask the teacher for a new one.</CantOpen>;
   return (
     <div className="shell narrow">
       <header className="topbar">
         <Wordmark />
       </header>
       <main>
-        {r === undefined ? <p className="hint">Loading…</p> : r === null ? <p className="placeholder">This link doesn’t work any more. Ask the teacher for a new one.</p> : <RecapView r={r} />}
-        <p className="hint" style={{ marginTop: 24 }}>
+        {r === undefined ? <p className="hint" role="status">One moment…</p> : <RecapView r={r} />}
+        {r && <p className="hint" style={{ marginTop: 24 }}>
           Shared privately by the teacher with ELT Suite. Don’t pass the link on, please.
-        </p>
+        </p>}
       </main>
     </div>
   );

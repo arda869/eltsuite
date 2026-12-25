@@ -1,4 +1,4 @@
-// A placeholder for an asset still to be made (SuiteScript @make). It sits exactly where the picture,
+// A placeholder for an asset still to be made (“picture to make” in pasted text). It sits exactly where the picture,
 // recording, song or sound belongs. Clicking it opens the brief: the teacher can edit it, see what it
 // uses from their daily AI allowance, and choose Generate (only then does anything run) or Upload
 // instead. They can preview, try again or replace before they use it. The finished asset is saved to
@@ -17,6 +17,7 @@ import { uploadPicture } from './PackNode';
 import { encodeMp3 } from '../lib/audioEncode';
 import { createSpeech, recordingVoiceOptions, type SpeechVoiceOptions } from '../lib/speech';
 import { spokenText } from '../lib/performanceText';
+import { AiLiveLine } from '../ai/live/AiLive';
 import { songBlob, songResult, startSong } from '../lib/songs';
 import { sfxSamples } from '../lib/sfxAudio';
 import { SFX } from '../lib/mix';
@@ -93,6 +94,7 @@ async function makeRecording(b: RecordingBrief, progress: (p: number) => void, o
   return { kind: 'audio', blob, url: URL.createObjectURL(blob), title: b.title || 'Recording', script, duration: all.length / RATE, ai: true };
 }
 
+const MAKING: Record<BriefKind, string> = { image: 'Drawing your picture…', recording: 'Recording the lines…', song: 'Setting your words to music…', sound: 'Making the sound…' };
 const LENGTHS = [30, 60, 90, 120, 180];
 async function makeSong(b: SongBrief, progress: (p: number) => void): Promise<Made> {
   const lyrics = b.lyrics.map((p) => `${p.part ? `[${p.part}]\n` : ''}${p.lines.join('\n')}`).join('\n\n');
@@ -107,7 +109,7 @@ async function makeSong(b: SongBrief, progress: (p: number) => void): Promise<Ma
     lyrics, lesson: null,
   };
   const id = 'song-' + crypto.randomUUID();
-  await startSong(id, brief);
+  await startSong({ id, brief, approved: true });
   const started = Date.now();
   for (;;) {
     const r = await songResult(id);
@@ -228,7 +230,7 @@ export function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBr
   const missing = briefMissing(b);
   const set = (x: MediaBrief) => { setB(x); onBrief(x); };
   const generate = async () => {
-    setError(''); setBusy('Generating…'); setProgress(0);
+    setError(''); setBusy(MAKING[b.kind as BriefKind]); setProgress(0);
     try {
       if (b.kind === 'recording' && !voices) throw Error('The available voices could not be loaded. Reopen this brief to try again.');
       const m = b.kind === 'image' ? await makeImage(b) : b.kind === 'recording' ? await makeRecording(b, setProgress, voices!) : b.kind === 'song' ? await makeSong(b, setProgress) : await makeSound(b);
@@ -276,7 +278,7 @@ export function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBr
         ) : <BriefForm b={b} set={set} voices={voices} />}
         {!made && b.kind === 'recording' && !voices && !error && <p role="status">Loading available voices…</p>}
         {!made && missing.length > 0 && <p className="mb-missing">Before generating, add {missing.join(', ')}.</p>}
-        {busy && <div className="mb-busy" role="status"><span>{busy}</span>{progress > 0 && <progress value={progress} max={1} />}</div>}
+        {busy && <div className="mb-busy"><AiLiveLine>{busy}</AiLiveLine>{progress > 0 && <progress aria-label="Progress" value={progress} max={1} />}</div>}
         {error && <p className="error" role="alert">{error}</p>}
         <input ref={file} type="file" hidden accept={b.kind === 'image' ? 'image/*' : 'audio/*'} onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} />
     </Window>

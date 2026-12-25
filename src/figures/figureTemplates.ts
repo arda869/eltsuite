@@ -229,7 +229,7 @@ export const MAP_PRESETS:FigurePreset[]=[
 
 export const blankMap=():MapFigure=>map('New map',[N()]);
 export const blankMapPair=():MapFigure=>pair('New map','Before','After',[N()],[N()]);
-export const blankChart=():ChartFigure=>chart('bars','New chart',['Category A','Category B','Category C'],[s('Series 1',[10,18,14],0),s('Series 2',[14,12,21],1)]);
+export const blankChart=():ChartFigure=>chart('bars','How we get to school',['Bus','Bike','On foot'],[s('Class A',[12,5,8],0),s('Class B',[9,7,10],1)]);
 export function cloneFigure(f:Figure):Figure{return JSON.parse(JSON.stringify(f)) as Figure;}
 export function makeMapItem(kind:MapItemKind,x:number,y:number,iconKey?:string):MapItem{
   const big=kind==='building'||kind==='zone'||kind==='room';

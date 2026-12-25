@@ -10,8 +10,10 @@ export function AiMark({ active = false, size = 20 }: { active?: boolean; size?:
 
 // What an AI action costs, shown on the button that spends it: one credit icon everywhere. Each action
 // that makes something with AI is one credit; transcription and word definitions are free.
-export function CreditIcon({ size = 14 }: { size?: number }) {
-  return <svg className="ai-credit-icon" width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="7" fill="currentColor" opacity=".16"/><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.3"/><path d="M8 4.2c.5 1.9 1.3 2.7 3.2 3.2-1.9.5-2.7 1.3-3.2 3.2-.5-1.9-1.3-2.7-3.2-3.2 1.9-.5 2.7-1.3 3.2-3.2Z" fill="currentColor"/></svg>;
+// A dark disc with the suite's spark in gold. It has its own colours, so it looks the same on a white, a
+// coloured and a dark button.
+export function CreditIcon({ size = 16 }: { size?: number }) {
+  return <svg className="ai-credit-icon" width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="8" fill="#262420"/><path d="M8 3c.75 2.95 2.05 4.25 5 5-2.95.75-4.25 2.05-5 5-.75-2.95-2.05-4.25-5-5 2.95-.75 4.25-2.05 5-5Z" fill="#ffd25e"/></svg>;
 }
 // The badge is for the eye; the button carries the words as its description, so its name stays the action.
 export function CreditCost({ credits = 1, id }: { credits?: number; id?: string }) {

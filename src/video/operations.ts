@@ -31,6 +31,16 @@ export function rippleDelete(p: VideoProject, clipId: string): VideoProject {
     ),
   };
 }
+// A new take goes on the voice-over track. If something is there already at that time, it gets a track of its own under it.
+export function addTake(p: VideoProject, take: VideoClip): VideoProject {
+  const sounds = p.tracks.filter((t) => t.kind === "audio"), named = sounds.filter((t) => /^voice-over/i.test(t.name));
+  const voices = named.length ? named : sounds.slice(0, 1);
+  const to = voices.find((t) => !t.clips.some((c) => c.at < end(take) && end(c) > take.at)) ?? (p.tracks.length >= 30 ? voices.at(-1) : undefined);
+  if (to) return { ...p, tracks: p.tracks.map((t) => (t.id === to.id ? { ...t, clips: [...t.clips, take] } : t)) };
+  const mine = { ...track("audio", voices.length ? `Voice-over ${voices.length + 1}` : "Voice-over"), clips: [take] };
+  const under = voices.length ? p.tracks.indexOf(voices.at(-1)!) + 1 : p.tracks.length;
+  return { ...p, tracks: [...p.tracks.slice(0, under), mine, ...p.tracks.slice(under)] };
+}
 export function detachAudio(p: VideoProject, clipId: string): VideoProject {
   const cut = p.tracks
     .filter((t) => t.kind === "video")

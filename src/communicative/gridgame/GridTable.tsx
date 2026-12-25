@@ -3,6 +3,7 @@ import type { MiniLook } from '../../minigames/model';
 import { Sounds, type Sound } from '../../minigames/sound';
 import { MINI_WHOLE } from '../../minigames/together';
 import '../../minigames/minigames.css';
+import '../../minigames/simple.css';
 import type { Engine } from '../../minigames/three/open';
 import { flatAt, gridLayout, isFew, turnsOver, type Box, type GridLayout } from './layout';
 import { PlainBoards } from './PlainBoards';
@@ -51,7 +52,8 @@ export default function GridTable(given: Props) {
   useEffect(() => {
     if (!draw) { setReady(false); setSpots(null); return; }
     let on = true; setReady(false);
-    void import('./three/open').then(({ openGrid }) => openGrid(canvas.current!, now.current.game, p.look, { calm: calm(), sound: (s) => sounds.current?.play(s), placed: (x) => setSpots(x) }, box(room.current), () => now.current.onFail())).then((e) => {
+    const api = { calm: calm(), sound: (s: Sound) => sounds.current?.play(s), placed: (x: Corners) => setSpots(x) }, { game } = now.current;
+    void (p.look === 'simple' ? import('../paper/boards').then((m) => m.openPaperGrid(canvas.current!, game, api, box(room.current))) : import('./three/open').then((m) => m.openGrid(canvas.current!, game, p.look as 'young', api, box(room.current), () => now.current.onFail()))).then((e) => {
       if (!on) { e.dispose(); return; }
       engine.current = e; e.world.show(now.current.view); e.world.lay(room.current); e.run(true); setReady(true);
       if (import.meta.env.DEV) Object.assign(window, { gridEngine: e });

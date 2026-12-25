@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { PanelToggle, usePanels } from './PanelToggles';
+import { WinCloseIcon } from './Window';
 import { PaneResizer, usePaneWidths } from './PaneResizer';
 import '../editor/lesson-editor-shell.css';
 import './side-pane.css';
@@ -27,9 +28,9 @@ export function SidePaneLayout<T extends string>({ panels, label, tabs, tab, onT
       {panels.right && !panels.compact && <PaneResizer side="right" width={panes.widths.right} onWidth={(w) => panes.set('right', w)} onReset={() => panes.reset('right')} />}
       <aside className="task-side folds" aria-label={label}>
         <div className="lesson-settings">
-          {panels.compact && <button type="button" className="btn small-btn compact-panel-close" onClick={panels.toggleRight}>Close {what}</button>}
+          {panels.compact && <button type="button" className="win-x side-close" aria-label={`Close ${what}`} data-tip="Close" onClick={panels.toggleRight}><WinCloseIcon /></button>}
           {tabs && (
-            <div className="tabs side-tabs" role="tablist" aria-label={label}>
+            <div className={'tabs side-tabs' + (panels.compact ? ' with-close' : '')} role="tablist" aria-label={label}>
               {tabs.map(([k, name]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => onTab?.(k)}>{name}</button>)}
             </div>
           )}

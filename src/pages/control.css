@@ -26,25 +26,26 @@
 .hq-back:hover { background: var(--surface); }
 .hq-side-switch .hq-nav-h { padding: 0 4px 4px; }
 
-.hq-jump { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface); color: var(--muted); transition: box-shadow .15s; }
+.hq-jump { display: flex; flex: none; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface); color: var(--muted); transition: box-shadow .15s; }
 .hq-jump:focus-within { border-color: var(--accent); background: var(--paper); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 .hq-jump input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: 14px var(--sans); outline: none; }
-.hq-jump button { padding: 0 2px; border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
+.hq-jump button { display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin-right: -6px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+.hq-jump button:hover { background: var(--menu-hover); color: var(--ink); }
 .hq-nav-none { margin: 8px 4px; color: var(--muted); font-size: 13.5px; }
 
 .hq-nav { gap: 2px; }
 .hq-nav-g { gap: 2px; }
-.hq-nav-h { padding: 16px 8px 4px; font: 700 11.5px var(--sans); letter-spacing: .04em; color: var(--muted); }
+.hq-nav-h { padding: 16px 8px 4px; font: 700 12px var(--sans); letter-spacing: .04em; color: var(--muted); }
 .hq-nav-i { gap: 12px; min-height: 36px; padding: 4px 8px 4px 4px; border-radius: 12px; font-size: 14px;  }
 .hq-nav-i:hover { background: var(--surface); }
 /* The open item, as on every start page: the app's deeper shade. */
-.hq-nav-i.on, .hq-nav-i.on:hover { background: var(--app-deep); box-shadow: none; color: #fff; }
+.hq-nav-i.on, .hq-nav-i.on:hover { background: var(--app-deep, color-mix(in srgb, var(--accent) 72%, #000)); box-shadow: none; color: #fff; }
 .hq-nav-ic { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--surface); color: var(--muted);  }
 .hq-nav-i:hover .hq-nav-ic { background: var(--cc-tile); color: var(--accent-text); }
 .hq-nav-i.on .hq-nav-ic, .hq-nav-i.on:hover .hq-nav-ic { background: rgba(255, 255, 255, .22); color: #fff; }
 .hq-nav-i .hq-nav-ic .ui-icon { color: inherit; }
 .hq-nav-n { padding: 0 8px; min-width: 24px; height: 20px; display: grid; place-items: center; border-radius: 10px; background: var(--surface); font-size: 12px; }
-.hq-nav-i.on .hq-nav-n { background: rgba(255, 255, 255, .22); color: #fff; }
+.hq-nav-i.on .hq-nav-n { background: rgba(0, 0, 0, .24); color: #fff; }
 .hq-nav-b { background: var(--accent-text); color: #fff; }
 
 /* ------------------------------------------------------------------ the top of every page: a calm hero */
@@ -94,7 +95,7 @@
 .hq-ledger li.low .hq-ledger-ic { background: var(--surface); color: var(--muted); }
 .hq-ledger-n { display: none; }
 .hq-ledger.calm { padding: 24px; background: var(--cc-wash); }
-.hq-ledger-ok { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; }
+.hq-ledger-ok { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; }
 
 /* ------------------------------------------------------------------ overview: ways to start */
 .hq-start { padding: 24px; background: var(--paper); }
@@ -139,7 +140,7 @@
 .set-rail .set-nav { position: static; margin: 0; gap: 4px; }
 .set-rail .set-nav a.set-group-h { height: auto; min-height: 36px; gap: 12px; padding: 8px; border-radius: 14px; align-items: center; color: var(--ink);  }
 .set-rail .set-nav a.set-group-h:hover { background: var(--surface); }
-.set-rail .set-nav a.set-group-h.on, .set-rail .set-nav a.set-group-h.on:hover { background: var(--app-deep); box-shadow: none; color: #fff; }
+.set-rail .set-nav a.set-group-h.on, .set-rail .set-nav a.set-group-h.on:hover { background: var(--app-deep, color-mix(in srgb, var(--accent) 72%, #000)); box-shadow: none; color: #fff; }
 .set-group-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--surface); color: var(--muted);  }
 .set-group-h:hover .set-group-ic { background: var(--cc-tile); color: var(--accent-text); }
 .set-group-h.on .set-group-ic, .set-group-h.on:hover .set-group-ic { background: rgba(255, 255, 255, .22); color: #fff; }
@@ -149,7 +150,7 @@
 .set-group-h.on .set-group-t span { color: rgba(255, 255, 255, .85); }
 :root[data-theme='dark'] :is(.hq-nav-i.on, .set-rail .set-nav a.set-group-h.on) { box-shadow: inset 0 0 0 1px var(--hair-strong); }
 /* Main buttons in both admin apps and Settings: the same shade. */
-:root:not([data-theme='dark']) :is(.hq, .set-layout) .btn.primary:not(:disabled) { background: var(--app-deep); border-color: var(--app-deep); }
+:root:not([data-theme='dark']) :is(.hq, .set-layout) .btn.primary:not(:disabled) { background: var(--app-deep, color-mix(in srgb, var(--accent) 72%, #000)); border-color: var(--app-deep, color-mix(in srgb, var(--accent) 72%, #000)); }
 :root:not([data-theme='dark']) :is(.hq, .set-layout) .btn.primary:not(:disabled):hover { filter: brightness(.94); }
 .set-rail .set-group-parts { margin: 4px 0 8px 26px; padding-left: 16px; }
 .set-rail .set-nav .set-group-parts a { padding: 6px 8px; border-radius: 8px; }
@@ -157,7 +158,7 @@
 
 .set-group-head { position: relative; isolation: isolate; display: flex; align-items: center; gap: 16px; margin: 0; padding: 16px 24px; border: 1px solid var(--hair); border-radius: 24px; background: var(--cc-wash); overflow: hidden; box-shadow: var(--cc-lift); }
 .set-group-head::after { content: ''; position: absolute; z-index: -1; inset: 0 0 0 auto; width: 46%; background-image: radial-gradient(color-mix(in srgb, var(--accent) 32%, transparent) 1.2px, transparent 1.6px); background-size: 16px 16px; -webkit-mask-image: linear-gradient(105deg, transparent 10%, #000 70%); mask-image: linear-gradient(105deg, transparent 10%, #000 70%); opacity: .55; pointer-events: none; }
-.set-group-head-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--accent); color: #fff; box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--accent) 90%, transparent); }
+.set-group-head-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--accent) 90%, transparent); }
 .set-kicker { display: block; margin-bottom: 4px; color: var(--accent-text); font: 700 12.5px var(--sans); letter-spacing: .03em; }
 .set-group-head h2 { font-size: 24px; line-height: 1.2; letter-spacing: -0.02em; }
 .set-group-head p { margin-top: 2px; font-size: 14px; }
@@ -210,3 +211,7 @@
 .hq-nav-ic .ui-icon, .hq-figs-ic .ui-icon, .set-h-ic .ui-icon { width: 14px; height: 14px; stroke-width: 1.5; }
 .hq-ledger-ic .ui-icon, .hq-start-ic .ui-icon, .set-group-ic .ui-icon { width: 18px; height: 18px; stroke-width: 1.5; }
 .set-group-head-ic .ui-icon { width: 22px; height: 22px; stroke-width: 1.5; }
+
+/* Text size and reading: the same four sizes as in your menu, as wide as the other choices. */
+.set-sizes { width: 200px; }
+.set-sizes .ts-sizes button { height: 30px; cursor: pointer; }

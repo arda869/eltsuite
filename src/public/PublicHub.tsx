@@ -11,8 +11,10 @@ import { HUB_COLLECTIONS } from '../resourceHub/catalog';
 import { ResourceLivePreview } from '../resourceHub/ResourceLivePreview';
 import type { HubEditorSection, HubResourceDraft } from '../resourceHub/hubEditorData';
 import { getPublicCard, subscribePublicShelf, type PublicHubCard } from '../resourceHub/hubPublicShelf';
-import { LEVELS, levelsIn, matchesHub, type HubFilterValues } from '../resourceHub/hubSearch';
+import { HUB_LEVELS, levelsIn, matchesHub, type HubFilterValues } from '../resourceHub/hubSearch';
 import { MainButton, PublicLayout } from './PublicSite';
+import { UiIcon } from '../components/UiIcon';
+import { useSignUpOpen } from '../lib/signup';
 import '../resourceHub/hub.css';
 import './home-top.css';
 import './home-rest.css';
@@ -45,7 +47,7 @@ function useShelf() {
 type Key = keyof HubFilterValues;
 const ANY: HubFilterValues = { level: '', aim: '', time: '', online: false, interaction: '', prep: '', kind: '' };
 const CHOICES: Record<Exclude<Key, 'online'>, { label: string; any: string; options: string[] }> = {
-  level: { label: 'Level', any: 'All levels', options: [...LEVELS] },
+  level: { label: 'Level', any: 'All levels', options: HUB_LEVELS },
   aim: { label: 'Language focus or skill', any: 'Any focus or skill', options: ['Speaking', 'Grammar', 'Vocabulary', 'Listening', 'Reading', 'Writing', 'Pronunciation'] },
   time: { label: 'Time', any: 'Any length', options: ['10 minutes or less', '20 minutes or less', '30 minutes or less', '45 minutes or less', '60 minutes or less'] },
   interaction: { label: 'Interaction', any: 'Any interaction', options: ['Pairs', 'Small groups', 'Whole class', 'Teams'] },
@@ -78,6 +80,7 @@ function ResultCard({ card, placeholder }: { card: PublicHubCard; placeholder: b
 
 export function PublicResourcesPage() {
   const { cards, placeholder, failed } = useShelf();
+  const open = useSignUpOpen();
   const [query, setQuery] = useState('');
   const [f, setF] = useState<HubFilterValues>(ANY);
   const [order, setOrder] = useState<Key[]>([]);
@@ -92,7 +95,7 @@ export function PublicResourcesPage() {
       <main id="public-main" className="pub-page ph">
         <header className="ph-intro">
           <h1>Resource Hub</h1>
-          <p className="ht-lede">Ready activities for English teachers, written to be adapted. Look through some of them now. Make an account to use the full collection.</p>
+          <p className="ht-lede">Ready activities for English teachers, written to be adapted. Look through some of them now. {open ? 'Make a free account to use up to 10 activities, and keep them.' : 'Teachers with an account can use many more. Accounts are by invitation for now.'}</p>
         </header>
         <section className="ph-find" aria-label="Search and filters">
           <div className="rh-search" role="search">
@@ -120,7 +123,8 @@ export function PublicResourcesPage() {
         {failed && <p className="ph-note" role="status">We couldn’t load the activities just now. Check your connection and try again.</p>}
         {cards !== null && (results.length ? <ul className="ph-results">{results.map((c) => <ResultCard key={c.id} card={c} placeholder={placeholder} />)}</ul> : cards.length ? (
           <div className="ph-empty">
-            <p>No activities match all your filters. Try removing one.</p>
+            {last ? <p>No activities match all your filters. Try removing one.</p> : <p>We couldn’t find “{query.trim()}”. Try fewer or simpler words.</p>}
+            {!last && <button type="button" className="pub-secondary" onClick={() => setQuery('')}>Clear the search</button>}
             {last && <button type="button" className="pub-secondary" onClick={() => set(last, last === 'online' ? false : '')}>Remove “{chipText(last, f[last])}”</button>}
           </div>
         ) : !failed && <div className="ph-empty"><p>No activities here yet. They’ll appear here as we add them.</p></div>)}
@@ -132,6 +136,7 @@ export function PublicResourcesPage() {
 // ------------------------------------------------------------------ 2.13 and 2.14 an activity's page
 
 function AccountPanel({ id, onClose }: { id: string; onClose: () => void }) {
+  const open = useSignUpOpen();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     box.current?.focus();
@@ -141,8 +146,8 @@ function AccountPanel({ id, onClose }: { id: string; onClose: () => void }) {
     return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); };
   }, [onClose]);
   return (
-    <div className="pa-panel" id={id} ref={box} tabIndex={-1} role="region" aria-label="Make a free account">
-      <p>Make a free account to print, adapt and use this activity in your classes.</p>
+    <div className="pa-panel" id={id} ref={box} tabIndex={-1} role="region" aria-label={open ? 'Make a free account' : 'For teachers with an account'}>
+      <p>{open ? 'Make a free account to print, adapt and use this activity in your classes.' : 'Teachers with an account can print, adapt and teach this. Accounts are by invitation for now.'}</p>
       <MainButton />
     </div>
   );
@@ -164,7 +169,7 @@ function LearnerPreview({ card, onClose }: { card: PublicHubCard; onClose: () =>
     <div className="pa-preview" role="dialog" aria-modal="true" aria-labelledby="pa-preview-title">
       <header>
         <div><span className="ht-label">As a learner</span><h2 id="pa-preview-title">{card.title}</h2></div>
-        <p className="pa-preview-note">This is a preview. Nothing is saved. No answers are stored.</p>
+        <p className="pa-preview-note">This is a preview. Your answers aren’t kept.</p>
         <button ref={close} type="button" className="pub-secondary" onClick={onClose}>Close the preview</button>
       </header>
       <div className="pa-preview-body"><ResourceLivePreview draft={draft} activeSectionId={first?.id ?? ''} collection={HUB_COLLECTIONS.find((c) => c.id === card.collectionId)} classLayout fixedView="learner" /></div>
@@ -176,12 +181,15 @@ const TABS = [['learner', 'Learner pages'], ['notes', 'Teacher’s notes'], ['an
 
 export function PublicActivityPage() {
   const { id = '' } = useParams();
+  const open = useSignUpOpen();
   const [card, setCard] = useState<PublicHubCard | null | undefined>(undefined);
   const [tab, setTab] = useState<typeof TABS[number][0]>('learner');
   const [ask, setAsk] = useState('');
   const [trying, setTrying] = useState(false);
   const [copied, setCopied] = useState(false);
-  useEffect(() => { let live = true; setCard(undefined); setTab('learner'); getPublicCard(id).then((c) => { if (live) setCard(c); }, () => { if (live) setCard(null); }); return () => { live = false; }; }, [id]);
+  const [failed, setFailed] = useState(false);
+  const [again, setAgain] = useState(0);
+  useEffect(() => { let live = true; setCard(undefined); setFailed(false); setTab('learner'); getPublicCard(id).then((c) => { if (live) setCard(c); }, () => { if (live) setFailed(true); }); return () => { live = false; }; }, [id, again]);
   // Signing in from here comes back to this activity in the Resource Hub.
   useEffect(() => {
     if (!card) return;
@@ -190,7 +198,10 @@ export function PublicActivityPage() {
     return () => document.removeEventListener('click', keep, true);
   }, [card]);
   const activity = useMemo(() => card?.open ? activityOfCard(card) : null, [card]);
-  if (card === undefined) return <PublicLayout><main id="public-main" className="pub-page pa"><p role="status">One moment…</p></main></PublicLayout>;
+  if (failed) return (
+    <PublicLayout title="Resource Hub"><main id="public-main" className="pub-page pa"><div className="ph-empty"><h1>We couldn’t load this activity.</h1><p>Check your connection and try again.</p><div className="pub-actions"><button type="button" className="pub-button" onClick={() => setAgain((n) => n + 1)}>Try again</button><Link className="pub-secondary" to="/resources">Browse the Resource Hub</Link></div></div></main></PublicLayout>
+  );
+  if (card === undefined) return <PublicLayout title="Resource Hub"><main id="public-main" className="pub-page pa"><p role="status">One moment…</p></main></PublicLayout>;
   if (!card) return (
     <PublicLayout><main id="public-main" className="pub-page pa"><div className="ph-empty"><h1>We couldn’t find that activity.</h1><p>It may have moved. Look for it in the Resource Hub.</p><Link className="pub-secondary" to="/resources">Browse the Resource Hub</Link></div></main></PublicLayout>
   );
@@ -204,9 +215,9 @@ export function PublicActivityPage() {
   );
   const copy = async () => { try { await navigator.clipboard.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { setCopied(false); } };
   return (
-    <PublicLayout>
+    <PublicLayout title={card.title} about={card.summary || undefined} found>
       <main id="public-main" className="pub-page pa">
-        <Link className="pa-back" to="/resources">Resource Hub</Link>
+        <Link className="pa-back" to="/resources"><UiIcon name="back" size={16} />Resource Hub</Link>
         <header className="pa-head">
           <h1>{card.title}</h1>
           <p className="nh-meta">{cardMeta(card).join(' · ')}</p>
@@ -237,7 +248,7 @@ export function PublicActivityPage() {
           <div className="pa-locked">
             <HubPagePreview card={card} big />
             <div className="pa-locked-copy">
-              <p>This activity is part of the full Resource Hub. Make a free account to use up to 10 activities, and keep them.</p>
+              <p>This activity is part of the full Resource Hub. {open ? 'Make a free account to use up to 10 activities, and keep them.' : 'Teachers with an account can print, adapt and teach it. Accounts are by invitation for now.'}</p>
               <MainButton />
             </div>
           </div>

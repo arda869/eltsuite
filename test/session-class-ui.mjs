@@ -30,10 +30,10 @@ async function guest(s, base, code, name, { shot, link = true } = {}) {
   const p = await s.ctx.newPage();
   await p.setViewportSize({ width: 1280, height: 800 });
   await p.goto(`${base}/lesson-join${link ? '/' + code : ''}`);
-  if (!link) await p.getByLabel('Lesson code').fill(code);
+  if (!link) await p.getByLabel('Your code').fill(code);
   await p.getByLabel('Your name').fill(name);
   await shot?.(p, 'guest-join');
-  await p.getByRole('button', { name: /Join lesson/ }).click();
+  await p.getByRole('button', { name: 'Join', exact: true }).click();
   await p.waitForURL('**/learn/**');
   await wait(p.locator('.task-frame .gap-input'), `${name}’s lesson`);
   return p;
@@ -89,7 +89,9 @@ export async function teachFile(s, base, { shot = async () => {}, axe = async ()
   const way = async (name) => { await T.locator('.cp-way .tp-pick').click(); await T.locator('.cp-way').getByRole('option', { name: new RegExp('^' + name) }).click(); };
   await box(mia, 0).fill('went'); await box(leo, 0).fill('goes');
   await tab(T, 'Task');
-  await wait(T.locator('.lg-row', { hasText: 'Mia' }).locator('.lg-count', { hasText: '1 of 3' }), 'how far Mia is');
+  const cells = T.locator('.lg-row', { hasText: 'Mia' }).locator('.lg-cell');
+  await wait(cells.locator('xpath=self::*[not(contains(concat(" ", @class, " "), " empty "))]'), 'how far Mia is');
+  if (await cells.count() !== 3 || await cells.and(T.locator('.empty')).count() !== 2) throw Error('Mia has answered one of three.');
   await shot(T, 'teacher'); await shot(mia, 'guest'); await axe(T, 'Teaching a lesson file'); await axe(mia, 'A guest in the lesson');
   await row('Mia').locator('button').click(); await has(T, 0, 'went', 'The teacher should see what Mia wrote.');
   await T.locator('.task-list .task-row:not(.copy-row) .task-pick', { hasText: 'Yesterday' }).first().click();
@@ -142,7 +144,7 @@ export async function teachFile(s, base, { shot = async () => {}, axe = async ()
   await wait(mia.getByRole('heading', { name: 'This lesson has ended' }), 'the end for a guest');
   await shot(mia, 'guest-end'); await axe(mia, 'The end of a lesson, for a guest');
   await mia.getByRole('button', { name: 'Look at the tasks again' }).click(); await wait(mia.locator('.task-frame .task-title, .task-frame .frame-inner'), 'the tasks again');
-  const late = await s.ctx.newPage(); await late.goto(`${base}/lesson-join/${code}`); await late.getByLabel('Your name').fill('Too late'); await late.getByRole('button', { name: /Join lesson/ }).click();
+  const late = await s.ctx.newPage(); await late.goto(`${base}/lesson-join/${code}`); await late.getByLabel('Your name').fill('Too late'); await late.getByRole('button', { name: 'Join', exact: true }).click();
   await wait(late.getByRole('alert'), 'why a closed code doesn’t work'); await late.close();
   // The names and answers are in Teaching history, in the reports of a class.
   for (const name of ['Mia', 'Leo', 'Zoe']) await wait(T.locator('.rll-history-detail').getByText(name), `${name} in Teaching history`);
@@ -164,7 +166,7 @@ export async function teachFromHub(s, base) {
   const classId = /class\/([^/]+)/.exec(T.url())[1], fs = await fsOf(T), session = fs[`classes/${classId}`].session;
   if (fs['sharedDocs/' + session.fileId]?.owner !== 'teacher1') throw Error('The Hub activity should be copied to My Files first.');
   const p = await s.ctx.newPage(); await p.goto(`${base}/lesson-join/${await codeOf(T)}`);
-  await p.getByLabel('Your name').fill('Ela'); await p.getByRole('button', { name: /Join lesson/ }).click();
+  await p.getByLabel('Your name').fill('Ela'); await p.getByRole('button', { name: 'Join', exact: true }).click();
   await p.waitForURL('**/learn/**'); await wait(p.locator('.task-frame'), 'the lesson for a guest'); await tab(T, 'People'); await wait(T.locator('.lp-people .person', { hasText: 'Ela' }), 'the guest in the teacher’s panel');
   // The activity starts by itself once someone is there: a moment later, nothing says it can't.
   await T.waitForFunction(() => !document.body.innerText.includes('Add learners to the class before starting.'), null, { timeout: 10000 }).catch(() => { throw Error('The activity has started, so nothing should say it can’t.'); });

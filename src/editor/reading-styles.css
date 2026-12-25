@@ -291,11 +291,11 @@
 /* Email in a window */
 .tbox.s-email.mail-window .tbox-chrome { background: var(--tone); }
 .mail-in { flex: 1; text-align: center; font-weight: 700; color: var(--muted); padding-right: 37px; }
-.tbox.s-email.mail-window .tbox-title { padding: calc(12px * var(--dn-space, 1)) 18px 0; margin: 0; font: 600 18px/1.35 var(--serif); letter-spacing: 0; text-transform: none; color: var(--ink); }
+.tbox.s-email.mail-window .tbox-title { padding: calc(12px * var(--dn-space, 1)) calc(18px * var(--dn-side, 1)) 0; margin: 0; font: 600 18px/1.35 var(--serif); letter-spacing: 0; text-transform: none; color: var(--ink); }
 .mail-from { display: flex; align-items: center; gap: calc(10px * var(--dn-space, 1)) 10px; padding: calc(8px * var(--dn-space, 1)) 18px calc(10px * var(--dn-space, 1)); font: 13px/calc(1.4 * var(--dn-line, 1)) var(--sans); }
 .mail-from .v { font-weight: 700; } .mail-from .box-input { width: auto; min-width: 0; field-sizing: content; } .mail-when { color: var(--muted); }
 .mail-face { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--bx-deep); color: #fff; font: 800 13px/30px var(--sans); text-align: center; }
-.tbox.s-email.mail-window .tbox-body { padding: 0 18px calc(16px * var(--dn-space, 1)); background: none; }
+.tbox.s-email.mail-window .tbox-body { padding: 0 calc(18px * var(--dn-side, 1)) calc(16px * var(--dn-space, 1)); background: none; }
 
 /* On a phone, or in a narrow column */
 @container (max-width: 560px) {
@@ -362,11 +362,11 @@
 .ws-box .tbox.bx { padding: 0; border: 0; background: none; font-size: 10.2pt; line-height: 1.45; }
 .ws-box .bx-photo img { print-color-adjust: exact; }
 .ws-box .bx .bx-cap, .ws-box .bx .bx-by, .ws-box .bx .bx-credit { font-size: 7.6pt; }
-.ws-box .s-feature .bx-hero .bx-photo { height: 58mm; } .ws-box .s-feature .bx-hero-t, .ws-box .s-feature.has-photo .bx-hero-t { position: static; padding: 2.5mm 0 1.5mm; color: inherit; background: none; }
+.ws-box .s-feature .bx-hero .bx-photo { height: 58mm; } .ws-box .s-feature .bx-hero-t, .ws-box .s-feature.has-photo .bx-hero-t { position: static; padding: calc(2.5mm * var(--dn-space, 1)) 0 calc(1.5mm * var(--dn-space, 1)); color: inherit; background: none; }
 .ws-box .s-feature .bx-head { font-size: 23pt; }
 .ws-box .s-feature .bx-intro { background: none; color: inherit; padding: 1.8mm 0; border-top: .9pt solid var(--bx-deep); border-bottom: .9pt solid var(--bx-deep); font-size: 11pt; }
 .ws-box .bx.s-cutting .bx-cut-wrap { transform: none; filter: none; padding: 0; }
-.ws-box .s-cutting .bx-cut { background: #fff; color: #262420; font-family: Fraunces, Georgia, serif; padding: 5mm 5mm 5.5mm; border: solid #a9a49d; border-width: 0 .6pt; position: relative; }
+.ws-box .s-cutting .bx-cut { background: #fff; color: #262420; font-family: Fraunces, Georgia, serif; padding: calc(5mm * var(--dn-space, 1)) 5mm calc(5.5mm * var(--dn-space, 1)); border: solid #a9a49d; border-width: 0 .6pt; position: relative; }
 .ws-box .s-cutting .bx-cut::before, .ws-box .s-cutting .bx-cut::after { content: ''; position: absolute; left: 0; right: 0; height: 2mm; background: var(--edge) left top / 40mm 2mm repeat-x; }
 .ws-box .s-cutting .bx-cut::before { top: 0; } .ws-box .s-cutting .bx-cut::after { bottom: 0; transform: scaleY(-1); }
 .ws-box .s-cutting { --edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 8' preserveAspectRatio='none'%3E%3Cpath d='M0 4L8 1L14 6L22 3L30 7L37 2L46 5L54 1L61 6L70 4L78 7L86 2L93 5L101 1L110 6L118 3L126 7L134 2L142 6L150 3L160 4' fill='none' stroke='%23a9a49d' stroke-width='1.1'/%3E%3C/svg%3E"); }
@@ -380,10 +380,10 @@
 .ws-box .s-postcard { font-size: 9pt; } .ws-box .bx-front, .ws-box .bx-back { box-shadow: none; border: .6pt solid #a9a49d; background: #fff; min-height: 58mm; } .ws-box .bx-front.no-photo { min-height: 0; } .ws-box .bx-front.no-photo .bx-greet { position: static; padding: 4mm; }
 .ws-box .s-postcard:not(:has(.bx-front)) { grid-template-columns: minmax(0, 1fr); }
 .ws-box .s-postcard .bx-back .tbox-body, .ws-box .s-postcard.ty-hand .bx-back .tbox-body { font: 400 9.6pt/1.5 var(--serif); color: inherit; } .ws-box .s-postcard .bx-lines, .ws-box .s-postcard.ty-hand .bx-lines { --l: 5.4mm; font: 400 9.6pt/5.4mm var(--serif); color: inherit; }
-.ws-box .bx.s-ads { background: none; padding: 0; } .ws-box .s-ads :is(.bx-live, .bx-live .ln-text, .tbox-content > div) { gap: 4mm; } .ws-box .bx.s-ads .bx-part { background: #fff; box-shadow: none; transform: none; border: .6pt solid #a9a49d; padding: 3.5mm 4mm; } .ws-box .bx.s-ads .bx-part::before { content: none; }
+.ws-box .bx.s-ads { background: none; padding: 0; } .ws-box .s-ads :is(.bx-live, .bx-live .ln-text, .tbox-content > div) { gap: calc(4mm * var(--dn-space, 1)) 4mm; } .ws-box .bx.s-ads .bx-part { background: #fff; box-shadow: none; transform: none; border: .6pt solid #a9a49d; padding: calc(3.5mm * var(--dn-space, 1)) 4mm; } .ws-box .bx.s-ads .bx-part::before { content: none; }
 .ws-box .bx-strips { margin: 2.5mm -4mm -3.5mm; }
 .ws-box .bx.s-menu { padding: 0; } .ws-box .bx-menu { border-width: .9pt; padding: 5mm 6mm 3mm; }
-@container (max-width: 100mm) {
+@container (max-width: 106mm) {
   .ws-box .s-feature .bx-hero .bx-photo { height: 40mm; } .ws-box .s-feature .bx-head { font-size: 17pt; }
   .ws-box .s-guide.ty-bold .bx-head { font-size: 34pt; } .ws-box .s-guide .bx-side :is(.bx-photo) { height: 42mm; } .ws-box .s-review .bx-side img { max-height: 55mm; width: auto; max-width: 100%; }
   .ws-box .bx-back { min-height: 0; }

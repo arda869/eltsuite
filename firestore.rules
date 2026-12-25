@@ -464,6 +464,12 @@ service cloud.firestore {
           || (signedIn() && request.auth.uid in resource.data.get('editors', {}));
         allow write: if teachesClass(classId) || (editsItem(classId, itemId) && request.resource.data.get('editors', {}) == resource.data.get('editors', {}));
 
+        // The lesson plan: teachers of the class only, never its learners.
+        match /private/{docId} {
+          allow read: if viewsClass(classId) || editsItem(classId, itemId);
+          allow write: if teachesClass(classId) || editsItem(classId, itemId);
+        }
+
         match /tasks/{taskId} {
           // A hidden or locked task can contain its full teaching material in this document.
           // Learners may query only tasks that the teacher has both shown and unlocked.
@@ -1221,14 +1227,19 @@ service cloud.firestore {
         allow read: if isTeacher() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
         allow write: if isTeacher() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
       }
+      // A lesson file's plan, as private as its notes.
+      match /private/{rowId} {
+        allow read: if isTeacher() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
+        allow write: if isTeacher() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
+      }
       // Each person's study progress on a flashcard set: they keep their own; the owner sees everyone's.
       match /study/{uid} {
         allow read: if signedIn() && (uid == request.auth.uid || fileData().owner == request.auth.uid);
         allow write: if signedIn() && uid == request.auth.uid && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
       }
       match /{part}/{rowId} {
-        allow read: if part != 'taskNotes' && part != 'study' && signedIn() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
-        allow write: if part != 'taskNotes' && part != 'study' && signedIn() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
+        allow read: if part != 'taskNotes' && part != 'private' && part != 'study' && signedIn() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
+        allow write: if part != 'taskNotes' && part != 'private' && part != 'study' && signedIn() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
       }
       // A lesson file's task history, as in a class lesson (Version history in the task settings).
       match /tasks/{rowId}/versions/{v} {

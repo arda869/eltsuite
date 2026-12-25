@@ -27,7 +27,7 @@ export type GridChange = { row: number; key: string; value: string; doc?: JSONCo
 const titleOf = (i: ActivityItem) => i.title ?? '';
 const text = (key: string, label: string, placeholder = '', width = '1fr'): GridColumn => ({ key, label, placeholder, width, get: i => String((i as Record<string, unknown>)[key] ?? '') });
 const SPECIALS = [{ value: '', label: 'Ordinary square' }, { value: 'start', label: 'Start' }, { value: 'finish', label: 'Finish' }, { value: 'again', label: 'Roll again' }, { value: 'back', label: 'Go back' }, { value: 'miss', label: 'Miss a turn' }];
-const CARD_TYPES = [{ value: 'character', label: 'Character' }, { value: 'secret', label: 'Secret objective' }, { value: 'opinion', label: 'Opinion prompt' }, { value: 'problem', label: 'Problem' }];
+const CARD_TYPES = [{ value: 'character', label: 'Character' }, { value: 'information', label: 'Information' }, { value: 'secret', label: 'Secret objective' }, { value: 'opinion', label: 'Opinion prompt' }, { value: 'problem', label: 'Problem' }];
 
 export function gridColumns(kind: ActivityKind): GridColumn[] {
   const main = (label: string, placeholder: string): GridColumn => ({ key: 'title', label, placeholder, width: '1.4fr', get: titleOf });
@@ -40,7 +40,7 @@ export function gridColumns(kind: ActivityKind): GridColumn[] {
     case 'survey': return [main('Question', 'What learners ask'), { key: 'options', label: 'Answers', width: '1.6fr', placeholder: 'Separated by ;', get: i => (i.options ?? []).join('; ') }];
     case 'findSomeone': return [main('Find someone who…', 'has been to Japan.'), text('question', 'Question', 'Have you ever been to Japan?'), text('followUp', 'Follow-up', 'When did you go?')];
     case 'ranking': return [main('Item', 'Something to rank')];
-    case 'languageMaze': return [main('Cell', 'A word or phrase, in grid order')];
+    case 'languageMaze': return [main('Word or phrase', 'For example: went')];
     case 'logicGrid': return [main('Clue', 'A clue learners use to deduce a match')];
     case 'formFill': return [main('Field label', 'For example: First name'), { key: 'fieldKind', label: 'Type', width: '150px', options: [{ value: 'short', label: 'Short answer' }, { value: 'long', label: 'Long answer' }, { value: 'tick', label: 'Tick boxes' }, { value: 'choice', label: 'Choose one' }, { value: 'rating', label: 'Rating' }, { value: 'date', label: 'Date' }], get: i => i.fieldKind ?? 'short' }, { key: 'options', label: 'Options', placeholder: 'Separated by ;', get: i => (i.options ?? []).join('; ') }, { key: 'accepted', label: 'Answer key (optional)', placeholder: 'Alternatives separated by |', get: i => (i.accepted ?? []).join(' | ') }];
     case 'guessChart': return [main('Write…', 'the name of a food you’re trying to cut down on')];

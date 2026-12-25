@@ -1,3 +1,4 @@
+import { justPasted } from './justPasted';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
@@ -32,7 +33,7 @@ function SubstView(p: NodeViewProps) {
   const { node, selected } = p;
   const options: string[] = node.attrs.options ?? [];
   // The words are typed in place, one on each line, stacked as learners see them.
-  const [fresh, setFresh] = useState(options.length === 0);
+  const [fresh, setFresh] = useState(options.length === 0 && !justPasted());
   const [focused, setFocused] = useState(false);
   // Chosen, the slot keeps the look learners see; its words are typed in its settings (or here, while it is new).
   const editing = fresh || focused;

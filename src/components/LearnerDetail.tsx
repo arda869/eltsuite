@@ -48,7 +48,7 @@ export function LearnerDetail({ c, learner, items, pin, portfolio = false, onPor
   const attendance = useAttendance(c.id).filter((a) => a.uid === uid);
   const mistakes = useMistakes(c.id, undefined, true).filter((m) => m.learnerUid === uid && !m.done);
   const { byLearner } = useLearnerAvatars(c.id);
-  const { list: timeline, error: timelineError } = useLearnerTimeline(c.id, uid, learner.id, items);
+  const { list: timeline, missing, again } = useLearnerTimeline(c.id, uid, learner.id, items);
   const [filter, setFilter] = useState('All');
   const first = learner.displayName.split(' ')[0];
 
@@ -79,7 +79,7 @@ export function LearnerDetail({ c, learner, items, pin, portfolio = false, onPor
       ['average', avg === null ? '–' : `${avg}%`],
       ['handed in', `${handedIn}`],
       ['minutes live', String(minutes)],
-      ['in the review deck', String(mistakes.length)],
+      ['mistakes to practise again', String(mistakes.length)],
     ],
     columns: ['Item', 'Type', 'Status', 'Score', 'Percent'],
     rows: results.map(({ i, r }) => [i.title, GROUP_ONE[groupOf(i.type)], STATUS_LABEL[r.status] + (r.late ? ', late' : ''), r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`]),
@@ -107,7 +107,7 @@ export function LearnerDetail({ c, learner, items, pin, portfolio = false, onPor
           <h2>{learner.displayName}</h2>
           {online ? (
             <span className="ld-now">
-              <span className="live-dot" aria-hidden="true" />
+              <span className="online-dot" aria-hidden="true" />
               <b>Online now</b>
               {nowItem && (
                 <>
@@ -123,7 +123,7 @@ export function LearnerDetail({ c, learner, items, pin, portfolio = false, onPor
         <span className="ld-acts">
           <ReportDownload make={report} disabled={!timeline} label="Report" />
           <button type="button" className="btn small-btn" disabled={!pin} onClick={() => openAsLearner({ classId: c.id, classCode: c.classCode, learnerId: learner.id, name: learner.displayName, pin: pin ?? '' }) || void tell('Your browser blocked the new tab. Allow pop-ups for this site.')}>
-            View as {first}
+            As {first}
           </button>
         </span>
       </header>
@@ -153,10 +153,10 @@ export function LearnerDetail({ c, learner, items, pin, portfolio = false, onPor
         </span>
         <span>
           <b>{mistakes.length}</b>
-          <span>in the review deck</span>
+          <span>mistakes to practise again</span>
         </span>
         <span>
-          <b>{timeline ? posts : '…'}</b>
+          <b>{!timeline ? '…' : missing.includes('discussion posts') ? '–' : posts}</b>
           <span>discussion posts</span>
         </span>
       </div>
@@ -193,9 +193,14 @@ export function LearnerDetail({ c, learner, items, pin, portfolio = false, onPor
               ))}
             </span>
           </span>
-          {timelineError && <span role="alert" className="hint">Couldn’t load {first}’s activity. Reopen this learner to try again.</span>}
-          {timeline === null && !timelineError && <span className="hint">Gathering {first}’s activity…</span>}
-          {timeline && !shown.length && <span className="hint">{filter === 'All' ? `${first} hasn’t done anything here yet.` : 'Nothing of this kind yet.'}</span>}
+          {missing.length > 0 && (
+            <span role="alert" className="ld-lost">
+              We couldn’t load {first}’s {missing.length > 1 ? missing.slice(0, -1).join(', ') + ' and ' + missing[missing.length - 1] : missing[0]} just now.
+              <button type="button" className="btn small-btn" onClick={again}>Try again</button>
+            </span>
+          )}
+          {timeline === null && <span className="hint">Gathering {first}’s activity…</span>}
+          {timeline && !shown.length && !missing.length && <span className="hint">{filter === 'All' ? `${first} hasn’t done anything here yet.` : 'Nothing of this kind yet.'}</span>}
           {days.map(([d, list]) => (
             <div key={d} className="ld-day">
               <span className="ld-day-h">{d}</span>

@@ -4,6 +4,7 @@ import { signOut } from 'firebase/auth';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, auth } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
+import { useOrgs, useSuper } from '../lib/admin';
 
 export function DeleteAccountDialog({ onClose, target }: { onClose: () => void; target?: { uid: string; email: string } }) {
   const { user } = useAuth();
@@ -12,6 +13,9 @@ export function DeleteAccountDialog({ onClose, target }: { onClose: () => void; 
   const [accepted, setAccepted] = useState(false);
   const [err, setErr] = useState('');
   const self = !target || target.uid === user?.uid;
+  // Admins hear first what has to change before their account can go.
+  const isSuper = useSuper();
+  const alone = (useOrgs(false, self ? user?.email : null) ?? []).filter((o) => (o.adminEmails ?? []).length <= 1).map((o) => o.name);
   async function go() {
     if (!user || busy || typed !== 'DELETE') return;
     setErr(''); setBusy(true);
@@ -20,19 +24,20 @@ export function DeleteAccountDialog({ onClose, target }: { onClose: () => void; 
       setAccepted(true);
       if (self) await signOut(auth);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Could not request account deletion. Please try again.');
+      setErr(e instanceof Error ? e.message : 'We couldn’t delete the account just now. Check your connection and try again.');
     } finally { setBusy(false); }
   }
-  return <Window title={accepted ? 'Account deletion requested' : self ? 'Delete your account?' : 'Delete this account?'} label="Delete account" size="sm" onClose={onClose} closeDisabled={busy} contained>
-      {accepted ? <><p role="status">Deletion will continue securely in the background. You can close this window. The account, its owned classes, learner accounts and personal files are being removed.</p><WinActions><button type="button" className="btn" onClick={onClose}>Done</button></WinActions></> : <>
+  return <Window title={accepted ? 'The account is going' : self ? 'Delete your account?' : 'Delete this account?'} label="Delete account" size="sm" onClose={onClose} closeDisabled={busy} contained>
+      {accepted ? <><p role="status">{self ? 'Your account, your classes and your files are being deleted.' : 'The account, its classes and its files are being deleted.'} It can take a few minutes. You can close this window.</p><WinActions><button type="button" className="btn" onClick={onClose}>Done</button></WinActions></> : <>
         <p><strong>{target?.email || user?.email}</strong></p>
-        <p>This permanently removes the account, classes it owns, those classes’ learner accounts and work, and its personal files. Co-taught classes owned by someone else are kept. Messages and copies already shared with others may remain. This cannot be undone.</p>
-        <p>Sign in again first if your last sign-in was more than five minutes ago. Site-owner accounts are protected; remove super-admin access and assign another organisation admin where needed before deleting.</p>
+        <p>{self ? 'Your classes, your learners’ accounts and work, and your files go for good. Classes you share with another teacher stay with them. Messages and copies you’ve sent stay with the people who have them. You can’t undo this.' : 'This teacher’s classes, their learners’ accounts and work, and their files go for good. Classes shared with another teacher stay with them. Messages and copies already sent stay with the people who have them. You can’t undo this.'}</p>
+        {self && isSuper && <p>You’re a super admin. Another super admin has to take that away first.</p>}
+        {self && alone.length > 0 && <p>You’re the only admin of {alone.join(' and ')}. Make another teacher an admin first.</p>}
         <label className="field">Type DELETE to confirm<input value={typed} onChange={e => setTyped(e.target.value)} disabled={busy} autoFocus /></label>
-        {typed !== 'DELETE' && <p className="hint">Enter DELETE exactly to enable account deletion.</p>}
-        {busy && <p role="status">Requesting deletion…</p>}
+        {typed !== 'DELETE' && <p className="hint">Use capital letters.</p>}
+        {busy && <p role="status">One moment…</p>}
         {err && <p role="alert" className="error">{err}</p>}
-        <WinActions><button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button><button type="button" className="btn primary danger-btn" disabled={typed !== 'DELETE' || busy} onClick={() => void go()}>Permanently delete account</button></WinActions>
+        <WinActions><button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button><button type="button" className="btn primary danger-btn" disabled={typed !== 'DELETE' || busy} onClick={() => void go()}>{self ? 'Delete my account' : 'Delete the account'}</button></WinActions>
       </>}
     </Window>;
 }

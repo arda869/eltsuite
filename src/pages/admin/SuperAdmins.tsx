@@ -20,7 +20,7 @@ export function SuperAdmins() {
   const already = clean === OWNER_EMAIL || !!list?.some((s) => s.email === clean);
   const add = async () => {
     if (!valid || already || busy) return;
-    if (!(await ask(`Make ${clean} a super admin? They’ll see and change everything in ELT Suite: every teacher, organisation, ticket and switch, and they can make other super admins.`, { ok: 'Make them a super admin' }))) return;
+    if (!(await ask(`Make ${clean} a super admin? They’ll see and change everything in ELT Suite: every teacher, organisation and switch, and they can make other super admins.`, { ok: 'Make them a super admin' }))) return;
     setBusy(true);
     try {
       await addSuperAdmin(clean, name, me);
@@ -28,13 +28,13 @@ export function SuperAdmins() {
       setName('');
       say(`${clean} is a super admin. They see Super Admin the next time they open ELT Suite.`);
     } catch {
-      say('That didn’t work. Try again.');
+      say('We couldn’t add them just now. Check your connection and try again.');
     }
     setBusy(false);
   };
   const remove = async (e: string) => {
     if (!(await ask(e === user?.email?.toLowerCase() ? 'Stop being a super admin yourself? You’ll lose Super Admin straight away.' : `Stop ${e} being a super admin?`, { ok: 'Remove', danger: true }))) return;
-    await removeSuperAdmin(e).then(() => say(`${e} is no longer a super admin.`), () => say('That didn’t work. Try again.'));
+    await removeSuperAdmin(e).then(() => say(`${e} is no longer a super admin.`), () => say('We couldn’t take that away just now. Check your connection and try again.'));
   };
   return (
     <div className="hq-page">
@@ -63,7 +63,7 @@ export function SuperAdmins() {
             list.map((s) => (
               <li key={s.email}>
                 <Who name={s.name || s.email} sub={[s.name ? s.email : '', s.byName ? `added by ${s.byName}${s.at ? ', ' + ago(s.at) : ''}` : ''].filter(Boolean).join(' · ')} />
-                <button type="button" className="btn small" onClick={() => void remove(s.email)}>
+                <button type="button" className="btn small-btn" onClick={() => void remove(s.email)}>
                   Remove
                 </button>
               </li>

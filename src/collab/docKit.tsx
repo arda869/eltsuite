@@ -22,6 +22,7 @@ import { Definition } from '../editor/Definition';
 import { Ipa } from '../editor/Ipa';
 import { Stress } from '../editor/Stress';
 import { IconNode } from '../editor/Icons';
+import { EmojiText } from '../emoji/EmojiText';
 import { SymNode } from '../editor/Symbols';
 import { LANG_MARKS } from '../editor/langMarks';
 import { CiteNode, RefListNode } from '../editor/Cite';
@@ -97,6 +98,7 @@ export const DOC_NODES = [
   Ipa,
   Stress,
   IconNode,
+  EmojiText,
   SymNode,
   ...EXTRA_NODES,
   ...WORD_EXTENSIONS,

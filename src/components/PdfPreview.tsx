@@ -3,8 +3,9 @@ import { copyText } from '../lib/copyText';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../lib/auth';
+import { FileIcon } from './FileIcon';
 import { UiIcon } from './UiIcon';
-import { ask, tell } from '../lib/ask';
+import { tell } from '../lib/ask';
 import { docLink, newSharedDoc, useSharedDoc } from '../lib/sharedDocs';
 import { openPdf, pageSizes, saveFilePdf } from '../pdf/pdfData';
 import { ShareDialog } from '../pages/DocPage';
@@ -27,10 +28,8 @@ export function PdfPreview({ bytes, name, onClose, onDownload }: { bytes: Uint8A
     setUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [bytes]);
-  const leave = async () => {
-    if (canSave && !id && !(await ask('This PDF isn’t saved in My Files. You can make it again at any time.', { ok: 'Close without saving', cancel: 'Keep it open' }))) return;
-    onClose();
-  };
+  const leave = () => onClose();
+  const [count, setCount] = useState(0);
   // The browser's back button closes the viewer, as it would a page, instead of leaving the lesson
   // behind it.
   const closeRef = useRef(onClose);
@@ -67,7 +66,7 @@ export function PdfPreview({ bytes, name, onClose, onDownload }: { bytes: Uint8A
     };
   }, []);
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && !sharing && void leave();
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && !sharing && leave();
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }); // eslint-disable-line react-hooks/exhaustive-deps
@@ -97,46 +96,25 @@ export function PdfPreview({ bytes, name, onClose, onDownload }: { bytes: Uint8A
     // Clicks stay here: the dialog that made the PDF is behind it.
     <div className="pv" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
       <header className="pv-bar">
-        <button type="button" className="dp-ib" onClick={() => void leave()} aria-label="Close" data-tip="Close">
+        <button type="button" className="dp-ib" onClick={() => leave()} aria-label="Close" data-tip="Close">
           <UiIcon name="prev" size={16} />
         </button>
-        <span className="pv-kind" aria-hidden="true">
-          <UiIcon name="annotate" size={16} />
-        </span>
+        <FileIcon kind="pdf" size={28} />
         <span className="pv-names">
           <FileName label="File name" value={title} onType={setTitle} disabled={!!id} />
-          <span className="dp-sub">{id ? 'Saved in My Files' : canSave ? 'Not saved yet' : 'Download it to keep it'}</span>
+          <span className="dp-sub">{[count ? `${count} ${count === 1 ? 'page' : 'pages'}` : '', id ? 'saved in My Files' : ''].filter(Boolean).join(', ') || 'PDF'}</span>
         </span>
         <span className="dp-acts">
-          {canSave ? (
-            <button type="button" className="dp-ib" onClick={download} aria-label="Download" data-tip="Download the PDF">
-              <UiIcon name="import" size={16} />
-            </button>
-          ) : (
-            <button type="button" className="btn primary dp-share" onClick={download}>
-              <UiIcon name="import" size={15} /> Download
-            </button>
-          )}
-          {!canSave ? null : !id ? (
-            <button type="button" className="btn primary dp-share" disabled={busy} onClick={() => void save()}>
-              <UiIcon name="archive" size={15} /> {busy ? 'Saving…' : 'Save in My Files'}
-            </button>
-          ) : (
-            <>
-              <button type="button" className="btn primary dp-share" disabled={!d} onClick={() => setSharing(true)}>
-                <UiIcon name="lock" size={15} /> Share
-              </button>
-              <button type="button" className="btn small-btn" onClick={() => void copyText(docLink(id)).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1600)))}>
-                <UiIcon name="link" size={14} /> {copied ? 'Copied' : 'Copy link'}
-              </button>
-              <a className="btn small-btn" href={`/doc/${id}`} target="_blank" rel="noopener">
-                Open in My Files
-              </a>
-            </>
-          )}
+          {canSave && !id && <button type="button" className="btn" disabled={busy} onClick={() => void save()}><UiIcon name="archive" size={16} /> {busy ? 'Saving…' : 'Save in My Files'}</button>}
+          {id && <>
+            <a className="btn" href={`/doc/${id}`} target="_blank" rel="noopener">Open in My Files</a>
+            <button type="button" className="btn" onClick={() => void copyText(docLink(id)).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1600)))}><UiIcon name="link" size={16} /> {copied ? 'Copied' : 'Copy link'}</button>
+            <button type="button" className="btn" disabled={!d} onClick={() => setSharing(true)}><UiIcon name="groups" size={16} /> Share</button>
+          </>}
+          <button type="button" className="btn primary" onClick={download}><UiIcon name="import" size={16} /> Download</button>
         </span>
       </header>
-      <PdfPages bytes={bytes} />
+      <PdfPages bytes={bytes} onCount={setCount} />
       {sharing && d && <ShareDialog d={d} onClose={() => setSharing(false)} />}
     </div>,
     document.body,
@@ -144,7 +122,7 @@ export function PdfPreview({ bytes, name, onClose, onDownload }: { bytes: Uint8A
 }
 
 // The pages, drawn here with pdf.js, so the preview looks the same in every browser.
-function PdfPages({ bytes }: { bytes: Uint8Array }) {
+function PdfPages({ bytes, onCount }: { bytes: Uint8Array; onCount: (n: number) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [n, setN] = useState(0);
   useEffect(() => {
@@ -153,6 +131,7 @@ function PdfPages({ bytes }: { bytes: Uint8Array }) {
       const pdf = await openPdf(bytes.slice());
       if (dead) return;
       setN(pdf.numPages);
+      onCount(pdf.numPages);
       const host = ref.current;
       if (!host) return;
       host.innerHTML = '';

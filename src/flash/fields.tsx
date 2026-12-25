@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { NSelect } from '../components/Select';
+import { UiIcon } from '../components/UiIcon';
 import { TaskEditor } from '../editor/TaskEditor';
 import { IpaField } from '../editor/Ipa';
 import { InstrEditor } from '../editor/InstrEditor';
@@ -9,7 +10,7 @@ import { FIELD_TYPES, imageToData, patchCards, plainOf, setCell, setGap, STYLES,
 import { newId } from '../lib/tasks';
 import { Words } from './CardText';
 import { FlashCard, Value } from './FlashCard';
-import { cutDoc, findWords, gapOf, lineOf, listening, rolesOf, wordy } from './sides';
+import { cutDoc, findForm, findWords, gapOf, lineOf, listening, rolesOf, wordy } from './sides';
 import { useVoice } from './study';
 import { isDoc } from './text';
 
@@ -50,13 +51,13 @@ export function useRecorder(onFile: (f: File) => void) {
   return { rec, record };
 }
 
-export function MediaInput({ field, v, onSave }: { field: Field; v: CardValue; onSave: (v: CardValue) => void }) {
+export function MediaInput({ field, v, onSave, none = 'None' }: { field: Field; v: CardValue; onSave: (v: CardValue) => void; /** What stands here when there is nothing yet. */ none?: string }) {
   const ref = useRef<HTMLInputElement>(null);
   const pick = (f: File) => mediaValue(field.type, f).then((x) => x && onSave(x));
   const { rec, record } = useRecorder((f) => void pick(f));
   return (
     <span className="fs-media">
-      {v ? <Value field={field} v={v} /> : <span className="hint">None</span>}
+      {v ? <Value field={field} v={v} /> : none && <span className="hint">{none}</span>}
       {field.type === 'audio' && (
         <button type="button" className={'btn small-btn' + (rec ? ' snd-rec' : '')} onClick={() => void record()}>
           {rec ? 'Stop' : 'Record'}
@@ -145,7 +146,7 @@ export function GapPicker({ set, cfg, card }: { set: string; cfg: FlashConfig; c
   const line = lineOf(card.f[ex]);
   const g = gapOf(card, ex);
   const target = r.target ? plainOf(card.f[r.target] ?? null) : '';
-  const auto = !g && target ? findWords(line, target) : null;
+  const auto = !g && target ? findForm(line, target) : null;
   const [draft, setDraft] = useState<{ text: string; at?: number } | null>(null);
   if (!line.trim()) return null;
   const hit = draft ? findWords(line, draft.text, draft.at) : g ? { start: g.start, end: g.end } : auto;
@@ -238,7 +239,7 @@ export function Asks({ cfg, onChange, cards }: { cfg: FlashConfig; onChange: (c:
         <li>{r.example ? 'When the expression is the answer, learners see the example with a gap. Choose the words to hide on each card.' : 'With an example sentence, learners can see the expression in use and fill a gap.'}</li>
         <li>{ipa ? <><b>{ipa.name}</b> shows the IPA beside the expression. It’s never the answer to write.</> : 'Add a Phonemic script field to show IPA. It’s never the answer to write.'}</li>
         <li>{audio ? <><b>{audio.name}</b>: {heard.recorded === 1 ? '1 card has' : `${heard.recorded} cards have`} a recording. </> : 'No recording field. '}
-          {voice ? 'Cards without a recording are read by a voice on this device in Listen and write.' : <>This device has no English voice, so Listen and write uses recordings only{heard.on ? '' : <> and is off for this set</>}.</>}</li>
+          {voice ? 'Cards without a recording are read by a voice on this device in Spell.' : <>This device has no English voice, so Spell uses recordings only{heard.on ? '' : <> and is off for this set</>}.</>}</li>
       </ul>
     </section>
   );
@@ -287,8 +288,8 @@ export function Design({ cfg, onChange, sample, cards = [] }: { cfg: FlashConfig
               );
             })}
           </span>
-          <button type="button" className="icon-btn" aria-label={`Remove ${f.name}`} onClick={() => onChange({ ...cfg, fields: cfg.fields.filter((x) => x.id !== f.id), front: cfg.front.filter((x) => x !== f.id), back: cfg.back.filter((x) => x !== f.id) })}>
-            ×
+          <button type="button" className="icon-btn fs-x" aria-label={`Remove ${f.name}`} data-tip="Remove" onClick={() => onChange({ ...cfg, fields: cfg.fields.filter((x) => x.id !== f.id), front: cfg.front.filter((x) => x !== f.id), back: cfg.back.filter((x) => x !== f.id) })}>
+            <UiIcon name="close" size={14} />
           </button>
         </div>
       ))}

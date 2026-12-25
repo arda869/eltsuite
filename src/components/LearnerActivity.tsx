@@ -33,61 +33,39 @@ export function LearnerActivity({ classes, items }: { classes: ClassDoc[]; items
     .flatMap(([c, list]) => list.filter((p) => isOnline(p) && p.learnerId).map((p) => ({ ...p, classId: c })))
     .sort((a, b) => a.name.localeCompare(b.name));
   const day = recent.filter((a) => Date.now() - a.at < 7 * 86400000);
-  const handedIn = day.filter((a) => a.kind === 'submit' && Date.now() - a.at < 86400000).length;
+  // One line for each lesson: who worked on it and how it went, not a line for every answer.
+  const lessons = new Map<string, { classId: string; itemId?: string; title: string; at: number; people: string[]; ids: Set<string>; pcts: number[]; handed: boolean }>();
+  for (const a of day) {
+    const item = (items[a.classId ?? ''] ?? []).find((i) => i.id === a.itemId);
+    const k = `${a.classId}/${a.itemId ?? a.where}`;
+    const g = lessons.get(k) ?? { classId: a.classId ?? '', itemId: a.itemId, title: item?.title ?? a.where ?? 'A lesson', at: a.at, people: [], ids: new Set<string>(), pcts: [], handed: true };
+    if (!g.ids.has(a.learnerId ?? '')) { g.ids.add(a.learnerId ?? ''); g.people.push((a.name ?? 'A learner').split(' ')[0]); }
+    if (a.pct != null) g.pcts.push(a.pct);
+    if (a.kind !== 'submit') g.handed = false;
+    lessons.set(k, g);
+  }
+  const who = (people: string[]) => people.length <= 2 ? people.join(' and ') : `${people.slice(0, 2).join(', ')} and ${people.length - 2} more`;
   if (!online.length && !day.length) return null;
   return (
-    <section className="la" aria-label="Learner activity">
-      <h2>Learner activity</h2>
-      <div className="la-online">
-        <span className="la-sub">
-          {online.length ? <span className="live-dot" aria-hidden="true" /> : null}
-          {online.length ? `${online.length} online now` : 'No one online right now'}
-        </span>
-        {online.slice(0, 8).map((p) => {
-          const c = cls(p.classId);
-          const item = (items[p.classId] ?? []).find((i) => i.id === p.itemId);
-          return (
-            <Link key={p.classId + p.id} to={`/class/${p.classId}?learner=${p.learnerId}`} className="la-person">
-              <span className="la-face">
-                <Avatar k={p.avatar} name={p.name} size={28} />
-                <i />
-              </span>
-              <span className="la-person-t">
-                <b>{p.name}</b>
-                <span className="hint">
-                  <span className="la-cdot" style={{ background: theme(c?.themeColor).accent }} />
-                  {item ? item.title : c?.name ?? ''}
-                </span>
-              </span>
-            </Link>
-          );
-        })}
-        {online.length > 8 && <span className="hint">and {online.length - 8} more</span>}
-      </div>
-      <div className="la-recent">
-        <span className="la-sub">{handedIn ? `Recent · ${handedIn} handed in today` : 'Recent'}</span>
-        {day.length === 0 && <span className="hint">Work learners do shows here.</span>}
-        {day.slice(0, 8).map((a, i) => {
-          const c = cls(a.classId);
-          return (
-            <Link key={i} to={`/class/${a.classId}?learner=${a.learnerId}`} className="la-ev">
-              <span className="la-cdot" style={{ background: theme(c?.themeColor).accent }} />
-              <span className="la-ev-t">
-                <span>
-                  <b>{a.name?.split(' ')[0]}</b> {a.title.charAt(0).toLowerCase() + a.title.slice(1)} <span className="la-where">{a.where}</span>
-                </span>
-                <span className="hint">
-                  {ago(a.at)}
-                  {a.pct === 100 && <span className="ld-tag">Full marks</span>}
-                  {a.pct != null && a.pct < 50 && <span className="ld-tag">Found it hard</span>}
-                  {a.late && <span className="ld-tag">Late</span>}
-                </span>
-              </span>
-              {a.pct != null && <span className="ld-pct">{a.pct}%</span>}
-            </Link>
-          );
-        })}
-      </div>
+    <section className="ch-act" aria-label="Learners now and lately">
+      {online.length > 0 && <h2>Here now</h2>}
+      {online.slice(0, 5).map((p) => {
+        const item = (items[p.classId] ?? []).find((i) => i.id === p.itemId);
+        return (
+          <Link key={p.classId + p.id} to={`/class/${p.classId}?learner=${p.learnerId}`}>
+            <span className="ch-face"><Avatar k={p.avatar} name={p.name} size={32} /><i /></span>
+            <span><b>{p.name}</b><small>{item ? item.title : cls(p.classId)?.name ?? ''}</small></span>
+          </Link>
+        );
+      })}
+      {online.length > 5 && <p>And {online.length - 5} more.</p>}
+      {lessons.size > 0 && <h2>This week</h2>}
+      {[...lessons.values()].slice(0, 5).map((g) => (
+        <Link key={g.classId + (g.itemId ?? g.title)} to={`/class/${g.classId}?tab=reports`} style={{ ['--accent' as string]: theme(cls(g.classId)?.themeColor).accent }}>
+          <span><b>{g.title}</b><small>{who(g.people)} {g.handed ? 'handed it in' : 'worked on it'}</small><small>{classes.length > 1 ? `${cls(g.classId)?.name} · ` : ''}{ago(g.at)}</small></span>
+          {g.pcts.length > 0 && <span className="ch-pct" title="The average so far">{Math.round(g.pcts.reduce((n, v) => n + v, 0) / g.pcts.length)}%</span>}
+        </Link>
+      ))}
     </section>
   );
 }

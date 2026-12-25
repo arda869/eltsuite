@@ -1,7 +1,8 @@
 import { clockText } from '../lib/roomPlan';
+import { LearnerNews } from './LearnerNews';
 import { TaskRenderer } from './TaskRenderer';
 import { ActivityStage } from '../communicative/ActivityStage';
-import { IconBtn } from './UiIcon';
+import { IconBtn, UiIcon } from './UiIcon';
 import { useDismiss } from '../lib/useDismiss';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { acknowledge, chime, useAnnouncements } from '../lib/announce';
@@ -48,7 +49,7 @@ export function TimerChip({ timer, onStop, onAdd }: { timer?: LiveState['timer']
         {onStop && (
           <span className="timer-acts">
             <button type="button" onClick={onStop} data-tip="Stop" aria-label="Stop">
-              ×
+              <UiIcon name="close" size={16} />
             </button>
           </span>
         )}
@@ -84,7 +85,7 @@ export function TimerChip({ timer, onStop, onAdd }: { timer?: LiveState['timer']
           )}
           {onStop && (
             <button type="button" onClick={onStop} data-tip="Stop the timer" aria-label="Stop the timer">
-              ×
+              <UiIcon name="close" size={16} />
             </button>
           )}
         </span>
@@ -107,14 +108,16 @@ export function TimerMenu({ running, up, onStart, onCountUp, onAdd, onStop }: { 
   const [sec, setSec] = useState(saved % 60);
   const total = min * 60 + sec;
   const clampMin = (v: number) => Math.max(0, Math.min(180, Math.round(v) || 0));
-  const start = () => {
-    if (total <= 0) return;
+  const start = (secs = total) => {
+    if (secs <= 0) return;
+    setMin(Math.floor(secs / 60));
+    setSec(secs % 60);
     try {
-      localStorage.setItem('ll.timerSecs', String(total));
+      localStorage.setItem('ll.timerSecs', String(secs));
     } catch {
       /* ignore */
     }
-    onStart(total);
+    onStart(secs);
   };
   return (
     <div className="timer-menu" role="dialog" aria-label="Timer">
@@ -128,6 +131,9 @@ export function TimerMenu({ running, up, onStart, onCountUp, onAdd, onStop }: { 
       </span>
       {mode === 'down' ? (
         <>
+          <span className="tm-quick" role="group" aria-label="Start a timer of">
+            {[1, 2, 5, 10].map((m) => <button key={m} type="button" className="btn small-btn" onClick={() => start(m * 60)}>{m} min</button>)}
+          </span>
           <div className="tm-set">
             <span className="tm-unit">
               <button type="button" aria-label="One minute less" onClick={() => setMin((m) => clampMin(m - 1))}>
@@ -151,7 +157,7 @@ export function TimerMenu({ running, up, onStart, onCountUp, onAdd, onStop }: { 
               <span className="tm-lab">sec</span>
             </span>
           </div>
-          <button type="button" className="btn primary block" disabled={total <= 0} onClick={start}>
+          <button type="button" className="btn primary block" disabled={total <= 0} onClick={() => start()}>
             Start {min ? `${min} min` : ''}
             {sec ? ` ${sec} s` : ''}
           </button>
@@ -195,7 +201,7 @@ export function PickedBanner({ picked, me, onClose }: { picked?: LiveState['pick
       <span className="picked-name">{picked.name.split(' ')[0]}</span>
       <span>{mine ? 'It’s your turn.' : 'is next'}</span>
       <button type="button" className="picked-x" aria-label={onClose ? 'Close for everyone' : 'Close'} title={onClose ? 'Close for everyone' : 'Close'} onClick={() => (setHidden(picked.at), onClose?.())}>
-        ×
+        <UiIcon name="close" size={16} />
       </button>
     </div>
   );
@@ -218,18 +224,30 @@ export function SpotlightCard({ spotlight, taskId, onClose }: { spotlight?: Live
   );
 }
 
-// Learner: raise a hand, say "I'm stuck", or send a quick reaction.
-// The live bar's place: bottom left on a computer. On a phone it is a row of the lesson, under
-// Previous, Check and Next, so it never lies over them. --live-h tells that row how high to sit.
-// The time left, in the teacher's bar while groups work and their task is not on the screen.
-export function TimerLeft({ timer }: { timer?: LiveState['timer'] }) {
+// The time for the teacher: on the Tools tab, or on the Class tools button when the pane is put away. It rings
+// at the end, as it does for the class (`quiet` where the large timer on the class's screen rings already).
+export function TimerLeft({ timer, quiet }: { timer?: LiveState['timer']; quiet?: boolean }) {
   const [now, setNow] = useState(Date.now());
+  const rang = useRef<number | null>(null);
+  const over = !!timer && !timer.up && timer.endsAt <= now;
+  useEffect(() => {
+    if (!timer || !over || rang.current === timer.endsAt) return;
+    rang.current = timer.endsAt;
+    if (!quiet && now - timer.endsAt < 5000) chime();
+  }, [over, timer?.endsAt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 500);
     return () => window.clearInterval(t);
   }, []);
-  return timer && !timer.up ? <b className={'timer-left' + (timer.endsAt - now <= 60_000 ? ' last' : '')} role="timer" aria-label={`${clockText(timer.endsAt - now)} left`}>{clockText(timer.endsAt - now)}</b> : null;
+  if (!timer) return null;
+  if (over) return now - timer.endsAt < 15000 ? <b className="timer-left last" role="timer">Time’s up</b> : null;
+  const text = clockText(timer.up ? now - (timer.startedAt ?? now) : timer.endsAt - now);
+  return <b className={'timer-left' + (!timer.up && timer.endsAt - now <= 60_000 ? ' last' : '')} role="timer" aria-label={timer.up ? `${text} so far` : `${text} left`}>{text}</b>;
 }
+
+// Learner: raise a hand, say "I'm stuck", or send a quick reaction.
+// The live bar's place: bottom left on a computer. On a phone it is a row of the lesson, under
+// Previous, Check and Next, so it never lies over them. --live-h tells that row how high to sit.
 
 export function LiveDock({ className = '', children }: { className?: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -253,15 +271,15 @@ export function SignalBar({ classId, uid, name, learnerId, noHand }: { noHand?: 
   const send = (p: Parameters<typeof setSignal>[2]) => setSignal(classId, uid, { name, learnerId, ...p });
   return (
     <div className="signal-bar" role="group" aria-label="Tell your teacher">
-      {!noHand && <IconBtn icon="hand" label={me?.hand ? 'Your hand is up · lower it' : 'Raise your hand'} active={!!me?.hand} onClick={() => send({ hand: !me?.hand, handAt: Date.now() })} />}
-      <IconBtn icon="stuck" label={me?.stuck ? 'Your teacher knows you need help · click when you’re OK' : 'I’m stuck: tell your teacher'} active={!!me?.stuck} onClick={() => send({ stuck: !me?.stuck })} />
+      {!noHand && <button type="button" className="sig-btn" aria-pressed={!!me?.hand} data-tip={me?.hand ? 'Put your hand down' : 'Your teacher sees it'} onClick={() => send({ hand: !me?.hand, handAt: Date.now() })}><UiIcon name="hand" size={20} /><span>Hand up</span></button>}
+      <button type="button" className="sig-btn" aria-pressed={!!me?.stuck} data-tip={me?.stuck ? 'Press when you’re OK' : 'Tell your teacher'} onClick={() => send({ stuck: !me?.stuck })}><UiIcon name="stuck" size={20} /><span>I’m stuck</span></button>
       <span className="sig-react" ref={reactRef}>
         <IconBtn icon="react" label="Send a reaction" aria-expanded={open} active={open} onClick={() => setOpen((o) => !o)} />
         {open && (
           <span className="sig-pop">
             {REACTIONS.map((r) => (
               <button key={r.key} type="button" title={r.label} aria-label={r.label} onClick={() => (send({ reaction: r.key, reactionAt: Date.now() }), setOpen(false))}>
-                <Icon name={r.icon} size="22" tone="accent" />
+                <Icon name={r.icon} size="22" />
               </button>
             ))}
           </span>
@@ -271,8 +289,9 @@ export function SignalBar({ classId, uid, name, learnerId, noHand }: { noHand?: 
   );
 }
 
-// Learner: announcement cards, top right, until "Got it".
-export function AnnouncementCards({ classId, learnerId }: { classId: string; learnerId: string }) {
+// Learner: a message from the teacher, on a line under the bar until “Got it”; the newest first. During an exam only
+// those sent with a sound show; the others wait until it is over.
+export function AnnouncementCards({ classId, learnerId, exam }: { classId: string; learnerId: string; exam?: boolean }) {
   const list = useAnnouncements(classId, true);
   const seen = useRef<Set<string>>(new Set());
   const first = useRef(true);
@@ -283,23 +302,15 @@ export function AnnouncementCards({ classId, learnerId }: { classId: string; lea
     if (!first.current && fresh.some((a) => a.chime)) chime();
     if (list.length) first.current = false;
   });
-  if (!mine.length) return null;
+  const now = exam ? mine.filter((a) => a.chime) : mine, a = now[0];
+  if (!a) return null;
   return (
-    <div className="ann-stack" aria-live="polite">
-      {mine.slice(0, 4).map((a) => (
-        <div key={a.id} className="ann-card">
-          <span className="eyebrow">From your teacher</span>
-          <p className="ann-text">{a.text}</p>
-          {a.link && /^https:\/\//.test(a.link) && (
-            <a className="ann-link" href={a.link} target="_blank" rel="noopener noreferrer">
-              Open the link ↗
-            </a>
-          )}
-          <button type="button" className="btn small-btn primary" onClick={() => acknowledge(classId, a.id, learnerId)}>
-            Got it
-          </button>
-        </div>
-      ))}
-    </div>
+    <LearnerNews label="From your teacher" mark={<UiIcon name="announce" size={18} />} actions={<>
+      {a.link && /^https:\/\//.test(a.link) && <a className="btn small-btn" href={a.link} target="_blank" rel="noopener noreferrer">Open the link</a>}
+      <button type="button" className="btn small-btn primary" onClick={() => acknowledge(classId, a.id, learnerId)}>Got it</button>
+    </>}>
+      <b>{a.text}</b>
+      {now.length > 1 && <span className="hint">{now.length - 1} more</span>}
+    </LearnerNews>
   );
 }

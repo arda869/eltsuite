@@ -175,7 +175,7 @@ export async function minigameLink(s, base, axe, found) {
   await p.getByRole('button', { name: 'Turn off the link', exact: true }).click(); await box2.getByText('You can’t undo this.', { exact: false }).waitFor(); await box2.getByRole('button', { name: 'Turn off the link', exact: true }).click();
   await turnOn.waitFor(); await scores.getByText('Played 2 times').waitFor();
   await play('Play again'); await g.getByText('Your teacher has closed this game, so your score wasn’t sent.', { exact: true }).waitFor();
-  await g.reload(); await g.getByText('This game isn’t here any more. Ask your teacher.', { exact: true }).waitFor(); await axe(g, 'A minigame’s link that is off', found);
+  await g.reload(); await g.getByText('This game isn’t here any more', { exact: true }).waitFor(); await g.getByText('Ask your teacher.', { exact: true }).waitFor(); await axe(g, 'A minigame’s link that is off', found);
   await p.getByRole('button', { name: 'Delete the scores', exact: true }).click(); await box2.getByRole('button', { name: 'Delete the scores', exact: true }).click(); await scores.waitFor({ state: 'detached' });
   await turnOn.click(); await box.waitFor(); if (await box.inputValue() === url) throw Error('A link turned on again should be a new one.');
   await g.close(); s.errors.splice(0, s.errors.length, ...s.errors.filter((e) => !/unavailable|not-found|invalid-argument/.test(e)));

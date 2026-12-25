@@ -1,16 +1,14 @@
-import type { JSONContent } from '@tiptap/react';
-import { NSelect } from '../components/Select';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { UiIcon } from '../components/UiIcon';
 import { DOTS } from '../editor/nodes';
-import { YOUNG_ICONS, type YoungAction } from './young';
 import { openMenu, type MenuItem } from '../components/ContextMenu';
 import { keyLabel } from '../lib/keys';
 import { PART_PAGE_MM, SHARE_GAP_MM, SHARE_OUT_MM, type SheetLayout } from '../lib/worksheetHtml';
 import { fitActivity } from '../lib/activityFit';
+import { SHARES, TIGHT, planDense, planPages, type PlanUnit, type Split } from '../lib/densePlan';
 import { Piece, useShadowCss } from './sheetPiece';
 import { layoutWorksheets } from '../lib/worksheetPages';
-import { placeChoice, placeLabel, type PlaceChoice } from '../communicative/paperKinds';
+import { placeLabel, type PlaceChoice } from '../communicative/paperKinds';
 import type { PaperBreak } from '../lib/worksheet';
 
 // Worksheet view of a lesson: the same tasks, on A4 pages, in one column (Cozy) or two (Dense), in the printed house style
@@ -30,30 +28,6 @@ const COZY: SheetLayout = { dense: false, cols: 1, side: 13, band: 30, pad: 7, f
 export type SheetParts = { css: string; band: string; foot: string; layout?: SheetLayout; worksheets?: string; code?: string };
 const CODE_ID = 'lesson-code'; // the lesson's QR code, after its last task
 export type SheetBlock = { breakBefore?: PaperBreak | null; place?: PlaceChoice | null; measure?: string; note?: string; id: string; html?: string; node?: ReactNode; on?: boolean; onClick?: () => void; heading?: boolean; label?: string; onDelete?: () => void; deleteLabel?: string; title?: string };
-
-/** One task as it prints, scaled to fit its panel. The SuiteScript window shows it beside the code. */
-export function SheetTaskPreview({ parts, html }: { parts: SheetParts; html: string }) {
-  const css = useShadowCss(parts.css);
-  const box = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0.5);
-  const width = PAGE.w - 2 * PAGE.side;
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const fit = () => setScale(Math.max(0.2, Math.min(1, (el.clientWidth - 32) / width)));
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [width]);
-  return (
-    <div ref={box} className="sh-task-preview">
-      <div className="sh-task-preview__paper" style={{ width, zoom: scale }}>
-        <Piece css={css} html={html} />
-      </div>
-    </div>
-  );
-}
 
 // The activities' worksheets, after the lesson's pages: whole pages, laid out by the print's own function. A
 // landscape page stands the right way round, as wide as the pages above it. Click one to edit its task.
@@ -107,9 +81,13 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
     // The header band is on the first page only.
     const topOf = (page: number) => (page ? laterTop : firstTop);
     const slots: { page: number; x: number; w: number; top: number; bottom: number }[] = [];
+    // How each page's two columns share its width (densePlan.ts), as on paper.
+    const two = PAGE.w - 2 * side - gap;
+    let splits: Split[] = [];
+    const share = (page: number, c: number) => { const s = L.cols === 2 ? splits[page] ?? 0 : 0; return !s ? colW : two * SHARES[(c === 0) === (s === 1) ? 1 : 2]; };
     const add = (page: number, wide: boolean, top = topOf(page)) => {
       if (wide) slots.push({ page, x: side, w: fullW, top, bottom: pageBottom });
-      else for (let c = 0; c < L.cols; c++) slots.push({ page, x: side + c * (colW + gap), w: colW, top, bottom: pageBottom });
+      else for (let c = 0; c < L.cols; c++) slots.push({ page, x: side + (c ? share(page, 0) + gap : 0), w: share(page, c), top, bottom: pageBottom });
     };
     const at = (s: number) => { while (slots.length <= s) add(slots.length ? slots[slots.length - 1].page + 1 : 0, false); return slots[s]; };
     const top = (s: number) => s * P + at(s).top;
@@ -121,7 +99,9 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
       cols: L.cols, colW, fullW, top, bottom, page, dy, dx, inner: pageBottom - firstTop, unitGap: L.unitGap * MM, sectionGap: L.sectionGap * MM,
       width: (s: number) => at(s).w,
       part: (s: number) => at(s).top > topOf(at(s).page),
-      reset: () => void (slots.length = 0),
+      reset: (plan: Split[] = []) => { slots.length = 0; splits = plan; },
+      dense: L.dense, widths: [...SHARES.map((s) => two * s), fullW],
+      room: { cols: L.cols, first: pageBottom - firstTop, later: pageBottom - laterTop, part: PART_PAGE_MM * MM },
       /** The first slot of the page after slot s's. */
       nextPage: (s: number, wide = false) => { const pg = page(s); let k = s; while (k < slots.length && slots[k].page === pg) k++; if (k === slots.length) add(pg + 1, wide); return k; },
       /** Under what is in the slots up to s: y from the top of the page. Nothing is in the slots after s. */
@@ -259,8 +239,41 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
       });
       // A wide task (a board, a grid, a table) takes the full width of its page, also in Dense, and it is
       // made to fit the page, never cut: the same as the print.
+      const units = kids.map((k) => [...(pieceOf(k)?.querySelectorAll<HTMLElement>('.unit') ?? []), ...(k.querySelector<HTMLElement>(':scope > .sh-measure')?.shadowRoot?.querySelectorAll<HTMLElement>('.unit') ?? [])]);
+      const closer = (t: number) => units.flat().forEach((u) => { u.classList.toggle('t1', t === 1); u.classList.toggle('t2', t === 2); });
       const wide = kids.map((k) => G.cols > 1 && !!pieceOf(k)?.querySelector('[data-wide]'));
       const across = kids.map((_, i) => wide[i] || (!!blocks[i]?.heading && !!wide[i + 1]));
+      // Dense: which pages have one column wider, and how close the lines are, worked out first as the print does.
+      const tall = (k: HTMLElement) => (k.querySelector<HTMLElement>(':scope > .sh-measure') ?? k).offsetHeight;
+      const measure = (t: number): PlanUnit[] => {
+        closer(t);
+        const h = kids.map(() => [0, 0, 0, 0]), at: number[] = kids.map(() => 0);
+        const spills = kids.map(() => false);
+        for (let n = 0; n < 4; n++) {
+          if (G.cols === 1 && n) { h.forEach((x) => (x[n] = x[0])); continue; }
+          kids.forEach((k) => (k.style.width = `${G.cols === 1 ? G.fullW : G.widths[n]}px`));
+          kids.forEach((k, i) => {
+            const u = units[i][0], solid = !!u?.querySelector('.pa-piece');
+            if (solid) fitActivity(u, null);
+            h[i][n] = solid && !u.hasAttribute('data-flow') ? Math.min(tall(k), G.room.later) : tall(k);
+            const over = !!u && u.scrollWidth > u.clientWidth + 1;
+            if (!n) {
+              spills[i] = over;
+              const pb = u?.querySelector<HTMLElement>('.ex-body > .ws-pb');
+              if (pb) { const r = u.getBoundingClientRect(); at[i] = (pb.getBoundingClientRect().top - r.top) / Math.max(1, r.height); }
+            } else if (n < 3 && over && !spills[i]) h[i][n] = Infinity;
+          });
+        }
+        return kids.flatMap((_, i) => {
+          const head = !!blocks[i]?.heading, solid = !!units[i][0]?.querySelector('.pa-piece') && !units[i][0].hasAttribute('data-flow');
+          const one: PlanUnit = { h: h[i], gap: (head ? G.sectionGap : G.unitGap) * TIGHT[t], head, wide: wide[i], solid, brk: brk[i] };
+          return at[i] ? [{ ...one, h: h[i].map((x) => x * at[i]) }, { ...one, h: h[i].map((x) => x * (1 - at[i])), brk: 'page' as const }] : [one];
+        });
+      };
+      const plan = G.dense ? planDense(measure, G.room, planPages) : null;
+      closer(plan?.tight ?? 0);
+      if (plan) G.reset(plan.splits);
+      const near = TIGHT[plan?.tight ?? 0], unitGap = G.unitGap * near, sectionGap = G.sectionGap * near;
       kids.forEach((k, i) => {
         k.style.width = `${across[i] ? G.fullW : G.colW}px`;
         const root = pieceOf(k);
@@ -300,9 +313,11 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
       kids.forEach((k, i) => {
         // The task being edited is laid out at its printed height, so the pages break as they print.
         const m = k.querySelector<HTMLElement>(':scope > .sh-measure');
-        let h = m ? m.offsetHeight : k.offsetHeight;
+        // The width of the column it is in: a page's two columns may differ.
+        const high = () => { k.style.width = `${wideNow ? G.fullW : G.width(slot)}px`; return m ? m.offsetHeight : k.offsetHeight; };
+        let h = k.offsetHeight;
         const heading = k.classList.contains('is-heading');
-        const gap = heading ? G.sectionGap : G.unitGap;
+        const gap = heading ? sectionGap : unitGap;
         const b = brk[i];
         const nextPage = (kind: PaperBreak | null) => leave(kind, G.nextPage(slot), i);
         if (b) {
@@ -329,15 +344,21 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
         if (across[i] !== wideNow) toWide(across[i]);
         // A section heading goes with the task after it.
         const next = kids[i + 1];
-        const nextH = heading && next ? (next.querySelector<HTMLElement>(':scope > .sh-measure')?.offsetHeight ?? next.offsetHeight) + G.unitGap : 0;
-        const needs = h + gap + (nextH <= G.inner ? nextH : 0);
+        let needs = 0;
+        const fit = () => {
+          h = high();
+          if (heading && next) next.style.width = k.style.width;
+          const nextH = heading && next ? tall(next) + unitGap : 0;
+          needs = h + gap + (nextH <= G.inner ? nextH : 0);
+        };
+        fit();
         // As on paper: what doesn't fit moves to the next column, unless only headings are above it
         // there, when it runs on from here.
         if (y < G.top(slot)) y = G.top(slot);
         const room = () => y + needs - gap <= G.bottom(slot) + 1;
-        if (filled && !room()) { leave(null, slot + 1, i); if (wideNow) slot = G.makeWide(slot); }
+        if (filled && !room()) { leave(null, slot + 1, i); if (wideNow) slot = G.makeWide(slot); fit(); }
         // Only a part of a page, and it doesn't fit there: the next page.
-        if (!filled && G.part(slot) && !room()) { leave(null, G.nextPage(slot), i); if (wideNow) (slot = G.makeWide(slot), y = G.top(slot)); }
+        if (!filled && G.part(slot) && !room()) { leave(null, G.nextPage(slot), i); if (wideNow) (slot = G.makeWide(slot), y = G.top(slot)); fit(); }
         if (!heading) filled = true;
         const at = y;
         if (m) {
@@ -389,7 +410,7 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
         const top = p.top + shift[i];
         k.style.top = `${top + G.dy(p.slot) + extraFor(p.slot)}px`;
         k.style.left = `${G.dx(p.slot)}px`;
-        k.style.width = `${across[i] ? G.fullW : G.colW}px`;
+        k.style.width = `${across[i] ? G.fullW : G.width(p.slot)}px`;
         // With two columns, a task longer than its column goes on at the top of the next one: the rest
         // of it is drawn there.
         const end = top + p.h;
@@ -414,7 +435,7 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
         const s = endY > G.bottom(endSlot) - 11 * MM ? endSlot + 1 : endSlot;
         afterRef.current.style.top = `${(s === endSlot ? endY : G.top(s)) + G.dy(s) + extraFor(s)}px`;
         afterRef.current.style.left = `${G.dx(s)}px`;
-        afterRef.current.style.width = `${G.colW}px`;
+        afterRef.current.style.width = `${G.width(s)}px`;
       }
       const endPage = G.page(endY > G.bottom(endSlot) - 11 * MM ? endSlot + 1 : endSlot);
       // The breaks, drawn: a dashed line across the column where it ends, and the space after it
@@ -435,7 +456,7 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
       for (const n of noop) {
         const p = placed[n.at];
         if (!p) continue;
-        next.push({ key: `n${n.at}`, kind: n.kind, left: G.dx(p.slot), top: p.top + shift[n.at] + G.dy(p.slot) + extraFor(p.slot) - 4 * MM, width: G.colW, height: 0, note: '', title: 'Nothing comes before it here, so this break changes nothing.' });
+        next.push({ key: `n${n.at}`, kind: n.kind, left: G.dx(p.slot), top: p.top + shift[n.at] + G.dy(p.slot) + extraFor(p.slot) - 4 * MM, width: G.width(p.slot), height: 0, note: '', title: 'Nothing comes before it here, so this break changes nothing.' });
       }
       const pagesNow = Math.max(endPage, last ? G.page(last.slot) : 0) + 1;
       setPages((n) => (n === pagesNow ? n : pagesNow));
@@ -575,74 +596,6 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
       </div>
       </div>
       {parts.worksheets && <WorksheetPages css={css} html={parts.worksheets} foot={parts.foot} scale={scale} host={host} lessonPages={pages} lines={blocks.map((b) => (b.html?.includes('ws-ref-each') || b.html?.includes('ab-page') ? b.html : '')).join('')} onPick={(id) => blocks.find((b) => b.id === id)?.onClick?.()} />}
-    </div>
-  );
-}
-
-// How the task being edited looks on paper: its gaps, its writing space and an instruction for paper.
-export type Paper = { place?: 'lesson' | 'sheet' | null; gap?: 'fit' | 'short' | 'medium' | 'long'; lines?: number | null; instr?: string; instrDoc?: JSONContent | null; show?: 'both' | 'paper' | 'screen'; icon?: YoungAction | 'same' | 'none' };
-/** Where a communicative activity prints: in the lesson, or on a worksheet of its own. */
-export function PlaceControl({ choice, onPlace }: { choice: PlaceChoice; onPlace: (place: PlaceChoice['on']) => void }) {
-  if (choice.cut) return <p className="sh-pb-place">This one is cut out, so it prints on its own worksheet.</p>;
-  return (
-    <div className="sh-pb-place">
-      <span>{choice.on === 'sheet' ? 'Prints on its own worksheet.' : choice.tight ? 'Prints in the lesson. This board has more room on a worksheet.' : 'Prints in the lesson.'}</span>
-      <button type="button" className="btn small-btn" onClick={() => onPlace(choice.on === 'sheet' ? 'lesson' : 'sheet')}>{placeLabel(choice.on)}</button>
-    </div>
-  );
-}
-
-export function PaperBar({ look, onChange, gaps, writing, online, content, onPlace, young = false }: { content?: JSONContent | null; onPlace: (place: PlaceChoice['on']) => void; look: Paper; onChange: (p: Paper) => void; gaps: boolean; writing: boolean; online: string[]; young?: boolean }) {
-  const set = (p: Partial<Paper>) => onChange({ ...look, ...p });
-  const choice = placeChoice(content, look.place);
-  return (
-    <div className="sh-paperbar" aria-label="On paper">
-      <b className="sh-pb-k">On paper</b>
-      <label className="sh-pb-f">
-        <span>Show it</span>
-        <NSelect value={look.show ?? 'both'} onChange={(e) => set({ show: e.target.value as Paper['show'] })}>
-          <option value="both">On paper and on screen</option>
-          <option value="paper">Only on paper</option>
-          <option value="screen">Only on screen</option>
-        </NSelect>
-      </label>
-      {young && (
-        <label className="sh-pb-f">
-          <span>Print icon</span>
-          <NSelect value={look.icon ?? 'same'} onChange={(e) => set({ icon: e.target.value as Paper['icon'] })}>
-            <option value="same">Same as on screen</option>
-            <option value="none">No icon</option>
-            {YOUNG_ICONS.map((icon) => <option key={icon.id} value={icon.id}>{icon.label}</option>)}
-          </NSelect>
-        </label>
-      )}
-      {gaps && (
-        <label className="sh-pb-f">
-          <span>Gaps</span>
-          <NSelect value={look.gap ?? 'fit'} onChange={(e) => set({ gap: e.target.value as Paper['gap'] })}>
-            <option value="fit">Fit the answer</option>
-            <option value="short">Short</option>
-            <option value="medium">Medium</option>
-            <option value="long">Long</option>
-          </NSelect>
-        </label>
-      )}
-      {writing && (
-        <label className="sh-pb-f">
-          <span>Writing space</span>
-          <NSelect value={look.lines === undefined || look.lines === null ? 'auto' : String(look.lines)} onChange={(e) => set({ lines: e.target.value === 'auto' ? null : Number(e.target.value) })}>
-            <option value="auto">Lines for the word count</option>
-            <option value="0">No lines</option>
-            {[4, 6, 8, 10, 12, 16, 20].map((n) => (
-              <option key={n} value={n}>
-                {n} lines
-              </option>
-            ))}
-          </NSelect>
-        </label>
-      )}
-      {choice && <PlaceControl choice={choice} onPlace={onPlace} />}
-      {online.length > 0 && <span className="sh-pb-online">Online only, not printed: {online.join(', ')}</span>}
     </div>
   );
 }

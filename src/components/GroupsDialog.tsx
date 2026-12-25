@@ -1,5 +1,6 @@
 import { Window } from './Window';
 import { NSelect } from './Select';
+import { UiIcon } from './UiIcon';
 import { ask } from '../lib/ask';
 import { useEffect, useState } from 'react';
 import { addGroupSet, autoGroups, averageScores, deleteGroupSet, groupsByScore, newGroup, saveGroupSet, ROLE_NAMES, type Group, type GroupSet } from '../lib/groups';
@@ -8,7 +9,7 @@ type Person = { id: string; name: string };
 
 // Group sets for a class: make them at random, by level or by hand, and drag learners between groups.
 // Inside a room, the order gives each learner's role (A, B, C…) for role cards.
-// `start`: the set to open first, or 'new' to start making one (from a task's Groupings).
+// `start`: the set to open first, or 'new' to start making one (from a task's Who works together).
 export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onClose, start }: { classId: string; roster: Person[]; sets: GroupSet[]; activeId?: string | null; onActivate?: (id: string | null) => void; onClose: () => void; start?: string }) {
   const [sel, setSel] = useState<string | null>((start && start !== 'new' ? start : null) ?? activeId ?? sets[0]?.id ?? null);
   const [making, setMaking] = useState(!sets.length || start === 'new');
@@ -18,12 +19,13 @@ export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onCl
   }, [sets, sel]);
 
   return (
-    <Window steady title="Groupings" label="Groupings" sub="Saved ways to split the class. An online lesson starts its groups from the one you’re using." size="lg" className="groups-dialog" onClose={onClose} contained>
+    <Window steady title="Groups" label="Groups" sub="Saved ways to split the class. An online lesson starts its groups from the one you’re using." size="lg" className="groups-dialog" onClose={onClose} contained>
       <div className="gd-body">
-          <nav className="gd-sets" aria-label="Saved groupings">
+          <nav className="gd-sets" aria-label="Ways to split the class">
             {sets.map((s) => (
               <button key={s.id} type="button" className={'gd-set' + (s.id === sel && !making ? ' on' : '')} onClick={() => (setSel(s.id), setMaking(false))}>
                 <span>{s.name}</span>
+                <span className="hint gd-who">{s.groups.filter((g) => g.members.length).map((g) => g.members.map((m) => roster.find((r) => r.id === m)?.name.split(' ')[0] ?? 'Learner').join(', ')).join(' · ')}</span>
                 <span className="hint">
                   {s.groups.length} {s.groups.length === 1 ? 'group' : 'groups'}
                   {s.id === activeId ? ' · in use' : ''}
@@ -31,7 +33,7 @@ export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onCl
               </button>
             ))}
             <button type="button" className={'btn dashed' + (making ? ' on' : '')} onClick={() => setMaking(true)}>
-              + Make a grouping
+              <UiIcon name="plus" size={16} /> Make groups
             </button>
           </nav>
           <div className="gd-main">
@@ -48,7 +50,7 @@ export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onCl
             ) : set ? (
               <SetEditor key={set.id} classId={classId} set={set} roster={roster} active={set.id === activeId} onActivate={onActivate} onDeleted={() => setSel(null)} />
             ) : (
-              <p className="hint">Make a grouping to start.</p>
+              <p className="hint">No groups yet. Press Make groups to split the class.</p>
             )}
           </div>
         </div>
@@ -57,18 +59,19 @@ export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onCl
 }
 
 function NewSet({ classId, roster, count, onMade }: { classId: string; roster: Person[]; count: number; onMade: (id: string) => void }) {
-  const [name, setName] = useState(count ? `Groups ${count + 1}` : 'Groups of two');
-  const [how, setHow] = useState<'pairs' | 'size' | 'level' | 'empty'>('pairs');
-  const [size, setSize] = useState(3);
+  const [typed, setName] = useState<string | null>(null);
+  const [how, setHow] = useState<'size' | 'level' | 'empty'>('size');
+  const [size, setSize] = useState(2);
   const [n, setN] = useState(2);
   const [busy, setBusy] = useState(false);
+  // Named after what is in it, until the teacher types a name.
+  const name = typed ?? (count ? `Groups ${count + 1}` : how === 'size' ? `Groups of ${size === 2 ? 'two' : size}` : how === 'level' ? 'Level groups' : 'Groups');
   const ids = roster.map((r) => r.id);
   async function make() {
     setBusy(true);
     try {
       let groups: Group[];
-      if (how === 'pairs') groups = autoGroups(ids, 2);
-      else if (how === 'size') groups = autoGroups(ids, size);
+      if (how === 'size') groups = autoGroups(ids, size);
       else if (how === 'level') groups = groupsByScore(ids, await averageScores(classId).catch(() => ({})), n);
       else groups = [newGroup(1), newGroup(2)];
       const ref = await addGroupSet(classId, { name: name.trim() || 'Groups', groups });
@@ -86,8 +89,7 @@ function NewSet({ classId, roster, count, onMade }: { classId: string; roster: P
       <div className="gd-how" role="radiogroup" aria-label="How to make the groups">
         {(
           [
-            ['pairs', 'Random groups of two', 'Odd numbers make one group of three.'],
-            ['size', 'Random groups', ''],
+            ['size', 'Random groups of', 'Anyone left over joins one of the groups.'],
             ['level', 'Level groups', 'Learners with similar scores work together.'],
             ['empty', 'I’ll put learners in groups', 'Start with two empty groups and drag learners in.'],
           ] as const
@@ -98,10 +100,9 @@ function NewSet({ classId, roster, count, onMade }: { classId: string; roster: P
               <strong>{label}</strong>
               {k === 'size' && (
                 <span className="hint">
-                  of{' '}
-                  <NSelect value={size} onChange={(e) => setSize(Number(e.target.value))} onClick={() => setHow('size')}>
-                    {[3, 4, 5, 6].map((x) => (
-                      <option key={x}>{x}</option>
+                  <NSelect aria-label="How many in a group" value={size} onChange={(e) => setSize(Number(e.target.value))} onClick={() => setHow('size')}>
+                    {[2, 3, 4, 5, 6].map((x) => (
+                      <option key={x} value={x}>{x}</option>
                     ))}
                   </NSelect>
                 </span>
@@ -208,7 +209,7 @@ function SetEditor({ classId, set, roster, active, onActivate, onDeleted }: { cl
   return (
     <div className="gd-edit">
       <div className="gd-edit-head">
-        <input className="gd-name" defaultValue={set.name} aria-label="Group set name" onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== set.name && saveGroupSet(classId, set.id, { name: e.target.value.trim() })} />
+        <input className="gd-name" defaultValue={set.name} aria-label="Name of these groups" onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== set.name && saveGroupSet(classId, set.id, { name: e.target.value.trim() })} />
         {onActivate && (
           <button type="button" className={'btn small-btn' + (active ? ' on-accent' : '')} onClick={() => onActivate(active ? null : set.id)}>
             {active ? 'In use · stop' : 'Use in this lesson'}
@@ -222,7 +223,7 @@ function SetEditor({ classId, set, roster, active, onActivate, onDeleted }: { cl
           Shuffle
         </button>
         <button type="button" className="btn link small" onClick={() => void ask(`Delete the groups “${set.name}”? Learners stay in the class. You can’t undo this.`, { ok: 'Delete groups' }).then((ok) => { if (ok) deleteGroupSet(classId, set.id).then(onDeleted); })}>
-          Delete set
+          Delete groups
         </button>
       </div>
       <span className="hint">Drag learners between groups. The order in a group gives the roles for role cards (A, B, C…).</span>
@@ -241,7 +242,7 @@ function SetEditor({ classId, set, roster, active, onActivate, onDeleted }: { cl
                 />
                 <span className="hint">{g.members.length}</span>
                 <button type="button" className="icon-btn" aria-label="Remove group" onClick={(e) => (e.stopPropagation(), save(groups.filter((x) => x.id !== g.id)))}>
-                  ×
+                  <UiIcon name="close" size={14} />
                 </button>
               </span>
               <span className="gd-members">
@@ -253,7 +254,7 @@ function SetEditor({ classId, set, roster, active, onActivate, onDeleted }: { cl
           ),
         )}
         <button type="button" className="gd-add" onClick={() => save([...groups, newGroup(groups.length + 1)])}>
-          + Group
+          <UiIcon name="plus" size={16} /> Group
         </button>
       </div>
       {zone(

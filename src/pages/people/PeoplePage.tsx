@@ -18,7 +18,6 @@ import { unshare, useFolders, useMyDocs } from '../../lib/sharedDocs';
 import { setShareAccess, useColleagues, useMyLinks, useMyShares, useSharedWithMe } from '../../lib/sharing';
 import { statusOf, useStatus } from '../../lib/status';
 import { useMedia } from '../../lib/useMedia';
-import { LearnerNav } from '../ColleaguesPage';
 import { ChatView, MsgSettings, NewChat, PrivateMessages } from '../MessagesPage';
 import { answersOf, between, firstOf, isAround, lately, matchOf, shortStatus, since, useBook, useOrgProfiles, AROUND_ORDER, type Mate, type Sources } from './book';
 import { InvitePane } from './Invite';
@@ -58,16 +57,19 @@ export default function PeoplePage() {
 }
 
 const NONE: Mate[] = [];
+const NO_CHATS: Chat[] = [];
 function People() {
   const { user, profile } = useAuth();
   const teacher = profile?.role === 'teacher';
   const uid = teacher ? user?.uid : undefined;
   const dir = useDirectory();
   const me = dir?.me;
-  const raw = useChats(me?.key);
-  const chats = useMemo(() => withShownNames(raw, dir?.nameFor), [raw, dir]);
   const appOn = useAppOn();
   const withColleagues = teacher && appOn('colleagues');
+  // With Messages off for a teacher, People is their colleagues only: no chats, and nobody to write to.
+  const withChats = !teacher || appOn('messages');
+  const raw = useChats(withChats ? me?.key : undefined);
+  const chats = useMemo(() => (withChats ? withShownNames(raw, dir?.nameFor) : NO_CHATS), [raw, dir, withChats]);
 
   // Colleagues, who is around and what is between you: teachers only.
   const org = useOrgColleagues();
@@ -95,7 +97,7 @@ function People() {
   const onePane = useMedia(ONE_PANE);
   const wide = useMedia(THREE_PANES);
   const asked = params.get('show') as Show;
-  const show: Show = teacher && SHOWS.includes(asked) && (asked !== 'colleagues' || withColleagues) ? asked : 'all';
+  const show: Show = !withChats ? 'colleagues' : teacher && SHOWS.includes(asked) && (asked !== 'colleagues' || withColleagues) ? asked : 'all';
   const goto = (p: Record<string, string>, s: Show = show, replace = false) => setParams({ ...(s === 'all' ? {} : { show: s }), ...p }, { replace, state: { people: true } });
   const back = () => ((loc.state as { people?: boolean } | null)?.people && onePane ? navigate(-1) : goto({}, show, true));
 
@@ -120,10 +122,11 @@ function People() {
   const home = params.has('home');
   const starting = !cur && !!person; // someone chosen, with no chat yet
 
-  // Leaving with a chat open (on a computer): the chat comes along in the small window.
+  // Leaving with something half written (on a computer): the chat comes along as a face, so it isn’t forgotten.
   const openRef = useRef('');
   openRef.current = cur?.id ?? (chats === null ? cid : '');
-  useEffect(() => () => void (openRef.current && !window.matchMedia('(max-width: 640px)').matches && dockOpen(openRef.current, true)), []);
+  const kept = useRef(false); // “Keep in a small window” has already opened it
+  useEffect(() => () => void (openRef.current && !kept.current && sessionStorage.getItem('chat-draft:' + openRef.current) && !window.matchMedia('(max-width: 640px)').matches && dockOpen(openRef.current, true)), []);
 
   // The person's pane, opened by its button where there is no room for three.
   const [pane, setPane] = useState(false);
@@ -181,7 +184,9 @@ function People() {
   const drop = async (c: Chat) => {
     if (!me) return;
     const all = deletesForAll(c, me.key) && !isSelf(c);
-    const ok = await ask(all ? 'Delete this chat? It goes for everyone in it, with all its messages. You can’t undo this.' : isSelf(c) ? 'Delete your notes to self? You can’t undo this.' : 'Delete this chat? It goes from your list, with its messages so far. The others keep theirs. If someone writes again, it comes back.', { ok: 'Delete chat', cancel: 'Keep it' });
+    const name = chatTitle(c, me.key);
+    const which = c.kind === 'dm' ? `your chat with ${name}` : `“${name}”`;
+    const ok = await ask(all ? `Delete ${which}? It goes for everyone in it, with all its messages. You can’t undo this.` : isSelf(c) ? 'Delete your notes to self? You can’t undo this.' : `Delete ${which}? It goes from your list, with its messages so far. The others keep theirs. If someone writes again, it comes back.`, { ok: 'Delete chat', cancel: 'Keep it' });
     if (!ok) return;
     try {
       await deleteChat(c, me.key);
@@ -249,7 +254,7 @@ function People() {
     } else {
       for (const g of dir?.groups ?? []) add(g.id, g.id === 'teachers' ? 'Teachers' : 'Classmates', g.people.filter((p) => p.key !== me.key && p.name.toLowerCase().includes(looking) && !dms.has(p.key)).map((p) => learnerRow(p, 'Start a chat', true)));
     }
-    add('messages', 'Messages', found.map(({ c, r }) => ({ key: 'm' + r.id, name: `${r.name ? r.name + ' · ' : ''}${chatTitle(c, me.key)}`, sub: aroundWords(r.text, q), time: rowTime(r.at), face: faceOf(c), open: () => goto({ c: c.id, m: r.id }) })));
+    add('messages', 'Messages', found.map(({ c, r }) => ({ key: 'm' + r.id, name: [r.name && r.name === c.names[me.key] ? 'You' : c.kind === 'group' ? r.name : '', chatTitle(c, me.key)].filter(Boolean).join(' · '), sub: aroundWords(r.text, q), time: rowTime(r.at), face: faceOf(c), open: () => goto({ c: c.id, m: r.id }) })));
   } else if (me && chats) {
     if (show === 'colleagues') {
       const near = (book ?? []).filter((m) => isAround(st[m.id])).sort((a, b) => AROUND_ORDER.indexOf(statusOf(st[a.id]).dot) - AROUND_ORDER.indexOf(statusOf(st[b.id]).dot) || a.name.localeCompare(b.name));
@@ -279,9 +284,8 @@ function People() {
 
   const plusRef = useRef<HTMLButtonElement>(null); // a window opened from the menu gives the focus back here
   const plus: MenuItem[] = [
-    { label: 'New chat', icon: 'message', onClick: () => (plusRef.current?.focus(), setCreating('chat')) },
-    { label: 'New group', icon: 'groups', onClick: () => (plusRef.current?.focus(), setCreating('group')) },
-    ...(canInvite ? ['sep' as const, { label: 'Invite a colleague…', icon: 'link', onClick: () => goto({ invite: '' }) }] : []),
+    ...(withChats ? [{ label: 'New chat', icon: 'message', onClick: () => (plusRef.current?.focus(), setCreating('chat')) }, { label: 'New group', icon: 'groups', onClick: () => (plusRef.current?.focus(), setCreating('group')) }] : []),
+    ...(canInvite ? [...(withChats ? ['sep' as const] : []), { label: 'Invite a colleague…', icon: 'link', onClick: () => goto({ invite: '' }) }] : []),
   ];
 
   // ------------------------------------------------------------------ the person
@@ -295,7 +299,7 @@ function People() {
   const hasPane = teacher && ((!!person && (person.role === 'teacher' || !!cls)) || cur?.kind === 'group');
   const paneName = cur?.kind === 'group' ? 'About this group' : `About ${firstOf(person?.name ?? '')}`;
   const aside = !hasPane ? null : cur?.kind === 'group' ? (
-    <GroupPane c={cur} me={me!.key} cls={classOf(cur.classId)} st={st} onPerson={openP} onClose={closePane} />
+    <GroupPane key={cur.id} c={cur} me={me!.key} dir={dir!} cls={classOf(cur.classId)} st={st} onPerson={openP} onLeft={back} onClose={closePane} />
   ) : mate ? (
     <ColleaguePane key={mate.id} m={mate} st={st[mate.id]} known={byId.has(mate.id)} org={org} uid={uid!} between={between(src, uid!, mate, (s) => setShareAccess(s.id, s.mode, (s.people ?? []).filter((x) => x !== mate.id)), (d) => unshare(d, mate.id))} onGone={() => goto({}, show, true)} onClose={closePane} />
   ) : (
@@ -303,7 +307,7 @@ function People() {
   );
   const more = (c: Chat): MenuItem[] => [
     ...(hasPane && !wide ? [{ label: paneName, icon: 'info', onClick: () => setPane(true) } as MenuItem] : []),
-    ...(!onePane ? [{ label: 'Keep in a small window', icon: 'tabNew', onClick: () => (window.history.length > 1 ? navigate(-1) : navigate('/')) } as MenuItem] : []),
+    ...(!onePane ? [{ label: 'Keep in a small window', icon: 'smallWindow', onClick: () => (dockOpen(c.id), (kept.current = true), window.history.length > 1 ? navigate(-1) : navigate('/')) } as MenuItem] : []),
     'sep',
     dropItem(c),
   ];
@@ -313,9 +317,11 @@ function People() {
   const mid = cur || starting ? 'chat' : inviting ? 'invite' : 'home';
   const waiting = (chats ?? []).filter(isNew).length;
   const colleaguesNow = withColleagues ? book : NONE;
+  // On a phone the list is the whole page, so it is the page's main part.
+  const Side = onePane ? 'main' : 'aside';
   return (
     <div className={'shell pp-shell' + (teacher ? '' : ' is-learner')}>
-      <TopBar {...(teacher ? {} : { title: 'Messages' })}>{!teacher && <LearnerNav on="messages" />}</TopBar>
+      <TopBar {...(teacher ? {} : { title: 'Messages' })} />
       {!user || !me ? (
         <Loader label={teacher ? 'Opening People' : 'Opening your messages'} />
       ) : !teacher && dir?.mode === 'off' ? (
@@ -326,23 +332,23 @@ function People() {
         </div>
       ) : (
         <div className={'msg pp' + (mid === 'chat' ? ' has-chat' : (mid === 'invite' || home) ? ' has-main' : '') + (aside ? ' has-pane' : '')}>
-          <aside className="msg-side pp-side" aria-label={teacher ? 'People' : 'Messages'}>
+          <Side className="msg-side pp-side" aria-label={teacher ? 'People' : 'Messages'}>
             <h1 className="sr-only">{teacher ? 'People' : 'Messages'}</h1>
             <div className="pp-find">
               <label className="pp-search">
                 <UiIcon name="search" size={16} />
-                <input ref={find} type="search" value={q} aria-label={teacher ? 'Find a person, group or message' : 'Find a chat or a person'} placeholder={teacher ? (onePane ? 'Find a person or message' : 'Find a person, group or message') : 'Find a chat or a person'} onChange={(e) => (setQ(e.target.value), setError(''))} onKeyDown={(e) => {
+                <input ref={find} type="search" value={q} aria-label={!withChats ? 'Find a colleague' : teacher ? 'Find a person, group or message' : 'Find a chat or a person'} placeholder={!withChats ? 'Find a colleague' : teacher ? (onePane ? 'Find a person or message' : 'Find a person, group or message') : 'Find a chat or a person'} onChange={(e) => (setQ(e.target.value), setError(''))} onKeyDown={(e) => {
                   if (e.key === 'Escape') setQ('');
                   if (e.key === 'ArrowDown') (e.preventDefault(), document.querySelector<HTMLElement>('.pp-list .pp-row')?.focus());
                 }} />
               </label>
               {!teacher && <MsgSettings uid="" />}
-              <button ref={plusRef} type="button" className="pp-plus" aria-label="New" data-tip={canInvite ? 'New chat, group or colleague' : 'New chat or group'} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, plus)}><UiIcon name="plus" size={18} /></button>
+              {plus.length > 0 && <button ref={plusRef} type="button" className="pp-plus" aria-label="New" data-tip={!withChats ? 'Invite a colleague' : canInvite ? 'New chat, group or colleague' : 'New chat or group'} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, plus)}><UiIcon name="plus" size={18} /></button>}
             </div>
             {teacher && (
               <div className="pp-bar">
                 <span className="pp-chips" role="group" aria-label="Show">
-                  {SHOWS.filter((s) => s !== 'colleagues' || withColleagues).map((s) => (
+                  {SHOWS.filter((s) => (s === 'colleagues' ? withColleagues : withChats)).map((s) => (
                     <button key={s} type="button" aria-pressed={show === s} className={show === s ? 'on' : ''} onClick={() => (setQ(''), goto(Object.fromEntries([...params].filter(([k]) => ['c', 'p'].includes(k))), s, true))}>{SHOW_LABEL[s]}</button>
                   ))}
                 </span>
@@ -354,11 +360,11 @@ function People() {
             )}
             {sections.length ? <PeopleList sections={sections} q={looking} label={teacher ? 'People and chats' : 'Chats and people'} /> : <p className="pp-none" role="status">{nobody}</p>}
             {error && <p className="error pp-none" role="alert">{error}</p>}
-          </aside>
+          </Side>
 
           <main className={'msg-main pp-main is-' + mid} ref={mainRef} aria-label={cur ? `Chat: ${chatTitle(cur, me.key)}` : undefined}>
             {chats === null && cid ? <Loader label="Opening your chats" /> : cur ? (
-              <ChatView key={cur.id + (params.get('m') ?? '')} c={cur} me={me} dir={dir!} teacher={teacher} onBack={back} page={{ face: faceOf(cur), sub: person && teacher ? about : undefined, more: more(cur), about: paneButton }} />
+              <ChatView key={cur.id + (params.get('m') ?? '')} c={cur} me={me} dir={dir!} teacher={teacher} onBack={back} page={{ face: faceOf(cur), sub: person && teacher ? about : undefined, more: more(cur), about: paneButton, pane: !!hasPane }} />
             ) : starting ? (
               <div className="chat">
                 <header className="chat-head">
@@ -366,26 +372,26 @@ function People() {
                   <Face m={mate ?? { id: person!.key, name: person!.name }} size={40} st={mate && st[mate.id]} />
                   <span className="chat-head-t"><b>{person!.name}</b><span className="hint">{about}</span></span>
                   <span className="chat-acts">
-                    <Reach them={person!} me={me} />
+                    {withChats && <Reach them={person!} me={me} />}
                     {paneButton && <button type="button" className={'icon-btn chat-about' + (pane ? ' on' : '')} onClick={paneButton.toggle} aria-expanded={pane} aria-label={paneName} data-tip={paneName}><UiIcon name="info" size={18} /></button>}
                   </span>
                 </header>
                 <div className="msg-empty">
-                  <strong>You haven’t written to {firstOf(person!.name)} yet</strong>
-                  <span className="hint">{person!.role === 'teacher' ? 'Send a message, a file or a lesson to copy.' : 'Send a message, or a question they can answer in the chat.'}</span>
-                  <button type="button" className="btn primary" disabled={!!busy} onClick={() => void write(person!)}>{busy ? 'Opening the chat…' : `Write to ${firstOf(person!.name)}`}</button>
+                  <strong>{withChats ? `You haven’t written to ${firstOf(person!.name)} yet` : 'Messages are off for you'}</strong>
+                  <span className="hint">{!withChats ? 'Your chats are kept. If you need them, ask the person who runs your account or your organisation.' : person!.role === 'teacher' ? 'Send a message, a file or a lesson to copy.' : 'Send a message, or a question they can answer in the chat.'}</span>
+                  {withChats && <button type="button" className="btn primary" disabled={!!busy} onClick={() => void write(person!)}>{busy ? 'Opening the chat…' : `Write to ${firstOf(person!.name)}`}</button>}
                 </div>
               </div>
             ) : inviting ? (
               <InvitePane uid={user.uid} me={{ name, email: user.email ?? '' }} org={org} links={links} admin={admin} onBack={back} />
             ) : teacher ? (
-              <PeopleHome first={firstOf(name)} waiting={waiting} mates={colleaguesNow} st={st} me={me} chatOf={(id) => dms.get(id)} lately={withColleagues ? lately(src, uid!, byId) : []} groups={(chats ?? []).filter((c) => c.kind === 'group').slice(0, 8)} classOf={classOf} org={org} nudge={nudge && withColleagues} canInvite={canInvite} onOpen={openP} onWrite={(p) => void write(p)} onChat={openC} onInvite={() => goto({ invite: '' })} onBack={back} />
+              <PeopleHome first={firstOf(name)} waiting={waiting} mates={colleaguesNow} st={st} me={me} chatOf={(id) => dms.get(id)} lately={withColleagues ? lately(src, uid!, byId) : []} groups={(chats ?? []).filter((c) => c.kind === 'group').slice(0, 8)} classOf={classOf} org={org} nudge={nudge && withColleagues} canInvite={canInvite} onOpen={openP} onWrite={withChats ? (p) => void write(p) : undefined} onChat={openC} onInvite={() => goto({ invite: '' })} onBack={back} />
             ) : (
               <div className="msg-empty">
                 <UiIcon name="message" size={30} />
                 <strong>Choose a chat, or start a new one</strong>
                 <span className="hint">{dir?.mode === 'teacher' ? 'Write to your teacher.' : 'Write to a classmate, a group or your teacher.'}</span>
-                <button type="button" className="btn" onClick={() => setCreating('chat')}>New message</button>
+                <button type="button" className="btn" onClick={() => setCreating('chat')}>New chat</button>
               </div>
             )}
           </main>

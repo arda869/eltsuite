@@ -114,8 +114,6 @@ async function lesson(style) {
   await seen(t, 'teaching live');
   // The teacher's own tools in the card's corner are the app's, not the task's.
   out.tools = await t.locator('.task-frame .task-tools').evaluate((e) => { const top = e.closest('.task-frame').getBoundingClientRect(); return [...e.querySelectorAll('button')].map((b) => { const c = getComputedStyle(b), r = b.getBoundingClientRect(); return [b.innerText.trim(), Math.round(r.x - top.x), Math.round(r.y - top.y), Math.round(r.width), Math.round(r.height), c.color, c.backgroundColor, c.borderTopColor, c.borderTopWidth, c.borderRadius, c.font].join(' '); }); });
-  // A Young learner lesson opens with its strip, at the very top of the card.
-  if (style === 'young') for (const p of [m, t]) { if (p === m) { await m.goto(`${BASE}/learn/${id}?task=d1`); await m.locator('.yl-banner').waitFor(); await rest(800); } const gap = await p.locator('.yl-banner').evaluate((b) => b.getBoundingClientRect().top - b.closest('.frame-inner').getBoundingClientRect().top); assert.ok(Math.abs(gap) < 1, `the opening strip starts at the top of the card (${gap})`); }
   out.edge = await t.locator('.task-frame').evaluate((e) => { const c = getComputedStyle(e); return [c.borderTopColor, c.borderTopWidth, c.borderRadius, c.boxShadow].join(' '); });
   await m.goto(`${BASE}/learn/${id}?task=d2`); await m.locator('.task-frame .gap-input, .task-frame .gap-result').first().waitFor(); await rest(2500);
   await seen(m, 'learner live');

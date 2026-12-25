@@ -1,5 +1,6 @@
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from './firebase';
+import { liveCallable } from '../ai/live/run';
 export const SPEECH_VOICES = ['marin', 'cedar', 'coral', 'ash', 'sage', 'verse', 'alloy', 'ballad', 'echo', 'shimmer'];
 export type SpeechRequest = { text: string; voice: string; accent: string; direction: string; expectedModel?: string };
 export type SpeechTake = { samples: Float32Array; rate: number; transcript: string };
@@ -32,6 +33,5 @@ export async function transcribeRecording(samples: Float32Array, rate: number) {
   return response.data.segments;
 }
 
-export async function draftDialogue(input: {situation:string;focus:string;level:string;turns:number;speakers:{id:string;name:string}[];context?:import('../media/DialogueAudience').DialogueContext}) {
-  return (await httpsCallable<typeof input,{lines:{speaker:string;text:string;direction:string}[]}>(getFunctions(app,'us-central1'),'recordingDialogue',{timeout:240000})(input)).data.lines;
-}
+type DialogueBrief = {situation:string;focus:string;level:string;turns:number;speakers:{id:string;name:string}[];context?:import('../media/DialogueAudience').DialogueContext};
+export const draftDialogue = liveCallable<DialogueBrief,{lines:{speaker:string;text:string;direction:string}[]}>('recordingDialogue',{timeout:240000});

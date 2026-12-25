@@ -32,3 +32,17 @@
 .pub .pr-questions p { font-size: 17px; }
 .pub .pr-questions > p a { color: #8c5331; font-weight: 700; text-underline-offset: 3px; }
 @media (max-width: 860px) { .pr-plans { grid-template-columns: 1fr; } .pub .pr-plans .pr-line { min-height: 0; } .pub .pr { padding: 32px 24px 48px; } .pr-video { padding: 24px; } }
+/* On a phone the table shows one plan at a time, chosen above it. */
+.pr-pick { display: none; }
+.pr-soon { display: inline-block; margin-left: 12px; padding: 5px 10px; border-radius: 999px; background: #f6e6db; color: #7d4a2b; font: 700 13px/1 var(--sans); vertical-align: 4px; white-space: nowrap; }
+@media (max-width: 700px) {
+  .pr-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 16px; padding: 4px; border-radius: 12px; background: #ecebe7; }
+  .pr-pick button { height: 40px; border: 0; border-radius: 9px; background: none; color: #4a4642; font: 700 16px/1 var(--sans); cursor: pointer; }
+  .pr-pick button[aria-pressed='true'] { background: #fff; color: #262420; box-shadow: 0 1px 3px #0002; }
+  .pr-table { min-width: 0; table-layout: fixed; }
+  .pr-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .pr-table :is(th, td) { padding: 14px 0; }
+  .pr-table tbody th { width: 52%; padding-right: 16px; }
+  .pr-table[data-plan='1'] tbody td:not(:nth-child(2)), .pr-table[data-plan='2'] tbody td:not(:nth-child(3)), .pr-table[data-plan='3'] tbody td:not(:nth-child(4)) { display: none; }
+  .pr-table tbody td { background: none !important; }
+}

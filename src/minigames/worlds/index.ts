@@ -1,7 +1,7 @@
 import bridgeAdult from './bridge-adult.webp';
 import popupAdult from './popup-adult.webp';
 import mazeAdult from './maze-adult.webp';
-import type { MiniKind, MiniLook } from '../model';
+import { lookOf, type MiniKind, type MiniLook } from '../model';
 import bridge from './bridge.webp';
 import popup from './popup.webp';
 import maze from './maze.webp';
@@ -31,10 +31,25 @@ import noughtsAdult from './noughts-adult.webp';
 import oddAdult from './odd-adult.webp';
 import missingAdult from './missing-adult.webp';
 import trackAdult from './track-adult.webp';
+import bridgeSimple from './bridge-simple.webp';
+import popupSimple from './popup-simple.webp';
+import mazeSimple from './maze-simple.webp';
+import balloonSimple from './balloon-simple.webp';
+import fruitSimple from './fruit-simple.webp';
+import sortSimple from './sort-simple.webp';
+import safariSimple from './safari-simple.webp';
+import drumsSimple from './drums-simple.webp';
+import potatoSimple from './potato-simple.webp';
+import trainSimple from './train-simple.webp';
+import bugsSimple from './bugs-simple.webp';
+import echoSimple from './echo-simple.webp';
+import noughtsSimple from './noughts-simple.webp';
+import oddSimple from './odd-simple.webp';
+import missingSimple from './missing-simple.webp';
+import trackSimple from './track-simple.webp';
 
 // A picture of each game's world, 4:3 (960 by 720) like the game's own frame, without its score and clue: on the start page, in My Files and
-// behind a game that isn't ready to play yet. Each game has one for
-// each look; a new game needs both.
+// behind a game that isn't ready to play yet. Each game has one for each look; a new game needs all three.
 export const WORLDS: Record<MiniKind, string> = {
   bridge, popup, maze, balloon, fruit, sort, safari, drums, potato, train, bugs, echo, noughts, odd, missing, track,
 };
@@ -43,7 +58,14 @@ const ADULT: Record<MiniKind, string> = {
   noughts: noughtsAdult, odd: oddAdult, missing: missingAdult, track: trackAdult,
   train: trainAdult, bugs: bugsAdult, echo: echoAdult, safari: safariAdult, drums: drumsAdult, potato: potatoAdult,
 };
-/** The game in this look: its grown-up world where it has a picture of one. */
-export const pictureOf = (k: MiniKind, look: MiniLook) => (look === 'adult' ? ADULT : WORLDS)[k];
-/** A minigame file's picture; nothing for any other file. */
-export const worldOf = (d?: { kind?: string; mini?: { game: MiniKind } }) => (d?.kind === 'minigame' ? WORLDS[d.mini?.game ?? 'bridge'] : undefined);
+const SIMPLE: Record<MiniKind, string> = {
+  bridge: bridgeSimple, popup: popupSimple, maze: mazeSimple, balloon: balloonSimple, fruit: fruitSimple, sort: sortSimple,
+  noughts: noughtsSimple, odd: oddSimple, missing: missingSimple, track: trackSimple,
+  train: trainSimple, bugs: bugsSimple, echo: echoSimple, safari: safariSimple, drums: drumsSimple, potato: potatoSimple,
+};
+/** The game in this look: its grown-up world, or the one in cut paper. */
+export const pictureOf = (k: MiniKind, look: MiniLook) => (look === 'adult' ? ADULT : look === 'simple' ? SIMPLE : WORLDS)[k];
+/** A game as a new file shows it, before anyone has chosen a look. */
+export const newWorld = (game: MiniKind) => pictureOf(game, lookOf({ game }));
+/** A minigame file's picture, in the file's look; nothing for any other file. */
+export const worldOf = (d?: { kind?: string; mini?: { game: MiniKind; look?: MiniLook } }) => (d?.kind === 'minigame' ? pictureOf(d.mini?.game ?? 'bridge', lookOf(d.mini ?? { game: 'bridge' })) : undefined);

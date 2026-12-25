@@ -1,7 +1,7 @@
 import { MediaBlockSchema, InlineMediaSchema } from './mediaSchema';
 import { NSelect } from '../components/Select';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps, type Editor } from '@tiptap/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { registerElement, type BarChoice, type ElementProps } from './elementKinds';
 import { ElementPanel, PCheck, PField, PHint, PSeg } from './ElementPanel';
@@ -13,6 +13,7 @@ import { MediaPlayer, SCRIPT_MODES, type ScriptMode } from '../media/Player';
 import { MediaDialog, type MediaTab } from '../media/MediaDialog';
 import { recordingEditorUrl } from '../lib/recordingScript';
 import { useAuth } from '../lib/auth';
+import { showToast } from '../components/Window';
 import { UiIcon } from '../components/UiIcon';
 import { AppLogo } from '../components/AppGrid';
 
@@ -36,13 +37,11 @@ export async function saveScript(uid: string | undefined, classId: string, media
 // The Settings panel and the bar ask the view for the windows it keeps (Replace) by this event.
 const MEDIA_ACT = 'll:media-act';
 const mediaAct = (pos: number) => window.dispatchEvent(new CustomEvent(MEDIA_ACT, { detail: { pos } }));
-// Insert › Record your voice: open Record on the empty sound block just added before the cursor.
-export function recordInto(editor: Editor) {
-  const at = editor.state.selection.from;
-  let pos = -1;
-  editor.state.doc.descendants((node, p) => { if (node.type.name === 'media' && !node.attrs.media && p < at) pos = p; });
-  if (pos >= 0) window.setTimeout(() => mediaAct(pos), 50);
-}
+// Adding a sound or a video opens the window to choose one first, and nothing is in the text until something is
+// chosen, as with pictures. The lesson's task editor answers (TaskEditor). True when a window opened; anywhere else
+// an empty player goes in, with its own buttons.
+export const ADD_MEDIA = 'll:add-media';
+export const askForMedia = (editor: Editor, tab: MediaTab = 'archive') => !window.dispatchEvent(new CustomEvent(ADD_MEDIA, { cancelable: true, detail: { editor, tab } }));
 const mediaSpace = (a: MediaAttrs, classId: string, uid?: string) => classId || a.space || (uid ? `user:${uid}` : '');
 const editMedia = (a: MediaAttrs, space: string) => window.open(a.kind === 'video' ? `/media/video/file-${encodeURIComponent(a.archiveId || a.media)}?class=${encodeURIComponent(space)}&media=${encodeURIComponent(a.media)}` : recordingEditorUrl(space, a.media, a.archiveId), '_blank');
 
@@ -53,18 +52,6 @@ function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeVie
   const inline = node.type.name === 'inlineMedia';
   const space = mediaSpace(a, classId, user?.uid);
   const [dialog, setDialog] = useState<MediaTab | null>(null);
-  const uploadTarget = useRef('');
-  useEffect(() => {
-    const channel = new BroadcastChannel('elt-recording-upload');
-    channel.onmessage = (event: MessageEvent) => {
-      const result = event.data;
-      if (result?.type !== 'saved' || result.target !== uploadTarget.current || result.classId !== space) return;
-      updateAttributes({ media: result.mediaId, archiveId: result.archiveId, kind: result.kind === 'video' ? 'video' : 'audio', title: result.title, space: classId ? '' : space });
-      channel.postMessage({ type: 'added', target: result.target });
-      uploadTarget.current = '';
-    };
-    return () => channel.close();
-  }, [classId, space, updateAttributes]);
   useEffect(() => {
     const on = (e: Event) => {
       if (typeof getPos === 'function' && getPos() === (e as CustomEvent<{ pos: number }>).detail.pos) setDialog('record');
@@ -72,13 +59,6 @@ function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeVie
     window.addEventListener(MEDIA_ACT, on);
     return () => window.removeEventListener(MEDIA_ACT, on);
   }, [getPos]);
-  const openUpload = () => {
-    const target = crypto.randomUUID();
-    const query = new URLSearchParams({ class: space, target });
-    const opened = window.open(`/media/recording/new?${query}`, '_blank');
-    if (opened) uploadTarget.current = target;
-    else setDialog('upload');
-  };
   const label = a.kind === 'video' ? 'Video' : 'Recording';
   if (!editor.isEditable) return <NodeViewWrapper as={inline?'span':'div'} className={inline?'inline-media im-'+(a.size||'m'):'task-media'} contentEditable={false}><MediaPlayer inline={inline} classId={space} mediaId={a.media} title={a.title} scriptMode={a.scriptMode} plays={a.plays} teaching={profile?.role==='teacher'} mute={a.mute??[]}/></NodeViewWrapper>;
 
@@ -91,7 +71,7 @@ function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeVie
           ['link', 'link', 'YouTube or link'],
         ] as const
       ).map(([k, icon, l]) => (
-        <button key={k} type="button" className="md-start-btn" onClick={() => k === 'upload' ? openUpload() : setDialog(k)} disabled={!space}>
+        <button key={k} type="button" className="md-start-btn" onClick={() => setDialog(k)} disabled={!space}>
           <UiIcon name={icon} size={20} />
           {l}
         </button>
@@ -127,6 +107,7 @@ function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeVie
           onPick={(p) => {
             updateAttributes({ media: p.mediaId, archiveId: p.archiveId, kind: p.kind, title: p.title, space: classId ? '' : space });
             setDialog(null);
+            if (dialog !== 'archive' && dialog !== 'link') showToast('It’s in your task.');
           }}
         />
       )}

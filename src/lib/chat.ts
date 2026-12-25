@@ -1,12 +1,13 @@
 import { quietNow } from './status';
 import { useEffect, useMemo, useState } from 'react';
-import { addDoc, collection, doc, getDoc, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, arrayUnion, arrayRemove, increment, writeBatch, type DocumentData } from 'firebase/firestore';
+import { addDoc, collection, doc, FieldPath, getDoc, getDocs, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, arrayUnion, arrayRemove, increment, writeBatch, type DocumentData } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import type { JSONContent } from '@tiptap/react';
 import { app, db, rtdb } from './firebase';
 import { onDisconnect, onValue, ref, remove, set } from 'firebase/database';
 import type { AnswerKey } from './questions';
-import { groupWith } from './groupMembers';
+import { oldIcon } from '../emoji/icons';
+import { groupWith, groupWithout, managesGroup } from './groupMembers';
 
 // Messages. Learners write to classmates and their teachers; teachers write to learners in
 // their classes and to colleagues. Chats are one to one or groups. A message is rich: the
@@ -139,8 +140,18 @@ export async function openChat(me: Person, others: Person[], title = ''): Promis
   const r = await addDoc(col, { ...base, kind: 'group', title: title.trim() || people.map((p) => p.name.split(' ')[0]).join(', ') });
   return r.id;
 }
+/** The class's own chat, named after it, with its learners: the one already there (with anyone who joined since), or a new one. */
+export async function openClassChat(me: Person, c: { id: string; name: string }, learners: Person[]): Promise<string> {
+  const mine = await getDocs(query(col, where('members', 'array-contains', me.key)));
+  const there = mine.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Chat, 'id'>) })).find((x) => x.kind === 'group' && x.classId === c.id && x.title === c.name);
+  if (!there) return openChat(me, learners, c.name);
+  const joined = learners.filter((l) => !there.members.includes(l.key));
+  if (joined.length && managesGroup(there, me.key)) await addToGroup(there, joined);
+  return there.id;
+}
 // Only the teacher who started the group can (managesGroup). The class a group belongs to never changes.
 export const addToGroup = (c: Chat, people: Person[]) => updateDoc(doc(col, c.id), groupWith(c, people));
+export const removeFromGroup = (c: Chat, key: string) => updateDoc(doc(col, c.id), groupWithout(c, key));
 // Deleting a chat: the person who started it deletes it for everyone; anyone else deletes it from
 // their own list, with its messages so far (as in WhatsApp). A new message brings it back.
 export const deletesForAll = (c: Chat, me: string) => c.createdBy === me;
@@ -179,6 +190,7 @@ export function plainOf(n?: JSONContent | null): string {
   if (n.type === 'text') return n.text ?? '';
   if (n.type === 'mention') return '@' + (n.attrs?.label ?? '');
   if (n.type === 'hardBreak') return ' ';
+  if (n.type === 'icon') return oldIcon(String(n.attrs?.name))?.[0] ?? '';
   const inner = (n.content ?? []).map(plainOf).join(n.type === 'doc' ? ' ' : '');
   return inner;
 }
@@ -219,7 +231,7 @@ const changeMessage = (c: Chat, id: string, patch: DocumentData) => {
 };
 export const editMsg = (c: Chat, id: string, patch: Partial<Msg>) => changeMessage(c, id, JSON.parse(JSON.stringify({ ...patch, edited: Date.now() })));
 export const deleteMsg = (c: Chat, id: string) => changeMessage(c, id, { deleted: true, content: null, text: '', key: {}, share: null, blocks: 0 });
-// For a minute after deleting, the sender can bring the message back.
+// Just after deleting, the sender can bring the message back (the Undo notice, or Ctrl+Z).
 export const UNDO_MS = 60_000;
 const undoable = new Map<string, { chat: string; data: Record<string, unknown>; until: number }>();
 export function deleteWithUndo(c: Chat, m: Msg) {
@@ -228,23 +240,19 @@ export function deleteWithUndo(c: Chat, m: Msg) {
   undoable.set(m.id, { chat: c.id, until: Date.now() + UNDO_MS, data: JSON.parse(JSON.stringify({ content: rest.content ?? null, text: rest.text ?? '', key: rest.key ?? {}, share: rest.share ?? null, blocks: rest.blocks ?? 0 })) });
   return deleteMsg(c, m.id);
 }
-export const undoUntil = (id: string) => {
-  const u = undoable.get(id);
-  return u && u.until > Date.now() ? u.until : 0;
-};
 export async function undoDelete(c: Chat, id: string) {
   const u = undoable.get(id);
   if (!u || u.until < Date.now()) return;
   await changeMessage(c, id, { ...u.data, deleted: false });
   undoable.delete(id);
 }
-// Quick reactions: a few of the app's own emoji, and any other from the full set.
+// Quick reactions, under the names the first ones had (src/emoji/icons.ts). Any other emoji is kept as itself.
 export const QUICK_REACTS = ['thumbsup', 'love', 'laugh', 'wow', 'think', 'sad'];
 // Older reactions were words.
 export const WORD_REACTS: Record<string, string> = { thanks: 'Thanks', gotit: 'Got it', great: 'Great', question: 'Question' };
 export function react(c: Chat, m: Msg, r: string, me: string) {
   const on = (m.reactions?.[r] ?? []).includes(me);
-  return updateDoc(doc(msgsCol(c.id), m.id), { [`reactions.${r}`]: on ? arrayRemove(me) : arrayUnion(me) });
+  return updateDoc(doc(msgsCol(c.id), m.id), new FieldPath('reactions', r), on ? arrayRemove(me) : arrayUnion(me)); // some emoji can't stand in a dotted path
 }
 
 export const isSelf = (c: Chat) => c.kind === 'dm' && c.members.length === 1;

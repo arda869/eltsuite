@@ -1,0 +1,10 @@
+/* The bar of the Recording editor and video mode (EditorBar.tsx): the title with File, Edit, Add and Help under it, as
+   close together as in every other file (.suite-menu-row in identity.css). */
+html:root .sx-bar:has(.sx-menus) { --suite-header-height: 52px; }
+html:root .ed-names:has(> .sx-menus) { gap: 0; }
+html:root .ed-top input.sx-name { height: 22px; font: 500 18px/20px var(--serif); }
+.sx-menus { flex: none; margin: -2px 0 0 -7px; }
+.sx-menus .document-menubar { position: static; width: auto; height: 24px; min-height: 24px; display: flex; align-items: center; gap: 0; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.sx-menus .document-menu { position: relative; }
+.sx-menus .document-menu-trigger { height: 24px; min-height: 24px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); font: 500 13.5px var(--sans); cursor: pointer; }
+.sx-menus .document-menu-trigger:is(:hover, .on) { background: var(--menu-hover); }

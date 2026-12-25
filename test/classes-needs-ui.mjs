@@ -60,8 +60,9 @@ try {
   const waits = card.locator('.th-need.wait');
   await teacher.goto(base + '/classes');
   await card.waitFor();
-  await card.locator('.th-need.calm').waitFor();
+  await teacher.waitForTimeout(1500); // the counts load after the card
   assert.equal(await waits.count(), 0, 'a class with nothing waiting shows no count');
+  assert.doesNotMatch(await card.innerText(), /Nothing needs you/, 'and says nothing about it');
 
   // A learner hands in the homework. The teacher's list counts it without a reload.
   learner = await ctx.newPage();
@@ -73,7 +74,7 @@ try {
   await learner.getByPlaceholder('Write your answer here').fill('Dear Sam, we went to the coast and swam every morning. The town was quiet and the food was great.');
   await learner.getByRole('button', { name: 'Hand in', exact: true }).click();
   await teacher.waitForFunction((cid) => [...document.querySelectorAll('.class-card')].some((c) => c.querySelector(`a[href="/class/${cid}"]`) && c.querySelector('.th-need.wait[data-need="mark"]')?.textContent?.replace(/\s+/g, ' ').trim() === '1 to mark'), demo.classId);
-  assert.equal(await card.locator('.th-need.calm').count(), 0, 'the calm line goes when something waits');
+  assert.equal(await waits.count(), 1, 'one count shows when something waits');
   assert.equal(await waits.first().getAttribute('href'), `/class/${demo.classId}`, 'the count opens the class');
   const stored = await teacher.evaluate(({ cid, uid, TASK }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${cid}/answers/${TASK}_${uid}`], { cid: demo.classId, uid: demo.miaUid, TASK });
   assert.deepEqual(stored.toMark, ['w1'], 'handing in records the long answer to read');
@@ -84,7 +85,7 @@ try {
     const { saveMark } = await import('/src/lib/tasks.ts');
     await saveMark(cid, TASK, uid, 'w1', { score: 4, max: 5, comment: 'Lovely details.' });
   }, { cid: demo.classId, uid: demo.miaUid, TASK });
-  await card.locator('.th-need.calm').waitFor();
+  await waits.first().waitFor({ state: 'detached' });
   assert.equal(await waits.count(), 0, 'marked work leaves no count');
 
   // The teacher asks for a correction; the learner sends it back and the list counts it.
@@ -106,10 +107,30 @@ try {
   await row.locator('.cw-note[data-note="here"]').filter({ hasText: '1 in it now' }).waitFor();
   assert.match(await row.locator('.cw-note').textContent(), /Mia Chan/, 'who is here is named for screen readers');
   assert.equal(await row.locator('.cw-note').count(), 1, 'a row has one note');
-  // What waits for the teacher is in one line above the list, and opens the task that waits.
+  // What waits for the teacher is in one line above the list, and opens the work itself, ready to look at.
   const needs = teacher.locator('.cw-needs');
   await needs.filter({ hasText: 'correction' }).waitFor();
-  assert.equal(await needs.getAttribute('href'), `/class/${demo.classId}/lesson/${ITEM}?task=${TASK}`, 'the line opens the task that waits');
+  await needs.click();
+  const work = teacher.getByRole('dialog', { name: 'Mia Chan', exact: true });
+  await work.getByText('Before', { exact: true }).waitFor();
+  await work.getByRole('button', { name: 'Approve', exact: true }).waitFor();
+  assert.equal((await work.innerText()).split('The town was quiet').length - 1, 1, 'the learner’s writing is there to look at, once');
+  assert.equal(await work.getByLabel('A comment for the learner').inputValue(), 'Lovely details.', 'the comment already given is there');
+  await axeOurs(teacher, 'Marking window');
+  if (shots) await teacher.screenshot({ path: `${shots}/mark-window.png` });
+  // A mark is kept when the teacher goes on: there is no Save to forget.
+  await work.locator('.mark-score input').fill('5');
+  await work.getByRole('button', { name: 'Done', exact: true }).click();
+  await work.waitFor({ state: 'detached' });
+  await teacher.waitForFunction(([cid, uid, task]) => { const fs = JSON.parse(localStorage.mockfs || '{}'); return Object.entries(fs).some(([k, v]) => k.startsWith(`classes/${cid}/answers/`) && v.learnerUid === uid && v.taskId === task && v.marks?.w1?.score === 5); }, [demo.classId, demo.miaUid, TASK]);
+  // Reports lists the same work, and opens it in the same window.
+  await teacher.getByRole('button', { name: 'Reports', exact: true }).click();
+  await teacher.getByRole('tab', { name: 'To mark (1)', exact: true }).click();
+  await teacher.locator('.rp-marks button').filter({ hasText: 'Mia Chan' }).click();
+  await work.getByRole('button', { name: 'Approve', exact: true }).waitFor();
+  await teacher.keyboard.press('Escape');
+  await work.waitFor({ state: 'detached' });
+  await teacher.getByRole('button', { name: 'Lessons', exact: true }).click();
   // The other row, with nothing waiting, says how far learners are.
   await teacher.locator('#item-needs-diary .cw-note[data-note="done"]').filter({ hasText: '0 of 6 done' }).waitFor();
   await axeOurs(teacher, 'Class page');

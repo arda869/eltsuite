@@ -1,3 +1,4 @@
+import { tr } from '../lib/terms';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { UiIcon } from './UiIcon';
 import { Chevron } from './Chevron';
@@ -46,12 +47,12 @@ export function ModeMenu({ mode, live, online = 0, onMode, viewAs, children, noE
           <Chevron open={open} className="mode-caret" />
         </button>
       ) :
-      <button type="button" className={'mode-btn m-' + mode + (live ? ' live' : '') + (main ? ' is-primary' : '')} aria-label={main && !live ? undefined : cur.label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      <button type="button" className={'mode-btn m-' + mode + (live ? ' live' : '') + (main ? ' is-primary' : '')} aria-label={main && !live ? undefined : tr(cur.label)} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <UiIcon name={main ? 'sync' : cur.icon} />
         {/* In a lesson's bar the button is the lesson's main action: Teach live. Editing and As a learner have their own places. */}
         <span className="mode-label">
           {/* The bar's Live chip already says it is live. */}
-          {main ? (live ? 'Teaching' : 'Teach live') : cur.label}
+          {main ? (live ? 'Teaching' : 'Teach live') : tr(cur.label)}
           {!main && live && mode === 'edit' ? ' · live' : ''}
         </span>
         <Chevron open={open} className="mode-caret" />
@@ -78,7 +79,7 @@ export function ModeMenu({ mode, live, online = 0, onMode, viewAs, children, noE
               <UiIcon name="sync" />
               <span className="mode-text">
                 <span>Teaching</span>
-                <span className="hint">{live ? `Live${online ? ` · ${online} ${online === 1 ? 'learner' : 'learners'} online` : ''}` : 'Go live: learners follow you and you see their answers'}</span>
+                <span className="hint">{live ? `Live${online ? ` · ${online} ${online === 1 ? 'learner' : 'learners'} online` : ''}` : 'Go live and see your learners’ answers as they work'}</span>
               </span>
             </button>
             {/* Ending the lesson is a button of its own in the bar (LiveBar.tsx). */}
@@ -93,7 +94,7 @@ export function ModeMenu({ mode, live, online = 0, onMode, viewAs, children, noE
             <button role="menuitemradio" aria-checked={mode === 'preview'} className="mode-main" onClick={() => pick('preview')}>
               <UiIcon name="revealAll" />
               <span className="mode-text">
-                <span>As a learner</span>
+                <span>{tr('As a learner')}</span>
                 <span className="hint">Try the lesson as a learner sees it; nothing is saved</span>
               </span>
             </button>

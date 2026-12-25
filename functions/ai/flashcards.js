@@ -9,6 +9,7 @@ import { generate } from './provider.js';
 import { checkModel, reserveBudget, settleBudget } from './budget.js';
 import { usageContext, chargeFeature } from './feature-usage.js';
 import { JOB_MODEL } from './models.js';
+import { flashcardsView, showJob } from './live-jobs.js';
 import { checkFlashcards, flashcardInput, flashcardSchema, flashcardText } from './flashcard-drafts-core.js';
 
 export async function draftFlashcards(req, { db = getFirestore(), generateImpl = generate } = {}) {
@@ -33,6 +34,7 @@ export async function draftFlashcards(req, { db = getFirestore(), generateImpl =
     throw new HttpsError('resource-exhausted', 'AI is unavailable for this just now. You can still add the cards yourself.');
   });
   try {
+    showJob('flashcard_drafts', flashcardsView, { read: [input.level ? `Writing for ${input.level} learners.` : ''] });
     const r = await generateImpl({
       apiKey: undefined,
       model,

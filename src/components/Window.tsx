@@ -73,7 +73,12 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
     };
     const frame = window.requestAnimationFrame(() => { if (!el.contains(doc.activeElement)) enter(); });
     // What had focus may go as the page of the window loads: the window keeps it then.
-    const settle = window.setTimeout(() => { if ((doc.activeElement === doc.body || doc.activeElement === el) && open.at(-1) === el) enter(); }, 400);
+    // Someone already typing has only lost it while their line is set up again: wait for that, never move them.
+    let typing = false;
+    const typed = () => { typing = true; };
+    for (const what of ['keydown', 'input']) el.addEventListener(what, typed, true);
+    const lost = () => (doc.activeElement === doc.body || doc.activeElement === el) && open.at(-1) === el;
+    let settle = window.setTimeout(() => { if (!lost()) return; if (!typing) enter(); else settle = window.setTimeout(() => { if (lost()) enter(); }, 400); }, 400);
     // Escape and Tab while nothing in the window has focus (after a click on the scrim, or when a button went).
     const loose = (e: KeyboardEvent) => {
       if (e.key === 'Tab' && !e.defaultPrevented && open.at(-1) === el && doc.activeElement === doc.body && !doc.querySelector('.pv')) {
@@ -92,6 +97,7 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
     return () => {
       window.cancelAnimationFrame(frame);
       window.clearTimeout(settle);
+      for (const what of ['keydown', 'input']) el.removeEventListener(what, typed, true);
       letGo?.();
       doc.removeEventListener('keydown', loose);
       const at = open.indexOf(el);
@@ -239,9 +245,6 @@ export type WindowProps = {
   /** Clicks in the window stay in it, for one opened from inside something that listens for them (a
    * card, a block in the lesson editor); 'keys': its keys too. */
   contained?: boolean | 'keys';
-  /** Drawn where it is written, not over the whole page: for an editor that can be popped out into a
-   * page of its own (SuiteScript). */
-  inPlace?: boolean;
   /** Drag the window by its header. */
   onHeadPointerDown?: (e: ReactPointerEvent<HTMLElement>) => void;
   /** Anything else for the window's own element (style, data-*, drop handlers). */
@@ -253,7 +256,7 @@ export type WindowProps = {
   children?: ReactNode;
 };
 
-export function Window({ title, kicker, sub, label, onClose, closeDisabled, size = 'md', steady, note, actions, footer, head, headActions, initial, hidden, outsideCloses = true, onOutsideClick, onSubmit, onPaste, bare, role = 'dialog', contained, inPlace, onHeadPointerDown, box: more, className = '', backClassName = '', bodyClassName = '', children }: WindowProps) {
+export function Window({ title, kicker, sub, label, onClose, closeDisabled, size = 'md', steady, note, actions, footer, head, headActions, initial, hidden, outsideCloses = true, onOutsideClick, onSubmit, onPaste, bare, role = 'dialog', contained, onHeadPointerDown, box: more, className = '', backClassName = '', bodyClassName = '', children }: WindowProps) {
   const box = useRef<HTMLElement | null>(null);
   const fromChat = useContext(FromChat);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -291,7 +294,7 @@ export function Window({ title, kicker, sub, label, onClose, closeDisabled, size
         : <section {...props}>{inner}</section>}
     </div>
   );
-  return inPlace ? frame : createPortal(frame, document.body);
+  return createPortal(frame, document.body);
 }
 
 // ------------------------------------------------------------------ the rail of sections or sources
@@ -466,7 +469,8 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
   max?: number;
   initialQuery?: string;
   /** Everyone (or None) beside each group's heading: a whole class at once. */
-  groupToggle?: boolean;
+  /** Everyone or None beside each group's name; `only` leaves some rows out where others are there (“All learners”). */
+  groupToggle?: boolean | { only: (o: PersonOption) => boolean; label: string };
 }) {
   const [q, setQ] = useState(initialQuery);
   const [hi, setHi] = useState(0);
@@ -488,6 +492,8 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
     if (!single && chosen.has(p.key)) onUnpick?.(p.key);
     else onPick(p);
     setQ('');
+    // A list over the window closes with each pick, so what the window does next is in sight. Typing or the arrows open it again.
+    if (popup) setOpen(false);
     if (!single) input.current?.focus();
   };
   const addEmails = (text: string) => {
@@ -517,9 +523,10 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
             <span className="wpp-grp-h">
               <span aria-hidden="true">{g.name}</span>
               {groupToggle && !single && !popup && g.rows.filter((r) => !r.disabled).length > 1 && (() => {
-                const rows = g.rows.filter((r) => !r.disabled);
+                const free = g.rows.filter((r) => !r.disabled), some = typeof groupToggle === 'object' ? free.filter(groupToggle.only) : free;
+                const rows = some.length ? some : free, word = typeof groupToggle === 'object' && some.length && some.length < free.length ? groupToggle.label : 'Everyone';
                 const all = rows.every((r) => chosen.has(r.key));
-                return <button type="button" className="wpp-grp-all" onClick={() => rows.forEach((r) => (all ? onUnpick?.(r.key) : !chosen.has(r.key) && onPick(r)))} aria-label={`${all ? 'Choose no one in' : 'Choose everyone in'} ${g.name}`}>{all ? 'None' : 'Everyone'}</button>;
+                return <button type="button" className="wpp-grp-all" onClick={() => rows.forEach((r) => (all ? onUnpick?.(r.key) : !chosen.has(r.key) && onPick(r)))} aria-label={`${all ? 'Choose no one in' : word === 'Everyone' ? 'Choose everyone in' : `${word} in`} ${g.name}`}>{all ? 'None' : word}</button>;
               })()}
             </span>
           )}
@@ -574,7 +581,8 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
           onChange={(e) => { setQ(e.target.value); setOpen(true); }}
           onFocus={() => { if (!popup) setOpen(true); }}
           onClick={() => setOpen(true)}
-          onBlur={() => { if (popup) window.setTimeout(() => setOpen(false), 120); }}
+          // Back in the box before then (a second person, straight after Cancel): the list they have just opened stays.
+          onBlur={() => { if (popup) window.setTimeout(() => { if (document.activeElement !== input.current) setOpen(false); }, 120); }}
           onPaste={(e: ReactClipboardEvent<HTMLInputElement>) => {
             if (!emails) return;
             const text = e.clipboardData.getData('text');
@@ -584,7 +592,7 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               e.preventDefault();
               setOpen(true);
-              if (found.length) setHi((h) => (Math.min(h, found.length - 1) + (e.key === 'ArrowDown' ? 1 : found.length - 1)) % found.length);
+              if (found.length && shown) setHi((h) => (Math.min(h, found.length - 1) + (e.key === 'ArrowDown' ? 1 : found.length - 1)) % found.length);
             } else if (e.key === 'Enter') {
               if (shown && found[at]) { e.preventDefault(); choose(found[at]); }
               else if (emails && addEmails(q)) { e.preventDefault(); setQ(''); }
@@ -618,7 +626,9 @@ export function ProgressMarkIcon({ mark }: { mark: ProgressMark }) {
 type ToastMsg = { id: number; text: string };
 let pushToast: ((t: ToastMsg) => void) | null = null;
 let toastId = 1;
-/** A small green message at the bottom centre for 2.5 seconds, for things that need no decision.
+/** Long enough to read: 2.5 seconds, more for a longer message. */
+const toastTime = (text: string) => Math.max(2500, text.length * 65);
+/** A small green message at the bottom centre that goes by itself, for things that need no decision.
  * It never takes focus; screen readers hear it. */
 export function showToast(text: string) {
   if (pushToast) pushToast({ id: toastId++, text });
@@ -627,7 +637,7 @@ export function showToast(text: string) {
 
 function ToastBody({ text }: { text: string }) {
   return (
-    <div className="wn-toast">
+    <div className="wn-toast" style={{ animationDuration: `${toastTime(text)}ms` }}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.6 2.5L16 9.5" /></svg>
       <span>{text}</span>
     </div>
@@ -644,7 +654,7 @@ export function ToastHost() {
   }, []);
   useEffect(() => {
     if (!t) return;
-    const timer = window.setTimeout(() => setT(null), 2500);
+    const timer = window.setTimeout(() => setT(null), toastTime(t.text));
     return () => window.clearTimeout(timer);
   }, [t]);
   return createPortal(<div className="wn-toast-wrap" role="status" aria-live="polite">{t && <ToastBody key={t.id} text={t.text} />}</div>, document.body);
@@ -658,7 +668,7 @@ export function Toast({ message, onDismiss }: { message: string; onDismiss: () =
   const [own] = useState(() => !pushToast);
   useEffect(() => {
     if (!own) showToast(message);
-    const timer = window.setTimeout(() => done.current(), 2500);
+    const timer = window.setTimeout(() => done.current(), toastTime(message));
     return () => window.clearTimeout(timer);
   }, [message, own]);
   return own ? createPortal(<div className="wn-toast-wrap" role="status" aria-live="polite"><ToastBody text={message} /></div>, document.body) : null;

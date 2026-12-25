@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import { Wordmark } from './Mark';
 
 // When a part of the app fails to load (often: a new version was published while the tab was
 // open), the page reloads itself once; anything else shows a short note with a reload button,
@@ -35,17 +36,16 @@ export class AppError extends Component<{ children: ReactNode }, { err: unknown 
   }
   render() {
     if (!this.state.err) return this.props.children;
-    const publicPage=['/','/pricing','/about','/signin','/contact','/privacy','/terms'].includes(window.location.pathname);
-    if(publicPage)return <div className="app-err" role="alert"><h1>This page isn’t available right now.</h1><p>We’re having trouble opening it. Please try again in a moment.</p><button className="btn primary" onClick={()=>window.location.reload()}>Try Again</button><a href="/">Return to Homepage</a></div>;
     return (
-      <div className="app-err" role="alert">
-        <strong>This page couldn’t load</strong>
-        <span className="hint">{isChunkError(this.state.err) ? 'ELT Suite has been updated. Reload the page to open the latest version.' : 'Try reloading the page. If the problem continues, return to teacher sign-in. Any unsaved changes may need to be entered again.'}</span>
-        <a className="btn" href="https://eltsuite.com/">Teacher sign-in</a>
-        <button type="button" className="btn primary" onClick={() => window.location.reload()}>
-          Reload
-        </button>
-      </div>
+      <main className="app-err">
+        <Wordmark />
+        <h1 role="alert">We couldn’t open this page</h1>
+        <p>{isChunkError(this.state.err) ? 'There’s a new version of ELT Suite. Reload the page to open it.' : 'Reload it to try again. If it keeps happening, go back to the start.'}</p>
+        <span className="app-err-acts">
+          <button type="button" className="btn primary" onClick={() => window.location.reload()}>Reload</button>
+          <a className="btn" href="/">Go to the start</a>
+        </span>
+      </main>
     );
   }
 }

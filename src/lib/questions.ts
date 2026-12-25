@@ -340,6 +340,9 @@ const reflectAnswered = (r: Response) => {
   const v = r as { ratings?: Record<string, unknown> };
   return !!v.ratings && Object.values(v.ratings).some((x) => (typeof x === 'number' ? x > 0 || x === 0 : Array.isArray(x) ? x.length > 0 : typeof x === 'string' && !!x.trim()));
 };
+/** Nothing to check by itself: writing, opinions and forms go to the teacher. Their button says “Hand in”. */
+export const isHandedIn = (q: { type: string }) => q.type === 'writing' || q.type === 'reflect' || q.type === 'tt';
+
 export const isAnswered = (r: Response): boolean =>
   !!r && typeof r === 'object' && !Array.isArray(r) && 'files' in (r as object) ? ((r as { files: unknown[] }).files?.length ?? 0) > 0 :
   !!r && typeof r === 'object' && !Array.isArray(r) && 'pick' in (r as object) ? (Array.isArray((r as { pick: unknown }).pick) ? ((r as { pick: unknown[] }).pick.length > 0) : typeof (r as { pick: unknown }).pick === 'number') :
@@ -410,4 +413,19 @@ export function scoreTask(qs: QRef[], key: AnswerKey, responses: Responses) {
     max += s.max;
   }
   return { score: got, total: max, hasWriting: qs.some((q) => q.type === 'writing' || q.type === 'reflect' || q.type === 'upload') };
+}
+
+/** A piece of writing that is clearly shorter than its teacher asked for (under four fifths), if there is one. */
+export function shortWriting(content: JSONContent | null | undefined, responses: Record<string, Response>): { words: number; min: number } | null {
+  let found: { words: number; min: number } | null = null;
+  const walk = (n: JSONContent) => {
+    const min = Number(n.attrs?.minWords) || 0;
+    if (!found && n.type === 'writing' && min) {
+      const words = splitWords(textOf(responses[n.attrs!.id as string])).length;
+      if (words && words < min * 0.8) found = { words, min };
+    }
+    n.content?.forEach(walk);
+  };
+  if (content) walk(content);
+  return found;
 }

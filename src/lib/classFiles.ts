@@ -15,7 +15,8 @@ export type LessonType = 'lesson' | 'homework' | 'exam' | 'practice';
 export type ClassLesson = { mode?: LessonMode; type?: LessonType; classId: string; className: string; itemId: string; title: string; topic: string; at: number; editors: Record<string, string>; shared?: boolean; owner?: string; themeColor?: string; schedule?: number; due?: number };
 // schedule: when the lesson is planned to be taught (items' schedule.at); due: self-practice's due date. My Files' Home uses both.
 
-export function useClassLessons(uid?: string) {
+/** `again`: a number that goes up to read the classes once more, after a lesson was copied into one. */
+export function useClassLessons(uid?: string, again = 0) {
   const [list, setList] = useState<ClassLesson[] | null>(null);
   const [withMe, setWithMe] = useState<ClassLesson[]>([]);
   useEffect(() => {
@@ -76,7 +77,7 @@ export function useClassLessons(uid?: string) {
       stopModes();
       watching.forEach((stop) => stop());
     };
-  }, [uid]);
+  }, [uid, again]);
   return { list, withMe };
 }
 

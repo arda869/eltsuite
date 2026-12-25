@@ -2,7 +2,7 @@ import type { JSONContent } from '@tiptap/core';
 import type { Block, Run } from '../lib/worksheet';
 import { answerOf, asksFrom, bareThing, besideOf, boardOf, BY, GAP, promptAt, sentenceFor, setOf, shownSet, trayAt, WHY, whyOf } from './classicRules';
 import { gatesOf, linesIn, questionOf } from './dashRules';
-import { MINI_SETTINGS, miniName, newMini, playable, type MiniGame } from './model';
+import { MINI_SETTINGS, miniName, newMini, playable, wholeItems, type MiniGame } from './model';
 
 export type MiniPaper = { blocks: Block[]; /** How many questions it numbers. */ count: number; /** Its lines of the answer key, by the question they start from. */ answers: { n: number; label?: string; text: string }[] };
 const line = (t: string, more: Partial<Run> = {}): Block => ({ kind: 'p', runs: [{ t, ...more }] });
@@ -12,7 +12,7 @@ const range = (a: number, count: number) => (count > 1 ? { label: `${a}–${a + 
  *  study and cover. The others are played on screen only, and one line says so. The only place that decides it, so a code to
  *  scan can stand here too (worksheet.ts prints whatever this gives). `before`: how many questions the task has had. */
 export function minigameOnPaper(attrs: JSONContent['attrs'], before = 0): MiniPaper {
-  const had = attrs?.mini as MiniGame | null, mini: MiniGame = { ...newMini(), items: [], ...had, settings: { ...MINI_SETTINGS, ...had?.settings } };
+  const had = attrs?.mini as MiniGame | null, mini: MiniGame = { ...newMini(), ...had, items: wholeItems(had?.items), settings: { ...MINI_SETTINGS, ...had?.settings } };
   const name = miniName(mini.game), title = mini.title.trim(), made = mini.game === 'noughts' ? board(mini, before) : mini.game === 'odd' ? sets(mini, before) : mini.game === 'missing' ? tray(mini, before) : mini.game === 'track' ? choices(mini, before) : null;
   return made ?? { blocks: [line(`${title ? `${title} (${name})` : name} is played on screen.`, { italic: true })], count: 0, answers: [] };
 }

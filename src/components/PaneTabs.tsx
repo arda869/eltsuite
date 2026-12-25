@@ -1,3 +1,4 @@
+import { WinCloseIcon } from './Window';
 import type { ReactNode } from 'react';
 import './rooms/rooms.css';
 
@@ -5,7 +6,7 @@ import './rooms/rooms.css';
 // Task and Tools. A dot says a hand is up; the time left stands on Tools, so it is seen from any tab.
 export type PaneTab = 'people' | 'groups' | 'task' | 'tools';
 const NAMES: Record<PaneTab, string> = { people: 'People', groups: 'Groups', task: 'Task', tools: 'Tools' };
-export function PaneTabs({ tabs, tab, onTab, names, hand, note, onPopOut, popLabel = 'Open in its own window' }: { tabs: PaneTab[]; tab: PaneTab; onTab: (t: PaneTab) => void; names?: Partial<Record<PaneTab, string>>; hand?: boolean; note?: ReactNode; onPopOut?: () => void; popLabel?: string }) {
+export function PaneTabs({ tabs, tab, onTab, names, hand, note, onPopOut, onClose, popLabel = 'Open in its own window' }: { /** On a phone, where the pane lies over the task. */ onClose?: () => void; tabs: PaneTab[]; tab: PaneTab; onTab: (t: PaneTab) => void; names?: Partial<Record<PaneTab, string>>; hand?: boolean; note?: ReactNode; onPopOut?: () => void; popLabel?: string }) {
   return (
     <div className="rm-tabs">
       <div className="rm-tablist" role="tablist" aria-label="In this lesson" onKeyDown={(e) => {
@@ -21,6 +22,7 @@ export function PaneTabs({ tabs, tab, onTab, names, hand, note, onPopOut, popLab
         ))}
       </div>
       <span className="g" />
+      {onClose && <button type="button" className="pop" aria-label="Back to the task" data-tip="Back to the task" onClick={onClose}><WinCloseIcon /></button>}
       {onPopOut && <button type="button" className="pop" aria-label={popLabel} data-tip={popLabel} onClick={onPopOut}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 5h6v6M19 5l-8 8M10 5H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4" /></svg></button>}
     </div>
   );

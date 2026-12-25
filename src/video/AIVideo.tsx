@@ -1,3 +1,4 @@
+import { AiLiveLine } from "../ai/live/AiLive";
 import { NSelect } from '../components/Select';
 
 import { useAiActivity } from '../components/AiActivity';
@@ -76,7 +77,8 @@ export function AIVideo({
         return [scene()];
       }
     }),
-    [busy, setBusy] = useState("");
+    [busy, setBusy] = useState(""),
+    [recording, setRecording] = useState(false);
   const [failure,setFailure]=useState('');
   useAiActivity({active:!!busy||scenes.some(s=>s.status==='working'),error:failure,title:'Video scene',detail:busy?'Preparing your scene…':'Creating video…',retainResult:!visible||mode==='brief',inWindow:visible&&mode!=='brief',onOpen:()=>{setMode('prompt');onOpen?.();}});
   const timer = useRef(0);
@@ -120,7 +122,7 @@ export function AIVideo({
     return () => clearTimeout(timer.current);
   }, [scenes]); // eslint-disable-line react-hooks/exhaustive-deps
   const perform = async (s: Scene, action: "scene" | "generate") => {
-    setFailure('');setBusy(s.id);
+    setFailure('');setBusy(s.id);setRecording(false);
     try {
       if (action === "scene") {
         const r = await videoCall<{ assetId: string }>({
@@ -159,7 +161,7 @@ export function AIVideo({
     }
   };
   const voice = async (s: Scene) => {
-    setFailure('');setBusy(s.id);
+    setFailure('');setBusy(s.id);setRecording(true);
     try {
       const options = await recordingVoiceOptions();
       const narrator = options.voices.find(v => v.id === 'marin') ?? options.voices[0];
@@ -409,11 +411,10 @@ export function AIVideo({
                 animate that image.
               </p>
             )}
-            {s.status && (
+            {(busy === s.id || s.status === "working") && <AiLiveLine>{s.status === "working" ? "Making the video… It carries on if you leave." : recording ? "Recording the voice-over…" : "Making the picture…"}</AiLiveLine>}
+            {s.status && s.status !== "working" && (
               <p role="status">
-                {s.status === "working"
-                  ? "Making the scene… You can return later."
-                  : s.status === "complete"
+                {s.status === "complete"
                     ? "Scene saved to your library."
                     : s.status === "failed"
                       ? "This scene could not be made. Your timeline is unchanged."

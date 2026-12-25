@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { NSelect } from '../../components/Select';
 import { Window } from '../../components/Window';
+import { MINI_LOOKS } from '../../minigames/model';
 import { MakeVoices } from '../MakeVoices';
 import type { ActivityConfig, ActivitySettings } from '../model';
 import { GRID, gridSpoken, gridWords, validateGrid } from './game';
@@ -41,7 +42,7 @@ export function GridSettings({ config: c, update, onExample }: { config: Activit
       {check('One whole picture at a time, then swap', s.gridWhole === true, (on) => update({ gridWhole: on }))}
     </>}
     <label className="ca-setting">Time<NSelect aria-label="Time" value={String(s.gridMinutes ?? 0)} onChange={(e) => update({ gridMinutes: Number(e.target.value) })}>{[0, 5, 10, 15, 20].map((n) => <option key={n} value={n}>{n ? `${n} minutes` : 'No limit'}</option>)}</NSelect></label>
-    <label className="ca-setting">Look<NSelect aria-label="Look" value={s.look ?? ''} onChange={(e) => update({ look: (e.target.value || undefined) as ActivitySettings['look'] })}><option value="">The same as the class</option><option value="young">Young learner</option><option value="adult">Adult</option></NSelect></label>
+    <label className="ca-setting">Look<NSelect aria-label="Look" value={s.look ?? ''} onChange={(e) => update({ look: (e.target.value || undefined) as ActivitySettings['look'] })}><option value="">The same as the class</option>{MINI_LOOKS.map(([k, name]) => <option key={k} value={k}>{name}</option>)}</NSelect></label>
     {open === 'words' && <Sentences c={c} update={update} onClose={() => setOpen('')} />}
     {open === 'draw' && <DrawPicture c={c} onClose={() => setOpen('')} onDone={(p) => { update({ gridMine: [...mine, p] }); setOpen(''); }} />}
   </>;

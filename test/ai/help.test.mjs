@@ -31,7 +31,7 @@ test('catalogue links and source files are verified, recording limitations expli
   const ids = library.articles.map(a => a.id);
   assert.equal(ids.length, new Set(ids).size);
   for (const a of library.articles) {
-    assert.match(a.href, /^\/(contact|help|privacy|acceptable-use|classes|reading|rooms|media|my-files|collab|timetable|settings|linguistics|pdf|people(\?show=colleagues)?|org-admin|media\/video\/new)$|^\/$/);
+    assert.match(a.href, /^\/(contact|help|privacy|acceptable-use|classes|reading|rooms|media|my-files|collab|resource-hub|timetable|settings|linguistics|pdf|people(\?show=colleagues)?|org-admin|media\/video\/new)$|^\/$/);
     assert.ok(a.steps.length >= 2);
     for (const source of a.source.split('; ')) assert.ok(readFileSync(new URL('../../' + source, import.meta.url), 'utf8').length > 0);
     validate(selectionSchema, { articleIds: [a.id] });
@@ -57,9 +57,20 @@ test('knowledge base covers teacher apps with searchable questions and a bounded
  assert(library.articles.length>=100);
  for(const a of library.articles){assert(a.category);assert(a.questions.length>=2);assert.match(a.reviewedAt,/^\d{4}-\d{2}-\d{2}$/);for(const q of a.questions)assert(exactArticles(library.articles,q).some(x=>x.id===a.id),q);}
  assert(JSON.stringify(routingIndex).length<65000);
- for(const [q,id]of [['How do I generate images?','ai-images'],['Why does my video not move?','animate-image'],['Can I make a song without linking a lesson?','songs'],['Can I import a scanned PDF or Word document?','material-formats']])assert(exactArticles(library.articles,q).some(x=>x.id===id));
+ for(const [q,id]of [['How do I generate images?','ai-images'],['How do I make a picture?','ai-images'],['Why does my video not move?','animate-image'],['Can I make a song without linking a lesson?','songs'],['Can I import a scanned PDF or Word document?','material-formats']])assert(exactArticles(library.articles,q).some(x=>x.id===id));
  assert.equal(normalise('How DO I generate images?!'),'how do i generate images');
  assert.equal(searchArticles(library.articles,'black and white worksheet pictures')[0].id,'image-styles');
  assert(searchArticles(library.articles,'six selected pages').some(a=>a.id==='material-formats'));
  assert.equal(exactArticles(library.articles,'Please delete every learner for me').length,0);
+});
+
+test('running an organisation, sharing a class and the Resource Hub have topics, and Calendar has its name',()=>{
+ for(const [q,id]of [['How do I share a class with another teacher?','co-teachers'],['How do I add a co-teacher?','co-teachers'],['How do I find an activity in the Resource Hub?','hub-find'],['How do I print a Resource Hub activity?','hub-use'],['What happens when a teacher leaves our school?','org-leave'],['How do I add an admin to my organisation?','org-admins'],['How do I see my organisation’s limits?','org-limits'],['How do I add our school logo?','org-branding'],['Where is the Timetable?','timetable']])assert.equal(exactArticles(library.articles,q)[0]?.id,id,q);
+ // What teachers read never calls Calendar by its old name; the old name still finds it.
+ for(const a of library.articles)assert.doesNotMatch([a.title,a.summary,a.action,a.benefit,...a.steps].join(' '),/timetable/i,a.id);
+ // Every question Help offers first is answered from the library, with nothing sent anywhere.
+ const source=readFileSync(new URL('../../src/help/HelpAssistant.tsx',import.meta.url),'utf8');
+ const offered=source.slice(source.indexOf('const STARTERS'),source.indexOf('const support')).match(/'How [^']+'|'What [^']+'|'Can [^']+'/g).map(q=>q.slice(1,-1));
+ assert(offered.length>=30);
+ for(const q of offered)assert(exactArticles(library.articles,q).length,q);
 });

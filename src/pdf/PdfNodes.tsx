@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Node, mergeAttributes, type Editor } from '@tiptap/core';
-import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
+import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, useEditorState, type NodeViewProps } from '@tiptap/react';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
 import { useEditorClass } from '../editor/context';
 import { openMenuAt } from '../components/ContextMenu';
@@ -385,6 +385,8 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
   useSpread();
   const at = toStack(pages, a.page, a.x, a.y);
   const editable = editor.isEditable;
+  // The cursor is in this box: it has the ring.
+  const writing = useEditorState({ editor, selector: ({ editor: e }) => { const p = getPos(), { from, to } = e.state.selection; return e.isFocused && p !== undefined && from > p && to < p + node.nodeSize; } });
   const drag = (mode: 'move' | 'size') => (e: React.PointerEvent) => {
     if (!editable) return;
     e.preventDefault();
@@ -408,7 +410,7 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
     window.addEventListener('pointerup', up);
   };
   return (
-    <NodeViewWrapper ref={ref} data-page={a.page} data-ex={a.box?.ex} className={'pdf-box tone-' + (a.tone || 'paper') + (a.key ? ' is-key' : '') + (a.fs ? ' sized' : '') + (a.art ? ' has-art is-' + a.art.kind : '') + (selected ? ' on' : '')} style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${a.w * 100}%`, ['--mm' as string]: `${(BOX_W * 2.8346) / (pages[a.page]?.w ?? 595)}px`, ['--pdf-w' as string]: `${a.w * BOX_W}px`, ['--pdf-col' as string]: at.pageW / 100, ...(a.fs ? { fontSize: (a.fs * BOX_W) / (pages[a.page]?.w ?? 595) } : {}) }}>
+    <NodeViewWrapper ref={ref} data-page={a.page} data-ex={a.box?.ex} className={'pdf-box tone-' + (a.tone || 'paper') + (a.key ? ' is-key' : '') + (a.fs ? ' sized' : '') + (a.art ? ' has-art is-' + a.art.kind : '') + (selected ? ' on' : '') + (writing ? ' writing' : '')} style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${a.w * 100}%`, ['--mm' as string]: `${(BOX_W * 2.8346) / (pages[a.page]?.w ?? 595)}px`, ['--pdf-w' as string]: `${a.w * BOX_W}px`, ['--pdf-col' as string]: at.pageW / 100, ...(a.fs ? { fontSize: (a.fs * BOX_W) / (pages[a.page]?.w ?? 595) } : {}) }}>
       {editable && (
         <span className="pdf-box-bar" contentEditable={false}>
           <span className="pdf-grip" onPointerDown={drag('move')} data-tip="Drag to move" role="img" aria-label="Move">

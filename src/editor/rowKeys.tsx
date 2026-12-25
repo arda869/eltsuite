@@ -11,11 +11,11 @@ import { composing, keyLabel } from '../lib/keys';
 // Ctrl+Shift+Backspace removes the row from any of its fields. Removing offers Undo.
 //
 // How a list says what it is: data-rows on the list, data-row on each row, data-row-add on its Add
-// button, RowRemove for ×, and tabIndex={-1} on any other button in a row. An activity's table and cards
-// (src/communicative/ItemGrid.tsx, ItemCards.tsx) are found by their own classes.
+// button, RowRemove for ×, and tabIndex={-1} on any other button in a row. An activity's table
+// (src/communicative/ItemGrid.tsx) is found by its own classes.
 
-const ROW = '[data-row], .ig-row, .cv-card';
-const REMOVE = '[data-row-remove], .ig-x, .cv-x';
+const ROW = '[data-row], .ig-row';
+const REMOVE = '[data-row-remove], .ig-x';
 const FIELD = 'input:not([type=checkbox]):not([type=radio]):not([type=file]):not([disabled]), textarea:not([disabled]), [contenteditable="true"]';
 export const REMOVE_ROW_KEYS = 'Mod+Shift+Backspace';
 
@@ -109,18 +109,18 @@ export function changeWithUndo(editor: Editor | undefined, message: string, chan
   const before = editor.state.doc;
   change();
   if (editor.state.doc.eq(before)) return; // it could not go: a list has a fewest
-  showUndo(message, () => { editor.chain().focus().undo().run(); });
+  showUndo(message, () => { editor.chain().focus().undo().run(); }, true);
 }
 
 /** The × that takes a row away, in every list of rows. name: “pair”, “option”. */
-export function RowRemove({ name, label, onRemove, onUndo, disabled, className = 'icon-btn', children }: { name: string; label?: string; onRemove: () => void; /** Outside a lesson's editor: how to put it back. */ onUndo?: () => void; disabled?: boolean; className?: string; children?: ReactNode }) {
+export function RowRemove({ name, label, tip, onRemove, onUndo, disabled, className = 'icon-btn', children }: { name: string; label?: string; tip?: string; onRemove: () => void; /** Outside a lesson's editor: how to put it back. */ onUndo?: () => void; disabled?: boolean; className?: string; children?: ReactNode }) {
   return (
     <button type="button" className={className} data-row-remove tabIndex={-1} disabled={disabled} aria-label={label ?? `Remove ${name}`} aria-keyshortcuts="Control+Shift+Backspace Meta+Shift+Backspace"
-      data-tip={`Remove ${name} (${keyLabel(REMOVE_ROW_KEYS)})`}
+      data-tip={tip ?? `Remove ${name} (${keyLabel(REMOVE_ROW_KEYS)})`}
       onClick={(e) => {
         const message = `${name[0].toUpperCase()}${name.slice(1)} removed.`;
         if (onUndo) { onRemove(); showUndo(message, onUndo); }
-        else changeWithUndo(e.currentTarget.closest<WithEditor>('.tiptap.ProseMirror')?.editor, message, onRemove);
+        else changeWithUndo(e.currentTarget.closest<WithEditor>('.tiptap.ProseMirror, .el-win')?.editor, message, onRemove);
       }}>
       {children ?? '×'}
     </button>

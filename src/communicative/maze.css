@@ -7,6 +7,8 @@
 .ca-mz-say b { font-weight: 600; }
 
 .ca-mz-board { position: relative; max-width: calc(var(--mz-cols, 5) * 168px + 8px); padding: 4px; border-radius: 16px; outline: none; }
+.ca-mz-board { overflow-x: auto; overscroll-behavior-x: contain; }
+.ca-mz-board > .ca-mz-grid { grid-template-columns: repeat(var(--mz-cols, 5), minmax(calc(var(--mz-long, 0) * 7.6px + 14px), 1fr)); }
 .ca-mz-board:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
 
 .ca-mz-grid { --mz-wall: var(--ink); --mz-line: var(--hair); display: grid; grid-template-columns: repeat(var(--mz-cols, 5), minmax(0, 1fr)); grid-auto-rows: minmax(100px, auto);
@@ -96,9 +98,3 @@ button.ca-mz-sq { cursor: pointer; }
   .ca-mz-way, .ca-mz-sq { transition: none; }
 }
 
-/* The made maze in the editor: the teacher's key, with the way out numbered. */
-.ca-maze-made { display: flex; flex-direction: column; gap: 12px; }
-.ca-maze-made .ca-mz-key { max-width: calc(var(--mz-cols) * 112px); grid-auto-rows: minmax(60px, auto); }
-.ca-maze-made .ca-mz-sq { padding: 16px 8px 12px; font-size: 15px; }
-.ca-maze-made .ca-mz-sq.on { background: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
-.ca-maze-empty { margin: 0; max-width: 64ch; }

@@ -56,10 +56,19 @@
   .dp.k-lesson .dp-lesson-slot { order: 3; flex: 1 1 100%; }
   .dp.k-lesson .lf-topbar-actions { margin-left: auto; }
 }
+@media (max-width: 760px) { .dp.k-lesson .lf-topbar-actions .lf-add-class { width: 36px; padding: 0; justify-content: center; font-size: 0; gap: 0; } }
 @media (max-width: 700px) {
   :root .dp.k-lesson > .suite-topbar:has(nav.crumbs) { min-height: 0; flex-wrap: wrap; }
   .dp.k-lesson .lf-crumbs { flex: 1 1 auto; }
   .dp.k-lesson .lf-crumb-title { max-width: none; }
   .dp.k-lesson .dp-lesson-slot { order: 4; flex: 1 1 100%; }
   .dp.k-lesson .lf-topbar-actions .dp-share { padding: 0 9px; }
+}
+@media (max-width: 640px) { html:root .dp.k-lesson .lf-header-controls > .lf-lesson-menu { width: 36px; padding: 0; justify-content: center; } }
+/* With the lesson's menus in the bar this place is empty, and an empty place must not push the buttons off the right edge. */
+:root .dp.k-lesson .dp-lesson-slot:not(:has(.lf-header-controls > *)) { display: none; }
+/* On a phone there are no menus: one line, as a class lesson has, with the name in the app's colour. */
+@media (max-width: 640px) {
+  :root .dp.k-lesson.k-lesson > .suite-topbar { flex-wrap: nowrap; height: var(--suite-header-height); min-height: var(--suite-header-height); }
+  html:root .dp.k-lesson .suite-title :is(input.dp-title, .dp-title) { color: inherit; }
 }

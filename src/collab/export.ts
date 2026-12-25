@@ -1,5 +1,7 @@
+import { emojiHtml } from '../emoji/pictures';
 import { resolveTable, documentTableCss, tableHtml, type ResolvedCell, type TableLike } from '../lib/tableModel';
 import { cellWords, docxTable } from '../lib/tableDocx';
+import { wordFont } from './pageFonts';
 import { COLLAB_ACCENT, TIMELINE_CSS, paperFontsCss } from '../lib/paperPieces';
 import { numberFootnotes } from './wordFeatures';
 import { flowAttrs } from './paragraphFlow';
@@ -51,6 +53,8 @@ const chipDate = (iso: string) => { const d = new Date(iso + 'T12:00:00'); retur
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const cssString = (s: string) => JSON.stringify(s).replace(/</g, '\\3c ');
 const layoutOptions = (o: ExportOpts): ExportOpts => o.layout ? { ...o, font: o.layout.font, size: o.layout.pt, spacing: o.layout.lineSpacing, pageNumbers: o.layout.pageNumbers } : o;
+// A Word file names fonts the other person has too (pageFonts.ts).
+const wordFonts = (o: ExportOpts): ExportOpts => ({ ...o, font: wordFont(o.font), ...(o.layout ? { layout: { ...o.layout, font: wordFont(o.layout.font), ...(o.layout.styles ? { styles: Object.fromEntries(Object.entries(o.layout.styles).map(([k, s]) => [k, s?.family ? { ...s, family: wordFont(s.family) } : s])) } : {}) } } : {}) });
 const worksheetNodes = new WeakMap<JSONContent, string>();
 const answerKeyRows = new WeakMap<JSONContent, { n: string; text: string }[]>();
 // A shared document can allow learner downloads without exposing its answer key.
@@ -283,7 +287,7 @@ function blockHtml(n: JSONContent, o: ExportOpts, doc: JSONContent, live?: Eleme
 // A header or footer as it prints, its fields already filled in. Tabs set the line in three parts.
 // A document's own text as its Pages view shows it (.pg-text in styles.css), so a page ends at the same line on
 // screen, in print and in the PDF.
-const pageTextCss = (scope: string) => `${scope} p{margin:0 0 10px}${scope} :is(h1,h2,h3):not(.doc-title){font-weight:600;text-align:left}${scope} h1:not(.doc-title){font-size:2em;line-height:1.25;margin:1.1em 0 .35em}${scope} h2:not(.refs-h){font-size:1.5em;line-height:1.3;margin:1em 0 .3em}${scope} h3{font-size:1.2em;line-height:1.35;margin:.9em 0 .3em}${scope} :is(ul,ol){margin:0 0 .7em;padding-left:1.4em}${scope} blockquote{margin:8px 0;padding-left:14px;border-left:2px solid #c9c5be}${scope} hr{height:0;border:0;border-top:1px solid #a9a49d;margin:22px 0}${scope} table{font-size:inherit;margin:14px 0 18px}${scope} :is(td,th){padding:7px 8px}${scope} :is(td,th) p{margin:0}${scope} .doc-check{list-style:none;padding-left:0;display:flex;gap:.6em}${scope} ul:has(> .doc-check){padding-left:2px}${scope} > :first-child:not(.doc-title){margin-top:0}`;
+const pageTextCss = (scope: string) => `${scope} p{margin:0 0 10px}${scope} :is(h1,h2,h3):not(.doc-title){font-family:inherit;font-weight:500;text-align:left}${scope} h3:not(.doc-title){font-weight:600}${scope} h1:not(.doc-title){font-size:2em;line-height:1.25;margin:1.1em 0 .35em}${scope} h2:not(.refs-h){font-size:1.5em;line-height:1.3;margin:1em 0 .3em}${scope} h3{font-size:1.2em;line-height:1.35;margin:.9em 0 .3em}${scope} :is(ul,ol){margin:0 0 .7em;padding-left:1.4em}${scope} blockquote{margin:8px 0;padding-left:14px;border-left:2px solid #c9c5be}${scope} hr{height:0;border:0;border-top:1px solid #a9a49d;margin:22px 0}${scope} table{font-size:inherit;margin:14px 0 18px}${scope} :is(td,th){padding:7px 8px}${scope} :is(td,th) p{margin:0}${scope} .doc-check{list-style:none;padding-left:0;display:flex;gap:.6em}${scope} ul:has(> .doc-check){padding-left:2px}${scope} > :first-child:not(.doc-title){margin-top:0}`;
 export const runningHtml = (json: JSONContent, o: ExportOpts) => (json.content ?? []).map((b) => (hasTabs(b) ? `<div class="run-tabs">${tabCells(b).map((c) => `<div>${(c.content ?? []).map((x) => inlineHtml(x, o)).join('')}</div>`).join('')}</div>` : blockHtml(b, o, json))).join('');
 
 // A block as it is on screen, without the editing controls.
@@ -321,7 +325,7 @@ async function writePages(w: Window, json: JSONContent, title: string, o: Export
   // Its headers and footers, on every page. The logo is only ever the organisation's own.
   const paper = o.layout ? await runPaper(o.layout, { title, author: o.author, space: o.space }) : null, heads = !!paper && Object.keys(paper.running).length > 0;
   // Laid out here first when it has headers or the text gives page numbers (word/paper).
-  const textHtml = `${blockHtml(json, o, json, live)}${endsHtml()}${keyHtml(json, o)}${notesHtml(json)}`, laid = heads || (!!paper && (things || needsPages(textHtml) || hasExtras(o.layout)));
+  const textHtml = emojiHtml(`${blockHtml(json, o, json, live)}${endsHtml()}${keyHtml(json, o)}${notesHtml(json)}`), laid = heads || (!!paper && (things || needsPages(textHtml) || hasExtras(o.layout)));
   w.document.write(`<!doctype html><html${langOf(o.layout) ? ` lang="${langOf(o.layout)}"` : ''}><head><meta charset="utf-8"><title>${esc(title || 'Document')}</title>${needsApp ? `<base href="${location.origin}/">${appStyles()}` : ''}
 <style>
 html, body { background: ${o.layout?.pageColour && /^#[0-9a-f]{6}$/i.test(o.layout.pageColour) ? o.layout.pageColour : '#fff'} !important; min-height: 0 !important; display: block !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -365,7 +369,7 @@ thead { display: table-header-group; } thead tr:last-child { break-after: avoid;
   // With headers and footers, the pages are laid out here first, as in the Pages view.
   if (!paper || !laid || !w.document.body) return;
   await new Promise((r) => setTimeout(r, needsApp ? 900 : 100));
-  try { await layPages(w, paper, (j) => runningHtml(j, o)); } catch (e) { console.error(e); }
+  try { await layPages(w, paper, (j) => emojiHtml(runningHtml(j, o))); } catch (e) { console.error(e); }
   // It prints once its pages are ready.
   w.document.documentElement.id = 'laid';
 }
@@ -394,7 +398,7 @@ function marked(r: Run, marks: NonNullable<JSONContent['marks']>): Run {
     else if (m.type === 'strike') r.strike = true;
     else if (m.type === 'superscript') r.superScript = true;
     else if (m.type === 'subscript') r.subScript = true;
-    else if (m.type === 'fontStyle') { if (m.attrs?.family) r.font = m.attrs.family; if (m.attrs?.pt) r.size = Number(m.attrs.pt) * 2; }
+    else if (m.type === 'fontStyle') { if (m.attrs?.family) r.font = wordFont(m.attrs.family); if (m.attrs?.pt) r.size = Number(m.attrs.pt) * 2; }
     else if (m.type === 'textColor' && hex(m.attrs?.color)) r.color = hex(m.attrs?.color).slice(1);
     else if (m.type === 'highlight') r.shading = { type: 'clear', color: 'auto', fill: highlightBg(m.attrs?.color).slice(1) };
   }
@@ -461,7 +465,7 @@ export async function downloadDocx(json: JSONContent, title: string, o: ExportOp
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 export async function docxBlob(json: JSONContent, title: string, o: ExportOpts = EXPORT_DEFAULT, brand: BrandMark | null = null): Promise<Blob> {
-  o = layoutOptions(o);
+  o = wordFonts(layoutOptions(o));
   await prepareDocumentPrint(json, '', o.space);
   const pageNumbers = await paperPages(json, title, o); // word/text
   numberAll(json, o.style, o.layout);
@@ -813,5 +817,5 @@ export const docBodyHtml = (json: JSONContent, title: string, o: ExportOpts = EX
   o = layoutOptions(o);
   numberAll(json, o.style, o.layout);
   const style = `font-family:${cssString(o.font)}${o.layout ? ', Georgia, serif' : ''};font-size:${o.size}pt;line-height:${o.spacing};column-count:${o.layout?.columns ?? 1};column-gap:18pt`;
-  return `<style>${JSON.stringify(json).includes('"equation"') ? equationCss() : ''}${thingsCss()}${o.layout?.hyphenate ? hyphenCss('.doc-export') : ''}${o.layout ? pageTextCss('.pdfx .doc-export') : ''}${paperCss('.pdfx')}${stylesCss(o.layout?.styles, '.pdfx .doc-export', (c) => textColor(c) ?? c, { paragraphs: !o.layout })}${paperPieceCss()}.doc-worksheet .blank{display:inline-block;border-bottom:1px solid #333;min-width:3em;height:1em}.doc-worksheet .qn{margin-right:.5em}.doc-worksheet .stack{display:flex;gap:1em;flex-wrap:wrap}.doc-worksheet .line{display:block;height:1.5em;border-bottom:1px solid #777}.doc-page-break{height:0!important;min-height:0}.doc-page-break span{display:none}</style><div class="doc-export" style="${style.replace(/"/g, '&quot;')}">${o.title ? `<h1 class="doc-title">${esc(title || 'Document')}</h1>` : ''}${blockHtml(json, o, json)}${endsHtml()}${keyHtml(json, o)}${notesHtml(json)}</div>`;
+  return `<style>${JSON.stringify(json).includes('"equation"') ? equationCss() : ''}${thingsCss()}${o.layout?.hyphenate ? hyphenCss('.doc-export') : ''}${o.layout ? pageTextCss('.pdfx .doc-export') : ''}${paperCss('.pdfx')}${stylesCss(o.layout?.styles, '.pdfx .doc-export', (c) => textColor(c) ?? c, { paragraphs: !o.layout })}${paperPieceCss()}.doc-worksheet .blank{display:inline-block;border-bottom:1px solid #333;min-width:3em;height:1em}.doc-worksheet .qn{margin-right:.5em}.doc-worksheet .stack{display:flex;gap:1em;flex-wrap:wrap}.doc-worksheet .line{display:block;height:1.5em;border-bottom:1px solid #777}.doc-page-break{height:0!important;min-height:0}.doc-page-break span{display:none}:where(.pdfx .doc-export) th{color:#66615b}</style><div class="doc-export" style="${style.replace(/"/g, '&quot;')}">${o.title ? `<h1 class="doc-title">${esc(title || 'Document')}</h1>` : ''}${blockHtml(json, o, json)}${endsHtml()}${keyHtml(json, o)}${notesHtml(json)}</div>`;
 };

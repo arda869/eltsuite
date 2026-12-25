@@ -1,3 +1,4 @@
+import { CantOpen } from '../components/CantOpen';
 import { APP_COLOURS } from '../components/suiteIcons';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -5,6 +6,7 @@ import { useAuth } from '../lib/auth';
 import { openCall, readCallLink, takeHandoff, useOpenCall, type CallLink, type OpenCall } from '../lib/calls';
 import { callMe, setCallMe } from '../lib/callEngine';
 import { CallScreen } from '../components/CallScreen';
+import { UiIcon } from '../components/UiIcon';
 import { Mark, SuiteMark } from '../components/Wordmark';
 
 // A call on a page of its own: eltsuite.com/call/<code> for anyone with the link (people without
@@ -73,16 +75,10 @@ export function CallPage() {
   if (link && link.sessionId && (!link.url || Date.now() - link.at > ENDED_AFTER) && Date.now() - link.at < 120 * 86400e3)
     return shell(<Waiting code={code} title={link.title} by={link.byName} onReady={setLink} />);
   if (!link || Date.now() - link.at > ENDED_AFTER)
-    return shell(
-      <div className="kp-card">
-        <h1>{link ? 'This call has ended' : 'This link doesn’t open a call'}</h1>
-        <p className="hint">{link ? 'Ask the person who sent it for a new link.' : 'Check that the whole link was copied.'}</p>
-        {user && (
-          <Link className="btn" to="/">
-            Go to ELT Suite
-          </Link>
-        )}
-      </div>,
+    return (
+      <CantOpen title={link ? 'This call has ended' : 'This link doesn’t open a call'} actions={user && <Link className="btn primary" to="/">Go to Home</Link>}>
+        {link ? 'Ask the person who sent it for a new link.' : 'Check that you have the whole link, or ask for it again.'}
+      </CantOpen>
     );
   return shell(
     <Lobby
@@ -159,9 +155,9 @@ function Lobby({ link, name: known, signedIn, onJoin }: { link: CallLink; name: 
     onJoin(name.trim(), mic, cam);
   };
   return (
-    <div className="kp-lobby">
+    <div className={'kp-lobby' + (link.kind === 'video' ? '' : ' is-sound')}>
       <div className={'kp-preview' + (cam ? '' : ' off')}>
-        {cam ? <video ref={video} autoPlay playsInline muted /> : <span className="kp-initial">{(name.trim() || '?').slice(0, 1).toUpperCase()}</span>}
+        {cam ? <video ref={video} autoPlay playsInline muted /> : <span className="kp-initial">{name.trim() ? name.trim().slice(0, 1).toUpperCase() : <UiIcon name="person" size={48} />}</span>}
         <span className="kp-toggles">
           <button type="button" className={'ks-b' + (mic ? '' : ' off')} onClick={() => setMic(!mic)} aria-pressed={!mic} aria-label={mic ? 'Join with the microphone off' : 'Join with the microphone on'}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
@@ -170,13 +166,13 @@ function Lobby({ link, name: known, signedIn, onJoin }: { link: CallLink; name: 
               {!mic && <path d="M4 4l16 16" />}
             </svg>
           </button>
-          <button type="button" className={'ks-b' + (cam ? '' : ' off')} onClick={() => setCam(!cam)} aria-pressed={!cam} aria-label={cam ? 'Join with the camera off' : 'Join with the camera on'}>
+          {link.kind === 'video' && <button type="button" className={'ks-b' + (cam ? '' : ' off')} onClick={() => setCam(!cam)} aria-pressed={!cam} aria-label={cam ? 'Join with the camera off' : 'Join with the camera on'}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <rect x="3.5" y="6.5" width="12.5" height="11" rx="2.2" />
               <path d="M16 10.5l4.5-3v9l-4.5-3" />
               {!cam && <path d="M4 4l16 16" />}
             </svg>
-          </button>
+          </button>}
         </span>
       </div>
       <form className="kp-join" onSubmit={(e) => (e.preventDefault(), name.trim() && join())}>

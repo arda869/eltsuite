@@ -59,9 +59,6 @@
 .lesson-task-surface__edit:hover { border-color: var(--accent); }
 .lesson-task-surface__edit:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .lesson-task-surface__preview .task-body { pointer-events: none; }
-.lesson-script-menu { display: inline-flex; align-items: center; gap: 7px; }
-/* On narrow windows the SuiteScript menu is its icon, so the top bar stays on screen. */
-@media (max-width: 900px) { .lesson-script-menu .lesson-script-label { display: none; } }
 
 /* The activity type sits on the title's line, at its end, so the task keeps the room. */
 .task-title-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -83,16 +80,15 @@
 .lesson-start__hide { border: 0; background: none; padding: 4px 0; font: 600 13px var(--sans); color: var(--muted); cursor: pointer; }
 .lesson-start__hide:hover { color: var(--ink); text-decoration: underline; }
 .lesson-start__cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-.lesson-start__card { display: flex; align-items: flex-start; gap: 12px; padding: 16px; text-align: left; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--surface, #fff); color: var(--ink); cursor: pointer; font: inherit; transition: border-color .15s, box-shadow .15s; }
+.lesson-start__card { display: flex; align-items: flex-start; gap: 12px; padding: 12px; text-align: left; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--surface, #fff); color: var(--ink); cursor: pointer; font: inherit; transition: border-color .15s, box-shadow .15s; }
 .lesson-start__card:hover, .lesson-start__card:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
 .lesson-start__card strong { display: block; font: 700 14px/1.3 var(--sans); }
 .lesson-start__card small { display: block; margin-top: 4px; font: 400 13px/1.45 var(--sans); color: var(--muted); }
 .lesson-start__icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent-text, var(--accent)); }
-.lesson-start__card.is-suite .lesson-start__icon { background: none; }
 .lesson-start__pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; font-size: 13px; color: var(--muted); }
 .lesson-start__pill { height: 30px; padding: 0 12px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); font: 600 13px var(--sans); cursor: pointer; }
 .lesson-start__pill:hover, .lesson-start__pill:focus-visible { background: color-mix(in srgb, var(--accent) 16%, transparent); }
-.lesson-start__slash { margin: 16px 0 0; font-size: 12.5px; color: var(--muted); }
+.lesson-start__slash { margin: 0 0 16px; font-size: 12.5px; color: var(--muted); }
 .lesson-start__slash kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-right: 4px; border: 1px solid var(--hair-strong); border-radius: 4px; font: 600 11px var(--sans); }
 .lesson-task-surface:has(> .lesson-start) .frame-body .ProseMirror, .lesson-task-surface:has(> .lesson-start) .ProseMirror { min-height: 64px; }
 .lesson-start__card { background: var(--paper); }

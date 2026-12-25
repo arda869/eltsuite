@@ -119,7 +119,7 @@ try {
   // 4.09 Compare two accounts: separate answers, then both side by side with differences marked.
   await groups('pairs-ui');
   await open('compareAccounts');
-  const answer = async (p, values) => { const boxes = p.locator('.ca-pair-acc-form textarea'); for (const [n, v] of values.entries()) await boxes.nth(n).fill(v); await p.getByRole('button', { name: 'Hand in my account', exact: true }).click(); await stable(p); };
+  const answer = async (p, values) => { const boxes = p.locator('.ca-pair-acc-form textarea'); for (const [n, v] of values.entries()) await boxes.nth(n).fill(v); await p.getByRole('button', { name: 'Hand in', exact: true }).click(); await stable(p); };
   await answer(a, ['At half past seven.', 'The cinema on King Street.', 'Pizza with mushrooms.']);
   await a.getByText('Your account is handed in', { exact: false }).waitFor();
   await b.locator('.ca-pair-acc-form textarea').first().fill('At eight o’clock.');
@@ -208,11 +208,12 @@ try {
   current = 'editor';
   await t.evaluate(async ({ classId, itemId }) => { const fs = await import('/test/mock/firestore.ts'); await fs.updateDoc(fs.doc({}, `classes/${classId}/items/${itemId}`), { mode: 'online' }); }, d);
   await t.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`);
-  await t.locator('.mode-btn').click(); await t.getByRole('menuitemradio', { name: /Editing/ }).click();
+  // The class is still being taught, so the lesson opens on the teaching screen: Edit is on the task.
+  await t.getByRole('button', { name: 'Edit the lesson' }).first().click();
   await t.getByRole('button', { name: 'Mingle warm-up', exact: false }).first().click();
   await t.locator('.task-editor').first().waitFor(); await t.waitForLoadState('networkidle');
   await t.locator('.task-editor .ProseMirror').first().focus();
-  const trigger = t.locator('.lesson-tools-row .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
+  const trigger = t.locator('.lesson-tools-row .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to task' });
   await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
   // Case conference is no longer offered; the one in this lesson is an older one, and still plays and prints above.
   await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill('Case conference');

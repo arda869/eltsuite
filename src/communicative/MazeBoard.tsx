@@ -76,6 +76,12 @@ function MazePlay({ c, s, person, teacher, canAct, send, body }: Props) {
   const live = !teacher && canAct && !done && !revealed && at >= 0;
   const ways = live ? grid.ways(at).filter(w => !path.includes(grid.cells[w.to]!) || grid.cells[w.to] === previous) : [];
   const wrap = useRef<HTMLDivElement>(null);
+  // A word is never broken: the squares keep room for the longest one, and a wide maze moves sideways with the learner.
+  const longest = Math.max(0, ...c.items.flatMap(i => (i.title ?? '').split(/[\s-]+/).map(w => w.length)));
+  useEffect(() => {
+    const board = wrap.current;
+    if (board && board.scrollWidth > board.clientWidth + 1) board.querySelector(`[data-square="${at}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }, [at]);
   const [peek, setPeek] = useState(-1);
   const [nudge, setNudge] = useState('');
   useEffect(() => { setNudge(''); setPeek(-1); }, [path.length, result?.message]);
@@ -114,7 +120,7 @@ function MazePlay({ c, s, person, teacher, canAct, send, body }: Props) {
     const tried = result?.fields[id] === false && !path.includes(id);
     return {
       className: `${n >= 0 ? 'on' : ''} ${here ? 'here' : ''} ${tried ? 'tried' : ''} ${peek === i ? 'peek' : ''} ${isEnd && done ? 'won' : ''}`,
-      content: <>{(isStart || isEnd) && <small className="ca-mz-end">{isStart ? 'Start' : 'Finish'}</small>}<span className="ca-mz-word">{body(item(id)!)}</span>{n >= 0 && <span className="ca-mz-step" aria-hidden="true">{n + 1}</span>}{link && <i className="ca-mz-link" style={{ '--a': `${angle(link)}deg`, '--x': link.dx, '--y': link.dy } as CSSProperties} aria-hidden="true" />}{here && sounds && !done && <i className="ca-mz-facing" style={{ '--a': `${facing * 90}deg` } as CSSProperties} aria-hidden="true" />}</>,
+      content: <>{(isStart || isEnd) && <small className="ca-mz-end">{isStart ? 'Start' : 'Finish'}</small>}<span className="ca-mz-word" data-typed-item={`${id}:title`}>{body(item(id)!)}</span>{n >= 0 && <span className="ca-mz-step" aria-hidden="true">{n + 1}</span>}{link && <i className="ca-mz-link" style={{ '--a': `${angle(link)}deg`, '--x': link.dx, '--y': link.dy } as CSSProperties} aria-hidden="true" />}{here && sounds && !done && <i className="ca-mz-facing" style={{ '--a': `${facing * 90}deg` } as CSSProperties} aria-hidden="true" />}</>,
       extra: here && ways.length ? <>{ways.map(w => {
         const to = grid.cells[w.to]!, back = to === previous, wrong = result?.fields[to] === false && !back;
         return <button key={`${w.dx},${w.dy}`} type="button" data-way={`${w.dx},${w.dy}`} className={`ca-mz-way ${back ? 'back' : ''} ${wrong ? 'tried' : ''}`} style={{ '--a': `${angle(w)}deg`, '--x': w.dx, '--y': w.dy } as CSSProperties} aria-label={describe(w) + (wrong ? ' (not that way)' : '')} aria-disabled={wrong || undefined} onClick={() => go(w)} onMouseEnter={() => setPeek(w.to)} onMouseLeave={() => setPeek(-1)} onFocus={() => setPeek(w.to)} onBlur={() => setPeek(-1)}><MazeArrow /></button>;
@@ -124,9 +130,9 @@ function MazePlay({ c, s, person, teacher, canAct, send, body }: Props) {
   const status = nudge || result?.message || (done ? 'You reached Finish.' : teacher ? `${path.length} ${path.length === 1 ? 'step' : 'steps'} taken` : at >= 0 ? `You are on ‘${word(atId)}’.${live && list ? ` You can ${list}.` : ''}` : '');
   const ruleChips = sounds ? <div className="ca-mz-rules" aria-label="Linking sounds">{(Object.keys(SOUND_TURNS) as MazeSound[]).map(sound => <span key={sound}><b>{sound}</b>{TURN_WORDS[SOUND_TURNS[sound]]}</span>)}</div> : null;
   return <div className="ca-maze-wrap ca-mz">
-    <p className="hint">{sounds ? 'Say each phrase. The sound that links the words shows the way.' : grid.walled ? 'Start at Start. Choose a way with the arrows. Go through the gaps in the walls.' : `Start at Start. Choose a way with the arrows${c.settings.mazeDiagonal ? ', including diagonals' : ''}.`}</p>
+    <p className="hint">{sounds ? 'Say each phrase. The sound that links the words shows the way.' : grid.walled ? 'Choose a way with the arrows. Go through the gaps in the walls.' : `Choose a way with the arrows${c.settings.mazeDiagonal ? ', including diagonals' : ''}.`}</p>
     {sounds && live && <p className="ca-mz-say">Say <b>‘{word(atId)}’</b>. Which sound links the words?</p>}
-    <div ref={wrap} className="ca-mz-board" style={{ '--mz-cols': grid.cols } as CSSProperties} tabIndex={live ? 0 : -1} onKeyDown={onKey} aria-label={live ? `Language maze. You are on ‘${word(atId)}’. Use the arrow keys to choose a way, then press Enter.` : 'Language maze'}>
+    <div ref={wrap} className="ca-mz-board" style={{ '--mz-cols': grid.cols, '--mz-long': longest } as CSSProperties} tabIndex={live ? 0 : -1} onKeyDown={onKey} aria-label={live ? `Language maze. You are on ‘${word(atId)}’. Use the arrow keys to choose a way, then press Enter.` : 'Language maze'}>
       <MazeSquares rows={grid.rows} cols={grid.cols} cells={grid.cells} walled={grid.walled} isOpen={(a, b) => grid.ways(a).some(w => w.to === b)} look={look} label="Squares of the maze" start={grid.cells.indexOf(start)} finish={grid.cells.indexOf(finish)} />
     </div>
     {ruleChips}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { HOW_LEARNERS_JOIN } from '../lib/joining';
 import { canPrint, canSendPdf, canTeachLive, canTrack, hasReports, hasVideoRoom, modeOfItem } from '../lib/lessonMode';
@@ -6,6 +6,8 @@ import { GROUP_ONE, groupOf, kindLabel, KIND_LABEL, kindOfItem, NEW_SELF_PRACTIC
 import { changeKind } from '../lib/lessonModeSwitch';
 import { allTaught, dateOnRow, dayAndTime, nextLesson, topicForNew } from '../lib/classList';
 import { ask, tell } from '../lib/ask';
+import { isLive, liveRef, type LiveState } from '../lib/live';
+import { onSnapshot } from 'firebase/firestore';
 import { copyLesson } from '../lib/copy';
 import { deleteItem, deleteTopic, renameTopic, updateItem, updateTopic, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import type { Learner } from '../lib/learners';
@@ -14,6 +16,7 @@ import { useAuth } from '../lib/auth';
 import { itemProgress, useClassAnswers } from '../lib/reports';
 import { isOnline, usePresence, type Presence } from '../lib/presence';
 import { classNeeds, itemNeeds } from '../lib/needs';
+import { piecesToMark, type Piece } from '../lib/markWork';
 import { useWaitingInStep } from '../lib/waitingSync';
 import type { AnswerDoc } from '../lib/tasks';
 import { AddToClassWindow, openAddMenu, type Adding } from './AddToClass';
@@ -26,22 +29,17 @@ import { RecapDialog } from './Recap';
 import { ShareDialog } from './ShareDialog';
 import { VideoButton } from './VideoCall';
 import { WorksheetDialog } from './WorksheetDialog';
+import { MoreButton } from './MoreButton';
 import { UiIcon } from './UiIcon';
 import './class-page.css';
+export { MoreButton };
 
-type RowData = { answers: AnswerDoc[]; byLearner: Map<string, AnswerDoc[]>; learnerIds: string[]; online: Presence[] };
+const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkWork })));
+
+type RowData = { onMark?: (item: Item) => boolean; answers: AnswerDoc[]; byLearner: Map<string, AnswerDoc[]>; learnerIds: string[]; online: Presence[] };
 const countOf = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const failed = (what: string) => void tell(`We couldn’t ${what} just now. Check your connection and try again. Nothing has changed.`);
 
-// The one ⋯ on a row, a topic and the class.
-export function MoreButton({ label, items }: { label: string; items: (button: HTMLElement) => MenuItem[] }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <button type="button" className={'icon-btn cw-more' + (open ? ' on' : '')} aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={(e) => { const b = e.currentTarget; setOpen(true); openMenuAt(b, items(b), () => setOpen(false)); }}>
-      <UiIcon name="more" size={18} />
-    </button>
-  );
-}
 // A choice in a ⋯ that opens a second list in the same place.
 const further = (button: HTMLElement, items: MenuItem[]) => () => { button.focus(); openMenuAt(button, items); };
 
@@ -99,9 +97,11 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     ...(item.type === 'lesson' && hasReports(mode) ? [{ label: 'Lesson recap…', icon: 'notebook', onClick: () => setWin('recap') }] : []),
     ...(item.type === 'lesson' && (canPrint(mode) || canSendPdf(mode)) ? [{ label: canPrint(mode) ? 'Print…' : 'PDF to send…', icon: canPrint(mode) ? 'print' : 'download', onClick: () => setWin('print') }] : []),
     'sep',
-    { label: 'Duplicate', icon: 'duplicate', onClick: () => void copyAs(kind, `${item.title} (copy)`, kind === 'exam' ? 'Copied as self-practice' : 'Duplicated') },
-    ...(item.type !== 'flashcards' ? [{ label: 'Copy as…', icon: 'copyall', onClick: further(b, kindChoices(null, (to) => void copyAs(to, item.title, `Copied as ${KIND_LABEL[to].toLowerCase()}`), true)) }] : []),
-    { label: 'Copy to another class…', icon: 'copyall', onClick: () => setWin('copy') },
+    { label: 'Copy…', icon: 'copyall', onClick: further(b, [
+      { label: 'In this class', icon: 'duplicate', onClick: () => void copyAs(kind, `${item.title} (copy)`, kind === 'exam' ? 'Copied as self-practice' : 'Copied') },
+      { label: 'To another class…', icon: 'classes', onClick: () => setWin('copy') },
+      ...(item.type !== 'flashcards' ? kindChoices(null, (to) => void copyAs(to, item.title, `Copied as ${KIND_LABEL[to].toLowerCase()}`), true).flatMap((x) => (x === 'sep' || x.tone === kind ? [] : [x])).map((x, i) => (i ? x : { ...x, group: 'As another type' })) : []),
+    ]) },
     { label: 'Share with colleagues…', icon: 'groups', onClick: () => setWin('share') },
     'sep',
     { label: 'Delete', icon: 'trash', danger: true, onClick: remove },
@@ -114,7 +114,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
   const progress = item.type === 'lesson' || item.type === 'flashcards' ? null : itemProgress(item, data.byLearner, data.learnerIds);
   const waits = `${open}${need.taskId ? `?task=${encodeURIComponent(need.taskId)}` : ''}`;
   const note: ReactNode = here.length ? <span className="cw-note" data-note="here"><span className="online-dot" aria-hidden="true" />{here.length} in it now<span className="sr-only">: {here.map((p) => p.name).join(', ')}</span></span>
-    : need.mark || need.corrections ? <Link className="cw-note wait" data-note="wait" to={waits}>{need.mark ? `${need.mark} to mark` : countOf(need.corrections, 'correction')}</Link>
+    : need.mark || need.corrections ? <Link className="cw-note wait" data-note="wait" to={waits} onClick={(e) => { if (!data.onMark || e.ctrlKey || e.metaKey || e.shiftKey) return; if (data.onMark(item)) e.preventDefault(); }}>{need.mark ? `${need.mark} to mark` : countOf(need.corrections, 'correction')}</Link>
     : item.hidden ? <span className="cw-note" data-note="hidden">Hidden</span>
     : item.locked ? <span className="cw-note" data-note="locked">Locked</span>
     : progress && progress.of > 0 ? <span className="cw-note" data-note="done">{progress.done} of {progress.of} done</span>
@@ -213,9 +213,12 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   // learner who has gone (no heartbeat, no new snapshot) drops off without a reload.
   const online = presence.filter(isOnline);
   const onlineKey = online.map((p) => `${p.id}:${p.itemId}`).join(',');
-  const data = useMemo<RowData>(() => ({ ...work, online }), [work, onlineKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Work to mark opens in a window of its own, for the teachers who can mark in this class.
+  const pieces = useMemo(() => (teaches ? piecesToMark(answers, items, learners ?? []) : []), [teaches, answers, items, learners]);
+  const [marking, setMarking] = useState<Piece | null>(null);
+  const data = useMemo<RowData>(() => ({ ...work, online, onMark: (item) => { const p = pieces.find((x) => x.item.id === item.id); if (p) setMarking(p); return !!p; } }), [work, onlineKey, pieces]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const add = (b: HTMLElement, topicId?: string) => openAddMenu(b, c, topicId ?? topicForNew(sortedTopics, folded), setAdding, navigate, topicId !== undefined);
+  const add = (b: HTMLElement, topicId?: string) => openAddMenu(b, c, topicId ?? topicForNew(sortedTopics, folded, nextLesson(items)?.topicId), setAdding, navigate, topicId !== undefined);
   // A new lesson, or self-practice made of tasks, opens straight away, ready to write in. A topic and a
   // flashcard set stay in the list.
   const added = (id: string, topicId: string | null, opens: boolean) => {
@@ -248,7 +251,8 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
     <div className="lessons">
       {(nothing || !learners?.length) && <FirstSteps learners={learners?.length ?? 0} lessons={items.length} onLearners={() => onTab?.('learners', true)} onAdd={(b) => add(b)} />}
       <NextLesson c={c} items={items} />
-      <NeedsLine classId={c.id} answers={answers} items={items} />
+      <NeedsLine classId={c.id} answers={answers} items={items} onMark={pieces.length ? () => setMarking(pieces[0]) : null} />
+      {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={answers} start={marking} onClose={() => setMarking(null)} /></Suspense>}
       {!nothing && (
         <>
           <div className="cw-head">
@@ -303,9 +307,23 @@ function FirstSteps({ learners, lessons, onLearners, onAdd }: { learners: number
   );
 }
 
-// The next lesson by date: what it is and the way straight into it.
+// The next lesson by date: what it is and the way straight into it. While a lesson is being taught, the way
+// back to that one.
 function NextLesson({ c, items }: { c: ClassDoc; items: Item[] }) {
   const [printing, setPrinting] = useState(false);
+  const [live, setLive] = useState<LiveState | null>(null);
+  useEffect(() => onSnapshot(liveRef(c.id), (s) => setLive((s.data() as LiveState | undefined) ?? null), () => setLive(null)), [c.id]);
+  const now = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
+  if (now) return (
+    <section className="cw-next" aria-label="Teaching now">
+      <div className="cw-next-text">
+        <p className="cw-next-when"><span className="live-dot" aria-hidden="true" /> Teaching now</p>
+        <h2>{now.title}</h2>
+        <p className="cw-next-what"><ItemTile item={now} size="sm" />{kindLabel(now)}</p>
+        <div className="cw-next-acts"><Link className="btn primary" to={`/class/${c.id}/lesson/${now.id}?teach=1`}>Back to the lesson</Link></div>
+      </div>
+    </section>
+  );
   const next = nextLesson(items);
   if (!next) return null;
   const mode = modeOfItem(next), at = next.schedule!.at, to = `/class/${c.id}/lesson/${next.id}`;
@@ -320,7 +338,7 @@ function NextLesson({ c, items }: { c: ClassDoc; items: Item[] }) {
         <div className="cw-next-acts">
           {canTeachLive(mode) ? <Link className="btn primary" to={`${to}?teach=1`}>Teach live</Link> : <button type="button" className="btn primary" onClick={() => setPrinting(true)}>Print</button>}
           <Link className="btn" to={to}>Open the lesson</Link>
-          {hasVideoRoom(mode) && (link ? <a className="btn" href={link} target="_blank" rel="noopener noreferrer"><UiIcon name="video" size={16} /> Open the call</a> : c.video?.url ? <VideoButton c={c} teacher /> : null)}
+          {hasVideoRoom(mode) && (link ? <a className="btn" href={link} target="_blank" rel="noopener noreferrer"><UiIcon name="video" size={16} /> Open the meeting link</a> : c.video?.url ? <VideoButton c={c} teacher /> : null)}
         </div>
       </div>
       {printing && <WorksheetDialog classId={c.id} itemId={next.id} onClose={() => setPrinting(false)} />}
@@ -329,19 +347,20 @@ function NextLesson({ c, items }: { c: ClassDoc; items: Item[] }) {
 }
 
 // The one line for what waits for the teacher: answers to mark, corrections to look at, or both. It
-// opens the first lesson with something waiting, at the task. No line when nothing waits.
-function NeedsLine({ classId, answers, items }: { classId: string; answers: AnswerDoc[]; items: Item[] }) {
+// opens the first piece of work, ready to mark; a handed-in exam opens its lesson. No line when nothing waits.
+function NeedsLine({ classId, answers, items, onMark }: { classId: string; answers: AnswerDoc[]; items: Item[]; onMark: (() => void) | null }) {
   const all = classNeeds(answers, items);
   if (!all.mark && !all.corrections) return null;
   const waiting = [...items].sort((a, b) => a.order - b.order).map((i) => ({ i, n: itemNeeds(answers, i) })).filter(({ n }) => n.mark || n.corrections);
   const first = waiting[0];
   const where = waiting.length === 1 ? `in “${first.i.title}”` : `in ${waiting.length} places`;
   const mark = all.mark === 1 ? 'answer to mark' : 'answers to mark', fix = all.corrections === 1 ? 'correction waiting' : 'corrections waiting';
-  return (
-    <Link className="cw-needs" to={`/class/${classId}/lesson/${first.i.id}${first.n.taskId ? `?task=${encodeURIComponent(first.n.taskId)}` : ''}`}>
-      <b>{all.mark || all.corrections}</b>{' '}
-      <span>{all.mark ? mark : fix}{all.mark && all.corrections ? ` and ${all.corrections} ${fix}` : ''} {where}</span>
-      <span className="cw-needs-go">{all.mark ? 'Mark them' : 'Look at them'}</span>
-    </Link>
-  );
+  const words = <>
+    <b>{all.mark || all.corrections}</b>{' '}
+    <span>{all.mark ? mark : fix}{all.mark && all.corrections ? ` and ${all.corrections} ${fix}` : ''} {where}</span>
+    <span className="cw-needs-go">{all.mark ? 'Mark them' : 'Look at them'}</span>
+  </>;
+  return onMark
+    ? <button type="button" className="cw-needs" onClick={onMark}>{words}</button>
+    : <Link className="cw-needs" to={`/class/${classId}/lesson/${first.i.id}${first.n.taskId ? `?task=${encodeURIComponent(first.n.taskId)}` : ''}`}>{words}</Link>;
 }

@@ -5,6 +5,7 @@ import { TEXT_MODELS } from './models.js';
 import { checkModel, modelInputLimit, modelOutputLimit, usageCost } from './budget.js';
 import { validate } from './contract.js';
 import { GenerationError, httpFailure } from './errors.js';
+import { liveRequest } from './live.js';
 
 // Direct Anthropic API. No cloud proxy, third-party gateway or arbitrary endpoint.
 // https://platform.claude.com/docs/en/api/messages/create
@@ -77,12 +78,12 @@ export function anthropicUsage(body, model) {
   return usage;
 }
 
-async function post(path, body, { key, fetchImpl, timeoutMs }) {
+async function post(path, body, { key, fetchImpl, timeoutMs, live }) {
   let response;
   try {
     response = await fetchImpl(ORIGIN + path, {
       method: 'POST', headers: { 'x-api-key': key, 'anthropic-version': ANTHROPIC_VERSION, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body), signal: AbortSignal.timeout(Math.max(1, timeoutMs)),
+      body: JSON.stringify(body), signal: AbortSignal.timeout(Math.max(1, timeoutMs)), ...(live ? { live } : {}),
     });
   } catch (error) {
     if (error instanceof HttpsError && error.code === 'resource-exhausted') throw error;
@@ -110,7 +111,8 @@ export async function generateAnthropic({ request, schema, fetchImpl = trackedFe
   // Only administrator capability probes deliberately pin a candidate key.
   const generationKey = key ?? await secretProvider('anthropic');
   if (typeof generationKey !== 'string' || !generationKey.trim()) throw new GenerationError('credentials');
-  const result = await post('/v1/messages', body, { key: generationKey, fetchImpl, timeoutMs: remaining });
+  const live = liveRequest(request.text?.format?.name, 'messages');
+  const result = await post('/v1/messages', live ? { ...body, stream: true } : body, { key: generationKey, fetchImpl, timeoutMs: remaining, live });
   if (result?.stop_reason === 'refusal' || result?.content?.some(part => part.type === 'refusal')) throw new GenerationError('refusal');
   if (result?.stop_reason === 'max_tokens') throw new GenerationError('output_limit');
   if (result?.stop_reason !== 'end_turn' || !Array.isArray(result.content)) throw new GenerationError('incomplete');

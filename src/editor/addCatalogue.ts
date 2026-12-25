@@ -97,7 +97,7 @@ export function everyday(host: AddHost): AddCard[] {
 /** The words under the search bar. */
 export const TRY_WORDS: Record<AddHost, string[]> = { lesson: ['gap', 'listening', 'speaking in pairs'], document: ['table', 'heading', 'gap'], message: ['gap', 'picture', 'listening'] };
 
-export const ADD_TITLE: Record<AddHost, string> = { lesson: 'Add to the task', document: 'Add to the document', message: 'Add to the message' };
+export const ADD_TITLE: Record<AddHost, string> = { lesson: 'Add to task', document: 'Add to the document', message: 'Add to the message' };
 
 /** Groups that never show in a host (Messages has no communicative activities or games). */
 export const hiddenGroups = (host: AddHost): AddGroupId[] => (host === 'message' ? ['communicative', 'games', 'minigames'] : []);

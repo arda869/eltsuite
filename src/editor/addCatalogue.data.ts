@@ -485,6 +485,11 @@ export const CARD_DATA: AddCardData[] = [
     "line": "A plain coloured box for any text."
    },
    {
+    "key": "read-exam",
+    "name": "Exam box",
+    "line": "A white box with a thin black line and its title in the middle."
+   },
+   {
     "key": "read-notebook",
     "name": "Notebook",
     "line": "Lined paper with a margin: diaries and notes."
@@ -586,12 +591,6 @@ export const CARD_DATA: AddCardData[] = [
     "key": "b-aims",
     "name": "Lesson aims",
     "line": "Learners see what they will do in this lesson.",
-    "startAs": "info"
-   },
-   {
-    "key": "b-rule",
-    "name": "Remember",
-    "line": "A short rule with its form.",
     "startAs": "info"
    },
    {
@@ -1350,6 +1349,7 @@ export const CARD_DATA: AddCardData[] = [
   "words": [
    "role cards",
    "role play",
+   "speaking in pairs",
    "information cards",
    "information gap",
    "learner A and learner B",
@@ -1366,7 +1366,14 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "activity-cue",
     "name": "Cue cards",
-    "line": "One card for everyone to start. Add a version and each learner in a group gets a different card."
+    "line": "One card, the same for everyone. Add a version and each learner in a group gets a different card."
+   },
+   {
+    "key": "activity-cue-pair",
+    "name": "Information gap",
+    "line": "Two cards: Learner A and Learner B each have facts the other needs.",
+    "startAs": "activity-cue",
+    "words": ["information gap", "info gap", "pair work", "different information", "learner A and learner B", "A and B cards"]
    },
    {
     "key": "activity-compareAccounts",
@@ -1474,6 +1481,7 @@ export const CARD_DATA: AddCardData[] = [
   "words": [
    "information gap",
    "pictures",
+   "speaking in pairs",
    "describe",
    "communicative",
    "communicative activity"
@@ -1706,7 +1714,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "go-fish",
   "group": "games",
   "name": "Go fish",
-  "line": "Learners ask each other for what they need. The cards are pictures, so they remember the words.",
+  "line": "Learners ask each other for the picture cards they need.",
   "who": "In groups or against the computer",
   "paper": "Paper: cut-out cards",
   "onPaper": "Cut-out cards.",
@@ -1740,7 +1748,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "ships",
   "group": "games",
   "name": "Battleships",
-  "line": "Learners say a full sentence to fire at a square and find the other side’s ships.",
+  "line": "Learners say a full sentence to fire at hidden ships.",
   "who": "In pairs, in teams or against the computer",
   "paper": "Paper: two grids for each learner",
   "onPaper": "Two grids for each learner.",
@@ -1778,7 +1786,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "secret-picture",
   "group": "games",
   "name": "Secret picture",
-  "line": "Learners say the points of a hidden picture, and the other side draws what they hear.",
+  "line": "Learners say where the points are, and their partner draws.",
   "who": "In pairs, in teams or against the computer",
   "paper": "Paper: one half for each learner",
   "onPaper": "One half for each learner.",
@@ -1994,7 +2002,7 @@ export const CARD_DATA: AddCardData[] = [
  },
  {
   "id": "timer",
-  "group": "games",
+  "group": "speaking",
   "name": "Timer",
   "line": "A timer or stopwatch for the task, large or in the line.",
   "who": "",
@@ -2903,7 +2911,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "lesson-plan",
   "group": "teacher",
   "name": "Lesson plan",
-  "line": "Aims, assumptions and stages, from a framework such as PPP.",
+  "line": "To write or study. A lesson’s own plan is in its View menu.",
   "who": "",
   "paper": "",
   "onPaper": "As on screen.",
@@ -3028,6 +3036,32 @@ export const CARD_DATA: AddCardData[] = [
     "key": "tt-exam",
     "name": "Exam practice debrief",
     "line": "Trainees look at what a task asks for and where marks went."
+   }
+  ]
+ },
+ {
+  "id": "observation-form",
+  "group": "teacher",
+  "name": "Observation form",
+  "line": "Criteria and evidence for a lesson you watch.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "observe",
+   "teaching practice",
+   "feedback",
+   "peer observation",
+   "criteria",
+   "strengths",
+   "action points"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "tt-observe",
+    "name": "Observation form",
+    "line": "Criteria and evidence for a lesson you watch."
    }
   ]
  },

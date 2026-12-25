@@ -6,6 +6,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { TopBar } from '../components/TopBar';
 import { UiIcon } from '../components/UiIcon';
 import { Select } from '../components/Select';
+import { FindBox, ViewSwitch } from '../components/FilesBar';
+import { usePhone } from '../lib/useMedia';
 import { openMenuAt } from '../components/ContextMenu';
 import { useAuth } from '../lib/auth';
 import { useSuper } from '../lib/admin';
@@ -23,21 +25,20 @@ import { usePublishedHubResources } from './usePublishedHubResources';
 import { usePublishedHubCollections } from './usePublishedHubCollections';
 import { useHubPick, useHubUsage, rankUses, usesIn } from './hubHighlights';
 import { useTeachLive } from './hubTeachLive';
-import { LEVELS, levelsCovered } from './hubSearch';
+import { HUB_LEVELS, levelTyped, suitsLevel } from './hubSearch';
 import { classFacts, classFit } from './classFit';
 import { LevelChip } from './LevelChip';
 import '../pages/files-home.css';
 import './hub.css';
 
 // The Resource Hub for teachers: ready activities, chosen and written by the ELT Suite team. The same
-// shell as My Files, in the Hub's olive: our own menu on the left (Home, Saved, In my classes, Recently
+// shell as My Files, in the Hub's plum: our own menu on the left (Home, Saved, In my classes, Recently
 // opened, the collections and the levels), the page on the right with the class it is for, the filters,
 // Pick of the week, what is picked for the class and what teachers use most. Every activity shows its own
 // first printed page (HubPagePic). Preview opens over the page (ResourceDetail), so you stay where you
 // were. Every view is in the address (?collection, ?activity, ?q, ?level, ?saved, ?mine, ?recent,
 // ?list, ?lp, ?time, ?group, ?medium, ?sort, ?view).
 
-const SHOWN_LEVELS = LEVELS.filter(level => level !== 'C2');
 const NEW_DAYS = 14;
 const DAY = 86_400_000;
 const PICKED = 3;
@@ -82,19 +83,13 @@ function ActivityRow({ activity, collection, rank, uses, saved, onOpen, onAdd, o
   return <li className="hb-lrow">
     {rank ? <span className="hb-rank" aria-hidden="true">{rank}</span> : null}
     <button type="button" className="hb-lrow-pic" onClick={onOpen} tabIndex={-1} aria-hidden="true"><HubPagePic activity={activity} collection={collection} look="thumb" /></button>
-    <div className="hb-lrow-main"><button type="button" onClick={onOpen}>{rank ? <span className="hb-sr">{rank}. </span> : null}{activity.title}</button><small>{[collection?.title, activity.focus].filter(Boolean).join(' · ')}</small></div>
+    <div className="hb-lrow-main"><button type="button" onClick={onOpen}>{rank ? <span className="hb-sr">{rank}. </span> : null}{activity.title}</button><small>{[uses != null ? (uses === 1 ? '1 use' : `${uses} uses`) : '', collection?.title, activity.focus].filter(Boolean).join(' · ')}</small></div>
     <LevelChip level={activity.level} />
-    {uses != null ? <em className="hb-uses">{uses === 1 ? '1 use' : `${uses} uses`}</em> : <span className="hb-lrow-facts">{activity.minutes > 0 && <span><UiIcon name="timer" size={14} />{activity.minutes} min</span>}{activity.interaction && <span><UiIcon name="groups" size={14} />{grouping(activity.interaction)}</span>}</span>}
-    <button type="button" className="hb-btn sm" onClick={onAdd} aria-label={`Add ${activity.title} to a class`}><UiIcon name="plus" size={14} />Add</button>
+    {uses == null && <span className="hb-lrow-facts">{activity.minutes > 0 && <span><UiIcon name="timer" size={14} />{activity.minutes} min</span>}{activity.interaction && <span><UiIcon name="groups" size={14} />{grouping(activity.interaction)}</span>}</span>}
+    {rank ? <button type="button" className="hb-icon-btn sm" onClick={onAdd} aria-label={`Add ${activity.title} to a class`} data-tip="Add to a class"><UiIcon name="plus" size={16} /></button>
+      : <button type="button" className="hb-btn sm" onClick={onAdd} aria-label={`Add ${activity.title} to a class`}><UiIcon name="plus" size={14} />Add</button>}
     {onSave && <SaveMark saved={!!saved} title={activity.title} onSave={onSave} />}
   </li>;
-}
-
-function SearchBox({ value, onChange, label = 'Find an activity' }: { value: string; onChange: (value: string) => void; label?: string }) {
-  return <div className="hb-search" role="search">
-    <UiIcon name="search" size={16} />
-    <input type="search" value={value} onChange={event => onChange(event.target.value)} placeholder="Find an activity or a language point" aria-label={label} />
-  </div>;
 }
 
 export function ResourceHubPage() {
@@ -114,6 +109,8 @@ export function ResourceHubPage() {
   const usage = useHubUsage();
   const live = useTeachLive();
   const [adding, setAdding] = useState<HubActivity | null>(null);
+  const phone = usePhone();
+  const [sheet, setSheet] = useState(false);
 
   const collections = useMemo(() => HUB_COLLECTIONS.map(collection => {
     const over = publishedCollections.items?.find(item => item.id === collection.id);
@@ -192,7 +189,7 @@ export function ResourceHubPage() {
     const key = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
       if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
-      const box = document.querySelector<HTMLElement>('.hb-search input');
+      const box = document.querySelector<HTMLElement>('.hb-tools .af-q input');
       if (box) { event.preventDefault(); box.focus(); }
     };
     window.addEventListener('keydown', key);
@@ -217,7 +214,7 @@ export function ResourceHubPage() {
 
   // Search and filters: the words first, then the level and the rest. Matches at the chosen level come
   // first, then the same words at other levels. A level typed in the box (“B1”) works as the level filter.
-  const typedLevel = (query.toUpperCase().match(/\b[ABC][12]\b/) ?? [])[0] ?? '';
+  const typedLevel = levelTyped(query);
   const level = route.level || typedLevel;
   const terms = termsOf(query);
   const listOf: Record<ListKind, HubActivity[]> = { popular, picked, new: fresh };
@@ -227,8 +224,8 @@ export function ResourceHubPage() {
     && (!route.group || grouping(item.interaction) === route.group)
     && (!route.medium || mediumOf(item) === 'Screen and Paper' || (route.medium === 'screen' ? mediumOf(item) === 'Screen' : mediumOf(item) === 'Paper'));
   const wordMatches = scope.filter(item => passes(item) && (!terms.length || matchesWords(item, terms)));
-  const atLevel = level ? wordMatches.filter(item => levelsCovered(item.level).includes(level)) : wordMatches;
-  const otherLevels = level && terms.length ? wordMatches.filter(item => !levelsCovered(item.level).includes(level)) : [];
+  const atLevel = level ? wordMatches.filter(item => suitsLevel(item.level, level)) : wordMatches;
+  const otherLevels = level && terms.length ? wordMatches.filter(item => !suitsLevel(item.level, level)) : [];
   const filtering = FILTERS.some(key => !!value(key)) || terms.length > 0 || !!typedLevel;
   useEffect(() => { if (query.trim()) recordHubSearch(query, atLevel.length + otherLevels.length); }, [query, atLevel.length, otherLevels.length]);
   const sort: Sort = route.sort || (selectedCollection && !filtering ? 'order' : route.list ? 'order' : 'used');
@@ -242,20 +239,28 @@ export function ResourceHubPage() {
 
   // The tools row: Everything, the five filters, the order and grid or list.
   const distinct = (pick: (item: HubActivity) => string) => [...new Set(activities.map(pick).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  const filter = (key: Param, label: string, options: { v: string; label: string }[]) => <Select className={'ma-tool wide' + (value(key) ? ' on' : '')} label={label} placeholder={label} value={key === 'level' ? route.level : value(key)} options={[{ v: ANY, label: `Any ${label.toLowerCase()}` }, ...options]} onChange={next => change({ [key]: next === ANY ? '' : next })} />;
-  const tools = <div className="hb-tools fh-filters" role="toolbar" aria-label="Filters">
-    <button type="button" className={'ma-tool wide' + (!filtering ? ' on' : '')} aria-pressed={!filtering} onClick={() => change(Object.fromEntries([...FILTERS, 'q'].map(key => [key, ''])))}><UiIcon name="filter" size={15} />Everything</button>
-    {filter('level', 'Level', SHOWN_LEVELS.map(item => ({ v: item, label: item })))}
-    {filter('lp', 'Language point', distinct(item => item.focus).map(item => ({ v: item, label: item })))}
-    {filter('time', 'Time', TIMES.map(({ v, label }) => ({ v, label })))}
-    {filter('group', 'Grouping', distinct(item => grouping(item.interaction)).map(item => ({ v: item, label: item })))}
-    {filter('medium', 'Screen or Paper', MEDIUMS)}
+  const filter = (key: Param, label: string, options: { v: string; label: string }[]) => <Select className={'ma-tool wide' + (value(key) ? ' on' : '')} label={label} placeholder={label} value={key === 'level' ? route.level : value(key)} options={[{ v: ANY, label: `Any ${label.toLowerCase()}` }, ...options]} onChange={next => change({ [key]: next === ANY ? '' : next })} listWidth={key === 'lp' ? 280 : undefined} />;
+  const orders = [{ v: 'used' as Sort, label: 'Most used' }, { v: 'new' as Sort, label: 'Newest first' }, { v: 'title' as Sort, label: 'A to Z' }, ...(selectedCollection || route.list ? [{ v: 'order' as Sort, label: route.list ? 'As listed' : 'Collection order' }] : [])];
+  const CHOICES: { key: Param; label: string; options: { v: string; label: string }[] }[] = [
+    { key: 'level', label: 'Level', options: HUB_LEVELS.map(item => ({ v: item, label: item })) },
+    { key: 'lp', label: 'Language point', options: distinct(item => item.focus).map(item => ({ v: item, label: item })) },
+    { key: 'time', label: 'Time', options: TIMES.map(({ v, label }) => ({ v, label })) },
+    { key: 'group', label: 'Grouping', options: distinct(item => grouping(item.interaction)).map(item => ({ v: item, label: item })) },
+    { key: 'medium', label: 'Screen or Paper', options: MEDIUMS },
+  ];
+  const clear = () => change(Object.fromEntries([...FILTERS, 'q'].map(key => [key, ''])));
+  const chosen = FILTERS.filter(key => !!value(key)).length;
+  const find = <FindBox label={selectedCollection ? `Find in ${selectedCollection.title}` : 'Find an activity'} value={query} onChange={search} />;
+  const tools = phone ? <div className="hb-tools ma-one fh-filters">
+    {find}
+    <button type="button" className={'ma-tool' + (chosen ? ' on' : '')} aria-haspopup="dialog" onClick={() => setSheet(true)}><UiIcon name="filter" size={16} />Filters{chosen > 0 && <i>{chosen}</i>}</button>
+  </div> : <div className="hb-tools fh-filters" role="toolbar" aria-label="Find and filter">
+    {find}
+    {CHOICES.map(item => <span key={item.key} className="hb-choice">{filter(item.key, item.label, item.options)}</span>)}
+    {chosen > 0 && <button type="button" className="ma-clear" onClick={clear}>Clear</button>}
     <span className="hb-grow" />
-    <Select className="ma-tool wide" label="Order" value={sort} onChange={next => change({ sort: next })} options={[{ v: 'used', label: 'Most used' }, { v: 'new', label: 'Newest first' }, { v: 'title', label: 'A to Z' }, ...(selectedCollection || route.list ? [{ v: 'order' as Sort, label: route.list ? 'As listed' : 'Collection order' }] : [])]} />
-    <div className="seg small-seg ma-views" role="radiogroup" aria-label="Show as">
-      <button type="button" role="radio" aria-checked={view === 'grid'} aria-label="Cards" data-tip="Cards" className={view === 'grid' ? 'on' : ''} onClick={() => setView('grid')}><UiIcon name="viewGrid" size={16} /></button>
-      <button type="button" role="radio" aria-checked={view === 'list'} aria-label="List" data-tip="List" className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}><UiIcon name="viewList" size={16} /></button>
-    </div>
+    <Select className="ma-tool wide" label="Order" value={sort} onChange={next => change({ sort: next })} options={orders} />
+    <ViewSwitch views={['cards', 'list']} value={view === 'grid' ? 'cards' : 'list'} onPick={next => setView(next === 'cards' ? 'grid' : 'list')} />
   </div>;
   const classPicker = classes.length > 0 && pickedClass && <span className="fh-filters hb-for"><button type="button" className="ma-tool wide" aria-haspopup="menu" aria-label={`For ${pickedClass.name}. Change class`} onClick={event => openMenuAt(event.currentTarget, classes.map(row => ({ label: row.name, hint: row.level || undefined, icon: row.id === pickedClassId ? 'check' : undefined, onClick: () => setPickedClassId(row.id) })))}><UiIcon name="classes" size={15} />For {pickedClass.name}<svg className="sel-chev" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg></button></span>;
 
@@ -265,7 +270,7 @@ export function ResourceHubPage() {
     const count = atLevel.length;
     if (!count && !otherLevels.length) return filtering ? <div className="hb-empty" role="status">
       <h2>Nothing matches yet</h2>
-      <p>No activities here match {what || 'these filters'}. Try a language point such as “past simple”, or choose Everything.</p>
+      <p>No activities here match {what || 'these filters'}. Try a language point such as “past simple”, or clear the filters.</p>
       <button type="button" className="hb-btn" onClick={() => change(Object.fromEntries([...FILTERS, 'q'].map(key => [key, ''])))}>Clear the filters</button>
     </div> : empty;
     return <>
@@ -276,6 +281,10 @@ export function ResourceHubPage() {
   };
 
   const place = route.list ? 'list' : route.saved ? 'saved' : route.mine ? 'mine' : route.recent ? 'recent' : selectedCollection ? 'collection' : filtering ? 'search' : 'home';
+  // Search and filters show when there is something to look through, or a filter to clear.
+  const hasTools = published.items === null || scope.length > 0 || filtering;
+  const placeTitle = place === 'list' ? (route.list === 'popular' ? 'Most used this month' : route.list === 'picked' ? `Picked for ${pickedClass?.name ?? 'your class'}` : 'New in the Hub')
+    : place === 'saved' ? 'Saved' : place === 'mine' ? 'In my classes' : place === 'recent' ? 'Recently opened' : place === 'collection' ? selectedCollection!.title : '';
   let body: ReactNode;
   if (published.items === null) body = <p className="hb-loading" role="status">One moment…</p>;
   else if (place === 'home') {
@@ -316,8 +325,6 @@ export function ResourceHubPage() {
       </section>
     </>;
   } else {
-    const title = place === 'list' ? (route.list === 'popular' ? 'Most used this month' : route.list === 'picked' ? `Picked for ${pickedClass?.name ?? 'your class'}` : 'New in the Hub')
-      : place === 'saved' ? 'Saved' : place === 'mine' ? 'In my classes' : place === 'recent' ? 'Recently opened' : place === 'collection' ? selectedCollection!.title : 'Search';
     const empty = place === 'saved' ? <div className="hb-empty"><h2>Nothing saved yet</h2><p>Press the bookmark on an activity to save it. Your saved activities appear here.</p></div>
       : place === 'mine' ? <div className="hb-empty"><h2>Nothing added yet</h2><p>Activities you add to one of your classes from here appear in this list, so you can find them again.</p></div>
       : place === 'recent' ? <div className="hb-empty"><h2>Nothing opened yet</h2><p>Activities you open appear here, newest first.</p></div>
@@ -325,11 +332,7 @@ export function ResourceHubPage() {
       : place === 'collection' ? <div className="hb-empty"><h2>Coming soon</h2><p>We’re writing the first activities for this collection. They’ll appear here as they’re published.</p></div>
       : null;
     body = <section className="hb-row first" aria-labelledby="hb-place-title">
-      {place === 'collection' && selectedCollection ? <header className="hb-coll-head">
-        <img src={collectionArt(selectedCollection)} alt="" />
-        <div><span className="hb-kicker">A collection by ELT Suite</span><h2 id="hb-place-title">{selectedCollection.title}</h2><p>{selectedCollection.promise}</p></div>
-      </header> : <div className="hb-row-head"><h2 id="hb-place-title" className="hb-place-title">{title}</h2></div>}
-      <SearchBox value={query} onChange={search} label={selectedCollection ? `Find an activity in ${selectedCollection.title}` : 'Find an activity'} />
+      {place === 'search' ? <div className="hb-row-head"><h2 id="hb-place-title" className="hb-place-title">Search</h2></div> : atLevel.length > 0 && <h2 className="hb-sr">Activities</h2>}
       {results(empty)}
     </section>;
   }
@@ -346,7 +349,7 @@ export function ResourceHubPage() {
     <h2 className="hb-side-kick">Collections</h2>
     <ul>{collections.map(collection => { const count = activities.filter(item => item.collectionId === collection.id).length; return <li key={collection.id}><button type="button" className={'is-coll' + (route.collection === collection.id ? ' on' : '')} aria-current={route.collection === collection.id ? 'page' : undefined} onClick={() => openCollection(collection.id)}><img src={collectionArt(collection)} alt="" /><span>{collection.title}</span><em>{count || (published.items && !published.error ? 'Soon' : '')}</em></button></li>; })}</ul>
     <h2 className="hb-side-kick" id="hb-side-levels">Levels</h2>
-    <div className="hb-side-levels" role="group" aria-labelledby="hb-side-levels">{SHOWN_LEVELS.map(item => <button key={item} type="button" aria-pressed={route.level === item} className={route.level === item ? 'on' : ''} style={{ '--lv': collectionLevelColour(item) } as CSSProperties} onClick={() => change({ level: route.level === item ? '' : item })}>{item}</button>)}</div>
+    <div className="hb-side-levels" role="group" aria-labelledby="hb-side-levels">{HUB_LEVELS.map(item => <button key={item} type="button" aria-pressed={route.level === item} className={route.level === item ? 'on' : ''} style={{ '--lv': collectionLevelColour(item) } as CSSProperties} onClick={() => change({ level: route.level === item ? '' : item })}>{item}</button>)}</div>
     {isSuper === true && <Link className="hb-side-admin" to="/resource-hub/admin">Publishing</Link>}
   </nav>;
 
@@ -359,10 +362,13 @@ export function ResourceHubPage() {
           {side}
           <div className="hb-panel">
             <header className="hb-head">
-              <div><h1>Ready activities for your classes</h1><p>Chosen and written by the ELT Suite team.</p></div>
+              {place === 'collection' && selectedCollection ? <div className="hb-coll-head">
+                <img src={collectionArt(selectedCollection)} alt="" />
+                <div><span className="hb-kicker">A collection by ELT Suite</span><h1 id="hb-place-title">{selectedCollection.title}</h1><p>{selectedCollection.promise}</p></div>
+              </div> : placeTitle ? <h1 id="hb-place-title">{placeTitle}</h1> : <div><h1>Ready activities for your classes</h1><p>Chosen and written by the ELT Suite team.</p></div>}
               {classPicker}
             </header>
-            {tools}
+            {hasTools && tools}
             {body}
           </div>
         </div>
@@ -375,6 +381,13 @@ export function ResourceHubPage() {
       onOpen={id => { hub.recordViewed(id); change({ activity: id }); }} preferredClassId={preferredClass?.id} addClassId={preferredClass?.id || pickedClassId || undefined} classes={classes} pickedClassId={preferredClass?.id || pickedClassId}
       saved={hub.savedIds.includes(selectedActivity.id)} onSaveChange={() => toggleSaved(selectedActivity)} />
       : <Window size="sm" title="We couldn’t find this activity" onClose={closeActivity} actions={<button type="button" className="btn primary" data-autofocus="" onClick={closeActivity}>Go to the Resource Hub</button>}><p>It may have moved or been taken out of the Resource Hub. The collections have everything that’s here now.</p></Window>)}
+    {phone && sheet && <Window title="Filters" size="sm" steady onClose={() => setSheet(false)} actions={<><button type="button" className="btn" disabled={!chosen} onClick={clear}>Clear</button><button type="button" className="btn primary" onClick={() => setSheet(false)}>{atLevel.length === 1 ? 'Show 1 activity' : `Show ${atLevel.length} activities`}</button></>}>
+      <div className="ma-sheet">
+        {CHOICES.map(item => item.key === 'lp' ? <section key={item.key}><h3>{item.label}</h3>{filter(item.key, item.label, item.options)}</section>
+          : <section key={item.key}><h3>{item.label}</h3><div className="picks">{item.options.map(option => <button key={option.v} type="button" aria-pressed={value(item.key) === option.v} onClick={() => change({ [item.key]: value(item.key) === option.v ? '' : option.v })}>{option.label}</button>)}</div></section>)}
+        <section><h3>Order</h3><Select label="Order" value={sort} search={false} onChange={next => change({ sort: next })} options={orders} /></section>
+      </div>
+    </Window>}
     {adding && <ResourceCopy activity={adding} preferredClassId={pickedClassId || undefined} onClose={() => setAdding(null)} />}
   </div>;
 }

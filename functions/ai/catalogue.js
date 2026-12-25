@@ -61,6 +61,10 @@ export const taskCatalogue = [
     "description": "Add a story in its correct order. Learners see shuffled strips and move them into a sequence before checking."
   },
   {
+    "key": "activity-cue-pair",
+    "description": "Two cue cards with different facts. Learner A and Learner B each have what the other needs, so they have to ask."
+  },
+  {
     "key": "activity-cue",
     "description": "Give learners private roles, information or goals. They talk to their partners while keeping their own cards hidden until you reveal them."
   },
@@ -138,7 +142,7 @@ export const taskCatalogue = [
   },
   {
     "key": "gap",
-    "description": "A blank inside a sentence. Learners type the missing word. Accept several answers with |; case can matter if you want."
+    "description": "A blank inside a sentence. Type your sentence first, choose the word to hide, then press Gap. Learners type the missing word."
   },
   {
     "key": "lettergap",
@@ -317,6 +321,10 @@ export const taskCatalogue = [
     "description": "A plain coloured box with an optional label, for any short text."
   },
   {
+    "key": "read-exam",
+    "description": "A white box with a thin black line and its title in the middle, as in an exam paper."
+  },
+  {
     "key": "read-notebook",
     "description": "A lined page with a margin, for a diary, notes or a letter."
   },
@@ -471,10 +479,6 @@ export const taskCatalogue = [
   {
     "key": "b-dialogue",
     "description": "A model dialogue in speech bubbles with speaker names."
-  },
-  {
-    "key": "b-rule",
-    "description": "A short grammar rule with the form."
   },
   {
     "key": "b-notice",

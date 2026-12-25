@@ -4,7 +4,7 @@ import { doc, onSnapshot, query, setDoc, where, collection } from 'firebase/fire
 import { db } from '../lib/firebase';
 import { speak } from '../lib/media';
 import type { Entry, EntryData, MyNote } from '../lib/notebook';
-import { removeMistake, reviewMistake, useMistakes, type Mistake } from '../lib/mistakes';
+import { mistakeName, removeMistake, reviewMistake, useMistakes, type Mistake } from '../lib/mistakes';
 
 // Learner practice: flashcards from the notebook (Leitner boxes) and the mistake review deck.
 
@@ -155,7 +155,7 @@ function ReviewDeck({ classId, mistakes }: { classId: string; mistakes: Mistake[
         {due.length} to review{later ? ` · ${later} later` : ''}
       </span>
       <div className="rv-card">
-        <span className="eyebrow">{({ gap: 'Gap fill', mcq: 'Multiple choice', multi: 'Multiple choice', drop: 'Drag and drop', order: 'Word order', match: 'Matching' } as Record<string, string>)[m.type] ?? m.type}</span>
+        <span className="eyebrow">{mistakeName(m.type)}</span>
         <span className="rv-prompt">{m.prompt}</span>
         {!show ? (
           <button type="button" className="btn" onClick={() => setShow(true)}>

@@ -90,6 +90,7 @@
 .ca-pair-acc-form label { display: flex; flex-direction: row; align-items: flex-start; gap: 8px; }
 .ca-pair-q { font: 400 16px/1.45 var(--serif); }
 .ca-pair-q p { margin: 0; }
+.ca-pair-acc-form .ca-pair-q { flex: 1; min-width: 0; }
 .ca-pair-acc-wrap > .btn { margin-top: 12px; }
 .ca-pair-accounts { display: flex; flex-direction: column; gap: 8px; }
 .ca-pair-acc-head { display: grid; grid-template-columns: minmax(0, 1fr) repeat(var(--pair-cols, 2), minmax(0, 1fr)); gap: 12px; padding: 0 16px; font: 700 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--accent-text); }
@@ -121,7 +122,7 @@
 .ca-pair-partners .hint { margin: 0; }
 .ca-pair-people-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
 .ca-pair-people-pick button { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--hair-strong); background: var(--paper); color: var(--ink); font: 600 14px var(--sans); text-align: left; cursor: pointer; }
-.ca-pair-people-pick button span { flex: 1; min-width: 0; }
+.ca-pair-people-pick button > .who { flex: 1; min-width: 0; }
 .ca-pair-people-pick button small { font: 500 11px var(--sans); color: var(--muted); }
 .ca-pair-people-pick button.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .ca-pair-people-pick button:disabled { opacity: .55; cursor: default; }
@@ -183,5 +184,3 @@
 /* In the editor */
 .ca-pair-online { margin: 0 0 12px; padding: 12px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 10%, var(--paper)); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); font: 400 13px/1.45 var(--sans); color: var(--ink); }
 .ca-pair-online b { display: block; margin-bottom: 4px; }
-.ca-pair-mode { margin: 0; }
-.ca-pair-mode b { font: 600 14px var(--sans); }

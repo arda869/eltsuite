@@ -100,6 +100,9 @@ export const presetsHere = (node: PMNode) => startPresets(node.type.name).filter
 export function untouchedPreset(node: PMNode): string | null {
   const list = presetsHere(node);
   if (list.length < 2) return null;
-  const now = JSON.stringify(plain(node.toJSON()));
+  const json = node.toJSON() as JSONContent, a = json.attrs;
+  // The look a lesson gives a new box (boxForLesson) is not a change by the teacher.
+  if (json.type === 'textBox' && a) json.attrs = { ...a, ...(a.style === 'exam' ? { style: 'box' } : {}), ...(a.style === 'info' ? { more: null } : {}) };
+  const now = JSON.stringify(plain(json));
   return list.find((p) => shapeOf(node.type.schema, p) === now)?.key ?? null;
 }

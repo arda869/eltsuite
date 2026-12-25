@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { keyLabel, typingIn } from '../lib/keys';
 import { COMMANDS, fullScreenOnly, useKeys } from '../lib/shortcuts';
+import { useAuth } from '../lib/auth';
 import { onPeople } from './messagesList';
 import { Window } from './Window';
 
@@ -10,6 +11,23 @@ import { Window } from './Window';
 
 type Row = [keys: string[], what: string];
 type Place = { id: string; title: string; note?: string; rows: Row[] };
+
+// The Calendar's own keys. Its ? (pages/timetable/Pop.tsx) lists them on their own.
+export const CALENDAR_KEYS: Row[] = [
+  [['T'], 'Today'],
+  [['J', 'N'], 'Next day, week or month'],
+  [['K', 'P'], 'The one before'],
+  [['D'], 'Day view'],
+  [['3'], '3-day view'],
+  [['W'], 'Week view'],
+  [['M'], 'Month view'],
+  [['A'], 'Schedule view'],
+  [['C'], 'Add a class or meeting'],
+  [['E'], 'Edit the open session'],
+  [['Delete', 'Backspace'], 'Take out the open session'],
+  [['Esc'], 'Close'],
+  [['?'], 'These shortcuts'],
+];
 
 const PLACES: Place[] = [
   {
@@ -68,17 +86,17 @@ const PLACES: Place[] = [
     title: 'Teaching a lesson',
     note: 'While teaching, when you’re not typing.',
     rows: [
-      [['Left', 'Right'], 'Previous or next task (moves the class when synced)'],
+      [['Left', 'Right'], 'Previous or next task (the class moves too when Follow me is on)'],
       [['S'], 'Follow me: learners move with you, or stop'],
-      [['R'], 'Reveal the next answer (again at the end to hide)'],
-      [['Shift+R'], 'Reveal all answers, or hide them'],
+      [['R'], 'Show the next answer (again at the end to hide)'],
+      [['Shift+R'], 'Show the answers, or hide them'],
       [['H'], 'Hide the answers again'],
       [['Shift+H'], 'Hide or show this task'],
       [['L'], 'Lock or unlock this task'],
       [['C'], 'Show or hide the class panel'],
-      [['N'], 'Teacher notes'],
+      [['N'], 'Teacher’s notes'],
       [['T'], 'Start a timer, or stop it'],
-      [['A'], 'New announcement'],
+      [['A'], 'Tell your class'],
       [['F'], 'Full screen, or back'],
       [['Mod+Shift+P'], 'See it as a learner'],
       [['Esc'], 'Leave As a learner'],
@@ -95,6 +113,7 @@ const PLACES: Place[] = [
       [['A–Z'], 'Jump to an item, or type to find in long lists'],
     ],
   },
+  { id: 'calendar', title: 'Calendar', note: 'On the Calendar, when you’re not typing.', rows: CALENDAR_KEYS.slice(0, -2) },
   {
     id: 'calls',
     title: 'Calls',
@@ -106,8 +125,8 @@ const PLACES: Place[] = [
   },
   {
     id: 'sound',
-    title: 'Sound editor',
-    note: 'Press ? in the sound editor for all of its keys.',
+    title: 'Media Editor',
+    note: 'Press ? in the Media Editor for all of its keys.',
     rows: [
       [['Space'], 'Play or pause'],
       [['Mod+Z'], 'Undo'],
@@ -157,7 +176,7 @@ const PLACES: Place[] = [
       [['Space'], 'Turn the card over'],
       [['1', 'Left'], 'Still learning'],
       [['2', 'Right'], 'I know it'],
-      [['1', '2', '3', '4'], 'Choose an answer in Learn'],
+      [['1', '2', '3', '4'], 'Choose an answer in Practise'],
       [['Enter'], 'Check, or go on'],
     ],
   },
@@ -180,6 +199,11 @@ function changeable(keys: Record<string, string>): Place[] {
   ];
 }
 
+// Learners see what they can use: writing, messages, calls, videos and practising.
+const LEARNER_PLACES = ['writing', 'messages', 'menus', 'calls', 'video', 'flashcards', 'everywhere'];
+const bare = (rows: Row[]) => rows.map(([k, what]): Row => [k, what.replace(/ \((a lesson|lessons|in Messages).*\)$/, '')]);
+const forLearners = PLACES.filter((p) => LEARNER_PLACES.includes(p.id)).map((p): Place => ({ ...p, ...(p.id === 'writing' ? { note: 'Documents, notes and messages.' } : {}), rows: bare(p.rows) }));
+
 // A page can say which place to open on: <html data-keys="teaching">.
 function hereFirst(): string {
   const set = document.documentElement.dataset.keys;
@@ -188,6 +212,7 @@ function hereFirst(): string {
   if (p.includes('/lesson/')) return 'writing';
   if (onPeople(p)) return 'messages';
   if (p.startsWith('/doc/')) return 'documents';
+  if (p === '/timetable') return 'calendar';
   return 'go';
 }
 
@@ -207,6 +232,7 @@ export function openShortcuts(place?: string) {
 export function ShortcutsHost() {
   const [open, setOpen] = useState<string | null>(null);
   const keys = useKeys();
+  const learner = useAuth().profile?.role === 'learner';
   const back = useRef<HTMLElement | null>(null);
   useEffect(() => {
     opener = (place) => {
@@ -241,12 +267,12 @@ export function ShortcutsHost() {
   };
   if (!open) return null;
   const menus: Place[] = (menuGroups?.() ?? []).filter((g) => g.rows.length).map((g) => ({ id: 'menu-' + g.title, title: g.title, rows: g.rows.map(([hint, what]): Row => [[hint], what]) }));
-  const all = [...changeable(keys), ...PLACES];
+  const all = learner ? forLearners : [...changeable(keys), ...PLACES];
   const first = all.find((p) => p.id === open);
   const order = menus.length && (open === 'menus' || open === 'writing' || open === 'documents') ? [...menus, ...all] : first ? [first, ...all.filter((p) => p !== first)] : all;
   return (
     <Window steady title="Keyboard shortcuts" size="xl" className="sc-panel" initial="window" onClose={close}
-      headActions={<a className="btn link small-btn" href="/settings#set-keyboard-shortcuts" onClick={() => setOpen(null)}>Change shortcuts</a>}>
+      headActions={!learner && <a className="btn link small-btn" href="/settings#set-keyboard-shortcuts" onClick={() => setOpen(null)}>Change shortcuts</a>}>
         <div className="sc-cols" tabIndex={0} aria-label="Shortcuts by place">
           {order.map((p) => (
             <section key={p.id} className="sc-place" aria-labelledby={'sc-' + p.id}>

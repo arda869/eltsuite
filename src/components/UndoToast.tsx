@@ -2,13 +2,24 @@ import { useEffect, useState } from 'react';
 import './undo-toast.css';
 
 // One Undo notice for the whole app: after something is deleted, say what went and offer it back.
-// It stays for 10 seconds (longer while the pointer or focus is on it). Ctrl/⌘ Z also undoes it.
-type Undo = { id: number; message: string; undo: () => Promise<unknown> | unknown };
+// It stays for 10 seconds (longer while the pointer or focus is on it). Ctrl/⌘ Z also undoes it, and the
+// notice goes when the same thing was undone another way: `text` is for a change Ctrl/⌘ Z in the text undoes.
+type Undo = { id: number; message: string; undo: () => Promise<unknown> | unknown; text?: boolean; /** Not an Undo: the button's own words (“Open it”). */ act?: string };
 let push: ((u: Undo | null) => void) | null = null;
+let clear: ((undo: Undo['undo']) => void) | null = null;
+let leave: (() => void) | null = null;
 let next = 1;
-export function showUndo(message: string, undo: Undo['undo']) {
-  push?.({ id: next++, message, undo });
+export function showUndo(message: string, undo: Undo['undo'], text = false) {
+  push?.({ id: next++, message, undo, text });
 }
+/** Something was done, with one thing to do next: “Added to B1 Evening.” and “Open it”. */
+export function showDone(message: string, act: string, run: () => void) {
+  push?.({ id: next++, message, undo: run, act });
+}
+/** It was undone from a menu or the keyboard: this notice, if it is still up, has nothing left to offer. */
+export const undone = (undo: Undo['undo']) => clear?.(undo);
+/** The text it was about isn't open any more (another task opened): its Undo would change something out of sight. */
+export const leaveUndo = () => leave?.();
 
 export function UndoHost() {
   const [u, setU] = useState<Undo | null>(null);
@@ -17,7 +28,9 @@ export function UndoHost() {
   const [failed, setFailed] = useState('');
   useEffect(() => {
     push = (x) => (setU(x), setFailed(''), setBusy(false));
-    return () => void (push = null);
+    clear = (undo) => setU((cur) => (cur?.undo === undo ? null : cur));
+    leave = () => setU((cur) => (cur?.text ? null : cur));
+    return () => void (push = clear = leave = null);
   }, []);
   useEffect(() => {
     if (!u || hold || busy) return;
@@ -37,11 +50,13 @@ export function UndoHost() {
     }
   };
   useEffect(() => {
-    if (!u) return;
+    if (!u || u.act) return;
     const key = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
       const t = e.target as HTMLElement | null;
-      if (t?.closest('input, textarea, [contenteditable="true"], .ProseMirror')) return;
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') (e.preventDefault(), void run());
+      if (t?.closest('input, textarea, [contenteditable="true"], .ProseMirror')) return void (u.text && t.closest('.ProseMirror') && setU(null));
+      e.preventDefault();
+      void run();
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -52,8 +67,8 @@ export function UndoHost() {
         <div className="undo-toast" onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
           <span>{failed || u.message}</span>
           {(
-            <button type="button" className="undo-toast-btn" onClick={() => void run()} disabled={busy} aria-keyshortcuts="Control+Z Meta+Z">
-              {busy ? 'Undoing…' : 'Undo'}
+            <button type="button" className="undo-toast-btn" onClick={() => void run()} disabled={busy} aria-keyshortcuts={u.act ? undefined : 'Control+Z Meta+Z'}>
+              {u.act ?? (busy ? 'Undoing…' : 'Undo')}
             </button>
           )}
           <button type="button" className="undo-toast-x" aria-label="Close" onClick={() => setU(null)}>×</button>

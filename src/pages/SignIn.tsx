@@ -13,7 +13,7 @@ import { app, auth, googleProvider } from '../lib/firebase';
 import { friendlyAuthError } from '../lib/authErrors';
 import { useAuth } from '../lib/auth';
 import { cleanCode, codeProblem, codeState, keepCode, keepName, readCode, type InviteCode } from '../lib/codes';
-import { PublicLayout } from '../public/PublicSite';
+import { AskForInvitation, PublicLayout } from '../public/PublicSite';
 import { useSignUpOpen } from '../lib/signup';
 import './welcome.css';
 import { InvitationIntro, InvitationOver } from '../components/InvitationIntro';
@@ -41,6 +41,15 @@ const TITLES: Record<Mode, string> = {
   reset: 'Reset your password',
   link: 'Sign in with an email link',
   code: 'I have an invitation',
+};
+
+// Beside the form on the public page: what this form is for.
+const BESIDE: Record<Mode, [string, string]> = {
+  signin: ['Welcome back.', 'Sign in to continue with your teaching.'],
+  create: ['Make your account.', 'It’s free to start, and you don’t need a card.'],
+  reset: ['Reset your password.', 'We’ll email you a link, and you choose a new password there.'],
+  link: ['Sign in without a password.', 'We’ll email you a link that signs you in.'],
+  code: ['Use your invitation.', 'Type the code from your invitation, then make your account.'],
 };
 
 // The link in an invitation email: /?code=<the code> opens the form with the code filled in.
@@ -74,7 +83,8 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  // The address a link was just sent to: the form then says to look there.
+  const [sent, setSent] = useState('');
   // The code in the link, while it is looked up, and why it can’t be used.
   const [opening, setOpening] = useState(!!linked);
   const [over, setOver] = useState<{ title: string; body: string } | null>(null);
@@ -82,13 +92,12 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
   const go = (m: Mode) => {
     setMode(m);
     setError('');
-    setNotice('');
+    setSent('');
   };
 
   async function run(task: () => Promise<void>) {
     setBusy(true);
     setError('');
-    setNotice('');
     try {
       await task();
     } catch (e) {
@@ -157,7 +166,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
     } else if (mode === 'reset') {
       run(async () => {
         await accountEmail('reset', address);
-        setNotice('We’ve received your request. If there’s an account for this email, we’ll email a reset link.');
+        setSent(address);
       });
     } else {
       run(async () => {
@@ -167,7 +176,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
         } catch {
           /* private mode: the finish page will ask for the address again */
         }
-        setNotice('We’ve received your request. If there’s an account for this email, we’ll email a sign-in link.');
+        setSent(address);
       });
     }
   }
@@ -178,7 +187,8 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
   const onPublicPage = !intro && !linked && !code && !start;
   const form = (
       <form id="teacher-sign-in" className="card" onSubmit={submit}>
-        {onPublicPage && mode === 'signin' ? <h2 className="sr-only">Sign in</h2> : onPublicPage ? <h2>{TITLES[mode]}</h2> : <h1>{TITLES[mode]}</h1>}
+        {onPublicPage && mode === 'signin' ? <h2 className="sr-only">Sign in</h2> : onPublicPage ? <h2>{sent ? 'Check your email' : TITLES[mode]}</h2> : <h1>{sent ? 'Check your email' : TITLES[mode]}</h1>}
+        {sent && <p className="hint" role="status">If there’s an account for {sent}, we’ve sent it a {mode === 'reset' ? 'reset link' : 'sign-in link'}. It can take a few minutes. Look in your spam folder too.</p>}
         {mode === 'signin' && !onPublicPage && <p className="hint">Your lessons, materials and next teaching day are waiting.</p>}
 
         {notInvited && !error && (
@@ -193,7 +203,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
             <b>{code.orgName ? `You’re invited to ${code.orgName}` : 'You’re invited'}</b>
             <span>
               Your invitation code {code.code} is ready
-              {code.email ? `, for ${code.email}` : ''}. Create your account with Google or a password.
+              {code.email ? `, for ${code.email}` : ''}. Make your account with Google or a password.
             </span>
           </span>
         )}
@@ -223,7 +233,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
           </label>
         )}
 
-        {mode !== 'code' && (
+        {mode !== 'code' && !sent && (
           <label className="field">
             Email
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required readOnly={mode === 'create' && !!code?.email} />
@@ -253,13 +263,12 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
           </div>
         )}
 
-        {mode === 'link' && <span className="hint">We’ll email you a link that signs you in. No password needed.</span>}
+        {mode === 'link' && !sent && <span className="hint">We’ll email you a link that signs you in. No password needed.</span>}
 
         {error && <span className="error" role="alert">{error}</span>}
-        {notice && <span className="notice" role="status">{notice}</span>}
 
-        <button type="submit" className="btn primary tall block" disabled={busy}>
-          {busy ? 'One moment…' : mode === 'signin' ? 'Sign in' : mode === 'create' ? 'Make my account' : mode === 'reset' ? 'Send reset link' : mode === 'code' ? 'Continue' : 'Email me a link'}
+        <button type="submit" className={'btn tall block' + (sent ? '' : ' primary')} disabled={busy}>
+          {busy ? 'One moment…' : sent ? 'Send it again' : mode === 'signin' ? 'Sign in' : mode === 'create' ? 'Create my account' : mode === 'reset' ? 'Send reset link' : mode === 'code' ? 'Continue' : 'Email me a link'}
         </button>
 
         {mode === 'signin' && (
@@ -305,7 +314,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
         </span>
       </form>
   );
-  if (onPublicPage) return <PublicLayout><main id="public-main" className="pub-auth pub-section"><div className="pub-auth-intro"><span className="pub-kicker">YOUR TEACHING SPACE</span><h1>Welcome back.</h1><p>Sign in to continue with your teaching.</p><p className="pub-note">ELT Suite is currently open to invited teachers. No invitation yet? <Link to="/contact">Get in touch</Link>.</p><figure className="pub-auth-preview"><img src="/landing/editor-focus.webp" alt="A lesson in the ELT Suite editor" loading="lazy" /></figure><Link className="pub-text-link" to="/">Back to the homepage</Link></div>{form}</main></PublicLayout>;
+  if (onPublicPage) return <PublicLayout><main id="public-main" className="pub-auth pub-section"><div className="pub-auth-intro"><span className="pub-kicker">YOUR TEACHING SPACE</span><h1>{BESIDE[mode][0]}</h1><p>{BESIDE[mode][1]}</p>{!open && <p className="pub-note">Teachers join by invitation for now. No invitation yet? <AskForInvitation>Ask for one</AskForInvitation>.</p>}<figure className="pub-auth-preview"><img src="/landing/editor-focus.webp" alt="A lesson in the ELT Suite editor" loading="lazy" /></figure><Link className="pub-text-link" to="/">Back to the homepage</Link></div>{form}</main></PublicLayout>;
   if (opening) return <Loader full label="Opening the invitation" />;
-  return <div className="signin">{intro ?? (over ? <InvitationOver {...over} /> : <InvitationIntro invitation={code ?? undefined}/>)} {form}</div>;
+  return <main className="signin">{intro ?? (over ? <InvitationOver {...over} /> : <InvitationIntro invitation={code ?? undefined}/>)} {form}</main>;
 }

@@ -69,8 +69,8 @@ function ThisCard({ set, cfg, card, put, putField, onPicture, onDelete, focusIpa
         </span>
         {pic && field('pic') && <CreditLine card={card} f={field('pic')!} />}
       </Setting>
-      <Setting name="Sound" hint={val('audio') ? 'Your own recording' : voice ? 'A voice reads the word. Record your own if you like.' : 'Record the word, or upload a sound.'}>
-        <MediaInput field={field('audio') ?? { id: 'audio', name: 'Recording', type: 'audio' }} v={val('audio')} onSave={(v) => put(card, 'audio', v)} />
+      <Setting name="Sound" hint={val('audio') ? 'Your own recording' : voice ? 'A voice reads the word for you. You can use your own recording instead.' : 'Record the word, or upload a sound.'}>
+        <MediaInput field={field('audio') ?? { id: 'audio', name: 'Recording', type: 'audio' }} v={val('audio')} onSave={(v) => put(card, 'audio', v)} none="" />
       </Setting>
       <Setting name="Pronunciation">
         <div ref={ipaBox}><Ipa value={ipa} word={word} onSave={(v) => put(card, 'ipa', v)} /></div>

@@ -240,7 +240,7 @@ registerElement('calendar', {
     const pair = isPair(a);
     return [
       {
-        type: 'seg',
+        type: 'select',
         label: 'What learners do',
         value: pair ? 'pair' : a.mode,
         options: [{ value: 'read', label: 'Read only' }, { value: 'slots', label: 'Fill the slots' }, { value: 'create', label: 'Add events' }, { value: 'pair', label: 'Find a time together' }],

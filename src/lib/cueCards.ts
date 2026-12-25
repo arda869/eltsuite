@@ -68,11 +68,11 @@ export function cueCardText(c: CueCard): string[] {
   return [[c.kicker, c.title].filter(Boolean).join(': '), ...c.text.split('\n'), ...c.points.filter((p) => p.trim()).map((p) => '• ' + p), c.close, c.note].filter((l) => l && l.trim());
 }
 
-export const CUE_PAPER_CSS = `.cuew { display: grid; gap: 4mm; margin: 2mm 0 4mm; } .cuew.two { grid-template-columns: 1fr 1fr; }
+export const CUE_PAPER_CSS = `.cuew { display: grid; gap: calc(4mm * var(--dn-space, 1)) 4mm; margin: calc(2mm * var(--dn-space, 1)) 0 calc(4mm * var(--dn-space, 1)); } .cuew.two { grid-template-columns: 1fr 1fr; }
 .cuew-card, .cut-cue { break-inside: avoid; padding: 4mm 5mm; border: .9pt solid #a9a49d; border-radius: 2mm; background: #fff; }
-.cuew-top { display: flex; align-items: baseline; gap: 2.5mm; margin-bottom: 1.6mm; padding-bottom: 1.4mm; border-bottom: .6pt solid #d6d3cd; }
+.cuew-top { display: flex; align-items: baseline; gap: calc(2.5mm * var(--dn-space, 1)) 2.5mm; margin-bottom: calc(1.6mm * var(--dn-space, 1)); padding-bottom: calc(1.4mm * var(--dn-space, 1)); border-bottom: .6pt solid #d6d3cd; }
 .cuew-k { font: 800 7pt Karla, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
 .cuew-t { font: 800 10.5pt Karla, sans-serif; }
 .cuew-card p, .cut-cue p { margin: 0 0 1mm; } .cuew-lead { font-weight: 600; }
 .cuew-card ul, .cut-cue ul { margin: .5mm 0 1.4mm; padding-left: 5mm; } .cuew-card li::marker, .cut-cue li::marker { color: var(--accent); }
-.cuew-note { margin-top: 2mm !important; font: 8pt/1.4 Karla, sans-serif; color: #66615b; }`;
+.cuew-note { margin-top: calc(2mm * var(--dn-space, 1)) !important; font: 8pt/1.4 Karla, sans-serif; color: #66615b; }`;

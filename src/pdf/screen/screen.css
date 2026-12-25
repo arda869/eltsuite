@@ -36,8 +36,8 @@
 .pds-tool.on, .pds-tool.on:hover:not(:disabled) { background: var(--pds-tint); color: var(--pds-ink); font-weight: 700; }
 .pds-tool.on svg { color: inherit; }
 .pds-tool:disabled { opacity: .5; cursor: default; }
-.pds-fold { position: absolute; right: -8px; top: 50%; width: 15px; height: 42px; margin-top: -21px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 8px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair-strong); color: var(--ink); cursor: pointer; }
-.pds-fold::after { content: ''; position: absolute; inset: 0 -6px; }
+.pds-fold { position: absolute; right: -12px; top: 50%; width: 24px; height: 42px; margin-top: -21px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 8px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair-strong); color: var(--ink); cursor: pointer; }
+.pds-fold::after { content: ''; position: absolute; inset: 0 -2px; }
 .pds-tools.shut { flex-basis: 57px; }
 .pds-tools.shut h3 { height: 1px; margin: 0 6px 8px; padding: 0; overflow: hidden; background: var(--pds-line); color: transparent; }
 .pds-tools.shut .pds-tool span { display: none; }
@@ -79,6 +79,7 @@
 .pds-seg { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface, #f1efec); }
 .pds-seg button { flex: 1; min-height: 30px; padding: 0 6px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 500 13px var(--sans); cursor: pointer; }
 .pds-seg button.on { background: var(--paper); box-shadow: 0 1px 3px rgba(0, 0, 0, .16); font-weight: 600; }
+:root[data-theme='dark'] .pds-seg button.on { background: #45423d; box-shadow: none; }
 .pds-f { display: grid; gap: 4px; }
 .pds-f input { height: 36px; box-sizing: border-box; width: 100%; padding: 0 10px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); font: 14px var(--sans); }
 .pds-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -97,7 +98,7 @@
 /* Pages and comments */
 .pds-panel.rest > header [role=tab] { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: none; color: var(--ink); font: 500 14px var(--sans); cursor: pointer; }
 .pds-panel.rest > header [role=tab].on { background: var(--pds-tint); font-weight: 600; }
-.pds-panel.rest > header i { min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: var(--app-deep); color: #fff; font: 700 11px/16px var(--sans); text-align: center; }
+.pds-panel.rest > header i { min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: var(--app-deep); color: #fff; font: 700 12px/16px var(--sans); text-align: center; }
 .pds-thumbs { display: grid; grid-template-columns: repeat(2, 112px); justify-content: space-between; gap: 16px 12px; padding: 4px 6px; }
 .pds-unit { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin: 0 !important; color: var(--ink) !important; font: 500 14px/20px var(--sans) !important; letter-spacing: 0 !important; text-transform: none !important; }
 .pds-unit::after { content: ''; flex: 1; height: 1px; background: var(--hair); }
@@ -112,7 +113,7 @@
 .pds-com { display: grid; gap: 4px; padding: 12px; border-radius: 12px; box-shadow: 0 0 0 1px var(--pds-line); overflow-wrap: anywhere; }
 .pds-com.done { opacity: .75; }
 .pds-com-h { display: flex; align-items: center; gap: 8px; }
-.pds-com-h i { flex: none; width: 24px; height: 24px; border-radius: 12px; color: #fff; font: 700 10px/24px var(--sans); text-align: center; }
+.pds-com-h i { flex: none; width: 24px; height: 24px; border-radius: 12px; color: #fff; font: 700 12px/24px var(--sans); text-align: center; }
 .pds-com-h small { margin-left: auto; white-space: nowrap; }
 .pds-com-a { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pds-com-new { display: grid; justify-items: end; gap: 8px; }
@@ -130,6 +131,10 @@
 .pdff-find-in { flex: 1; min-width: 80px; height: 30px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: 14px var(--sans); }
 .pdff-find-n { font-size: 12.5px; color: var(--soft); white-space: nowrap; }
 .pdff-find-snip, .pdff-find-note { flex-basis: 100%; padding: 0 4px; font-size: 12.5px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pdff .ProseMirror:focus-visible { outline: 0; }
+/* The ring is on the box you are writing in, not round every page. */
+.pds .pdf-box.writing:not(.has-art) { outline: 2px solid var(--app-c, var(--accent)); outline-offset: 2px; }
+.pdff-find-snip b { color: var(--ink); font-weight: 700; }
 
 /* Boxes: their size is the page's, so they print and zoom with it */
 .pds .pdf-box, .pdf-box.sized { width: var(--pdf-w) !important; transform: scale(calc(var(--pdf-k, 1) * var(--pdf-col, 1))); transform-origin: 0 0; }
@@ -209,7 +214,7 @@
 .qrw-file { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; } .qrw-file b { min-width: 0; overflow-wrap: anywhere; }
 .qrw-see { --mm: 3.9px; align-self: start; display: grid; align-items: center; min-height: 140px; padding: 16px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
 @media (max-width: 760px) { .qrw { grid-template-columns: 1fr; } }
-/* Print savers: the sheets as they print. */
+/* Save paper and ink: the sheets as they print. */
 .sv-list { list-style: none; flex: 1; min-height: 0; margin: 0; padding: 24px; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 24px; }
 .sv-list li { display: flex; flex-direction: column; gap: 8px; width: min(100%, calc(300px * var(--r))); aspect-ratio: auto !important; }
 .sv-sheet { position: relative; display: block; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .1), 0 14px 28px -20px rgba(40, 30, 20, .5); }
@@ -262,13 +267,14 @@
 .rtt-ex:is(:hover, :focus-visible) span { opacity: 1; }
 
 /* Show in class */
-.sic { position: fixed; inset: 0; z-index: 400; display: flex; flex-direction: column; background: linear-gradient(#fbeceb, #f8f8f9 180px); color: #262420; font: 15px/1.4 var(--sans); outline: 0; }
+.sic { position: fixed; inset: 0; z-index: 400; display: flex; flex-direction: column; --sic-top: #e6f0ef; --sic-bg: #f8f8f9; --sic-bar: #e3efee; --sic-on: #c8dfdd; --sic-ink: #262420; --sic-name: #17595a; --sic-soft: #66615b; background: linear-gradient(var(--sic-top), var(--sic-bg) 180px); color: var(--sic-ink); font: 15px/1.4 var(--sans); outline: 0; }
+:root[data-theme='dark'] .sic { --sic-top: #1d3030; --sic-bg: #191816; --sic-bar: #263b3b; --sic-on: #3a5857; --sic-ink: #ece7df; --sic-name: #b5dbd9; --sic-soft: #b1aba2; }
 .sic.wait { align-items: center; justify-content: center; gap: 16px; }
 .sic > header { flex: none; display: flex; align-items: center; min-height: 72px; box-sizing: border-box; padding: 8px 28px; }
 .sic > header .timer-card { position: static; float: none; }
 .sic-t { flex: 1; display: flex; align-items: baseline; gap: 16px; min-width: 0; }
-.sic-t b { flex: none; max-width: 60%; color: #7d2f25; font: 500 24px/32px var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sic-t span { color: #66615b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sic-t b { flex: none; max-width: 60%; color: var(--sic-name); font: 500 24px/32px var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sic-t span { color: var(--sic-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sic-stage { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 8px 24px 16px; display: flex; }
 .sic-board { position: relative; box-sizing: border-box; min-width: min(900px, 100%); margin: auto; padding: 32px; display: flex; justify-content: center; border-radius: 22px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .08), 0 24px 60px -36px rgba(40, 30, 20, .6); }
 .sic-page { position: relative; }
@@ -279,16 +285,16 @@
 .sic-gap:focus-visible, .sic-bar button:focus-visible { outline: 3px solid #1f7a7a; outline-offset: 2px; }
 .sic-say { margin: auto; font-size: 18px; }
 .sic .ink-bar { position: static; flex: none; margin: 0 auto 8px; }
-.sic-bar { flex: none; display: flex; align-items: center; gap: 4px; width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; min-height: 56px; margin: 0 auto 16px; padding: 0 12px; border-radius: 28px; background: #f6e9e7; color: #262420; }
-.sic-bar > i { width: 1px; height: 20px; margin: 0 8px; background: #dfc5c1; }
+.sic-bar { flex: none; display: flex; align-items: center; gap: 4px; width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; min-height: 56px; margin: 0 auto 16px; padding: 0 12px; border-radius: 28px; background: var(--sic-bar); color: var(--sic-ink); }
+.sic-bar > i { width: 1px; height: 20px; margin: 0 8px; background: var(--sic-on); }
 .sic-bar > span:not(.sic-timer) { min-width: 116px; text-align: center; font-weight: 600; white-space: nowrap; }
 .sic-bar > button, .sic-timer > button { display: inline-flex; align-items: center; gap: 8px; min-width: 44px; height: 44px; justify-content: center; padding: 0 12px; border: 0; border-radius: 22px; background: none; color: inherit; font: 500 15px var(--sans); white-space: nowrap; cursor: pointer; }
-.sic-bar button:hover:not(:disabled) { background: #eed8d4; }
+.sic-bar button:hover:not(:disabled) { background: color-mix(in srgb, var(--sic-on) 60%, var(--sic-bar)); }
 .sic-bar .timer-menu button { color: inherit; }
 .sic-bar > button:disabled { opacity: .45; cursor: default; }
 .sic-bar > button.main, .sic-bar > button.main:hover:not(:disabled) { padding: 0 20px; background: #1f7a7a; color: #fff; font-weight: 600; }
-.sic-bar > button.main:disabled { background: #cfa8a2; opacity: 1; }
-.sic-bar :is(button.on) { background: #e6c9c4; }
+.sic-bar > button.main:disabled { background: #1f7a7a; opacity: .45; }
+.sic-bar :is(button.on) { background: var(--sic-on); }
 .sic-timer { position: relative; }
 .sic-timer .timer-menu { top: auto; bottom: calc(100% + 16px); left: 50%; transform: translateX(-50%); color: var(--ink); }
 
@@ -302,7 +308,9 @@
 .pds-palette button i { width: 24px; height: 24px; border-radius: 12px; }
 .pds-palette button.on { box-shadow: inset 0 0 0 2.5px var(--ink); }
 .pal-sep { width: 28px; height: 1px; margin: 4px 0; background: var(--hair); }
-@media (max-width: 1180px) { .qb-t span { display: none; } .qb-t { width: 40px; padding: 0; } .qb-t.on { width: auto; padding: 0 10px; } .qb-t.on span { display: inline; } .arr-bar .btn:not(.primary) span { display: none; } }
+@media (max-width: 1180px) { .qb-t span { display: none; } .qb-t { width: 40px; padding: 0; } .qb-t.on { width: auto; padding: 0 10px; } .qb-t.on span { display: inline; } }
+/* The words that help stay whole: the other buttons keep to their icons, named when pointed at. */
+@media (max-width: 1500px) { .arr-bar .btn:not(.primary) span { display: none; } }
 @media (hover: none) { .pdff-th-more { opacity: 1; } }
 @media (pointer: coarse) {
   .pds-quick { height: 52px; border-radius: 26px; }

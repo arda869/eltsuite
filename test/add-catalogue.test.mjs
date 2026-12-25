@@ -17,15 +17,17 @@ test('the groups, and Teacher development set apart', () => {
   assert.equal(ADD_GROUPS.at(-1).id, 'teacher');
 });
 
-// Teacher development holds lesson cards and document cards; no window shows more than twelve.
+// Teacher development holds lesson cards and document cards; no window shows more than twelve, except the
+// minigames: the owner chose sixteen, all alike and shown together.
 const DOC_ONLY = /^(studio-|block-|h[123]$|text$|checklist$|divider$|cite$|reflist$)/;
 test('no group holds more than twelve cards in a lesson or a document', () => {
   for (const g of ADD_GROUPS) {
+    const most = g.id === 'minigames' ? 16 : 12;
     const cards = ADD_CARDS.filter((c) => c.group === g.id);
     const lesson = cards.filter((c) => c.kinds.some((k) => !k.key || !DOC_ONLY.test(k.key))).length;
     const doc = cards.filter((c) => g.id !== 'teacher' || c.kinds.some((k) => DOC_ONLY.test(k.key ?? ''))).length;
-    assert.ok(lesson <= 12, `${g.name} has ${lesson} cards in a lesson`);
-    assert.ok(doc <= 12, `${g.name} has ${doc} cards in a document`);
+    assert.ok(lesson <= most, `${g.name} has ${lesson} cards in a lesson`);
+    assert.ok(doc <= most, `${g.name} has ${doc} cards in a document`);
   }
 });
 
@@ -152,13 +154,13 @@ test('the AI catalogue still lists every element', async () => {
 test('ways to start an element are no entries of their own, and search finds every old name', () => {
   const keys = new Set(ADD_CARDS.flatMap((c) => c.kinds.map((k) => k.key).filter(Boolean)));
   const any = (q) => { const h = searchAdds(q, { has: (k) => keys.has(k) }).hits; return h.map((x) => x.key); };
-  for (const [key, start] of [['lettergap', 'gap'], ['wordform', 'gap'], ['truefalse', 'radio'], ['notgiven', 'radio'], ['calendar-q', 'calendar'], ['calendar-pair', 'calendar'], ['clock', 'clock-show'], ['panels-bubbles', 'panels'], ['b-aims', 'info'], ['b-rule', 'info'], ['b-tip', 'info'], ['flash-flip', 'flashdeck'], ['flash-test', 'flashdeck']]) {
+  for (const [key, start] of [['lettergap', 'gap'], ['wordform', 'gap'], ['truefalse', 'radio'], ['notgiven', 'radio'], ['calendar-q', 'calendar'], ['calendar-pair', 'calendar'], ['clock', 'clock-show'], ['panels-bubbles', 'panels'], ['b-aims', 'info'], ['b-tip', 'info'], ['flash-flip', 'flashdeck'], ['flash-test', 'flashdeck']]) {
     assert.ok(isStartAs(key), `${key} starts ${start}`);
     assert.equal(cardOfKey(key), cardOfKey(start), `${key} is on the card of ${start}`);
     assert.ok(!realKinds(cardOfKey(key)).some((k) => k.key === key), `${key} is not an entry of its own`);
     assert.ok(startKinds(cardOfKey(key)).some((k) => k.key === key));
   }
-  for (const [q, key] of [['word formation', 'wordform'], ['letter gaps', 'lettergap'], ['true or false', 'truefalse'], ['not given', 'notgiven'], ['find a time together', 'calendar-pair'], ['set the time', 'clock'], ['speech bubbles', 'panels-bubbles'], ['lesson aims', 'b-aims'], ['grammar box', 'info'], ['remember', 'b-rule'], ['watch out', 'b-watch']])
+  for (const [q, key] of [['word formation', 'wordform'], ['letter gaps', 'lettergap'], ['true or false', 'truefalse'], ['not given', 'notgiven'], ['find a time together', 'calendar-pair'], ['set the time', 'clock'], ['speech bubbles', 'panels-bubbles'], ['lesson aims', 'b-aims'], ['grammar box', 'info'], ['remember', 'info'], ['watch out', 'b-watch']])
     assert.ok(any(q).slice(0, 3).includes(key), `“${q}” finds ${key}: ${any(q).slice(0, 4)}`);
   assert.ok(!cardOfKey('flash-race').kinds.find((k) => k.key === 'flash-race').startAs, 'the race stays its own kind');
 });
@@ -170,6 +172,7 @@ test('Cue cards once, Timer on its own, and no case conference', () => {
   assert.deepEqual(holders.map((c) => [c.id, c.group]), [['role-cards', 'communicative']]);
   assert.equal(cardOfKey('cuecards'), undefined, 'the older Cue cards element is still offered');
   for (const q of ['cue cards', 'role cards', 'information cards']) assert.equal(first(q), 'Cue cards', q);
+  for (const q of ['information gap', 'info gap']) assert.equal(searchAdds(q, { has: () => true }).hits[0]?.key, 'activity-cue-pair', q);
   // Role play is also a dialogue and an AI conversation: Cue cards is among what it finds.
   assert.ok(searchAdds('role play', { has: () => true }).hits.some((h) => h.type === 'card' && h.key === 'activity-cue'), 'role play');
   const timer = cardOfKey('activity-speaking');

@@ -2,14 +2,15 @@
 // repeat, music under speech, shorter pauses, noise before and after, and the player that stops for a learner.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { openNew } from './recording-editor.mjs';
+import { openNew, says, choose, tab } from './recording-editor.mjs';
 import { openSaved, playhead, select, button, clip, track, line, DIALOGUE, has, at } from './recording-everyday.mjs';
 
 const flag = (p, name) => p.locator('.sx-flag', { hasText: name });
-const foot = (p) => p.locator('.daw-keys');
-const says = (p, re) => p.waitForFunction((s) => new RegExp(s).test(document.querySelector('.daw-keys')?.textContent ?? ''), re.source, { timeout: 60000 }).catch(async () => { throw Error(`the foot says “${await foot(p).innerText()}”, not ${re}`); });
+const foot = (p) => p.locator('.ed-note span');
 const quiet = (p) => p.evaluate(() => document.activeElement?.blur?.());
-const tools = async (p) => { await quiet(p); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.locator('.lt').waitFor(); };
+const tools = async (p) => { await quiet(p); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await tab(p, 'Sound').click(); await p.locator('.lt').waitFor(); };
+// One part of the listening tools, open.
+const part = async (p, name) => { const b = p.locator('.lt .el-fold-top', { hasText: name }); if (await b.getAttribute('aria-expanded') !== 'true') await b.click(); };
 const media = (p, classId) => p.evaluate((c) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k]) => k.startsWith(`classes/${c}/media/`) && k.split('/').length === 4).map(([k, v]) => ({ id: k.split('/')[3], ...v })), classId);
 const total = (p) => p.locator('.daw-lcd').innerText().then((t) => t.split('/').pop().trim().split(':').reduce((m, v) => m * 60 + Number(v), 0));
 // The owner’s rule: nothing that opens goes outside the screen.
@@ -51,10 +52,9 @@ export async function markers(s, base, axe, out) {
   await axe(p, 'Recording editor: a pause point’s card', out); await inside(p, card, 'the marker’s card');
   for (const [width, height] of [[1024, 640], [1440, 900]]) { await p.setViewportSize({ width, height }); await p.waitForTimeout(250); await inside(p, card, `the marker’s card at ${width}`); }
   await card.getByLabel('Name', { exact: true }).fill('Maya'); assert.equal(await p.locator('.sx-flag').count(), 1, 'P in a name adds no marker');
-  await p.keyboard.press('Escape'); await p.waitForFunction(() => document.activeElement?.matches('.sx-flag')); await tools(p); assert.match(await p.locator('.lt-points').innerText(), /0:07\.0\s*What does Maya ask Tom\?/);
+  await p.keyboard.press('Escape'); await p.waitForFunction(() => document.activeElement?.matches('.sx-flag')); await tools(p); await part(p, 'Pause points'); assert.match(await p.locator('.lt-points').innerText(), /0:07\.0\s*What does Maya ask Tom\?/);
   await playhead(p, 12); await p.keyboard.press('p'); await flag(p, 'Marker').waitFor(); // a plain one stays with the teacher
-  await save(p); await p.getByRole('dialog').or(p.locator('.sx-savepop')).getByRole('button', { name: /^(Replace|Save as a new|Save)/ }).first().waitFor({ timeout: 8000 }).catch(() => {});
-  const again = button(p, 'Save as a new recording'); if (await again.count()) await again.click();
+  await quiet(p); await choose(p, 'File', 'Save as a new recording…'); await p.locator('.ask-input').fill('After the film 2'); await button(p, 'Save').last().click();
   await p.waitForFunction(({ c, n }) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k, v]) => k.startsWith(`classes/${c}/media/`) && k.split('/').length === 4 && v.pauses?.length).length === n, { c: demo.classId, n: 1 }, { timeout: 60000 });
   const saved = (await media(p, demo.classId)).find((m) => m.pauses?.length);
   assert.deepEqual(saved.pauses.map(({ id: _, ...x }) => x), [{ t: 7, name: 'Maya', ask: 'What does Maya ask Tom?' }]);
@@ -65,7 +65,7 @@ export async function markers(s, base, axe, out) {
   const newId = await p.evaluate((m) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([, v]) => v?.home?.mediaId === m)[0].split('/').pop(), saved.id); assert.notEqual(newId, id);
   await p.goto(`${base}/media/recording/${newId}?as=teacher`); await p.locator('.sx-flag[aria-label="Maya, pause point at 0:07.0"]').waitFor({ timeout: 30000 }); assert.equal(await p.locator('.sx-flag').count(), 2);
   // Saved over itself with a second pause point, the same sound has both.
-  await flag(p, 'Marker').click(); await card.getByRole('switch', { name: 'Pause point' }).check(); await p.keyboard.press('Escape'); await quiet(p); await save(p); await button(p, 'Save over the old one').click(); await button(p, 'Replace recording').click();
+  await flag(p, 'Marker').click(); await card.getByRole('switch', { name: 'Pause point' }).check(); await p.keyboard.press('Escape'); await quiet(p); await save(p);
   await p.waitForFunction(({ c, m }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/media/${m}`]?.pauses?.length === 2, { c: demo.classId, m: saved.id }, { timeout: 60000 });
 }
 
@@ -142,14 +142,13 @@ export async function downloads(s, base, axe, out) {
   const tracks = [...DIALOGUE.tracks.slice(0, 2), { ...DIALOGUE.tracks[2], clips: [clip('x1', 9.4, 0.5, { src: 'sfx:cups', a: 0, b: 0.5, caption: 'cups and spoons' })] }];
   await openSaved(p, base, demo, { ...DIALOGUE, tracks, markers: [{ id: 'k', t: 7, name: 'Marker 1', pause: true, ask: 'Who speaks?' }] });
   // Renamed and not saved: the files say the new name.
-  await p.locator('.sx-tname', { hasText: 'Maya' }).click(); await p.locator('.sx-insp').getByLabel(/^(Track name|Name|Speaker)/).first().fill('Zoe'); await quiet(p); await p.keyboard.press('Escape');
+  await p.locator('.sx-tname', { hasText: 'Maya' }).click(); await p.locator('.sx-pane').getByLabel('Name').fill('Zoe'); await quiet(p); await p.keyboard.press('Escape');
   const seconds = await total(p); await p.waitForTimeout(1500); const was = await doc(p);
-  const menu = async () => { await p.locator('.sx-tools').getByRole('button', { name: /^More/ }).click(); await p.getByRole('menuitem', { name: /^Download/ }).click(); await p.getByRole('dialog', { name: 'Download' }).waitFor(); };
-  await menu(); const card = p.getByRole('dialog', { name: 'Download' }); await axe(p, 'Recording editor: Download', out);
-  for (const [width, height] of [[1024, 560], [1440, 900]]) { await p.setViewportSize({ width, height }); await p.waitForTimeout(200); await inside(p, card, `Download at ${width}`); }
-  await p.keyboard.press('Escape'); await card.waitFor({ state: 'detached' }); assert.match(await p.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ''), /^More/); await menu();
-  const get = async (name) => { const d = p.waitForEvent('download', { timeout: 60000 }); await card.getByRole('button', { name }).click(); const f = await d; await p.waitForFunction(() => !document.querySelector('.lt-file:disabled')); return { name: f.suggestedFilename(), data: readFileSync(await f.path()) }; };
-  const mp3 = await get(/^MP3/), wavFile = await get(/^WAV/), txt = await get(/^The script/), vtt = await get(/WebVTT/), srt = await get(/SRT/);
+  // File, then Download: every kind with its size beside it, inside the screen.
+  const kinds = async () => { await choose(p, 'File'); await p.locator('.document-menu-popup').getByRole('menuitem', { name: 'Download', exact: true }).click(); await p.locator('.document-submenu').waitFor(); };
+  for (const [width, height] of [[1024, 560], [1440, 900]]) { await p.setViewportSize({ width, height }); await p.waitForTimeout(200); await kinds(); await inside(p, p.locator('.document-submenu'), `Download at ${width}`); if (width === 1440) await axe(p, 'Recording editor: Download', out); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); }
+  const get = async (name) => { const d = p.waitForEvent('download', { timeout: 60000 }); await kinds(); await p.locator('.document-submenu').getByRole('menuitem', { name, exact: true }).click(); const f = await d; await p.waitForTimeout(200); return { name: f.suggestedFilename(), data: readFileSync(await f.path()) }; };
+  const mp3 = await get('Sound (MP3)'), wavFile = await get('Sound (WAV)'), txt = await get('Script'), vtt = await get('Captions (WebVTT)'), srt = await get('Captions (SRT)');
   assert.deepEqual([mp3, wavFile, txt, vtt, srt].map((f) => f.name), ['After the film.mp3', 'After the film.wav', 'After the film - script.txt', 'After the film.vtt', 'After the film.srt']);
   const w = wavFile.data; assert.deepEqual([w.toString('latin1', 0, 4), w.readUInt16LE(20), w.readUInt16LE(22), w.readUInt16LE(34)], ['RIFF', 1, 1, 16]); near(w.readUInt32LE(40) / 2 / w.readUInt32LE(24), seconds, 0.05, 'the WAV’s length');
   const heard = await p.evaluate(async ({ mp3, wav }) => { const c = new AudioContext(); const len = async (b, type) => { const x = Uint8Array.from(atob(b), (v) => v.charCodeAt(0)); const a = new Audio(URL.createObjectURL(new Blob([x], { type }))); await new Promise((r, j) => { a.onloadedmetadata = r; a.onerror = j; }); return [a.duration, (await c.decodeAudioData(x.buffer)).duration]; }; return { mp3: await len(mp3, 'audio/mpeg'), wav: await len(wav, 'audio/wav') }; }, { mp3: mp3.data.toString('base64'), wav: w.toString('base64') });
@@ -176,7 +175,7 @@ export async function evenAndSlower(s, base, axe, out) {
   await p.locator('.sx-tname', { hasText: 'Tom' }).click(); assert(await p.getByRole('switch', { name: 'Even out this voice' }).isChecked()); await p.getByRole('switch', { name: 'Even out this voice' }).uncheck(); await tools(p); assert.equal(await even.isChecked(), false); await even.check();
   // The slower copy: a new recording beside this one, which stays as it was.
   const before = await media(p, demo.classId), first = before.find((m) => m.title === 'After the film');
-  await p.getByRole('group', { name: 'Speed' }).getByRole('button', { name: '90%' }).click(); await button(p, 'Make a slower version').click();
+  await part(p, 'Slower version'); await button(p, 'Make a slower version…').click();
   const w = p.getByRole('dialog', { name: /Make a slower version/ }); await w.getByText('“After the film (slower, 90%)” · 0:24.4. Pause points move with the speech.').waitFor(); await axe(p, 'Recording editor: a slower version', out); await inside(p, w, 'Make a slower version');
   await w.getByRole('button', { name: 'Make a slower version' }).click(); await w.getByText(/Making a slower version… \d+%/).waitFor(); await says(p, /^Made “After the film \(slower, 90%\)”\. It’s in your recordings\./);
   const now = await media(p, demo.classId), slow = now.find((m) => m.title === 'After the film (slower, 90%)');
@@ -194,7 +193,7 @@ export async function gapsAndMusic(s, base, axe, out) {
   const music = { ...DIALOGUE, tracks: [...DIALOGUE.tracks.slice(0, 2), track('b', 'Band', [clip('b1', 0, 12, { a: 0, b: 12 })]), DIALOGUE.tracks[2]] };
   await openSaved(p, base, demo); await tools(p);
   const long = await total(p), size = async () => { await p.waitForTimeout(150); return total(p); }, repeat = p.locator('.sx-clip[aria-label*="gap to repeat"]');
-  await p.getByRole('combobox', { name: 'How long each gap is' }).or(button(p, 'How long each gap is')).first().click(); await p.getByRole('option', { name: 'As long as the line' }).click();
+  await part(p, 'Gaps to repeat'); await p.getByRole('combobox', { name: 'How long each gap is' }).or(button(p, 'How long each gap is')).first().click(); await p.getByRole('option', { name: 'As long as the line' }).click();
   await button(p, 'Add gaps to repeat').click(); await says(p, /^5 gaps added\. Ctrl Z takes them out\.$/); assert.equal(await repeat.count(), 5);
   near(await size(), long + 4 + 2.2 + 3.9 + 4 + 2, 0.06, 'longer by its lines'); await has(p, 'Maya, gap to repeat, 0:05.0 to 0:09.0');
   await axe(p, 'Recording editor: gaps to repeat', out);
@@ -202,11 +201,11 @@ export async function gapsAndMusic(s, base, axe, out) {
   await repeat.first().click(); await p.keyboard.press('Delete'); await p.waitForFunction(() => document.querySelectorAll('.sx-clip[aria-label*="gap to repeat"]').length === 4); await has(p, 'Maya, line, 0:07.2 to 0:09.4: Which film did you watch?');
   await p.keyboard.press('Control+z'); await p.keyboard.press('Control+z'); await p.waitForFunction(() => !document.querySelector('.sx-clip[aria-label*="gap to repeat"]')); near(await size(), long, 0.01, 'back');
   // Shorter pauses, everywhere at once.
-  await tools(p); const found = p.locator('.lt [role=status]', { hasText: /longer than 0\.5 s/ }); const n = Number((await found.innerText()).match(/\d+/)[0]); assert(n >= 4, `${n} pauses`);
-  await button(p, 'Shorten pauses').click(); await says(p, new RegExp(`^${n} pauses shortened\\. The recording is 0:0\\d shorter\\. Ctrl Z puts them back\\.$`)); const cut = Number((await foot(p).innerText()).match(/0:(\d\d) shorter/)[1]);
-  near(long - await size(), cut, 0.6, 'the time saved'); await tools(p); await p.getByText('No pauses longer than 0.5 s').waitFor(); await p.keyboard.press('Control+z'); near(await size(), long, 0.01, 'all back');
+  await tools(p); await part(p, 'Shorter pauses'); const found = p.locator('.lt').getByRole('button', { name: /^Shorten \d+ pauses$/ }); const n = Number((await found.innerText()).match(/\d+/)[0]); assert(n >= 4, `${n} pauses`);
+  await found.click(); await says(p, new RegExp(`^${n} pauses shortened\\. The recording is 0:0\\d shorter\\. Ctrl Z puts them back\\.$`)); const cut = Number((await foot(p).innerText()).match(/0:(\d\d) shorter/)[1]);
+  near(long - await size(), cut, 0.6, 'the time saved'); await tools(p); await part(p, 'Shorter pauses'); await p.getByText('None that long').waitFor(); await p.keyboard.press('Control+z'); near(await size(), long, 0.01, 'all back');
   // Without a script there is nothing to repeat.
-  await openSaved(p, base, demo, { ...DIALOGUE, lines: [] }, { name: 'No script' }); await tools(p); await p.getByText('Add a script first, so we know where each line ends.').waitFor(); assert(await button(p, 'Add gaps to repeat').isDisabled());
+  await openSaved(p, base, demo, { ...DIALOGUE, lines: [] }, { name: 'No script' }); await tools(p); await part(p, 'Gaps to repeat'); await p.getByText('Add a script first, so we know where each line ends.').waitFor(); assert.equal(await button(p, 'Add gaps to repeat').count(), 0);
   // Music goes down under the voices: a line on its clip, until it is switched off.
   await openSaved(p, base, demo, music, { name: 'With a band' }); assert.equal(await p.locator('.sx-dip').count(), 0, 'nothing is marked as music');
   await p.locator('.sx-tname', { hasText: 'Band' }).click(); await p.getByRole('switch', { name: 'This is music' }).check(); await p.locator('.sx-dip').waitFor(); assert(await p.getByRole('switch', { name: 'Quieter under speech' }).isChecked()); assert.equal(await button(p, 'Clearly').getAttribute('aria-pressed'), 'true');
@@ -220,10 +219,10 @@ export async function gapsAndMusic(s, base, axe, out) {
 export async function noiseHeard(s, base, axe, out) {
   const { p, demo } = s;
   await p.setViewportSize({ width: 1440, height: 900 });
-  await openNew(p, base, demo, { name: 'Eight minutes', seconds: 480 }); await p.locator('.sx .sx-main').waitFor({ timeout: 60000 }); await p.locator('.sx-clip').first().waitFor({ timeout: 60000 });
-  await p.locator('.sx-tname').first().click(); const listen = button(p, 'Listen before and after'); assert(await listen.isDisabled(), 'off on Leave');
+  await openNew(p, base, demo, { name: 'Eight minutes', seconds: 480 }); await p.locator('.sx-clip').first().waitFor({ timeout: 60000 });
+  await p.locator('.sx-tname').first().click(); const listen = button(p, 'Listen before and after'); assert.equal(await listen.count(), 0, 'nothing to compare on Leave');
   await p.getByRole('group', { name: 'Background noise' }).getByRole('button', { name: 'Reduce' }).click();
-  await p.waitForFunction(() => !document.querySelector('.sx-insp')?.textContent.match(/Cleaning/), null, { timeout: 120000 }).catch(() => {});
+  await p.waitForFunction(() => !document.querySelector('.sx-pane')?.textContent.match(/Cleaning/), null, { timeout: 120000 }).catch(() => {});
   await p.evaluate(() => { performance.clearMarks(); document.addEventListener('click', () => performance.mark('noise-asked'), { capture: true, once: true }); }); await listen.click();
   const ba = p.getByRole('group', { name: 'Before or after' }); await ba.waitFor({ timeout: 30000 });
   const took = await p.evaluate(() => performance.getEntriesByName('noise-heard')[0].startTime - performance.getEntriesByName('noise-asked')[0].startTime); assert(took < 1500, `it started after ${Math.round(took)} ms`);

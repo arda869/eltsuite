@@ -8,6 +8,7 @@ import { classText, download } from '../lib/transfer';
 export function DeleteClassDialog({ c, onClose, onDeleted }: { c: ClassDoc; onClose: () => void; onDeleted: () => void }) {
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const ok = typed.trim().toLowerCase() === c.name.trim().toLowerCase();
   return (
     <Window title={<>Delete {c.name}?</>} label="Delete class" size="sm" onClose={onClose} contained>
@@ -22,8 +23,9 @@ export function DeleteClassDialog({ c, onClose, onDeleted }: { c: ClassDoc; onCl
         </button>
         <label className="field">
           Type the class name to confirm
-          <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={c.name} autoFocus />
+          <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={c.name} data-autofocus />
         </label>
+        {error && <span className="error" role="alert">{error}</span>}
         <WinActions>
           <button className="btn" onClick={onClose}>
             Cancel
@@ -33,11 +35,18 @@ export function DeleteClassDialog({ c, onClose, onDeleted }: { c: ClassDoc; onCl
             disabled={!ok || busy}
             onClick={async () => {
               setBusy(true);
-              await softDeleteClass(c);
+              setError('');
+              try {
+                await softDeleteClass(c);
+              } catch (e) {
+                console.error(e);
+                setBusy(false);
+                return setError('We couldn’t delete the class just now. Check your connection and try again. Nothing has changed.');
+              }
               onDeleted();
             }}
           >
-            Delete class
+            {busy ? 'Deleting…' : 'Delete class'}
           </button>
         </WinActions>
     </Window>

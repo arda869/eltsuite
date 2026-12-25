@@ -1,5 +1,5 @@
 import { PaneTabs, type PaneTab } from './PaneTabs';
-import { Window } from './Window';
+import { Window, WinCloseIcon } from './Window';
 import { ActivitySideSlot } from '../communicative/sideSlot';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { WinPopOutIcon } from './Window';
@@ -11,7 +11,9 @@ import { db } from '../lib/firebase';
 import { learnersCol, type Learner } from '../lib/learners';
 import type { Signal } from '../lib/session';
 import { Icon } from '../editor/Icons';
+import { UiIcon } from './UiIcon';
 import { TaskRenderer } from './TaskRenderer';
+import { tell } from '../lib/ask';
 import { saveMark, setCorrection, type Correction, type Mark } from '../lib/tasks';
 import { addAnnotation, removeAnnotation, DEFAULT_CODES, type Annotation, type Code } from '../lib/annotations';
 import { AnswerMarkup } from './AnswerMarkup';
@@ -19,6 +21,7 @@ import { packLabel } from '../lib/pack';
 import { criteriaOf } from '../lib/rubric';
 import { useClassAvatars } from '../lib/avatars';
 import { Avatar } from './avatars';
+import './live-panel.css';
 import { isOnline, type Presence } from '../lib/presence';
 import { answersNow, type TeachCopies } from '../lib/teachCopies';
 import { answerKeyOf, isLearnerCopy, readAnswers, type Copy } from '../lib/copies';
@@ -26,8 +29,8 @@ import { Faces } from './Copies';
 import { MiniAnswers, MiniDots, miniProgress } from '../minigames/MiniAnswers';
 import { miniOf } from '../minigames/MiniTask';
 import { playFrom, rowsOf } from '../minigames/rules';
-import { answeredOf, questionNames } from '../lib/questionNames';
-import { isAnswered, isCorrect, questionIds, scoreQuestion, textOf, type AnswerDoc, type AnswerKey, type Response } from '../lib/tasks';
+import { questionNames } from '../lib/questionNames';
+import { isAnswered, isCorrect, questionIds, scoreQuestion, splitWords, textOf, type AnswerDoc, type AnswerKey, type Response } from '../lib/tasks';
 
 type Props = {
   classId: string;
@@ -59,9 +62,13 @@ type Props = {
   copies?: TeachCopies;
   rooms?: { id: string; name: string; members: string[] }[]; // breakout rooms in use
   only?: string[] | null; // learners who have this version (null = everyone)
+  /** The task's name and what it asks for, for the window where a learner's writing is marked. */
+  name?: string;
+  asks?: string;
   tagOf?: (learnerId: string) => string; // their role, level or version
   top?: React.ReactNode; // the class's tools: with them the pane has tabs
-  pane?: { tab: PaneTab; onTab: (t: PaneTab) => void; hand: boolean; note?: React.ReactNode; video?: React.ReactNode; task?: string };
+  /** `only`: in their own window, where the class's tools stay with the lesson. */
+  pane?: { only?: PaneTab[]; tab: PaneTab; onTab: (t: PaneTab) => void; hand: boolean; note?: React.ReactNode; video?: React.ReactNode; task?: string; onClose?: () => void };
   onPopOut?: () => void;
   popoutBlocked?: boolean;
 };
@@ -123,7 +130,7 @@ type Place = { room: string; focus: string | null; status: Status; open: { learn
 const PLACES = new Map<string, Place>();
 const blankPlace = (): Place => ({ room: 'all', focus: null, status: 'all', open: null, scroll: 0 });
 
-export function LivePanel({ classId, taskId, content, answerKey, presence, revealedIds = [], onRevealQuestion, tab = 'answers', onTab, notes = '', notesEditor, people, top, pane, instead, tools, signals = {}, onSpotlight, codes = DEFAULT_CODES, annotations = [], rooms, only, tagOf, onPopOut, popoutBlocked = false, copies }: Props) {
+export function LivePanel({ classId, taskId, content, answerKey, presence, revealedIds = [], onRevealQuestion, tab = 'answers', onTab, notes = '', notesEditor, people, top, pane, instead, tools, signals = {}, onSpotlight, codes = DEFAULT_CODES, annotations = [], rooms, only, name: taskName, asks, tagOf, onPopOut, popoutBlocked = false, copies }: Props) {
   const placeKey = `${classId}:${taskId}`;
   const [place, setPlaceState] = useState<Place>(() => PLACES.get(placeKey) ?? blankPlace());
   const setPlace = (patch: Partial<Place>) => setPlaceState((current) => { const next = { ...(PLACES.get(placeKey) ?? current), ...patch }; PLACES.set(placeKey, next); return next; });
@@ -229,9 +236,8 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
     return Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 4);
   }, [focus, answers, answerKey, nodes]);
 
+  const tabs: PaneTab[] | undefined = pane?.only ?? (pane && top ? ['people', 'task', 'tools'] : undefined);
   const nameOf = (uid: string) => allRoster.find((l) => l.authUid === uid)?.displayName.split(' ')[0] ?? '';
-  const started = answers.filter((a) => Object.values(a.responses ?? {}).some(isAnswered)).length;
-  const done = answers.filter((a) => a.checked).length;
   // Who has handed in, who is still working, who hasn't started: easy to scan, and a filter.
   const statusOf = (learnerId: string): Exclude<Status, 'all'> => { const a = byLearner[learnerId]; return a?.checked ? 'answered' : a && Object.values(a.responses ?? {}).some(isAnswered) ? 'working' : 'waiting'; };
   const counts = roster.reduce((c, l) => { c[statusOf(l.id)]++; return c; }, { answered: 0, working: 0, waiting: 0 } as Record<Exclude<Status, 'all'>, number>);
@@ -254,13 +260,19 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
   }, [open?.learnerId, open?.qid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <aside ref={panel} className="task-side live-panel" aria-label="Live answers" data-tab={pane && top ? pane.tab : undefined} onScroll={(e) => { const element = e.currentTarget, top = element.scrollTop, saved = PLACES.get(placeKey) ?? place; if (restoredPlace.current !== placeKey || element.ownerDocument.visibilityState === 'hidden' || closing.current) return; const available = Math.max(0, element.scrollHeight - element.clientHeight); if (saved.scroll > available && Math.abs(top - available) < 2) return; PLACES.set(placeKey, { ...saved, scroll: top }); }}>      <ActivitySideSlot />
+    <aside ref={panel} className="task-side live-panel" aria-label="Live answers" data-tab={tabs ? pane?.tab : undefined} onScroll={(e) => { const element = e.currentTarget, top = element.scrollTop, saved = PLACES.get(placeKey) ?? place; if (restoredPlace.current !== placeKey || element.ownerDocument.visibilityState === 'hidden' || closing.current) return; const available = Math.max(0, element.scrollHeight - element.clientHeight); if (saved.scroll > available && Math.abs(top - available) < 2) return; PLACES.set(placeKey, { ...saved, scroll: top }); }}>      <ActivitySideSlot />
 
-      {pane && top && <PaneTabs tabs={['people', 'task', 'tools']} tab={pane.tab} onTab={pane.onTab} names={pane.task ? { task: pane.task } : undefined} hand={pane.hand} note={pane.note} onPopOut={onPopOut} popLabel="Open in a separate window" />}
+      {pane && tabs && <PaneTabs tabs={tabs} tab={pane.tab} onTab={pane.onTab} names={pane.task ? { task: pane.task } : undefined} hand={pane.hand} note={pane.note} onClose={pane.onClose} onPopOut={pane.onClose ? undefined : onPopOut} popLabel="Open in a separate window" />}
+      {pane?.onClose && !tabs && <div className="lp-over"><b>Your class</b><button type="button" className="pop" aria-label="Back to the task" data-tip="Back to the task" onClick={pane.onClose}><WinCloseIcon /></button></div>}
       {pane && top && pane.video && <div className="lp-video">{pane.video}</div>}
       {top}
       {onPopOut && (!pane || popoutBlocked) && <div className="lp-popout-control"><button type="button" className="btn small-btn lp-popout-btn" onClick={onPopOut}><WinPopOutIcon />Open in a separate window</button>{popoutBlocked && <span className="hint" role="alert">Your browser blocked the separate window. Allow pop-ups for ELT Suite, then try again. Your controls are still here.</span>}</div>}
-      {detail && <LearnerDetail classId={classId} taskId={taskId} learner={detail} answer={byLearner[detail.id]} content={content} answerKey={answerKey} onClose={() => setDetail(null)} onSpotlight={onSpotlight} codes={codes} annotations={annotations} />}
+      {detail && <AnswerWindow classId={classId} taskId={taskId} learner={detail} answer={byLearner[detail.id]} content={content} answerKey={answerKey} onClose={() => setDetail(null)} onSpotlight={onSpotlight} codes={codes} annotations={annotations}
+        about={taskName || 'This task'} task={writingOnly(content) ? asks : undefined} actions={<>
+          {copies?.copies?.list.some((x) => x.id === `l-${detail.authUid}`) && <button type="button" className="btn" onClick={() => { setDetail(null); copies.open(`l-${detail.authUid}`); }}>Open {detail.displayName.split(' ')[0]}’s copy</button>}
+          <button type="button" className="btn primary" onClick={() => setDetail(null)}>Done</button>
+        </>}
+        note={qs.some((q) => q.type === 'writing') && byLearner[detail.id] ? `${detail.displayName.split(' ')[0]} sees your mark when you press Done.` : undefined} />}
       {people}
       {instead ?? <>
       {tools}
@@ -270,7 +282,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
             Live answers
           </button>
           <button type="button" role="tab" aria-selected={tab === 'notes'} className={tab === 'notes' ? 'on' : ''} onClick={() => onTab?.('notes')} title="Shortcut: N">
-            Teacher notes{notes.trim() ? ' •' : ''}
+            Teacher’s notes{notes.trim() ? ' •' : ''}
           </button>
         </div>
       )}
@@ -299,9 +311,9 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
           </button>
         ))}
       </div>
-      <span className="hint lp-status-note">
-        {started} of {roster.length} started · {done} checked{only ? ' · learners with this version' : ''}{place.status !== 'all' && <> · <button type="button" className="btn link small" onClick={() => setPlace({ status: 'all' })}>Show everyone</button></>}
-      </span>
+      {(only || place.status !== 'all') && <span className="hint lp-status-note">
+        {only ? 'Learners with this version' : ''}{only && place.status !== 'all' ? ' · ' : ''}{place.status !== 'all' && <button type="button" className="btn link small" onClick={() => setPlace({ status: 'all' })}>Show everyone</button>}
+      </span>}
       </>}
 
       {qs.length === 0 && roster.some(wrote) ? (
@@ -341,7 +353,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
             return (
               <button key={q.id} type="button" className={'lg-head lg-q' + (focus === q.id ? ' on' : '')} onClick={() => setFocus(focus === q.id ? null : q.id)} title={ungradedQuestion(q.id, answerKey, nodes) ? 'No correct answer' : p === null ? 'No answers yet' : `${p}% correct`}>
                 <span className="lg-n">{names[q.id].short}</span>
-                <span className="lg-pct">{ungradedQuestion(q.id, answerKey, nodes) ? 'Open' : p === null ? '–' : `${p}%`}</span>
+                {p !== null && <span className="lg-bar" aria-hidden="true"><i style={{ width: `${p}%` }} /></span>}
               </button>
             );
           })}
@@ -353,13 +365,12 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
               <div key={l.id} className={'lg-row st-' + statusOf(l.id) + (visited ? ' is-visited' : '')} role="group" aria-label={l.displayName}>
                 <span role="button" tabIndex={0} onClick={openAll} onKeyDown={(e) => e.key === 'Enter' && openAll()} className={'lg-name clickable' + (g || onlineIds.has(l.id) ? ' online' : '')} title={g ? `${g.people.map((p) => p.name).join(', ')} · click to open their copy` : (onlineIds.has(l.id) ? (here.has(l.id) ? 'On this task' : 'Online') : 'Offline') + ' · click to see all answers'}>
                   {g ? <Faces size={20} max={3} people={g.people.map((p) => ({ id: p.id, name: p.name, avatar: avatars.byLearner[p.id] }))} /> : <><span className="lg-dot" aria-hidden="true" /><Avatar k={avatars.byLearner[l.id]} name={l.displayName} size={20} /></>}
-                  {g ? l.displayName : l.displayName.split(' ')[0]}
+                  <span className="lg-first">{g ? l.displayName : l.displayName.split(' ')[0]}</span>
                   {!g && tagOf?.(l.id) && <span className="lg-tag">{tagOf(l.id)}</span>}
                   {signals[l.authUid]?.hand && <span className="lg-sig" title="Hand up"><Icon name="wave" size="13" /></span>}
-                  {signals[l.authUid]?.stuck && <span className="lg-sig stuck" title="Stuck"><Icon name="question" size="13" /></span>}
-                  {a?.checked && <span className="lg-checked">checked</span>}
-                  {!g && qs.some((q) => q.type === 'writing' && !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(a?.responses?.[q.id]) && a?.marks?.[q.id]?.score == null) && <span className="lg-tomark" title="Long answer to mark">to mark</span>}
-                  {way && <span className="lg-count">{((n) => `${n.answered} of ${n.of}`)(answeredOf(content, a?.responses))}</span>}
+                  {signals[l.authUid]?.stuck && <span className="lg-sig stuck" title="Stuck"><UiIcon name="stuck" size={13} /></span>}
+                  {!g && qs.some((q) => q.type === 'writing' && !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(a?.responses?.[q.id]) && a?.marks?.[q.id]?.score == null) && <span className="lg-tomark">To mark</span>}
+                  {a?.checked && <span className="lg-done" title="Handed in"><Tick /></span>}
                 </span>
                 {qs.map((q) => {
                   const r = a?.responses?.[q.id];
@@ -368,8 +379,8 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
                   const s = !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(r) && k && k.kind !== 'writing' ? scoreQuestion(k, r) : null;
                   const state = !isAnswered(r) ? 'empty' : !s ? 'neutral' : s.got === s.max ? 'right' : 'wrong';
                   return (
-                    <button key={q.id} type="button" className={'lg-cell ' + state + (q.type === 'miniGame' && isAnswered(r) ? ' is-mini' : '') + (focus === q.id ? ' focus' : '') + (open?.learnerId === l.id && open?.qid === q.id ? ' open' : '')} title={text || (isAnswered(r) ? 'Answered' : 'No answer yet')} aria-label={`${l.displayName}, ${names[q.id].long.toLowerCase()}: ${text || (isAnswered(r) ? 'answered' : 'no answer yet')}. Open the response`} onClick={() => setPlace({ open: open?.learnerId === l.id && open?.qid === q.id ? null : { learnerId: l.id, qid: q.id } })}>
-                      {q.type === 'miniGame' && isAnswered(r) ? <><MiniDots game={miniOf(nodes[q.id].attrs)} play={playFrom(r)} /><small>{text}</small></> : text || (isAnswered(r) ? 'Answered' : '·')}
+                    <button key={q.id} type="button" className={'lg-cell ' + state + (q.type === 'miniGame' && isAnswered(r) ? ' is-mini' : '') + (focus === q.id ? ' focus' : '') + (open?.learnerId === l.id && open?.qid === q.id ? ' open' : '')} title={text || (isAnswered(r) ? 'Answered' : 'No answer yet')} aria-label={`${l.displayName}, ${names[q.id].long.toLowerCase()}: ${text || (isAnswered(r) ? 'answered' : 'no answer yet')}${state === 'right' ? ', correct' : state === 'wrong' ? ', not correct yet' : ''}. Open the response`} onClick={() => setPlace({ open: open?.learnerId === l.id && open?.qid === q.id ? null : { learnerId: l.id, qid: q.id } })}>
+                      {q.type === 'miniGame' && isAnswered(r) ? <><MiniDots game={miniOf(nodes[q.id].attrs)} play={playFrom(r)} /><small>{text}</small></> : <><i className="lg-m" aria-hidden="true">{state === 'right' ? <Tick /> : state === 'wrong' ? <Cross /> : q.type === 'writing' && isAnswered(r) ? <UiIcon name="edit" size={13} /> : null}</i><span className="lg-t">{text || (isAnswered(r) ? 'Answered' : '')}</span></>}
                     </button>
                   );
                 })}
@@ -384,7 +395,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
         <section className="lp-response" aria-label={`${openLearner.displayName}, ${names[open.qid].long.toLowerCase()}`}>
           <header>
             {groupOf(openLearner.id) ? <Faces size={28} max={3} people={groupOf(openLearner.id)!.people.map((p) => ({ id: p.id, name: p.name, avatar: avatars.byLearner[p.id] }))} /> : <Avatar k={avatars.byLearner[openLearner.id]} name={openLearner.displayName} size={28} />}
-            <span><b>{openLearner.displayName}</b><small>{names[open.qid].long} · {qs[openIndex]?.type === 'miniGame' && playFrom(openResponse)?.d ? 'finished' : statusOf(openLearner.id) === 'answered' ? 'handed in' : statusOf(openLearner.id) === 'working' ? 'still working' : 'not started'}</small></span>
+            <span><b>{openLearner.displayName}</b><small>{names[open.qid].long}</small></span>
             <button type="button" className="win-x lp-response-x" aria-label="Close the response" onClick={() => setPlace({ open: null })}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
           </header>
           {isAnswered(openResponse) && qs[openIndex]?.type === 'miniGame' ? <MiniAnswers game={miniOf(nodes[open.qid].attrs)} play={playFrom(openResponse)} who={groupOf(openLearner.id) ? nameOf : undefined} /> : isAnswered(openResponse) ? <p className={'lp-response-text' + (openScore ? (openScore.got === openScore.max ? ' right' : ' wrong') : '')}>{openText || 'Answered'}</p> : <p className="hint">No answer yet. It appears here as soon as they write it.</p>}
@@ -393,8 +404,8 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
             {onSpotlight && isAnswered(openResponse) && !ungradedQuestion(open.qid, answerKey, nodes) && openText && <button type="button" className="btn small-btn" onClick={() => onSpotlight(open.qid, `${names[open.qid].short}. ${openText}`)}>Show to the class (name hidden)</button>}
             <button type="button" className="btn small-btn" onClick={() => (groupOf(openLearner.id) ? copies?.open(openLearner.id) : setDetail(openLearner))}>{groupOf(openLearner.id) ? 'Open their copy' : 'All their answers'}</button>
             <span className="lp-response-nav">
-              <button type="button" className="btn small-btn" disabled={openIndex <= 0} aria-label="Previous question" onClick={() => setPlace({ open: { learnerId: openLearner.id, qid: qs[openIndex - 1].id } })}>‹</button>
-              <button type="button" className="btn small-btn" disabled={openIndex >= qs.length - 1} aria-label="Next question" onClick={() => setPlace({ open: { learnerId: openLearner.id, qid: qs[openIndex + 1].id } })}>›</button>
+              <button type="button" className="btn small-btn" disabled={openIndex <= 0} aria-label="Previous question" onClick={() => setPlace({ open: { learnerId: openLearner.id, qid: qs[openIndex - 1].id } })}><UiIcon name="prev" size={14} /></button>
+              <button type="button" className="btn small-btn" disabled={openIndex >= qs.length - 1} aria-label="Next question" onClick={() => setPlace({ open: { learnerId: openLearner.id, qid: qs[openIndex + 1].id } })}><UiIcon name="next" size={14} /></button>
             </span>
           </div>
         </section>
@@ -402,23 +413,22 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
       {focus && ungradedQuestion(focus, answerKey, nodes) && <div className="lg-open"><span className="eyebrow">{names[focus]?.long} · No correct answer</span><p className="hint">Responses are collected without a score.</p></div>}
       {focus && !ungradedQuestion(focus, answerKey, nodes) && (
         <div className="lg-wrongs">
-          <span className="eyebrow" style={{ fontSize: 11 }}>
-            {names[focus]?.long} · {nodes[focus]?.type === 'miniGame' ? 'words that weren’t right first time' : 'common wrong answers'}
-          </span>
+          <span className="lg-focus"><b>{names[focus]?.long}</b>{pct(focus) !== null && <span className="hint">{pct(focus)}% right</span>}</span>
+          {wrongs.length === 0 ? (
+            <span className="hint">{pct(focus) === null ? 'No answers yet.' : 'No wrong answers so far.'}</span>
+          ) : (<>
+            <span className="hint">{nodes[focus]?.type === 'miniGame' ? 'Words that weren’t right first time' : 'Not right yet'}</span>
+            {wrongs.map(([w, n]) => (
+              <span key={w} className="lg-wrong">
+                <span>{w}</span>
+                <span className="hint">{n} {n === 1 ? 'learner' : 'learners'}</span>
+              </span>
+            ))}
+          </>)}
           {onRevealQuestion && answerKey[focus] && answerKey[focus].kind !== 'writing' && (
             <button type="button" className="btn small-btn" style={{ alignSelf: 'flex-start' }} onClick={() => onRevealQuestion(focus)}>
               {revealedIds.includes(focus) ? 'Hide this answer from the class' : 'Show this answer to the class'}
             </button>
-          )}
-          {wrongs.length === 0 ? (
-            <span className="hint">None yet.</span>
-          ) : (
-            wrongs.map(([w, n]) => (
-              <span key={w} className="lg-wrong">
-                <span>{w}</span>
-                <span className="hint">{n}</span>
-              </span>
-            ))
           )}
         </div>
       )}
@@ -430,40 +440,49 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
   );
 }
 
-// One learner's answers for the task, with marking for long answers.
-function LearnerDetail({ classId, taskId, learner, answer, content, answerKey, onClose, onSpotlight, codes, annotations }: { classId: string; taskId: string; learner: Learner; answer?: AnswerDoc; content: JSONContent | null; answerKey: AnswerKey; onClose: () => void; onSpotlight?: (qid: string, text: string) => void; codes: Code[]; annotations: Annotation[] }) {
+const Tick = () => <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.4 6.4 5 9l4.6-5.6" /></svg>;
+const Cross = () => <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m3 3 6 6M9 3 3 9" /></svg>;
+/** Nothing in the task but writing to do, so its page would only show the writing a second time. */
+const writingOnly = (content: JSONContent | null) => !!content?.content?.every((n) => n.type === 'writing' || (n.type === 'paragraph' && !n.content?.length));
+
+// One learner's answers for the task, with marking for long answers: while teaching, and from what waits to be marked (MarkWork.tsx).
+export function AnswerWindow({ classId, taskId, learner, answer, content, answerKey, onClose, onSpotlight, codes, annotations, about, task, note, actions }: { about?: string; task?: string; note?: React.ReactNode; actions?: React.ReactNode; classId: string; taskId: string; learner: Learner; answer?: AnswerDoc; content: JSONContent | null; answerKey: AnswerKey; onClose: () => void; onSpotlight?: (qid: string, text: string) => void; codes: Code[]; annotations: Annotation[] }) {
   const questions = questionIds(content);
   const writing = questions.filter((q) => q.type === 'writing');
   const nodes = nodesById(content), names = questionNames(content);
   const [draft, setDraft] = useState<Record<string, Mark>>(() => answer?.marks ?? {});
-  const [saved, setSaved] = useState('');
   const allOpen = questions.length > 0 && questions.every(q => ungradedQuestion(q.id, answerKey, nodes));
   const result = answer ? questions.reduce((acc, q) => {
     if (ungradedQuestion(q.id, answerKey, nodes)) return acc;
     const s = scoreQuestion(answerKey[q.id], answer.responses?.[q.id]);
     return { got: acc.got + s.got, max: acc.max + s.max };
   }, { got: 0, max: 0 }) : { got: 0, max: 0 };
+  // Marks still being written are kept when the teacher goes on to the next piece or closes the window.
+  const unsaved = useRef(new Set<string>()), saveNow = useRef<(qid: string) => Promise<void>>(async () => {});
+  useEffect(() => () => { unsaved.current.forEach((qid) => void saveNow.current(qid).catch((e) => { console.error(e); void tell('We couldn’t save that mark just now. Check your connection, then open the work and mark it again.'); })); }, []);
+  const change = (next: (d: Record<string, Mark>) => Record<string, Mark>, qid: string) => { unsaved.current.add(qid); setDraft(next); };
   async function save(qid: string) {
     if (!answer) return;
+    unsaved.current.delete(qid);
     const node = nodes[qid];
     const max = criteriaOf(node?.attrs)?.reduce((sum, criterion) => sum + criterion.max, 0) ?? (Number(node?.attrs?.points) || 5);
     await saveMark(classId, taskId, answer.learnerUid, qid, ungradedQuestion(qid, answerKey, nodes) ? { score: null, comment: draft[qid]?.comment ?? '' } : { ...(draft[qid] ?? { score: null, comment: '' }), max });
-    setSaved(qid);
-    window.setTimeout(() => setSaved(''), 1500);
   }
+  saveNow.current = save;
   return (
-    <Window steady title={learner.displayName} label={learner.displayName} size="lg" className="detail-dialog" onClose={onClose} contained
-      sub={<>{!answer ? 'No answers yet' : allOpen ? `No correct answer · ${answer.checked ? 'submitted' : 'in progress'}` : `${result.max ? `${result.got} of ${result.max} correct` : 'No automatic score'}${answer.checked ? ' · checked' : ' · not checked yet'}`}</>}>
-      <div className="detail-body">
+    <Window steady title={learner.displayName} label={learner.displayName} size="lg" className="detail-dialog" onClose={onClose} contained note={note} actions={actions}
+      sub={about && !result.max ? about : <>{about && `${about} · `}{!answer ? 'No answers yet' : allOpen ? `No correct answer · ${answer.checked ? 'submitted' : 'in progress'}` : `${result.max ? `${result.got} of ${result.max} correct` : 'No automatic score'}${answer.checked ? ' · checked' : ' · not checked yet'}`}</>}>
+      {/* Away from a live lesson the writing shows once, in the box to mark, under what the task asked for. */}
+      {task && <p className="mark-task">{task}</p>}
+      {!(about && writingOnly(content)) && <div className={'detail-body' + (about ? ' is-marking' : '')}>
           <TaskRenderer content={content} responses={answer?.responses ?? {}} results={answerKey} disabled teacherMarks={answer?.marks} classId={classId} />
-        </div>
-        {onSpotlight && answer && questions.some(q => !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(answer.responses?.[q.id])) && (
+        </div>}
+        {onSpotlight && answer && questions.some(q => q.type !== 'writing' && !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(answer.responses?.[q.id])) && (
           <div className="spot-pick">
-            <span className="eyebrow">Show one answer to the class (the name stays hidden)</span>
+            <span>Show an answer to the class, without the name</span>
             <span className="spot-btns">
-              {questionIds(content).map((q) => {
-                const text = answerLabel(nodes[q.id], answer.responses?.[q.id]);
-                const full = q.type === 'writing' ? textOf(answer.responses?.[q.id]) : text;
+              {questionIds(content).filter((q) => q.type !== 'writing').map((q) => {
+                const full = answerLabel(nodes[q.id], answer.responses?.[q.id]);
                 return full && !ungradedQuestion(q.id, answerKey, nodes) ? (
                   <button key={q.id} type="button" className="btn small-btn" onClick={() => (onSpotlight(q.id, `${names[q.id].short}. ${full}`), onClose())}>
                     {names[q.id].long}
@@ -475,14 +494,22 @@ function LearnerDetail({ classId, taskId, learner, answer, content, answerKey, o
         )}
         {writing.length > 0 && answer && (
           <div className="mark-box">
-            <span className="eyebrow">Review the long answers</span>
             {writing.map((q) => {
               const m = draft[q.id] ?? { score: null, comment: '' };
               const open = ungradedQuestion(q.id, answerKey, nodes);
+              const count = splitWords(textOf(answer.responses?.[q.id])).length, min = Number(nodes[q.id]?.attrs?.minWords) || 0, max = Number(nodes[q.id]?.attrs?.maxWords) || 0;
               const out = criteriaOf(nodes[q.id]?.attrs)?.reduce((sum, criterion) => sum + criterion.max, 0) ?? ((nodes[q.id]?.attrs?.points as number) || 5);
               return (
                 <div key={q.id} className="mark-block">
-                  {open ? <div className="wr-teacher"><span className="hint">No correct answer · comments only</span><div className="am-text">{textOf(answer.responses?.[q.id])}</div></div> : <WritingReview classId={classId} taskId={taskId} learnerUid={answer.learnerUid} qid={q.id} text={textOf(answer.responses?.[q.id])} corr={answer.corrections?.[q.id]} codes={codes} anns={annotations.filter((a) => a.target === 'answer' && a.qid === q.id && a.learnerUid === answer.learnerUid)} />}
+                <div className="mk-paper">
+                  {typeof nodes[q.id]?.attrs?.prompt === 'string' && nodes[q.id].attrs!.prompt !== task && <p className="mk-asks">{writing.length > 1 && <b>{names[q.id].short}</b>}{nodes[q.id].attrs!.prompt as string}</p>}
+                  {open ? <div className="wr-teacher"><div className="am-text">{textOf(answer.responses?.[q.id])}</div></div> : <WritingReview who={learner.displayName.split(' ')[0]} classId={classId} taskId={taskId} learnerUid={answer.learnerUid} qid={q.id} text={textOf(answer.responses?.[q.id])} corr={answer.corrections?.[q.id]} codes={codes} anns={annotations.filter((a) => a.target === 'answer' && a.qid === q.id && a.learnerUid === answer.learnerUid)} />}
+                  <div className="mk-foot">
+                    <span className="hint">{count} {count === 1 ? 'word' : 'words'}{min && max ? ` · the task asks for ${min}–${max}` : min ? ` · the task asks for ${min} or more` : max ? ` · the task asks for up to ${max}` : ''}</span>
+                    {onSpotlight && isAnswered(answer.responses?.[q.id]) && !open && <button type="button" className="btn small-btn" data-tip="Without the name" onClick={() => (onSpotlight(q.id, `${names[q.id].short}. ${textOf(answer.responses?.[q.id])}`), onClose())}>Show to the class</button>}
+                  </div>
+                </div>
+                <div className="mk-side">
                 {!open && criteriaOf(nodes[q.id]?.attrs) && (
                   <div className="rubric-mark">
                     {criteriaOf(nodes[q.id]?.attrs)!.map((c) => {
@@ -499,12 +526,12 @@ function LearnerDetail({ classId, taskId, learner, answer, content, answerKey, o
                                 aria-checked={v === n}
                                 className={v === n ? 'on' : ''}
                                 onClick={() =>
-                                  setDraft((d) => {
+                                  change((d) => {
                                     const cr = { ...(m.crit ?? {}), [c.name]: v === n ? null : n };
                                     const all = criteriaOf(nodes[q.id]?.attrs)!;
                                     const filled = all.filter((x) => typeof cr[x.name] === 'number');
                                     return { ...d, [q.id]: { ...m, crit: cr, score: filled.length ? filled.reduce((sum, x) => sum + (cr[x.name] as number), 0) : null } };
-                                  })
+                                  }, q.id)
                                 }
                               >
                                 {n}
@@ -516,16 +543,13 @@ function LearnerDetail({ classId, taskId, learner, answer, content, answerKey, o
                     })}
                   </div>
                 )}
-                <div className="mark-row">
-                  <span className="mark-q">{names[q.id].long}</span>
-                  {!open && <span className="mark-score">
-                    <input inputMode="numeric" value={m.score ?? ''} placeholder="–" readOnly={!!criteriaOf(nodes[q.id]?.attrs)} onChange={(e) => setDraft((d) => ({ ...d, [q.id]: { ...m, score: e.target.value === '' ? null : Math.min(out, Math.max(0, Number(e.target.value.replace(/[^0-9.]/g, '')))) } }))} />
-                    <span className="hint">/ {out}</span>
-                  </span>}
-                  <textarea aria-label="A comment for the learner" value={m.comment} placeholder="A comment for the learner" onChange={(e) => setDraft((d) => ({ ...d, [q.id]: { ...m, comment: e.target.value } }))} />
-                  <button type="button" className="btn small-btn primary" onClick={() => save(q.id)}>
-                    {saved === q.id ? 'Saved' : open ? 'Save comment' : 'Save mark'}
-                  </button>
+                  {!open && <span className="mk-label"><b>Mark</b><span className="mark-score">
+                    <input inputMode="numeric" aria-label={`Mark, out of ${out}`} value={m.score ?? ''} placeholder="–" readOnly={!!criteriaOf(nodes[q.id]?.attrs)} onChange={(e) => change((d) => ({ ...d, [q.id]: { ...m, score: e.target.value === '' ? null : Math.min(out, Math.max(0, Number(e.target.value.replace(/[^0-9.]/g, '')))) } }), q.id)} />
+                    <span className="hint">out of {out}</span>
+                  </span></span>}
+                  <label className="mk-label"><b>Comment</b>
+                    <textarea aria-label="A comment for the learner" value={m.comment} placeholder="What went well, and what to try next" onChange={(e) => change((d) => ({ ...d, [q.id]: { ...m, comment: e.target.value } }), q.id)} />
+                  </label>
                 </div>
                 </div>
               );
@@ -537,7 +561,7 @@ function LearnerDetail({ classId, taskId, learner, answer, content, answerKey, o
 }
 
 // Teacher: codes and comments on a long answer, asking for corrections and approving them.
-function WritingReview({ classId, taskId, learnerUid, qid, text, corr, codes, anns }: { classId: string; taskId: string; learnerUid: string; qid: string; text: string; corr?: Correction; codes: Code[]; anns: Annotation[] }) {
+function WritingReview({ who, classId, taskId, learnerUid, qid, text, corr, codes, anns }: { who: string; classId: string; taskId: string; learnerUid: string; qid: string; text: string; corr?: Correction; codes: Code[]; anns: Annotation[] }) {
   const base = corr?.before ?? text;
   const add = (a: { start: number; end: number; quote: string; kind: Annotation['kind']; code?: string; comment?: string }) =>
     addAnnotation(classId, {
@@ -556,21 +580,22 @@ function WritingReview({ classId, taskId, learnerUid, qid, text, corr, codes, an
     });
   return (
     <div className="wr-teacher">
-      <span className="eyebrow">{corr?.status === 'resubmitted' ? 'Before' : 'Select words to add a code or a comment'}</span>
+      {corr?.status === 'resubmitted' && <span className="mk-k">Before</span>}
       <AnswerMarkup text={base} anns={anns} codes={codes} editable={!corr || corr.status === 'open'} onAdd={add} onRemove={(id) => removeAnnotation(classId, id)} />
       {corr?.status === 'resubmitted' && (
         <>
-          <span className="eyebrow">After</span>
+          <span className="mk-k">After</span>
           <div className="am-text after">{text}</div>
         </>
       )}
       <span className="wr-actions">
+        {!corr && !anns.length && <span className="hint">Select words to add a code or a comment.</span>}
         {!corr && anns.length > 0 && (
           <button type="button" className="btn small-btn" onClick={() => setCorrection(classId, taskId, learnerUid, qid, { status: 'open', before: text, at: Date.now() })}>
-            Ask the learner to correct it
+            Ask {who} to correct it
           </button>
         )}
-        {corr?.status === 'open' && <span className="hint">Waiting for the learner’s corrections.</span>}
+        {corr?.status === 'open' && <span className="hint">Waiting for {who}’s corrections.</span>}
         {corr?.status === 'resubmitted' && (
           <>
             <button type="button" className="btn small-btn primary" onClick={() => setCorrection(classId, taskId, learnerUid, qid, { ...corr, status: 'approved', at: Date.now() })}>

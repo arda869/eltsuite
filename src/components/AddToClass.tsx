@@ -1,10 +1,11 @@
+import { DateTimeField } from './DateTimeField';
 import { useState } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
 import { addItem, addTopic, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import { NEW_SELF_PRACTICE, SELF_PRACTICE } from '../lib/itemKind';
 import { MODE_ABOUT, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
 import { DeckSetup } from '../flash/DeckPlayer';
-import { DEFAULT_USE, type Deck, type DeckUse } from '../flash/deck';
+import { NEW_USE, type Deck, type DeckUse } from '../flash/deck';
 import { openMenuAt } from './ContextMenu';
 import { kindChoices } from './LessonModeSwitch';
 import { Select } from './Select';
@@ -34,7 +35,7 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
   const [at, setAt] = useState('');
   const [cards, setCards] = useState(false);
   const [deck, setDeck] = useState<Deck | null>(null);
-  const [deckUse, setDeckUse] = useState<DeckUse>(DEFAULT_USE);
+  const [deckUse, setDeckUse] = useState<DeckUse>(NEW_USE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const self = what === 'self', topic = what === 'topic';
@@ -62,7 +63,7 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
       steady={self}
       kicker={`Add to ${c.name}`}
       title={topic ? 'New topic' : self ? SELF_PRACTICE : MODE_LABEL[what]}
-      sub={topic ? 'Topics group your lessons, like the units of a coursebook.' : self ? 'Learners do it in their own time, and can try again.' : `${MODE_ABOUT[what]}.`}
+      sub={topic ? 'Topics group your lessons, like the units of a coursebook.' : self ? 'Learners do it in their own time, and can try again.' : `${MODE_ABOUT[what]}. You can change this at any time, and your tasks stay as they are.`}
       onClose={onClose}
       onSubmit={() => void add()}
       outsideCloses={!name.trim() && !deck}
@@ -86,9 +87,10 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
           {topics.length > 0 && (
             <div className="field"><span>Topic</span>
               <Select value={topicId} label="Topic" options={[...topics.map((t) => ({ v: t.id, label: t.name })), { v: '', label: 'Not in a topic' }]} onChange={setTopicId} />
+              {topics.find((t) => t.id === topicId)?.hidden && <span className="hint">Learners can’t see this topic yet.</span>}
             </div>
           )}
-          <label className="field"><span>{self ? 'Due (if you want a date)' : 'Date (if you know it)'}</span><input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} /></label>
+          <DateTimeField label={self ? 'Due (if you want a date)' : 'Date (if you know it)'} time={self ? '23:59' : undefined} value={at} onChange={setAt} />
         </div>
       )}
     </Window>

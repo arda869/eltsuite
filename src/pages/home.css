@@ -1,0 +1,89 @@
+/* Home (HomePage.tsx), a teacher's desk: the next lesson in its class's colour with its own printed pages on it,
+   the files last worked on, what waits, and the classes as they look in Classes. */
+html:root .hm-shell { min-height: 100vh; background: linear-gradient(180deg, color-mix(in srgb, var(--app-c, #8f4a35) 3%, var(--page)) 0, color-mix(in srgb, var(--app-c, #8f4a35) 1%, var(--page)) 520px); }
+html:root .shell.shell > .page-frame.hm { display: flex; flex-direction: column; gap: 32px; --frame-foot: 48px; }
+.hm > * { flex: none; }
+.hm h1, .hm h2, .hm p, .hm ul { margin: 0; padding: 0; list-style: none; }
+.hm a { text-decoration: none; }
+.hm small { font: 400 13px/20px var(--sans); color: var(--muted); }
+.hm-hello { display: flex; align-items: center; gap: 12px; }
+.hm-hello > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; min-width: 0; }
+html:root .hm-hello h1 { font: 600 24px/32px var(--serif); letter-spacing: -.01em; }
+.hm-hello p { font: 400 14px/20px var(--sans); color: var(--muted); }
+.hm-hello .hm-make { margin-left: auto; flex: none; }
+.hm-h { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+html:root .hm-h h2 { font: 600 20px/28px var(--serif); }
+.hm-h a { font: 600 14px/20px var(--sans); color: var(--muted); }
+.hm-h a:hover { color: var(--ink); text-decoration: underline; }
+.hm .btn { height: 36px; min-height: 36px; box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; }
+.hm-two { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; }
+.hm-two > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-two b { font: 600 15px/20px var(--sans); color: var(--ink); }
+
+/* The desk */
+.hm-cols { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 16px; }
+.hm-cols.is-one { grid-template-columns: minmax(0, 1fr); }
+.hm-desk { --cc: var(--app-c, #8f4a35); position: relative; overflow: hidden; border-radius: 16px; min-height: 304px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); background: color-mix(in srgb, var(--cc) 26%, var(--paper)); }
+.hm-desk.plain { background: var(--surface); }
+.hm-said { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 32px; min-width: 0; }
+html:root .hm-desk h2 { font: 600 36px/44px var(--serif); letter-spacing: -.015em; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.hm-desk p { font: 400 15px/24px var(--sans); color: var(--ink); }
+.hm-kick { display: flex; align-items: center; gap: 8px; font: 700 13px/16px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: color-mix(in srgb, var(--cc) 45%, var(--ink)); }
+.hm-dot { width: 10px; height: 10px; border-radius: 50%; background: #2f8a57; }
+.hm-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.hm-acts .btn:not(.primary) { background: var(--paper); }
+.hm .hm-later { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 16px; }
+.hm-later a { font: 400 14px/20px var(--sans); color: var(--ink); }
+.hm-later a:hover { text-decoration: underline; }
+.hm-pages { position: relative; display: block; min-height: 220px; }
+.hm-pages > span { position: absolute; top: 32px; width: 288px; aspect-ratio: 210 / 297; background: #fff; border-radius: 4px; overflow: hidden; box-shadow: 0 1px 2px rgba(38, 36, 32, .12), 0 16px 32px rgba(38, 36, 32, .16); transition: transform .25s ease; }
+/* A sheet still being drawn is blank: in the dark it waits as a dark one, never a white flash. */
+:root[data-theme='dark'] .hm-pages > span:not(:has(img)) { background: var(--surface); }
+.hm-pages .front { left: 16px; transform: rotate(-3deg); }
+.hm-pages .back { left: 168px; top: 64px; transform: rotate(6deg); }
+.hm-pages.one .front { left: 72px; }
+.hm-pages:hover .front { transform: rotate(-2deg) translateY(-8px); }
+.hm-pages img { display: block; width: 100%; height: auto; animation: hm-in .3s ease; }
+@keyframes hm-in { from { opacity: 0; } }
+.hm-art { height: 100%; width: 100%; background: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%); mask-image: linear-gradient(90deg, transparent, #000 45%); }
+
+/* The files */
+.hm-sheet { border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); padding: 20px 24px 8px; box-sizing: border-box; min-width: 0; }
+.hm .hm-sheet ul { margin: 0 -8px; }
+.hm-sheet li + li { border-top: 1px solid var(--hair); }
+.hm-sheet li a { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px; box-sizing: border-box; border-radius: 12px; }
+.hm-sheet li a:hover, .hm-needs a:hover { background: var(--surface-strong, color-mix(in srgb, var(--ink) 7%, var(--paper))); }
+.hm-none { font: 400 14px/20px var(--sans); color: var(--muted); }
+
+/* What waits */
+.hm .hm-needs { display: grid; grid-template-columns: repeat(auto-fit, minmax(256px, 1fr)); gap: 16px; }
+.hm-needs a { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); }
+.hm-ic { flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: #fff3d1; color: #4a2c06; }
+
+/* The classes */
+.hm .hm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 288px), 1fr)); gap: 16px; }
+.hm-cards a { position: relative; display: flex; flex-direction: column; height: 100%; box-sizing: border-box; border-radius: 16px; overflow: hidden; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); color: var(--ink); transition: box-shadow .15s, transform .15s; }
+.hm-cards a:hover { box-shadow: 0 0 0 2px var(--cc), 0 8px 24px rgba(38, 36, 32, .12); transform: translateY(-2px); }
+.hm-cardart { height: 96px; width: 100%; flex: none; }
+.hm-pill { position: absolute; top: 12px; right: 12px; padding: 4px 12px; border-radius: 12px; font: 600 13px/16px var(--sans); background: #fff3d1; color: #4a2c06; }
+.hm-pill.live { background: #d9efdf; color: #14532d; }
+.hm-cardin { display: flex; flex-direction: column; padding: 12px 20px 16px; min-width: 0; }
+.hm-cn { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.hm-cn b { font: 600 18px/24px var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-cardin em { font: 400 14px/20px var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 1300px) { .hm-pages > span { width: 248px; } .hm-pages .back { left: 128px; } }
+@media (max-width: 900px) {
+  .hm-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  html:root .shell.shell > .page-frame.hm { gap: 24px; }
+  .hm-desk { grid-template-columns: minmax(0, 1fr); }
+  .hm-said { padding: 24px 24px 0; }
+  .hm-desk.plain .hm-said { padding-bottom: 24px; }
+  html:root .hm-desk h2 { font-size: 28px; line-height: 36px; }
+  .hm-acts .btn { padding: 0 12px; } .hm-acts .btn svg { display: none; }
+  .hm-pages { min-height: 176px; } .hm-art { height: 96px; -webkit-mask-image: none; mask-image: none; margin-top: 16px; }
+  .hm-pages > span { top: 24px; } .hm-pages .back { top: 40px; left: 120px; }
+}
+@media (prefers-reduced-motion: reduce) { .hm-pages > span, .hm-cards a { transition: none; } .hm-pages img { animation: none; } }

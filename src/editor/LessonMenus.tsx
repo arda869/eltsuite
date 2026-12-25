@@ -1,3 +1,4 @@
+import { tr } from '../lib/terms';
 import { keyLabel } from '../lib/keys';
 import { DocumentMenuBar, type DocumentMenuItem } from '../components/DocumentMenuBar';
 import { command } from '../lib/editorCommands';
@@ -6,7 +7,7 @@ import { DENSITY } from '../components/DensityControl';
 import type { Density } from '../lib/worksheet';
 import { KIND_ICON, KIND_LABEL, type KindKey } from '../lib/itemKind';
 import '../components/lessonMode.css';
-import { ask, tell } from '../lib/ask';
+import { tell } from '../lib/ask';
 import { documentClipboard } from '../collab/documentClipboard';
 import { wordCount } from '../collab/export';
 import { clearTextFormatting, textColourItems } from './formatKeys';
@@ -14,23 +15,24 @@ import { moveBlock } from './editorKeys';
 import type { TaskEditorApi } from './TaskEditor';
 import { boxStylesFor, type BoxStyle } from './TextBox';
 import { setBoxStyle } from './ReadingPart';
-import { recordInto } from './MediaNode';
+import { askForMedia } from './MediaNode';
+import { canDefine } from './fromWords';
 
 // The lesson editor's menus, under the top bar as in Collab: the same menu bar (DocumentMenuBar),
 // and for the text the same commands, names, icons and shortcuts (lib/editorCommands). Every row
 // runs what the lesson already does somewhere else: the toolbar, the task list, the right pane. They sit
-// in the top bar, under the lesson's title (TopBar's `menus`), and hold what the bar's Actions, SuiteScript
-// and ••• menu held.
+// in the top bar, under the lesson's title (TopBar's `menus`), and hold what the bar's Actions and
+// ••• menu held.
 export type LessonMenuContext = {
   api: TaskEditorApi | null;
   canEdit: boolean;
   isFile: boolean;
-  canPrint: boolean;
-  canSendPdf: boolean;
   canTryAsLearner: boolean;
   isLesson: boolean;
-  // noSettings: this task has nothing in the task pane here (the Paper view, a task with nothing to check).
-  view: { editing: boolean; learner: boolean; paper: boolean; taskList: boolean; settings: boolean; noSettings?: boolean; notes: boolean };
+  // noSettings: there is no task pane here (a section heading, the lesson plan).
+  view: { editing: boolean; learner: boolean; paper: boolean; taskList: boolean; settings: boolean; noSettings?: boolean; notes: boolean; plan?: boolean };
+  // The lesson plan (src/lessonPlan): a view of a lesson, and its own print and download window.
+  plan?: { show: (on: boolean) => void; print: () => void };
   // How closely the lesson sits, on screen and on paper (lib/density).
   density?: { value: Density; set: (d: Density) => void };
   hasTask: boolean;
@@ -38,11 +40,13 @@ export type LessonMenuContext = {
   // What it is: one of the three lesson types or, in a class, self-practice.
   type?: { value: KindKey; inClass: boolean; set: (to: LessonMode | 'self') => void };
   worksheet: () => void;
+  slides?: () => void;
   offline?: () => void;
   recap?: () => void;
   duplicateTask: () => void;
-  suiteScriptLesson: () => void;
-  suiteScriptTask: () => void;
+  /** Copies the lesson, or its open task, as text an AI chat can read and that pastes back. */
+  copyAsText: (what: 'lesson' | 'task') => void;
+  copyTask?: () => void;
   edit: () => void;
   asLearner: () => void;
   paper: (on: boolean) => void;
@@ -50,7 +54,6 @@ export type LessonMenuContext = {
   toggleSettings: () => void;
   toggleNotes: () => void;
   find: () => void;
-  replace: () => void;
   copyFormatting: () => void;
   applyFormatting: () => void;
   hasFormatting: boolean;
@@ -68,6 +71,8 @@ export type LessonMenuContext = {
   versionHistory?: () => void;
   deleteLesson?: () => void;
   deleteTask?: () => void;
+  /** The last task deleted or moved, while Undo can take it back. */
+  taskUndo?: { label: string; back: () => Promise<void> } | null;
   // The task's versions and who sees it (small windows, built from TaskAudience), and how learners check it
   // (the task pane's Checking).
   versions?: { id: string; label: string; on: boolean }[];
@@ -96,13 +101,6 @@ export function LessonMenus(c: LessonMenuContext) {
   const noText = !write;
   const selEmpty = !ed || ed.state.selection.empty;
   const chain = () => ed!.chain().focus();
-  // An online lesson isn't printed (lib/lessonMode). Rather than a greyed row, say so, and offer the
-  // type that is taught on screen and printed: nothing in the lesson changes.
-  const printable = (run: () => void) => () => {
-    if (c.canPrint) { run(); return; }
-    if (!c.canEdit || !c.type) { void tell('Online lessons aren’t printed. To print this one, make it face-to-face first.'); return; }
-    void ask('Online lessons aren’t printed. Make this lesson face-to-face, with devices, to print it? You can still teach it live, and nothing in it changes.', { ok: 'Make it face-to-face' }).then((ok) => { if (ok) { c.type!.set('devices'); window.setTimeout(run, 300); } });
-  };
   // A text box in a chosen style: added where the toolbar's Add puts one, then given the style.
   const addBox = (style: BoxStyle) => {
     if (!ed || !c.api) return;
@@ -132,19 +130,22 @@ export function LessonMenus(c: LessonMenuContext) {
       ...(c.copyToClass ? [{ label: 'Copy to another class…', icon: 'copy', keys: ['move to another class'], run: c.copyToClass }] : []),
       ...(c.share ? [{ label: 'Share with colleagues…', icon: 'person', keys: ['share with a colleague', 'send'], run: c.share }] : []),
       'sep',
-      { label: 'Download', icon: 'download', items: [
-        { label: 'Worksheet as PDF or Word…', icon: 'pdf', run: c.canSendPdf ? c.worksheet : printable(c.worksheet) },
-        ...(c.offline ? [{ label: 'Offline lesson', icon: 'download', keys: ['html', 'without internet'], run: printable(c.offline) }] : []),
-      ] },
+      // One row for each thing: the worksheet's and the plan's windows print them and make a PDF or a Word file.
+      ...(c.slides || c.offline ? [{ label: 'Download', icon: 'download', items: [
+        ...(c.slides ? [{ label: 'PowerPoint…', icon: 'present', keys: ['slides', 'pptx', 'presentation', 'projector'], run: c.slides }] : []),
+        ...(c.offline ? [{ label: 'Offline lesson', icon: 'download', keys: ['html', 'without internet'], run: c.offline }] : []),
+      ] }] : []),
       { label: 'Print', icon: 'print', items: [
-        { label: 'Worksheet…', icon: 'print', keys: ['answer key', 'paper'], run: printable(c.worksheet) },
+        { label: 'Worksheet…', icon: 'print', note: 'Print, PDF or Word', keys: ['answer key', 'paper', 'download', 'pdf', 'word'], run: c.worksheet },
+        ...(c.plan ? [{ label: 'Lesson plan…', icon: 'print', note: 'Print, PDF or Word', keys: ['observation', 'procedure', 'aims', 'download', 'pdf', 'word'], run: c.plan.print }] : []),
         ...(c.recap ? [{ label: 'Lesson recap…', icon: 'print', keys: ['one page per learner'], run: c.recap }] : []),
       ] },
-      ...(c.versionHistory ? ['sep' as const, { label: 'Version history…', icon: 'history', keys: ['history', 'restore'], disabled: !c.hasTask, run: c.versionHistory }] : []),
+      ...(c.versionHistory ? ['sep' as const, { label: 'Earlier versions of this task…', icon: 'history', keys: ['version history', 'restore'], disabled: !c.hasTask, run: c.versionHistory }] : []),
       ...(c.deleteLesson ? ['sep' as const, { label: 'Delete lesson…', icon: 'trash', danger: true, disabled: !c.canEdit, run: c.deleteLesson }] : []),
     ] },
     { label: 'Edit', items: [
       command('undo', () => { chain().undo().run(); }, { disabled: noText || !ed!.can().undo() }),
+      ...(c.taskUndo ? [{ label: c.taskUndo.label, icon: 'undo', keys: ['undo delete', 'undo move', 'restore', 'deleted task'], disabled: !c.canEdit, run: () => void c.taskUndo!.back() }] : []),
       command('redo', () => { chain().redo().run(); }, { disabled: noText || !ed!.can().redo() }),
       'sep',
       command('cut', () => void documentClipboard(ed!, 'cut'), { disabled: noText || selEmpty }),
@@ -153,31 +154,33 @@ export function LessonMenus(c: LessonMenuContext) {
       command('pastePlain', () => void documentClipboard(ed!, 'plain'), { disabled: noText }),
       command('selectAll', () => { chain().selectAll().run(); }, { disabled: !ed }),
       'sep',
-      command('find', c.find, { disabled: !ed }),
-      command('replace', c.replace, { disabled: noText }),
+      // One window finds and replaces. Ctrl+H still opens it on Replace.
+      command('find', c.find, { label: 'Find…', disabled: !ed }),
       'sep',
       command('moveUp', () => { ed!.commands.focus(); moveBlock(ed!, -1); }, { disabled: noText }),
       command('moveDown', () => { ed!.commands.focus(); moveBlock(ed!, 1); }, { disabled: noText }),
-      { label: 'Duplicate task…', icon: 'copy', keys: ['copy to another lesson'], disabled: !c.canEdit || !c.hasTask, run: c.duplicateTask },
+      { label: 'Duplicate task', icon: 'copy', keys: ['copy'], disabled: !c.canEdit || !c.hasTask, run: c.duplicateTask },
+      ...(c.copyTask ? [{ label: 'Copy to another lesson…', icon: 'copy', keys: ['copy to another class', 'duplicate'], disabled: !c.canEdit || !c.hasTask, run: c.copyTask }] : []),
       ...(c.deleteTask ? [{ label: 'Delete task…', icon: 'trash', danger: true, disabled: !c.canEdit || !c.hasTask, run: c.deleteTask }] : []),
       'sep',
-      { label: 'SuiteScript', icon: 'code', disabled: !c.canEdit, items: [
-        { label: 'Edit the lesson as SuiteScript', icon: 'code', run: c.suiteScriptLesson },
-        { label: 'Edit this task as SuiteScript', icon: 'code', disabled: !c.hasTask, run: c.suiteScriptTask },
-        command('copySuiteScript', () => { ed?.commands.focus(); window.dispatchEvent(new Event('ll:copy-suitescript')); }, { disabled: !ed }),
+      { label: 'Copy as text', icon: 'copy', keys: ['copy for ai', 'plain text', 'brackets', 'suitescript', 'export as text'], disabled: !c.canEdit, items: [
+        { label: 'Copy this task as text', icon: 'copy', disabled: !c.hasTask, run: () => c.copyAsText('task') },
+        { label: 'Copy the lesson as text', icon: 'copy', run: () => c.copyAsText('lesson') },
+        { ...command('copyAsText', () => { ed?.commands.focus(); window.dispatchEvent(new Event('ll:copy-as-text')); }, { disabled: !ed || selEmpty }), label: 'Copy the selection as text' },
       ] },
     ] },
     { label: 'View', items: [
       { label: 'Editing', checked: c.view.editing && !c.view.learner, run: c.edit },
-      ...(c.canTryAsLearner ? [{ label: 'As a learner', checked: c.view.learner, hint: keyLabel('Mod+Shift+P'), keys: ['preview'], run: c.asLearner }] : []),
+      ...(c.canTryAsLearner ? [{ label: tr('As a learner'), checked: c.view.learner, hint: keyLabel('Mod+Shift+P'), keys: ['preview'], run: c.asLearner }] : []),
       // Any lesson can be looked at on paper, online or face-to-face: it only changes what you see.
       { label: 'Paper view', checked: c.view.paper, hint: keyLabel('Mod+Alt+P'), keys: ['on paper', 'worksheet', 'print preview', 'pages'], run: () => c.paper(!c.view.paper) },
+      ...(c.plan ? [{ label: 'Lesson plan', checked: !!c.view.plan, keys: ['aims', 'stages', 'procedure', 'observation', 'language analysis', 'timing'], run: () => c.plan!.show(!c.view.plan) }] : []),
       ...(c.density ? ['sep' as const, { label: 'Density', icon: 'lineSpacing', items: DENSITY.map(({ v, label, what }) => ({ label, note: what, checked: c.density!.value === v, keys: ['density', 'spacing', 'closer together', 'compact'], disabled: !c.canEdit, run: () => { if (c.density!.value !== v) c.density!.set(v); } })) }] : []),
       ...(c.versions && c.versions.length > 1 && c.openVersion ? ['sep' as const, { label: 'Learner versions', icon: 'group', items: c.versions.map((v) => ({ label: v.label, checked: v.on, run: () => c.openVersion!(v.id) })) }] : []),
       'sep',
       { label: 'Task list', checked: c.view.taskList, run: c.toggleTaskList },
       { label: 'Task settings', checked: c.view.settings, disabled: c.view.noSettings, run: c.toggleSettings },
-      { label: 'Notes', checked: c.view.notes, keys: ['teacher’s notes'], run: c.toggleNotes },
+      { label: 'Teacher’s notes', checked: c.view.notes, keys: ['notes'], run: c.toggleNotes },
       'sep',
       command('fullscreen', fullScreen),
     ] },
@@ -187,12 +190,12 @@ export function LessonMenus(c: LessonMenuContext) {
       { label: 'Text box', icon: 'reading', disabled: noText, items: boxStylesFor().map((b) => ({ label: b.label, keys: ['text box', 'reading text'], run: () => addBox(b.key) })) },
       command('picture', () => c.api?.add('image'), { disabled: noText }),
       { label: 'Sound or video…', icon: 'sound', disabled: noText, run: () => c.api?.add('media') },
-      { label: 'Record your voice…', icon: 'mic', keys: ['recording', 'microphone'], disabled: noText, run: () => { c.api?.add('media'); recordInto(ed!); } },
+      { label: 'Record your voice…', icon: 'mic', keys: ['recording', 'microphone'], disabled: noText, run: () => { if (!askForMedia(ed!, 'record')) c.api?.add('media'); } },
       command('table', () => c.api?.add('table'), { disabled: noText }),
       'sep',
       command('link', () => c.api?.link(), { disabled: noText }),
-      { label: 'Definition…', icon: 'definition', disabled: noText, run: () => c.api?.definition() },
-      { label: 'Icon…', icon: 'emoji', keys: ['emoji'], disabled: noText, run: () => c.api?.tool('Add an icon') },
+      { label: 'Definition…', icon: 'definition', disabled: noText || !canDefine(ed!), note: write && !canDefine(ed!) ? 'Select a word first' : undefined, run: () => c.api?.definition() },
+      { label: 'Emoji…', icon: 'emoji', keys: ['emoji'], disabled: noText, run: () => c.api?.tool('Emoji') },
       command('special', c.specialCharacters, { disabled: noText }),
       'sep',
       command('pageBreak', () => c.api?.add('pagebreak'), { disabled: noText }),
@@ -228,7 +231,6 @@ export function LessonMenus(c: LessonMenuContext) {
       { label: 'Word stress', icon: 'stress', disabled: noText, run: () => c.api?.add('stress') },
       { label: 'Pronunciation marks…', icon: 'ipa', keys: ['intonation', 'linking', 'sounds'], disabled: noText, run: () => c.api?.tool('Pronunciation') },
       { label: 'Symbols and grammar labels…', icon: 'labels', disabled: noText, run: () => c.api?.tool('Grammar') },
-      { label: 'Definition…', icon: 'definition', disabled: noText, run: () => c.api?.definition() },
       ...(c.flashcards ? ['sep' as const, { label: 'Make flashcards from this lesson…', icon: 'copy', keys: ['word bank', 'glossary'], run: c.flashcards }] : []),
     ] },
     ...(c.teachLive || c.groups || c.teachExtra?.length || c.whoSees || c.taskVersions || c.afterCheck ? [{ label: 'Teach', items: [
@@ -240,13 +242,13 @@ export function LessonMenus(c: LessonMenuContext) {
       'sep',
       ...(c.whoSees ? [{ label: 'Who sees this…', icon: 'person', keys: ['audience', 'only some learners', 'groups', 'hide from'], disabled: !c.canEdit || !c.hasTask, run: c.whoSees }] : []),
       ...(c.taskVersions ? [{ label: c.taskVersions.label, icon: 'copy', keys: ['make version b', 'learner a', 'learner b', 'learner versions', 'level versions', 'give out versions', 'role cards'], disabled: !c.canEdit || !c.hasTask, run: c.taskVersions.run }] : []),
-      ...(c.afterCheck ? ['sep' as const, { label: 'After checking', icon: 'answers', keys: ['show answers', 'try again'], disabled: !c.canEdit || !c.hasTask, items: ([['reveal', 'Show answers'], ['retry', 'Try again'], ['none', 'No checking']] as const).map(([k, label]) => ({ label, checked: c.afterCheck!.value === k, run: () => c.afterCheck!.set(k) })) }] : []),
+      ...(c.afterCheck ? ['sep' as const, { label: 'After checking', icon: 'tryAgain', keys: ['show answers', 'try again'], disabled: !c.canEdit || !c.hasTask, items: ([['reveal', 'Show answers'], ['retry', 'Try again'], ['none', 'No checking']] as const).map(([k, label]) => ({ label, checked: c.afterCheck!.value === k, run: () => c.afterCheck!.set(k) })) }] : []),
     ] as DocumentMenuItem[] }] : []),
     { label: 'Tools', items: [
       ...(c.ai?.length ? [...c.ai, 'sep' as const] : []),
       ...(c.accessibility ? [{ label: 'Check accessibility…', icon: 'accessibility', keys: ['alternative text', 'alt text', 'contrast', 'headings', 'screen reader'], disabled: !ed, run: c.accessibility }, 'sep' as const] : []),
       { label: 'Word count', icon: 'wordCount', run: () => void tell(`This task: ${ed ? wordCount(ed.getJSON()) : 0} words. The whole lesson: about ${c.lessonWords()} words.`) },
-      ...(c.insights ? ['sep' as const, { label: 'How learners are doing…', icon: 'answers', keys: ['learner answers', 'insights'], run: c.insights }] : []),
+      ...(c.insights ? ['sep' as const, { label: 'How learners are doing…', icon: 'poll', keys: ['learner answers', 'insights'], run: c.insights }] : []),
     ] },
   ];
   return <DocumentMenuBar className="lesson-menubar" label="Lesson menus" editor={ed} menus={menus} help={['sep', command('help', () => window.dispatchEvent(new Event('elt-open-help')))]} />;

@@ -2,7 +2,8 @@
 // questions the room found hardest. Kept for as long as the teacher wants it, with a spreadsheet download.
 // In a class, each learner's answers are also in the class's answers, like any other task.
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
+import { TopBar } from '../components/TopBar';
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { fmt, ordinal } from './Stage';
@@ -30,7 +31,7 @@ export function ResultsPage() {
       }
     })();
   }, [runId]);
-  if (run === false) return <main className="qr"><h1>We can’t find these results.</h1><p>They may belong to another teacher, or the game was removed.</p></main>;
+  if (run === false) return <div className="shell"><TopBar app="classes" title="Game results" path={[{ label: 'Classes', to: '/classes' }]} /><main className="dp-msg"><h1>We can’t find these results</h1><p>They may belong to another teacher, or the game was deleted.</p><Link className="btn primary" to="/classes">Open Classes</Link></main></div>;
   if (run === null || players === null) return <main className="qr"><p role="status">Loading game results…</p></main>;
 
   const n = run.slides;

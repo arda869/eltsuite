@@ -34,7 +34,7 @@ try {
   const demo = await lesson.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
   await lesson.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
   await lesson.locator('.tb-add:visible').click();
-  const add = lesson.getByRole('dialog', { name: 'Add to the task' });
+  const add = lesson.getByRole('dialog', { name: 'Add to task' });
   await add.getByRole('searchbox', { name: 'Search what you can add' }).fill('sound or video');
   await add.getByRole('option', { name: 'Add sound or video', exact: true }).first().click();
   const upload = lesson.getByRole('button', { name: 'Upload sound or video' });
@@ -53,7 +53,7 @@ try {
 
   await studio.getByRole('button', { name: 'Save', exact: true }).click();
   await studio.getByRole('dialog', { name: 'Save the recording' }).getByRole('button', { name: 'Save', exact: true }).click();
-  await studio.getByText('The recording and its script were added to your lesson.').waitFor();
+  await studio.getByText('Go back to your lesson to see the recording and its script.').waitFor();
   // The recording's own actions are in its settings, which show when it is clicked (or from Settings on its small bar).
   await lesson.locator('.md-node .mp-bar').first().waitFor();
   await lesson.locator('.md-node').first().click({ position: { x: 8, y: 8 } });

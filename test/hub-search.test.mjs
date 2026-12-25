@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { matchesHub, levelsCovered, levelsIn } from '../src/resourceHub/hubSearch.ts';
+import { HUB_LEVELS, hubLevel, levelTyped, matchesHub, levelsCovered, levelsIn } from '../src/resourceHub/hubSearch.ts';
 
 const any = { level: '', aim: '', time: '', online: false, interaction: '', prep: '', kind: '' };
 const r = (o) => ({ title: 'Have you ever…?', focus: 'Present perfect for experience', summary: 'Find a classmate who has done each thing.', level: 'A2–B1', interaction: 'Whole class mingle', minutes: 35, prep: 'Print', mode: 'Face-to-face and online', ...o });
@@ -24,4 +24,12 @@ test('filters always win over keywords', () => {
   assert.equal(matchesHub(r({ mode: 'Face-to-face only' }), 'present', { ...any, online: true }), false);
   assert.equal(matchesHub(r(), '', { ...any, time: '30 minutes or less' }), false);
   assert.equal(matchesHub(r({ resourceType: 'lesson' }), '', { ...any, kind: 'Activities' }), false);
+});
+test('the Hub’s levels, with A2–B1 as a level of its own', () => {
+  assert.deepEqual(HUB_LEVELS, ['A1', 'A2', 'A2–B1', 'B1', 'B2']);
+  const at = (level, chosen) => matchesHub(r({ level }), '', { ...any, level: chosen });
+  assert.deepEqual(['A2', 'A2–B1', 'B1', 'A2–B2'].map((l) => at(l, 'A2–B1')), [false, true, false, true]);
+  assert.deepEqual(['A2', 'A2–B1', 'B1'].map((l) => at(l, 'A2')), [true, true, false]);
+  assert.deepEqual(['A2-B1', 'a2/b1', 'A2–B1', 'C1'].map(hubLevel), ['A2–B1', 'A2–B1', 'A2–B1', 'C1']);
+  assert.deepEqual(['a2-b1 questions', 'A2/B1', 'b1 opinions', 'opinions'].map(levelTyped), ['A2–B1', 'A2–B1', 'B1', '']);
 });

@@ -1,6 +1,8 @@
 import { NSelect } from '../components/Select';
 import { useAiActivity } from '../components/AiActivity';
-import { AiProgress } from '../components/AiSteps';
+import { AiLive, AiLiveLine } from '../ai/live/AiLive';
+import { useLiveAi } from '../ai/live/run';
+import { suiteWork } from '../ai/live/words';
 import { VideoDialog } from "./VideoDialog";
 import { WinActions } from "../components/Window";
 import { VideoButton } from "./VideoButton";
@@ -102,7 +104,9 @@ export function CharacterLibrary({
       setBusy("");
     }
   };
+  const live = useLiveAi();
   const generate = async () => {
+    live.begin(); live.setStage("pictures");
     setBusy("Making the character…");
     try {
       const r = await videoCall<{ assetId: string }>({
@@ -126,6 +130,7 @@ export function CharacterLibrary({
     } catch (e) {
       onError((e as Error).message);
     } finally {
+      live.settle();
       setBusy("");
     }
   };
@@ -243,7 +248,7 @@ export function CharacterLibrary({
           e.target.value = "";
         }}
       />
-      {busy && <AiProgress label={busy}/>}
+      {busy && (live.showing ? <AiLive live={live} {...suiteWork.character} stoppable={false} /> : <AiLiveLine>{busy}</AiLiveLine>)}
       <div className="vx-asset-grid">
         {assets
           .filter((a) => a.kind === "character")

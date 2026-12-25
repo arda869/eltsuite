@@ -1,5 +1,6 @@
 import { selectedWords } from './fromWords';
 import {documentClipboard} from '../collab/documentClipboard';
+import { pasteFromClipboard } from './clipboard';
 import { tell } from '../lib/ask';
 import { keyLabel } from '../lib/keys';
 import type { Editor } from '@tiptap/react';
@@ -16,7 +17,7 @@ import { holdSelection } from './holdSelection';
 import { CellSelection } from '@tiptap/pm/tables';
 import { tableItems } from './tableMenu';
 import { tableHere } from './tableOps';
-import { placeAtPointer } from '../components/placeMenu';
+import { menuSize, placeAtPointer } from '../components/placeMenu';
 import { SpellingRows, spellingAt, type SpellingOffer } from '../spelling/offer';
 
 // The colour each button shows under its icon: what the selection has now, or the usual one.
@@ -25,7 +26,7 @@ const TC_SHOWN = (e: Editor) => { const c = e.isActive('textColor') ? String(e.g
 
 // Right-click menu in the task editor. Right-clicking a word selects it first.
 
-type Command = { label: string; icon?: string; hint?: string; run: () => void; show?: boolean; danger?: boolean; disabled?: boolean; checked?: boolean };
+type Command = { label: string; icon?: string; hint?: string; run: () => void; show?: boolean; danger?: boolean; disabled?: boolean; checked?: boolean; /** In the last row, “More”. */ more?: boolean };
 type Group = { label: string; icon?: string; items: Item[]; show?: boolean; disabled?: boolean; panel?: DocumentSubmenu['panel'] };
 export type ContextItem = Command | Group | 'sep';
 type Item = ContextItem;
@@ -69,9 +70,12 @@ export function EditorContextMenu({
   onLink,
   actions,
   extra = [],
-  linkLabel = 'Link to another task',
+  menus = false,
+  linkLabel = 'Link…',
 }: {
   extra?: ContextItem[];
+  /** The page has menus of its own with how text looks (Collab), so this one leaves that out. */
+  menus?: boolean;
   linkLabel?: string;
   editor: Editor;
   host: HTMLElement | null;
@@ -145,7 +149,7 @@ export function EditorContextMenu({
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
     if (!at || !ref.current) return setPos(null);
-    setPos(placeAtPointer(at, ref.current.getBoundingClientRect()));
+    setPos(placeAtPointer(at, menuSize(ref.current)));
   }, [at]);
   // The text the menu acts on keeps its highlight while the menu has the focus.
   useEffect(() => (at ? holdSelection(editor) : undefined), [at, editor]);
@@ -181,16 +185,7 @@ export function EditorContextMenu({
   const paste = async () => {
     editor.view.focus();
     try {
-      const items = await navigator.clipboard.read();
-      for (const it of items) {
-        if (it.types.includes('text/html')) {
-          const html = await (await it.getType('text/html')).text();
-          (editor.view as unknown as { pasteHTML: (h: string) => void }).pasteHTML(html);
-          return;
-        }
-      }
-      const text = await navigator.clipboard.readText();
-      (editor.view as unknown as { pasteText: (t: string) => void }).pasteText(text);
+      await pasteFromClipboard(editor.view.dom);
     } catch {
       void tell(`Your browser blocked pasting from this menu. Press ${keyLabel('Mod+V')} to paste.`);
     }
@@ -244,18 +239,18 @@ export function EditorContextMenu({
     { label: 'Cut', icon: 'cut', hint: keyLabel('Mod+X'), run: run(cut), show: anything },
     { label: 'Copy', icon: 'copy', hint: keyLabel('Mod+C'), run: run(copy), show: anything },
     { label: 'Paste', icon: 'paste', hint: keyLabel('Mod+V'), run: run(paste) },
-    { label: 'Paste without formatting', icon: 'pastePlain', hint: keyLabel('Mod+Shift+V'), run: run(pastePlain), show: !isObject },
+    { label: 'Paste without formatting', icon: 'pastePlain', hint: keyLabel('Mod+Shift+V'), run: run(pastePlain), show: !isObject, more: true },
     'sep',
     { label: 'Duplicate', icon: 'duplicate', run: run(duplicate), show: isObject },
-    { label: 'Move up', icon: 'prev', hint: commandHint('moveUp'), run: run(() => move(-1)), show: movable && canUp },
-    { label: 'Move down', icon: 'next', hint: commandHint('moveDown'), run: run(() => move(1)), show: movable && canDown },
+    { label: 'Move up', icon: 'moveUp', hint: commandHint('moveUp'), run: run(() => move(-1)), show: movable && canUp },
+    { label: 'Move down', icon: 'moveDown', hint: commandHint('moveDown'), run: run(() => move(1)), show: movable && canDown },
     'sep',
     { label: editor.isActive('lessonLink') || editor.isActive('link') ? 'Change link' : linkLabel, icon: 'link', hint: commandHint('link'), run: run(onLink), show: has || editor.isActive('lessonLink') || editor.isActive('link') },
-    { label: editor.isActive('definition') ? 'Edit definition' : 'Add a definition', icon: 'definition', hint: short, run: run(() => onDefinition?.()), show: !!onDefinition && (has || editor.isActive('definition')) },
+    { label: editor.isActive('definition') ? 'Edit definition' : 'Add a definition', icon: 'definition', hint: short, run: run(() => onDefinition?.()), show: !!onDefinition && (has || editor.isActive('definition')), more: menus && !editor.isActive('definition') },
     { label: 'Add to the class notebook', icon: 'notebook', hint: short, run: run(() => actions.notebook?.(text, editor.state.doc.textBetween(editor.state.selection.$from.start(), editor.state.selection.$from.end(), ' '))), show: has && !!actions.notebook },
     { label: 'Make cards from selection', icon: 'cards', run: run(() => actions.flashcards?.(text)), show: has && !!actions.flashcards },
     'sep',
-    { label: 'Text', icon: 'text', show: has, items: [
+    { label: 'Text', icon: 'text', show: has && !menus, items: [
       { label: 'Bold', icon: 'bold', hint: keyLabel('Mod+B'), run: run(() => editor.chain().focus().toggleBold().run()) },
       { label: 'Italic', icon: 'italic', hint: keyLabel('Mod+I'), run: run(() => editor.chain().focus().toggleItalic().run()) },
       { label: 'Underline', icon: 'underline', hint: keyLabel('Mod+U'), run: run(() => editor.chain().focus().toggleUnderline().run()) },
@@ -263,7 +258,7 @@ export function EditorContextMenu({
       { label: 'Superscript', icon: 'superscript', hint: keyLabel('Mod+.'), run: run(() => editor.chain().focus().toggleMark('superscript').run()), show: !!marks.superscript },
       { label: 'Subscript', icon: 'subscript', hint: keyLabel('Mod+,'), run: run(() => editor.chain().focus().toggleMark('subscript').run()), show: !!marks.subscript },
     ] },
-    { label: 'Change case', icon: 'changeCase', show: has, items: ([['sentence', 'Sentence case.'], ['lower', 'lowercase'], ['upper', 'UPPERCASE'], ['title', 'Capitalise Each Word']] as const).map(([k, l]) => ({ label: l, icon: 'changeCase', run: run(() => { changeCase(editor, k); }) })) },
+    { label: 'Change case', icon: 'changeCase', show: has && !menus, items: ([['sentence', 'Sentence case.'], ['lower', 'lowercase'], ['upper', 'UPPERCASE'], ['title', 'Capitalise Each Word']] as const).map(([k, l]) => ({ label: l, icon: 'changeCase', run: run(() => { changeCase(editor, k); }) })) },
     { label: 'Pronunciation', icon: 'ipa', show: has && !!actions.ipa, items: [
       { label: 'Add IPA after this', icon: 'ipa', run: run(() => (editor.chain().focus().setTextSelection(to).run(), actions.ipa?.())) },
       { label: 'Mark word stress', icon: 'stress', run: run(() => actions.stress?.(text)), show: !/\s/.test(text) },
@@ -276,14 +271,18 @@ export function EditorContextMenu({
     'sep',
     ...(cells ? table : [{ label: 'Table', icon: 'table', items: table }]),
     'sep',
-    ...extra.map((x) => (x === 'sep' || 'items' in x ? x : { ...x, run: run(x.run) })),
+    ...extra.map((x) => (x === 'sep' ? x : 'items' in x ? { ...x, items: x.items.map((y) => (y === 'sep' || 'items' in y ? y : { ...y, run: run(y.run) })) } : { ...x, run: run(x.run) })),
     'sep',
-    { label: 'Select all', icon: 'selectAll', hint: keyLabel('Mod+A'), run: run(() => editor.chain().focus().selectAll().run()) },
+    { label: 'Select all', icon: 'selectAll', hint: keyLabel('Mod+A'), run: run(() => editor.chain().focus().selectAll().run()), more: true },
     { label: 'Remove definition', icon: 'trash', run: run(() => editor.chain().focus().extendMarkRange('definition').unsetMark('definition').run()), show: editor.isActive('definition'), danger: true },
     { label: 'Remove link', icon: 'unlink', run: run(() => { const c = editor.chain().focus(); (editor.isActive('lessonLink') ? c.extendMarkRange('lessonLink').unsetMark('lessonLink') : c.extendMarkRange('link').unsetMark('link')).run(); }), show: editor.isActive('lessonLink') || editor.isActive('link'), danger: true },
-    { label: 'Delete', icon: 'trash', run: run(() => editor.chain().focus().deleteSelection().run()), show: anything, danger: isObject },
+    { label: 'Delete', icon: 'trash', run: run(() => editor.chain().focus().deleteSelection().run()), show: anything, danger: isObject, more: !isObject },
   ];
-  const clean = tidy(items);
+  // What you reach for with the right button is in the menu; the rest is one row further, and in the menus and the side pane.
+  const later = items.filter((x): x is Command => x !== 'sep' && !('items' in x) && !!x.more && x.show !== false);
+  const kept = items.filter((x) => (x === 'sep' ? !menus || isObject || cells : 'items' in x || !x.more));
+  if (menus && !isObject && !cells) kept.splice(kept.findIndex((x) => x !== 'sep' && x.label === 'Paste') + 1, 0, 'sep');
+  const clean = tidy([...kept, 'sep', ...(later.length > 2 ? [{ label: 'More', icon: 'more', items: later }] : later)]);
   // The new word goes in as the editor's own change, so it keeps the word's formatting and can be undone.
   const respell = (word: string) => {
     const w = at.word;

@@ -1,4 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { Chevron } from '../components/Chevron';
 import { Avatar } from '../components/avatars';
 import { useClassAvatars } from '../lib/avatars';
 import './players.css';
@@ -134,10 +135,16 @@ function TurnStrip({ who, colour, self, action }: { who?: Player; colour?: numbe
 }
 
 /** The composed side of an activity: players, the card, the main action, on one calm surface. */
-export function ActivitySide({ players, card, action, label = 'Your game', turn }: { players?: ReactNode; card?: ReactNode; action?: ReactNode; label?: string;
+export function ActivitySide({ players, card, action, label = 'Your game', turn, brief, begun, said }: { /** On that line: whose turn it is. */ said?: ReactNode; /** On a phone, one line of players with what to do folded under it. */ brief?: boolean; /** Play has begun. */ begun?: boolean; players?: ReactNode; card?: ReactNode; action?: ReactNode; label?: string;
   /** On a phone, the action leaves the side for a strip that stays in view, with the player whose turn it is. */ turn?: { who?: Player; colour?: number; self: boolean } }) {
   const phone = usePhone();
+  // On a phone what to do folds away once play has begun, so the cards come near the top. A tap shows it again.
+  const [shut, setShut] = useState<boolean | null>(null), folded = shut ?? !!begun;
   if (turn && phone) return <aside className="as-side as-pinned" aria-label={label}><div className="as-rest">{players}<div className="as-card">{card}</div></div><TurnStrip {...turn} action={action} /></aside>;
+  if (phone && brief) return <aside className="as-side as-brief" aria-label={label}>
+    <div className={'as-line' + (said ? ' has-said' : '')}>{players}{said && <span className="as-said">{said}</span>}<button type="button" className="as-what" aria-expanded={!folded} onClick={() => setShut(!folded)}>What to do<Chevron open={!folded} /></button></div>
+    {!folded && <div className="as-card">{card}</div>}{action}
+  </aside>;
   return <aside className="as-side" aria-label={label}>{players}<div className="as-card">{card}</div>{action}</aside>;
 }
 

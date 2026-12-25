@@ -1,6 +1,3 @@
-import { RowRemove } from './rowKeys';
-import { RichAttrField } from './RichAttrField';
-import { NSelect } from '../components/Select';
 import { ask } from '../lib/ask';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
@@ -9,96 +6,57 @@ import { newQ, TEMPLATES, TYPE_LABELS, type SurveyQ, type SurveyType } from '../
 import { cleanProfiles, isScored, isScoredType } from '../lib/surveyScore';
 import { PointsInput, ScoreRanges, StepPoints } from './SurveyScoring';
 import { registerElement } from './elementKinds';
-import { ElementPanel, PCheck, PHint } from './ElementPanel';
+import { PCheck, PField, PHint, PRich, PSeg, PSelect } from './ElementPanel';
+import { moved, OptionRows, QuestionRows } from './QuestionRows';
 import { withRest } from './AtRest';
 
 // A survey in a task: rating scales, faces, thumbs, choices, ranking and open answers.
 // With “Score the answers” on it is a scored questionnaire: answers carry points, and each score range has a
 // name and a description that learners see as their result. No answer is ever marked wrong.
-function SurveyView({ node, updateAttributes, selected }: NodeViewProps) {
-  const qs: SurveyQ[] = node.attrs.questions ?? [];
-  const setQ = (i: number, p: Partial<SurveyQ>) => updateAttributes({ questions: qs.map((q, k) => (k === i ? { ...q, ...p } : q)) });
-  const stop = (e: React.KeyboardEvent) => e.stopPropagation();
-  const scored = isScored(node.attrs), profiles = cleanProfiles(node.attrs.profiles);
+function SurveySettings({ attrs, update }: { attrs: Record<string, unknown>; update: (p: Record<string, unknown>) => void }) {
+  const qs = (attrs.questions ?? []) as SurveyQ[];
+  const setQ = (i: number, p: Partial<SurveyQ>) => update({ questions: qs.map((q, k) => (k === i ? { ...q, ...p } : q)) });
+  const scored = isScored(attrs), profiles = cleanProfiles(attrs.profiles);
   return (
-    <NodeViewWrapper className={'block-node sv-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <input aria-label="Title (optional), for example: How was today’s lesson?" className="r-title" value={node.attrs.title ?? ''} placeholder="Title (optional), for example: How was today’s lesson?" onKeyDown={stop} onChange={(e) => updateAttributes({ title: e.target.value })} />
-      <div className="sv-edit">
-        {qs.map((q, i) => (
-          <div key={q.id} className="sv-edit-q" data-row>
-            <span className="sv-edit-head">
-              <span className="pq-n">{i + 1}</span>
-              <NSelect value={q.type} aria-label="Question type" onChange={(e) => setQ(i, { ...newQ(e.target.value as SurveyType, q.prompt), id: q.id, ...(q.options && ['single', 'multi', 'rank'].includes(e.target.value) ? { options: q.options } : {}) })}>
-                {(Object.keys(TYPE_LABELS) as SurveyType[]).map((t) => (
-                  <option key={t} value={t}>
-                    {TYPE_LABELS[t]}
-                  </option>
-                ))}
-              </NSelect>
-              <span className="sv-edit-move">
-                <button type="button" className="icon-btn" tabIndex={-1} aria-label="Move up" disabled={i === 0} onClick={() => updateAttributes({ questions: swap(qs, i, i - 1) })}>
-                  ↑
-                </button>
-                <button type="button" className="icon-btn" tabIndex={-1} aria-label="Move down" disabled={i === qs.length - 1} onClick={() => updateAttributes({ questions: swap(qs, i, i + 1) })}>
-                  ↓
-                </button>
-                <RowRemove name="question" onRemove={() => updateAttributes({ questions: qs.filter((_, k) => k !== i) })} />
-              </span>
-            </span>
-            <RichAttrField attrs={node.attrs} field={`prompt.${q.id}`} text={q.prompt} update={updateAttributes} className="el-field-box sv-edit-prompt" label="The question" placeholder="The question"
-              set={(words, richWords) => updateAttributes({ questions: qs.map((x, k) => (k === i ? { ...x, prompt: words } : x)), richWords })} />
-            {q.type === 'scale' && (
-              <span className="pq-row">
-                <NSelect value={q.max ?? 5} aria-label="Scale" onChange={(e) => setQ(i, { max: Number(e.target.value) })}>
-                  <option value={5}>1 to 5</option>
-                  <option value={10}>1 to 10</option>
-                </NSelect>
-                <input aria-label="Label for 1" value={q.low ?? ''} placeholder="Label for 1" onKeyDown={stop} onChange={(e) => setQ(i, { low: e.target.value })} />
-                <input aria-label={`Label for ${q.max ?? 5}`} value={q.high ?? ''} placeholder={`Label for ${q.max ?? 5}`} onKeyDown={stop} onChange={(e) => setQ(i, { high: e.target.value })} />
-              </span>
-            )}
-            {scored && (q.type === 'scale' || q.type === 'emoji' || q.type === 'thumbs') && <StepPoints q={q} onChange={(points) => setQ(i, { points })} />}
-            {scored && !isScoredType(q.type) && <span className="hint">{q.type === 'rank' ? 'A ranking has no points. It doesn’t change the score.' : 'An open answer has no points. It doesn’t change the score.'}</span>}
-            {(q.type === 'single' || q.type === 'multi' || q.type === 'rank') && (
-              <div data-rows className={'pq-lines' + (scored && q.type !== 'rank' ? ' sv-with-pts' : '')}>
-                {scored && q.type !== 'rank' && (
-                  <span className="sv-pts-head" aria-hidden="true">
-                    <span>Answer</span>
-                    <span>Points</span>
-                  </span>
+    <>
+      <section className="el-sec"><div className="el-sec-body">
+        <PField label="Title" value={String(attrs.title ?? '')} set={(v) => update({ title: v })} placeholder="How was today’s lesson?" />
+        <QuestionRows items={qs.map((q) => ({ id: q.id, words: q.prompt, kind: TYPE_LABELS[q.type] }))} add="Add a question"
+          onAdd={() => update({ questions: [...qs, newQ(qs.at(-1)?.type ?? 'scale')] })} onRemove={(i) => update({ questions: qs.filter((_, k) => k !== i) })} onMove={(from, to) => update({ questions: moved(qs, from, to) })}>
+          {(i) => {
+            const q = qs[i];
+            return (
+              <>
+                <PRich label="Question" field={`prompt.${q.id}`} text={q.prompt} attrs={attrs} update={update} placeholder="How useful was it for you?" set={(words, richWords) => update({ questions: qs.map((x, k) => (k === i ? { ...x, prompt: words } : x)), richWords })} />
+                <PSelect label="They answer with" value={q.type} options={(Object.keys(TYPE_LABELS) as SurveyType[]).map((t) => [t, TYPE_LABELS[t]] as const)} set={(t) => setQ(i, { ...newQ(t, q.prompt), id: q.id, ...(q.options && ['single', 'multi', 'rank'].includes(t) ? { options: q.options } : {}) })} />
+                {q.type === 'scale' && <>
+                  <PSeg label="From" value={String(q.max ?? 5)} options={[['5', '1 to 5'], ['10', '1 to 10']]} set={(v) => setQ(i, { max: Number(v) })} />
+                  <PField label="1 means" value={q.low ?? ''} set={(v) => setQ(i, { low: v })} />
+                  <PField label={`${q.max ?? 5} means`} value={q.high ?? ''} set={(v) => setQ(i, { high: v })} />
+                </>}
+                {scored && (q.type === 'scale' || q.type === 'emoji' || q.type === 'thumbs') && <StepPoints q={q} onChange={(points) => setQ(i, { points })} />}
+                {scored && !isScoredType(q.type) && <PHint>{q.type === 'rank' ? 'A ranking has no points.' : 'An open answer has no points.'}</PHint>}
+                {(q.type === 'single' || q.type === 'multi' || q.type === 'rank') && (
+                  <OptionRows label={scored && q.type !== 'rank' ? 'Answers and their points' : 'Answers'} options={q.options ?? []} set={(options) => setQ(i, { options })}
+                    onRemoved={(k, options) => setQ(i, { options, ...(q.points ? { points: q.points.filter((_, j) => j !== k) } : {}) })}
+                    beside={scored && q.type !== 'rank' ? (k) => <PointsInput q={q} at={k} label={`Points for answer ${k + 1}`} onChange={(points) => setQ(i, { points })} /> : undefined} />
                 )}
-                {(q.options ?? []).map((o, k) => (
-                  <span key={k} className="pq-line" data-row>
-                    <input aria-label={`Option ${k + 1}`} value={o} placeholder={`Option ${k + 1}`} onKeyDown={stop} onChange={(e) => setQ(i, { options: (q.options ?? []).map((x, j) => (j === k ? e.target.value : x)) })} />
-                    {scored && q.type !== 'rank' && <PointsInput q={q} at={k} label={`Points for option ${k + 1}`} onChange={(points) => setQ(i, { points })} />}
-                    <RowRemove name="option" disabled={(q.options ?? []).length <= 2} onRemove={() => setQ(i, { options: (q.options ?? []).filter((_, j) => j !== k), ...(q.points ? { points: q.points.filter((_, j) => j !== k) } : {}) })} />
-                  </span>
-                ))}
-                <button type="button" className="btn link small" data-row-add style={{ alignSelf: 'flex-start' }} onClick={() => setQ(i, { options: [...(q.options ?? []), ''] })}>
-                  + Option
-                </button>
-              </div>
-            )}
-          </div>
-        ))}
-        <span className="sv-add">
-          Add a question:
-          {(Object.keys(TYPE_LABELS) as SurveyType[]).map((t) => (
-            <button key={t} type="button" className="btn small-btn" onClick={() => updateAttributes({ questions: [...qs, newQ(t)] })}>
-              {TYPE_LABELS[t]}
-            </button>
-          ))}
-        </span>
-        {scored && <ScoreRanges questions={qs} profiles={profiles} onChange={(next) => updateAttributes({ profiles: next })} />}
-      </div>
-    </NodeViewWrapper>
+              </>
+            );
+          }}
+        </QuestionRows>
+      </div></section>
+      <section className="el-sec"><div className="el-sec-body">
+        <PSeg label="Their names" value={attrs.anonymous ? 'hidden' : 'shown'} options={[['shown', 'You see them'], ['hidden', 'Hidden']]} set={(v) => update({ anonymous: v === 'hidden' })} />
+        {!!attrs.anonymous && <PHint>You see the answers, not who gave them. You can’t change this once someone has answered.</PHint>}
+        <PCheck on={scored} set={(v) => update({ mode: v ? 'scored' : 'survey' })}>Add up a score and say what it means</PCheck>
+        {scored && <ScoreRanges questions={qs} profiles={profiles} onChange={(next) => update({ profiles: next })} />}
+      </div></section>
+    </>
   );
 }
-
-function swap<T>(a: T[], i: number, j: number) {
-  const out = [...a];
-  [out[i], out[j]] = [out[j], out[i]];
-  return out;
+function SurveyView({ node, updateAttributes, selected }: NodeViewProps) {
+  return <NodeViewWrapper className={'block-node sv-node' + (selected ? ' is-selected' : '')} contentEditable={false}><div className="el-panel"><SurveySettings attrs={node.attrs} update={updateAttributes} /></div></NodeViewWrapper>;
 }
 
 export const SurveyNode = Node.create({
@@ -110,7 +68,7 @@ export const SurveyNode = Node.create({
   addAttributes: () => ({ id: { default: null }, title: { default: '' }, anonymous: { default: false }, questions: { default: [] }, mode: { default: 'survey' }, profiles: { default: [] } }),
   parseHTML: () => [{ tag: 'div[data-survey]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-survey': '' })],
-  addNodeView: () => ReactNodeViewRenderer(withRest(SurveyView, 'Survey')),
+  addNodeView: () => ReactNodeViewRenderer(withRest(SurveyView, 'Questionnaire', { ownPanel: true, empty: (n) => ((n.attrs.questions ?? []).some((q: SurveyQ) => q.prompt.trim()) ? '' : 'Write the questions in the settings. Learners answer them here. No answer is right or wrong.') })),
 });
 
 export const newSurvey = () => ({ type: 'survey', attrs: { id: 's' + newId(), title: '', anonymous: true, questions: [newQ('scale', '')] } });
@@ -125,7 +83,7 @@ export const newScoredSurvey = () => ({
 });
 
 registerElement('survey', {
-  name: (n) => (isScored(n.attrs) ? 'Scored questionnaire' : 'Survey'),
+  name: (n) => (isScored(n.attrs) ? 'Scored questionnaire' : 'Questionnaire'),
   choices: ({ node, update }) => {
     const qs: SurveyQ[] = node.attrs.questions ?? [];
     return [
@@ -141,19 +99,5 @@ registerElement('survey', {
       },
     ];
   },
-  Panel: ({ node, update }) => {
-    const scored = isScored(node.attrs);
-    return (
-      <ElementPanel
-        answer={
-          <>
-            <PCheck on={!!node.attrs.anonymous} set={(v) => update({ anonymous: v })}>Anonymous</PCheck>
-            <PHint>You see the answers but not who gave them. This can’t be changed once learners answer.</PHint>
-            <PCheck on={scored} set={(v) => update({ mode: v ? 'scored' : 'survey' })}>Score the answers</PCheck>
-            <PHint>Give points to answers and say what each score range means. Learners see their result. No answer is marked wrong.</PHint>
-          </>
-        }
-      />
-    );
-  },
+  Panel: ({ node, update }) => <SurveySettings attrs={node.attrs} update={update} />,
 });

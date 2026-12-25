@@ -20,7 +20,7 @@ export const TOOLS: { k: string; label: string }[] = [
   { k: 'table', label: 'Table' },
   { k: 'definition', label: 'Definition' },
   { k: 'link', label: 'Link' },
-  { k: 'icons', label: 'Icons' },
+  { k: 'icons', label: 'Emoji' },
   { k: 'symbols', label: 'Grammar: signs, word classes and labels' },
   { k: 'pron', label: 'Pronunciation' },
 ];
@@ -107,7 +107,7 @@ export const LEARNER_TOOLS: { k: string; label: string; on: boolean }[] = [
   { k: 'bullets', label: 'Bulleted list', on: true },
   { k: 'numbers', label: 'Numbered list', on: true },
   { k: 'link', label: 'Link', on: true },
-  { k: 'icons', label: 'Icons', on: true },
+  { k: 'icons', label: 'Emoji', on: true },
   { k: 'heading', label: 'Heading', on: false },
   { k: 'table', label: 'Table', on: false },
   { k: 'definition', label: 'Definition', on: false },

@@ -1,5 +1,7 @@
+import { DateTimeField } from '../components/DateTimeField';
 import { useEffect, useMemo, useState } from 'react';
 import { WinActions, Window } from '../components/Window';
+import { UiIcon } from '../components/UiIcon';
 import { collection, getDocs } from 'firebase/firestore';
 import { useAuth } from '../lib/auth';
 import { db } from '../lib/firebase';
@@ -25,9 +27,11 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
   const [newTitle, setNewTitle] = useState(activity.title);
   const availableParts = learnerParts(activity);
   const [parts, setParts] = useState<Set<string>>(() => new Set(availableParts.map(part => part.id)));
+  const [when, setWhen] = useState('');
+  const [showNow, setShowNow] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [result, setResult] = useState<{ classId: string; itemId: string; title: string } | null>(null);
+  const [result, setResult] = useState<{ classId: string; itemId: string; title: string; at?: number; hidden: boolean } | null>(null);
   const selectedClass = classes?.find(c => c.id === classId);
   const compactClass = !!preferredClassId && !!selectedClass && !showClassPicker;
 
@@ -53,8 +57,8 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
 
   const selectedCount = parts.size;
   const destinationOptions = useMemo(() => [
-    { v: 'new', label: 'Make a new lesson', hint: 'A separate editable copy in this class' },
-    ...(lessons ?? []).map(lesson => ({ v: lesson.id, label: lesson.title, hint: 'Add tasks to this existing lesson' })),
+    { v: 'new', label: 'A new lesson', hint: 'A lesson of its own in this class' },
+    ...(lessons ?? []).map(lesson => ({ v: lesson.id, label: lesson.title, hint: lesson.hidden ? 'The tasks go at the end. Hidden from learners' : 'The tasks go at the end' })),
   ], [lessons]);
 
   const copy = async () => {
@@ -67,7 +71,8 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
       let title = lessons?.find(lesson => lesson.id === destination)?.title ?? newTitle.trim();
       if (destination === 'new') {
         itemId = await createLessonFromImport(selectedClass.id, null, title, chosen);
-        await updateItem(selectedClass.id, itemId, { hidden: false });
+        const at = when ? new Date(when).getTime() : NaN;
+        await updateItem(selectedClass.id, itemId, { hidden: !showNow, ...(Number.isFinite(at) ? { schedule: { at } } : {}) });
       } else {
         const existing = await getDocs(tasksCol(selectedClass.id, itemId));
         const order = existing.docs.reduce((max, task) => Math.max(max, Number(task.data().order) || 0), -1) + 1;
@@ -75,47 +80,51 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
         const existingVisible = existing.docs.filter(task => task.data().kind !== 'section' && !task.data().hidden).length;
         await updateItem(selectedClass.id, itemId, { taskCount: existingVisible + visibleTaskCount(chosen) });
       }
-      setResult({ classId: selectedClass.id, itemId, title });
+      setResult({ classId: selectedClass.id, itemId, title, at: destination === 'new' && when ? new Date(when).getTime() : undefined, hidden: destination === 'new' ? !showNow : !!lessons?.find(lesson => lesson.id === destination)?.hidden });
       recordResourceMetric(activity.id, 'copy');
       recordAddedToClass(user?.uid, activity.id);
     } catch (cause) {
       console.error('Resource Hub class copy failed', cause);
-      setError('We couldn’t finish copying the activity. Please check the class before trying again.');
+      setError('We couldn’t add all of it to the class. Look in the class first, then try again.');
     } finally { setBusy(false); }
   };
 
+  // One name for the whole job: the button that opens this, its title and its own button.
+  const into = !selectedClass ? 'a class' : selectedClass.name.length > 32 ? 'this class' : selectedClass.name;
   return (
-    <Window steady className="rh-dialog rh-copy" size="lg" title={compactClass ? `Copy to ${selectedClass.name}` : 'Copy to a class'} sub="Choose where to put independent, editable tasks. Your source activity stays unchanged." onClose={onClose} closeDisabled={busy}>
+    <Window steady className="rh-dialog rh-copy" size="lg" title={`Add to ${selectedClass?.name ?? 'a class'}`} sub="You get your own copy to change. The original stays as it is." onClose={onClose} closeDisabled={busy}>
         {result ? <div className="rh-copy-success">
-          <div className="rh-success-mark" aria-hidden="true">✓</div>
-          <h3>Ready to edit in {selectedClass?.name}</h3>
-          <p>{selectedCount} task{selectedCount === 1 ? '' : 's'} copied to “{result.title}”. The answer key and teaching notes are stored in the lesson’s private teacher area. For A/B versions, choose how to give them to learners under Versions, beside the task in the Class lesson.</p>
-          <WinActions><button type="button" className="btn" onClick={onClose}>Done</button><a className="btn primary" href={`/class/${result.classId}/lesson/${result.itemId}`}>Open editable lesson ↗</a></WinActions>
+          <div className="rh-success-mark" aria-hidden="true"><UiIcon name="check" size={26} /></div>
+          <h3>It’s in {selectedClass?.name}</h3>
+          <p><b>{result.hidden ? `“${result.title}” is hidden, so your learners can’t see it yet. Show it when you’re ready.` : 'Your learners can see it now.'}</b></p>
+          <p>{selectedCount === 1 ? '1 task is' : `${selectedCount} tasks are`} in “{result.title}”{result.at ? `, for ${new Date(result.at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}. The answers and your notes are in the lesson, where only teachers see them. For A/B versions, choose who gets which under Versions, beside the task in the lesson.</p>
+          <WinActions><button type="button" className="btn" onClick={onClose}>Done</button><a className="btn primary" href={`/class/${result.classId}/lesson/${result.itemId}`}>Open the lesson</a></WinActions>
         </div> : <>
           <div className="rh-copy-body">
             <div className="rh-copy-main">
-              {compactClass ? <div className="rh-copy-class-summary"><span className="rh-class-avatar">{selectedClass.name.slice(0, 1).toUpperCase()}</span><span><b>{selectedClass.name}</b><small>{selectedClass.level || 'Class'} · {selectedClass.learnerCount ?? 0} learners</small></span><button type="button" className="rh-secondary" onClick={() => setShowClassPicker(true)}>Change</button></div> : <h3>1. Choose a Class</h3>}
-              {!compactClass && (classes === null ? <p className="rh-muted">Loading your classes…</p> : classes.length === 0 ? <p className="rh-empty">No active classes found. Make a Class first, then return to copy this activity.</p> : <div className="rh-class-list" role="group" aria-label="Choose a Class">
+              {compactClass ? <div className="rh-copy-class-summary"><span className="rh-class-avatar">{selectedClass.name.slice(0, 1).toUpperCase()}</span><span><b>{selectedClass.name}</b><small>{selectedClass.level || 'Class'} · {selectedClass.learnerCount ?? 0} learners</small></span><button type="button" className="rh-secondary" onClick={() => setShowClassPicker(true)}>Change</button></div> : <h3>1 · Which class?</h3>}
+              {!compactClass && (classes === null ? <p className="rh-muted">Loading your classes…</p> : classes.length === 0 ? <p className="rh-empty">No classes yet. Make a class first, then come back to add this activity.</p> : <div className="rh-class-list" role="group" aria-label="Which class?">
                 {classes.map(c => <button type="button" key={c.id} className={`rh-class-card ${classId === c.id ? 'selected' : ''}`} onClick={() => { setClassId(c.id); setDestination('new'); setError(''); setShowClassPicker(false); }} aria-pressed={classId === c.id}>
                   <span className="rh-class-avatar">{c.name.slice(0, 1).toUpperCase()}</span><span><b>{c.name}</b><small>{c.level || 'Class'} · {c.learnerCount ?? 0} learners</small></span><span className="rh-radio" aria-hidden="true" />
                 </button>)}
               </div>)}
-              <h3>{compactClass ? '1.' : '2.'} Choose a lesson</h3>
-              <div className="rh-field"><label htmlFor="rh-new-lesson-title">Destination</label>
-                <Select value={destination} options={destinationOptions} onChange={setDestination} label="Destination lesson" disabled={!classId || lessons === null} />
+              <h3>{compactClass ? '1' : '2'} · Where should it go?</h3>
+              <div className="rh-field"><span>Lesson</span>
+                <Select value={destination} options={destinationOptions} onChange={setDestination} label="Lesson" disabled={!classId || lessons === null} />
               </div>
               {destination === 'new' && <div className="rh-field"><label htmlFor="rh-new-lesson-title">New lesson name</label><input id="rh-new-lesson-title" value={newTitle} onChange={event => setNewTitle(event.target.value)} maxLength={120} /></div>}
-              <p className="rh-muted">A new lesson appears in the selected Class. Existing lessons receive the selected tasks at the end.</p>
+              {destination === 'new' && <DateTimeField className="rh-field" label="When will you teach it? (if you know)" value={when} onChange={setWhen} />}
+              {destination === 'new' && <label className="check-row"><input type="checkbox" checked={showNow} onChange={event => setShowNow(event.target.checked)} />Show it to learners now</label>}
+              <p className="rh-muted">{destination !== 'new' ? 'The tasks go at the end of this lesson.' : showNow ? 'Your learners can open it as soon as you add it.' : 'Only you see it until you show it.'}</p>
             </div>
             <div className="rh-copy-parts">
-              <h3>{compactClass ? '2.' : '3.'} Include tasks</h3>
-              <p className="rh-muted">Every part is editable after copying. Teaching notes and answers stay private.</p>
-              {availableParts.map(part => <label key={part.id} className="rh-part-row"><input type="checkbox" checked={parts.has(part.id)} onChange={() => setParts(current => { const next = new Set(current); next.has(part.id) ? next.delete(part.id) : next.add(part.id); return next; })} /><span className="rh-part-tick" aria-hidden="true">✓</span><span><b>{part.title}</b><small>{part.detail}</small></span></label>)}
-              <div className="rh-private-note">Teacher notes and answer keys are never added to learner-visible content.</div>
+              <h3>{compactClass ? '2' : '3'} · Which tasks?</h3>
+              <p className="rh-muted">Your notes and the answers come too. Learners never see them.</p>
+              {availableParts.map(part => <label key={part.id} className="rh-part-row"><input type="checkbox" checked={parts.has(part.id)} onChange={() => setParts(current => { const next = new Set(current); next.has(part.id) ? next.delete(part.id) : next.add(part.id); return next; })} /><span className="rh-part-tick" aria-hidden="true"><UiIcon name="check" size={13} /></span><span><b>{part.title}</b>{part.detail && <small>{part.detail}</small>}</span></label>)}
             </div>
           </div>
           <WinActions note={<span className="rh-form-error" role="alert">{error || (!classId ? 'Choose a class to continue.' : !selectedCount ? 'Choose at least one task.' : '')}</span>}>
-            <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button><button type="button" className="btn primary" disabled={!classId || !selectedCount || busy || lessons === null} onClick={() => void copy()}>{busy ? 'Copying…' : `Copy ${selectedCount} task${selectedCount === 1 ? '' : 's'}`}</button>
+            <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button><button type="button" className="btn primary" disabled={!classId || !selectedCount || busy || lessons === null} onClick={() => void copy()}>{busy ? 'Adding…' : `Add to ${into}`}</button>
           </WinActions>
         </>}
     </Window>

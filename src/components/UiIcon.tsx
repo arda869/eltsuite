@@ -1,6 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { AiMark } from './AiMark';
-import { SuiteScriptMark } from './SuiteScriptMark';
 import { Link } from 'react-router-dom';
 
 // Interface icons for the lesson toolbars: thin strokes, rounded ends, in the text colour.
@@ -69,6 +68,7 @@ const P: Record<string, ReactNode> = {
   fullscreenOff: <path d="M9 4v4a1 1 0 0 1-1 1H4M20 9h-4a1 1 0 0 1-1-1V4M15 20v-4a1 1 0 0 1 1-1h4M4 15h4a1 1 0 0 1 1 1v4" />,
   more: <><circle cx="5.5" cy="12" r="1.4" fill="currentColor" /><circle cx="12" cy="12" r="1.4" fill="currentColor" /><circle cx="18.5" cy="12" r="1.4" fill="currentColor" /></>,
   prev: <path d="M14.5 6l-6 6 6 6" strokeWidth="2" strokeLinejoin="round" />,
+  send: <path d="M12 19V5.5M6.5 11 12 5.5l5.5 5.5" strokeWidth="2" strokeLinejoin="round" />,
   next: <path d="M9.5 6l6 6-6 6" strokeWidth="2" strokeLinejoin="round" />,
   edit: <><path d="M14.5 5.5l4 4L9 19l-4.5 1 1-4.5z" strokeLinejoin="round" /><path d="M12.5 7.5l4 4" /></>,
   revealOne: <><path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" strokeLinejoin="round" /><circle cx="12" cy="12" r="2.6" /><path d="M19 3.5v4M17 5.5h4" /></>,
@@ -81,7 +81,7 @@ const P: Record<string, ReactNode> = {
   discuss: <><path d="M4 5.5h11a1.5 1.5 0 0 1 1.5 1.5v6A1.5 1.5 0 0 1 15 14.5H9l-3.5 3v-3H4A1.5 1.5 0 0 1 2.5 13V7A1.5 1.5 0 0 1 4 5.5z" strokeLinejoin="round" /><path d="M19 9h1a1.5 1.5 0 0 1 1.5 1.5v6A1.5 1.5 0 0 1 20 18h-1v2.5L16 18h-4.5" strokeLinejoin="round" /></>,
   message: <><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17h-7l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5z" strokeLinejoin="round" /><path d="M8 10h8M8 13h5" /></>,
   hand: <><path d="M8 12.5V6.8a1.3 1.3 0 0 1 2.6 0V11M10.6 10.5V5.3a1.3 1.3 0 0 1 2.6 0v5.2M13.2 10.5V6.3a1.3 1.3 0 0 1 2.6 0v6" /><path d="M15.8 9.5a1.3 1.3 0 0 1 2.6 0V14a6.5 6.5 0 0 1-6.5 6.5h-.4a6 6 0 0 1-4.6-2.2L4.3 15a1.4 1.4 0 0 1 2.1-1.8L8 14.8" strokeLinejoin="round" /></>,
-  stuck: <><circle cx="12" cy="12" r="8.5" /><path d="M9.7 9.5a2.4 2.4 0 0 1 4.6.9c0 1.6-2.3 2-2.3 3.6" /><circle cx="12" cy="16.8" r=".6" fill="currentColor" /></>,
+  stuck: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="3.4" /><path d="m6 6 3.6 3.6M18 6l-3.6 3.6M6 18l3.6-3.6M18 18l-3.6-3.6" /></>,
   react: <><circle cx="12" cy="12" r="8.5" /><path d="M8.5 13.5c.9 1.4 2.1 2.1 3.5 2.1s2.6-.7 3.5-2.1" /><circle cx="9.2" cy="9.8" r=".7" fill="currentColor" /><circle cx="14.8" cy="9.8" r=".7" fill="currentColor" /></>,
   // A person, and the way they are going.
   followMe: <><circle cx="8.5" cy="7.5" r="3" /><path d="M3 19c0-3.4 2.3-5.6 5.5-5.6 1.7 0 3.1.6 4.1 1.6" /><path d="M13 18.5h7.5" /><path d="m17.4 15.2 3.3 3.3-3.3 3.3" /></>,
@@ -99,6 +99,7 @@ const P: Record<string, ReactNode> = {
   link: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
   script: <path d="M6 5.5h12M6 10h12M6 14.5h8M6 19h5" />,
   folder: <path d="M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" strokeLinejoin="round" />,
+  key: <><circle cx="8" cy="15.5" r="4" /><path d="M11 12.5 19.5 4M16 7.5l2.5 2.5M13.5 10l2 2" /></>,
   tag: <><path d="M4 11.5V5a1 1 0 0 1 1-1h6.5l8.5 8.5-7.5 7.5z" strokeLinejoin="round" /><circle cx="8.5" cy="8.5" r="1.3" /></>,
   trash: <path d="M5 7h14M10 7V4.5h4V7M6.5 7l1 12.5h9l1-12.5" strokeLinejoin="round" />,
   design: <><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.1 0 1.9-.8 1.9-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7h2a3.9 3.9 0 0 0 3.9-3.9C20.5 6.9 16.7 3.5 12 3.5z" strokeLinejoin="round" /><circle cx="7.6" cy="11.4" r="1.1" /><circle cx="10.2" cy="7.6" r="1.1" /><circle cx="14.8" cy="7.6" r="1.1" /></>,
@@ -152,6 +153,7 @@ const P: Record<string, ReactNode> = {
   learnerB: <><circle cx="10" cy="8" r="3.2" /><path d="M3.5 19.5c.7-3.4 3.3-5.3 6.5-5.3" /><path d="M15 13h2.4a1.7 1.7 0 0 1 0 3.4H15zM15 16.4h2.8a1.8 1.8 0 0 1 0 3.6H15z" strokeLinejoin="round" /></>,
   pageBreak: <><path d="M6 3.5v5h12v-5M6 20.5v-5h12v5" /><path d="M3.5 12h3M9.5 12h5M17.5 12h3" /></>,
   columnBreak: <><path d="M4 4h6v16H4zM14 4h6v16h-6" /><path d="M11.5 12h5M14.5 9.5 17 12l-2.5 2.5" /></>,
+  smallWindow: <><rect x="3.5" y="5" width="17" height="14" rx="2" /><rect x="12" y="11.5" width="6" height="4.5" rx="1" /></>,
   tabNew: <><path d="M3.5 19.5V8a1.5 1.5 0 0 1 1.5-1.5h4.5L11 9h8a1.5 1.5 0 0 1 1.5 1.5v9" /><path d="M3.5 19.5h17M15 12.5v4M13 14.5h4" /></>,
   section: <><rect x="4" y="3.5" width="16" height="7" rx="1.2" /><rect x="4" y="13.5" width="16" height="7" rx="1.2" strokeDasharray="2 2" /></>,
   landscape: <><rect x="3" y="6.5" width="18" height="11" rx="1.5" /><path d="M7 14l3-3 2.5 2.5L15 11l2.5 3" /></>,
@@ -175,7 +177,6 @@ const P: Record<string, ReactNode> = {
 
 export function UiIcon({ name, size = 18 }: { name: string; size?: number }) {
   if (name === 'ai' || name === 'videoSparkles') return <AiMark size={size}/>;
-  if (name === 'suiteScript') return <SuiteScriptMark size={size + 1} />;
   return (
     <svg className="ui-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
       {P[name]}
@@ -186,7 +187,7 @@ export function UiIcon({ name, size = 18 }: { name: string; size?: number }) {
 // An icon-only button with a quick tooltip. The label is also read by screen readers.
 export function IconBtn({ icon, label, active, className = '', badge, ...rest }: { icon: string; label: string; active?: boolean; badge?: ReactNode } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button type="button" {...rest} aria-label={label} data-tip={label} aria-pressed={active ?? undefined} className={'icon-tool' + (active ? ' on' : '') + (className ? ' ' + className : '')}>
+    <button type="button" data-tip={label} {...rest} aria-label={label} aria-pressed={active ?? undefined} className={'icon-tool' + (active ? ' on' : '') + (className ? ' ' + className : '')}>
       <UiIcon name={icon} />
       {badge}
     </button>

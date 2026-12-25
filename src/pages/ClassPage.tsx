@@ -1,9 +1,11 @@
 import { CoverArt } from '../components/Covers';
 import { PageFrame } from '../components/PageFrame';
 import { tr, useClassTerms } from '../lib/terms';
-import { ask } from '../lib/ask';
+import { ask, tell } from '../lib/ask';
+import { useAppOn } from '../lib/admin';
+import { openClassChat } from '../lib/chat';
 import { Loader } from '../components/Loader';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -11,10 +13,10 @@ import { updateClass, type ClassDoc, type Item, type Topic } from '../lib/classe
 import type { Learner } from '../lib/learners';
 import { theme } from '../lib/themes';
 import { TopBar } from '../components/TopBar';
-import { LessonsTab, MoreButton } from '../components/LessonsTab';
+import { LessonsTab } from '../components/LessonsTab';
+import { MoreButton } from '../components/MoreButton';
 import type { MenuItem } from '../components/ContextMenu';
 import { InviteLearnersWindow } from '../components/InviteLearners';
-import { UiIcon } from '../components/UiIcon';
 import { joinClassVideo } from '../components/VideoCall';
 import { useOpenCall } from '../lib/calls';
 import { openSearch } from '../search/SearchLauncher';
@@ -24,7 +26,7 @@ import { AnnounceDialog } from '../components/AnnounceDialog';
 import { useClassmates } from '../lib/learners';
 import { LearnersTab } from '../components/LearnersTab';
 import { ClassSettingsDialog } from '../components/ClassSettingsDialog';
-import { DiscussionBoard, DiscussionSettingsPanel } from '../components/Discussion';
+import { DiscussionBoard } from '../components/Discussion';
 import { Reports } from '../components/Reports';
 import { ClassRecordings } from '../components/Recordings';
 import { keepPlace, lessonsInOrder } from '../notebook/lessons';
@@ -111,6 +113,12 @@ export function ClassPage() {
   const secretState = useCollection<{ id: string; pin?: string; own?: boolean; kind?: string }>(['classes', classId, 'secrets'], ok);
   const topics = topicState.rows, items = itemState.rows, learners = learnerState.rows, secrets = secretState.rows;
   const contentReady = topicState.loaded && itemState.loaded && learnerState.loaded && (tab !== 'learners' || secretState.loaded);
+  // A phone's row of tabs scrolls: the open one is brought into view.
+  const tabRow = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const row = tabRow.current, on = row?.querySelector('.on');
+    if (row && on) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.clientWidth) / 2;
+  }, [tab, contentReady]);
   const contentError = topicState.error || itemState.error || learnerState.error || (tab === 'learners' && secretState.error);
   const pins = Object.fromEntries(secrets.filter((s) => !s.own).map((s) => [s.id, s.pin ?? '']));
   const ownSecret = Object.fromEntries(secrets.filter((s) => s.own).map((s) => [s.id, s.kind === 'password' ? 'password' : 'PIN']));
@@ -125,6 +133,14 @@ export function ClassPage() {
     navigate('/classes');
   }
 
+  const appOn = useAppOn();
+  // The class's own chat, named after it: every learner in it, and anyone who has joined since.
+  const writeToClass = async (k: ClassDoc) => {
+    if (!user) return;
+    const me = { key: user.uid, name: user.displayName || 'Teacher', role: 'teacher' as const };
+    try { navigate(`/people?c=${await openClassChat(me, k, learners.map((l) => ({ key: l.id, name: l.displayName, role: 'learner' as const, classId: k.id, authUid: l.authUid })))}`); }
+    catch { void tell('We couldn’t open the class chat just now. Check your connection and try again.'); }
+  };
   const goLearners = (add = false) => { setAddNow(add); setLearnerOpen(''); setTab('learners'); };
   // Everything about the class that isn't one of its tabs. On a phone it sits in the bar, and
   // holds Invite learners, Search and Help too, so the class's name has room.
@@ -132,10 +148,11 @@ export function ClassPage() {
     ...(phone ? [{ label: tr('Invite learners'), icon: 'person', onClick: () => setInviting(true) }, { label: 'Search', icon: 'search', onClick: () => openSearch() }, { label: 'Help', icon: 'help', onClick: () => void window.dispatchEvent(new Event('elt-open-help')) }, 'sep' as const] : []),
     { label: 'Class settings', icon: 'settings', onClick: () => setSettings(true) },
     { label: 'Send an announcement', icon: 'announce', onClick: () => setAnnouncing(true) },
+    ...(appOn('messages') && learners.length ? [{ label: 'Message the class', icon: 'message', onClick: () => void writeToClass(k) }] : []),
     k.video?.url
       ? { label: call?.classId === k.id ? 'You’re in the video room' : 'Start the video room', icon: 'video', disabled: call?.classId === k.id || k.video.paused, hint: k.video.paused ? 'Paused until next month' : undefined, onClick: () => void joinClassVideo(k, true) }
       : { label: 'Video room', icon: 'video', disabled: true, hint: 'On its way', onClick: () => {} },
-    ...(k.meeting?.url ? [{ label: 'Open the class call', icon: 'link', onClick: () => void window.open(k.meeting!.url, '_blank', 'noopener,noreferrer') }] : []),
+    ...(k.meeting?.url ? [{ label: 'Open the meeting link', icon: 'link', onClick: () => void window.open(k.meeting!.url, '_blank', 'noopener,noreferrer') }] : []),
     'sep',
     k.status === 'active'
       ? { label: 'Archive class', icon: 'archive', hint: 'Keeps everything', onClick: () => void archive() }
@@ -147,29 +164,29 @@ export function ClassPage() {
   if (c?.session) return <Navigate to={`/lesson-file/${encodeURIComponent(c.session.fileId)}/history`} replace />;
   return (
     <div className="shell classes-shell class-page" style={style}>
-      <TopBar title={c?.name ?? '…'} path={[{ label: 'Classes', to: '/classes' }]}>
+      <TopBar title={c?.name ?? (c === null ? 'Class' : '…')} path={[{ label: 'Classes', to: '/classes' }]}>
         {c && phone && <span className="cw-bar-more"><MoreButton label="Class actions" items={() => actions(c)} /></span>}
       </TopBar>
 
       {c === null && (
         <div className="class-missing">
-          <h1 className="page-title">{why.code === 'deleted' ? 'This class has been deleted' : why.code === 'unavailable' ? 'We couldn’t reach the class' : 'This class can’t be opened'}</h1>
+          <h1 className="page-title">{why.code === 'deleted' ? 'We couldn’t find this class' : why.code === 'unavailable' ? 'We couldn’t reach the class' : 'This class can’t be opened'}</h1>
           <p className="hint">
             {why.code === 'deleted'
-              ? 'It’s gone. If it still shows on your home screen, reload the page.'
+              ? 'It may have been deleted, or the link may be wrong.'
               : why.code === 'permission-denied'
                 ? tr('Your account doesn’t have access to it. This happens when a co-teacher removes you, or when the class belongs to another of your accounts.')
                 : why.code === 'unavailable'
                   ? 'Check your connection and try again.'
                   : 'We couldn’t open it. Try again in a moment.'}
           </p>
-          <span className="hint small">
+          {why.code !== 'deleted' && <span className="hint small">
             Class {classId} · {why.code || 'unknown'}
-          </span>
+          </span>}
           <span style={{ display: 'flex', gap: 8 }}>
-            <button type="button" className="btn" onClick={() => (setC(undefined), setWhy({ code: '', attempt: 0 }))}>
+            {why.code !== 'deleted' && <button type="button" className="btn" onClick={() => (setC(undefined), setWhy({ code: '', attempt: 0 }))}>
               Try again
-            </button>
+            </button>}
             <Link to="/classes" className="btn primary">
               Back to your classes
             </Link>
@@ -191,7 +208,7 @@ export function ClassPage() {
             </div>
           </header>
           <div className="cw-top">
-            <nav className="tabs cw-tabs" aria-label="Class sections">
+            <nav ref={tabRow} className="tabs cw-tabs" aria-label="Class sections">
               {([['lessons', 'Lessons'], ['learners', tr('Learners')], ['notebook', 'Class notebook'], ['discussion', 'Discussion'], ['reports', 'Reports']] as const).map(([k, label]) => (
                 <button key={k} type="button" className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => (k === 'learners' ? goLearners() : k === 'reports' ? (setResultsItem(null), setTab(k)) : setTab(k))}>
                   {label}{k === 'learners' && <> <span className="count">{learners.length}</span></>}
@@ -200,7 +217,7 @@ export function ClassPage() {
             </nav>
             {!phone && (
               <div className="cw-acts">
-                <button type="button" className="btn" onClick={() => setInviting(true)}><UiIcon name="person" size={16} /> {tr('Invite learners')}</button>
+                <button type="button" className="btn cw-code" aria-label={`Class code ${c.classCode}. How learners get in`} data-tip="How learners get in" onClick={() => setInviting(true)}>Class code <b>{c.classCode}</b></button>
                 <MoreButton label="Class actions" items={() => actions(c)} />
               </div>
             )}
@@ -219,19 +236,13 @@ export function ClassPage() {
             <LearnersTab c={c} learners={learners} pins={pins} own={ownSecret} items={items} openId={learnerOpen} onOpen={setLearnerOpen} startAdding={addNow} portfolio={portfolio} onPortfolio={setPortfolio} />
           ) : tab === 'reports' ? (
             <>
-              <Reports key={resultsItem?.id ?? 'all'} c={c} items={items} learners={learners} initialItem={resultsItem} />
+              <Reports key={resultsItem?.id ?? 'all'} c={c} items={items} learners={learners} initialItem={resultsItem} onLearner={(id) => (goLearners(), setLearnerOpen(id))} />
               <ClassRecordings classId={c.id} />
             </>
           ) : tab === 'discussion' ? (
             user && (
               <div className="disc-tab">
                 <DiscussionBoard c={c} me={{ uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true }} people={[...learners.map((l) => ({ uid: l.authUid, name: l.displayName, learnerId: l.id })), { uid: user.uid, name: 'teacher' }]} open={thread} onOpen={setThread} />
-                {!thread && (
-                  <details className="disc-settings-wrap">
-                    <summary>Board settings</summary>
-                    <DiscussionSettingsPanel c={c} people={learners.map((l) => ({ uid: l.authUid, name: l.displayName, learnerId: l.id }))} />
-                  </details>
-                )}
               </div>
             )
           ) : (

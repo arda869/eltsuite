@@ -1,12 +1,12 @@
 import { CommunicativePanel } from '../communicative/ActivityPanel';
-import { isTypedKind } from '../communicative/activityParts';
+import { FIXED_KINDS, isTypedKind } from '../communicative/activityParts';
 import { elementAct, registerElement, type BarChoice } from './elementKinds';
-import { addPartLabel, askActivity, choosePart } from '../communicative/activityParts';
+import { addPartLabel, askActivity, choosePart, mazeOwnsItems } from '../communicative/activityParts';
 import { BOARD_SHAPES, boardCount, boardSettingsWith, resizeBoardAt } from '../communicative/BoardPanel';
 import { addFishSet, applyGridAt } from '../communicative/activityEdits';
 import { FISH_SETS, fishSets } from '../communicative/goFish';
 import { gridColumns } from '../communicative/ItemGrid';
-import { boardStyleOf, configFromNode, type BoardStyle } from '../communicative/model';
+import { boardStyleOf, configFromNode, isBlankMaze, type BoardStyle } from '../communicative/model';
 import { PICK_MODES, RandomPickPanel } from './RandomPick';
 import { ACTIVITY_LABELS, type ActivityKind } from '../communicative/model';
 
@@ -46,7 +46,10 @@ registerElement('communicativeActivity', {
       ];
     }
     if (!isTypedKind(kind)) return [];
+    if (FIXED_KINDS.includes(kind)) return rest;
     const c = configFromNode(node.toJSON());
+    // A maze is made, and made again, in Make a maze.
+    if (kind === 'languageMaze' && mazeOwnsItems(c)) return [{ type: 'button', label: isBlankMaze(c) ? 'Make the maze' : 'Change the maze', quick: true, run: () => askActivity(editor, pos, 'maze') }, ...rest];
     // Go fish grows by whole families of four cards.
     if (kind === 'goFish') return [
       { type: 'button', label: addPartLabel(kind), quick: true, disabled: fishSets(c.items).length >= FISH_SETS.max, run: () => choosePart(c.id, { row: addFishSet(editor, pos, c.items), key: 'match' }) },

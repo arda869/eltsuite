@@ -153,6 +153,20 @@ test('a gap whose words are no longer in the example is not used', () => {
   assert.equal(F.sidesOf(OLDER, changed).backCue.gap, undefined, 'the sentence shows as it is');
 });
 
+test('the expression with a regular ending is found, and hidden as it is written there', () => {
+  const at = (line, words) => { const h = F.findForm(line, words); return h && line.slice(h.start, h.end); };
+  assert.equal(at('The plane takes off at six.', 'take off'), 'takes off');
+  assert.equal(at('We’re planning a trip.', 'plan'), 'planning');
+  assert.equal(at('She carried it home.', 'carry'), 'carried');
+  assert.equal(at('He watches it.', 'watch'), 'watches');
+  assert.equal(at('We are taking off.', 'take off'), 'taking off');
+  for (const [line, words] of [['The plane is late.', 'plan'], ['Take care.', 'car'], ['A good card.', 'car'], ['I am staring.', 'star'], ['We set out.', 'put off']]) assert.equal(at(line, words), null, `${words} isn’t in “${line}”`);
+  const s = F.promptOf(F.sidesOf(OLDER, card({ word: 'take off', meaning: 'leave the ground', example: 'The plane takes off at six.' })), 'back');
+  const cue = s.frontCue ?? s.backCue;
+  assert.equal(cue.gap, 'takes off');
+  assert.equal(cue.text, 'The plane ________ at six.');
+});
+
 test('the words in the gap count as well as the expression', () => {
   const c = card({ word: 'put off', meaning: 'postpone', example: 'We put it off until May.' }, { gap: { field: 'example', text: 'put it off' } });
   const asked = F.promptOf(F.sidesOf(OLDER, c), 'front');

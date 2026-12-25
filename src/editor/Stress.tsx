@@ -1,3 +1,4 @@
+import { justPasted } from './justPasted';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
@@ -35,7 +36,7 @@ function StressView(p: NodeViewProps) {
   const stressed = Number(node.attrs.stressed ?? 0);
   // The word is typed in place, with dots between syllables; the stressed syllable and the look are
   // chosen in its bar.
-  const [fresh, setFresh] = useState(syllables.length === 0);
+  const [fresh, setFresh] = useState(syllables.length === 0 && !justPasted());
   const [focused, setFocused] = useState(false);
   // Chosen, the word keeps the look learners see; it is typed in its settings (or here, when it is new).
   const editing = fresh || focused;
@@ -68,7 +69,7 @@ function StressView(p: NodeViewProps) {
             className="gap-in"
             aria-label="Word, with a dot between syllables"
             value={text}
-            size={Math.max(8, text.length + 1)}
+            size={text ? Math.max(8, text.length + 1) : 14}
             placeholder="pho·to·graph"
             onFocus={() => setFocused(true)}
             onBlur={() => { setFocused(false); setFresh(false); }}

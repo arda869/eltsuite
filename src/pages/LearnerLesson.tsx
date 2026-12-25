@@ -5,7 +5,7 @@ import { LearnerVersionComparison } from '../communicative/VersionComparison';
 import { useLearningTime } from '../lib/learningTime';
 import { lessonStyleOf, miniLookOf } from '../lib/lessonStyle';
 import { LessonEnd } from '../lessons/LessonEnd';
-import { YoungBanner, YoungBuddy, YoungInstr, YoungProgress, YoungScore } from '../lessons/young';
+import { YoungBuddy, YoungInstr, YoungProgress, YoungScore } from '../lessons/young';
 import { ExamPartLine } from '../lessons/examStyle';
 import { strongAccent } from '../lib/lessonStyle';
 import { questionCount } from '../components/TaskRenderer';
@@ -28,7 +28,7 @@ import { IdentityMark, RefsContext, VersionName } from '../components/Identity';
 import { refTargets, versionLetter } from '../lib/identity';
 import { Loader } from '../components/Loader';
 import { UiIcon } from '../components/UiIcon';
-import { LiveWho } from '../components/LiveWho';
+import { LiveLine } from '../components/LiveWho';
 import { recordMistakes } from '../lib/mistakes';
 import { LearnerQuizBanner } from '../quiz/LearnerQuizBanner';
 import { RacePhone } from '../flash/RacePhone';
@@ -51,7 +51,7 @@ import { learnerPaper, learnerPrinting, paperAnswers } from '../lib/learnerPrint
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { ItemTile } from '../components/LessonModeSwitch';
 import { useMyAnswersState } from '../lib/reports';
-import { mergeKey } from '../lib/questions';
+import { isHandedIn, mergeKey } from '../lib/questions';
 import type { ExportTask } from '../lib/textformat';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
@@ -62,7 +62,7 @@ import {
   scoreQuestion,
   scoreTask,
   loadKey,
-  questionIds,
+  questionIds, shortWriting,
   saveResponses,
   tasksCol,
   type AnswerDoc,
@@ -77,6 +77,7 @@ import { theme } from '../lib/themes';
 import { useLiveAudioSetup } from '../lib/liveAudio';
 import { isLive, isSynced, liveRef, revealedCount, revealedSingles, revealedSubset, type LiveState } from '../lib/live';
 import { LearnerBar } from '../components/LearnerBar';
+import { NotHere } from '../components/NotHere';
 import { NoticeToasts } from '../components/NoticeToasts';
 import { AnnouncementCards, LiveDock, PickedBanner, SignalBar, SpotlightCard, TimerChip } from '../components/LiveExtras';
 import { DEFAULT_CODES, useAnnotations } from '../lib/annotations';
@@ -101,11 +102,10 @@ import { assessCopy, assessTask, resubmitCorrection } from '../lib/assessment';
 import { ResponseSaveQueue } from '../lib/responseSaveQueue';
 import { readProxy } from '../lib/proxy';
 import { Chevron } from '../components/Chevron';
-import { CoverArt } from '../components/Covers';
 import { useCloseGuard } from '../components/SaveState';
 import { CopyCursors, Faces, facesIn } from '../components/Copies';
 import { useKeepShared, useLearnCopies } from '../lib/learnCopies';
-import { MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
+import { MiniFace, MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
 
 function feedbackFailure(error: unknown) {
   const code = (error as { code?: string })?.code ?? '';
@@ -378,7 +378,7 @@ export function LearnerLesson() {
   const copies = useLearnCopies({ classId, itemId, task, me, on: liveHere && !selfPaced && !!task && !task.needsLevel && !examScope(item, task), ready: ownReady, own: ownResponses, checked: ownChecked, change: (id, v) => change(id, v) });
   const responses = copies.shared ? copies.responses : ownResponses;
   // Who plays a minigame with them. Alone, a teacher who looks in is not a player.
-  const playing = JSON.stringify(copies.shared ? Object.entries(copies.people).map(([id, p]) => ({ id, name: p.n.split(' ')[0], ...(p.teacher ? { teacher: true } : {}) })) : []), boards = JSON.stringify(copies.boards ?? null);
+  const playing = JSON.stringify(copies.shared ? Object.entries(copies.people).map(([id, p]) => ({ id, name: p.n.split(' ')[0], ...(p.teacher ? { teacher: true } : {}), ...(p.a ? { avatar: p.a } : {}) })) : []), boards = JSON.stringify(copies.boards ?? null);
   const together = useMemo<MiniTogetherNow | null>(() => (liveHere && user ? { me: user.uid, people: JSON.parse(playing), shared: copies.shared, boards: JSON.parse(boards) ?? undefined } : null), [liveHere, user, playing, copies.shared, boards]);
   const checked = copies.shared ? copies.done : ownChecked;
   const key = copies.shared ? copies.key : ownKey;
@@ -450,6 +450,7 @@ export function LearnerLesson() {
   const checkedQuestionIds = groupedChecking ? checkedParts.flatMap((id) => partQuestionIds[partIds.indexOf(id)] ?? []) : undefined;
   const answerReady = ownReady && copies.ready;
   // Counted as the task is numbered: each row of a matching set is one (src/lib/questionNames.ts).
+  const counted = qs.length > 0 && !qs.every((q) => q.type === 'tt');
   const { answered, of: numbered } = useMemo(() => answeredOf(task?.content, responses, withShared), [task, responses, withShared]);
   const base = user && task ? { learnerUid: user.uid, learnerId, itemId, taskId: task.id } : null;
 
@@ -535,8 +536,11 @@ export function LearnerLesson() {
     catch (error) { setCheckError(feedbackFailure(error)); }
     finally { setBusy(false); }
   }
-  async function check() {
+  // An exam's answers are checked by themselves when its results are released: it is handed in already.
+  async function check(released?: unknown) {
     if (!base || busy) return;
+    const short = released === true ? null : shortWriting(task?.content, responses);
+    if (short && !(await ask(`You wrote ${short.words} ${short.words === 1 ? 'word' : 'words'}. Your teacher asked for ${short.min} or more. Hand it in now?`, { ok: 'Hand in now', cancel: 'Keep writing', danger: false }))) return;
     setBusy(true);setCheckError('');
     if (copies.shared) {
       // Checking closes the copy for the whole group; the key comes to each of them (useLearnCopies).
@@ -678,7 +682,7 @@ export function LearnerLesson() {
   // When results are released, mark this task so the learner sees how they did.
   // Only once their answers are here, or the page would show the task empty.
   useEffect(() => {
-    if (examState === 'released' && answerReady && !checked && !busy && base && qs.length) check();
+    if (examState === 'released' && answerReady && !checked && !busy && base && qs.length) void check(true);
   }, [examState, answerReady, checked, current]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // On the last task Next is Finish, unless the teacher is leading or an exam is being written.
@@ -687,7 +691,9 @@ export function LearnerLesson() {
   const finishNext = checked || qs.length === 0 || savesItself || examState === 'submitted' || examState === 'released';
 
   // The task's number in the lesson, sections not counted: the same number on screen and on paper.
-  const taskNo = tasks.filter((t) => t.kind !== 'section').findIndex((t) => t.id === task?.id) + 1;
+  // A task's number, as in the teacher's list and on paper: headings have none, and a locked task keeps its own.
+  const numberOf = (id?: string) => taskList.filter((t) => t.kind !== 'section').findIndex((t) => t.id === id) + 1;
+  const taskNo = numberOf(task?.id);
   if (item?.type === 'flashcards') return <FlashItemLearner c={c} item={item} />;
   if (onPaper && item && !item.locked) {
     if (!before.loaded) return <Loader full label="Opening the lesson" />;
@@ -714,14 +720,12 @@ export function LearnerLesson() {
     <ClassAvatarsContext.Provider value={classAvatars}>
     <RefsContext.Provider value={refsValue}>
     <div className="shell wide lesson-shell" data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
-      <LearnerBar classId={classId} c={c} here={item?.title ?? '…'}>
+      <LearnerBar classId={classId} c={c} title={item?.title ?? '…'} note={liveHere ? <LiveLine classId={classId} itemId={itemId} teacherName={live?.teacherName} selfId={learnerId} /> : undefined}
+        noNotebook={!canNotebook} notebook={{ open: nb.open, there: nb.teacherThere, disabled: synced ? tr('Your teacher is moving the class') : undefined, toggle: nb.toggle }} print={printing.print ? () => setPrintOpen(true) : undefined}>
           {!session && hasVideoRoom(modeOfItem(item)) && c?.meeting?.url && c.meeting.visibility === 'always' && <IconLink icon="call" label="Join the call" href={c.meeting.url} />}
-          {!session && <IconLink icon="discuss" label="Class discussion" to="/discuss" />}
-          {canNotebook && <IconBtn icon="notebook" label={synced ? tr('Your teacher is moving the class') : nb.teacherThere && !nb.open ? 'Notebook: your teacher is there' : 'Notebook'} className={'cnb-open' + (nb.teacherThere && !nb.open ? ' cnb-there' : '')} active={nb.open} aria-pressed={nb.open} disabled={synced} onClick={nb.toggle} />}
-          {printing.print && <IconBtn icon="print" label="Print this lesson" onClick={() => setPrintOpen(true)} />}
       </LearnerBar>
 
-      <AnnouncementCards classId={classId} learnerId={learnerId} />
+      <AnnouncementCards classId={classId} learnerId={learnerId} exam={examState === 'running'} />
       {live?.liveQuiz && Date.now() - (live.liveQuiz.at || 0) < 4 * 3600 * 1000 && <LearnerQuizBanner quiz={live.liveQuiz} />}
       {item && !session && hasVideoRoom(modeOfItem(item)) && (callScreenOn && !callFailed && c && learnerId
         ? liveHere && <Safe onFail={() => { setCallFailed(true); setCallStrip(false); }}><LearnerCall c={c} live={live} itemId={itemId} uid={user?.uid} learnerId={learnerId} name={profile?.role === 'learner' ? profile.displayName : ''} openTask={(id) => { const t = entryFor(id); if (t && !t.locked) setCurrent(t.id); }} onStrip={setCallStrip} /></Safe>
@@ -744,6 +748,7 @@ export function LearnerLesson() {
             ) : (
             <div key={t.id} className={'task-row' + (t.id === current && !ended && !nb.open ? ' on' : '')}>
               <button type="button" className={'task-pick' + (t.locked ? ' is-locked' : '')} aria-current={t.id === current && !ended && !nb.open ? 'step' : undefined} disabled={t.locked || (synced && (t.id !== current || nb.open))} title={t.locked ? tr('Your teacher will open this task soon') : synced ? tr('Your teacher is leading the class') : undefined} onClick={() => go(t.id)}>
+                <span className="n">{numberOf(t.id)}</span>
                 <span>{t.title}</span>
                 {t.locked && (
                   <svg className="lock-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-label="locked">
@@ -761,11 +766,10 @@ export function LearnerLesson() {
             </div>
             ),
           )}
-          {taskList.length === 0 && <span className="hint" style={{ padding: '0 10px' }}>{itemUnavailable ? 'Lesson unavailable' : tasksLoading ? 'Loading tasks…' : taskLoadError ? 'Tasks could not load. Try refreshing the page.' : 'No tasks available yet.'}</span>}
+          {taskList.length === 0 && <span className="hint" style={{ padding: '0 10px' }}>{itemUnavailable ? '' : tasksLoading ? 'One moment…' : taskLoadError ? 'We couldn’t load the tasks. Open the page again.' : 'No tasks yet.'}</span>}
         </nav>
 
         <div className="center-col">
-        {liveHere && !callStrip && <LiveWho classId={classId} itemId={itemId} teacherName={live?.teacherName} selfId={learnerId} />}
         <div className="panel-toggles">
           <PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" />
         </div>
@@ -775,7 +779,7 @@ export function LearnerLesson() {
           </div>
         )}
         {nb.open && user && item && <LessonNotebook classId={classId} me={{ uid: user.uid, name: profile?.role === 'learner' ? profile.displayName : '', teacher: false }} item={item} archived={c?.status !== 'active' || isProxyTab()} follow={nb.follow} onBack={synced ? undefined : nb.back} />}
-        <main data-lesson-style={lessonStyleOf(c)} data-density={densityOf(item)} data-activity-number={tasks.filter(t => t.kind !== 'section').findIndex(t => t.id === task?.id) + 1 || undefined} className="task-frame" style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }}>
+        <main data-lesson-style={lessonStyleOf(c)} data-density={densityOf(item)} data-activity-number={taskNo || undefined} className="task-frame" style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }}>
           {!sessionOver && !ended && answerReady && checkError && <div role="alert" className="check-error"><p>{checkError}</p>{checked && <button className="btn" disabled={busy} onClick={()=>void retryFeedback()}>Load feedback again</button>}</div>}
           {sessionOver ? (
             <div className="frame-inner"><LessonOver onBack={() => setSessionSeen(true)} /></div>
@@ -793,7 +797,6 @@ export function LearnerLesson() {
                   </span>
                 )}
                 {task.identity && <div className="aid-row"><IdentityMark identity={task.identity} /></div>}
-                {lessonStyleOf(c) === 'young' && taskNo === 1 && item?.title && <YoungBanner kicker={[c?.name, c?.level].filter(Boolean).join(' · ')} title={item.title} art={<CoverArt cover={c?.cover} classId={classId} />} />}
                 {lessonStyleOf(c) === 'exam' && <ExamPartLine n={taskNo} count={questionCount(task.content)} />}
                 <h1 className="task-title">{lessonStyleOf(c) === 'young' && <span className="yl-activity-number" aria-hidden="true">{taskNo}</span>}{task.title}</h1>
                 {lessonStyleOf(c) === 'young' && (task.instrDoc || task.instructions) ? (
@@ -805,7 +808,7 @@ export function LearnerLesson() {
                 )}
                 {discussions.filter((d) => d.link?.taskId === task.id || (!d.link?.taskId && d.link?.itemId === itemId)).map((d) => (
                   <Link key={d.id} className="disc-chip" to={`/discuss/${d.id}`}>
-                    Discuss: {d.title} · {d.replyCount} {d.replyCount === 1 ? 'reply' : 'replies'} →
+                    Talk about it: {d.title} · {d.replyCount} {d.replyCount === 1 ? 'reply' : 'replies'} →
                   </Link>
                 ))}
                 {task.levels && !task.needsLevel && rawTasks.find((t) => t.id === (task.family ?? task.id))?.dist?.canChange !== false && (
@@ -898,7 +901,7 @@ export function LearnerLesson() {
                   </div>
                 ) : (
                 <>{(task.family || task.variants?.length) && <LearnerVersionComparison classId={classId} itemId={itemId} taskId={task.family ?? task.id} />}
-                <MiniStyle.Provider value={miniLookOf(c)}><MiniTogether.Provider value={together}><TaskRenderer
+                <MiniStyle.Provider value={miniLookOf(c)}><MiniFace.Provider value={profile?.avatar}><MiniTogether.Provider value={together}><TaskRenderer
                   content={task.content}
                   responses={responses}
                   onChange={change}
@@ -931,7 +934,7 @@ export function LearnerLesson() {
                   onSharedDraw={(pickId, next, seq) => drawShared(classId, current, pickId, next.h, next.b, seq, (profile?.role === 'learner' ? profile.displayName : '').split(' ')[0] || tr('A learner')).catch((e) => console.error(e))}
                   liveHere={liveHere}
                   onToggleFlag={task.locked ? undefined : toggleFlag}
-                /></MiniTogether.Provider></MiniStyle.Provider></>
+                /></MiniTogether.Provider></MiniFace.Provider></MiniStyle.Provider></>
                 )}
               </div>
               <div className="frame-foot">
@@ -941,8 +944,8 @@ export function LearnerLesson() {
                   </span>{notSaved}</span>
                 ) : scope && examState === 'submitted' ? (
                   <span className="hint">{tr('Handed in. Your teacher will share the results soon.')}</span>
-                ) : neutralResult ? (
-                  <span className="hint" role="status">Your answers are saved for your teacher.</span>
+                ) : neutralResult || (checked && qs.length > 0 && !counted) ? (
+                  <span className="hint" role="status">{tr('Your teacher has your answers.')}</span>
                 ) : checked && key && showScore ? (
                   <YoungScore on={lessonStyleOf(c) === 'young'} got={score} total={result.total}>
                     {result.total > 0 ? (
@@ -950,17 +953,18 @@ export function LearnerLesson() {
                         <span className="big">{Math.round(score * 10) / 10}</span> of {result.total} correct
                       </>
                     ) : null}
-                    {result.hasWriting && <span className="hint">{result.total > 0 ? ' · ' : ''}Your writing has gone to your teacher</span>}
-                    {unmarked > 0 && <span className="hint">{result.total > 0 || result.hasWriting ? ' · ' : ''}Your teacher can review {unmarked === 1 ? '1 answer' : `${unmarked} answers`} without a key</span>}
+                    {result.hasWriting && <span className="hint">{result.total > 0 ? ' · ' : ''}{result.total > 0 ? tr('your teacher has your writing') : tr('Your teacher has your writing')}</span>}
+                    {unmarked > 0 && <span className="hint">{result.total > 0 || result.hasWriting ? ' · ' : ''}{result.total > 0 || result.hasWriting ? 'your' : 'Your'} {tr('teacher')} will check {unmarked === 1 ? '1 answer' : `${unmarked} answers`}</span>}
                   </YoungScore>
                 ) : (
                   <span className="hint foot-status">
                     {lessonStyleOf(c) === 'young' && <YoungBuddy key={task.id} mood={qs.length > 0 && answered >= numbered ? 'happy' : 'hello'} size={46} />}
                     {lessonStyleOf(c) === 'young' && <YoungProgress done={answered} total={numbered} />}
-                    {qs.length > 0 && <span className="foot-short">{answered}/{numbered}</span>}
-                    {qs.length > 0 ? <span className="foot-long">{`${answered} of ${numbered} answered`}</span> : ''}
+                    {/* A form is one answer however many boxes it has, so “1 of 1” would say it is finished. */}
+                    {counted && <span className="foot-short">{answered}/{numbered}</span>}
+                    {counted ? <span className="foot-long">{`${answered} of ${numbered} answered`}</span> : ''}
                     {notSaved}
-                    {flags.filter((f) => qs.some((q) => q.id === f)).length > 0 && ` · ${flags.filter((f) => qs.some((q) => q.id === f)).length} flagged`}
+                    {flags.filter((f) => qs.some((q) => q.id === f)).length > 0 && ` · ${flags.filter((f) => qs.some((q) => q.id === f)).length} to look at again`}
                   </span>
                 )}
                 <span className="foot-acts">
@@ -968,7 +972,7 @@ export function LearnerLesson() {
                   {scope ? (
                     examState === 'running' ? (
                       <button className="btn primary" disabled={submittingExam} onClick={() => submitNow()}>
-                        {submittingExam ? 'Saving answers…' : scope.kind === 'item' ? 'Hand in the exam' : 'Hand in'}
+                        {submittingExam ? 'One moment…' : scope.kind === 'item' ? 'Hand in the exam' : 'Hand in'}
                       </button>
                     ) : null
                   ) : savesItself ? (
@@ -976,12 +980,12 @@ export function LearnerLesson() {
                   ) : qs.length > 0 &&
                     (checked ? (
                       item?.type === 'practice' && !copies.shared ? (
-                        <button className="btn primary" onClick={() => tryWrongAgain(true)}>
+                        <button className={'btn' + (canFinish ? '' : ' primary')} onClick={() => tryWrongAgain(true)}>
                           Try again
                         </button>
                       ) : (
                         retryMode && score < result.total && (
-                          <button className="btn primary" onClick={() => tryWrongAgain()}>
+                          <button className={'btn' + (canFinish ? '' : ' primary')} onClick={() => tryWrongAgain()}>
                             Try the wrong ones again
                           </button>
                         )
@@ -990,7 +994,7 @@ export function LearnerLesson() {
                       <span className="hint">{tr('Your teacher will show the answers.')}</span>
                     ) : (
                       <button className="btn primary" disabled={busy || !answerReady || task.locked || answered === 0 || !!task.needsLevel} onClick={check}>
-                        {busy ? 'One moment…' : qs.every((q) => q.type === 'writing' || q.type === 'reflect') ? 'Hand in' : (<span>Check<span className="foot-long"> answers</span></span>)}
+                        {busy ? 'One moment…' : qs.every(isHandedIn) ? 'Hand in' : (<span>Check<span className="foot-long"> answers</span></span>)}
                       </button>
                     ))}
                   {canFinish ? (
@@ -1002,17 +1006,14 @@ export function LearnerLesson() {
           ) : (
             itemUnavailable ? (
               <div className="frame-inner" role="alert">
-                <h1 className="task-title">This lesson is unavailable</h1>
-                <p>{itemLoadState === 'missing' ? 'This lesson may have been removed or is no longer shared with you.' : 'We couldn’t load this lesson. Check your connection, then try again.'}</p>
-                <div className="foot-acts">
-                  {!session && <Link className="btn" to="/">Back to class home</Link>}
-                  <button className="btn" type="button" onClick={() => window.location.reload()}>Try again</button>
-                </div>
+                <NotHere title={itemLoadState === 'missing' ? 'You can’t open this lesson now' : 'We couldn’t open this lesson'} home={!session && itemLoadState === 'missing'} action={itemLoadState !== 'missing' && <button className="btn primary" type="button" onClick={() => window.location.reload()}>Try again</button>}>
+                  {itemLoadState === 'missing' ? 'Ask your teacher.' : 'Check your internet, then try again.'}
+                </NotHere>
               </div>
             ) : tasksLoading ? (
               <div className="frame-loading"><Loader label="Loading tasks" /></div>
             ) : taskLoadError ? (
-              <p className="placeholder" style={{ padding: 24 }}>Tasks could not load. Try refreshing the page.</p>
+              <p className="placeholder" style={{ padding: 24 }}>We couldn’t load the tasks. Check your internet, then open the page again.</p>
             ) : tasks.length === 0 ? (
               <p className="placeholder" style={{ padding: 24 }}>
                 Your teacher hasn’t added tasks to this lesson yet.

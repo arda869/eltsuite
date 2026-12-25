@@ -1,5 +1,4 @@
-import { askText } from '../lib/ask';
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
@@ -7,21 +6,24 @@ import Link from '@tiptap/extension-link';
 import Placeholder from '@tiptap/extension-placeholder';
 import { Highlight, HighlightTool } from './Highlight';
 import { Glyph } from '../components/CommandIcons';
+import { EmojiText } from '../emoji/EmojiText';
 import { ToolButton } from '../components/ToolButton';
 import { commandTip } from '../lib/editorCommands';
 import { dropRowField, rowOwner, setRowField, useRowVersion, useToolRow } from './toolRow';
 import { FormatKeys } from './formatKeys';
 import { TextColor, TextColorTool } from './TextColor';
+import { LinkPop } from './LessonLink';
+import { useEditorKeys } from './editorKeys';
 
 // Rich text for teacher notes: bold, italic, underline, colour, highlight, headings, lists, links.
 // Older notes saved as plain text open as paragraphs.
 export const textToDoc = (text: string): JSONContent => ({ type: 'doc', content: (text || '').split('\n').map((l) => (l ? { type: 'paragraph', content: [{ type: 'text', text: l }] } : { type: 'paragraph' })) });
 
-export function NotesEditor({ doc, text, onChange, placeholder, className = '' }: { doc?: JSONContent | null; text: string; onChange: (doc: JSONContent, text: string) => void; placeholder: string; className?: string }) {
+export function NotesEditor({ doc, text, onChange, placeholder, className = '', label = 'Notes' }: { doc?: JSONContent | null; text: string; onChange: (doc: JSONContent, text: string) => void; placeholder: string; className?: string; label?: string }) {
   const editor = useEditor({
-    extensions: [StarterKit.configure({ heading: { levels: [3, 4] }, codeBlock: false, code: false }), Underline, Highlight, TextColor, FormatKeys, Link.configure({ openOnClick: true, autolink: true }), Placeholder.configure({ placeholder })],
+    extensions: [StarterKit.configure({ heading: { levels: [3, 4] }, codeBlock: false, code: false }), Underline, Highlight, TextColor, FormatKeys, EmojiText, Link.configure({ openOnClick: true, autolink: true }), Placeholder.configure({ placeholder })],
     content: doc ?? textToDoc(text),
-    editorProps: { attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Notes' } },
+    editorProps: { attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': label } },
     onUpdate: ({ editor }) => onChange(editor.getJSON(), editor.getText({ blockSeparator: '\n' })),
   });
   // A different task: load its notes.
@@ -35,17 +37,16 @@ export function NotesEditor({ doc, text, onChange, placeholder, className = '' }
   const rowHost = useToolRow();
   useRowVersion();
   const inRow = !!rowHost && !!rowOwner();
-  const link = async () => {
-    if (!editor) return;
-    if (editor.isActive('link')) return void editor.chain().focus().unsetLink().run();
-    const href = await askText('Link address (https://…)', 'https://', { ok: 'Add link' });
-    if (href && /^https?:\/\//.test(href)) editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
-  };
-  const linkRef = useRef(link);
-  linkRef.current = link;
+  // The lesson's own Link window, from the button and from Ctrl+K with words selected, as in the task.
+  const [linkOpen, setLinkOpen] = useState(false);
+  useEditorKeys(editor, () => {
+    if (!editor || (editor.state.selection.empty && !editor.isActive('link'))) return false;
+    setLinkOpen(true);
+    return true;
+  }, false);
   useEffect(() => {
     if (!editor || !inRow) return;
-    const on = () => setRowField({ editor, tools: 'notes', link: () => void linkRef.current() });
+    const on = () => setRowField({ editor, tools: 'notes', link: () => setLinkOpen(true) });
     // Away from the notes (not to the row's own tools): the row acts on the task again.
     const off = () => void window.setTimeout(() => {
       if (editor.isDestroyed || editor.isFocused || document.activeElement?.closest('.lesson-tools-row')) return;
@@ -72,9 +73,10 @@ export function NotesEditor({ doc, text, onChange, placeholder, className = '' }
         <ToolButton label="Heading" tip={commandTip('heading3', 'Heading')} on={editor.isActive('heading')} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}><Glyph icon="heading" /></ToolButton>
         <ToolButton label="Bulleted list" tip={commandTip('bulletList')} on={editor.isActive('bulletList')} onClick={() => editor.chain().focus().toggleBulletList().run()}><Glyph icon="bulletList" /></ToolButton>
         <ToolButton label="Numbered list" tip={commandTip('numberedList')} on={editor.isActive('orderedList')} onClick={() => editor.chain().focus().toggleOrderedList().run()}><Glyph icon="numberedList" /></ToolButton>
-        <ToolButton label="Link" on={editor.isActive('link')} onClick={() => void link()}><Glyph icon="link" /></ToolButton>
+        <ToolButton label="Link" on={editor.isActive('link')} onClick={() => setLinkOpen(true)}><Glyph icon="link" /></ToolButton>
       </div>}
       <EditorContent editor={editor} className="notes-body" />
+      <LinkPop editor={editor} open={linkOpen} onClose={() => setLinkOpen(false)} places={[]} />
     </div>
   );
 }
@@ -84,7 +86,7 @@ export function NotesView({ doc, text }: { doc?: JSONContent | null; text: strin
   const editor = useEditor({
     editable: false,
     editorProps: { attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-readonly': 'true', 'aria-label': 'Notes' } },
-    extensions: [StarterKit.configure({ heading: { levels: [3, 4] }, codeBlock: false, code: false }), Underline, Highlight, TextColor, Link.configure({ openOnClick: true })],
+    extensions: [StarterKit.configure({ heading: { levels: [3, 4] }, codeBlock: false, code: false }), Underline, Highlight, TextColor, EmojiText, Link.configure({ openOnClick: true })],
     content: doc ?? textToDoc(text),
   });
   useEffect(() => {

@@ -5,7 +5,7 @@ import { db } from '../lib/firebase';
 import { HOW_LEARNERS_JOIN } from '../lib/joining';
 import { copyText } from '../lib/copyText';
 import { classJoinLink, learnOrigin, lessonJoinLink, sessionJoinLink } from '../lib/site';
-import { UiIcon } from './UiIcon';
+import { WinCloseIcon } from './Window';
 import './joinProjector.css';
 
 type Props = { className: string; classCode: string; classId: string; lesson?: { id: string; title: string }; /** A lesson file taught live: its six-digit code, and learners type any name. */ lessonCode?: string; onClose: () => void };
@@ -56,8 +56,8 @@ export function JoinProjector({ className, classCode, classId, lesson, lessonCod
 
   return <div ref={root} className="join-projector" role="dialog" aria-modal="true" aria-label={`Invite learners to ${lesson?.title ?? className}`}>
     <header className="join-projector-head">
-      <div><span className="eyebrow">{lessonCode ? 'Join the lesson' : 'Join the class'}</span><h1>{lesson?.title ?? className}</h1><p>{lessonCode ? 'Scan the code with your phone, then type your name' : lesson ? 'Scan the code with your phone to open this lesson' : 'Scan the code with your phone'}</p></div>
-      <button type="button" className="btn" onClick={onClose} aria-label="Close learner invitation" autoFocus><UiIcon name="close" size={16} /> Close</button>
+      <div><span className="eyebrow">{lessonCode ? 'Join the lesson' : 'Join the class'}</span><h1>{lesson?.title ?? className}</h1><p>{lessonCode ? 'Scan the code or open the link, then type your name' : lesson ? 'Scan the code with your phone to open this lesson' : 'Scan the code with your phone'}</p></div>
+      <button type="button" className="btn" onClick={onClose} aria-label="Close learner invitation" autoFocus><WinCloseIcon /> Close</button>
     </header>
     <div className="join-projector-main">
       <div className="join-projector-qr" aria-label="QR code for learners to join">

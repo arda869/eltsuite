@@ -1,7 +1,32 @@
+import { useState } from 'react';
+import { useDismiss } from '../lib/useDismiss';
 import { isOnline, usePresence } from '../lib/presence';
 import { Avatar } from './avatars';
 
-// For learners: the lesson is live, and who is in it now.
+// In a live lesson the small line of a learner's bar says so, with how many are here; pressing it shows who.
+export function LiveLine({ classId, itemId, teacherName, selfId }: { classId: string; itemId: string; teacherName?: string; selfId?: string }) {
+  const here = usePresence(classId).filter((p) => p.itemId === itemId && isOnline(p));
+  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
+  const ref = useDismiss<HTMLSpanElement>(!!at, () => setAt(null));
+  const teacher = teacherName?.split(' ')[0] ?? 'your teacher';
+  const people = [...here].sort((a, b) => (a.learnerId === selfId ? -1 : b.learnerId === selfId ? 1 : a.name.localeCompare(b.name)));
+  return (
+    <span ref={ref} className="live-line">
+      <button type="button" aria-expanded={!!at} aria-label={`Live with ${teacher}. ${here.length} here. Show who`} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(), bar = e.currentTarget.closest('header')?.getBoundingClientRect(); setAt(at ? null : { left: r.left, top: (bar ?? r).bottom + 4 }); }}>
+        <span className="live-dot" aria-hidden="true" />
+        <span>Live<span className="ll-with"> with {teacher}</span>{here.length > 0 && ` · ${here.length} here`}</span>
+      </button>
+      {at && (
+        <span className="menu ll-who" role="group" aria-label="Who is here" style={{ left: at.left, top: at.top }}>
+          <b>{teacherName ?? 'Your teacher'} is teaching</b>
+          {people.map((p) => <span key={p.id} className="ll-one"><Avatar k={p.avatar} name={p.name} size={28} />{p.learnerId === selfId ? 'You' : p.name.split(' ')[0]}</span>)}
+        </span>
+      )}
+    </span>
+  );
+}
+
+// For learners, on their start page: who is in the live lesson now.
 export function LiveWho({ classId, itemId, teacherName, selfId, compact }: { classId: string; itemId: string; teacherName?: string; selfId?: string; compact?: boolean }) {
   const all = usePresence(classId);
   const here = all.filter((p) => p.itemId === itemId && isOnline(p));

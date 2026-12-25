@@ -27,7 +27,7 @@ export const readingLooksJourneys = (session, BASE, slash) => ({
     const s = await session(b), { p } = s;
     const id = await lesson(s, BASE, [{ type: 'paragraph' }]);
     await field(p).locator('p').last().click();
-    await p.getByRole('button', { name: 'Add', exact: true }).first().click();
+    await p.getByRole('button', { name: 'Add to task', exact: true }).first().click();
     await p.getByRole('dialog').getByText('Messages, magazines, menus').click();
     for (const style of Object.keys(NAMES)) await p.locator(`.gallery-pic[data-preview="read-${style}"] .tbox.s-${style}`).waitFor({ state: 'attached' }).catch(() => { throw Error(`${NAMES[style]} has no picture of itself in the Add window.`); });
     if (await p.getByRole('dialog').getByText('Speech bubble', { exact: true }).count()) throw Error('A new speech bubble should not be offered.');

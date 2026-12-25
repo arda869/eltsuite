@@ -1,6 +1,7 @@
 import {trackedFetch} from '../costs/fetch.js';
 import {HttpsError } from 'firebase-functions/v2/https';
 import {onCall} from '../costs/callable.js';
+import { liveStage } from '../ai/live.js';
 import { authorizeTeacher, reserveSpeech } from './access.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
 import { readProviderSecret, resolveProviderKey } from '../ai/provider-secrets.js';
@@ -84,10 +85,12 @@ export const recordingTranscript = onCall({ region: 'us-central1', secrets: [], 
   const uid = await authorizeTeacher(req);
   let bytes;
   try { bytes = validateAudio(req.data); } catch (e) { throw new HttpsError('invalid-argument', e.message); }
+  liveStage('read');
   await reserveSpeech(req.auth, 'transcription');
   try {
     const model = await liveMediaModelFor('recording_transcription', 'gpt-4o-transcribe-diarize');
     const apiKey = model.startsWith('scribe_') ? await readProviderSecret('elevenlabs') : undefined;
+    liveStage('write');
     return await transcribeAudio(apiKey, bytes, req.data.duration, { model });
   } catch (e) { throw new HttpsError('unavailable', e.name === 'TimeoutError' ? 'Transcription timed out. Try a shorter clip. Your audio is safe.' : e.message); }
 });

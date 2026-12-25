@@ -12,6 +12,7 @@
 .ftile-h { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 32px 0 4px; min-width: 0; }
 .ftile-file:has(.af-star) .ftile-h { padding-right: 64px; }
 .ftile-h > :first-child { flex: none; }
+.ftile-ic { display: inline-flex; }
 .ftile-name { min-width: 0; font: 600 13.5px/1.3 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ftile-prev { position: relative; display: block; }
 .ftile-f { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 4px; min-width: 0; }

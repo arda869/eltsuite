@@ -7,7 +7,7 @@ import type { DocumentMenuCommand } from '../components/DocumentMenuBar';
 // `key` is the combo as lib/keys reads it ("Mod+Shift+H"); the editors' own keymaps run it.
 // `menuRuns` marks a key the menu bar itself runs (it has no keymap of its own in the editor).
 export type EditorCommandId =
-  | 'undo' | 'redo' | 'cut' | 'copy' | 'paste' | 'pastePlain' | 'selectAll' | 'find' | 'replace' | 'moveUp' | 'moveDown' | 'copySuiteScript'
+  | 'undo' | 'redo' | 'cut' | 'copy' | 'paste' | 'pastePlain' | 'selectAll' | 'find' | 'replace' | 'moveUp' | 'moveDown' | 'copyAsText'
   | 'bold' | 'italic' | 'underline' | 'strike' | 'superscript' | 'subscript' | 'highlight' | 'textColour' | 'clearFormat' | 'copyFormat' | 'applyFormat'
   | 'normalText' | 'heading1' | 'heading2' | 'heading3' | 'bulletList' | 'numberedList' | 'checklist'
   | 'elements' | 'link' | 'pageBreak' | 'picture' | 'table' | 'special' | 'footnote'
@@ -25,7 +25,7 @@ export const EDITOR_COMMANDS: Record<EditorCommandId, Def> = {
   replace: { label: 'Replace…', icon: 'replace', key: 'Mod+H', keys: ['replace all', 'change every'] },
   moveUp: { label: 'Move up', icon: 'moveUp', key: 'Alt+Up', keys: ['move the paragraph', 'move the box'] },
   moveDown: { label: 'Move down', icon: 'moveDown', key: 'Alt+Down', keys: ['move the paragraph', 'move the box'] },
-  copySuiteScript: { label: 'Copy as SuiteScript', icon: 'copy', key: () => keyFor('copy-suite-script') },
+  copyAsText: { label: 'Copy as text', icon: 'copy', key: () => keyFor('copy-suite-script') },
   bold: { label: 'Bold', icon: 'bold', key: 'Mod+B' },
   italic: { label: 'Italic', icon: 'italic', key: 'Mod+I' },
   underline: { label: 'Underline', icon: 'underline', key: 'Mod+U' },
@@ -54,7 +54,7 @@ export const EDITOR_COMMANDS: Record<EditorCommandId, Def> = {
   fullscreen: { label: 'Full screen', icon: 'fullscreen', key: 'F11' },
   searchMenus: { label: 'Search the menus', icon: 'search', key: 'Alt+/', keys: ['find a command', 'command search'] },
   keyboardShortcuts: { label: 'Keyboard shortcuts', icon: 'keyboard', key: 'Mod+/', keys: ['keys'] },
-  help: { label: 'ELT Suite help', icon: 'help', keys: ['guide', 'how do i', 'support'] },
+  help: { label: 'Help', icon: 'help', keys: ['guide', 'how do i', 'support'] },
 };
 export const commandKeyOf = (id: EditorCommandId) => { const k = EDITOR_COMMANDS[id].key; return typeof k === 'function' ? k() : k; };
 // The shortcut as people read it on this computer ("Ctrl+Shift+H", "⌘⇧H").

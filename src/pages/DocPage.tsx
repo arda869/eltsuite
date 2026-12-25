@@ -1,14 +1,16 @@
+import { CantOpen } from '../components/CantOpen';
 import { Window } from '../components/Window';
 import { FileName } from '../components/FileName';
 import { AccessRow, AddPeople, GeneralAccess, RoleMenu, ShareShell } from '../components/ShareShell';
 import { HelpMenu } from '../help/HelpMenu';
 import { MessagesButton } from '../components/MessagesButton';
 import { AccountMenu, AppMark, TopBar, AppsGridButton } from '../components/TopBar';
+import { usePhone } from '../lib/useMedia';
 import { tell } from '../lib/ask';
 import { OrgLogo } from '../components/OrgLook';
 import { PdfFile } from '../pdf/PdfFile';
 import { lazy, Suspense, useEffect, useMemo, useState, useRef } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { auth } from '../lib/firebase';
 import { CollabDoc } from '../collab/CollabDoc';
@@ -17,8 +19,8 @@ import { FlashSet } from '../flash/FlashSet';
 import { PdReading } from '../pd/PdReading';
 import { LessonFile } from '../lessons/LessonFile';
 import { CiteStyleContext } from '../editor/Cite';
-import { CITE_STYLES, type CiteStyle } from '../lib/cite';
-import { Select, NSelect } from '../components/Select';
+import type { CiteStyle } from '../lib/cite';
+import { NSelect } from '../components/Select';
 import { doc as fsDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { ROLES, rolesFor, docLink, documentAccessLink, openDocumentLink, setDocumentLink, measureDoc, KIND_LABEL, type DocKind, modesFor, renameDoc, roleOf, sendDocInChat, setMemberRole, shareWith, touchDoc, unshare, useSharedDoc, type DocRole, type SharedDoc } from '../lib/sharedDocs';
@@ -35,6 +37,8 @@ import { FILE_LOOK } from '../components/suiteIcons';
 import '../lessons/lessonFileHeader.css';
 
 import { loadStart } from '../lib/fileStore';
+import { copyFile } from '../lib/copyFile';
+import { useFileRows } from './fileRows';
 const MiniFile = lazy(() => import('../minigames/MiniFile').then((m) => ({ default: m.MiniFile })));
 
 // A collaborative document or slides on a page of its own, in its own tab: the title at the top,
@@ -50,16 +54,19 @@ export function DocIcon({ kind, sub }: { kind: DocKind; sub?: string }) {
   );
 }
 
+// The name offered for a document that has none yet: its first heading, as written on the page.
+const firstHeading = () => [...document.querySelectorAll<HTMLElement>('.dp-main .ProseMirror :is(.doc-title, h1, h2, h3)')].map((h) => (h.textContent ?? '').replace(/\s+/g, ' ').trim()).find(Boolean)?.slice(0, 120) ?? '';
+
 export function DocPage() {
   const { id = '', key = '' } = useParams();
-  const [qs] = useSearchParams();
+  const [qs, setQs] = useSearchParams();
   const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
   const [lessonSlot, setLessonSlot] = useState<HTMLSpanElement | null>(null);
   // Inside a lesson or a document, its menus sit under its title in the bar, and Saved beside it.
   const [menuSlot, setMenuSlot] = useState<HTMLSpanElement | null>(null);
   const [besideSlot, setBesideSlot] = useState<HTMLSpanElement | null>(null);
   const [lessonViewSlot, setLessonViewSlot] = useState<HTMLSpanElement | null>(null);
-  const [setOpen, setSetOpen] = useState(false);
+  const phone = usePhone();
   // Sharing a flashcard set with a class: the window is the set's own (FlashSet).
   const [classShare, setClassShare] = useState(false);
   const { user, profile } = useAuth();
@@ -82,6 +89,7 @@ export function DocPage() {
   }, [id, shareToken, uid]);
   const name = (profile?.role === 'learner' ? profile.displayName : user?.displayName || 'Teacher').split(' ')[0];
   const [sharing, setSharing] = useState(false);
+  const [taking, setTaking] = useState(false);
   // A minigame's link to play is in its settings: how often it was asked for from the bar.
   const [linkAsked, setLinkAsked] = useState(0);
   const [title, setTitle] = useState('');
@@ -132,13 +140,19 @@ export function DocPage() {
     }
   }, [d, role]);
 
+  // File, in a document or a PDF: what its menu in My Files does, for the file that is open.
+  const file = useFileRows({
+    d: lesson ? null : d, me: { uid, name: user?.displayName || 'Teacher' }, teacher: profile?.role === 'teacher', owner: teacher, canRename: !lesson && role === 'edit' && (teacher || !!d?.folder),
+    share: () => setSharing(true), take: profile?.role === 'teacher' && !teacher ? () => setTaking(true) : undefined, leaveTo: kind === 'pdf' ? '/pdf' : '/collab',
+  });
+
   if (!uid) return <div className="dp-msg">Sign in to open this document.</div>;
   if (shareToken && (linkState === 'idle' || linkState === 'opening')) return <div className="dp-msg">Opening shared document…</div>;
   if (shareToken && linkState === 'error' && !role) return <div className="dp-msg">{linkError}<Link to="/">Back to ELT Suite</Link></div>;
   if (!lesson && d === undefined) return <div className="dp-msg">Opening…</div>;
   if (!lesson && d && startN && start === undefined) return <div className="dp-msg">Opening…</div>;
-  if (!lesson && d?.deletedAt) return <div className="dp-msg">This file is in the recycle bin.<Link to="/my-files?show=bin">Open My Files</Link></div>;
-  if (!lesson && (d === null || !role)) return <div className="dp-msg">This document isn’t shared with you, or it’s been deleted.<Link to="/">Back to ELT Suite</Link></div>;
+  if (!lesson && d?.deletedAt) return <CantOpen title="This file is in the bin" actions={<Link className="btn primary" to="/my-files?show=bin">Open the bin</Link>}>Put it back from the bin to open it again.</CantOpen>;
+  if (!lesson && (d === null || !role)) return <CantOpen account title="You can’t open this file" actions={<Link className="btn primary" to={profile?.role === 'teacher' ? '/my-files' : '/'}>{profile?.role === 'teacher' ? 'Go to My Files' : 'Go to Home'}</Link>}>It isn’t shared with you, or it has been deleted. Ask the person who sent the link to share it with you.</CantOpen>;
   const docKey = lesson ? key : d!.docKey;
   const cite = ((d as { citeStyle?: CiteStyle } | null | undefined)?.citeStyle ?? 'apa') as CiteStyle;
   const classId = lesson ? qs.get('c') ?? '' : '';
@@ -146,13 +160,16 @@ export function DocPage() {
   const others = d ? Object.keys(d.members ?? {}).length : 0;
   // The top-left is the app this file belongs to, as on every screen.
   const home = kind === 'doc' ? { k: 'collab', to: '/collab', name: 'Collab' } : kind === 'pdf' ? { k: 'pdf', to: '/pdf', name: 'PDF' } : kind === 'pd' ? { k: 'files', to: '/reading', name: 'Reading Journal' } : kind === 'lesson' ? { k: 'lessons', to: '/lessons', name: 'Lessons' } : kind === 'minigame' ? { k: 'minigames', to: '/minigames', name: 'Minigames' } : { k: 'files', to: '/my-files', name: 'My Files' };
+  // A colleague's file: a copy of your own is one press away, and a link sent with “Send a copy” asks at once.
+  const canTake = !lesson && !!d && !teacher && profile?.role === 'teacher' && kind !== 'pd' && kind !== 'file';
+  const takeButton = canTake ? <button type="button" className="btn dp-take" onClick={() => setTaking(true)}><UiIcon name="copyall" size={15} /> Make a copy</button> : null;
   const props = { docKey, title, modes, teacher, me: { uid, name }, classId, author: d?.ownerName, mediaSpace: lesson ? classId : 'doc:' + d!.id, display: 'inline' as const, canDownload: true };
   // After the path, for anyone but the owner: whose file it is and what they can do with it.
   const note = lesson ? `${qs.get('cn') ? qs.get('cn') + ' · ' : ''}Shared with the class` : !teacher && d ? <span className="dp-sub">{`${d.ownerName}’s ${(KIND_LABEL[kind] ?? 'File').toLowerCase()} · ${ROLES.find((r) => r.k === role)?.label.toLowerCase()}`}</span> : undefined;
   return (
     <div className={'dp k-' + kind}>
       {kind === 'lesson' ? (
-        <TopBar file app={home.k} path={lesson ? [] : [{ label: home.name, to: home.to }]} note={note} menus={role === 'edit' ? <span ref={setMenuSlot} className="suite-slot" /> : undefined} beside={role === 'edit' ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
+        <TopBar file short={phone && profile?.role === 'teacher'} app={home.k} path={lesson ? [] : [{ label: home.name, to: home.to }]} note={note} menus={role === 'edit' && !phone ? <span ref={setMenuSlot} className="suite-slot" /> : undefined} beside={role === 'edit' ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
             <FileName label="Title" value={title} onType={setTitle} onSave={(name) => renameDoc(d!.id, name)} />
           ) : (
             <span className="dp-title ro">{title || (KIND_LABEL[kind] ?? 'File')}</span>
@@ -161,6 +178,7 @@ export function DocPage() {
           <span className="lf-topbar-actions">
             <span ref={setLessonViewSlot} className="lf-view-slot" />
             {d && role && <FileComments d={d} role={role} me={{ uid, name }} />}
+            {takeButton}
             {d && teacher && <button type="button" className="btn primary dp-share" data-shared={others > 0 || !!d.link} onClick={() => setSharing(true)}><UiIcon name={others || d.link ? 'groups' : 'lock'} size={15} /> Share</button>}
           </span>
         </TopBar>
@@ -168,7 +186,7 @@ export function DocPage() {
       <header className="dp-bar">
         {/* The top left, built as in every bar: the app's icon goes up one step, the path is above the title. */}
         <AppMark file app={home.k} path={[{ label: home.name, to: home.to }]} note={note} look={kind === 'flash' ? FILE_LOOK.flash : undefined} menus={ownMenus ? <span ref={setMenuSlot} className="suite-slot" /> : undefined} beside={ownMenus ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
-            <FileName label="Title" value={title} onType={setTitle} onSave={(name) => renameDoc(d!.id, name)} />
+            <FileName label="Title" value={title} suggest={kind === 'doc' && /^Untitled (collab )?document\b/.test(title) ? firstHeading : undefined} onType={setTitle} onSave={(name) => renameDoc(d!.id, name)} />
           ) : (
             <span className="dp-title ro">{title || (KIND_LABEL[kind] ?? 'File')}</span>
           )} />
@@ -176,6 +194,7 @@ export function DocPage() {
         <span className="dp-acts">
           {ownMenus && <span ref={setSlot} className="dp-slot" />}
           {d && role && ['flash', 'lesson', 'minigame'].includes(kind) && <FileComments d={d} role={role} me={{ uid, name }} />}
+          {takeButton}
           {d && teacher && (
             <button type="button" className="btn primary dp-share" data-shared={others > 0 || !!d.link} aria-haspopup={['flash', 'minigame'].includes(kind) && role === 'edit' ? 'menu' : undefined} onClick={(e) => (['flash', 'minigame'].includes(kind) && role === 'edit' ? openMenuAt(e.currentTarget, [
               kind === 'flash' ? { label: 'Share with a class…', icon: 'classes', onClick: () => setClassShare(true) } : { label: 'Share a link to play…', icon: 'link', onClick: () => setLinkAsked((n) => n + 1) },
@@ -192,14 +211,35 @@ export function DocPage() {
       </header>
       )}
       <CiteStyleContext.Provider value={cite}>
-        <main className="dp-main">{/* The name shows in the bar, never on the page: this is for screen readers. */}{kind === 'doc' && <h1 className="sr-only">{title || 'Untitled'}</h1>}{kind === 'game' && d ? <div className="dp-msg">Standalone Games have moved into lessons. This saved game is still in My Files and can be added to a lesson task.</div> : kind === 'flash' && d ? <FlashSet d={d} canEdit={role === 'edit'} menuSlot={menuSlot} toolSlot={slot} sharing={classShare} setSharing={setClassShare} onSharePeople={teacher ? () => setSharing(true) : undefined} /> : kind === 'minigame' && d ? <Suspense fallback={<div className="dp-msg">Opening…</div>}><MiniFile key={d.id} d={d} title={title} canEdit={role === 'edit'} uid={uid} linkAsked={linkAsked} onTitle={setTitle} onRename={canRename ? (t) => renameDoc(d.id, t) : undefined} /></Suspense> : kind === 'pd' && d ? <PdReading d={d} canEdit={role === 'edit'} /> : kind === 'lesson' && d ? <LessonFile d={d} canEdit={role === 'edit'} headerSlot={lessonSlot} viewSlot={lessonViewSlot} menuSlot={menuSlot} besideSlot={besideSlot} /> : kind === 'pdf' && d ? <PdfFile d={d} canEdit={role === 'edit'} canComment={role === 'edit' || role === 'comment' || role === 'suggest'} me={{ uid, name }} share={teacher ? () => setSharing(true) : undefined} menuSlot={menuSlot} besideSlot={besideSlot} toolSlot={slot} /> : kind === 'file' && d ? <AnyFile d={d} /> : !lesson && !KIND_LABEL[kind] ? <div className="dp-msg">This kind of file is no longer part of ELT Suite.</div> : <CollabDoc {...props} template={start ?? null} textSize={lesson ? Number(qs.get('s')) || undefined : d?.textSize} page onCitationStyle={d ? ()=>setSetOpen(true) : undefined} besideSlot={besideSlot} toolSlot={slot} menuSlot={menuSlot} />}</main>
+        <main className="dp-main">{/* The name shows in the bar, never on the page: this is for screen readers. */}{kind === 'doc' && <h1 className="sr-only">{title || 'Untitled'}</h1>}{kind === 'game' && d ? <div className="dp-msg"><h1>This is a game from before</h1><p>It can’t be opened any more. You can delete it in My Files, or make a minigame.</p><Link className="btn primary" to="/minigames">Make a minigame</Link></div> : kind === 'flash' && d ? <FlashSet d={d} canEdit={role === 'edit'} menuSlot={menuSlot} toolSlot={slot} sharing={classShare} setSharing={setClassShare} onSharePeople={teacher ? () => setSharing(true) : undefined} /> : kind === 'minigame' && d ? <Suspense fallback={<div className="dp-msg">Opening…</div>}><MiniFile key={d.id} d={d} title={title} canEdit={role === 'edit'} uid={uid} linkAsked={linkAsked} onTitle={setTitle} onRename={canRename ? (t) => renameDoc(d.id, t) : undefined} /></Suspense> : kind === 'pd' && d ? <PdReading d={d} canEdit={role === 'edit'} /> : kind === 'lesson' && d ? <LessonFile d={d} canEdit={role === 'edit'} headerSlot={lessonSlot} viewSlot={lessonViewSlot} menuSlot={menuSlot} besideSlot={besideSlot} /> : kind === 'pdf' && d ? <PdfFile key={d.id} d={d} fileRows={file.rows} canEdit={role === 'edit'} canComment={role === 'edit' || role === 'comment' || role === 'suggest'} me={{ uid, name }} menuSlot={menuSlot} besideSlot={besideSlot} toolSlot={slot} /> : kind === 'file' && d ? <AnyFile d={d} /> : !lesson && !KIND_LABEL[kind] ? <div className="dp-msg">This kind of file is no longer part of ELT Suite.</div> : <CollabDoc key={docKey} {...props} fileRows={file.rows} template={start ?? null} textSize={lesson ? Number(qs.get('s')) || undefined : d?.textSize} page citation={d ? { style: cite, set: role === 'edit' ? (v) => void updateDoc(fsDoc(db, 'sharedDocs', d.id), { citeStyle: v }).catch((e) => void tell(e.message)) : undefined } : undefined} besideSlot={besideSlot} toolSlot={slot} menuSlot={menuSlot} />}</main>
       </CiteStyleContext.Provider>
 
-      {setOpen && kind==='doc' && d && <Window steady title="Citation style" label="Citation style" size="sm" actions={<button type="button" className="btn" onClick={()=>setSetOpen(false)}>Done</button>} onClose={()=>setSetOpen(false)} contained>
-      <label className="field"><span>Citation style</span><Select label="Citation style" value={cite} disabled={role!=='edit'} search options={CITE_STYLES.map(c=>({v:c.k,label:c.label,hint:c.about}))} onChange={v=>void updateDoc(fsDoc(db,'sharedDocs',d.id),{citeStyle:v}).catch(e=>void tell(e.message))}/></label><p className="hint">Citations, the reference list and Word and PDF downloads follow this style.{role!=='edit'?' Only people who can edit can change it.':''}</p>
-    </Window>}
+      {canTake && d && (taking || qs.has('copy')) && <TakeCopy d={d} me={{ uid, name: user?.displayName || 'Teacher' }} onClose={() => { setTaking(false); if (qs.has('copy')) { const next = new URLSearchParams(qs); next.delete('copy'); setQs(next, { replace: true }); } }} />}
+      {file.windows}
       {sharing && d && <ShareDialog d={d} onClose={() => setSharing(false)} />}
     </div>
+  );
+}
+
+// A copy of a colleague's file, in your own files: yours to change, and theirs stays as it is.
+function TakeCopy({ d, me, onClose }: { d: SharedDoc; me: { uid: string; name: string }; onClose: () => void }) {
+  const go = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const owner = (d.ownerName ?? '').split(' ')[0] || 'Your colleague';
+  const take = async () => {
+    setBusy(true); setErr('');
+    try { go(`/doc/${await copyFile(d, me, null)}`, { replace: true }); }
+    catch (e) { console.error(e); setErr('We couldn’t make the copy just now. Check your connection and try again.'); setBusy(false); }
+  };
+  return (
+    <Window title={`Make a copy of “${d.title}”`} label="Make a copy" size="sm" onClose={onClose} actions={<>
+      <button type="button" className="btn" onClick={onClose}>Just look at it</button>
+      <button type="button" className="btn primary" disabled={busy} onClick={() => void take()}>{busy ? 'Making your copy…' : 'Make my copy'}</button>
+    </>}>
+      <p>The copy goes into your My Files and is yours to change. {owner}’s stays as it is.</p>
+      {err && <p className="s2-msg err" role="alert">{err}</p>}
+    </Window>
   );
 }
 
@@ -229,6 +269,12 @@ export function ShareDialog({ d, onClose }: { d: SharedDoc; onClose: () => void 
           try { await sendDocInChat(live, dir.me, people, note); }
           catch (e) { console.error('Document access was granted, but the chat notification failed', e); return 'The document is shared, but we couldn’t send the message with its link. You can copy the link and send it yourself.'; }
         }
+      }}
+      onSendCopy={live.kind === 'pd' || live.kind === 'file' ? undefined : async (people, note) => {
+        if (allowedTeacherIds && people.some((p) => !allowedTeacherIds.has(p.authUid || p.key))) throw new Error('Your organisation only allows sharing this document with its teachers.');
+        if (!dir) throw new Error('No directory yet');
+        await shareWith(live, people, 'view');
+        await sendDocInChat(live, dir.me, people, note, true);
       }}
       onRole={(k, r) => void setMemberRole(live, k, r)}
       onRemove={(k) => void unshare(live, k)}
@@ -262,21 +308,25 @@ function DocumentLinkAccess({ d, org }: { d: SharedDoc; org: ReturnType<typeof u
       {options.map(({ mode, label }) => <option key={mode} value={mode}>{label}</option>)}
     </NSelect>
     {current !== 'off' && <NSelect value={currentRole} disabled={busy} onChange={e => void change(current, e.target.value as DocRole)} aria-label="What people with the link can do">
-      {ROLES.map(r => <option key={r.k} value={r.k}>{r.k === 'suggest' ? 'Suggester' : r.label}</option>)}
+      {ROLES.map(r => <option key={r.k} value={r.k}>{r.label}</option>)}
     </NSelect>}
     {message && <span className="s2-msg" role="status" style={{ flexBasis: '100%', paddingLeft: 10 }}>{message}</span>}
   </GeneralAccess>;
 }
 
-export function SharePeople({ title: _title, itemName, ownerId, ownerName, members, extra = [], accessPanel, allowedTeacherIds, onShare, onRole, onRemove, onClose, chatLabel = 'Notify people', teachersOnly, noRoles, roles = ROLES, link }: { roles?: typeof ROLES; teachersOnly?: boolean; noRoles?: boolean; title: string; itemName?: string; ownerId?: string; ownerName: string; members: SharedDoc['members']; extra?: { k: string; name: string; about: string }[]; accessPanel?: React.ReactNode; allowedTeacherIds?: Set<string>; onShare: (p: Person[], role: DocRole, tell: boolean, note: string) => Promise<void | string>; onRole?: (uid: string, r: DocRole) => void; onRemove: (uid: string) => void; onClose: () => void; chatLabel?: string; link?: string | (() => Promise<string>) }) {
+export function SharePeople({ title: _title, itemName, ownerId, ownerName, members, extra = [], accessPanel, allowedTeacherIds, onShare, onSendCopy, onRole, onRemove, onClose, chatLabel = 'Notify people', teachersOnly, noRoles, roles = ROLES, link }: { roles?: typeof ROLES; teachersOnly?: boolean; noRoles?: boolean; title: string; itemName?: string; ownerId?: string; ownerName: string; members: SharedDoc['members']; extra?: { k: string; name: string; about: string }[]; accessPanel?: React.ReactNode; allowedTeacherIds?: Set<string>; onShare: (p: Person[], role: DocRole, tell: boolean, note: string) => Promise<void | string>; /** Sends each colleague a copy of their own, in a chat. */ onSendCopy?: (p: Person[], note: string) => Promise<void>; onRole?: (uid: string, r: DocRole) => void; onRemove: (uid: string) => void; onClose: () => void; chatLabel?: string; link?: string | (() => Promise<string>) }) {
   void _title;
   const dir = useDirectory();
   const [picked, setPicked] = useState<Person[]>([]);
-  const [role, setRole] = useState<DocRole>('edit');
+  const [role, setRole] = useState<DocRole | 'copy'>('edit');
+  // A copy of their own is for colleagues: learners have no files to keep it in.
+  const canCopy = !!onSendCopy && picked.every((p) => p.role === 'teacher');
+  const copying = role === 'copy' && canCopy;
   const [tell, setTell] = useState(true);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState('');
+  const [failed, setFailed] = useState('');
   const people = useMemo(() => {
     const all = new Map<string, Person & { where: string }>();
     for (const g of dir?.groups ?? []) for (const p of g.people) if (p.key !== dir?.me.key && !all.has(p.key) && (!teachersOnly || p.role === 'teacher') && (p.role !== 'teacher' || !allowedTeacherIds || allowedTeacherIds.has(p.authUid || p.key))) all.set(p.key, { ...p, where: g.label });
@@ -285,15 +335,21 @@ export function SharePeople({ title: _title, itemName, ownerId, ownerName, membe
   const faceId = (memberId: string) => people.find((p) => p.authUid === memberId || p.key === memberId)?.key ?? memberId;
   const go = async () => {
     if (!picked.length) return;
-    setBusy(true);
+    setBusy(true); setFailed('');
     try {
-      const result = await onShare(picked, role, tell, note);
-      setDone(result || `Shared with ${picked.map((p) => p.name.split(' ')[0]).join(', ')}.`);
+      const names = picked.map((p) => p.name.split(' ')[0]).join(', ');
+      if (copying) {
+        await onSendCopy!(picked, note);
+        setDone(`Sent to ${names}. They get a copy of their own, and yours stays the same.`);
+      } else {
+        const result = await onShare(picked, role === 'copy' ? 'view' : role, tell, note);
+        setDone(result || `Shared with ${names}.`);
+      }
       setPicked([]);
       setNote('');
     } catch (e) {
       console.error(e);
-      setDone(e instanceof Error && e.message.startsWith('Your organisation') ? e.message : 'We couldn’t share it just now. Check your connection and try again.');
+      setFailed(e instanceof Error && e.message.startsWith('Your organisation') ? e.message : 'We couldn’t share it just now. Check your connection and try again.');
     }
     setBusy(false);
   };
@@ -301,7 +357,10 @@ export function SharePeople({ title: _title, itemName, ownerId, ownerName, membe
   const me = auth.currentUser?.uid;
   const options = people.filter((p) => !members?.[p.authUid || p.key]).map((p) => ({ key: p.key, name: p.name, sub: `${p.role === 'teacher' ? 'Teacher' : 'Learner'} · ${p.where}`, face: <PersonFace id={p.key} name={p.name} size={36} /> }));
   return (
-    <ShareShell name={itemName || 'this file'} onClose={onClose} link={link}>
+    <ShareShell name={itemName || 'this file'} onClose={onClose} link={link} actions={picked.length > 0 ? <>
+      <button type="button" className="btn" disabled={busy} onClick={() => (setPicked([]), setNote(''), setFailed(''))}>Cancel</button>
+      <button type="button" className="btn primary" disabled={busy} onClick={() => void go()}>{busy ? (copying ? 'Sending…' : 'Sharing…') : copying ? 'Send a copy' : tell ? 'Send' : 'Share'}</button>
+    </> : undefined}>
       <AddPeople
         placeholder={teachersOnly ? 'Add colleagues' : 'Add colleagues, learners and classes'}
         options={options}
@@ -309,17 +368,15 @@ export function SharePeople({ title: _title, itemName, ownerId, ownerName, membe
         picked={picked.map((p) => ({ key: p.key, name: p.name, face: <PersonFace id={p.key} name={p.name} size={22} /> }))}
         onPick={(o) => { const p = people.find((x) => x.key === o.key); if (p) setPicked((x) => [...x, p]); }}
         onUnpick={(k) => setPicked((x) => x.filter((y) => y.key !== k))}
-        roleSelect={noRoles ? undefined : <RoleMenu value={role} roles={roles.map((r) => ({ k: r.k, label: r.label }))} onChange={setRole} label="What they can do" />}
+        roleSelect={noRoles ? undefined : <RoleMenu value={role === 'copy' && !canCopy ? 'view' : role} roles={[...roles.map((r) => ({ k: r.k as DocRole | 'copy', label: r.label })), ...(canCopy ? [{ k: 'copy' as const, label: 'Get a copy' }] : [])]} onChange={setRole} label="What they can do" />}
       />
       {dir?.error && <p className="s2-msg err" role="alert">{dir.error} <button type="button" className="s2-link" onClick={dir.retry}>Try again</button></p>}
       {picked.length > 0 ? (
         <div className="s2-send">
-          <label className="s2-check"><input type="checkbox" checked={tell} onChange={() => setTell((v) => !v)} />{chatLabel} <span className="s2-msg">in a chat with each of them</span></label>
-          {tell && <textarea className="s2-note" aria-label="Message" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Message" />}
-          <span className="s2-send-acts">
-            <button type="button" className="s2-btn" onClick={() => (setPicked([]), setNote(''))}>Cancel</button>
-            <button type="button" className="s2-btn primary" disabled={busy} onClick={() => void go()}>{busy ? 'Sharing…' : tell ? 'Send' : 'Share'}</button>
-          </span>
+          {!noRoles && <p className="s2-what" role="status">{copying ? 'They get a copy of their own to change. Yours stays the same.' : role === 'edit' ? `They change this same file, so you see their changes in yours.${canCopy ? ' To keep yours as it is, choose “Get a copy”.' : ''}` : role === 'suggest' ? 'They read it, comment and suggest changes for you to accept.' : role === 'comment' ? 'They read it and add comments. They can’t change it.' : 'They read it. They can’t change it.'}</p>}
+          {!copying && <label className="s2-check"><input type="checkbox" checked={tell} onChange={() => setTell((v) => !v)} />{chatLabel} <span className="s2-msg">in a chat with each of them</span></label>}
+          {(tell || copying) && <textarea className="s2-note" aria-label="Message" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Message" />}
+          {failed && <p className="s2-msg err" role="alert">{failed}</p>}
         </div>
       ) : (
         <>

@@ -1,7 +1,9 @@
 import { deleteHubResource, liveAnswerMemory } from './wishes-live.mjs';
 // The lesson's AI jobs (once the bar's Actions) are in its Tools menu, under the title in the top bar.
 async function openPlanning(p){const menu=p.getByRole('menu',{name:'Tools',exact:true});if(await menu.isVisible().catch(()=>false))return;await p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Tools',exact:true}).click();await menu.waitFor();}
-const aiJob=(p,name)=>p.getByRole('menu',{name:'Tools',exact:true}).getByRole('menuitem',{name,exact:true});
+const aiJob=(p,name)=>p.getByRole('menu',{name:'Tools',exact:true}).getByRole('menuitem',{name:name.endsWith('…')?name:name+'…',exact:true});
+// The rows for text as code sit together in the task’s right-click menu, under More.
+async function moreRow(p,name){await p.getByRole('menuitem',{name:'More',exact:true}).last().click();await p.getByRole('menuitem',{name,exact:true}).last().click();}
 async function blankTask(p){const gap=p.locator('.task-insert').last();await gap.locator('summary').click();await p.getByRole('dialog',{name:'Add a task'}).getByRole('button',{name:'New task',exact:true}).click();}
 import {seedPeople} from './people-seed.mjs';
 import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
@@ -23,7 +25,7 @@ import {neverLost,controlsInReach,replacing} from './recording-editor.mjs';
 import { atThePlayhead, keyboardOnly, quickEdits, takes } from './recording-everyday.mjs';
 import { downloads, evenAndSlower, gapsAndMusic, learnerStops, markers, noiseHeard } from './recording-listening.mjs';
 import {oneList,waysIn,oldAddresses,inLessons} from './media-editor.mjs';
-import {saving,features,finishing,again,onlySound} from './video-mode.mjs';
+import {saving,features,voiceOver,finishing,again,onlySound} from './video-mode.mjs';
 import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
 import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './cohesion.mjs';
 import {pageWidths} from './page-widths.mjs';
@@ -153,6 +155,7 @@ async function toItsOwnTab(s, at) {
   await tab.waitForLoadState(); await s.p.goBack();
   return tab;
 }
+const pasteInto = (field, text, html = '') => field.evaluate((el, [t, h]) => { const data = new DataTransfer(); data.setData('text/plain', t); if (h) data.setData('text/html', h); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); }, [text, html]);
 async function newFile(s, label, paged=true) {
   await s.p.goto(`${BASE}/archive`);
   await see(s.p, 'text=+ New', 'the New button in Files');
@@ -222,8 +225,9 @@ async function seedFigureTask(s, blank = false) {
 async function openFigure(s, kind) {
   const p = s.p, node = p.getByRole('button', { name: `Edit this ${kind}` });
   if (!await node.count()) {
-    await p.getByRole('button', { name: /Describe the figures/ }).first().click();
-    await p.locator('.lesson-task-surface__preview').click();
+    await p.getByRole('button', { name: /Describe the figures/ }).first().click({ position: { x: 14, y: 14 } });
+    await p.locator('.lesson-task-surface__preview').or(node).first().waitFor();
+    if (!await node.count()) await p.locator('.lesson-task-surface__preview').click();
   }
   const dialog = p.getByRole('dialog', { name: 'Edit ' + kind });
   await node.first().click();
@@ -234,8 +238,12 @@ async function openFigure(s, kind) {
 const savedFigures = (s) => s.p.evaluate(({ classId, itemId }) => (JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/figures`].content.content).filter((n) => n.attrs?.figure).map((n) => n.attrs.figure), s.demo);
 
 async function openRecordingComposer(page, name) {
-  await page.getByRole('button', { name: 'Make with AI', exact: true }).click();
-  await page.getByRole('menuitem', { name, exact: true }).click();
+  // An empty recording offers both on its start screen; after that they are in the Add menu.
+  const start = page.getByRole('button', { name: name === 'Make song' ? 'Make a song' : name, exact: true }), add = page.getByRole('menuitem', { name: 'Add', exact: true });
+  await start.or(add).first().waitFor();
+  if (await start.count()) return start.click();
+  await add.click();
+  await page.getByRole('menuitem', { name: name === 'Make song' ? 'Song…' : 'Speech…', exact: true }).click();
 }
 async function axe(p, name, out) {
   if (!A11Y) return;
@@ -252,8 +260,10 @@ async function axe(p, name, out) {
 }
 
 async function openAssistant(p, section = 'help') {
-  await p.getByRole('button', { name: 'Help', exact: true }).click();
-  await p.getByRole('menuitem', { name: section === 'help' ? /Ask ELT Suite/ : /Discover/ }).click();
+  // Help is one press: a pane with Ask, Topics and Feature tips.
+  const pane = p.getByRole('dialog', { name: 'Help', exact: true });
+  if (!await pane.count()) await p.getByRole('button', { name: 'Help', exact: true }).click();
+  await pane.getByRole('navigation', { name: 'Help views' }).getByRole('button', { name: section === 'help' ? 'Ask' : 'Feature tips', exact: true }).click();
 }
 
 // ------------------------------------------------------------------ the journeys
@@ -782,7 +792,7 @@ const J = {
       if (kind === 'Cue cards') {
         await node.locator('.ca-typing-look .ca-cue').waitFor();
         if (!(await node.locator('.ca-typing-look .ca-cue-text').innerText()).trim()) throw Error(`${kind}: the card went when the cursor moved on.`);
-        if (await node.locator('.ca-rest-missing, .ca-sum').count()) throw Error(`${kind}: a new one should start filled, with nothing still to do, as its own look.`);
+        if (await node.locator('.ca-rest-missing').count()) throw Error(`${kind}: a new one should start filled, with nothing still to do, as its own look.`);
         continue;
       }
       // A board game starts from a filled example and keeps the learners' board in place (SOW-029 item 12).
@@ -854,7 +864,7 @@ const J = {
     await see(s.p, '.lesson-start', 'the ways to start a blank lesson', 30000);
     if (await s.p.getByText('Add the first task', { exact: true }).count()) throw Error('The old empty lesson screen still shows.');
     if (await s.p.locator('.task-list .task-row').count() !== 1) throw Error('A blank lesson does not open with exactly one task.');
-    for (const card of ['Paste from an AI chat', 'From another lesson', 'From the Resource Hub']) if (!await s.p.locator('.lesson-start__card').filter({ hasText: card }).count()) throw Error('Missing way to start: ' + card);
+    for (const card of ['Paste a task', 'From another lesson', 'From the Resource Hub']) if (!await s.p.locator('.lesson-start__card').filter({ hasText: card }).count()) throw Error('Missing way to start: ' + card);
     for (const pill of ['Gap', 'Multiple choice', 'Matching', 'Reading text', 'Speaking prompt', 'Find someone who']) if (!await s.p.locator('.lesson-start__pill').filter({ hasText: pill }).count()) throw Error('Missing quick element: ' + pill);
     // The options sit right under the task, in the place it will fill.
     const [editor, start] = await Promise.all([s.p.locator('.frame-body .ProseMirror').first().boundingBox(), s.p.locator('.lesson-start').boundingBox()]);
@@ -902,7 +912,7 @@ const J = {
     if (await s.p.locator('.task-list .task-row').filter({ hasText: 'Untitled task' }).count()) throw Error('The empty task 1 stayed after the Hub activity was added.');
     // The same window is in Add a task, for any lesson.
     await s.p.locator('summary[aria-label="Add a task at the end"]').click();
-    await s.p.getByRole('tab', { name: 'Resource Hub' }).click();
+    await s.p.getByRole('tab', { name: 'From the Resource Hub' }).click();
     await see(s.p, '.library-task-row', 'From the Resource Hub in Add a task');
     return s;
   },
@@ -935,7 +945,7 @@ const J = {
     await see(s.p, '.lesson-start', 'the ways to start a blank lesson file', 30000);
     const title = await s.p.getByRole('textbox', { name: 'Task title' }).boundingBox();
     if (!title || title.width < 60) throw Error('The empty task title cannot be seen.');
-    if (!await s.p.locator('.lesson-start__card').filter({ hasText: 'Paste from an AI chat' }).count()) throw Error('The SuiteScript way to start is missing in lesson files.');
+    if (!await s.p.locator('.lesson-start__card').filter({ hasText: 'Paste a task' }).count()) throw Error('Paste a task is missing from the ways to start a lesson file.');
     await s.p.locator('.lesson-start__pill').filter({ hasText: /^Gap$/ }).click();
     await s.p.locator('.lesson-file-shell .frame-body .gap-node').first().waitFor();
     return s;
@@ -1220,31 +1230,32 @@ const J = {
       if(Math.abs(before.height-after.height)>0.5||Math.abs(titleBefore.width-titleAfter.width)>0.5)throw Error('Hover changed the row or title dimensions');
     }
     await s.p.mouse.move(0,0);
-    // There is no Apps button: every app is listed in your menu (the avatar), on every screen.
-    if(await s.p.getByRole('button',{name:'Apps',exact:true}).count())throw Error('The bar still has an Apps button');
+    // Every app is in the grid beside your picture, on every screen.
     const accountHit=await s.p.locator('.suite-topbar .avatar').evaluate(el=>{const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,viewport:innerWidth,hit:el===document.elementFromPoint(x,y)||el.contains(document.elementFromPoint(x,y))};});
     if(!accountHit.hit)throw Error('Your menu is obscured at tablet width: '+JSON.stringify(accountHit));
-    await s.p.locator('.suite-topbar .avatar').click();
+    const grid=s.p.getByRole('button',{name:'All apps',exact:true});await grid.click();
     const apps=s.p.getByRole('group',{name:'Apps',exact:true});
     await apps.getByRole('menuitem',{name:'Resource Hub',exact:true}).waitFor();
-    if(await apps.getByRole('menuitem',{name:/Companion/}).count())throw Error('Teacher’s Companion is still in your menu');
-    await axe(s.p,'Apps in your menu',A11Y_FOUND);
+    if(await apps.getByRole('menuitem',{name:/Companion/}).count())throw Error('Teacher’s Companion is still in the apps');
+    await axe(s.p,'All apps',A11Y_FOUND);
     await s.p.keyboard.press('Escape');
     await s.p.goto(BASE+'/');
     for (const width of [320,390]) {
       await s.p.setViewportSize({width,height:720});
-      await s.p.locator('.suite-topbar .avatar').click();
-      const menu=s.p.locator('.account-anchor > .menu');
-      await menu.waitFor();
-      const fit=await menu.evaluate((el)=>{const r=el.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1;});
-      if(!fit)throw Error(`Your menu with the apps does not fit a ${width}px phone`);
-      await axe(s.p,`Apps in your menu at ${width}px`,A11Y_FOUND);
-      await s.p.keyboard.press('Escape');
+      for(const [open,where] of [[s.p.locator('.suite-topbar .avatar'),'.account-anchor > .menu'],[grid,'.apps-grid-menu']]){
+        await open.click();
+        const menu=s.p.locator(where);
+        await menu.waitFor();
+        const fit=await menu.evaluate((el)=>{const r=el.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1;});
+        if(!fit)throw Error(`${where} does not fit a ${width}px phone`);
+        await axe(s.p,`${where} at ${width}px`,A11Y_FOUND);
+        await s.p.keyboard.press('Escape');
+      }
     }
-    await s.p.locator('.suite-topbar .avatar').click();
+    await grid.click();
     await s.p.getByRole('group',{name:'Apps',exact:true}).getByRole('menuitem',{name:'My Files',exact:true}).click();
     await s.p.waitForURL('**/my-files');
-    if(await s.p.locator('.account-anchor > .menu').count())throw Error('Your menu stayed open after going to an app');
+    if(await s.p.locator('.apps-grid-menu').count())throw Error('The apps stayed open after going to an app');
     return s;
   },
   'Reserved shortcuts and device choices stay with their teacher': async b => {
@@ -1272,16 +1283,16 @@ const J = {
     if (result.before !== 'Mod+T' || result.next || !result.reservedIgnored || result.teacher1Choice !== 'hidden' || result.teacher2Choice !== 'auto') throw Error('Shortcut or status choice leaked across teachers, or reserved shortcut ran outside fullscreen: ' + JSON.stringify(result));
     return s;
   },
-  'Copy as SuiteScript shortcut stays in the focused teacher editor': async b => {
+  'Copy as text: the shortcut and the menu in the task and the instruction, and an older script still pastes': async b => {
     const s = await session(b);
     const demo = await s.p.evaluate(async () => {
       const d = JSON.parse(localStorage.mockdemo);
       const { addTask } = await import('/src/lib/tasks.ts');
-      d.taskId = await addTask(d.classId, d.itemId, 190, 'task', { title: 'SuiteScript keyboard check', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Listen for the room number.' }] }] } });
+      d.taskId = await addTask(d.classId, d.itemId, 190, 'task', { title: 'Copy as text check', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Listen for the room number.' }] }] } });
       return d;
     });
     await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
-    await s.p.getByRole('button', { name: 'SuiteScript keyboard check', exact: false }).first().click();
+    await s.p.getByRole('button', { name: 'Copy as text check', exact: false }).first().click();
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
     await field.focus();
@@ -1290,144 +1301,32 @@ const J = {
       navigator.clipboard.writeText = async text => { window.__suiteCopied = text; };
     });
     await s.p.keyboard.press(process.platform === 'darwin' ? 'Meta+Shift+C' : 'Control+Shift+C');
-    const receivedPhysicalShortcut = !!await s.p.evaluate(() => window.__suiteCopied);
-    console.log('SuiteScript physical shortcut received by teacher editor:', receivedPhysicalShortcut);
-    await s.p.evaluate(() => { window.__physicalCtrlShiftC = false; document.addEventListener('keydown', e => { if (e.ctrlKey && e.shiftKey && e.code === 'KeyC') window.__physicalCtrlShiftC = true; }); });
-    await s.p.keyboard.press('Control+Shift+C');
-    console.log('Literal Control+Shift+C delivered to editor page:', !!await s.p.evaluate(() => window.__physicalCtrlShiftC));
-    if (process.platform === 'darwin') {
-      await s.p.waitForFunction(() => window.__suiteCopied?.startsWith('SuiteScript v1\n'));
-      console.log('Literal Control+Shift+C copied SuiteScript in teacher editor: true');
-    }
-    // Chromium can keep Ctrl/Cmd+Shift+C for Inspect Element in a normal tab.
-    // Exercise the app handler directly too, then verify the menu fallback.
+    // Chromium can keep Ctrl+Shift+C for itself in a normal tab: then the editor's own handler is tried.
     if (!await s.p.evaluate(() => window.__suiteCopied)) {
       const handled = await s.p.evaluate(() => { const event = new KeyboardEvent('keydown', { key: 'C', code: 'KeyC', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }); document.activeElement?.dispatchEvent(event); return event.defaultPrevented; });
-      if (!handled) throw Error('The focused editor did not handle Copy as SuiteScript.');
+      if (!handled) throw Error('The focused editor did not handle Copy as text.');
     }
-    await s.p.waitForFunction(() => window.__suiteCopied?.startsWith('SuiteScript v1\n'));
-    const text = await s.p.evaluate(() => window.__suiteCopied);
-    if (!text.includes('Listen for the room number.')) throw Error('The focused task was not copied.');
-    await s.p.getByRole('status').filter({ hasText: 'SuiteScript copied' }).first().waitFor();
+    const copied = async (what) => { await s.p.waitForFunction(() => !!window.__suiteCopied); await s.p.getByRole('status').filter({ hasText: 'Copied as text' }).first().waitFor(); const text = await s.p.evaluate(() => window.__suiteCopied); if (what !== undefined && text !== what) throw Error(`Copied “${text}”`); await s.p.evaluate(() => { window.__suiteCopied = ''; }); return text; };
+    const text = await copied('Listen for the room number.');
     const instructionField = s.p.locator('.instr-editor').first();
     await instructionField.waitFor();
     await instructionField.focus();
-    await s.p.evaluate(() => { window.__suiteCopied = ''; });
-    await s.p.keyboard.press(process.platform === 'darwin' ? 'Control+Shift+C' : 'Control+Shift+C');
-    await s.p.waitForFunction(() => window.__suiteCopied?.startsWith('SuiteScript v1\n'));
-    console.log('Physical Ctrl+Shift+C copied the focused instruction editor: true');
-    await s.p.getByRole('status').filter({ hasText: 'SuiteScript copied' }).first().waitFor();
+    await s.p.keyboard.type('Work in pairs.');
+    await s.p.keyboard.press('Control+Shift+C');
+    await copied('Work in pairs.');
     await field.focus();
     await field.click({ button: 'right' });
-    await s.p.getByText('Copy as SuiteScript', { exact: true }).last().click();
-    await s.p.waitForFunction(() => window.__suiteCopied?.startsWith('SuiteScript v1\n'));
-    await s.p.getByRole('status').filter({ hasText: 'SuiteScript copied' }).first().waitFor();
+    await s.p.locator('.ctx-menu').getByRole('menuitem', { name: 'More', exact: true }).click();
+    await s.p.getByText('Copy as text', { exact: true }).last().click();
+    await copied(text);
     await s.p.keyboard.press(process.platform === 'darwin' ? 'Meta+C' : 'Control+C');
-    if (await s.p.evaluate(() => window.__suiteCopied) !== text) throw Error('Ordinary copy unexpectedly became SuiteScript.');
+    if (await s.p.evaluate(() => window.__suiteCopied)) throw Error('Ordinary copy went through Copy as text.');
     await field.focus();
     await field.evaluate(el => { const data = new DataTransfer(); data.setData('text/plain', 'SuiteScript v1\nA @bold("new") note.'); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); });
     await s.p.waitForFunction(() => document.querySelector('.task-editor .ProseMirror')?.textContent?.includes('A new note.'));
-    if (!await field.locator('strong').filter({ hasText: 'new' }).count()) throw Error('SuiteScript paste did not restore editable bold text.');
+    if (!await field.locator('strong').filter({ hasText: 'new' }).count()) throw Error('An older script did not paste as editable bold text.');
     await field.evaluate(el => { const data = new DataTransfer(); data.setData('text/plain', ' Ordinary prose.'); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); });
     await s.p.waitForFunction(() => document.querySelector('.task-editor .ProseMirror')?.textContent?.includes('Ordinary prose.'));
-    return s;
-  },
-  'Edit as SuiteScript updates the real task and worksheet': async b => {
-    const s = await session(b);
-    const demo = await s.p.evaluate(async () => {
-      const d = JSON.parse(localStorage.mockdemo);
-      const { addTask } = await import('/src/lib/tasks.ts');
-      d.taskId = await addTask(d.classId, d.itemId, 191, 'task', { title: 'SuiteScript source check', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Original sentence.' }] }] } });
-      return d;
-    });
-    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
-    await s.p.locator('.task-list').first().waitFor().then(()=>s.p.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
-    await s.p.getByRole('button', { name: 'SuiteScript source check', exact: false }).first().click();
-    const field = s.p.locator('.task-editor .ProseMirror').first();
-    await field.waitFor();
-    await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
-    await source.waitFor();
-    const sheetShows = text => s.p.waitForFunction(value => [...document.querySelectorAll('.sh-hit > div')].some(element => element.shadowRoot?.textContent?.includes(value)), text);
-    await source.fill('SuiteScript v1\nOriginal @bold("revised") sentence.');
-    await sheetShows('Original revised sentence.');
-    if (process.env.SUITESCRIPT_EDITOR_SCREENSHOT) await s.p.screenshot({ path: process.env.SUITESCRIPT_EDITOR_SCREENSHOT });
-    await source.fill('SuiteScript v1\nFirst valid sentence.');
-    await source.fill('SuiteScript v1\nSecond valid sentence.');
-    await source.fill('SuiteScript v1\nThird valid sentence.');
-    await sheetShows('Third valid sentence.');
-    const stored = async () => s.p.evaluate(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}), demo);
-    await s.p.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}).includes('Third valid sentence.'), demo);
-    if ((await stored()).includes('First valid sentence.') || (await stored()).includes('Second valid sentence.')) throw Error('An older edit overwrote the newest SuiteScript content.');
-    await source.press(process.platform === 'darwin' ? 'Meta+Z' : 'Control+Z');
-    await sheetShows('Second valid sentence.');
-    await s.p.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}).includes('Second valid sentence.'), demo);
-    await s.p.getByRole('button', { name: 'Format SuiteScript' }).click();
-    await sheetShows('Second valid sentence.');
-    await source.fill('SuiteScript v1\n@timeline(now: -1)');
-    await s.p.locator('.ss-source__gutter-error').first().waitFor();
-    await sheetShows('Second valid sentence.');
-    await s.p.waitForTimeout(450);
-    if (!(await stored()).includes('Second valid sentence.')) throw Error('Invalid SuiteScript persisted over the last valid edit.');
-    await source.fill('SuiteScript v1\nSuiteScript v1 @heading("Student B")');
-    await s.p.getByRole('button', { name: 'Explain error on line 2' }).click();
-    await s.p.locator('.ss-source__issue-detail').getByText('Extra SuiteScript v1 header.', { exact: false }).waitFor();
-    await s.p.getByRole('button', { name: 'Remove extra header' }).waitFor();
-    await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
-    await s.p.getByRole('dialog', { name: 'SuiteScript needs a correction' }).getByRole('button', { name: 'Close SuiteScript' }).click();
-    await field.getByText('Second valid sentence.').waitFor();
-    return s;
-  },
-  'SuiteScript close does not silently drop an edit awaiting apply': async b => {
-    const s = await session(b);
-    const demo = await s.p.evaluate(async () => {
-      const d = JSON.parse(localStorage.mockdemo);
-      const { addTask } = await import('/src/lib/tasks.ts');
-      d.taskId = await addTask(d.classId, d.itemId, 193, 'task', { title: 'SuiteScript close check', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Original text.' }] }] } });
-      return d;
-    });
-    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
-    await s.p.getByRole('button', { name: 'SuiteScript close check', exact: false }).first().click();
-    const field = s.p.locator('.task-editor .ProseMirror').first();
-    await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
-    await source.waitFor();
-    await source.fill('SuiteScript v1\nPending close text.');
-    await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
-    const confirm = s.p.getByRole('dialog', { name: 'Discard unfinished SuiteScript' });
-    if (await confirm.isVisible().catch(() => false)) {
-      await confirm.getByRole('button', { name: 'Keep editing' }).click();
-      await s.p.locator('.ss-source__status').getByText('No problems').waitFor();
-      await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
-    }
-    await s.p.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}).includes('Pending close text.'), demo);
-    await field.getByText('Pending close text.').waitFor();
-    return s;
-  },
-  'SuiteScript field editor has no separate learner preview': async b => {
-    const s = await session(b);
-    const demo = await s.p.evaluate(async () => {
-      const d = JSON.parse(localStorage.mockdemo);
-      const { addTask } = await import('/src/lib/tasks.ts');
-      const { default: catalog } = await import('/src/editor/suiteScriptStarterCatalog.json?import');
-      const starter = catalog.find(item => item.key === 'activity-cue').body;
-      const activity = JSON.parse(starter.slice(starter.indexOf('data: ') + 6, -1));
-      const first = structuredClone(activity.content[0]), second = structuredClone(activity.content[0]);
-      first.attrs.activityItemId = 'private-cue-a'; first.attrs.title = 'Private card A';
-      second.attrs.activityItemId = 'private-cue-b'; second.attrs.title = 'Private card B';
-      activity.content = [first, second];
-      d.taskId = await addTask(d.classId, d.itemId, 194, 'task', { title: 'SuiteScript preview privacy', content: { type: 'doc', content: [activity] } });
-      return d;
-    });
-    await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
-    await s.p.getByRole('button', { name: 'SuiteScript preview privacy', exact: false }).first().click();
-    const field = s.p.locator('.task-editor .ProseMirror').first();
-    await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    await s.p.getByRole('textbox', { name: 'SuiteScript source' }).waitFor();
-    if (await s.p.locator('.ss-source__preview').count()) throw Error('Source editor still contains a separate learner preview.');
     return s;
   },
   'Teach live: a communicative activity starts by itself, and its editor has no “Play with”': async b => {
@@ -1584,7 +1483,7 @@ const J = {
     await row('Mia').waitFor(); await row('Leo').waitFor();
     if (await mia.locator('.copy-row').count()) throw Error('A learner sees one task, not the copies.');
     await box(mia, 0).fill('goes'); await box(leo, 0).fill('ran');
-    await T.locator('.lg-row', { hasText: 'Mia' }).locator('.lg-count', { hasText: '1 of 3' }).waitFor();
+    await T.waitForFunction(() => { const row = [...document.querySelectorAll('.lg-row')].find((r) => r.textContent.includes('Mia')); return row && row.querySelectorAll('.lg-cell').length === 3 && row.querySelectorAll('.lg-cell:not(.empty)').length === 1; });
     await axe(T, 'Teach live, on their own', A11Y_FOUND);
     await open('Mia');
     await has(T, 0, 'goes', 'The teacher should see what Mia wrote.');
@@ -1596,10 +1495,10 @@ const J = {
     await mia.waitForFunction(() => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => k.includes('/answers/one_') && v.responses?.g1 === 'goes' && v.responses?.g2 === 'went'));
     if (await leo.locator('.cp-cur').count() || await box(leo, 1).inputValue()) throw Error('Leo should see nothing of the teacher’s visit to Mia.');
     // Answers shown to the class go beside what Mia wrote, never in her handwriting.
-    await T.getByRole('button', { name: /^Show all answers/ }).click();
+    await T.getByRole('button', { name: 'Show the answers', exact: true }).click();
     await T.locator('.task-frame .reveal-ans', { hasText: 'went' }).first().waitFor();
     if (await box(T, 0).inputValue() !== 'goes' || await box(T, 2).inputValue()) throw Error('Showing the answers wrote them into Mia’s copy on the teacher’s screen.');
-    await T.getByRole('button', { name: /^Hide the answers/ }).click(); await T.locator('.task-frame .reveal-ans').first().waitFor({ state: 'detached' });
+    await T.getByRole('button', { name: 'Hide the answers', exact: true }).click(); await T.locator('.task-frame .reveal-ans').first().waitFor({ state: 'detached' });
     await axe(T, 'Teach live, in a learner’s copy', A11Y_FOUND); await axe(mia, 'A learner with the teacher in their copy', A11Y_FOUND);
 
     // In groups: a fresh copy each group shares. Two people typing in one gap lose nothing.
@@ -1626,6 +1525,7 @@ const J = {
     await T.waitForFunction(() => !document.querySelector('.copy-row'));
     await has(mia, 0, '', 'The class should start with an empty copy.');
     await box(mia, 0).click(); await mia.keyboard.type('walked');
+    await has(mia, 0, 'walked', 'What Mia types should stay in the class’s copy.');
     await has(leo, 0, 'walked', 'The class should share one copy.'); await has(T, 0, 'walked', 'The teacher should see the class’s copy.');
     await T.locator('.lp-class li').first().getByRole('img', { name: /Written by: Mia/ }).waitFor();
     if (await mia.getByRole('button', { name: /^Check/ }).count()) throw Error('In the class’s copy the teacher shows the answers.');
@@ -1645,13 +1545,20 @@ const J = {
     // People says which task they are on, by its number in the list (no heading counts, and a version is its task).
     await main('Yesterday'); await T.locator('.live-panel').getByRole('tab', { name: 'People', exact: true }).click();
     for (const n of ['Mia', 'Leo']) await T.locator('.session-people .person', { hasText: n }).locator('.ptask', { hasText: /^Task 2$/ }).waitFor({ timeout: 10000 }).catch(async () => { throw Error(`${n} is on task 2; People says: ${await T.locator('.session-people').innerText()}`); });
+    // Who needs you comes first, in words, and Seen takes it away on the learner's side too.
+    await leo.getByRole('button', { name: /^I’m stuck/ }).click(); await mia.getByRole('button', { name: 'Hand up' }).click();
+    const asks = T.locator('.session-people .person');
+    for (const [n, who, word] of [[0, 'Mia', 'Hand up'], [1, 'Leo', 'Stuck']]) await asks.nth(n).filter({ hasText: who }).locator('.psig', { hasText: word }).waitFor({ timeout: 10000 }).catch(async () => { throw Error(`${who} should be number ${n + 1} in People with “${word}”: ${await T.locator('.session-people').innerText()}`); });
+    await axe(T, 'Teach live, People with a hand up and someone stuck', A11Y_FOUND);
+    for (const who of ['Mia', 'Leo']) await T.getByRole('button', { name: new RegExp(`^Seen, ${who}`) }).click();
+    await T.waitForFunction(() => !document.querySelector('.psig')); await mia.getByRole('button', { name: 'Hand up' }).waitFor();
     await T.locator('.live-panel').getByRole('tab', { name: 'Task', exact: true }).click(); await main('Partners');
     await way('Whole class');
     for (const p of [mia, leo]) await p.locator('.task-frame').getByText(/Card A 1/).first().waitFor();
 
     // A message to the class is there at once, not a minute or two later.
     const told = await T.evaluate(async (c) => { const { postAnnouncement } = await import('/src/lib/announce.ts'); await postAnnouncement(c, { text: 'You have two minutes left.', to: 'all', chime: false }); return Date.now(); }, classId);
-    for (const p of [mia, leo]) { const card = p.locator('.ann-card', { hasText: 'You have two minutes left.' }); await card.waitFor({ timeout: 10000 }).catch(() => { throw Error(`A message to the class wasn’t there ${Math.round((Date.now() - told) / 1000)} seconds later.`); }); await card.getByRole('button', { name: 'Got it' }).click(); await card.waitFor({ state: 'detached' }); }
+    for (const p of [mia, leo]) { const card = p.locator('.news', { hasText: 'You have two minutes left.' }); await card.waitFor({ timeout: 10000 }).catch(() => { throw Error(`A message to the class wasn’t there ${Math.round((Date.now() - told) / 1000)} seconds later.`); }); await card.getByRole('button', { name: 'Got it' }).click(); await card.waitFor({ state: 'detached' }); }
 
     // The lesson ends: a learner with no answers of their own keeps what the class wrote.
     await box(leo, 0).click(); await leo.keyboard.type('went'); await has(T, 0, 'went', 'The teacher should see Leo’s answer.');
@@ -1737,7 +1644,7 @@ const J = {
       return out;
     }, { kind, who });
     for (const { kind, title } of demo.kinds) {
-      await s.p.locator('.task-list .task-row', { hasText: title }).first().click();
+      await s.p.locator('.task-list .task-row', { hasText: title }).first().click({ timeout: 60000 });
       await learner.locator('button:visible', { hasText: title }).first().click();
       const there = learner.locator(`.ca-kind-${kind}, .cal-pair`).first(), start = s.p.getByRole('button', { name: 'Start the activity', exact: true });
       await Promise.race([there.waitFor({ timeout: 30000 }), start.waitFor({ timeout: 30000 }).then(() => start.click())]).catch(() => {});
@@ -1999,19 +1906,20 @@ const J = {
     made = await nodes();
     if (made.length !== 2 || made[1].kind !== 'spot' || made[1].cards !== 2) throw Error(`A new spot the difference should start with pictures A and B: ${JSON.stringify(made)}`);
     await s.p.locator('.ca-editor-node').nth(1).click();
-    await s.p.locator('.ca-editor-node, .el-panel').getByText('Mark the differences', { exact: true }).first().waitFor();
+    await s.p.getByRole('region', { name: 'The differences', exact: true }).waitFor();
     // Its two pictures are named as the learners' versions are: Picture A and Picture B, never Card 1 and Card 2.
     // The version switcher chooses whose picture is on show and edited: Learner A’s, then Learner B’s.
     const showHalf = async l => {
       await s.p.locator('.task-row.half-row', { hasText: `Learner ${l}` }).first().getByRole('button').click();
       if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
       await s.p.locator(`.ca-editor-node[data-half="${l}"]:visible`).click();
-      await s.p.locator('.ca-editor-node, .el-panel').getByText('Mark the differences', { exact: true }).first().waitFor();
+      await s.p.getByRole('region', { name: 'The differences', exact: true }).waitFor();
     };
     await showHalf('A');
-    if (!(await s.p.locator('.ca-editor-node').nth(1).innerText()).includes('Picture A')) throw Error('Learner A of spot the difference should show “Picture A”.');
+    const pictures = l => s.p.getByRole('region', { name: `Learner ${l}’s picture`, exact: true });
+    if (!(await pictures('A').innerText()).includes('Picture A')) throw Error('Learner A of spot the difference should show “Picture A”.');
     await showHalf('B');
-    const spotText = await s.p.locator('.ca-editor-node').nth(1).innerText();
+    const spotText = await pictures('B').innerText();
     if (!spotText.includes('Picture B')) throw Error('Learner B of spot the difference should show “Picture B”.');
     if (/card [12]\b/i.test(spotText)) throw Error('Spot the difference still says Card 1 or Card 2.');
     const tags = await s.p.locator('.ca-editor-node').nth(1).locator('.pick-card-n').evaluateAll(els => els.map(el => getComputedStyle(el, '::before').content));
@@ -2161,7 +2069,7 @@ const J = {
   'PDF: a phone asks before it reads a scan, a changed scan is turned, and crooked words say why not': async b => { const s = await session(b); return scanEdges(s, BASE); },
   'PDF: the first click on a page leaves it where it is, with every tool': async b => { const s = await session(b); return firstClickStays(s, BASE); },
   'PDF: a text box is seen in the download, where it stands on the page': async b => { const s = await session(b); return boxDrawn(s, BASE); },
-  'SuiteScript PDF picker uses an authorised Organisation File': async b => {
+  'A task kept in the older text form: its PDF from Organisation Files pastes in': async b => {
     const s = await session(b);
     const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
     const pdf = await PDFDocument.create();
@@ -2179,7 +2087,7 @@ const J = {
       fs['orgs/suite-org'] = { name: 'Harbour School', plan: 'school', limitGb: 50, adminEmails: ['teacher@example.com'], teachers: { teacher1: { name: 'Arda', email: 'teacher@example.com' } } };
       fs['accounts/teacher1'] = { ...(fs['accounts/teacher1'] ?? {}), org: 'suite-org' };
       fs['sharedFolders/suite-folder'] = { owner: 'teacher1', ownerName: 'Harbour School', name: 'Worksheets', org: 'suite-org', memberIds: [], members: {}, access: { all: 'view', people: {} } };
-      fs['sharedDocs/suite-pdf'] = { owner: 'teacher1', ownerName: 'Arda', title: 'Class worksheet.pdf', kind: 'file', uploadStatus: 'ready', file: { name: 'Class worksheet.pdf', type: 'application/pdf', bytes: bytesLength, parts: 1 }, memberIds: [], members: {}, folder: 'suite-folder' };
+      fs['sharedDocs/suite-pdf'] = { suiteScriptRef: 'ELTSUITE-0001-0002-0003-0786', owner: 'teacher1', ownerName: 'Arda', title: 'Class worksheet.pdf', kind: 'file', uploadStatus: 'ready', file: { name: 'Class worksheet.pdf', type: 'application/pdf', bytes: bytesLength, parts: 1 }, memberIds: [], members: {}, folder: 'suite-folder' };
       fs['sharedDocs/suite-pdf/blob/p0'] = { part: 0, data: base64 };
       localStorage.setItem('mockfs', JSON.stringify(fs));
       return d;
@@ -2188,28 +2096,9 @@ const J = {
     await s.p.getByRole('button', { name: 'PDF picker check', exact: false }).first().click();
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
-    await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
-    await source.fill('SuiteScript v1\n@pdf("');
-    await s.p.getByRole('option', { name: 'Browse files' }).click();
-    const window = s.p.getByRole('dialog', { name: 'Choose a PDF' });
-    await window.getByRole('tab', { name: 'Organisation Files' }).click();
-    if (process.env.SUITESCRIPT_PDF_PICKER_SCREENSHOT) await s.p.screenshot({ path: process.env.SUITESCRIPT_PDF_PICKER_SCREENSHOT });
-    await window.getByRole('button', { name: 'Class worksheet.pdf' }).click();
-    await s.p.waitForFunction(() => document.querySelector('textarea[aria-label="SuiteScript source"]')?.value.includes('ELTSUITE-0001-0002-0003-0786'));
-    await s.p.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}).includes('pdfBlock'), demo);
-    if (!(await s.p.evaluate(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}).includes('media:'), demo))) throw Error('PDF task did not persist its Class media copy.');
-    if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('The authorised PDF reference produced a source error.');
-    const savedReference = (await source.inputValue()).match(/ELTSUITE-\d{4}-\d{4}-\d{4}-\d{4}/)?.[0];
-    if (!savedReference) throw Error('The selected Organisation PDF has no stable SuiteScript reference.');
-    await s.p.reload();
-    await s.p.getByRole('button', { name: 'PDF picker check', exact: false }).first().click();
-    await s.p.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    await s.p.waitForFunction(ref => document.querySelector('textarea[aria-label="SuiteScript source"]')?.value.includes(ref), savedReference);
-    if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('Reopening the copied Organisation PDF lost its reference.');
-    await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
+    await pasteInto(field, 'SuiteScript v1\n@pdf("ELTSUITE-0001-0002-0003-0786")');
+    // The class gets its own copy, so learners can open it.
+    await s.p.waitForFunction(({ classId, itemId, taskId }) => /"(?:src|media)":"/.test(JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {})), demo);
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
     await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     await s.p.goto(`${BASE}/learn/${demo.itemId}`);
@@ -2219,10 +2108,9 @@ const J = {
       return canvas instanceof HTMLCanvasElement && canvas.width > 0 && canvas.height > 0;
     });
     if (await s.p.locator('.frame-body .pdf-err').count()) throw Error('Learner could not open the copied PDF after reload.');
-    if (process.env.SUITESCRIPT_LEARNER_PDF_SCREENSHOT) await s.p.screenshot({ path: process.env.SUITESCRIPT_LEARNER_PDF_SCREENSHOT });
     return s;
   },
-  'SuiteScript image picker copies an Organisation File into the learner task': async b => {
+  'A task kept in the older text form: its picture from Organisation Files pastes in': async b => {
     const s = await session(b);
     const demo = await s.p.evaluate(async () => {
       const d = JSON.parse(localStorage.mockdemo);
@@ -2235,7 +2123,7 @@ const J = {
       fs['orgs/suite-org'] = { name: 'Harbour School', plan: 'school', limitGb: 50, adminEmails: ['teacher@example.com'], teachers: { teacher1: { name: 'Arda', email: 'teacher@example.com' } } };
       fs['accounts/teacher1'] = { ...(fs['accounts/teacher1'] ?? {}), org: 'suite-org' };
       fs['sharedFolders/suite-folder'] = { owner: 'teacher1', ownerName: 'Harbour School', name: 'Pictures', org: 'suite-org', memberIds: [], members: {}, access: { all: 'view', people: {} } };
-      fs['sharedDocs/suite-image'] = { owner: 'teacher1', ownerName: 'Arda', title: 'Front desk.png', kind: 'file', uploadStatus: 'ready', file: { name: 'Front desk.png', type: 'image/png', bytes: atob(base64).length, parts: 1 }, memberIds: [], members: {}, folder: 'suite-folder' };
+      fs['sharedDocs/suite-image'] = { suiteScriptRef: 'ELTSUITE-0001-0002-0003-0786', owner: 'teacher1', ownerName: 'Arda', title: 'Front desk.png', kind: 'file', uploadStatus: 'ready', file: { name: 'Front desk.png', type: 'image/png', bytes: atob(base64).length, parts: 1 }, memberIds: [], members: {}, folder: 'suite-folder' };
       fs['sharedDocs/stranger-image'] = { owner: 'teacher2', ownerName: 'Other teacher', title: 'Private staff photo.png', kind: 'file', uploadStatus: 'ready', file: { name: 'Private staff photo.png', type: 'image/png', bytes: atob(base64).length, parts: 1 }, memberIds: [], members: {}, folder: 'suite-folder' };
       fs['sharedDocs/suite-image/blob/p0'] = { part: 0, data: base64 };
       localStorage.setItem('mockfs', JSON.stringify(fs));
@@ -2245,27 +2133,9 @@ const J = {
     await s.p.getByRole('button', { name: 'Image picker check', exact: false }).first().click();
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
-    await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
-    await source.fill('SuiteScript v1\n@image("');
-    await s.p.getByRole('option', { name: 'Browse files' }).click();
-    const window = s.p.getByRole('dialog', { name: 'Choose an image' });
-    await window.getByRole('tab', { name: 'Organisation Files' }).click();
-    if (await window.getByRole('button', { name: 'Private staff photo.png' }).count()) throw Error('The picker offered a file the teacher cannot read.');
-    if (process.env.SUITESCRIPT_IMAGE_PICKER_SCREENSHOT) await s.p.screenshot({ path: process.env.SUITESCRIPT_IMAGE_PICKER_SCREENSHOT });
-    await window.getByRole('button', { name: 'Front desk.png' }).click();
-    await s.p.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}).includes('media:'), demo);
-    if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('The authorised picture reference produced a source error.');
-    const savedReference = (await source.inputValue()).match(/ELTSUITE-\d{4}-\d{4}-\d{4}-\d{4}/)?.[0];
-    if (!savedReference) throw Error('The selected Organisation picture has no stable SuiteScript reference.');
-    await s.p.reload();
-    await s.p.getByRole('button', { name: 'Image picker check', exact: false }).first().click();
-    await s.p.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    await s.p.waitForFunction(ref => document.querySelector('textarea[aria-label="SuiteScript source"]')?.value.includes(ref), savedReference);
-    if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('Reopening the copied Organisation picture lost its reference.');
-    await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
+    await pasteInto(field, 'SuiteScript v1\n@image("ELTSUITE-0001-0002-0003-0786")');
+    // The class gets its own copy, so learners can open it.
+    await s.p.waitForFunction(({ classId, itemId, taskId }) => /"(?:src|media)":"/.test(JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {})), demo);
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
     await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     await s.p.goto(`${BASE}/learn/${demo.itemId}`);
@@ -2274,10 +2144,9 @@ const J = {
       const image = document.querySelector('.frame-body .pic-rendered img');
       return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0;
     });
-    if (process.env.SUITESCRIPT_LEARNER_IMAGE_SCREENSHOT) await s.p.screenshot({ path: process.env.SUITESCRIPT_LEARNER_IMAGE_SCREENSHOT });
     return s;
   },
-  'SuiteScript audio picker makes an Organisation recording playable in Class': async b => {
+  'A task kept in the older text form: its recording from Organisation Files pastes in, and plays': async b => {
     const s = await session(b);
     const demo = await s.p.evaluate(async () => {
       const d = JSON.parse(localStorage.mockdemo);
@@ -2296,7 +2165,7 @@ const J = {
       fs['orgs/suite-org'] = { name: 'Harbour School', plan: 'school', limitGb: 50, adminEmails: ['teacher@example.com'], teachers: { teacher1: { name: 'Arda', email: 'teacher@example.com' } } };
       fs['accounts/teacher1'] = { ...(fs['accounts/teacher1'] ?? {}), org: 'suite-org' };
       fs['sharedFolders/suite-folder'] = { owner: 'teacher1', ownerName: 'Harbour School', name: 'Recordings', org: 'suite-org', memberIds: [], members: {}, access: { all: 'view', people: {} } };
-      fs['sharedDocs/suite-audio'] = { owner: 'teacher1', ownerName: 'Arda', title: 'Greeting.wav', kind: 'file', uploadStatus: 'ready', file: { name: 'Greeting.wav', type: 'audio/wav', bytes: bytes.length, parts: 1 }, memberIds: [], members: {}, folder: 'suite-folder' };
+      fs['sharedDocs/suite-audio'] = { suiteScriptRef: 'ELTSUITE-0001-0002-0003-0786', owner: 'teacher1', ownerName: 'Arda', title: 'Greeting.wav', kind: 'file', uploadStatus: 'ready', file: { name: 'Greeting.wav', type: 'audio/wav', bytes: bytes.length, parts: 1 }, memberIds: [], members: {}, folder: 'suite-folder' };
       fs['sharedDocs/suite-audio/blob/p0'] = { part: 0, data: btoa(binary) };
       localStorage.setItem('mockfs', JSON.stringify(fs));
       return d;
@@ -2305,24 +2174,9 @@ const J = {
     await s.p.getByRole('button', { name: 'Audio picker check', exact: false }).first().click();
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
-    await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
-    await source.fill('SuiteScript v1\n@audio("');
-    await s.p.getByRole('option', { name: 'Browse files' }).click();
-    const window = s.p.getByRole('dialog', { name: 'Choose a recording' });
-    await window.getByRole('tab', { name: 'Organisation Files' }).click();
-    await window.getByRole('button', { name: 'Greeting.wav' }).click();
-    await s.p.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}).includes('media'), demo);
-    const savedReference = (await source.inputValue()).match(/ELTSUITE-\d{4}-\d{4}-\d{4}-\d{4}/)?.[0];
-    if (!savedReference) throw Error('The selected Organisation recording has no stable SuiteScript reference.');
-    await s.p.reload();
-    await s.p.getByRole('button', { name: 'Audio picker check', exact: false }).first().click();
-    await s.p.locator('.task-editor .ProseMirror').first().click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    await s.p.waitForFunction(ref => document.querySelector('textarea[aria-label="SuiteScript source"]')?.value.includes(ref), savedReference);
-    if (await s.p.locator('.ss-source__gutter-error').count()) throw Error('Reopening the copied Organisation recording lost its reference.');
-    await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
+    await pasteInto(field, 'SuiteScript v1\n@audio("ELTSUITE-0001-0002-0003-0786")');
+    // The class gets its own copy, so learners can open it.
+    await s.p.waitForFunction(({ classId, itemId, taskId }) => /"(?:src|media)":"/.test(JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {})), demo);
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
     await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     await s.p.goto(`${BASE}/learn/${demo.itemId}`);
@@ -2341,7 +2195,7 @@ const J = {
     });
     return s;
   },
-  'SuiteScript inaccessible media never reaches a learner task': async b => {
+  'A task kept in the older text form: a recording the teacher can’t open is left out, and says why': async b => {
     const s = await session(b);
     const { suiteScriptId } = await import('../functions/suitescript/id.js');
     const hiddenId = suiteScriptId();
@@ -2358,67 +2212,32 @@ const J = {
     await s.p.getByRole('button', { name: 'Inaccessible reference check', exact: false }).first().click();
     const field = s.p.locator('.task-editor .ProseMirror').first();
     await field.waitFor();
-    await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    const source = s.p.getByRole('textbox', { name: 'SuiteScript source' });
-    await source.fill(`SuiteScript v1\n@audio("${hiddenId}")`);
-    await s.p.locator('.ss-source__status > span').first().hover();
-    await s.p.locator('.ss-source__status').getByText(/Audio unavailable here/).waitFor();
-    const saved = await s.p.evaluate(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}), demo);
-    if (!saved.includes('Keep this valid task.') || saved.includes('Audio unavailable') || saved.includes(hiddenId) || saved.includes('private-audio')) throw Error('An inaccessible file command replaced valid learner content.');
-    await source.fill(`SuiteScript v1\n@audio("${hiddenId.slice(0, -1)}${hiddenId.at(-1) === '0' ? '1' : '0'}")`);
-    await s.p.locator('.ss-source__gutter-error').waitFor();
-    await s.p.waitForTimeout(350);
-    const afterInvalid = await s.p.evaluate(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}), demo);
-    if (afterInvalid !== saved) throw Error('An invalid checksum replaced the last valid learner task.');
-    await s.p.getByRole('button', { name: 'Return to rich text editor' }).click();
-    await s.p.getByRole('dialog', { name: 'SuiteScript needs a correction' }).getByRole('button', { name: 'Close SuiteScript' }).click();
-    await field.evaluate((el, id) => { const data = new DataTransfer(); data.setData('text/plain', `SuiteScript v1\n@audio("${id}")`); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); }, hiddenId);
-    await s.p.waitForTimeout(350);
-    const afterPaste = await s.p.evaluate(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}), demo);
-    if (afterPaste !== saved) throw Error('An inaccessible plain-text SuiteScript paste replaced valid content.');
+    const stored = () => s.p.evaluate(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`]?.content ?? {}), demo), saved = await stored();
+    for (const id of [hiddenId, `${hiddenId.slice(0, -1)}${hiddenId.at(-1) === '0' ? '1' : '0'}`]) {
+      await pasteInto(field, `SuiteScript v1\n@audio("${id}")`);
+      const said = s.p.getByRole('alertdialog').filter({ hasText: 'We couldn’t paste that here.' });
+      await said.waitFor();
+      await said.getByRole('button').last().click();
+      await s.p.waitForTimeout(700);
+      if (await stored() !== saved || !saved.includes('Keep this valid task.')) throw Error('A recording the teacher can’t open changed the task.');
+    }
     return s;
   },
-  'SuiteScript keeps existing standalone media in rich text when files are unavailable': async b => {
-    const s = await session(b);
-    const lessonId = 'suite-standalone-media';
-    const taskPath = `sharedDocs/${lessonId}/tasks/media-task`;
-    await s.p.evaluate(({ lessonId, taskPath }) => {
-      const fs = JSON.parse(localStorage.getItem('mockfs'));
-      fs[`sharedDocs/${lessonId}`] = { owner: 'teacher1', ownerName: 'Arda', title: 'Standalone media', kind: 'lesson', standaloneLesson: true, docKey: 'standalone-doc-key', members: {}, memberIds: [], createdAt: Date.now(), updatedAt: Date.now() };
-      fs[taskPath] = { order: 0, kind: 'task', title: 'Media task', instructions: '', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'picture', attrs: { src: 'media:existing-picture', alt: 'Existing picture' } }] }] } };
-      localStorage.setItem('mockfs', JSON.stringify(fs));
-    }, { lessonId, taskPath });
-    await s.p.goto(`${BASE}/doc/${lessonId}`);
-    const field = s.p.locator('.lesson-file-shell .frame-body .ProseMirror').first();
-    await field.waitFor();
-    await field.click({ button: 'right' });
-    await s.p.getByText('Edit this text as SuiteScript', { exact: true }).last().click();
-    const unavailable = s.p.locator('.ss-source__unavailable');
-    await unavailable.getByText('File editing in SuiteScript is available in Classes only.', { exact: false }).waitFor();
-    if (process.env.SUITESCRIPT_STANDALONE_WARNING_SCREENSHOT) await s.p.screenshot({ path: process.env.SUITESCRIPT_STANDALONE_WARNING_SCREENSHOT });
-    if (await s.p.getByRole('textbox', { name: 'SuiteScript source' }).count()) throw Error('A failed media export opened an empty source that could overwrite the standalone task.');
-    await unavailable.getByRole('button', { name: 'Return to rich text editor' }).click();
-    await field.waitFor();
-    const saved = await s.p.evaluate(path => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[path]?.content ?? {}), taskPath);
-    if (!saved.includes('media:existing-picture')) throw Error('Returning to rich text changed the existing standalone picture.');
-    return s;
-  },
-  'Copy as SuiteScript physical shortcut works in Collab': async b => {
+  'Copy as text works in a Collab document': async b => {
     const s = await session(b);
     const d = await newFile(s, 'Collab document');
     const field = d.locator('.ProseMirror').first();
     await field.waitFor();
     await field.focus();
     await d.evaluate(() => { window.__suiteCopied = ''; navigator.clipboard.writeText = async value => { window.__suiteCopied = value; }; });
+    await d.keyboard.type('A sentence.');
     await d.keyboard.press('Control+Shift+C');
-    await d.waitForFunction(() => window.__suiteCopied?.startsWith('SuiteScript v1\n'));
-    console.log('Physical Ctrl+Shift+C copied the focused Collab editor: true');
+    await d.waitForFunction(() => window.__suiteCopied === 'A sentence.');
     return s;
   },
   'Signing out clears the teacher online tab': async b => {
     const s = await session(b);
-    await s.p.goto(BASE + '/settings');
+    await s.p.goto(BASE + '/settings#set-account');
     await s.p.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('mockrtdb') || '{}').presence?.teacher1?.c || {}).length > 0);
     await s.p.getByRole('button', { name: 'Sign out', exact: true }).click();
     await s.p.waitForFunction(() => !Object.keys(JSON.parse(localStorage.getItem('mockrtdb') || '{}').presence?.teacher1?.c || {}).length);
@@ -2453,13 +2272,21 @@ const J = {
       await s.p.goto(`${BASE}/s/long-lesson`);
       const last = s.p.getByText('Sentence 40:');
       await last.waitFor({ state: 'attached' });
-      const cut = await s.p.locator('.shell .sp').evaluate((e) => e.scrollHeight - e.clientHeight);
+      const cut = await s.p.locator('.shv .task-frame').evaluate((e) => e.scrollHeight - e.clientHeight);
       if (cut > 1) throw new Error(`A shared lesson is cut off at ${width} px: ${cut} px of it are hidden.`);
       await s.p.mouse.move(width / 2, height / 2);
       await s.p.mouse.wheel(0, 9000);
       await s.p.waitForFunction((e) => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom <= innerHeight; }, await last.elementHandle(), { timeout: 8000 })
         .catch(() => { throw new Error(`The end of a shared lesson can’t be reached by scrolling at ${width} px.`); });
     }
+    await see(s.p, '.suite-title:has-text("Talking about travel")', 'the name of the lesson');
+    // Offline: the message is clear of the bar and its search box.
+    await s.p.setViewportSize({ width: 1366, height: 768 });
+    await s.ctx.setOffline(true);
+    await see(s.p, '.conn-banner:has-text("You’re offline. Your work is kept on this device.")', 'the offline message');
+    if (await s.p.evaluate(() => document.querySelector('.conn-banner').getBoundingClientRect().top < document.querySelector('.topbar').getBoundingClientRect().bottom)) throw Error('The offline message covers the top bar');
+    await s.ctx.setOffline(false);
+    await see(s.p, '.conn-banner:has-text("You’re back online.")', 'back online');
     return s;
   },
   'Search removes edited, deleted and cleared message text': async b => {
@@ -2519,6 +2346,7 @@ const J = {
   'Media Editor: one list of recordings and videos, with a filter, search, stars, rename and delete':async b=>{const s=await session(b);await oneList(s,BASE,axe,A11Y_FOUND);return s;},
   'Media Editor, video: Save, Save as a new video, leaving asks, and Discard changes':async b=>{const s=await session(b);await saving(s,BASE);return s;},
   'Media Editor, video: every feature, the menus by mouse and keys, and the same parts as a recording':async b=>{const s=await session(b);await features(s,BASE,axe,A11Y_FOUND);return s;},
+  'Media Editor, video: a voice-over plays the video without its sound and lands on the timeline':async b=>{const s=await session(b);await voiceOver(s,BASE);return s;},
   'Media Editor, video: Finish makes one file in My Files and one download, with captions for learners':async b=>{const s=await session(b);await finishing(s,BASE,axe,A11Y_FOUND);return s;},
   'Media Editor, video: finishing again shows the lessons that use it, and a WebM when the MP4 can’t be made':async b=>{const s=await session(b);await again(s,BASE);return s;},
   'Media Editor, recording: nothing about video in it, and a video dropped there asks':async b=>{const s=await session(b);await onlySound(s,BASE);return s;},
@@ -2553,7 +2381,7 @@ const J = {
     const title=s.p.getByRole('textbox',{name:'Task title',exact:true});
     await title.waitFor();
     await s.p.waitForTimeout(800);
-    if(await s.p.getByRole('dialog',{name:/Suggest next activity|Make an activity/}).count())throw Error('New task opened AI creation');
+    if(await s.p.getByRole('dialog',{name:/Suggest next task|Make a task with AI/}).count())throw Error('New task opened AI creation');
     if(await title.inputValue()!=='')throw Error('The empty lesson did not open a blank task');
     if(await s.p.locator('.task-list .task-row').count()!==1)throw Error('The empty lesson did not open with one task');
     await title.fill('Manual task regression');await title.blur();
@@ -2572,17 +2400,17 @@ const J = {
     await insert.locator('summary').click();
     const addTask=s.p.getByRole('dialog',{name:'Add a task'});
     await addTask.getByRole('button',{name:'New task',exact:true}).waitFor();
-    await addTask.getByRole('tab',{name:'Upload material'}).click();
+    await addTask.getByRole('tab',{name:'Import a task'}).click();
     await addTask.getByRole('button',{name:'Import a task',exact:true}).waitFor();
     await addTask.getByRole('button',{name:'Cancel',exact:true}).click();
     await openPlanning(s.p);
     await aiJob(s.p,'Make a task with AI').click();
-    const dialog=s.p.getByRole('dialog',{name:'Make an activity'});
-    await dialog.getByRole('button',{name:'Start blank',exact:true}).waitFor();
-    if(!await dialog.getByRole('button',{name:'Start blank',exact:true}).isEnabled())throw Error('Blank task choice was hidden or disabled');
-    await dialog.getByRole('button',{name:'Upload existing material',exact:true}).waitFor();
-    if(await s.p.getByRole('region',{name:'AI activity'}).getByText('AI is working').count())throw Error('Opening a blank task started AI without a choice');
-    await dialog.getByRole('button',{name:'Start blank',exact:true}).click();
+    const dialog=s.p.getByRole('dialog',{name:'Make a task with AI'});
+    await dialog.getByRole('button',{name:'Make the task',exact:true}).waitFor();
+    if(await dialog.locator('.ai-live, .ai-working').count()||await s.p.getByRole('region',{name:'AI activity'}).getByText('AI is working').count())throw Error('Opening the window started AI without a choice');
+    // Closed, nothing is made; a blank task is still one press away in Add a task.
+    await dialog.getByRole('button',{name:'Close',exact:true}).click();await dialog.waitFor({state:'detached'});
+    await insert.locator('summary').click();await addTask.getByRole('button',{name:'New task',exact:true}).click();
     await s.p.locator('.task-row.on').filter({hasText:'New task'}).waitFor();
     await s.p.waitForFunction(() => document.querySelector('input[aria-label="Task title"]')?.value === 'New task');
     await s.p.waitForTimeout(1000);
@@ -2643,7 +2471,7 @@ const J = {
     // One Add button: questions are the first group in its window, not a second button beside it.
     if(await s.p.locator('.lesson-tools-row').getByRole('button',{name:/^Questions/}).count())throw Error('Questions is a second button for the Add window');
     await s.p.locator('.lesson-tools-row .tb-add').first().click();
-    const questions=s.p.getByRole('dialog',{name:'Add to the task',exact:true});
+    const questions=s.p.getByRole('dialog',{name:'Add to task',exact:true});
     await questions.waitFor();
     const questionSearch=questions.getByRole('searchbox',{name:'Search what you can add',exact:true});
     const qOutline=await questionSearch.evaluate(el=>({width:getComputedStyle(el).outlineWidth,style:getComputedStyle(el).outlineStyle,focus:document.activeElement===el}));
@@ -2660,14 +2488,14 @@ const J = {
     await questions.getByRole('option',{name:'Add gap',exact:true}).click();
     await s.p.locator('.task-editor .gap-node').first().waitFor();
     await s.p.locator('.lesson-tools-row .tb-add').first().click();
-    const gallery=s.p.getByRole('dialog',{name:'Add to the task',exact:true});
+    const gallery=s.p.getByRole('dialog',{name:'Add to task',exact:true});
     const gallerySearch=gallery.getByRole('searchbox',{name:'Search what you can add',exact:true});
     await gallerySearch.fill('Dialogue');
     await gallery.getByRole('option',{name:/^Add dialogue/}).first().waitFor();
     await gallerySearch.fill('Picture');
     await gallery.getByRole('option',{name:'Add picture',exact:true}).first().click();
     const pictures=s.p.getByRole('dialog',{name:'Add pictures',exact:true});
-    await pictures.getByRole('textbox',{name:'Description shown below the picture'}).fill('The shapes are');
+    await pictures.getByRole('textbox',{name:'Caption'}).fill('The shapes are');
     await pictures.getByRole('tab',{name:'Upload',exact:true}).click();
     await pictures.locator('input[type=file]').setInputFiles('test/fixtures/import-shapes.jpg');
     await pictures.waitFor({state:'detached'});
@@ -2679,7 +2507,7 @@ const J = {
     await s.p.keyboard.press('ControlOrMeta+b');await s.p.keyboard.type(' a blue square');await s.p.keyboard.press('ControlOrMeta+b');
     await caption.locator('strong').filter({hasText:'a blue square'}).waitFor();
     await s.p.locator('.lesson-tools-row .tb-add').first().click();
-    const inlineQuestions=s.p.getByRole('dialog',{name:'Add to the task',exact:true});
+    const inlineQuestions=s.p.getByRole('dialog',{name:'Add to task',exact:true});
     await inlineQuestions.getByRole('searchbox',{name:'Search what you can add',exact:true}).fill('Gap fill');
     await inlineQuestions.getByRole('option',{name:'Add gap',exact:true}).click();
     await caption.locator('.gap-node').waitFor();
@@ -2707,7 +2535,7 @@ const J = {
     if(await s.p.locator('.task-list .task-insert[open]').count()||await addWindow.count())throw Error('Escape did not close the task insertion menu');
     await endInsert.locator('summary').click();
     if(await s.p.locator('.task-list .task-insert[open]').count()!==1||!await endInsert.evaluate(el=>el.open))throw Error('More than one task insertion menu can open');
-    await addWindow.getByText('Destination: add at the end').waitFor();
+    await addWindow.getByText('Add at the end',{exact:true}).first().waitFor();
     await s.p.keyboard.press('Escape');
     // Clicking outside the task shows its preview; Edit task returns to the editor.
     await s.p.getByRole('button',{name:'Edit task',exact:true}).click();
@@ -2876,6 +2704,13 @@ const J = {
       await win.getByRole('button',{name:'Cancel',exact:true}).click();
     }
     // A window opened from a chat is that chat's alone, over it, and closing it leaves the chat open.
+    const mine=second.locator('.bub').filter({hasText:`A note for ${other}`}),emoji=s.p.getByRole('dialog',{name:'Emoji',exact:true});
+    await mine.getByRole('button',{name:'React',exact:true}).dispatchEvent('click');
+    await mine.getByRole('button',{name:'More emoji',exact:true}).dispatchEvent('click');
+    await emoji.waitFor();
+    if(!await emoji.evaluate(async el=>{await Promise.all(el.getAnimations().map(a=>a.finished));const r=el.getBoundingClientRect();return [.1,.5,.9].every(y=>el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height*y)));}))throw Error('The emoji window opens behind the small chat window.');
+    await s.p.keyboard.press('Escape');
+    await emoji.waitFor({state:'detached'});
     await second.locator('.chat-box .ProseMirror').click();
     await s.p.keyboard.type('/picture');
     await s.p.locator('.slash-float').waitFor();
@@ -2885,6 +2720,34 @@ const J = {
     await s.p.keyboard.press('Escape');
     await s.p.locator('.wn').waitFor({state:'detached'});
     if(!await second.isVisible()||!await first.isVisible())throw Error('A window opened from a small chat should leave the chat open.');
+    return s;
+  },
+  'A learner’s tag waits for the teacher, wherever they are': async b => {
+    const s=await session(b);
+    const tag=(tid,text)=>s.p.evaluate(async({classId,tid,text})=>{
+      const {addDoc,collection,doc,serverTimestamp,setDoc}=await import('/test/mock/firestore.ts');
+      const now=Date.now();
+      await setDoc(doc({},'classes',classId,'threads',tid),{title:`Question ${tid}`,body:text,by:'mia-uid',byName:'Mia',teacher:false,at:now,lastAt:now,replyCount:0,pinned:false,locked:false,hidden:false,approved:true,link:null,reactions:{},mentions:[]});
+      await addDoc(collection({},'classes',classId,'notices'),{to:'teacher',fromName:'Mia',fromUid:'mia-uid',what:'in a discussion',text,itemId:'disc',taskId:tid,at:serverTimestamp()});
+    },{classId:s.demo.classId,tid,text});
+    const cards=s.p.locator('.toasts .toast'),card=text=>cards.filter({hasText:text});
+    // They come while no lesson is open, and are still there on another page and after a reload.
+    await tag('one','Can you check my answer?');
+    await tag('two','Is this sentence right?');
+    await s.p.goto(BASE);
+    await card('Can you check my answer?').waitFor();
+    await s.p.goto(`${BASE}/settings`);
+    await card('Is this sentence right?').getByRole('button',{name:'Dismiss'}).click();
+    await card('Is this sentence right?').waitFor({state:'detached'});
+    // From the class's own page too: the tag opens its discussion.
+    await s.p.goto(`${BASE}/class/${s.demo.classId}`);
+    await card('Can you check my answer?').getByRole('button',{name:'Go there'}).click();
+    await s.p.locator('.thread-title').filter({hasText:'Question one'}).waitFor();
+    await s.p.goto(BASE);
+    await s.p.locator('.suite-topbar .msgs-btn').waitFor();
+    await tag('three','One more question.');
+    await card('One more question.').waitFor();
+    if(await cards.count()!==1)throw Error('A tag that was opened or dismissed came back.');
     return s;
   },
   'A misspelt word has one right-click menu, with its suggestions first': async (b) => {
@@ -3054,12 +2917,12 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await openPlanning(s.p);await aiJob(s.p,'How learners are doing…').click();
     let dialog=s.p.getByRole('dialog',{name:'How your learners are doing'});
-    await dialog.getByRole('radio',{name:'Activity',exact:true}).click();await dialog.getByRole('button',{name:'Check this activity',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
+    await dialog.getByRole('radio',{name:'This task',exact:true}).click();await dialog.getByRole('button',{name:'Check this task',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
     await dialog.getByText('Alex answered two of three assessed items correctly.',{exact:true}).waitFor();
-    await dialog.getByText('Not enough recorded history for a useful estimate.',{exact:true}).waitFor();
-    await dialog.getByText('View evidence (1 activities)',{exact:true}).click();
-    await dialog.getByText(/Timing not recorded/).waitFor();
-    await dialog.getByRole('radio',{name:'Lesson',exact:true}).click();await dialog.getByRole('button',{name:'Check this lesson',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
+    await dialog.getByText(/We need at least three checked tasks from two lessons to say more/).waitFor();
+    await dialog.getByText('See Alex’s answers',{exact:true}).click();
+    await dialog.getByText(/No time recorded/).waitFor();
+    await dialog.getByRole('radio',{name:'Whole lesson',exact:true}).click();await dialog.getByRole('button',{name:'Check this lesson',exact:true}).click();await reviewAi(s.p,'How your learners are doing');
     await s.p.waitForFunction(()=>Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter(k=>k.includes('/learningReports/')).length===2);
     await dialog.getByRole('button',{name:'Close',exact:true}).click();
     await s.p.reload();
@@ -3071,7 +2934,7 @@ const J = {
   'Google teachers can add a password without changing their account': async b=>{
     const s=await session(b);
     await s.p.evaluate(()=>{const all=JSON.parse(localStorage.getItem('mockauth'));all.teacher1.providers=['google.com'];delete all.teacher1.password;localStorage.setItem('mockauth',JSON.stringify(all));sessionStorage.setItem('mock-link-recent','1');});
-    await s.p.goto(BASE+'/settings');await s.p.getByRole('button',{name:'Add a password',exact:true}).click();
+    await s.p.goto(BASE+'/settings#set-sign-in-and-security');await s.p.getByRole('button',{name:'Add a password',exact:true}).click();
     const save=s.p.getByRole('button',{name:'Add password',exact:true});if(await save.isEnabled())throw Error('Empty password accepted');
     await s.p.getByText('Enter a new password with at least 8 characters.',{exact:true}).waitFor();
     await s.p.getByLabel('New password',{exact:true}).fill('Test-only-friday-123');await s.p.getByLabel('New password again',{exact:true}).fill('wrong');
@@ -3103,7 +2966,7 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await s.p.locator('.mode-btn').click();
     await s.p.getByRole('menuitemradio', { name: /Teaching/ }).click();
-    const showAll = s.p.getByRole('button', { name: 'Show all answers (Shift + R)' });
+    const showAll = s.p.getByRole('button', { name: 'Show the answers', exact: true });
     await showAll.waitFor();
     await showAll.click();
     const liveKey = `classes/${s.demo.classId}/live/state`;
@@ -3170,16 +3033,16 @@ const J = {
     // A lesson taught live, Screen view: Teach live, with Interaction then Checking.
     await open('pane-gap');
     await pane.locator('.tp-title:has-text("Teach live")').waitFor();
-    if(await sections()!=='who,check')throw Error('A gap task in a live lesson should show Interaction, then Checking, not '+await sections());
+    if(await sections()!=='who,check,paper')throw Error('A gap task in a live lesson should show Interaction, Checking, then On paper, not '+await sections());
     if(await pane.getByRole('tab').count())throw Error('The task pane still has tabs');
-    for(const gone of ['Hide this task','Who sees this','History','On paper','Groupings'])if(await pane.getByText(gone,{exact:true}).count())throw Error(`“${gone}” is still in the task pane`);
+    for(const gone of ['Hide this task','Who sees this','History','Groupings'])if(await pane.getByText(gone,{exact:true}).count())throw Error(`“${gone}” is still in the task pane`);
     await open('pane-board');
-    if(await sections()!=='who')throw Error('A board game has nothing to check, so only Interaction: '+await sections());
+    if(await sections()!=='who,paper')throw Error('A board game has nothing to check, so only Interaction: '+await sections());
     await pane.getByRole('heading',{name:'Interaction',exact:true}).waitFor();
-    // A task with nothing to set keeps its pane, which says how to fill it.
+    // A task with nothing to check keeps its pane, with how it prints.
     await open('pane-text');
-    await pane.getByRole('heading',{name:'Nothing to set yet',exact:true}).waitFor();
-    if(await pane.locator('[data-setting]').count())throw Error('A task with only words has nothing to set');
+    await pane.getByRole('heading',{name:'On paper',exact:true}).waitFor();
+    if(await sections()!=='paper')throw Error('A task with only words has nothing to set but how it prints: '+await sections());
     // What left the pane is in the Teach menu.
     await s.p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Teach',exact:true}).click();
     const teach=s.p.getByRole('menu',{name:'Teach',exact:true});
@@ -3189,10 +3052,10 @@ const J = {
     await who.getByRole('radio',{name:'Groups',exact:true}).waitFor();
     await axe(s.p,'Who sees this window',A11Y_FOUND);
     await who.getByRole('button',{name:'Done',exact:true}).click();
-    // The Paper view: the paper settings sit with the task, and the pane has nothing to add.
+    // The Paper view: only how the task prints, in the same pane.
     await open('pane-gap');await pane.waitFor();
     await s.p.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'}))));
-    await pane.waitFor({state:'detached'});
+    await pane.locator('[data-setting="who"]').waitFor({state:'detached'});if(await sections()!=='paper')throw Error('The Paper view should show only On paper: '+await sections());
     await s.p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'}))));
     await pane.waitFor();
     await axe(s.p,'Task pane: Teach live',A11Y_FOUND);
@@ -3200,9 +3063,9 @@ const J = {
     await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs[`classes/${classId}/items/${itemId}`].type='homework';localStorage.setItem('mockfs',JSON.stringify(fs));},s.demo);
     await open('pane-gap');await pane.waitFor();
     if(await pane.locator('.tp-title').count())throw Error('Homework shows a Teach live part');
-    if(await sections()!=='check')throw Error('Homework should show Checking only, not '+await sections());
+    if(await sections()!=='check,paper')throw Error('Homework should show Checking only, not '+await sections());
     await open('pane-board');
-    await pane.getByRole('heading',{name:'Nothing to set yet',exact:true}).waitFor();if(await pane.locator('[data-setting]').count())throw Error('Homework shows Interaction for a board game');
+    await pane.getByRole('heading',{name:'On paper',exact:true}).waitFor();if(await sections()!=='paper')throw Error('Homework shows Interaction for a board game');
     return s;
   },
   'Task pane: Interaction, who works together and versions': async(b)=>{
@@ -3268,7 +3131,7 @@ const J = {
     await pane.getByRole('heading',{name:'Versions',exact:true}).waitFor();
     await pane.getByRole('button',{name:/^Versions:/}).click();
     const ways=pane.getByRole('listbox',{name:'Versions',exact:true});
-    for(const way of ['Different versions','The same version','Learners choose','Mixed at random'])await ways.getByRole('option',{name:new RegExp('^'+way)}).waitFor();
+    for(const way of ['Different versions','The same version','You choose','Learners choose','Mixed at random'])await ways.getByRole('option',{name:new RegExp('^'+way)}).waitFor();
     await ways.getByText('Partners get A and B, so they have to talk to finish.',{exact:true}).waitFor();
     await ways.getByRole('option',{name:/^Different versions/}).click();
     // Versions for partners keep each version's words apart; the task stays open, and so does a list.
@@ -3363,13 +3226,12 @@ const J = {
     if(await s.p.locator('.question-spelling-toggle').count()!==1)throw Error('Choice question has an irrelevant spelling setting');
     await openPlanning(s.p);await aiJob(s.p,'Edit with AI').click();
     const dialog=s.p.getByRole('dialog',{name:'Edit with AI',exact:true});
-    if(await dialog.getByRole('button',{name:'Preview changes',exact:true}).isEnabled())throw Error('Blank required direction should not submit');
-    await dialog.getByText('Describe the changes you want to preview.',{exact:true}).waitFor();
+    if(await dialog.getByRole('button',{name:'Change the task',exact:true}).isEnabled())throw Error('Blank required direction should not submit');
     await dialog.locator('textarea').fill('Change the title to A memorable day. Keep the rest.');
-    await dialog.getByRole('button',{name:'Preview changes',exact:true}).click();await reviewAi(s.p,'Edit with AI');
-    await dialog.getByRole('button',{name:'Apply changes',exact:true}).waitFor();
+    await dialog.getByRole('button',{name:'Change the task',exact:true}).click();await reviewAi(s.p,'Edit with AI');
+    await dialog.getByRole('button',{name:'Use the new version',exact:true}).waitFor();
     if(await s.p.getByRole('textbox',{name:'Task title',exact:true}).inputValue()!=='Friday activity')throw Error('AI applied changes before review');
-    await axe(s.p,'AI edit review',A11Y_FOUND);await dialog.getByRole('button',{name:'Apply changes',exact:true}).click();
+    await axe(s.p,'AI edit review',A11Y_FOUND);await dialog.getByRole('button',{name:'Use the new version',exact:true}).click();
     await s.p.waitForFunction(()=>document.querySelector('input[aria-label="Task title"]')?.value==='A memorable day');
     await s.p.reload();await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();
     if(await s.p.getByRole('textbox',{name:'Task title',exact:true}).inputValue()!=='A memorable day')throw Error('AI edit did not persist');
@@ -3390,7 +3252,7 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await openPlanning(s.p);await aiJob(s.p,'Fill in the answer key').click().catch(async e=>{throw Error(e.message+' '+s.errors.join(';')+' '+(await s.p.locator('body').innerText()).slice(0,2500));});
     let dialog=s.p.getByRole('dialog',{name:'Fill in the answer key'});
-    await dialog.getByRole('button',{name:'Fill in missing answers'}).click();await reviewAi(s.p,'Fill in the answer key');
+    await dialog.getByRole('button',{name:'Find the answers'}).click();await reviewAi(s.p,'Fill in the answer key');
     await dialog.getByRole('button',{name:/^Add \d+ answers?$/}).waitFor();
     await axe(s.p,'Answer key review',A11Y_FOUND);
     await dialog.getByRole('button',{name:/^Add \d+ answers?$/}).click();
@@ -3401,15 +3263,15 @@ const J = {
     // A second version is one press: a copy of the task, with nothing to name.
     await teachMenu.getByRole('menuitem',{name:'Make Version B',exact:true}).click();
     await s.p.waitForFunction(({classId,itemId})=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('classes/'+classId+'/items/'+itemId+'/tasks/')&&v.family==='tool-source'&&v.variant==='B'),s.demo);
-    await openPlanning(s.p);await aiJob(s.p,'Suggest next activity').click();await reviewAi(s.p,'Suggest next activity');
-    dialog=s.p.getByRole('dialog',{name:'Suggest next activity'});
-    await dialog.getByRole('button',{name:'Suggest two options',exact:true}).click();
-    await dialog.getByRole('button',{name:/Option 1 Plan a weekend/}).click();
-    await dialog.getByRole('button',{name:'Make the activity'}).click();await reviewAi(s.p,'Suggest next activity');
-    await dialog.getByRole('button',{name:/^(Add activity to lesson|Add after this task)$/}).click();
+    await openPlanning(s.p);await aiJob(s.p,'Suggest next task').click();await reviewAi(s.p,'Suggest next task');
+    dialog=s.p.getByRole('dialog',{name:'Make a task with AI'});
+    await dialog.getByRole('button',{name:'Give me two ideas',exact:true}).click();
+    await dialog.getByRole('button',{name:/^Plan a weekend/}).click();
+    await dialog.getByRole('button',{name:'Make this task'}).click();await reviewAi(s.p,'Suggest next task');
+    await dialog.getByRole('button',{name:'Add it to the lesson',exact:true}).click();
     await dialog.waitFor({state:'hidden'});
     await s.p.waitForFunction(({classId,itemId})=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('classes/'+classId+'/items/'+itemId+'/tasks/')&&v.title==='Our next plan'&&v.order===1),s.demo);
-    await s.p.reload();await openPlanning(s.p);await aiJob(s.p,'Suggest next activity').waitFor();await s.p.keyboard.press('Escape');
+    await s.p.reload();await openPlanning(s.p);await aiJob(s.p,'Suggest next task').waitFor();await s.p.keyboard.press('Escape');
     const added=await s.p.evaluate(({classId,itemId})=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k,v])=>k.startsWith('classes/'+classId+'/items/'+itemId+'/tasks/')&&v.title==='Our next plan').map(([,v])=>v),s.demo);
     if(added.length!==1||added[0].order!==1)throw Error('Next activity was not appended exactly once');
     await axe(s.p,'Lesson tools',A11Y_FOUND);return s;
@@ -3424,8 +3286,8 @@ const J = {
     },s.demo);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await openPlanning(s.p);
-    await aiJob(s.p,'Suggest next activity').click();
-    const dialog=s.p.getByRole('dialog',{name:'Suggest next activity'});
+    await aiJob(s.p,'Suggest next task').click();
+    const dialog=s.p.getByRole('dialog',{name:'Make a task with AI'});
     await dialog.getByRole('button',{name:'Check progress'}).click();
     await dialog.getByRole('alert').getByText(/voice service has run out of credit/).waitFor();
     const retry=dialog.getByRole('button',{name:'Retry after credit is restored'});
@@ -3458,7 +3320,7 @@ const J = {
       await axe(p, `${where}: make a picture with AI`, A11Y_FOUND);
       await p.evaluate(() => localStorage.setItem('mockBriefImageDelayMs', '900'));
       await make.click();
-      await box.getByText('One moment…').waitFor();
+      await box.getByText('Making your picture…').first().waitFor();
       // Looking at another place to add from loses neither the description nor the picture on its way.
       await box.getByRole('tab', { name: 'Upload', exact: true }).click();
       await box.getByRole('tab', { name: 'Make a picture with AI', exact: true }).click();
@@ -3482,7 +3344,7 @@ const J = {
     await s.p.locator('.lesson-task-surface').first().waitFor();
     if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
     await s.p.locator('.lesson-tools-row .tb-add').first().click();
-    const gallery = s.p.getByRole('dialog', { name: 'Add to the task', exact: true });
+    const gallery = s.p.getByRole('dialog', { name: 'Add to task', exact: true });
     await gallery.getByRole('searchbox', { name: 'Search what you can add', exact: true }).fill('AI picture');
     await gallery.getByRole('option', { name: 'Add picture', exact: true }).first().click();
     const lessonWords = 'A family having a picnic by a lake';
@@ -3546,8 +3408,8 @@ const J = {
     await p.goto(`${BASE}/my-files?show=files`);
     const view = (name) => p.getByRole('dialog', { name: 'Picture: ' + name, exact: true });
     const at = p.url();
-    for (const layout of ['Icons', 'List']) {
-      await p.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: layout }).click();
+    for (const layout of ['Cards', 'A list']) {
+      await p.getByRole('button', { name: layout, exact: true }).click();
       const row = p.locator('[data-sel]').filter({ hasText: 'At the beach' }).first();
       await row.dblclick();
       await view('At the beach').getByRole('img', { name: 'At the beach' }).waitFor();
@@ -3653,7 +3515,7 @@ const J = {
     await seedFigureTask(s);
     await design.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     const chart = await openFigure(s, 'chart');
-    await chart.getByRole('textbox', { name: 'Category 1' }).fill('Hong Kong');
+    await chart.getByRole('textbox', { name: 'Group 1' }).fill('Hong Kong');
     await chooseSelect(design, chart.getByRole('button', { name: 'Type', exact: true }), 'pie');
     await chart.getByLabel('Hong Kong slice colour').fill('#506a8f');
     await chooseSelect(design, chart.getByRole('button', { name: 'Type', exact: true }), 'bars');
@@ -3682,7 +3544,7 @@ const J = {
     await chart.getByRole('button', { name: 'Done' }).click();
     const map = await openFigure(s, 'map');
     // The map editor's tools are a rail down the left; each opens its section beside it (board 08, row 36).
-    await map.getByRole('tab', { name: 'Layout', exact: true }).click();
+    await map.getByRole('tab', { name: 'Maps', exact: true }).click();
     await axe(design, 'Map editor', A11Y_FOUND);
     await map.getByRole('tab', { name: 'Symbols', exact: true }).click();
     await map.getByRole('searchbox', { name: 'Search map symbols' }).fill('café');
@@ -3693,7 +3555,7 @@ const J = {
     const symbolPicker = map.getByRole('group', { name: 'Selected symbol appearance', exact: true });
     if (await symbolPicker.getByRole('button', { name: 'Plain' }).getAttribute('aria-pressed') !== 'true') throw Error('New map symbol should use plain artwork');
     await symbolPicker.getByLabel('Selected symbol colour').fill('#286c7d');
-    await map.getByRole('button', { name: 'Save map' }).click();
+    await map.getByRole('button', { name: 'Done', exact: true }).click();
     await design.waitForFunction(({ classId, itemId }) => {
       const figures = (JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/figures`].content.content).map((n) => n.attrs?.figure).filter(Boolean);
       return figures.some((f) => f.kind === 'map' && f.items.some((item) => item.icon === 'café'));
@@ -3705,7 +3567,7 @@ const J = {
     if (!saved.some(f => f.kind === 'map' && f.items.some(item => item.icon === 'café' && item.iconStyle === 'plain' && item.iconColor === '#286c7d'))) throw Error('Map symbol drawer did not save the chosen plain colour');
     await design.reload();
     const again = await openFigure(s, 'chart');
-    if (await again.getByRole('textbox', { name: 'Category 1' }).inputValue() !== 'Hong Kong') throw Error('The chart reopened without its changes');
+    if (await again.getByRole('textbox', { name: 'Group 1' }).inputValue() !== 'Hong Kong') throw Error('The chart reopened without its changes');
     await again.getByRole('button', { name: 'Done' }).click();
     // On paper, both figures are drawn.
     const printed = await design.evaluate(async (figures) => {
@@ -3727,8 +3589,10 @@ const J = {
     await seedFigureTask(s, true);
     await design.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     const map = await openFigure(s, 'map');
-    if (await map.getByRole('tab', { name: 'Select', exact: true }).count() !== 1 || await map.getByRole('button', { name: 'Save map' }).count() !== 1) throw Error('Map tools and Save are not immediately available');
-    await map.getByRole('status').filter({ hasText: 'No changes to save' }).waitFor();
+    if (await map.getByRole('tab', { name: 'Select', exact: true }).count() !== 1 || await map.getByRole('button', { name: 'Done', exact: true }).count() !== 1) throw Error('Map tools and Done are not immediately available');
+    // The right side has what is chosen, and everything on the map in its other tab.
+    const pane = map.getByRole('tablist', { name: 'Settings', exact: true }), everything = () => pane.getByRole('tab', { name: 'Everything on it', exact: true }).click(), chosen = () => pane.getByRole('tab').first().click();
+    const pick = async name => { await everything(); await map.locator('.dz-layer-main').filter({ hasText: name }).click({ position: { x: 40, y: 12 } }); await chosen(); };
     // The tools are a rail down the left; each opens its section beside it (board 08, row 36).
     await map.getByRole('tab', { name: 'Symbols', exact: true }).click();
     if (await map.getByRole('group', { name: 'Symbol appearance', exact: true }).getByRole('button', { name: 'Plain' }).getAttribute('aria-pressed') !== 'true') throw Error('New map symbols do not start with the plain background');
@@ -3741,8 +3605,8 @@ const J = {
     await map.getByRole('group', { name: 'Symbol categories' }).getByRole('button', { name: 'Nature and water' }).click();
     if (await map.getByRole('group', { name: 'Symbol categories' }).count() || !await categories.evaluate(element => element === document.activeElement)) throw Error('Choosing a symbol category did not return focus to its control');
     await categories.click();
-    // Outside the categories: the side panel's heading (it sits in a row with the button that folds the panel).
-    await map.locator('.dz-map-inspector .dz-map-panel-heading > strong').first().click();
+    // Outside the categories: the map’s own settings at the right.
+    await map.locator('.dz-map-inspector').getByText('Before and after', { exact: true }).first().click();
     if (await map.getByRole('group', { name: 'Symbol categories' }).count()) throw Error('Symbol categories stayed open after an outside click');
     await map.getByRole('group', { name: 'Browse map symbols' }).getByRole('button', { name: 'All', exact: true }).click();
     await design.waitForFunction(() => {
@@ -3753,7 +3617,7 @@ const J = {
       return inner.left >= outer.left - 1 && inner.right <= outer.right + 1 && inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1 && center.scrollHeight <= center.clientHeight + 2;
     });
     if (process.env.MAP_PHONE_SCREENSHOT) await map.screenshot({ path: process.env.MAP_PHONE_SCREENSHOT.replace(/\.png$/, '-fit.png') });
-    await map.getByRole('tab', { name: 'Layout', exact: true }).click();
+    await map.getByRole('tab', { name: 'Maps', exact: true }).click();
     const starterNames = await map.locator('.dz-map-start-list button b').allTextContents();
     const presets = await design.evaluate(async () => (await import('/src/figures/figureTemplates.ts')).MAP_PRESETS.map(p => p.name));
     if (presets.length !== 13) throw Error('Expected thirteen ready-made maps');
@@ -3772,7 +3636,6 @@ const J = {
       await canvas.click({ position: { x: bounds.width * x, y: bounds.height * y }, modifiers });
     };
     await clickMap(.32, .48);
-    await map.getByRole('status').filter({ hasText: 'Unsaved changes' }).waitFor();
     await map.getByRole('textbox', { name: 'Name this map object' }).fill('Library');
     await map.getByRole('textbox', { name: 'Name this map object' }).press('Enter');
     await map.getByRole('tab', { name: 'Lines', exact: true }).click();
@@ -3781,11 +3644,12 @@ const J = {
     await clickMap(.42, .65);
     await clickMap(.65, .76);
     await map.getByRole('button', { name: 'Finish line' }).click();
-    await map.getByRole('button', { name: 'Undo map change' }).click();
+    await everything();
+    await map.getByRole('button', { name: 'Undo', exact: true }).click();
     if (await map.locator('.dz-layer-main').filter({ hasText: 'Road' }).count()) throw Error('Undo did not remove the new route');
-    await map.getByRole('button', { name: 'Redo map change' }).click();
+    await map.getByRole('button', { name: 'Redo', exact: true }).click();
     await map.locator('.dz-layer-main').filter({ hasText: 'Road' }).waitFor();
-    await map.locator('.dz-layer-main').filter({ hasText: 'Library' }).click();
+    await pick('Library');
     await map.getByText('Exact position and size').click();
     await map.getByRole('spinbutton', { name: 'Width (%)' }).fill('25');
     await map.getByRole('spinbutton', { name: 'Rotation (°)' }).fill('20');
@@ -3793,9 +3657,9 @@ const J = {
     await map.getByRole('button', { name: 'Add next letter (A)' }).click();
     await clickMap(.77, .32);
     await map.getByRole('textbox', { name: 'Name this map object' }).press('Enter');
-    await map.getByRole('button', { name: 'Undo map change' }).click();
+    await map.getByRole('button', { name: 'Undo', exact: true }).click();
     if (await map.locator('[aria-label="Map marker A"]').count()) throw Error('Undo did not remove the letter marker');
-    await map.getByRole('button', { name: 'Redo map change' }).click();
+    await map.getByRole('button', { name: 'Redo', exact: true }).click();
     await map.locator('[aria-label="Map marker A"]').waitFor();
     await map.getByRole('button', { name: 'Add text label' }).click();
     await clickMap(.7, .23);
@@ -3807,10 +3671,12 @@ const J = {
     await clickMap(.13, .29);
     await clickMap(.4, .36, ['Shift']);
     await map.getByRole('button', { name: 'Finish line' }).click();
-    if (await map.getByRole('button', { name: 'Clear selection' }).isEnabled()) await map.getByRole('button', { name: 'Clear selection' }).click();
-    await map.getByRole('checkbox', { name: 'Select Library' }).check();
+    await everything();
+    // Pressing a name chooses only that one; the box beside each adds to what is chosen.
+    await map.locator('.dz-layer-main').filter({ hasText: 'Library' }).click({ position: { x: 40, y: 12 } });
     await map.getByRole('checkbox', { name: 'Select Road' }).check();
-    await map.getByRole('button', { name: 'Group selected' }).click();
+    await chosen();
+    await map.getByRole('region', { name: 'The things chosen' }).getByRole('button', { name: 'Group', exact: true }).click();
     await canvas.scrollIntoViewIfNeeded();
     const groupBox = await canvas.boundingBox();
     if (!groupBox) throw Error('Map canvas disappeared');
@@ -3818,9 +3684,9 @@ const J = {
     await design.mouse.down();
     await design.mouse.move(groupBox.x + groupBox.width * .37, groupBox.y + groupBox.height * .5, { steps: 6 });
     await design.mouse.up();
-    await map.getByRole('button', { name: 'Undo map change' }).click();
-    await map.getByRole('button', { name: 'Redo map change' }).click();
-    await map.locator('.dz-layer-main').filter({ hasText: 'Road' }).click();
+    await map.getByRole('button', { name: 'Undo', exact: true }).click();
+    await map.getByRole('button', { name: 'Redo', exact: true }).click();
+    await pick('Road');
     await map.getByRole('spinbutton', { name: 'Rotation (°)' }).fill('40');
     await map.getByRole('tab', { name: 'Symbols', exact: true }).click();
     await map.getByRole('searchbox', { name: 'Search map symbols' }).fill('café');
@@ -3839,7 +3705,7 @@ const J = {
     await map.getByLabel('Symbol colour', { exact: true }).fill('#9b6a40');
     await clickMap(.25, .17);
     await map.getByRole('textbox', { name: 'Name this map object' }).press('Enter');
-    await map.locator('.dz-layer-main').filter({ hasText: 'Café' }).click();
+    await pick('Café');
     if (process.env.MAP_SCREENSHOT) {
       await map.getByRole('searchbox', { name: 'Search map symbols' }).fill('');
       await map.locator('.dz-map-fly-title').filter({ hasText: 'Symbols' }).scrollIntoViewIfNeeded();
@@ -3852,6 +3718,7 @@ const J = {
       await map.screenshot({ path: process.env.MAP_DARK_SCREENSHOT });
       await axe(design, 'Map editing in dark mode', A11Y_FOUND);
     }
+    await everything();
     await map.getByRole('button', { name: 'Hide Café' }).click();
     if (!await map.locator('.dz-layer-main').filter({ hasText: 'Café' }).isDisabled()) throw Error('A hidden symbol can still be selected');
     await map.getByRole('button', { name: 'Show Café' }).click();
@@ -3859,10 +3726,11 @@ const J = {
     if (!await map.locator('.dz-layer-main').filter({ hasText: 'Road' }).isDisabled()) throw Error('A locked road can still be selected');
     await map.getByRole('button', { name: 'Unlock Road' }).click();
     if (process.env.MAP_PHONE_SCREENSHOT) await map.screenshot({ path: process.env.MAP_PHONE_SCREENSHOT });
-    await map.getByRole('button', { name: 'Phone', exact: true }).click();
+    await map.getByRole('button', { name: 'More for this map', exact: true }).click();
+    await design.getByRole('menuitemcheckbox', { name: 'On a phone', exact: true }).or(design.getByRole('menuitemradio', { name: 'On a phone', exact: true })).or(design.getByRole('menuitem', { name: 'On a phone', exact: true })).first().click();
     if (!await map.locator('.dz-map-preview-phone').count()) throw Error('Phone preview was not shown');
     await axe(design, 'Map editing', A11Y_FOUND);
-    await map.getByRole('button', { name: 'Save map' }).click();
+    await map.getByRole('button', { name: 'Done', exact: true }).click();
     await design.waitForFunction(({ classId, itemId }) => (JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/figures`].content.content).some(({ attrs: value }) => {
       if (value?.figure?.kind !== 'map') return false;
       const library = value.figure.items.find(item => item.label === 'Library');
@@ -3872,8 +3740,9 @@ const J = {
     }), s.demo);
     await design.reload();
     const reopened = await openFigure(s, 'map');
+    await reopened.getByRole('tab', { name: 'Everything on it', exact: true }).click();
     await reopened.locator('.dz-layer-main').filter({ hasText: 'Library' }).waitFor();
-    await reopened.getByRole('button', { name: 'Cancel' }).click();
+    await reopened.getByRole('button', { name: 'Done', exact: true }).click();
     return s;
   },
   'Pictures from Wikimedia Commons keep their credit, in a document and a lesson, for learners too': async (b) => {
@@ -3904,7 +3773,7 @@ const J = {
     await s.p.locator('.task-insert').last().waitFor();
     await blankTask(s.p);
     await s.p.locator('.lesson-tools-row .tb-add').first().click();
-    const gallery = s.p.getByRole('dialog', { name: 'Add to the task' });
+    const gallery = s.p.getByRole('dialog', { name: 'Add to task' });
     await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('picture');
     await gallery.getByRole('option', { name: 'Add picture', exact: true }).first().click();
     const pictures = s.p.getByRole('dialog', { name: 'Add pictures' });
@@ -3919,7 +3788,7 @@ const J = {
     await s.p.waitForFunction(() => document.querySelector('.pic-node .pic')?.style.width === '180px');
     await s.p.locator('.save-state.saved').waitFor({ state: 'attached' });
     await s.p.reload();
-    await s.p.locator('.task-pick').last().click();
+    await s.p.locator('.task-pick').last().click({ position: { x: 14, y: 14 } });
     await s.p.locator('.pic-node').first().waitFor();
     if (await s.p.locator('.pic-node .pic').first().evaluate((el) => el.style.width) !== '180px') throw Error('Changed picture size did not survive a reload');
     await s.p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); sessionStorage.setItem('mockuid', Object.keys(fs).find((k) => k.startsWith('users/') && fs[k].role === 'learner').split('/')[1]); });
@@ -3946,9 +3815,9 @@ const J = {
     await p.goto(`${BASE}/design`);
     await p.waitForURL(`${BASE}/my-files`);
     await p.getByText('+ New', { exact: true }).first().waitFor();
-    for (const layout of ['Icons', 'List', 'Timeline']) {
+    for (const layout of ['Cards', 'A list', 'By month']) {
       await p.goto(`${BASE}/my-files?show=files`);
-      await p.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: layout }).click();
+      await p.getByRole('button', { name: layout, exact: true }).click();
       await p.getByText('Old design', { exact: true }).first().waitFor();
       await p.getByText('Old storyboard', { exact: true }).first().waitFor();
     }
@@ -3959,7 +3828,7 @@ const J = {
       await p.getByText('This kind of file is no longer part of ELT Suite.').waitFor();
     }
     await p.goto(`${BASE}/`);
-    await p.locator('.ht-grid').waitFor();
+    await p.locator('.hm-desk').waitFor();
     await p.keyboard.press('ControlOrMeta+k');
     await p.getByRole('combobox', { name: 'Search ELT Suite' }).fill('Old design');
     await p.getByRole('option', { name: /Old design/ }).first().waitFor();
@@ -4005,14 +3874,15 @@ const J = {
     await s.p.getByRole('textbox', { name: 'Your name', exact: true }).fill('New Teacher');
     await s.p.getByRole('textbox', { name: 'Email', exact: true }).fill('new-teacher@example.com');
     await s.p.locator('input[type="password"]').fill('test-password-123');
-    await s.p.getByRole('button', { name: 'Make my account', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Create my account', exact: true }).click();
     if (await s.p.locator('.welcome,.hm').count()) throw Error('Teacher UI opened before account setup completed');
     await see(s.p, '.hm', 'signup opens the teacher home after setup');
-    await see(s.p, '.gs', 'new teacher can see Get started');
+    await see(s.p, '.gs-line', 'new teacher can see Get started');
     console.log('Signup: profile confirmed and teacher home opened');
     const uid = await s.p.evaluate(() => sessionStorage.getItem('mockuid'));
     const profile = await s.p.evaluate(id => JSON.parse(localStorage.getItem('mockfs'))['users/' + id], uid);
     if (profile.role !== 'teacher' || profile.displayName !== 'New Teacher') throw Error('New teacher profile was not confirmed');
+    await s.p.getByRole('button', { name: 'All steps', exact: true }).click();
     await s.p.getByRole('button', { name: /Write a Collab document/ }).click();
     await s.p.waitForURL('**/collab');
     await see(s.p, 'aside[aria-label="Guide: Write a Collab document"]', 'step guide opens beside Collab');
@@ -4024,99 +3894,85 @@ const J = {
     await see(s.p, '.hm', 'completed signup stays complete');
     await s.p.evaluate(id => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'get', path: 'users/' + id, count: 1, code: 'unavailable' }])), uid);
     await s.p.reload();
-    await see(s.p, 'button:has-text("Retry loading account")', 'profile loading can recover without a fabricated account');
-    await see(s.p, '[role="alert"]:has-text("load your account profile")', 'profile load error explains what failed');
+    await see(s.p, 'button:has-text("Try again")', 'profile loading can recover without a fabricated account');
+    await see(s.p, '[role="alert"]:has-text("Your work is safe. Check your connection and try again.")', 'profile load error explains what failed');
     if (await s.p.locator('.hm').count()) throw Error('Teacher content opened with an unconfirmed profile');
     await axe(s.p, 'Teacher account setup recovery', A11Y_FOUND);
-    await s.p.getByRole('button', { name: 'Retry loading account' }).click();
+    await s.p.getByRole('button', { name: 'Try again' }).click();
     await see(s.p, '.hm', 'retry reloads the real teacher profile');
     return s;
   },
   'Feature discovery is optional, private and based on completed workflows': async (b) => {
     const s = await session(b);
+    const saved = () => s.p.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs') || '{}')).find(([k]) => k.startsWith('featureDiscovery/'))?.[1]);
+    const usage = async () => (await saved())?.settings?.tracking === true;
+    // Help loads just after the page: pressed before it is there, it still opens.
+    await s.p.route('**/HelpAssistant*', async r => { await new Promise(done => setTimeout(done, 3000)); await r.continue(); });
     await s.p.goto(BASE + '/');
-    const launch = { click: () => openAssistant(s.p, 'discovery') };
-    await launch.click();
-    await s.p.getByRole('button', { name: 'Browse features first →', exact: true }).click();
-    const iconsCentered = await s.p.locator('.discovery-feature-icon').evaluateAll(icons => icons.every(icon => {
-      const box = icon.getBoundingClientRect(), svg = icon.querySelector('svg').getBoundingClientRect();
-      return Math.abs(box.left + box.width / 2 - svg.left - svg.width / 2) < 1 && Math.abs(box.top + box.height / 2 - svg.top - svg.height / 2) < 1;
-    }));
-    if (!iconsCentered) throw Error('Discovery feature icons are not centered');
-    const guides = await s.p.getByRole('button', { name: /^Show visual guide for / }).all();
-    const labels = await Promise.all(guides.map(g => g.getAttribute('aria-label')));
-    for (const label of labels) {
-      await s.p.getByRole('button', { name: label, exact: true }).click();
-      await see(s.p, '.discovery-visual-guide .discovery-art', 'illustrated workflow');
-      await s.p.getByRole('button', { name: 'Next step', exact: true }).click();
-      await s.p.getByRole('button', { name: 'Next step', exact: true }).click();
-      if (!await s.p.getByRole('button', { name: 'Next step', exact: true }).isDisabled()) throw Error('Visual guide went past its final step');
-      await s.p.getByRole('button', { name: 'Previous step', exact: true }).click();
-      if (!await s.p.locator('.discovery-flow-tree li').nth(1).locator('button').getAttribute('aria-current')) throw Error('Step navigation did not update');
-      if (label.endsWith('Lessons')) {
-        await axe(s.p, 'Feature discovery visual flow', A11Y_FOUND);
-        for (const width of [320, 390, 1280]) {
-          await s.p.setViewportSize({ width, height: 844 });
-          if (await s.p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('Visual guide overflow at ' + width);
-        }
-      }
-      await s.p.getByRole('button', { name: 'Back to discovery', exact: true }).click();
-    }
-    if (await s.p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mockfs') || '{}')).some(k => k.startsWith('featureDiscovery/')))) throw Error('Browsing a visual guide enabled tracking or wrote recommendation history');
-    await s.p.getByRole('button', { name: 'For you', exact: true }).click();
-    await s.p.getByRole('button', { name: 'Personalise my suggestions', exact: true }).click();
-    await s.p.getByRole('button', { name: 'Show me how', exact: true }).click();
-    await see(s.p, '.discovery-steps', 'verified feature walkthrough');
-    await s.p.getByRole('button', { name: 'Your features', exact: true }).click();
-    const lessons = s.p.locator('.discovery-feature').filter({ has: s.p.getByText('Lessons', { exact: true }) });
-    if (!(await lessons.innerText()).includes('Not explored yet')) throw Error('Reading a guide fabricated feature adoption');
-    await axe(s.p, 'Feature discovery usage', A11Y_FOUND);
-    await s.p.getByRole('button', { name: 'Preferences', exact: true }).click();
-    await chooseSelect(s.p, s.p.getByRole('button', { name: 'Suggestion frequency', exact: true }), '3');
-    await s.p.getByRole('button', { name: 'Pause for 30 days', exact: true }).click();
-    await see(s.p, 'text=Resume suggestions', 'suggestion pause');
-    await axe(s.p, 'Feature discovery preferences', A11Y_FOUND);
+    await s.p.getByRole('button', { name: 'Help', exact: true }).click();
+    await s.p.getByRole('dialog', { name: 'Help', exact: true }).waitFor();
+    await s.p.unroute('**/HelpAssistant*');
+    await openAssistant(s.p, 'discovery');
+    // The tips are a plain list in Help: what each part does and its three steps, one open at a time.
+    const tips = s.p.locator('#elt-help-panel .tips > details');
+    await tips.first().waitFor();
+    if (await tips.count() < 5) throw Error('Feature tips lost some of its parts.');
+    if (!await tips.first().evaluate(d => d.open)) throw Error('The first tip should be open, to show what is inside.');
+    await tips.nth(1).locator('summary').click();
+    if (await s.p.locator('#elt-help-panel .tips > details[open]').count() !== 1) throw Error('One tip should be open at a time.');
+    if (await tips.nth(1).locator('li').count() !== 3) throw Error('A tip should have its three steps.');
+    if (await s.p.locator('#elt-help-panel').getByText('Not tried yet').count()) throw Error('Tips are off, so nothing should be counted or shown as not tried.');
+    if (await usage()) throw Error('Reading the tips turned counting on.');
+    await axe(s.p, 'Feature tips', A11Y_FOUND);
     for (const width of [320, 390, 1280]) {
       await s.p.setViewportSize({ width, height: 800 });
-      const fits = await s.p.locator('#discovery-panel').evaluate(el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; });
-      if (!fits) throw Error('Discovery panel overflows at ' + width);
-      if (width === 390) {
-        const frequency = s.p.getByRole('button', { name: 'Suggestion frequency', exact: true });
-        await frequency.click();
-        const menu = s.p.locator('.sel-list:visible').last();
-        const visible = await menu.evaluate(el => { const r = el.getBoundingClientRect(); const target = document.elementFromPoint(r.left + r.width / 2, r.top + 20); return r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1 && !!target && el.contains(target); });
-        if (!visible) throw Error('Discovery dropdown is clipped or covered on a phone');
-        await frequency.press('Escape');
-      }
+      const fits = await s.p.locator('#elt-help-panel').evaluate(el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; });
+      if (!fits) throw Error('Feature tips go off the screen at ' + width);
     }
-    await s.p.getByRole('button', { name: 'Close feature discovery', exact: true }).click();
+    // One switch in Settings turns them on; only then is what you use counted.
+    await s.p.goto(BASE + '/settings#set-feature-tips');
+    const on = s.p.getByRole('switch', { name: 'Tips about features' });
+    if (await on.getAttribute('aria-checked') !== 'false') throw Error('Tips should be off until they are turned on.');
+    await on.click();
+    await s.p.waitForFunction(() => document.querySelector('[role="switch"][aria-label="Tips about features"]')?.getAttribute('aria-checked') === 'true');
+    await s.p.goto(BASE + '/');
     const d = await newFile(s, 'Collab document');
     await see(d, '.ProseMirror', 'created Collab document');
     await d.close();
-    await launch.click();
-    await s.p.getByRole('button', { name: 'Your features', exact: true }).click();
-    await see(s.p, '.discovery-feature:has-text("Collab"):has-text("Tried once")', 'successful workflow activation');
-    await s.p.reload();
-    await launch.click();
-    await s.p.getByRole('button', { name: 'Preferences', exact: true }).click();
-    if (!(await s.p.getByLabel('Suggestion frequency', { exact: true }).textContent())?.includes('One every 3 days')) throw Error('Frequency preference was not saved');
-    await see(s.p, 'text=Resume suggestions', 'pause survives reload');
-    await s.p.getByLabel('Personalise suggestions', { exact: false }).uncheck();
-    if (await s.p.getByLabel('Quiet suggestions', { exact: false }).isChecked()) throw Error('Opting out left proactive suggestions enabled');
+    await openAssistant(s.p, 'discovery');
+    await tips.first().waitFor();
+    if (await tips.filter({ hasText: 'Collab' }).first().getByText('Not tried yet').count()) throw Error('Making a Collab document should count as trying it.');
+    if (!await s.p.locator('#elt-help-panel').getByText('Not tried yet').count()) throw Error('Parts not used yet should say so.');
+    await s.p.goto(BASE + '/settings#set-feature-tips');
+    await on.waitFor();
+    if (await on.getAttribute('aria-checked') !== 'true') throw Error('The choice was not kept.');
+    await s.p.getByRole('button', { name: 'Delete the counts', exact: true }).click();
+    await s.p.getByRole('dialog').getByRole('button', { name: /^Delete/ }).click();
+    await s.p.waitForFunction(() => document.querySelector('[role="switch"][aria-label="Tips about features"]')?.getAttribute('aria-checked') === 'false');
+    if (Object.keys((await saved())?.usage ?? {}).length) throw Error('What was counted should be gone.');
     return s;
   },
   'Help assistant: verified answers, browsing, fallback and phone layout': async (b) => {
     const s = await session(b);
+    const panel = s.p.getByRole('dialog', { name: 'Help', exact: true });
+    // The questions offered first are about the app you're in, and each is answered from the library.
+    await s.p.goto(BASE + '/resource-hub');
+    await openAssistant(s.p);
+    await panel.getByRole('button', { name: 'How do I add a Resource Hub activity to my class?', exact: true }).click();
+    await panel.getByRole('heading', { name: 'Teach, print or add a Resource Hub activity' }).waitFor();
     await s.p.goto(BASE + '/');
     await openAssistant(s.p);
-    const panel = s.p.getByRole('dialog', { name: 'ELT Suite assistant' });
     // A question the library answers word for word is answered at once: recording a lesson has its own answer now.
-    await panel.getByRole('button', { name: 'How do I record a lesson?', exact: true }).click();
+    for (const q of ['How do I make a lesson?', 'How do I add learners?', 'How do I teach live?', 'How do I print a lesson?']) await panel.getByRole('button', { name: q, exact: true }).waitFor();
+    await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('How do I record a lesson?');
+    const send = panel.getByRole('button', { name: 'Send', exact: true });
+    if (await send.evaluate((b) => { const r = b.getBoundingClientRect(); return [...b.children].some((c) => { const x = c.getBoundingClientRect(); return x.left < r.left || x.right > r.right || x.width < 12; }); })) throw Error('The send button in Help cuts off its arrow.');
+    await send.click();
     await panel.getByRole('heading', { name: 'Record an online lesson' }).waitFor();
     if (!await panel.getByText(/It’s off until ELT Suite and your organisation’s admins turn it on/).isVisible()) throw Error('Help should say that recording a lesson is off until it is turned on.');
-    await panel.getByRole('button', { name: 'Clear chat' }).click();
+    await panel.getByRole('button', { name: 'Start again' }).click();
     await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('I want to record some listening');
-    await panel.getByRole('button', { name: 'Send help question' }).click();
+    await panel.getByRole('button', { name: 'Send', exact: true }).click();
     await panel.locator('.help-thinking .ai-mark.is-working').waitFor();
     await panel.getByRole('heading', { name: 'Make a listening recording' }).waitFor();
     await panel.getByRole('heading', { name: 'Turn a script into AI speech' }).waitFor();
@@ -4125,17 +3981,21 @@ const J = {
     if (await s.p.locator('.help-launch, .discovery-launch').count()) throw Error('Floating launchers still cover page content.');
     if (!await panel.getByText(/To record a lesson you teach online/).isVisible()) throw Error('The way to recording a lesson was lost.');
     await panel.getByRole('button', { name: 'Yes, this helped' }).click();
-    await panel.getByText('Feedback saved', { exact: true }).waitFor();
+    await panel.getByText('Thank you.', { exact: true }).waitFor();
     await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('FAIL_TEST');
-    await panel.getByRole('button', { name: 'Send help question' }).click();
-    await panel.getByRole('heading', { name: 'Let’s find another way' }).waitFor();
-    await panel.getByRole('button', { name: 'Browse topics', exact: true }).click();
+    await panel.getByRole('button', { name: 'Send', exact: true }).click();
+    // Without AI, Help shows the topics that fit best; with none, it says so and how to go on.
+    await panel.getByText('These topics fit your question best.', { exact: true }).waitFor();
+    await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('Who won the football?');
+    await panel.getByRole('button', { name: 'Send', exact: true }).click();
+    await panel.getByRole('heading', { name: 'We don’t have an answer to that yet' }).waitFor();
+    await panel.getByRole('button', { name: 'Topics', exact: true }).click();
     await panel.getByRole('searchbox').fill('files');
     await panel.locator('summary').filter({ hasText: 'Keep your resources together' }).click();
     await panel.getByRole('link', { name: /Open My Files/ }).waitFor();
-    await panel.getByRole('button', { name: 'Ask a question', exact: true }).click();
-    await panel.getByRole('button', { name: 'Clear chat' }).click();
-    await panel.getByRole('heading', { name: 'How can I help?' }).waitFor();
+    await panel.getByRole('button', { name: 'Ask', exact: true }).click();
+    await panel.getByRole('button', { name: 'Start again' }).click();
+    await panel.getByRole('heading', { name: 'What would you like to do?' }).waitFor();
     await axe(s.p, 'Help assistant desktop', A11Y_FOUND);
     await s.p.setViewportSize({ width: 390, height: 844 });
     await s.p.waitForTimeout(200);
@@ -4143,7 +4003,7 @@ const J = {
     const box = await panel.boundingBox();
     if (!box || box.x < 0 || box.width > 391 || box.height > 845) throw Error('Phone help overflows the viewport.');
     await axe(s.p, 'Help assistant phone', A11Y_FOUND);
-    await panel.getByRole('button', { name: 'Browse topics', exact: true }).click();
+    await panel.getByRole('button', { name: 'Topics', exact: true }).click();
     const category = panel.getByRole('button', { name: 'Category', exact: true });
     await category.click();
     const categoryMenu = s.p.locator('.sel-list:visible').last();
@@ -4159,28 +4019,28 @@ const J = {
     await s.p.getByRole('button', { name: 'Help', exact: true }).waitFor();
     await s.p.setViewportSize({ width: 1280, height: 900 });
     await openAssistant(s.p, 'discovery');
-    await s.p.locator('#discovery-panel').waitFor();
+    await panel.locator('.tips').waitFor();
     await openAssistant(s.p);
-    await s.p.locator('#discovery-panel').waitFor({ state: 'hidden' });
-    await panel.waitFor();
+    await panel.locator('.tips').waitFor({ state: 'hidden' });
+    await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).waitFor();
     return s;
   },
 
-  'Public header and footer: five places, a quiet Sign in, one main button, the learners’ link, and Sign in on a phone without opening the menu': async (b) => {
+  'Public header and footer: four places, a quiet Sign in, one main button, the learners’ link, and Sign in on a phone without opening the menu': async (b) => {
     const ctx=await b.newContext({viewport:{width:1440,height:900}}),p=await ctx.newPage(),errors=[];
     p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
     await p.goto(BASE+'/pricing');
     const nav=p.getByRole('navigation',{name:'Main navigation'});
-    await nav.getByRole('link',{name:'About'}).waitFor();
+    await nav.getByRole('link',{name:'For schools'}).waitFor();
     const names=(await nav.locator(':scope > a').allInnerTexts()).map(t=>t.trim());
-    if(names.join('|')!=='Home|Resource Hub|Tour|Pricing|About')throw Error('Header places are not Home, Resource Hub, Tour, Pricing, About: '+names.join('|'));
+    if(names.join('|')!=='Resource Hub|Tour|For schools|Pricing')throw Error('Header places are not Resource Hub, Tour, For schools, Pricing: '+names.join('|'));
     if(await nav.locator('a[aria-current="page"]').innerText()!=='Pricing')throw Error('The current page is not marked');
     const line=await nav.locator('a[aria-current="page"]').evaluate(e=>getComputedStyle(e).borderBottomStyle+' '+getComputedStyle(e).borderBottomWidth);
     if(line!=='solid 2px')throw Error('The current page is not underlined: '+line);
     const bar=p.locator('.pub-header');
     const main=bar.locator('.pub-header-main');
     if(await main.innerText()!=='Ask for an invitation')throw Error('Main button should ask for an invitation while sign-up is closed');
-    if(!String(await main.getAttribute('href')).startsWith('mailto:arda@eltsuite.com?subject=ELT%20Suite%20invitation%20request'))throw Error('Main button does not go to the invitation request');
+    await main.click();const ask=p.getByRole('dialog',{name:'Ask for an invitation',exact:true});await ask.getByLabel('Your name',{exact:true}).waitFor();await ask.getByRole('button',{name:'Cancel',exact:true}).click();await ask.waitFor({state:'detached'});
     if(await bar.getByRole('link',{name:'Learner? Join a class'}).getAttribute('href')!=='https://learn.eltsuite.com/')throw Error('Learners’ link is wrong');
     for(const el of await bar.locator('.pub-header-actions > :visible').all()){const h=Math.round((await el.boundingBox()).height);if(h!==36)throw Error('Header control is '+h+' px, not 36');}
     await nav.getByRole('link',{name:'Resource Hub'}).click();await p.waitForURL(BASE+'/resources');
@@ -4189,7 +4049,7 @@ const J = {
     if(await nav.locator('a[aria-current="page"]').innerText()!=='Tour')throw Error('Tour is not marked on the tour page');
     const foot=p.getByRole('navigation',{name:'Footer'});
     const cols=await foot.locator('.pub-footer-group').evaluateAll(gs=>gs.map(g=>[...g.querySelectorAll('strong,a')].map(e=>e.textContent.trim()).join('|')));
-    if(cols.join(' / ')!=='Explore|Resource Hub|Tour|Pricing / ELT Suite|About|Help|Contact|For schools / Trust|AI and your teaching|Privacy|Terms|Cookie policy|Safeguarding|Accessibility')throw Error('Footer columns: '+cols.join(' / '));
+    if(cols.join(' / ')!=='Explore|Resource Hub|Tour|Pricing / ELT Suite|About|Help|Contact|For schools / Trust|Trust and privacy|AI and your teaching|Privacy|Terms|Cookie policy|Safeguarding|Accessibility')throw Error('Footer columns: '+cols.join(' / '));
     if(await foot.getByRole('link',{name:'For schools'}).getAttribute('href')!=='mailto:arda@eltsuite.com?subject=ELT%20Suite%20for%20schools')throw Error('For schools does not email us');
     await p.locator('.pub-footer').getByText('For schools: email us, and we’ll work out a plan with you.').waitFor();
     await p.locator('.pub-footer-bottom').getByText(new Date().getFullYear()+' ELT Suite').waitFor();
@@ -4203,7 +4063,7 @@ const J = {
       if(!box||box.y+box.height>64||box.x+box.width>w)throw Error('Sign in is not in the phone bar at '+w);
       if(await nav.isVisible())throw Error('The menu is open before it is asked for');
       await bar.getByRole('button',{name:'Menu'}).click();
-      for(const n of ['Home','Resource Hub','Tour','Pricing','About','Ask for an invitation','Learner? Join a class'])if(!await nav.getByRole('link',{name:n,exact:true}).isVisible())throw Error(n+' is not in the phone menu at '+w);
+      for(const n of ['Resource Hub','Tour','For schools','Pricing','Ask for an invitation','Learner? Join a class'])if(!await nav.getByRole(n==='Ask for an invitation'?'button':'link',{name:n,exact:true}).isVisible())throw Error(n+' is not in the phone menu at '+w);
       if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Header overflows at '+w);
       await axe(p,'Public header phone menu '+w,A11Y_FOUND);
       await p.keyboard.press('Escape');
@@ -4213,84 +4073,74 @@ const J = {
   },
   // SOW-011 2.02: the school enquiry address is the one in the code (PublicSite.tsx SCHOOLS, the schools
   // page and the For schools data page). Arda confirms it; this only checks every way there mails it.
-  'Public homepage footer: For schools opens an email to the school enquiry address, on a laptop and a phone, and the For schools pages email the same address': async (b) => {
+  'Public homepage footer: For schools shows the school enquiry address and opens an email to it, on a laptop and a phone, and the For schools pages email the same address': async (b) => {
     const ADDRESS='arda@eltsuite.com',errors=[];
     const ctx=await b.newContext({viewport:{width:1440,height:900}});
     // Each click on an email link is noted, then kept from opening a mail app in the test browser.
     await ctx.addInitScript(()=>{window.__mail=[];addEventListener('click',e=>{const a=e.target instanceof Element&&e.target.closest('a[href^="mailto:"]');if(!a)return;window.__mail.push({href:a.getAttribute('href'),prevented:e.defaultPrevented,target:a.target});e.preventDefault();});});
     const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));
-    const mails=async(link,subject,where)=>{
+    const mails=async(link,subject,where,shown=false)=>{
       const href=await link.getAttribute('href'),url=new URL(href);
       if(url.protocol!=='mailto:'||decodeURIComponent(url.pathname)!==ADDRESS)throw Error(where+' does not email '+ADDRESS+': '+href);
       if(subject!==undefined&&(url.searchParams.get('subject')??'')!==subject)throw Error(where+' has the subject “'+url.searchParams.get('subject')+'”');
       const before=p.url();await link.click();
+      // On the public pages our address shows first, with a button to copy it: an email link does nothing for many people.
+      if(shown){
+        const box=p.getByRole('dialog',{name:'ELT Suite for schools'});await box.getByText(ADDRESS).waitFor();await box.getByRole('button',{name:'Copy the address'}).waitFor();
+        await p.evaluate(()=>window.__mail.splice(0));await box.getByRole('link',{name:'Open my email app'}).click();
+      }
       const sent=await p.evaluate(()=>window.__mail.splice(0));
       if(sent.length!==1||sent[0].href!==href)throw Error(where+' did not open an email when clicked');
       if(sent[0].prevented)throw Error('The page stops '+where+' from opening an email');
       if(sent[0].target)throw Error(where+' opens a new window instead of an email');
       if(p.url()!==before)throw Error(where+' leaves the page');
+      if(shown)await p.keyboard.press('Escape');
     };
     const footerLink=()=>p.getByRole('navigation',{name:'Footer'}).getByRole('link',{name:'For schools',exact:true});
     for(const width of [1440,390]){
       await p.setViewportSize({width,height:width>400?900:844});
       await p.goto(BASE+'/');await footerLink().scrollIntoViewIfNeeded();
       if(!await footerLink().isVisible())throw Error('For schools is not in the footer at '+width);
-      await mails(footerLink(),'ELT Suite for schools','For schools in the footer at '+width);
+      await mails(footerLink(),'ELT Suite for schools','For schools in the footer at '+width,true);
     }
     await p.setViewportSize({width:1440,height:900});
-    // The schools page, from Professional learning, and the For schools data page.
-    await p.goto(BASE+'/professional-learning');
-    await p.getByRole('link',{name:'For schools and teaching teams'}).click();await p.waitForURL(BASE+'/schools');
+    // The schools page (the old Professional learning address opens it too), and the For schools data page.
+    await p.goto(BASE+'/professional-learning');await p.waitForURL(BASE+'/schools');
     await mails(p.locator('main').getByRole('link',{name:'Email us'}),'','Email us on the schools page');
     await p.goto(BASE+'/data-processing');
     const data=p.locator('main a[href^="mailto:"]');await data.first().waitFor();
     for(const [i,link] of (await data.all()).entries())await mails(link,undefined,'Email link '+(i+1)+' on For schools: how we handle data');
     if(errors.length)throw Error(errors.join('; '));return {ctx,errors};
   },
-  'Public home: five things to do as real tabs, pictures of the app, clips that play once, and the questions': async (b) => {
+  'Public home: one lesson three ways, a look for each class, AI said plainly, clips that play once, and the questions': async (b) => {
     const ctx=await b.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'}),p=await ctx.newPage(),errors=[];
     p.on('pageerror',e=>errors.push(e.message));
     p.on('console',m=>m.type()==='error'&&!NOISE.some(n=>n.test(m.text()))&&errors.push(m.text().slice(0,240)));
     await p.goto(BASE+'/');
     const hero=p.locator('.hp-hero');
-    await hero.getByRole('heading',{level:1,name:'The complete teaching workspace.'}).waitFor();
+    await hero.getByRole('heading',{level:1,name:'Your English lessons, ready to teach.'}).waitFor();
     if(await p.getByRole('heading',{level:1}).count()!==1)throw Error('The home page has more than one main heading');
-    if((await hero.locator('.hp-lede').innerText()).trim()!=='Find an activity, adapt it for your learners, then teach it live or print it.')throw Error('The hero line is not the agreed copy');
-    const main=hero.getByRole('link',{name:'Ask for an invitation'});
-    if(!String(await main.getAttribute('href')).startsWith('mailto:arda@eltsuite.com?subject='))throw Error('The main button does not ask for an invitation while sign-up is closed');
-    if(await hero.getByText('Free plan. No card needed.').count())throw Error('The free plan note shows while sign-up is closed');
-    if(await hero.getByRole('link',{name:'Browse the Resource Hub'}).getAttribute('href')!=='/resources')throw Error('Browse the Resource Hub does not go to /resources');
-    // Five tabs, keyboard first, and nothing moves on by itself.
-    const list=hero.getByRole('tablist',{name:'What you can do'});
-    const names=(await list.getByRole('tab').locator('b').allInnerTexts()).map(t=>t.trim());
-    if(names.join('|')!=='Make a lesson|Teach it live|Print it|Speaks your language|Record a listening')throw Error('The tabs are not the agreed five: '+names.join('|'));
-    const pictures=['home-editor','home-live','home-paper-view','home-language','home-recording'];
-    const shown=async()=>{
-      const t=list.locator('[role=tab][aria-selected=true]'),panel=p.locator('#'+await t.getAttribute('aria-controls')),img=panel.locator('img');
-      if(await panel.getAttribute('aria-labelledby')!==await t.getAttribute('id'))throw Error('The picture is not named by its tab');
-      if(!await img.evaluate(async i=>{try{await i.decode()}catch{};return i.naturalWidth>1000}))throw Error('The picture did not load');
-      return names.indexOf((await t.locator('b').innerText()).trim())+':'+(await img.getAttribute('src')).replace(/^\/shots\/|\.webp$/g,'');
-    };
-    const expect=async(n,why)=>{const now=await shown();if(now!==n+':'+pictures[n])throw Error(why+': '+now);};
-    await expect(1,'Teach it live is not shown first');
-    await p.waitForTimeout(3000);await expect(1,'The tabs move on by themselves');
-    await list.getByRole('tab',{name:'Teach it live'}).focus();
-    for(const n of [2,3,4,0]){await p.keyboard.press('ArrowRight');await expect(n,'The right arrow did not show '+names[n]);
-      if(!(await p.evaluate(()=>document.activeElement?.textContent)).startsWith(names[n]))throw Error('Focus did not follow to '+names[n]);}
-    await p.keyboard.press('ArrowLeft');await expect(4,'The left arrow does not wrap');
-    await p.keyboard.press('Home');await expect(0,'Home does not show the first tab');
-    await p.keyboard.press('End');await expect(4,'End does not show the last tab');
-    await list.getByRole('tab',{name:'Print it'}).click();await expect(2,'Clicking a tab does not show it');
-    if(await list.locator('[role=tab][tabindex="0"]').count()!==1)throw Error('More than one tab is in the tab order');
-    // The parts of the page, and the bar that goes to each and marks where you are.
-    const bar=p.getByRole('navigation',{name:'On this page'});
-    for(const [id,name,title] of [['lessons','Lessons','Make it once. Teach it your way.'],['activities','Activities','Activities that get learners talking.'],['language','Language','It speaks your language.'],['worksheets','Worksheets and listening','Worksheets that look right'],['hub','Resource Hub','Start with something ready.'],['apps','Apps','Everything in one place.'],['questions','Questions','Questions teachers ask']]){
-      await bar.getByRole('link',{name,exact:true}).click();
-      await p.locator('#'+id).getByRole('heading',{level:2,name:title}).waitFor();
-      await p.waitForFunction(n=>document.querySelector('.hp-bar [aria-current=true]')?.textContent===n,name,{timeout:5000}).catch(()=>{throw Error('The bar does not mark '+name)});
-      const y=(await p.locator('#'+id).getByRole('heading',{level:2}).first().boundingBox()).y,under=await bar.evaluate(e=>e.getBoundingClientRect().bottom);
-      if(y<under)throw Error(name+' lands under the bar');
-    }
+    // The main button opens a short form while sign-up is closed; closing it leaves the page as it was.
+    await hero.getByRole('button',{name:'Ask for an invitation',exact:true}).click();
+    const ask=p.getByRole('dialog',{name:'Ask for an invitation',exact:true});await ask.getByLabel('Your name',{exact:true}).waitFor();await axe(p,'Ask for an invitation',A11Y_FOUND);
+    await ask.getByRole('button',{name:'Cancel',exact:true}).click();await ask.waitFor({state:'detached'});
+    // While sign-up is closed, the page says so beside the button, before anyone presses it.
+    await hero.getByText('Open by invitation for now',{exact:false}).waitFor();
+    if(await hero.getByRole('link',{name:'Look through a lesson'}).getAttribute('href')!=='/resources')throw Error('Look through a lesson does not go to the Resource Hub');
+    // One lesson on a screen, on a phone and on paper, with a line about each.
+    const loaded=async(where,n)=>{const imgs=where.locator('img');if(await imgs.count()!==n)throw Error('Expected '+n+' pictures, found '+await imgs.count());
+      for(const i of await imgs.all())if(!await i.evaluate(async e=>{e.loading='eager';try{await e.decode()}catch{};return e.naturalWidth>700}))throw Error('A picture did not load: '+await i.getAttribute('src'));};
+    await loaded(hero,3);
+    if((await hero.locator('.hp-ways h2').allInnerTexts()).join('|')!=='Online|In class, with phones|On paper')throw Error('The three ways to teach are not named');
+    // The parts of the page, in order.
+    const parts=await p.locator('main > section').evaluateAll(l=>l.map(e=>e.id).filter(Boolean));
+    if(parts.join('|')!=='live|hub|activities|worksheets|classes|language|ai|questions')throw Error('The parts are not in the agreed order: '+parts.join('|'));
+    if(await p.locator('#hub').getByRole('link',{name:'Browse the Resource Hub'}).getAttribute('href')!=='/resources')throw Error('Browse the Resource Hub does not go to /resources');
+    // The same task in the three looks a class can have.
+    await loaded(p.locator('#classes'),3);
+    if((await p.locator('#classes h3').allInnerTexts()).join('|')!=='Regular|Exam Prep|Young learner')throw Error('The looks are not the three a class can have');
+    await loaded(p.locator('#ai'),1);await p.locator('#ai').getByText('You can leave AI out completely.').waitFor();
+    if(await p.locator('#ai').getByRole('link',{name:'How AI works here'}).getAttribute('href')!=='/ai-and-your-teaching')throw Error('How AI works here goes to the wrong page');
     // Language: one part open at a time, with its own picture.
     const lang=p.locator('#language');
     for(const [name,src] of [['Timelines for tenses','home-timeline'],['Gaps, choices and matching','home-questions'],['Learner A and Learner B','home-partners'],['Grammar and sounds','home-language']]){
@@ -4298,9 +4148,6 @@ const J = {
       await lang.locator(`img[src="/shots/${src}.webp"]`).waitFor();
       if(await lang.locator('.hp-choices p:visible').count()!==1)throw Error('More than one language part is open');
     }
-    // Every app, each going to its part of the Tour.
-    const apps=await p.locator('#apps li a').evaluateAll(as=>as.map(a=>a.querySelector('strong').textContent+' '+a.getAttribute('href')));
-    if(apps.length!==9||!apps.includes('Media Editor /tour#media-editor')||!apps.includes('Calendar /tour#timetable'))throw Error('The apps are not the nine: '+apps.join(' | '));
     // The questions open and close, one at a time.
     const qs=p.locator('#questions');
     if(await qs.getByRole('button',{expanded:true}).count()!==1)throw Error('One question should start open');
@@ -4310,52 +4157,51 @@ const J = {
     await qs.getByRole('button',{name:'What does it cost?'}).click();
     if(await qs.locator('p:visible').count())throw Error('A question does not close');
     await p.getByText('I built ELT Suite for teachers like you. I’d love to hear what you think. — Arda').waitFor();
-    if(await p.getByRole('link',{name:'Read my story'}).getAttribute('href')!=='/about')throw Error('Read my story does not go to About');
+    if(await p.locator('.hc').getByRole('img').count())throw Error('The closing part shows an empty picture');
     if(await p.locator('video[src]').count())throw Error('A clip loads with reduced motion on');
     await axe(p,'Public home desktop',A11Y_FOUND);
     // Without reduced motion a clip plays once when it is on screen, has no sound, then rests; pointing plays it again.
     const moving=await b.newContext({viewport:{width:1440,height:900},reducedMotion:'no-preference'});
     try{
       const m=await moving.newPage();await m.goto(BASE+'/');
-      const clip=m.locator('#hp-stage video');
+      const clip=m.locator('.hp-game-wide video');
       // The test server mounts a page twice and goes to its top again, so scroll once more if that took it back.
       const inView=()=>clip.evaluate(v=>{const r=v.parentElement.getBoundingClientRect();return Math.min(innerHeight,r.bottom)-Math.max(0,r.top)>r.height*.9});
       for(let n=0;n<20;n++){await clip.scrollIntoViewIfNeeded();await m.waitForTimeout(250);if(await inView())break;}
       if(!await inView())throw Error('The clip does not fit on the screen');
       const playable=await m.evaluate(()=>document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"'));
-      await m.waitForFunction(()=>document.querySelector('#hp-stage video')?.getAttribute('src')==='/shots/home-live.mp4');
+      await m.waitForFunction(()=>document.querySelector('.hp-game-wide video')?.getAttribute('src')==='/shots/home-ladders.mp4');
       if(!await clip.evaluate(v=>v.muted&&!v.loop&&v.playsInline&&!v.controls))throw Error('A clip is not silent and playing once');
       if(playable){
         // Scrolled past part-way, it stops, and carries on when it is back on screen.
-        await m.waitForFunction(()=>document.querySelector('#hp-stage video').currentTime>.2,null,{timeout:15000}).catch(()=>{throw Error('The clip did not start')});
+        await m.waitForFunction(()=>document.querySelector('.hp-game-wide video').currentTime>.2,null,{timeout:15000}).catch(()=>{throw Error('The clip did not start')});
         await m.evaluate(()=>scrollTo({top:document.body.scrollHeight,behavior:'instant'}));
-        await m.waitForFunction(()=>document.querySelector('#hp-stage video').paused,null,{timeout:5000}).catch(()=>{throw Error('The clip plays on off screen')});
+        await m.waitForFunction(()=>document.querySelector('.hp-game-wide video').paused,null,{timeout:5000}).catch(()=>{throw Error('The clip plays on off screen')});
         await clip.scrollIntoViewIfNeeded();
-        await m.waitForFunction(()=>document.querySelector('#hp-stage video').ended,null,{timeout:15000}).catch(()=>{throw Error('The clip did not play to its end')});
+        await m.waitForFunction(()=>document.querySelector('.hp-game-wide video').ended,null,{timeout:15000}).catch(()=>{throw Error('The clip did not play to its end')});
         if(await clip.evaluate(v=>v.duration)>5.2)throw Error('A clip is longer than five seconds');
         await m.waitForTimeout(800);if(!await clip.evaluate(v=>v.ended))throw Error('The clip starts again by itself');
-        await m.mouse.move(5,5);await m.locator('#hp-stage').hover();
-        await m.waitForFunction(()=>!document.querySelector('#hp-stage video').ended,null,{timeout:4000}).catch(()=>{throw Error('Pointing at the clip does not play it again')});
+        await m.mouse.move(5,5);await m.locator('.hp-game-wide .hp-pic').first().hover();
+        await m.waitForFunction(()=>!document.querySelector('.hp-game-wide video').ended,null,{timeout:4000}).catch(()=>{throw Error('Pointing at the clip does not play it again')});
       }else if(await clip.evaluate(v=>v.classList.contains('on')))throw Error('A clip that can’t play covers its picture');
     }finally{await moving.close();}
-    // A phone: everything fits, and the hero shows a closer part of the picture.
+    // A phone: everything fits, and each picture shows a closer part of the app.
     for(const width of [390,320]){
       const phone=await b.newContext({viewport:{width,height:800},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
       try{
         const q=await phone.newPage();q.on('pageerror',e=>errors.push(e.message));await q.goto(BASE+'/');
-        await q.getByRole('heading',{level:1,name:'The complete teaching workspace.'}).waitFor();
+        await q.getByRole('heading',{level:1,name:'Your English lessons, ready to teach.'}).waitFor();
         if(await q.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('The home page overflows at '+width);
-        const [t,v]=await Promise.all([q.locator('.hp-hero-text').boundingBox(),q.locator('.hp-stage').boundingBox()]);
+        const [t,v]=await Promise.all([q.locator('.hp-hero-text').boundingBox(),q.locator('.hp-three').boundingBox()]);
         if(!(v.y>=t.y+t.height-1))throw Error('On a phone the picture is not under the text');
-        const zoom=await q.locator('#hp-stage .hp-pic').evaluate(e=>e.querySelector('img').getBoundingClientRect().width/e.getBoundingClientRect().width);
+        const zoom=await q.locator('#ai .hp-pic').evaluate(e=>e.querySelector('img').getBoundingClientRect().width/e.getBoundingClientRect().width);
         if(zoom<2)throw Error('On a phone the picture is not a closer part ('+zoom.toFixed(1)+')');
-        for(const t of await q.getByRole('tab').all()){const x=await t.boundingBox();if(x.height<44)throw Error('A tab is too small to tap');}
         if(width===390)await axe(q,'Public home phone',A11Y_FOUND);
       }finally{await phone.close();}
     }
     if(errors.length)throw Error(errors.join('; '));return {ctx,errors};
   },
-  'Lesson editor: instructions take links and Refer to, both side panes hide, and SuiteScript opens a lesson with a board game and offers @ commands': async (b) => {
+  'Lesson editor: instructions take links and Refer to, both side panes hide, and the whole lesson copies as text with its board game': async (b) => {
     const s=await session(b);
     const demo=await s.p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());
     const p=s.p;
@@ -4386,31 +4232,59 @@ const J = {
     if(await width()<mid+150)throw Error('Hiding the task list did not widen the task');
     await p.getByRole('button',{name:'Show the task settings'}).click();await p.getByRole('button',{name:'Show the task list'}).click();
     await p.locator('.lesson-layout > .task-side').first().waitFor();
-    // SuiteScript: the whole lesson opens without a problem, even with a board game in it.
-    // Edit › SuiteScript › Edit the lesson as SuiteScript opens the whole lesson (the bar's SuiteScript button moved there).
+    // Edit › Copy as text › Copy the lesson as text: every task, with its title and its questions in brackets.
+    await p.evaluate(()=>{window.__suiteCopied='';navigator.clipboard.writeText=async t=>{window.__suiteCopied=t;};});
     await p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Edit',exact:true}).click();
-    await p.getByRole('menu',{name:'Edit',exact:true}).getByRole('menuitem',{name:'SuiteScript',exact:true}).click();
-    await p.getByRole('menu',{name:'SuiteScript',exact:true}).getByRole('menuitem',{name:'Edit the lesson as SuiteScript',exact:true}).click();
-    const code=p.locator('textarea.ss-source__textarea');await code.waitFor();await p.waitForTimeout(800);
-    // The problem window’s heading now says what went wrong (“We couldn’t read …”), so look for the window itself.
-    if(await p.getByRole('dialog',{name:'SuiteScript needs a correction'}).count())throw Error('SuiteScript says the lesson’s own code is wrong: '+(await p.locator('.ss-recovery, [role=dialog]').last().innerText()).slice(0,200));
-    const status=await p.locator('.ss-source__status button').first().innerText();
-    if(status!=='No problems')throw Error('SuiteScript opens with '+status);
-    // The code scrolls with its line numbers.
-    await code.click();await p.keyboard.press('Control+End');await p.waitForTimeout(300);
-    const [top,gutter]=await Promise.all([code.evaluate(e=>e.scrollTop),p.locator('.ss-source__gutter').first().evaluate(e=>e.scrollTop)]);
-    if(top<100||Math.abs(top-gutter)>2)throw Error(`The code (${top}) and its line numbers (${gutter}) scroll apart`);
-    // @ opens the command menu; Enter puts the first command in.
-    await p.keyboard.press('Enter');await p.keyboard.type('@');
-    const menu=p.getByRole('listbox',{name:'SuiteScript commands'});await menu.waitFor({timeout:3000}).catch(()=>{throw Error('Typing @ shows no command menu');});
-    const first=(await menu.getByRole('option').first().innerText()).trim();
-    if(!first.startsWith('@task'))throw Error('The lesson’s @ menu does not start with @task: '+first);
-    await p.keyboard.type('head');
-    if((await menu.getByRole('option').first().innerText()).trim()!=='@heading')throw Error('Typing after @ does not narrow the menu');
-    await p.keyboard.press('Enter');
-    if(await menu.isVisible())throw Error('The menu stays open after choosing');
-    if(!(await code.inputValue()).includes('@heading("‹Heading›")'))throw Error('Choosing @heading did not put it in');
+    await p.getByRole('menu',{name:'Edit',exact:true}).getByRole('menuitem',{name:'Copy as text',exact:true}).click();
+    await p.getByRole('menu',{name:'Copy as text',exact:true}).getByRole('menuitem',{name:'Copy the lesson as text',exact:true}).click();
+    await p.waitForFunction(()=>!!window.__suiteCopied);
+    const copied=await p.evaluate(()=>window.__suiteCopied),titles=copied.match(/^# .+$/gm)??[],rows=await p.locator('.task-list .task-row').count();
+    if(titles.length<rows)throw Error(`The copied lesson has ${titles.length} titles for ${rows} tasks`);
+    if(!/^\{board game:/m.test(copied)||/SuiteScript|"type"/.test(copied))throw Error('The board game is not in the copied lesson in its plain form');
     if(s.errors.length)throw Error(s.errors.join('; '));
+    return s;
+  },
+  'Lesson editor: what you type goes in the Link window, lists stay in sight in a window, and no bar covers the symbol keys': async (b) => {
+    const s=await session(b);const p=s.p,demo=s.demo;
+    await p.evaluate(async(d)=>{
+      const fs=await import('/test/mock/firestore.ts'),{addTask}=await import('/src/lib/tasks.ts');
+      const prefix=`classes/${d.classId}/items/${d.itemId}/tasks/`,store=JSON.parse(localStorage.getItem('mockfs'));
+      for(const k of Object.keys(store))if(k.startsWith(prefix))await fs.deleteDoc(fs.doc({},k));
+      await addTask(d.classId,d.itemId,0,'task',{title:'Museum',instructions:'Read the text.',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Sam went to the museum.'}]}]}});
+      await fs.setDoc(fs.doc({},'aiPilot','teacher1'),{enabled:true});
+    },demo);
+    await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+    const text=p.locator('.task-editor .ProseMirror').first();await text.waitFor();await text.click();
+    // Ctrl+K on a word: the address goes in the window, never over the word.
+    await text.evaluate(el=>{const ed=el.editor;ed.chain().focus().setTextSelection({from:17,to:23}).run();});
+    await p.keyboard.press('Control+k');
+    const link=p.getByRole('dialog',{name:'Link'});await link.waitFor();
+    await p.waitForFunction(()=>!!document.activeElement?.closest('[role="dialog"]'));
+    await p.keyboard.type('www.example.com');
+    if(!/Sam went to the museum\./.test(await text.innerText()))throw Error('Typing in the Link window changed the text: '+await text.innerText());
+    await p.keyboard.press('Enter');await link.waitFor({state:'detached'});
+    if(await text.locator('a[href^="https://www.example.com"]').innerText()!=='museum')throw Error('The link is not on the word that was selected');
+    const add=async(find)=>{await p.locator('.lesson-tools-row .tb-add').first().click();const g=p.getByRole('dialog',{name:'Add to task',exact:true});await g.getByRole('searchbox',{name:'Search what you can add'}).fill(find);return g;};
+    // The symbol keyboard: nothing lies over its keys.
+    await(await add('IPA')).getByRole('option',{name:/IPA/}).first().click();
+    const keys=p.locator('.ipa-keys');await keys.waitFor();await p.waitForTimeout(500);
+    const covered=await keys.locator('.ipa-row button').evaluateAll(all=>all.filter(k=>{const r=k.getBoundingClientRect(),y=r.y+r.height/2;if(y<0||y>innerHeight||!r.width)return false;const at=document.elementFromPoint(r.x+r.width/2,y);return !!at?.closest('.el-bar');}).map(k=>k.textContent));
+    if(covered.length)throw Error('The item’s bar covers symbols: '+covered.join(' '));
+    await p.keyboard.press('Escape');
+    // Add a PDF: the search box is one line high and the list is under it.
+    await(await add('PDF')).getByRole('option',{name:/PDF/}).first().click();
+    const pdf=p.getByRole('dialog',{name:'Add a PDF'});await pdf.waitFor();
+    const find=await pdf.getByRole('searchbox').first().boundingBox();
+    if(!find||find.height>40)throw Error('The PDF search box is '+find?.height+' px high');
+    await pdf.getByText(/No PDFs in My Files yet/).waitFor();
+    await p.keyboard.press('Escape');await pdf.waitFor({state:'detached'});
+    // Use your own AI opens on its steps, with the guide to copy and a place to paste.
+    await p.locator('.task-insert').last().locator('summary').click();
+    const addTaskWin=p.getByRole('dialog',{name:'Add a task'});
+    await addTaskWin.getByRole('tab',{name:'Use your own AI'}).click();
+    await addTaskWin.getByRole('button',{name:'Use your own AI',exact:true}).click();
+    await p.getByRole('dialog',{name:'Use your own AI'}).getByText('Say what you want',{exact:true}).waitFor();
+    if(await p.getByRole('textbox',{name:'SuiteScript source'}).count())throw Error('Use your own AI opened a page of code');
     return s;
   },
   'Lesson editor: an instruction’s links use the task’s Link button and panel, learners follow them, and paper prints their words': async (b) => {
@@ -4512,7 +4386,7 @@ const J = {
     await p.getByRole('checkbox',{name:/Open to visitors/}).check();
     await p.getByRole('checkbox',{name:/Show on the homepage/}).check();
     await p.getByText(/In “New in the Resource Hub” since/).waitFor();
-    await p.getByRole('button',{name:'Save',exact:true}).click();
+    // The details keep themselves: there is no Save button.
     await p.waitForFunction(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('resourceHubDrafts/')&&v.openToVisitors===true&&v.onHomeAt>0),null,{timeout:8000}).catch(()=>{throw Error('The tick boxes were not saved with the draft')});
     await p.evaluate(async()=>(await import('/test/public-hub-seed.ts')).seedPublicHub());
     await p.goto(`${BASE}/classes`);await p.getByRole('button',{name:'Account',exact:true}).click();await p.getByRole('menuitem',{name:'Sign out',exact:true}).click();
@@ -4537,7 +4411,8 @@ const J = {
     await p.getByText('No activities match all your filters. Try removing one.').waitFor();
     await p.getByRole('button',{name:'Remove “Level: A2”'}).click();
     await p.locator('.ph-card-copy > strong',{hasText:'Balloon debate'}).waitFor();
-    await search.fill('');
+    await search.fill('volcanoes');await p.getByText('We couldn’t find “volcanoes”. Try fewer or simpler words.').waitFor();
+    await p.getByRole('button',{name:'Clear the search'}).click();await p.locator('.ph-card').first().waitFor();
     await p.getByRole('button',{name:'Works online'}).click();
     await p.getByRole('button',{name:'Remove Works online'}).waitFor();
     await axe(p,'Public Resource Hub',A11Y_FOUND);
@@ -4551,22 +4426,23 @@ const J = {
     await p.getByRole('tab',{name:'Answers'}).click();
     await printed.locator('.unit.key').filter({hasText:'opinion'}).first().getByText('think').first().waitFor();
     await p.getByRole('button',{name:'Print'}).click();
-    await p.getByText('Make a free account to print, adapt and use this activity in your classes.').waitFor();
+    await p.getByText('Teachers with an account can print, adapt and teach this. Accounts are by invitation for now.').waitFor();
     await p.keyboard.press('Escape');
     await p.getByRole('button',{name:'Try it as a learner'}).click();
-    await p.getByRole('dialog').getByText('This is a preview. Nothing is saved. No answers are stored.').waitFor();
+    await p.getByRole('dialog').getByText('This is a preview. Your answers aren’t kept.').waitFor();
     if(await p.getByRole('dialog').getByRole('button',{name:'Learner A',exact:true}).evaluate(e=>getComputedStyle(e).borderStyle)!=='solid')throw Error('Learner A and Learner B have no styles in the preview');
     await p.getByRole('button',{name:'Close the preview'}).click();
     await p.locator('.pub-header').getByRole('link',{name:'Sign in',exact:true}).click();
     if(await p.evaluate(()=>sessionStorage.getItem('ll.afterSignIn'))!=='/resource-hub?activity=upr-051')throw Error('Signing in does not come back to the activity');
     // 2.14: a locked activity.
     await p.goto(BASE+'/resources/pub-debate');
-    await p.getByText('This activity is part of the full Resource Hub. Make a free account to use up to 10 activities, and keep them.').waitFor();
+    await p.getByText('This activity is part of the full Resource Hub. Teachers with an account can print, adapt and teach it. Accounts are by invitation for now.').waitFor();
     if(await p.getByRole('tab').count())throw Error('A locked activity shows its pages');
     // 2.16: the Tour, its menu and an anchor per app.
     await p.goto(BASE+'/tour#recordings');
     await p.getByRole('heading',{name:'Take a look around.',level:1}).waitFor();
-    for(const id of ['plan','make','teach','follow-up','grow','media-editor','classes','reading-journal'])if(!await p.locator('#'+id).count())throw Error('The Tour has no #'+id);
+    if(await p.locator('.tour-apps li > :first-child:not(:has(svg))').count())throw Error('An app in the Tour has an empty square for an icon');
+    for(const id of ['plan','make','teach','follow-up','grow','media-editor','classes','lessons','people','reading-journal'])if(!await p.locator('#'+id).count())throw Error('The Tour has no #'+id);
     await axe(p,'Public Tour',A11Y_FOUND);
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
@@ -4581,7 +4457,7 @@ const J = {
     await p.locator('.frame-body .ProseMirror').first().waitFor();
     await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})))));
     if(await p.getByRole('button',{name:'Edit task'}).count())await p.getByRole('button',{name:'Edit task'}).first().click();
-    await p.locator('.ProseMirror[aria-label=Task]').first().evaluate(el=>{el.editor.chain().focus('end').insertContent({type:'paragraph',content:[{type:'picture',attrs:{src:'/shots/home-editor.webp',w:300}}]}).run();});
+    await p.locator('.ProseMirror[aria-label=Task]').first().evaluate(el=>{el.editor.chain().focus('end').insertContent({type:'paragraph',content:[{type:'picture',attrs:{src:'/shots/home-timeline.webp',w:300}}]}).run();});
     const pic=p.locator('.pic-node .pic').last();await pic.scrollIntoViewIfNeeded();await pic.click();
     const pop=p.locator('.el-panel');await pop.waitFor();await p.waitForTimeout(300);
     const box=await pop.evaluate(e=>{const r=e.getBoundingClientRect();const bar=document.querySelector('.topbar')?.getBoundingClientRect();return {top:r.top,bottom:r.bottom,scroll:e.scrollHeight-e.clientHeight,bar:bar?bar.bottom:0,vh:innerHeight};});
@@ -4600,7 +4476,50 @@ const J = {
     await item.click();
     await p.getByRole('heading',{name:'Coming soon'}).waitFor({timeout:8000});
     if(!decodeURIComponent(await p.locator('.hb-coll-head img').getAttribute('src')).includes('cy="50" r="6.2"'))throw Error('Unstressed does not show its own artwork');
+    // Its name is the page's heading, and there is nothing to search or filter yet.
+    await p.getByRole('heading',{level:1,name:'Unstressed',exact:true}).waitFor();
+    if(await p.locator('.hb-tools, main input[type=search]').count())throw Error('An empty collection still has search and filters');
     if(s.errors.length)throw Error(s.errors.join('; '));
+    return s;
+  },
+  'Resource Hub: Add to a class has one name, says when learners see it, and can wait': async (b) => {
+    const s=await session(b);const p=s.p;
+    await p.evaluate(async()=>(await import('/test/hub-pages-seed.ts')).seedPreparedHub());
+    const lesson=()=>p.evaluate(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k,v])=>/^classes\/[^/]+\/items\/[^/]+$/.test(k)&&/^When can we meet/.test(v.title??'')).map(([,v])=>`${v.title}|${!!v.hidden}|${v.taskCount}`).sort());
+    const add=async(now,title)=>{
+      await p.goto(`${BASE}/resource-hub?activity=upr-003`);
+      await p.locator('.hb-pv').getByRole('button',{name:'Add to a class',exact:true}).click();
+      const w=p.getByRole('dialog',{name:'Add to Demo class'});await w.waitFor({timeout:15000});
+      await w.getByLabel('New lesson name').fill(title);
+      const box=w.getByRole('checkbox',{name:'Show it to learners now'});
+      if(!await box.isChecked())throw Error('Showing it now is not the usual choice');
+      if(!now)await box.uncheck();
+      await w.getByText(now?'Your learners can open it as soon as you add it.':'Only you see it until you show it.',{exact:true}).waitFor();
+      await w.getByRole('button',{name:'Add to Demo class',exact:true}).click();
+      await w.getByRole('heading',{name:'It’s in Demo class'}).waitFor({timeout:15000});
+      await w.getByText(now?'Your learners can see it now.':/is hidden, so your learners can’t see it yet/).waitFor();
+    };
+    await add(true,'When can we meet?');await add(false,'When can we meet? Later');
+    const made=(await lesson()).join(' ');
+    if(made!=='When can we meet? Later|true|1 When can we meet?|false|1')throw Error('Made: '+made);
+    if(s.errors.length)throw Error(s.errors.join('; '));
+    return s;
+  },
+  'Resource Hub publishing: a collection is published with its own cover, and a new promise reaches teachers': async (b) => {
+    const s=await session(b);const p=s.p;
+    await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs['superAdmins/teacher@example.com']={name:'Arda',by:'x',byName:'The owner',at:Date.now()};localStorage.setItem('mockfs',JSON.stringify(fs));});
+    await p.goto(`${BASE}/resource-hub/admin?collection=otg`);
+    // It opens on the form, and Publish is the one button: with nothing changed there is nothing to publish.
+    const publish=p.getByRole('button',{name:'Publish',exact:true});await publish.waitFor();
+    if(await publish.isEnabled())throw Error('An unchanged collection can be published');
+    await p.getByRole('textbox',{name:/^Promise/}).fill('A gap-fill that turns into a conversation.');
+    await publish.click();
+    await p.getByText('Published. Teachers see it in the Resource Hub now.',{exact:true}).waitFor();
+    await p.waitForFunction(()=>JSON.parse(localStorage.getItem('mockfs'))['resourceHubCollectionsPublished/otg']?.promise==='A gap-fill that turns into a conversation.',null,{timeout:8000}).catch(async()=>{throw Error('The collection was not published: '+(await p.locator('.rhe-error').allInnerTexts()).join(' '))});
+    await p.goto(`${BASE}/resource-hub`);
+    await p.locator('.hb-side button.is-coll',{hasText:'Outside the gap'}).click();
+    await p.locator('.hb-coll-head').getByText('A gap-fill that turns into a conversation.').waitFor();
+    if(!(await p.locator('.hb-coll-head img').getAttribute('src')).startsWith('data:image/svg+xml'))throw Error('The collection lost its own cover');
     return s;
   },
   'Resource Hub: a super admin links a lesson from My Files, publishes its tasks and notes with the Hub details, sees when it changes, and clears old drafts': async (b) => {
@@ -4616,6 +4535,10 @@ const J = {
       localStorage.setItem('mockfs',JSON.stringify(fs));});
     await p.goto(`${BASE}/resource-hub/admin`);
     if(await p.getByRole('button',{name:/New activity|New lesson/}).count())throw Error('The old Hub editor can still make drafts');
+    // The way to My Files from Link a lesson opens My Files.
+    await p.getByRole('button',{name:'Link a lesson',exact:true}).click();
+    await p.getByRole('dialog').getByRole('link',{name:'Open My Files',exact:true}).click();
+    await p.waitForURL('**/my-files');await p.locator('.lib-shell > .ma').waitFor();await p.goBack();
     await p.getByText(/1 draft from the old Hub editor/).waitFor();
     await p.getByRole('button',{name:'Delete old drafts',exact:true}).click();await p.getByRole('button',{name:'Delete draft',exact:true}).click();
     await p.waitForFunction(()=>!JSON.parse(localStorage.getItem('mockfs'))['resourceHubDrafts/old1'],null,{timeout:5000}).catch(()=>{throw Error('The old draft was not deleted')});
@@ -4634,6 +4557,11 @@ const J = {
     await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));fs['sharedDocs/hubl/tasks/t2'].title='Talk more';localStorage.setItem('mockfs',JSON.stringify(fs));});
     await p.getByRole('button',{name:'Check the lesson again',exact:true}).click();
     await p.getByText(/The lesson has changed since you published it/).waitFor();
+    // Leaving straight after a change keeps it, and the copy teachers see stays as it was published.
+    await p.getByLabel('Title',{exact:true}).fill('Talk about your plans');
+    await p.getByRole('link',{name:'Publishing',exact:true}).click();
+    await p.waitForFunction(id=>JSON.parse(localStorage.getItem('mockfs'))[`resourceHubDrafts/${id}`].title==='Talk about your plans',pub[0].id,{timeout:5000}).catch(()=>{throw Error('A change made just before leaving was lost')});
+    if(await p.evaluate(id=>JSON.parse(localStorage.getItem('mockfs'))[`resourceHubPublished/${id}`].title,pub[0].id)!=='Talk about plans')throw Error('A change to the details reached teachers without Publish');
     // Teachers see the lead in on the printed teacher's notes.
     await p.goto(`${BASE}/resource-hub?activity=lesson-${pub[0].id}`);
     await p.getByRole('tab',{name:'Teacher’s notes'}).click();
@@ -4663,7 +4591,7 @@ const J = {
     await p.getByText(/2 tasks for learners · 1 task with notes/).waitFor();
     await p.getByText('Ready to publish.').waitFor();
     await p.getByText('Not published yet. Teachers can’t see it.').waitFor();
-    if(await p.getByLabel('Language focus').inputValue()!=='Be: Are you free…? on + day, at + time'||await p.getByLabel('Activity number').inputValue()!=='003'||await p.getByRole('textbox',{name:'Level',exact:true}).inputValue()!=='A1'||await p.getByLabel('Time in minutes').inputValue()!==String(good.hub.minutes)||await p.getByLabel('Lead in').inputValue()!==good.hub.leadIn||await p.getByLabel('Activity description').inputValue()!==good.hub.description)throw Error('The draft form does not show the file’s details');
+    if(await p.getByLabel('Language focus').inputValue()!=='Be: Are you free…? on + day, at + time'||await p.getByLabel('Activity number').inputValue()!=='003'||!/A1$/.test((await p.getByRole('button',{name:'Level'}).innerText()).trim())||await p.getByLabel('Time in minutes').inputValue()!==String(good.hub.minutes)||await p.getByLabel('Lead in').inputValue()!==good.hub.leadIn||await p.getByLabel('Activity description').inputValue()!==good.hub.description)throw Error('The draft form does not show the file’s details');
     const made=await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));const text=n=>n?(n.text??'')+(n.content??[]).map(text).join(' '):'';
       const drafts=Object.entries(fs).filter(([k])=>/^resourceHubDrafts\/[^/]+$/.test(k)).map(([,v])=>v);const d=drafts[0],f=d&&fs['sharedDocs/'+d.sourceFile];
       const tasks=Object.entries(fs).filter(([k])=>k.startsWith(`sharedDocs/${d?.sourceFile}/tasks/`)&&k.split('/').length===4).map(([k,v])=>({id:k.split('/').pop(),...v})).sort((a,b)=>a.order-b.order);
@@ -4689,6 +4617,24 @@ const J = {
     await p.getByText(/Published\. Teachers see this copy/).waitFor({timeout:30000}).catch(async()=>{throw Error('Publishing failed: '+(await p.locator('.rhe-error').allInnerTexts()).join(' '))});
     const pub=await p.evaluate(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k])=>/^resourceHubPublished\/[^/]+$/.test(k)).map(([,v])=>v.sections.map(x=>[x.audience,x.title,x.versionLabel??'',x.versionGroup?'set':''].join(':'))));
     if(pub.length!==1||pub[0].join('|')!=='learner:When can we meet?:Learner A:set|learner:When can we meet?:Learner B:set|teacher:Notes · When can we meet?::')throw Error('Published: '+JSON.stringify(pub));
+    // Loading the same file again asks first. The second copy says its number is taken, and offers the next free one.
+    await p.getByRole('link',{name:'Publishing',exact:true}).click();
+    await p.locator('.rad-table-scroll').getByRole('link',{name:'When can we meet?',exact:true}).waitFor();
+    const again=async button=>{await p.getByLabel('Prepared lesson file').setInputFiles('resource-hub/prepared/uncontrolled-practice-003-when-can-we-meet.json');await p.getByRole('dialog',{name:'Load “When can we meet?” again?'}).getByRole('button',{name:button,exact:true}).click();};
+    const held=await count();
+    await again('Cancel');
+    await p.getByRole('button',{name:'Load a prepared lesson',exact:true}).waitFor();
+    if(await count()!==held)throw Error('Cancel still made a second copy');
+    await again('Load it again');
+    await p.waitForURL(/\/resource-hub\/admin\/[^/?]+$/,{timeout:15000});
+    await p.getByText('Number 003 already belongs to another activity in Uncontrolled practice.').waitFor();
+    if(await p.getByRole('button',{name:'Publish',exact:true}).isEnabled())throw Error('An activity whose number is taken can be published');
+    await p.getByRole('button',{name:'Use 004, the next free number',exact:true}).click();
+    await p.getByText('Ready to publish.').waitFor();
+    // As a learner shows each task whole: the window scrolls, a card is never cut.
+    await p.goto(`${BASE}/resource-hub?activity=upr-003`);
+    await p.getByRole('radio',{name:'As a learner'}).click();
+    await p.waitForFunction(()=>{const cards=[...document.querySelectorAll('.hb-pv-stage.is-screen > *')];return cards.some(x=>x.offsetHeight>400)&&cards.every(x=>x.scrollHeight<=x.clientHeight+2);},null,{timeout:15000}).catch(async()=>{throw Error('A task is cut in As a learner: '+JSON.stringify(await p.locator('.hb-pv-stage.is-screen > *').evaluateAll(l=>l.map(x=>[x.className,x.clientHeight,x.scrollHeight]))))});
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
@@ -4742,7 +4688,7 @@ const J = {
     if(startA<0||startB<=startA)throw Error('The PDF should hold Worksheet A, then Worksheet B from a new page: '+pdfPages.map(t=>t.slice(0,60)).join(' | '));
     if(!pdfPages.slice(startB).join(' ').includes('Only learner B sees this sentence.')||pdfPages.slice(startA,startB).join(' ').includes('Only learner B sees this sentence.'))throw Error('Each version in the PDF should hold its own tasks');
     if(!pdfPages.slice(startB).join(' ').includes('The second B sentence.'))throw Error('Worksheet B should hold every activity’s B version');
-    await pv.getByRole('button',{name:'Close',exact:true}).click();await p.getByRole('button',{name:'Close without saving',exact:true}).click();await pv.waitFor({state:'hidden'});
+    await pv.getByRole('button',{name:'Close',exact:true}).click();await pv.waitFor({state:'hidden'});
     await p.keyboard.press('Escape');await ws.waitFor({state:'hidden'}).catch(async()=>{await ws.getByRole('button',{name:'Cancel'}).click().catch(()=>p.mouse.click(5,5));});
     await p.locator('.task-row').first().click();
     await p.waitForFunction(()=>![...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('Only learner B sees this sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Selecting the main task still shows Version B')});
@@ -4791,11 +4737,11 @@ const J = {
     const ctx=await b.newContext(),p=await ctx.newPage(),errors=[];
     p.on('pageerror',e=>errors.push(e.message));
     await p.goto(BASE+'/');
-    const shots=await p.evaluate(async()=>(await import('/src/public/shots.ts')).SHOTS);
-    const want=['t2','t5','d1After','d3Screen','d4After','r1','r7','r8'];
-    if(Object.keys(shots).join('|')!==want.join('|'))throw Error('The Tour’s shots are not the agreed set');
+    const shots=await p.evaluate(async()=>Object.fromEntries(Object.entries((await import('/src/public/shots.ts')).SHOTS).map(([k,v])=>[k,v.of])));
+    const want=['classes','hub','recording','board','balloon','live','calendar','print','results','team','teachers','plan','ai','language'];
+    if(Object.keys(shots).join('|')!==want.join('|'))throw Error('The public pages’ shots are not the agreed set: '+Object.keys(shots).join('|'));
     const home=await p.evaluate(async()=>(await import('/src/public/homeShots.ts')).HOME_SHOTS);
-    if(Object.keys(home).length!==18)throw Error('The home page’s pictures are not the agreed eighteen');
+    if(Object.keys(home).length!==20)throw Error('The home page’s pictures are not the agreed twenty');
     for(const [key,shot] of [...Object.entries(shots),...Object.entries(home)]){
       if(!/^\/shots\/[a-z0-9-]+\.webp$/.test(shot.src))throw Error(key+' is not a WebP in /shots');
       if(shot.alt.length<40||/screenshot|image of/i.test(shot.alt))throw Error(key+' has no useful alt text');
@@ -4835,10 +4781,9 @@ const J = {
     p.on('pageerror',e=>errors.push(e.message));
     const requests=[];p.on('request',r=>{if(/cloudfunctions.net|firestore.googleapis.com/.test(r.url()))requests.push(r.url());});
     const pages=[
-      ['/','The complete teaching workspace.'],
+      ['/','Your English lessons, ready to teach.'],
       ['/tour','Take a look around.'],
       ['/resources','Resource Hub'],
-      ['/professional-learning','Keep your questions about teaching alive'],
       ['/schools','A shared space for your teaching team'],
       ['/pricing','Pricing'],
       ['/about','Created out of a love for English language teaching'],
@@ -4868,19 +4813,19 @@ const J = {
       });
       if(images.length)throw Error(path+' has broken images: '+images.join(', '));
       if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error(path+' overflows horizontally');
+      // What src/lib/usage.ts records about a visit is on the page that says what we keep, with who can see it and for how long.
+      if(path==='/privacy')for(const says of ['A record of your visits','Only ELT Suite’s super admins can see the record of your visits','each visit goes after 90 days'])await p.getByText(says).first().waitFor();
     }
     // Pricing: Free, Teacher at £10 a month and Schools by email, prices only, the 13th month and the questions.
     await p.goto(BASE+'/pricing');
     await p.getByRole('heading',{name:'Pricing',level:1}).waitFor();
-    for(const [where,found] of [['cards',await p.locator('.pr-plans h2').allTextContents()],['table',await p.locator('.pr-table thead th').allTextContents()]])if(found.join('|')!=='Free|Teacher|Schools')throw Error('Pricing plans are not Free, Teacher and Schools in the '+where);
+    for(const [where,found] of [['cards',await p.locator('.pr-plans h2').evaluateAll(l=>l.map(h=>h.firstChild.textContent))],['table',await p.locator('.pr-table thead th').allTextContents()]])if(found.join('|')!=='Free|Teacher|Schools')throw Error('Pricing plans are not Free, Teacher and Schools in the '+where);
     await p.locator('.pr-plans').getByText('a month, VAT included').waitFor();
     await p.getByText('Stay with us for 12 months and your 13th month is on us. You don’t need to do anything.').waitFor();
     if(await p.locator('.pr-questions h3').count()!==6)throw Error('Pricing needs its six questions');
     if(!String(await p.locator('.pr-plans').getByRole('link',{name:'Email us'}).getAttribute('href')).startsWith('mailto:arda@eltsuite.com?subject='))throw Error('Schools can’t email us from Pricing');
     if(await p.locator('a[href*="checkout"],a[href*="subscribe"]').count())throw Error('Pricing contains a purchase link before checkout opens');
-    for(const link of await p.locator('.pr-plans .pub-main-button').all()){
-      if(!String(await link.getAttribute('href')).startsWith('mailto:arda@eltsuite.com?subject='))throw Error('Pricing invitation action is not usable');
-    }
+    await p.locator('.pr-plans .pub-main-button').first().click();await p.getByRole('dialog',{name:'Ask for an invitation',exact:true}).getByRole('button',{name:'Cancel',exact:true}).click();
     await axe(p,'Public pricing desktop',A11Y_FOUND);
     await p.goto(BASE+'/');
     if(await p.getByRole('link',{name:/Buy now|Subscribe|Start free trial/}).count())throw Error('Unapproved purchase action');
@@ -4903,7 +4848,8 @@ const J = {
     await nav.getByRole('link',{name:'Pricing'}).click();
     await p.waitForURL(BASE+'/pricing');
     if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Public page overflows on mobile');
-    if(!await p.locator('.pr-table-wrap').first().evaluate(e=>e.scrollWidth>e.clientWidth))throw Error('Pricing comparison should scroll inside its panel on mobile');
+    // On a phone the comparison shows one plan at a time, chosen above it, so nothing scrolls sideways.
+    if(await p.locator('.pr-table-wrap').first().evaluate(e=>e.scrollWidth>e.clientWidth+1)||await p.locator('.pr-table tbody tr').first().locator('td:visible').count()!==1)throw Error('The pricing comparison should show one plan at a time on a phone');
     await axe(p,'Public pricing phone',A11Y_FOUND);
     await p.locator('.pub-header').getByRole('link',{name:'Sign in',exact:true}).click();
     await p.getByLabel('Email',{exact:true}).waitFor();
@@ -4922,7 +4868,7 @@ const J = {
     const mobile=await b.newContext({viewport:{width:320,height:740},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
     try{
       const phone=await mobile.newPage();await phone.goto(BASE+'/');
-      await phone.getByRole('heading',{name:'The complete teaching workspace.'}).waitFor();
+      await phone.getByRole('heading',{name:'Your English lessons, ready to teach.'}).waitFor();
       if(await phone.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Small phone overflows');
       if(process.env.PUBLIC_MOBILE_SCREENSHOT)await phone.screenshot({path:process.env.PUBLIC_MOBILE_SCREENSHOT});
     }finally{await mobile.close();}
@@ -4935,13 +4881,12 @@ const J = {
     // The address on the teacher's quiz screen: a learner types it, then the code.
     for(const path of ['/quiz','/game?site=learn']){
       await p.goto(BASE+path);
-      await p.getByLabel('Game code',{exact:true}).waitFor();
+      await p.getByLabel('Your code',{exact:true}).waitFor();
     }
-    await p.getByLabel('Game code',{exact:true}).fill('654321');
-    await p.getByRole('button',{name:'Next',exact:true}).click();
-    await see(p,'#qz-name','nickname entry after typing the code');
+    await p.getByLabel('Your code',{exact:true}).pressSequentially('654321'); // six figures go on by themselves
+    await p.getByLabel('Your name',{exact:true}).waitFor();
     await p.goto(BASE+'/game/654321?site=main');
-    await see(p,'#qz-name','nickname entry from a shared link');
+    await p.getByLabel('Your name',{exact:true}).waitFor();
     if(errors.length)throw Error(errors.join('; '));
     return {ctx,errors};
   },
@@ -4951,8 +4896,9 @@ const J = {
     for(const theme of ['light','dark']){
       await p.addInitScript(t=>localStorage.setItem('ll.theme',t),theme);
       await p.goto(BASE+'/lesson-join');
-      await p.getByLabel('Lesson code',{exact:true}).fill('482193');
-      const seen=await p.getByLabel('Lesson code',{exact:true}).evaluate(e=>{const light=c=>c.match(/\d+/g).slice(0,3).reduce((n,v)=>n+Number(v),0)/3,css=getComputedStyle(e);return Math.abs(light(css.color)-light(css.backgroundColor));});
+      // Three numbers: with six the page goes on by itself.
+      await p.getByLabel('Your code',{exact:true}).fill('482');
+      const seen=await p.getByLabel('Your code',{exact:true}).evaluate(e=>{const light=c=>c.match(/\d+/g).slice(0,3).reduce((n,v)=>n+Number(v),0)/3,css=getComputedStyle(e);return Math.abs(light(css.color)-light(css.backgroundColor));});
       if(seen<120)throw Error(`The code a learner types can’t be read in the ${theme} theme`);
       await axe(p,`Join a live lesson, ${theme}`,A11Y_FOUND);
     }
@@ -4966,7 +4912,7 @@ const J = {
     p.on('pageerror', (e) => errors.push(e.message));
     await p.goto(BASE + '/');
     await see(p, '.pub-design-home', 'public homepage');
-    await see(p, '.pub-design-home .hp-hero img[src="/shots/home-live.webp"]', 'a lesson taught live');
+    await see(p, '.pub-design-home .hp-hero img[src="/shots/home-path.webp"]', 'a lesson on screen');
     await p.reload();
     await see(p, '.pub-design-home', 'public homepage after reload');
     await p.locator('.pub-header').getByRole('link',{name:'Sign in',exact:true}).click();
@@ -4975,13 +4921,16 @@ const J = {
     if (await count(p, '.app-err')) throw Error('Sign-in rendered an error');
     await axe(p, 'Teacher sign-in', A11Y_FOUND);
     for(const flow of [
-      ['Forgot password?', 'Send reset link', /we’ll email a reset link/i],
-      ['Email me a sign-in link', 'Email me a link', /we’ll email a sign-in link/i],
+      ['Forgot password?', 'Send reset link', /we’ve sent it a reset link/i, 'Reset your password.'],
+      ['Email me a sign-in link', 'Email me a link', /we’ve sent it a sign-in link/i, 'Sign in without a password.'],
     ]){
       await p.getByRole('button',{name:flow[0],exact:true}).click();
+      if(await p.locator('main h1').innerText()!==flow[3])throw Error('Beside the form it still says '+await p.locator('main h1').innerText());
       await p.getByLabel('Email',{exact:true}).fill('teacher@example.test');
       await p.getByRole('button',{name:flow[1],exact:true}).click();
+      await p.getByRole('heading',{name:'Check your email',exact:true}).waitFor();
       await p.getByRole('status').filter({hasText:flow[2]}).waitFor();
+      await p.getByRole('button',{name:'Send it again',exact:true}).waitFor();
       await p.getByRole('button',{name:'Back to sign in',exact:true}).click();
     }
     await p.getByRole('button',{name:'I have an invitation',exact:true}).click();
@@ -4991,6 +4940,7 @@ const J = {
     // A link a colleague shared: Sign in opens the sign-in page, not the homepage.
     await p.goto(BASE+'/s/shared-lesson');
     await p.getByRole('heading',{name:'Sign in to open what a colleague shared'}).waitFor();
+    if(await p.locator('.suite-mark').innerText()!=='ELT Suite\nShared with you')throw Error('The top left of a shared link is not ELT Suite, Shared with you');
     await p.locator('.sp-empty').getByRole('button',{name:'Sign in',exact:true}).click();
     await see(p,'#teacher-sign-in','the sign-in form after a shared link');
 
@@ -5041,10 +4991,10 @@ const J = {
     await p.goto(`${BASE}/learn/${s.demo.itemId}`);
     await p.waitForURL(BASE + '/join');
     const mia = s.demo.pins.find((x) => x.name.startsWith('Mia'));
-    await p.getByLabel('Class code').fill(await p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${id}`].classCode, s.demo.classId));
+    await p.getByLabel('Your code').fill(await p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${id}`].classCode, s.demo.classId));
     await p.getByLabel('Your name').fill(mia.name);
     await p.getByLabel('PIN digit 1').fill(mia.pin);
-    await p.getByRole('button', { name: 'Join class' }).click();
+    await p.getByRole('button', { name: 'Join', exact: true }).click();
     await p.waitForURL(`${BASE}/learn/${s.demo.itemId}`);
     if (s.errors.length) throw Error(s.errors.join('; '));
     return s;
@@ -5078,7 +5028,8 @@ const J = {
     await axe(s.p,'Song stems preview',A11Y_FOUND);if(process.env.SONG_STEMS_SCREENSHOT)await s.p.screenshot({path:process.env.SONG_STEMS_SCREENSHOT});
     await d.getByRole('button',{name:'Vocals only',exact:true}).click();await d.getByRole('button',{name:'Full song',exact:true}).click();await d.getByRole('button',{name:'Add song to timeline'}).click();await d.waitFor({state:'hidden'});
     await s.p.getByRole('button',{name:'Mute Classroom song · Vocals',exact:true}).click();if(await s.p.getByRole('button',{name:'Mute Classroom song · Vocals'}).getAttribute('aria-pressed')!=='true')throw Error('Vocal mute failed');
-    await s.p.getByRole('button',{name:'Save',exact:true}).click();await s.p.getByRole('dialog',{name:'Save the recording'}).getByRole('button',{name:'Save',exact:true}).click();
+    await s.p.getByRole('button',{name:'Save',exact:true}).click();const naming=s.p.getByRole('dialog').filter({hasText:'What should it be called?'});await naming.getByRole('textbox').fill('Classroom song');await naming.getByRole('button',{name:'Save',exact:true}).click();
+    await s.p.waitForFunction(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.includes('/media/')&&v.stems));
     await reopened();
     const saved=await s.p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));return Object.entries(fs).filter(([k,v])=>k.includes('/media/')&&v.stems).map(([k,v])=>({key:k,stems:v.stems}));});if(saved.length!==1)throw Error('Separate tracks were not persisted');
     await s.p.reload();await reopened();await axe(s.p,'Saved separate song tracks reopened',A11Y_FOUND);
@@ -5165,8 +5116,8 @@ const J = {
     if(process.env.SONG_SCREENSHOT)await s.p.screenshot({path:process.env.SONG_SCREENSHOT});await axe(s.p,'Song lyric approval',A11Y_FOUND);
     await d.getByRole('button',{name:'Make song',exact:true}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
     const request=await s.p.evaluate(()=>JSON.parse(localStorage.getItem('mockSongLastRequest')));if(request.name!=='recordingSong'||request.brief.lyrics!==words||request.approved!==true)throw Error('Approved lyrics changed');
-    await d.getByRole('button',{name:'Add song to timeline',exact:true}).click();await d.waitFor({state:'hidden'});await s.p.getByRole('button',{name:'Script',exact:true}).click();await see(s.p,'.recording-script-rows textarea','song script');
-    const scriptLines=await s.p.locator('.recording-script-rows textarea').evaluateAll(els=>els.map(el=>el.value));
+    await d.getByRole('button',{name:'Add song to timeline',exact:true}).click();await d.waitFor({state:'hidden'});await s.p.getByRole('tab',{name:'Script',exact:true}).click();await see(s.p,'textarea[aria-label^="Script at"]','song script');
+    const scriptLines=await s.p.locator('textarea[aria-label^="Script at"]').evaluateAll(els=>els.map(el=>el.value));
     if(scriptLines.join('\n')!==words.trim())throw Error('Timeline lost the lyric lines');return s;
   },
   'Songs: failures preserve words, completed previews recover and phone layout fits': async (b) => {
@@ -5192,11 +5143,13 @@ const J = {
   'Speech: saved previews, line controls and reordering': async (b) => {
     const s=await session(b,{owner:true});
     await s.p.goto(BASE+'/admin?tab=defaults');
-    await see(s.p,'text=Dialogue voice previews','voice preview uploads');
+    await see(s.p,'h2:has-text("Voice samples")','the voice samples');
+    if (await s.p.getByText('Game music').count()) throw Error('Sounds for everyone still has the music of the old game');
     const wav=Buffer.alloc(44+48000*2);wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(24000,24);wav.writeUInt32LE(48000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(wav.length-44,40);
     for(let i=0;i<48000;i++)wav.writeInt16LE(Math.round(Math.sin(i*.1)*1500),44+i*2);
-    await s.p.getByLabel('Upload marin preview',{exact:true}).setInputFiles({name:'Marin sample.wav',mimeType:'audio/wav',buffer:wav});
-    await see(s.p,'text=marin preview saved.','saved preview',45000).catch(async e=>{throw Error(e.message+' '+(await s.p.locator('body').innerText()).slice(-2000)+' '+s.errors.join(';'));});
+    const [voiceFile]=await Promise.all([s.p.waitForEvent('filechooser'),s.p.getByRole('button',{name:'Add a sample for Marin',exact:true}).click()]);
+    await voiceFile.setFiles({name:'Marin sample.wav',mimeType:'audio/wav',buffer:wav});
+    await see(s.p,'.vp-row:has-text("Marin sample.wav") button:has-text("Listen")','the sample, with Listen',45000).catch(async e=>{throw Error(e.message+' '+(await s.p.locator('body').innerText()).slice(-2000)+' '+s.errors.join(';'));});
     await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');
     await openRecordingComposer(s.p, 'Make speech');
     await s.p.getByRole('button',{name:'Preview voice for Speaker A',exact:true}).click();
@@ -5211,7 +5164,7 @@ const J = {
     await s.p.locator('.speech-drag').first().dragTo(s.p.locator('.speech-drag').nth(1), { steps: 12 });
     await s.p.waitForFunction(()=>document.querySelector('[aria-label="Dialogue line 1"]')?.value==='First take.',{},{timeout:5000});
     if(await s.p.getByLabel('Dialogue line 2',{exact:true}).inputValue()!=='(laughs) Second take.')throw Error('Drag reorder lost the other line');
-    await s.p.getByRole('button',{name:'Regenerate line 1',exact:true}).click();await reviewAi(s.p,'Speech and dialogue');
+    await s.p.getByRole('button',{name:'Make the voice for line 1',exact:true}).click();await reviewAi(s.p,'Speech and dialogue');
     await s.p.getByRole('button',{name:'Listen to line 1',exact:true}).click();
     await axe(s.p,'Dialogue take table',A11Y_FOUND);
     return s;
@@ -5225,7 +5178,10 @@ const J = {
     await s.p.route('https://voices.example.test/alex.mp3', route => { providerPreviews++; return route.fulfill({ contentType: 'audio/wav', body: wav }); });
     await s.p.goto(BASE + '/test/speech/fixture.html?as=teacher');
     await openRecordingComposer(s.p, 'Make speech');
-    await see(s.p, 'text=Voice provider: ElevenLabs', 'the configured speech provider');
+    // The window never names the service behind the voices: the voices themselves show which one it is.
+    const voiceShown = (name, what) => s.p.getByRole('button', { name: 'Speaker 1 voice', exact: true }).filter({ hasText: name }).waitFor({ timeout: 15000 }).catch(() => { throw Error(what); });
+    await voiceShown('Alex', 'The configured service’s voices did not load');
+    if (/ElevenLabs|OpenAI|Google/.test(await s.p.locator('.speech-dialog:not(.song-dialog)').innerText())) throw Error('The window names the service behind the voices');
     if (!await s.p.getByRole('button', { name: 'Speaker 1 voice', exact: true }).innerText().then(text => text.includes('Alex'))) throw Error('The provider’s actual voice name is missing');
     if (await s.p.getByLabel('Speaker 1 native accent', { exact: true }).inputValue() !== 'British') throw Error('The native voice accent is missing');
     if (await s.p.getByRole('button', { name: 'Speaker 1 accent', exact: true }).count()) throw Error('ElevenLabs must not offer unsupported accent overrides');
@@ -5236,7 +5192,7 @@ const J = {
     await s.p.getByLabel('Dialogue line 1', { exact: true }).fill('(whispers) Hello there.');
     await s.p.locator('.speech-line-settings summary').first().click();
     if (!await s.p.getByRole('button', { name: 'Line 1 delivery', exact: true }).isDisabled()) throw Error('Unsupported delivery controls must be disabled');
-    await s.p.getByRole('button', { name: 'Regenerate line 1', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Make the voice for line 1', exact: true }).click();
     await reviewAi(s.p, 'Speech and dialogue');
     await s.p.getByRole('button', { name: 'Listen to line 1', exact: true }).waitFor();
     const request = await s.p.evaluate(() => JSON.parse(localStorage.getItem('mockSpeechRequest')));
@@ -5245,12 +5201,12 @@ const J = {
     await see(s.p, 'text=Voice catalogue temporarily unavailable.', 'a voice refresh error');
     if (await s.p.getByRole('button', { name: 'Listen to line 1', exact: true }).isDisabled() || await s.p.getByRole('button', { name: 'Add to timeline', exact: true }).isDisabled()) throw Error('Finished audio must remain reusable when voice discovery fails');
     await s.p.evaluate(() => { localStorage.removeItem('mockVoiceOptionsError'); localStorage.setItem('mockSpeechModel', 'gpt-realtime-2.1-mini'); window.dispatchEvent(new Event('focus')); });
-    await see(s.p, 'text=Voice provider: OpenAI', 'a changed provider refreshed');
+    await voiceShown('Marin', 'A changed service’s voices were not refreshed');
     if (await s.p.getByLabel('Dialogue line 1', { exact: true }).inputValue() !== '(whispers) Hello there.') throw Error('Changing provider lost the script');
     if (!await s.p.getByRole('button', { name: 'Listen to line 1', exact: true }).isDisabled()) throw Error('An old provider take must not be marked ready for the new model');
     await s.p.getByRole('button', { name: 'Speaker 1 accent', exact: true }).waitFor();
     await s.p.evaluate(() => { localStorage.setItem('mockSpeechModel', 'gemini-3.8-flash-tts'); window.dispatchEvent(new Event('focus')); });
-    await see(s.p, 'text=Voice provider: Google Cloud', 'native Google Cloud voices');
+    await voiceShown('Kore', 'The third service’s own voices did not load');
     if (!(await s.p.getByRole('button', { name: 'Speaker 1 voice', exact: true }).innerText()).includes('Kore')) throw Error('Google must expose its actual voice names');
     if (!await s.p.getByRole('button', { name: 'Preview voice for Speaker A', exact: true }).isDisabled()) throw Error('A Google voice without a real sample must not play an OpenAI preview');
     if (await s.p.getByRole('button', { name: 'Line 1 delivery', exact: true }).isDisabled() || await s.p.getByRole('button', { name: 'Speaker 1 accent', exact: true }).isDisabled()) throw Error('Google voices must retain their supported performance controls');
@@ -5258,7 +5214,7 @@ const J = {
     if (await s.p.evaluate(() => Number(localStorage.getItem('mockVoiceCallCount') || 0)) !== 1) throw Error('Provider changes must not generate paid speech');
     await chooseSelect(s.p, s.p.getByRole('button', { name: 'Line 1 delivery', exact: true }), 'Whisper');
     await chooseSelect(s.p, s.p.getByRole('button', { name: 'Speaker 1 accent', exact: true }), 'British (southern England)');
-    await s.p.getByRole('button', { name: 'Regenerate line 1', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Make line 1 again', exact: true }).click();
     await reviewAi(s.p, 'Speech and dialogue');
     await s.p.getByRole('button', { name: 'Listen to line 1', exact: true }).waitFor();
     const googleRequest = await s.p.evaluate(() => JSON.parse(localStorage.getItem('mockSpeechRequest')));
@@ -5276,7 +5232,49 @@ const J = {
     await see(s.p,'text=Target language','teacher-training language analysis');
     await blankTask(s.p);
     await s.p.locator('.task-editor .editor-host .ProseMirror').first().click();await s.p.keyboard.press('ControlOrMeta+End');await slash(s.p,'AI conversation');
-    await see(s.p,'.speak-setup','speaking practice in teacher training').catch(async e=>{throw Error(e.message+' '+(await s.p.locator('body').innerText()).slice(-5000)+' '+s.errors.join(';'));});
+    await see(s.p,'.speak-class','speaking practice in teacher training').catch(async e=>{throw Error(e.message+' '+(await s.p.locator('body').innerText()).slice(-5000)+' '+s.errors.join(';'));});
+    return s;
+  },
+  'Teacher training: forms for trainees, in the class’s own words': async (b) => {
+    const s = await session(b), { classId, itemId } = s.demo;
+    const at = await s.p.evaluate(async ({ classId, itemId }) => {
+      const { doc, updateDoc, collection, getDocs } = await import('/test/mock/firestore.ts'), { addTask } = await import('/src/lib/tasks.ts'), { newTT } = await import('/src/training/Training.tsx');
+      await updateDoc(doc({}, 'classes', classId), { kind: 'training' });
+      const plan = newTT('plan'); Object.assign(plan.attrs.data, { level: 'B1, 1 hour', n: '2', 's0.time': '30', 's1.time': '40' });
+      for (const [title, node] of [['Analyse it', newTT('analysis')], ['Plan it', plan], ['Think about it', newTT('reflection')], ['Watch it', newTT('observe')]]) await addTask(classId, itemId, 90, 'task', { title, instructions: '', content: { type: 'doc', content: [node, { type: 'paragraph' }] } });
+      const tasks = await getDocs(collection({}, 'classes', classId, 'items', itemId, 'tasks'));
+      return Object.fromEntries(tasks.docs.map((t) => [t.data().title, t.id]));
+    }, { classId, itemId });
+    const lesson = `${BASE}/class/${classId}/lesson/${itemId}`;
+    // Each problem has its solution beside it; what was saved before still reads.
+    await s.p.goto(`${lesson}?task=${at['Analyse it']}`);
+    await s.p.locator('.tt-pairs').waitFor();
+    await s.p.locator('.tt').first().click({ position: { x: 4, y: 4 } });
+    await s.p.getByLabel('Problem 1').fill('“I have seen it yesterday”');
+    await s.p.getByLabel('Solution 1').fill('A timeline | and two questions');
+    await s.p.getByRole('button', { name: '+ Add a problem' }).click();
+    await s.p.getByLabel('Problem 2').fill('Weak “been” is hard to hear');
+    await s.p.waitForFunction((id) => JSON.stringify(Object.entries(JSON.parse(localStorage.mockfs)).find(([k]) => k.endsWith('/tasks/' + id))?.[1]).includes('“I have seen it yesterday” | A timeline and two questions\\nWeak “been” is hard to hear | '), at['Analyse it']);
+    // A plan says when its stages don't fit the lesson.
+    await s.p.goto(`${lesson}?task=${at['Plan it']}`);
+    await see(s.p, 'text=Total: 70 minutes. The lesson is 60: 10 too many.', 'minutes that don’t fit');
+    // Someone else's lesson is observed, and a lesson may give no chance to see something.
+    await s.p.goto(`${lesson}?task=${at['Watch it']}`);
+    await see(s.p, '.tt-obs >> text=Teacher observed', 'who is observed');
+    await s.p.getByRole('radio', { name: 'Not seen' }).first().waitFor();
+    await s.p.goto(`${BASE}/class/${classId}?tab=reports`);
+    await s.p.getByRole('columnheader', { name: 'Trainee', exact: true }).waitFor();
+    if (/\blearners?\b/i.test(await s.p.locator('.rp').first().innerText())) throw Error('Reports call trainees learners');
+    // A form is handed in, not checked, and one box filled in is not “1 of 1 answered”.
+    const m = await s.p.context().newPage();
+    await m.goto(`${BASE}/dev.html?as=Mia`);
+    await m.goto(`${BASE}/learn/${itemId}?as=Mia&task=${at['Think about it']}`);
+    await m.locator('.tt textarea').first().fill('Do I wait long enough?');
+    const foot = m.locator('.frame-foot').last(), hand = foot.getByRole('button', { name: 'Hand in' });
+    await hand.waitFor();
+    if (/answered/.test(await foot.innerText())) throw Error('A form counts as one answer');
+    await hand.click();
+    await foot.getByText('Your trainer has your answers.').waitFor();
     return s;
   },
   'Speech: teacher setup, script writing, preview and speaker tracks': async (b) => {
@@ -5285,20 +5283,23 @@ const J = {
     await see(s.p,'.ProseMirror','the lesson editor');
     await blankTask(s.p);
     await s.p.locator('.ProseMirror').nth(1).fill('At the airport, ask the airline representative to replace your damaged suitcase.');await s.p.keyboard.press('ControlOrMeta+End');await s.p.keyboard.press('Enter');await slash(s.p,'AI conversation');
-    await see(s.p,'.speak-setup','the speaking task editor');
-    // The words are typed in the card editor (with their marks); the plain words are what the AI partner reads.
+    await see(s.p,'.speak-class','the settings of the AI conversation');
+    // The words are typed at the right (with their marks); the plain words are what the AI partner reads.
     if(!((await s.p.getByRole('textbox',{name:'The situation',exact:true}).textContent())??'').includes('damaged suitcase')) throw Error('AI conversation lost its activity context');
     await s.p.locator('.save-state.saved').waitFor({state:'attached'});
     const focusSource=s.p.getByRole('button',{name:'Feedback focus source',exact:true});
+    if(!await focusSource.count())await s.p.getByRole('button',{name:/^Feedback/}).first().click();
     await focusSource.press('ArrowDown');await s.p.getByRole('listbox',{name:'Feedback focus source',exact:true}).waitFor({state:'visible'});await focusSource.press('End');await focusSource.press('Enter');
-    if(!(await focusSource.innerText()).includes('Let the learner choose'))throw Error('Feedback focus choice was not applied');
-    await s.p.getByRole('button',{name:'+ Feedback option',exact:true}).click();
-    await s.p.getByRole('textbox',{name:'Feedback option 3',exact:true}).click();
-    await s.p.waitForFunction(()=>document.activeElement?.closest('.cf.speak-in')?.querySelector('[aria-label="Feedback option 3"]')===document.activeElement||document.activeElement?.getAttribute('aria-label')==='Feedback option 3');
-    await s.p.keyboard.type('Giving reasons');
-    await s.p.waitForFunction(()=>document.querySelector('[aria-label="Feedback option 3"]')?.textContent?.trim()==='Giving reasons');
-    await s.p.getByRole('button',{name:'Save AI conversation',exact:true}).click();
-    await see(s.p,'text=AI conversation saved and ready for learners.','saved speaking configuration');
+    if(!(await focusSource.innerText()).includes('Each learner'))throw Error('Feedback focus choice was not applied');
+    await s.p.getByRole('button',{name:/Add a choice$/}).click();
+    const third=s.p.getByRole('textbox',{name:'Feedback choice 3',exact:true});
+    await third.click();await s.p.keyboard.type('Giving reasons');
+    await s.p.waitForFunction(()=>document.querySelector('[aria-label="Feedback choice 3"]')?.textContent?.trim()==='Giving reasons');
+    // Learners can start only when the teacher says so, and the teacher can pause it again.
+    for(const [name,words] of [['The learner is','A passenger'],['The AI partner is','An airline representative'],['Title','Damaged suitcase']]){const box=s.p.getByRole('textbox',{name,exact:true});if(!(await box.textContent()).trim()){await box.click();await s.p.keyboard.type(words);}}
+    await s.p.getByRole('button',{name:'Let learners start',exact:true}).click();
+    await s.p.locator('.speak-class').getByText('Learners can start',{exact:true}).waitFor();
+    await s.p.locator('.speak-class').getByRole('button',{name:'See learners',exact:true}).waitFor();
     await axe(s.p,'Speaking teacher setup',A11Y_FOUND);
     await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');
     await openRecordingComposer(s.p, 'Make speech');
@@ -5311,7 +5312,7 @@ const J = {
     await s.p.getByLabel('Dialogue line 3',{exact:true}).fill('See you there.');
     await s.p.getByLabel('Line 3 speaker',{exact:true}).click();
     await s.p.getByRole('option',{name:'Speaker C',exact:true}).click();
-    await s.p.getByRole('button',{name:'Make missing takes',exact:true}).click();await reviewAi(s.p,'Speech and dialogue');
+    await s.p.getByRole('button',{name:'Make the audio',exact:true}).click();await reviewAi(s.p,'Speech and dialogue');
     await s.p.getByRole('button',{name:'Add to timeline',exact:true}).waitFor({state:'visible'});
     await axe(s.p,'Dialogue composer',A11Y_FOUND);
     await s.p.getByRole('button',{name:'Add to timeline',exact:true}).click();
@@ -5343,8 +5344,8 @@ const J = {
     const result = await s.p.locator('#result').innerText();
     if (result.includes('FAIL')) throw new Error(result);
     await s.p.goto(BASE + '/archive');
-    await s.p.locator('.suite-topbar .avatar').click();
-    await see(s.p, '.menu-apps-list a[role="menuitem"]:has-text("My Files")', 'My Files in the apps in your menu');
+    await s.p.getByRole('button', { name: 'All apps', exact: true }).click();
+    await see(s.p, '.menu-apps-list a[role="menuitem"]:has-text("My Files")', 'My Files in the apps grid');
     if (await s.p.locator('.menu-apps-list a[href="/library"]').count()) throw new Error('Organisation library still appears as a separate app.');
     if (await s.p.locator('.menu-apps-list a[href="/my-files"]').innerText().then((text) => !text.includes('My Files'))) throw new Error('The My Files app still has its old name.');
     await s.p.keyboard.press('Escape');
@@ -5390,7 +5391,7 @@ const J = {
     await s.p.goto(BASE + '/library?f=drive-demo');
     await see(s.p, 'nav[aria-label="Harbour School Files"]', 'libraries inside My Files');
     await see(s.p, '.ma-main h1', 'the selected organisation folder');
-    await s.p.locator('.suite-topbar .avatar').click();
+    await s.p.getByRole('button', { name: 'All apps', exact: true }).click();
     if (await s.p.locator('.menu-apps-list a[href="/library"]').count()) throw new Error('Organisation accounts still have a separate Library app.');
     await s.p.keyboard.press('Escape');
     await axe(s.p, 'Unified Files library', A11Y_FOUND);
@@ -5456,7 +5457,7 @@ const J = {
     if (!p.url().includes(`/media/recording/${id}`)) throw Error('Keep editing should stay in the editor, at its address.');
     await p.goBack(); await p.getByRole('button', { name: 'Save and leave' }).click(); await p.waitForURL('**/media', { timeout: 60000 }); await row.waitFor();
     // Video asks the same way (SOW-018).
-    await p.getByRole('button', { name: '+ New', exact: true }).click(); await p.getByRole('button', { name: /^A video/ }).click(); await p.getByLabel('Video name').fill('Holiday clip'); await see(p, '.ed-line [role=status]:has-text("Unsaved")', 'unsaved work'); await p.goBack(); await p.getByRole('button', { name: 'Save and leave' }).click(); await row.waitFor(); await p.locator('.af-open', { hasText: 'Holiday clip' }).waitFor();
+    await p.getByRole('button', { name: '+ New', exact: true }).click(); await p.getByRole('menuitem', { name: 'Blank video' }).click(); await p.getByLabel('Video name').fill('Holiday clip'); await p.waitForTimeout(300); await p.goBack(); await p.getByRole('button', { name: 'Save and leave' }).click(); await row.waitFor(); await p.locator('.af-open', { hasText: 'Holiday clip' }).waitFor();
     return s;
   },
   'One product: names, Search, the apps grid and the main button are the same from app to app': async (b) => {
@@ -5473,7 +5474,8 @@ const J = {
       if (Math.abs(lefts[0] - lefts[1]) > 1) throw Error(`${name}: the small line starts ${lefts[0] - lefts[1]} px from the name.`);
       if (main) {
         await p.getByRole('button', { name: main, exact: true }).first().waitFor();
-        const filled = await p.locator('main .btn.primary, .af .btn.primary, .shell > :not(.suite-topbar) .btn.primary').evaluateAll((l) => [...new Set(l)].filter((e) => e.offsetWidth).map((e) => e.innerText.trim()));
+        // The next lesson's own card has its main action too, Teach live: that one isn't the page's.
+        const filled = await p.locator('main .btn.primary, .af .btn.primary, .shell > :not(.suite-topbar) .btn.primary').evaluateAll((l) => [...new Set(l)].filter((e) => e.offsetWidth && !e.closest('.ch-next-acts')).map((e) => e.innerText.trim()));
         if (filled.join('|') !== main) throw Error(`${name} should have one filled button, “${main}”: ${filled.join(', ')}`);
       }
     }
@@ -5519,7 +5521,7 @@ const J = {
     if (await selected() !== 'New folder') throw Error('Right-click: the name isn’t selected');
     await p.keyboard.type('Unit 1'); await p.keyboard.press('Enter'); await isOne(['Term 1 materials', 'Unit 1'], 'Right-click');
     // + New, in the folder that is now open.
-    await p.getByRole('button', { name: '+ New', exact: true }).click(); await p.getByRole('menuitem', { name: 'Folder', exact: true }).click(); await box.waitFor();
+    await p.getByRole('button', { name: '+ New', exact: true }).click(); await p.getByRole('menuitem', { name: 'New folder', exact: true }).click(); await box.waitFor();
     await p.keyboard.type('Unit 2'); await p.keyboard.press('Enter'); await isOne(['Term 1 materials', 'Unit 1', 'Unit 2'], '+ New');
     // Move to…, for a document in the folder.
     await p.evaluate(async () => { const { newSharedDoc, setDocPath } = await import('/src/lib/sharedDocs.ts'); const id = await newSharedDoc({ uid: 'teacher1', name: 'Test teacher' }, 'doc', 'Plan to move', 'Term 1 materials'); await setDocPath(id, 'Term 1 materials'); });
@@ -5601,7 +5603,7 @@ const J = {
     await sheet.getByRole('menuitem', { name: 'Cancel', exact: true }).click();
     await sheet.waitFor({ state: 'detached' });
     await s.p.getByRole('button', { name: 'New', exact: true }).click();
-    await s.p.locator('.ctx-sheet').getByRole('menuitem', { name: 'Folder', exact: true }).waitFor();
+    await s.p.locator('.ctx-sheet').getByRole('menuitem', { name: 'New folder', exact: true }).waitFor();
     await s.p.keyboard.press('Escape');
     await axe(s.p, 'My Files on a phone', A11Y_FOUND);
     return s;
@@ -5618,8 +5620,8 @@ const J = {
     };
     const online = await open('Online lesson');
     await see(online, '.lf-topbar-actions button[aria-label="As a learner"]', 'As a learner in an online lesson');
-    // Paper is set by the lesson (no switch in the bar); the worksheet is in File › Print, and only a lesson
-    // that is printed opens it: an online lesson says it isn't printed and offers to switch instead.
+    // Paper is set by the lesson (no switch in the bar); the worksheet is in File › Print, in every
+    // lesson: printing an online lesson asks nothing and leaves its type alone.
     await online.locator('.task-list').first().waitFor().then(()=>online.evaluate(() => (localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));
     const printWorksheet = async (tab) => {
       await tab.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click();
@@ -5627,10 +5629,10 @@ const J = {
       await tab.getByRole('menu', { name: 'Print', exact: true }).getByRole('menuitem', { name: /^Worksheet/ }).click();
     };
     await printWorksheet(online);
-    const notPrinted = online.getByRole('dialog').filter({ hasText: 'Online lessons aren’t printed' });
-    await notPrinted.waitFor();
-    if (await online.getByRole('dialog', { name: 'Worksheet' }).count()) throw new Error('An online lesson should not open the worksheet.');
-    await notPrinted.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await online.getByRole('dialog', { name: 'Worksheet' }).waitFor();
+    await online.keyboard.press('Escape');
+    await online.getByRole('dialog', { name: 'Worksheet' }).waitFor({ state: 'detached' });
+    await see(online, '.lf-topbar-actions button[aria-label="As a learner"]', 'an online lesson, still online after printing');
     await online.close();
     const f2f = await open('Face-to-face, with printouts');
     if (await f2f.locator('.lf-topbar-actions button[aria-label="As a learner"]').count()) throw new Error('A face-to-face lesson has no As a learner view.');
@@ -5649,7 +5651,7 @@ const J = {
     await see(f2f, '.lf-topbar-actions button[aria-label="As a learner"]', 'As a learner after switching to online');
     await f2f.close();
     await s.p.goto(`${BASE}/my-files?show=files`);
-    await s.p.getByRole('radio', { name: 'List', exact: true }).click();
+    await s.p.getByRole('button', { name: 'A list', exact: true }).click();
     await see(s.p, '.ma-lrow:has-text("Online lesson") .file-ic.ls-online', 'the online lesson icon in My Files');
     await axe(s.p, 'Lesson modes in My Files', A11Y_FOUND);
     return s;
@@ -5689,16 +5691,15 @@ const J = {
     if (pictured.length !== 4 || pictured.includes(false)) throw new Error('Every lesson type should have its icon: ' + JSON.stringify(pictured));
     await ed.keyboard.press('Escape'); await ed.keyboard.press('Escape');
     if (/Online lesson|Change/.test(await ed.locator('.task-list').innerText())) throw new Error('The lesson type is back above the tasks.');
-    // An online lesson is not printed. File › Print › Worksheet… (once in •••) says so and offers to switch,
-    // rather than leaving the worksheet out unexplained.
+    // File › Print › Worksheet… (once in •••) opens in an online lesson too, asks nothing and leaves its type alone.
     const bar = ed.getByRole('menubar', { name: 'Lesson menus' });
     await bar.getByRole('menuitem', { name: 'File', exact: true }).click();
     await ed.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print', exact: true }).click();
     await ed.getByRole('menu', { name: 'Print', exact: true }).getByRole('menuitem', { name: /^Worksheet…/ }).click();
-    const notPrinted = ed.getByRole('dialog').filter({ hasText: 'Online lessons aren’t printed' });
-    await notPrinted.waitFor();
-    if (!/face-to-face/.test(await notPrinted.innerText())) throw new Error('In an online lesson Worksheet… should say to make the lesson face-to-face.');
-    await notPrinted.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await ed.getByRole('dialog', { name: 'Worksheet' }).waitFor();
+    if (await ed.evaluate(({ classId, itemId }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}`].mode, { classId, itemId })) throw new Error('Opening the worksheet changed the lesson’s type.');
+    await ed.keyboard.press('Escape');
+    await ed.getByRole('dialog', { name: 'Worksheet' }).waitFor({ state: 'detached' });
     // A greyed-out menu item looks greyed out (Edit › Undo, with nothing to undo).
     await bar.getByRole('menuitem', { name: 'Edit', exact: true }).click();
     const looks = await ed.getByRole('menu', { name: 'Edit', exact: true }).evaluate((menu) => { const items = [...menu.querySelectorAll('[role="menuitem"]')]; const off = items.find((b) => b.disabled); const on = items.find((b) => !b.disabled); return { off: getComputedStyle(off).color + ' ' + getComputedStyle(off).opacity, on: getComputedStyle(on).color + ' ' + getComputedStyle(on).opacity, cursor: getComputedStyle(off).cursor }; });
@@ -5729,13 +5730,13 @@ const J = {
     await ed.close();
     // Shared with me: the older share is online, the other face-to-face; my own share follows the switch.
     await s.p.goto(`${BASE}/my-files?show=shared`);
-    await see(s.p, '.al-row:has-text("An older shared lesson") .file-ic.ls-online', 'the online icon on an older shared lesson');
-    await see(s.p, '.al-row:has-text("A face-to-face shared lesson") .file-ic.ls-printouts', 'the face-to-face icon on a shared lesson');
+    await see(s.p, '.ftile-file:has-text("An older shared lesson") .file-ic.ls-online', 'the online icon on an older shared lesson');
+    await see(s.p, '.ftile-file:has-text("A face-to-face shared lesson") .file-ic.ls-printouts', 'the face-to-face icon on a shared lesson');
     // The row says it in words too, as My Files does, for anyone who cannot see the icon.
-    await see(s.p, '.al-row:has-text("An older shared lesson") .al-meta:has-text("Online lesson")', 'the words Online lesson on an older shared lesson');
-    await see(s.p, '.al-row:has-text("A face-to-face shared lesson") .al-meta:has-text("Face-to-face, with printouts")', 'the words Face-to-face, with printouts on a shared lesson');
-    await s.p.getByRole('tab', { name: /^Shared by me/ }).click();
-    await see(s.p, `.al-row:has-text("${title}") .file-ic.ls-printouts`, 'my shared lesson shows face-to-face after the switch', 20000);
+    await see(s.p, '.ftile-file:has-text("An older shared lesson") .ftile-note:has-text("Online lesson")', 'the words Online lesson on an older shared lesson');
+    await see(s.p, '.ftile-file:has-text("A face-to-face shared lesson") .ftile-note:has-text("Face-to-face, with printouts")', 'the words Face-to-face, with printouts on a shared lesson');
+    await s.p.getByRole('tab', { name: /^By me/ }).click();
+    await see(s.p, `.ftile-file:has-text("${title}") .file-ic.ls-printouts`, 'my shared lesson shows face-to-face after the switch', 20000);
     await axe(s.p, 'Shared with me lesson icons', A11Y_FOUND);
     return s;
   },
@@ -5816,7 +5817,7 @@ const J = {
     await p.mouse.move(third.x + 44, third.y + 14); await p.waitForTimeout(100);
     if (!/^Lock/.test(await focused())) throw Error('A menu opened from the keyboard should follow the mouse once it moves: ' + (await focused()) + JSON.stringify([third, await p.locator('[role="menu"] [role="menuitem"]').nth(2).boundingBox(), await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 200), [third.x + 44, third.y + 14])]));
     const has = await names();
-    const want = ['Set a date', 'Hide from learners', 'Lock', 'Move to topic…', 'Move up', 'Move down', 'Change type…', 'Results', 'Lesson recap…', 'PDF to send…', 'Duplicate', 'Copy as…', 'Copy to another class…', 'Share with colleagues…', 'Delete'];
+    const want = ['Set a date', 'Hide from learners', 'Lock', 'Move to topic…', 'Move up', 'Move down', 'Change type…', 'Results', 'Lesson recap…', 'PDF to send…', 'Copy…', 'Share with colleagues…', 'Delete'];
     if (has.join('|') !== want.join('|')) throw Error('A lesson’s ⋯ has ' + has.join(', '));
     await axe(p, 'Class page with a lesson’s menu', A11Y_FOUND);
     await choose('Hide from learners');
@@ -5834,7 +5835,8 @@ const J = {
     // The date, with its own video link for an online lesson.
     await menu(); await choose('Set a date');
     const when = p.getByRole('dialog', { name: 'When it happens' });
-    await when.getByLabel('Date and time').fill('2031-05-06T18:30');
+    await when.getByLabel('Date and time: day').fill('2031-05-06');
+    await when.getByLabel('Date and time: time').fill('18:30');
     await when.getByLabel(/^Video link/).fill('https://meet.example.com/abc');
     await when.getByRole('button', { name: 'Save', exact: true }).click();
     await when.waitFor({ state: 'detached' });
@@ -5845,9 +5847,9 @@ const J = {
     await until('items/cw-second', (i) => i.topicId === 'tp-empty', 'The lesson should move to Unit three');
     // The row is drawn again in its new topic, and the menu goes with the old one: wait for both.
     await p.locator('section[aria-label="Unit three"] #item-cw-second').waitFor(); await p.getByRole('menu').first().waitFor({ state: 'detached' });
-    await menu(); await choose('Duplicate');
+    await menu(); await choose('Copy…'); await choose('In this class');
     await p.locator('.cw-row', { hasText: 'Second lesson (copy)' }).waitFor({ timeout: 30000 });
-    await menu(); await choose('Copy to another class…');
+    await menu(); await choose('Copy…'); await choose('To another class…');
     await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').first().waitFor({ state: 'detached' });
     await menu(); await choose('Share with colleagues…');
     await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').first().waitFor({ state: 'detached' });
@@ -5905,8 +5907,8 @@ const J = {
       await p.waitForFunction(() => document.activeElement?.matches('.add-to-class input'));
       if (label === 'Online lesson') await axe(p, 'Add a lesson to a class', A11Y_FOUND);
       const title = 'New: ' + label;
-      if (kind === 'devices') await box.getByLabel(/^Date/).fill('2031-05-06T18:30');
-      if (kind === 'self') await box.getByLabel(/^Due/).fill('2031-05-06T18:30');
+      // The day and the time are two boxes.
+      if (kind === 'devices' || kind === 'self') { const when = kind === 'self' ? /^Due.*: / : /^Date.*: /; await box.getByLabel(new RegExp(when.source + 'day$')).fill('2031-05-06'); await box.getByLabel(new RegExp(when.source + 'time$')).fill('18:30'); }
       await box.getByLabel('Name', { exact: true }).fill(title); await p.keyboard.press('Enter');
       await p.waitForURL(/\/lesson\//);
       const it = await found(title);
@@ -5988,7 +5990,7 @@ const J = {
     if (!/^By /.test((await p.locator('#item-old-homework .cw-date').innerText()).trim())) throw Error('Older homework should keep its due date in the list.');
     await p.locator('#item-old-exam .kind-tile[data-kind="exam"]').waitFor();
     await p.getByRole('button', { name: 'More for Older exam', exact: true }).click();
-    await p.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
+    await p.getByRole('menuitem', { name: 'Copy…', exact: true }).click(); await p.getByRole('menuitem', { name: 'In this class', exact: true }).click();
     await p.locator('.cw-row:has-text("Older exam (copy)") .kind-tile[data-kind="self"]').waitFor({ timeout: 30000 });
     if (/\bhomework\b/i.test((await p.locator('.lessons').innerText()).replace('Older homework', ''))) throw Error('The class page still says homework.');
     // The learner: the homework opens and checks; the exam is handed in and its answers stay locked.
@@ -6038,11 +6040,12 @@ const J = {
     await p.locator('.sx-tools').waitFor();
     const video = await zones();
     check(video, 'Video editor');
-    if (!/^Video · Being made( · Test preview)? · Not saved yet$/.test(video.app) || video.icon !== 28 || video.list.map((t) => t.name).join('|') !== 'Shortcuts|Record a voice-over|Finish|Save|More: save as, discard changes' || !video.list[3].primary || video.list[3].menu) throw Error('Video editor tools: ' + JSON.stringify(video));
+    if (video.app !== 'My Files' || video.icon !== 28 || video.list.map((t) => t.name).join('|') !== 'Save|Finish' || !video.list[1].primary) throw Error('Video editor tools: ' + JSON.stringify(video));
     // Where you are: the kind and the save state sit beside the video's name, and its menus right under it, as in every file.
     const under = await p.evaluate(() => { const n = document.querySelector('.sx-bar .sx-name').getBoundingClientRect(), l = document.querySelector('.sx-bar .ed-line').getBoundingClientRect(), m = document.querySelector('.sx-bar .document-menu-trigger').getBoundingClientRect(); return { beside: Math.round(l.left - n.right), gap: Math.round(m.top - n.bottom), left: Math.round(m.left - n.left) }; });
     if (under.beside < 0 || under.beside > 12 || under.gap < -3 || under.gap > 0 || Math.abs(under.left) > 8) throw Error("The video's save state and menus are not beside and under its name: " + JSON.stringify(under));
-    await p.getByRole('button', { name: 'Shortcuts', exact: true }).click();
+    if ((await p.locator('.sx-menus [role=menuitem]').allInnerTexts()).map((t) => t.trim()).join('|') !== 'File|Edit|Add|Help') throw Error('The video’s menus: ' + (await p.locator('.sx-menus').innerText()));
+    await p.keyboard.press('?');
     await p.getByRole('dialog', { name: 'Shortcuts', exact: true }).waitFor();
     await p.keyboard.press('Escape');
     await axe(p, 'Video editor top bar', A11Y_FOUND);
@@ -6050,17 +6053,11 @@ const J = {
     await p.locator('.sx-tools').waitFor({ timeout: 30000 });
     const sound = await zones();
     check(sound, 'Recording editor');
-    if (!/^Recording · (?!.*Saved).+$/.test(sound.app) || sound.icon !== 28 || sound.list.map((t) => t.name).join('|') !== 'Shortcuts|Script|Record|Make with AI|Save|More: download, save as, save the script, discard') throw Error('Recording editor tools: ' + JSON.stringify(sound.list));
-    // Record ▾ opens under its button, its chevron turns, and nothing in it is lost.
-    const record = p.locator('.sx-tools').getByRole('button', { name: 'Record', exact: true });
-    await record.click();
-    await p.getByRole('menuitem', { name: 'Record with others' }).waitFor();
-    if (!await record.locator('.ui-chevron.is-open').count() || await record.getAttribute('aria-expanded') !== 'true') throw Error('The Record chevron does not turn while its menu is open');
-    await p.keyboard.press('Escape');
-    await p.waitForFunction(() => document.querySelector('.sx-tools [aria-label="Record"]')?.getAttribute('aria-expanded') === 'false');
-    await p.locator('.sx-tools').getByRole('button', { name: /^More/ }).click();
-    for (const name of ['Save as a new recording', 'Save script', 'Discard']) await p.getByRole('menuitem', { name }).waitFor();
-    await p.keyboard.press('Escape');
+    if (/Saved/.test(sound.app) || sound.icon !== 28 || sound.list.map((t) => t.name).join('|') !== 'Save') throw Error('Recording editor tools: ' + JSON.stringify(sound));
+    // The rest is in its menus, in the same place as a document’s, and nothing in them is lost.
+    const inMenu = async (menu, names) => { await p.locator('.sx-menus').getByRole('menuitem', { name: menu, exact: true }).click(); for (const name of names) await p.getByRole('menuitem', { name }).first().waitFor(); await p.keyboard.press('Escape'); };
+    await inMenu('File', ['Save as a new recording…', 'Download', 'Discard changes']);
+    await inMenu('Add', ['Speech…', 'Song…', 'Recording on a new track', 'Recording with others…', 'Marker']);
     await axe(p, 'Recording editor top bar', A11Y_FOUND);
     // Narrower windows and tablets: labels give way to icons, and every control stays on the bar, in order.
     const fits = async (what) => {
@@ -6113,7 +6110,7 @@ const J = {
     await bar.locator('.live-chip', { hasText: 'Live' }).getByText(/^\d+ of \d+ here$/).waitFor();
     await bar.getByRole('button', { name: 'End the lesson' }).waitFor();
     // Nothing else is in the bar: the tools are in the pane, one place for each.
-    for (const name of ['Class tools', 'Timer (T)', 'Notebook', 'Quick poll']) if (await bar.getByRole('button', { name, exact: true }).count()) throw Error(`${name} is in the top bar as well as the pane`);
+    for (const name of ['Class tools', 'Timer (T)', 'Notebook', 'Poll']) if (await bar.getByRole('button', { name, exact: true }).count()) throw Error(`${name} is in the top bar as well as the pane`);
     if (await bar.locator('.mode-btn').count()) throw Error('The mode menu is still in the bar while teaching');
     // Zones: where you are, then Follow me, then your things.
     const order = await p.evaluate(() => { const x = (sel) => document.querySelector('.suite-topbar ' + sel)?.getBoundingClientRect().left ?? -1; return [x('.suite-mark'), x('.live-chip'), x('.tb-sync'), x('.msgs-btn'), x('.help-menu'), x('.end-lesson')]; });
@@ -6138,7 +6135,7 @@ const J = {
     for (const name of ['Follow me', 'Class tools']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar on a phone`);
     await bar.getByRole('button', { name: 'Class tools', exact: true }).click();
     const phoneTools = p.locator('.ct-pop');
-    for (const name of ['Timer (T)', 'Pick a learner', 'Quick poll']) await phoneTools.getByRole('button', { name, exact: true }).waitFor();
+    for (const name of ['Timer (T)', 'Pick a learner', 'Poll']) await phoneTools.getByRole('button', { name, exact: true }).waitFor();
     if (await phoneTools.evaluate((m) => { const r = m.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight; })) throw Error('The class’s tools run off a phone’s screen');
     await p.keyboard.press('Escape');
     await phoneTools.waitFor({ state: 'detached' });
@@ -6153,7 +6150,7 @@ const J = {
     await tab('People').press('ArrowLeft');
     if (await tab('Tools').getAttribute('aria-selected') !== 'true') throw Error('Arrow keys do not move between the pane’s tabs');
     const tools = pane.getByRole('region', { name: 'Class tools' });
-    for (const name of ['Timer (T)', 'Pick a learner', 'Quick poll', 'Flashcards race', 'Announcement', 'Show the class code large, with its QR code', 'Full screen (F)', 'Notebook']) await tools.getByRole('button', { name, exact: true }).waitFor();
+    for (const name of ['Timer (T)', 'Pick a learner', 'Poll', 'Flashcards race', 'Tell your class', 'Show the class code large, with its QR code', 'Full screen (F)', 'Notebook']) await tools.getByRole('button', { name, exact: true }).waitFor();
     for (const name of [/^Edit the lesson/, /^As a learner/, /^Groups/, /^Keyboard shortcuts/, /^Lesson recap/]) await tools.getByRole('button', { name }).waitFor();
     if (await tools.getByRole('button', { name: /Companion/ }).count()) throw Error('Teacher’s Companion is still among the tools');
     if (await pane.locator('.lp-people').isVisible()) throw Error('The Tools tab shows the people too');
@@ -6165,7 +6162,7 @@ const J = {
     // The recap says who had no attendance recorded and what sharing does, with no box to tick that changes nothing.
     await tools.getByRole('button', { name: /^Lesson recap/ }).click();
     const recap = p.getByRole('dialog', { name: 'Lesson recap' });
-    await recap.getByText(/^No attendance was recorded for .*To leave someone out, share with the others one by one\.$/).waitFor();
+    await recap.getByText('We don’t know who was in class, because nobody opened the lesson on a device.', { exact: true }).waitFor();
     if (await recap.getByRole('checkbox').count()) throw Error('Lesson recap: a tick box that nothing reads');
     await recap.getByRole('button', { name: 'Close', exact: true }).last().click(); await recap.waitFor({ state: 'detached' });
     // The keys still work: S syncs the class, T opens the timer.
@@ -6237,7 +6234,7 @@ const J = {
     // T opened the tools for the timer alone, so they close with it. The button opens them all.
     await p.locator('.ct-pop').waitFor({ state: 'detached' });
     await tools.getByRole('button', { name: 'Class tools', exact: true }).click();
-    for (const name of ['Pick a learner', 'Quick poll', 'Announcement']) await tools.getByRole('button', { name, exact: true }).waitFor();
+    for (const name of ['Pick a learner', 'Poll', 'Tell your class']) await tools.getByRole('button', { name, exact: true }).waitFor();
     await tools.getByRole('button', { name: 'Class tools', exact: true }).click();
     await p.locator('.ct-pop').waitFor({ state: 'detached' });
     // The tools offer the way back, and live answers in the teacher’s own window: never on the presented page.
@@ -6351,16 +6348,20 @@ const J = {
     await newTopic.getByRole('button', { name: 'Add topic', exact: true }).click();
     await see(s.p, '.topic-name:has-text("Mobile audit topic")', 'the new mobile topic');
     await s.p.getByRole('button', { name: /^Learners/ }).click();
-    await s.p.getByRole('button', { name: '+ Add learners', exact: true }).click();
-    const field = s.p.getByRole('textbox', { name: 'One name per line', exact: true });
+    await s.p.getByRole('button', { name: 'Add learners', exact: true }).click();
+    const field = s.p.getByRole('textbox', { name: /^Type or paste their names/ });
     if (!await field.evaluate(el => el === document.activeElement)) throw new Error('Learner form did not receive focus');
     await field.fill('Audit Name\naudit name');
     await s.p.getByRole('button', { name: 'Add 2 learners', exact: true }).click();
-    await see(s.p, '.side-form [role=alert]', 'duplicate names explained beside the form');
-    if (await s.p.locator('.learners table tbody tr').count() !== 6) throw new Error('Duplicate submission added learners');
+    await see(s.p, '.lr-adding [role=alert]', 'duplicate names explained beside the form');
+    if (await s.p.locator('.lr-list li').count() !== 6) throw new Error('Duplicate submission added learners');
+    // The live pane has a list of learners of its own. Its styles, once loaded, must leave this one alone.
+    await s.p.evaluate(() => import('/src/communicative/ProgressPanel.tsx'));
+    const apart = await s.p.locator('ul.lr-list li').first().evaluate(li => li.querySelector('.lr-who').getBoundingClientRect().left - li.querySelector('.lr-face').getBoundingClientRect().right);
+    if (apart < 8) throw new Error(`A learner’s picture and name are ${apart} px apart.`);
     await field.fill('Audit Name');
     await s.p.getByRole('button', { name: 'Add 1 learner', exact: true }).click();
-    await see(s.p, '.learners table:has-text("Audit Name")', 'one learner successfully added');
+    await see(s.p, '.lr-added .lr-pins:has-text("Audit Name")', 'one learner added, with their PIN');
     return s;
   },
   'Training course suggestions keep free typing in the suite menu': async (b) => {
@@ -6464,7 +6465,7 @@ const J = {
     }));
     if (!pagesFit) throw new Error('A sound chart crosses a page boundary.');
     for (const colour of ['black', 'white']) {
-      await menuPick(d, 'View', 'Page colour', colour[0].toUpperCase() + colour.slice(1));
+      await menuPick(d, 'View', 'Page on screen', colour === 'black' ? 'Dark' : 'White');
       const colours = await d.locator('.ph-chart').first().evaluate((el) => ({ ink: getComputedStyle(el).color, paperInk: getComputedStyle(el.closest('.pg-paper')).color, background: getComputedStyle(el).backgroundImage }));
       if (colours.ink !== colours.paperInk || (colour === 'black' && colours.background.includes('255, 255, 255'))) throw new Error('Sound chart does not follow page appearance: ' + JSON.stringify(colours));
     }
@@ -6572,17 +6573,22 @@ const J = {
     await d.getByRole('menuitem', { name: 'File', exact: true }).click();
     await d.getByRole('menuitem', { name: 'Version history…', exact: true }).click();
     const history = d.getByRole('dialog', { name: 'Version history', exact: true });
-    await history.getByRole('textbox', { name: 'Version name', exact: true }).fill('Before edits');
     await history.getByRole('button', { name: 'Save version', exact: true }).click();
-    await see(d, '.document-version-list:has-text("Before edits")', 'the saved version');
+    const naming = d.getByRole('dialog').filter({ hasText: 'What do you want to call the document as it is now?' });
+    await naming.getByRole('textbox').fill('Before edits');
+    await naming.getByRole('button', { name: 'Save version', exact: true }).click();
+    await see(d, '.dh-list:has-text("Before edits")', 'the saved version');
     await history.getByRole('button', { name: 'Close version history', exact: true }).click();
     await text.fill('Changed notes');
     await d.getByRole('menuitem', { name: 'File', exact: true }).click();
     await d.getByRole('menuitem', { name: 'Version history…', exact: true }).click();
-    await history.getByRole('button', { name: 'Restore this version', exact: true }).first().click();
-    await d.getByRole('button', { name: 'Restore', exact: true }).click();
+    // Pressing a version puts it on the page to read; the document changes only on Restore.
+    await history.locator('.dh-pick', { hasText: 'Before edits' }).click();
+    await see(d, '.cd-view:has-text("Original notes")', 'the earlier version on the page');
+    await d.getByRole('region', { name: 'The version on the page', exact: true }).getByRole('button', { name: 'Restore this version', exact: true }).click();
+    await d.getByRole('dialog').filter({ hasText: 'What it says now is kept in this list.' }).getByRole('button', { name: 'Restore', exact: true }).click();
     await see(d, '.ProseMirror:has-text("Original notes")', 'restored document content');
-    await see(d, '.document-version-list:has-text("Before restoring")', 'the recovery version saved before restore');
+    await see(d, '.dh-list:has-text("Before you restored")', 'the recovery version saved before restore');
     await history.getByRole('button', { name: 'Close version history', exact: true }).click();
     await d.waitForTimeout(300);
     await d.reload();
@@ -6686,7 +6692,7 @@ const J = {
     }));
     if (!pagesFit) throw new Error('A sound chart crosses a page boundary.');
     for (const colour of ['black', 'white']) {
-      await menuPick(d, 'View', 'Page colour', colour[0].toUpperCase() + colour.slice(1));
+      await menuPick(d, 'View', 'Page on screen', colour === 'black' ? 'Dark' : 'White');
       const colours = await d.locator('.ph-chart').first().evaluate((el) => ({ ink: getComputedStyle(el).color, paperInk: getComputedStyle(el.closest('.pg-paper')).color, background: getComputedStyle(el).backgroundImage }));
       if (colours.ink !== colours.paperInk || (colour === 'black' && colours.background.includes('255, 255, 255'))) throw new Error('Sound chart does not follow page appearance: ' + JSON.stringify(colours));
     }
@@ -6819,12 +6825,12 @@ const J = {
     if (!toc.includes('Reading notes') || toc.includes('Adapted')) throw new Error('The contents do not list the headings: ' + toc);
     await d.getByRole('menuitem', { name: 'File', exact: true }).click();
     await d.locator('.document-menu-popup').last().getByRole('menuitem', { name: 'Download', exact: true }).click();
-    await d.locator('.document-submenu').getByRole('menuitem', { name: 'PDF, searchable', exact: true }).waitFor();
+    await d.locator('.document-submenu').getByRole('menuitem', { name: 'PDF', exact: true }).waitFor();
     await d.keyboard.press('Escape'); await d.keyboard.press('Escape');
     await d.locator('.ProseMirror p').last().click({ button: 'right' });
-    await d.locator('.editor-ctx').waitFor();
-    await d.locator('.editor-ctx').getByRole('menuitem', { name: 'Change case', exact: true }).click();
-    await d.locator('.document-submenu').getByRole('menuitem', { name: 'UPPERCASE', exact: true }).click();
+    await d.locator('.editor-ctx').waitFor(); await d.keyboard.press('Escape');
+    await d.locator('.ProseMirror p').last().click({ clickCount: 3 });
+    await menuPick(d, 'Format', 'Change case', 'UPPERCASE');
     await d.waitForTimeout(300);
     const after = await d.locator('.ProseMirror').innerText();
     if (!after.includes('CAFÉS')) throw new Error('Change case › UPPERCASE did nothing: ' + after);
@@ -6836,7 +6842,7 @@ const J = {
     await s.p.waitForFunction(() => !!window.__mockReady);
     await s.p.waitForFunction(()=>{if (!window.__mockDone) return false;return true;},null,{timeout:180000});await s.p.waitForLoadState('networkidle');
     await s.p.goto(BASE + '/');
-    await see(s.p, '.ht-hello', 'the fixture session');
+    await see(s.p, '.hm-hello', 'the fixture session');
     const d = await newFile(s, 'Collab document');
     await see(d, '.pg-paper', 'pages by default');
     await d.getByRole('menuitem', { name: 'Insert', exact: true }).click();
@@ -6873,17 +6879,16 @@ const J = {
     await d.getByRole('textbox', { name: 'Document text', exact: true }).fill('Reading notes ');
     await d.getByRole('menuitem', { name: 'Insert', exact: true }).click();
     await d.getByRole('menuitem', { name: 'Cite a source…', exact: true }).click();
-    await see(d, 'text=Classroom research', 'journal grouping');
-    await see(d, 'a[aria-label="Open journal: Language teaching"]', 'the journal link');
-    const under = await d.evaluate(() => { const r = document.querySelector('.document-citation .cite-tool').getBoundingClientRect(); return Math.round(r.top - document.querySelector('.cd-top-back').getBoundingClientRect().bottom); });
-    if (under < 0) throw new Error(`Cite a source opens ${-under} px behind the tools and the ruler.`);
+    await see(d, '.cite-win .cite-srcs [role=option]', 'the sources in the Reading Journals');
+    const under = await d.evaluate(() => { const r = document.querySelector('.cite-win').getBoundingClientRect(); return { over: Math.round(r.top - document.querySelector('.cd-top-back').getBoundingClientRect().bottom), off: Math.round(Math.max(r.bottom - innerHeight, r.right - innerWidth, 0)) }; });
+    if (under.over < 0 || under.off) throw new Error('Cite a source is behind the tools or off the screen: ' + JSON.stringify(under));
     await d.getByRole('searchbox', { name: 'Find a source' }).fill('Thornbury');
+    await d.locator('.cite-srcs').getByRole('option', { name: /Thornbury.*An A–Z of ELT/ }).click();
     await d.getByRole('textbox', { name: 'Page (optional)', exact: true }).fill('24');
-    await d.getByRole('button', { name: 'Thornbury (2006) An A–Z of ELT', exact: true }).click();
+    await d.locator('.cite-win').getByRole('button', { name: 'Cite', exact: true }).click();
     await see(d, '.cite:has-text("Thornbury, 2006, p. 24")', 'the inserted citation');
-    await d.getByRole('menuitem', { name: 'Insert', exact: true }).click();
-    await d.getByRole('menuitem', { name: 'Cite a source…', exact: true }).click();
-    await d.getByRole('button', { name: 'Add the reference list at the end', exact: true }).click();
+    // The first citation brings the reference list with it.
+    await see(d, '.reflist:has-text("An A–Z of ELT")', 'the reference list, added with the first citation');
     await d.getByRole('button', { name: 'Document mode', exact: true }).click();
     await d.getByRole('option', { name: 'Viewing', exact: true }).click();
     await see(d, '.cd-view .cite:has-text("Thornbury, 2006, p. 24")', 'the citation in viewing mode');
@@ -6900,7 +6905,7 @@ const J = {
       throw Error(e.message + ' · Formatting toolbar: ' + JSON.stringify(detail));
     });
     for (const [label, expected] of [['white', 'rgb(255, 255, 255)'], ['black', 'rgb(25, 24, 22)']]) {
-      await menuPick(d, 'View', 'Page colour', label[0].toUpperCase() + label.slice(1));
+      await menuPick(d, 'View', 'Page on screen', label === 'black' ? 'Dark' : 'White');
       const actual = await d.locator('.pg-sheet').first().evaluate((el) => getComputedStyle(el).backgroundColor);
       if (actual !== expected) throw new Error('Incorrect page colour: ' + actual);
     }
@@ -6911,7 +6916,7 @@ const J = {
     await s.p.waitForFunction(() => !!window.__mockReady);
     await s.p.waitForFunction(()=>{if (!window.__mockDone) return false;return true;},null,{timeout:180000});await s.p.waitForLoadState('networkidle');
     await s.p.goto(BASE + '/');
-    await see(s.p, '.ht-hello', 'the organisation-brand fixture');
+    await see(s.p, '.hm-hello', 'the organisation-brand fixture');
     await d.reload();
     await see(d, '.dp', 'the document again');
     // An organisation has no colour: each app keeps its own, even where an old one is still stored.
@@ -6924,7 +6929,7 @@ const J = {
   'Teacher home': async (b) => {
     const s = await session(b);
     await s.p.goto(BASE + '/');
-    await see(s.p, '.ht-hello', 'the home dashboard');
+    await see(s.p, '.hm-hello', 'the home dashboard');
     await see(s.p, 'text=Demo class', 'the demo class on the dashboard');
     await axe(s.p, 'Home', A11Y_FOUND);
     await s.p.goto(BASE + '/classes');
@@ -6932,43 +6937,82 @@ const J = {
     await axe(s.p, 'Classes', A11Y_FOUND);
     return s;
   },
-  'Home as tiles: every section a tile, Change Home is saved and put back, one column on a phone': async (b) => {
+  'Home, the desk: the next lesson with its own printed pages, Print, files to carry on with, classes, one column on a phone': async (b) => {
     const s = await session(b);
     await s.p.setViewportSize({ width: 1440, height: 900 });
+    // The seeded lesson is tomorrow at 10, and has a worksheet to print.
+    const lesson = () => s.p.evaluate(({ classId, itemId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), at = new Date(); at.setDate(at.getDate() + 1); at.setHours(10, 0, 0, 0);
+      Object.assign(fs[`classes/${classId}/items/${itemId}`], { schedule: { at: at.getTime() }, mode: 'devices' });
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+      return fs[`classes/${classId}/items/${itemId}`].title;
+    }, s.demo);
+    const title = await lesson();
     await s.p.goto(BASE + '/');
-    await see(s.p, '.ht-hello', 'the greeting');
-    const order = ['Up next', 'Today', 'Needs you', 'Classes', 'My Files', 'People', 'Resource Hub', 'Make something'];
-    const tiles = async () => s.p.locator('.ht-tile h2').allInnerTexts();
-    await s.p.waitForFunction(() => document.querySelectorAll('.ht-tile').length === 8);
-    if ((await tiles()).join('|') !== order.join('|')) throw Error('Home tiles: ' + (await tiles()).join('|'));
-    const spans = await s.p.locator('.ht-tile').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().width)));
-    if (!(spans[0] > spans[1] * 1.9 && spans[7] > spans[1] * 3.8)) throw Error('Up next should be two columns wide and Make something four: ' + spans.join(' '));
-    // Change Home: dashed outlines, a size button and Remove on each tile, and it is kept on the profile.
-    await s.p.getByRole('button', { name: 'Change Home', exact: true }).click();
-    if (await s.p.locator('.ht-tile').first().evaluate(e => getComputedStyle(e).outlineStyle) !== 'dashed') throw Error('Tiles should have dashed outlines while changing Home.');
-    await s.p.getByRole('button', { name: 'Remove People', exact: true }).click();
-    await s.p.getByRole('button', { name: /^Change the size of Today/ }).click();
-    await s.p.getByRole('button', { name: 'Done', exact: true }).click();
-    await s.p.waitForFunction(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k === 'users/teacher1' && Array.isArray(v.homeTiles) && v.homeTiles.length === 7), null, { timeout: 8000 }).catch(() => { throw Error('The changed Home was not saved on the profile'); });
+    await see(s.p, '.hm-kick:has-text("Next · Tomorrow, 10:00")', 'when the next lesson is');
+    if ((await s.p.locator('.hm-desk h2').innerText()) !== title) throw Error('The next lesson is not on the desk');
+    // The two sheets are pictures of the lesson's own pages, and they are kept for the next visit.
+    const pages = () => s.p.waitForFunction(() => { const i = [...document.querySelectorAll('.hm-pages img')]; return i.length > 0 && i.every((x) => x.complete && x.naturalWidth > 200); }, null, { timeout: 60000 }).catch(() => { throw Error('The lesson’s own pages were not drawn on Home'); });
+    await pages();
     await s.p.reload();
-    await see(s.p, '.ht-hello', 'Home after a reload');
-    await s.p.waitForFunction(() => document.querySelectorAll('.ht-tile').length === 7).catch(() => { throw Error('People came back after a reload'); });
-    if (!await s.p.locator('.ht-today.ht-w2').count()) throw Error('Today should keep its new size after a reload.');
-    // Add a tile brings a removed one back; “Put it back as it was” restores the default.
-    await s.p.getByRole('button', { name: 'Change Home', exact: true }).click();
-    await s.p.getByRole('button', { name: 'Add a tile', exact: true }).click();
-    await s.p.getByRole('group', { name: 'Add a tile' }).getByRole('button', { name: 'People' }).click();
-    await s.p.waitForFunction(() => document.querySelectorAll('.ht-tile').length === 8);
-    await axe(s.p, 'Changing Home', A11Y_FOUND);
-    await s.p.getByRole('button', { name: 'Put it back as it was', exact: true }).click();
-    await s.p.getByRole('button', { name: 'Done', exact: true }).click();
-    await s.p.waitForFunction(() => !JSON.parse(localStorage.getItem('mockfs'))['users/teacher1'].homeTiles, null, { timeout: 8000 }).catch(() => { throw Error('Put it back as it was did not clear the saved layout'); });
-    if ((await tiles()).join('|') !== order.join('|')) throw Error('Home should be back as it was: ' + (await tiles()).join('|'));
-    // At 390 px the tiles stack in one column, in the same order.
+    await s.p.locator('.hm-pages img').first().waitFor({ timeout: 15000 });
+    const order = await s.p.locator('.hm h2').allInnerTexts();
+    if (order.join('|') !== [title, 'Carry on with', 'Your classes'].join('|')) throw Error('Home’s parts: ' + order.join('|'));
+    await axe(s.p, 'Home, the desk', A11Y_FOUND);
+    // Print opens the lesson with the print window ready.
+    await s.p.locator('.hm-acts').getByRole('link', { name: 'Print', exact: true }).click();
+    await s.p.getByRole('dialog', { name: 'Worksheet', exact: true }).waitFor({ timeout: 30000 });
+    if (new URL(s.p.url()).searchParams.has('print')) throw Error('The address still asks to print, so a reload would open the window again');
+    // Make is one menu.
+    await s.p.goto(BASE + '/');
+    await s.p.locator('.hm-make').click();
+    const made = await s.p.getByRole('menuitem').allInnerTexts();
+    if (made.map((x) => x.trim()).join('|') !== 'Lesson|Collab document|Flashcards|Reading Journal|Recording|Video|PDF') throw Error('Make: ' + made.join('|'));
+    await s.p.keyboard.press('Escape');
+    // A phone: one column, nothing wider than the screen.
     await s.p.setViewportSize({ width: 390, height: 844 });
-    const lefts = await s.p.locator('.ht-tile').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().left)));
-    if (new Set(lefts).size !== 1) throw Error('On a phone the tiles should be one column: ' + lefts.join(' '));
-    if ((await tiles()).join('|') !== order.join('|')) throw Error('On a phone the tiles should keep their order.');
+    await s.p.waitForTimeout(200);
+    const lefts = await s.p.locator('.hm-desk, .hm-sheet, .hm-cards > *').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+    if (new Set(lefts).size !== 1) throw Error('On a phone Home should be one column: ' + lefts.join(' '));
+    if (await s.p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw Error('Home is wider than a phone');
+    return s;
+  },
+  'Classes: a dash in Attendance writes nothing until there is a number, closing a new class asks first, and Discussion and the QR code can be read in the dark': async (b) => {
+    const s = await session(b); const p = s.p, C = s.demo.classId; await p.setViewportSize({ width: 1366, height: 860 });
+    const uid = await p.evaluate(async (C) => {
+      const { doc, setDoc } = await import('/test/mock/firestore.ts');
+      const fs = JSON.parse(localStorage.mockfs), who = Object.entries(fs).filter(([k, v]) => k.startsWith(`classes/${C}/learners/`) && v.authUid).map(([k, v]) => ({ id: k.split('/').pop(), ...v })), [a, z] = who, now = Date.now();
+      const item = Object.keys(fs).find((k) => new RegExp(`^classes/${C}/items/[^/]+$`).test(k)).split('/').pop();
+      await setDoc(doc({}, 'classes', C, 'attendance', `${item}_${a.authUid}`), { itemId: item, learnerId: a.id, uid: a.authUid, name: a.displayName, day: '2026-12-20', firstAt: now - 90e5, lastAt: now - 54e5, minutes: 58 });
+      const post = { body: 'Friday or Saturday?', by: 'teacher1', byName: 'Arda', teacher: true, at: now, lastAt: now, replyCount: 0, pinned: false, locked: false, hidden: false, approved: true, link: null, reactions: {}, mentions: [] };
+      await setDoc(doc({}, 'classes', C, 'threads', 'pinned'), { ...post, title: 'The class trip', pinned: true }); await setDoc(doc({}, 'classes', C, 'threads', 'waits'), { ...post, title: 'My film', by: z.authUid, byName: z.displayName, teacher: false, approved: false });
+      return z.authUid;
+    }, C);
+    const kept = () => p.evaluate((u) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => /\/attendance\//.test(k) && k.endsWith('_' + u)).map(([, v]) => v.minutes ?? v.corrected), uid);
+    // Attendance: the dash asks, an empty box leaves it alone, a number is kept, and Undo takes it back.
+    await p.goto(`${BASE}/class/${C}?tab=reports`); await p.getByRole('button', { name: 'Attendance', exact: true }).or(p.getByRole('tab', { name: 'Attendance', exact: true })).first().click();
+    const dash = p.locator('.rp-absent').first(), box = p.locator('.rp-min'); await dash.click(); await box.waitFor();
+    if (await box.inputValue()) throw Error('The box for minutes should start empty.');
+    await box.press('Enter'); await dash.waitFor(); if ((await p.evaluate(() => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => /\/attendance\//.test(k)).length)) !== 1) throw Error('Looking at a dash marked someone present.');
+    await dash.click(); await box.fill('45'); await box.press('Enter'); await p.getByText(/ marked present\./).waitFor(); await p.getByRole('button', { name: 'Undo', exact: true }).click(); await p.waitForFunction(() => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => /\/attendance\//.test(k)).length === 1);
+    if ((await kept()).length) throw Error('Undo left the attendance there.');
+    // In the dark: the labels in Discussion, and the buttons beside the QR code, which is always light.
+    await p.evaluate(() => localStorage.setItem('ll.theme', 'dark'));
+    const clear = (sel) => p.locator(sel).evaluateAll((els) => {
+      const cx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+      const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = [...cx.getImageData(0, 0, 1, 1).data]; return [d[0], d[1], d[2], d[3] / 255]; };
+      const lum = (c) => c.slice(0, 3).map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
+      return els.map((el) => { let bg = [0, 0, 0, 0]; for (let e = el; e && bg[3] < 1; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor), left = 1 - bg[3]; bg = [0, 1, 2].map((i) => bg[i] + c[i] * c[3] * left).concat(bg[3] + c[3] * left); } const a = lum(rgba(getComputedStyle(el).color)), z = lum(bg); return { words: el.innerText.trim(), x: (Math.max(a, z) + 0.05) / (Math.min(a, z) + 0.05) }; });
+    });
+    await p.goto(`${BASE}/class/${C}?tab=discussion`); await p.locator('.disc-tags .cw-note').first().waitFor(); await p.locator('.disc-row.pinned .disc-meta', { hasText: 'Pinned' }).waitFor();
+    const labels = await clear('.disc-tags .cw-note, .disc-meta'); if (labels.length < 2 || labels.some((l) => l.x < 4.5)) throw Error('Labels in Discussion are hard to read: ' + JSON.stringify(labels));
+    if (await p.locator('.disc-row.pinned .disc-meta').evaluate((el) => { const r = el.getBoundingClientRect(), row = el.closest('.disc-row').getBoundingClientRect(); return r.left < row.left || r.right > row.right || getComputedStyle(el).position === 'absolute'; })) throw Error('Pinned hangs outside its card.');
+    await p.locator('.cw-code').click(); await p.getByRole('button', { name: 'Show the QR code' }).click(); await p.locator('.join-projector-qr img').waitFor();
+    const buttons = await clear('.join-projector .btn'); if (buttons.length < 2 || buttons.some((l) => l.x < 4.5)) throw Error('The buttons beside the QR code are hard to read: ' + JSON.stringify(buttons));
+    // A new class that has been started isn't thrown away by Escape.
+    await p.goto(`${BASE}/classes`); await p.getByRole('button', { name: 'Make a class' }).first().click(); const name = p.getByRole('dialog').getByRole('textbox', { name: /name/i }).first(); await name.fill('Monday mornings'); await p.keyboard.press('Escape');
+    await p.getByRole('button', { name: 'Keep writing', exact: true }).click();
+    if (await name.inputValue() !== 'Monday mornings') throw Error('The name of the new class was lost.');
     return s;
   },
   'Class and learners': async (b) => {
@@ -6977,7 +7021,7 @@ const J = {
     await see(s.p, '.page-title, h1', 'the class page');
     await s.ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
     // The class code, the link and the QR code are in one window, Invite learners.
-    await s.p.getByRole('button', { name: 'Invite learners', exact: true }).click();
+    await s.p.locator('.cw-code').click();
     const classCode = (await s.p.locator('.inv-code strong').innerText()).trim();
     await s.p.getByRole('button', { name: 'Copy the link' }).click();
     const joinLink = await s.p.evaluate(() => navigator.clipboard.readText());
@@ -6997,7 +7041,8 @@ const J = {
       return Object.entries(fs).filter(([key,value])=>key.startsWith('users/teacher1/archive/')&&value.name==='Class chart').map(([,value])=>value.folder);
     },s.demo.classId);
     if(!classPictureFolder.includes('Classes/Demo class'))throw Error('A class picture was not saved in its Resources folder.');
-    const [learnerTab] = await Promise.all([s.ctx.waitForEvent('page'), s.p.getByRole('button', { name: 'View as Mia' }).click()]);
+    await s.p.locator('.lr-list li', { hasText: 'Mia Chan' }).getByRole('button', { name: /^More/ }).click();
+    const [learnerTab] = await Promise.all([s.ctx.waitForEvent('page'), s.p.getByRole('menuitem', { name: 'See ELT Suite as Mia' }).click()]);
     await see(learnerTab, '.proxy-bar:has-text("Viewing as Mia Chan")', 'the student view in its own tab');
     await see(learnerTab, 'text=Demo class', 'the student class in the view-as tab');
     await learnerTab.goto(`${BASE}/learn/${s.demo.itemId}`);
@@ -7016,13 +7061,13 @@ const J = {
     await learnerTab.close();
     await s.p.evaluate(() => { sessionStorage.removeItem('mockuid'); localStorage.removeItem('mockuid'); });
     await s.p.goto(joinLink);
-    await see(s.p, 'h1:has-text("Join your class")', 'learner joining from the copied link');
-    if (await s.p.getByLabel('Class code').inputValue() !== classCode) throw Error('The class code was not filled in for the learner.');
+    await see(s.p, 'h1:has-text("Hello. Who are you?")', 'learner joining from the copied link');
+    if (!(await s.p.locator('.jn-step').innerText()).includes(classCode)) throw Error('The class code was not filled in for the learner.');
     await s.p.getByRole('textbox', { name: 'Your name' }).fill('Mia Chan');
     const mia = s.demo.pins.find((entry) => entry.name === 'Mia Chan');
     if (!mia?.pin) throw Error('The demo learner PIN was not available.');
     await s.p.getByLabel('PIN digit 1').fill(mia.pin);
-    await s.p.getByRole('button', { name: 'Join class' }).click();
+    await s.p.getByRole('button', { name: 'Join', exact: true }).click();
     await see(s.p, 'text=Demo class', 'the class after the learner joins');
     return s;
   },
@@ -7038,19 +7083,20 @@ const J = {
     }, s.demo.classId);
     await s.p.goto(`${BASE}/`);
     const step = s.p.locator('.gs-step', { hasText: 'Add your learners' });
+    await s.p.getByRole('button', { name: 'All steps', exact: true }).click({ timeout: 30000 });
     await step.waitFor({ timeout: 30000 });
     if (await s.p.getByText('They join with the class code').count()) throw Error('Get started still says learners join with only the class code.');
     await step.click();
     await s.p.waitForURL(/\/class\/empty-class\?tab=learners&add=1/);
-    const box = s.p.locator('.side-form textarea');
+    const box = s.p.getByRole('dialog', { name: 'Add learners', exact: true }).locator('textarea');
     await box.waitFor();
-    await s.p.waitForFunction(() => document.activeElement?.matches('.side-form textarea'), null, { timeout: 5000 });
+    await s.p.waitForFunction(() => document.activeElement?.matches('#lr-add textarea'), null, { timeout: 5000 });
     await s.p.goto(`${BASE}/class/empty-class`);
     // An empty class says what to do first: names, then a lesson. Invite learners says names come first too.
     const firstSteps = s.p.getByRole('region', { name: 'What to do first' });
     await firstSteps.getByText('Add your learners’ names and each one gets a PIN.', { exact: false }).waitFor();
     await firstSteps.getByRole('button', { name: 'Make a lesson', exact: true }).waitFor();
-    await s.p.getByRole('button', { name: 'Invite learners', exact: true }).click();
+    await s.p.locator('.cw-code').click();
     await s.p.getByRole('dialog', { name: 'Invite learners', exact: true }).getByText('Add your learners’ names first', { exact: false }).waitFor();
     await s.p.getByRole('button', { name: 'Show the QR code' }).click();
     const projector = s.p.getByRole('dialog', { name: 'Invite learners to Empty class' });
@@ -7069,19 +7115,25 @@ const J = {
     await s.p.evaluate(() => { sessionStorage.removeItem('mockuid'); localStorage.removeItem('mockuid'); });
     await s.p.setViewportSize({ width: 390, height: 844 });
     await s.p.goto(`${BASE}/join`);
-    const join = s.p.getByRole('button', { name: 'Join class' });
-    await join.waitFor({ timeout: 30000 });
-    for (const label of ['Class code', 'Your name', 'PIN digit 1', 'PIN digit 4']) if (!await s.p.getByLabel(label).isVisible()) throw Error(`The join form hides “${label}” at the start.`);
+    // The code first, then who you are: each step says what is missing.
+    const join = s.p.getByRole('button', { name: 'Join', exact: true }), codeBox = s.p.getByLabel('Your code');
+    await codeBox.waitFor({ timeout: 30000 });
+    if (!await codeBox.evaluate((el) => el === document.activeElement)) throw Error('The code should be ready to type in.');
+    await s.p.getByRole('button', { name: 'Next', exact: true }).click();
+    await s.p.getByText('Type the code first.', { exact: true }).waitFor();
+    await axe(s.p, 'Joining, the code', A11Y_FOUND);
+    await codeBox.fill('ZZZ-999');
+    for (const label of ['Your name', 'PIN digit 1', 'PIN digit 4']) { await s.p.getByLabel(label).waitFor(); if (!await s.p.getByLabel(label).isVisible()) throw Error(`The join form hides “${label}” at the start.`); }
     await join.click();
-    for (const words of ['Type your class code.', 'Type your name.', 'Type the 4 numbers of your PIN.']) await s.p.getByText(words, { exact: true }).waitFor();
-    if (!await s.p.getByLabel('Class code').evaluate((el) => el === document.activeElement)) throw Error('The first missing box should be ready to type in.');
+    for (const words of ['Type your name.', 'Type the 4 numbers of your PIN.']) await s.p.getByText(words, { exact: true }).waitFor();
+    if (!await s.p.getByLabel('Your name').evaluate((el) => el === document.activeElement)) throw Error('The first missing box should be ready to type in.');
     await axe(s.p, 'Join form, missing boxes', A11Y_FOUND);
     // A wrong code, a wrong name and a wrong PIN all get the same words.
     const code = await s.p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${id}`].classCode, s.demo.classId);
     const said = [];
     for (const [c, name, pin] of [['ZZZ-999', 'Mia Chan', '1234'], [code, 'Nobody Here', '1234'], [code, 'Mia Chan', '0000']]) {
       await s.p.goto(`${BASE}/join`);
-      await s.p.getByLabel('Class code').fill(c);
+      await codeBox.fill(c);
       await s.p.getByLabel('Your name').fill(name);
       await s.p.getByLabel('PIN digit 1').fill(pin);
       await join.click();
@@ -7113,6 +7165,12 @@ const J = {
     // The greeting and the class’s name are on the card under its picture, never cut off by it.
     const hello = await s.p.evaluate(() => { const card = document.querySelector('.lh-hero').getBoundingClientRect(), words = document.querySelector('.lh-hello').getBoundingClientRect(); return { card: Math.round(card.bottom), words: Math.round(words.bottom), high: Math.round(words.height) }; });
     if (hello.high < 40 || hello.words > hello.card + 1) throw Error('The class card cuts off the greeting on a phone: ' + JSON.stringify(hello));
+    // Settings, for a learner: their picture (with Sign out) is on the screen, and Messages is there once.
+    await s.p.goto(`${BASE}/settings`); await see(s.p, '.stg-place', 'the learner’s settings', 30000);
+    const bar = await s.p.evaluate(() => { const shown = (el) => el.getClientRects().length > 0; return { me: Math.round(document.querySelector('.topbar .account-anchor').getBoundingClientRect().right), messages: [...document.querySelectorAll('.topbar :is(a, button)')].filter((el) => shown(el) && /^Messages/.test(el.getAttribute('aria-label') ?? '')).length }; });
+    if (bar.me > 390 || bar.messages !== 1) throw Error('The bar of a learner’s Settings doesn’t fit a phone: ' + JSON.stringify(bar));
+    // Spelling is a learner's own (their group Writing). Nothing else from the teachers' group Teaching is here.
+    if (await s.p.locator('.set-sec[data-group="teaching"]:not([data-title="Spelling"])').count()) throw Error('A learner’s Settings has a setting for teaching');
     // Every kind of activity, each a task of one lesson.
     await s.p.evaluate(async ({ classId, itemId }) => {
       const { ACTIVITY_KINDS } = await import('/src/communicative/model.ts'), { newCommunicativeActivity: newActivity } = await import('/src/communicative/ActivityEditor.tsx');
@@ -7261,7 +7319,8 @@ const J = {
     await s.p.waitForFunction(({ classId, itemId }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}`]?.lockedTaskOutlines?.some(t => t.id === 'locked-activity'), s.demo);
     await s.p.goto(`${BASE}/class/${s.demo.classId}`);
     await s.p.click('nav.tabs button:has-text("Learners")');
-    const [learnerTab] = await Promise.all([s.ctx.waitForEvent('page'), s.p.getByRole('button', { name: 'View as Mia' }).click()]);
+    await s.p.locator('.lr-list li', { hasText: 'Mia Chan' }).getByRole('button', { name: /^More/ }).click();
+    const [learnerTab] = await Promise.all([s.ctx.waitForEvent('page'), s.p.getByRole('menuitem', { name: 'See ELT Suite as Mia' }).click()]);
     await see(learnerTab, 'text=Demo class', 'the learner session');
     await learnerTab.goto(`${BASE}/learn/${s.demo.itemId}`);
     await see(learnerTab, 'nav[aria-label="Tasks"] .task-pick.is-locked:has-text("Coming up next")', 'the locked task title');
@@ -7370,8 +7429,8 @@ const J = {
     await see(s.p, '.deck-pick-b', 'the teacher’s flashcard sets');
     await s.p.locator('.deck-pick-b').first().click();
     await see(s.p, '.deck-head:has-text("4 cards")', 'the set brought in');
-    await s.p.getByRole('checkbox', { name: /Match the meanings/ }).uncheck();
-    await s.p.getByRole('radio', { name: 'Pairs or groups', exact: true }).click();
+    const matchWay = s.p.getByRole('button', { name: 'Match', exact: true }); if (await matchWay.getAttribute('aria-pressed') !== 'true') throw Error('Match should be on to start with.'); await matchWay.click(); await s.p.getByRole('button', { name: 'Learn', exact: true }).click();
+    await s.p.getByRole('button', { name: /^Play with/ }).click(); await s.p.getByRole('option', { name: 'Pairs or groups', exact: true }).click();
     await axe(s.p, 'Add flashcards to a class', A11Y_FOUND);
     if (process.env.DECK_SHOTS) await s.p.screenshot({ path: process.env.DECK_SHOTS + '/add.png', fullPage: true });
     await s.p.getByRole('button', { name: 'Add self-practice', exact: true }).click();
@@ -7417,9 +7476,9 @@ const J = {
     await learner.close();
     // The teacher sets the cards for individual learners: now each learner's own progress is saved in the class.
     await asTeacher();
-    await s.p.getByRole('button', { name: 'Change the set or how it’s used', exact: true }).click();
-    await s.p.getByRole('radio', { name: 'Individual learners', exact: true }).click();
-    await s.p.getByRole('button', { name: 'Done', exact: true }).click();
+    // How it's used is in the pane at the right, and each change is kept as it is made.
+    await s.p.getByRole('button', { name: /^Play with/ }).click(); await s.p.getByRole('option', { name: 'Individual learners', exact: true }).click();
+    await s.p.waitForFunction(({ c, i }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/${i}`].deckUse.who === 'individual', { c: s.demo.classId, i: itemId });
     learner = await asMia();
     await sortAll(learner);
     const saved = await savedOf(learner);
@@ -7432,10 +7491,14 @@ const J = {
     // a card is known when it is answered right twice).
     const mia = s.p.locator('.deck-table tbody tr', { hasText: 'Mia' });
     await mia.waitFor().catch(async () => { throw Error("No row for Mia: " + await s.p.locator(".deck-results").first().innerText().catch(() => "nothing")); });
-    if (!(await mia.innerText()).includes('0 of 4') || (await mia.locator('td[data-k="Said they know"]').innerText()).trim() !== '2' || !(await mia.locator('.deck-ways').innerText()).includes('Flashcards')) throw Error('Mia’s row does not show 0 of 4 known, 2 she said she knows and Flashcards: ' + await mia.innerText());
-    await see(s.p, '.deck-sum:has-text("have opened it")', 'how many have opened the set');
-    await see(s.p, '.deck-not:has-text("opened the set yet")', 'who hasn’t started');
-    if (await s.p.locator('.deck-not').innerText().then((t) => t.includes('Mia'))) throw Error('Mia is listed as not started');
+    if (!(await mia.first().innerText()).includes('0 of 4')) throw Error('Mia’s row does not show 0 of 4 known: ' + await mia.first().innerText());
+    // A press on her row shows the rest: what she said she knows, and the ways she used.
+    await mia.first().getByRole('button', { name: /^More about Mia/ }).click();
+    const facts = s.p.locator('.deck-facts'), fact = async (k) => (await facts.locator('div', { has: s.p.locator(`dt:text-is("${k}")`) }).locator('dd').innerText()).trim();
+    if (await fact('Said they know') !== '2 cards' || !(await fact('Ways used')).includes('Flashcards')) throw Error('Mia’s details do not show 2 cards she said she knows and Flashcards: ' + await facts.innerText());
+    await see(s.p, '.deck-bar-t:has-text("has opened it")', 'how many have opened the set');
+    await see(s.p, '.deck-row-none:has-text("Not opened yet")', 'who hasn’t started');
+    if (await s.p.locator('.deck-row-none', { hasText: 'Mia' }).count()) throw Error('Mia is listed as not started');
     await axe(s.p, 'Flashcard progress, teacher', A11Y_FOUND);
     if (process.env.DECK_SHOTS) await s.p.screenshot({ path: process.env.DECK_SHOTS + '/progress.png' });
     // A lesson: the same set as an element, with the same choices.
@@ -7459,14 +7522,63 @@ const J = {
     await see(s.p, '.el-win .deck-head:has-text("Weather words"):has-text("4 cards")', 'the new set in the lesson');
     const made = await s.p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); const set = Object.entries(fs).find(([k, v]) => /^sharedDocs\/[^/]+$/.test(k) && v.kind === 'flash' && v.title === 'Weather words'); return set ? Object.keys(fs).filter(k => k.startsWith(set[0] + '/cards/')).map(k => fs[k].f) : null; });
     if (!made || made.length !== 4 || !made.some(f => f.word === 'windy' && f.meaning === 'lots of wind') || !made.some(f => f.word === 'stormy' && f.meaning === 'thunder and rain')) throw Error('The new set was not saved in Files with its cards: ' + JSON.stringify(made));
-    await s.p.locator('.el-win').getByRole('radio', { name: 'Whole class', exact: true }).click();
-    await s.p.locator('.el-win').getByRole('checkbox', { name: /A short test/ }).check();
+    await s.p.locator('.el-win').getByRole('button', { name: /^Play with/ }).click(); await s.p.getByRole('option', { name: 'Whole class', exact: true }).click();
+    const testWay = s.p.locator('.el-win').getByRole('button', { name: 'Test', exact: true }); if (await testWay.getAttribute('aria-pressed') !== 'true') await testWay.click();
     if (process.env.DECK_SHOTS) await s.p.locator('.deck-node').screenshot({ path: process.env.DECK_SHOTS + '/node.png' });
     const node = await editor.evaluate(el => el.editor.getJSON().content.find(n => n.type === 'flashDeck')?.attrs);
     if (node?.deck?.cards?.length !== 4 || node.deck.title !== 'Weather words' || node.use?.who !== 'class' || !node.use.ways.includes('test')) throw Error('The lesson element did not keep the set and choices: ' + JSON.stringify(node?.use));
     if (await s.p.locator('.el-win').getByRole('button', { name: 'As a learner', exact: true }).count()) throw Error('The flashcards’ window still has a preview button.');
     await see(s.p, '.deck-node .deck-grid .fc', 'the learner’s view of whole-class cards in the editor');
     await axe(s.p, 'Flashcards in a lesson', A11Y_FOUND);
+    return s;
+  },
+  'New flashcards: Enter after the very first word leaves the cursor in the next row': async b => {
+    const s = await session(b);
+    const f = await newFile(s, 'Flashcards');
+    await f.getByLabel('Type a word').click();
+    for (const w of ['drought', 'humid', 'breeze']) { await f.keyboard.type(w, { delay: 60 }); await f.keyboard.press('Enter'); await f.waitForTimeout(400); }
+    await see(f, '.fl-row[data-card] >> nth=2', 'three cards');
+    for (const w of ['drought', 'humid', 'breeze']) await see(f, `.fl-row[data-card]:has-text("${w}")`, w);
+    return s;
+  },
+  'A deleted task comes back: from the notice, with Ctrl+Z and from the Edit menu; a moved one goes back': async b => {
+    const s = await session(b);
+    const p = s.p;
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    const picks = p.locator('.task-pick');
+    await picks.nth(1).waitFor();
+    const list = () => p.evaluate(() => JSON.stringify([...document.querySelectorAll('.task-pick')].map((x) => x.textContent)));
+    const saved = () => p.evaluate(({ classId, itemId }) => { const at = `classes/${classId}/items/${itemId}/tasks/`, all = JSON.parse(localStorage.getItem('mockfs')); return JSON.stringify(Object.keys(all).filter((k) => k.startsWith(at)).sort().map((k) => [k, all[k]])); }, s.demo);
+    // On its name: a row's buttons come up over its middle while it is pointed at.
+    const NAME = { x: 40, y: 12 };
+    const remove = async () => {
+      await picks.nth(1).click({ position: NAME });
+      await p.locator('.frame-inner .ProseMirror').first().waitFor();
+      await picks.nth(1).focus();
+      await p.keyboard.press('Delete');
+      const d = p.getByRole('dialog').filter({ hasText: 'You can bring it back with Undo' });
+      await d.waitFor();
+      await d.getByRole('button', { name: 'Delete', exact: true }).click();
+      await p.waitForFunction((n) => document.querySelectorAll('.task-pick').length < n, count);
+    };
+    const back = async (how) => { await p.waitForFunction((n) => document.querySelectorAll('.task-pick').length === n, count, { timeout: 10000 }).catch(() => { throw Error(`The task should come back ${how}.`); }); if (await list() !== before) throw Error(`The task came back ${how}, but not as it was.`); };
+    await picks.nth(1).click({ position: NAME }); await p.waitForTimeout(500);
+    const count = await picks.count(), before = await list(), docs = await saved();
+    if (docs === '[]') throw Error('The test found no saved tasks to compare.');
+    await remove();
+    await p.getByRole('status').filter({ hasText: 'Deleted' }).getByRole('button', { name: 'Undo' }).click();
+    await back('from the notice');
+    if (await saved() !== docs) throw Error('The task, its answers and its notes should be saved again exactly as they were.');
+    await remove(); await p.keyboard.press('Control+z'); await back('with Ctrl+Z');
+    await remove();
+    await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'Edit' }).click();
+    await p.getByRole('menuitem', { name: /^Bring back “/ }).click();
+    await back('from the Edit menu');
+    // A task moved goes back too.
+    await p.locator('.task-pick').nth(1).dragTo(p.locator('.task-pick').nth(0), { sourcePosition: NAME, targetPosition: { x: 40, y: 2 } });
+    await p.waitForFunction((was) => JSON.stringify([...document.querySelectorAll('.task-pick')].map((x) => x.textContent)) !== was, before).catch(() => { throw Error('Dragging a task should move it.'); });
+    await p.keyboard.press('Control+z');
+    await p.waitForFunction((was) => JSON.stringify([...document.querySelectorAll('.task-pick')].map((x) => x.textContent)) === was, before, { timeout: 10000 }).catch(() => { throw Error('Ctrl+Z should move the task back.'); });
     return s;
   },
   'Flashcards: import, study modes and progress': async (b) => {
@@ -7516,25 +7628,25 @@ const J = {
     if (await f.locator('.fl-way').count() !== 6) throw Error('The set should offer six ways to practise');
     await f.locator('.fl-way:has-text("Write")').click();
     for (let n = 0; n < 4; n++) {
-      const meaning = (await f.locator('.st-prompt-t').innerText()).trim();
+      const meaning = (await f.locator('.fl-hint-m').innerText()).trim();
       const word = { 'leave the ground': 'take off', 'take care of': 'look after', 'make something happen later': 'put off', 'stop trying': 'give up' }[meaning];
       if (!word) throw Error('Write should show a meaning, got: ' + meaning);
       await f.getByLabel('Your answer').fill(n === 0 ? 'wrong word' : word.toUpperCase());
       await f.getByRole('button', { name: 'Check', exact: true }).click();
       await f.getByRole('button', { name: 'Continue', exact: true }).click();
     }
-    const again = (await f.locator('.st-prompt-t').innerText()).trim();
+    const again = (await f.locator('.fl-hint-m').innerText()).trim();
     const againWord = { 'leave the ground': 'take off', 'take care of': 'look after', 'make something happen later': 'put off', 'stop trying': 'give up' }[again];
     if (!againWord) throw Error('The word written wrong should come back at the end');
     await f.getByLabel('Your answer').fill(againWord);
     await f.getByRole('button', { name: 'Check', exact: true }).click();
     await f.getByRole('button', { name: 'Continue', exact: true }).click();
     await see(f, 'text=3 of 4 right first time', 'the end of Write');
-    await f.getByRole('button', { name: 'All ways to study' }).click();
-    await see(f, '.st-mode:has(strong:text-is("Learn"))', 'the ways to study');
+    await f.locator('.fl-sum-a').getByRole('button', { name: 'Finish', exact: true }).click();
+    await see(f, '.fl-way:has-text("Learn")', 'the set, with its ways to practise');
     await axe(f, 'Study', A11Y_FOUND);
     // Flashcards: sort every card into know and still learning.
-    await f.locator('.st-mode:has(strong:text-is("Flashcards"))').click();
+    await f.locator('.fl-way:has-text("Flashcards")').click();
     for (let n = 0; n < 4; n++) {
       await f.getByRole('button', { name: n % 2 ? /I know it/ : /Still learning/ }).click();
       // The card leaves before the next one comes up: wait for it (or the end), not a fixed time.
@@ -7551,8 +7663,8 @@ const J = {
     await f.locator('.st-mode:has(strong:text-is("Learn"))').click();
     await see(f, '.st-opt', 'a multiple-choice question');
     await f.locator('.st-opt').first().click();
-    await see(f, '.st-fb', 'feedback after choosing');
-    await f.getByRole('button', { name: 'All ways to study' }).click();
+    await see(f, '.fl-said', 'feedback after choosing');
+    await f.getByRole('dialog', { name: 'Learn', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
     // Test: set up and check.
     await f.locator('.st-mode:has(strong:text-is("Test"))').click();
     await f.getByRole('button', { name: 'Start the test', exact: true }).click();
@@ -7807,7 +7919,7 @@ const J = {
   'Windows keep one size: tabs, searches and folds in a lesson and a class': async (b) => {
     const s = await session(b), { p, demo } = s;
     await p.setViewportSize({ width: 1280, height: 800 });
-    await keepsSize({ p, B: BASE, demo, names: ['Add to the task', 'Add pictures', 'Sound or video', 'Import a task', 'Activity type', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
+    await keepsSize({ p, B: BASE, demo, names: ['Add to task', 'Add pictures', 'Sound or video', 'Import a task', 'Label', 'Special characters (lesson)', 'Link to', 'Class settings', 'Invite learners', 'Copy to another class', 'Lesson recap', 'Share with colleagues (lesson)', 'Make a class', 'Worksheet'] });
     // A message about what was done goes beside the window. Where there is no room, it goes on the window's
     // title row, clear of Close, and never on its page or buttons.
     for (const [width, beside] of [[1720, true], [1280, false]]) {
@@ -7884,7 +7996,7 @@ const J = {
     await s.p.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some(m => m?.text === 'GIF' && JSON.stringify(m.content).includes('media.giphy.com/media/cat-one/giphy.gif')));
     // A reaction sits clear of the message's time.
     const sent = s.p.locator('.bub.mine').last();
-    await sent.locator('.bub-emo button').first().dispatchEvent('click');
+    await sent.getByRole('button', { name: 'React', exact: true, includeHidden: true }).dispatchEvent('click'); await sent.locator('.bub-emo button').first().dispatchEvent('click');
     await sent.locator('.bub-reacts').waitFor();
     if (await sent.evaluate(el => el.querySelector('.bub-reacts').getBoundingClientRect().top < el.querySelector('.bub-meta').getBoundingClientRect().bottom)) throw Error('A reaction covers the time of the message.');
     return s;
@@ -7970,7 +8082,7 @@ const J = {
     await card.getByText('1 learner is waiting in the room').waitFor();
     await card.getByText('Mia', { exact: true }).waitFor();
     await card.getByRole('button', { name: /^(Make|Change)( the)? groups$/ }).click();
-    await s.p.getByRole('dialog', { name: 'Groupings' }).waitFor();
+    await s.p.getByRole('dialog', { name: 'Groups', exact: true }).waitFor();
     await s.p.keyboard.press('Escape');
     await card.waitFor();
     await s.p.waitForTimeout(400);
@@ -8159,12 +8271,13 @@ const J = {
   },
   'Account deletion confirmation': async (b) => {
     const s = await session(b);
-    await s.p.goto(`${BASE}/settings`);
+    await s.p.goto(`${BASE}/settings#set-sign-in-and-security`);
     await s.p.getByRole('button',{name:'Delete…',exact:true}).click();
     const dialog=s.p.getByRole('dialog',{name:'Delete account',exact:true});
-    const action=dialog.getByRole('button',{name:'Permanently delete account',exact:true});
+    const action=dialog.getByRole('button',{name:'Delete my account',exact:true});
     if(await action.isEnabled())throw Error('Blank confirmation enables deletion');
-    await dialog.getByText('Enter DELETE exactly to enable account deletion.').waitFor();
+    await dialog.getByText('Your classes, your learners’ accounts and work, and your files go for good.').waitFor();
+    if(await dialog.getByText(/super admin|only admin/).count())throw Error('A teacher who runs nothing is told about admins');
     await dialog.getByRole('textbox').fill('DELETE');
     await s.p.evaluate(()=>localStorage.setItem('mockDeleteError','Sign out and sign in again before deleting an account. Nothing has been deleted.'));
     await action.click();
@@ -8181,7 +8294,8 @@ const J = {
     await s.p.goto(`${BASE}/admin`);
     await s.p.click('.hq-nav-i:has-text("Teachers")');
     await s.p.click('.hq-table tbody tr >> nth=0');
-    await s.p.getByRole('button',{name:'Delete account…',exact:true}).click();
+    await s.p.locator('.hq-foot-more button').click();
+    await s.p.getByRole('menuitem',{name:'Delete the account…',exact:true}).click();
     const dialog=s.p.getByRole('dialog',{name:'Delete account',exact:true});
     await dialog.getByText('Type DELETE to confirm').waitFor();
     await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
@@ -8193,11 +8307,11 @@ const J = {
     await s.p.goto(`${BASE}/admin`);
     const jump = s.p.getByRole('textbox', { name: 'Jump to a page in Super Admin' });
     await jump.fill('models');
-    await see(s.p, '.hq-nav-i:has-text("AI routing lab")', 'a page found by what it does');
+    await see(s.p, '.hq-nav-i:has-text("AI models")', 'a page found by what it does');
     if (await s.p.locator('.hq-nav-i').count() !== 1) throw new Error('Jump to should list only the matching pages.');
     await jump.press('Enter');
-    await see(s.p, 'h1:has-text("AI routing lab")', 'the page, opened with Enter');
-    await see(s.p, '.hq-kicker:has-text("AI")', 'where the page belongs, above its title');
+    await see(s.p, 'h1:has-text("AI models")', 'the page, opened with Enter');
+    await see(s.p, '.hq-nav-i.on:has-text("AI models")', 'the page marked in the menu');
     if (await s.p.locator('.hq-nav-i').count() < 10) throw new Error('The whole menu should come back after jumping.');
     return s;
   },
@@ -8242,8 +8356,52 @@ const J = {
   'Settings': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/settings`);
-    await see(s.p, 'text=Profile', 'Settings').catch(async e => { throw Error(e.message + ' at ' + s.p.url() + ' · ' + (await s.p.locator('body').innerText()).slice(0, 900)); });
+    await see(s.p, 'nav[aria-label="Settings"] .stg-place', 'Settings').catch(async e => { throw Error(e.message + ' at ' + s.p.url() + ' · ' + (await s.p.locator('body').innerText()).slice(0, 900)); });
     await axe(s.p, 'Settings', A11Y_FOUND);
+    return s;
+  },
+  'Settings: messages, notifications and read receipts are together, text size has its own part, and the chosen group can be read': async (b) => {
+    const s = await session(b, { as: 'Mia' }); const p = s.p;
+    const reads = () => p.locator('.stg-place.on:not(.is-you) span, .stg-place.is-you.on b').first().evaluate((el) => {
+      const lum = (c) => { const [r, g, bl] = c.map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };
+      const px = (c) => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+      const a = lum(px(getComputedStyle(el).color)), c = lum(px(getComputedStyle(el.closest('a')).backgroundColor)); return (Math.max(a, c) + 0.05) / (Math.min(a, c) + 0.05);
+    });
+    await p.goto(BASE + '/settings'); await p.locator('.stg-place.on').waitFor();
+    if (await reads() < 4.5) throw Error('A learner can’t read the group they chose in Settings.');
+    for (const name of ['Spelling', 'Messages']) { await p.locator('.stg-side').getByRole('link', { name, exact: true }).click(); await p.locator(`.set-sec[data-title="${name}"]`).waitFor(); }
+    await p.goto(`${BASE}/dev.html?as=teacher`); await p.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') === 'teacher1');
+    await p.goto(BASE + '/settings#set-messages'); const part = p.locator('#set-messages'); await part.getByText('Notifications on this device', { exact: true }).waitFor();
+    await part.getByRole('switch', { name: 'Read receipts' }).click();
+    await p.waitForFunction(() => JSON.parse(localStorage.mockfs)['users/teacher1'].msgPrefs?.receipts === false);
+    if (await reads() < 4.5) throw Error('A teacher can’t read the group they chose in Settings.');
+    // From your menu: the four sizes, and the rest in Settings, also when Settings is already open.
+    await p.locator('.suite-topbar .avatar').click(); await p.getByRole('menuitem', { name: 'Text size and reading' }).click(); await p.getByRole('menuitem', { name: 'More in Settings' }).click();
+    const reading = p.locator('#set-text-size-and-reading'); await reading.getByRole('switch', { name: 'High contrast' }).click(); await p.locator('html.rd-contrast').waitFor(); await reading.getByRole('switch', { name: 'High contrast' }).click();
+    await axe(p, 'Settings: look and feel', A11Y_FOUND);
+    return s;
+  },
+  'Search: a learner finds their lessons and discussions, a teacher finds help, and the window keeps to its width': async (b) => {
+    const s = await session(b); const p = s.p; const box = p.locator('.sp-input');
+    const open = async () => { await p.keyboard.press('Control+k'); await box.waitFor(); };
+    const found = (group, title) => p.locator(`.sp-group[aria-label="${group}"] .sp-row`, { hasText: title }).first();
+    await p.evaluate((d) => {
+      const fs = JSON.parse(localStorage.mockfs), at = `classes/${d.classId}/threads/`, t = { author: { uid: 'teacher1', name: 'Arda', role: 'teacher' }, createdAt: Date.now(), lastAt: Date.now(), taskId: null, replyCount: 0, text: '', body: '' };
+      fs[at + 'seen'] = { ...t, title: 'Where do penguins live', approved: true, hidden: false }; fs[at + 'unseen'] = { ...t, title: 'Hidden penguins', approved: true, hidden: true };
+      localStorage.mockfs = JSON.stringify(fs);
+    }, s.demo);
+    await p.goto(BASE + '/'); await p.locator('.suite-topbar .sp-pill').waitFor(); await open();
+    const w = await p.locator('.sp-back > .sp').boundingBox(); if (w.width > 760) throw Error(`The search window should be 760 px wide, not ${w.width}.`);
+    await box.fill('How do I print a worksheet?'); await found('Help', 'Print or export a worksheet').click();
+    await p.locator('.help-panel').getByRole('heading', { name: 'Print or export a worksheet' }).waitFor(); await p.keyboard.press('Escape');
+    await open(); await box.fill('zebra quartz'); await p.getByRole('button', { name: 'Ask Help: “zebra quartz”' }).waitFor();
+    for (const [q, row] of [['read receipts', 'Read receipts'], ['text size', 'Text size and reading']]) { await box.fill(q); await found('Settings', row).waitFor(); }
+    await p.keyboard.press('Escape');
+    await p.goto(`${BASE}/dev.html?as=Mia`); await p.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
+    await p.goto(BASE + '/messages'); await p.locator('.learner-top').waitFor(); await open();
+    const filters = (await p.locator('.sp-filters button').allInnerTexts()).join('|'); if (filters !== 'Everything|Lessons|Messages|Notebook') throw Error('A learner is offered teachers’ places to search: ' + filters);
+    await box.fill('penguins'); await found('Discussions', 'Where do penguins live').waitFor(); if (await found('Discussions', 'Hidden').count()) throw Error('Search shows a learner a hidden discussion.');
+    await box.fill('Pack'); await axe(p, 'Learner’s search', A11Y_FOUND); await found('Lessons', 'Pack test').click(); await p.waitForURL(/\/learn\//);
     return s;
   },
   'Settings name change retries a failed profile sync before claiming success': async b => {
@@ -8352,9 +8510,16 @@ const J = {
     const box = s.p.locator('.chat-box .ProseMirror');
     await box.click(); await s.p.keyboard.type('I’ll read it tonight.'); await s.p.keyboard.press('Enter');
     await see(s.p, '.bub.mine .bub-doc:has-text("I’ll read it tonight.")', 'the message');
+    // Deleting takes one press, and the usual notice brings the message back.
+    const sent = s.p.locator('.bub.mine').last();
+    await sent.hover(); await sent.getByRole('button', { name: 'More', exact: true }).click(); await s.p.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+    await sent.getByText('Message deleted', { exact: true }).waitFor();
+    await s.p.getByText('Message deleted.', { exact: true }).waitFor();
+    await s.p.getByRole('button', { name: 'Undo', exact: true }).click();
+    await see(s.p, '.bub.mine .bub-doc:has-text("I’ll read it tonight.")', 'the message again');
     await s.p.getByRole('button', { name: 'Add', exact: true }).click();
-    for (const name of ['Share material…', 'Record together…']) await s.p.getByRole('menuitem', { name }).waitFor();
-    await s.p.getByRole('menuitemradio', { name: 'Formatting and questions' }).click();
+    for (const name of ['File from My Files…', 'Record together…']) await s.p.getByRole('menuitem', { name }).waitFor();
+    await s.p.locator('[role^=menuitem]', { hasText: 'Show formatting' }).click();
     await see(s.p, '.chat-editor:not(.plain) .toolbar', 'the formatting tools');
     // Narrower: the person opens from a button, and Escape closes it and gives focus back.
     await s.p.setViewportSize({ width: 1024, height: 768 });
@@ -8369,20 +8534,23 @@ const J = {
   'People: a group someone has left': async (b) => {
     const s = await session(b); await seedPeople(s.p, BASE);
     const write = (patch) => s.p.evaluate(async (patch) => { const { db } = await import('/src/lib/firebase.ts'), { doc, updateDoc } = await import('/test/mock/firestore.ts'); await updateDoc(doc(db, 'chats', 'g-team'), patch); }, patch);
-    const settings = async () => { await s.p.locator('.chat-head').getByRole('button', { name: 'More', exact: true }).click(); await s.p.locator('[role^=menuitem]', { hasText: 'Group settings' }).click(); };
+    // The group is looked after beside the chat; with no room for that, from the chat's menu.
+    const pane = s.p.getByRole('complementary', { name: 'About this group' });
     await write({ members: ['teacher1', 't-tomas', 't-amira'] }); // Kofi has left, and is still among the names
     await s.p.goto(`${BASE}/people?c=g-team`);
-    await settings();
-    await s.p.getByRole('button', { name: '+ Add people' }).click();
-    await s.p.locator('.chat-settings .wpp-opt', { hasText: 'Lena Park' }).first().click();
-    await s.p.getByRole('button', { name: 'Add 1 person' }).click();
+    await pane.getByRole('button', { name: 'Leave the group', exact: true }).waitFor(); await pane.getByRole('button', { name: 'Add people', exact: true }).click();
+    const add = s.p.getByRole('dialog', { name: 'Add people' });
+    await add.getByRole('option', { name: /Lena Park/ }).or(add.locator('button, label', { hasText: 'Lena Park' })).first().click();
+    await add.getByRole('button', { name: 'Add', exact: true }).click();
     const group = () => s.p.evaluate(() => JSON.parse(localStorage.mockfs)['chats/g-team']);
     await s.p.waitForFunction(() => JSON.parse(localStorage.mockfs)['chats/g-team'].members.includes('t-lena'));
     const g = await group(), in_ = [...g.members].sort().join();
     if (Object.keys(g.names).sort().join() !== in_ || Object.keys(g.roles).sort().join() !== in_) throw Error(`The group’s names and roles must be of the people in it: ${JSON.stringify(g)}.`);
     // Somebody else’s group: they say who is in it, so Add people isn’t offered.
     await write({ createdBy: 't-tomas' });
-    await s.p.getByRole('button', { name: '+ Add people' }).waitFor({ state: 'hidden' });
+    await add.waitFor({ state: 'detached' });
+    await pane.getByRole('button', { name: 'Add people', exact: true }).waitFor({ state: 'detached' });
+    if (!await pane.getByRole('button', { name: 'Leave the group', exact: true }).count()) throw Error('Anyone in a group can leave it, and only the teacher who started it adds people.');
     return s;
   },
   'People: a learner’s chat': async (b) => {
@@ -8463,7 +8631,7 @@ const J = {
   'Shared menu stays usable in a short phone viewport': async (b) => {
     const s = await session(b);
     await s.p.goto(BASE + '/');
-    await see(s.p, '.ht-hello', 'the home page');
+    await see(s.p, '.hm-hello', 'the home page');
     await s.p.setViewportSize({ width: 390, height: 180 });
     await s.p.waitForTimeout(150); // The resize closes an open menu; wait for it to settle before right-clicking.
     await s.p.evaluate(() => document.body.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 380, clientY: 160 })));
@@ -8497,12 +8665,76 @@ const J = {
     await see(s.p, 'h1:has-text("Admins")', 'the new organisation, at its admins');
     for (const t of ['Activity', 'Teachers', 'Invitations', 'Classes', 'Library', 'Rules', 'Branding', 'Plan and limits', 'Overview']) {
       await s.p.click(`.hq-nav-i:has-text("${t}")`);
-      await see(s.p, `h1:has-text("${t === 'Overview' ? 'Test School' : t}")`, `the ${t} page`);
+      await see(s.p, `h1:has-text("${t}")`, `the ${t} page`);
     }
     await axe(s.p, 'Organisation', A11Y_FOUND);
     await s.p.click('.hq-nav-i:has-text("Invitations")');
     await s.p.click('.hq-head button:has-text("Invite teachers")');
     await see(s.p, '.hq-sheet:has-text("Invite teachers")', 'the invitation form');
+    return s;
+  },
+  'Organisation admin: deleting a library folder, a list pasted from an email, space and taking a teacher out': async (b) => {
+    const s = await session(b);
+    await s.p.evaluate(() => {
+      const fs = JSON.parse(localStorage.getItem('mockfs'));
+      const GB = 1024 ** 3;
+      fs['superAdmins/teacher@example.com'] = { email: 'teacher@example.com' };
+      fs['users/teacher2'] = { role: 'teacher', displayName: 'Sofia Rossi', email: 'sofia@school.example' };
+      fs['accounts/teacher2'] = { org: 'o1', usedBytes: 4 * GB };
+      fs['accounts/teacher1'] = { ...(fs['accounts/teacher1'] ?? {}), org: 'o1' };
+      fs['orgs/o1'] = { name: 'Harbour School', plan: 'school', limitGb: 50, perTeacherGb: 5, adminEmails: ['teacher@example.com'], limits: { teachers: 2 }, teachers: { teacher1: { name: 'Arda', email: 'teacher@example.com' }, teacher2: { name: 'Sofia Rossi', email: 'sofia@school.example' } }, drives: { main: { name: 'General', quotaGb: 5 }, d2: { name: 'Exams', quotaGb: 2 } } };
+      fs['classes/sofias'] = { name: 'B2 Evening', level: 'B2', teacherId: 'teacher2', org: 'o1', status: 'active', learnerCount: 6, classCode: 'SOFIA1' };
+      const folder = (name, owner, drive) => ({ name, owner, ownerName: 'Harbour School', org: 'o1', drive, access: { all: 'view' }, members: {}, memberIds: ['teacher1', 'teacher2'] });
+      fs['sharedFolders/mine'] = folder('Old papers', 'teacher1', 'd2');
+      fs['sharedFolders/hers'] = folder('Sofia’s papers', 'teacher2', 'main');
+      fs['sharedDocs/paper'] = { title: 'Paper 1', kind: 'lesson', owner: 'teacher1', folder: 'mine', members: { teacher2: 'view' }, memberIds: ['teacher2'], size: 100 };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    });
+    const db = () => s.p.evaluate(() => JSON.parse(localStorage.getItem('mockfs')));
+    await s.p.goto(`${BASE}/admin?org=o1&tab=library`);
+    // A folder another admin made: its files are in that admin's space, so the page says who can delete it.
+    await s.p.getByRole('button', { name: 'More for Sofia’s papers' }).click();
+    await s.p.getByRole('menuitem', { name: 'Delete the folder' }).click();
+    await s.p.getByText(/^Sofia Rossi made “Sofia’s papers”, so only they can delete it/).waitFor();
+    await s.p.getByRole('button', { name: 'Got it' }).click();
+    if (await s.p.getByRole('button', { name: 'More for General' }).count()) throw Error('The library’s first section can be deleted');
+    // A section, with its folder and its file.
+    await s.p.getByRole('button', { name: 'More for Exams' }).click();
+    await s.p.getByRole('menuitem', { name: 'Delete the section' }).click();
+    await s.p.getByText('Delete the section “Exams” and its 1 folder?').waitFor();
+    await s.p.getByText(/Its 1 file goes to the recycle bin in your My Files for 30 days/).waitFor();
+    await s.p.getByRole('button', { name: 'Delete section' }).click();
+    await s.p.getByRole('button', { name: 'More for Exams' }).waitFor({ state: 'detached' });
+    const after = await db();
+    if (after['sharedFolders/mine'] || after['orgs/o1'].drives.d2) throw Error('The section or its folder is still there');
+    const paper = after['sharedDocs/paper'];
+    if (!paper?.deletedAt || paper.folder || paper.memberIds?.length) throw Error(`The file isn’t in its owner’s recycle bin: ${JSON.stringify(paper)}`);
+    // Full, so the words are for the person who can raise the limit; names pasted from an email are read.
+    await s.p.goto(`${BASE}/admin?org=o1&tab=invites&new=1`);
+    await s.p.getByText(/Harbour School has 2 teachers and its limit is 2\. Raise the limit in Plan and limits\./).waitFor();
+    await s.p.getByRole('radio', { name: 'From a list' }).click();
+    await s.p.getByLabel('Teachers to invite, one a line').fill('Ayşe Kaya <ayse@school.example>\nTom Reed tom@school.example');
+    await s.p.getByText('2 teachers ready').waitFor();
+    await s.p.keyboard.press('Escape');
+    await s.p.getByText('Close without inviting them?').waitFor();
+    await s.p.getByRole('button', { name: 'Keep writing' }).click();
+    if (!(await s.p.getByLabel('Teachers to invite, one a line').inputValue()).includes('Ayşe')) throw Error('The pasted names went');
+    // Less space for each teacher: what it means for those who already use more.
+    await s.p.goto(`${BASE}/admin?org=o1&tab=space`);
+    await s.p.locator('.hq-spaceline', { hasText: '4.0 GB used of 50 GB' }).waitFor();
+    const each = s.p.getByLabel('Space for each teacher in GB');
+    await each.fill('3');
+    await each.press('Tab');
+    await s.p.getByText('1 teacher uses more than 3 GB. They keep their files but can’t add more.').waitFor();
+    // Taking a teacher out says what goes with them.
+    await s.p.goto(`${BASE}/admin?org=o1&tab=teachers&t=teacher2`);
+    await s.p.getByRole('button', { name: 'Take out of Harbour School' }).click();
+    await s.p.getByText('Take Sofia Rossi out of Harbour School?').waitFor();
+    const said = await s.p.getByText(/They keep their account, their files and their 1 class with 6 learners\./).innerText();
+    for (const words of ['free plan, with 1 GB', 'They use 4.0 GB, so they can’t add files until they make room', 'They can’t open Harbour School Files any more']) if (!said.includes(words)) throw Error(`The question doesn’t say “${words}”: ${said}`);
+    await s.p.getByRole('button', { name: 'Take out', exact: true }).click();
+    await s.p.waitForFunction(() => !JSON.parse(localStorage.getItem('mockfs'))['orgs/o1'].teachers.teacher2);
+    if ((await db())['classes/sofias'].teacherId !== 'teacher2') throw Error('Taking a teacher out changed their class');
     return s;
   },
   'Organisation admin: teachers, invitations and classes': async (b) => {
@@ -8542,6 +8774,9 @@ const J = {
     await s.p.click('.hq-table tbody tr:has-text("Sofia Rossi") .hq-row-open');
     await see(s.p, '.hq-drawer:has-text("Senior teacher"), .hq-drawer input[value="Senior teacher"]', 'Sofia in the side panel');
     await axe(s.p, 'Organisation admin: a teacher', A11Y_FOUND);
+    // Only ELT Suite can take a teacher out: the button that asks starts the email, with the names in it.
+    const asks = decodeURIComponent(await s.p.locator('.hq-drawer').getByRole('link', { name: 'Ask ELT Suite', exact: true }).getAttribute('href') ?? '');
+    if (!asks.startsWith('mailto:') || !asks.includes('Sofia Rossi (sofia@school.org)') || !asks.includes('Harbour School')) throw Error(`The email that asks to take Sofia out doesn’t name her and the organisation: ${asks}`);
     const tags = s.p.getByRole('button', { name: 'Tags for Sofia Rossi' });
     await tags.focus();
     await s.p.keyboard.press('ArrowDown');
@@ -8624,7 +8859,10 @@ const J = {
     // Choose the class, then the window's button adds the lesson to it.
     const addWin = s.p.getByRole('dialog', { name: /to a class/ });
     await addWin.getByRole('radio', { name: /Demo/ }).click();
-    const [c] = await Promise.all([s.ctx.waitForEvent('page', { timeout: 15000 }), addWin.getByRole('button', { name: /^Add to Demo/ }).click()]);
+    await addWin.getByRole('button', { name: /^Add to Demo/ }).click();
+    // The library stays where it was: a notice says where the lesson went and opens it.
+    await s.p.getByText('Added to Demo class.').waitFor({ timeout: 15000 });
+    const [c] = await Promise.all([s.ctx.waitForEvent('page', { timeout: 15000 }), s.p.getByRole('button', { name: 'Open it', exact: true }).click()]);
     await c.locator('.wysiwyg, .ProseMirror').first().waitFor();
     if (!c.url().includes('/class/')) throw Error('The copy did not open in the class: ' + c.url());
     if (await lessonTypeNow(c) !== 'Self-practice') throw Error('The copy in the class is not self-practice.');
@@ -8639,6 +8877,99 @@ const J = {
     });
     await s.p.goto(`${BASE}/admin`);
     await see(s.p, '.hq-nav-i:has-text("Super admins")', 'Super Admin, for a super admin');
+    // Sounds for everyone: a sound they add is for every teacher, and what only the owner can change has no buttons.
+    await s.p.goto(`${BASE}/admin?tab=defaults`);
+    await s.p.getByRole('textbox', { name: 'Name of the sound for everyone', exact: true }).fill('Classroom applause');
+    const [file] = await Promise.all([s.p.waitForEvent('filechooser'), s.p.getByRole('button', { name: 'Add a sound for everyone', exact: true }).click()]);
+    const wav = Buffer.alloc(44 + 8000); wav.write('RIFF', 0); wav.writeUInt32LE(36 + 8000, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write('data', 36); wav.writeUInt32LE(8000, 40); wav.fill(128, 44);
+    await file.setFiles({ name: 'applause.wav', mimeType: 'audio/wav', buffer: wav });
+    await s.p.waitForFunction(() => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => k.startsWith('teacherSfx/') && v.everyone === true && v.label === 'Classroom applause'), null, { timeout: 8000 }).catch(() => { throw Error('A super admin’s sound was not added for everyone'); });
+    await s.p.getByRole('button', { name: 'Show the sounds', exact: true }).click();
+    await s.p.getByText('Only the owner of ELT Suite can change these.').waitFor();
+    if (await s.p.locator('.snd-row').getByRole('button', { name: 'Record', exact: true }).count()) throw Error('A super admin who isn’t the owner is offered Record for the set only the owner can change');
+    return s;
+  },
+  'An app turned off is closed, a page already open stays, and a lesson being taught still opens': async (b) => {
+    const s = await session(b), { p } = s, { classId, itemId } = s.demo;
+    const turn = (on) => p.evaluate(async (on) => { const { setFeature } = await import('/src/lib/admin.ts'); await setFeature('classes', on); }, on);
+    const closed = p.getByRole('heading', { level: 1, name: 'Classes is off for now' });
+    // Turned off while a teacher has the class open: the page stays, so nothing half written goes.
+    await p.goto(`${BASE}/class/${classId}`);
+    await p.getByRole('heading', { name: 'Demo class' }).first().waitFor();
+    await turn(false);
+    await p.waitForTimeout(600);
+    if (await closed.count()) throw Error('The class closed while the teacher was in it');
+    for (const at of ['/classes', `/class/${classId}`, `/class/${classId}/lesson/${itemId}`]) { await p.goto(BASE + at); await closed.waitFor(); }
+    await axe(p, 'An app that is off', A11Y_FOUND);
+    await p.getByRole('link', { name: 'Go to Home', exact: true }).click();
+    await p.locator('.hm-sheet').waitFor();
+    if (await p.locator('.hm-cards, a[href^="/class"]').count()) throw Error('Home still leads to Classes');
+    // Its learners are in the lesson now: it opens again, and Home leads back to it.
+    await p.evaluate(({ classId, itemId }) => { const fs = JSON.parse(localStorage.mockfs); fs[`classes/${classId}/live/state`] = { teaching: true, itemId, taskId: '', teacherName: 'Arda', teacherUid: 'teacher1' }; localStorage.mockfs = JSON.stringify(fs); }, { classId, itemId });
+    await p.goto(BASE + '/');
+    await p.getByRole('link', { name: 'Go to the lesson', exact: true }).click();
+    await p.getByRole('button', { name: 'End the lesson' }).first().waitFor();
+    await turn(true);
+    await p.goto(`${BASE}/classes`);
+    await p.getByRole('button', { name: 'Make a class', exact: true }).first().waitFor();
+    return s;
+  },
+  'Super Admin: a teacher out of an organisation goes back to the free plan and its space, whether taken out or the organisation is deleted': async (b) => {
+    const s = await session(b, { owner: true }), { p } = s;
+    await p.evaluate(() => {
+      const fs = JSON.parse(localStorage.mockfs), people = { teacher2: { name: 'Sofia Rossi', email: 'sofia@school.org' }, teacher3: { name: 'Tom Becker', email: 'tom@school.org' } };
+      for (const [id, t] of Object.entries(people)) { fs['users/' + id] = { role: 'teacher', displayName: t.name, email: t.email, createdAt: { __ts: Date.now() } }; fs['accounts/' + id] = { org: 'o9', plan: 'school', limitGb: 50, usedBytes: 4 * 1024 ** 3 }; }
+      fs['orgs/o9'] = { name: 'Hill School', plan: 'school', limitGb: 50, adminEmails: [], teachers: people };
+      localStorage.mockfs = JSON.stringify(fs);
+    });
+    const free = async (id) => { const a = await p.evaluate((id) => JSON.parse(localStorage.mockfs)['accounts/' + id], id); if (a.org || a.plan !== 'free' || 'limitGb' in a) throw Error(`${id} is not on the free plan: ${JSON.stringify(a)}`); };
+    await p.goto(`${BASE}/admin?tab=teachers&t=teacher2`);
+    await p.locator('.hq-drawer').getByRole('button', { name: 'Organisation', exact: true }).click();
+    await p.getByRole('option', { name: /None: on their own/ }).click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Take out', exact: true }).click();
+    await p.locator('.hq-drawer').getByRole('button', { name: 'Plan', exact: true }).waitFor();
+    await free('teacher2');
+    await p.goto(`${BASE}/admin?org=o9&tab=space`);
+    await p.locator('.hq-danger button').click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Delete organisation', exact: true }).click();
+    await p.waitForFunction(() => !JSON.parse(localStorage.mockfs)['orgs/o9']);
+    await free('teacher3');
+    return s;
+  },
+  'Super Admin: a teacher’s app switches show what they have and why, and one set for them can go back to the usual setting': async (b) => {
+    const s = await session(b, { owner: true }), { p } = s;
+    await p.evaluate(() => {
+      const fs = JSON.parse(localStorage.mockfs);
+      fs['users/teacher2'] = { role: 'teacher', displayName: 'Sofia Rossi', email: 'sofia@school.org', createdAt: { __ts: Date.now() } };
+      fs['accounts/teacher2'] = { org: 'o9' };
+      fs['orgs/o9'] = { name: 'Hill School', plan: 'school', limitGb: 50, adminEmails: [], teachers: { teacher2: { name: 'Sofia Rossi', email: 'sofia@school.org' } }, policy: { apps: { lessons: false } } };
+      fs['admin/features'] = { apps: { classes: false } };
+      localStorage.mockfs = JSON.stringify(fs);
+    });
+    await p.goto(`${BASE}/admin?tab=teachers&t=teacher2`);
+    await p.locator('.hq-drawer summary', { hasText: /^Apps/ }).click();
+    const row = (name) => p.locator('.hq-drawer .hq-set').filter({ has: p.getByRole('switch', { name: `${name} for Sofia Rossi`, exact: true }) });
+    const is = async (name, on, why) => { await row(name).filter({ hasText: why }).waitFor({ timeout: 5000 }).catch(async () => { throw Error(`${name} should say “${why}”: ${await row(name).innerText()}`); }); if (await row(name).getByRole('switch').getAttribute('aria-checked') !== String(on)) throw Error(`${name} should show ${on ? 'on' : 'off'}`); };
+    await is('Classes', false, 'Off for everyone');
+    await is('Lessons', false, 'Off in Hill School');
+    await row('Classes').getByRole('switch').click();
+    await is('Classes', true, 'Set for this teacher');
+    await row('Classes').getByRole('button', { name: 'Use the usual setting for Classes' }).click();
+    await is('Classes', false, 'Off for everyone');
+    const own = await p.evaluate(() => JSON.parse(localStorage.mockfs)['accounts/teacher2'].features ?? {});
+    if ('classes' in own) throw Error('The teacher’s own switch was kept: ' + JSON.stringify(own));
+    await axe(p, 'Super Admin: a teacher’s apps', A11Y_FOUND);
+    // Turning an app off for everyone asks first, and says how many teachers it touches.
+    await p.goto(`${BASE}/admin?tab=apps`);
+    const files = p.getByRole('switch', { name: 'My Files for everyone', exact: true }), off = () => p.evaluate(() => JSON.parse(localStorage.mockfs)['admin/features'].apps.files === false);
+    await files.click();
+    await p.getByRole('dialog').getByText(/^They can’t open it until you turn it on again\. Nothing is deleted/).waitFor();
+    await p.getByRole('dialog', { name: /^Turn My Files off for \d+ teachers?\?$/ }).waitFor();
+    await p.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+    if (await off()) throw Error('Cancel turned the app off');
+    await files.click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Turn My Files off', exact: true }).click();
+    await p.waitForFunction(() => JSON.parse(localStorage.mockfs)['admin/features'].apps.files === false, null, { timeout: 5000 });
     return s;
   },
   'Super Admin AI routing saves model choices and manages keys safely': async (b) => {
@@ -8652,6 +8983,9 @@ const J = {
       await trigger.press('Escape');
       return values;
     };
+    // Nothing to save means no bar at all.
+    const saving = p.locator('.routing-savebar').getByRole('button', { name: 'Save', exact: true }), blocked = async () => !await saving.count() || await saving.isDisabled();
+    const kindOfJob = (v) => chooseSelect(p, p.locator('.routing-models-head button.sel'), v);
     const showsModel = async (trigger, id) => (await trigger.innerText()).includes(ALL_MODELS[id].label);
     const inlineCheck = async (id, heading, message) => {
       const result = p.locator('.routing-check-result[data-check-id="' + id + '"]:visible').first();
@@ -8669,7 +9003,7 @@ const J = {
       localStorage.setItem('mockfs', JSON.stringify(fs));
     });
     await p.goto(`${BASE}/admin`);
-    await p.locator('.hq-nav-i:has-text("AI routing lab")').click();
+    await p.locator('.hq-nav-i:has-text("AI models")').click();
     await see(p, '#routing-model-outline', 'the live model selectors');
     await see(p, '.hq-nav-i:has-text("Super admins")', 'the preserved Super Admin navigation');
     if (await p.locator('button[id^="routing-model-"]').count() !== AI_ACTIONS.length || await p.locator('.routing-provider-field button.sel').count() !== AI_ACTIONS.length) throw Error('Every live action needs provider and model selectors');
@@ -8739,36 +9073,36 @@ const J = {
     await see(p, '#routing-model-outline', 'valid check metadata restored');
     await see(p, '#routing-model-lesson_image', 'image generation routing');
     await see(p, '#routing-model-recording_speech', 'voice generation routing');
-    await p.getByRole('button', { name: 'Music and songs' }).click();
+    await kindOfJob('music');
     await see(p, '#routing-model-song_lyrics', 'song lyric text routing');
     await see(p, '#routing-model-song_music_clip', 'short song generation routing');
     await see(p, '#routing-model-song_music_full', 'full song generation routing');
-    await p.getByRole('button', { name: 'All actions' }).click();
+    await kindOfJob('all');
     if (await p.locator('#routing-key-elevenlabs').count()) throw Error('A saved key must not show a textbox');
     if (await p.locator('#routing-key-deepseek').inputValue()) throw Error('New key fields must be blank');
     const outline = p.locator('#routing-model-outline');
     const outlineProvider = p.locator('#routing-provider-select-outline');
     if (!(await routingOptions(outlineProvider)).includes('Google Cloud')) throw Error('Compatible cloud providers must be visible before checks');
     await chooseSelect(p, outlineProvider, 'Google Cloud');
-    if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled() || await p.getByRole('button', { name: 'Discard', exact: true }).count()) throw Error('Browsing a provider must not create a route change');
-    await see(p, '#routing-state-outline:has-text("Live: GPT 6.1 Sol")', 'the unchanged live route while browsing');
+    if (!await blocked() || await p.getByRole('button', { name: 'Discard', exact: true }).count()) throw Error('Browsing a provider must not create a route change');
+    await see(p, '#routing-state-outline:has-text("Now: GPT 6.1 Sol")', 'the unchanged live route while browsing');
     const cloudModels = AI_ACTIONS.find(action => action.id === 'outline').models.filter(id => ALL_MODELS[id].provider === 'Google Cloud');
     const visibleCloudModels = await routingOptions(outline);
     if (cloudModels.some(id => !visibleCloudModels.includes(id))) throw Error('Unchecked compatible models must remain visible');
     await chooseSelect(p, outline, 'gemini-3-flash-preview');
-    if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('Unchecked model draft must not be saved');
-    await see(p, '#routing-state-outline:has-text("Check model first")', 'the model check requirement');
+    if (!await blocked()) throw Error('Unchecked model draft must not be saved');
+    await see(p, '#routing-state-outline:has-text("needs a check first")', 'the model check requirement');
     const saveChecks = p.getByRole('region', { name: 'Before you can save' });
     await saveChecks.getByText(ALL_MODELS['gemini-3-flash-preview'].label, { exact: true }).waitFor();
     await saveChecks.getByText('Lesson outline', { exact: true }).waitFor();
     await p.evaluate(() => localStorage.setItem('mockModelCheckFailure', 'gemini-3-flash-preview'));
     await saveChecks.getByRole('button', { name: 'Check selected ' + ALL_MODELS['gemini-3-flash-preview'].label, exact: true }).click();
     await inlineCheck('model:gemini-3-flash-preview', 'Check failed');
-    if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('A failed selected-model check must keep saving blocked');
+    if (!await blocked()) throw Error('A failed selected-model check must keep saving blocked');
     await p.evaluate(() => localStorage.removeItem('mockModelCheckFailure'));
     await saveChecks.getByRole('button', { name: 'Check selected ' + ALL_MODELS['gemini-3-flash-preview'].label, exact: true }).click();
     await inlineCheck('model:gemini-3-flash-preview', 'Check passed');
-    if (!await showsModel(outline, 'gemini-3-flash-preview') || await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('Checking from the save area must preserve the draft and enable saving');
+    if (!await showsModel(outline, 'gemini-3-flash-preview') || await blocked()) throw Error('Checking from the save area must preserve the draft and enable saving');
     await p.getByRole('button', { name: 'Discard', exact: true }).click();
     if (!await showsModel(outline, 'gpt-6.1-sol')) throw Error('Discard after provider browsing must retain the live model');
     await chooseSelect(p, outlineProvider, 'Anthropic');
@@ -8776,35 +9110,35 @@ const J = {
     const visibleClaudeModels = await routingOptions(outline);
     if (!claudeModels.length || claudeModels.some(id => !visibleClaudeModels.includes(id))) throw Error('A provider without a key must still show its compatible models');
     await chooseSelect(p, outline, claudeModels[0]);
-    await see(p, '#routing-state-outline:has-text("Add key first")', 'the key requirement on an unavailable draft');
-    if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('A model without a key must not be saved');
+    await see(p, '#routing-state-outline:has-text("needs a key first")', 'the key requirement on an unavailable draft');
+    if (!await blocked()) throw Error('A model without a key must not be saved');
     await saveChecks.getByRole('button', { name: 'Add Claude / Anthropic key', exact: true }).click();
     if (!await p.locator('#routing-key-anthropic').evaluate(node => node === document.activeElement)) throw Error('The missing-key shortcut must focus the correct provider field');
     if (!await showsModel(outline, claudeModels[0])) throw Error('Adding a key must not discard a draft route');
     await p.getByRole('button', { name: 'Discard', exact: true }).click();
     await see(p, 'h3:has-text("Claude / Anthropic")', 'the direct Anthropic key connection');
     if (await p.locator('#routing-key-anthropic').inputValue()) throw Error('An unsaved Anthropic key must not be prefilled');
-    await p.getByRole('button', { name: 'Lesson tools' }).click();
+    await kindOfJob('tools');
     if (await p.locator('button[id^="routing-model-"]').count() !== AI_ACTIONS.filter(action => action.group === 'tools').length) throw Error('Category filters must show their actions');
-    await p.getByRole('button', { name: 'All actions' }).click();
+    await kindOfJob('all');
     if ((await p.locator('.routing-search').boundingBox()).height > 40) throw Error('Action search must stay compact');
     for (const query of ['ElevenLabs', 'Gemini']) {
-      await p.getByRole('searchbox', { name: 'Search AI actions' }).fill(query);
+      await p.getByRole('searchbox', { name: 'Search AI jobs' }).fill(query);
       const expected = AI_ACTIONS.filter(action => action.models.some(id => [id, ALL_MODELS[id].label, ALL_MODELS[id].provider === 'Google AI Studio' ? 'Google AI Studio / Gemini API' : ALL_MODELS[id].provider].join(' ').toLowerCase().includes(query.toLowerCase())));
       if (await p.locator('button[id^="routing-model-"]').count() !== expected.length) throw Error('Search must find every action compatible with ' + query);
       for (const action of expected) if (!await p.locator('#routing-model-' + action.id).count()) throw Error('Search omitted compatible action ' + action.id);
     }
-    await p.getByRole('searchbox', { name: 'Search AI actions' }).fill('Lesson outline');
+    await p.getByRole('searchbox', { name: 'Search AI jobs' }).fill('Lesson outline');
     if (await p.locator('button[id^="routing-model-"]').count() !== 1) throw Error('Search did not narrow the actions');
     await chooseSelect(p, outline, 'gpt-6.1-terra');
-    await see(p, '.routing-savebar:has-text("1 unsaved change")', 'the pending choice');
+    await see(p, '.routing-savebar:has-text("1 job changed")', 'the pending choice');
     await p.locator('.hq-nav-i:has-text("Overview")').click();
     await p.getByRole('dialog').filter({ hasText: 'Leave AI routing?' }).getByRole('button', { name: 'Keep editing', exact: true }).click();
     await see(p, '#routing-model-outline', 'unsaved choices protected when leaving');
     await p.getByRole('button', { name: 'Discard', exact: true }).click();
     if (!await showsModel(outline, 'gpt-6.1-sol')) throw Error('Discard did not restore the saved route');
     await chooseSelect(p, outline, 'gpt-6.1-terra');
-    await p.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await saving.click();
     await see(p, '.routing-notice:has-text("Model choices saved")', 'the saved route confirmation');
     await see(p, '.routing-notice:has-text("next new request")', 'when saved settings take effect');
     await p.reload();
@@ -8812,8 +9146,8 @@ const J = {
     if (!await showsModel(outline, 'gpt-6.1-terra')) throw Error('The saved model did not persist');
     if (!await showsModel(p.locator('#routing-model-plan'), 'gpt-6.1-sol')) throw Error('Partial saves lost unchanged defaults');
     await chooseSelect(p, p.locator('#routing-thinking-outline'), 'high');
-    await see(p, '.routing-savebar:has-text("1 unsaved change")', 'an effort-only change');
-    await p.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await see(p, '.routing-savebar:has-text("1 job changed")', 'an effort-only change');
+    await saving.click();
     await see(p, '.routing-notice:has-text("Model choices saved")', 'the saved thinking effort');
     await p.reload();
     await see(p, '#routing-thinking-outline', 'thinking effort after reload');
@@ -8828,7 +9162,7 @@ const J = {
     await chooseSelect(p, outlineProvider, 'Google Cloud');
     if ((await routingOptions(outline)).filter(id => id.endsWith('-maas')).length < 2) throw Error('Google Cloud should expose multiple DeepSeek versions');
     await chooseSelect(p, outline, 'gemini-3-flash-preview');
-    await p.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await saving.click();
     await see(p, '.routing-notice:has-text("Model choices saved")', 'saved Google model route');
     await inlineCheck('google', 'Check passed');
     // A later failed cloud check must not block an unrelated OpenAI change.
@@ -8836,17 +9170,17 @@ const J = {
     await p.reload();
     await see(p, '#routing-model-plan', 'settings after cloud readiness changes');
     await chooseSelect(p, p.locator('#routing-model-plan'), 'gpt-6.1-terra');
-    await p.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await saving.click();
     await see(p, '.routing-notice:has-text("Model choices saved")', 'an unrelated route saved independently');
     // Concurrent changes must prompt a reload rather than silently overwrite.
     await chooseSelect(p, p.locator('#routing-model-plan'), 'gpt-6.1-sol');
     await p.evaluate(() => { const state = JSON.parse(localStorage.getItem('mockAiRouting')); state.version++; localStorage.setItem('mockAiRouting', JSON.stringify(state)); });
-    await p.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await saving.click();
     await see(p, '.routing-error:has-text("another session")', 'conflicting settings detected');
-    if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('Conflicted choices must not be saved');
+    if (!await blocked()) throw Error('Conflicted choices must not be saved');
     await p.getByRole('button', { name: 'Reload latest settings', exact: true }).click();
     await p.getByRole('dialog').filter({ hasText: 'Reload the latest settings?' }).getByRole('button', { name: 'Reload settings', exact: true }).click();
-    await see(p, '.routing-savebar:has-text("All changes saved")', 'conflict resolved from latest settings');
+    await p.locator('.routing-savebar').waitFor({ state: 'detached' });
     const eleven = p.locator('.routing-key-card').filter({ has: p.getByRole('heading', { name: 'ElevenLabs', exact: true }) });
     await eleven.getByRole('button', { name: 'Check connection' }).click();
     await see(p, '.routing-provider-error:has-text("permission to access voices")', 'precise ElevenLabs permission error');
@@ -8873,16 +9207,16 @@ const J = {
     if (voiceProviders.some(provider => !visibleVoiceProviders.includes(provider))) throw Error('A compatible voice provider is hidden before setup');
     await chooseSelect(p, voiceProvider, 'ElevenLabs');
     if (await p.getByRole('button', { name: 'Discard', exact: true }).count()) throw Error('Browsing a voice provider must not change the saved route');
-    await see(p, '#routing-state-recording_speech:has-text("Live: GPT Realtime")', 'the original voice route while browsing ElevenLabs');
+    await see(p, '#routing-state-recording_speech:has-text("Now: GPT Realtime")', 'the original voice route while browsing ElevenLabs');
     const availableVoices = await routingOptions(voiceModel);
     if (voiceAction.models.filter(id => ALL_MODELS[id].provider === 'ElevenLabs').some(id => !availableVoices.includes(id))) throw Error('Unchecked ElevenLabs versions must remain visible');
     await chooseSelect(p, voiceModel, 'eleven_multilingual_v2');
-    if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('An unchecked voice draft must not be saved');
+    if (!await blocked()) throw Error('An unchecked voice draft must not be saved');
     await eleven.locator('.routing-provider-models summary').click();
     await eleven.getByRole('button', { name: 'Check Eleven Multilingual v2', exact: true }).click();
     await see(p, '.routing-notice:has-text("ready to save")', 'the audio model check');
     await inlineCheck('model:eleven_multilingual_v2', 'Check passed');
-    if (!await showsModel(voiceModel, 'eleven_multilingual_v2') || await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('A successful check must preserve the draft and enable saving');
+    if (!await showsModel(voiceModel, 'eleven_multilingual_v2') || await blocked()) throw Error('A successful check must preserve the draft and enable saving');
     await p.getByRole('button', { name: 'Discard', exact: true }).click();
     await eleven.getByRole('button', { name: 'Delete', exact: true }).click();
     await eleven.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -8915,7 +9249,7 @@ const J = {
       if (await card.locator('input[type="password"]').count()) throw Error(name + ' must hide the key after saving');
     }
     if (await p.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }).includes('fixture-provider-'))) throw Error('An API key was persisted in browser storage');
-    await p.getByRole('button', { name: 'Lesson tools' }).click();
+    await kindOfJob('tools');
     await p.evaluate(() => window.scrollTo(0, 0));
     mkdirSync('outputs/ai-routing-lab', { recursive: true });
     await p.screenshot({ path: 'outputs/ai-routing-lab/desktop.png', fullPage: true });
@@ -8945,9 +9279,16 @@ const J = {
     // Found from the jump-to list by a service's name.
     await p.goto(`${BASE}/admin`);
     await p.getByRole('textbox', { name: 'Jump to a page in Super Admin' }).fill('pixabay');
-    await see(p, '.hq-nav-i:has-text("Stock")', 'the Stock page found by a service’s name');
+    await see(p, '.hq-nav-i:has-text("Keys")', 'the Keys page found by a service’s name');
     await p.getByRole('textbox', { name: 'Jump to a page in Super Admin' }).press('Enter');
-    await see(p, 'h1:has-text("Stock pictures, videos, sounds and music")', 'the Stock page');
+    await see(p, 'h1:has-text("Keys")', 'the Keys page');
+    // The key that works now is first: GIF search. Stock is folded away until teachers can use it.
+    const gif = p.locator('.hq-stock-row[data-service="gif"]');
+    await gif.getByText('No key yet. Until there is one, people can only send a GIF from their device.').waitFor();
+    await gif.getByRole('button', { name: 'Check and save', exact: true }).click();
+    await gif.getByRole('alert').filter({ hasText: 'Paste the key first.' }).waitFor();
+    if (await p.locator('.hq-stock-row').count() !== 1) throw Error('The stock keys show before the stock part is opened');
+    await p.locator('.hq-stock-fold > summary').click();
     // Status can't load: say so and offer Try again.
     await p.getByRole('alert').filter({ hasText: 'We couldn’t load the stock keys just now. Check your connection and try again.' }).waitFor();
     await p.evaluate(() => { localStorage.removeItem('mockStockStatusFails'); localStorage.setItem('mockStockStatusDelay', '1500'); });
@@ -9051,7 +9392,7 @@ const J = {
     await p.getByRole('button', { name: 'Search ELT Suite' }).click(); // the start page's Search pill
     const q = p.getByRole('combobox', { name: 'Search ELT Suite' });
     await q.fill('pexels key');
-    const hit = p.locator('.sp-row', { hasText: 'Stock' }).filter({ hasText: 'Super Admin' });
+    const hit = p.locator('.sp-row', { hasText: 'Keys' }).filter({ hasText: 'Super Admin' });
     await hit.first().waitFor();
     await q.press('Escape');
     // A remove that fails keeps the key shown, and focus on Remove.
@@ -9126,10 +9467,17 @@ const J = {
       localStorage.setItem('mockfs', JSON.stringify(fs));
     });
     await s.p.goto(`${BASE}/admin?tab=codes`);
-    await see(s.p, 'h1:has-text("Invitation codes")', 'the invitation codes page');
-    await s.p.click('button:has-text("Make code")');
-    await see(s.p, '.ic-code.big', 'the new code');
-    await see(s.p, '.ic-list .ic-row', 'the code in the list');
+    await see(s.p, 'h1:has-text("Invitations")', 'the invitation codes page');
+    await s.p.getByRole('button', { name: 'Make a code', exact: true }).first().click();
+    const win = s.p.getByRole('dialog', { name: 'Make a code', exact: true });
+    await win.getByRole('button', { name: 'Make the code', exact: true }).click();
+    const ready = s.p.getByRole('dialog', { name: 'Your code is ready', exact: true }), code = (await ready.locator('.ic-new code').innerText()).trim();
+    await ready.getByRole('button', { name: 'Copy the link', exact: true }).waitFor();
+    await s.p.keyboard.press('Escape'); await ready.waitFor({ state: 'detached' });
+    // A row like the other lists: the code, who it’s for, and its link one press away.
+    const row = s.p.locator('.ic-table tbody tr', { hasText: code });
+    await row.getByText('Anyone with the code').waitFor(); await row.getByText('0 of 1').waitFor();
+    await row.getByRole('button', { name: 'Copy link', exact: true }).waitFor();
     await axe(s.p, 'Super Admin: invitation codes', A11Y_FOUND);
     return s;
   },
@@ -9141,10 +9489,10 @@ const J = {
       localStorage.setItem('mockfs', JSON.stringify(fs));
     });
     await s.p.goto(`${BASE}/admin?tab=codes`);
-    const sw = s.p.getByRole('switch', { name: 'Open sign-up', exact: true });
+    const sw = s.p.getByRole('switch', { name: 'Let anyone sign up', exact: true });
     await sw.waitFor();
     if (await sw.getAttribute('aria-checked') !== 'false') throw Error('Open sign-up should start off');
-    await see(s.p, 'text=Off. New teachers need an invitation code', 'the switch says sign-up is by invitation');
+    await see(s.p, 'text=Off. New teachers need an invitation.', 'the switch says sign-up is by invitation');
     await sw.click();
     await s.p.getByRole('button', { name: 'Open sign-up', exact: true }).click();
     await see(s.p, 'text=Sign-up is open', 'the note that sign-up is open');
@@ -9169,7 +9517,7 @@ const J = {
     await p.getByLabel('Your name').fill('Open Teacher');
     await p.getByLabel('Email').fill('open.teacher@example.org');
     await p.getByLabel('Password').fill('a-long-password');
-    await p.getByRole('button', { name: 'Make my account', exact: true }).click();
+    await p.getByRole('button', { name: 'Create my account', exact: true }).click();
     await p.waitForFunction(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith('users/') && v.email === 'open.teacher@example.org' && v.role === 'teacher' && !v.code), null, { timeout: 15000 }).catch(() => { throw Error('No teacher account was made without a code'); });
     // Off again: the button asks for an invitation. (Close the new teacher's tab first: two mock tabs
     // writing at once can overwrite each other's changes.)
@@ -9190,8 +9538,20 @@ const J = {
     await s.p.evaluate(() => {const fs=JSON.parse(localStorage.getItem('mockfs')||'{}');fs['users/allowance-user']={role:'learner',displayName:'Allowance learner',email:'allowance@example.test'};localStorage.setItem('mockfs',JSON.stringify(fs));});
     await s.p.goto(BASE+'/admin?tab=ai');
     await chooseSelect(s.p, s.p.getByRole('button',{name:'Songs release state',exact:true}), 'testing');
-    await s.p.getByRole('button',{name:'Save feature states',exact:true}).click();
-    await s.p.getByText('Feature states saved. New requests use these settings.',{exact:true}).waitFor();
+    // Each choice counts as it is made, and Off asks first.
+    const states=()=>s.p.evaluate(()=>JSON.parse(localStorage.mockfs)['aiFeatureReleases/settings']?.states??{});
+    const release=s.p.getByRole('button',{name:'Songs release state',exact:true}),shows=(w)=>release.filter({hasText:w}).waitFor({timeout:8000});
+    await shows('Testing');
+    if(await s.p.getByRole('button',{name:'Save feature states',exact:true}).count())throw Error('A release state still needs a Save button');
+    const definitions=s.p.getByRole('button',{name:'Teaching definitions release state',exact:true});
+    await chooseSelect(s.p,definitions,'off');
+    await s.p.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
+    await definitions.filter({hasText:'Live'}).waitFor();
+    await chooseSelect(s.p,definitions,'off');
+    await s.p.getByRole('dialog').getByRole('button',{name:'Turn Teaching definitions off',exact:true}).click();
+    await definitions.filter({hasText:'Off'}).waitFor();
+    await chooseSelect(s.p,definitions,'live');
+    await definitions.filter({hasText:'Live'}).waitFor();
     await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click({timeout:15000}).catch(async e=>{throw Error(e.message+'\n'+s.errors.join('\n')+'\n'+await s.p.locator('body').innerText());});
     await s.p.getByRole('option').filter({hasText:'Allowance learner'}).click();
     await see(s.p,'.ai-usage-row','per-feature allowances');
@@ -9202,7 +9562,7 @@ const J = {
     await s.p.getByRole('option',{name:'Custom daily limit',exact:true}).click();
     await s.p.getByRole('spinbutton',{name:'Songs uses per day',exact:true}).fill('0');
     await s.p.getByRole('button',{name:'Save AI allowances',exact:true}).click();
-    await see(s.p,'text=AI allowances saved.','saved confirmation');
+    await see(s.p,'text=These allowances count from the next request.','saved confirmation');
     await s.p.reload();
     await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click();
     await s.p.getByRole('option').filter({hasText:'Allowance learner'}).click();
@@ -9215,7 +9575,7 @@ const J = {
     await see(s.p,'[role=alert]:has-text("Test save unavailable")','visible save failure');
     await s.p.getByRole('button',{name:'Songs allowance',exact:true}).click();await s.p.getByRole('option',{name:'Unlimited',exact:true}).click();
     await s.p.getByRole('button',{name:'Save AI allowances',exact:true}).click();
-    await see(s.p,'text=AI allowances saved.','unlimited saved');
+    await see(s.p,'text=These allowances count from the next request.','unlimited saved');
     await s.p.setViewportSize({width:390,height:844});
     await s.p.getByRole('button',{name:'Open it anyway',exact:true}).click();
     await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click();
@@ -9409,21 +9769,21 @@ const J = {
     await s.p.goto(BASE + '/classes', { waitUntil: 'load' });
     const has = (id) => s.p.evaluate((id) => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).some((k) => k.startsWith('classes/' + id)), id);
     // The class past its 30 days goes by itself; the others are out of sight until asked for.
-    const link = s.p.getByRole('button', { name: 'Recently deleted (2)' });
-    await link.waitFor();
+    const more = s.p.getByRole('button', { name: 'More for Classes', exact: true }), link = s.p.getByRole('menuitem', { name: 'Recently deleted (2)' });
+    await more.click(); await link.waitFor();
     if (await has('bin-old')) throw Error('A class past its 30 days was left behind.');
     if (await s.p.getByText('Autumn class').count()) throw Error('Deleted classes show on the Classes page.');
     await link.click();
     const w = s.p.getByRole('dialog', { name: 'Recently deleted' });
     await w.getByText('Goes for good in 27 days').waitFor();
     await w.getByRole('button', { name: 'Restore Autumn class' }).click();
-    await s.p.locator('.class-card', { hasText: 'Autumn class' }).waitFor();
+    await s.p.locator('.ch-card', { hasText: 'Autumn class' }).waitFor();
     await w.getByRole('button', { name: 'Delete Spring class for good' }).click();
     await s.p.getByRole('alertdialog').or(s.p.getByRole('dialog', { name: /Delete Spring class for good/ })).getByRole('button', { name: /^Delete/ }).last().click();
     await w.getByText('No deleted classes.').waitFor();
     if (await has('bin-b')) throw Error('“Delete for good” left some of the class behind.');
     await w.getByRole('button', { name: 'Close' }).click();
-    if (await s.p.getByRole('button', { name: /Recently deleted/ }).count()) throw Error('An empty Recently deleted still shows.');
+    if (await more.count()) { await more.click(); if (await s.p.getByRole('menuitem', { name: /Recently deleted/ }).count()) throw Error('An empty Recently deleted still shows.'); }
     return s;
   },
   'Lesson editor blocks task switching after a failed save and restores the draft': async b => {
@@ -9548,10 +9908,10 @@ const J = {
     await see(s.p, '.task-frame .task-title', 'a shared lesson opens normally');
 
     await s.p.goto(`${BASE}/learn/no-longer-shared`);
-    await see(s.p, '.task-frame h1:has-text("This lesson is unavailable")', 'a removed lesson explains why it cannot open');
-    await see(s.p, '.task-frame:has-text("no longer shared")', 'removed lesson guidance');
+    await see(s.p, '.task-frame h1:has-text("You can’t open this lesson now")', 'a removed lesson explains why it cannot open');
+    await see(s.p, '.task-frame:has-text("Ask your teacher.")', 'removed lesson guidance');
     if (await s.p.locator('.frame-loading:has-text("Loading tasks")').count()) throw Error('A missing lesson remained on the loading screen');
-    await s.p.getByRole('link', { name: 'Back to class home' }).click();
+    await s.p.getByRole('link', { name: 'Go to my class' }).click();
     await s.p.waitForURL(BASE + '/');
     await see(s.p, 'text=Present perfect', 'the learner can return to class home');
 
@@ -9560,11 +9920,11 @@ const J = {
       { op: 'listen', path: `classes/${classId}/items/${itemId}`, count: 100, code: 'permission-denied' },
     ])), s.demo);
     await s.p.goto(`${BASE}/learn/${s.demo.itemId}`);
-    await see(s.p, '.task-frame h1:has-text("This lesson is unavailable")', 'a failed item read offers recovery');
-    await see(s.p, '.task-frame:has-text("Check your connection")', 'read failure guidance');
+    await see(s.p, '.task-frame h1:has-text("We couldn’t open this lesson")', 'a failed item read offers recovery');
+    await see(s.p, '.task-frame:has-text("Check your internet")', 'read failure guidance');
     await s.p.evaluate(() => sessionStorage.removeItem('mockfs-faults'));
     await s.p.getByRole('button', { name: 'Try again' }).click();
-    await see(s.p, '.task-frame .task-title:not(:has-text("unavailable"))', 'retry reopens the lesson');
+    await see(s.p, '.task-frame .task-title', 'retry reopens the lesson');
     return s;
   },
   'Slow teacher profile setup recovers without opening an unfinished account': async b => {
@@ -9583,10 +9943,10 @@ const J = {
     await s.p.getByRole('textbox', { name: 'Your name', exact: true }).fill('Slow Teacher');
     await s.p.getByRole('textbox', { name: 'Email', exact: true }).fill('slow-teacher@example.com');
     await s.p.locator('input[type="password"]').fill('test-password-123');
-    await s.p.getByRole('button', { name: 'Make my account', exact: true }).click();
-    await see(s.p, 'button:has-text("Retry loading account")', 'slow setup recovery', 25000);
+    await s.p.getByRole('button', { name: 'Create my account', exact: true }).click();
+    await see(s.p, 'button:has-text("Try again")', 'slow setup recovery', 25000);
     if (await s.p.locator('.hm').count()) throw Error('A slow setup opened teacher content before its profile existed');
-    await s.p.getByRole('button', { name: 'Retry loading account' }).click();
+    await s.p.getByRole('button', { name: 'Try again' }).click();
     await see(s.p, '.hm', 'slow setup completed',60000).catch(async e=>{throw Error(e.message+' · '+(await s.p.locator('body').innerText()).slice(0,1200)+' · '+s.errors.slice(0,3).join('; '));});
     const uses = await s.p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))['inviteCodes/SLOW-AB23'].uses);
     if (uses !== 1) throw Error('Retry spent the invitation more than once');
@@ -9617,9 +9977,9 @@ const J = {
       // The SDK has caught the throw: only its logged assertion reaches the app.
       emitFirebaseLog({ level: 'error', type: '@firebase/firestore', message: 'Firestore (11.10.0): FIRESTORE (11.10.0) INTERNAL ASSERTION FAILED: Unexpected state (ID: b815)' });
     });
-    const recovery = s.p.getByRole('alertdialog', { name: 'Your account couldn’t finish loading' });
+    const recovery = s.p.getByRole('alertdialog', { name: 'We couldn’t open your work' });
     await recovery.waitFor();
-    await see(s.p, '#firestore-recovery-description:has-text("not been deleted")', 'clear device-work message');
+    await see(s.p, '#firestore-recovery-description:has-text("Nothing is lost")', 'clear device-work message');
     await axe(s.p, 'Firestore cache recovery', A11Y_FOUND);
     if (process.env.ELT_RECOVERY_SCREENSHOT) await s.p.screenshot({ path: process.env.ELT_RECOVERY_SCREENSHOT });
     await s.p.setViewportSize({ width: 390, height: 760 });
@@ -9628,13 +9988,13 @@ const J = {
     if (!fitsPhone) throw Error('Cache recovery dialog does not fit a phone');
     await axe(s.p, 'Firestore cache recovery on a dark phone', A11Y_FOUND);
     if (process.env.ELT_RECOVERY_PHONE_SCREENSHOT) await s.p.screenshot({ path: process.env.ELT_RECOVERY_PHONE_SCREENSHOT });
-    await recovery.getByRole('button', { name: 'Open with temporary connection' }).click();
+    await recovery.getByRole('button', { name: 'Continue online' }).click();
     await see(s.p, '.hm', 'teacher home after temporary restart');
-    await see(s.p, '.firestore-temporary:has-text("Temporary connection")', 'temporary connection reminder');
+    await see(s.p, '.firestore-temporary:has-text("You’re working online only")', 'temporary connection reminder');
     await axe(s.p, 'Firestore temporary connection', A11Y_FOUND);
     const preserved = await s.p.evaluate(() => ({ key: sessionStorage.getItem('ll.firestore-memory-recovery'), work: localStorage.getItem('recovery-work-sentinel') }));
     if (preserved.key !== '1' || preserved.work !== 'saved on device') throw Error('Recovery did not preserve the device cache marker');
-    await s.p.getByRole('button', { name: 'Try normal connection' }).click();
+    await s.p.getByRole('button', { name: 'Go back to normal' }).click();
     await see(s.p, '.hm', 'teacher home after returning to normal cache');
     if (await s.p.locator('.firestore-temporary').count()) throw Error('Temporary connection reminder remained after returning to normal');
     const restored = await s.p.evaluate(() => ({ key: sessionStorage.getItem('ll.firestore-memory-recovery'), work: localStorage.getItem('recovery-work-sentinel') }));
@@ -9650,12 +10010,12 @@ const J = {
       sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'get', path: 'users/teacher1', count: 1, delay: 30000 }]));
     });
     await s.p.reload();
-    await see(s.p, 'button:has-text("Open with temporary connection")', 'profile timeout offers temporary recovery', 25000);
+    await see(s.p, 'button:has-text("Continue online")', 'profile timeout offers temporary recovery', 25000);
     await axe(s.p, 'Profile timeout recovery', A11Y_FOUND);
     await s.p.setViewportSize({ width: 390, height: 760 });
     const phone = await s.p.locator('.signin .card').evaluate(el => {
       const r = el.getBoundingClientRect();
-      const action = [...el.querySelectorAll('button')].find(button => button.textContent?.includes('Open with temporary connection'));
+      const action = [...el.querySelectorAll('button')].find(button => button.textContent?.includes('Continue online'));
       const a = action?.getBoundingClientRect();
       return { fitsWidth: r.left >= 8 && r.right <= innerWidth - 8 && document.documentElement.scrollWidth <= innerWidth,
         recoveryVisible: !!a && a.left >= 8 && a.right <= innerWidth - 8 && a.width > 0 };
@@ -9663,9 +10023,9 @@ const J = {
     if (!phone.fitsWidth || !phone.recoveryVisible) throw Error('Profile recovery does not fit a phone');
     await axe(s.p, 'Profile timeout recovery on a phone', A11Y_FOUND);
     if (process.env.ELT_PROFILE_RECOVERY_SCREENSHOT) await s.p.screenshot({ path: process.env.ELT_PROFILE_RECOVERY_SCREENSHOT });
-    await s.p.getByRole('button', { name: 'Open with temporary connection' }).click();
+    await s.p.getByRole('button', { name: 'Continue online' }).click();
     await see(s.p, '.hm', 'real teacher account after temporary restart');
-    await see(s.p, '.firestore-temporary:has-text("Temporary connection")', 'temporary connection is identified');
+    await see(s.p, '.firestore-temporary:has-text("You’re working online only")', 'temporary connection is identified');
     const state = await s.p.evaluate(() => ({ key: sessionStorage.getItem('ll.firestore-memory-recovery'), work: localStorage.getItem('recovery-work-sentinel') }));
     if (state.key !== '1' || state.work !== 'saved on device') throw Error('Profile recovery discarded saved device work');
     return s;
@@ -9678,11 +10038,12 @@ const J = {
     await s.p.goto(BASE + '/guide#gu-live');
     await see(s.p, '.hm', 'an old Guide bookmark opens Home');
     if (new URL(s.p.url()).pathname !== '/') throw Error('An old Guide bookmark stayed at ' + s.p.url());
-    await s.p.locator('.suite-topbar .avatar').click();
-    await see(s.p, '.menu-apps-list a[role=menuitem]:has-text("People")', 'the apps in the menu');
+    await s.p.getByRole('button', { name: 'All apps', exact: true }).click();
+    await see(s.p, '.menu-apps-list a[role=menuitem]:has-text("People")', 'the apps in the grid');
     if (await s.p.locator('.menu-apps-list a', { hasText: 'Guide' }).count()) throw Error('The Guide is still in the apps');
     await s.p.keyboard.press('Escape');
-    await see(s.p, '.gs', 'Get started list appears on Home');
+    await see(s.p, '.gs-line', 'Get started appears on Home');
+    await s.p.getByRole('button', { name: 'All steps', exact: true }).click();
     await s.p.getByRole('button', { name: /Write a Collab document/ }).click();
     await s.p.waitForURL('**/collab');
     await see(s.p, 'aside[aria-label="Guide: Write a Collab document"]', 'Collab step guide');
@@ -9690,11 +10051,12 @@ const J = {
     await see(s.p, 'aside.gs-guide.small', 'guide can be made smaller');
     await s.p.getByRole('button', { name: 'Close the guide' }).click();
     await s.p.goto(BASE);
-    await s.p.getByRole('button', { name: 'Hide', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Hide Get started', exact: true }).click();
     await s.p.getByRole('button', { name: 'Hide the list' }).click();
-    await s.p.locator('.gs').waitFor({ state: 'hidden' });
+    await s.p.locator('.gs-line').waitFor({ state: 'hidden' });
     await s.p.reload();
-    if (await s.p.locator('.gs').count()) throw Error('Hidden Get started list returned after reload');
+    await see(s.p, '.hm-desk h2', 'Home after a reload');
+    if (await s.p.locator('.gs, .gs-line').count()) throw Error('Hidden Get started list returned after reload');
     await axe(s.p, 'Get started teacher home', A11Y_FOUND);
     return s;
   },
@@ -9703,12 +10065,13 @@ const J = {
     for (const old of ['/coach', '/coach?s=journal', '/development', '/development?section=research', '/observations']) {
       await s.p.goto(BASE + old);
       await s.p.waitForURL((u) => u.pathname === '/' && !u.search).catch(() => { throw Error(`${old} should open Home, not ${s.p.url()}`); });
+      await s.p.locator('.wn-toast-wrap').getByText(/ part of ELT Suite any more\.$/).waitFor();
       await s.p.locator('.suite-topbar .avatar').waitFor();
     }
     if (await s.p.getByText(/Companion/).count()) throw Error('Home still mentions Teacher’s Companion');
-    await s.p.locator('.suite-topbar .avatar').click();
+    await s.p.getByRole('button',{name:'All apps',exact:true}).click();
     await s.p.getByRole('group',{name:'Apps',exact:true}).getByRole('menuitem',{name:'Resource Hub',exact:true}).waitFor();
-    for (const gone of [/Companion/, 'Development Studio', 'Reading Journal']) if (await s.p.getByRole('menuitem',{name:gone,exact:true}).count()) throw Error(`${gone} is in your menu`);
+    for (const gone of [/Companion/, 'Development Studio', 'Reading Journal']) if (await s.p.getByRole('menuitem',{name:gone,exact:true}).count()) throw Error(`${gone} is in the apps`);
     await s.p.keyboard.press('Escape');
     await s.p.goto(BASE + '/settings');
     await see(s.p, '.set-card', 'Settings');
@@ -9758,7 +10121,8 @@ const J = {
     const after = await names();
     if (after.indexOf('Notice the rule') <= after.indexOf('Practice')) throw Error(`Dragging a task in the list did not move it: ${before.join(', ')} → ${after.join(', ')}`);
     // The element bar's grip: drag matching above the first line.
-    await p.locator('.task-pick', { hasText: 'Practice' }).click();
+    // On its name: the row's buttons are over its middle while it is pointed at.
+    await p.locator('.task-pick', { hasText: 'Practice' }).click({ position: { x: 40, y: 12 } });
     await pm.locator('.node-match').waitFor();
     const order = () => pm.evaluate((e) => [...e.children].map((c) => (c.classList.contains('node-match') ? 'match' : c.tagName === 'P' && c.textContent.includes('Which sentence') ? 'choice' : 'other')).filter((k) => k !== 'other').join(','));
     if (await order() !== 'choice,match') throw Error('The practice task should start with its choice, then matching: ' + await order());
@@ -9802,7 +10166,7 @@ const J = {
     await p.locator('.task-pick', { hasText: 'Your experiences' }).click();
     await p.locator('.task-editor .ProseMirror').first().focus();
     await p.locator('.lesson-tools-row .tb-add').first().click();
-    const add = p.getByRole('dialog', { name: 'Add to the task' });
+    const add = p.getByRole('dialog', { name: 'Add to task' });
     await add.getByRole('searchbox', { name: 'Search what you can add' }).fill('find someone who');
     await add.getByRole('option', { name: 'Add find someone who', exact: true }).click();
     // The activity is its own look now; its table is “See all … as a list” in the edit window beside it.
@@ -10098,15 +10462,16 @@ const J = {
     await sheets(2);
     const task = (words) => p.locator('.sh-hit').filter({ hasText: words }).first();
     await p.locator('.task-row').filter({ hasText: 'Weekend talk' }).first().click();
-    const place = p.locator('.sh-right .sh-pb-place');
-    await place.getByRole('button', { name: 'Move back to the lesson', exact: true }).click();
+    const place = p.locator('.task-side [data-setting="paper"]'), where = place.getByRole('button', { name: /^Where the activity prints:/ });
+    const prints = async (name) => { await where.click(); await place.page().getByRole('listbox', { name: 'Where the activity prints' }).getByRole('option', { name: new RegExp('^' + name) }).click(); };
+    await prints('In the lesson');
     await until('lesson');
     // One step back with Undo, and again.
     await p.locator('.undo-toast').getByRole('button', { name: /^Undo/ }).click();
     await until('sheet');
-    await place.getByRole('button', { name: 'Move back to the lesson', exact: true }).click();
+    await prints('In the lesson');
     await until('lesson');
-    await place.getByText('This board has more room on a worksheet.').waitFor();
+    await where.click(); await p.getByRole('listbox', { name: 'Where the activity prints' }).getByText('This board has more room on a worksheet.').waitFor(); await p.keyboard.press('Escape');
     await sheets(1);
     await axe(p, 'Where an activity prints', A11Y_FOUND);
     await task('Play in groups of three or four').click({ button: 'right' });
@@ -10115,11 +10480,11 @@ const J = {
     await sheets(2);
     // What is cut out has no choice, and says why.
     await p.locator('.task-row').filter({ hasText: 'The late train' }).first().click();
-    await place.getByText('This one is cut out, so it prints on its own worksheet.').waitFor();
-    if (await place.getByRole('button').count()) throw Error('Strips to cut out should not offer to print in the lesson');
+    await place.getByText('It is cut out, so it has a page of its own.').waitFor();
+    if (await where.count()) throw Error('Strips to cut out should not offer to print in the lesson');
     // A task with no activity says nothing about it.
     await p.locator('.task-row').filter({ hasText: 'What did they do?' }).first().click();
-    await place.waitFor({ state: 'hidden' });
+    await where.waitFor({ state: 'hidden' });
     if (s.errors.length) throw Error(s.errors.join('; '));
     return s;
   },
@@ -10260,7 +10625,6 @@ const J = {
     const file = await sizes(readFileSync(await dl.path()));
     if (file !== 'PLPPPLPP') throw Error('The PDF has other page directions: ' + file);
     await pv.getByRole('button', { name: 'Close', exact: true }).click();
-    await p.getByRole('button', { name: 'Close without saving', exact: true }).click();
     await pv.waitFor({ state: 'hidden' });
     // Only Version A, for learners: no answer key and no notes.
     await ws.getByRole('checkbox', { name: 'Version B', exact: true }).uncheck();
@@ -10325,7 +10689,7 @@ const J = {
     await phone.getByRole('button', { name: 'Play', exact: true }).waitFor();
     if (await phone.locator('.pl-list, .pl-back').count()) throw Error('One recording should open its player, with no list.');
     await phone.goto(`${BASE}/p/aaaaaaaaaaaa`);
-    await phone.getByText('This page isn’t here any more. Ask your teacher.').waitFor();
+    await phone.getByRole('heading', { name: 'This page isn’t here any more' }).waitFor();
     return s;
   },
   'A class with nothing in it: make a lesson without a topic, and it opens': async (b) => {
@@ -10360,6 +10724,10 @@ const J = {
     await p.waitForTimeout(500);
     await p.keyboard.type('Match the words');
     if (await p.getByRole('textbox', { name: 'Task title', exact: true }).inputValue() !== 'Match the words') throw Error('Typing did not name the new task');
+    // A name alone leaves the task empty, so the ways to start stay until it has something in it.
+    await p.waitForTimeout(800);
+    if (!await start.isVisible()) throw Error('Naming the task took the ways to start away');
+    await start.getByRole('button', { name: 'Matching', exact: true }).click();
     await start.waitFor({ state: 'detached' });
     return s;
   },

@@ -24,20 +24,23 @@ export const WHO: { k: DeckWho; label: string; about: string }[] = [
   { k: 'individual', label: 'Individual learners', about: 'Each learner studies on their own device. You see how each one is doing.' },
 ];
 
+// The names are the ones learners see on the cards themselves (MODES in Modes.tsx).
 export const WAYS: { k: Mode; label: string; about: string }[] = [
-  { k: 'flashcards', label: 'I know it or still learning', about: 'Turn each card over and sort it.' },
-  { k: 'learn', label: 'Choose the meaning, then write it', about: 'Short rounds: a choice first, then written.' },
-  { k: 'write', label: 'See the meaning, write the word', about: 'Wrong answers come back until each is right.' },
-  { k: 'match', label: 'Match the meanings', about: 'Match the pairs against the clock.' },
-  { k: 'test', label: 'A short test', about: 'Choice, true or false and written questions.' },
-  { k: 'spell', label: 'Listen and write', about: 'Hear the word and write it.' },
-  { k: 'review', label: 'Review what’s due', about: 'Each learner’s cards come back on their own days, just before they’d forget them.' },
+  { k: 'flashcards', label: 'Flashcards', about: 'Turn each card over and sort it: I know it, or still learning.' },
+  { k: 'learn', label: 'Learn', about: 'Short rounds: choose the meaning first, then write the word.' },
+  { k: 'write', label: 'Write', about: 'See the meaning and write the word. Wrong answers come back until each is right.' },
+  { k: 'match', label: 'Match', about: 'Match the pairs against the clock.' },
+  { k: 'test', label: 'Test', about: 'A short test: choice, true or false, matching and written questions.' },
+  { k: 'spell', label: 'Spell', about: 'Hear the word and write it.' },
+  { k: 'review', label: 'Review', about: 'Each learner’s cards come back on their own days, just before they’d forget them.' },
 ];
 // Review follows each learner's own days, so it is only for individual learners.
 export const forWho = (k: Mode, who: DeckWho) => k !== 'review' || who === 'individual';
 
 // Review is never turned on for the teacher: cards set up before it was offered keep their ways.
 export const DEFAULT_USE: DeckUse = { ways: ['flashcards', 'match'], who: 'individual', ask: 'back' };
+// What a set starts with when a teacher adds it now: Learn asks for answers, so learners can finish it.
+export const NEW_USE: DeckUse = { ...DEFAULT_USE, ways: ['flashcards', 'learn', 'match'] };
 export const useOf = (u?: Partial<DeckUse> | null): DeckUse => {
   const who = u?.who ?? DEFAULT_USE.who;
   const ways = (u?.ways ?? DEFAULT_USE.ways).filter((w) => WAYS.some((x) => x.k === w) && forWho(w, who));
@@ -107,8 +110,8 @@ export const deckDocId = (key: string, uid: string) => `${key}_${uid}`;
 export type InlineKind = { key: string; label: string; hint: string; about: string; use: DeckUse };
 const one = (k: Mode, who: DeckWho = 'individual'): DeckUse => ({ ways: [k], who, ask: 'back' });
 export const INLINE: InlineKind[] = [
-  { key: 'flashdeck', label: 'Flashcards', hint: 'Bring in a flashcard set and choose how learners use it', use: DEFAULT_USE,
-    about: 'Bring in one of your flashcard sets. Choose how learners use the cards (I know it or still learning, choose the meaning, match, a short test, listen and write) and whether the whole class, pairs or groups, or each learner works with them. You see each learner’s progress.' },
+  { key: 'flashdeck', label: 'Flashcards', hint: 'Bring in a flashcard set and choose how learners use it', use: NEW_USE,
+    about: 'Bring in one of your flashcard sets. Choose how learners use the cards (Flashcards, Learn, Write, Match, Test, Spell or Review) and whether the whole class, pairs or groups, or each learner works with them. You see each learner’s progress.' },
   { key: 'flash-flip', label: 'Turn the cards over', hint: 'Learners turn each card and say if they know it', use: one('flashcards'),
     about: 'Learners turn each card over and sort it into “I know it” or “Still learning”. What they say counts as Said they know, not as an answer.' },
   { key: 'flash-match', label: 'Match the cards', hint: 'Match words and meanings against the clock', use: one('match'),

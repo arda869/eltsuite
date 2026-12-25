@@ -83,7 +83,7 @@ export async function standaloneLinksGone(s, base) {
   // As a learner.
   await p.goto(`${base}/class/${classId}`);
   await p.click('nav.tabs button:has-text("Learners")');
-  const [learner] = await Promise.all([s.ctx.waitForEvent('page'), p.getByRole('button', { name: 'View as Mia' }).click()]);
+  const [learner] = await Promise.all([s.ctx.waitForEvent('page'), p.getByRole('button', { name: /^More for Mia/ }).click().then(() => p.getByRole('menuitem', { name: /^See ELT Suite as Mia/ }).click())]);
   await learner.getByText('Demo class').first().waitFor({ state: 'visible', timeout: 20000 });
   await learner.goto(`${base}/learn/${itemId}`);
   for (const t of TASKS) {
@@ -121,7 +121,7 @@ export async function standaloneLinksGone(s, base) {
 
   // A shared copy, read-only.
   await p.goto(`${base}/s/${SHARE}`);
-  await p.getByRole('heading', { name: 'Riverbank shared copy' }).waitFor({ state: 'visible', timeout: 20000 });
+  await p.locator('.suite-topbar').getByText('Riverbank shared copy').first().waitFor({ state: 'visible', timeout: 20000 });
   for (const t of TASKS) {
     const pick = p.getByRole('button', { name: new RegExp(t.title) }).first();
     if (await pick.count()) await pick.click();

@@ -62,6 +62,7 @@ test('the pane names the four ways of sharing versions', () => {
   assert.equal(pane.versionWayOf({ mode: 'room' }), 'same');
   assert.equal(pane.versionWayOf({ mode: 'same' }), 'same');
   assert.equal(pane.versionWayOf({ mode: 'choose' }), 'choose');
+  assert.equal(pane.versionWayOf({ mode: 'pick' }), 'pick');
   assert.equal(pane.versionWayOf({ mode: 'random' }), 'random');
   assert.equal(pane.versionWayOf(undefined), 'same');
 });
@@ -156,4 +157,15 @@ test('the pane fills in a grouping only when one is missing', () => {
   assert.equal(pane.groupingToFill(both, { mode: 'room', groupSetId: 'B', roomMap: { b1: 'b' } }, 'A', ['A', 'B']), false);
   assert.equal(pane.groupingToFill(both, { mode: 'room', groupSetId: 'gone' }, 'A', ['A', 'B']), true);
 });
+test('You choose: a click gives one learner the next version, and nobody else changes', () => {
+  const fam = [{ id: 'a', variant: 'A' }, { id: 'b', variant: 'B' }], all = ['ana', 'ken', 'leo'];
+  const start = { mode: 'pick', picks: {} };
+  assert.deepEqual(pane.unpicked(start, fam, all), ['b'], 'nobody has Version B to begin with');
+  const one = pane.nextPick(start, fam, 'ken');
+  assert.deepEqual(pane.groupVersions(one, fam, { id: '', name: '', members: all }), { ana: 'a', ken: 'b', leo: 'a' });
+  assert.deepEqual(pane.unpicked(one, fam, all), []);
+  assert.deepEqual(pane.nextPick(one, fam, 'ken').picks, {}, 'back to the first version is nothing to keep');
+  assert.deepEqual(pane.nextPick({ mode: 'pick', picks: { ana: 'gone' } }, fam, 'leo').picks, { leo: 'b' }, 'a deleted version is forgotten');
+});
+
 console.log(`${checks} task pane checks passed`);

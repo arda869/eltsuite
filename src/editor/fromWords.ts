@@ -45,6 +45,28 @@ export function selectedWords(e: Editor): { from: number; to: number; text: stri
   return text ? { from: from + raw.length - raw.trimStart().length, to: to - (raw.length - raw.trimEnd().length), text } : null;
 }
 
+const IN_WORD = /[\p{L}\p{M}\p{N}'’-]/u;
+/** The word the cursor stands in or beside, with nothing selected. */
+function wordAtCursor(e: Editor): { from: number; to: number } | null {
+  const { $from, empty } = e.state.selection;
+  if (!empty || !$from.parent.isTextblock) return null;
+  const before = [...($from.nodeBefore?.text ?? '')], after = [...($from.nodeAfter?.text ?? '')];
+  let from = $from.pos, to = $from.pos;
+  while (before.length && IN_WORD.test(before[before.length - 1])) from -= before.pop()!.length;
+  for (const ch of after) { if (!IN_WORD.test(ch)) break; to += ch.length; }
+  return to > from ? { from, to } : null;
+}
+/** Said when Definition has no word to go on. */
+export const NO_WORD = 'Select a word first, then add its definition.';
+/** Whether a definition has a word to go on: words selected, one already defined, or the word the cursor is in. */
+export const canDefine = (e: Editor) => !e.state.selection.empty || e.isActive('definition') || !!wordAtCursor(e);
+/** Selects the word the cursor is in when nothing is selected. False when there is no word. */
+export function takeWord(e: Editor): boolean {
+  if (!e.state.selection.empty || e.isActive('definition')) return true;
+  const word = wordAtCursor(e);
+  return !!word && e.commands.setTextSelection(word);
+}
+
 export const canUseWords = (key: string) => key in FROM_WORDS;
 
 /** Makes the question from the selected words, in their place. False when there is nothing to use. */

@@ -8,8 +8,11 @@ import { beatsOf } from './soundRules';
 // p: its pictures, by their place in it (“media:…” or an address), in a game that shows some.
 export type MiniItem = { w: string; c: string; p?: string[] };
 export type MiniKind = 'bridge' | 'popup' | 'maze' | 'balloon' | 'fruit' | 'sort' | 'safari' | 'drums' | 'potato' | 'train' | 'bugs' | 'echo' | 'noughts' | 'odd' | 'missing' | 'track';
-/** How a game is dressed: a toy world for young learners, or a grown-up one. The class's lesson style decides unless the teacher does. */
-export type MiniLook = 'young' | 'adult';
+/** How a game is dressed: a toy world for young learners, a grown-up one, or simple: cut paper in full colour (flat/). The class's
+ * lesson style decides between the first two unless the teacher does; simple is always the teacher's choice. */
+export type MiniLook = 'young' | 'adult' | 'simple';
+export const MINI_LOOKS: [MiniLook, string][] = [['young', 'Young learner'], ['adult', 'Adult'], ['simple', 'Simple']];
+export const isMiniLook = (v: unknown): v is MiniLook => MINI_LOOKS.some(([k]) => k === v);
 // rush: the game's own hurry (Word bridge crumbles), on unless the teacher turns it off.
 // time: seconds for the whole game, 0 for none. lives: 0 for as many tries as they like.
 // The rest belong to one game each, and are left out until a teacher changes them (classicRules.ts says what they start as).
@@ -40,7 +43,7 @@ export type MiniResult = { score: number; right: number; total: number; seconds:
 // labels: what the two columns are called, where they aren't a word and its clue. group: the part of the start
 // page and the settings a game stands in; one that says nothing is a word game. words: what else a teacher may
 // search for. about: what Add says about it, in two or three short sentences. optional: the second column can be left
-// empty. looks: it has a grown-up world too. one: it has one column only.
+// empty. looks: it has a grown-up world and a simple one too. one: it has one column only.
 // paper: what it prints as (paper.ts), where that is more than a line that says it is played on screen.
 export type MiniGroup = 'words' | 'classic' | 'sentences' | 'sounds';
 export const MINI_GROUPS: { k: MiniGroup; name: string }[] = [{ k: 'words', name: 'Words' }, { k: 'classic', name: 'Classroom games' }, { k: 'sentences', name: 'Sentences' }, { k: 'sounds', name: 'Sounds and speaking' }];
@@ -52,7 +55,7 @@ export const MINI_GAMES: { k: MiniKind; name: string; line: string; min: number;
   { k: 'fruit', name: 'Fruit catch', line: 'Catch the fruit with the word that fits the clue.', min: 3, looks: true, words: ['match', 'meaning', 'quick'], about: 'Learners read the clue and catch the fruit with the word that fits before it falls. The other words in your list are the wrong answers. You see each answer as they play.' },
   // The clue is the group here.
   { k: 'sort', name: 'Speed sort', line: 'Send each word to the truck of its group.', min: 4, labels: ['Word', 'Group'], looks: true, words: ['group', 'categories', 'sorting', 'classify'], about: 'Words come along a belt, a little faster each time. Learners send each one to the truck of its group. Use two to four groups. You see each answer as they play.' },
-  { k: 'track', name: 'Track dash', line: 'Run through the right answer. Jump, slide and dodge on the way.', min: 2, looks: true, labels: ['Answer', 'Question or clue'], paper: 'Questions, each with answers to circle.', optional: true, words: ['run', 'race', 'quiz', 'gap', 'choose', 'grammar', 'questions', 'multiple choice', 'reflexes'], about: 'Learners read the question and steer a runner to the track with the right answer. Between questions they jump, slide and collect stars. You see each answer as they play.' },
+  { k: 'track', name: 'Track dash', line: 'Run through the right answer. Jump and dodge on the way.', min: 2, looks: true, labels: ['Answer', 'Question or clue'], paper: 'Questions, each with answers to circle.', optional: true, words: ['run', 'race', 'quiz', 'gap', 'choose', 'grammar', 'questions', 'multiple choice', 'reflexes'], about: 'Learners read the question and steer a runner to the track with the right answer. Between questions they jump, slide and collect stars. You see each answer as they play.' },
   { k: 'safari', name: 'Sound safari', line: 'Hear a word, then photograph the one you heard.', min: 2, labels: ['Word', 'Similar words'], looks: true, group: 'sounds', words: ['listening', 'minimal pairs', 'pronunciation', 'sounds'], about: 'Learners hear a word and look for it among similar ones, on signs that animals carry past. They photograph the animal with the word they heard. You see each answer as they play.' },
   { k: 'drums', name: 'Stress drums', line: 'Tap a word’s rhythm, its strong syllable on the big drum.', min: 1, labels: ['Word', 'Stress pattern'], looks: true, group: 'sounds', words: ['word stress', 'pronunciation', 'syllables', 'rhythm'], about: 'Learners read a word and tap its rhythm on two drums, with the strong syllable on the big one. Then they hear how it should go. You see each answer as they play.' },
   { k: 'potato', name: 'Hot potato', line: 'Say an answer, then pass the potato before it goes off.', min: 1, labels: ['Topic', 'Example'], looks: true, group: 'sounds', optional: true, words: ['speaking', 'vocabulary', 'warmer', 'categories', 'quick answers'], about: 'Learners say something that fits the topic, then pass the potato on before it goes off. It works on one screen for the whole class, or between learners’ own screens. Nothing they say is recorded or checked.' },
@@ -73,6 +76,8 @@ export const miniGroup = (k: string): MiniGroup => MINI_GAMES.find((g) => g.k ==
 // The groups that have a game, each with its games.
 export const miniGroups = () => MINI_GROUPS.map((g) => ({ ...g, games: MINI_GAMES.filter((x) => miniGroup(x.k) === g.k) })).filter((g) => g.games.length);
 export const miniName = (k: string) => MINI_GAMES.find((g) => g.k === k)?.name ?? 'Minigame';
+/** Lines as they were saved, with an empty word or clue where one was never written, so one missing never stops a lesson. */
+export const wholeItems = (items?: Partial<MiniItem>[] | null): MiniItem[] => (items ?? []).map((i) => ({ ...i, w: String(i?.w ?? ''), c: String(i?.c ?? '') }));
 export const newMini = (game: MiniKind = 'bridge'): MiniGame => ({ game, title: '', items: [{ w: '', c: '' }, { w: '', c: '' }, { w: '', c: '' }, { w: '', c: '' }], settings: { ...MINI_SETTINGS } });
 const WORDS: MiniKind[] = ['bridge', 'popup', 'maze', 'safari', 'drums'];
 // The words that can be played: a word and its clue, both written. `game` says which game they are for: in some the

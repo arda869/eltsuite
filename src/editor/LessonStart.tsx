@@ -5,15 +5,21 @@ import { auth, db } from '../lib/firebase';
 import { AiMark } from '../components/AiMark';
 import { everyday, realKinds } from './addCatalogue';
 import { UiIcon } from '../components/UiIcon';
-import { SuiteScriptMark } from '../components/SuiteScriptMark';
+import { keyLabel } from '../lib/keys';
 import { COMMANDS } from './TaskEditor';
 
 // A blank lesson opens with task 1 ready to type in. Under it, and under every later empty task, a few ways to start.
-// Every way is a tool the editor already has; the panel goes once the task has anything in it.
+// Every way is a tool the editor already has. The cards go once the task has anything in it; the row of things to add
+// stays while the teacher types, until the task has its first item.
 
 const textIn = (node: JSONContent | null | undefined): string => node ? (node.text ?? '') + (node.content ?? []).map(textIn).join('') : '';
 const onlyEmptyParagraphs = (content: JSONContent | null | undefined) =>
   !content || (content.content ?? []).every(node => node.type === 'paragraph' && !textIn(node).trim() && !(node.content ?? []).some(child => child.type !== 'text'));
+
+// Words, headings and lists are only text. Anything else in a task is an item (a gap, a matching task, a picture).
+const TEXT_NODES = new Set(['doc', 'paragraph', 'heading', 'bulletList', 'orderedList', 'listItem', 'hardBreak', 'text']);
+/** Whether a task has an item in it yet, not only text. */
+export const hasItemIn = (node: JSONContent | null | undefined): boolean => !!node && (!TEXT_NODES.has(node.type ?? 'text') || (node.content ?? []).some(hasItemIn));
 
 /** True while a task has nothing in it: no title of its own, no instruction, no text and no elements. */
 export function isBlankTask(task: { title?: string; instructions?: string; instrDoc?: JSONContent | null; content?: JSONContent | null; identity?: unknown; kind?: string }) {
@@ -64,16 +70,18 @@ const PILLS: { key: string; label: string }[] = everyday('lesson').map((c) => ({
 
 type Card = { key: string; title: string; detail: string; icon: ReactNode; run?: () => void };
 
-export function LessonStart({ lesson, task, blank, onAi, onImport, onSuiteScript, onLesson, onHub }: {
+export function LessonStart({ lesson, task, blank, hasItem = !blank, onAi, onImport, onOwnAi, onLesson, onHub }: {
   /** Where this lesson (or a later task of it) lives, so “started” is remembered for it alone. */
   lesson: string;
   /** A later task of the lesson, not its first. */
   task?: boolean;
   /** Whether the task is still empty. */
   blank: boolean;
+  /** Whether it has its first item: the row of things to add stays until then. */
+  hasItem?: boolean;
   onAi?: () => void;
   onImport?: () => void;
-  onSuiteScript?: () => void;
+  onOwnAi?: () => void;
   onLesson?: () => void;
   onHub?: () => void;
 }) {
@@ -82,7 +90,11 @@ export function LessonStart({ lesson, task, blank, onAi, onImport, onSuiteScript
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => { setDone(isDone(lesson)); }, [lesson]);
   useEffect(() => { if (!blank && !done) { markDone(lesson); setDone(true); } }, [blank, done, lesson]);
-  if (hide || done || !blank) return null;
+  // Seen empty since it was opened: only then does the row of things to add outlive the first words typed.
+  const [fresh, setFresh] = useState('');
+  useEffect(() => { if (blank) setFresh(lesson); }, [blank, lesson]);
+  const ways = !done && blank;
+  if (hide || (!ways && (hasItem || fresh !== lesson))) return null;
   const finish = () => { markDone(lesson); setDone(true); };
   const choose = (run: () => void) => () => { finish(); run(); };
   const editor = (): Editor | null => {
@@ -98,27 +110,27 @@ export function LessonStart({ lesson, task, blank, onAi, onImport, onSuiteScript
   const cards: Card[] = ([
     { key: 'ai', title: 'Make a task with AI', detail: 'Describe it. We make it for you to check.', icon: <AiMark size={18} />, run: onAi },
     { key: 'import', title: 'Import a task', detail: 'From a file, a photo or text you paste.', icon: <UiIcon name="upload" size={18} />, run: onImport },
-    { key: 'suite', title: 'Paste from an AI chat', detail: 'Paste the whole answer, or write the task in SuiteScript.', icon: <SuiteScriptMark size={18} />, run: onSuiteScript },
+    { key: 'own', title: 'Paste a task', detail: `From an AI chat or anywhere else. Press ${keyLabel('Mod+V')}, or get our guide for your AI here.`, icon: <UiIcon name="paste" size={18} />, run: onOwnAi },
     { key: 'lesson', title: 'From another lesson', detail: 'Copy tasks you’ve already made.', icon: <UiIcon name="copyall" size={18} />, run: onLesson },
     { key: 'hub', title: 'From the Resource Hub', detail: 'Ready-made activities, chosen for this class.', icon: <UiIcon name="bank" size={18} />, run: onHub },
   ] as Card[]).filter(card => !!card.run);
   return (
-    <div className="lesson-start" ref={root} role="group" aria-label={task ? 'Ways to start this task' : 'Ways to start this lesson'}>
-      <div className="lesson-start__head">
+    <div className={'lesson-start' + (ways ? '' : ' is-pills')} ref={root} role="group" aria-label={!ways ? 'Add to this task' : task ? 'Ways to start this task' : 'Ways to start this lesson'}>
+      <p className="lesson-start__slash"><kbd>/</kbd> adds any question type or activity where the cursor is.</p>
+      {ways && <div className="lesson-start__head">
         <span className="lesson-start__kicker">Or start with</span>
         <button type="button" className="lesson-start__hide" onClick={() => setLessonStartHidden(true)} title="You can bring them back in Settings, Teaching">Hide these</button>
-      </div>
-      {cards.length > 0 && <div className="lesson-start__cards">
+      </div>}
+      {ways && cards.length > 0 && <div className="lesson-start__cards">
         {cards.map(card => <button type="button" key={card.key} className={'lesson-start__card is-' + card.key} onClick={choose(card.run!)}>
           <span className="lesson-start__icon" aria-hidden="true">{card.icon}</span>
           <span><strong>{card.title}</strong><small>{card.detail}</small></span>
         </button>)}
       </div>}
       <div className="lesson-start__pills">
-        <span>Or add one now:</span>
+        <span>{ways ? 'Or add one now:' : 'Add one now:'}</span>
         {PILLS.filter(p => COMMANDS.some(c => c.key === p.key)).map(p => <button type="button" key={p.key} className="lesson-start__pill" onClick={() => add(p.key)}>{p.label}</button>)}
       </div>
-      <p className="lesson-start__slash"><kbd>/</kbd> adds any question type or activity where the cursor is.</p>
     </div>
   );
 }

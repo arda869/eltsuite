@@ -7,6 +7,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { Select } from '../components/Select';
 import { SidePanel } from '../components/SidePanel';
 import { BlockMenu } from './BlockMenu';
+import { PCheck } from './ElementPanel';
 import { DOTS, dragInline } from './nodes';
 import { dragBlock, nodeAtSafe } from './liftDrag';
 import { BAR_EDITORS, ELEMENT_STATE, ElementChoices, elementKind, elementName, kindFlag, OPEN_SETTINGS, placeKit, quickChoices, type BarChoice, type ElementProps } from './elementKinds';
@@ -67,7 +68,7 @@ function contentRects(root: HTMLElement, own: HTMLElement | null, band: { top: n
 type Box = { left: number; top: number; right: number; bottom: number };
 // Bars that the element bar and its Settings must never cover: the task's formatting bar, the
 // instruction's bar, a card field's bar and a document header's name and buttons (they show while you write; hidden ones take no room).
-const KEEP_CLEAR = '.task-editor > .toolbar, .instr-bar, .cf-pic-bar, .pg-run-tag, .pg-run-acts';
+const KEEP_CLEAR = '.task-editor > .toolbar, .instr-bar, .cf-pic-bar, .pg-run-tag, .pg-run-acts, .ipa-keys';
 function barsInView(mine: readonly (Element | null)[]): Box[] {
   const out: Box[] = [];
   for (const el of Array.from(document.querySelectorAll<HTMLElement>(KEEP_CLEAR))) {
@@ -655,27 +656,21 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   const valued = choices.map((c, i) => [c, i] as const).filter(([c]) => c.type !== 'button');
   const buttons = choices.map((c, i) => [c, i] as const).filter(([c]) => c.type === 'button');
   const flags = [
-    kindFlag(kind.example, node) && (
-      <button key="example" type="button" className={'ne-btn el-toggle' + (node.attrs.example ? ' on' : '')} aria-pressed={!!node.attrs.example} data-tip="Example: learners see the answer, and it isn’t marked" onClick={() => update({ example: !node.attrs.example })}>
-        Example
-      </button>
-    ),
-    kindFlag(kind.noAnswer, node) && (
-      <button key="none" type="button" className={'ne-btn el-toggle' + (node.attrs.noCorrectAnswer ? ' on' : '')} aria-pressed={!!node.attrs.noCorrectAnswer} data-tip="Collect answers without marking them right or wrong" onClick={() => update({ noCorrectAnswer: !node.attrs.noCorrectAnswer })}>
-        No correct answer
-      </button>
-    ),
+    kindFlag(kind.example, node) && <PCheck key="example" on={!!node.attrs.example} tip="Learners see the answer, and it isn’t marked" set={(v) => update({ example: v })}>Example</PCheck>,
+    kindFlag(kind.noAnswer, node) && <PCheck key="none" on={!!node.attrs.noCorrectAnswer} tip="Collect answers without marking them right or wrong" set={(v) => update({ noCorrectAnswer: v })}>No correct answer</PCheck>,
   ].filter(Boolean);
+  const lead = buttons.filter(([c]) => c.first && !c.inPanel);
   const row = [
+    lead.length > 0 && <span key="first" className="el-btns">{lead.map(([c, i]) => choiceEl(c, i, false))}</span>,
     started && !own && (
-      <span key="start" className="el-choice el-start">
-        <span className="el-label el-start-l" aria-hidden="true">Start as</span>
+      <span key="start" className="el-choice">
+        <span className="el-label" aria-hidden="true">Start as</span>
         <Select className="el-bsel" label="Start as" value={started} options={presetsHere(node).map((p) => ({ v: p.key, label: presetName(p.key) }))} onChange={restart} />
       </span>
     ),
     ...(kind.placesChoices ? [] : valued.filter(([c]) => !c.inPanel)).map(([c, i]) => <span key={i} className="el-choice"><span className="el-label" aria-hidden="true">{c.label}</span>{choiceEl(c, i, false)}</span>),
-    !kind.placesChoices && buttons.some(([c]) => !c.inPanel) && <span key="buttons" className="el-btns">{buttons.filter(([c]) => !c.inPanel).map(([c, i]) => choiceEl(c, i, false))}</span>,
-    flags.length > 0 && <span key="flags" className="el-choice"><span className="el-label" aria-hidden="true">This {inSentence(name)}</span><span className="el-btns">{flags}</span></span>,
+    !kind.placesChoices && buttons.some(([c]) => !c.inPanel && !c.first) && <span key="buttons" className="el-btns">{buttons.filter(([c]) => !c.inPanel && !c.first).map(([c, i]) => choiceEl(c, i, false))}</span>,
+    !kind.placesFlags && flags.length > 0 && <span key="flags" className="el-choice"><span className="el-label" aria-hidden="true">This item</span>{flags}</span>,
   ].filter(Boolean);
   // A panel that places the choices itself asks for each by its label.
   const placed = (label: string) => { const i = choices.findIndex((c) => c.label === label); return i < 0 ? null : choiceEl(choices[i], i, false); };
@@ -695,6 +690,8 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     if (tab.open) tab.open();
     else { setPanel(pos); setShut(null); }
   };
+  // A row taken out of a list in the settings offers Undo in the lesson's own editor (src/editor/rowKeys.tsx).
+  if (panelRef.current) (panelRef.current as HTMLDivElement & { editor?: Editor }).editor = editor;
   const holds = { ref: panelRef, onMouseDown: keep, onKeyDown: (e: React.KeyboardEvent) => { if (e.key !== 'Escape' && (e.target as HTMLElement).closest('.el-panel')) e.stopPropagation(); } };
   const settings = (inTab || sheet) && (
       <div className="el-win-body">

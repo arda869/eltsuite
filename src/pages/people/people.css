@@ -14,7 +14,7 @@
 .pp > .pp-main.is-home, .pp > .pp-main.is-invite { overflow-y: auto; overscroll-behavior: contain; }
 
 /* ---- shared small things */
-.pp-k { display: block; margin: 0; font: 700 10.5px/1.4 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.pp-k { display: block; margin: 0; font: 700 11px/1.4 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .pp-none { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
 .pp-mark { padding: 0 1px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 24%, transparent); color: inherit; }
 .pp-face { position: relative; display: inline-flex; flex: none; line-height: 0; }
@@ -40,13 +40,14 @@
 .pp-search input:placeholder-shown::-webkit-search-cancel-button { display: none; }
 .pp-search input::placeholder { color: var(--muted); opacity: 1; }
 .pp-plus { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: var(--app-deep, var(--accent-text)); color: #fff; cursor: pointer; }
-.pp-plus:hover { filter: brightness(.94); }
+.pp-plus:hover { background-image: linear-gradient(rgba(0, 0, 0, .16), rgba(0, 0, 0, .16)); }
+html:root:not([data-theme='dark']) .pp-shell.is-learner > .suite-topbar .suite-mark b.suite-title { color: var(--accent-text); }
 :root[data-theme='dark'] :is(.pp-shell, .pp-mini).is-learner .pp-plus { background: var(--accent); color: #1d1b19; }
 .pp-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex: none; margin: 12px 0 0; padding: 0 12px; }
 .pp-chips { display: flex; gap: 2px; min-width: 0; }
 .pp-chips button { height: 30px; padding: 0 9px; border: 0; border-radius: 15px; background: none; font: 600 13px var(--sans); color: var(--muted); cursor: pointer; white-space: nowrap; }
 .pp-chips button:hover { background: var(--menu-hover); }
-.pp-chips button.on { background: var(--row-on); color: var(--accent-text); }
+.pp-chips button.on { background: var(--row-on); color: color-mix(in srgb, var(--accent-text) 80%, var(--ink)); }
 /* Message settings opens inside the list's card, under the line it is in. */
 .pp-find, .pp-bar { position: relative; z-index: 3; }
 .pp-side .msg-set { position: static; }
@@ -69,11 +70,11 @@
 .pp-row.new .pp-row-t > span { font-weight: 600; color: var(--ink); }
 .pp-tag { margin-right: 4px; font-style: normal; font-weight: 700; color: var(--accent-text); }
 .pp-row-m { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
-.pp-row-m time { font-size: 11.5px; line-height: 1.4; color: var(--muted); }
-.pp-new { display: block; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 9px; background: var(--app-deep, var(--accent-text)); color: #fff; font: 700 11px/18px var(--sans); text-align: center; }
+.pp-row-m time { font-size: 12px; line-height: 1.4; color: var(--muted); }
+.pp-new { display: block; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 9px; background: var(--app-deep, var(--accent-text)); color: #fff; font: 700 12px/18px var(--sans); text-align: center; }
 .pp-new.is-dot { min-width: 9px; width: 9px; height: 9px; margin: 4px; padding: 0; }
 :root[data-theme='dark'] .pp-new { background: color-mix(in srgb, var(--accent) 62%, #fff); color: #1d1b19; }
-.pp-add-ic { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 50%; background: var(--row-on); color: var(--accent-text); }
+.pp-add-ic { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 50%; background: var(--row-on); color: color-mix(in srgb, var(--accent-text) 80%, var(--ink)); }
 .pp-add-ic.is-row { width: 40px; height: 40px; }
 .pp-tohome { display: flex; align-items: center; gap: 12px; height: 48px; flex: none; margin: 12px 12px 0; padding: 0 12px; border: 1px solid var(--pp-line); border-radius: 12px; background: none; color: var(--ink); font: 600 13.5px var(--sans); text-align: left; cursor: pointer; }
 .pp-tohome span { flex: 1; }
@@ -144,7 +145,7 @@
 .pp-invite { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; margin-top: 24px; }
 .pp-steps { counter-reset: pp-step; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; width: 100%; margin: 0; padding: 0; }
 .pp-steps li { counter-increment: pp-step; display: flex; flex-direction: column; gap: 4px; padding: 16px; border: 1px solid var(--pp-line); border-radius: 14px; }
-.pp-steps li::before { content: counter(pp-step); display: grid; place-items: center; width: 30px; height: 30px; margin-bottom: 8px; border-radius: 50%; background: var(--row-on); color: var(--accent-text); font: 700 13px var(--sans); }
+.pp-steps li::before { content: counter(pp-step); display: grid; place-items: center; width: 30px; height: 30px; margin-bottom: 8px; border-radius: 50%; background: var(--row-on); color: color-mix(in srgb, var(--accent-text) 80%, var(--ink)); font: 700 13px var(--sans); }
 .pp-steps b { font-size: 14.5px; }
 .pp-steps .hint { font-size: 12.5px; }
 .pp-inv-link { display: flex; align-items: center; gap: 8px; width: 100%; }

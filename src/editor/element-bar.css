@@ -18,9 +18,8 @@
 .el-bseg .ne-btn.on { background: var(--paper); color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px rgba(51, 48, 44, .14); }
 .el-win .sel.el-bsel { flex: none; height: 30px; min-height: 30px; padding: 0 8px; border-radius: 6px; font-size: 12px; }
 .el-more { margin-left: auto; font-size: 16px !important; letter-spacing: .04em; }
-.el-win .el-toggle.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-text, var(--accent)); }
 /* A block's six dots: a small rail in the margin, outside the lifted ring. */
-.el-rail { position: fixed; z-index: 60; width: 16px; display: grid; place-items: center; border-radius: 8px; background: var(--accent); color: #fff; box-shadow: 0 2px 6px rgba(30, 26, 20, .18); }
+.el-rail { position: fixed; z-index: 60; width: 16px; display: grid; place-items: center; border-radius: 8px; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; box-shadow: 0 2px 6px rgba(30, 26, 20, .18); }
 .el-rail .el-grip { width: 16px; height: 100%; color: #fff; border-radius: 8px; }
 .el-rail .el-grip:hover, .el-rail .el-grip:focus-visible { background: color-mix(in srgb, #000 12%, var(--accent)); }
 /* An element in a line has its dots on its own left edge: grey while you point at it, the class colour when chosen. */
@@ -36,6 +35,15 @@
 .el-sec-title { margin: 0 0 8px; font: 700 12px var(--sans); letter-spacing: 0; text-transform: none; color: var(--muted); }
 .el-sec-body { display: flex; flex-direction: column; gap: 8px; }
 .el-more-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 36px; padding: 0; border: 0; background: transparent; font: 700 12px var(--sans); color: var(--muted); cursor: pointer; }
+.el-fold { border-top: 1px solid var(--hair); }
+.el-sec + .el-fold { margin-top: 12px; }
+.el-fold-top { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: calc(100% + 16px); height: 40px; margin: 0 -8px; padding: 0 8px; border: 0; border-radius: 12px; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
+.el-fold-top:hover { background: var(--menu-hover); }
+.el-fold-top:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.el-fold-top .ui-chevron { flex: none; color: var(--muted); }
+.el-fold-top b { flex: none; font: 600 13.5px/1.3 var(--sans); }
+.el-fold-top small { flex: 1; min-width: 0; overflow: hidden; font: 400 13px/1.3 var(--sans); color: var(--muted); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.el-fold > .el-sec-body { padding: 4px 0 16px; }
 .el-sec-more { padding-top: 0; }
 .el-sec-more .el-sec-body { padding-bottom: 4px; }
 .el-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -50,6 +58,8 @@
 .el-seg { box-sizing: border-box; display: flex; gap: 2px; height: 36px; padding: 2px; border-radius: 8px; background: var(--surface); }
 .el-seg button { flex: 1 1 auto; min-width: 0; height: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font: 500 12px var(--sans); color: var(--muted); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .el-seg button.on { background: var(--paper); color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px rgba(51, 48, 44, .12); }
+.el-warn { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; border-radius: 10px; background: color-mix(in srgb, #d39a2c 14%, var(--paper)); }
+.el-warn p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink); }
 .el-hint { margin: 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
 .el-panel .error { font-size: 12px; }
 
@@ -84,8 +94,6 @@
 .ProseMirror.has-el-bar .pick-node > .pick-tools { display: none; }
 .el-panel .ap-chip { box-sizing: border-box; height: 36px; }
 /* A new element that can start another way: “Start as” and the ways, until it is changed. */
-.el-win .el-start { flex: none; display: inline-flex; align-items: center; gap: 4px; }
-.el-win .el-start-l { font-size: 12px; color: var(--muted); }
 
 /* The chosen element keeps its learner look. Only a thin line shows that it is chosen, drawn outside it:
    no raised frame, no shadow. It never moves or changes shape. A block's ring stands 12 px outside it, so
@@ -131,7 +139,7 @@
 .choice-chip.is-editing .c-opt-in-wrap { min-width: 1ch; }
 .choice-chip.is-editing .cf.c-opt-in { min-width: 1ch; padding: 0; border: 0; box-shadow: 0 1px 0 var(--hair-strong); }
 .choice-chip.is-editing .cf.c-opt-in:focus-within { box-shadow: 0 1px 0 var(--accent); }
-.choice-chip.is-editing .c-mark { width: 18px; height: 18px; border: 1.5px solid var(--hair-strong); background: none; font: 600 10px var(--sans); color: #696969; box-sizing: border-box; }
+.choice-chip.is-editing .c-mark { width: 18px; height: 18px; border: 1.5px solid var(--hair-strong); background: none; font: 600 12px var(--sans); color: #696969; box-sizing: border-box; }
 .choice-chip.is-editing .c-mark.right { background: #7f9c84; border-color: #7f9c84; color: #fff; }
 .choice-node.d-radio .choice-chip.is-editing .c-mark { display: inline-flex; width: auto; height: auto; border: 0; background: none; }
 
@@ -148,3 +156,79 @@
 .el-step > button:disabled { color: var(--muted); opacity: .5; cursor: default; }
 .el-step > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .el-step-v { min-width: 48px; padding: 0 8px; text-align: center; font: 500 13px var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* A list in the settings: a row for each thing, its × at the end, then one “+ Add …” row. */
+.el-rows { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.el-rows > .el-label { margin-bottom: -4px; }
+.el-row1 { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
+.el-row-n { flex: none; width: 18px; font: 600 12.5px/36px var(--sans); color: var(--muted); }
+.el-row-in { flex: 1; min-width: 0; }
+.el-panel .el-row1 > .icon-btn { flex: none; width: 28px; height: 36px; min-height: 36px; margin-right: -8px; font-size: 16px; color: var(--muted); }
+.el-panel .el-row1 > .icon-btn:disabled { visibility: hidden; }
+.el-add { box-sizing: border-box; width: 100%; height: 36px; padding: 0 12px; border: 1px dashed var(--hair-strong); border-radius: 8px; background: transparent; color: var(--accent-text); font: 600 13px var(--sans); text-align: left; cursor: pointer; }
+.el-add:hover:not(:disabled) { background: var(--menu-hover); }
+.el-add:disabled { opacity: .5; cursor: default; }
+.el-panel .el-wide { width: 100%; justify-content: center; }
+.el-pair { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.el-rows:has(.el-pair) { gap: 16px; }
+.el-rows:has(.el-pair) > .el-label { margin-bottom: -12px; }
+.el-pair .el-field-box.is-name { font-weight: 600; }
+.el-pick { display: flex; align-items: flex-start; gap: 8px; }
+.el-pick > .cf { flex: 1; min-width: 0; }
+.el-panel .el-pick > input[type="radio"] { flex: none; width: 16px; height: 16px; min-height: 0; margin: 10px 0 0; accent-color: var(--accent); }
+/* The letters or words one answer is chosen from. */
+.el-letters { display: flex; flex-wrap: wrap; gap: 4px; }
+.el-letters button { min-width: 30px; height: 30px; padding: 0 10px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 500 12.5px var(--sans); color: var(--ink); cursor: pointer; }
+.el-letters button:hover { background: var(--menu-hover); }
+.el-letters button.on { border-color: transparent; background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text); font-weight: 700; }
+/* A sentence to press a word in. */
+.el-words { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 -4px; font: 400 14px/1.5 var(--serif); }
+.el-words button { padding: 2px 4px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.el-words button:hover { background: var(--menu-hover); }
+.el-words button.on { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text); font-weight: 600; }
+.el-range { display: flex; align-items: center; gap: 8px; font: 400 13px var(--sans); color: var(--muted); }
+.el-panel.el-panel .el-range input:not([type="checkbox"]) { width: 72px; text-align: center; }
+.el-crit { display: flex; gap: 8px; }
+.el-crit > span { flex: 1; min-width: 0; }
+.el-crit > .is-n { flex: 0 0 48px; }
+.el-crit > .is-n input { text-align: center; }
+/* Pictures in the settings: the picture itself, small. */
+.el-pics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.el-pic { position: relative; display: block; min-width: 0; }
+.el-pic-open { box-sizing: border-box; display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 1px solid var(--hair); border-radius: 12px; background: var(--surface); overflow: hidden; cursor: pointer; }
+.el-pic-open img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.el-pic-open:hover { border-color: var(--hair-strong); }
+.el-pic.is-empty .el-pic-open { border: 1px dashed var(--hair-strong); background: transparent; color: var(--accent-text); font: 600 13px var(--sans); }
+.el-pic.is-empty .el-pic-open:hover { background: var(--menu-hover); }
+.el-pic-x { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--paper) 88%, transparent); color: var(--ink); font: 500 15px/24px var(--sans); cursor: pointer; }
+.el-pics:has(> .el-pic.is-empty:only-child) { grid-template-columns: 1fr; }
+.el-pics:has(> .el-pic.is-empty:only-child) .el-pic-open, .el-field > .el-pic.is-empty .el-pic-open { aspect-ratio: auto; height: 36px; border-radius: 8px; text-align: left; padding: 0 12px; }
+.el-map { position: relative; display: block; border-radius: 12px; overflow: hidden; cursor: crosshair; }
+.el-map img { display: block; width: 100%; }
+.el-map b { position: absolute; transform: translate(-50%, -50%); width: 20px; height: 20px; border-radius: 99px; background: var(--accent); color: #fff; font: 700 11px/20px var(--sans); text-align: center; }
+/* What a new item says until it has something in it, where learners will see it. */
+.ar-empty { margin: 0; padding: 16px 20px; border: 1px dashed var(--hair-strong); border-radius: 12px; font: 400 14px/1.5 var(--sans); color: var(--muted); }
+/* A list of questions: each on one line until it is opened. */
+.el-q-top { display: flex; align-items: flex-start; gap: 8px; box-sizing: border-box; width: 100%; min-height: 48px; padding: 8px 8px 8px 4px; border: 0; border-radius: 12px; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
+.el-q-top:hover { background: var(--menu-hover); }
+.el-q-top .ui-chevron { flex: none; margin-top: 3px; color: var(--muted); }
+.el-q-top span { min-width: 0; }
+.el-q-top b { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font: 600 13px/1.35 var(--sans); }
+.el-q-top small { font: 400 12px/1.4 var(--sans); color: var(--muted); }
+.el-q-body { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 12px 20px; }
+.el-rows:has(> .el-row1 > .el-row-in > .el-q) { gap: 0; }
+.el-rows:has(> .el-row1 > .el-row-in > .el-q) > .el-label { margin-bottom: 0; }
+.el-rows:has(> .el-row1 > .el-row-in > .el-q) > .el-add { margin-top: 8px; }
+.el-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.el-pairing { display: grid; grid-template-columns: 1fr 132px; align-items: center; gap: 8px; font: 500 13px var(--sans); }
+.el-pairing > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Gapped text and Highlight, written in the task: the text as learners read it. */
+.pq-write .ProseMirror { min-height: 0; padding: 0; outline: 0; font: inherit; color: inherit; line-height: inherit; }
+.pq-write .pq-gapped-text .ProseMirror p { line-height: calc(1.9 * var(--dn-line, 1)); }
+.pq-write-in { margin: calc(4px * var(--dn-space, 1)) -10px; padding: calc(6px * var(--dn-space, 1)) 10px; border-radius: 10px; }
+.pq-write .pq-hit { padding: 1px 3px; margin: 0 -1px; border-radius: 6px; background: rgba(250, 221, 90, .55); color: inherit; }
+:root[data-theme='dark'] .pq-write .pq-hit { background: rgba(250, 221, 90, .28); }
+.pq-write .pq-gslot { cursor: default; }
+.pq-write .pq-gslot.ProseMirror-selectednode { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.pq-write .pq-option { cursor: default; }

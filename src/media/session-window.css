@@ -1,14 +1,62 @@
-.rt .rt-bar { min-height: 52px; height: auto; padding: 5px 14px; gap: 12px; }
-.rt .rt-bar .ed-mark { flex: 1 1 auto; }
-.rt-session-time { font: 600 16px var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; color: #f9f5ed; }
-.rt-session-time small { color: #c1b9ad; font-size: 12px; font-weight: 400; }
-.rt-session-stop { display: flex; align-items: center; gap: 7px; border: 1px solid #bd5b50; background: #612e2b; color: #fff; border-radius: 8px; padding: 7px 11px; font: 600 12px var(--sans); cursor: pointer; }
-.rt .rt-bar .sx-act { min-height: 38px; }
-.rt .rt-transport { padding: 10px 16px; gap: 14px; }
-.rt .rt-lcd { font-size: 23px; }
-.rt .rt-call { gap: 10px; }
-.rt .rt-tile { min-height: 130px; }
-.rt-lane-level { display: block; height: 5px; width: 90px; max-width: 100%; border-radius: 5px; background: #ffffff20; overflow: hidden; margin: 5px 0; }
-.rt-lane-level i { display: block; height: 100%; border-radius: inherit; background: #8dc597; transition: width .1s; }
-/* Portalled recording menus need their own contrasting foreground, independent of the dark studio. */
-@media (max-width: 760px) { .rt .rt-bar .rt-onair { display: none; } .rt .rt-bar .sx-act { min-width: 32px; } .rt .rt-bar .sx-act > span { display: none; } .rt-session-time { font-size: 13px; } }
+/* Record together (pages/StudioSession.tsx): a call, with the round button in the middle under it, as in any call. */
+.rt { --rt-soft: color-mix(in srgb, var(--studio-ink) 9%, var(--studio-page)); height: 100dvh; display: flex; flex-direction: column; background: var(--studio-page); color: var(--studio-ink); font-family: var(--sans); overflow: hidden; }
+.rt-body { flex: 1; min-height: 0; display: flex; }
+.rt-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; padding: 24px 24px 20px; overflow: auto; }
+
+/* The people in it */
+.rt-call { flex: 1 1 260px; min-height: 220px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(180px, 1fr); gap: 16px; }
+.rt-call.n1 { grid-template-columns: minmax(0, 1fr); }
+.rt-call.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rt-tile { position: relative; display: grid; place-items: center; overflow: hidden; border-radius: 20px; background: var(--rt-soft); transition: box-shadow .15s ease; }
+.rt-tile.speaking { box-shadow: 0 0 0 3px var(--accent); }
+.rt-tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.rt-tile video.mirror { transform: scaleX(-1); }
+.rt-face { --lv: 0; display: grid; border-radius: 50%; box-shadow: 0 0 0 calc(var(--lv) * 18px) color-mix(in srgb, var(--accent) 22%, transparent); transition: box-shadow .1s linear; }
+.rt-tile:not(.on) .rt-face { opacity: .45; }
+.rt-tag { position: absolute; left: 12px; bottom: 12px; max-width: calc(100% - 24px); box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border-radius: 99px; background: var(--studio-pop); font-size: 14px; }
+.rt-tag b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt-tag span { flex: none; color: var(--studio-dim); font-size: 13px; }
+
+/* Everyone's voice as it grows */
+.rt-tracks { flex: none; display: grid; gap: 8px; }
+.rt-lane { --c: var(--studio-wave); --b: var(--studio-clip); display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: center; gap: 16px; height: 48px; }
+.rt-lane.c1 { --c: var(--studio-sound-ink); --b: var(--studio-sound); }
+.rt-lane.c2 { --c: #7a55b0; --b: color-mix(in srgb, #7a55b0 22%, var(--studio-field)); }
+.rt-lane.c3 { --c: #a8663a; --b: color-mix(in srgb, #a8663a 22%, var(--studio-field)); }
+.rt-who { display: grid; gap: 1px; min-width: 0; padding-left: 4px; }
+.rt-who b { font: 600 14px var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt-who span { font-size: 13px; color: var(--studio-dim); }
+.rt-lane-area { position: relative; height: 100%; border-radius: 12px; background: color-mix(in srgb, var(--rt-soft) 60%, transparent); overflow: hidden; }
+.rt-clip { position: absolute; inset: 0 auto 0 0; min-width: 4px; border-radius: 12px; background: var(--b); overflow: hidden; }
+.rt-clip svg { position: absolute; inset: 4px 0; width: 100%; height: calc(100% - 8px); }
+.rt-clip path { fill: var(--c); }
+
+/* What to do now, in the middle */
+.rt-foot { flex: none; display: grid; justify-items: center; gap: 16px; padding-top: 8px; }
+.rt-say { display: grid; justify-items: center; align-content: end; gap: 4px; min-height: 56px; text-align: center; }
+.rt-say b { font: 500 22px/1.3 var(--serif); }
+.rt-say b.rt-time { font: 600 32px/1.1 var(--sans); font-variant-numeric: tabular-nums; }
+.rt-say span { font-size: 14px; color: var(--studio-dim); }
+.rt-controls { display: flex; align-items: center; justify-content: center; gap: 32px; min-height: 84px; }
+.rt-round { display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: var(--rt-soft); color: var(--studio-ink); cursor: pointer; transition: background-color .15s ease; }
+.rt-round:hover { background: color-mix(in srgb, var(--studio-ink) 12%, var(--rt-soft)); }
+.rt-round.on { background: color-mix(in srgb, var(--accent) 18%, var(--studio-field)); color: var(--accent-text); }
+.rt-round:focus-visible { outline: 3px solid var(--accent-text); outline-offset: 3px; }
+.rt-rec { width: 84px; height: 84px; }
+.rt-rec i { width: 58px; height: 58px; }
+.rt-rec.on i { width: 32px; height: 32px; border-radius: 8px; }
+.rt-next { display: flex; align-items: center; gap: 12px; }
+.rt-next .btn { height: 48px; padding: 0 24px; border-radius: 14px; font-size: 16px; }
+.rt-next .btn.primary { background: var(--app-deep, #3b754c); border-color: transparent; }
+.rt-mic { display: inline-flex; align-items: center; gap: 12px; min-width: 120px; justify-content: center; color: var(--studio-dim); }
+
+/* The session's chat */
+.rt-chat { flex: none; width: 360px; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--studio-line); background: var(--studio-side); color: var(--ink); }
+.rt-chat > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 48px; padding: 0 16px; border-bottom: 1px solid var(--studio-line); }
+.rt-chat > header b { font: 500 17px var(--serif); }
+.rt-chat > header .sx-link { display: inline-flex; align-items: center; padding: 0; }
+.rt-chat-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.rt-chat-body > * { flex: 1; min-height: 0; }
+.rt-chat .chat-head { display: none; }
+@media (max-width: 1000px) { .rt { height: auto; min-height: 100dvh; overflow: visible; } .rt-body { flex-direction: column; } .rt-main, .rt-call { flex: none; } .rt-main { overflow: visible; } .rt-chat { width: auto; height: 60vh; border-left: 0; border-top: 1px solid var(--studio-line); } }
+@media (max-width: 640px) { .rt-main { padding: 12px; } .rt-call { gap: 8px; } .rt-call.n3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rt-tag { left: 8px; bottom: 8px; max-width: calc(100% - 16px); height: 28px; padding: 0 12px; font-size: 13px; } .rt-lane { grid-template-columns: 88px minmax(0, 1fr); } .rt-controls { gap: 16px; flex-wrap: wrap; } .rt-controls .rt-next { order: -1; width: 100%; justify-content: center; } .rt-next .btn { padding: 0 16px; font-size: 15px; } }

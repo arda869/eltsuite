@@ -61,13 +61,13 @@ export function openers({ p, B, demo, menu }) {
   const go = async (to) => { await p.goto(to, { waitUntil: 'domcontentloaded' }); };
   const editor = async () => { await go(lesson); await p.locator('.task-list .task-row').first().waitFor({ timeout: 60000 }); await p.locator('.task-editor').first().waitFor(); };
   const doc = async () => { await go(B + '/doc/sd-plan'); await p.getByRole('button', { name: 'Share', exact: true }).waitFor(); await p.locator('.ProseMirror').first().waitFor(); };
-  const add = async (what) => { await editor(); await p.getByRole('button', { name: 'Add', exact: true }).first().click(); await wn().waitFor(); if (what) { await wn().getByText(what, { exact: true }).first().click(); await rest(p, 1200); } return wn(); };
+  const add = async (what) => { await editor(); await p.getByRole('button', { name: 'Add to task', exact: true }).first().click(); await wn().waitFor(); if (what) { await wn().getByText(what, { exact: true }).first().click(); await rest(p, 1200); } return wn(); };
   // Found with the window's own search, so it is the same wherever the row is.
   const aiOn = () => p.evaluate(async () => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'aiPilot/teacher1'), { enabled: true }); });
   const insert = async (what) => { await add(); await wn().getByRole('combobox').or(wn().getByRole('searchbox')).first().fill(what); await rest(p, 400); await p.keyboard.press('Enter'); await rest(p, 1200); };
   const classMenu = async (item) => { await go(cls); await p.getByRole('button', { name: 'Class actions' }).first().click(); await p.getByRole('menuitem', { name: item }).click(); await wn().waitFor(); return wn(); };
-  const lessonMenu = async (item) => { await go(cls); await p.getByText('Present perfect: experiences').first().waitFor(); await p.getByRole('button', { name: /^(More|Lesson options|Options|Actions)/ }).last().click(); await p.getByRole('menuitem', { name: item }).first().click(); await wn().waitFor(); return wn(); };
-  const speech = async (item) => { await go(B + '/test/speech/fixture.html?as=teacher'); await p.getByRole('button', { name: 'Make with AI', exact: true }).click(); await p.getByRole('menuitem', { name: item, exact: true }).click(); await wn().waitFor(); return wn(); };
+  const lessonMenu = async (item, then) => { await go(cls); await p.getByText('Present perfect: experiences').first().waitFor(); await p.getByRole('button', { name: /^(More|Lesson options|Options|Actions)/ }).last().click(); await p.getByRole('menuitem', { name: item }).first().click(); if (then) await p.getByRole('menuitem', { name: then }).first().click(); await wn().waitFor(); return wn(); };
+  const speech = async (item) => { await go(B + '/test/speech/fixture.html?as=teacher'); await p.locator('.sx-menus').getByRole('menuitem', { name: 'Add', exact: true }).click(); await p.getByRole('menuitem', { name: item, exact: true }).click(); await wn().waitFor(); return wn(); };
   const people = async (item) => { await go(B + '/messages'); await p.getByRole('button', { name: /^New/ }).first().click(); await p.getByRole('menuitem', { name: item, exact: true }).click(); await wn().waitFor(); return wn(); };
   let activity, set;
   const hub = async (button) => {
@@ -91,18 +91,20 @@ export function openers({ p, B, demo, menu }) {
     await go(`${B}/doc/${set}`); await p.locator('.fl-tools').waitFor({ timeout: 30000 }); if (p.viewportSize().width < 700) { await p.getByRole('menuitem', { name: 'Menu', exact: true }).or(p.getByRole('button', { name: 'Menu', exact: true })).first().click(); await p.getByRole('menuitem', { name: top, exact: true }).last().click(); await p.getByRole('menuitem', { name: item }).last().click(); } else await menu(top, item); if (sub) await p.getByRole('menuitem', { name: sub }).last().click(); await wn().waitFor(); return wn();
   };
   return {
-    'Add to the task': () => add(),
+    'Add to task': () => add(),
     'Add pictures': () => add('Picture'),
-    'Sound or video': async () => { await insert('Sound or video'); await p.getByText('YouTube or link', { exact: true }).first().click(); await wn().waitFor(); return wn(); },
-    'Activity type': async () => { await editor(); await p.getByRole('button', { name: 'Add an activity type' }).first().click(); await wn().waitFor(); return wn(); },
+    'Sound or video': async () => { await insert('Sound or video'); await wn().waitFor(); return wn(); },
+    'Label': async () => { await editor(); await p.getByRole('button', { name: 'Add a label' }).first().click(); await wn().waitFor(); await rest(p, 700);
+      // One press on a ready label puts it on and closes the window, so what can change its size is making one.
+      const was = await box(wn()); await wn().getByRole('button', { name: '+ Make a label' }).click(); await rest(p, 500); const is = await box(wn());
+      if (is.some((n, i) => Math.abs(n - was[i]) > 1)) throw Error('Make a label moves or resizes the window: ' + JSON.stringify({ was, is })); return wn(); },
     'Announcement': async () => { await go(cls); await p.getByRole('button', { name: 'Class actions' }).first().click(); await p.getByRole('menuitem', { name: 'Send an announcement' }).click(); await wn().waitFor(); return wn(); },
-    'Chart': async () => { await insert('Chart'); await p.getByRole('button', { name: 'Edit this chart' }).last().click(); await wn().waitFor(); return wn(); },
+    'Chart': async () => { await insert('Chart'); await wn().waitFor(); return wn(); },
     'Import a task': async () => { await aiOn(); await editor(); await p.locator('.task-insert').last().locator('summary').click(); await wn().getByText('New task', { exact: true }).click(); await p.getByRole('button', { name: 'Import a task' }).last().click(); await rest(p, 500); return wn(); },
     'Keyboard shortcuts': async () => { await editor(); await menu('Help', /shortcuts/i); await wn().waitFor(); return wn(); },
     'Worksheet': async () => {
       const print = async () => { await editor(); await menu('File', /^Print/); await p.getByRole('menuitem', { name: /^Worksheet/ }).last().click(); await wn().waitFor(); };
-      await print(); const f = p.getByRole('button', { name: 'Make it face-to-face' });
-      if (await f.isVisible().catch(() => false)) { await f.click(); await p.locator('.ws-dialog').waitFor({ timeout: 4000 }).catch(print); }
+      await print();
       return p.locator('.ws-dialog');
     },
     'Special characters (lesson)': async () => { await editor(); await p.locator('.task-editor .ProseMirror').first().click(); await menu('Insert', /^Special characters/); await wn().waitFor(); return wn(); },
@@ -110,12 +112,13 @@ export function openers({ p, B, demo, menu }) {
     'Page setup': async () => { await doc(); await menu('File', /^Page setup/); await wn().waitFor(); return wn(); },
     'Version history (Collab)': async () => { await doc(); await menu('File', /^Version history/); const d = p.getByRole('dialog', { name: 'Version history' }); await d.waitFor(); return d; },
     'Find and replace': async () => { await doc(); await menu('Edit', /^Find and replace/); const d = p.getByRole('dialog', { name: 'Find and replace' }); await d.waitFor(); return d; },
-    'Paragraph': async () => { await doc(); await p.locator('.ProseMirror').first().click(); await menu('Format', /^Paragraph…/); await wn().waitFor(); return wn(); },
+    // Paragraph is a window only where the pane at the right doesn't fit.
+    'Paragraph': async () => { const v = p.viewportSize(); await p.setViewportSize({ width: 1080, height: v.height }); await doc(); await p.locator('.ProseMirror').first().click(); await menu('Format', /^Paragraph…/); await wn().waitFor(); await p.setViewportSize(v); await rest(p); return wn(); },
     'Share (Collab)': async () => { await doc(); await p.getByRole('button', { name: 'Share', exact: true }).click(); await wn().waitFor(); return wn(); },
     'Search the menus': async () => { await doc(); await p.keyboard.press('Alt+/'); const d = p.locator('.ms-dialog'); await d.waitFor(); return d; },
     'Class settings': () => classMenu('Class settings'),
-    'Invite learners': async () => { await go(cls); await p.getByRole('button', { name: /Invite/ }).first().click(); await wn().waitFor(); return wn(); },
-    'Copy to another class': () => lessonMenu(/^Copy to another class/),
+    'Invite learners': async () => { await go(cls); await p.locator('.cw-code').click(); await wn().waitFor(); return wn(); },
+    'Copy to another class': () => lessonMenu(/^Copy…/, /^To another class/),
     'Lesson recap': () => lessonMenu(/^Lesson recap/),
     'Set a date': () => lessonMenu(/^Set a date/),
     'Share with colleagues (lesson)': () => lessonMenu(/^Share with c/),
@@ -128,9 +131,9 @@ export function openers({ p, B, demo, menu }) {
     'Move to a folder': async () => { await go(B + '/my-files?show=files'); await p.getByText(/^Term plan/).first().click({ button: 'right' }); await p.getByRole('menuitem', { name: /^Move/ }).first().click(); await wn().waitFor(); return wn(); },
     'Share (My Files)': async () => { await go(B + '/my-files?show=files'); await p.getByText(/^Term plan/).first().click({ button: 'right' }); await p.getByRole('menuitem', { name: /^Share/ }).first().click(); await wn().waitFor(); return wn(); },
     'Search everything (Ctrl+K)': async () => { await go(B + '/classes'); await p.getByRole('button', { name: 'Make a class', exact: true }).first().waitFor(); await p.keyboard.press('Control+k'); const d = p.locator('.sp-back > .sp'); await d.waitFor(); return d; },
-    'Make a song': () => speech('Make song'),
-    'Make a dialogue': () => speech('Make speech'),
-    'Discover': async () => { await go(B + '/classes'); await p.getByRole('button', { name: 'Help', exact: true }).click(); await p.getByRole('menuitem', { name: /Discover/ }).click(); const d = p.locator('#discovery-panel'); await d.waitFor(); return d; },
+    'Make a song': () => speech('Song…'),
+    'Make a dialogue': () => speech('Speech…'),
+    'Discover': async () => { await go(B + '/classes'); await p.getByRole('button', { name: 'Help', exact: true }).click(); const d = p.getByRole('dialog', { name: 'Help', exact: true }); await d.waitFor(); await d.getByRole('navigation', { name: 'Help views' }).getByRole('button', { name: 'Feature tips', exact: true }).click(); await d.waitFor(); return d; },
     'Resource Hub: activity': () => hub(),
     'Resource Hub: add to a class': () => hub('Add to a class'),
     'Resource Hub: adapt': () => hub('Adapt for my class'),

@@ -1,18 +1,18 @@
 // Picture panels: a row of pictures, each with what is said under it. A panel can carry a time badge
 // (like a digital clock: 7:30), a speech bubble over the picture (“Good morning!”) and a “You” line
 // for the learner's reply. Gaps, choices and any other question go inside a panel as usual.
-import { mergeAttributes, Node } from '@tiptap/core';
-import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
+import { mergeAttributes, Node, type Editor } from '@tiptap/core';
+import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, useEditorState, type NodeViewProps } from '@tiptap/react';
 import { TextSelection } from '@tiptap/pm/state';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { newId } from '../lib/tasks';
 import { panelsAttrs, type PanelLook } from '../lib/picturePanels';
 import './picture-panels.css';
-import { deleteWithUndo } from './deleteWithUndo';
-import { registerElement } from './elementKinds';
+import { PCheck, PSeg } from './ElementPanel';
+import { PanePicture } from './PanePicture';
+import { registerElement, type ElementProps } from './elementKinds';
+import { changeWithUndo } from './rowKeys';
 export * from '../lib/picturePanels';
-
-const stop = (e: React.KeyboardEvent) => e.stopPropagation();
 
 /** The clock face of a time badge. */
 export function TimeBadge({ text }: { text: string }) {
@@ -52,35 +52,81 @@ function PanelsView({ node, selected }: NodeViewProps) {
   );
 }
 
-function PanelView({ node, updateAttributes, editor, getPos, deleteNode }: NodeViewProps) {
-  const pos = typeof getPos === 'function' ? getPos() : null;
-  const parent = pos != null ? editor.state.doc.resolve(pos).parent : null;
-  const count = parent?.childCount ?? 1;
-  const editable = editor.isEditable;
-  const addPicture = () => {
-    if (pos == null) return;
-    // Put the cursor at the start of the panel, then use the usual picture chooser.
-    editor.chain().focus().command(({ tr }) => { tr.setSelection(TextSelection.near(tr.doc.resolve(pos + 2))); return true; }).run();
-    window.dispatchEvent(new CustomEvent('ll:add-picture', { detail: editor }));
-  };
+// A panel in the editor looks as learners see it. Its words are typed in it; its picture, its time and its
+// speech bubble are set at the right, for the panel the cursor is in.
+function PanelView({ node, editor, getPos }: NodeViewProps) {
   const { badge, bubble, reply } = node.attrs as { badge: string; bubble: string; reply: boolean };
+  // A press on the time, the bubble or “You” chooses the panel: the cursor goes into it.
+  const choose = (e: React.MouseEvent) => {
+    const pos = getPos();
+    if (!editor.isEditable || typeof pos !== 'number') return;
+    e.preventDefault();
+    intoPanel(editor, pos);
+  };
   return (
     <NodeViewWrapper className={'pp-panel' + (bubble ? ' has-bubble' : '') + (reply ? ' has-reply' : '')}>
-      {editable && (
-        <div className="pp-edit" contentEditable={false}>
-          <input className="pp-badge-in" value={badge} placeholder="Time" aria-label="Time badge, for example 7:30" onChange={(e) => updateAttributes({ badge: e.target.value })} onKeyDown={stop} />
-          <input className="pp-bubble-in" value={bubble} placeholder="Speech bubble (optional)" aria-label="Speech bubble" onChange={(e) => updateAttributes({ bubble: e.target.value })} onKeyDown={stop} />
-          <label className="check-row"><input type="checkbox" checked={!!reply} onChange={(e) => updateAttributes({ reply: e.target.checked })} /> “You” reply</label>
-          <button type="button" className="btn link small" onClick={addPicture}>Picture</button>
-          {count > 1 && <button type="button" className="pp-x" aria-label="Delete this panel" data-tip="Delete this panel" onClick={() => deleteWithUndo(deleteNode, editor)}>×</button>}
-        </div>
-      )}
-      {(badge || bubble) && <div className="pp-top" contentEditable={false}><TimeBadge text={badge} />{bubble && <span className="pp-bubble">{bubble}</span>}</div>}
+      <div className="pp-top" contentEditable={false} onMouseDown={choose}><TimeBadge text={badge} />{bubble && <span className="pp-bubble">{bubble}</span>}</div>
       <div className="pp-body">
-        {reply && <span className="pp-you" contentEditable={false}>You</span>}
+        {reply && <span className="pp-you" contentEditable={false} onMouseDown={choose}>You</span>}
         <NodeViewContent className="pp-content" />
       </div>
     </NodeViewWrapper>
+  );
+}
+
+function intoPanel(editor: Editor, pos: number) {
+  editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(pos + 2))));
+  editor.view.focus();
+}
+
+/** Which panel the cursor is in, of the panels at `pos` (the one it was in last, when it is somewhere else). */
+function usePanelAt(editor: Editor, pos: number, count: number) {
+  const last = useRef(0);
+  const read = () => {
+    const { $from } = editor.state.selection;
+    for (let d = $from.depth; d > 0; d--) if ($from.before(d) === pos) return $from.index(d);
+    return last.current;
+  };
+  const at = useEditorState({ editor, selector: read });
+  last.current = Math.min(at ?? 0, Math.max(0, count - 1));
+  return [last.current, (i: number) => { last.current = i; }] as const;
+}
+
+function PanelsSettings({ editor, node, pos, update }: ElementProps) {
+  const a = panelsAttrs(node.attrs), [at, setAt] = usePanelAt(editor, pos, node.childCount);
+  const starts: number[] = [];
+  node.forEach((_, offset) => starts.push(pos + 1 + offset));
+  const panel = node.child(at), start = starts[at];
+  const set = (patch: Record<string, unknown>) => editor.view.dispatch(editor.state.tr.setNodeMarkup(start, undefined, { ...panel.attrs, ...patch }));
+  // The panel's picture is the first one in it.
+  let picture: { pos: number; node: typeof node } | null = null;
+  panel.descendants((n, p) => { if (!picture && n.type.name === 'picture') picture = { pos: start + 1 + p, node: n }; return !picture; });
+  const pic = picture as { pos: number; node: typeof node } | null;
+  const setPicture = (src: string, alt = '') => {
+    const { tr, schema } = editor.state;
+    if (pic && src) tr.setNodeMarkup(pic.pos, undefined, { ...pic.node.attrs, src, alt: alt || '', crop: '', ar: 0, generatedBrief: null });
+    else if (pic) {
+      const $p = tr.doc.resolve(pic.pos), alone = $p.parent.childCount === 1 && panel.childCount > 1;
+      if (alone) tr.delete($p.before(), $p.after()); else tr.delete(pic.pos, pic.pos + pic.node.nodeSize);
+    } else tr.insert(start + 1, schema.nodes.paragraph.create(null, schema.nodes.picture.create({ src, alt })));
+    editor.view.dispatch(tr);
+  };
+  const { badge, bubble, reply } = panel.attrs as { badge: string; bubble: string; reply: boolean };
+  return (
+    <>
+      <section className="el-sec"><div className="el-sec-body">
+        <PSeg label="Looks like" value={a.look} options={[['panels', 'A time above'], ['bubbles', 'A speech bubble']]} set={(v) => update({ look: v })} />
+        <PSeg label="In a row" value={String(a.cols)} options={[['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']]} set={(v) => update({ cols: Number(v) })} />
+        <button type="button" className="el-add" onClick={() => { editor.chain().insertContentAt(pos + node.nodeSize - 1, newPanel(a.look)).run(); setAt(node.childCount); intoPanel(editor, pos + node.nodeSize - 1); }}>+ Add a panel</button>
+      </div></section>
+      <section className="el-sec pp-one" aria-label={`Panel ${at + 1}`}><h3 className="el-sec-title">Panel {at + 1} of {node.childCount}</h3><div className="el-sec-body" key={at}>
+        <div className="el-field"><PanePicture value={String(pic?.node.attrs.src ?? '')} label="The picture" add="Add a picture" onChange={setPicture} /></div>
+        <div className="el-field"><span className="el-label">Time on a clock</span><input aria-label="Time on a clock" value={badge} placeholder="7:30" onChange={(e) => set({ badge: e.target.value })} /></div>
+        <div className="el-field"><span className="el-label">Speech bubble</span><input aria-label="Speech bubble" value={bubble} placeholder="Good morning!" onChange={(e) => set({ bubble: e.target.value })} /></div>
+        <PCheck on={!!reply} tip="A “You” label before the last line of the panel" set={(v) => set({ reply: v })}>The learner answers</PCheck>
+        {node.childCount > 1 && <button type="button" className="btn small-btn el-wide" onClick={() => changeWithUndo(editor, 'Panel removed.', () => { editor.view.dispatch(editor.state.tr.delete(start, start + panel.nodeSize)); const next = Math.max(0, at - 1); setAt(next); intoPanel(editor, next < at ? starts[next] : pos + 1); })}>Remove this panel</button>}
+      </div></section>
+    </>
   );
 }
 
@@ -130,12 +176,5 @@ registerElement('picturePanels', {
   ownStart: true,
   name: 'Picture panels',
   within: true,
-  choices: ({ editor, node, pos, update }) => {
-    const a = panelsAttrs(node.attrs);
-    return [
-      { type: 'seg', label: 'Look', value: a.look, options: [{ value: 'panels', label: 'Pictures and dialogue' }, { value: 'bubbles', label: 'Speech bubbles and replies' }], set: (v) => update({ look: v }) },
-      { type: 'select', label: 'Across', value: String(a.cols), options: [1, 2, 3, 4].map((n) => ({ value: String(n), label: `${n} across` })), set: (v) => update({ cols: Number(v) }) },
-      { type: 'button', label: 'Add a panel', run: () => void editor.chain().insertContentAt(pos + node.nodeSize - 1, newPanel(a.look)).run() },
-    ];
-  },
+  Panel: PanelsSettings,
 });

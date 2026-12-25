@@ -38,8 +38,8 @@ export function DocNav({ doc, tabs, current, onTab, heads, onHeading, canEdit, c
     openMenuAt(el, [
       { label: 'Rename', icon: 'edit', onClick: () => setRenaming(t.id) },
       { label: 'Duplicate', icon: 'copyall', onClick: () => onTab(duplicateTab(doc, t.id)) },
-      ...(i > 0 ? [{ label: 'Move up', icon: 'prev', onClick: () => moveTab(doc, t.id, -1) }] : []),
-      ...(i < tabs.length - 1 ? [{ label: 'Move down', icon: 'next', onClick: () => moveTab(doc, t.id, 1) }] : []),
+      ...(i > 0 ? [{ label: 'Move up', icon: 'moveUp', onClick: () => moveTab(doc, t.id, -1) }] : []),
+      ...(i < tabs.length - 1 ? [{ label: 'Move down', icon: 'moveDown', onClick: () => moveTab(doc, t.id, 1) }] : []),
       ...(tabs.length > 1 ? [{ label: 'Delete', icon: 'trash', onClick: () => void ask(`Delete the tab “${t.title}”? Its text goes too. You can’t undo this.`, { ok: 'Delete tab' }).then((ok) => { if (!ok) return; if (t.id === current) onTab(tabs[i === 0 ? 1 : i - 1].id); removeTab(doc, t.id); }) }] : []),
     ]);
   };

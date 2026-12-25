@@ -6,7 +6,7 @@ import { tell } from '../lib/ask';
 import { useMenuKeys } from './menuKeys';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
-import { placeAtPointer } from './placeMenu';
+import { menuSize, placeAtPointer } from './placeMenu';
 
 import { SpellingRows, spellingAt, type SpellingOffer } from '../spelling/offer';
 // Right-click menus, the same everywhere: openMenu(event, items) from any onContextMenu.
@@ -87,7 +87,7 @@ export function MenuHost() {
   useLayoutEffect(() => {
     if (!open || !ref.current) return setPos(null);
     if (open.sheet) return setPos({ left: 0, top: 0 });
-    const r = ref.current.getBoundingClientRect();
+    const r = menuSize(ref.current);
     // Right-click: 4 px from the pointer, flipping only at the window's edge.
     if (open.anchorTop === undefined) return setPos(placeAtPointer(open, r));
     // Leave a little room for subpixel rounding on short phone viewports.
@@ -148,7 +148,7 @@ export function MenuHost() {
             <span className="ctx-ic" data-tone={it.tone}>{it.drawn ?? (it.icon ? <UiIcon name={it.icon} size={it.tone ? 18 : 15} /> : null)}</span>
             <span className="ctx-l">{it.label}</span>
             {it.hint && <span className="ctx-hint">{it.hint}</span>}
-            {it.checked && !it.drawn && <span className="ctx-tick"><UiIcon name="check" size={16} /></span>}
+            {it.checked && (!it.drawn || it.tone) && <span className="ctx-tick"><UiIcon name="check" size={16} /></span>}
           </button>
           </Fragment>
         ),

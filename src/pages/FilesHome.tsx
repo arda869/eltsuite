@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { NSelect } from '../components/Select';
+import { Window } from '../components/Window';
 import { Chevron } from '../components/Chevron';
 import { FileTile, FolderTile, PickHow } from '../components/FileTile';
 import { FileIcon, kindColour, type FileKind } from '../components/FileIcon';
@@ -43,17 +45,13 @@ export function FileFilters<K extends string>({ kinds, kindOptions, onKinds, per
   const typeRef = useDismiss<HTMLSpanElement>(typeOpen, () => setTypeOpen(false));
   const [menu, setMenu] = useState('');
   const everything = !kinds.length && !person && !changed && !cls;
+  // One click shows only that type, and each one after it is added. Only the types there are files of are offered.
+  const here = kindOptions.filter((k) => k.count > 0 || kinds.includes(k.k));
   const kindLabel = !kinds.length ? 'Type' : kinds.length === 1 ? kindOptions.find((k) => k.k === kinds[0])?.label ?? 'Type' : `${kinds.length} types`;
   const pick = (name: string, el: HTMLElement, items: MenuItem[]) => { setMenu(name); openMenuAt(el, items, () => setMenu('')); };
   const choice = (label: string, on: boolean, go: () => void): MenuItem => ({ label, icon: on ? 'check' : undefined, onClick: go });
   return (
     <span className="fh-filters" role="group" aria-label="Show">
-      <button type="button" className={'ma-tool wide' + (everything ? ' on' : '')} aria-pressed={everything} onClick={() => (onKinds([]), onPerson(''), onChanged(''), onCls(''))}>
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M4 5h16l-6 7.5V19l-4-2v-4.5z" />
-        </svg>
-        Everything
-      </button>
       <span className="ma-filter" ref={typeRef}>
         <button type="button" className={'ma-tool wide' + (kinds.length ? ' on' : '')} onClick={() => setTypeOpen((v) => !v)} aria-expanded={typeOpen} aria-haspopup="true">
           {kindLabel}
@@ -61,24 +59,18 @@ export function FileFilters<K extends string>({ kinds, kindOptions, onKinds, per
         </button>
         {typeOpen && (
           <span className="ma-filter-menu menu" role="group" aria-label="Types to show">
-            <span className="ma-h">Show</span>
-            {kindOptions.map((k) => (
+            <label className="ma-filter-row">
+              <input type="checkbox" checked={!kinds.length} onChange={() => onKinds([])} />
+              Any type
+            </label>
+            {here.map((k) => (
               <label key={k.k} className="ma-filter-row">
-                <input type="checkbox" checked={!kinds.length || kinds.includes(k.k)} onChange={(e) => {
-                  const now = kinds.length ? kinds : kindOptions.map((x) => x.k);
-                  const next = e.target.checked ? [...new Set([...now, k.k])] : now.filter((x) => x !== k.k);
-                  onKinds(next.length === kindOptions.length ? [] : next);
-                }} />
+                <input type="checkbox" checked={kinds.includes(k.k)} onChange={(e) => onKinds(e.target.checked ? [...kinds, k.k] : kinds.filter((x) => x !== k.k))} />
                 <FileIcon kind={k.k as unknown as FileKind} size={16} />
                 {k.label}
                 <span className="hint">{k.count}</span>
               </label>
             ))}
-            {kinds.length > 0 && (
-              <button type="button" className="btn link small" onClick={() => onKinds([])}>
-                Show every type
-              </button>
-            )}
           </span>
         )}
       </span>
@@ -100,9 +92,29 @@ export function FileFilters<K extends string>({ kinds, kindOptions, onKinds, per
         {cls || 'Class'}
         <Chevron open={menu === 'class'} size={14} />
       </button>
+      {!everything && <button type="button" className="ma-clear" onClick={() => (onKinds([]), onPerson(''), onChanged(''), onCls(''))}>Clear</button>}
     </span>
   );
 }
+
+// The same choices on a phone, in a sheet that opens from one button.
+type Choices<K extends string> = Parameters<typeof FileFilters<K>>[0];
+export function FilterSheet<K extends string>({ count, order, onOrder, onClose, ...f }: Choices<K> & { count: number; order: string; onOrder: (k: string) => void; onClose: () => void }) {
+  const here = f.kindOptions.filter((k) => k.count > 0 || f.kinds.includes(k.k)), any = f.kinds.length > 0 || !!f.person || !!f.changed || !!f.cls;
+  return (
+    <Window title="Filter" size="sm" onClose={onClose} bodyClassName="ma-sheet" actions={<>
+      <button type="button" className="btn ghost" disabled={!any} onClick={() => (f.onKinds([]), f.onPerson(''), f.onChanged(''), f.onCls(''))}>Clear</button>
+      <button type="button" className="btn primary" onClick={onClose}>{count === 1 ? 'Show 1 file' : `Show ${count} files`}</button>
+    </>}>
+      <section><h3>Type</h3><span className="picks">{here.map((k) => <button key={k.k} type="button" aria-pressed={f.kinds.includes(k.k)} onClick={() => f.onKinds(f.kinds.includes(k.k) ? f.kinds.filter((x) => x !== k.k) : [...f.kinds, k.k])}><FileIcon kind={k.k as unknown as FileKind} size={18} />{k.label}<small>{k.count}</small></button>)}</span></section>
+      <section><h3>Changed</h3><span className="picks">{CHANGED.map((c) => <button key={c.k} type="button" aria-pressed={f.changed === c.k} onClick={() => f.onChanged(c.k)}>{c.label}</button>)}</span></section>
+      {f.people.length > 0 && <section><h3>People</h3><NSelect value={f.person} onChange={(e) => f.onPerson(e.target.value)} aria-label="People"><option value="">Anyone</option>{f.people.map((p) => <option key={p} value={p}>{p}</option>)}</NSelect></section>}
+      {f.classes.length > 0 && <section><h3>Class</h3><NSelect value={f.cls} onChange={(e) => f.onCls(e.target.value)} aria-label="Class"><option value="">Any class</option>{f.classes.map((p) => <option key={p} value={p}>{p}</option>)}</NSelect></section>}
+      <section><h3>Order</h3><span className="picks">{ORDERS.map(([k, label]) => <button key={k} type="button" aria-pressed={order === k} onClick={() => onOrder(k)}>{label}</button>)}</span></section>
+    </Window>
+  );
+}
+export const ORDERS = [['new', 'Newest first'], ['name', 'By name'], ['type', 'By kind'], ['size', 'Largest first']] as const;
 
 // ---------------------------------------------------------------- when, in teacher terms
 const DAY = 864e5;
@@ -184,7 +196,7 @@ export function HomeView({ head, make, tools, picks, folders, files, view, ready
           </div>
         ) : (
           <div className="ftile-grid">
-            {files.map((f) => <FileTile key={f.key} id={f.key} name={f.name} title={f.title} picks={picks} menu={f.menu} drag={f.drag} icon={<FileIcon kind={f.kind} size={20} sub={f.sub} />} preview={<FilePreview p={f.preview} />} marks={f.marks} lead={avatar(f)} note={f.reason} />)}
+            {files.map((f) => <FileTile key={f.key} id={f.key} name={f.name} title={f.title} picks={picks} menu={f.menu} drag={f.drag} icon={<FileIcon kind={f.kind} size={20} sub={f.sub} />} preview={<FilePreview p={f.preview} />} marks={f.marks} lead={avatar(f)} note={f.reason} what={f.kindLabel} />)}
           </div>
         )}
       </section>

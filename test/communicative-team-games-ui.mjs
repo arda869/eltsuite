@@ -333,11 +333,12 @@ try {
   // Editor: the Add gallery offers all three, and each one opens ready to fill in.
   current = 'editor';
   await t.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`);
-  await t.locator('.mode-btn').click(); await t.getByRole('menuitemradio', { name: /Editing/ }).click();
+  // The class is still being taught, so the lesson opens on the teaching screen: Edit is on the task.
+  await t.getByRole('button', { name: 'Edit the lesson' }).first().click();
   await t.getByRole('button', { name: 'Add a game here', exact: false }).first().click();
   await t.locator('.task-editor').first().waitFor(); await t.waitForLoadState('networkidle');
   await t.locator('.task-editor .ProseMirror').first().focus();
-  const trigger = t.locator('.lesson-tools-row .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to the task' });
+  const trigger = t.locator('.lesson-tools-row .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to task' });
   // 4.13 The Crossword element has the paired option: it adds a Paired crossword with the same words and clues.
   await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
   await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill('Crossword');

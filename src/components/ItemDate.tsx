@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { updateItem, type ClassDoc, type Item } from '../lib/classes';
 import { hasVideoRoom, modeOfItem } from '../lib/lessonMode';
+import { DateTimeField } from './DateTimeField';
 import { Window } from './Window';
 
 export const toLocal = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -43,7 +44,7 @@ export function ItemDateWindow({ c, item, onClose }: { c: ClassDoc; item: Item; 
         <button type="submit" className="btn primary" disabled={busy || (!at && !had)}>{busy ? 'Saving…' : 'Save'}</button>
       </>}
     >
-      <label className="field"><span>Date and time</span><input type="datetime-local" data-autofocus value={at} onChange={(e) => setAt(e.target.value)} /></label>
+      <DateTimeField label="Date and time" time={lesson ? undefined : '23:59'} value={at} onChange={setAt} focus />
       {withLink && (
         <label className="field"><span>Video link (if you want one)</span>
           <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={c.meeting?.url ? 'The class link, if you leave this empty' : 'For example, a Zoom or Meet link'} />

@@ -1,8 +1,7 @@
 // Adapt for my class in the browser (tracker 3.07, 4.03). The server makes the suggestion through the
 // lesson assistant (one AI credit); the browser checks it again and applies only the changes the
 // teacher keeps, to a copy. The Hub's own activity never changes.
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import { app } from '../lib/firebase';
+import { liveCallable, type LiveAi } from '../ai/live/run';
 import { applyHubChanges, canAdaptSections, checkHubAdaptation, type HubAdaptChange, type HubAdaptSection } from '../../functions/ai/hub-adapt.js';
 import type { HubActivity } from './catalog';
 import { levelsCovered } from './hubSearch';
@@ -34,11 +33,11 @@ export function levelChangeSuggested(activityLevel: string, classLevel: string |
   return !!want.length && !!have.length && !want.some(level => have.includes(level));
 }
 
-const call = httpsCallable<Record<string, unknown>, { status: string; adaptation: EditionAdaptation }>(getFunctions(app, 'us-central1'), 'lessonAssistant', { timeout: 240000 });
+const call = liveCallable<Record<string, unknown>, { status: string; adaptation: EditionAdaptation }>('lessonAssistant', { timeout: 240000 });
 
 /** Asks the server for a suggestion and checks it against the sections the teacher is looking at. */
-export async function requestEditionAdaptation(sections: HubAdaptSection[], request: { classId: string; lessonId?: string; resourceId: string; editionId?: string; nodeId?: string; quickChanges: string[]; instruction: string; requestId: string }): Promise<AdaptReviewValue> {
-  const result = (await call({ action: 'resourceAdapt', ...request, lessonId: request.lessonId ?? '' })).data;
+export async function requestEditionAdaptation(live: LiveAi, sections: HubAdaptSection[], request: { classId: string; lessonId?: string; resourceId: string; editionId?: string; nodeId?: string; quickChanges: string[]; instruction: string; requestId: string }): Promise<AdaptReviewValue> {
+  const result = (await live.run(call, { action: 'resourceAdapt', ...request, lessonId: request.lessonId ?? '' })).data;
   if (result.status !== 'completed' || result.adaptation?.kind !== 'edition') throw new Error('The adaptation is not ready. Try again shortly.');
   return checkHubAdaptation(sections, result.adaptation);
 }

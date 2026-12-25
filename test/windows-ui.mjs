@@ -128,10 +128,10 @@ try {
 
   const toastButton = p.getByRole('button', { name: 'Show a toast', exact: true });
   await toastButton.click();
-  await p.getByRole('status').filter({ hasText: 'SuiteScript copied' }).waitFor();
+  await p.getByRole('status').filter({ hasText: 'Copied as text' }).waitFor();
   assert.equal(await toastButton.evaluate((el) => el === document.activeElement), true, 'A toast never takes focus');
   await shot(p, '5.03-layout-toast');
-  await p.getByRole('status').filter({ hasText: 'SuiteScript copied' }).waitFor({ state: 'detached', timeout: 5000 });
+  await p.getByRole('status').filter({ hasText: 'Copied as text' }).waitFor({ state: 'detached', timeout: 5000 });
   pass('toast: heard, never takes focus, goes by itself');
 
   // 2. Share, on the shared window and people picker.
@@ -164,10 +164,10 @@ try {
   const setup = p.getByRole('dialog', { name: 'Page setup' });
   await setup.waitFor();
   const parts = setup.getByRole('tab');
-  assert.deepEqual(await parts.allInnerTexts().then((t) => t.map((x) => x.split('\n')[0])), ['Paper', 'Margins', 'Page colour', 'Text, header and footer']);
+  assert.deepEqual(await parts.allInnerTexts().then((t) => t.map((x) => x.split('\n')[0])), ['Paper', 'Margins', 'Page colour', 'Watermark and border', 'Lines and language', 'Text, header and footer']);
   await setup.getByRole('radio', { name: 'Pages', exact: true }).check();
   const sizes = [];
-  for (let i = 0; i < 4; i++) { await parts.nth(i).click(); sizes.push(Math.round((await setup.boundingBox()).height)); }
+  for (let i = 0; i < 6; i++) { await parts.nth(i).click(); sizes.push(Math.round((await setup.boundingBox()).height)); }
   assert.equal(new Set(sizes).size, 1, 'Page setup keeps one height: ' + sizes.join(', '));
   await parts.nth(1).click();
   await setup.getByRole('textbox', { name: /^Top margin in/ }).fill('3');
@@ -175,12 +175,15 @@ try {
   await shot(p, '5.03-page-setup');
   await parts.nth(0).click();
   await setup.getByRole('radio', { name: 'Pageless', exact: true }).check();
-  assert.equal(await parts.nth(1).isDisabled(), true, 'Pageless has no margins');
+  // Every part opens on a pageless document too, and says that pages turn on when something in it changes.
+  await parts.nth(1).click();
+  await setup.getByText(/pages turn on/i).first().waitFor();
+  await parts.nth(0).click();
   await setup.getByRole('radio', { name: 'Pages', exact: true }).check();
   await tabStaysInside(p, 12);
   await p.keyboard.press('Escape');
   await setup.waitFor({ state: 'detached' });
-  pass('Page setup: four parts, one height, Pageless, Escape');
+  pass('Page setup: six parts, one height, Pageless, Escape');
 
   // 4. Add a person (Insert → Person…): the shared people picker by the text.
   await p.locator('.ProseMirror').first().click();
@@ -197,12 +200,12 @@ try {
   await person.waitFor({ state: 'detached' });
   pass('Add a person: search, Escape twice');
 
-  // 5. New message and New group in People: the shared people picker, grouped by class.
+  // 5. New chat and New group in People: the shared people picker, grouped by class.
   await p.goto(base + '/messages');
   const newButton = p.getByRole('button', { name: 'New', exact: true });
   const newChat = async () => { await newButton.click(); await p.getByRole('menuitem', { name: 'New chat', exact: true }).click(); };
   await newChat();
-  const chat = p.getByRole('dialog', { name: 'New message' });
+  const chat = p.getByRole('dialog', { name: 'New chat' });
   await chat.getByRole('combobox', { name: 'Search names' }).waitFor();
   await chat.getByRole('button', { name: /Notes to self/ }).waitFor();
   await chat.locator('.wpp-opt').first().waitFor();
@@ -213,7 +216,7 @@ try {
   await p.keyboard.press('Escape');
   await chat.waitFor({ state: 'detached' });
   assert.equal(await newButton.evaluate((el) => el === document.activeElement), true, 'Focus goes back to New');
-  pass('New message: people grouped by class, chosen count, Escape, focus back');
+  pass('New chat: people grouped by class, chosen count, Escape, focus back');
 
   // 6. Move files: the files moving as chips under the title, the folders, the place at the foot.
   await p.goto(base + '/archive?show=files');
@@ -240,7 +243,7 @@ try {
   // 7. Forward in Messages: the shared people picker for chats, a note, and how it will look.
   await p.goto(base + '/messages');
   await newChat();
-  await p.getByRole('dialog', { name: 'New message' }).getByRole('button', { name: /Notes to self/ }).click();
+  await p.getByRole('dialog', { name: 'New chat' }).getByRole('button', { name: /Notes to self/ }).click();
   await p.locator('[contenteditable="true"], textarea').last().click();
   await p.keyboard.type('Room 4 is free on Thursday at 10.');
   await p.keyboard.press('Enter');
@@ -279,7 +282,9 @@ try {
   assert.equal(await newClass.getByLabel('Class name', { exact: true }).inputValue(), 'B1 Evening', 'The name is kept between steps');
   await shot(p, '5.03-new-class');
   await tabStaysInside(p, 12);
+  // A name was typed, so Escape asks before it goes.
   await p.keyboard.press('Escape');
+  await p.getByRole('button', { name: 'Discard', exact: true }).click();
   await newClass.waitFor({ state: 'detached' });
   assert.equal(await classButton.evaluate((el) => el === document.activeElement), true, 'Focus goes back to the button that opened New class');
   pass('New class: three steps, one height, fields kept, Escape, focus back');
@@ -294,7 +299,7 @@ try {
   const settingTabs = settings.getByRole('tab');
   // Other work adds sections after these (Printing), so the list is checked from its start.
   const settingNames = await settingTabs.allInnerTexts().then((t) => t.map((x) => x.trim()));
-  assert.deepEqual(settingNames.slice(0, 6), ['About', 'Looks', 'Online meeting', 'Live', 'People', 'Writing']);
+  assert.deepEqual(settingNames.slice(0, 6), ['About', 'Looks', 'Meeting link', 'Live', 'People', 'Writing']);
   const settingHeights = [];
   for (let i = 0; i < settingNames.length; i++) { await settingTabs.nth(i).click(); assert.equal(await settings.getByRole('tabpanel').filter({ visible: true }).count(), 1); settingHeights.push(Math.round((await settings.boundingBox()).height)); }
   assert.equal(new Set(settingHeights).size, 1, 'Class settings keeps one height: ' + settingHeights.join(', '));
@@ -315,7 +320,7 @@ try {
   // 10. Announcement: what you write on the left, how learners see it on the right.
   await classActions.click();
   await p.getByRole('menuitem', { name: 'Send an announcement', exact: true }).click();
-  const announce = p.getByRole('dialog', { name: 'Announcement' });
+  const announce = p.getByRole('dialog', { name: 'Tell your class' });
   await announce.getByRole('heading', { name: 'Tell your class' }).waitFor();
   assert.equal(await announce.getByRole('button', { name: 'Send', exact: true }).isDisabled(), true);
   await announce.getByRole('textbox', { name: 'Announcement' }).fill('No class on Thursday 18 December. See you on Monday.');
@@ -335,8 +340,7 @@ try {
   }, 'ardanurioglu@gmail.com');
   await p.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
   await p.getByRole('textbox', { name: 'Task title', exact: true }).waitFor({ timeout: 60000 });
-  await p.getByRole('button', { name: 'More: groups, export, shortcuts', exact: true }).click();
-  await p.getByRole('menuitem', { name: /recap/i }).click();
+  await menuPick(p, 'File', 'Print', 'Lesson recap…');
   const recap = p.getByRole('dialog', { name: 'Lesson recap' });
   await recap.getByRole('tab').first().waitFor();
   await recap.getByRole('region', { name: 'How the learner sees it' }).getByText('What we did').waitFor();
@@ -370,7 +374,7 @@ try {
   const addTask = p.getByRole('dialog', { name: 'Add a task' });
   await addTask.getByRole('button', { name: 'New task', exact: true }).waitFor();
   await shot(p, '5.03-add-a-task');
-  await addTask.getByRole('tab', { name: 'Upload material' }).click();
+  await addTask.getByRole('tab', { name: 'Import a task' }).click();
   await addTask.getByRole('button', { name: 'Import a task', exact: true }).click();
   const importTask = p.getByRole('dialog', { name: 'Import a task' });
   const importSteps = importTask.getByRole('tab');
@@ -397,8 +401,8 @@ try {
   await openPlanning();
   await p.getByRole('button', { name: 'Edit with AI', exact: true }).click();
   const edit = p.getByRole('dialog', { name: 'Edit with AI', exact: true });
-  await edit.getByText('Describe the changes you want to preview.', { exact: true }).waitFor();
-  await edit.getByRole('region', { name: 'Preview' }).getByText(/Nothing changes until you apply/).waitFor();
+  await edit.getByText('Say what to change first.', { exact: true }).waitFor();
+  await edit.getByRole('region', { name: 'Preview' }).getByText(/Nothing changes until you add it/).waitFor();
   await edit.locator('textarea').first().fill('Make the instructions shorter.');
   await edit.getByText('1 credit · nothing changes until you apply').waitFor();
   assert.equal(await edit.getByRole('button', { name: 'Preview changes', exact: true }).isEnabled(), true);
@@ -408,10 +412,10 @@ try {
   await edit.waitFor({ state: 'detached' });
   await openPlanning();
   await p.getByRole('button', { name: 'Make a task with AI', exact: true }).click();
-  const make = p.getByRole('dialog', { name: 'Make an activity' });
+  const make = p.getByRole('dialog', { name: 'Make a task with AI' });
   await make.getByRole('button', { name: 'Start blank', exact: true }).waitFor();
   await make.getByRole('button', { name: 'Suggest two options', exact: true }).waitFor();
-  await shot(p, '5.03-make-an-activity');
+  await shot(p, '5.03-make-a-task');
   await make.getByRole('button', { name: 'Close', exact: true }).click();
   await make.waitFor({ state: 'detached' });
   pass('AI windows: request, preview, the cost in the footer before anything runs');
@@ -420,16 +424,16 @@ try {
   await openPlanning();
   await p.getByRole('button', { name: 'How learners are doing', exact: true }).click();
   const insights = p.getByRole('dialog', { name: 'How your learners are doing' });
-  await insights.getByRole('radio', { name: 'Activity', exact: true }).click();
-  await insights.getByRole('button', { name: 'Check this activity', exact: true }).click();
+  await insights.getByRole('radio', { name: 'This task', exact: true }).click();
+  await insights.getByRole('button', { name: 'Check this task', exact: true }).click();
   await reviewAi(p, 'How your learners are doing');
   await insights.getByText('Alex answered two of three assessed items correctly.', { exact: true }).waitFor({ timeout: 60000 });
   const grid = insights.getByRole('table');
   assert.equal(await grid.getByRole('row').count(), 3, 'A row for each learner under the headings');
-  const mark = grid.getByRole('button', { name: /^Alex, .*: Partly right, 2 of 3\. See the evidence$/ });
+  const mark = grid.getByRole('button', { name: /^Alex, .*: Partly right, 2 of 3\. See the answers$/ });
   await mark.click();
   await p.waitForFunction(() => document.activeElement?.tagName === 'ARTICLE' && !!document.activeElement.querySelector('details[open]'));
-  await insights.getByText(/Timing not recorded/).waitFor();
+  await insights.getByText(/No time recorded/).waitFor();
   await shot(p, '5.03-learner-insights');
   await insights.getByRole('button', { name: 'Needs help first' }).click();
   assert.equal(await insights.getByRole('button', { name: 'Needs help first' }).getAttribute('aria-pressed'), 'true');
@@ -497,7 +501,7 @@ try {
   await phoneSettings.waitFor({ state: 'detached' });
   await q.getByRole('button', { name: 'Class actions', exact: true }).click();
   await q.getByRole('menuitem', { name: 'Send an announcement', exact: true }).click();
-  const phoneAnnounce = q.getByRole('dialog', { name: 'Announcement' });
+  const phoneAnnounce = q.getByRole('dialog', { name: 'Tell your class' });
   await phoneAnnounce.getByRole('textbox', { name: 'Announcement' }).fill('No class on Thursday 18 December.');
   assert.equal(await fits(phoneAnnounce), true, 'Announcement fits a phone');
   await shot(q, '5.03-announcement-phone');

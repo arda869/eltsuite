@@ -45,10 +45,6 @@ html:root .cd-save-status.error { color: var(--wrong); background: color-mix(in 
 @keyframes cd-save-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { html:root .cd-save-status:not(.error)::before { animation: none; } }
 
-/* The SuiteScript mark (components/SuiteScriptMark.tsx). */
-.ss-mark { display: inline-flex; align-items: center; gap: 9px; flex: none; }
-.ss-mark svg { display: block; flex: none; filter: drop-shadow(0 2px 5px rgba(21, 27, 43, .22)); }
-.ss-mark-name { font: 500 19px/1 var(--serif); letter-spacing: -.01em; color: var(--ink); }
 
 /* ===================================================================================
    The frame, and the six patterns inside it (components/Window.tsx and AddWindow.tsx).
@@ -64,6 +60,8 @@ html:root .cd-save-status.error { color: var(--wrong); background: color-mix(in 
   border-radius: 20px; background: var(--wn-tint); color: var(--ink); font-family: var(--sans); font-size: 14px; text-align: left;
   box-shadow: 0 0 0 1px var(--hair), 0 2px 6px rgba(38, 36, 32, .06), 0 28px 64px -12px rgba(38, 36, 32, .34); overflow: hidden;
 }
+/* Fields, links and chosen cards inside follow the window's colour, as its main button does. */
+:where(.wn > *) { --accent: var(--wn-c); --accent-text: color-mix(in srgb, var(--wn-deep) 86%, #000); }
 :root[data-theme='dark'] .wn { --wn-tint: color-mix(in srgb, var(--wn-c) 18%, var(--paper)); }
 .wn:focus { outline: none; }
 /* One size for as long as it is open, for a window with tabs, steps, a search or something to load:
@@ -96,7 +94,7 @@ html:root .cd-save-status.error { color: var(--wrong); background: color-mix(in 
 .wn-foot .btn.primary { background: var(--wn-deep); border-color: var(--wn-deep); color: #fff; }
 .wn-foot .btn.primary:not(:disabled):hover { background: color-mix(in srgb, var(--wn-deep) 88%, #000); }
 .wn-foot .btn.primary:disabled { opacity: .5; }
-.wn-label { margin: 0; font: 800 10.5px/1.3 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.wn-label { margin: 0; font: 800 11px/1.3 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .wn-body .field > span:first-child, .wn-field-label { font: 600 13.5px/1.3 var(--sans); color: var(--ink); }
 
 /* Dark: the main button in a light shade of the app's colour with dark words, as buttons are everywhere. */
@@ -132,7 +130,7 @@ html:root .wn-back.ask-scrim { z-index: 1460; }
 .wn-body:is(.wn-split, .wn-assist, .mm-body, .song-page, .speech-panes, .dz-figure-work) { scrollbar-gutter: auto; }
 .wn-body.wn-split { flex-direction: row; gap: 0; padding: 0; overflow: hidden; }
 .wn-rail { flex: none; width: 232px; display: flex; flex-direction: column; gap: 4px; padding: 12px 8px; background: color-mix(in srgb, var(--surface) 55%, var(--paper)); border-right: 1px solid var(--hair); overflow-y: auto; }
-.wn-ri { display: flex; align-items: flex-start; gap: 12px; min-height: 36px; padding: 8px 12px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.wn-ri { flex: none; display: flex; align-items: flex-start; gap: 12px; min-height: 36px; padding: 8px 12px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .wn-ri:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .wn-ri.on { background: var(--paper); box-shadow: 0 0 0 1px var(--hair-strong), 0 2px 8px -4px rgba(38, 36, 32, .18); }
 .wn-ri:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
@@ -149,7 +147,7 @@ html:root .wn-back.ask-scrim { z-index: 1460; }
 .wn-rail-slim { width: 76px; padding: 8px; }
 .wn-rail-slim .wn-ri { flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; text-align: center; }
 .wn-rail-slim .wn-ri-ic { width: 24px; height: 24px; margin: 0; }
-.wn-rail-slim .wn-ri-t b { font: 600 11.5px/1.2 var(--sans); }
+.wn-rail-slim .wn-ri-t b { font: 600 12px/1.2 var(--sans); }
 .wn-rail-slim .wn-ri.on { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); box-shadow: none; color: var(--accent-text); }
 .wn-pages { flex: 1; min-width: 0; min-height: 0; display: grid; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; }
 .wn-page { grid-area: 1 / 1; min-width: 0; padding: 16px 14px 24px 24px; display: flex; flex-direction: column; gap: 16px; }
@@ -187,7 +185,7 @@ html:root .wn-back.ask-scrim { z-index: 1460; }
 .wpp-grp + .wpp-grp { margin-top: 16px; }
 .wpp-grp-all { margin-left: auto; height: 24px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--accent-text); font: 700 12px var(--sans); letter-spacing: 0; text-transform: none; cursor: pointer; }
 .wpp-grp-all:hover { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
-.wpp-grp-h { display: flex; align-items: center; gap: 8px; padding: 0 12px 12px; font: 800 10.5px/1.3 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.wpp-grp-h { display: flex; align-items: center; gap: 8px; padding: 0 12px 12px; font: 800 11px/1.3 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .wpp-opt { border-bottom: 1px solid var(--hair); cursor: pointer; }
 .wpp-pop .wpp-opt { border-bottom: 0; border-radius: 8px; }
 .wpp-opt:last-child { border-bottom: 0; }
@@ -215,7 +213,7 @@ html:root .wn-back.ask-scrim { z-index: 1460; }
 .pgt-wrap { flex: none; display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow-x: auto; }
 .pgt { width: 100%; border-collapse: collapse; font: 13.5px/1.35 var(--sans); }
 .pgt th, .pgt td { padding: 8px; border-bottom: 1px solid var(--hair); text-align: center; vertical-align: middle; }
-.pgt thead th { font: 700 11.5px/1.3 var(--sans); letter-spacing: 0; text-transform: none; color: var(--muted); max-width: 140px; }
+.pgt thead th { font: 700 12px/1.3 var(--sans); letter-spacing: 0; text-transform: none; color: var(--muted); max-width: 140px; }
 .pgt th:first-child, .pgt td:first-child { text-align: left; }
 .pgt tbody th { font: 600 13.5px/1.35 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink); white-space: nowrap; }
 .pgt-cell { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; }

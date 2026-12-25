@@ -1,3 +1,4 @@
+import { PlusIcon } from './Timeline';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { SFX } from '../lib/mix';
@@ -76,9 +77,7 @@ export function EffectMenu({ onAdd, onHear, mine = [], more = [], chips }: { onA
   };
   return (
     <span className="sx-sfxmenu" onClick={(e) => e.stopPropagation()}>
-      <button ref={opener} type="button" className="sx-add" onClick={() => (open ? close() : show())} aria-haspopup="listbox" aria-expanded={open}>
-        + Effect
-      </button>
+      <button ref={opener} type="button" className="sx-addto" aria-label="Add a sound effect" data-tip="Add a sound effect" onClick={() => (open ? close() : show())} aria-haspopup="listbox" aria-expanded={open}><PlusIcon /></button>
       {open && createPortal(
         <div ref={pop} className="sx-sfxpop" style={place} onMouseDown={(e) => { e.stopPropagation(); if (e.target !== field.current) e.preventDefault(); }}>
           <input ref={field} className="sx-sfxfind" type="text" value={q} onChange={(e) => { setQ(e.target.value); setAt(0); }} onKeyDown={key} placeholder="Search the sounds" role="combobox" aria-label="Search the sounds" aria-expanded={rows.length > 0} aria-controls={id} aria-autocomplete="list" aria-activedescendant={now ? rowId(now.key) : undefined} autoComplete="off" />
@@ -109,7 +108,7 @@ export function EffectMenu({ onAdd, onHear, mine = [], more = [], chips }: { onA
                 </div>
               ))}
             </div>
-          ) : <p className="sx-sfxnone" role="status">No sounds match “{q.trim()}”. Try another word, or add your own with Bring in sounds.</p>}
+          ) : <p className="sx-sfxnone" role="status">No sounds match “{q.trim()}”. Try another word, or choose Add, then Sounds from this device.</p>}
           <p className="sx-sfxkeys" aria-hidden="true"><kbd>↑ ↓</kbd> Move <kbd>Enter</kbd> Add at the playhead <kbd>Shift Enter</kbd> Hear it</p>
         </div>,
         document.body,

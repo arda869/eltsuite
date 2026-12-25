@@ -68,13 +68,15 @@ export const docLink = (id: string) => `${window.location.origin}/doc/${id}`;
 
 export type DocKind = 'game' | 'minigame' | 'doc' | 'flash' | 'pd' | 'lesson' | 'pdf' | 'file';
 export const KIND_LABEL: Record<DocKind, string> = { game: 'Game', minigame: 'Minigame', doc: 'Collab document', flash: 'Flashcards', pd: 'Reading Journal', lesson: 'Lesson', pdf: 'PDF', file: 'File' };
+// What a file is called until its teacher names it.
+const untitled = (kind: DocKind) => (kind === 'pd' ? 'Reading Journal' : kind === 'doc' ? 'Untitled document' : `Untitled ${KIND_LABEL[kind].toLowerCase()}`);
 export async function newSharedDoc(owner: { uid: string; name: string }, kind: DocKind, title = '', path = '', origin?: { originClassId?: string; originItemId?: string; standaloneLesson?: boolean; mode?: import('./lessonMode').LessonMode; mini?: MiniGame }) {
   const r = doc(col);
-  await writeNamedFile(r, { owner: owner.uid, path }, title || (kind === 'pd' ? 'Reading Journal' : `Untitled ${KIND_LABEL[kind].toLowerCase()}`), {
+  await writeNamedFile(r, { owner: owner.uid, path }, title || untitled(kind), {
     path,
     owner: owner.uid,
     ownerName: owner.name,
-    title: title || (kind === 'pd' ? 'Reading Journal' : `Untitled ${KIND_LABEL[kind].toLowerCase()}`),
+    title: title || untitled(kind),
     kind,
     ...(kind === 'lesson' ? { standaloneLesson: origin?.standaloneLesson ?? !origin?.originClassId, ...(origin?.mode ? { mode: origin.mode } : {}) } : {}),
     ...(origin?.originClassId ? { originClassId: origin.originClassId } : {}),
@@ -172,10 +174,11 @@ export const unshare = (d: SharedDoc, uid: string) => updateDoc(doc(col, d.id), 
 export const noteClass = (d: SharedDoc, classId: string, name: string, role: DocRole) => updateDoc(doc(col, d.id), { [`classes.${classId}`]: { role, name }, updatedAt: serverTimestamp() });
 
 // A message with the link, to each person (their own chat with you), or into one chat.
-export async function sendDocInChat(d: SharedDoc, me: Person, people: Person[], note = '') {
-  const link = docLink(d.id);
+export async function sendDocInChat(d: SharedDoc, me: Person, people: Person[], note = '', copy = false) {
+  // With `copy` the link asks at once whether to make a copy of their own.
+  const link = docLink(d.id) + (copy ? '?copy' : '');
   const what = d.kind === 'flash' ? 'a flashcard set' : d.kind === 'minigame' ? 'a minigame' : d.kind === 'pd' ? 'my reading notes' : d.kind === 'lesson' ? 'a lesson' : d.kind === 'file' ? 'a file' : 'a document';
-  const text = note.trim() || `I shared ${what} with you: ${d.title}.`;
+  const text = note.trim() || (copy ? `Here’s a copy for you: ${d.title}. Open it and choose “Make my copy”.` : `I shared ${what} with you: ${d.title}.`);
   for (const p of people) {
     const chatId = await openChat(me, [p]);
     const c = { id: chatId, ...((await getDoc(doc(db, 'chats', chatId))).data() as Omit<Chat, 'id'>) } as Chat;
@@ -242,12 +245,12 @@ export async function newDocInFolder(f: SharedFolder, me: { uid: string; name: s
   if (me.uid !== f.owner) members[me.uid] = f.members?.[me.uid] ?? { role: 'edit', name: me.name, kind: 'teacher' };
   delete members[f.owner];
   const r = doc(col);
-  await writeNamedFile(r, { owner: f.owner, folder: f.id }, extra.title || (kind === 'pd' ? 'Reading Journal' : `Untitled ${KIND_LABEL[kind].toLowerCase()}`), {
+  await writeNamedFile(r, { owner: f.owner, folder: f.id }, extra.title || untitled(kind), {
     owner: f.owner,
     ownerName: f.ownerName,
     createdBy: me.uid,
     folder: f.id,
-    title: extra.title || (kind === 'pd' ? 'Reading Journal' : `Untitled ${KIND_LABEL[kind].toLowerCase()}`),
+    title: extra.title || untitled(kind),
     kind,
     ...(kind === 'doc' ? { textSize: NEW_DOC_PT } : {}),
     ...(kind === 'lesson' ? { standaloneLesson: extra.standaloneLesson ?? !extra.originClassId } : {}),

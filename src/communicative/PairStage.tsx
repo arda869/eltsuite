@@ -18,6 +18,8 @@ export type PairStageProps = {
   avatar: (p: Participant, size?: number) => ReactNode;
   Private: ComponentType<{ label: string; children: ReactNode }>;
   Wait: ComponentType<{ title: string; children: ReactNode }>;
+  /** The teacher's next step and “Show the answers” are in the right-hand pane, so they aren't here as well. */
+  inPane?: boolean; showKey?: boolean; onShowKey?: (show: boolean) => void;
 };
 
 const nameOf = (s: ActivityState, id: string, selfId = '') => id === selfId ? 'You' : s.people.find(p => p.id === id)?.name ?? 'Learner';
@@ -36,7 +38,7 @@ export function PairStage(props: PairStageProps) {
 }
 
 /* ---------- 4.08 Sealed bids ---------- */
-const STEP: Record<Auction['step'], string> = { ready: 'Bidding not open yet', open: 'Bidding open', closed: 'Bidding closed', revealed: 'Bids revealed' };
+const STEP: Record<Auction['step'], string> = { ready: 'Not open yet', open: 'Bidding open', closed: 'Bidding closed', revealed: 'Bids revealed' };
 const bidText = (amount: number | null) => amount === null ? 'No bid' : amount === 0 ? 'Pass' : String(amount);
 
 function Verdict({ item, correct }: { item: ActivityItem; correct: boolean }) {
@@ -44,12 +46,18 @@ function Verdict({ item, correct }: { item: ActivityItem; correct: boolean }) {
     {!correct && item.correction && <span>Correct version: <q>{item.correction}</q></span>}{item.note && <small>{item.note}</small>}</div>;
 }
 
-function SealedBids({ c, s, selfId, teacher, canAct, send, body, Wait }: PairStageProps) {
+/** The teacher's next step in an auction. */
+export function bidNext(s: ActivityState): { label: string; step: 'open' | 'close' | 'reveal' | 'next' } | null {
+  const au = s.auction;
+  if (!au) return null;
+  return au.step === 'ready' ? { label: 'Open bidding', step: 'open' } : au.step === 'open' ? { label: 'Close bidding', step: 'close' } : au.step === 'closed' ? { label: 'Reveal bids', step: 'reveal' } : au.done ? null : { label: 'Next sentence', step: 'next' };
+}
+
+function SealedBids({ c, s, selfId, teacher, canAct, send, body, Wait, inPane, showKey = false, onShowKey }: PairStageProps) {
   // Typing stays open while an earlier answer is saving, so nothing typed is lost.
   const typing = s.phase === 'running' && !teacher;
   const au = s.auction;
   const [amount, setAmount] = useState('');
-  const [showKey, setShowKey] = useState(false);
   useEffect(() => setAmount(''), [au?.lot]);
   if (!au) return <Wait title="Waiting for the auction">Your teacher will open bidding for the first sentence.</Wait>;
   const name = (t: string) => teamName(c, s, t), total = c.items.length, item = c.items[au.lot];
@@ -59,9 +67,9 @@ function SealedBids({ c, s, selfId, teacher, canAct, send, body, Wait }: PairSta
   const where = <><b>Sentence {Math.min(au.lot + 1, total)} of {total}</b><span className={`ca-pair-tag ${au.step}`}>{au.done && au.step === 'revealed' ? 'Auction over' : STEP[au.step]}</span></>;
 
   if (teacher) {
-    const next = au.step === 'ready' ? { label: 'Open bidding', step: 'open' } : au.step === 'open' ? { label: 'Close bidding', step: 'close' } : au.step === 'closed' ? { label: 'Reveal bids', step: 'reveal' } : au.done ? null : { label: 'Next sentence', step: 'next' };
+    const next = bidNext(s);
     return <div className="ca-pair-bids">
-      <div className="ca-pair-bar">{where}<label className="ca-pair-check"><input type="checkbox" checked={showKey} onChange={e => setShowKey(e.target.checked)} />Show answers</label></div>
+      <div className="ca-pair-bar">{where}{!inPane && <label className="ca-pair-check"><input type="checkbox" checked={showKey} onChange={e => onShowKey?.(e.target.checked)} />Show the answers</label>}</div>
       <ol className="ca-pair-lots" aria-label="Sentences">{c.items.map((lotItem, n) => {
         const lot = settledLot(n), now = n === au.lot && !lot;
         const tag = lot ? (lot.winner ? `Bought by ${name(lot.winner)} for ${lot.paid}` : 'Nobody bought it') : now && au.step !== 'ready' ? `${au.submitted.length} of ${au.teams.length} ${au.teams.length === 1 ? 'team has' : 'teams have'} bid` : '';
@@ -80,7 +88,7 @@ function SealedBids({ c, s, selfId, teacher, canAct, send, body, Wait }: PairSta
       })}</ol>
       <div className="ca-pair-teams" aria-label="Team budgets">{standings.map(t => <div key={t}><b>{name(t)}</b><span>{au.balances[t].left} left</span><span>{stars(au.balances[t].stars)}</span></div>)}</div>
       <div className="ca-pair-foot"><p>Bids stay hidden until you reveal them. A tie goes to the team that bid first.</p>
-        {next ? <button type="button" className="btn primary" disabled={!canAct} onClick={() => send({ type: 'bidStep', step: next.step as 'open' })}>{next.label}</button> : <span role="status">That was the last sentence.</span>}</div>
+        {next ? !inPane && <button type="button" className="btn primary" disabled={!canAct} onClick={() => send({ type: 'bidStep', step: next.step })}>{next.label}</button> : <span role="status">That was the last sentence.</span>}</div>
     </div>;
   }
 
@@ -155,7 +163,7 @@ function CompareAccounts(props: PairStageProps) {
   return <form className="ca-pair-acc-form" onSubmit={e => { e.preventDefault(); if (canAct && complete) send({ type: 'handIn', values }); }}>
     {c.items.map((item, n) => <div key={item.id} className="ca-pair-field"><label htmlFor={`acc-${c.id}-${item.id}`}><span className="ca-pair-n">{n + 1}</span><span className="ca-pair-q">{body(item)}</span></label>
       <textarea id={`acc-${c.id}-${item.id}`} rows={2} maxLength={1000} value={values[item.id] ?? ''} disabled={!typing} onChange={e => setValues(v => ({ ...v, [item.id]: e.target.value }))} onBlur={() => { if ((values[item.id] ?? '') !== (s.answers[selfId]?.[item.id] ?? '')) send({ type: 'account', itemId: item.id, value: values[item.id] ?? '' }); }} /></div>)}
-    <button type="submit" className="btn primary ca-go" disabled={!canAct || !complete} onMouseDown={e => e.preventDefault()}>Hand in my account</button>
+    <button type="submit" className="btn primary ca-go" disabled={!canAct || !complete} onMouseDown={e => e.preventDefault()}>Hand in</button>
     {!complete && <p className="hint">Answer every question to hand in.</p>}
   </form>;
 }
@@ -198,7 +206,7 @@ function FindPartner({ c, s, selfId, teacher, canAct, send, picture, avatar, Pri
       {askers.length > 0 && <div className="ca-pair-asks" role="status">{askers.map(id => <p key={id}><b>{nameOf(s, id)} thinks you’re partners.</b><button type="button" className="btn primary small-btn" disabled={!canAct} onClick={() => send({ type: 'propose', to: id })}>Confirm {nameOf(s, id)}</button></p>)}</div>}
       {chosen ? <div className="ca-pair-chosen" role="status"><p>You chose <b>{nameOf(s, chosen)}</b>. Wait for them to choose you too.</p><button type="button" className="btn small-btn" disabled={!canAct} onClick={() => send({ type: 'withdrawProposal' })}>Choose someone else</button></div>
         : <p className="hint">Walk around and read your card to your classmates. When you find your partner, choose their name. It counts when you both choose each other.</p>}
-      <div className="ca-pair-people-pick" role="group" aria-label="Choose your partner">{others.map(x => <button key={x.id} type="button" className={chosen === x.id ? 'on' : ''} aria-pressed={chosen === x.id} disabled={!canAct || taken(x.id)} onClick={() => send(chosen === x.id ? { type: 'withdrawProposal' } : { type: 'propose', to: x.id })}>{avatar(x, 28)}<span>{x.name}</span>{taken(x.id) && <small>Has a partner</small>}</button>)}</div>
+      <div className="ca-pair-people-pick" role="group" aria-label="Choose your partner">{others.map(x => <button key={x.id} type="button" className={chosen === x.id ? 'on' : ''} aria-pressed={chosen === x.id} disabled={!canAct || taken(x.id)} onClick={() => send(chosen === x.id ? { type: 'withdrawProposal' } : { type: 'propose', to: x.id })}>{avatar(x, 28)}<span className="who">{x.name}</span>{taken(x.id) && <small>Has a partner</small>}</button>)}</div>
     </>}
   </div>;
 }

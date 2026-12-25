@@ -1,10 +1,34 @@
 import { NSelect } from '../components/Select';
+import { PlayIcon } from './Timeline';
 import type { Project, Line, Clip } from '../lib/mix';
-import { clipEnd } from '../lib/mix';
-import { effectCaption } from '../lib/recordingScript';
-const clock=(s:number)=>`${Math.floor(s/60)}:${(s%60).toFixed(1).padStart(4,'0')}`;
-export function RecordingTranscript({project,onLine,onEffect,onSeek,onClose}:{project:Project;onLine:(id:string,patch:Partial<Line>)=>void;onEffect:(track:string,id:string,patch:Partial<Clip>)=>void;onSeek:(at:number)=>void;onClose:()=>void}){
-  const voices=project.tracks.filter(t=>t.kind==='voice');
-  const rows=[...project.lines.map(l=>({at:l.a,id:l.id,line:l,effect:null as null|{track:string;clip:Clip}})),...project.tracks.filter(t=>t.kind==='sfx').flatMap(t=>t.clips.filter(c=>c.caption).map(c=>({at:c.at,id:c.id,line:null as Line|null,effect:{track:t.id,clip:c}})))].sort((a,b)=>a.at-b.at);
-  return <aside className="recording-transcript" aria-label="Recording script"><header><div><span className="speech-eyebrow">Media Editor</span><h3>Script and sound cues</h3></div><button type="button" className="btn small-btn" onClick={onClose}>Close script</button></header><p>Listen, edit the words, or assign a speaker. Sound cues follow their clips.</p><div className="recording-script-rows">{rows.length?rows.map(row=><div key={row.id} className={row.effect?'effect':''}><button type="button" className="recording-script-time" onClick={()=>onSeek(row.at)} aria-label={`Play from ${clock(row.at)}`}>{clock(row.at)} – {clock(row.line?.b??clipEnd(row.effect!.clip))}</button>{row.line?<><label>Speaker<NSelect value={row.line.track??voices[0]?.id??''} onChange={e=>onLine(row.id,{track:e.target.value,who:undefined})}>{voices.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</NSelect></label><textarea aria-label={`Script at ${clock(row.at)}`} value={row.line.text} rows={2} onChange={e=>onLine(row.id,{text:e.target.value})}/></>:<><span className="recording-effect-label">Sound effect</span><input aria-label={`Sound cue at ${clock(row.at)}`} value={row.effect!.clip.caption??''} onChange={e=>onEffect(row.effect!.track,row.id,{caption:e.target.value})}/><small>In the script: {effectCaption(row.effect!.clip.caption??'')}</small></>}</div>):<p>Record your voice to make a script, make speech, or add script lines on the timeline.</p>}</div></aside>;
+
+// The script in the pane: who speaks, what they say, and the sound cues between, in the order they are heard.
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+export function RecordingTranscript({ project, onLine, onEffect, onSeek, onAdd }: { project: Project; onLine: (id: string, patch: Partial<Line>) => void; onEffect: (track: string, id: string, patch: Partial<Clip>) => void; onSeek: (at: number) => void; onAdd: () => void }) {
+  const voices = project.tracks.filter((t) => t.kind === 'voice');
+  const rows = [
+    ...project.lines.map((l) => ({ at: l.a, id: l.id, line: l as Line | null, effect: null as null | { track: string; clip: Clip } })),
+    ...project.tracks.filter((t) => t.kind === 'sfx').flatMap((t) => t.clips.filter((c) => c.caption).map((c) => ({ at: c.at, id: c.id, line: null, effect: { track: t.id, clip: c } }))),
+  ].sort((a, b) => a.at - b.at);
+  if (!rows.length) return <div className="sx-script-empty"><p>No script yet. Click a clip and choose Write a script from this clip, or type it yourself.</p><button type="button" className="btn" onClick={onAdd}>Add a line</button></div>;
+  return (
+    <div className="sx-lines" aria-label="Recording script" role="group">
+      {rows.map((row) => (
+        <div key={row.id} className={'sx-lineof' + (row.effect ? ' effect' : '')}>
+          <header>
+            {row.line
+              ? voices.length > 1 || row.line.who
+                ? <NSelect aria-label="Speaker" value={row.line.track ?? voices[0]?.id ?? ''} onChange={(e) => onLine(row.id, { track: e.target.value, who: undefined })}>{voices.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</NSelect>
+                : <b>{voices[0]?.name}</b>
+              : <b>Sound effect</b>}
+            <button type="button" className="sx-playline" onClick={() => onSeek(row.at)} aria-label={`Play from ${clock(row.at)}`}><PlayIcon size={11} />{clock(row.at)}</button>
+          </header>
+          {row.line
+            ? <textarea aria-label={`Script at ${clock(row.at)}`} value={row.line.text} rows={1} onChange={(e) => onLine(row.id, { text: e.target.value })} />
+            : <input aria-label={`Sound cue at ${clock(row.at)}`} value={row.effect!.clip.caption ?? ''} onChange={(e) => onEffect(row.effect!.track, row.id, { caption: e.target.value })} />}
+        </div>
+      ))}
+    </div>
+  );
 }

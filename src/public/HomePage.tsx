@@ -1,114 +1,54 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AppLogo, SUITE_APPS } from '../components/AppGrid';
 import { useSignUpOpen } from '../lib/signup';
 import { homeCards, type PublicHubCard } from '../resourceHub/hubPublicShelf';
-import { Clip } from './Clip';
 import { DeviceFrame } from './DeviceFrame';
 import { Closing } from './HomeClosing';
 import { HOME_SHOTS as S, type Part, type Picture } from './homeShots';
 import { HubPagePreview, cardMeta } from './HubPagePreview';
+import { Pic, PicPanel } from './Pic';
+import { SHOTS } from './shots';
 import { MainButton, PublicLayout } from './PublicSite';
 import './home-page.css';
 import { Faq } from './Faq';
 
 // The public home page. Every picture is a screenshot of the app (homeShots.ts), never a drawing of it.
 
-const vars = (p: Picture, [x, y, w, h]: Part, k: string) => ({
-  [`--${k}r`]: `${w} / ${h}`, [`--${k}w`]: `${(p.w / w) * 100}%`, [`--${k}x`]: `${(-x / w) * 100}%`, [`--${k}y`]: `${(-y / h) * 100}%`,
-});
-/** A picture, or the part of it that matters. A phone can show a smaller part, so it stays readable. */
-function Pic({ of, part, phone, eager, className = '' }: { of: Picture; part?: Part; phone?: Part; eager?: boolean; className?: string }) {
-  const all: Part = [0, 0, of.w, of.h];
-  const style = { ...vars(of, part ?? all, 'c'), ...vars(of, phone ?? part ?? all, 'p') } as CSSProperties;
-  return <span className={('hp-pic ' + className).trim()} style={style}><img src={of.src} alt={of.alt} loading={eager ? 'eager' : 'lazy'} decoding="async" draggable={false} />{of.clip && <Clip src={of.clip} />}</span>;
-}
+// ------------------------------------------------------------------ the hero: one lesson, on screen, on a phone and on paper
 
-// ------------------------------------------------------------------ the hero: five things to do
-
-const USES: { id: string; name: string; line: string; shot: Picture; phone: Part }[] = [
-  { id: 'make', name: 'Make a lesson', line: 'Build it task by task', shot: S.editor, phone: [240, 100, 640, 560] },
-  { id: 'teach', name: 'Teach it live', line: 'Everyone on the same task', shot: S.live, phone: [250, 180, 640, 560] },
-  { id: 'print', name: 'Print it', line: 'Clean pages, with a key', shot: S.paperView, phone: [250, 150, 620, 542] },
-  { id: 'language', name: 'Speaks your language', line: 'Grammar and sound marks', shot: S.language, phone: [0, 0, 960, 723] },
-  { id: 'record', name: 'Record a listening', line: 'A voice for each speaker', shot: S.recording, phone: [0, 80, 640, 560] },
+const WAYS = [
+  ['Online', 'Everyone moves to the same task when you do. Carry on using Zoom or Teams, if you like.'],
+  ['In class, with phones', 'Learners answer on their phones or laptops. You see their answers as they work.'],
+  ['On paper', 'Print the same lesson as a worksheet, with an answer key and your notes.'],
 ];
-
 function Hero() {
   const open = useSignUpOpen();
-  const [on, setOn] = useState(1);
-  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  const pick = (i: number) => {
-    const n = (i + USES.length) % USES.length;
-    setOn(n); tabs.current[n]?.focus();
-  };
-  const keys = (e: KeyboardEvent) => {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    if (step) { e.preventDefault(); pick(on + step); }
-    else if (e.key === 'Home') { e.preventDefault(); pick(0); }
-    else if (e.key === 'End') { e.preventDefault(); pick(USES.length - 1); }
-  };
-  // The other pictures are fetched when someone reaches for the cards, so a choice shows at once.
-  const ready = useRef(false);
-  const fetchAll = () => { if (!ready.current) { ready.current = true; USES.forEach((u) => { new Image().src = u.shot.src; }); } };
-  const use = USES[on];
   return (
     <section className="hp-hero" aria-labelledby="hp-title">
       <div className="hp-hero-text">
-        <h1 id="hp-title">The complete teaching workspace.</h1>
-        <p className="hp-lede">Find an activity, adapt it for your learners, then teach it live or print it.</p>
-        <div className="hp-actions"><MainButton /><Link className="pub-secondary" to="/resources">Browse the Resource Hub</Link></div>
-        {open && <p className="hp-note">Free plan. No card needed.</p>}
+        <h1 id="hp-title">Your English lessons, ready to teach.</h1>
+        <p className="hp-lede">Make a lesson once, or start with one that’s ready. Teach it online, on learners’ phones or on paper.</p>
+        <div className="hp-actions"><MainButton /><Link className="pub-secondary" to="/resources">Look through a lesson</Link></div>
+        <p className="hp-note">{open ? 'Free to start. No card needed.' : 'Free to start. Open by invitation for now: tell us where you teach, and we’ll email you when there’s a place.'}</p>
       </div>
       <div className="hp-wide">
-        <div className="hp-uses" role="tablist" aria-label="What you can do" onKeyDown={keys} onPointerEnter={fetchAll} onFocus={fetchAll}>
-          {USES.map((u, i) => (
-            <button key={u.id} ref={(b) => { tabs.current[i] = b; }} type="button" role="tab" id={`hp-tab-${u.id}`} aria-controls="hp-stage" aria-selected={i === on} tabIndex={i === on ? 0 : -1} onClick={() => setOn(i)}>
-              <b>{u.name}</b><span>{u.line}</span>
-            </button>
-          ))}
+        <div className="hp-three">
+          <Pic of={S.path} part={[240, 172, 840, 660]} eager className="hp-three-screen" />
+          <Pic of={S.page} eager className="hp-three-page" />
+          <DeviceFrame kind="phone" className="hp-three-phone" src={S.phone.src} alt={S.phone.alt} clip={S.phone.clip} />
         </div>
-        <div className="hp-stage" id="hp-stage" role="tabpanel" aria-labelledby={`hp-tab-${use.id}`} tabIndex={0}>
-          <Pic key={use.id} of={use.shot} phone={use.phone} eager className="hp-window" />
-        </div>
+        <div className="hp-ways">{WAYS.map(([h, t]) => <div key={h}><h2>{h}</h2><p>{t}</p></div>)}</div>
       </div>
     </section>
   );
 }
 
-// ------------------------------------------------------------------ the bar: where you are on the page
+// ------------------------------------------------------------------ teaching live
 
-const PARTS: [id: string, name: string][] = [['lessons', 'Lessons'], ['activities', 'Activities'], ['language', 'Language'], ['worksheets', 'Worksheets and listening'], ['hub', 'Resource Hub'], ['apps', 'Apps'], ['questions', 'Questions']];
-
-function PartsBar() {
-  const [at, setAt] = useState('');
-  useEffect(() => {
-    let frame = 0;
-    const look = () => { frame = 0; setAt(PARTS.filter(([id]) => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) < innerHeight * 0.4).pop()?.[0] ?? ''); };
-    const ask = () => { if (!frame) frame = requestAnimationFrame(look); };
-    look();
-    addEventListener('scroll', ask, { passive: true });
-    return () => { removeEventListener('scroll', ask); cancelAnimationFrame(frame); };
-  }, []);
-  return <nav className="hp-bar" aria-label="On this page">{PARTS.map(([id, name]) => <Link key={id} to={{ hash: id }} aria-current={at === id ? 'true' : undefined}>{name}</Link>)}</nav>;
-}
-
-// ------------------------------------------------------------------ one lesson, three ways
-
-const WAYS = [
-  ['Online', 'Teach by video, with the lesson beside you. Everyone moves to the same task when you do.'],
-  ['In class, with devices', 'Learners answer on their phones, tablets or laptops. You see their answers as they work.'],
-  ['In class, with printouts', 'Print the lesson as a worksheet, with an answer key and your notes.'],
-];
-const Ways = () => (
-  <section id="lessons" className="hp-wide hp-section" aria-labelledby="hp-ways">
-    <div className="hp-head hp-centre"><h2 id="hp-ways">Make it once. Teach it your way.</h2><p className="hp-lede">The same lesson works in an online class, on learners’ phones and on paper.</p></div>
-    <div className="hp-three">
-      <Pic of={S.path} className="hp-three-screen" />
-      <Pic of={S.page} className="hp-three-page" />
-      <DeviceFrame kind="phone" className="hp-three-phone" src={S.phone.src} alt={S.phone.alt} clip={S.phone.clip} />
-    </div>
-    <div className="hp-ways">{WAYS.map(([h, t]) => <div key={h}><h3>{h}</h3><p>{t}</p></div>)}</div>
+const Live = () => (
+  <section id="live" className="hp-wide hp-section" aria-labelledby="hp-live">
+    <div className="hp-head"><h2 id="hp-live">See every answer as it arrives.</h2><p className="hp-lede">Teach live, and each learner’s ticks and crosses appear beside the task. You know who needs you, and what to go over together.</p></div>
+    <PicPanel {...SHOTS.live} />
   </section>
 );
 
@@ -116,12 +56,13 @@ const Ways = () => (
 
 const Activities = () => (
   <section id="activities" className="hp-wide hp-section" aria-labelledby="hp-act">
-    <div className="hp-head"><h2 id="hp-act">Activities that get learners talking.</h2><p className="hp-lede">Add your own words and questions. Play them on screen or print them.</p></div>
+    <div className="hp-head"><h2 id="hp-act">Get your learners talking.</h2><p className="hp-lede">Put your own words and questions into a game. Play it on screen, or print it.</p></div>
     <div className="hp-games">
-      <div className="hp-game hp-game-wide" data-tone="peach"><div><h3>Board games</h3><p>A winding path, a ring, or snakes and ladders. Roll the die, move and talk.</p></div><Pic of={S.ladders} part={[238, 152, 1186, 600]} phone={[250, 232, 520, 420]} /></div>
+      <div className="hp-game hp-game-wide" data-tone="peach"><div><h3>Board games</h3><p>A winding path, a ring, or snakes and ladders. Roll the die, move and talk.</p></div><Pic of={S.ladders} part={[238, 152, 1186, 600]} phone={[246, 166, 520, 480]} /></div>
       <div className="hp-game" data-tone="rose"><h3>Taboo</h3><p>Describe the word. Don’t say it.</p><Pic of={S.taboo} part={[430, 226, 500, 375]} /></div>
       <div className="hp-game" data-tone="sage"><h3>Dominoes</h3><p>Match the halves to make a line.</p><Pic of={S.dominoes} part={[330, 236, 480, 360]} /></div>
-      <div className="hp-game" data-tone="sand"><h3>Cue cards</h3><p>Everyone has a different part.</p><Pic of={S.cue} /></div>
+      <div className="hp-game" data-tone="sand"><h3>Cue cards</h3><p>Everyone has a different part.</p><Pic of={S.cue} part={[0, 16, 560, 404]} /></div>
+      <div className="hp-game hp-game-wide" data-tone="peach"><div><h3>Minigames</h3><p>Balloon pop, Word bridge and more, made from your own words. Share one with a link or a QR code.</p></div><Pic of={SHOTS.balloon.of} part={[0, 0, 1200, 640]} phone={[60, 0, 1080, 900]} /></div>
     </div>
   </section>
 );
@@ -130,16 +71,16 @@ const Activities = () => (
 
 const LANGUAGE: { name: string; line: string; shot: Picture; part: Part }[] = [
   { name: 'Grammar and sounds', line: 'Write in Collab, then label verb forms and word classes. Mark stress, intonation and the schwa, the way you would on the board.', shot: S.language, part: [0, 0, 960, 723] },
-  { name: 'Timelines for tenses', line: 'Mark events, periods and repeated actions on a line, then write the sentence they show.', shot: S.timeline, part: [394, 130, 870, 677] },
-  { name: 'Gaps, choices and matching', line: 'Put them together in one task. Answers are checked for you, on screen and in the printed key.', shot: S.questions, part: [250, 122, 620, 482] },
-  { name: 'Learner A and Learner B', line: 'Make a version for each partner. Everyone sees only their own page.', shot: S.partners, part: [250, 122, 640, 498] },
+  { name: 'Timelines for tenses', line: 'Mark events, periods and repeated actions on a line, then write the sentence they show.', shot: S.timeline, part: [250, 122, 860, 420] },
+  { name: 'Gaps, choices and matching', line: 'Put them together in one task. Answers are checked for you, on screen and in the printed key.', shot: S.questions, part: [0, 0, 700, 482] },
+  { name: 'Learner A and Learner B', line: 'Make a version for each partner. Everyone sees only their own page.', shot: S.partners, part: [0, 0, 1000, 720] },
 ];
 function Language() {
   const [on, setOn] = useState(0);
   return (
     <section id="language" className="hp-wide hp-section hp-split" aria-labelledby="hp-lang">
       <div>
-        <h2 id="hp-lang">It speaks your language.</h2>
+        <h2 id="hp-lang">Made for English teachers.</h2>
         <div className="hp-choices">
           {LANGUAGE.map((l, i) => (
             <div key={l.name} className={i === on ? 'on' : undefined}>
@@ -156,8 +97,8 @@ function Language() {
 
 const Pages = () => (
   <section id="worksheets" className="hp-wide hp-section hp-two" aria-label="Worksheets and listening">
-    <div className="hp-card" data-tone="sand"><h2>Worksheets that look right</h2><p>Your lesson becomes professionally designed A4 pages. Change a task, and the page changes with it.</p><Pic of={S.paperView} part={[245, 98, 900, 640]} phone={[250, 150, 600, 480]} /></div>
-    <div className="hp-card" data-tone="sage"><h2>Listenings you make yourself</h2><p>Write the script and give each speaker a voice, or record your own. Then add it to a lesson.</p><Pic of={S.recording} part={[0, 0, 900, 640]} phone={[0, 80, 600, 480]} /></div>
+    <div className="hp-card" data-tone="sand"><h2>Worksheets you’d be happy to hand out</h2><p>Your lesson becomes professionally designed A4 pages. Change a task, and the page changes with it.</p><Pic of={S.paperView} part={[245, 98, 900, 640]} phone={[258, 168, 430, 400]} /></div>
+    <div className="hp-card" data-tone="sage"><h2>Listenings you make yourself</h2><p>Write the script and give each speaker a voice, or record your own. Then add it to a lesson.</p><Pic of={S.recording} part={[0, 0, 900, 640]} phone={[0, 54, 600, 480]} /></div>
   </section>
 );
 
@@ -177,7 +118,7 @@ function Hub() {
     <section id="hub" className="hp-hub" aria-labelledby="hp-hub">
       <div className="hp-wide">
         <div className="hp-row">
-          <div className="hp-head"><h2 id="hp-hub">Start with something ready.</h2><p className="hp-lede">Open an activity from the Resource Hub and change what you like. Then teach it or print it.</p></div>
+          <div className="hp-head"><h2 id="hp-hub">Start with a lesson that’s ready.</h2><p className="hp-lede">Open one and see what’s in it. Then change what you like.</p></div>
           <Link className="pub-secondary" to="/resources">Browse the Resource Hub</Link>
         </div>
         {/* On a phone the list scrolls sideways. Without links in it, the keyboard needs to reach the list itself. */}
@@ -200,18 +141,34 @@ function Hub() {
   );
 }
 
-// ------------------------------------------------------------------ the apps, each with its part of the Tour
+// ------------------------------------------------------------------ a look for each class
 
-const APPS: [k: string, tour: string][] = [['classes', 'classes'], ['lessons', 'lesson-editor'], ['timetable', 'timetable'], ['files', 'my-files'], ['collab', 'collab'], ['pdf', 'pdf'], ['media', 'media-editor'], ['resourcehub', 'resource-hub'], ['people', 'messages']];
-const Apps = () => (
-  <section id="apps" className="hp-wide hp-section" aria-labelledby="hp-apps">
-    <div className="hp-head"><h2 id="hp-apps">Everything in one place.</h2><p className="hp-lede">Nine apps that work together, with one account.</p></div>
-    <ul className="hp-apps">
-      {APPS.map(([k, tour]) => {
-        const a = SUITE_APPS.find((x) => x.k === k)!;
-        return <li key={k}><Link to={`/tour#${tour}`}><AppLogo k={k} size={56} /><span><strong>{a.name}</strong><small>{a.about}</small></span></Link></li>;
-      })}
-    </ul>
+const LOOKS: [name: string, line: string, shot: Picture][] = [
+  ['Regular', 'For teenagers and adults.', S.everyday],
+  ['Exam Prep', 'Parts, numbered questions and lettered answers, set out like a test paper.', S.exam],
+  ['Young learner', 'Bigger words, more room to write and a small picture by each instruction.', S.young],
+];
+const Looks = () => (
+  <section id="classes" className="hp-wide hp-section" aria-labelledby="hp-looks">
+    <div className="hp-head"><h2 id="hp-looks">For the class in front of you.</h2><p className="hp-lede">Choose a look for each class. The tasks work the same way, on screen and on paper.</p></div>
+    <div className="hp-looks">{LOOKS.map(([h, t, shot]) => <div key={h}><Pic of={shot} /><h3>{h}</h3><p>{t}</p></div>)}</div>
+  </section>
+);
+
+// ------------------------------------------------------------------ AI, said plainly
+
+const Ai = () => (
+  <section id="ai" className="hp-wide hp-section hp-split hp-ai" aria-labelledby="hp-ai">
+    <div>
+      <h2 id="hp-ai">Want a first draft? AI can help.</h2>
+      <p className="hp-lede">Ask for a task. You see it being written, read through and corrected. Change it, or throw it away.</p>
+      <ul className="hp-ticks">
+        <li>Nothing goes into your lesson until you add it.</li>
+        <li>You can leave AI out completely.</li>
+      </ul>
+      <Link className="pub-secondary" to="/ai-and-your-teaching">How AI works here</Link>
+    </div>
+    <div className="hp-panel" data-tone="peach"><Pic of={S.ai} part={[190, 100, 1080, 660]} phone={[255, 455, 620, 300]} /></div>
   </section>
 );
 
@@ -234,4 +191,4 @@ function Questions() {
   );
 }
 
-export const HomePage = () => <PublicLayout><main id="public-main" className="pub-design pub-design-home hp"><Hero /><PartsBar /><Ways /><Activities /><Language /><Pages /><Hub /><Apps /><Questions /><Closing /></main></PublicLayout>;
+export const HomePage = () => <PublicLayout><main id="public-main" className="pub-design pub-design-home hp"><Hero /><Live /><Hub /><Activities /><Pages /><Looks /><Language /><Ai /><Questions /><Closing /></main></PublicLayout>;

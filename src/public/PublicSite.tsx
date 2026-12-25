@@ -1,35 +1,44 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { TopBar } from '../components/TopBar';
 import { Wordmark } from '../components/Wordmark';
+import { useAuth } from '../lib/auth';
 import { useSignUpOpen } from '../lib/signup';
 import { useAlwaysLight } from '../lib/theme';
+import { AskForInvitation } from './AskInvitation';
+import { EmailLink, mail } from './EmailLink';
 import './public.css';
 import './public-v2.css';
 
 export const publicLaunch = { checkout: false } as const;
 
-const TITLES: Record<string, string> = { '/': 'Everything you need to teach', '/tour': 'Tour', '/resources': 'Resource Hub', '/professional-learning': 'Professional learning', '/schools': 'For schools and teaching teams', '/pricing': 'Pricing', '/about': 'About', '/signin': 'Teacher sign in', '/contact': 'Contact', '/help': 'Help', '/ai-and-your-teaching': 'AI and your teaching', '/accessibility': 'Accessibility statement', '/cookies': 'Cookie policy', '/safeguarding': 'Safeguarding', '/privacy': 'Privacy notice', '/privacy/learners': 'Privacy for learners', '/terms': 'Terms of use', '/acceptable-use': 'Acceptable use', '/security': 'Security', '/services-we-use': 'Services we use', '/data-processing': 'For schools: how we handle data', '/trust': 'Trust and privacy' };
+const TITLES: Record<string, string> = { '/': 'Everything you need to teach', '/tour': 'Tour', '/resources': 'Resource Hub', '/schools': 'For schools and teaching teams', '/pricing': 'Pricing', '/about': 'About', '/signin': 'Teacher sign in', '/contact': 'Contact', '/help': 'Help', '/ai-and-your-teaching': 'AI and your teaching', '/accessibility': 'Accessibility statement', '/cookies': 'Cookie policy', '/safeguarding': 'Safeguarding', '/privacy': 'Privacy notice', '/privacy/learners': 'Privacy for learners', '/terms': 'Terms of use', '/acceptable-use': 'Acceptable use', '/security': 'Security', '/services-we-use': 'Services we use', '/data-processing': 'For schools: how we handle data', '/trust': 'Trust and privacy' };
 const DESCRIPTION = 'ELT Suite is a teaching space for ELT professionals. Plan lessons, teach them live, see every learner’s answer and grow as a teacher. Open by invitation.';
 const FOOTER: { heading: string; links: [string, string][] }[] = [
   { heading: 'Explore', links: [['/resources', 'Resource Hub'], ['/tour', 'Tour'], ['/pricing', 'Pricing']] },
   { heading: 'ELT Suite', links: [['/about', 'About'], ['/help', 'Help'], ['/contact', 'Contact']] },
-  { heading: 'Trust', links: [['/ai-and-your-teaching', 'AI and your teaching'], ['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/cookies', 'Cookie policy'], ['/safeguarding', 'Safeguarding'], ['/accessibility', 'Accessibility']] },
+  { heading: 'Trust', links: [['/trust', 'Trust and privacy'], ['/ai-and-your-teaching', 'AI and your teaching'], ['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/cookies', 'Cookie policy'], ['/safeguarding', 'Safeguarding'], ['/accessibility', 'Accessibility']] },
 ];
-const NAV: [string, string, string[]][] = [['/', 'Home', ['/']], ['/resources', 'Resource Hub', ['/resources']], ['/tour', 'Tour', ['/tour', '/explore']], ['/pricing', 'Pricing', ['/pricing']], ['/about', 'About', ['/about']]];
-export const SCHOOLS = 'mailto:arda@eltsuite.com?subject=' + encodeURIComponent('ELT Suite for schools');
+const NAV: [string, string, string[]][] = [['/resources', 'Resource Hub', ['/resources']], ['/tour', 'Tour', ['/tour', '/explore']], ['/schools', 'For schools', ['/schools']], ['/pricing', 'Pricing', ['/pricing']]];
+export const SCHOOLS = mail('ELT Suite for schools');
 export const LEARN_URL = 'https://learn.eltsuite.com/';
 
-export const INVITATION_REQUEST = 'mailto:arda@eltsuite.com?subject=' + encodeURIComponent('ELT Suite invitation request');
+export { AskForInvitation };
+export const EmailSchools = ({ className, children, ...rest }: { className?: string; children: ReactNode; 'aria-describedby'?: string }) => (
+  <EmailLink className={className} href={SCHOOLS} title="ELT Suite for schools" hint="Tell us about your teachers and learners, and what you need. We’ll work out a plan with you." {...rest}>{children}</EmailLink>
+);
 
 // One setting decides every main button on the public pages: Open sign-up in Super Admin →
-// Invitation codes (lib/signup.ts). While it is off the button asks for an invitation (the same email
-// request the pages already use); once it is on it says "Sign up free".
+// Invitation codes (lib/signup.ts). While it is off the button asks for an invitation (an email to us,
+// EmailLink.tsx); once it is on it says "Sign up free".
 export function MainButton({ className = '' }: { className?: string }) {
   const cls = ('pub-button pub-main-button ' + className).trim();
-  return useSignUpOpen() ? <Link className={cls} to="/signin">Sign up free</Link> : <a className={cls} href={INVITATION_REQUEST}>Ask for an invitation</a>;
+  return useSignUpOpen() ? <Link className={cls} to="/signin">Sign up free</Link> : <AskForInvitation className={cls} />;
 }
 
-export function PublicLayout({ children }: { children: ReactNode }) {
+// title: what the browser tab says, when it isn't the name of a public page.
+// about, found: a page whose address isn't in TITLES (a Resource Hub activity) says what it is, and may be found in a search.
+export function PublicLayout({ children, title, about = DESCRIPTION, found = false }: { children: ReactNode; title?: string; about?: string; found?: boolean }) {
   const [menu, setMenu] = useState(false);
   const location = useLocation();
   const toggle = useRef<HTMLButtonElement>(null);
@@ -41,19 +50,19 @@ export function PublicLayout({ children }: { children: ReactNode }) {
     else window.scrollTo(0, 0);
   }, [location.pathname, location.hash]);
   useEffect(() => {
-    document.title = (TITLES[location.pathname] ?? 'Page not found') + ' — ELT Suite';
+    document.title = (title ?? TITLES[location.pathname] ?? 'Page not found') + ' — ELT Suite';
     const url = 'https://eltsuite.com' + location.pathname;
     let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.append(canonical); }
     canonical.href = url;
-    const tags = [['property', 'og:title', document.title], ['property', 'og:description', DESCRIPTION], ['property', 'og:url', url], ['name', 'description', DESCRIPTION], ['name', 'robots', TITLES[location.pathname] ? 'index,follow' : 'noindex,nofollow']];
+    const tags = [['property', 'og:title', document.title], ['property', 'og:description', about], ['property', 'og:url', url], ['name', 'description', about], ['name', 'robots', found || TITLES[location.pathname] ? 'index,follow' : 'noindex,nofollow']];
     for (const [attr, key, value] of tags) {
       let meta = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
       if (!meta) { meta = document.createElement('meta'); meta.setAttribute(attr, key); document.head.append(meta); }
       meta.content = value;
     }
     return () => { canonical?.remove(); document.head.querySelector('meta[name="robots"]')?.remove(); };
-  }, [location.pathname]);
+  }, [location.pathname, title, about, found]);
   return (
     <div className="pub pub-v2">
       <a className="pub-skip" href="#public-main">Skip to content</a>
@@ -82,7 +91,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
         <nav aria-label="Footer">{FOOTER.map(({ heading, links }) => (
           <div className="pub-footer-group" key={heading}><strong>{heading}</strong>
             {links.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}
-            {heading === 'ELT Suite' && <a className="pub-schools" href={SCHOOLS} aria-describedby="pub-schools-note">For schools</a>}
+            {heading === 'ELT Suite' && <EmailSchools className="pub-schools" aria-describedby="pub-schools-note">For schools</EmailSchools>}
             {heading === 'ELT Suite' && <small id="pub-schools-note">For schools: email us, and we’ll work out a plan with you.</small>}
           </div>
         ))}</nav>
@@ -152,9 +161,11 @@ export function AboutPage() {
 
 // ------------------------------------------------------------------ errors
 
-export type PublicErrorKind = 'notFound' | 'restricted' | 'loadFailed' | 'auth' | 'unavailable';
+// Pages for people outside: someone signed in sees the same words under their own bar.
+export type PublicErrorKind = 'notFound' | 'recapGone' | 'restricted' | 'loadFailed' | 'auth' | 'unavailable';
 const ERRORS: Record<PublicErrorKind, { kicker: string; title: string; body: string; action: [string, string] }> = {
   notFound: { kicker: 'PAGE NOT FOUND', title: 'We couldn’t find that page.', body: 'The page may have moved, or the link may no longer be available.', action: ['/', 'Go to the homepage'] },
+  recapGone: { kicker: 'LESSON RECAP', title: 'This link doesn’t work any more.', body: 'Ask the teacher for a new one.', action: ['/', 'Go to the homepage'] },
   restricted: { kicker: 'SIGN IN FIRST', title: 'You need to sign in to see this.', body: 'Sign in with an account that has access to it.', action: ['/signin', 'Sign in'] },
   loadFailed: { kicker: 'SOMETHING WENT WRONG', title: 'This page couldn’t be loaded.', body: 'Check your connection and try again.', action: ['', 'Try again'] },
   auth: { kicker: 'SIGNING IN', title: 'We couldn’t sign you in just now.', body: 'Your link may have expired, or something went wrong on our side. Try signing in again.', action: ['/signin', 'Sign in'] },
@@ -164,8 +175,21 @@ const ERRORS: Record<PublicErrorKind, { kicker: string; title: string; body: str
 export function PublicError({ restricted = false, kind }: { restricted?: boolean; kind?: PublicErrorKind }) {
   const e = ERRORS[kind ?? (restricted ? 'restricted' : 'notFound')];
   const [to, label] = e.action;
+  const { user, profile } = useAuth(), missing = !kind || kind === 'notFound';
+  const inside = !!user && !!profile && missing, name = restricted ? 'Not for this account' : 'Page not found';
+  useEffect(() => { if (inside) document.title = `${name} · ELT Suite`; }, [inside, name]);
+  if (inside) return (
+    <div className="shell">
+      <TopBar app="home" path={[]} title={name} />
+      <main className="dp-msg">
+        <h1>{restricted ? 'You can’t open this page' : 'We couldn’t find that page'}</h1>
+        <p>{restricted ? 'It’s for teachers.' : e.body}</p>
+        <Link className="btn primary" to="/">Go to Home</Link>
+      </main>
+    </div>
+  );
   return (
-    <PublicLayout>
+    <PublicLayout title={kind === 'restricted' || restricted ? 'Sign in' : undefined}>
       <main id="public-main" className="pub-page pub-error">
         <header className="pub-page-hero">
           <span className="pub-kicker">{e.kicker}</span>

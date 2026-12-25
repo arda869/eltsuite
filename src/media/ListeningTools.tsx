@@ -2,6 +2,7 @@ import './listening.css';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { NSelect } from '../components/Select';
+import { Fold } from '../components/Fold';
 import { UiIcon } from '../components/UiIcon';
 import { Window } from '../components/Window';
 import { longPauses, pausePoints, slowLength, slowName, spokenLines, voiceSpans, type Span } from '../lib/listening';
@@ -50,8 +51,6 @@ function useVoices(p: Project, sources: Record<string, Float32Array>, rate: numb
   }, [need, peaks, sources, rate]);
 }
 
-const Part = ({ title, children }: { title: string; children: ReactNode }) => <section className="lt-part"><h5>{title}</h5>{children}</section>;
-
 export function ListeningTools({ p, heard, rate, levels, onMarker, onOpenMarker, onEven, onRepeats, onShorten, onSlower }: {
   p: Project;
   heard: { project: Project; sources: Record<string, Float32Array> };
@@ -62,68 +61,54 @@ export function ListeningTools({ p, heard, rate, levels, onMarker, onOpenMarker,
   onEven: (on: boolean) => void;
   onRepeats: (how: 'line' | number) => void;
   onShorten: (pauses: Span[], keep: number) => void;
-  onSlower: (speed: number) => void;
+  onSlower: () => void;
 }) {
   const points = pausePoints(p), voices = p.tracks.filter((t) => canEven(t) && t.clips.some((c) => c.src !== 'silence'));
   const spoken = spokenLines(p).length > 0;
   const [gap, setGap] = useState('3');
   const [keep, setKeep] = useState(0.5);
-  const [speed, setSpeed] = useState(0.9);
   const voicesIn = useVoices(heard.project, heard.sources, rate);
   const pauses = useMemo(() => (voicesIn ? longPauses(heard.project, voicesIn, keep) : null), [heard.project, voicesIn, keep]);
   const evens = voices.filter((t) => t.even);
+  const [open, setOpen] = useState('');
+  const fold = (id: string, title: string, badge: string, inside: ReactNode) => <Fold id={id} title={title} open={open} setOpen={setOpen} badge={badge || undefined}>{inside}</Fold>;
   return (
     <div className="lt">
-      <h4>Listening tools</h4>
-      <Part title="Markers">
-        <button type="button" className="btn small-btn lt-fit" onClick={onMarker}><UiIcon name="flag" size={13} /> Add a marker <kbd>P</kbd></button>
+      {voices.length > 0 && <label className="switch-row"><span>Even out voices</span><input type="checkbox" role="switch" checked={evens.length === voices.length} onChange={(e) => onEven(e.target.checked)} /></label>}
+      {evens.length > 0 && <dl className="lt-levels">{evens.map((t) => <div key={t.id}><dt>{t.name}</dt><dd><Levels track={t} level={levels[t.id]} /></dd></div>)}</dl>}
+      {fold('points', 'Pause points', points.length ? String(points.length) : '', <>
         {points.length > 0 ? (
-          <>
-            <span className="hint">Pause points. The learner’s player stops at each one.</span>
-            <ol className="lt-points">
-              {points.map((m) => <li key={m.id}><button type="button" onClick={() => onOpenMarker(m)}><b>{short(m.t)}</b><span>{m.ask?.trim() || m.name}</span></button></li>)}
-            </ol>
-          </>
-        ) : <span className="hint">Click a marker to make it a pause point. The learner’s player stops there for a question.</span>}
-      </Part>
-      {voices.length > 0 && (
-        <Part title="Voices">
-          <label className="switch-row"><span>Even out voices</span><input type="checkbox" role="switch" checked={evens.length === voices.length} onChange={(e) => onEven(e.target.checked)} /></label>
-          {evens.length > 0 ? (
-            <dl className="lt-levels">
-              {evens.map((t) => <div key={t.id}><dt>{t.name}</dt><dd><Levels track={t} level={levels[t.id]} /></dd></div>)}
-            </dl>
-          ) : <span className="hint">Brings a quiet speaker up to a loud one. Your volume sliders still work on top.</span>}
-        </Part>
-      )}
-      <Part title="Gaps to repeat">
-        <span className="lt-row">
-          <NSelect aria-label="How long each gap is" value={gap} disabled={!spoken} onChange={(e) => setGap(e.target.value)}>
-            <option value="line">As long as the line</option>
-            {Array.from({ length: 10 }, (_, i) => <option key={i} value={String(i + 1)}>{i + 1} {i ? 'seconds' : 'second'}</option>)}
-          </NSelect>
-          <button type="button" className="btn small-btn" aria-label="Add gaps to repeat" disabled={!spoken} onClick={() => onRepeats(gap === 'line' ? 'line' : Number(gap))}>Add</button>
-        </span>
-        <span className="hint">{spoken ? 'A silence after each line, so learners can say it again.' : 'Add a script first, so we know where each line ends.'}</span>
-      </Part>
-      <Part title="Shorten pauses">
-        <span className="daw-lab" id="lt-keep">Longest pause to keep</span>
-        <span className="daw-row">
+          <ol className="lt-points">
+            {points.map((m) => <li key={m.id}><button type="button" onClick={() => onOpenMarker(m)}><b>{short(m.t)}</b><span>{m.ask?.trim() || m.name}</span></button></li>)}
+          </ol>
+        ) : <span className="hint">The learner’s player stops at a pause point for a question.</span>}
+        <button type="button" className="btn small-btn lt-fit" onClick={onMarker}>Add a marker</button>
+      </>)}
+      {fold('gaps', 'Gaps to repeat', '', spoken ? (
+        <>
+          <span className="hint">A silence after each line, so learners can say it again.</span>
+          <span className="lt-row">
+            <NSelect aria-label="How long each gap is" value={gap} onChange={(e) => setGap(e.target.value)}>
+              <option value="line">As long as the line</option>
+              {Array.from({ length: 10 }, (_, i) => <option key={i} value={String(i + 1)}>{i + 1} {i ? 'seconds' : 'second'}</option>)}
+            </NSelect>
+            <button type="button" className="btn small-btn" aria-label="Add gaps to repeat" onClick={() => onRepeats(gap === 'line' ? 'line' : Number(gap))}>Add</button>
+          </span>
+        </>
+      ) : <span className="hint">Add a script first, so we know where each line ends.</span>)}
+      {fold('pauses', 'Shorter pauses', '', <>
+        <label className="sx-set"><span id="lt-keep">Longest pause to keep</span><b>{keep.toFixed(1)} s</b>
           <input type="range" min={0.3} max={1} step={0.1} value={keep} aria-labelledby="lt-keep" aria-valuetext={`${keep.toFixed(1)} seconds`} onChange={(e) => setKeep(Math.round(Number(e.target.value) * 10) / 10)} />
-          <b className="daw-val">{keep.toFixed(1)} s</b>
-        </span>
+        </label>
         <span className="lt-row">
-          <button type="button" className="btn small-btn" disabled={!pauses?.length} onClick={() => pauses && onShorten(pauses, keep)}>Shorten pauses</button>
-          <span className="hint" role="status">{!pauses ? 'Looking for pauses…' : pauses.length ? `${pauses.length} ${pauses.length === 1 ? 'pause' : 'pauses'} longer than ${keep.toFixed(1)} s` : `No pauses longer than ${keep.toFixed(1)} s`}</span>
+          <button type="button" className="btn small-btn" disabled={!pauses?.length} onClick={() => pauses && onShorten(pauses, keep)}>{pauses?.length ? `Shorten ${pauses.length} ${pauses.length === 1 ? 'pause' : 'pauses'}` : 'Shorten pauses'}</button>
+          <span className="hint" role="status">{!pauses ? 'Looking for pauses…' : pauses.length ? '' : 'None that long'}</span>
         </span>
-      </Part>
-      <Part title="A slower version">
-        <span className="lt-row">
-          <Speeds value={speed} onChange={setSpeed} />
-          <button type="button" className="btn small-btn" aria-label="Make a slower version" onClick={() => onSlower(speed)}>Make</button>
-        </span>
+      </>)}
+      {fold('slower', 'Slower version', '', <>
         <span className="hint">For a lower level. It is a new recording, and this one stays as it is.</span>
-      </Part>
+        <button type="button" className="btn small-btn lt-fit" onClick={onSlower}>Make a slower version…</button>
+      </>)}
     </div>
   );
 }
@@ -143,8 +128,8 @@ const Speeds = ({ value, onChange, disabled }: { value: number; onChange: (v: nu
   </span>
 );
 
-export function SlowerWindow({ p, title, speed: first, onMake, onClose }: { p: Project; title: string; speed: number; onMake: (speed: number, step: (p: number) => void, off: () => boolean) => Promise<void>; onClose: () => void }) {
-  const [speed, setSpeed] = useState(first);
+export function SlowerWindow({ p, title, onMake, onClose }: { p: Project; title: string; onMake: (speed: number, step: (p: number) => void, off: () => boolean) => Promise<void>; onClose: () => void }) {
+  const [speed, setSpeed] = useState(0.9);
   const [done, setDone] = useState<number | null>(null);
   const [error, setError] = useState('');
   const off = useRef(false);
@@ -219,44 +204,8 @@ export function MarkerCard({ marker: m, at, full, onChange, onDelete, onClose }:
   );
 }
 
-// Everything a recording can be taken out as. A file being made says so in its own row.
+// What a recording can be taken out as.
 export type FileKind = 'mp3' | 'wav' | 'txt' | 'vtt' | 'srt';
-export function DownloadCard({ mp3, wav, busy, error, onGet, onClose }: { mp3: string; wav: string; busy: FileKind | ''; error: string; onGet: (k: FileKind) => void; onClose: () => void }) {
-  const card = useRef<HTMLDivElement>(null);
-  const latest = useRef(onClose);
-  latest.current = onClose;
-  const [room, setRoom] = useState<number>();
-  useLayoutEffect(() => {
-    const put = () => setRoom(window.innerHeight - card.current!.getBoundingClientRect().top - 8);
-    put();
-    window.addEventListener('resize', put);
-    return () => window.removeEventListener('resize', put);
-  }, []);
-  useEffect(() => {
-    card.current?.querySelector('button')?.focus();
-    const away = (e: MouseEvent) => { if (!card.current?.contains(e.target as Node)) latest.current(); };
-    document.addEventListener('mousedown', away);
-    return () => document.removeEventListener('mousedown', away);
-  }, []);
-  const row = (k: FileKind, label: string, hint: string) => (
-    <button key={k} type="button" className="lt-file" disabled={!!busy} onClick={() => onGet(k)}><b>{label}</b><span>{busy === k ? 'Getting it ready…' : hint}</span></button>
-  );
-  return (
-    <div ref={card} className="sx-savepop lt-files" style={{ maxHeight: room }} role="dialog" aria-label="Download">
-      <strong>The whole sound</strong>
-      {row('mp3', 'MP3', mp3)}
-      {row('wav', 'WAV', `The best quality, a bigger file · ${wav}`)}
-      <strong>Words</strong>
-      {row('txt', 'The script', 'Text, with speakers')}
-      {row('vtt', 'Captions · WebVTT', 'For web pages and video players')}
-      {row('srt', 'Captions · SRT', 'For other video editors')}
-      <span className="hint">Sound cues like (cups and spoons) go into the captions too.</span>
-      <span className="hint">Downloads are made from what you see now, saved or not.</span>
-      {error && <span className="hint warn" role="alert">{error}</span>}
-      <span className="sr" role="status">{busy ? 'Getting it ready…' : ''}</span>
-    </div>
-  );
-}
 
 // Background noise between the three settings: it cleans when the slider is let go.
 export function NoiseFiner({ value, onSet }: { value: number; onSet: (v: number) => void }) {

@@ -8,7 +8,6 @@ import type { ClassDoc } from '../lib/classes';
 import { theme } from '../lib/themes';
 import { useClassmates } from '../lib/learners';
 import { LearnerBar } from '../components/LearnerBar';
-import { LearnerNav } from './ColleaguesPage';
 import { DiscussionBoard } from '../components/Discussion';
 import { NoticeToasts } from '../components/NoticeToasts';
 
@@ -31,8 +30,7 @@ export function LearnerDiscussion() {
   return (
     <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
       <NoticeToasts classId={classId} to={profile.learnerId} link={(i, tk) => (i === 'disc' ? `/discuss/${tk}` : `/learn/${i}?task=${tk}`)} />
-      <LearnerBar classId={classId} c={c} here="Discussion" />
-      <LearnerNav on="discuss" phoneOnly />
+      <LearnerBar classId={classId} c={c} title="Discussion" on="discuss" />
       <PageFrame kind="read">
         {c && <DiscussionBoard c={c} me={{ uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false }} people={people} open={tid ?? null} onOpen={(id) => navigate(id ? `/discuss/${id}` : '/discuss')} threadLink={(id) => `/discuss/${id}`} />}
       </PageFrame>

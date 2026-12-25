@@ -74,7 +74,9 @@ function FileAway({ to, className, children }: { to: string; className: string; 
   const { pathname } = useLocation();
   return onPeople(pathname) ? <FileLink to={to} className={className}>{children}</FileLink> : <a className={className} href={to} target="_blank" rel="noopener">{children}</a>;
 }
-export function FileCard({ id, hint }: { id: string; hint?: Msg['file'] }) {
+/** Sent with “Get a copy”: opening it asks the person to make their own. */
+export const sentAsCopy = (m: Msg) => /\/doc\/[A-Za-z0-9_-]{8,}\?copy\b/.test(m.text ?? '');
+export function FileCard({ id, hint, copy }: { id: string; hint?: Msg['file']; copy?: boolean }) {
   const d = useSharedDoc(id);
   const kind = (d?.kind ?? hint?.kind ?? 'doc') as DocKind;
   const title = d?.title || hint?.title || 'A file';
@@ -89,7 +91,7 @@ export function FileCard({ id, hint }: { id: string; hint?: Msg['file'] }) {
   const what = kind === 'file' && d?.file ? `${fileKindName(d.file.name)} · ${sizeText(d.file.bytes)}` : KIND_LABEL[kind] ?? 'File';
   const sub = kind === 'file' && d?.file ? extOf(d.file.name) : undefined;
   return (
-    <FileAway className={'msg-file k-' + kind} to={`/doc/${id}`}>
+    <FileAway className={'msg-file k-' + kind} to={`/doc/${id}${copy ? '?copy' : ''}`}>
       <span className="msg-file-prev" aria-hidden="true">
         {kind === 'pdf' && page ? <PdfThumb src={'file:' + id} n={0} size={page} /> : <FileIcon kind={kind as FileKind} size={54} sub={sub} />}
       </span>
@@ -101,7 +103,7 @@ export function FileCard({ id, hint }: { id: string; hint?: Msg['file'] }) {
         </span>
       </span>
       <span className="msg-file-open">
-        Open <UiIcon name="next" size={13} />
+        {copy ? 'Make my copy' : 'Open'} <UiIcon name="next" size={13} />
       </span>
     </FileAway>
   );

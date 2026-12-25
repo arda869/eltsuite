@@ -17,6 +17,17 @@
 .task-frame[data-density='dense'][data-lesson-style='young'] { --dn-space: .7; --dn-line: .925; }
 .task-frame[data-density='dense'][data-lesson-style='exam'] { --dn-space: .68; --dn-line: .92; }
 
+/* A box is mostly frame, so its padding gives the most: half above and below, and less at the sides (--dn-side). */
+.task-frame[data-density='dense'] .tbox { --dn-space: .5; --dn-side: .7; }
+/* Lists and boxes to write in. */
+:where(.task-frame[data-density='dense'] .frame-body :is(ul, ol):not(.ca *)) { margin-block: calc(16px * var(--dn-space, 1)); }
+:where(.task-frame[data-density='dense'] .frame-body li > :is(ul, ol):not(.ca *)) { margin-block: 0; }
+
+/* A calendar's rows. */
+.task-frame[data-density='dense'] .frame-body .cal-cell:not(.cal-mcell) { min-height: 34px; }
+/* Boxes to write in. */
+.task-frame[data-density='dense'] .frame-body textarea:where(:not(.ca *)) { padding-block: 5px; }
+
 /* What two numbers can't say: gaps of a pixel or two, and rows whose height comes from something inside. */
 .task-frame[data-density='dense']:not([data-lesson-style='young']) .frame-body :is(.stacked-choice .stack, .match-left, .match-right, .opts, .mcq-options) { gap: 0; }
 .task-frame[data-density='dense']:not([data-lesson-style='young']) .frame-body :is(.mcq-q, .stacked-choice) .opt { padding-block: 1px; }
@@ -28,3 +39,8 @@
 @media (pointer: coarse) {
   .task-frame[data-density='dense'] .frame-body :is(.mcq-q .opt, .stacked-choice .opt, .match-item, .bank-word, .pq-odd-chip, .pq-pin, .pq-sent, .rf-person, .rf-pill, .rf-check, .reveal-btn, .st-next, .ca-fsw-row button) { min-height: 32px; }
 }
+
+/* A word list stops where its words end, and how to use it sits beside it. */
+.task-frame[data-density='dense'] .word-bank-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+.task-frame[data-density='dense'] .word-bank { width: fit-content; max-width: 100%; }
+.task-frame[data-density='dense'] .bank-hint { margin-top: 0; }
