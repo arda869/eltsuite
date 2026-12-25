@@ -1,5 +1,6 @@
 // Shared by scheduled storage accounting and tests. Metadata remains until all payloads are gone.
 import { placesOf, teachesIn } from '../functions/media/places.js';
+import { ownsWords } from '../functions/collab/owner.js';
 export const BIN_RETENTION_MS = 30 * 864e5;
 export const dueForPurge = (data, now = Date.now()) => Number.isFinite(data.deletedAt) && data.deletedAt > 0 && (data.deletedAt <= now - BIN_RETENTION_MS || (Number.isFinite(data.purgeRequestedAt) && data.purgeRequestedAt > 0));
 export async function purgeFileBin(db, rtdb, now = Date.now()) {
@@ -25,7 +26,9 @@ export async function purgeFileBin(db, rtdb, now = Date.now()) {
           await head.delete();
         }
       } else if (data.docKey) {
-        await rtdb.ref('collab/' + data.docKey.replace(/[.#$[\]]/g, '_')).remove();
+        // The words go with the file they were made for, never with another record that names them.
+        const key = data.docKey.replace(/[.#$[\]]/g, '_');
+        if (await ownsWords(db, rtdb, key, { id: row.id, owner: data.owner, createTime: row.createTime })) await rtdb.ref('collab/' + key).remove();
       }
       await db.recursiveDelete(row.ref);
       removed++;

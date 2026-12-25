@@ -8,6 +8,7 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { mergeKey, splitKey } from '../ai/import-question-core.js';
+import { documentKey, ownerOf } from '../collab/owner.js';
 import { cleanName, newCode, uniqueName } from '../quiz/engine.js';
 
 const ID = /^[A-Za-z0-9_-]{1,150}$/;
@@ -534,7 +535,10 @@ export async function deleteSession(db, classId, context) {
   await removeGuests(db, classId, context);
   for (const entry of (await db.collection(`classes/${classId}/collabs`).get()).docs) {
     if (entry.get('fileDoc')) { await db.doc(`sharedDocs/${entry.get('fileDoc')}`).update({ [`classes.${classId}`]: FieldValue.delete() }).catch(() => {}); continue; }
-    const keys = Object.keys((await realtime.ref(`collabAccessIndex/${entry.id}/keys`).get()).val() ?? {});
+    // Only documents that began in this lesson go with it.
+    const kept = documentKey(entry.id) && await ownerOf(db, realtime, entry.id, { record: ref.path, by: snap.get('teacherId'), made: entry.createTime?.toMillis?.() ?? Date.now() });
+    if (kept?.owner.record !== ref.path) continue;
+    const keys = Object.keys(kept.keys ?? {});
     for (const key of new Set([entry.id, `${entry.id}~t`, ...keys])) if (key.startsWith(entry.id)) { await realtime.ref(`collab/${key}`).remove(); await realtime.ref(`collabAccess/${key}`).remove(); }
     await realtime.ref(`collabAccessIndex/${entry.id}`).remove();
   }

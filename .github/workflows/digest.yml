@@ -32,6 +32,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/functions" && cp functions/push-delivery.js functions/package.json "$RUNNER_TEMP/functions/"
           mkdir -p "$RUNNER_TEMP/functions/notifications" && cp functions/notifications/email-layout.js functions/notifications/invitation-emails.js functions/notifications/invitation-copy.json functions/notifications/invitation-delivery-logic.js "$RUNNER_TEMP/functions/notifications/"
           mkdir -p "$RUNNER_TEMP/functions/learning" && cp functions/learning/recording-core.js functions/learning/recording-days.js "$RUNNER_TEMP/functions/learning/"
+          mkdir -p "$RUNNER_TEMP/functions/collab" && cp functions/collab/owner.js "$RUNNER_TEMP/functions/collab/"
           mkdir -p "$RUNNER_TEMP/functions/media" && cp functions/media/places.js "$RUNNER_TEMP/functions/media/"
           # The app's own repeat rules (src/lib/repeat.ts), for meeting invitations.
           npx --yes esbuild@0.24.0 src/lib/repeat.ts --bundle --format=esm --platform=node --outfile="$RUNNER_TEMP/d/repeat.mjs" --log-level=warning || echo "Could not build the repeat rules this time."

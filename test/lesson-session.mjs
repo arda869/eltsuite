@@ -46,6 +46,7 @@ class MemoryDB {
         && filters.every(([field, op, value]) => { const has = at(data, field); return op === '==' ? has === value : has !== undefined && has !== null && has <= value; })).map(([key]) => this.snap(key)) }),
     };
   }
+  collectionGroup(name) { return { select: () => ({ get: async () => ({ docs: [...this.rows.keys()].filter(key => key.split('/').at(-2) === name).map(key => this.snap(key)) }) }) }; }
   batch() { const work = []; return { set: (ref, v, o) => work.push(() => this.write(ref.path, v, o)), update: (ref, v) => work.push(() => ref.update(v)), delete: ref => work.push(() => ref.delete()), commit: async () => { for (const step of work) await step(); } }; }
   async runTransaction(run) { const work = []; const result = await run({ get: ref => ref.get(), set: (ref, v, o) => work.push(() => this.write(ref.path, v, o)), update: (ref, v) => work.push(() => ref.update(v)), delete: ref => work.push(() => ref.delete()) }); for (const step of work) await step(); return result; }
   async recursiveDelete(ref) { if (this.failDelete && ref.path.includes(this.failDelete)) { this.failDelete = ''; throw new Error('The connection dropped'); } for (const key of [...this.rows.keys()]) if (key === ref.path || key.startsWith(ref.path + '/')) this.rows.delete(key); }
@@ -57,6 +58,7 @@ class MemoryRealtime {
     return {
       get: async () => ({ val: () => { if (this.rows.has(path)) return copy(this.rows.get(path)); for (const [key, value] of this.rows) if (path.startsWith(key + '/')) return copy(at(value, path.slice(key.length + 1).replaceAll('/', '.'))) ?? null; return null; } }),
       set: async value => { this.rows.set(path, copy(value)); },
+      transaction: async change => { const next = change(copy(this.rows.get(path)) ?? null); if (next !== undefined) this.rows.set(path, copy(next)); return { committed: next !== undefined }; },
       remove: async () => { for (const key of [...this.rows.keys()]) if (key === path || key.startsWith(path + '/')) this.rows.delete(key); },
     };
   }
@@ -298,6 +300,9 @@ test('clean-up ends what was left open, removes accounts after the grace, and de
   for (const node of ['sessions', 'copies']) realtime.rows.set(`${node}/${classId}`, { x: 1 });
   realtime.rows.set(`collab/story-${classId}~g1`, { snap: 'words' }); realtime.rows.set(`collabAccessIndex/story-${classId}`, { keys: { [`story-${classId}~g1`]: true } });
 
+  // A document of another class, listed in the lesson too, stays with that class.
+  db.rows.set(`classes/${classId}/collabs/class-words`, { scope: 'class' }); realtime.rows.set('collab/class-words', { snap: 'words' }); realtime.rows.set('collabAccessIndex/class-words', { owner: { record: 'classes/class-1', by: 'anna' }, keys: { 'class-words': true } });
+
   assert.deepEqual(await tidySessions(db, T0 + 1000, context), { ended: 0, guests: 0, deleted: 0, failed: 0 });
   const over = T0 + SESSION_MS;
   assert.equal((await tidySessions(db, over, context)).ended, 1);
@@ -318,7 +323,7 @@ test('clean-up ends what was left open, removes accounts after the grace, and de
   assert.deepEqual([...db.rows.keys()].filter(path => path.includes(classId)), []);
   assert.deepEqual([...realtime.rows.keys()].filter(path => path.includes(classId)), []);
   assert.deepEqual([...db.rows.keys()].filter(path => /^quiz|^classCodes|^resourceLessonCodes/.test(path)), []);
-  assert.ok(db.rows.has('classes/class-1')); assert.ok(db.rows.has('sharedDocs/file-1/tasks/t1')); assert.ok(realtime.rows.has('collab/story~t'));
+  assert.ok(db.rows.has('classes/class-1')); assert.ok(db.rows.has('sharedDocs/file-1/tasks/t1')); assert.ok(realtime.rows.has('collab/story~t')); assert.ok(realtime.rows.has('collab/class-words'));
 });
 
 test('the earlier service starts nothing new, and both are deployed with the clean-up', () => {
