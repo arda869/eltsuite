@@ -2818,6 +2818,11 @@ const J = {
     const bad = await p.evaluate(() => { const r = [...CSS.highlights.get('elt-spelling')].find((x) => x.toString() === 'partnr').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
     await p.mouse.click(bad.x, bad.y, { button: 'right' }); await menu.locator('.ctx-spell').getByRole('menuitem', { name: 'partner', exact: true }).click();
     if (!/Work with a partner now/.test(await instr.innerText())) throw Error('The suggestion did not go into the instruction: ' + await instr.innerText());
+    // Make Version B in the task list makes one version.
+    const count = () => p.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k, v]) => k.includes('/tasks/') && v.variant === 'B').length), had = await count();
+    await p.locator('.task-row').last().click({ button: 'right' }); await menu.getByRole('menuitem', { name: 'Make Version B' }).click();
+    await p.locator('.task-list .task-row:has-text("Version B")').first().waitFor(); await p.waitForTimeout(800);
+    if (await count() !== had + 1) throw Error('Make Version B made ' + (await count() - had) + ' versions.');
     // The Paper view: a page break is one step, and Ctrl+Z takes it off again.
     await p.evaluate(() => (localStorage.setItem('ll.sheetView', '1'), window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' }))));
     const block = p.locator('.sh-block.pick').nth(1); await block.waitFor(); await block.click({ button: 'right' }); await menu.waitFor(); has = await rows();

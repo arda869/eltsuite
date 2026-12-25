@@ -1588,7 +1588,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       const { breakBefore: _old, ...rest } = tasksToday.current.find((x) => x.id === id)?.print ?? {};
       return setTaskFlags(classId, itemId, id, { print: to ? { ...rest, breakBefore: to } : rest });
     };
-    void put(kind).then(() => showUndo(!kind ? 'Break removed.' : kind === 'page' ? 'Starts on a new page.' : 'Starts in the next column.', () => put(was))).catch(() => setCopyMsg('We couldn’t save the break just now. Check your connection and try again.'));
+    const saved = put(kind);
+    // At once, not when the save has come back: Ctrl+Z straight after is about this.
+    showUndo(!kind ? 'Break removed.' : kind === 'page' ? 'Starts on a new page.' : 'Starts in the next column.', () => put(was));
+    void saved.catch(() => setCopyMsg('We couldn’t save the break just now. Check your connection and try again.'));
   };
   // Where a task's activity prints. Moving it is one step, and Undo (or Ctrl+Z) puts it back.
   const tasksToday = useRef(tasks);
