@@ -358,7 +358,7 @@ export function boxInStyle(node: JSONContent, style: string): JSONContent {
     const f = take(['meta', 'label']);
     if (has.has('label')) { attrs.label = title; moved.push({ title, f, by: source }); } else put(title, f, false, true);
   } else if (goes('label')) put(say('label'), take(['label']), false, true);
-  const small = ['paper', 'meta', 'rating', 'extra', 'price'].filter((k) => (k === 'rating' ? had.has(k) && !has.has(k) && !!ratingOf(m) : goes(k)));
+  const small = ['paper', 'meta', 'extra', 'price', 'rating'].filter((k) => (k === 'rating' ? had.has(k) && !has.has(k) && !!ratingOf(m) : goes(k)));
   if (small.length) { const t = small.map((k) => (k === 'rating' ? starsOf(m) : say(k))).join(' · '); put(t, take(small)); }
   if (goes('src')) {
     const pic = String(attrs.src);

@@ -715,8 +715,8 @@ a.btn.primary { color: #ffffff; }
 .tbox-mailhead .k { color: var(--soft); }
 .tbox-mailhead .v { font-weight: 600; }
 .tbox.s-email .tbox-body { padding: calc(12px * var(--dn-space, 1)) calc(18px * var(--dn-side, 1)) calc(14px * var(--dn-space, 1)); }
-.tbox.s-notebook { background: var(--paper) repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule) - 1px), #dfe6ee calc(var(--rule) - 1px), #dfe6ee var(--rule)); --rule: calc(1.65em * var(--dn-line, 1)); background-position: 0 calc(14px * var(--dn-space, 1)); padding: calc(14px * var(--dn-space, 1)) 18px calc(14px * var(--dn-space, 1)) 46px; border: 1px solid #e4e4e2; border-radius: 6px; position: relative; }
-.tbox.s-notebook::before { content: ''; position: absolute; left: 32px; top: 0; bottom: 0; width: 1px; background: #e8b9b1; }
+.tbox.s-notebook { background: var(--paper) repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule) - 1px), var(--nb-line, #dfe6ee) calc(var(--rule) - 1px), var(--nb-line, #dfe6ee) var(--rule)); --rule: calc(1.65em * var(--dn-line, 1)); background-position: 0 calc(14px * var(--dn-space, 1)); padding: calc(14px * var(--dn-space, 1)) 18px calc(14px * var(--dn-space, 1)) 46px; border: 1px solid #e4e4e2; border-radius: 6px; position: relative; }
+.tbox.s-notebook::before { content: ''; position: absolute; left: 32px; top: 0; bottom: 0; width: 1px; background: var(--nb-margin, #e8b9b1); }
 .tbox.s-notebook .tbox-body p { margin: 0; }
 .tbox.s-notebook .tbox-title { font-family: var(--serif); text-transform: none; letter-spacing: 0; font-size: 16px; color: var(--ink); margin: 0; }
 .tbox.s-sticky { background: var(--tone); padding: calc(18px * var(--dn-space, 1)) calc(20px * var(--dn-side, 1)); width: fit-content; max-width: min(100%, 420px); box-shadow: 0 10px 18px rgba(51,48,44,0.10); transform: rotate(0.8deg); border-radius: 2px 2px 14px 2px; }
@@ -4503,7 +4503,7 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 :root[data-theme='dark'] .tbox.t-rose { --tone: #38231f; --tone-line: #604039; --tone-ink: #ceb0ac; }
 :root[data-theme='dark'] .tbox.s-paper { background: #4a380d; border: 1px solid #5c503d; }
 :root[data-theme='dark'] .tbox-chrome .dots i { background: #2c2c2b; }
-:root[data-theme='dark'] .tbox.s-notebook { border: 1px solid #4e4e4b; }
+:root[data-theme='dark'] .tbox.s-notebook { --nb-line: #45484d; --nb-margin: #8a5a54; border: 1px solid #4e4e4b; }
 :root[data-theme='dark'] .tbox.s-sticky.t-grey { --tone: #433c14; --tone-ink: #d7cca3; }
 /* Revealed answers */
 :root[data-theme='dark'] .reveal-ans { background: #253227; }
