@@ -139,18 +139,30 @@ export function suggestionKeeper(store, { now = Date.now, log = () => {} } = {})
     }
   };
 
+  // One at a time in a document, in the order they came.
+  const inTurn = (key, run) => {
+    const turn = (lines.get(key) ?? Promise.resolve()).then(run).catch((e) => { log(String(e?.message ?? e)); return 'again'; });
+    lines.set(key, turn);
+    void turn.then(() => { if (lines.get(key) === turn) lines.delete(key); });
+    return turn;
+  };
+
   /** 'ok', 'refused', or 'again' (try again in a moment). With `start` instead of a change: the document's first text. */
   return async (uid, data) => {
     const { key, update, client, start } = data ?? {};
     if (!goodKey(key) || !goodKey(uid)) return 'refused';
     if (start !== undefined) {
       if (typeof start !== 'string' || (start && !goodKey(start))) return 'refused';
-      try {
+      return inTurn(key, async () => {
         if (!(await store.may(key, uid))) return 'refused';
+        // Begun means there is something in it: a page also saves who is writing, which can come first.
+        const { doc: there } = await load(key), begun = there.getXmlFragment('default').length > 0 || there.getMap('layout').size > 0;
+        there.destroy();
+        if (begun) return 'ok';
         const first = await store.begin(key, start);
         if (first) { const doc = firstText(first); await store.save(key, { u: base64(Y.encodeStateAsUpdate(doc)), by: 'start', c: doc.clientID }, []); forget(key); }
         return 'ok';
-      } catch (e) { log(String(e?.message ?? e)); return 'again'; }
+      });
     }
     if (typeof update !== 'string' || !update || update.length > MOST_BYTES * 1.4 || !Number.isSafeInteger(client) || client < 0) return 'refused';
     if (update.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(update)) return 'refused';
@@ -160,12 +172,6 @@ export function suggestionKeeper(store, { now = Date.now, log = () => {} } = {})
     if (often.size > 2000) often.clear();
     often.set(uid, count?.minute === minute ? { minute, n: count.n + 1 } : { minute, n: 1 });
     if (often.get(uid).n > OFTEN) return 'again';
-    // One at a time in a document, in the order they came.
-    const turn = (lines.get(key) ?? Promise.resolve()).then(async () => {
-      try { return (await store.may(key, uid)) ? await one(uid, key, u, client) : 'refused'; } catch (e) { log(String(e?.message ?? e)); return 'again'; }
-    });
-    lines.set(key, turn);
-    void turn.then(() => { if (lines.get(key) === turn) lines.delete(key); });
-    return turn;
+    return inTurn(key, async () => ((await store.may(key, uid)) ? one(uid, key, u, client) : 'refused'));
   };
 }

@@ -71,8 +71,12 @@ const { databaseStore } = await import('../functions/collab/suggest.js'), { sugg
 const keeper = suggestionKeeper(databaseStore(rt, db));
 assert.equal(await keeper('zoe', { key: 'd1', start: 'c1' }), 'refused');
 assert.equal(await keeper('lea', { key: 'd1', start: 'c2' }), 'ok'); assert.equal(await read('collab/d1/u'), null, 'another class');
+// Who is writing is saved first here, as a page may do.
+const Y = await import('yjs'), page = new Y.Doc(); new Y.PermanentUserData(page).setUserMapping(page, page.clientID, 'lea');
+assert.equal(await keeper('lea', { key: 'd1', update: Buffer.from(Y.encodeStateAsUpdate(page)).toString('base64'), client: page.clientID }), 'ok');
+assert.equal(Object.values(await read('collab/d1/u')).length, 1);
 await Promise.all([keeper('lea', { key: 'd1', start: 'c1' }), keeper('lea', { key: 'd1', start: 'c1' })]);
-const rows = Object.values(await read('collab/d1/u')); assert.equal(rows.length, 1, 'once, whoever is first');
+const rows = Object.values(await read('collab/d1/u')); assert.equal(rows.length, 2, 'once, whoever is first'); assert.equal(rows.filter((r) => r.by === 'start').length, 1);
 const doc = firstText({ content: start.content, pt: 10.5 });
 assert.equal(doc.getXmlFragment('default').toString(), '<paragraph>Correct this.</paragraph>'); assert.equal(doc.getMap('layout').get('pt'), 10.5);
 console.log('PASS Who may only suggest is worked out again once, with the starting texts their documents need');

@@ -119,6 +119,22 @@ try {
       assert.equal(before, 0); assert.equal((await rows()).snap, null, 'nobody folded it or kept a version for them');
       await l.close();
     },
+    'an empty document, for somebody who can only suggest': async () => {
+      const learner = await t.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).find(([k, v]) => /^users\/[^/]+$/.test(k) && v.role === 'learner')[0].slice(6));
+      // A lesson's document nobody has opened begins with the lesson's starting text, and they can suggest at once.
+      await t.evaluate(async ([start]) => { const f = await import('/test/mock/firestore.ts'); await f.setDoc(f.doc({}, 'classes', 'class1', 'collabs', 'startkey'), { title: 'Correct this', kind: 'doc', scope: 'class', modes: ['suggest', 'comment'], start: JSON.stringify(start), textSize: 10.5 }); }, [{ type: 'doc', content: [P('She go to school.')] }]);
+      const l = await as(learner); await l.goto(`${base}/doc/k/startkey?kind=doc&t=Correct&c=class1&m=suggest,comment`); await ready(l);
+      await until(() => lines(l).then((x) => x[0]), 'She go to school.', 'the starting text');
+      await choose(l, 'to school', 0); await l.keyboard.type('every day '); await until(() => t.evaluate(() => Object.values(JSON.parse(localStorage.mockrtdb).collab.startkey.u ?? {}).length > 1), true, 'saved');
+      await l.reload(); await ready(l); await until(() => lines(l).then((x) => x[0]), 'She go {+every day +}to school.', 'still there');
+      await l.close();
+      // A file whose first text is only made on its owner's page says so until then.
+      const id = await t.evaluate(async () => { const id = await (await import('/src/lib/sharedDocs.ts')).newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'doc', 'From Word'); await (await import('/src/lib/fileStore.ts')).saveStart(id, '<p>From the Word file.</p>'); return id; });
+      await share(id, 't-lena', 'suggest', 'Lena Park');
+      const w = await as('t-lena'); await open(w, id); await w.getByText('Nothing is here yet').waitFor();
+      await open(t, id); await until(() => lines(w).then((x) => x[0]), 'From the Word file.', 'there once somebody who can edit has opened it'); await w.getByText('Nothing is here yet').waitFor({ state: 'detached' });
+      await w.close();
+    },
     'somebody who can only comment': async () => {
       const id = await fresh('Commenting', P('The cat sat on the mat.'));
       await share(id, 't-lena', 'comment', 'Lena Park');

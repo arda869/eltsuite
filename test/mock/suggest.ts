@@ -24,7 +24,7 @@ export const suggestStore = () => ({
     await update(at(key, 'u'), Object.fromEntries(keys.map((k) => [k, null])));
   },
   begin: async (key: string, classId: string) => {
-    if (!classId || (await val(key, 'u')) || (await val(key, 'snap'))) return null;
+    if (!classId) return null;
     const lesson = (await getDoc(doc(db, 'classes', classId, 'collabs', key.replace(/~[glp][A-Za-z0-9_-]+$/, '')))).data();
     if (!lesson || (!lesson.start && !lesson.textSize)) return null;
     const claim = await runTransaction(at(key, 'init'), (was) => (was ? undefined : { at: Date.now() }));

@@ -39,8 +39,6 @@ export function databaseStore(db, files, stamp = ServerValue.TIMESTAMP) {
       if (file?.get('start')) return null; // the whole of it is made on the owner's page
       const pt = Number((lesson ?? file)?.get('textSize')) || 0, words = lesson?.get('start'), content = typeof words === 'string' && words ? JSON.parse(words).content ?? [] : [];
       if (!pt && !content.length) return null;
-      const there = await Promise.all(['u', 'snap'].map((part) => db.ref(`collab/${key}/${part}`).limitToFirst(1).get()));
-      if (there.some((x) => x.exists())) return null;
       const claim = await db.ref(`collab/${key}/init`).transaction((was) => (was ? undefined : { at: Date.now() }));
       return claim.committed ? { content, pt } : null;
     },
