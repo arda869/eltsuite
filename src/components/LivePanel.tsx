@@ -18,7 +18,7 @@ import { saveMark, setCorrection, type Correction, type Mark } from '../lib/task
 import { addAnnotation, removeAnnotation, DEFAULT_CODES, type Annotation, type Code } from '../lib/annotations';
 import { AnswerMarkup } from './AnswerMarkup';
 import { packLabel } from '../lib/pack';
-import { criteriaOf, markFrom, markShown } from '../lib/rubric';
+import { criteriaOf, markFrom, markShown, outOf } from '../lib/rubric';
 import { useClassAvatars } from '../lib/avatars';
 import { Avatar } from './avatars';
 import './live-panel.css';
@@ -511,7 +511,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer, content,
               const m = draft[q.id] ?? { score: null, comment: '' };
               const open = ungradedQuestion(q.id, answerKey, nodes);
               const count = countWords(textOf(answer.responses?.[q.id])), min = Number(nodes[q.id]?.attrs?.minWords) || 0, max = Number(nodes[q.id]?.attrs?.maxWords) || 0;
-              const out = criteriaOf(nodes[q.id]?.attrs)?.reduce((sum, criterion) => sum + criterion.max, 0) ?? ((nodes[q.id]?.attrs?.points as number) || 5);
+              const out = outOf(nodes[q.id]?.attrs);
               return (
                 <div key={q.id} className="mark-block">
                 <div className="mark-paper">

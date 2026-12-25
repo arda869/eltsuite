@@ -992,7 +992,7 @@ a.btn.primary { color: #ffffff; }
 
 /* Boxes */
 .pk-boxes-layout { display: flex; flex-direction: column; gap: calc(22px * var(--dn-space, 1)) 22px; }
-.pk-boxes { display: grid; grid-template-columns: repeat(var(--cols), 92px); gap: calc(26px * var(--dn-space, 1)) 22px; padding-top: calc(18px * var(--dn-space, 1)); }
+.pk-boxes-layout > .pk-boxes { display: grid; grid-template-columns: repeat(var(--cols), 92px); gap: calc(26px * var(--dn-space, 1)) 22px; padding-top: calc(18px * var(--dn-space, 1)); }
 .pk-box { position: relative; width: 92px; height: 88px; border: 0; background: transparent; padding: 0; cursor: default; }
 .pk-box.can { cursor: pointer; }
 .pk-box-body { position: absolute; left: 6px; right: 6px; bottom: 0; height: 60px; border-radius: 6px 6px 10px 10px; background: linear-gradient(90deg, transparent 0 calc(50% - 7px), var(--accent) calc(50% - 7px) calc(50% + 7px), transparent calc(50% + 7px)), linear-gradient(180deg, #3d3c3a, #2b2a29); box-shadow: 0 10px 18px -8px rgba(0,0,0,0.5); display: flex; align-items: flex-end; justify-content: flex-start; padding: 0 0 calc(7px * var(--dn-space, 1)) 9px; }
@@ -1019,7 +1019,7 @@ a.btn.primary { color: #ffffff; }
 .pk-burst i:nth-child(3n) { background: var(--ink); width: 4px; height: 4px; border-radius: 50%; }
 .pk-burst i:nth-child(3n + 1) { background: #c9c8c4; }
 @keyframes pk-burst { 0% { opacity: 1; transform: translate(0, 0) rotate(0); } 100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 40px)) rotate(var(--r)); } }
-@media (max-width: 640px) { .pk-boxes { grid-template-columns: repeat(3, 84px); gap: calc(22px * var(--dn-space, 1)) 14px; } }
+@media (max-width: 640px) { .pk-boxes-layout > .pk-boxes { grid-template-columns: repeat(3, 84px); gap: calc(22px * var(--dn-space, 1)) 14px; } }
 @media (prefers-reduced-motion: reduce) { .pk-box, .pk-box *, .pk-card.pop { animation: none !important; transition: none !important; } }
 /* Formatting toolbar shows what each button does */
 .tool .ti { font-style: normal; font-weight: 500; text-decoration: none; }
@@ -1143,7 +1143,7 @@ a.btn.primary { color: #ffffff; }
 /* The wheel shows at full size in the editor, so its labels match the task's text. */
 .pick-preview.pick-preview-wheel { height: auto; padding: 12px 0 8px; }
 .pick-preview.pick-preview-wheel .pick-preview-inner { transform: none; width: auto; }
-.pick-preview .pk-boxes { padding-top: calc(14px * var(--dn-space, 1)); }
+.pick-preview .pk-boxes-layout > .pk-boxes { padding-top: calc(14px * var(--dn-space, 1)); }
 
 /* Inline handles don't take space in the sentence */
 .gap-node, .choice-node, .stress-node { position: relative; }

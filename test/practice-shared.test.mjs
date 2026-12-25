@@ -6,7 +6,7 @@ import { readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
 
 const stub = { name: 'stub', setup(b) { b.onLoad({ filter: /[\\/]src[\\/]lib[\\/]firebase\.ts$/ }, () => ({ contents: 'export const db={},app={},rtdb={},auth={},storage={};' })); } };
-const built = await build({ stdin: { contents: "export * from './src/lib/surveyWork.ts'; export { itemResult } from './src/lib/reports.ts'; export * from './src/lib/boardPen.ts'; export * from './src/lib/feedbackOutbox.ts'; export { markFrom, markShown } from './src/lib/rubric.ts'; export { countWords, shortWriting, splitWords } from './src/lib/questions.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, define: { 'import.meta.env': '{}' }, plugins: [stub], logLevel: 'error' });
+const built = await build({ stdin: { contents: "export * from './src/lib/surveyWork.ts'; export { itemResult } from './src/lib/reports.ts'; export * from './src/lib/boardPen.ts'; export * from './src/lib/feedbackOutbox.ts'; export { markFrom, markShown, outOf } from './src/lib/rubric.ts'; export { countWords, shortWriting, splitWords } from './src/lib/questions.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, define: { 'import.meta.env': '{}' }, plugins: [stub], logLevel: 'error' });
 const file = new URL('./.practice-shared.mjs', import.meta.url);
 writeFileSync(file, built.outputFiles[0].text);
 const M = await import(file.href).finally(() => unlinkSync(file));
@@ -71,6 +71,13 @@ test('a mark can be a half, typed one key at a time', () => {
   assert.deepEqual([M.markFrom('9', 5), M.markShown('9', 5, 5)], [5, '5'], 'no more than the marks there are');
   assert.deepEqual([M.markFrom('', 5), M.markFrom('.', 5), M.markFrom('0', 5)], [null, null, 0]);
   assert.equal(M.markShown('', 4, 5), '4');
+});
+
+test('a mark by criteria is out of all of them together, for the learner as for the teacher', () => {
+  assert.equal(M.outOf({ rubric: 'custom', points: 5, criteria: [{ name: 'Content', max: 5 }, { name: 'Language', max: 5 }] }), 10);
+  assert.equal(M.outOf({ rubric: 'cambridge', points: 5 }), 20);
+  assert.deepEqual([M.outOf({ rubric: 'none', points: 8 }), M.outOf(undefined)], [8, 5]);
+  assert.match(readFileSync('src/components/TaskRenderer.tsx', 'utf8'), /teacherMarks\[id\]\.max \?\? outOf\(node\.attrs\)/);
 });
 
 test('a dash on its own is not a word, and a jumbled sentence still keeps it', () => {

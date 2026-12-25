@@ -17,6 +17,8 @@ export function criteriaOf(a: { rubric?: string; criteria?: Criterion[] } | unde
   return c.length ? c : null;
 }
 export const maxOf = (c: Criterion[]) => c.reduce((s, x) => s + (x.max || 0), 0);
+/** What a long answer is marked out of: its criteria together, or its points. */
+export const outOf = (a: { rubric?: string; criteria?: Criterion[]; points?: unknown } | undefined): number => { const c = criteriaOf(a); return (c && maxOf(c)) || Number(a?.points) || 5; };
 
 // A mark as it is typed: “3.5”, or “3,5” as many teachers write it. No more than the marks there are, one
 // decimal place or two. Nothing typed yet, or only a point, is no mark.

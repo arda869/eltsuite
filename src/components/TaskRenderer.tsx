@@ -43,7 +43,7 @@ import { SHAPE_DEFAULT, shapeHtml, type ShapeAttrs } from '../collab/objects/sha
 import { listLabel } from '../lib/listLabel';
 import { BankLinkCard } from '../editor/BankLink';
 import { SurveyBlock } from './Survey';
-import { criteriaOf, genreLabel } from '../lib/rubric';
+import { criteriaOf, outOf, genreLabel } from '../lib/rubric';
 import { PackQuestion } from './PackRender';
 import { answerFromKey } from '../lib/pack';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -130,7 +130,7 @@ type Props = {
   itemId?: string; // saved lesson, used to enforce a recording's script setting
   taskId?: string;
   boardMe?: BoardMe; // who is posting on message boards
-  teacherMarks?: Record<string, { score: number | null; comment: string; crit?: Record<string, number | null> }>; // teacher's marks on long answers
+  teacherMarks?: Record<string, { score: number | null; max?: number; comment: string; crit?: Record<string, number | null> }>; // teacher's marks on long answers
   writingReview?: { anns: Annotation[]; corrections: Record<string, Correction>; codes: Code[]; onResubmit: (qid: string) => void };
   liveHere?: boolean; // learners: the teacher is teaching this lesson now
   asExample?: boolean; // an example question, shown answered and numbered 0
@@ -908,7 +908,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
               <span className="eyebrow">Your teacher</span>
               {!ungraded.has(id) && teacherMarks[id].score !== null && (
                 <span className="t-mark-score">
-                  {teacherMarks[id].score} / {node.attrs?.points ?? 5}
+                  {teacherMarks[id].score} / {teacherMarks[id].max ?? outOf(node.attrs)}
                 </span>
               )}
             </span>
