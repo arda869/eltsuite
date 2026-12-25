@@ -535,10 +535,14 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
   }, [ans.mine]); // eslint-disable-line react-hooks/exhaustive-deps
   const submit = async () => {
     const sc = scoreTask(qs, m.key ?? {}, responses);
-    setChecked(m.key ?? {});
     setSaving(true);
     try {
       await saveAnswer(c.id, m.id, { by: me.key, name: me.name, at: Date.now(), responses: responses as Record<string, unknown>, score: sc.score, total: sc.total });
+      setChecked(m.key ?? {}); // the marks show once the sender has the answers, never before
+    } catch (e) {
+      console.error(e);
+      setChecked(null);
+      void tell('We couldn’t send your answers just now. Check your connection and try again. Your answers are still here.');
     } finally {
       setSaving(false);
     }
