@@ -1,3 +1,4 @@
+import { helpIsGone, helpIsReady, type HelpAsk } from './early';
 import { NSelect } from '../components/Select';
 import { useAiActivity } from '../components/AiActivity';
 import { useEffect, useRef, useState } from 'react';
@@ -74,7 +75,7 @@ function HelpChat() {
   useEffect(() => {
     // From Search: a topic, or the words that found nothing there.
     const show = (e: Event) => {
-      const { topic, ask: words, toggle, tips } = ((e as CustomEvent).detail ?? {}) as { topic?: string; ask?: string; toggle?: boolean; tips?: boolean };
+      const { topic, ask: words, toggle, tips } = ((e as CustomEvent).detail ?? {}) as HelpAsk;
       if (toggle && shown.current) { close(); return; }
       const found = topic && topics.find(a => a.id === topic);
       setTab(tips ? 'tips' : 'ask'); setOpen(true);
@@ -84,7 +85,9 @@ function HelpChat() {
     const toTips = () => { setTab('tips'); setOpen(true); };
     window.addEventListener('elt-open-help', show);
     window.addEventListener('elt-open-discovery', toTips);
-    return () => { window.removeEventListener('elt-open-help', show); window.removeEventListener('elt-open-discovery', toTips); };
+    const before = helpIsReady();
+    if (before) show(new CustomEvent('elt-open-help', { detail: before }));
+    return () => { helpIsGone(); window.removeEventListener('elt-open-help', show); window.removeEventListener('elt-open-discovery', toTips); };
   }, []);
   useEffect(() => {
     const other = (e: Event) => { if ((e as CustomEvent).detail !== 'help') setOpen(false); };

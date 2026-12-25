@@ -3906,7 +3906,12 @@ const J = {
     const s = await session(b);
     const saved = () => s.p.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs') || '{}')).find(([k]) => k.startsWith('featureDiscovery/'))?.[1]);
     const usage = async () => (await saved())?.settings?.tracking === true;
+    // Help loads just after the page: pressed before it is there, it still opens.
+    await s.p.route('**/HelpAssistant*', async r => { await new Promise(done => setTimeout(done, 3000)); await r.continue(); });
     await s.p.goto(BASE + '/');
+    await s.p.getByRole('button', { name: 'Help', exact: true }).click();
+    await s.p.getByRole('dialog', { name: 'Help', exact: true }).waitFor();
+    await s.p.unroute('**/HelpAssistant*');
     await openAssistant(s.p, 'discovery');
     // The tips are a plain list in Help: what each part does and its three steps, one open at a time.
     const tips = s.p.locator('#elt-help-panel .tips > details');

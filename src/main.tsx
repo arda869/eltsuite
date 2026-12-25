@@ -51,6 +51,7 @@ import './dark.css';
 import { AiActivityDock } from './components/AiActivity';
 import { FilePictureViewer } from './components/FilePictureViewer';
 import { RouteTitle } from './components/routeApp';
+import './help/early';
 
 const PublicHome=lazy(()=>import('./public/HomePage').then(m=>({default:m.HomePage})));
 const ForTeachers=lazy(()=>import('./pages/ForTeachers').then(m=>({default:m.ForTeachers})));
