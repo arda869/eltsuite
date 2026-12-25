@@ -80,7 +80,7 @@ export type Topic = { id: string; name: string; order: number; hidden?: boolean;
 export type BoardPage = { id: string; title?: string; from?: string }; // from: the lesson a borrowed page belongs to
 // density: how tightly the lesson sits on screen and on paper (Cozy, the default, or Dense), chosen in the Paper view or on the Print screen.
 // type: a lesson, self-practice (homework, practice and flashcards: lib/itemKind) or an exam made before exams went.
-export type Item = { density?: import('./worksheet').Density; mode?: import('./lessonMode').LessonMode; spelling?: import('../spelling/model').Spelling; id: string; topicId: string | null; type: 'lesson' | 'homework' | 'exam' | 'practice' | 'flashcards'; title: string; deck?: import('../flash/deck').Deck; deckUse?: import('../flash/deck').DeckUse; order: number; hidden: boolean; locked: boolean; suiteScriptMeta?: { level: string; aim: string; minutes: number | null; summary: string; focus: string }; boardPages?: BoardPage[]; exam?: { minutes: number | null } | null; examReleased?: boolean; due?: number | null; taskCount?: number; lockedTaskOutlines?: { id: string; title: string; order: number; kind: 'task' | 'section' }[]; schedule?: { at: number; url?: string } | null; recapShared?: Record<string, boolean> };
+export type Item = { work?: import('./lessonWork').LessonWork | null; density?: import('./worksheet').Density; mode?: import('./lessonMode').LessonMode; spelling?: import('../spelling/model').Spelling; id: string; topicId: string | null; type: 'lesson' | 'homework' | 'exam' | 'practice' | 'flashcards'; title: string; deck?: import('../flash/deck').Deck; deckUse?: import('../flash/deck').DeckUse; order: number; hidden: boolean; locked: boolean; suiteScriptMeta?: { level: string; aim: string; minutes: number | null; summary: string; focus: string }; boardPages?: BoardPage[]; exam?: { minutes: number | null } | null; examReleased?: boolean; due?: number | null; taskCount?: number; lockedTaskOutlines?: { id: string; title: string; order: number; kind: 'task' | 'section' }[]; schedule?: { at: number; url?: string } | null; recapShared?: Record<string, boolean> };
 
 export const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'Mixed'];
 
@@ -148,7 +148,7 @@ export async function createClass(teacherId: string, input: { name: string; leve
   throw new Error('We couldn’t find a free class code. Try again.');
 }
 
-export async function updateClass(c: ClassDoc, patch: Partial<Pick<ClassDoc, 'spelling' | 'name' | 'trainingProfile' | 'learningProfile' | 'level' | 'themeColor' | 'lessonStyle' | 'meeting' | 'status' | 'codes' | 'notebook' | 'cover' | 'teaching' | 'messaging' | 'profile' | 'accounts' | 'nicknames' | 'learnerTools' | 'liveAudio' | 'kind' | 'terms' | 'dates' | 'printing'>>) {
+export async function updateClass(c: ClassDoc, patch: Partial<Pick<ClassDoc, 'spelling' | 'name' | 'trainingProfile' | 'learningProfile' | 'level' | 'themeColor' | 'lessonStyle' | 'meeting' | 'status' | 'codes' | 'notebook' | 'cover' | 'teaching' | 'messaging' | 'profile' | 'accounts' | 'nicknames' | 'learnerTools' | 'liveAudio' | 'kind' | 'terms' | 'dates' | 'printing'>> | Record<string, unknown>) {
   const batch = writeBatch(db);
   batch.update(doc(db, 'classes', c.id), patch);
   if (patch.name) batch.update(doc(db, 'classCodes', c.classCode), { className: patch.name });

@@ -1,0 +1,24 @@
+import type { Item, Topic } from './classes';
+
+// What learners may see and open: a lesson is hidden, and locked, with its topic. Every place a learner meets a lesson
+// asks here (Home, the lesson by its address, the class notebook); firestore.rules keeps the tasks back the same way.
+
+/** `topics` are the ones shown to the learner: the database doesn't give them the others. */
+export const inShownTopic = (topics: Topic[], i: Pick<Item, 'topicId'>) => !i.topicId || topics.some((t) => t.id === i.topicId);
+export const shownItems = (items: Item[], topics: Topic[]) => items.filter((i) => !i.hidden && inShownTopic(topics, i));
+
+/** The next lesson with a date. One that began within the last hour is still the next. */
+export const nextLessonOf = (items: Item[], topics: Topic[], now: number): Item | undefined =>
+  shownItems(items, topics).filter((i) => i.type === 'lesson' && i.schedule?.at && i.schedule.at > now - 3600000).sort((a, b) => a.schedule!.at - b.schedule!.at)[0];
+
+export type Shut = '' | 'hidden' | 'locked';
+/** What a lesson's topic, as the database gave it (null when it wouldn't), does to the lesson. */
+export const shutBy = (topic: Pick<Topic, 'hidden' | 'locked'> | null | undefined): Shut => (!topic || topic.hidden ? 'hidden' : topic.locked ? 'locked' : '');
+
+export function dueText(ms: number, now = Date.now()) {
+  const time = new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), days = Math.round((new Date(ms).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86400000);
+  if (days === 0) return `${ms < now ? 'Was due' : 'Due'} today ${time}`;
+  if (days === 1) return `Due tomorrow ${time}`;
+  if (days < 0) return `Was due ${new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+  return `Due ${new Date(ms).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}`;
+}

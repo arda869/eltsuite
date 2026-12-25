@@ -4,7 +4,7 @@ import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, orderB
 import { db } from './firebase';
 import { notesRef, tasksCol } from './tasks';
 import { packActivityPictures, unpackActivityPictures } from '../communicative/privatePictures';
-import { forAnyone, partsFor, readTaskParts, writeTaskParts } from './taskParts';
+import { forAnyone, partsFor, readTaskParts, versionsIn, writeTaskParts } from './taskParts';
 import { mediaDoc } from './media';
 import { mediaIds, remap } from './fullcopy';
 import { copySoundStems, archiveAdd, archiveGet, loadTeacherManifestStrict, setManifestScript, type ArchiveItem } from './archive';
@@ -236,15 +236,13 @@ export async function copyTasksInto(sh: Share, tasks: SharedTask[], toClass: str
   let order = existing.docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;
   let first = '';
   const ids: Record<string, string> = {};
-  for (const t of tasks) {
-    const r = doc(tasksCol(toClass, toItem));
-    first ||= r.id;
-    ids[t.id] = r.id;
+  for (const t of tasks) ids[t.id] = doc(tasksCol(toClass, toItem)).id;
+  const linked = versionsIn(tasks.map((t) => ({ id: t.id, data: forAnyone(t.data) })), ids, 'another class');
+  for (const [i, t] of tasks.entries()) {
+    first ||= ids[t.id];
     const b = writeBatch(db);
-    const { data, key } = await partsFor(toClass, { data: forAnyone(withoutExam(remap(t.data, map) as DocumentData)), key: remap(t.key, map) as DocumentData });
-    delete data.family;
-    delete data.variants;
-    writeTaskParts(b, toClass, toItem, r.id, { data: { ...data, order: order++, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }, key }, t.notes ? { ...t.notes, updatedAt: serverTimestamp() } : undefined);
+    const { data, key } = await partsFor(toClass, { data: withoutExam(remap(linked[i], map) as DocumentData), key: remap(t.key, map) as DocumentData });
+    writeTaskParts(b, toClass, toItem, ids[t.id], { data: { ...data, order: order++, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }, key }, t.notes ? { ...t.notes, updatedAt: serverTimestamp() } : undefined);
     await b.commit();
   }
   // A whole lesson, made as a lesson of its own, brings its plan. Added to a lesson that has tasks, it keeps that lesson's plan.
@@ -264,7 +262,7 @@ export async function copyLessonInto(sh: Share, tasks: SharedTask[], toClass: st
     hidden: true,
     due: null,
     boardPages: [],
-    taskCount: tasks.filter((t) => t.data.kind !== 'section' && !t.data.hidden).length,
+    taskCount: tasks.filter((t) => t.data.kind !== 'section' && !t.data.hidden && !(t.data.family && t.data.family !== t.id)).length,
     createdAt: serverTimestamp(),
   });
   await copyTasksInto(sh, tasks, toClass, ref.id);

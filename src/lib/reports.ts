@@ -7,6 +7,7 @@ import type { AnswerDoc } from './tasks';
 import { useWithExamMarks } from './examMarks';
 import { useSurveyWork } from './survey';
 import { withSurveyWork } from './surveyWork';
+import { workDone } from './lessonWork';
 
 // Progress reports: answers across every lesson, self-practice and older exam, plus attendance.
 
@@ -71,22 +72,24 @@ export const STATUS_LABEL: Record<Status, string> = { 'not-started': 'Not starte
 // One learner's result on one item.
 export const isIn = (s: Status) => s === 'submitted' || s === 'marked';
 export type ItemResult = { status: Status; score: number; total: number; pct: number | null; late: boolean; tasksDone: number; tasksTotal: number; submittedAt?: number };
-export function itemResult(item: Item, answers: AnswerDoc[]): ItemResult {
+export function itemResult(item: Item, answers: AnswerDoc[], learnerId?: string): ItemResult {
   const mine = answers.filter((a) => a.itemId === item.id);
+  // What this learner has to do, when the lesson says: a text to read or a classmate's task is never waited for.
+  const work = item.type === 'exam' ? null : workDone(item, mine, learnerId ?? mine[0]?.learnerId);
   const examSubmittedAt = item.type === 'exam' ? mine.find((a) => a.taskId === '__exam__')?.examSubmittedMs : undefined;
   const checked = mine.filter((a) => a.checked && a.taskId !== '__exam__');
   const score = checked.reduce((s, a) => s + (a.score ?? 0) + Object.entries(a.marks ?? {}).filter(([id]) => !a.ungradedIds?.includes(id)).map(([, mark]) => mark).reduce((m, x) => m + (x.score ?? 0), 0), 0);
   const total = checked.reduce((s, a) => s + (a.total ?? 0) + Object.entries(a.marks ?? {}).filter(([id]) => !a.ungradedIds?.includes(id)).map(([, mark]) => mark).reduce((m, x) => m + (x.score === null ? 0 : x.max ?? Math.max(5, x.score ?? 0)), 0), 0);
   // A long answer left empty in a handed-in exam counts as nothing out of its marks, unless the teacher marked it.
   const blank = checked.reduce((s, a) => s + Object.entries(a.blank ?? {}).reduce((m, [id, max]) => m + (a.marks?.[id]?.score == null ? max : 0), 0), 0);
-  const tasksTotal = item.taskCount ?? Math.max(mine.filter((a) => a.taskId !== '__exam__').length, 1);
+  const tasksTotal = work ? work.of : item.taskCount ?? Math.max(mine.filter((a) => a.taskId !== '__exam__').length, 1);
   const started = mine.some((a) => a.checked || a.survey || Object.keys(a.responses ?? {}).length > 0);
-  const allIn = checked.length > 0 && checked.length >= tasksTotal;
+  const allIn = work?.of ? work.done >= work.of : checked.length > 0 && checked.length >= tasksTotal;
   const marked = allIn && checked.some((a) => Object.entries(a.marks ?? {}).filter(([id]) => !a.ungradedIds?.includes(id)).map(([, mark]) => mark).some((m) => m.score !== null));
   const status: Status = examSubmittedAt ? (marked ? 'marked' : 'submitted') : !started ? 'not-started' : allIn ? (marked ? 'marked' : 'submitted') : 'in-progress';
   const outOf = total + blank;
   const pct = outOf > 0 ? Math.round((score / outOf) * 100) : null;
-  return { status, score, total: outOf, pct, late: mine.some((a) => a.late), tasksDone: checked.length, tasksTotal, submittedAt: examSubmittedAt || Math.max(0, ...checked.map((a) => a.submittedAt ?? 0)) || undefined };
+  return { status, score, total: outOf, pct, late: mine.some((a) => a.late), tasksDone: work?.of ? work.done : checked.length, tasksTotal, submittedAt: examSubmittedAt || Math.max(0, ...checked.map((a) => a.submittedAt ?? 0)) || undefined };
 }
 
 // How far the class has got with one item: learners who have handed it in (or finished it)
@@ -94,7 +97,7 @@ export function itemResult(item: Item, answers: AnswerDoc[]): ItemResult {
 export function itemProgress(item: Item, byLearner: Map<string, AnswerDoc[]>, learnerIds: string[]) {
   let done = 0, started = 0;
   for (const id of learnerIds) {
-    const s = itemResult(item, byLearner.get(id) ?? []).status;
+    const s = itemResult(item, byLearner.get(id) ?? [], id).status;
     if (s === 'submitted' || s === 'marked') done++;
     else if (s === 'in-progress') started++;
   }
@@ -102,6 +105,12 @@ export function itemProgress(item: Item, byLearner: Map<string, AnswerDoc[]>, le
 }
 
 export const minutesOf = (a: Attendance) => (a.corrected ?? a.minutes) || 0;
+/** One learner's live lessons and minutes, the same in every report: whole minutes, lesson by lesson. A lesson deleted
+ *  since still counts, as the learner was there. */
+export function timeInClass(attendance: Attendance[], uid: string) {
+  const list = attendance.filter((a) => a.uid === uid), sum = (l: Attendance[]) => l.reduce((s, a) => s + Math.round(minutesOf(a)), 0);
+  return { list, lessons: list.length, minutes: sum(list), in: (itemId: string) => list.find((a) => a.itemId === itemId), outside: (ids: string[]) => sum(list.filter((a) => !ids.includes(a.itemId))) };
+}
 
 const cell = (v: string | number) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 export function csv(rows: (string | number)[][]) {

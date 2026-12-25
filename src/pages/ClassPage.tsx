@@ -9,6 +9,8 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { DELETE_AFTER_DAYS, restoreClass } from '../lib/deletion';
+import { canEdit } from '../lib/coteach';
 import { updateClass, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import type { Learner } from '../lib/learners';
 import { theme } from '../lib/themes';
@@ -107,12 +109,13 @@ export function ClassPage() {
   }, [classId, why.attempt]);
 
   const ok = !!c;
+  const edits = canEdit(c, user?.uid); // a colleague who can only look gets nothing they can’t do
   const topicState = useCollection<Topic>(['classes', classId, 'topics'], ok);
   const itemState = useCollection<Item>(['classes', classId, 'items'], ok);
   const learnerState = useCollection<Learner>(['classes', classId, 'learners'], ok);
-  const secretState = useCollection<{ id: string; pin?: string; own?: boolean; kind?: string }>(['classes', classId, 'secrets'], ok);
+  const secretState = useCollection<{ id: string; pin?: string; own?: boolean; kind?: string }>(['classes', classId, 'secrets'], ok && edits);
   const topics = topicState.rows, items = itemState.rows, learners = learnerState.rows, secrets = secretState.rows;
-  const contentReady = topicState.loaded && itemState.loaded && learnerState.loaded && (tab !== 'learners' || secretState.loaded);
+  const contentReady = topicState.loaded && itemState.loaded && learnerState.loaded && (tab !== 'learners' || !edits || secretState.loaded);
   // A phone's row of tabs scrolls: the open one is brought into view.
   const tabRow = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -146,17 +149,15 @@ export function ClassPage() {
   // holds Invite learners, Search and Help too, so the class's name has room.
   const actions = (k: ClassDoc): MenuItem[] => [
     ...(phone ? [{ label: tr('Invite learners'), icon: 'person', onClick: () => setInviting(true) }, { label: 'Search', icon: 'search', onClick: () => openSearch() }, { label: 'Help', icon: 'help', onClick: () => void window.dispatchEvent(new Event('elt-open-help')) }, 'sep' as const] : []),
-    { label: 'Class settings', icon: 'settings', onClick: () => setSettings(true) },
-    { label: 'Send an announcement', icon: 'announce', onClick: () => setAnnouncing(true) },
+    ...(edits ? [{ label: 'Class settings', icon: 'settings', onClick: () => setSettings(true) }, { label: 'Send an announcement', icon: 'announce', onClick: () => setAnnouncing(true) }] : []),
     ...(appOn('messages') && learners.length ? [{ label: 'Message the class', icon: 'message', onClick: () => void writeToClass(k) }] : []),
     k.video?.url
       ? { label: call?.classId === k.id ? 'You’re in the video room' : 'Start the video room', icon: 'video', disabled: call?.classId === k.id || k.video.paused, hint: k.video.paused ? 'Paused until next month' : undefined, onClick: () => void joinClassVideo(k, true) }
       : { label: 'Video room', icon: 'video', disabled: true, hint: 'On its way', onClick: () => {} },
     ...(k.meeting?.url ? [{ label: 'Open the meeting link', icon: 'link', onClick: () => void window.open(k.meeting!.url, '_blank', 'noopener,noreferrer') }] : []),
-    'sep',
-    k.status === 'active'
+    ...(!edits ? [] : ['sep' as const, k.status === 'active'
       ? { label: 'Archive class', icon: 'archive', hint: 'Keeps everything', onClick: () => void archive() }
-      : { label: 'Restore class', icon: 'archive', onClick: () => void updateClass(k, { status: 'active' }) },
+      : { label: 'Restore class', icon: 'archive', onClick: () => void updateClass(k, { status: 'active' }) }]),
     ...(k.teacherId === user?.uid ? [{ label: 'Delete class…', icon: 'trash', danger: true, onClick: () => setDeleting(true) }] : []),
   ];
 
@@ -222,11 +223,14 @@ export function ClassPage() {
               </div>
             )}
           </div>
+          {c.status === 'deleted' && (
+            <p className="cw-archived">This class was deleted. Its learners can’t open it, and it goes for good after {DELETE_AFTER_DAYS} days. {c.teacherId === user?.uid && <button type="button" className="btn link" onClick={() => void restoreClass(c)}>Restore class</button>}</p>
+          )}
           {c.status === 'archived' && (
-            <p className="cw-archived">This class is archived. <button type="button" className="btn link" onClick={() => void updateClass(c, { status: 'active' })}>Restore class</button></p>
+            <p className="cw-archived">This class is archived. {edits && <button type="button" className="btn link" onClick={() => void updateClass(c, { status: 'active' })}>Restore class</button>}</p>
           )}
 
-          {inviting && <InviteLearnersWindow c={c} learners={learners.length} onClose={() => setInviting(false)} onAdd={() => (setInviting(false), goLearners(true))} onQr={() => (setInviting(false), setProjectQr(true))} />}
+          {inviting && <InviteLearnersWindow c={c} learners={learners.length} onClose={() => setInviting(false)} onAdd={edits ? () => (setInviting(false), goLearners(true)) : undefined} onQr={() => (setInviting(false), setProjectQr(true))} />}
           {announcing && <AnnounceDialog classId={c.id} roster={roster} onClose={() => setAnnouncing(false)} />}
           {deleting && <DeleteClassDialog c={c} onClose={() => setDeleting(false)} onDeleted={() => navigate('/classes')} />}
 
@@ -242,7 +246,7 @@ export function ClassPage() {
           ) : tab === 'discussion' ? (
             user && (
               <div className="disc-tab">
-                <DiscussionBoard c={c} me={{ uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true }} people={[...learners.map((l) => ({ uid: l.authUid, name: l.displayName, learnerId: l.id })), { uid: user.uid, name: 'teacher' }]} open={thread} onOpen={setThread} />
+                <DiscussionBoard c={c} me={{ uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true, look: !edits }} people={[...learners.map((l) => ({ uid: l.authUid, name: l.displayName, learnerId: l.id })), { uid: user.uid, name: 'teacher' }]} open={thread} onOpen={setThread} />
               </div>
             )
           ) : (
@@ -256,7 +260,7 @@ export function ClassPage() {
         </PageFrame>
       )}
 
-      {settings && c && <ClassSettingsDialog c={c} onClose={() => setSettings(false)} />}
+      {settings && c && edits && <ClassSettingsDialog c={c} onClose={() => setSettings(false)} />}
     </div>
   );
 }

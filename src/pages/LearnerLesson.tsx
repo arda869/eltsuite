@@ -94,6 +94,8 @@ import { IconBtn, IconLink } from '../components/UiIcon';
 import { sendFeedback, useReceivedFeedback } from '../lib/feedback';
 import { deliver, keepWaiting, waitingFor } from '../lib/feedbackOutbox';
 import { isSelfPractice } from '../lib/itemKind';
+import { NOT_IN_CLASS } from '../lib/joining';
+import { shutBy, type Shut } from '../lib/lessonOpen';
 import { usePresenceBeat } from '../lib/presence';
 import { Wordmark } from '../components/Wordmark';
 import { firstPage, LessonBoard } from '../components/LessonBoard';
@@ -127,8 +129,8 @@ export function LearnerLesson() {
   useClassTerms(classId);
   const learnerId = profile?.role === 'learner' ? profile.learnerId : '';
   const [c, setC] = useState<ClassDoc | null>(null);
-  const [item, setItem] = useState<Item | null>(null);
-  const [itemLoadState, setItemLoadState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading');
+  const [savedItem, setItem] = useState<Item | null>(null);
+  const [savedLoadState, setItemLoadState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading');
   const [rawTasks, setTasks] = useState<Task[]>([]);
   const [loadedTaskScope, setLoadedTaskScope] = useState('');
   const [taskLoadError, setTaskLoadError] = useState(false);
@@ -150,6 +152,20 @@ export function LearnerLesson() {
   const [reconnectTick, setReconnectTick] = useState(0);
   const [live, setLiveState] = useState<LiveState | null>(null);
   const [liveKnown, setLiveKnown] = useState(false);
+  // A lesson is hidden or locked with its topic, unless the teacher is teaching it now. One that opened that way
+  // stays open while the learner is on it, to finish and see how it went.
+  const [topic, setTopic] = useState<{ id: string; shut: Shut } | null>(null);
+  const [taught, setTaught] = useState('');
+  useEffect(() => { if (isLive(live) && live?.itemId === itemId) setTaught(itemId); }, [live, itemId]);
+  const underTopic = savedItem?.topicId || '', shut = !underTopic || taught === itemId || (isLive(live) && live?.itemId === itemId) ? '' : topic?.id !== underTopic ? 'loading' : topic.shut;
+  const outOfClass = c?.status === 'deleted';
+  const item = useMemo(() => (!savedItem || outOfClass || shut === 'loading' || shut === 'hidden' ? null : shut === 'locked' ? { ...savedItem, locked: true } : savedItem), [savedItem, shut, outOfClass]);
+  const itemLoadState = outOfClass ? 'missing' : savedLoadState !== 'ready' || !shut || shut === 'locked' ? savedLoadState : shut === 'hidden' ? liveKnown ? 'missing' : 'loading' : 'loading';
+  useEffect(() => {
+    if (!classId || !underTopic) return;
+    // The database doesn't let a learner read a hidden topic, and says so instead of giving it.
+    return onSnapshot(doc(db, 'classes', classId, 'topics', underTopic), (s) => setTopic({ id: underTopic, shut: shutBy(s.data() as Topic | undefined) }), () => setTopic({ id: underTopic, shut: 'hidden' }));
+  }, [classId, underTopic]);
   useLiveAudioSetup(classId, isLive(live) && live?.itemId === itemId, false);
   const panels = usePanels('ll.learnerPanels');
   const timer = useRef<number>();
@@ -270,7 +286,7 @@ export function LearnerLesson() {
 
   useEffect(() => {
     if (!classId) return;
-    return onSnapshot(liveRef(classId), (s) => { setLiveState(s.exists() ? (s.data() as LiveState) : null); setLiveKnown(true); }, () => {});
+    return onSnapshot(liveRef(classId), (s) => { setLiveState(s.exists() ? (s.data() as LiveState) : null); setLiveKnown(true); }, () => setLiveKnown(true));
   }, [classId]);
   usePresenceBeat(classId, user?.uid, { name: profile?.role === 'learner' ? profile.displayName : '', learnerId, itemId, taskId: current, avatar: profile?.avatar, live: isLive(live) && live?.itemId === itemId });
   const myRoom = live?.groupSetId ? roomOf(groupSets.find((g) => g.id === live.groupSetId), learnerId) : undefined;
@@ -804,7 +820,7 @@ export function LearnerLesson() {
             </div>
             ),
           )}
-          {taskList.length === 0 && <span className="hint" style={{ padding: '0 10px' }}>{itemUnavailable ? '' : tasksLoading ? 'One moment…' : taskLoadError ? 'We couldn’t load the tasks. Open the page again.' : 'No tasks yet.'}</span>}
+          {taskList.length === 0 && <span className="hint" style={{ padding: '0 10px' }}>{itemUnavailable || item?.locked ? '' : tasksLoading ? 'One moment…' : taskLoadError ? 'We couldn’t load the tasks. Open the page again.' : 'No tasks yet.'}</span>}
         </nav>
 
         <div className="center-col">
@@ -1045,14 +1061,14 @@ export function LearnerLesson() {
             itemUnavailable ? (
               <div className="frame-inner" role="alert">
                 <NotHere title={itemLoadState === 'missing' ? 'You can’t open this lesson now' : 'We couldn’t open this lesson'} home={!session && itemLoadState === 'missing'} action={itemLoadState !== 'missing' && <button className="btn primary" type="button" onClick={() => window.location.reload()}>Try again</button>}>
-                  {itemLoadState === 'missing' ? 'Ask your teacher.' : 'Check your internet, then try again.'}
+                  {outOfClass ? tr(NOT_IN_CLASS) : itemLoadState === 'missing' ? 'Ask your teacher.' : 'Check your internet, then try again.'}
                 </NotHere>
               </div>
             ) : tasksLoading ? (
               <div className="frame-loading"><Loader label="Loading tasks" /></div>
             ) : taskLoadError ? (
               <p className="placeholder" style={{ padding: 24 }}>We couldn’t load the tasks. Check your internet, then open the page again.</p>
-            ) : tasks.length === 0 ? (
+            ) : item?.locked ? null : tasks.length === 0 ? (
               <p className="placeholder" style={{ padding: 24 }}>
                 Your teacher hasn’t added tasks to this lesson yet.
               </p>

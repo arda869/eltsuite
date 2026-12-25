@@ -36,17 +36,19 @@ export type Place = { sid: string; pid: string | null };
 const fail = (e: unknown) => { console.error('notebook', e); void tell('We couldn’t do that just now. Check your connection and try again.'); };
 
 /** A class's notebook: sections down the left, the pages of the one that is open, and the page itself. */
-export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archived, start, only, follow, onPlace, onBack, pane, onPane }: {
-  classId: string; me: Me; lessons: Lesson[]; lessonsReady?: boolean; archived?: boolean; start?: { sid?: string | null; pid?: string | null; /** Changes when an address opens this page again. */ at?: string }; onPlace?: (p: Place) => void;
+export function ClassNotebook({ classId, me, lessons, away, lessonsReady = true, archived, start, only, follow, onPlace, onBack, pane, onPane }: {
+  classId: string; me: Me; lessons: Lesson[]; /** For a learner: lessons they can't see now, whose sections they don't see either. */ away?: string[]; lessonsReady?: boolean; archived?: boolean; start?: { sid?: string | null; pid?: string | null; /** Changes when an address opens this page again. */ at?: string }; onPlace?: (p: Place) => void;
   /** In a lesson: that lesson's section alone. */ only?: boolean; /** The page the teacher is on, while the class follows them. */ follow?: string | null; /** Back to the task. */ onBack?: () => void;
   /** The lesson's own pane holds the page's settings: where (null while it is closed), and how it opens. */ pane?: HTMLElement | null; onPane?: () => void;
 }) {
   const access = useNotebookAccess(classId, me.uid);
   const teacher = me.teacher && access.role !== 'learner';
   const writes = !!access.role && access.role !== 'viewer' && !archived && !access.archived;
-  const tree = useTree(classId, teacher, !!access.role);
+  const all = useTree(classId, teacher, !!access.role);
+  // A page already open, or the last one they had here, goes with its lesson's section.
+  const tree = useMemo(() => (away?.length ? { ...all, pages: all.pages.filter((p) => !away.some((i) => lessonSection(i) === p.sid)) } : all), [all, away]);
   const ready = tree.loaded && lessonsReady;
-  const tabs = useMemo(() => tabsOf(tree, lessons, teacher).filter((t) => !only || t.id === start?.sid), [tree, lessons, teacher, only, start?.sid]);
+  const tabs = useMemo(() => tabsOf(tree, lessons, teacher).filter((t) => (!only || t.id === start?.sid) && !away?.includes(t.itemId ?? t.doc?.itemId ?? '')), [tree, lessons, away, teacher, only, start?.sid]);
   const [place, setPlace] = useState<Place>({ sid: start?.sid ?? '', pid: start?.pid ?? null });
   const [panel, setPanel] = useState<'' | 'sections' | 'pages'>(''); // the sliding lists, where there is no room for both beside the page
   const root = useRef<HTMLDivElement>(null);

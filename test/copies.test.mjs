@@ -15,7 +15,7 @@ globalThis.BroadcastChannel = class { postMessage() {} addEventListener() {} clo
 
 const mock = (f) => new URL(`./mock/${f}`, import.meta.url).pathname;
 const alias = { 'firebase/app': mock('app.ts'), 'firebase/auth': mock('auth.ts'), 'firebase/firestore': mock('firestore.ts'), 'firebase/database': mock('database.ts'), 'firebase/functions': mock('functions.ts'), 'firebase-functions/v2/https': mock('server-shims.ts'), 'firebase-admin/firestore': mock('server-shims.ts'), 'firebase-admin/database': mock('server-shims.ts') };
-const out = await build({ stdin: { contents: `export * as copy from './src/lib/copy.ts'; export { addTask, loadKey, mergeKey, saveResponses } from './src/lib/tasks.ts'; export { applyAccess } from './src/lib/groups.ts'; export { gatherLesson } from './src/lib/transfer.ts'; export { lessonBundle, importBundle } from './src/lib/fullcopy.ts'; export { createShare, shareTasks, copyTasksInto, copyLessonInto } from './src/lib/sharing.ts'; export * as fs from 'firebase/firestore';`, resolveDir: process.cwd() }, alias, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.css': 'empty', '.webp': 'empty', '.png': 'empty', '.svg': 'empty', '.woff2': 'empty' }, define: { 'import.meta.env': '{}', __BUILD__: '""' }, logLevel: 'error', packages: 'external' });
+const out = await build({ stdin: { contents: `export * as copy from './src/lib/copy.ts'; export { addTask, loadKey, mergeKey, saveResponses } from './src/lib/tasks.ts'; export { applyAccess } from './src/lib/groups.ts'; export { gatherLesson } from './src/lib/transfer.ts'; export { lessonBundle, importBundle } from './src/lib/fullcopy.ts'; export { createShare, shareTasks, copyTasksInto, copyLessonInto } from './src/lib/sharing.ts'; export { saveLessonToFiles, addToClass } from './src/lib/lessonFiles.ts'; export { copySharedMaterial } from './src/lib/copySharedMaterial.ts'; export { resolveAccess } from './src/lib/groups.ts'; export * as fs from 'firebase/firestore';`, resolveDir: process.cwd() }, alias, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.css': 'empty', '.webp': 'empty', '.png': 'empty', '.svg': 'empty', '.woff2': 'empty' }, define: { 'import.meta.env': '{}', __BUILD__: '""' }, logLevel: 'error', packages: 'external' });
 const file = new URL('./.copies.mjs', import.meta.url);
 await writeFile(file, out.outputFiles[0].text);
 let app; try { app = await import(file.href); } finally { await unlink(file); }
@@ -89,4 +89,57 @@ test('answers are saved whole: nothing undefined, and what a learner takes away 
   const d = await save({ odd: { pick: undefined, reason: 'It is a fruit' }, sort: { cat: 1 }, list: [undefined, 1], none: undefined });
   assert.deepEqual(d.responses, { odd: { reason: 'It is a fruit' }, sort: { cat: 1 }, 'a.b': 'one', list: [null, 1], none: null });
   assert.equal(d.itemId, L);
+});
+
+// Versions of a task are one set in every copy, with ids of their own: a learner has one of them, never two and never none.
+const V = 'versions', row = (c, id) => fs.doc(db, 'classes', c, 'items', V, 'tasks', id);
+await fs.setDoc(fs.doc(db, 'classes', C, 'items', V), { title: 'Versions', type: 'lesson', order: 1 });
+const [vA, vB, after] = [await addTask(C, V, 0, 'task', { title: 'Role-play', instructions: '', content: { type: 'doc', content: [gap] } }), await addTask(C, V, 1, 'task', { title: 'Role-play', instructions: '', content: { type: 'doc', content: [gap] } }), await addTask(C, V, 2, 'task', { title: 'After', instructions: '', content: { type: 'doc', content: [gap] } })];
+await fs.updateDoc(row(C, vA), { family: vA, variant: 'A', variants: [vB], dist: { mode: 'pick', picks: { mia: vA, leo: vB } } });
+await fs.updateDoc(row(C, vB), { family: vA, variant: 'B' });
+await applyAccess(C, V, (await tasksOf(C, V)).map((t, i) => ({ id: [vA, vB, after][i], ...t })), [], ['mia', 'leo']);
+const listed = async (path) => (await fs.getDocs(fs.collection(db, ...path, 'tasks'))).docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => a.order - b.order);
+const oneSet = (all, title = 'Role-play') => {
+  const [a, b] = all.filter((t) => t.title === title);
+  assert.equal(a.family, a.id, 'the first of the set'); assert.equal(b.family, a.id); assert.deepEqual(a.variants, [b.id]); assert.deepEqual([a.variant, b.variant], ['A', 'B']);
+  assert.ok(![vA, vB].some((old) => JSON.stringify([a, b].map(({ anchor: _anchor, ...t }) => t)).includes(old)), 'nothing points at the lesson it came from');
+  return [a, b];
+};
+const opens = (t, who) => !t.restricted || !!t.allowed?.includes(who);
+const oneEach = (all, who) => { for (const w of who) assert.equal(all.filter((t) => t.title === 'Role-play' && opens(t, w)).length, 1, `${w} has one version`); };
+
+test('versions stay a set: a lesson copied in its class', async () => {
+  const all = await listed(['classes', C, 'items', await copy.copyLesson(C, V, C)]), [a, b] = oneSet(all);
+  assert.deepEqual(a.dist.picks, { mia: a.id, leo: b.id }); assert.ok(opens(a, 'mia') && opens(b, 'leo')); oneEach(all, ['mia', 'leo']);
+  const later = app.resolveAccess(all, [], ['mia', 'leo', 'nora']);
+  assert.deepEqual([later[a.id], later[b.id]], [['mia', 'nora'], ['leo']], 'someone who joins later has a version too');
+});
+test('versions stay a set: another class, a task alone, a kept file, a share', async () => {
+  const share = await app.createShare({ kind: 'lesson', title: 'Versions', from: 'teacher1', fromName: 'Arda', to: [], notes: true, src: { classId: C, itemId: V } }), sh = { ...(await fs.getDoc(fs.doc(db, 'shares', share))).data(), id: share };
+  const ways = {
+    'another class': await copy.copyLesson(C, V, 'class2'),
+    'a file on the computer': await app.importBundle('class2', JSON.parse(JSON.stringify(await app.lessonBundle(C, V)))),
+    'a share': await app.copyLessonInto(sh, await app.shareTasks(share), 'class2'),
+  };
+  for (const [way, id] of Object.entries(ways)) {
+    const all = await listed(['classes', 'class2', 'items', id]), [a, b] = oneSet(all);
+    oneEach(all, ['zoe']); assert.ok(!a.dist?.picks, `${way}: nobody of the old class is named`);
+    assert.equal(b.content, null, `${way}: a version nobody has is kept from learners`); assert.deepEqual(nodes((await whole('class2', id, b.id)).content).find((n) => n.type === 'gap').attrs.answers, ['went']);
+    assert.equal((await fs.getDoc(fs.doc(db, 'classes', 'class2', 'items', id))).data().taskCount ?? 2, 2, way);
+  }
+  await fs.setDoc(fs.doc(db, 'classes', 'class2', 'items', 'one'), { title: 'One', type: 'lesson', order: 9 });
+  await copy.copyTask(C, V, vA, 'class2', 'one'); oneSet(await listed(['classes', 'class2', 'items', 'one']));
+});
+test('versions stay a set: My Files, and from there to a class', async () => {
+  const me = { uid: 'teacher1', name: 'Arda' }, file = await app.saveLessonToFiles(me, C, V, 'Versions'), rows = await listed(['sharedDocs', file]);
+  oneSet(rows);
+  const item = await app.addToClass(file, rows, { id: 'class2' }, 'Versions'), all = await listed(['classes', 'class2', 'items', item]); oneSet(all); oneEach(all, ['zoe']);
+  const share = await app.createShare({ kind: 'lesson', title: 'Versions', from: 'teacher1', fromName: 'Arda', to: [], notes: true, src: { classId: C, itemId: V } }), sh = { ...(await fs.getDoc(fs.doc(db, 'shares', share))).data(), id: share };
+  oneSet(await listed(['sharedDocs', (await app.copySharedMaterial(sh, await app.shareTasks(share), me)).replace('/doc/', '')]));
+});
+test('a version copied without the others is a task of its own', async () => {
+  await fs.setDoc(fs.doc(db, 'classes', C, 'items', 'alone'), { title: 'Alone', type: 'lesson', order: 9 });
+  await copy.copyTask(C, V, vB, C, 'alone');
+  const [t] = await listed(['classes', C, 'items', 'alone']);
+  assert.equal(t.family, undefined); assert.equal(t.variants, undefined); assert.ok(opens(t, 'mia'), 'everyone can open it'); assert.ok(t.content);
 });

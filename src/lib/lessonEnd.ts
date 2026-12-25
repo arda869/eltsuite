@@ -9,6 +9,9 @@ import type { AnswerDoc, Task } from './tasks';
 //   todo   not started
 export type TaskEnd = { state: 'none' | 'done' | 'check' | 'part' | 'todo'; answered: number; total: number; handIn: boolean };
 
+/** These save by themselves: the learner has no button to press. */
+export const savesItself = (task: Pick<Task, 'afterCheck' | 'exam'>, qs: { type: string }[]) => !task.exam && (task.afterCheck === 'none' || qs.every((q) => q.type === 'reflect'));
+
 export function taskEnd(task: Pick<Task, 'content' | 'afterCheck' | 'exam'> & { needsLevel?: boolean }, answer: Pick<AnswerDoc, 'responses' | 'checked'> | undefined, examHandedIn = false): TaskEnd {
   const responses = answer?.responses ?? {};
   const qs = questionIds(task.content ?? null, responses);
@@ -19,9 +22,7 @@ export function taskEnd(task: Pick<Task, 'content' | 'afterCheck' | 'exam'> & { 
   if (answer?.checked || (task.exam && examHandedIn)) return end('done');
   if (!answered || task.needsLevel) return end('todo');
   if (answered < qs.length) return end('part');
-  // These save by themselves: the learner has no button to press.
-  const savesItself = !task.exam && (task.afterCheck === 'none' || qs.every((q) => q.type === 'reflect'));
-  return end(savesItself ? 'done' : 'check');
+  return end(savesItself(task, qs) ? 'done' : 'check');
 }
 
 export const endLabel = (e: TaskEnd) =>

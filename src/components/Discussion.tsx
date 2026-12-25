@@ -25,6 +25,8 @@ import {
   isUnread,
   markSeen,
   muteLearner,
+  whoToTell,
+  nameToShow,
   react,
   readSeen,
   reply,
@@ -35,6 +37,7 @@ import {
   usePosts,
   useThread,
   useThreads,
+  writer,
   REACTIONS,
   type Me,
   type Post,
@@ -59,7 +62,6 @@ const ago = (ms: number) => {
   return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 };
 // Who wrote it, as the reader would say it.
-const writer = (x: { teacher?: boolean; by: string; byName: string }, me: Me) => (x.by === me.uid ? 'You' : x.teacher ? (me.teacher ? x.byName : 'Your teacher') : x.byName);
 const countOf = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const IMG = /\.(png|jpe?g|gif|webp|svg)(\?.*)?$/i;
 
@@ -91,18 +93,18 @@ export function PostBody({ text, people, me }: { text: string; people: Person[];
   return <>{nodes.map((n, i) => <Fragment key={i}>{n}</Fragment>)}</>;
 }
 
-function ReactionBar({ reactions = {}, me, onToggle, small }: { reactions?: Reactions; me: string; onToggle: (emoji: string, on: boolean) => void; small?: boolean }) {
+function ReactionBar({ reactions = {}, me, onToggle, small }: { reactions?: Reactions; me: string; onToggle?: (emoji: string, on: boolean) => void; small?: boolean }) {
   const [open, setOpen] = useState(false);
   const addRef = useDismiss<HTMLSpanElement>(open, () => setOpen(false));
   const used = Object.entries(reactions).filter(([, u]) => u.length);
   return (
     <span className={'rx' + (small ? ' small' : '')}>
       {used.map(([e, u]) => (
-        <button key={e} type="button" className={'rx-chip' + (u.includes(me) ? ' on' : '')} onClick={() => onToggle(e, !u.includes(me))} aria-pressed={u.includes(me)} title={`${u.length}`}>
+        <button key={e} type="button" className={'rx-chip' + (u.includes(me) ? ' on' : '')} disabled={!onToggle} onClick={() => onToggle?.(e, !u.includes(me))} aria-pressed={u.includes(me)} title={`${u.length}`}>
           {e} {u.length}
         </button>
       ))}
-      <span className="rx-add" ref={addRef}>
+      {onToggle && <span className="rx-add" ref={addRef}>
         <button type="button" className="rx-chip rx-plus" aria-label="Add a reaction" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           <UiIcon name="react" size={16} />
         </button>
@@ -115,7 +117,7 @@ function ReactionBar({ reactions = {}, me, onToggle, small }: { reactions?: Reac
             ))}
           </span>
         )}
-      </span>
+      </span>}
     </span>
   );
 }
@@ -237,6 +239,7 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
   const [typed, setTyped] = useState(false);
   const faces = useLearnerAvatars(c.id);
   const s = discussionSettings(c);
+  const runs = me.teacher && !me.look;
   const visible = threads.filter((t) => me.teacher || ((!t.hidden || t.by === me.uid) && (t.approved || t.by === me.uid)));
   const toReview = (t: Thread) => !t.approved || Object.keys(t.reported ?? {}).length > 0;
   const pending = me.teacher ? threads.filter(toReview).length : 0;
@@ -255,10 +258,7 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
     setBusy(true);
     try {
       const tid = await startThread(c.id, c, me, { title: title.trim() || body.trim().slice(0, 60), body, mentions, link });
-      for (const uid of mentions) {
-        const p = people.find((x) => x.uid === uid);
-        notify(c.id, { to: p?.learnerId ?? (p ? 'teacher' : ''), fromName: me.name, fromUid: me.uid, what: 'in a discussion', text: body.slice(0, 120), itemId: 'disc', taskId: tid }).catch(() => {});
-      }
+      for (const w of whoToTell(mentions, me, people, c, !me.teacher && s.approval ? 'waits' : 'now')) notify(c.id, { to: w.to, fromName: w.fromName, fromUid: me.uid, what: 'in a discussion', text: body.slice(0, 120), itemId: 'disc', taskId: tid }).catch(() => {});
       setTitle('');
       setLink(null);
       setStarting(false);
@@ -282,11 +282,11 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
               ))}
             </span>
           )}
-          {me.teacher && <button type="button" className="icon-btn lr-btn" aria-label="Discussion settings" data-tip="Discussion settings" onClick={() => setSettings(true)}><UiIcon name="settings" size={18} /></button>}
+          {runs && <button type="button" className="icon-btn lr-btn" aria-label="Discussion settings" data-tip="Discussion settings" onClick={() => setSettings(true)}><UiIcon name="settings" size={18} /></button>}
           {canStart(c, me) && <button type="button" className="btn primary" onClick={() => setStarting(true)}><UiIcon name="plus" size={16} /> Start a discussion</button>}
         </span>
       </div>
-      {!canPost(c, me) && <span className="hint">You can read the board, but your teacher has paused your posting for now.</span>}
+      {!me.look && !canPost(c, me) && <span className="hint">You can read the board, but your teacher has paused your posting for now.</span>}
       {starting && (
         <Window size="md" title="Start a discussion" onClose={() => setStarting(false)} className="disc-new" actions={<>
           <button type="button" className="btn" onClick={() => setStarting(false)}>Cancel</button>
@@ -306,23 +306,23 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
         </Window>
       )}
       {!shown.length ? (
-        <p className="cw-topic rp-empty">{threads.length ? 'Nothing here yet.' : me.teacher ? 'No discussions yet. Ask a question and your learners’ answers appear here. It can be about a task in one of your lessons.' : 'No discussions yet. When your teacher starts one, it appears here.'}</p>
+        <p className="cw-topic rp-empty">{threads.length ? 'Nothing here yet.' : runs ? 'No discussions yet. Ask a question and your learners’ answers appear here. It can be about a task in one of your lessons.' : 'No discussions yet. When your teacher starts one, it appears here.'}</p>
       ) : (
         <ul className="cw-topic disc-list">
           {shown.map((t) => {
             const unread = isUnread(t, seen) && t.by !== me.uid;
             const inner = (
               <>
-                <Avatar k={t.teacher ? faces.teacher : faces.byLearner[t.learnerId ?? '']} name={t.byName} size={40} />
+                <Avatar k={t.teacher ? faces.teacher : faces.byLearner[t.learnerId ?? '']} name={nameToShow(t, me, c)} size={40} />
                 <span className="disc-row-main">
                   <span className="disc-title">{t.title}{unread && <span className="disc-dot" aria-label="New" />}</span>
                   <span className="disc-line">{t.body}</span>
                   <span className="disc-meta">
-                    {t.pinned && <><UiIcon name="pin" size={14} /> Pinned · </>}{writer(t, me)}{t.link ? ` · about “${t.link.title}”` : ''}
+                    {t.pinned && <><UiIcon name="pin" size={14} /> Pinned · </>}{writer(t, me, c)}{t.link ? ` · about “${t.link.title}”` : ''}
                   </span>
                 </span>
                 <span className="disc-tags">
-                  {!t.approved && <span className="cw-note wait">{me.teacher ? 'Read and approve' : 'Your teacher is reading it'}</span>}
+                  {!t.approved && <span className="cw-note wait">{runs ? 'Read and approve' : me.teacher ? 'Waits for approval' : 'Your teacher is reading it'}</span>}
                   {Object.keys(t.reported ?? {}).length > 0 && me.teacher && <span className="cw-note wait">Reported</span>}
                   {t.locked && <span className="cw-note">Closed</span>}
                   {t.hidden && me.teacher && <span className="cw-note">Hidden</span>}
@@ -367,23 +367,26 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
     if (t) markSeen(c.id, tid);
   }, [t?.lastAt, c.id, tid]); // eslint-disable-line react-hooks/exhaustive-deps
   const peopleWithTeacher = useMemo(() => people, [people]);
-  if (live === null) return <p className="hint">This discussion isn’t here any more.</p>;
+  if (live === null || (t?.hidden && !me.teacher && t.by !== me.uid)) return <p className="hint">This discussion isn’t here any more.</p>;
   if (!t) return <p className="hint">Loading…</p>;
+  const runs = me.teacher && !me.look; // a colleague who can only look has none of the teacher's tools
   const canReply = canPost(c, me) && (!t.locked || me.teacher);
   const visiblePosts = posts.filter((p) => me.teacher || ((!p.hidden || p.by === me.uid) && (p.approved || p.by === me.uid)));
+  // The people mentioned in a reply, and whoever started the discussion.
+  const tell = (text: string, mentions: string[], from: Me, when: 'now' | 'waits' | 'later') => {
+    const known = people.some((p) => p.uid === t.by) ? people : [...people, { uid: t.by, name: t.byName, learnerId: t.teacher ? undefined : t.learnerId }];
+    for (const w of whoToTell([...mentions, t.by], from, known, c, when)) notify(c.id, { to: w.to, fromName: w.fromName, fromUid: me.uid, what: mentions.includes(w.uid) ? 'in a discussion' : `in “${t.title}”`, text: text.slice(0, 120), itemId: 'disc', taskId: tid }).catch(() => {});
+  };
+  const approve = async (p: Post | null) => {
+    const x = p ?? t, from: Me = { uid: x.by, name: x.byName, learnerId: x.learnerId, teacher: x.teacher };
+    await (p ? approvePost(c.id, tid, p.id) : editThread(c.id, tid, { approved: true }));
+    if (!p || !p.edited) tell(x.body, x.mentions ?? [], from, 'later');
+  };
   const send = async (text: string, mentions: string[]) => {
     setBusy(true);
     try {
       await reply(c.id, c, me, tid, text, mentions);
-      for (const uid of mentions) {
-        const p = people.find((x) => x.uid === uid);
-        notify(c.id, { to: p?.learnerId ?? (p ? 'teacher' : ''), fromName: me.name, fromUid: me.uid, what: 'in a discussion', text: text.slice(0, 120), itemId: 'disc', taskId: tid }).catch(() => {});
-      }
-      // tell the thread's author too, unless they wrote the reply
-      if (t.by !== me.uid && !mentions.includes(t.by)) {
-        const author = people.find((x) => x.uid === t.by);
-        notify(c.id, { to: t.teacher ? 'teacher' : author?.learnerId ?? t.learnerId ?? '', fromName: me.name, fromUid: me.uid, what: `in “${t.title}”`, text: text.slice(0, 120), itemId: 'disc', taskId: tid }).catch(() => {});
-      }
+      tell(text, mentions, me, !me.teacher && s.approval ? 'waits' : 'now');
       if (!me.teacher && s.approval) setMsg('Posted. Your teacher will see it first and approve it.');
     } finally {
       setBusy(false);
@@ -395,28 +398,28 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
     const own = item.by === me.uid;
     const reported = Object.keys(item.reported ?? {}).length;
     const id = p?.id ?? 'thread', person = learnerOf(item.by), first = item.byName.split(' ')[0];
-    const remove = () => void ask(p ? 'Delete this reply? You can’t undo this.' : 'Delete the whole discussion? Every reply in it goes too. You can’t undo this.', { ok: 'Delete', danger: true }).then((yes) => { if (yes) void (p ? deletePost(c.id, tid, p.id) : deleteThread(c.id, tid).then(onBack)); });
+    const remove = () => void ask(p ? 'Delete this reply? You can’t undo this.' : 'Delete the whole discussion? Every reply in it goes too. You can’t undo this.', { ok: 'Delete', danger: true }).then((yes) => { if (yes) void (p ? deletePost(c.id, tid, p) : deleteThread(c.id, tid).then(onBack)); });
     const more: MenuItem[] = [
-      ...(own && p ? [{ label: 'Edit', icon: 'edit', onClick: () => setEditing(p.id) }] : []),
-      ...(me.teacher && !p ? [
+      ...(own && p && canPost(c, me) ? [{ label: 'Edit', icon: 'edit', onClick: () => setEditing(p.id) }] : []),
+      ...(runs && !p ? [
         { label: t.pinned ? 'Unpin' : 'Pin to the top', icon: 'pin', onClick: () => void editThread(c.id, tid, { pinned: !t.pinned }) },
         { label: t.locked ? 'Open it for replies' : 'Close it to new replies', icon: t.locked ? 'unlock' : 'lock', onClick: () => void editThread(c.id, tid, { locked: !t.locked }) },
       ] : []),
-      ...(me.teacher ? [{ label: item.hidden ? 'Show to learners' : 'Hide from learners', icon: item.hidden ? 'eye' : 'hide', onClick: () => void (p ? setPost(c.id, tid, p.id, { hidden: !p.hidden }) : editThread(c.id, tid, { hidden: !t.hidden })) }] : []),
-      ...(me.teacher && reported ? [{ label: 'It’s fine. Clear the report', icon: 'check', onClick: () => void clearReports(c.id, tid, p?.id ?? null) }] : []),
-      ...(me.teacher && person?.learnerId && !item.teacher ? [{ label: s.muted.includes(person.learnerId) ? `Let ${first} post again` : `Stop ${first} posting`, icon: 'message', onClick: () => void muteLearner(c, person.learnerId!, !s.muted.includes(person.learnerId!)) }] : []),
+      ...(runs ? [{ label: item.hidden ? 'Show to learners' : 'Hide from learners', icon: item.hidden ? 'eye' : 'hide', onClick: () => void (p ? setPost(c.id, tid, p.id, { hidden: !p.hidden }) : editThread(c.id, tid, { hidden: !t.hidden })) }] : []),
+      ...(runs && reported ? [{ label: 'It’s fine. Clear the report', icon: 'check', onClick: () => void clearReports(c.id, tid, p?.id ?? null) }] : []),
+      ...(runs && person?.learnerId && !item.teacher ? [{ label: s.muted.includes(person.learnerId) ? `Let ${first} post again` : `Stop ${first} posting`, icon: 'message', onClick: () => void muteLearner(c, person.learnerId!, !s.muted.includes(person.learnerId!)) }] : []),
       ...(!me.teacher && !own ? [{ label: item.reported?.[me.uid] ? 'You told your teacher' : 'Tell your teacher about this', icon: 'flag', disabled: !!item.reported?.[me.uid], onClick: () => void report(c.id, tid, p?.id ?? null, me.uid) }] : []),
-      ...(me.teacher || own ? ['sep' as const, { label: 'Delete…', icon: 'trash', danger: true, onClick: remove }] : []),
+      ...(runs || own ? ['sep' as const, { label: 'Delete…', icon: 'trash', danger: true, onClick: remove }] : []),
     ] as MenuItem[];
     return (
       <span className="post-tools">
-        {me.teacher && !item.approved && <button type="button" className="btn small-btn primary" onClick={() => void (p ? approvePost(c.id, tid, p.id) : editThread(c.id, tid, { approved: true }))}>Approve</button>}
-        {me.teacher && !own && !item.teacher && (
+        {runs && !item.approved && <button type="button" className="btn small-btn primary" onClick={() => void approve(p)}>Approve</button>}
+        {runs && !own && !item.teacher && (
           <button type="button" className={'btn small-btn' + (feedbackFor === id ? ' on' : '')} aria-pressed={feedbackFor === id} onClick={() => setFeedbackFor(feedbackFor === id ? null : id)}>
             {feedbackFor === id ? 'Done' : 'Correct the language'}
           </button>
         )}
-        {more.length > 0 && <MoreButton label={p ? `More for ${writer(item, me)}’s reply` : 'More for this discussion'} items={() => more} />}
+        {more.length > 0 && <MoreButton label={p ? own ? 'More for your reply' : `More for ${writer(item, me, c)}’s reply` : 'More for this discussion'} items={() => more} />}
       </span>
     );
   };
@@ -425,18 +428,18 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
     const x = p ?? t, id = p?.id ?? 'thread';
     return (
       <article className={'post' + (p ? '' : ' op') + (x.hidden ? ' hidden-post' : '')}>
-        <Avatar k={x.teacher ? faces.teacher : faces.byLearner[x.learnerId ?? '']} name={x.byName} size={p ? 32 : 40} />
+        <Avatar k={x.teacher ? faces.teacher : faces.byLearner[x.learnerId ?? '']} name={nameToShow(x, me, c)} size={p ? 32 : 40} />
         <div className="post-main">
           <header className="post-head">
-            <span className="post-by">{writer(x, me)}</span>
+            <span className="post-by">{writer(x, me, c)}</span>
             <span className="post-when">{ago(x.at)}{p?.edited ? ' · edited' : ''}</span>
-            {!x.approved && <span className="cw-note wait">{x.by === me.uid ? 'Your teacher is reading it' : 'Only you can see this until you approve it'}</span>}
+            {!x.approved && <span className="cw-note wait">{x.by === me.uid ? 'Your teacher is reading it' : runs ? 'Only you can see this until you approve it' : 'Waits for approval'}</span>}
             {x.hidden && <span className="cw-note">Hidden from learners</span>}
             {me.teacher && Object.keys(x.reported ?? {}).length > 0 && <span className="cw-note wait">Reported</span>}
           </header>
           {!p && <h2 className="thread-title">{t.title}</h2>}
           {p && editing === p.id ? (
-            <Composer people={people} placeholder="Your reply" initial={p.body} submitLabel="Save" onCancel={() => setEditing(null)} onSend={async (text) => (await editPost(c.id, tid, p.id, text), setEditing(null))} />
+            <Composer people={people} placeholder="Your reply" initial={p.body} submitLabel="Save" onCancel={() => setEditing(null)} onSend={async (text) => (await editPost(c.id, c, me, tid, p, text), setEditing(null))} />
           ) : (
             <div className="post-text" data-bk={'post:' + (p ? p.id : 'op')}>
               <PostBody text={x.body} people={peopleWithTeacher} me={me.uid} />
@@ -449,7 +452,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
           )}
           {feedbackFor === id && <p className="post-tip">Select words above to add a correction code or a private comment. Only {x.byName.split(' ')[0]} sees it.</p>}
           <footer className="post-foot">
-            <ReactionBar reactions={x.reactions} me={me.uid} onToggle={(e, on) => react(c.id, tid, p?.id ?? null, e, me.uid, on)} small={!!p} />
+            <ReactionBar reactions={x.reactions} me={me.uid} onToggle={me.look ? undefined : (e, on) => react(c.id, tid, p?.id ?? null, e, me.uid, on)} small={!!p} />
             {tools(p)}
           </footer>
         </div>
@@ -465,10 +468,10 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
         {card(null)}
         {visiblePosts.length > 0 && <p className="thread-count">{countOf(visiblePosts.length, 'reply', 'replies')}</p>}
         {visiblePosts.map((p) => <Fragment key={p.id}>{card(p)}</Fragment>)}
-        <AnnotationLayer container={bodyRef} annotations={anns} classId={c.id} taskId={'disc:' + tid} canAnnotate={me.teacher && !!feedbackFor} me={me} codes={c.codes ?? DEFAULT_CODES} forceVisibility="private" learnerUidFor={(bk) => (bk === 'post:op' ? (t.teacher ? undefined : t.by) : posts.find((p) => 'post:' + p.id === bk)?.by)} />
+        <AnnotationLayer container={bodyRef} annotations={anns} classId={c.id} taskId={'disc:' + tid} canAnnotate={runs && !!feedbackFor} me={me} codes={c.codes ?? DEFAULT_CODES} forceVisibility="private" learnerUidFor={(bk) => (bk === 'post:op' ? (t.teacher ? undefined : t.by) : posts.find((p) => 'post:' + p.id === bk)?.by)} />
       </div>
       {msg && <span className="hint">{msg}</span>}
-      {canReply ? <Composer draftKey={`disc:${c.id}:${tid}`} people={people} placeholder={t.teacher && !me.teacher ? 'Your answer…' : 'Reply…'} onSend={send} busy={busy} submitLabel="Reply" /> : <span className="hint">{t.locked ? 'Your teacher has closed this discussion.' : 'Your teacher has paused your posting for now.'}</span>}
+      {canReply ? <Composer draftKey={`disc:${c.id}:${tid}`} people={people} placeholder={t.teacher && !me.teacher ? 'Your answer…' : 'Reply…'} onSend={send} busy={busy} submitLabel="Reply" /> : me.look ? null : <span className="hint">{t.locked ? 'Your teacher has closed this discussion.' : 'Your teacher has paused your posting for now.'}</span>}
     </div>
   );
 }

@@ -58,7 +58,20 @@ service cloud.firestore {
     }
     function learnerMayOpenItem(classId, itemId) {
       let item = get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)).data;
-      return item.get('hidden', false) == false && item.get('locked', false) == false;
+      return item.get('hidden', false) == false && item.get('locked', false) == false && topicLetsIn(classId, itemId, item.get('topicId', null));
+    }
+    // A topic hidden or locked hides or locks its lessons too, except the one being taught now, or taught in the last
+    // three hours: its learners may still be finishing it.
+    function topicLetsIn(classId, itemId, topicId) {
+      return !(topicId is string) || topicId == ''
+        || !exists(/databases/$(database)/documents/classes/$(classId)/topics/$(topicId))
+        || topicShown(get(/databases/$(database)/documents/classes/$(classId)/topics/$(topicId)))
+        || taughtNow(get(/databases/$(database)/documents/classes/$(classId)/live/state), itemId);
+    }
+    // An activity's view already takes all of the ten documents one rule may look at: don't add another here.
+    function topicShown(topic) { return topic.data.get('hidden', false) != true && topic.data.get('locked', false) != true; }
+    function taughtNow(live, itemId) {
+      return live.data.get('itemId', '') == itemId && live.data.get('updatedAt', timestamp.value(0)) > request.time - duration.value(3, 'h');
     }
     // A super admin: runs accounts, organisations, switches and support (see lib/admin.ts). The
     // app's owner always is one; other super admins are in superAdmins/{email}, by a verified email.
@@ -456,12 +469,13 @@ service cloud.firestore {
           function canOpenActivity() {
             let run = get(/databases/$(database)/documents/classes/$(classId)/activities/$(runId)).data;
             let task = get(/databases/$(database)/documents/classes/$(classId)/items/$(run.itemId)/tasks/$(run.taskId)).data;
-            return learnerMayOpenItem(classId, run.itemId)
+            let me = get(/databases/$(database)/documents/classes/$(classId)/members/$(request.auth.uid)).data; // only a member has one
+            return me is map && learnerMayOpenItem(classId, run.itemId)
               && get(/databases/$(database)/documents/classes/$(classId)/items/$(run.itemId)).data.get('type', '') != 'exam' && task.get('exam', false) == false
               && task.get('hidden', true) == false && task.get('locked', true) == false
-              && (task.get('restricted', false) == false || get(/databases/$(database)/documents/classes/$(classId)/members/$(request.auth.uid)).data.learnerId in task.get('allowed', []));
+              && (task.get('restricted', false) == false || me.learnerId in task.get('allowed', []));
           }
-          allow read: if viewsClass(classId) || (active() && request.auth.uid == uid && memberOf(classId) && canOpenActivity());
+          allow read: if viewsClass(classId) || (active() && request.auth.uid == uid && canOpenActivity());
           allow write: if false;
         }
       }
@@ -511,13 +525,15 @@ service cloud.firestore {
           // Answer key: learners can read it only after they have checked their answers.
           // Body: the content of a task only some learners may open (groups and versions).
           match /private/{docId} {
+            // A member, read rather than looked for: who they are is needed too, and one rule may look at ten documents.
+            function memberHere() { return get(/databases/$(database)/documents/classes/$(classId)/members/$(request.auth.uid)).data is map; }
             allow read: if viewsClass(classId) || editsItem(classId, itemId)
-              || (docId == 'body' && memberOf(classId) && learnerMayOpenItem(classId, itemId)
+              || (docId == 'body' && memberHere() && learnerMayOpenItem(classId, itemId)
                   && get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)/tasks/$(taskId)).data.get('hidden', false) == false
                   && get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)/tasks/$(taskId)).data.get('locked', false) == false
                   && get(/databases/$(database)/documents/classes/$(classId)/members/$(request.auth.uid)).data.learnerId
                      in get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)/tasks/$(taskId)).data.get('allowed', []))
-              || (docId == 'key' && memberOf(classId) && learnerMayOpenItem(classId, itemId)
+              || (docId == 'key' && memberHere() && learnerMayOpenItem(classId, itemId)
                   && get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)/tasks/$(taskId)).data.get('hidden', false) == false
                   && get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)/tasks/$(taskId)).data.get('locked', false) == false
                   && (get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)/tasks/$(taskId)).data.get('restricted', false) == false
@@ -972,7 +988,9 @@ service cloud.firestore {
                 && get(/databases/$(database)/documents/classes/$(classId)/threads/$(tid)).data.locked == false);
           allow update: if teachesClass(classId)
             || (memberOf(classId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions', 'reported']))
-            || (discCanPost() && resource.data.by == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body', 'edited', 'mentions', 'reactions', 'reported']));
+            || (discCanPost() && resource.data.by == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body', 'edited', 'mentions', 'reactions', 'reported', 'approved'])
+                // a changed reply can go back to wait for the teacher, never approve itself
+                && (request.resource.data.approved == resource.data.approved || request.resource.data.approved == false));
           allow delete: if teachesClass(classId) || (signedIn() && resource.data.by == request.auth.uid);
         }
       }

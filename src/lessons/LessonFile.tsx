@@ -4,16 +4,12 @@ import { canTeachLive, modeOfItem, storedModeOf, type LessonMode } from '../lib/
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type { DocumentMenuItem } from '../components/DocumentMenuBar';
 import type { JSONContent } from '@tiptap/react';
-import { collection, doc, getDocs, onSnapshot, orderBy, query, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDocs, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { newId, tasksCol, taskRef } from '../lib/tasks';
-import { addTask } from '../lib/tasks';
-import { addItem, type ClassDoc, type Item } from '../lib/classes';
+import { addToClass, type LessonRow } from '../lib/lessonFiles';
+import { type ClassDoc, type Item } from '../lib/classes';
 import { allTeacherClasses } from '../lib/coteach';
-import { lessonTaskBody } from '../lib/libtasks';
-import { newSharedDoc, type SharedDoc } from '../lib/sharedDocs';
-import { fileLesson, loadPlan, placePlan } from '../lib/lessonPlanStore';
-import type { PaperLook } from '../lib/tasks';
+import { type SharedDoc } from '../lib/sharedDocs';
 import { LessonStylePicker } from '../components/LessonStylePicker';
 import { lessonStyleOf, type LessonStyle } from '../lib/lessonStyle';
 import { useAuth } from '../lib/auth';
@@ -22,7 +18,6 @@ import { theme } from '../lib/themes';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { startLessonSession } from '../lib/lessonSession';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
-import type { ActivityIdentity } from '../lib/identity';
 import { IconBtn, UiIcon } from '../components/UiIcon';
 import { Window } from '../components/Window';
 
@@ -32,10 +27,9 @@ import { Window } from '../components/Window';
 // A small QR mark.
 export const QrGlyph = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 4 }}><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1" /><rect x="14" y="3.5" width="6.5" height="6.5" rx="1" /><rect x="3.5" y="14" width="6.5" height="6.5" rx="1" /><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 20.5h2M20.5 14v2" /></svg>;
 
-export type LessonRow = { id: string; order: number; kind: 'task' | 'section'; title: string; instructions: string; instrDoc?: JSONContent | null; content: JSONContent; print?: PaperLook | null; layout?: 'single' | 'two' | 'two-wide' | 'media'; colScroll?: 'separate' | 'together'; interaction?: import('../lib/interaction').Interaction | null; teacherNotes?: string; teacherNotesDoc?: JSONContent | null; anchor?: string; identity?: ActivityIdentity | null };
+export type { LessonRow } from '../lib/lessonFiles';
 const rowsCol = (id: string) => collection(db, 'sharedDocs', id, 'tasks');
 const notesCol = (id: string) => collection(db, 'sharedDocs', id, 'taskNotes');
-const EMPTY: JSONContent = { type: 'doc', content: [{ type: 'paragraph' }] };
 
 export function useRows(id?: string) {
   const [rows, setRows] = useState<LessonRow[] | null>(null);
@@ -56,37 +50,6 @@ export function useRows(id?: string) {
     return () => { stopRows(); stopNotes(); };
   }, [id]);
   return rows;
-}
-
-// A class lesson, copied into Files.
-export async function saveLessonToFiles(owner: { uid: string; name: string }, classId: string, itemId: string, title: string) {
-  const id = await newSharedDoc(owner, 'lesson', title, '', { originClassId: classId, originItemId: itemId });
-  const s = await getDocs(query(tasksCol(classId, itemId), orderBy('order')));
-  const b = writeBatch(db);
-  let i = 0;
-  for (const t of s.docs) {
-    const d = t.data();
-    const body = d.kind === 'section' ? null : await lessonTaskBody({ classId, itemId, taskId: t.id });
-    b.set(doc(rowsCol(id), newId()), JSON.parse(JSON.stringify({ order: i++, kind: d.kind === 'section' ? 'section' : 'task', anchor: d.anchor || t.id, ...(d.identity ? { identity: d.identity } : {}), ...(d.interaction ? { interaction: d.interaction } : {}), title: String(d.title ?? ''), instructions: String(d.instructions ?? ''), instrDoc: d.instrDoc ?? null, print: d.print ?? null, layout: d.layout ?? 'single', colScroll: d.colScroll ?? 'separate', content: body?.content ?? EMPTY })));
-  }
-  await b.commit();
-  return id;
-}
-
-async function addToClass(fileId: string, rows: LessonRow[], c: ClassDoc, title: string, type: Item['type'] = 'lesson', mode?: LessonMode) {
-  const itemId = await addItem(c.id, null, title, Date.now(), type);
-  // The class lesson starts in the file's mode; the class can change it in the lesson's details.
-  if (mode) await updateDoc(doc(db, 'classes', c.id, 'items', itemId), { mode });
-  let i = 0;
-  const ids: Record<string, string> = {};
-  for (const r of rows) {
-    const taskId = ids[r.id] = await addTask(c.id, itemId, i++, r.kind, { title: r.title, instructions: r.instructions, content: r.content ?? EMPTY });
-    // The row's anchor goes with it, so references between its tasks still find them in the class.
-    await updateDoc(taskRef(c.id, itemId, taskId), JSON.parse(JSON.stringify({ anchor: r.anchor || r.id, ...(r.identity ? { identity: r.identity } : {}), ...(r.interaction ? { interaction: r.interaction } : {}), ...(r.instrDoc ? { instrDoc: r.instrDoc } : {}), ...(r.print ? { print: r.print } : {}), layout: r.layout ?? 'single', colScroll: r.colScroll ?? 'separate' })));
-    if (r.teacherNotes) await setDoc(doc(taskRef(c.id, itemId, taskId), 'private', 'notes'), { text: r.teacherNotes, doc: r.teacherNotesDoc ?? null });
-  }
-  await placePlan(await loadPlan(...fileLesson(fileId)), c.id, itemId, ids, 'other');
-  return itemId;
 }
 
 // From anywhere a lesson file is listed (the organisation library, say): its tasks, then the class.

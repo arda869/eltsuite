@@ -3,8 +3,11 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { learnerNamed, plainName } from './learner-name.js';
 
+/** The longest name a learner can have: LEARNER_NAME_MAX in src/lib/joining.ts. */
+export const NAME_MAX = 100;
+
 export async function resolveLearner(db, { code, name, address }) {
-  if (!/^[A-Z]{3}-\d{3}$/.test(code ?? '') || typeof name !== 'string' || !name.trim() || name.length > 100)
+  if (!/^[A-Z]{3}-\d{3}$/.test(code ?? '') || typeof name !== 'string' || !name.trim() || name.length > NAME_MAX)
     throw new HttpsError('invalid-argument', 'Enter the class code and your full name.');
   // A class code must never return a roster. Bound name guesses even when the caller has no account.
   const window = Math.floor(Date.now() / 300000);

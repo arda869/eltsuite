@@ -6,7 +6,7 @@ import { collection, getDocs, orderBy, query } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { allTeacherClasses } from '../lib/coteach';
-import { copyTask, hasCollab, type CollabCopy } from '../lib/copy';
+import { copyTasks, hasCollab, type CollabCopy } from '../lib/copy';
 import { tasksCol } from '../lib/tasks';
 import { theme } from '../lib/themes';
 import type { ClassDoc } from '../lib/classes';
@@ -57,14 +57,10 @@ export function ImportTasksDialog({ classId, itemId, onClose, onDone }: { classI
 
   async function go() {
     setErr('');
-    let first = '';const ids:string[]=[];
     try {
-      for (let i = 0; i < chosen.length; i++) {
-        setBusy(`Copying ${i + 1} of ${chosen.length}…`);
-        const id = await copyTask(fromClass, fromItem, chosen[i].id, classId, itemId, fromClass === classId && fromItem === itemId ? ' (copy)' : '', collab);
-        first ||= id;ids.push(id);
-      }
-      onDone(chosen.length === 1 ? `Copied “${chosen[0].title || 'Untitled task'}” in.` : `Copied ${chosen.length} tasks in.`, first, ids);
+      setBusy('Copying…');
+      const ids = await copyTasks(fromClass, fromItem, chosen.map((t) => t.id), classId, itemId, fromClass === classId && fromItem === itemId ? ' (copy)' : '', collab);
+      onDone(chosen.length === 1 ? `Copied “${chosen[0].title || 'Untitled task'}” in.` : `Copied ${chosen.length} tasks in.`, ids[0], ids);
       onClose();
     } catch (e) {
       console.error(e);

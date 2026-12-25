@@ -1,5 +1,6 @@
 import { SpellingFields } from '../spelling/SpellingFields';
 import type {Spelling} from '../spelling/model';
+import { changedSettings } from '../lib/classSettings';
 import { ClassNameField, ClassAppearanceFields } from './ClassFields';
 import { WinRail, Window } from './Window';
 import './class-windows.css';
@@ -126,7 +127,12 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
     setBusy(true);
     setError('');
     try {
-      await updateClass(c, changes());
+      const save = changedSettings(JSON.parse(opened.current) as Record<string, unknown>, JSON.parse(now) as Record<string, unknown>, c as unknown as Record<string, unknown>);
+      if (save.kind && !c.terms) save.terms = terms; // another kind of class has other words: keep the ones shown here
+      // A choice the organisation no longer allows is shown here as one it does: saving keeps what is shown.
+      if (c.profile?.names && !nameOk.includes(c.profile.names)) save['profile.names'] = names;
+      if (c.accounts?.email && !emailOk.includes(c.accounts.email)) save['accounts.email'] = emailLink;
+      if (Object.keys(save).length) await updateClass(c, save);
       onClose();
     } catch (err) {
       console.error(err);
@@ -348,7 +354,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
           <div className="cs-row cs-tools-row">
             <span>
               Writing tools
-              <span className="hint">The tools learners get when they write messages, notes and shared documents. {LEARNER_TOOLS.filter((t) => tools[t.k]).length} of {LEARNER_TOOLS.length} on.</span>
+              <span className="hint">The tools {terms.learners} get when they write messages, notes and shared documents. {LEARNER_TOOLS.filter((t) => tools[t.k]).length} of {LEARNER_TOOLS.length} on.</span>
             </span>
             <button type="button" className="btn small-btn" onClick={() => setShowTools((v) => !v)}>
               {showTools ? 'Done' : 'Choose…'}

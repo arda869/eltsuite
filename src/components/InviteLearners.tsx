@@ -9,7 +9,7 @@ import { Window } from './Window';
 
 // How learners get in: the class code, the link with the code in it, and the QR code for the board.
 // Only names on the class list can sign in, so with no names yet it says that first.
-export function InviteLearnersWindow({ c, learners, onAdd, onQr, onClose }: { c: ClassDoc; learners: number; onAdd: () => void; onQr: () => void; onClose: () => void }) {
+export function InviteLearnersWindow({ c, learners, onAdd, onQr, onClose }: { c: ClassDoc; learners: number; onAdd?: () => void; onQr: () => void; onClose: () => void }) {
   const [done, setDone] = useState<'' | 'code' | 'link'>('');
   const [error, setError] = useState('');
   const copy = (what: 'code' | 'link') => void copyText(what === 'code' ? c.classCode : classJoinLink(c.classCode)).then(
@@ -20,7 +20,7 @@ export function InviteLearnersWindow({ c, learners, onAdd, onQr, onClose }: { c:
     <Window size="sm" title={tr('Invite learners')} onClose={onClose} className="invite-window" note={error || undefined}>
       <div className={'inv-first' + (learners ? '' : ' none')} role="note">
         <p>{learners ? tr(HOW_LEARNERS_JOIN) : tr(`${NAMES_FIRST}. ${HOW_LEARNERS_JOIN}`)}</p>
-        <button type="button" className={'btn' + (learners ? '' : ' primary')} onClick={onAdd}>{tr(learners ? 'Add more learners' : 'Add learners')}</button>
+        {onAdd && <button type="button" className={'btn' + (learners ? '' : ' primary')} onClick={onAdd}>{tr(learners ? 'Add more learners' : 'Add learners')}</button>}
       </div>
       <div className="inv-code">
         <span className="inv-label">Class code</span>

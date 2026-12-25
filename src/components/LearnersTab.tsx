@@ -1,6 +1,6 @@
 import { classJoinLink } from '../lib/site';
 import { copyText } from '../lib/copyText';
-import { HOW_LEARNERS_JOIN } from '../lib/joining';
+import { HOW_LEARNERS_JOIN, LEARNER_NAME_MAX } from '../lib/joining';
 import { tr } from '../lib/terms';
 import { LimitError } from '../lib/limitError';
 import { ask, tell } from '../lib/ask';
@@ -12,6 +12,7 @@ import { looseName } from '../../functions/learning/learner-name.js';
 import { addLearners, removeLearner, resetPin, type Learner } from '../lib/learners';
 import { LANGUAGES, saveLearnerLangs } from '../lib/langs';
 import { type ClassDoc } from '../lib/classes';
+import { canEdit } from '../lib/coteach';
 import { useNavigate } from 'react-router-dom';
 import { Avatar } from './avatars';
 import { useLearnerAvatars } from '../lib/avatars';
@@ -33,6 +34,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
   const isSuper = !!useSuper();
   const { user, profile } = useAuth();
   const presence = usePresence(manage ? '' : c.id);
+  const edits = manage || canEdit(c, user?.uid); // a colleague who can only look sees the list, not the PINs
   const [shown, setShown] = useState<Record<string, boolean>>({});
   const [adding, setAdding] = useState(startAdding);
   const [names, setNames] = useState('');
@@ -43,7 +45,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
   const [copied, setCopied] = useState(false);
   const navigate = useNavigate();
   const answers = useClassAnswers(manage ? '' : c.id);
-  const pieces = useMemo(() => (manage || !user || !(c.teacherId === user.uid || c.coTeachers?.[user.uid]?.role === 'co') ? [] : piecesToMark(answers, items, learners)), [manage, user, c, answers, items, learners]);
+  const pieces = useMemo(() => (manage || !user || !canEdit(c, user.uid) ? [] : piecesToMark(answers, items, learners)), [manage, user, c, answers, items, learners]);
   const [marking, setMarking] = useState<Piece | null>(null);
   const theirs = (x: Piece, l: Learner) => x.learner.id === l.id || !!x.group?.people.some((p) => p.id === l.id);
   const waits = (l: Learner) => pieces.filter((x) => theirs(x, l)).length;
@@ -90,8 +92,9 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
     if (list.length > 40) return setError(tr('Add up to 40 learners at a time.'));
     setBusy('add');
     setError('');
+    const added: { name: string; pin: string; id: string }[] = [];
     try {
-      const added = await addLearners(c, list, from);
+      await addLearners(c, list, from, added);
       // Each teacher added from the organisation gets their sign-in in Messages.
       if (user && chosen.length) {
         const me = { key: user.uid, name: profile?.displayName || user.displayName || 'Your trainer', role: 'teacher' as const };
@@ -112,7 +115,12 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
       setAdding(false);
     } catch (err) {
       console.error(err);
-      setError(err instanceof LimitError ? err.message + ' Learners added before the limit are in the list.' : tr('We couldn’t add some learners. Check the list and try again.'));
+      // Whoever was added leaves the box, so trying again adds only the others.
+      const done = new Set(added.map((a) => a.name)), left = names.split('\n').filter((n) => n.trim() && !done.has(n.trim().slice(0, LEARNER_NAME_MAX)));
+      setNames(left.join('\n'));
+      setPicked((p) => Object.fromEntries(Object.entries(p).filter(([uid]) => !added.some((a) => from[a.name] === uid))));
+      setError(err instanceof LimitError ? err.message + ' Learners added before the limit are in the list.'
+        : added.length ? tr(`We added ${added.length === 1 ? added[0].name : `${added.length} learners`}, but not the ones still here. Check your connection and try again.`) : tr('We couldn’t add these learners just now. Check your connection and try again.'));
     } finally {
       setBusy('');
     }
@@ -197,8 +205,8 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
         <h2>{tr('Learners')}</h2>
         <span className="lr-tools">
           {learners.length > 6 && <input className="search" type="search" placeholder={tr('Find a learner')} aria-label={tr('Find a learner')} value={search} onChange={(e) => setSearch(e.target.value)} />}
-          {learners.length > 0 && <button type="button" className="btn" onClick={() => printCards()}><UiIcon name="print" size={16} /> Print PIN cards</button>}
-          <button type="button" className="btn primary" onClick={() => setAdding(true)}><UiIcon name="plus" size={16} /> {tr('Add learners')}</button>
+          {edits && learners.length > 0 && <button type="button" className="btn" onClick={() => printCards()}><UiIcon name="print" size={16} /> Print PIN cards</button>}
+          {edits && <button type="button" className="btn primary" onClick={() => setAdding(true)}><UiIcon name="plus" size={16} /> {tr('Add learners')}</button>}
         </span>
       </div>
       {error && !adding && learners.length > 0 && <span className="error" role="alert">{error}</span>}
@@ -206,7 +214,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
       {learners.length === 0 ? (
         <section className="cw-topic lr-none">
           <UiIcon name="groups" size={24} />
-          <p><b>{tr('No learners yet.')}</b> {tr(HOW_LEARNERS_JOIN)}</p>
+          <p><b>{tr('No learners yet.')}</b> {edits ? tr(HOW_LEARNERS_JOIN) : 'They appear here when the teacher adds them.'}</p>
         </section>
       ) : (
         <ul className="cw-topic lr-list" aria-label={tr('Learners')}>
@@ -222,9 +230,9 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
                   {manage ? <span className="title">{l.displayName}</span> : <button type="button" className="title" onClick={() => onOpen?.(l.id)}>{l.displayName}</button>}
                   <span className={'lr-when' + (on ? ' on' : '')}>{on ? 'Online now' : at ? `Here ${ago(at)}` : 'Hasn’t signed in yet'}</span>
                 </span>
-                {!manage && <LangChips classId={c.id} learner={l} all={learners} />}
+                {!manage && <LangChips classId={c.id} learner={l} all={learners} edits={edits} />}
                 {waits(l) > 0 && <button type="button" className="cw-note wait" onClick={() => setMarking(pieces.find((x) => theirs(x, l)) ?? null)}>{waits(l)} to mark</button>}
-                {own[l.id] ? (
+                {!edits ? null : own[l.id] ? (
                   <span className="lr-own" title={tr('Only the learner knows it. If they forget it, you can remove them and add them again, but that starts a new account without their work.')}>Own {own[l.id]}</span>
                 ) : (
                   <button type="button" className={'lr-pin' + (shown[l.id] ? ' on' : '')} aria-label={shown[l.id] ? `Hide ${first}’s PIN, ${(pins[l.id] ?? '').split('').join(' ')}` : `Show ${first}’s PIN`} onClick={() => setShown((x) => ({ ...x, [l.id]: !x[l.id] }))}>
@@ -233,7 +241,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
                 )}
                 <span className="lr-acts">
                   {!manage && <button type="button" className="cw-more" aria-label={`Message ${first}`} data-tip={`Message ${first}`} onClick={() => void message(l)}><UiIcon name="message" size={18} /></button>}
-                  <MoreButton label={`More for ${l.displayName}`} items={() => menu(l)} />
+                  {edits && <MoreButton label={`More for ${l.displayName}`} items={() => menu(l)} />}
                 </span>
               </li>
             );
@@ -243,7 +251,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
       )}
 
       {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={answers} start={marking} onClose={() => setMarking(null)} /></Suspense>}
-      {(adding || joined.length > 0) && (joined.length ? (
+      {edits && (adding || joined.length > 0) && (joined.length ? (
         <Window size="sm" steady title={joined.length === 1 ? `${joined[0].name} is in the class` : tr(`${joined.length} learners are in the class`)} onClose={close} className="lr-added" actions={<>
           <button type="button" className="btn" onClick={() => (setJoined([]), setAdding(true))}>Add more</button>
           <button type="button" className="btn primary" onClick={close}>Done</button>
@@ -295,7 +303,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
 const howToJoin = (c: ClassDoc, name: string, pin: string) => `Hello ${name}. This is how you get into ${c.name}:\n1. Open ${classJoinLink(c.classCode)}\n2. Choose your name: ${name}\n3. Type your PIN: ${pin}`;
 
 // The languages a learner speaks, as chips. Used for translations in dictionary entries.
-function LangChips({ classId, learner, all }: { classId: string; learner: Learner; all: Learner[] }) {
+function LangChips({ classId, learner, all, edits }: { classId: string; learner: Learner; all: Learner[]; edits: boolean }) {
   const langs = learner.langs ?? [];
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -320,14 +328,14 @@ function LangChips({ classId, learner, all }: { classId: string; learner: Learne
       {langs.map((x) => (
         <span key={x} className="lang-chip">
           {x}
-          <button type="button" aria-label={`Remove ${x}`} onClick={() => save(langs.filter((y) => y !== x))}>
+          {edits && <button type="button" aria-label={`Remove ${x}`} onClick={() => save(langs.filter((y) => y !== x))}>
             <UiIcon name="close" size={12} />
-          </button>
+          </button>}
         </span>
       ))}
-      <button type="button" className={'lang-add' + (langs.length ? '' : ' none')} onClick={() => setOpen((o) => !o)} aria-label={`Add a language for ${learner.displayName}`} title="Add a language they speak">
+      {edits && <button type="button" className={'lang-add' + (langs.length ? '' : ' none')} onClick={() => setOpen((o) => !o)} aria-label={`Add a language for ${learner.displayName}`} title="Add a language they speak">
         {langs.length ? <UiIcon name="plus" size={14} /> : 'Add a language'}
-      </button>
+      </button>}
       {open && (
         <span className="lang-pop">
           <input autoFocus value={q} placeholder="Language" onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => (e.key === 'Enter' && (e.preventDefault(), add(top[0] ?? q)), e.key === 'Escape' && setOpen(false))} aria-label="Language" />

@@ -3,6 +3,7 @@ import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { carryMedia, remap } from './fullcopy';
 import { mergeKey } from './questions';
+import { versionsIn } from './taskParts';
 import { newSharedDoc, type SharedDoc } from './sharedDocs';
 import { copyMediaToArchive, sharePlan, type Share, type SharedTask } from './sharing';
 import { copyState } from '../collab/provider';
@@ -43,10 +44,11 @@ export async function copySharedMaterial(share: Share, tasks: SharedTask[], owne
   }));
   const id = await newSharedDoc(owner,'lesson',share.title);
   if (share.item?.type) await updateDoc(doc(db,'sharedDocs',id),{ltype:share.item.type});
-  const ids: Record<string,string> = {};
-  for (const {task,data,content} of prepared) {
-    const rowId = ids[task.id] = newId();
-    const allowed = ['kind','title','instructions','instrDoc','layout','colScroll','print','identity','fromHub','interaction'];
+  const ids: Record<string,string> = Object.fromEntries(tasks.map(task => [task.id,newId()]));
+  const linked = versionsIn(prepared.map(({task,data}) => ({id:task.id,data})),ids,'file');
+  for (const [i,{task,content}] of prepared.entries()) {
+    const rowId = ids[task.id], data = linked[i];
+    const allowed = ['hidden','locked','family','variant','variants','dist','kind','title','instructions','instrDoc','layout','colScroll','print','identity','fromHub','interaction'];
     const row = Object.fromEntries(allowed.filter(key => data[key] !== undefined).map(key => [key,data[key]]));
     await setDoc(doc(db,'sharedDocs',id,'tasks',rowId),{...row,order:task.order,content});
     if (task.notes) await setDoc(doc(db,'sharedDocs',id,'taskNotes',rowId),task.notes);

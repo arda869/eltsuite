@@ -24,6 +24,7 @@ import { arrayRemove, arrayUnion, collection, doc, getDoc, increment, onSnapshot
 import { db } from './firebase';
 import { firebaseConfig } from './firebaseConfig';
 import type { ClassDoc } from './classes';
+import { LEARNER_NAME_MAX } from './joining';
 import { countOne } from './limitError';
 
 export const LEARNER_DOMAIN = 'learners.lesson-lit.firebaseapp.com';
@@ -54,10 +55,10 @@ async function withSecondaryAuth<T>(fn: (auth: ReturnType<typeof getAuth>) => Pr
 }
 
 // from: for a teacher training class, the sign-in id of the teacher each name belongs to.
-export async function addLearners(c: ClassDoc, names: string[], from: Record<string, string> = {}) {
-  const added: { name: string; pin: string; id: string }[] = [];
+// added: given by the caller to know who is in the class already when one of the others fails.
+export async function addLearners(c: ClassDoc, names: string[], from: Record<string, string> = {}, added: { name: string; pin: string; id: string }[] = []) {
   for (const raw of names) {
-    const displayName = raw.trim().slice(0, 60);
+    const displayName = raw.trim().slice(0, LEARNER_NAME_MAX);
     if (!displayName) continue;
     // An organisation with a limit of learners: check before making the sign-in account.
     const orgSnap = c.org ? await getDoc(doc(db, 'orgs', c.org)).catch(() => null) : null;

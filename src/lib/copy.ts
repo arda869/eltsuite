@@ -3,7 +3,7 @@ import { db } from './firebase';
 import { notesRef, tasksCol } from './tasks';
 import { carryMedia, remap } from './fullcopy';
 import { newId } from './tasks';
-import { forAnyone, partsFor, readTaskParts, writeTaskParts, type TaskParts } from './taskParts';
+import { forAnyone, partsFor, readTaskParts, versionsIn, writeTaskParts, type TaskParts } from './taskParts';
 import { copyOfTask, NEW_SELF_PRACTICE, withoutExam } from './itemKind';
 import type { LessonMode } from './lessonMode';
 import { copyStage, loadPlan, placePlan } from './lessonPlanStore';
@@ -38,27 +38,33 @@ async function partsOf(fromClass: string, itemId: string, taskId: string, saved:
   return partsFor(toClass, { ...more, data: { ...(fromClass === toClass ? data : forAnyone(data)), content: remap(data.content, map) }, key: remap(key, map) as DocumentData });
 }
 
-// Copies a task (content, answer key and teacher notes) into a lesson, at the end.
-export async function copyTask(fromClass: string, fromItem: string, taskId: string, toClass: string, toItem: string, titleSuffix = '', collab: CollabCopy = 'same') {
-  const [t, n, existing] = await Promise.all([
-    getDoc(doc(tasksCol(fromClass, fromItem), taskId)),
-    getDoc(notesRef(fromClass, fromItem, taskId)),
-    getDocs(tasksCol(toClass, toItem)),
-  ]);
-  if (!t.exists()) throw new Error('missing');
-  const order = existing.docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;
-  const ref = doc(tasksCol(toClass, toItem));
-  const batch = writeBatch(db);
-  const { data: d0, ...more } = await partsOf(fromClass, fromItem, taskId, t.data() as DocumentData, toClass);
-  // No exam mode in the copy; one made from an exam-mode task starts hidden (copyOfTask).
-  const data: DocumentData = { ...copyOfTask(d0), content: await rewriteCollab(d0.content, collab) };
-  // Keep its anchor in another lesson, so references copied with it still find it; a second copy
-  // in the same lesson is a new activity with its own.
-  data.anchor = fromClass === toClass && fromItem === toItem ? ref.id : data.anchor || taskId;
-  writeTaskParts(batch, toClass, toItem, ref.id, { ...more, data: { ...data, title: (data.title ?? '') + titleSuffix, order, createdAt: serverTimestamp(), updatedAt: serverTimestamp() } }, n.exists() ? n.data() : undefined);
+// Copies tasks (content, answer key and teacher notes) into a lesson, at the end. Versions copied together stay together.
+// Gives the new ids, in the same order.
+export async function copyTasks(fromClass: string, fromItem: string, taskIds: string[], toClass: string, toItem: string, titleSuffix = '', collab: CollabCopy = 'same'): Promise<string[]> {
+  const [existing, ...found] = await Promise.all([getDocs(tasksCol(toClass, toItem)), ...taskIds.map((id) => Promise.all([getDoc(doc(tasksCol(fromClass, fromItem), id)), getDoc(notesRef(fromClass, fromItem, id))]))]);
+  if (found.some(([t]) => !t.exists())) throw new Error('missing');
+  let order = existing.docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;
+  const refs = taskIds.map(() => doc(tasksCol(toClass, toItem))), ids = Object.fromEntries(taskIds.map((id, i) => [id, refs[i].id])), parts: Omit<TaskParts, 'data'>[] = [], rows: { id: string; data: DocumentData }[] = [];
+  for (const [i, id] of taskIds.entries()) {
+    const { data: d0, ...more } = await partsOf(fromClass, fromItem, id, found[i][0].data() as DocumentData, toClass);
+    // No exam mode in the copy; one made from an exam-mode task starts hidden (copyOfTask).
+    const data: DocumentData = { ...copyOfTask(d0), content: await rewriteCollab(d0.content, collab) };
+    // Keep its anchor in another lesson, so references copied with it still find it; a second copy
+    // in the same lesson is a new activity with its own.
+    data.anchor = fromClass === toClass && fromItem === toItem ? refs[i].id : data.anchor || id;
+    parts.push(more);
+    rows.push({ id, data });
+  }
+  const linked = versionsIn(rows, ids, fromClass === toClass ? 'same class' : 'another class'), batch = writeBatch(db);
+  for (const [i, data] of linked.entries()) writeTaskParts(batch, toClass, toItem, refs[i].id, { ...parts[i], data: { ...data, title: (data.title ?? '') + titleSuffix, order: order++, createdAt: serverTimestamp(), updatedAt: serverTimestamp() } }, found[i][1].exists() ? found[i][1].data() : undefined);
   await batch.commit();
-  await copyStage([fromClass, fromItem, taskId], [toClass, toItem, ref.id]);
-  return ref.id;
+  for (const [i, id] of taskIds.entries()) await copyStage([fromClass, fromItem, id], [toClass, toItem, refs[i].id]);
+  return refs.map((r) => r.id);
+}
+/** One task, with its versions when it is the first of them. Gives the task's new id. */
+export async function copyTask(fromClass: string, fromItem: string, taskId: string, toClass: string, toItem: string, titleSuffix = '', collab: CollabCopy = 'same'): Promise<string> {
+  const saved = (await getDocs(tasksCol(fromClass, fromItem))).docs, versions = ((saved.find((d) => d.id === taskId)?.data().variants ?? []) as string[]).filter((id) => saved.some((d) => d.id === id));
+  return (await copyTasks(fromClass, fromItem, [taskId, ...versions], toClass, toItem, titleSuffix, collab))[0];
 }
 
 // A copy of a task in its own lesson, with all its versions: `ids` is the task and then its versions. The copies are
@@ -118,11 +124,11 @@ export async function copyLesson(fromClass: string, itemId: string, toClass: str
     createdAt: serverTimestamp(),
   });
   await batch.commit();
-  for (const { id, parts, notes } of prepared) {
+  for (const { id } of prepared) ids[id] = doc(tasksCol(toClass, newRef.id)).id;
+  const linked = versionsIn(prepared.map(({ id, parts }) => ({ id, data: parts.data })), ids, toClass === fromClass ? 'same class' : 'another class');
+  for (const [i, { id, parts, notes }] of prepared.entries()) {
     const b = writeBatch(db);
-    const tr = doc(tasksCol(toClass, newRef.id));
-    ids[id] = tr.id;
-    writeTaskParts(b, toClass, newRef.id, tr.id, { ...parts, data: { ...parts.data, createdAt: serverTimestamp() } }, notes);
+    writeTaskParts(b, toClass, newRef.id, ids[id], { ...parts, data: { ...linked[i], createdAt: serverTimestamp() } }, notes);
     await b.commit();
   }
   await placePlan(plan, toClass, newRef.id, ids, toClass === fromClass ? 'same' : 'other');
