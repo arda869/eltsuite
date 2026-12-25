@@ -27,7 +27,8 @@ import type { SpeakingConfig } from '../speaking/types';
 import { useCiteStyle } from '../lib/citeContext';
 import { inText, orderFor, reference, refsTitle, type Source } from '../lib/cite';
 import { PdfStack, toStack } from '../pdf/PdfStack';
-import { InkSvg, MARK_COLORS } from '../pdf/PdfNodes';
+import { InkSvg, MARK_COLORS, ShapeSvg, boxClass, boxStyle } from '../pdf/PdfNodes';
+import { ArtBody, type Art } from '../pdf/Art';
 import type { PageSize } from '../pdf/pdfData';
 import { createPortal } from 'react-dom';
 import { TimelineFigure, type TlAttrs } from '../editor/Timeline';
@@ -1076,12 +1077,14 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
                 {(node.content ?? []).map((c, i) => {
                   const a = c.attrs ?? {};
                   const at = toStack(pages, Number(a.page) || 0, Number(a.x) || 0, Number(a.y) || 0);
-                  if (c.type === 'pdfInk') return <InkSvg key={i} pages={pages} page={Number(a.page) || 0} pts={(a.pts ?? []) as [number, number][]} color={String(a.color ?? 'ink')} />;
+                  if (c.type === 'pdfInk') return <InkSvg key={i} pages={pages} page={Number(a.page) || 0} pts={(a.pts ?? []) as [number, number][]} color={String(a.color ?? 'ink')} thick={Number(a.t) || 1} />;
+                  if (c.type === 'pdfShape') return <ShapeSvg key={i} pages={pages} a={a as Parameters<typeof ShapeSvg>[0]['a']} />;
                   if (c.type === 'pdfMark') return <span key={i} className="pdf-mark" style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${(Number(a.w) || 0) * 100}%`, height: `${(Number(a.h) || 0) * at.pageH}%`, background: MARK_COLORS.find((m) => m.k === a.color)?.bg ?? MARK_COLORS[0].bg }} />;
                   // The answer key is for teachers: learners never see it.
                   if (a.key && !teacher) return null;
                   return (
-                    <div key={i} className={'pdf-box tone-' + (a.tone || 'paper') + (a.key ? ' is-key' : '')} style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${(Number(a.w) || 0.3) * 100}%` }}>
+                    <div key={i} className={boxClass(a as Parameters<typeof boxStyle>[0])} style={boxStyle({ ...a, page: Number(a.page) || 0, x: Number(a.x) || 0, y: Number(a.y) || 0, w: Number(a.w) || 0.3 } as Parameters<typeof boxStyle>[0], pages)}>
+                      {a.art ? <ArtBody a={a.art as Art} /> : null}
                       <div className="pdf-box-body">{c.content?.map((cc, j) => render(cc, key + '.' + i + '.' + j))}</div>
                     </div>
                   );

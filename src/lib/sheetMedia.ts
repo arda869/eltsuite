@@ -3,11 +3,35 @@ import { learnOrigin } from './site';
 import { collectMedia, collectPictures, type MediaInfo, type MediaMap, type WsItem } from './worksheet';
 import { loadTeacherManifest } from './archive';
 import { audioUrl } from './media';
+import { shapeInner } from '../pdf/shapeDraw';
+import { shortLink, type Art } from '../pdf/Art';
 import { bakePicture } from '../editor/PicEdit';
 
 // Pictures and QR codes for a printed worksheet, used by the PDF export and the worksheet view in the
 // lesson editor, so both print the same thing.
 
+// A shape, a picture or a QR code on a PDF page, drawn on the page's picture for paper.
+const onPage = async (ctx: CanvasRenderingContext2D,src: string,x: number,y: number,w: number,h: number) => {
+  const im = new Image(); im.src = src;
+  await im.decode().then(() => ctx.drawImage(im,x,y,w,h),() => {}); // one that can't be read leaves the page as it is
+};
+async function shapeOnPage(ctx: CanvasRenderingContext2D,a: Parameters<typeof shapeInner>[0] & {color?: string},k: number,colour: string) {
+  const {width:w,height:h} = ctx.canvas, thick = shapeInner(a,h/w,colour).replace(/stroke-width="([\d.]+)"/g,(_,n)=>`stroke-width="${Number(n)*k*.7}"`);
+  await onPage(ctx,'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 1 ${h/w}" preserveAspectRatio="none">${thick}</svg>`),0,0,w,h);
+}
+// The same sizes as on the PDF itself (.pdf-art in styles.css): a code is 20 mm, with its title beside it.
+async function artOnPage(ctx: CanvasRenderingContext2D,box: {x:number;y:number;w:number;art:Art},k: number) {
+  const {width:W,height:H} = ctx.canvas, x = box.x*W, y = box.y*H, w = box.w*W, a = box.art, mm = 2.8346*k;
+  if (a.kind === 'pic') return onPage(ctx,a.src,x,y,w,w/(a.ar || 1));
+  const {drawCode} = await import('./lessonCode');
+  ctx.fillStyle = '#fff'; ctx.fillRect(x,y,20*mm,20*mm);
+  await onPage(ctx,(await drawCode(a.url)).png,x+mm,y+mm,18*mm,18*mm);
+  ctx.textBaseline = 'top'; ctx.fillStyle = '#8a3a2f'; ctx.font = `700 ${2.26*mm}px Karla, sans-serif`;
+  const left = x+23.2*mm, room = Math.max(20*mm,w-23.2*mm);
+  ctx.fillText(a.video ? 'SCAN TO WATCH' : 'SCAN TO LISTEN',left,y+5*mm,room);
+  ctx.fillStyle = '#2b2a28'; ctx.font = `600 ${3.7*mm}px Fraunces, Georgia, serif`; ctx.fillText(a.title,left,y+8.6*mm,room);
+  ctx.fillStyle = '#66615b'; ctx.font = `${2.47*mm}px Karla, sans-serif`; ctx.fillText(shortLink(a.url),left,y+13.4*mm,room);
+}
 // Uploaded pictures are read from the class first, with their sizes (the Word file needs them).
 export async function sheetPictures(classId: string, items: WsItem[]): Promise<MediaMap> {
   const map: MediaMap = {};
@@ -39,9 +63,13 @@ export async function sheetPictures(classId: string, items: WsItem[]): Promise<M
             if (mark.type === 'pdfMark') {
               ctx.fillStyle = (MARK_COLORS.find(c => c.k === mark.color) || MARK_COLORS[0]).bg;
               ctx.fillRect(mark.x*canvas.width,mark.y*canvas.height,mark.w*canvas.width,mark.h*canvas.height);
+            } else if (mark.type === 'pdfShape') {
+              await shapeOnPage(ctx,mark,viewport.scale,inkColor(String(mark.color || 'ink')));
+            } else if (mark.type === 'pdfBox') {
+              await artOnPage(ctx,mark,viewport.scale);
             } else if (Array.isArray(mark.pts) && mark.pts.length) {
               ctx.strokeStyle = inkColor(String(mark.color || 'ink'));
-              ctx.lineWidth = 2*viewport.scale;
+              ctx.lineWidth = 2*viewport.scale*(Number(mark.t) || 1);
               ctx.lineCap = 'round'; ctx.lineJoin = 'round';
               ctx.beginPath();
               mark.pts.forEach(([x,y]:number[],i:number) => i ? ctx.lineTo(x*canvas.width,y*canvas.height) : ctx.moveTo(x*canvas.width,y*canvas.height));

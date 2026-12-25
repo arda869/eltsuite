@@ -72,6 +72,17 @@ try {
   await p.keyboard.press('Control+Shift+z'); await reads('1L 2 3 4', 'Ctrl+Shift+Z');
   await reload('1L 2 3 4', 'Redo');
   await more(1, 'Turn left'); await reads(START, 'turned back');
+  // A window closed while new pages were going up, with half of them in: the PDF is still whole, and the next change works.
+  await p.evaluate(async (id) => {
+    const v = await import('/src/pdf/versions.ts'), { doc, getDoc, setDoc } = await import('/test/mock/firestore.ts'), at = (k) => doc({}, 'sharedDocs', id, 'pdf', k), info = (await getDoc(at('info'))).data();
+    await v.startWriting(id, info.rev, info.rev + 1);
+    await v.keepVersion(id, info.rev, info.pages);
+    await setDoc(at('p0'), { part: 0, data: btoa('half of something else') });
+    if (await v.startWriting(id, info.rev, info.rev + 2).then(() => true, () => false)) throw new Error('two windows may not change the pages at once');
+    await v.stoppedWriting(id);
+  }, id);
+  await reload(START, 'a page change that stopped half way');
+  await more(1, 'Turn right'); await reads('1L 2 3 4', 'the next change'); await undo.click(); await reads(START, 'and its Undo');
   // Two teachers. A page one deletes and brings back keeps what the other wrote in between.
   await p.evaluate(async () => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'users', 't-lena'), { role: 'teacher', displayName: 'Lena Park', email: 'lena@harbour.example' }); const a = JSON.parse(localStorage.getItem('mockauth')); a['t-lena'] = { uid: 't-lena', email: 'lena@harbour.example', displayName: 'Lena Park', emailVerified: true }; localStorage.setItem('mockauth', JSON.stringify(a)); });
   await p.evaluate(async (id) => { const { doc, updateDoc } = await import('/test/mock/firestore.ts'); await updateDoc(doc({}, 'sharedDocs', id), { members: { 't-lena': { name: 'Lena Park', email: 'lena@harbour.example', role: 'edit' } }, memberIds: ['t-lena'] }); }, id);
