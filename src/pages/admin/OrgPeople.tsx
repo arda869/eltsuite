@@ -28,6 +28,7 @@ import {
   setJobTitle,
   setTeacherGb,
   setTeacherOrg,
+  staysAdmin,
   setTeacherTags,
   setTrainer,
   useTeacherProfile,
@@ -259,6 +260,7 @@ function BulkSpace({ d, uids, onClose, onDone }: { d: OrgData; uids: string[]; o
 function AddExisting({ d, onClose }: { d: OrgData; onClose: () => void }) {
   const [add, setAdd] = useState('');
   const free = d.allTeachers.filter((t) => !d.org.teachers[t.uid]);
+  const chosen = d.allTeachers.find((t) => t.uid === add), from = d.orgs.find((o) => o.id === d.allAccounts[add]?.org);
   const go = async () => {
     const t = d.allTeachers.find((x) => x.uid === add);
     if (!t) return;
@@ -269,6 +271,7 @@ function AddExisting({ d, onClose }: { d: OrgData; onClose: () => void }) {
   return (
     <Sheet title="Add a teacher with an account" onClose={onClose}>
       <span className="hint">They join {d.org.name} at once, with its plan and space, and leave any organisation they’re in now. To ask them first, invite them instead.</span>
+      {chosen && staysAdmin(chosen, from, d.org) && <span className="hint" role="status">{chosen.name || chosen.email} is an admin of {from!.name}, so they become an admin of {d.org.name}, and stop being one there.</span>}
       <Select value={add} search placeholder="Choose a teacher…" options={free.map((t) => ({ v: t.uid, label: t.name || t.email, hint: t.email + (d.allAccounts[t.uid]?.org ? ` · now in ${d.orgs.find((o) => o.id === d.allAccounts[t.uid]?.org)?.name ?? 'another organisation'}` : '') }))} onChange={setAdd} label="Teacher to add" />
       <WinActions>
         <button type="button" className="btn" onClick={onClose}>
@@ -440,7 +443,7 @@ function TagsPanel({ d }: { d: OrgData }) {
       <div className="hq-taglist">
         {tags.map(([id, t]) =>
           edit === id ? (
-            <input key={id} className="hq-in hq-tag-in" autoFocus defaultValue={t.name} aria-label={`New name for ${t.name}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) void saveTags(org, { ...(org.tags ?? {}), [id]: { name: v.slice(0, 40) } }).then(() => d.note('Renamed a tag', `${t.name} to ${v}`)); setEdit(''); }} onKeyDown={(e) => (e.key === 'Enter' || e.key === 'Escape') && (e.target as HTMLInputElement).blur()} />
+            <input key={id} className="hq-in hq-tag-in" autoFocus defaultValue={t.name} aria-label={`New name for ${t.name}`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) void saveTags(org, { ...(org.tags ?? {}), [id]: { name: v.slice(0, 40) } }).then(() => d.note('Renamed a tag', `${t.name} to ${v}`)); setEdit(''); }} onKeyDown={(e) => { if (e.key === 'Escape') e.currentTarget.value = t.name; if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur(); }} />
           ) : (
             <span key={id} className="hq-tagbig">
               <button type="button" onClick={() => setEdit(id)} aria-label={`Rename ${t.name}`}>
@@ -516,7 +519,7 @@ export function OrgInvites({ d, params, go }: { d: OrgData; params: URLSearchPar
           <button type="button" className={byCode ? '' : 'on'} aria-pressed={!byCode} onClick={() => go({ tab: 'invites', replace: true })}>By email</button>
           <button type="button" className={byCode ? 'on' : ''} aria-pressed={byCode} onClick={() => go({ tab: 'invites', way: 'code', replace: true })}>With a code</button>
         </div>
-        <p>{byCode ? 'Everyone types the same code and joins at once. Good for a staff meeting.' : 'Each teacher gets their own link. The email usually goes within five minutes.'}</p>
+        <p>{byCode ? 'Everyone types the same code and joins at once. Good for a staff meeting. Teachers with an account type it in Settings.' : 'Each teacher gets their own link. The email usually goes within five minutes.'}</p>
       </div>
       {byCode ? <InviteCodes org={org} making={makingCode} onMaking={setMakingCode} /> : <>
       <div className="hq-tools">

@@ -103,7 +103,9 @@ export function GbInput({ value, onSave, max = 1000, label = 'Space in GB' }: { 
   const save = () => {
     const n = Number(v);
     if (v.trim() === '' || !Number.isFinite(n) || n < 0) return setV(String(value));
-    if (n !== value) onSave(Math.min(max, n));
+    const gb = Math.min(max, n);
+    setV(String(gb));
+    if (gb !== value) onSave(gb);
   };
   return (
     <span className="hq-gb">

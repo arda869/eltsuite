@@ -4505,6 +4505,23 @@ const J = {
       await w.getByText(now?'Your learners can see it now.':/is hidden, so your learners can’t see it yet/).waitFor();
     };
     await add(true,'When can we meet?');await add(false,'When can we meet? Later');
+    // Save counts once, and a class you only view isn't a place to add to.
+    await p.goto(`${BASE}/resource-hub?activity=upr-003`);
+    await p.locator('.hb-pv .hb-save').waitFor({timeout:30000});
+    await p.evaluate(()=>{window.metricsSaved=[];const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k.startsWith('rh.metrics.pending.'))for(const m of JSON.parse(v))if(m.kind==='save')window.metricsSaved.push(m.requestId);return set.call(this,k,v);};});
+    await p.locator('.hb-pv .hb-save').click();
+    await p.locator('.hb-pv .hb-save.on').waitFor();
+    const saves=await p.evaluate(()=>new Set(window.metricsSaved).size);
+    if(saves!==1)throw Error(`One press of Save counted ${saves} times`);
+    await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));const own=Object.entries(fs).find(([k,v])=>/^classes\/[^/]+$/.test(k)&&v.name==='Demo class')[1];
+      fs['classes/co']={...own,name:'Shared class',teacherId:'zed',teacherIds:['zed','teacher1'],coTeachers:{teacher1:{role:'co',email:'teacher@example.com',name:'Arda'}}};
+      fs['classes/view']={...own,name:'Watched class',teacherId:'zed',teacherIds:['zed','teacher1'],coTeachers:{teacher1:{role:'viewer',email:'teacher@example.com',name:'Arda'}}};localStorage.setItem('mockfs',JSON.stringify(fs));});
+    await p.goto(`${BASE}/resource-hub?activity=upr-003`);
+    await p.locator('.hb-pv').getByRole('button',{name:'Add to a class',exact:true}).click();
+    const chooser=p.getByRole('dialog',{name:/^Add to/});await chooser.waitFor({timeout:15000});
+    if(!await chooser.getByText('Shared class').count())await chooser.getByRole('button',{name:'Change',exact:true}).click();
+    await chooser.getByText('Shared class').first().waitFor();
+    if(await chooser.getByText('Watched class').count())throw Error('A class you only view is offered as a place to add to');
     const made=(await lesson()).join(' ');
     if(made!=='When can we meet? Later|true|1 When can we meet?|false|1')throw Error('Made: '+made);
     if(s.errors.length)throw Error(s.errors.join('; '));
@@ -7194,6 +7211,15 @@ const J = {
       said.push(await s.p.getByRole('alert').innerText());
     }
     if (new Set(said).size !== 1 || !said[0].includes('Your teacher needs to add your name first')) throw Error('The join form should say the same thing whichever part is wrong: ' + said.join(' | '));
+    // Six numbers join a live lesson or a game: a code that is there says its own reason, and only a code that isn't says so.
+    await s.p.goto(`${BASE}/join`);
+    await codeBox.fill('482193');
+    await s.p.getByLabel('Your name').fill('Mo');
+    await join.click();
+    await s.p.getByRole('alert').getByText('We couldn’t find that code.', { exact: false }).waitFor();
+    await s.p.evaluate(async () => { const f = await import('/test/mock/firestore.ts'); await f.setDoc(f.doc({}, 'quizCodes/482193'), { runId: 'full-game' }); await f.setDoc(f.doc({}, 'quizRuns/full-game'), { status: 'lobby', guests: true, code: '482193', players: 100000 }); });
+    await join.click();
+    await s.p.getByRole('alert').getByText('This game is full.', { exact: true }).waitFor();
     return s;
   },
   'Live bar on a phone: it never covers a control or the task, on any task, and the start page keeps its bar clear': async (b) => {
@@ -8911,6 +8937,11 @@ const J = {
     await axe(s.p, 'Organisation admin: a class', A11Y_FOUND);
     await s.p.click('.hq-nav-i:has-text("Activity")');
     await see(s.p, '.hq-ev:has-text("invited Priya Nair")', 'the invitation in Activity');
+    // Another organisation's address says it isn't yours, and never opens Super Admin's pages.
+    await s.p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs['orgs/o9'] = { name: 'Riverside', plan: 'school', limitGb: 50, adminEmails: [], teachers: {} }; localStorage.setItem('mockfs', JSON.stringify(fs)); });
+    await s.p.goto(`${BASE}/org-admin?org=o9&tab=teachers`);
+    await s.p.getByText('You’re not an admin of this organisation').waitFor({ timeout: 30000 });
+    if (await s.p.locator('.hq-nav').count()) throw Error('An organisation that isn’t yours opens an admin’s pages');
     return s;
   },
   'Organisation library: a lesson copied to a class': async (b) => {

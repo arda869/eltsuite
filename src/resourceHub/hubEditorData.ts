@@ -3,7 +3,7 @@ import { collection, doc, getDoc, onSnapshot, runTransaction, setDoc, type Unsub
 import { db } from '../lib/firebase';
 import type { HubCollectionId } from './catalog';
 import { generatedAnswerLines, withGeneratedAnswerKey } from './hubAnswerKey';
-import { removePublicCard, visitorFlagsOf, writePublicCard } from './hubPublicShelf';
+import { collectionHidden, removePublicCard, syncCollectionShelf, visitorFlagsOf, writePublicCard } from './hubPublicShelf';
 import { cleanSuits } from './classFit';
 
 /** Draft and public editions live in different collections. Public reads never expose draft text. */
@@ -150,10 +150,11 @@ export async function publishResource(id: string, expectedRevision: number, uid:
       const prior = await tx.get(publicRef(id));
       if (prior.exists() && ((draft.resourceType !== 'lesson' && prior.data().collectionId !== draft.collectionId) || (prior.data().resourceType ?? 'activity') !== (draft.resourceType ?? 'activity') || (draft.resourceType !== 'lesson' && String(prior.data().number).padStart(3, '0') !== draft.number.padStart(3, '0')))) throw new Error('A published activity’s type, collection and number can’t change. Make a new one instead.');
     }
+    const hidden = await collectionHidden(draft.collectionId, tx);
     const publishedAt = Date.now();
     const edition: HubResourceEdition = { id: draft.id, resourceType: draft.resourceType ?? 'activity', collectionId: draft.collectionId, number: draft.number, title: draft.title, summary: draft.summary, focus: draft.focus, ...(draft.aim ? { aim: draft.aim } : {}), level: draft.level, minutes: draft.minutes, interaction: draft.interaction, prep: draft.prep, mode: draft.mode, energy: draft.energy, ...(draft.lessonStyle && draft.lessonStyle !== 'adult' ? { lessonStyle: draft.lessonStyle } : {}), ...(draft.description?.trim() ? { description: draft.description.trim() } : {}), ...(draft.leadIn?.trim() ? { leadIn: draft.leadIn.trim() } : {}), ...(draft.suits ? { suits: cleanSuits(draft.suits) } : {}), sections: draft.sourceFile ? draft.sections : withGeneratedAnswerKey(draft.sections), revision: draft.revision, edition: draft.revision, publishedAt, publishedBy: uid };
     tx.set(publicRef(id), edition);
-    writePublicCard(tx, edition, visitorFlagsOf(draft));
+    if (hidden) removePublicCard(tx, id); else writePublicCard(tx, edition, visitorFlagsOf(draft));
     if (claimRef) tx.set(claimRef, { resourceId: draft.id, collectionId: draft.collectionId, number: draft.number });
     tx.set(doc(publicRef(id), 'editions', String(draft.revision)), edition);
     tx.update(ref, { publishedRevision: draft.revision, publishedAt, state: 'draft', revision: draft.revision + 1, updatedAt: publishedAt });
@@ -204,7 +205,7 @@ export async function publishCollection(draft: HubCollectionDraft, uid: string):
   if (!draft.title.trim() || !draft.promise.trim()) throw new Error('Add a name and a promise first.');
   if (!/^#[0-9a-fA-F]{6}$/.test(draft.accent) || !/^#[0-9a-fA-F]{6}$/.test(draft.paperAccent)) throw new Error('Choose the two colours again.');
   checkCollectionPictures(draft);
-  return runTransaction(db, async tx => {
+  const after = await runTransaction(db, async tx => {
     const ref = collectionDraftRef(draft.id), current = await tx.get(ref);
     if ((current.exists() ? current.data().revision : 0) !== draft.revision) throw new Error('Someone else changed this collection. Open it again before you publish.');
     const publishedAt = Date.now(), revision = draft.revision || 1;
@@ -215,4 +216,6 @@ export async function publishCollection(draft: HubCollectionDraft, uid: string):
     tx.set(ref, after);
     return after;
   });
+  await syncCollectionShelf(draft.id);
+  return after;
 }

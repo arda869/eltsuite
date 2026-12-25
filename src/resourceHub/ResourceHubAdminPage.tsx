@@ -31,7 +31,7 @@ import { lessonStyleOf } from '../lib/lessonStyle';
 import { publishedResourceToActivity } from './usePublishedHubResources';
 import { savePagePictures } from './hubPages';
 import { usePublishedHubCollections } from './usePublishedHubCollections';
-import { syncVisitorFlags, visitorFlagsOf, type VisitorFlags } from './hubPublicShelf';
+import { clearHiddenShelf, syncVisitorFlags, visitorFlagsOf, type VisitorFlags } from './hubPublicShelf';
 import { PickOfTheWeekEditor } from './PickOfTheWeekEditor';
 import { loadPreparedLesson, parsePreparedLesson } from './preparedLesson';
 import { NotYours } from '../pages/admin/ui';
@@ -81,6 +81,7 @@ function EditorIndex({ uid, name }: { uid: string; name: string }) {
   const [error, setError] = useState('');
   const [linking, setLinking] = useState(false);
   const [purging, setPurging] = useState(false);
+  useEffect(() => void clearHiddenShelf().catch(console.error), []);
   useEffect(() => subscribeResourceDrafts(setDrafts, cause => setError(friendlyError(cause))), []);
   useEffect(() => subscribePublishedResources(setPublished, cause => setError(friendlyError(cause))), []);
   const old = (drafts ?? []).filter(isOldDraft);
@@ -323,7 +324,7 @@ function CollectionEditor({ id, uid }: { id: HubCollectionId; uid: string }) {
           {picture('header', draft.headerImage, 'Add a page header (optional)', 'Replace the page header', 'Shown at the top of printed pages. At least 700 × 150.')}
         </div>{draft.headerImage && <button type="button" className="rhe-identity-remove" disabled={!!busy} onClick={() => patch({ headerImage: '' })}>Remove the page header</button>}</section>
         <section className="rhe-identity-step"><h3><span>3</span>Colours</h3><div className="rhe-identity-colours">{([['accent', 'On screen'], ['paperAccent', 'On paper']] as const).map(([key, label]) => <label key={key} className="rhe-swatch"><input type="color" value={/^#[0-9a-fA-F]{6}$/.test(draft[key]) ? draft[key] : seed.accent} disabled={!editing} onChange={event => patch(key === 'accent' ? { accent: event.target.value } : { paperAccent: event.target.value })} /><span><b>{label}</b><small>{draft[key]}</small></span></label>)}</div></section>
-        <div className="rhe-visibility"><div><strong>Show it to teachers</strong><span>When this is off, the collection stays here in Publishing and leaves the Resource Hub when you publish.</span></div><button type="button" role="switch" aria-label="Show it to teachers" aria-checked={draft.visible !== false} disabled={!editing} className={draft.visible !== false ? 'on' : ''} onClick={() => patch({ visible: draft.visible === false })}><span /></button></div>
+        <div className="rhe-visibility"><div><strong>Show it to teachers</strong><span>When this is off, the collection stays here in Publishing and leaves the Resource Hub, and the public site, when you publish.</span></div><button type="button" role="switch" aria-label="Show it to teachers" aria-checked={draft.visible !== false} disabled={!editing} className={draft.visible !== false ? 'on' : ''} onClick={() => patch({ visible: draft.visible === false })}><span /></button></div>
       </div>
     </div>
   </div>;

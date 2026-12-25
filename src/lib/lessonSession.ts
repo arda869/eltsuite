@@ -26,9 +26,11 @@ export async function lessonSessionApi<T>(action: 'start' | 'join' | 'end' | 'ke
     // The service’s own words say what to do. Anything else is a lost connection.
     const ours = /(invalid-argument|failed-precondition|not-found|permission-denied|resource-exhausted|unauthenticated)$/.test(code) && /[a-z] [a-z]/i.test(message);
     if (!ours) console.error('Live lesson', action, cause);
-    throw new Error(ours ? message.replace(/^FirebaseError:\s*/, '') : 'We couldn’t reach ELT Suite just now. Check your connection and try again.');
+    throw new Error(ours ? message.replace(/^FirebaseError:\s*/, '') : 'We couldn’t reach ELT Suite just now. Check your connection and try again.', { cause });
   }
 }
+/** The code opens nothing of this kind, as opposed to any other reason somebody can't join. */
+export const noSuchCode = (error: unknown) => /not-found$/.test(String(((error as Error)?.cause as { code?: string } | undefined)?.code ?? ''));
 
 export const sessionLessonPath = (s: { classId: string; itemId: string }) => `/class/${encodeURIComponent(s.classId)}/lesson/${encodeURIComponent(s.itemId)}`;
 

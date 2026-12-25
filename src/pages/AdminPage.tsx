@@ -96,6 +96,13 @@ export function AdminPage({ mode = 'super' }: { mode?: 'super' | 'org' }) {
       </Frame>
     );
   if (org) return <OrgArea key={org.id} org={org} orgs={orgs} owner={owner} tab={tab} params={params} go={go} mainRef={mainRef} />;
+  // Super Admin's pages are only for super admins: an admin who opens another organisation's address is told so.
+  if (!owner)
+    return (
+      <Frame>
+        <NotYours title="You’re not an admin of this organisation" text="The link may be old, or for somebody else. You can open your own organisation from here." to="/org-admin" go={`Open ${orgs[0].name}`} />
+      </Frame>
+    );
   return <SuperArea orgs={orgs} tab={tab} params={params} go={go} mainRef={mainRef} />;
 }
 

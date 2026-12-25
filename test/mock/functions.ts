@@ -1,4 +1,5 @@
 import helpLibrary from '../../functions/help/library.json';
+import { learnerNamed } from '../../functions/learning/learner-name.js';
 import { AI_FEATURES } from '../../functions/ai/features.js';
 import { AI_ACTIONS, AI_ACTION_GROUPS, ALL_MODELS } from '../../functions/ai/models.js';
 import { addDoc, collection, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
@@ -413,9 +414,9 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
   }
   if (name === 'resolveLearnerSignIn') {
     const record = (await getDoc(doc(db, 'classCodes', d.code))).data();
-    const matches = (record?.roster ?? []).filter((r: { name: string }) => r.name.trim().toLocaleLowerCase('en') === String(d.name).trim().toLocaleLowerCase('en'));
-    if (matches.length !== 1) throw Object.assign(Error('We couldn’t match that class code and name.'), { code: 'functions/not-found' });
-    return { data: { learnerId: matches[0].id } };
+    const match = learnerNamed(record?.roster ?? [], d.name);
+    if (!match) throw Object.assign(Error('We couldn’t match that class code and name.'), { code: 'functions/not-found' });
+    return { data: { learnerId: match.id } };
   }
   // Who is in the class, for its notebook (functions/collab/notebook.js).
   if (name === 'openClassNotebook') {
@@ -494,7 +495,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     try {
       return { data: await quizService(adminDb, adminRtdb, u ? { uid: u.uid, token: { email: u.email } } : null, d) };
     } catch (e) {
-      throw Error((e as Error).message);
+      throw Object.assign(Error((e as Error).message), { code: 'functions/' + ((e as { code?: string }).code ?? 'internal') });
     }
   }
   if (name === 'checkSubTask') {

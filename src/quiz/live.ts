@@ -13,7 +13,7 @@ export async function quizApi<T = { ok: boolean }>(action: string, data: Record<
   } catch (e) {
     // Firebase puts our message after a code ("permission-denied"); show only our words.
     const msg = (e as { message?: string }).message || '';
-    throw Error(/internal|network|fetch|unavailable/i.test(msg) && !/[.’]/.test(msg) ? 'We couldn’t reach the quiz just now. Check your connection and try again.' : msg);
+    throw Error(/internal|network|fetch|unavailable/i.test(msg) && !/[.’]/.test(msg) ? 'We couldn’t reach the quiz just now. Check your connection and try again.' : msg, { cause: e });
   }
 }
 

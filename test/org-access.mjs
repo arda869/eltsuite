@@ -1,0 +1,143 @@
+// Organisations, invitation codes, class invitations and paused accounts, under the production
+// Firestore rules. Emulator only.
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+import { arrayRemove, arrayUnion, deleteDoc, deleteField, doc, getDoc, increment, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('Disposable Firestore emulator required.');
+const env = await initializeTestEnvironment({ projectId: process.env.ORG_TEST_PROJECT || 'demo-org-access', firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
+const mail = (uid) => `${uid}@example.com`;
+const as = (uid) => env.authenticatedContext(uid, { email: mail(uid), email_verified: true }).firestore();
+const wrong = [];
+const check = async (what, run) => { try { await run(); console.log('ok   ' + what); } catch (e) { wrong.push(what); console.log('FAIL ' + what + ': ' + String(e.message).split('\n')[0].slice(0, 160)); } };
+const no = (what, p) => check(what, () => assertFails(p()));
+const yes = (what, p) => check(what, () => assertSucceeds(p()));
+const seed = (rows) => env.withSecurityRulesDisabled(async (c) => { for (const [path, data] of Object.entries(rows)) await setDoc(doc(c.firestore(), path), data); });
+const batch = (db, ...steps) => { const b = writeBatch(db); for (const [op, path, data] of steps) b[op](doc(db, path), ...(data ? [data] : [])); return b.commit(); };
+const teacher = (uid) => ({ [`users/${uid}`]: { role: 'teacher', displayName: uid, email: mail(uid) } });
+
+try {
+  await env.clearFirestore();
+  // ---- A class invitation: the teacher asked adds themselves, and nobody else changes.
+  const cls = {
+    teacherId: 'ann', name: 'B1 Evening', classCode: 'AAA-111', status: 'active', learnerCount: 0,
+    coTeachers: { bob: { role: 'co', email: mail('bob'), name: 'Bob' } }, teacherIds: ['bob'],
+    invites: { 'cem@example,com': { role: 'viewer', by: 'Ann', at: 1 }, 'dee@example,com': { role: 'co', by: 'Ann', at: 1 } }, inviteEmails: [mail('cem'), mail('dee')],
+  };
+  await seed({ ...teacher('ann'), ...teacher('bob'), ...teacher('cem'), ...teacher('dee'), 'classes/c1': cls });
+  const cem = as('cem');
+  const joinClass = async (more = {}) => (await seed({ 'classes/c1': cls }), updateDoc(doc(cem, 'classes/c1'), {
+    'coTeachers.cem': { role: 'viewer', email: mail('cem'), name: 'Cem' }, teacherIds: arrayUnion('cem'), 'invites.cem@example,com': deleteField(), inviteEmails: arrayRemove(mail('cem')), ...more,
+  }));
+  await no('class invitation: another teacher keeps their role', () => joinClass({ 'coTeachers.bob.role': 'viewer' }));
+  await no('class invitation: another teacher stays in the class', () => joinClass({ 'coTeachers.bob': deleteField() }));
+  await no('class invitation: nobody else is added', () => joinClass({ 'coTeachers.eve': { role: 'co', email: mail('eve'), name: 'Eve' } }));
+  await no('class invitation: the list of teachers gains only them', () => joinClass({ teacherIds: ['cem'] }));
+  await no('class invitation: other invitations stay', () => joinClass({ 'invites.dee@example,com': deleteField() }));
+  await no('class invitation: other invited emails stay', () => joinClass({ inviteEmails: [] }));
+  await no('class invitation: their role is the one offered', () => joinClass({ 'coTeachers.cem': { role: 'co', email: mail('cem'), name: 'Cem' } }));
+  await no('class invitation: their entry carries their own email', () => joinClass({ 'coTeachers.cem': { role: 'viewer', email: mail('bob'), name: 'Cem' } }));
+  await yes('class invitation: accepting works', () => joinClass());
+  await yes('class invitation: saying no works', () => updateDoc(doc(as('dee'), 'classes/c1'), { 'invites.dee@example,com': deleteField(), inviteEmails: arrayRemove(mail('dee')) }));
+  await yes('class invitation: the owner still changes roles', () => updateDoc(doc(as('ann'), 'classes/c1'), { 'coTeachers.cem.role': 'co' }));
+
+  // ---- An organisation's code: joining takes one use of it, in the same write.
+  const code = (org, uses, maxUses, by = 'head') => ({ org, orgName: 'School', uses, maxUses, usedBy: {}, expires: 0, by });
+  await seed({
+    ...teacher('head'), ...teacher('fay'), ...teacher('gus'), ...teacher('hal'),
+    'orgs/school': { name: 'School', adminEmails: [mail('head')], teachers: { head: { name: 'Head', email: mail('head') } }, limits: { teachers: 6 } },
+    'orgs/college': { name: 'College', adminEmails: [mail('ivy')], teachers: {} },
+    'inviteCodes/GOOD-AAAA': code('school', 0, 2), 'inviteCodes/FULL-AAAA': code('school', 2, 2), 'inviteCodes/OTHR-AAAA': code('college', 0, 9),
+  });
+  const useCode = (uid, c) => ['update', `inviteCodes/${c}`, { uses: increment(1), [`usedBy.${uid}`]: { name: uid, email: mail(uid), at: 1 } }];
+  const entry = (uid, more) => ['update', 'orgs/school', { [`teachers.${uid}`]: { name: uid, email: mail(uid), ...more } }];
+  const account = (uid, more) => ['set', `accounts/${uid}`, { org: 'school', ...more }];
+  const fay = as('fay');
+  await no('code: joining without taking a use', () => batch(fay, entry('fay', { code: 'GOOD-AAAA' }), account('fay', { code: 'GOOD-AAAA' })));
+  await no('code: the place in the organisation alone', () => batch(fay, entry('fay', { code: 'GOOD-AAAA' })));
+  await no('code: the account alone', () => batch(fay, account('fay', { code: 'GOOD-AAAA' })));
+  await no('code: a use taken without joining', () => batch(fay, useCode('fay', 'GOOD-AAAA')));
+  await no('code: one with no uses left', () => batch(fay, useCode('fay', 'FULL-AAAA'), entry('fay', { code: 'FULL-AAAA' }), account('fay', { code: 'FULL-AAAA' })));
+  await no('code: another organisation’s', () => batch(fay, useCode('fay', 'OTHR-AAAA'), entry('fay', { code: 'OTHR-AAAA' }), account('fay', { code: 'OTHR-AAAA' })));
+  await no('code: their entry says who they are and nothing more', () => batch(fay, useCode('fay', 'GOOD-AAAA'), entry('fay', { code: 'GOOD-AAAA', trainer: true }), account('fay', { code: 'GOOD-AAAA' })));
+  await yes('code: a teacher with an account joins', () => batch(fay, useCode('fay', 'GOOD-AAAA'), entry('fay', { code: 'GOOD-AAAA' }), account('fay', { code: 'GOOD-AAAA' })));
+  await no('code: the same teacher takes a second use', () => batch(fay, useCode('fay', 'GOOD-AAAA')));
+  await seed({ 'accounts/gus': { plan: 'free', name: 'Gus' } });
+  await yes('code: a teacher whose account has a plan joins', () => batch(as('gus'), useCode('gus', 'GOOD-AAAA'), entry('gus', { code: 'GOOD-AAAA' }), ['update', 'accounts/gus', { org: 'school', code: 'GOOD-AAAA' }]));
+  await no('code: used up now', () => batch(as('hal'), useCode('hal', 'GOOD-AAAA'), entry('hal', { code: 'GOOD-AAAA' }), account('hal', { code: 'GOOD-AAAA' })));
+
+  // ---- Moving to another organisation with its invitation: out of the first, in the same write.
+  const invite = (uid, more = {}) => ({ org: 'college', orgName: 'College', email: mail(uid), name: uid, status: 'pending', by: 'ivy', ...more });
+  await seed({ 'orgInvites/i-fay': invite('fay'), 'orgInvites/i-head': invite('head'), ...teacher('jo'), 'orgInvites/i-jo': invite('jo') });
+  const accept = (uid) => [['update', 'orgs/college', { [`teachers.${uid}`]: { name: uid, email: mail(uid), title: 'Teacher', invite: `i-${uid}` } }], ['update', `accounts/${uid}`, { org: 'college', invite: `i-${uid}` }], ['update', `orgInvites/i-${uid}`, { status: 'accepted', uid, answeredAt: 1 }]];
+  const leave = (uid, more = {}) => ['update', 'orgs/school', { [`teachers.${uid}`]: deleteField(), ...more }];
+  await no('invitation: the account changes without a place in the organisation', () => batch(fay, accept('fay')[1]));
+  await no('moving: leaving without moving', () => batch(fay, leave('fay')));
+  await no('moving: taking a colleague out too', () => batch(fay, ...accept('fay'), leave('fay', { 'teachers.gus': deleteField() })));
+  await no('moving: changing who the admins are', () => batch(fay, ...accept('fay'), leave('fay', { adminEmails: arrayUnion(mail('fay')) })));
+  await yes('moving: accepting takes them out of the first', () => batch(fay, ...accept('fay'), leave('fay')));
+  const head = as('head');
+  await seed({ 'accounts/head': { org: 'school' } });
+  await no('moving: the only admin can’t leave it without one', () => batch(head, ...accept('head'), leave('head', { adminEmails: arrayRemove(mail('head')) })));
+  await seed({ 'orgs/school': { name: 'School', adminEmails: [mail('head'), mail('kay')], teachers: { head: { name: 'Head', email: mail('head') } }, limits: { teachers: 6 } } });
+  await yes('moving: an admin leaves when there is another', () => batch(head, ...accept('head'), leave('head', { adminEmails: arrayRemove(mail('head')) })));
+  await seed({ 'accounts/jo': { plan: 'free' } });
+  await yes('invitation: a teacher with no organisation accepts', () => batch(as('jo'), ...accept('jo')));
+
+  // ---- A paused account still reads what is theirs, and changes nothing.
+  const p = 'pia', db = as(p);
+  await seed({
+    ...teacher(p), [`accounts/${p}`]: { org: 'school', suspended: true },
+    'orgs/school': { name: 'School', adminEmails: [mail(p)], teachers: { [p]: { name: 'Pia', email: mail(p) }, lou: { name: 'Lou', email: mail('lou') } } },
+    'classes/p1': { teacherId: p, name: 'A2', classCode: 'PPP-111', status: 'active', learnerCount: 0, org: 'school' },
+    'classes/o1': { teacherId: 'ann', lessonEditorIds: [p], name: 'C1', classCode: 'OOO-111', status: 'active', learnerCount: 0 },
+    'classes/o1/items/l1': { title: 'Lesson', editors: { [p]: { name: 'Pia' } } },
+    'classes/o1/items/l1/tasks/t1': { title: 'Task', hidden: false },
+    'classCodes/PPP-111': { teacherId: p, classId: 'p1' },
+    'sharedDocs/f1': { owner: p, memberIds: [], members: {}, title: 'File', kind: 'lesson' }, 'sharedDocs/f1/tasks/t1': { title: 'Task' }, 'sharedDocs/f1/comments/k1': { by: p, text: 'Hello', done: false },
+    'sharedDocs/f2': { owner: 'ann', memberIds: [p], members: { [p]: { role: 'edit' } }, title: 'Shared file', kind: 'lesson' },
+    'sharedFolders/d1': { owner: p, memberIds: [], members: {}, name: 'Folder' }, 'shares/s1': { owner: p, mode: 'link', title: 'Share' },
+    [`users/${p}/archive/a1`]: { name: 'Sound' }, [`users/${p}/archiveFolders/af1`]: { name: 'Folder' },
+    'inviteCodes/PAUS-AAAA': code('school', 0, 5), 'orgInvites/i-p': { org: 'school', email: mail('new'), status: 'pending', by: p },
+    'chats/ch1': { kind: 'dm', members: [p, 'ann'], roles: { [p]: 'teacher', ann: 'teacher' }, createdBy: p },
+    'sessions/se1': { owner: p, title: 'Meeting', attendees: [] }, 'studios/st1': { host: p, members: [p, 'ann'] },
+  });
+  const writes = {
+    'a class’s name': () => updateDoc(doc(db, 'classes/p1'), { name: 'B2' }),
+    'deleting a class': () => deleteDoc(doc(db, 'classes/p1')),
+    'a class code': () => updateDoc(doc(db, 'classCodes/PPP-111'), { note: 'x' }),
+    'a lesson shared with them': () => updateDoc(doc(db, 'classes/o1/items/l1'), { title: 'New' }),
+    'a task in it': () => updateDoc(doc(db, 'classes/o1/items/l1/tasks/t1'), { title: 'New' }),
+    'their file': () => updateDoc(doc(db, 'sharedDocs/f1'), { title: 'New' }),
+    'deleting their file': () => deleteDoc(doc(db, 'sharedDocs/f1')),
+    'a task in their file': () => updateDoc(doc(db, 'sharedDocs/f1/tasks/t1'), { title: 'New' }),
+    'a comment': () => setDoc(doc(db, 'sharedDocs/f1/comments/k2'), { by: p, text: 'Hi' }),
+    'a file shared with them': () => updateDoc(doc(db, 'sharedDocs/f2'), { title: 'New' }),
+    'a folder': () => updateDoc(doc(db, 'sharedFolders/d1'), { name: 'New' }),
+    'something they share': () => updateDoc(doc(db, 'shares/s1'), { title: 'New' }),
+    'their media': () => updateDoc(doc(db, `users/${p}/archive/a1`), { name: 'New' }),
+    'deleting their media': () => deleteDoc(doc(db, `users/${p}/archive/a1`)),
+    'a media folder': () => updateDoc(doc(db, `users/${p}/archiveFolders/af1`), { name: 'New' }),
+    'the organisation’s rules': () => updateDoc(doc(db, 'orgs/school'), { outside: false }),
+    'an invitation': () => setDoc(doc(db, 'orgInvites/i-p2'), { org: 'school', email: mail('two'), status: 'pending', by: p }),
+    'taking an invitation back': () => deleteDoc(doc(db, 'orgInvites/i-p')),
+    'an invitation code': () => setDoc(doc(db, 'inviteCodes/PAUS-BBBB'), code('school', 0, 5, p)),
+    'turning a code off': () => updateDoc(doc(db, 'inviteCodes/PAUS-AAAA'), { off: true }),
+    'a message': () => setDoc(doc(db, 'chats/ch1/msgs/m1'), { by: p, text: 'Hi' }),
+    'a meeting': () => updateDoc(doc(db, 'sessions/se1'), { title: 'New' }),
+    'recording together': () => updateDoc(doc(db, 'studios/st1'), { state: 'recording' }),
+  };
+  const reads = ['classes/p1', 'classes/o1', 'classes/o1/items/l1/tasks/t1', 'sharedDocs/f1', 'sharedDocs/f1/tasks/t1', 'sharedDocs/f2', 'sharedFolders/d1', `users/${p}/archive/a1`, `users/${p}/archiveFolders/af1`, 'orgs/school', 'chats/ch1', 'sessions/se1', 'studios/st1'];
+  for (const [what, run] of Object.entries(writes)) await no('paused: ' + what, run);
+  for (const path of reads) await yes('paused: reads ' + path, () => getDoc(doc(db, path)));
+  // The same writes work once the account is turned back on (deleting last).
+  await seed({ [`accounts/${p}`]: { org: 'school', suspended: false } });
+  for (const [what, run] of Object.entries(writes).sort(([a], [b]) => Number(a.startsWith('deleting')) - Number(b.startsWith('deleting')))) await yes('turned back on: ' + what, run);
+
+  // Learners write as before: they have no account record of this kind.
+  const learner = env.authenticatedContext('lu', { email: 'lu1@learners.lesson-lit.firebaseapp.com' }).firestore();
+  await seed({ 'users/lu': { role: 'learner', classId: 'o1', learnerId: 'lid', displayName: 'Lu' }, 'classes/o1/members/lu': { learnerId: 'lid' }, 'chats/ch2': { kind: 'dm', members: ['lid', 'ann'], roles: { lid: 'learner', ann: 'teacher' }, createdBy: 'ann' } });
+  await yes('a learner sends a message', () => setDoc(doc(learner, 'chats/ch2/msgs/m1'), { by: 'lid', text: 'Hi' }));
+  await yes('a learner marks a chat as read', () => updateDoc(doc(learner, 'chats/ch2'), { 'read.lid': 1 }));
+} finally { await env.cleanup(); }
+if (wrong.length) { console.error(`${wrong.length} wrong:\n- ${wrong.join('\n- ')}`); process.exit(1); }
+console.log('PASS organisations, codes, class invitations and paused accounts');

@@ -5,7 +5,7 @@ import { UiIcon } from '../components/UiIcon';
 import { collection, getDocs } from 'firebase/firestore';
 import { useAuth } from '../lib/auth';
 import { db } from '../lib/firebase';
-import { allTeacherClasses } from '../lib/coteach';
+import { allTeacherClasses, canEdit } from '../lib/coteach';
 import { tasksCol } from '../lib/tasks';
 import { updateItem, type ClassDoc, type Item } from '../lib/classes';
 import { appendTasksFromImport, createLessonFromImport, visibleTaskCount } from '../lib/transfer';
@@ -39,7 +39,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
     if (!user) return;
     let active = true;
     allTeacherClasses(user.uid)
-      .then(rows => { if (active) { const available = rows.filter(c => c.status === 'active'); setClasses(available); if (preferredClassId && available.some(c => c.id === preferredClassId)) setClassId(current => current || preferredClassId); else setShowClassPicker(true); } })
+      .then(rows => { if (active) { const available = rows.filter(c => c.status === 'active' && canEdit(c, user.uid)); setClasses(available); if (preferredClassId && available.some(c => c.id === preferredClassId)) setClassId(current => current || preferredClassId); else setShowClassPicker(true); } })
       .catch(() => { if (active) { setClasses([]); setError('We couldn’t load your classes. Check your connection and try again.'); } });
     return () => { active = false; };
   }, [user, preferredClassId]);

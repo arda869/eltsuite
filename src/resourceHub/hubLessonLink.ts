@@ -1,5 +1,5 @@
 import type { JSONContent } from '@tiptap/react';
-import { collection, deleteDoc, doc, getDoc, getDocs } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, type DocumentReference } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { familyOf, isVariant } from '../lib/groups';
 import { mediaDoc } from '../lib/media';
@@ -17,9 +17,15 @@ const paragraphs = (text: string): JSONContent => ({ type: 'doc', content: text.
 const versionName = (task: Task) => { const name = task.variant?.trim() || 'A'; return /^[A-Z]$/.test(name) ? `Learner ${name}` : name; };
 const hasText = (node: JSONContent | null | undefined): boolean => !!node && ((typeof node.text === 'string' && !!node.text.trim()) || (!!node.attrs?.id && !['doc', 'paragraph'].includes(node.type ?? '')) || !!node.content?.some(hasText));
 
+/** One part of the lesson. If it can't be read, all of it stops: a lesson is never published with a part left out. */
+const partOf = (ref: DocumentReference) => getDoc(ref).catch(cause => {
+  console.error(cause);
+  throw new Error('We couldn’t read all of this lesson just now, so it can’t be published yet. Check your connection and try again.');
+});
+
 /** Pictures saved in the lesson live in its owner's own space, which other teachers can't read:
  * the published copy carries them in the content itself. */
-async function carryPictures(content: JSONContent, owner: string): Promise<JSONContent> {
+async function carryPictures(content: JSONContent, owner: string, title: string): Promise<JSONContent> {
   const ids = new Set<string>();
   const find = (node: JSONContent) => {
     const src = node.attrs?.src;
@@ -30,9 +36,9 @@ async function carryPictures(content: JSONContent, owner: string): Promise<JSONC
   if (!ids.size) return content;
   const data = new Map<string, string>();
   await Promise.all([...ids].map(async id => {
-    const snap = await getDoc(mediaDoc('user:' + owner, id)).catch(() => null);
-    const value = snap?.get('data');
-    if (typeof value === 'string' && value.startsWith('data:image/')) data.set(id, value);
+    const value = (await partOf(mediaDoc('user:' + owner, id))).get('data');
+    if (typeof value !== 'string' || !value.startsWith('data:image/')) throw new Error(`A picture in “${title}” isn’t there any more. Take it out of the task or add it again, then publish.`);
+    data.set(id, value);
   }));
   const swap = (node: JSONContent): JSONContent => {
     const src = node.attrs?.src;
@@ -59,7 +65,7 @@ export async function sectionsFromLesson(fileId: string): Promise<{ title: strin
   // Notes wait until a task's last version, so the versions stay together.
   let waiting: HubEditorSection[] = [];
   for (const [index, task] of ordered.entries()) {
-    const content = task.content?.type === 'doc' ? await carryPictures(task.content, owner) : blankDoc();
+    const content = task.content?.type === 'doc' ? await carryPictures(task.content, owner, task.title?.trim() || 'Task') : blankDoc();
     const meta = Object.fromEntries(([['layout', task.layout], ['afterCheck', task.afterCheck], ['showScore', task.showScore], ['colScroll', task.colScroll], ['anchor', task.anchor ?? undefined], ['paper', task.print?.place ? { place: task.print.place } : undefined]] as const).filter(([, value]) => value !== undefined));
     if (!task.hidden) sections.push({
       id: task.id, title: task.title?.trim() || 'Task', audience: 'learner', kind: 'task',
@@ -70,9 +76,9 @@ export async function sectionsFromLesson(fileId: string): Promise<{ title: strin
       ...(Object.keys(meta).length ? { suiteScriptTaskMeta: meta } : {}),
       content,
     });
-    const notes = await getDoc(doc(db, 'sharedDocs', fileId, 'taskNotes', task.id)).catch(() => null);
-    const text = String(notes?.get('text') ?? '').trim();
-    const noteDoc = notes?.get('doc') as JSONContent | null | undefined;
+    const notes = await partOf(doc(db, 'sharedDocs', fileId, 'taskNotes', task.id));
+    const text = String(notes.get('text') ?? '').trim();
+    const noteDoc = notes.get('doc') as JSONContent | null | undefined;
     // A hidden task is for the teacher only: its content goes with its notes.
     const teacherContent = task.hidden && hasText(content) ? content : null;
     if (text || teacherContent) waiting.push({

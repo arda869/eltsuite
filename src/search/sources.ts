@@ -50,6 +50,7 @@ const SETTINGS: [string, string, string][] = [
   ['Your profile', '/settings#set-group-you', 'About me, languages, teaching since, what colleagues see'],
   ['Password', '/settings#set-sign-in-and-security', 'Add a password, change password, sign in, security'],
   ['Sign out', '/settings#set-account', 'Log out leave'],
+  ['Join an organisation', '/settings#set-account', 'Invitation code, school, admin'],
   ['Delete my account', '/settings#set-account', 'Remove account close'],
   ['Appearance', '/settings#set-appearance-and-this-device', 'Light, dark, theme, device'],
   ['Add ELT Suite to your home screen', '/settings#set-appearance-and-this-device', 'App install device phone'],

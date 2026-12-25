@@ -197,7 +197,7 @@ const setOp = (r: DocRef, d: Data, opt?: SetOptions) => (s: Record<string, Data>
   s[r.path] = t;
 };
 const updOp = (r: DocRef, d: Data) => (s: Record<string, Data>) => {
-  if (!s[r.path]) throw new Error('No document to update: ' + r.path);
+  if (!s[r.path]) throw Object.assign(new Error('No document to update: ' + r.path), { code: 'not-found' });
   const t = { ...s[r.path] };
   for (const [k, v] of Object.entries(d)) setPath(t, k, v);
   s[r.path] = t;
