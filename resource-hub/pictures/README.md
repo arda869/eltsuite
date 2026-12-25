@@ -56,3 +56,7 @@
 - `resource-hub/pictures/uncontrolled-practice-026-good-manners/026-2-phone-at-dinner.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-026-good-manners/026-3-present.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-027-how-organised-are-you/027-two-desks.png` · 2560 × 1440 px · checked
+- `resource-hub/pictures/uncontrolled-practice-028-which-teacher/028-1-marta.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-028-which-teacher/028-2-joel.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-028-which-teacher/028-3-ines.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-028-which-teacher/028-4-pavel.png` · 2048 × 2048 px · checked
