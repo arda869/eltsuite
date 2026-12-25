@@ -1,6 +1,7 @@
 import {chooseSelect} from './select.mjs';
 // Actual React fields, TipTap and lesson UI; Firebase is simulated. No live AI calls.
 import assert from 'node:assert/strict';import {chromium} from 'playwright';import {spawn} from 'node:child_process';
+import { demoReady } from './demo-ready.mjs';
 const base='http://127.0.0.1:5207',server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--config','test/vite.config.ts','--port','5207','--host','127.0.0.1'],{stdio:'ignore',detached:true});let browser,p;
 try{for(let i=0;i<120;i++){
  if(await fetch(base).then(r=>r.ok,()=>false)){
@@ -30,7 +31,7 @@ for(let attempt=0;attempt<3;attempt++){
  await chooseSelect(p, p.getByRole('button',{name:'Scope autocorrect'}), 'on');const rich=p.getByRole('textbox',{name:'Rich writing'});await rich.pressSequentially('teh ');assert.equal(await p.getByLabel('Saved rich').innerText(),'the ');await rich.press('ControlOrMeta+z');assert.equal(await p.getByLabel('Saved rich').innerText(),'teh');
  await rich.press('ControlOrMeta+a');await rich.pressSequentially('first');await rich.press('Enter');await rich.pressSequentially('teh ');assert.match(await p.getByLabel('Saved rich').innerText(),/first\s+the /);
  await p.getByLabel('Protected answer').pressSequentially('teh ');assert.equal(await p.getByLabel('Protected answer').inputValue(),'teh ');console.log('PASS controlled text fields, TipTap, dialect suggestions, scope off, autocorrect off, protected answers and undo.');
- await p.goto(base+'/dev.html?seed&as=teacher');await p.waitForFunction(()=>window.__mockReady);await p.waitForFunction(()=>!!window.__mockDone,null,{timeout:180000});const demo=await p.evaluate(()=>JSON.parse(localStorage.getItem('mockdemo')));await p.goto(base+'/class/'+demo.classId+'/lesson/'+demo.itemId);await p.getByRole('textbox',{name:'Lesson title'}).waitFor();
+ await demoReady(p, base+'/dev.html?seed&as=teacher');await p.waitForFunction(()=>window.__mockReady);await p.waitForFunction(()=>!!window.__mockDone,null,{timeout:180000});const demo=await p.evaluate(()=>JSON.parse(localStorage.getItem('mockdemo')));await p.goto(base+'/class/'+demo.classId+'/lesson/'+demo.itemId);await p.getByRole('textbox',{name:'Lesson title'}).waitFor();
  const spacing=await p.locator('.task-list').evaluate(list=>{const rows=[...list.querySelectorAll(':scope > .task-row')];return {gaps:rows.slice(1).map((row,i)=>row.getBoundingClientRect().top-rows[i].getBoundingClientRect().bottom),expected:parseFloat(getComputedStyle(list).rowGap)};});
  // Tasks sit close together: 8 px at most, the same between every row, and a closed + takes no room of its own.
  assert.ok(spacing.gaps.length>0 && spacing.gaps.every(gap=>gap>=0&&gap<=8&&Math.abs(gap-spacing.gaps[0])<1),'Closed insertion controls preserve the teaching list spacing');

@@ -5,6 +5,7 @@ import {chromium} from 'playwright';
 import {spawn} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {mkdir} from 'node:fs/promises';
+import { demoReady } from './demo-ready.mjs';
 const require=createRequire(import.meta.url),base='http://127.0.0.1:5201';
 const server=process.env.LINGUISTICS_UI_SERVER?null:spawn(process.execPath,['node_modules/vite/bin/vite.js','--config','test/vite.config.ts','--port','5201','--host','127.0.0.1'],{stdio:'inherit',detached:true});let browser,p;
 try{
@@ -12,7 +13,7 @@ try{
  console.log('Server ready; launching local test browser');
  browser=await chromium.launch({executablePath:process.env.SMOKE_BROWSER_PATH||undefined});p=await browser.newPage({viewport:{width:1300,height:950}});p.setDefaultTimeout(120000);const pending=new Set();p.on('request',r=>pending.add(r.url()));p.on('requestfinished',r=>pending.delete(r.url()));p.on('requestfailed',r=>{pending.delete(r.url());console.log('Request failed',r.url());});p.on('console',m=>{if(m.type()==='error')console.log('Browser console',m.text());});const watchdog=setInterval(()=>console.log('Pending requests',Array.from(pending).slice(-8)),20000);watchdog.unref();const crashes=[];p.on('pageerror',e=>{crashes.push(e.message);console.log(e.message);});
  console.log('Opening seeded application');
- await p.goto(base+'/dev.html?seed&as=teacher');console.log('Application document loaded');await p.waitForFunction(()=>!!window.__mockReady);await p.waitForFunction(()=>{if (!window.__mockDone) return false;return true;},null,{timeout:180000});await p.waitForLoadState('networkidle');
+ await demoReady(p, base+'/dev.html?seed&as=teacher');console.log('Application document loaded');await p.waitForFunction(()=>!!window.__mockReady);await p.waitForFunction(()=>{if (!window.__mockDone) return false;return true;},null,{timeout:180000});await p.waitForLoadState('networkidle');
  console.log('Mock application ready');
  const demo=await p.evaluate(()=>JSON.parse(localStorage.getItem('mockdemo')));
  await p.evaluate(async()=>{const {doc,setDoc}=await import('/test/mock/firestore.ts');await setDoc(doc({},'sharedDocs','ling-doc'),{owner:'teacher1',ownerName:'Arda',title:'Language investigations',kind:'doc',docKey:'ling-doc-session',members:{},memberIds:[]});});
