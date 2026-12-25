@@ -745,11 +745,13 @@ const cases = {
       // The teacher's progress view of the race element has each learner's race answers, apart.
       const deck = s.p.locator('.deck-play').first();
       await deck.getByRole('tab', { name: 'Learners’ progress' }).click();
-      await deck.locator('th', { hasText: 'Race and games' }).waitFor();
-      assert.match(clean(await rowOf(s.p, 'Mia').innerText()), /Race: 1 of 1 right/);
-      assert.match(clean(await rowOf(s.p, 'Leo').innerText()), /Race: 0 of 1 right/);
-      // The table scrolls sideways beside the not-started list: bring the race column into the picture.
-      await deck.locator('td[data-k="Race and games"]').first().scrollIntoViewIfNeeded();
+      // Each learner's row opens on their figures, with the race on a line of its own.
+      for (const [name, right] of [['Mia', '1 of 1 right'], ['Leo', '0 of 1 right']]) {
+        await deck.getByRole('button', { name: new RegExp('^More about ' + name) }).click();
+        const line = deck.locator('.deck-facts > div', { has: s.p.locator('dt', { hasText: /^Race$/ }) });
+        await line.waitFor();
+        assert.equal(clean(await line.locator('dd').innerText()), right, `${name}’s race answers`);
+      }
       await shot(s.p, '3.03-race-answers-in-the-teachers-progress-view');
     } finally { await mia.close(); await leo.close(); await s.p.evaluate(async (c) => { const { endRace } = await import('/src/flash/raceLive.ts'); await endRace(c); }, c); }
   },
