@@ -99,6 +99,8 @@ import { SymbolTool } from '../editor/Symbols';
 import { EditorClassContext } from '../editor/context';
 import { KeepRedo } from './keepRedo';
 import { wholeText } from './versions';
+import { changesOf, DocComments, wholeChosen, wholeName } from '../comments/DocComments';
+import { commentWay } from '../comments/model';
 import { CommentPlaces, placesOf, spotAt, tabOfComment, unmarkComment, type Spot } from './commentPlaces';
 import { COMMENT_HOLD, heldRange, holdSelection } from '../editor/holdSelection';
 import { ProsodyTool } from '../editor/Prosody';
@@ -273,9 +275,11 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const [threads, setThreads] = useState<Record<string, Thread>>({});
   const threadsIn = useRef(false); // the comments have been read
   const [who, setWho] = useState<Record<string, { name: string; color: string }>>({});
-  const [draft, setDraft] = useState<{ quote: string; /** where the words are, should the comment be sent from another tab */ tab?: string; spot?: Spot | null } | null>(null);
+  const [draft, setDraft] = useState<{ quote: string; /** where the words are, should the comment be sent from another tab */ tab?: string; spot?: Spot | null; from: number; to: number; about?: 'picture' | 'table' } | null>(null);
+  // One of the new ways of showing comments, when this device has chosen one (src/comments/model.ts).
+  const [way] = useState(() => (page ? commentWay() : null)), [pageEl, setPageEl] = useState<HTMLDivElement | null>(null), [pulled, setPulled] = useState(false);
   // A comment being written comes in front of an element's settings in the side.
-  useEffect(() => { if (draft) frontElementTab(false); }, [draft]);
+  useEffect(() => { if (draft && !way) frontElementTab(false); }, [draft]); // eslint-disable-line react-hooks/exhaustive-deps
   const [draftText, setDraftText] = useState('');
   const [activeComment, setActiveComment] = useState<string | null>(null);
   const [hoverComment, setHoverComment] = useState<string | null>(null);
@@ -319,7 +323,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   // The pane at the right: its width is the lesson editor's, and whether it is open is remembered for this person here.
   const panels = usePanels(`cd.pane.${me.uid}`), panes = usePaneWidths(PANE_WIDTHS), elTab = useElementTab();
   // Where the comments lie over the page, they and the settings at the right take turns (SidePanel.tsx).
-  useOnePanel(!!page && narrow && (side !== 'none' || !!draft), () => { setSide('none'); setDraft(null); });
+  useOnePanel(!!page && narrow && (side !== 'none' || (!!draft && !way)), () => { setSide('none'); setDraft(null); });
   const paged = !!page && layout.paged && !phone, viewing0 = eff === 'view';
   // On narrow screens the tabs and outline are a panel over the page, opened from the bar and closed after a choice.
   const [navOver, setNavOver] = useState(false);
@@ -557,7 +561,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     const dom = editor.view.dom as HTMLElement;
     const click = (e: MouseEvent) => {
       const m = (e.target as HTMLElement).closest?.('[data-comment]');
-      if (m) { setActiveComment(m.getAttribute('data-comment')); notesNow.current(); }
+      if (m) { setActiveComment(m.getAttribute('data-comment')); if (!way) notesNow.current(); }
     };
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.altKey && e.code === 'KeyM') { e.preventDefault(); commentNow.current(); }
@@ -614,6 +618,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     dom?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   const sugg = listSuggestions(editor.state.doc);
+  const nSugg = way ? changesOf(sugg).length : sugg.length; // a change of words is one
   const spots = placesOf(editor, tabId, threads);
   const open = Object.entries(threads).filter(([, t]) => !t.resolved);
   const done = Object.entries(threads).filter(([, t]) => t.resolved).sort((a, b) => (b[1].resolvedAt ?? b[1].at) - (a[1].resolvedAt ?? a[1].at));
@@ -645,10 +650,19 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const wordFile = (json: JSONContent, name: string, keep: boolean, password = '', o: ExportOpts = { ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, layout: fullLayout }) => downloadDocx(json, name, exportForRole({ ...o, style: citeStyle, review: keep ? { threads } : undefined }, !!teacher, mayReview), password);
   const downloadWord = (json: JSONContent, name: string) => { const review = reviewOf(json); if (review) setFileFor({ doc: json, name, review }); else void wordFile(json, name, false); };
   const startComment = () => {
-    if (!quote) return;
-    setDraft({ quote, tab: tabId, spot: spotAt(editor, tabId, editor.state.selection.from, editor.state.selection.to) });
+    const whole = way ? wholeChosen(editor) : null;
+    // With only the cursor in a word, the comment is about that word.
+    if (way && !quote && !whole && editor.state.selection.empty) {
+      const { $from } = editor.state.selection, t = $from.parent.textBetween(0, $from.parent.content.size, ' ', ' '), i = $from.parentOffset, a = t.slice(0, i).search(/[\p{L}\p{N}’'-]+$/u), z = /^[\p{L}\p{N}’'-]*/u.exec(t.slice(i))![0].length, from = a < 0 ? i : a;
+      if (i + z > from) { editor.commands.setTextSelection({ from: $from.start() + from, to: $from.start() + i + z }); window.setTimeout(() => commentNow.current(), 0); }
+      return;
+    }
+    if (!quote && !whole) return;
+    const { from, to } = whole ?? editor.state.selection;
+    setDraft({ quote: whole ? '' : quote, tab: tabId, spot: spotAt(editor, tabId, from, to), from, to, ...(whole ? { about: whole.about } : {}) });
     setDraftText('');
-    notesNow.current();
+    setActiveComment(null);
+    if (!way) notesNow.current(); else if (way === 'beside' && docked && paneOpen) showNotes();
   };
   commentNow.current = startComment;
   // The Add window's Go to rows in a document: what the Insert menu does, found by search.
@@ -673,18 +687,18 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     if (canComment) rows.push({ id: 'comment', run: go(() => { if (quote) startComment(); else void tell('Select some text to comment on it.'); }) });
     return rows;
   })();
-  const postComment = () => {
-    const text = draftText.trim();
+  const postComment = (said = draftText) => {
+    const text = said.trim();
     if (!text || !draft) return;
     const id = newId();
     const words = draft.tab === tabId ? heldRange(editor, COMMENT_HOLD) ?? editor.state.selection : null;
     // The comment remembers its own place too (commentPlaces.ts): somebody who can only comment can’t mark the text.
-    const canMark = !!teacher || modes.includes('edit') || modes.includes('suggest'), spot = words && !(words.from === words.to) ? spotAt(editor, tabId, words.from, words.to) : draft.spot, was = draft;
-    if (canMark && words) editor.chain().setTextSelection(words)
+    const canMark = !!teacher || modes.includes('edit') || modes.includes('suggest'), spot = words && !draft.about && !(words.from === words.to) ? spotAt(editor, tabId, words.from, words.to) : draft.spot, was = draft;
+    if (canMark && words && !draft.about) editor.chain().setTextSelection(words)
       .command(({ tr }) => (tr.setMeta('collab-ok', true), true))
       .setMark('comment', { id })
       .run();
-    set(collabRef(docKey, `c/${id}`), { by: author.by, name: author.name, color: author.color, text, at: Date.now(), quote: draft.quote, ...(spot ? { spot } : {}) }).catch(() => {
+    set(collabRef(docKey, `c/${id}`), { by: author.by, name: author.name, color: author.color, text, at: Date.now(), quote: draft.quote, ...(spot ? { spot } : {}), ...(draft.about ? { about: draft.about } : {}) }).catch(() => {
       if (canMark) unmarkComment(session.doc, id);
       setDraft(was); setDraftText(text);
       void tell('We couldn’t save your comment just now. Check your connection and try again. Your words are still here.');
@@ -704,6 +718,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   };
   const reopen = (id: string) => update(collabRef(docKey, `c/${id}`), { resolved: false }).catch(() => {});
   const editComment = (id: string, rid: string | null, text: string) => kept(update(collabRef(docKey, rid ? `c/${id}/r/${rid}` : `c/${id}`), { text, edited: Date.now() }));
+  const reactTo = (id: string, rid: string | null, emoji: string | null) => void kept(set(collabRef(docKey, `${rid ? `c/${id}/r/${rid}` : `c/${id}`}/re/${me.uid}`), emoji));
   const deleteComment = async (id: string, rid: string | null) => {
     if (rid) return void set(collabRef(docKey, `c/${id}/r/${rid}`), null).catch(() => {});
     const n = Object.keys(threads[id]?.r ?? {}).length;
@@ -763,7 +778,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       <span className="hint">About {counted.readingMinutes} {counted.readingMinutes === 1 ? 'minute' : 'minutes'} to read. Words are counted without the reference list, as assignments count them.</span>
     </span>
   );
-  const showSide = side !== 'none' || !!draft || (!page && (sugg.length > 0 || open.length > 0));
+  const showSide = side !== 'none' || (!!draft && !way) || (!page && (sugg.length > 0 || open.length > 0));
   // The pane at the right: how the text looks, the settings of what was clicked, and the comments, as tabs. The version
   // history and the accessibility check take it until they are closed.
   const docked = !!page && !tight, paneFront = docked ? history.panel || a11y.panel || synonyms.panel || merge.panel || null : null;
@@ -784,8 +799,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     closeFront(); setSide('none');
     if (writing && panels.right) panels.toggleRight(); else panels.move();
   };
-  const notesShown = docked ? side !== 'none' && !paneFront && !(elTab.front && elTab.name !== null) : showSide;
-  const toggleNotes = () => { if (!notesShown) return showNotes(); if (docked && !panels.right) panels.move(); setSide('none'); if (!docked) setDraft(null); };
+  const notesShown = way === 'notes' ? pulled : docked ? side !== 'none' && !paneFront && !(elTab.front && elTab.name !== null) : showSide;
+  const toggleNotes = () => { if (way === 'notes') return setPulled((v) => !v); if (!notesShown) return showNotes(); if (docked && !panels.right) panels.move(); setSide('none'); if (!docked) setDraft(null); };
   const counts = side === 'people' ? contributions(session.doc, session.pud) : null;
 
   notesNow.current = () => showNotes();
@@ -842,7 +857,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     ...(gate('symbols') !== 'hide' ? [{ label: 'Symbols and grammar labels…', icon: 'labels', disabled: !writing, run: pressTool('Grammar') }] : []),
     ...(gate('definition') !== 'hide' ? [{ label: 'Definition…', icon: 'definition', disabled: !writing, run: () => { if (editor.state.selection.empty && !editor.isActive('definition')) return void tell('Select a word or phrase first, then add its definition.'); setDefOpen(true); } }] : []),
   ];
-  const commentTool = canComment && <ToolButton label="Comment on the selection" tip={quote ? `Comment on the selection (${COMMENT_KEY})` : 'Select some text to comment on it'} disabled={!quote} onClick={startComment}><Glyph icon="comment" /></ToolButton>;
+  const whole = way ? !!wholeChosen(editor) : false;
+  const commentTool = canComment && <ToolButton label="Comment on the selection" tip={quote ? `Comment on the selection (${COMMENT_KEY})` : 'Select some text to comment on it'} disabled={!quote && !whole} onClick={startComment}><Glyph icon="comment" /></ToolButton>;
   const addTool = (
     <button type="button" className="tb-box tb-add" aria-haspopup="dialog" onMouseDown={(e) => e.preventDefault()} onClick={() => setGallery({})} data-tip={ADD_TIP}>
       <Glyph icon="add" size={14} /> Add
@@ -897,7 +913,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           )}
           <button type="button" className={'dp-ib cd-cmt' + (notesShown ? ' on' : '')} aria-pressed={notesShown} onClick={toggleNotes} aria-label="Comments and suggestions" data-tip="Comments and suggestions">
             <UiIcon name="discuss" size={17} />
-            {sugg.length + open.length > 0 && <b>{sugg.length + open.length}</b>}
+            {nSugg + open.length > 0 && <b>{nSugg + open.length}</b>}
           </button>
           {locked ? <span className="cd-locked"><UiIcon name="lock" size={14} /> Locked</span> : <span className="cd-mode"><Select value={mode} options={allowed.map((m) => ({ v: m, label: MODE_LABEL[m].label, icon: MODE_LABEL[m].icon }))} onChange={setMode} label="Document mode" search={false} /></span>}
         </>,
@@ -917,6 +933,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     </>
   );
   // The comments and suggestions: a tab of the pane at the right, or a side of their own where there is none.
+  const beside = way === 'beside' && docked; // the cards themselves stand here, level with their words
   const commentsBody = () => <>
           <span className="seg small-seg cd-tabs">
             <button type="button" className={side !== 'people' ? 'on' : ''} onClick={() => setSide('notes')}>
@@ -944,7 +961,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             </div>
           ) : (
             <>
-              {writing && canResolve && sugg.length > 1 && (
+              {way !== 'beside' && writing && canResolve && sugg.length > 1 && (
                 <span className="cd-all">
                   <button type="button" className="btn small-btn" onClick={() => editor.view.dispatch(resolveAll(editor.state, true))}>
                     Accept all
@@ -954,7 +971,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
                   </button>
                 </span>
               )}
-              {draft && (
+              {draft && !way && (
                 <div className="cd-card cd-draft">
                   <span className="cd-quote">“{draft.quote}”</span>
                   <textarea autoFocus value={draftText} placeholder="Your comment" aria-label="Your comment" onChange={(e) => setDraftText(e.target.value)} enterKeyHint="send" onKeyDown={(e) => {
@@ -968,13 +985,13 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
                     <button type="button" className="btn small-btn" onClick={() => setDraft(null)}>
                       Cancel
                     </button>
-                    <button type="button" className="btn small-btn primary" disabled={!draftText.trim()} onClick={postComment}>
+                    <button type="button" className="btn small-btn primary" disabled={!draftText.trim()} onClick={() => postComment()}>
                       Comment
                     </button>
                   </span>
                 </div>
               )}
-              {sugg.map((s, i) => (
+              {!beside && sugg.map((s, i) => (
                 <div key={'s' + i} className="cd-card" style={{ ['--sg' as string]: s.color }} onClick={() => goTo(s.from, s.to)}>
                   <span className="cd-card-who">
                     <span className="cd-dot" style={{ background: s.color }} />
@@ -1010,7 +1027,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
                   )}
                 </div>
               ))}
-              {open
+              {!beside && open
                 .sort((a, b) => (spots.findIndex((s) => s.id === a[0]) + 1 || 1e9) - (spots.findIndex((s) => s.id === b[0]) + 1 || 1e9))
                 .map(([id, t]) => (
                   <CommentThread
@@ -1024,7 +1041,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
                   />
                 ))}
               {done.length > 0 && (
-                <button type="button" className="cm-done-toggle" aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
+                <button type="button" className={'cm-done-toggle' + (beside ? ' cx-foot-done' : '')} aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
                   <UiIcon name="check" size={15} /> {showDone ? 'Hide' : 'Show'} done ({done.length})
                 </button>
               )}
@@ -1049,7 +1066,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {docked && (writing || paneOpen) && <div className="panel-toggles"><PanelToggle side="right" open={paneOpen} onClick={togglePane} label="the side panel" /></div>}
       {paneOpen && <PaneResizer side="right" width={paneWidth} onWidth={(w) => panes.set('right', Math.max(PANE_WIDTHS.right, w))} onReset={() => panes.reset('right')} />}
       {docked && (writing
-        ? <SettingsPane label="Side panel" first="Text" leave={() => writingIn?.view.focus()} off={!paneOpen} front={paneFront} also={{ name: `Comments${sugg.length + open.length ? ` (${sugg.length + open.length})` : ''}`, on: side !== 'none', pick: (on) => (on ? showNotes() : showText()), children: <div className="cd-side">{commentsBody()}</div> }}>
+        ? <SettingsPane label="Side panel" first="Text" leave={() => writingIn?.view.focus()} off={!paneOpen} front={paneFront} also={{ name: `Comments${nSugg + open.length ? ` (${nSugg + open.length})` : ''}`, on: side !== 'none', pick: (on) => (on ? showNotes() : showText()), children: <div className="cd-side">{commentsBody()}</div> }}>
             {(paneOpen || panels.moving) && side === 'none' && !(elTab.front && elTab.name !== null) && <TextPane editor={writingIn} layout={layout} setLayout={stepLayout} canEdit={eff === 'edit'} running={inRunning} paged={paged} styles={styles} onPickRef={() => setRefOpen(true)} />}
           </SettingsPane>
         : <SettingsPane label="Side panel" first="Comments" off front={paneFront}><div className="cd-side">{commentsBody()}</div></SettingsPane>)}
@@ -1092,7 +1109,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         {page && (
           <button type="button" className={'cd-icon cd-cmt' + (notesShown ? ' on' : '')} aria-pressed={notesShown} onClick={toggleNotes} aria-label="Comments and suggestions" data-tip="Comments and suggestions">
             <UiIcon name="discuss" size={16} />
-            {sugg.length + open.length > 0 && <b>{sugg.length + open.length}</b>}
+            {nSugg + open.length > 0 && <b>{nSugg + open.length}</b>}
           </button>
         )}
         <span className="cd-words" data-tip="Without the reference list">{wordCount(editor.getJSON())} words</span>
@@ -1385,7 +1402,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {inPanes(<div className={'cd-main' + (page && (docked || !showSide) ? ' no-side' : '') + (page ? ' has-nav' + (navCollapsed || narrow ? ' nav-collapsed' : '') : '')}>
         {narrow && navOver && <div className="cd-scrim" onClick={() => setNavOver(false)} />}
         {page && (!narrow || navOver) && <DocNav doc={session.doc} tabs={tabs} current={tabId} onTab={(id) => (openTab(id), setNavOver(false))} heads={heads} onHeading={(i) => (goHeading(heads[i], i), setNavOver(false))} bookmarks={bookmarksOf(editor.state.doc)} onBookmark={(id) => (goBookmark(id), setNavOver(false))} canEdit={eff === 'edit' && !locked} collapsed={!narrow && navCollapsed} onCollapse={(v) => (narrow ? setNavOver(!v) : setNavCollapsed(v))} />}
-        <div className={'cd-page' + (paged ? ' pg-on' : '') + (profileTeacher ? ' cd-teaching' : '')} onMouseDown={writing && !viewing && !inRunning ? (e) => clickOnPage(editor, e) : undefined}>
+        <div ref={setPageEl} className={'cd-page' + (paged ? ' pg-on' : '') + (profileTeacher ? ' cd-teaching' : '')} onMouseDown={writing && !viewing && !inRunning ? (e) => clickOnPage(editor, e) : undefined}>
           {!page && <DocTabStrip tabs={tabs} current={tabId} onTab={openTab} />}
           {!page && heads.length > 0 && (
             <div className={'cd-toc' + (toc ? ' open' : '')}>
@@ -1432,8 +1449,15 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             {page && teacher && <AnswerKey editor={editor} />}
           </EditorClassContext.Provider>
         </div>
-        {canComment && !inRunning && <MarginComment editor={editor} onComment={startComment} />}
-        {(activeComment || hoverComment) && <style>{[activeComment, hoverComment].filter(Boolean).map((id) => `.cm-mark[data-comment="${String(id).replace(/[^\w-]/g, '')}"]`).join(',')}{'{ background: color-mix(in srgb, var(--accent) 30%, transparent) !important; box-shadow: 0 2px 0 var(--accent); }'}</style>}
+        {!way && canComment && !inRunning && <MarginComment editor={editor} onComment={startComment} />}
+        {way && pageEl && !viewing && !inRunning && <DocComments
+          way={way} host={pageEl} editor={editor} aw={session.provider.awareness} me={{ id: me.uid, name: author.name }} threads={threads} spots={spots} sugg={sugg}
+          people={[...new Map([...Object.entries(who).map(([id, w]) => ({ id, name: w.name })), ...people.filter((x) => x.uid).map((x) => ({ id: x.uid!, name: x.name }))].map((x) => [x.id, x])).values()]}
+          draft={draft && draft.tab === tabId ? { quote: draft.quote || wholeName(draft.about), from: draft.from, to: draft.to } : null} text={draftText} setText={setDraftText} post={postComment} cancel={() => { setDraft(null); setDraftText(''); editor.commands.focus(); }} begin={startComment}
+          open={activeComment} setOpen={setActiveComment} reply={reply} edit={editComment} remove={(id, rid) => void deleteComment(id, rid)} react={reactTo} done={resolve} reopen={(id) => void reopen(id)}
+          accept={writing && canResolve ? (parts, yes) => [...parts].reverse().forEach((x) => editor.view.dispatch(resolveSuggestion(editor.state, x, yes))) : undefined}
+          canComment={canComment} paneOpen={paneOpen} out={pulled} lane={beside && side === 'notes' && !paneFront && paneOpen} />}
+        {!way && (activeComment || hoverComment) && <style>{[activeComment, hoverComment].filter(Boolean).map((id) => `.cm-mark[data-comment="${String(id).replace(/[^\w-]/g, '')}"]`).join(',')}{'{ background: color-mix(in srgb, var(--accent) 30%, transparent) !important; box-shadow: 0 2px 0 var(--accent); }'}</style>}
         {inRunning && (docked || hf.pane) && <RunningPane hf={hf} docked={docked} />}
         {page && <ElementPaneOpener open={docked && writing && (!paneOpen || !!paneFront) ? openPane : null} floats={!docked && !showSide && !narrow && !history.isOpen && !inRunning} />}
         {/* In a narrower window, and in a class document inside a lesson, the comments stand by themselves. */}
@@ -1460,7 +1484,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             ipa: addPhonemic,
           }}
           extra={[
-            { label: 'Comment', icon: 'comment', hint: keyHint(COMMENT_COMBO), run: startComment, show: !!quote && canComment },
+            { label: 'Comment', icon: 'comment', hint: keyHint(COMMENT_COMBO), run: startComment, show: (!!quote || whole) && canComment },
             { label: 'Footnote', icon: 'footnote', hint: commandHint('footnote'), run: () => { editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent({ type: 'footnote', attrs: { text: '' } }).run(); }, show: eff === 'edit', more: true },
             { label: 'Synonyms', icon: 'thesaurus', run: synonyms.open, show: !editor.state.selection.empty && !(editor.state.selection instanceof NodeSelection) },
             { label: isAsWritten(editor) ? 'Correct as usual' : 'Keep as written', icon: 'text', run: () => toggleAsWritten(editor), show: !!profileTeacher && eff === 'edit' && !editor.state.selection.empty, more: true },
