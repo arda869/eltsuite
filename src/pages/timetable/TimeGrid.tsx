@@ -225,7 +225,7 @@ export function TimeGrid({
                   const o = ev.o;
                   const resizing = drag?.kind === 'resize' && drag.moved && drag.ev.key === ev.key ? drag : null;
                   const on = o.start < d; // the rest of one that began the day before
-                  const mins = on ? (Math.min(o.end, addDays(d, 1)) - d) / 60000 : resizing ? resizing.mins : (Math.min(o.end, addDays(d, 1)) - o.start) / 60000;
+                  const mins = on ? (o.end >= addDays(d, 1) ? 1440 : minutesOf(o.end)) : resizing ? resizing.mins : (Math.min(o.end, addDays(d, 1)) - o.start) / 60000;
                   const st = on ? 0 : minutesOf(o.start);
                   const style = { top: st * PX, height: Math.max(LEAST, mins * PX - 2), left: `calc(${(lane / of) * 100}% + 2px)`, width: `calc(${100 / of}% - ${of > 1 ? 3 : 8}px)`, ['--ev' as string]: ev.color } as CSSProperties;
                   const lifted = moving?.ev.key === ev.key;

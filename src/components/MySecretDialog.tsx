@@ -19,7 +19,8 @@ export function MySecretDialog({ classId, classCode, learnerId, onClose }: { cla
       await changeMySecret({ classId, classCode, learnerId, current, next, kind });
       setDone(true);
     } catch (e) {
-      setMsg((e as Error).message);
+      // Our own sentences have no code; anything else is not for a learner to read.
+      setMsg((e as { code?: string }).code ? 'We couldn’t save that just now. Check your internet and try again. Your PIN or password hasn’t changed.' : (e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -55,7 +56,7 @@ export function MySecretDialog({ classId, classCode, learnerId, onClose }: { cla
               {again && next !== again && <span className="error">They don’t match.</span>}
             </label>
             <span className="hint">Your teacher can’t see it or reset it for you, so choose something you’ll remember.</span>
-            {msg && <span className="error">{msg}</span>}
+            {msg && <span className="error" role="alert">{msg}</span>}
             <WinActions>
               <button type="button" className="btn" onClick={onClose}>
                 Cancel

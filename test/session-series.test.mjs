@@ -135,3 +135,24 @@ test('another lesson, another time and taking it out: dates follow, and Undo res
   assert.deepEqual(S[L], whole[L]);
   assert.equal(S['sessions/s'].title, 'B1');
 });
+
+test('the clocks change: a class keeps its time where it is, here and in another time zone', () => {
+  const clock = (t, z = tz) => new Date(t).toLocaleString('en-GB', { timeZone: z, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const from = (s, a, b) => m.occurrences([{ id: 'x', mins: 60, ...s }], at(a), at(b)).map((o) => o.start);
+  const sundays = { start: at('2027-03-07T18:00'), tz, repeat: { freq: 'week', every: 1, days: [0], end: 'never' } };
+  assert.deepEqual(from(sundays, '2027-03-20', '2027-04-05').map((t) => clock(t)), ['Sun 21 Mar, 18:00', 'Sun 28 Mar, 18:00', 'Sun 4 Apr, 18:00']);
+  assert.deepEqual(from(sundays, '2027-10-23', '2027-11-08').map((t) => clock(t)), ['Sun 24 Oct, 18:00', 'Sun 31 Oct, 18:00', 'Sun 7 Nov, 18:00']);
+  // Dragged on the day itself, and on to it: every time takes the time it was dropped at.
+  const moved = m.dragSeries(sundays, at('2027-03-28T18:00'), at('2027-03-28T09:00'));
+  assert.deepEqual(from(moved && { ...moved, tz }, '2027-03-20', '2027-04-05').map((t) => clock(t)), ['Sun 21 Mar, 09:00', 'Sun 28 Mar, 09:00', 'Sun 4 Apr, 09:00']);
+  // A class in Hong Kong, whose clocks never change: an hour later in London from the end of March.
+  const hk = 'Asia/Hong_Kong', away = { start: at('2027-03-01T23:30'), tz: hk, repeat: { freq: 'week', every: 1, days: [2], end: 'never' } };
+  assert.deepEqual(from(away, '2027-03-22', '2027-04-01').map((t) => [clock(t, hk), clock(t)]), [['Tue 23 Mar, 07:30', 'Mon 22 Mar, 23:30'], ['Tue 30 Mar, 07:30', 'Tue 30 Mar, 00:30']]);
+  // Every time, moved by the teacher in London from the Tuesday 00:30 to the Wednesday 00:30: Wednesdays in Hong Kong.
+  const next = m.dragSeries(away, at('2027-03-30T00:30'), at('2027-03-31T00:30'));
+  assert.deepEqual(next.repeat.days, [3]);
+  assert.deepEqual(from({ ...next, tz: hk }, '2027-03-22', '2027-04-01').map((t) => clock(t, hk)), ['Wed 24 Mar, 07:30', 'Wed 31 Mar, 07:30']);
+  // 01:30 doesn’t happen on 28 March: the class is just after the change, once, and not lost.
+  const night = { start: at('2027-03-21T01:30'), tz, repeat: { freq: 'week', every: 1, days: [0], end: 'never' } };
+  assert.deepEqual(from(night, '2027-03-20', '2027-04-05').map((t) => clock(t)), ['Sun 21 Mar, 01:30', 'Sun 28 Mar, 02:30', 'Sun 4 Apr, 01:30']);
+});

@@ -103,7 +103,11 @@ export const codeState = (c: InviteCode): 'open' | 'used' | 'expired' | 'off' =>
 export async function readCode(typed: string): Promise<InviteCode | null> {
   const code = cleanCode(typed);
   if (code.length < 8) return null;
-  const s = await getDoc(doc(db, 'inviteCodes', code)).catch(() => null);
+  // A lost connection is not a wrong code: the form says so, and the teacher tries the same code again.
+  const s = await getDoc(doc(db, 'inviteCodes', code)).catch((e) => {
+    if (e?.code === 'unavailable') throw Object.assign(new Error('No connection'), { code: 'auth/network-request-failed' });
+    return null;
+  });
   return s?.exists() ? { ...(s.data() as Omit<InviteCode, 'code'>), code: s.id } : null;
 }
 
