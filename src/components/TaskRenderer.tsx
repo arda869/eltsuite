@@ -86,7 +86,7 @@ import { inlineOf } from '../communicative/richFields';
 import { RichAnswer } from './RichAnswer';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
 import { BoxMedia, ReadingContent, countPieces } from '../editor/ReadingFrame';
-import { drawnCards, isAnswered, matchWant, normalise, pickState, questionIds, scoreQuestion, splitKey, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
+import { drawnCards, isAnswered, matchWant, normalise, pickState, questionIds, scoreQuestion, splitKey, countWords, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
 import { PickStage, type PickLook } from './PickStage';
 import { NUMBERED_TYPES, numberedExamples, numberQuestions, paragraphLead, questionLeads, readOnlyClock, rowsOf, saidNumber } from '../lib/questionNumbers';
 import type { SharedPick } from '../lib/picks';
@@ -846,7 +846,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     const raw = responses[id];
     const rich = !!node.attrs?.rich;
     const text = textOf(raw);
-    const count = splitWords(text).length;
+    const count = countWords(text);
     const min = node.attrs?.minWords as number | null;
     const max = node.attrs?.maxWords as number | null;
     const aim = min && max ? `${min}–${max} words` : min ? `at least ${min} words` : max ? `up to ${max} words` : '';
@@ -1356,6 +1356,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             me={boardMe && !boardMe.teacher ? { uid: boardMe.uid, learnerId: boardMe.selfId ?? '', name: boardMe.name } : undefined}
             itemId={boardMe?.itemId}
             taskId={boardMe?.taskId}
+            more={questionIds(content).length > 0}
           />
         );
       case 'bankLink':

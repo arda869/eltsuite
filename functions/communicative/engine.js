@@ -2392,8 +2392,9 @@ function splitKey(content, keepActivities = false) {
   };
   return { content: fillBanks(pub), key, activities };
 }
+var noEndStop = (s) => s.replace(/[.!?,;:]+$/, "").trim() || s;
 function normalise(s) {
-  return s.normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "").trim();
+  return noEndStop(s.normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim());
 }
 
 // src/communicative/teamGames.ts

@@ -1,5 +1,7 @@
 import { AttrWords } from '../communicative/richText';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useDraft } from '../lib/drafts';
+import { readSurveyDraft } from '../lib/surveyWork';
 import { downloadCsv, FACES, optionsOf, PROFILE_KEY, shareResults, submitSurvey, summarise, summariseScored, THUMBS, toCsv, useMySurvey, useResponses, useSharedResults, type QResult, type SurveyAnswer, type SurveyQ, type Summary } from '../lib/survey';
 import { cleanProfiles, isScored, profileFor, rangeText, surveyScore, type SurveyProfile } from '../lib/surveyScore';
 import './survey-score.css';
@@ -219,7 +221,7 @@ export function ResultsView({ questions, summary, profiles, who }: { questions: 
 type Me = { uid: string; learnerId: string; name: string };
 
 // The survey in a task. Learners answer and submit; the teacher sees results live and can share them.
-export function SurveyBlock({ attrs, classId, me, teacher, itemId, taskId }: { attrs: { id: string; title?: string; anonymous?: boolean; questions?: SurveyQ[]; mode?: string; profiles?: unknown }; classId?: string; me?: Me; teacher?: boolean; itemId?: string; taskId?: string }) {
+export function SurveyBlock({ attrs, classId, me, teacher, itemId, taskId, more }: { /** The task has questions too. */ more?: boolean; attrs: { id: string; title?: string; anonymous?: boolean; questions?: SurveyQ[]; mode?: string; profiles?: unknown }; classId?: string; me?: Me; teacher?: boolean; itemId?: string; taskId?: string }) {
   const questions = (attrs.questions ?? []).filter((q) => q.prompt?.trim() || q.type);
   const anonymous = !!attrs.anonymous;
   // A scored questionnaire: answers carry points and the total has a description.
@@ -231,7 +233,7 @@ export function SurveyBlock({ attrs, classId, me, teacher, itemId, taskId }: { a
         <span className="sv-anon">{anonymous ? 'Anonymous' : 'Your name is shown to your teacher'}</span>
       </span>
       {attrs.title && <h3 className="sv-title">{attrs.title}</h3>}
-      {teacher && classId ? <TeacherResults classId={classId} surveyId={attrs.id} questions={questions} anonymous={anonymous} title={attrs.title || (profiles ? 'Questionnaire' : 'Survey')} profiles={profiles} /> : me && classId ? <LearnerSurvey rich={attrs as Record<string, unknown>} classId={classId} surveyId={attrs.id} questions={questions} anonymous={anonymous} me={me} itemId={itemId} taskId={taskId} profiles={profiles} /> : <PreviewSurvey rich={attrs as Record<string, unknown>} questions={questions} profiles={profiles} />}
+      {teacher && classId ? <TeacherResults classId={classId} surveyId={attrs.id} questions={questions} anonymous={anonymous} title={attrs.title || (profiles ? 'Questionnaire' : 'Survey')} profiles={profiles} /> : me && classId ? <LearnerSurvey rich={attrs as Record<string, unknown>} classId={classId} surveyId={attrs.id} questions={questions} anonymous={anonymous} me={me} itemId={itemId} taskId={taskId} more={more} profiles={profiles} /> : <PreviewSurvey rich={attrs as Record<string, unknown>} questions={questions} profiles={profiles} />}
     </section>
   );
 }
@@ -255,16 +257,17 @@ function PreviewSurvey({ questions, profiles, rich }: { questions: SurveyQ[]; pr
   );
 }
 
-export function LearnerSurvey({ classId, surveyId, questions, anonymous, me, itemId, taskId, onDone, profiles, rich }: { /** The survey's own attributes, for questions with their marks. */ rich?: Record<string, unknown>; classId: string; surveyId: string; questions: SurveyQ[]; anonymous: boolean; me: Me; itemId?: string; taskId?: string; onDone?: () => void; profiles?: SurveyProfile[] }) {
+export function LearnerSurvey({ classId, surveyId, questions, anonymous, me, itemId, taskId, more, onDone, profiles, rich }: { more?: boolean; /** The survey's own attributes, for questions with their marks. */ rich?: Record<string, unknown>; classId: string; surveyId: string; questions: SurveyQ[]; anonymous: boolean; me: Me; itemId?: string; taskId?: string; onDone?: () => void; profiles?: SurveyProfile[] }) {
   const { done, mine, score: savedScore } = useMySurvey(classId, surveyId, me.uid, anonymous);
-  const [a, setA] = useState<Record<string, SurveyAnswer>>({});
-  const [editing, setEditing] = useState(false);
+  // What is being answered stays until it is sent, also when the learner leaves the task or the page.
+  const [draft, setDraft] = useDraft(`survey:${classId}:${surveyId}:${me.uid}`);
+  const [sent, setSent] = useState<Record<string, SurveyAnswer> | null>(null);
+  const a = useMemo(() => readSurveyDraft(draft, questions) ?? sent ?? mine ?? {}, [draft, sent, mine]); // eslint-disable-line react-hooks/exhaustive-deps
+  const answer = (id: string, v: SurveyAnswer) => setDraft(JSON.stringify({ ...a, [id]: v }));
+  const [editing, setEditing] = useState(!!draft && !anonymous);
   const [busy, setBusy] = useState(false);
   const [sendError, setSendError] = useState('');
   const shared = useSharedResults(classId, surveyId);
-  useEffect(() => {
-    if (mine) setA(mine);
-  }, [mine]);
   const answered = questions.filter((q) => a[q.id] !== undefined && a[q.id] !== null && a[q.id] !== '').length;
   // A scored questionnaire: the total of this learner's own answers. It needs every question with points.
   const total = profiles ? surveyScore(questions, a) : null;
@@ -274,7 +277,9 @@ export function LearnerSurvey({ classId, surveyId, questions, anonymous, me, ite
     setBusy(true);
     setSendError('');
     try {
-      await submitSurvey(classId, { surveyId, itemId, taskId, anonymous, uid: me.uid, learnerId: me.learnerId, name: me.name, answers: a, ...(total?.complete ? { score: total.score } : {}) });
+      await submitSurvey(classId, { surveyId, itemId, taskId, anonymous, uid: me.uid, learnerId: me.learnerId, name: me.name, answers: a, more, ...(total?.complete ? { score: total.score } : {}) });
+      setSent(a);
+      setDraft('');
       setEditing(false);
       onDone?.();
     } catch (error) {
@@ -310,7 +315,7 @@ export function LearnerSurvey({ classId, surveyId, questions, anonymous, me, ite
             {questions.length > 1 && <span className="pq-n">{i + 1}</span>}
             <AttrWords attrs={rich} field={`prompt.${q.id}`} text={q.prompt} />
           </span>
-          <SurveyInput q={q} value={a[q.id]} onChange={(v) => setA((x) => ({ ...x, [q.id]: v }))} />
+          <SurveyInput q={q} value={a[q.id]} onChange={(v) => answer(q.id, v)} />
         </div>
       ))}
       <span className="sv-send">

@@ -72,6 +72,8 @@ export function hasUnresolvedActivities(content?: JSONContent | null): boolean {
 }
 
 export const splitWords = (s: string) => s.trim().split(/\s+/).filter(Boolean);
+/** How many words someone wrote. A dash or another mark on its own is not one. */
+export const countWords = (s: string) => splitWords(s).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 
 // Splitting: editor content (with answers) -> public content + key ------------------
 
@@ -452,7 +454,7 @@ export function shortWriting(content: JSONContent | null | undefined, responses:
   const walk = (n: JSONContent) => {
     const min = Number(n.attrs?.minWords) || 0;
     if (!found && n.type === 'writing' && min) {
-      const words = splitWords(textOf(responses[n.attrs!.id as string])).length;
+      const words = countWords(textOf(responses[n.attrs!.id as string]));
       if (words && words < min * 0.8) found = { words, min };
     }
     n.content?.forEach(walk);

@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { db } from './firebase';
 import { keepShared } from './assessment';
 import type { Item } from './classes';
 import type { AnswerDoc } from './tasks';
 import { useWithExamMarks } from './examMarks';
+import { useSurveyWork } from './survey';
+import { withSurveyWork } from './surveyWork';
 
 // Progress reports: answers across every lesson, self-practice and older exam, plus attendance.
 
@@ -16,7 +18,8 @@ export function useClassAnswers(classId: string, on = true) {
     if (!classId || !on) return;
     return onSnapshot(collection(db, 'classes', classId, 'answers'), (s) => setList(s.docs.map((d) => d.data() as AnswerDoc)), () => {});
   }, [classId, on]);
-  return useWithExamMarks(classId, list, on);
+  const surveys = useSurveyWork(classId, on), marked = useWithExamMarks(classId, list, on);
+  return useMemo(() => withSurveyWork(marked, surveys), [marked, surveys]);
 }
 /** `teacher`: with the scores of exams whose results aren't released, which a learner can't read. */
 export function useMyAnswers(classId: string, uid?: string, teacher = false) {
@@ -39,7 +42,8 @@ export function useMyAnswersState(classId: string, uid?: string, teacher = false
       setLoaded(true);
     });
   }, [classId, uid]);
-  return { list: useWithExamMarks(classId, list, teacher && !!uid, uid), loaded, error };
+  const surveys = useSurveyWork(classId, !!uid, uid), marked = useWithExamMarks(classId, list, teacher && !!uid, uid);
+  return { list: useMemo(() => withSurveyWork(marked, surveys), [marked, surveys]), loaded, error };
 }
 export function useAttendance(classId: string, on = true) {
   const [list, setList] = useState<Attendance[]>([]);
@@ -76,7 +80,7 @@ export function itemResult(item: Item, answers: AnswerDoc[]): ItemResult {
   // A long answer left empty in a handed-in exam counts as nothing out of its marks, unless the teacher marked it.
   const blank = checked.reduce((s, a) => s + Object.entries(a.blank ?? {}).reduce((m, [id, max]) => m + (a.marks?.[id]?.score == null ? max : 0), 0), 0);
   const tasksTotal = item.taskCount ?? Math.max(mine.filter((a) => a.taskId !== '__exam__').length, 1);
-  const started = mine.some((a) => a.checked || Object.keys(a.responses ?? {}).length > 0);
+  const started = mine.some((a) => a.checked || a.survey || Object.keys(a.responses ?? {}).length > 0);
   const allIn = checked.length > 0 && checked.length >= tasksTotal;
   const marked = allIn && checked.some((a) => Object.entries(a.marks ?? {}).filter(([id]) => !a.ungradedIds?.includes(id)).map(([, mark]) => mark).some((m) => m.score !== null));
   const status: Status = examSubmittedAt ? (marked ? 'marked' : 'submitted') : !started ? 'not-started' : allIn ? (marked ? 'marked' : 'submitted') : 'in-progress';

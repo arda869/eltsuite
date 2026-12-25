@@ -113,3 +113,26 @@ test('questions in table cells print whole, with their answers in the key and in
   const word = await zip.file('word/document.xml').async('string');
   for (const said of ['a small pet', 'Half past seven', 'Swimming']) assert.match(word, new RegExp(said));
 });
+
+test('a question in a closed reveal box prints in its place with its number; the rest of the box stays with the answers', () => {
+  const box = (...content) => ({ type: 'reveal', attrs: { id: 'r', label: 'Need help?', open: false }, content });
+  const t = task(box(P('Hint: think of the past.'), P('Yesterday I ', G('a', 'went'), ' home.')), P('She ', G('b', 'saw'), ' him.'));
+  const flat = M.flattenTask(t), page = M.inlineWorksheetHtml(flat, {}), sheet = print(t);
+  assert.match(page, /Yesterday I/); assert.ok(page.indexOf('Yesterday I') < page.indexOf('She '));
+  assert.doesNotMatch(page, /Hint|went|saw/, 'nothing hidden is on the learners’ page');
+  assert.deepEqual(flat.answers.filter((x) => x.n).map((x) => [x.n, x.text]), [[1, 'went'], [2, 'saw']]);
+  assert.equal(flat.answers.find((x) => x.label === 'Need help?')?.text, 'Hint: think of the past.');
+  assert.match(sheet, /went/);
+  const keyed = M.flattenTask({ ...t, keyed: true });
+  assert.deepEqual(keyed.answers.filter((x) => x.n).map((x) => x.n), [1, 2]);
+  const ending = M.flattenTask(task(box(P('The driver was his brother.')), P('She ', G('b', 'saw'), ' him.')));
+  assert.doesNotMatch(M.inlineWorksheetHtml(ending, {}), /brother/);
+});
+
+test('faces and thumbs on paper are the ones on screen: five in a survey, four in a reflection, three thumbs', () => {
+  const one = (type, attrs) => (M.inlineWorksheetHtml(M.flattenTask(task({ type, attrs })), {}).match(/<div class="fi-faces">(.*?)<\/div>/)[1].match(/<svg/g)).length;
+  const q = (type) => ({ id: 'q', type, prompt: 'How was it?' });
+  assert.equal(one('survey', { id: 's', questions: [q('emoji')] }), 5);
+  assert.equal(one('survey', { id: 's', questions: [q('thumbs')] }), 3);
+  assert.equal(one('reflect', { id: 's', items: [q('faces')] }), 4);
+});

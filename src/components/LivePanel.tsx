@@ -30,7 +30,7 @@ import { MiniAnswers, MiniDots, miniProgress } from '../minigames/MiniAnswers';
 import { miniOf } from '../minigames/MiniTask';
 import { playFrom, rowsOf } from '../minigames/rules';
 import { questionNames } from '../lib/questionNames';
-import { isAnswered, isCorrect, questionIds, scoreQuestion, splitWords, textOf, type AnswerDoc, type AnswerKey, type Response } from '../lib/tasks';
+import { isAnswered, isCorrect, questionIds, scoreQuestion, countWords, textOf, type AnswerDoc, type AnswerKey, type Response } from '../lib/tasks';
 import { namesOf, type Group } from '../lib/markWork';
 import { shortName } from '../lib/shortNames';
 
@@ -510,7 +510,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer, content,
             {writing.map((q) => {
               const m = draft[q.id] ?? { score: null, comment: '' };
               const open = ungradedQuestion(q.id, answerKey, nodes);
-              const count = splitWords(textOf(answer.responses?.[q.id])).length, min = Number(nodes[q.id]?.attrs?.minWords) || 0, max = Number(nodes[q.id]?.attrs?.maxWords) || 0;
+              const count = countWords(textOf(answer.responses?.[q.id])), min = Number(nodes[q.id]?.attrs?.minWords) || 0, max = Number(nodes[q.id]?.attrs?.maxWords) || 0;
               const out = criteriaOf(nodes[q.id]?.attrs)?.reduce((sum, criterion) => sum + criterion.max, 0) ?? ((nodes[q.id]?.attrs?.points as number) || 5);
               return (
                 <div key={q.id} className="mark-block">
