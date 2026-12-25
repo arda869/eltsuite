@@ -8228,10 +8228,15 @@ const J = {
     // The new-session reveal can still be smoothly scrolling when Day view opens.
     // Let it settle, then place the test hour explicitly before dragging.
     await s.p.waitForTimeout(550);
-    await s.p.locator('.ttb-scroll').evaluate((el, h) => el.scrollTo({ top: (h - 1) * 48, behavior: 'instant' }), hr);
-    await s.p.waitForTimeout(100);
-    const box = await s.p.locator('.ttb-col').first().boundingBox();
-    const hit = await s.p.evaluate(({x,y}) => document.elementFromPoint(x,y)?.className, {x:box.x+60,y:box.y+hr*48+4});
+    // On a slow machine the scroll to the session just saved can come later still: place the hour again until it stays.
+    let box, hit, still = 0;
+    for (let n = 0; n < 60 && still < 3; n++) {
+      await s.p.locator('.ttb-scroll').evaluate((el, h) => el.scrollTo({ top: (h - 1) * 48, behavior: 'instant' }), hr);
+      await s.p.waitForTimeout(100);
+      box = await s.p.locator('.ttb-col').first().boundingBox();
+      hit = await s.p.evaluate(({x,y}) => document.elementFromPoint(x,y)?.className, {x:box.x+60,y:box.y+hr*48+4});
+      still = typeof hit === 'string' && hit.includes('ttb-col') ? still + 1 : 0;
+    }
     if (typeof hit !== 'string' || !hit.includes('ttb-col')) throw Error('The target hour is obscured before dragging: '+String(hit));
     await s.p.mouse.move(box.x + 60, box.y + hr * 48 + 4);
     await s.p.mouse.down();
