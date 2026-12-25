@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 
 // Touch: holding a finger on something marked data-hold opens its right-click menu (a file, data-sel, is chosen instead). Most phones and tablets send
 // that themselves; where the browser doesn't (an iPhone, an iPad) it is sent here. Lifting the finger then opens nothing.
-const HOLD = 520;
+const HOLD = 520, TAP = ['mousedown', 'mouseup', 'click'] as const;
 export function useLongPress() {
   useEffect(() => {
     let timer = 0, x = 0, y = 0;
@@ -31,13 +31,14 @@ export function useLongPress() {
       if (sent) (e.preventDefault(), e.stopImmediatePropagation());
     };
     const up = () => { stop(); if (sent) (sent = 0, eat = Date.now()); };
-    const click = (e: MouseEvent) => { if (Date.now() - eat < 400) (e.preventDefault(), e.stopImmediatePropagation()); eat = 0; };
+    // The tap a browser makes of the lifted finger would close the menu, or open what is behind it.
+    const tap = (e: MouseEvent) => { if (Date.now() - eat < 400) (e.preventDefault(), e.stopImmediatePropagation()); };
     window.addEventListener('touchstart', down, { passive: true, capture: true });
     window.addEventListener('touchmove', move, { passive: true, capture: true });
     window.addEventListener('touchend', up, true);
     window.addEventListener('touchcancel', up, true);
     window.addEventListener('contextmenu', menu, true);
-    window.addEventListener('click', click, true);
+    for (const k of TAP) window.addEventListener(k, tap, true);
     return () => {
       stop();
       window.removeEventListener('touchstart', down, true);
@@ -45,7 +46,7 @@ export function useLongPress() {
       window.removeEventListener('touchend', up, true);
       window.removeEventListener('touchcancel', up, true);
       window.removeEventListener('contextmenu', menu, true);
-      window.removeEventListener('click', click, true);
+      for (const k of TAP) window.removeEventListener(k, tap, true);
     };
   }, []);
 }
