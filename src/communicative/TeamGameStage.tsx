@@ -156,7 +156,7 @@ function PairedCrossword(props: PairStageProps) {
     {revealed ? <p className="ca-tg-cw-lead" role="status">Your teacher is showing both halves. Green letters are right.</p>
       : <p className="ca-tg-cw-lead">Explain your {sideOf(role)} words to {partnerName} without saying them. Write in the {role === 'a' ? 'down' : 'across'} words {partners.length === 1 ? `${partnerName} explains` : 'your partner explains'}.</p>}
     <div className="ca-tg-cw" style={grid}><Crossword id={`cw-${c.id}`} data={data(slot => revealed || slot.dir === sideOf(role), () => partners.length === 1 ? `Ask ${partnerName}` : 'Ask your partner')} value={revealed ? { ...cells, ...given } : cells} given={revealed ? undefined : given} onChange={v => setCells(Object.fromEntries(Object.entries(v as Record<string, string>).filter(([k, x]) => open.includes(k) && x)))} locked={!canAct} result={revealed ? answerKey() : null} num={() => null} /></div>
-    {!revealed && <div className="ca-pair-foot"><p role="status">{filled} of {open.length} squares filled.{changed ? ' Saving…' : ''}</p>
+    {!revealed && <div className="ca-pair-foot"><p role="status">{filled} of {open.length} squares filled.</p>
       <button type="button" className="btn primary" disabled={!canAct || done} onClick={() => send({ type: 'cwDone' })}>{done ? 'Finished' : 'We’ve finished'}</button></div>}
     {done && !revealed && <p className="hint" role="status">Your teacher will show both halves.</p>}
   </div>;

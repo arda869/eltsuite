@@ -5,6 +5,7 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { strFromU8, unzipSync } from 'fflate';
+import { demoReady } from './demo-ready.mjs';
 
 const base = process.env.BASE_URL ?? 'http://localhost:5197', shots = process.env.SHOTS;
 const browser = await chromium.launch();
@@ -32,9 +33,7 @@ async function download() {
 const shown = () => page.locator('.sld').count();
 
 try {
-  await page.goto(base + '/dev.html?seed&as=teacher', { timeout: 120000 });
-  await page.waitForFunction(() => window.__mockDone && localStorage.mockdemo, null, { timeout: 180000 });
-  const { classId } = await page.evaluate(() => JSON.parse(localStorage.mockdemo));
+  const { classId } = await demoReady(page, base + '/dev.html?seed&as=teacher');
   // One more task that only works in a live lesson, to be named in the window.
   const item = await page.evaluate(async (c) => (await import('/test/lesson-slides-seed.ts')).seedSlidesLesson(c, 'class', [{ id: 'rl9', kind: 'task', title: 'Your ideas', instructions: 'Post one idea.', content: { type: 'doc', content: [{ type: 'board', attrs: { id: 'bd1', prompt: 'What would you sell?' } }] } }]), classId);
   await openWindow(`/class/${classId}/lesson/${item}?as=teacher`);

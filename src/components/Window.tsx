@@ -581,7 +581,8 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
           onChange={(e) => { setQ(e.target.value); setOpen(true); }}
           onFocus={() => { if (!popup) setOpen(true); }}
           onClick={() => setOpen(true)}
-          onBlur={() => { if (popup) window.setTimeout(() => setOpen(false), 120); }}
+          // Back in the box before then (a second person, straight after Cancel): the list they have just opened stays.
+          onBlur={() => { if (popup) window.setTimeout(() => { if (document.activeElement !== input.current) setOpen(false); }, 120); }}
           onPaste={(e: ReactClipboardEvent<HTMLInputElement>) => {
             if (!emails) return;
             const text = e.clipboardData.getData('text');

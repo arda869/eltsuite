@@ -155,6 +155,8 @@ import { placeChoice, type PlaceChoice } from '../communicative/paperKinds';
 import { leaveUndo, showUndo } from '../components/UndoToast';
 import type { Zoom } from '../lessons/SheetView';
 import { PaperSettings } from '../components/PaperSettings';
+import { fewerQuestions, wantsWordBox } from '../lib/easier';
+import { wordBoxForGaps } from '../editor/gapQuick';
 import { PaperPane } from '../lessons/PaperPane';
 import { LessonPlanView } from '../lessonPlan/LessonPlan';
 import { LessonPlanDialog } from '../lessonPlan/LessonPlanDialog';
@@ -1484,6 +1486,23 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     setSelected(id);
   }
 
+  // Version B begins as a copy: two presses make it easier, each undone like anything typed.
+  const easier = useMemo(() => {
+    const ed = taskApi?.editor;
+    if (!ed || !task || !draft || teachingHere || fam.length < 2 || fam[0].id === task.id) return undefined;
+    const less = fewerQuestions(draft.content);
+    const back = () => { ed.chain().focus().undo().run(); };
+    return {
+      fewer: less ? () => {
+        const now = fewerQuestions(ed.getJSON());
+        if (!now) return;
+        ed.view.dispatch(ed.state.tr.replaceWith(0, ed.state.doc.content.size, ed.schema.nodeFromJSON(now.content).content));
+        showUndo(now.gaps ? `${now.kept} gaps stay. The others show their words.` : `${now.kept} of the ${now.of} questions stay.`, back, true);
+      } : undefined,
+      wordBox: wantsWordBox(draft.content) ? () => wordBoxForGaps(ed) : undefined,
+    };
+  }, [taskApi, task?.id, draft?.content, teachingHere, tasks]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // An action chosen from the right-click menu, once its task is the open one.
   const [rowNext, setRowNext] = useState<{ id: string; run: 'who' | 'versions' | 'make' } | null>(null);
   useEffect(() => {
@@ -2251,6 +2270,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 roster={classmates}
                 onOpenGroups={(start) => { setGroupsStart(start); setGroupsOpen(true); }}
                 onMakeVersion={() => void newVersion('B')}
+                easier={easier}
                 classChecksSpelling={resolveSpelling(c?.spelling, item?.spelling).enabled}
                 onContent={(content) => { change({ content }); setEditorKey(task.id + ':' + Date.now() + ':spelling'); }}
                 before={panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleRight}>Close task settings</button>}
@@ -2367,6 +2387,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     if (q?.dataset.qid) toggleSingle(q.dataset.qid);
                   }}
                 >
+                  {phone && !viewer && isBlankTask(task) && <p className="empty"><b>Nothing here yet.</b> You write lessons on a computer or a tablet. Open this one there, and your tasks show here.</p>}
                   {NOTEBOOK && !preview && user && inkMode === 'off' && <SelectionNote container={teachBodyRef} c={c} me={{ uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true }} onAdd={toNotebook} />}
                   {!preview && <AnnotationLayer container={teachBodyRef} annotations={teacherAnns} classId={classId} taskId={task.id} canAnnotate={teachingHere && inkMode === 'off'} me={{ uid: user?.uid ?? '', name: (user?.displayName || 'Teacher').split(' ')[0], teacher: true }} />}
                   {!preview && copies.active && <CopyCursors body={teachBodyRef} people={copies.here} self={user?.uid ?? ''} version={task.id} onMove={copies.move} sig={copies.responses} point={copies.point} pointers={copies.pointers} />}

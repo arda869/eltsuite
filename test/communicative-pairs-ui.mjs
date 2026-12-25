@@ -208,7 +208,8 @@ try {
   current = 'editor';
   await t.evaluate(async ({ classId, itemId }) => { const fs = await import('/test/mock/firestore.ts'); await fs.updateDoc(fs.doc({}, `classes/${classId}/items/${itemId}`), { mode: 'online' }); }, d);
   await t.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`);
-  await t.locator('.mode-btn').click(); await t.getByRole('menuitemradio', { name: /Editing/ }).click();
+  // The class is still being taught, so the lesson opens on the teaching screen: Edit is on the task.
+  await t.getByRole('button', { name: 'Edit the lesson' }).first().click();
   await t.getByRole('button', { name: 'Mingle warm-up', exact: false }).first().click();
   await t.locator('.task-editor').first().waitFor(); await t.waitForLoadState('networkidle');
   await t.locator('.task-editor .ProseMirror').first().focus();

@@ -207,7 +207,7 @@ jobs:
         run: node test/admin-trainer-ui.mjs
 
       - name: Spelling and scoped teaching controls
-        run: node --test test/spelling.test.mjs test/reveal-credit.test.mjs test/lesson-modes.test.mjs test/copies.test.mjs test/lesson-slides.test.mjs test/consistency-words.test.mjs test/add-catalogue.test.mjs test/paper-instruction.test.mjs test/held-slash.test.mjs test/star-keys.test.mjs test/copy-exam-task.test.mjs test/start-templates.test.mjs test/go-fish.test.mjs test/spoken-match.test.mjs test/grid-games.test.mjs test/minigame-rules.test.mjs test/minigame-classic.test.mjs test/minigame-props.test.mjs test/minigame-sounds.test.mjs test/minigame-start.test.mjs test/minigame-track.test.mjs test/minigame-voice.test.mjs test/minigames-more.test.mjs test/minigames-sentences.test.mjs
+        run: node --test test/spelling.test.mjs test/reveal-credit.test.mjs test/lesson-modes.test.mjs test/copies.test.mjs test/easier-version.test.mjs test/lesson-slides.test.mjs test/consistency-words.test.mjs test/add-catalogue.test.mjs test/paper-instruction.test.mjs test/held-slash.test.mjs test/star-keys.test.mjs test/copy-exam-task.test.mjs test/start-templates.test.mjs test/go-fish.test.mjs test/spoken-match.test.mjs test/grid-games.test.mjs test/minigame-rules.test.mjs test/minigame-classic.test.mjs test/minigame-props.test.mjs test/minigame-sounds.test.mjs test/minigame-start.test.mjs test/minigame-track.test.mjs test/minigame-voice.test.mjs test/minigames-more.test.mjs test/minigames-sentences.test.mjs
       - name: Task insertion and spelling journey (Firebase simulated)
         run: node test/tuesday-teaching-ui.mjs
       - name: Gallery, table controls and print layout (Firebase simulated)
@@ -230,7 +230,13 @@ jobs:
           for i in $(seq 1 60); do curl -sf http://localhost:5197/dev.html > /dev/null && break; sleep 1; done
           node test/print-bw.mjs
       - name: A lesson as PowerPoint slides (Firebase simulated)
-        run: node test/lesson-slides-ui.mjs
+        timeout-minutes: 10
+        run: |
+          node node_modules/vite/bin/vite.js --config test/vite.config.ts --port 5197 --strictPort > /tmp/lesson-slides-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -sf http://localhost:5197/dev.html > /dev/null && break; sleep 1; done
+          node test/lesson-slides-ui.mjs
       - name: Downloaded offline lesson and karaoke
         run: node test/offline-lesson-ui.mjs
       - name: Audio script visibility journey (Firebase simulated)

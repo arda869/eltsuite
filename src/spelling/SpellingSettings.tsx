@@ -12,9 +12,8 @@ export function SpellingSettings({ uid, learner = false }: { uid: string; learne
   const v = { ...spellingDefaults, ...value };
   const save = (next: Spelling) => {
     setValue(next);
-    setStatus('Saving…');
+    setStatus('');
     void updateDoc(doc(db, 'users', uid), { spelling: next })
-      .then(() => setStatus('Saved'))
       .catch(() => setStatus('We couldn’t save that. Check your connection and try again.'));
   };
   return (
@@ -53,7 +52,7 @@ export function SpellingSettings({ uid, learner = false }: { uid: string; learne
         </span>
       </label>
       {!learner && <p className="hint set-foot-note">Each class has its own spelling settings for learners’ answers, in Class settings.</p>}
-      <p role="status" className="sr-only">{status}</p>
+      {status && <p role="alert" className="hint set-foot-note">{status}</p>}
     </>
   );
 }

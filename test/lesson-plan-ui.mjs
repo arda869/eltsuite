@@ -3,6 +3,7 @@
 // Run with the test dev server: BASE_URL=http://localhost:5197 node test/lesson-plan-ui.mjs (SHOTS=<folder> for pictures).
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import { demoReady } from './demo-ready.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { AIMS, FACTS, MINUTES, NOTES, PLAN, WAYS } from './lesson-plan-example.mjs';
 const BASE = process.env.BASE_URL ?? 'http://localhost:5197', SHOTS = process.env.SHOTS;
@@ -20,8 +21,7 @@ const menu = async (...rows) => {
 };
 const plan = p.locator('.lplan'), field = (name) => plan.getByRole('textbox', { name, exact: true });
 
-await p.goto(BASE + '/dev.html?seed&as=teacher');
-await p.waitForFunction(() => window.__mockDone && !!localStorage.mockdemo, null, { timeout: 180000 });
+await demoReady(p, BASE + '/dev.html?seed&as=teacher');
 const ids = await p.evaluate(async () => {
   const d = JSON.parse(localStorage.mockdemo), fs = await import('/test/mock/firestore.ts');
   await fs.updateDoc(fs.doc({}, 'classes', d.classId), { name: 'B1 Evening' });

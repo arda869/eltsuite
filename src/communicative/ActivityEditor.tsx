@@ -161,7 +161,16 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes }: NodeView
     recordResourceMetric(idea.activityId, adapted ? 'adapt' : 'copy');
     requestAnimationFrame(() => wrap.current?.querySelector<HTMLElement>('.ca-hub-used .btn')?.focus());
   };
-  const undoIdea = () => { if (used && replaceActivity(used.before)) { setUsed(null); setPreview(false); ideasButton.current?.focus(); } };
+  // The ideas button is on the activity in the older form, and in the settings on the right when it is typed on.
+  const toIdeasButton = () => (ideasButton.current ?? document.querySelector<HTMLElement>('.el-win .ca-panel-ideas'))?.focus();
+  const undoIdea = () => {
+    if (!used || !replaceActivity(used.before)) return;
+    setUsed(null); setPreview(false);
+    // It stays the chosen item, so its settings stay on the right.
+    const pos = typeof getPos === 'function' ? getPos() : undefined;
+    if (typeof pos === 'number') editor.commands.setNodeSelection(pos);
+    requestAnimationFrame(toIdeasButton);
+  };
   // The made maze replaces the cards in one step (one undo): a card keeps its pictures and formatting while its word is the same.
   const applyMaze = (d: MazeDraft) => {
     const layout = d.layout, pos = typeof getPos === 'function' ? getPos() : undefined;
@@ -216,7 +225,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes }: NodeView
         {active && editor.isEditable && <div className="ca-board-foot"><HubIdeasButton count={ideas?.length ?? 0} buttonRef={ideasButton} onOpen={() => setIdeasOpen(true)} /></div>}
         {used && <p className="ca-hub-used" role="status"><span>{used.text}</span><button type="button" className="btn small-btn" onClick={undoIdea}>Undo</button></p>}
         {ideaError && <p className="ca-hub-used ca-hub-failed" role="alert"><span>{ideaError}</span></p>}
-        {ideasOpen && ideas && <HubIdeasDrawer kind={c.kind} ideas={ideas} own={ownItems(node.toJSON()).length} classId={classId} lessonId={lessonId} onUse={applyIdea} onClose={() => { setIdeasOpen(false); ideasButton.current?.focus(); }} />}
+        {ideasOpen && ideas && <HubIdeasDrawer kind={c.kind} ideas={ideas} own={ownItems(node.toJSON()).length} classId={classId} lessonId={lessonId} onUse={applyIdea} onClose={() => { setIdeasOpen(false); toIdeasButton(); }} />}
         {previewWin}
       </div>
       <NodeViewContent className="pick-cards ca-rich-items" />
@@ -236,7 +245,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes }: NodeView
       {issues.length > 0 && <p className="hint ca-rest-missing">Still to do: {(blankMaze && issues.find(x => x.field === 'maze') || issues[0]).message}</p>}
       {used && <p className="ca-hub-used" role="status"><span>{used.text}</span><button type="button" className="btn small-btn" onClick={undoIdea}>Undo</button></p>}
       {ideaError && <p className="ca-hub-used ca-hub-failed" role="alert"><span>{ideaError}</span></p>}
-      {ideasOpen && ideas && <HubIdeasDrawer kind={c.kind} ideas={ideas} own={ownItems(node.toJSON()).length} classId={classId} lessonId={lessonId} onUse={applyIdea} onClose={() => { setIdeasOpen(false); (ideasButton.current ?? document.querySelector<HTMLElement>('.el-win .ca-panel-ideas'))?.focus(); }} />}
+      {ideasOpen && ideas && <HubIdeasDrawer kind={c.kind} ideas={ideas} own={ownItems(node.toJSON()).length} classId={classId} lessonId={lessonId} onUse={applyIdea} onClose={() => { setIdeasOpen(false); toIdeasButton(); }} />}
       {previewWin}
       {making && <MazeMaker start={making} mode={blankMaze ? 'new' : c.settings.maze ? 'change' : 'older'} onAdd={d => { applyMaze(d); setMaking(null); setActive(true); }} onCancel={() => setMaking(null)} />}
     </div>
