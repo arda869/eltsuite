@@ -270,6 +270,7 @@
 .ttb-slide[data-dir='-1'] { animation: ttb-in-l .28s cubic-bezier(.2, .8, .2, 1); }
 
 @media (max-width: 1100px) {
+  .ttb-bar { flex-wrap: wrap; } /* the dates are never cut short: the views go under them */
   .ttb { grid-template-columns: 224px minmax(0, 1fr); }
   .ttb-views button { padding: 0 10px; }
 }
