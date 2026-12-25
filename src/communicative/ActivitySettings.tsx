@@ -2,8 +2,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { PCheck, PField, PHint, PSeg, PSelect } from '../editor/ElementPanel';
 import { useLessonMode } from '../lib/lessonModeContext';
 import { playsOnScreen } from '../lib/lessonMode';
+import { COUNTER_ACCEPT, COUNTER_LINKS, COUNTER_OCCUPIED, COUNTER_WIN, counterAccept, counterCols, counterCount, counterLinks, counterOccupied, counterTarget, counterWin, touchingLines } from './counters';
+import { LineDrawer } from './CounterLines';
 import { ACTIVITY_COLOURS, type ActivityConfig, type ActivityKind, type ActivitySettings } from './model';
 import { DEFAULT_BUDGET } from './pairModel';
+import { PASS_LINES, passLines } from './passWrite';
+import { SNAP_PENALTIES, snapCardCount, snapPenalty } from './snap';
+import { TILE_GRIDS, tileGrid, tilePairsNeeded } from './tiles';
 import { DOMINO_PLAYS, savedSettings, type wayOfSettings } from './way';
 import { DOMINO_PLAY_NAME, DOMINO_PLAY_WHAT, TEAMS_LABEL } from './wayWords';
 
@@ -38,7 +43,7 @@ function Colours({ c, set }: Pick<Props, 'c' | 'set'>) {
 /** What More settings holds, said on its line. */
 const MORE: Partial<Record<ActivityKind, string>> = {
   bingo: 'Colours, printed cards', memory: 'Colours, turns', taboo: 'Colours, turns', ranking: 'Colours, useful language', cue: 'Colours, useful language', findSomeone: 'Colours, useful language',
-  opinion: 'Colours, pins, names', sealedBids: 'Colours, teams, printing', backToBoard: 'Colours, teams',
+  opinion: 'Colours, pins, names', sealedBids: 'Colours, teams, printing', backToBoard: 'Colours, teams', counters: 'Colours, lines, rules',
 };
 export const moreLine = (kind: ActivityKind) => MORE[kind] ?? 'Colours';
 
@@ -79,9 +84,39 @@ export function ActivitySettingsMain({ c, way, saved, set, updateAttributes }: P
     case 'sealedBids': return <>
       <PNumber label="Points for each team" value={s.budget ?? DEFAULT_BUDGET} min={1} max={100000} set={budget => set({ budget })} />
       <PHint>Every team starts with these points. Learners bid them on the sentences.</PHint></>;
+    case 'snap': { const n = snapCardCount(c); return <>
+      <PField label="Learners decide" value={s.snapQuestion ?? ''} placeholder="Do they match?" set={v => set({ snapQuestion: v.slice(0, 60) })} />
+      <PHint>For example: Same meaning? Same sound? A verb and its past?</PHint>
+      <PSelect label="A wrong Snap" value={snapPenalty(c)} options={SNAP_PENALTIES.map(p => [p.v, p.label] as const)} set={v => set({ snapPenalty: v })} />
+      <PHint>{n} {n === 1 ? 'card' : 'cards'} in the deck.</PHint></>; }
+    case 'counters': { const win = counterWin(c); return <>
+      <PSeg label="Counters each" value={String(counterCount(c)) as '1' | '2' | '3'} options={[['1', 'One'], ['2', 'Two'], ['3', 'Three']] as const} set={n => set({ counterCount: Number(n) as 1 | 2 | 3 })} />
+      <PSelect label="Spaces in a row" value={counterCols(c)} options={[2, 3, 4, 5, 6].map(n => [n, String(n)] as const)} set={n => set({ counterCols: n })} />
+      <PSelect label="To win" value={win} options={COUNTER_WIN.map(o => [o.v, o.label] as const)} set={v => set({ counterWin: v })} />
+      {win === 'points' && <PNumber label="Accepted moves to win" value={counterTarget(c)} min={2} max={50} set={n => set({ counterPoints: n })} />}</>; }
+    case 'tiles': { const { rows, cols } = tileGrid(c), need = tilePairsNeeded(rows, cols), usual = TILE_GRIDS.some(([r, k]) => r === rows && k === cols); return <>
+      <PSelect label="Tiles" value={`${rows}x${cols}`} options={[...TILE_GRIDS, ...(usual ? [] : [[rows, cols] as const])].map(([r, k]) => [`${r}x${k}`, `${r} × ${k}, ${tilePairsNeeded(r, k)} pairs`] as const)} set={v => { const [r, k] = v.split('x').map(Number) as [2 | 3 | 4, 2 | 3 | 4]; set({ tileRows: r, tileCols: k }); }} />
+      <PHint>Each pair goes on two touching edges. The outside edges stay blank.{c.items.length === need ? '' : ` This grid takes ${need} pairs. You have ${c.items.length}.`}</PHint></>; }
+    case 'passWrite': return <>
+      <PNumber label="Lines in each story" value={passLines(c)} min={PASS_LINES.min} max={PASS_LINES.max} set={n => set({ passLines: n })} />
+      <PHint>Each learner writes one line, then every story moves to the next learner. They only see the last line until you show the stories.</PHint></>;
+    case 'formFill': return <>
+      <PField label="Form title" value={s.formTitle ?? ''} placeholder="For example: Job application" set={formTitle => set({ formTitle })} />
+      <PSeg label="Columns" value={s.formColumns === 2 ? '2' : '1'} options={[['1', 'One'], ['2', 'Two']] as const} set={n => set({ formColumns: Number(n) as 1 | 2 })} /></>;
     case 'findPartner': return online ? <p className="ca-pair-online" role="note"><b>This may not work well online.</b> Learners need to walk around and talk to find their partner. It works best in a classroom.</p> : null;
   }
   return null;
+}
+
+/** Counters on a board: which spaces are joined, and what happens when a counter gets there. */
+function CounterRules({ c, set }: Pick<Props, 'c' | 'set'>) {
+  const links = counterLinks(c);
+  return <>
+    <PSelect label="Linked spaces" value={links} options={COUNTER_LINKS.map(o => [o.v, o.label] as const)} set={v => set({ counterLinks: v, ...(v === 'own' && !c.settings.counterLines?.length ? { counterLines: touchingLines(c) } : {}) })} />
+    {links === 'own' ? <LineDrawer config={c} update={set} /> : <PHint>A counter moves along one line at a time.</PHint>}
+    <PSelect label="A space with a counter on it" value={counterOccupied(c)} options={COUNTER_OCCUPIED.map(o => [o.v, o.label] as const)} set={v => set({ counterOccupied: v })} />
+    <PSelect label="Who accepts a move" value={counterAccept(c)} options={COUNTER_ACCEPT.map(o => [o.v, o.label] as const)} set={v => set({ counterAccept: v })} />
+    <PHint>The counter moves only when the move is accepted. You can always accept or say not yet for a group.</PHint></>;
 }
 
 export function ActivitySettingsMore({ c, way, set }: Props): ReactNode {
@@ -94,6 +129,7 @@ export function ActivitySettingsMore({ c, way, set }: Props): ReactNode {
     {['memory', 'taboo'].includes(c.kind) && <PSelect label="Turn order" value={s.turnOrder ?? 'fixed'} options={[['fixed', 'Set order'], ['random', 'Random']] as const} set={turnOrder => set({ turnOrder })} />}
     {(['memory', 'taboo'].includes(c.kind) && way === 'class' || ['sealedBids', 'backToBoard'].includes(c.kind)) && <PCheck on={!!s.teamScoring} set={teamScoring => set({ teamScoring })}>{TEAMS_LABEL}</PCheck>}
     {c.kind === 'sealedBids' && <><PNumber label="Budget sheets to print" value={s.printCards ?? 4} min={1} max={40} set={printCards => set({ printCards })} /><PHint>One for each team.</PHint></>}
+    {c.kind === 'counters' && <CounterRules c={c} set={set} />}
     {c.kind === 'bingo' && <><PNumber label="Number of printed cards" value={s.printCards ?? 12} min={1} max={100} set={printCards => set({ printCards })} />
       <PCheck on={!!s.randomColours} set={randomColours => set({ randomColours })}>Each card in its own colour</PCheck></>}
     {['ranking', 'cue', 'findSomeone'].includes(c.kind) && <PField label="Useful language (optional)" area value={s.useful ?? ''} set={useful => set({ useful })} />}

@@ -296,10 +296,10 @@ a.btn.primary { color: #ffffff; }
 .tool-sep { width: 1px; height: 16px; background: var(--hair); margin: 0 6px; }
 .editor-host { position: relative; }
 .doc .ProseMirror { font-family: var(--serif); font-size: 16px; line-height: 1.7; outline: none; min-height: 280px; }
-.doc .ProseMirror p:where(:not(.ca-typing-look *)) { margin: 0 0 calc(10px * var(--dn-space, 1)); } /* an activity's look keeps the spaces it has for learners */
-.doc .ProseMirror h3 { font-size: 16px; font-weight: 600; margin: calc(14px * var(--dn-space, 1)) 0 calc(6px * var(--dn-space, 1)); }
+.doc .ProseMirror p:where(:not(.ca-typing-look *)) { margin: 0 0 calc(10px * var(--dn-space, 1)); } /* here and below, :where(:not(.ca-typing-look *)): an activity's look keeps the spaces, headings, pictures and tables it has for learners */
+.doc .ProseMirror h3:where(:not(.ca-typing-look *)) { font-size: 16px; font-weight: 600; margin: calc(14px * var(--dn-space, 1)) 0 calc(6px * var(--dn-space, 1)); }
 .doc .ProseMirror p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: #b0b0b0; float: left; height: 0; pointer-events: none; font-family: var(--sans); font-size: 14px; }
-.doc .ProseMirror img, .task-img { max-width: min(100%, 420px); border-radius: 12px; display: block; margin: calc(8px * var(--dn-space, 1)) 0; }
+.doc .ProseMirror img:where(:not(.ca-typing-look *)), .task-img { max-width: min(100%, 420px); border-radius: 12px; display: block; margin: calc(8px * var(--dn-space, 1)) 0; }
 .doc .ProseMirror blockquote, .task-body blockquote { margin: calc(8px * var(--dn-space, 1)) 0; padding-left: 14px; border-left: 2px solid var(--hair-strong); color: #4a4a4a; }
 .gap-node { position: relative; }
 .gap-chip { display: inline-block; min-width: 64px; padding: 0 6px; border-bottom: 1.5px solid var(--ink); text-align: center; font-family: var(--sans); font-size: 13px; color: var(--right); cursor: pointer; line-height: 1.5; }
@@ -461,10 +461,10 @@ a.btn.primary { color: #ffffff; }
 .gap-chip.empty { font-family: var(--sans); font-size: 13px; }
 
 /* Tables */
-.doc .ProseMirror table, .task-table { border-collapse: collapse; margin: calc(10px * var(--dn-space, 1)) 0 calc(14px * var(--dn-space, 1)); font-size: 15px; width: auto; min-width: 50%; }
-.doc .ProseMirror th, .doc .ProseMirror td, .task-table th, .task-table td { border: 1px solid var(--hair-strong); padding: calc(6px * var(--dn-space, 1)) 10px; vertical-align: top; text-align: left; font-family: var(--serif); text-transform: none; letter-spacing: 0; color: var(--ink); }
-.doc .ProseMirror th, .task-table th { background: var(--paper-soft); font-weight: 600; font-size: 15px; }
-.doc .ProseMirror td p, .doc .ProseMirror th p, .task-table p { margin: 0; }
+.doc .ProseMirror table:where(:not(.ca-typing-look *)), .task-table { border-collapse: collapse; margin: calc(10px * var(--dn-space, 1)) 0 calc(14px * var(--dn-space, 1)); font-size: 15px; width: auto; min-width: 50%; }
+.doc .ProseMirror th:where(:not(.ca-typing-look *)), .doc .ProseMirror td:where(:not(.ca-typing-look *)), .task-table th, .task-table td { border: 1px solid var(--hair-strong); padding: calc(6px * var(--dn-space, 1)) 10px; vertical-align: top; text-align: left; font-family: var(--serif); text-transform: none; letter-spacing: 0; color: var(--ink); }
+.doc .ProseMirror th:where(:not(.ca-typing-look *)), .task-table th { background: var(--paper-soft); font-weight: 600; font-size: 15px; }
+.doc .ProseMirror td:where(:not(.ca-typing-look *)) p, .doc .ProseMirror th:where(:not(.ca-typing-look *)) p, .task-table p { margin: 0; }
 .doc .ProseMirror .selectedCell { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .table-wrap-task { overflow-x: auto; }
 
@@ -640,9 +640,9 @@ a.btn.primary { color: #ffffff; }
 .under-block { position: absolute; left: 0; right: 0; z-index: 5; }
 .under-block > .table-bar { margin: 0; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 6px 18px rgba(51, 48, 44, .12); }
 .under-block > .table-bar .tool:hover { background: var(--paper-soft); }
-.doc .ProseMirror table { table-layout: fixed; }
-.doc .ProseMirror td, .doc .ProseMirror th { position: relative; min-width: 80px; }
-.doc .ProseMirror td:focus-within, .doc .ProseMirror th:focus-within { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
+.doc .ProseMirror table:where(:not(.ca-typing-look *)) { table-layout: fixed; }
+.doc .ProseMirror td:where(:not(.ca-typing-look *)), .doc .ProseMirror th:where(:not(.ca-typing-look *)) { position: relative; min-width: 80px; }
+.doc .ProseMirror td:where(:not(.ca-typing-look *)):focus-within, .doc .ProseMirror th:where(:not(.ca-typing-look *)):focus-within { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
 .doc .ProseMirror .tableWrapper { overflow-x: auto; margin: 10px 0 14px; }
 
 /* Who is in the session (teacher, while teaching) */
@@ -1386,12 +1386,12 @@ mark.hl { color: inherit; padding: 0.05em 0.15em; margin: 0 -0.05em; border-radi
 .tool .sym { font-size: 12px; }
 
 /* Tables in our style: hairlines, quiet header, coursebook type */
-.doc .ProseMirror table, .task-table { border-collapse: separate; border-spacing: 0; margin: calc(14px * var(--dn-space, 1)) 0 calc(18px * var(--dn-space, 1)); font-size: 15px; width: auto; min-width: 55%; border-top: 1.5px solid var(--ink); border-bottom: 1px solid var(--hair-strong); }
-.doc .ProseMirror th, .doc .ProseMirror td, .task-table th, .task-table td { border: 0; border-bottom: 1px solid #e7e7e4; padding: calc(9px * var(--dn-space, 1)) 16px calc(9px * var(--dn-space, 1)) 0; vertical-align: top; }
-.doc .ProseMirror td + td, .doc .ProseMirror th + th, .task-table td + td, .task-table th + th, .task-table td + th, .task-table th + td { padding-left: 16px; }
+.doc .ProseMirror table:where(:not(.ca-typing-look *)), .task-table { border-collapse: separate; border-spacing: 0; margin: calc(14px * var(--dn-space, 1)) 0 calc(18px * var(--dn-space, 1)); font-size: 15px; width: auto; min-width: 55%; border-top: 1.5px solid var(--ink); border-bottom: 1px solid var(--hair-strong); }
+.doc .ProseMirror th:where(:not(.ca-typing-look *)), .doc .ProseMirror td:where(:not(.ca-typing-look *)), .task-table th, .task-table td { border: 0; border-bottom: 1px solid #e7e7e4; padding: calc(9px * var(--dn-space, 1)) 16px calc(9px * var(--dn-space, 1)) 0; vertical-align: top; }
+.doc .ProseMirror td:where(:not(.ca-typing-look *)) + td, .doc .ProseMirror th:where(:not(.ca-typing-look *)) + th, .task-table td + td, .task-table th + th, .task-table td + th, .task-table th + td { padding-left: 16px; }
 .doc .ProseMirror tr:last-child > *, .task-table tr:last-child > * { border-bottom: 0; }
-.doc .ProseMirror th, .task-table th { background: transparent; font: 600 11px/calc(1.4 * var(--dn-line, 1)) var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--hair-strong); padding-top: calc(10px * var(--dn-space, 1)); padding-bottom: calc(8px * var(--dn-space, 1)); }
-.task-table td, .doc .ProseMirror td { font-family: var(--serif); font-size: 15.5px; color: var(--ink); }
+.doc .ProseMirror th:where(:not(.ca-typing-look *)), .task-table th { background: transparent; font: 600 11px/calc(1.4 * var(--dn-line, 1)) var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--hair-strong); padding-top: calc(10px * var(--dn-space, 1)); padding-bottom: calc(8px * var(--dn-space, 1)); }
+.task-table td, .doc .ProseMirror td:where(:not(.ca-typing-look *)) { font-family: var(--serif); font-size: 15.5px; color: var(--ink); }
 /* "All lines": a soft grid */
 .task-table.lines-all td + td, .task-table.lines-all th + th, .task-table.lines-all td + th, .task-table.lines-all th + td,
 .doc .ProseMirror table.lines-all td + td, .doc .ProseMirror table.lines-all th + th { border-left: 1px solid #e7e7e4; }
@@ -4494,7 +4494,7 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 :root[data-theme='dark'] .ipa-key.d { background: #322e25; }
 :root[data-theme='dark'] .rf-face:not(:disabled):hover { color: #bdbdbc; }
 :root[data-theme='dark'] .rec-on { color: #d6a9a4; }
-:root[data-theme='dark'] .doc .ProseMirror th, :root[data-theme='dark'] .doc .ProseMirror td, :root[data-theme='dark'] .task-table th, :root[data-theme='dark'] .task-table td { border-bottom: 1px solid #505049; }
+:root[data-theme='dark'] .doc .ProseMirror th:where(:not(.ca-typing-look *)), :root[data-theme='dark'] .doc .ProseMirror td:where(:not(.ca-typing-look *)), :root[data-theme='dark'] .task-table th, :root[data-theme='dark'] .task-table td { border-bottom: 1px solid #505049; }
 /* "All lines": a soft grid */
 :root[data-theme='dark'] .task-table.lines-all td + td, :root[data-theme='dark'] .task-table.lines-all th + th, :root[data-theme='dark'] .task-table.lines-all td + th, :root[data-theme='dark'] .task-table.lines-all th + td, :root[data-theme='dark'] .doc .ProseMirror table.lines-all td + td, :root[data-theme='dark'] .doc .ProseMirror table.lines-all th + th { border-left: 1px solid #505049; }
 :root[data-theme='dark'] .doc .ProseMirror table.lines-none th, :root[data-theme='dark'] .doc .ProseMirror table.lines-none td { border-bottom: 1px dashed #4c4c4c; }
@@ -4717,7 +4717,7 @@ body.is-resizing-pic, body.is-resizing-pic * { cursor: ew-resize !important; use
 /* Table cells: no paragraph spacing inside, a little less padding */
 :is(.task-table, .doc .ProseMirror table) :is(td, th) > .para { margin: 0; }
 :is(.task-table, .doc .ProseMirror table) :is(td, th) > .para + .para { margin-top: calc(4px * var(--dn-space, 1)); }
-.task-table td, .doc .ProseMirror td { padding-top: calc(7px * var(--dn-space, 1)); padding-bottom: calc(7px * var(--dn-space, 1)); line-height: calc(1.5 * var(--dn-line, 1)); }
+.task-table td, .doc .ProseMirror td:where(:not(.ca-typing-look *)) { padding-top: calc(7px * var(--dn-space, 1)); padding-bottom: calc(7px * var(--dn-space, 1)); line-height: calc(1.5 * var(--dn-line, 1)); }
 
 :where(input[type=checkbox], input[type=radio]) { accent-color: var(--accent, #d98f63); }
 
@@ -4741,8 +4741,8 @@ body.is-resizing-pic, body.is-resizing-pic * { cursor: ew-resize !important; use
 .tbox-title { margin-bottom: calc(3px * var(--dn-space, 1)); }
 
 /* Tables are as wide as what is in them (up to the full width) */
-.doc .ProseMirror table, .task-table { width: max-content !important; min-width: 0; max-width: 100%; table-layout: auto; }
-.doc .ProseMirror td, .doc .ProseMirror th { min-width: 3em; }
+.doc .ProseMirror table:where(:not(.ca-typing-look *)), .task-table { width: max-content !important; min-width: 0; max-width: 100%; table-layout: auto; }
+.doc .ProseMirror td:where(:not(.ca-typing-look *)), .doc .ProseMirror th:where(:not(.ca-typing-look *)) { min-width: 3em; }
 .variant-count { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Labels on pictures: small boxes placed on (or just beside) the picture */

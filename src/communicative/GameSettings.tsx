@@ -1,9 +1,8 @@
-import { useState } from 'react';
 import { NSelect } from '../components/Select';
 import type { ActivityConfig, ActivitySettings } from './model';
 import { SNAP_PENALTIES, snapCardCount, snapPenalty } from './snap';
-import { COUNTER_ACCEPT, COUNTER_LINKS, COUNTER_OCCUPIED, COUNTER_WIN, counterAccept, counterCols, counterCount, counterLabel, counterLines, counterLinks, counterOccupied, counterTarget, counterWin, lineKey, touchingLines } from './counters';
-import { CounterEnd, CounterRoad } from './startFinish';
+import { COUNTER_ACCEPT, COUNTER_LINKS, COUNTER_OCCUPIED, COUNTER_WIN, counterAccept, counterCols, counterCount, counterLinks, counterOccupied, counterTarget, counterWin, touchingLines } from './counters';
+import { LineDrawer } from './CounterLines';
 import './games.css';
 
 type Props = { config: ActivityConfig; update: (patch: Partial<ActivitySettings>) => void };
@@ -31,28 +30,4 @@ export function CounterSettings({ config: c, update }: Props) {
     {win === 'points' && <label className="ca-setting">Accepted moves to win<input type="number" min={2} max={50} value={counterTarget(c)} onChange={e => update({ counterPoints: Math.min(50, Math.max(2, Math.round(Number(e.target.value)) || 5)) })} /></label>}
     <p className="hint">Each row below is a space, in reading order. Write the language learners use there. Mark one space Start and one Finish.</p>
   </>;
-}
-
-// Draw the board's lines: choose a space, then another, to join them or take the line away.
-function LineDrawer({ config: c, update }: Props) {
-  const [from, setFrom] = useState('');
-  const cols = counterCols(c), rows = Math.max(1, Math.ceil(c.items.length / cols)), lines = counterLines(c);
-  const index = (id: string) => c.items.findIndex(i => i.id === id), at = (n: number) => ({ x: n % cols + .5, y: Math.floor(n / cols) + .5 });
-  const choose = (id: string) => {
-    if (!from) { setFrom(id); return; }
-    if (from === id) { setFrom(''); return; }
-    const key = lineKey(from, id), now = new Set(lines.map(([a, b]) => lineKey(a, b)));
-    if (now.has(key)) now.delete(key); else now.add(key);
-    update({ counterLines: [...now] }); setFrom('');
-  };
-  return <div className="ct-draw" style={{ ['--ct-cols' as string]: cols }}>
-    <span className="hint" role="status">{from ? `Choose another space to join it to space ${index(from) + 1}, or to take that line away.` : 'Choose two spaces to join them with a line. Choose them again to take the line away.'}</span>
-    <div className="ct-board">
-      <svg className="ct-lines pa-ct-lines" viewBox={`0 0 ${cols} ${rows}`} preserveAspectRatio="none" aria-hidden="true"><CounterRoad lines={lines.map(([a, b]) => [at(index(a)), at(index(b))])} /></svg>
-      {c.items.map((item, n) => <button type="button" key={item.id} className={`ct-space ${item.special ?? ''} ${from === item.id ? 'on' : ''}`} style={{ gridColumn: n % cols + 1, gridRow: Math.floor(n / cols) + 1 }} aria-pressed={from === item.id} aria-label={`Space ${n + 1}: ${counterLabel(item) || 'empty'}. Joined to ${lines.filter(([a, b]) => a === item.id || b === item.id).map(([a, b]) => index(a === item.id ? b : a) + 1).join(', ') || 'no spaces'}.`} onClick={() => choose(item.id)}>
-        {item.special === 'start' || item.special === 'finish' ? <CounterEnd item={item} special={item.special} /> : <><b className="ct-n" aria-hidden="true">{n + 1}</b><span className="ct-text">{counterLabel(item) || '…'}</span></>}
-      </button>)}
-    </div>
-    <span className="hint">{lines.length} {lines.length === 1 ? 'line' : 'lines'}.</span>
-  </div>;
 }

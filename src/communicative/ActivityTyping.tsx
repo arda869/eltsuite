@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { ActivityStage } from './ActivityStage';
-import { emptyNote, hasMoment, learnerLook, listOf, listWords, locateParts, MISSING, ONE_CARD_KINDS, partNoun, textColumns, useChosenPart, WHOLE, wholeWords, type Part, type Spot, type Wanted } from './activityParts';
+import { counterLabel } from './counters';
+import { emptyNote, learnerLook, listOf, listOne, listWords, locateParts, markTiles, MISSING, ONE_CARD_KINDS, partNoun, shownMissing, textColumns, useChosenPart, WHOLE, wholeWords, type Part, type Spot, type Wanted } from './activityParts';
 import './activity-typing.css';
 import { hasEditPoint, peekEditPoint, takeEditPoint } from './editPoint';
 import type { ActivityConfig, ActivitySettings } from './model';
@@ -141,7 +142,11 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
     let raf = 0;
     const measure = () => {
       const a = frame.getBoundingClientRect(), seen = root.getBoundingClientRect();
-      const wanted = c.items.flatMap((item, n) => (oneCard && n !== row ? [] : cols.flatMap((col): Wanted[] => (listOf(col.key) ? listWords(col.key, col.get(item)).map((text, i) => ({ row: n, key: col.key, i, text })) : [{ row: n, key: col.key, text: col.get(item) || (hasMoment(c.kind) ? MISSING : '') }]))));
+      if (c.kind === 'tiles') markTiles(root, c);
+      const wanted = c.items.flatMap((item, n) => (oneCard && n !== row ? [] : cols.flatMap((col): Wanted[] => {
+        const text = col.get(item) || (shownMissing(c, item, col.key) ? MISSING : c.kind === 'counters' && item.special ? counterLabel(item) : '');
+        return listOf(col.key) ? listWords(col.key, text).map((word, i) => ({ row: n, key: col.key, i, text: word })) : [{ row: n, key: col.key, text }];
+      })));
       wanted.unshift(...own.map((w): Wanted => ({ row: WHOLE, key: w.key, text: w.shown })));
       const next = locateParts(root, wanted).flatMap((f): Box[] => {
         const r = f.rect(), room = f.room(), t = f.text(), cs = getComputedStyle(f.words);
@@ -158,7 +163,7 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
         const line = (parseFloat(cs.lineHeight) || 0) * k, lines = Math.max(1, Math.round(t.height / (line || t.height || 1)));
         const lead = line ? Math.max(0, (line * lines - t.height) / 2) : 0;
         const text = all?.shown ?? col?.get(c.items[f.row]) ?? '';
-        const label = all ? `${all.label}: ${text}. Press Enter to type on it.` : f.i === undefined ? `${col?.label ?? 'Words'}, ${noun} ${f.row + 1}: ${text}. Press Enter to type on it.` : `${col?.label ?? 'Words'}, ${listOf(f.key)?.one ?? 'word'} ${f.i + 1}, ${noun} ${f.row + 1}: ${listWords(f.key, text)[f.i] ?? ''}. Press Enter to type on it.`;
+        const label = all ? `${all.label}: ${text}. Press Enter to type on it.` : f.i === undefined ? `${col?.label ?? 'Words'}, ${noun} ${f.row + 1}: ${text}. Press Enter to type on it.` : `${col?.label ?? 'Words'}, ${listOne(c.kind, f.key)} ${f.i + 1}, ${noun} ${f.row + 1}: ${listWords(f.key, text)[f.i] ?? ''}. Press Enter to type on it.`;
         return [{ row: f.row, key: f.key, i: f.i, top: r.top - a.top, left: r.left - a.left, width: r.width, height: r.height,
           room: { top: room.top - a.top, left: room.left - a.left, width: room.width, height: room.height },
           pad: { top: Math.max(0, t.top - room.top - lead), left: Math.max(0, before), right: Math.max(0, after) },
@@ -206,7 +211,8 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
   useLayoutEffect(() => { const f = field.current; if (!f || !at) return; f.style.height = 'auto'; f.style.height = Math.max(at.room.height, f.scrollHeight) + 'px'; }, [draft, at?.room.height, at?.room.width, at?.font]); // eslint-disable-line react-hooks/exhaustive-deps
   const step = (by: number, add = false) => {
     if (!editing) return;
-    if (editing.i !== undefined) {
+    // Snap shows one matching card at a time: the others are typed at the right.
+    if (editing.i !== undefined && c.kind !== 'snap') {
       // In a list: the next word, or a new one after the last. An emptied word goes, and the ones after it move up.
       const words = listWords(editing.key, whole(editing)), gone = !draft.trim() && editing.i < words.length, here = draft.trim() ? editing.i + 1 : editing.i;
       const to = by > 0 ? (gone ? editing.i : editing.i + 1) : editing.i - 1;
@@ -223,12 +229,14 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
   useEffect(() => {
     if (!active || !boxes.length || !hasEditPoint() || !host.current) return;
     const a = host.current.getBoundingClientRect(), p = peekEditPoint();
-    const hit = p && boxes.find(b => p.x >= a.left + b.left && p.x <= a.left + b.left + b.width && p.y >= a.top + b.top - 4 && p.y <= a.top + b.top + b.height + 4);
+    // A little above or below the words counts too; where two are close together, the nearer one.
+    const off = (b: Box) => Math.abs(p!.y - (a.top + b.top + b.height / 2)) / (b.height || 1);
+    const hit = p && boxes.filter(b => p.x >= a.left + b.left && p.x <= a.left + b.left + b.width && p.y >= a.top + b.top - 4 && p.y <= a.top + b.top + b.height + 4).sort((x, y) => off(x) - off(y))[0];
     if (hit) { takeEditPoint(); open(hit); }
   }, [active, boxes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!look) return null;
-  const fieldLabel = editing?.row === WHOLE ? own.find(w => w.key === editing.key)?.label ?? 'Words' : editing ? `${cols.find(x => x.key === editing.key)?.label ?? 'Words'}${editing.i === undefined ? '' : `, ${listOf(editing.key)?.one ?? 'word'} ${editing.i + 1}`}, ${noun} ${editing.row + 1}` : '';
+  const fieldLabel = editing?.row === WHOLE ? own.find(w => w.key === editing.key)?.label ?? 'Words' : editing ? `${cols.find(x => x.key === editing.key)?.label ?? 'Words'}${editing.i === undefined ? '' : `, ${listOne(c.kind, editing.key)} ${editing.i + 1}`}, ${noun} ${editing.row + 1}` : '';
   return (
     <div ref={host} className={'ca-typing' + (active ? ' is-active' : '')} data-kind={c.kind}>
       <div ref={stage} className="ca-typing-look ca-rest-stage">
@@ -243,7 +251,7 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
       ))}
       {active && editing && at && (
         <textarea ref={field} rows={1} data-autogrow="off" data-own-escape="" className="ca-part-edit" aria-label={fieldLabel} value={draft}
-          placeholder={editing.i === undefined ? cols.find(x => x.key === editing.key)?.placeholder : `Another ${listOf(editing.key)?.one ?? 'word'}`}
+          placeholder={c.items[editing.row]?.special ? '' : editing.i === undefined ? cols.find(x => x.key === editing.key)?.placeholder : c.kind === 'snap' ? 'A card that matches' : `Another ${listOne(c.kind, editing.key)}`}
           style={{ top: at.room.top, left: at.room.left, width: at.room.width, minHeight: at.room.height, font: at.font, letterSpacing: at.spacing, textTransform: at.transform as 'none', textAlign: at.align,
             paddingTop: at.pad.top, paddingLeft: at.align === 'left' ? at.pad.left : at.align === 'center' ? Math.min(at.pad.left, 4) : 4, paddingRight: at.align === 'right' ? at.pad.right : at.align === 'center' ? Math.min(at.pad.right, 4) : 4 }}
           onChange={e => setDraft(editing.i === undefined ? e.target.value : e.target.value.replace(new RegExp(listOf(editing.key)?.split.source ?? '\\n', 'g'), editing.key === 'useful' ? ' ' : ''))}

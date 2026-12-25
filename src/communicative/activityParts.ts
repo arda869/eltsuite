@@ -2,8 +2,10 @@ import { useSyncExternalStore } from 'react';
 import { gridColumns, type GridColumn } from './ItemGrid';
 import { isGrid } from './gridgame/game';
 import { configForLearner, currentPerson, initialActivity, stateForLearner, transition, type ActivityState } from './state';
-import type { ActivityConfig, ActivityKind, ActivitySettings } from './model';
+import type { ActivityConfig, ActivityItem, ActivityKind, ActivitySettings } from './model';
 import { budgetOf } from './pairModel';
+import { snapCardCount, snapQuestion } from './snap';
+import { tileGrid, touchingEdges } from './tiles';
 
 // Editing an activity never changes its look: the lesson editor draws it as a learner sees it, at rest and
 // while editing (ActivityTyping.tsx), and the edit window beside it (ActivityPanel.tsx) holds the rest.
@@ -12,11 +14,11 @@ import { budgetOf } from './pairModel';
 
 /** The kinds edited on their own look. The others still open the older form. */
 export const TYPED_KINDS: readonly ActivityKind[] = ['bingo', 'taboo', 'dominoes', 'memory', 'findSomeone', 'survey', 'cue', 'strips', 'ranking', 'goFish', 'ships', 'secretPicture',
-  'opinion', 'speaking', 'backToBoard', 'sealedBids', 'findPartner'];
+  'opinion', 'speaking', 'backToBoard', 'sealedBids', 'findPartner', 'snap', 'counters', 'tiles', 'passWrite', 'formFill'];
 export const isTypedKind = (kind: ActivityKind) => TYPED_KINDS.includes(kind);
 
 /** Kinds that show a learner one card at a time: the look shows the card that is chosen. */
-export const ONE_CARD_KINDS: readonly ActivityKind[] = ['taboo', 'cue', 'opinion', 'backToBoard', 'sealedBids', 'findPartner'];
+export const ONE_CARD_KINDS: readonly ActivityKind[] = ['taboo', 'cue', 'opinion', 'backToBoard', 'sealedBids', 'findPartner', 'snap', 'passWrite'];
 /** Kinds whose parts can't be added or taken away: a timer has none. */
 export const FIXED_KINDS: readonly ActivityKind[] = ['speaking'];
 
@@ -25,7 +27,7 @@ const NOUNS: Partial<Record<ActivityKind, [string, string]>> = {
   bingo: ['word', 'words'], taboo: ['card', 'cards'], dominoes: ['pair', 'pairs'], memory: ['pair', 'pairs'], findPartner: ['pair', 'pairs'], tiles: ['pair', 'pairs'],
   findSomeone: ['prompt', 'prompts'], survey: ['question', 'questions'], cue: ['card', 'cards'], strips: ['strip', 'strips'], ranking: ['item', 'items'],
   opinion: ['statement', 'statements'], guessChart: ['prompt', 'prompts'], formFill: ['field', 'fields'], logicGrid: ['clue', 'clues'], counters: ['space', 'spaces'],
-  passWrite: ['opening line', 'opening lines'], snap: ['card', 'cards'], goFish: ['card', 'cards'], ships: ['heading', 'headings'], secretPicture: ['heading', 'headings'], hangman: ['word', 'words'], backToBoard: ['word', 'words'], pairedCrossword: ['word', 'words'],
+  passWrite: ['opening line', 'opening lines'], snap: ['group', 'groups'], goFish: ['card', 'cards'], ships: ['heading', 'headings'], secretPicture: ['heading', 'headings'], hangman: ['word', 'words'], backToBoard: ['word', 'words'], pairedCrossword: ['word', 'words'],
   sealedBids: ['sentence', 'sentences'], compareAccounts: ['question', 'questions'],
 };
 export const partNoun = (kind: ActivityKind, many = false) => (NOUNS[kind] ?? ['item', 'items'])[many ? 1 : 0];
@@ -36,8 +38,10 @@ export const addPartLabel = (kind: ActivityKind) => (kind === 'goFish' ? 'Add a 
 /** In the editor, an activity with nothing to show yet says how to begin (learners keep “Waiting for your teacher to start”). */
 export const emptyNote = (kind: ActivityKind) => `Nothing here yet. Add the first ${partNoun(kind)} on the right.`;
 
-/** The columns a teacher types words into (the others are choices). */
-export const textColumns = (kind: ActivityKind): GridColumn[] => gridColumns(kind).filter(col => !col.options && col.key !== 'move');
+/** The columns a teacher types words into (the others are choices). A form's answer key is not on the look, and the
+ * hint under a field is. */
+export const textColumns = (kind: ActivityKind): GridColumn[] => [...gridColumns(kind).filter(col => !col.options && col.key !== 'move' && col.key !== 'accepted'),
+  ...(kind === 'formFill' ? [{ key: 'question', label: 'Hint', width: '1fr', get: (i: ActivityItem) => i.question ?? '' }] : [])];
 
 export type Part = { row: number; key: string };
 
@@ -54,6 +58,8 @@ export function wholeWords(c: ActivityConfig): WholeWord[] {
       { key: 'lowLabel', label: 'Left label', shown: s.lowLabel || 'Strongly disagree', set: lowLabel => ({ lowLabel }) },
       { key: 'highLabel', label: 'Right label', shown: s.highLabel || 'Strongly agree', set: highLabel => ({ highLabel }) },
     ];
+    case 'snap': return [{ key: 'snapQuestion', label: 'Learners decide', shown: snapQuestion(c), set: words => ({ snapQuestion: words.slice(0, 60) }) }];
+    case 'formFill': return s.formTitle?.trim() ? [{ key: 'formTitle', label: 'Form title', shown: s.formTitle, set: formTitle => ({ formTitle }) }] : [];
     // “1:30”, or whole minutes. Anything else leaves the time as it was.
     case 'speaking': return s.timerDirection === 'up' ? [] : [{ key: 'seconds', label: 'Time', shown: clock(s.seconds ?? 60), set: words => {
       const m = /^(\d{1,2})(?:[:.](\d{1,2}))?$/.exec(words.trim()), seconds = m ? Number(m[1]) * 60 + Math.min(59, Number(m[2] ?? 0)) : 0;
@@ -98,14 +104,43 @@ const MOMENTS: Partial<Record<ActivityKind, Moment>> = {
   sealedBids: (c, row, seat, other) => ({ auction: { lot: row, step: 'open', teams: [seat, other], balances: { [seat]: { left: budgetOf(c), stars: 0 }, [other]: { left: budgetOf(c), stars: 0 } }, submitted: [], bids: [], ledger: [], done: false } }),
   // Two learners who have found each other: the one screen with both halves.
   findPartner: (c, row, seat, other) => ({ partners: { cards: { [seat]: { item: c.items[row].id, side: 'a' }, [other]: { item: c.items[row].id, side: 'b' } }, proposals: {}, matches: [{ id: 'look', people: [seat, other], correct: true, at: 0 }] } }),
+  // The group's first card on the table, and one that matches it just turned over.
+  snap: (c, row) => { const [under, top] = [c.items[row].title, c.items[row].options?.[0]].map((text, n) => ({ id: `look-${n}`, text: text?.trim() || MISSING })); return { snapPile: [under, top], snapTurned: 2, snapLeft: Math.max(0, snapCardCount(c) - 2), snapLast: null, snapOut: [] }; },
+  // Everyone's counters on Start, before the first move.
+  counters: () => ({}),
+  // Every tile in its place, so each pair can be read across the edge it shares.
+  tiles: c => { const { rows, cols } = tileGrid(c), ids = Array.from({ length: rows * cols }, (_, at) => `look-${String(at).padStart(2, '0')}`); return { tileMap: Object.fromEntries(ids.map((id, at) => [id, { at, offset: 0 }])), tilePlaces: ids, tileTurns: Object.fromEntries(ids.map(id => [id, 0])), tileChecks: {}, checked: false, correct: null }; },
+  // The first line of the story that starts with this opening line.
+  passWrite: (c, row, seat, other) => ({ passOrder: [seat, other], passed: [], round: 0, stories: [seat, other].map((_, n) => ({ id: `story-${n + 1}`, starter: c.items[row].title.trim(), lines: [] })) }),
+  formFill: () => ({}),
 };
 export const hasMoment = (kind: ActivityKind) => !!MOMENTS[kind];
+/** Whether the look shows “…” where a part of an item has no words yet. An opening line can be left out, a space with
+ * a picture needs no words, and Start and Finish say so themselves. */
+export function shownMissing(c: ActivityConfig, it: ActivityItem, key: string): boolean {
+  if (!hasMoment(c.kind)) return false;
+  if (key === 'title') return !it.title.trim() && !it.picture?.src && !it.special && !['speaking', 'passWrite'].includes(c.kind);
+  if (key === 'match') return !it.match?.trim() && !it.matchPicture?.src && ['findPartner', 'tiles'].includes(c.kind);
+  if (key === 'options') return !it.options?.some(o => o.trim()) && (c.kind === 'snap' || c.kind === 'formFill' && ['tick', 'choice'].includes(it.fieldKind ?? ''));
+  return false;
+}
 /** The activity with “…” in place of the words that are missing. */
 function dotted(c: ActivityConfig): ActivityConfig {
   return { ...c, items: c.items.map(it => ({ ...it,
-    title: it.title.trim() || it.picture?.src || c.kind === 'speaking' ? it.title : MISSING,
-    ...(c.kind === 'findPartner' && !it.match?.trim() && !it.matchPicture?.src ? { match: MISSING } : {}),
+    ...(shownMissing(c, it, 'title') ? { title: MISSING } : {}), ...(shownMissing(c, it, 'match') ? { match: MISSING } : {}), ...(shownMissing(c, it, 'options') ? { options: [MISSING] } : {}),
   })) };
+}
+/** Four-sided tiles: which pair each touching edge is, written on the look, so a word used twice is typed in its own
+ * place. Only the editor's still picture has every tile in its place. */
+export function markTiles(root: HTMLElement, c: ActivityConfig) {
+  const { rows, cols } = tileGrid(c), tiles = root.querySelectorAll<HTMLElement>('.ft-tile');
+  touchingEdges(rows, cols).forEach((edge, k) => {
+    if (k >= c.items.length) return;
+    [[edge.a, edge.aSide], [edge.b, edge.bSide]].forEach(([at, side], n) => {
+      const word = tiles[at]?.querySelector<HTMLElement>(`.ft-e${side} .ft-word`), part = `${k}:${(n === 0) === (k % 2 === 0) ? 'title' : 'match'}`;
+      if (word && word.dataset.typed !== part) word.dataset.typed = part;
+    });
+  });
 }
 function momentLook(c: ActivityConfig, ready: ActivityState, moment: Moment, row: number, half?: 'A' | 'B'): Look {
   const [seat, other] = half === 'B' ? ['preview-b', 'preview-a'] : ['preview-a', 'preview-b'];
@@ -159,6 +194,8 @@ const LISTS: Record<string, { split: RegExp; join: string; most: number; one: st
   useful: { split: /\s*·\s*|\n/, join: ' · ', most: 8, one: 'line' },
 };
 export const listOf = (key: string) => LISTS[key];
+/** What one of its words is called. */
+export const listOne = (kind: ActivityKind, key: string) => (key === 'options' && kind === 'snap' ? 'matching card' : key === 'options' && kind === 'formFill' ? 'option' : LISTS[key]?.one ?? 'word');
 export const listWords = (key: string, text: string) => text.split(LISTS[key]?.split ?? /\n/).map(x => x.trim()).filter(Boolean);
 /** A part of a part: one word of a list. */
 export type Spot = Part & { i?: number };
@@ -191,6 +228,17 @@ function roomFor(el: HTMLElement, tight: () => DOMRect, root: HTMLElement, words
   };
 }
 
+// A word at the side of a tile reads upwards. It is typed across the tile, level with where it is.
+function onTile(tile: HTMLElement, words: HTMLElement): Pick<Found, 'room' | 'text'> {
+  const lying = () => {
+    const w = words.getBoundingClientRect(), t = tile.getBoundingClientRect(), side = w.height > w.width, long = Math.min(t.width - 8, side ? w.height : w.width), high = side ? w.width : w.height;
+    const x = (w.left + w.right) / 2, y = (w.top + w.bottom) / 2, mid = (t.left + t.right) / 2;
+    const left = !side ? x - long / 2 : x < mid ? t.left + 4 : t.right - 4 - long;
+    return { t, words: new DOMRect(left, y - high / 2, long, high) };
+  };
+  return { text: () => lying().words, room: () => { const { t, words: w } = lying(); return new DOMRect(t.left + 2, w.top, t.width - 4, w.height); } };
+}
+
 /** Finds where each part's words are drawn. A part whose words are not on the look (empty, or on another
  * learner's card) is not found: it is edited in the list. */
 export function locateParts(root: HTMLElement, wanted: Wanted[]): Found[] {
@@ -201,6 +249,8 @@ export function locateParts(root: HTMLElement, wanted: Wanted[]): Found[] {
     // Typing takes the place of the words alone where the box also has a picture (data-typed-room).
     const inside = words.closest<HTMLElement>('[data-typed-room]') ?? box, room = () => inside.getBoundingClientRect();
     const text = () => { const range = document.createRange(); range.selectNodeContents(words); const r = range.getBoundingClientRect(); return r.height ? r : words.getBoundingClientRect(); };
+    const tile = words.closest<HTMLElement>('.ft-tile');
+    if (tile) return [{ row: w.row, key: w.key, i: w.i, rect, words, ...onTile(tile, words) }];
     return [{ row: w.row, key: w.key, i: w.i, rect, room, text, words }];
   });
   if (told.length) return told;
@@ -220,7 +270,9 @@ export function locateParts(root: HTMLElement, wanted: Wanted[]): Found[] {
     if ([...node.children].some(ch => norm(ch.textContent ?? '') === t)) continue;
     if ([...used].some(u => u.contains(node)) || hidden(node)) continue;
     let box = node;
-    while (box.parentElement && box.parentElement !== root && !used.has(box.parentElement) && norm(box.parentElement.textContent ?? '') === t) box = box.parentElement;
+    // Up to the box that holds these words and nothing else: not the answer box under a label, nor a ring with counters on it.
+    const alone = (el: Element) => !el.querySelector('input, textarea, select') && !el.classList.contains('ct-space');
+    while (box.parentElement && box.parentElement !== root && !used.has(box.parentElement) && norm(box.parentElement.textContent ?? '') === t && !box.classList.contains('sf-word') && alone(box.parentElement)) box = box.parentElement;
     const r = box.getBoundingClientRect();
     if (r.width < 4 || r.height < 4) continue;
     const w = list.shift()!;
