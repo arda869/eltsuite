@@ -136,7 +136,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   const behind = () => saved.current.run === runNow && (state?.seq ?? 0) < saved.current.seq;
   const mine = (action: ActivityAction) => !teacher && PERSONAL.includes(action.type);
   const send = (action: ActivityAction) => {
-    if ((mine(action) || action.type === 'timer') && (saving.current || queue.length || behind())) { setQueue(q => [...q, { action, run: runNow }]); return; }
+    if (mine(action) && (saving.current || queue.length || behind())) { setQueue(q => [...q, { action, run: runNow }]); return; }
     sendNow(action);
   };
   const sendNow = (action: ActivityAction) => {

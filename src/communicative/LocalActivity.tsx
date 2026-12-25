@@ -29,7 +29,7 @@ export function LocalActivity(props:LocalActivityProps){
 /** A timer runs where it is. In the lesson editor it has the size it has while it is edited. */
 export function LocalTimer({node,classId='',teacher}:{node:JSONContent;classId?:string;teacher:boolean}){
  const rest=useContext(EditorRestMode),way=useTaskInteraction();
- return rest?<Suspense fallback={null}><ActivityAtRest c={configFromNode(node,way)} classId={classId}/></Suspense>:<TimerNode node={node} teacher={teacher}/>;
+ return rest?<Suspense fallback={null}><ActivityAtRest c={configFromNode(node,way)} classId={classId}/></Suspense>:<TimerNode node={node} teacher={teacher} classId={classId}/>;
 }
 function PlayableLocalActivity({node,renderItem,classId=''}:LocalActivityProps) {
  const config=configFromNode(node),learnerSeat=useContext(LocalLearnerPreviewMode),rest=useContext(EditorRestMode);

@@ -4270,11 +4270,6 @@ function transition(c, state, a, actor, now, random = Math.random) {
       if (s.cardIndex >= c.items.length) s.phase = "ended";
       break;
     }
-    case "timer":
-      teacherOnly();
-      if (c.kind !== "speaking" || typeof a.run !== "boolean" || !Number.isFinite(a.banked) || a.banked < 0) throw new Error("Use the controls for this activity.");
-      s.timer = { startedAt: a.run ? now : null, banked: a.banked };
-      break;
     case "timerElapsed":
       running();
       if (c.kind !== "speaking" || c.settings.mode !== "groups" || s.people.length !== 2 || s.endsAt === null || now < s.endsAt) throw new Error("Wait for this speaking turn to finish.");

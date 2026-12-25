@@ -53,12 +53,9 @@ export type ActivityState = {
   fish?: FishState;
   // Battleships and Secret picture: the two sides, what each has hidden (teacher only), and what has been said.
   grid?: GridState;
-  // The whole class's timer, as the teacher runs it: when it last started, and what had run before that (seconds).
-  timer?: { startedAt: number | null; banked: number };
 } & PairState;
 export type ActivityAction =
   | { type: 'start' | 'reveal' | 'end' | 'reset' | 'settle' | 'nextTurn' | 'claim' | 'agree' | 'check' | 'skip' | 'gotIt' | 'swap' | 'timerElapsed' }
-  | { type: 'timer'; run: boolean; banked: number }
   | { type: 'roll'; die: number; coin?: 'heads' | 'tails' }
   | { type: 'turnOrder'; ids: string[] }
   | { type: 'call'; itemId: string }
@@ -412,11 +409,6 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       if (a.type === 'gotIt' && c.settings.scoring !== false) { const who = currentPerson(s)!; const key = who.teamId ?? who.id; s.scores[key] = (s.scores[key] ?? 0) + 1; }
       s.cardIndex++; if (s.cardIndex >= c.items.length) s.phase = 'ended'; break;
     }
-    case 'timer':
-      // The teacher starts, pauses or resets the whole class's timer, and every learner's screen follows.
-      teacherOnly();
-      if (c.kind !== 'speaking' || typeof a.run !== 'boolean' || !Number.isFinite(a.banked) || a.banked < 0) throw new Error('Use the controls for this activity.');
-      s.timer = { startedAt: a.run ? now : null, banked: a.banked }; break;
     case 'timerElapsed':
       running();
       if(c.kind!=='speaking'||c.settings.mode!=='groups'||s.people.length!==2||s.endsAt===null||now<s.endsAt)throw new Error('Wait for this speaking turn to finish.');

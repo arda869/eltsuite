@@ -173,15 +173,6 @@ test('a form answer is compared as a typed gap is', () => {
   assert.equal(correct('I’m at Leo’s house.'), false);
 });
 
-test('the whole-class timer is the teacher’s, and every learner’s copy has it', () => {
-  const c = config('speaking', 1, { seconds: 60, timerFor: 'class' }); let s = start(c);
-  assert.throws(() => act(c, s, { type: 'timer', run: true, banked: 0 }), /./);
-  s = transition(c, s, { type: 'timer', run: true, banked: 0 }, teacher, 5000);
-  assert.deepEqual(stateForLearner(c, s, 'b').timer, { startedAt: 5000, banked: 0 });
-  s = transition(c, s, { type: 'timer', run: false, banked: 12 }, teacher, 17000);
-  assert.deepEqual(stateForLearner(c, s, 'a').timer, { startedAt: null, banked: 12 });
-});
-
 test('the printed answer key has the answers of every activity with a right answer', () => {
   const key = c => activityAnswerKey(c).map(a => `${a.label}: ${a.text}`);
   assert.deepEqual(key(config('languageMaze', 6, { mazeCols: 3, mazePath: ['i0', 'i1', 'i2', 'i5'] })), ['The way out: Item 0 → Item 1 → Item 2 → Item 5']);
