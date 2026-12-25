@@ -156,7 +156,7 @@ export function ResourceHubPage() {
   const value = (key: Param) => params.get(key) || '';
   const route = {
     activity: value('activity'), collection: value('collection'), q: value('q'), level: value('level').toUpperCase(),
-    saved: value('saved') === '1', mine: value('mine') === '1', recent: value('recent') === '1', list: value('list') as ListKind | '',
+    saved: value('saved') === '1', mine: value('mine') === '1', recent: value('recent') === '1', list: (['popular', 'picked', 'new'].includes(value('list')) ? value('list') : '') as ListKind | '',
     lp: value('lp'), time: value('time'), group: value('group'), medium: value('medium'), sort: value('sort') as Sort | '',
   };
   const [view, setViewState] = useState<'grid' | 'list'>(() => { try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'; } catch { return 'grid'; } });
