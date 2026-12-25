@@ -193,7 +193,7 @@ export const TRUST: TrustDoc[] = [
       { id: 'we', h: 'What we do', body: <ul>
         <li>Learners join through their teacher or school, with a class or lesson code. There is no public list of learners.</li>
         <li>A learner’s class page, answers and profile picture aren’t open to the public.</li>
-        <li>Video is only in online lessons. Everyone can turn off their camera and microphone.</li>
+        <li>In a lesson, video is only for online lessons. A teacher can also call a learner or a colleague. Everyone can turn off their camera and microphone.</li>
         <li>When a lesson is recorded, everyone in the call sees that it is. Group rooms are never recorded.</li>
         <li>When a teacher listens to a group, the group sees that they’re there.</li>
         <li>GIF search in messages shows only GIFs rated for everyone.</li>

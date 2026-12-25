@@ -89,7 +89,7 @@ try {
   await sync.waitFor();
   await notebookTool();
   await t.locator('.cnb-lesson .cnb-sheet').waitFor();
-  await m.getByRole('button', { name: 'Your teacher has the notebook open' }).waitFor();
+  await m.getByRole('button', { name: 'Notebook. Your teacher has it open' }).waitFor();
   assert.equal(await m.locator('.cnb-lesson').count(), 0);
   await m.mouse.move(600, 840);
   // Syncing: they come to the same page, go from page to page with the teacher, and back to the task.

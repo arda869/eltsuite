@@ -28,7 +28,7 @@ async function look(style) {
   const m = await c.newPage(); m.setDefaultTimeout(60000);
   await m.goto(B + '/dev.html?as=Mia'); await m.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') !== 'teacher1'); await m.waitForLoadState('networkidle');
   for (const x of all) {
-      await m.goto(`${B}/learn/${id}?task=${x.id}`); await m.locator('.task-body :is(.ca, .one-look)').first().waitFor(); await m.waitForTimeout(700);
+      await m.goto(`${B}/learn/${id}?task=${x.id}`); await m.locator('.task-body :is(.ca, .one-look)').first().waitFor(); if (x.id.startsWith('ca-')) await m.locator('.task-body .fb-on').first().waitFor({ timeout: 6000 }).catch(() => {}); /* fitted to its frame */ await m.waitForTimeout(700);
       seen[x.id] = await m.evaluate((style) => {
         const f = document.querySelector('.task-frame');
         if (f.dataset.lessonStyle !== style) throw new Error(`This lesson is ${f.dataset.lessonStyle}, not ${style}`);
@@ -36,7 +36,8 @@ async function look(style) {
         const props = ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight', 'letterSpacing', 'textTransform', 'textAlign', 'color', 'backgroundColor', 'borderTopWidth', 'borderTopStyle', 'borderTopColor', 'borderLeftWidth', 'borderRadius', 'boxShadow', 'padding', 'margin', 'fill', 'stroke', 'display'];
         const looks = {};
         for (const root of f.querySelectorAll('.task-body :is(.ca, .one-look)')) for (const e of [root, ...root.querySelectorAll('*')]) {
-          if (e.closest('.avatar, .sticker, .ca-token') || !e.getClientRects().length) continue; // people have their own colours, and who is there differs
+          // People have their own colours, and who is there differs. A game with a look of its own (.mini) starts in the one for its age group.
+          if (e.closest('.avatar, .sticker, .ca-token, .plp, .ct-counter, .mini') || !e.getClientRects().length) continue;
           const s = getComputedStyle(e), key = e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/).join('.') : '');
           looks[key] ??= Object.fromEntries(props.map((q) => [q, s[q]]));
         }

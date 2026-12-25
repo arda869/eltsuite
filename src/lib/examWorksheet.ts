@@ -77,7 +77,7 @@ export function examSheetCss(origin = '', cols = 1) {
 .unit .ws-fig, .unit .ws-fig img { border: 0; border-radius: 0; }
 /* Reading texts: open, between two ink lines, in the house serif, like a newspaper. A long one has two
    columns, so its lines are short enough to read. */
-.unit .ws-box .tbox.s-paper { padding: 2mm 0 1.6mm; border-width: .8pt 0 !important; }
+.unit .ws-box .tbox.s-paper { padding: calc(2mm * var(--dn-space, 1)) 0 calc(1.6mm * var(--dn-space, 1)); border-width: .8pt 0 !important; }
 .ex-body > .ws-box:first-child .tbox.s-paper { padding-top: 0; border-top-width: 0 !important; } /* the part line is over it already */
 .unit .ws-box .tbox.s-paper .tbox-body, .unit .ws-box .tbox.s-paper .tbox-body * { font-family: Fraunces, Georgia, serif !important; }
 ${cols === 1 ? '.unit .ws-box .tbox.s-paper .tbox-body:has(> p:nth-of-type(4)) { columns: 2; column-gap: 8mm; }' : ''}

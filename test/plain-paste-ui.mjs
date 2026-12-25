@@ -121,6 +121,7 @@ try {
   // 6. Copy for your AI: the request, the short guide and the task. The answer changes the same task, and Undo takes it back.
   const had = (await saved()).find(([, v]) => v.includes(TITLE))[0];
   await field.click({ button: 'right' });
+  await page.getByRole('menu').getByRole('menuitem', { name: 'More', exact: true }).click(); // the shorter menu keeps it there
   await page.getByText('Use your own AI…', { exact: true }).last().click();
   const ai = page.getByRole('dialog', { name: 'Use your own AI' });
   await ai.getByRole('textbox', { name: 'Say what you want' }).fill('Add one more question about the price. A2 adults, 15 minutes.');

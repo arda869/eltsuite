@@ -80,7 +80,7 @@ export function readable(color: string, on: string, least = 4.5): string {
 /** embed: the file carries the lesson's own fonts. Without them it names the nearest ones PowerPoint has. */
 export function themeOf(look: CardLook, style: LessonStyle, { embed = false, dense = false }: { embed?: boolean; dense?: boolean } = {}): Theme {
   const exam = style === 'exam', face = (own: Face, near: Face): Face => (embed ? own : near);
-  const read = exam ? 'arial' : style === 'young' ? face('atkinson', 'arial') : face('fraunces', 'georgia'), label = exam ? 'arial' : face('karla', 'arial');
+  const read = exam ? 'arial' : style === 'young' ? face('playpen', 'arial') : face('fraunces', 'georgia'), label = exam ? 'arial' : face('karla', 'arial');
   return {
     style, look, space: dense ? look.dense.space : 1, lines: dense ? look.dense.line : 1,
     accent: readable(look.label, look.tint, 4.6), bright: look.accent, strong: look.strong, tint: look.tint, tint2: look.tint2,

@@ -11,7 +11,7 @@ export const EMBED_FONTS = false;
 /** The cuts there are of each font, as they are named in public/fonts/slides. */
 const FILES: Partial<Record<Face, { file: string; cuts: Cut[] }>> = {
   fraunces: { file: 'Fraunces', cuts: ['Regular', 'Bold', 'Italic'] }, karla: { file: 'Karla', cuts: ['Regular', 'Bold', 'Italic'] },
-  kalam: { file: 'Kalam', cuts: ['Regular', 'Bold'] }, atkinson: { file: 'AtkinsonHyperlegible', cuts: ['Regular', 'Bold', 'Italic'] },
+  kalam: { file: 'Kalam', cuts: ['Regular', 'Bold'] }, playpen: { file: 'PlaypenSans', cuts: ['Regular', 'Bold'] },
 };
 type Cut = 'Regular' | 'Bold' | 'Italic';
 const TAG: Record<Cut, string> = { Regular: 'regular', Bold: 'bold', Italic: 'italic' };

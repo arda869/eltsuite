@@ -2151,7 +2151,7 @@
         "Use the available learner and item controls to find the relevant entries.",
         "Check each entry’s sharing context before adding sensitive information. A learner notebook, teacher Notes and a class-shared document are different spaces."
       ],
-      "source": "src/components/Notebook.tsx; src/components/NotebookDrawer.tsx; src/pages/ClassPage.tsx; src/pages/LearnerNotebook.tsx",
+      "source": "src/components/Notebook.tsx; src/components/NotebookDrawer.tsx; src/pages/ClassPage.tsx; src/notebook/LearnerNotebookPage.tsx",
       "href": "/classes",
       "action": "Open Classes",
       "app": "classes",

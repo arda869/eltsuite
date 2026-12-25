@@ -3,6 +3,12 @@
 @font-face { font-family: 'Atkinson Hyperlegible'; src: url('/fonts/atkinson/Italic.ttf') format('truetype'); font-weight: 400; font-style: italic; font-display: swap; }
 @font-face { font-family: 'Atkinson Hyperlegible'; src: url('/fonts/atkinson/Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'Atkinson Hyperlegible'; src: url('/fonts/atkinson/Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Playpen Sans'; src: url('/fonts/playpen/latin-ext-400.woff2') format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Playpen Sans'; src: url('/fonts/playpen/latin-ext-700.woff2') format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Playpen Sans'; src: url('/fonts/playpen/latin-400.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Playpen Sans'; src: url('/fonts/playpen/latin-700.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Playpen Sans'; src: url('/fonts/playpen/vietnamese-400.woff2') format('woff2'); unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Playpen Sans'; src: url('/fonts/playpen/vietnamese-700.woff2') format('woff2'); unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; font-weight: 700; font-display: swap; }
 @font-face { font-family: Kalam; src: url('/fonts/kalam/kalam-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; }
 
 /* Opt in only on lesson frames. No document JSON, node views or answer state changes. */
@@ -11,8 +17,8 @@
   --yl-edge: color-mix(in srgb, var(--accent) 45%, var(--hair));
 }
 [data-lesson-style='young'] :is(.task-body, .frame-body .task-editor:not(.task-editor .task-editor), .frame-body .ProseMirror) {
-  --serif: 'Atkinson Hyperlegible', Verdana, sans-serif;
-  font-family: 'Atkinson Hyperlegible', Verdana, sans-serif;
+  --serif: 'Playpen Sans', 'Atkinson Hyperlegible', Verdana, sans-serif;
+  font-family: 'Playpen Sans', 'Atkinson Hyperlegible', Verdana, sans-serif;
   line-height: calc(1.7 * var(--dn-line, 1));
 }
 [data-lesson-style='young'] :is(.task-body, .ProseMirror) > :is(.para, p) { margin-block: calc(.7em * var(--dn-space, 1)); }
@@ -47,7 +53,7 @@
    state also changes shape or shows an icon. Nothing outside the lesson frame changes.
    ============================================================================================= */
 [data-lesson-style='young'] {
-  --yl-read: 'Atkinson Hyperlegible', Verdana, sans-serif;
+  --yl-read: 'Playpen Sans', 'Atkinson Hyperlegible', Verdana, sans-serif;
   --yl-label: Karla, 'Segoe UI', system-ui, sans-serif;
   --yl-ink: var(--ink);
   --yl-soft: color-mix(in srgb, var(--ink) 76%, var(--paper));
@@ -131,7 +137,7 @@
 [data-lesson-style='young'] .frame-body .task-editor:not(.task-editor .task-editor) .doc .mcq-option .opt-fb { grid-column: 2; width: 100%; }
 [data-lesson-style='young'] .task-body :is(p, li) { font-size: 1em; line-height: calc(1.8 * var(--rd-line, 1) * var(--dn-line, 1)); }
 [data-lesson-style='young'] .task-body :is(.para, p) { margin-block: 0 calc(.75em * var(--dn-space, 1)); }
-[data-lesson-style='young'] .task-body h3 { font: 800 1.05em/1.3 var(--yl-label); margin: 1em 0 .5em; }
+[data-lesson-style='young'] .task-body h3 { font: 800 1.05em/1.3 var(--yl-label); margin: calc(1em * var(--dn-space, 1)) 0 calc(.5em * var(--dn-space, 1)); }
 [data-lesson-style='young'] .task-body img,
 [data-lesson-style='young'] .task-body .task-img { border-radius: 20px; }
 
@@ -272,7 +278,7 @@
   background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(2em - 2px), color-mix(in srgb, var(--accent) 28%, var(--yl-line)) calc(2em - 2px), color-mix(in srgb, var(--accent) 28%, var(--yl-line)) 2em);
   background-position: 0 8px;
 }
-[data-lesson-style='young'] .task-body .word-count { align-self: flex-start; padding: 6px 14px; border-radius: 999px; background: var(--yl-tray); font: 700 15px/1.3 var(--yl-label); color: var(--yl-soft); }
+[data-lesson-style='young'] .task-body .word-count { align-self: flex-start; padding: calc(6px * var(--dn-space, 1)) 14px; border-radius: 999px; background: var(--yl-tray); font: 700 15px/1.3 var(--yl-label); color: var(--yl-soft); }
 [data-lesson-style='young'] .task-body .word-count.off { background: var(--yl-pick); color: var(--yl-strong); }
 
 /* Word banks, word order and pins: tiles you pick up ------------------------------------------- */
@@ -601,11 +607,11 @@
 
 /* Talking: every line in a bubble as long as its words, the speaker's name on its edge. The second
    speaker's bubbles stand a little to the right, so a child can follow who says what. */
-[data-lesson-style='young'] .dialogue .dl { position: relative; display: block; width: fit-content; max-width: min(94%, 640px); margin: 0 0 calc(12px * var(--dn-space, 1)); padding-top: 14px; }
+[data-lesson-style='young'] .dialogue .dl { position: relative; display: block; width: fit-content; max-width: min(94%, 640px); margin: 0 0 calc(12px * var(--dn-space, 1)); padding-top: calc(4px + 10px * var(--dn-space, 1)); }
 [data-lesson-style='young'] .dialogue.layout-stacked .dl:is([data-who='1'], [data-who='3']) { margin-left: clamp(20px, 9%, 88px); }
 [data-lesson-style='young'] .dialogue.layout-side .dl { width: auto; max-width: none; }
 [data-lesson-style='young'] .dialogue .dl-text, [data-lesson-style='young'] .dialogue .dl .dl-text {
-  min-height: 0; min-width: 136px; padding: 16px 24px 12px !important; border: var(--yl-b) solid var(--accent) !important; border-radius: 20px 20px 20px 4px !important;
+  min-height: 0; min-width: 136px; padding: calc(4px + 12px * var(--dn-space, 1)) 24px calc(12px * var(--dn-space, 1)) !important; border: var(--yl-b) solid var(--accent) !important; border-radius: 20px 20px 20px 4px !important;
   background: var(--yl-surface) !important; box-shadow: none; line-height: 1.45; font-weight: 600;
 }
 [data-lesson-style='young'] .dialogue .dl:is([data-who='1'], [data-who='3']) .dl-text { border-color: var(--yl-ink) !important; border-radius: 20px 20px 4px 20px !important; }
@@ -622,7 +628,7 @@
 /* As wide as the page, unless the teacher chose a width. */
 [data-lesson-style='young'] :is(.task-body, .doc .ProseMirror) table:not(.cal-grid, .tbl-set, .tbl-sized, .tbl-content) { width: 100% !important; }
 [data-lesson-style='young'] :is(.task-body, .doc .ProseMirror) table:not(.cal-grid, .tbl-set) { border-collapse: separate; border-spacing: 0; overflow: hidden; border-radius: 16px; border: var(--yl-b) solid var(--yl-strong); }
-[data-lesson-style='young'] :is(.task-body, .doc .ProseMirror) table:not(.cal-grid, .tbl-set) :is(td, th) { padding: 12px 16px; border: 0; border-top: 2px solid color-mix(in srgb, var(--accent) 30%, var(--yl-line)); background: var(--yl-surface); font: 600 calc(var(--yl-size) * .95)/1.4 var(--yl-read); text-transform: none; letter-spacing: 0; color: var(--yl-ink); vertical-align: middle; }
+[data-lesson-style='young'] :is(.task-body, .doc .ProseMirror) table:not(.cal-grid, .tbl-set) :is(td, th) { padding: calc(12px * var(--dn-space, 1)) 16px; border: 0; border-top: 2px solid color-mix(in srgb, var(--accent) 30%, var(--yl-line)); background: var(--yl-surface); font: 600 calc(var(--yl-size) * .95)/1.4 var(--yl-read); text-transform: none; letter-spacing: 0; color: var(--yl-ink); vertical-align: middle; }
 [data-lesson-style='young'] :is(.task-body, .doc .ProseMirror) table:not(.cal-grid, .tbl-set) :is(td, th) + :is(td, th) { border-left: 2px solid color-mix(in srgb, var(--accent) 30%, var(--yl-line)); }
 [data-lesson-style='young'] :is(.task-body, .doc .ProseMirror) table:not(.cal-grid, .tbl-set) th { font-weight: 800; }
 [data-lesson-style='young'] :is(.task-body, .doc .ProseMirror) table:not(.cal-grid, .tbl-set) tr:first-child > :is(th, td:has(> p > strong:only-child)) { border-top: 0; border-left-color: color-mix(in srgb, var(--yl-on-strong) 40%, var(--yl-strong)); background: var(--yl-strong); color: var(--yl-on-strong); font: 800 calc(var(--yl-size) * .9)/1.4 var(--yl-label); }

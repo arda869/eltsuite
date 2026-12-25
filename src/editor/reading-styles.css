@@ -383,7 +383,7 @@
 .ws-box .bx.s-ads { background: none; padding: 0; } .ws-box .s-ads :is(.bx-live, .bx-live .ln-text, .tbox-content > div) { gap: calc(4mm * var(--dn-space, 1)) 4mm; } .ws-box .bx.s-ads .bx-part { background: #fff; box-shadow: none; transform: none; border: .6pt solid #a9a49d; padding: calc(3.5mm * var(--dn-space, 1)) 4mm; } .ws-box .bx.s-ads .bx-part::before { content: none; }
 .ws-box .bx-strips { margin: 2.5mm -4mm -3.5mm; }
 .ws-box .bx.s-menu { padding: 0; } .ws-box .bx-menu { border-width: .9pt; padding: 5mm 6mm 3mm; }
-@container (max-width: 100mm) {
+@container (max-width: 106mm) {
   .ws-box .s-feature .bx-hero .bx-photo { height: 40mm; } .ws-box .s-feature .bx-head { font-size: 17pt; }
   .ws-box .s-guide.ty-bold .bx-head { font-size: 34pt; } .ws-box .s-guide .bx-side :is(.bx-photo) { height: 42mm; } .ws-box .s-review .bx-side img { max-height: 55mm; width: auto; max-width: 100%; }
   .ws-box .bx-back { min-height: 0; }

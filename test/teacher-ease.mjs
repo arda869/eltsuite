@@ -98,12 +98,13 @@ try {
   });
   await step('A learner just added: how they sign in is there to copy', async () => {
     await p.goto(`${B}/class/${classId}?tab=learners&add=1`);
-    await p.locator('.side-form textarea').fill('Paula Reyes');
+    await p.locator('#lr-add textarea').first().fill('Paula Reyes');
     await p.getByRole('button', { name: 'Add 1 learner' }).click();
-    const box = p.locator('.lt-joined'); await box.waitFor();
-    assert.match(await box.innerText(), /1 learner added\. Paula Reyes signs in at/); assert.match(await box.innerText(), /PIN \d{4}/);
+    const box = p.locator('.lr-added'); await box.waitFor();
+    assert.match(await box.innerText(), /Paula Reyes is in the class/); assert.match(await box.locator('.lr-pins').innerText(), /Paula Reyes\s+\d{4}/);
+    assert.ok(await box.getByRole('button', { name: /^Copy/ }).count(), 'how they sign in can’t be copied');
     await shot('learner');
-    await box.getByRole('button', { name: 'Close' }).click(); assert.equal(await box.count(), 0);
+    await p.keyboard.press('Escape'); await box.waitFor({ state: 'detached' });
   });
   await step('A lesson from the Hub: the day it will be taught is set as it is copied', async () => {
     await p.evaluate(async () => (await import('/test/hub-pages-seed.ts')).seedPreparedHub());

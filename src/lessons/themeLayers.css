@@ -220,6 +220,8 @@
 .task-frame[data-lesson-style='exam'] .btn.primary:not(:disabled) { background: var(--x-ink) !important; border-color: var(--x-ink) !important; color: #fff !important; }
 /* Flag for review on the question number */
 .task-frame[data-lesson-style='exam'] .flag-btn { border: 1px solid transparent !important; border-radius: 0; }
+/* Lines are closer in Dense, but a number is as easy to press: its area reaches over the lines around it, and nothing moves. */
+.task-frame[data-lesson-style='exam'][data-density='dense'] :not(.gap-wrap) > .flag-btn { padding-block: 2px !important; margin-block: -2px !important; }
 .task-frame[data-lesson-style='exam'] .flag-btn:hover { border-color: var(--x-ink) !important; }
 .task-frame[data-lesson-style='exam'] .flag-btn.flagged .flag-icon { color: var(--x-accent); }
 /* Visible focus everywhere */
@@ -395,7 +397,7 @@
 .task-frame[data-lesson-style='exam'] .mcq-q legend { align-items: baseline; }
 .task-frame[data-lesson-style='exam'] .mcq-q legend > .q-num { top: 0; line-height: inherit !important; min-height: 0; }
 .task-frame[data-lesson-style='exam'] .match-left > li > .q-num { text-align: left; }
-.task-frame[data-lesson-style='exam'] .match-left > li > .flag-btn { border: 0 !important; }
+.task-frame[data-lesson-style='exam'] .match-left > li > .flag-btn { border: 0 !important; white-space: nowrap; }
 .task-frame[data-lesson-style='exam'] .frame-body ol > li::marker { font-family: var(--exam-face); font-size: 1em; font-weight: 700; color: var(--x-strong); }
 /* The same number while the task is being written. */
 .task-frame[data-lesson-style='exam'] .frame-body .doc .ProseMirror :is(.gap-node, .choice-node, .drop-node, p[data-qn-lead])::before { top: 0; margin: 0 .4em 0 .2em; font-family: var(--exam-face); font-size: 1em !important; font-weight: 700; line-height: inherit !important; color: var(--x-strong); }
@@ -435,6 +437,7 @@
 .task-frame[data-lesson-style='exam'] .frame-body :is(.task-body, .ProseMirror) > .paper-wrap:first-child .tbox.s-paper, .task-frame[data-lesson-style='exam'] .frame-body :is(.task-body, .ProseMirror) > .react-renderer:first-child .tbox.s-paper { border-top-width: 0 !important; }
 /* A form or a table: an ink box outside, thin grey lines inside. */
 .task-frame[data-lesson-style='exam'] .frame-body :is(.task-table, .ProseMirror table):not(.tbl-set, .lines-none) { border: 1px solid var(--x-ink); }
+.task-frame[data-lesson-style='exam'] .frame-body :is(.task-table, .ProseMirror table):not(.tbl-set, .lines-none) :is(td, th):first-child { padding-left: 12px; }
 .task-frame[data-lesson-style='exam'] .frame-body :is(.task-table, .ProseMirror table):not(.tbl-set) :is(td, th) { border-color: var(--x-line) !important; vertical-align: middle; }
 .task-frame[data-lesson-style='exam'] .frame-body :is(.task-table, .ProseMirror table):not(.tbl-set) th { background: none !important; border-bottom: 1px solid var(--x-ink) !important; font: 700 16px/1.35 var(--exam-face); letter-spacing: 0; text-transform: none; }
 .task-frame[data-lesson-style='exam'] .frame-body :is(.task-table, .ProseMirror table):not(.tbl-set, .lines-none) tr:last-child > td { border-bottom: 0 !important; }
@@ -451,7 +454,7 @@
 .task-frame[data-lesson-style='exam'] .cue-face .cue-close { font-style: normal; }
 .task-frame[data-lesson-style='exam'] .cue-face .cue-note { border-top-color: var(--x-line); font: italic 400 14px/1.45 var(--exam-face); color: var(--x-muted); }
 /* Charts and maps line up with the text, and there is room for a whole answer under them. */
-.task-frame[data-lesson-style='exam'] .frame-body .task-body .fig-block { max-width: 640px; margin: 16px 0; }
+.task-frame[data-lesson-style='exam'] .frame-body .task-body .fig-block { max-width: 640px; margin: calc(16px * var(--dn-space, 1)) 0; }
 .task-frame[data-lesson-style='exam'] .frame-body :is(.fig-block, .fig-preview) .fig-canvas, .task-frame[data-lesson-style='exam'] .frame-body .fig-preview { border: 0; border-radius: 0; }
 /* The foot is the same in every style; the time left is in the class colour. */
 .task-frame[data-lesson-style='exam'] .exam-clock { font: 700 14px var(--exam-face); font-variant-numeric: tabular-nums; color: var(--x-strong); }
@@ -524,7 +527,7 @@
   --ink: var(--own-ink); --muted: var(--own-muted); --paper: var(--own-paper); --card: var(--own-card); --surface: var(--own-surface); --hair: var(--own-hair); --hair-strong: var(--own-hair-strong);
 }
 :where(.task-frame[data-lesson-style]) :where(.one-look) { color: var(--ink); }
-:where(.task-frame:is([data-lesson-style='young'], [data-lesson-style='exam'])) :where(.ca) { font-size: 16px; line-height: calc(1.7 * var(--dn-line, 1)); }
+:where(.task-frame:is([data-lesson-style='young'], [data-lesson-style='exam'])) :where(.ca:not(.one-look)) { font-size: 16px; line-height: calc(1.7 * var(--dn-line, 1)); }
 .rd-clear .task-frame:is([data-lesson-style='young'], [data-lesson-style='exam']) :is(.ca, .one-look) { --serif: 'Atkinson Hyperlegible', Karla, system-ui, sans-serif; --sans: var(--serif); }
 
 /* ------------------------------------------------------------------ EXAM PREP TAKES THE SAME ROOM
@@ -556,5 +559,5 @@
 .task-frame[data-lesson-style='exam'] .task-body .inline-choice:not(.d-radio) .opt { margin: 0 !important; padding: 0 3px !important; border: 1px solid transparent !important; font: 700 16px/1.35 var(--exam-face); }
 .task-frame[data-lesson-style='exam'] .task-body .inline-choice:not(.d-radio) .opt .letter { display: none !important; }
 .task-frame[data-lesson-style='exam'] .task-body .inline-choice:not(.d-radio) .opt + .opt { margin-left: 15px !important; }
-.task-frame[data-lesson-style='exam'] .task-body .inline-choice:not(.d-radio) .opt + .opt::before { content: '/'; position: absolute; left: -11px; }
+.task-frame[data-lesson-style='exam'] .task-body .inline-choice:not(.d-radio) .opt + .opt::before { content: '/'; content: '/' / ''; position: absolute; left: -11px; }
 .task-frame[data-lesson-style='exam'] .task-body :is(.slash-opt.on, .inline-choice:not(.d-radio) .opt.on) { border-color: var(--x-strong) !important; background: var(--x-wash) !important; box-shadow: none; }

@@ -254,11 +254,11 @@ const face = (family: string, url: string, more = '') => `@font-face{font-family
 async function letters(all: string, style: OfflinePackage['lessonStyle'], clear: boolean): Promise<{ first: string; rest: string }> {
   const own = [face('Fraunces', '/fonts/Fraunces.ttf', 'font-weight:100 900'), face('Karla', '/fonts/Karla.ttf', 'font-weight:100 900')];
   const lesson = lessonFonts().match(FACE) ?? [], of = (name: string) => lesson.filter((f) => f.includes(name));
-  const atkinson = of('Atkinson'), young = style === 'young';
+  const atkinson = of('Atkinson'), playpen = of('Playpen'), young = style === 'young';
   const rest = [
     ...of('Lesson IPA'),
     ...(style === 'exam' ? of('Exam Sans') : []),
-    ...(!young && clear ? atkinson : []),
+    ...(clear ? atkinson : []),
     ...(young || all.includes('Kalam') ? of('Kalam') : []),
     // Headlines and handwriting of the reading texts, equations, and the games’ round letters.
     ...(/"textBoxPart"|"style":"(?:feature|cutting|review|postcard)"/.test(all) ? readingCss.match(FACE) ?? [] : []),
@@ -270,7 +270,7 @@ async function letters(all: string, style: OfflinePackage['lessonStyle'], clear:
     if (!url) return '';
     return fetched(url).then(dataUrl).then((d) => f.replace(url, d), () => '');
   }))).join('');
-  const [first, more] = await Promise.all([inside(young ? atkinson : style === 'exam' ? [] : own), inside(young || style === 'exam' ? [...own, ...rest] : rest)]);
+  const [first, more] = await Promise.all([inside(young ? playpen : style === 'exam' ? [] : own), inside(young || style === 'exam' ? [...own, ...rest] : rest)]);
   return { first, rest: more };
 }
 
