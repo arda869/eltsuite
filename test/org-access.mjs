@@ -133,6 +133,10 @@ try {
   await seed({ [`accounts/${p}`]: { org: 'school', suspended: false } });
   for (const [what, run] of Object.entries(writes).sort(([a], [b]) => Number(a.startsWith('deleting')) - Number(b.startsWith('deleting')))) await yes('turned back on: ' + what, run);
 
+  // A super admin is never paused: the screen lets them in, so the rules do too.
+  await seed({ 'superAdmins/sup@example.com': { name: 'Sup' }, 'users/sup': { role: 'teacher', displayName: 'Sup' }, 'accounts/sup': { suspended: true } });
+  const sup = env.authenticatedContext('sup', { email: 'sup@example.com', email_verified: true }).firestore();
+  await yes('a super admin marked as paused saves a file of their own', () => setDoc(doc(sup, 'users/sup/archive/a1'), { kind: 'doc', name: 'Mine' }));
   // Learners write as before: they have no account record of this kind.
   const learner = env.authenticatedContext('lu', { email: 'lu1@learners.lesson-lit.firebaseapp.com' }).firestore();
   await seed({ 'users/lu': { role: 'learner', classId: 'o1', learnerId: 'lid', displayName: 'Lu' }, 'classes/o1/members/lu': { learnerId: 'lid' }, 'chats/ch2': { kind: 'dm', members: ['lid', 'ann'], roles: { lid: 'learner', ann: 'teacher' }, createdBy: 'ann' } });

@@ -2,6 +2,7 @@ import { useAuth } from './auth';
 import { useEffect, useState } from 'react';
 import { onDisconnect, onValue, ref, serverTimestamp, set, update } from 'firebase/database';
 import { auth, rtdb } from './firebase';
+import { isSupportTab } from './proxy';
 
 // Who is around: online, away (the app hidden or untouched for a while), in a class right now,
 // or on a video call. Each person's app keeps their own line up to date; others only read it.
@@ -184,6 +185,6 @@ export function StatusDot({ p }: { p?: Status }) {
 // Keeps this person's line up to date while they are signed in.
 export function StatusBeat() {
   const { user } = useAuth();
-  useEffect(() => (user ? startStatus(user.uid) : undefined), [user?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => (user && !isSupportTab() ? startStatus(user.uid) : undefined), [user?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }

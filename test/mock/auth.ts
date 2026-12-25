@@ -95,9 +95,12 @@ export async function getRedirectResult() { return null; }
 export const initializeAuth = (app: { name: string }) => getAuth(app);
 export const browserSessionPersistence = {};
 export const browserPopupRedirectResolver = {};
-// A one-time pass from the server function (a super admin signing in as someone): not used in tests.
-export async function signInWithCustomToken(_auth: unknown, _token: string): Promise<never> {
-  throw Object.assign(new Error('Not in tests'), { code: 'auth/invalid-custom-token' });
+// A one-time pass from the server function (a super admin signing in as someone): “pass:” and the account's id here.
+export async function signInWithCustomToken(auth: ReturnType<typeof getAuth>, token: string) {
+  const u = users()[token.replace(/^pass:/, '')];
+  if (!u) throw Object.assign(new Error('No such pass'), { code: 'auth/invalid-custom-token' });
+  setCur(auth, asUser(u));
+  return { user: asUser(u) };
 }
 
 export async function reload() {}

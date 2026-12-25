@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
+import { tell } from '../lib/ask';
 import { useOrgs, useSuper } from '../lib/admin';
 
 export function DeleteAccountDialog({ onClose, target }: { onClose: () => void; target?: { uid: string; email: string } }) {
@@ -14,14 +15,18 @@ export function DeleteAccountDialog({ onClose, target }: { onClose: () => void; 
   const self = !target || target.uid === user?.uid;
   // Admins hear first what has to change before their account can go.
   const isSuper = useSuper();
-  const alone = (useOrgs(false, self ? user?.email : null) ?? []).filter((o) => (o.adminEmails ?? []).length <= 1).map((o) => o.name);
+  const runs = useOrgs(false, target?.email ?? user?.email) ?? [];
+  const alone = runs.filter((o) => (o.adminEmails ?? []).length <= 1).map((o) => o.name);
   async function go() {
     if (!user || busy || typed !== 'DELETE') return;
     setErr(''); setBusy(true);
     try {
       await httpsCallable(getFunctions(app, 'us-central1'), 'deleteAccount')({ uid: target?.uid || user.uid, confirmation: typed });
       setAccepted(true);
-      if (self) await signOutNow();
+      if (self) {
+        await signOutNow();
+        void tell('Your account, your classes and your files are being deleted. It can take a few minutes. You can close this page.');
+      }
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'We couldn’t delete the account just now. Check your connection and try again.');
     } finally { setBusy(false); }
@@ -29,9 +34,10 @@ export function DeleteAccountDialog({ onClose, target }: { onClose: () => void; 
   return <Window title={accepted ? 'The account is going' : self ? 'Delete your account?' : 'Delete this account?'} label="Delete account" size="sm" onClose={onClose} closeDisabled={busy} contained>
       {accepted ? <><p role="status">{self ? 'Your account, your classes and your files are being deleted.' : 'The account, its classes and its files are being deleted.'} It can take a few minutes. You can close this window.</p><WinActions><button type="button" className="btn" onClick={onClose}>Done</button></WinActions></> : <>
         <p><strong>{target?.email || user?.email}</strong></p>
-        <p>{self ? 'Your classes, your learners’ accounts and work, and your files go for good. Classes you share with another teacher stay with them. Messages and copies you’ve sent stay with the people who have them. You can’t undo this.' : 'This teacher’s classes, their learners’ accounts and work, and their files go for good. Classes shared with another teacher stay with them. Messages and copies already sent stay with the people who have them. You can’t undo this.'}</p>
+        <p>{self ? 'Your classes, your learners’ accounts and work, and your files go for good. The teachers you share a class of yours with lose it too. Classes another teacher shares with you stay with them. Messages and copies you’ve sent stay with the people who have them. You can’t undo this.' : 'This teacher’s classes, their learners’ accounts and work, and their files go for good. The teachers they share a class of theirs with lose it too. Classes another teacher shares with them stay. Messages and copies already sent stay with the people who have them. You can’t undo this.'}</p>
+        {runs.length > 0 && <p>Library folders {self ? 'you' : 'they'} made in {runs.map((o) => o.name).join(' and ')} go too, with the files in them.</p>}
         {self && isSuper && <p>You’re a super admin. Another super admin has to take that away first.</p>}
-        {self && alone.length > 0 && <p>You’re the only admin of {alone.join(' and ')}. Make another teacher an admin first.</p>}
+        {alone.length > 0 && <p>{self ? 'You’re' : 'They’re'} the only admin of {alone.join(' and ')}. Make another teacher an admin first.</p>}
         <label className="field">Type DELETE to confirm<input value={typed} onChange={e => setTyped(e.target.value)} disabled={busy} autoFocus /></label>
         {typed !== 'DELETE' && <p className="hint">Use capital letters.</p>}
         {busy && <p role="status">One moment…</p>}
