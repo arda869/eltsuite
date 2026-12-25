@@ -2815,6 +2815,8 @@ const J = {
     // Esc puts the reader back in the text with the same words chosen, so the next key works on them.
     const at = await p.evaluate(() => { const w = document.createTreeWalker(document.querySelector('.task-editor .ProseMirror'), 4); let n; while ((n = w.nextNode())) { const i = n.data.indexOf('wonderful'); if (i >= 0) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 9); const b = r.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; } } });
     await p.mouse.dblclick(at.x, at.y); await p.mouse.click(at.x, at.y, { button: 'right' }); await menu.waitFor(); await p.keyboard.press('Escape'); await menu.waitFor({ state: 'detached' });
+    // The text has the cursor again a moment after the menu has gone.
+    await p.waitForFunction(() => document.activeElement?.closest('.task-editor .ProseMirror'), null, { timeout: 5000 });
     await p.keyboard.type('blue');
     if (!(await field.innerText()).includes('She crossed the blue ocean')) throw Error('After Esc the chosen word was not kept: ' + (await field.innerText()).slice(-80));
     // A right-click away from chosen words is about the page, not about them.
