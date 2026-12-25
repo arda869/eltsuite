@@ -476,7 +476,7 @@ export async function docxToHtml(file: Blob, name = ''): Promise<DocxResult> {
   };
   const pages = sections.map(pageOf), first = pages[0];
   const short = Math.min(first.w, first.h), long = Math.max(first.w, first.h);
-  if (!near(short, 11906, 60) || !near(long, 16838, 60)) lost.add(`The paper size (${round(short / 56.7, 10)} × ${round(long / 56.7, 10)} cm in the file; pages here are A4)`);
+  if (!near(short, 11906, 60) || !near(long, 16838, 60)) lost.add(`The paper size (${round(short / 567, 10)} × ${round(long / 567, 10)} cm in the file; pages here are A4)`);
   if (pages.some((p) => !near(Math.min(p.w, p.h), short, 60) || !near(Math.max(p.w, p.h), long, 60))) lost.add('Different paper sizes in one document');
   if (pages.some((p) => !p.land === !first.land && Object.entries(p.margin).some(([k, v]) => !near(v, first.margin[k as 'top'], 4)))) lost.add('Different margins in different parts');
   const room = (first.land ? 1123 : 794) - first.margin.left - first.margin.right;
