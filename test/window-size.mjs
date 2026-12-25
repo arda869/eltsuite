@@ -94,7 +94,10 @@ export function openers({ p, B, demo, menu }) {
     'Add to task': () => add(),
     'Add pictures': () => add('Picture'),
     'Sound or video': async () => { await insert('Sound or video'); await wn().waitFor(); return wn(); },
-    'Label': async () => { await editor(); await p.getByRole('button', { name: 'Add a label' }).first().click(); await wn().waitFor(); return wn(); },
+    'Label': async () => { await editor(); await p.getByRole('button', { name: 'Add a label' }).first().click(); await wn().waitFor(); await rest(p, 700);
+      // One press on a ready label puts it on and closes the window, so what can change its size is making one.
+      const was = await box(wn()); await wn().getByRole('button', { name: '+ Make a label' }).click(); await rest(p, 500); const is = await box(wn());
+      if (is.some((n, i) => Math.abs(n - was[i]) > 1)) throw Error('Make a label moves or resizes the window: ' + JSON.stringify({ was, is })); return wn(); },
     'Announcement': async () => { await go(cls); await p.getByRole('button', { name: 'Class actions' }).first().click(); await p.getByRole('menuitem', { name: 'Send an announcement' }).click(); await wn().waitFor(); return wn(); },
     'Chart': async () => { await insert('Chart'); await wn().waitFor(); return wn(); },
     'Import a task': async () => { await aiOn(); await editor(); await p.locator('.task-insert').last().locator('summary').click(); await wn().getByText('New task', { exact: true }).click(); await p.getByRole('button', { name: 'Import a task' }).last().click(); await rest(p, 500); return wn(); },

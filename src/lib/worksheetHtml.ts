@@ -1,5 +1,6 @@
 import { TIMELINE_CSS } from './paperPieces';
 import { fitActivity } from './activityFit';
+import { SHARES, TIGHT, WIDE_SHARE, planDense, planPages } from './densePlan';
 import { worksheetMeasurementScript } from './worksheetMeasure';
 import { collectionLevel, collectionLevelColour, openFloorSvg, packArtOf, packColour, packSvg, usesOpenFloor } from './collectionHeader';
 import { identityCss, identityHtml, learnerHtml, refHtml, versionLetter, versionSignHtml } from './identity';
@@ -71,7 +72,7 @@ export function sheetLayout(opts: Pick<Options, 'density' | 'paper' | 'lessonSty
   const small = opts.paper === 'A5';
   if (isDense(opts)) {
     const cols = opts.lessonStyle === 'exam' ? 1 : 2;
-    return { dense: true, cols, side: 11, band: 20, pad: 5, foot: 14, gap: cols === 2 ? 7 : 0, unitGap: 4.5, sectionGap: 2 };
+    return { dense: true, cols, side: 11, band: 20, pad: 5, foot: 14, gap: cols === 2 ? 7 : 0, unitGap: opts.lessonStyle === 'young' ? 8 : 4.5, sectionGap: 2 };
   }
   const cols = opts.lessonStyle === 'exam' ? 1 : opts.columns ?? 2;
   return { dense: false, cols, side: small ? 10 : 13, band: 30, pad: small ? 5 : 7, foot: small ? 11 : 14, gap: cols === 2 ? (small ? 6 : 9) : 0, unitGap: small ? 3.5 : 5, sectionGap: small ? 2 : 3 };
@@ -82,6 +83,11 @@ export function sheetLayout(opts: Pick<Options, 'density' | 'paper' | 'lessonSty
 // lower header band with the same contents.
 function denseCss(opts: Options) {
   const own = opts.lessonStyle === 'young' || opts.lessonStyle === 'exam';
+  const L = sheetLayout(opts), line = opts.lessonStyle === 'young' ? 9 : 6.8, mm = (n: number) => n.toFixed(2) + 'mm';
+  // A few lines too many for the page: everything a little closer (densePlan.ts), the type the same size.
+  const closer = [1, 2].map((t) => `.unit.unit.t${t} { line-height: ${own ? [1.42, 1.34][t - 1] : [1.24, 1.18][t - 1]}; padding-bottom: ${mm(L.unitGap * TIGHT[t])}; }
+.unit.unit.section.t${t} { padding-bottom: ${mm(L.sectionGap * TIGHT[t])}; }
+.t${t} p { margin-bottom: ${mm(1.1 * TIGHT[t])}; } .t${t} .ex-head { margin-bottom: ${mm((opts.lessonStyle ? 2.8 : 1.2) * TIGHT[t])}; } .t${t} .line { height: ${mm(line * [1, 0.94, 0.89][t])}; }`).join('\n');
   return `
 /* Dense */
 .band { height: 20mm; }
@@ -102,6 +108,8 @@ p { margin-bottom: 1.1mm; }
 .qr-code { width: 16mm; height: 16mm; }
 .col table.grid td, .col table.grid th { overflow-wrap: anywhere; }
 .col .pic img { max-width: 100%; }
+.col > .unit:last-child:not(.section) { padding-bottom: 0; }
+${closer}
 `;
 }
 
@@ -1301,6 +1309,15 @@ ${templates}
   var PARTS = ${JSON.stringify(parts.map((p) => p.sfx))}, SFX = PARTS[0];
   function byId(id) { return document.getElementById(id + SFX); }
   var rootEl = document.getElementById('pages'), pagesEl = rootEl;
+  // Dense: how each page's two columns share its width, and how close the lines are, worked out first.
+  var DENSE = ${isDense(opts)}, TWO = ${isDense(opts) && cols === 2}, SHARES = ${JSON.stringify(SHARES)}, TIGHT = ${JSON.stringify(TIGHT)};
+  var planPages = ${planPages.toString()};
+  var planDense = ${planDense.toString()};
+  var splits = [], pageNo = 0;
+  function shareWidth(wrap) {
+    var s = splits[pageNo - 1];
+    if (TWO && s && COLS === 2) wrap.style.gridTemplateColumns = s === 1 ? '${WIDE_SHARE}fr ${(1 - WIDE_SHARE).toFixed(2)}fr' : '${(1 - WIDE_SHARE).toFixed(2)}fr ${WIDE_SHARE}fr';
+  }
   function newPage(bandId) {
     var page = document.createElement('div');
     page.className = bandId === 'band-key' ? 'page key-page' : 'page';
@@ -1309,6 +1326,7 @@ ${templates}
     if (!first) page.className += ' later';
     page.innerHTML = (first ? byId(bandId).innerHTML : '') + '<div class="cols"></div>' + byId('foot').innerHTML;
     var wrap = page.querySelector('.cols');
+    pageNo++; shareWidth(wrap);
     var cols = [];
     for (var i = 0; i < COLS; i++) { var c = document.createElement('div'); c.className = 'col'; wrap.appendChild(c); cols.push(c); }
     pagesEl.appendChild(page);
@@ -1406,9 +1424,57 @@ ${templates}
     var each = Math.min(GROW, blank / gaps.length);
     gaps.forEach(function (g) { g.style.marginTop = each + 'px'; });
   }
+  // The tasks at every width they may have, on a page that is taken away again (densePlan.ts).
+  function planFor(units, bandId) {
+    var firstCols = newPage(bandId), first = firstCols[0].clientHeight, full = firstCols[0].parentElement.clientWidth;
+    var look = getComputedStyle(firstCols[0].parentElement), gap = parseFloat(look.columnGap) || 0;
+    full -= parseFloat(look.paddingLeft) + parseFloat(look.paddingRight);
+    var later = newPage(bandId)[0].clientHeight, page = pagesEl.lastElementChild, wrap = page.querySelector('.cols'), two = full - gap;
+    page.style.height = 'auto'; page.style.overflow = 'visible'; wrap.style.display = 'block'; wrap.style.height = 'auto';
+    function measure(tight) {
+      var out = [];
+      wrap.innerHTML = '';
+      var widths = TWO ? SHARES.map(function (s) { return two * s; }).concat(full) : [full, full, full, full];
+      var all = widths.map(function (w, n) {
+        if (!TWO && n) return null;
+        var col = document.createElement('div'); col.className = 'col'; col.style.width = w + 'px'; col.style.height = 'auto'; wrap.appendChild(col);
+        return units.map(function (u) { var c = u.cloneNode(true); if (tight) c.classList.add('t' + tight); col.appendChild(c); return c; });
+      });
+      units.forEach(function (u, i) {
+        var solid = !!u.querySelector('.pa-piece') && !u.hasAttribute('data-flow'), force = u.classList.contains('ws-force');
+        var pad = 0, cut = 0;
+        var h = widths.map(function (w, n) {
+          var c = (all[n] || all[0])[i];
+          if (n && !TWO) return 0;
+          fitActivity(c, null);
+          var r = c.getBoundingClientRect(), p = parseFloat(getComputedStyle(c).paddingBottom) || 0;
+          if (!n) { pad = p; var pb = c.querySelector('.ex-body > .ws-pb'); if (pb) cut = (pb.getBoundingClientRect().top - r.top) / Math.max(1, r.height); }
+          if ((n === 1 || n === 2) && c.scrollWidth > c.clientWidth + 1 && all[0][i].scrollWidth <= all[0][i].clientWidth + 1) return Infinity;
+          return solid ? Math.min(r.height - p, later) : r.height - p;
+        });
+        if (!TWO) h = [h[0], h[0], h[0], h[0]];
+        // The last one on the measuring page has no space after it.
+        if (i === units.length - 1 && i) pad = out.length ? out[out.length - 1].gap : 0;
+        var head = u.classList.contains('section'), brk = u.getAttribute('data-break') || (force ? 'page' : null);
+        var one = { h: h, gap: pad, head: head, wide: TWO && u.getAttribute('data-wide') === '1', solid: solid, brk: brk };
+        if (!cut) { out.push(one); return; }
+        out.push({ h: h.map(function (x) { return x * cut; }), gap: pad, head: false, wide: one.wide, solid: solid, brk: brk }, { h: h.map(function (x) { return x * (1 - cut); }), gap: pad, head: false, wide: one.wide, solid: solid, brk: 'page' });
+      });
+      return out;
+    }
+    var plan = planDense(measure, { cols: TWO ? 2 : 1, first: first, later: later, part: PART }, planPages);
+    firstCols[0].closest('.page').remove(); page.remove();
+    return plan;
+  }
   function flow(templateId, bandId) {
     var units = Array.prototype.slice.call(byId(templateId).content.children).map(function (n) { return n.cloneNode(true); });
     if (!units.length) return;
+    splits = []; pageNo = 0;
+    if (DENSE && templateId === 'u-main') {
+      var plan = planFor(units, bandId);
+      splits = plan.splits; pageNo = 0;
+      if (plan.tight) units.forEach(function (u) { u.classList.add('t' + plan.tight); });
+    }
     var cols = newPage(bandId), ci = 0, wideNow = false, part = false;
     // A wide task (a grid, a table, a maze) goes across the page, whatever the lesson's columns: under what
     // is on the page already if there is room for it there, else on a page of its own. What follows goes on in
@@ -1427,6 +1493,7 @@ ${templates}
           var under = wrap.cloneNode(false);
           under.removeAttribute('style');
           under.style.paddingTop = '0';
+          shareWidth(under);
           wrap.after(under);
           cols = [];
           for (var n = 0; n < COLS; n++) { var c = document.createElement('div'); c.className = 'col'; under.appendChild(c); cols.push(c); }
