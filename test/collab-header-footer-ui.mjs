@@ -268,7 +268,7 @@ try {
   const [pdf] = await Promise.all([d.waitForEvent('download'), save.click()]);
   const pdfPages = await words(readFileSync(await pdf.path()));
   for (const [i, t] of pdfPages.entries()) assert.ok(t.includes('Weekend market') && /room 12/i.test(t) && new RegExp(`Page [ivx]+ of ${pdfPages.length}`).test(t), `PDF: header and footer on page ${i + 1}: ${t.slice(0, 80)}`);
-  await d.keyboard.press('Escape');
+  await d.keyboard.press('Escape'); await d.locator('.pv').waitFor({ state: 'detached' }); await d.waitForTimeout(500);
 
   // 11. Suggesting and viewing: a double-click explains, and nothing opens.
   await d.reload();

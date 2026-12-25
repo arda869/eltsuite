@@ -34,7 +34,7 @@ await collabDoc(Number(process.env.MERGE_PORT || 5956), async ({ d, ctx, base, s
   // As a PDF, and as a document.
   await pane.getByRole('button', { name: 'Make a PDF' }).click(); const pdf = d.getByRole('dialog', { name: /\(5 people\)/ }); await pdf.waitFor({ timeout: 90000 }); await d.waitForTimeout(1500); await shot('merge-pdf');
   const [got] = await Promise.all([d.waitForEvent('download'), pdf.getByRole('button', { name: 'Download' }).click()]); assert.equal((await PDFDocument.load(readFileSync(await got.path()))).getPageCount(), 5, 'a page each');
-  await d.keyboard.press('Escape'); await d.getByRole('button', { name: 'Close without saving' }).click(); await pdf.waitFor({ state: 'detached' });
+  await d.keyboard.press('Escape'); await pdf.waitFor({ state: 'detached' });
   assert.ok(await pane.isVisible());
   await pane.getByRole('button', { name: 'Make a document' }).click(); const link = pane.getByRole('link', { name: /\(5 people\)/ }); await link.waitFor({ timeout: 60000 }); await shot('merge-made');
   const file = await d.evaluate((href) => JSON.parse(localStorage.mockfs)['sharedDocs/' + href.split('/').pop()], await link.getAttribute('href')); assert.deepEqual([file.owner, file.memberIds, file.kind], ['teacher1', [], 'doc'], 'the teacher’s own, shared with nobody');
