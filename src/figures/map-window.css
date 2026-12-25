@@ -1,33 +1,22 @@
-/* The map editor as a steady window (board 08, row 36): a one-line header, a slim rail of tools
-   whose section opens beside it, the map in the middle, the selected thing and the layers on the
-   right. Every control in the header is 30 px; spacing comes from 4, 8, 12 and 16 px. */
-.dz-map-editor.dz-map-editor { position: relative; width: min(1560px, 98vw); height: min(920px, 94dvh); }
-
-/* The header: title, map name, preview size, undo and redo, zoom, then Cancel and Save map. */
-.dz-map-editor > .dz-map-head { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: 56px; padding: 8px 16px; flex-wrap: wrap; }
-.dz-map-editor > .dz-map-head strong { font: 600 18px var(--serif); white-space: nowrap; }
-.dz-map-editor > .dz-map-head .dz-map-head-title { display: inline-flex; align-items: center; height: 30px; max-width: 320px; padding: 0 12px; border-radius: 8px; background: color-mix(in srgb, var(--dz-ink) 5%, var(--dz-panel)); color: var(--dz-muted); font: 500 13px var(--sans); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.dz-map-editor > .dz-map-head .dz-map-head-gap { display: block; flex: 1; }
-.dz-map-editor > .dz-map-head button { width: auto; height: 30px; min-height: 30px; padding: 0 12px; border: 1px solid var(--dz-line); border-radius: 8px; background: var(--dz-panel); color: var(--dz-ink); font: 700 13px var(--sans); cursor: pointer; }
-.dz-map-editor > .dz-map-head button.primary { background: var(--dz); border-color: var(--dz); color: #fff; }
-.dz-map-editor > .dz-map-head button:disabled { opacity: .45; cursor: default; }
-.dz-map-editor > .dz-map-head .dz-map-view-switch { display: flex; gap: 4px; }
-.dz-map-editor > .dz-map-head .dz-map-view-switch span { display: inline; margin-right: 4px; }
-.dz-map-editor > .dz-map-head .dz-map-view-switch button { padding: 0 8px; font-size: 12px; }
-.dz-map-editor > .dz-map-head .dz-map-view-switch button.on { background: color-mix(in srgb, var(--dz) 14%, var(--dz-panel)); border-color: var(--dz); }
-.dz-map-editor > .dz-map-head .dz-map-history { display: flex; gap: 4px; }
-.dz-map-editor > .dz-map-head .dz-map-history button { padding: 0 8px; font-size: 12px; }
-.dz-map-editor > .dz-map-head .dz-map-zoom { display: flex; align-items: center; gap: 4px; }
-.dz-map-editor > .dz-map-head .dz-map-zoom span { display: inline; min-width: 40px; text-align: center; }
-.dz-map-editor > .dz-map-head .dz-map-zoom button { width: 30px; padding: 0; font-size: 16px; }
-.dz-map-editor > .dz-map-head .dz-map-save-status { display: inline; margin: 0 4px 0 8px; }
+/* The map editor, in the suite's own window like the chart's: a slim rail of tools whose section opens
+   beside it, the map in the middle, the selected thing and what is on the map at the right. Undo, Redo
+   and the zoom are beside Close; where to see it (screen, phone, paper) is in the foot. */
+.wn.dz-map-editor { --wn-w: 1480px; --wn-h: 850px; }
+.dz-map-editor .wn-body { display: flex; min-height: 0; padding: 0; overflow: hidden; }
+.dz-map-editor .dz-figure-work { flex: 1; min-width: 0; }
+.dz-map-head-tools { display: flex; align-items: center; gap: 16px; }
+.dz-map-history, .dz-map-zoom { display: inline-flex; align-items: center; gap: 4px; }
+.dz-map-zoom > span { min-width: 40px; text-align: center; font: 500 13px var(--sans); font-variant-numeric: tabular-nums; }
+.dz-map-zoom .win-btn { font-size: 18px; }
+.dz-map-head-tools .win-btn:disabled { opacity: .35; cursor: default; }
+.dz-map-see { display: inline-flex; align-items: center; gap: 8px; }
 
 /* The rail and the section beside it. */
 .dz-map-editor .wn-rail-slim { border-right: 1px solid var(--dz-line); background: color-mix(in srgb, var(--dz-ink) 3%, var(--dz-panel)); }
 .dz-map-editor.dz-map-editor .dz-map-tools { display: block; padding: 16px 12px; border-right: 1px solid var(--dz-line); }
 .dz-map-fly[hidden] { display: none; }
 .dz-map-fly { display: grid; align-content: start; gap: 12px; }
-.dz-map-fly-title { margin: 0; font: 700 11.5px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--dz-muted); }
+.dz-map-fly-title { margin: 0; font: 700 14px var(--sans); color: var(--dz-ink); }
 .dz-map-editor .dz-map-tools .dz-map-tool-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .dz-map-editor .dz-map-tools .dz-map-tool-grid button { padding: 8px 4px; font-size: 11px; min-height: 48px; }
 .dz-map-editor .dz-map-tools > .dz-map-confirm, .dz-map-editor .dz-map-tools > .dz-map-error { margin-top: 12px; }
@@ -39,18 +28,12 @@
 .dz-map-canvas-toolbar .dz-map-path-actions { padding: 4px 4px 4px 12px; border-radius: 12px; background: var(--dz-panel); box-shadow: 0 4px 16px -6px rgba(0, 0, 0, .25); }
 .dz-map-canvas-toolbar .dz-map-path-actions button { height: 30px; padding: 0 12px; }
 
-/* Closing with unsaved changes asks first. */
-.dz-map-editor .dz-map-leave { position: absolute; z-index: 3; top: 64px; right: 16px; width: 320px; box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .45); }
-
 @media (max-width: 900px) {
-  .dz-map-editor.dz-map-editor { width: 100%; height: 100dvh; }
   .dz-map-editor.dz-map-editor .dz-figure-work { display: flex; }
   /* As tall as a landscape map at this width, so the tools start just under it. */
   .dz-map-editor.dz-map-editor .dz-map-center { min-height: 0; height: min(52dvh, 88vw); }
   .dz-map-editor .dz-map-tools .dz-map-tool-grid { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
   .dz-map-editor .wn-rail-slim { order: -2; border-right: 0; border-bottom: 1px solid var(--dz-line); }
-  .dz-map-editor > .dz-map-head .dz-map-head-title { display: none; }
-  .dz-map-editor .dz-map-leave { left: 16px; right: 16px; width: auto; }
 }
 
 /* Pens: each pen shows the line it draws, drawn by the map's own code (MapPens.tsx). */
@@ -88,3 +71,22 @@
 @media (max-width: 900px) {
   .dz-map-editor .dz-map-tools-fold, .dz-map-panel-heading .dz-map-fold { display: none; }
 }
+
+/* What is on the map: a plain list; its small buttons show on the row being used, or while one is on. */
+.dz-map-editor .dz-map-panel-heading strong { font: 700 14px var(--sans); }
+.dz-map-editor .dz-layer-row { border: 0; background: none; box-shadow: none; }
+.dz-map-editor .dz-layer-row:hover { background: var(--menu-hover); }
+.dz-map-editor .dz-layer-row.is-selected { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); }
+.dz-map-editor .dz-layer-row:not(:hover, :focus-within, .is-selected) .dz-layer-actions button:not(.is-on) { opacity: 0; }
+.dz-map-editor .dz-layer-all { justify-self: start; }
+.dz-map-editor .dz-layer-arrange { gap: 8px; padding: 0 0 8px; border: 0; background: none; }
+.dz-map-editor .dz-layer-arrange > .dz-layer-both { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.dz-map-editor .dz-layer-arrange button { min-height: 30px; }
+@media (hover: none) { .dz-map-editor .dz-layer-actions button { opacity: 1 !important; } }
+/* The exact numbers fold under the drawn chevron. */
+.dz-map-editor .dz-map-advanced { padding: 0; border: 0; }
+.dz-map-editor .dz-map-advanced summary { display: flex; align-items: center; gap: 8px; min-height: 30px; list-style: none; }
+.dz-map-editor .dz-map-advanced summary::-webkit-details-marker { display: none; }
+.dz-map-editor .dz-map-advanced summary::before { content: ''; width: 12px; height: 12px; background: currentColor; -webkit-mask: var(--chevron-mask) center / contain no-repeat; mask: var(--chevron-mask) center / contain no-repeat; transform: rotate(-90deg); }
+.dz-map-editor .dz-map-advanced[open] summary::before { transform: none; }
+.dz-chart-window .dz-figure-data th { text-transform: none; letter-spacing: 0; font: 600 13px var(--sans); }

@@ -8,7 +8,8 @@ import MapSymbolLibrary from './MapSymbolLibrary';
 import { MapToolIcon } from './MapToolIcons';
 import { MapHistoryToolbar, MapLayersPanel, MapMarkerKey } from './MapLayersPanel';
 import { isFirstPen, MAP_PENS, PenButton, penOf, pensFor, PenSample, type MapPen, type PenPeek } from './MapPens';
-import { WinRail, useWindowKeys, type WinPlace } from '../components/Window';
+import { WinRail, Window, type WinPlace } from '../components/Window';
+import { showUndo } from '../components/UndoToast';
 
 type MapTool = 'select' | MapItemKind;
 // The map editor is a steady window (board 08, row 36): a slim rail of tools down the left whose
@@ -81,7 +82,7 @@ function MapLayoutThumbnail({ figure }: { figure: MapFigure }) {
   return <canvas ref={preview} width={200} height={144} aria-hidden="true" />;
 }
 
-export default function MapEditor({ figure: initial, onSave, onClose }: { figure: MapFigure; onSave: (figure: MapFigure) => void; onClose: () => void }) {
+export default function MapEditor({ figure: initial, onSave, onClose }: { figure: MapFigure; onSave: (figure: MapFigure) => void; /** kept: closed with Done. */ onClose: (kept?: boolean) => void }) {
   const [draft, setDraft] = useState<MapFigure>(() => copyMap(initial));
   const draftRef = useRef(draft);
   const history = useRef<{ past: MapFigure[]; future: MapFigure[] }>({ past: [], future: [] });
@@ -144,7 +145,6 @@ export default function MapEditor({ figure: initial, onSave, onClose }: { figure
   const [peek, setPeek] = useState<PenPeek>(null);
   const work = useRef<HTMLDivElement>(null);
   const [hoverPoint, setHoverPoint] = useState<Point | null>(null);
-  const [pendingPreset, setPendingPreset] = useState<{ name: string; figure: MapFigure } | null>(null);
   const [previewSize, setPreviewSize] = useState<'class' | 'phone' | 'print'>('class');
   const [fitWidth, setFitWidth] = useState(0);
   const [error, setError] = useState('');
@@ -154,14 +154,11 @@ export default function MapEditor({ figure: initial, onSave, onClose }: { figure
   const nameInput = useRef<HTMLInputElement>(null);
   const dragging = useRef<Dragging | null>(null);
   const current = draft.items.find(item => item.id === selected && !item.hidden && !item.locked);
+  const several = selectedIds.length > 1;
   const naming = draft.items.find(item => item.id === namingId);
-  const hasUnsavedChanges = JSON.stringify(draft) !== JSON.stringify(initial);
   const [section, setSection] = useState<MapSection>('lines');
-  // Closing with changes asks first; Escape, Cancel and a second Escape all go through here.
-  const [leaving, setLeaving] = useState(false);
-  const close = () => { if (leaving) setLeaving(false); else if (hasUnsavedChanges) setLeaving(true); else onClose(); };
-  const box = useRef<HTMLDivElement>(null);
-  const keys = useWindowKeys(box, close);
+  // What is drawn is kept however the window closes, as with a chart; only Cancel leaves the map as it was.
+  const close = (kept?: boolean) => { if (JSON.stringify(draftRef.current) !== JSON.stringify(initial)) onSave(draftRef.current); onClose(kept); };
   const flyId = (k: MapSection) => 'dz-map-fly-' + k;
 
   useLayoutEffect(() => {
@@ -426,9 +423,9 @@ export default function MapEditor({ figure: initial, onSave, onClose }: { figure
     if (tool === 'select' && current?.kind === 'icon') modify({ iconColor: color });
   };
   const choosePreset = (name: string, figure: MapFigure) => {
-    const next = { name, figure: copyMap(figure) };
-    if (draft.items.length > 1) { setPendingPreset(next); return; }
-    changeDraft(next.figure); selectIds([]);
+    const filled = draft.items.length > 1;
+    changeDraft(copyMap(figure)); selectIds([]);
+    if (filled) showUndo(`Your map is now “${name}”.`, () => travel('undo'));
   };
   const drop = (event: DragEvent<HTMLDivElement>) => {
     const key = event.dataTransfer.getData('application/x-elt-map-symbol');
@@ -436,7 +433,6 @@ export default function MapEditor({ figure: initial, onSave, onClose }: { figure
     event.preventDefault();
     place('icon', pointFromClient(event.clientX, event.clientY), key);
   };
-  const save = () => { onSave(draft); onClose(); };
   // Enter finishes the line and Esc cancels it (Esc again puts the pen down). Esc also closes a section
   // opened from the folded rail. Typing in a box is left alone. Otherwise Esc closes the window.
   const drawKeys = useRef({ finishPath, pending: pendingPath.length, drawing: isPath(tool), flyOpen: toolsFolded && flyOpen });
@@ -474,7 +470,6 @@ export default function MapEditor({ figure: initial, onSave, onClose }: { figure
   const letterTools = <div className="dz-map-toolgroup"><div className="dz-map-tool-grid"><button type="button" className={tool === 'marker' ? 'on' : ''} onClick={() => { chooseTool('marker'); setFlyOpen(false); }} aria-pressed={tool === 'marker'}><span className="dz-map-tool-letter">A</span><span>Add next letter ({nextLetter(draft.items)})</span></button><button type="button" className={tool === 'label' ? 'on' : ''} onClick={() => { chooseTool('label'); setFlyOpen(false); }} aria-pressed={tool === 'label'}><span className="dz-map-tool-letter">T</span><span>Add text label</span></button><button type="button" className={tool === 'compass' ? 'on' : ''} onClick={() => { chooseTool('compass'); setFlyOpen(false); }} aria-pressed={tool === 'compass'}><span className="dz-map-tool-letter">↑</span><span>Add north arrow</span></button></div><MapMarkerKey items={draft.items} onChangeItems={items => changeDraft(value => ({ ...value, items }))} /></div>;
   const lineHint = <p className="dz-map-muted dz-map-shift-hint">Hold Shift for a straight piece. Press Enter to finish a line, or Esc to stop.</p>;
   const layoutName = 'Layout';
-  const presetCheck = pendingPreset && <div className="dz-map-confirm" role="alertdialog" aria-label="Replace current map"><strong>Replace the current map?</strong><p>Choosing {pendingPreset.name} removes the objects in this map. The map in your task stays as it is until you save.</p><div><button type="button" onClick={() => setPendingPreset(null)}>Keep this map</button><button type="button" onClick={() => { changeDraft(pendingPreset.figure); selectIds([]); setPendingPreset(null); }}>Replace map</button></div></div>;
   const layoutTools = <div className="dz-map-toolgroup">
           <Field name="Map title" value={draft.title} onChange={title => changeDraft(value => ({ ...value, title }))} />
           <strong>Ready-made layouts</strong><div className="dz-map-start-list">
@@ -489,12 +484,13 @@ export default function MapEditor({ figure: initial, onSave, onClose }: { figure
   const foldIcon = (side: 'left' | 'right', folded: boolean) => <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="2.5" y="3.5" width="15" height="13" rx="2" /><path d={side === 'left' ? 'M7.5 3.5v13' : 'M12.5 3.5v13'} /><path d={(side === 'left') !== folded ? (side === 'left' ? 'm13 8-2 2 2 2' : 'm8 8-2 2 2 2') : (side === 'left' ? 'm11 8 2 2-2 2' : 'm6 8 2 2-2 2')} /></svg>;
 
 
-  return <div className="dz-figure-modal" role="presentation"><div ref={box} className="dz-figure-dialog dz-map-dialog dz-map-editor" role="dialog" aria-modal="true" aria-label="Edit map" onKeyDown={keys}>
-    <header className="dz-map-head"><strong>Edit map</strong><span className="dz-map-head-title" title="Draw the plan. It updates in the task when you save.">{draft.title || 'Untitled map'}</span><span className="dz-map-head-gap" />
-      <div className="dz-map-view-switch" role="group" aria-label="Preview map at"><span>Preview</span>{(['class','phone','print'] as const).map(size => <button type="button" key={size} className={previewSize === size ? 'on' : ''} aria-pressed={previewSize === size} onClick={() => setPreviewSize(size)}>{size === 'class' ? 'Class' : size === 'phone' ? 'Phone' : 'Print'}</button>)}</div>
+  return <Window title="Edit map" steady className="dz-chart-window dz-map-editor" contained="keys" outsideCloses={false} onClose={() => close()}
+    headActions={<div className="dz-map-head-tools">
       <MapHistoryToolbar canUndo={history.current.past.length > 0} canRedo={history.current.future.length > 0} onUndo={() => travel('undo')} onRedo={() => travel('redo')} />
-      <div className="dz-map-zoom"><button type="button" onClick={() => setZoom(value => Math.max(.75, value - .25))} aria-label="Zoom map out">−</button><span>{Math.round(zoom * 100)}%</span><button type="button" onClick={() => setZoom(value => Math.min(2.5, value + .25))} aria-label="Zoom map in">+</button></div>
-      <span className="dz-map-save-status" role="status">{hasUnsavedChanges ? 'Unsaved changes' : ''}</span><button type="button" onClick={close}>Cancel</button><button type="button" className="btn primary" onClick={save}>Save map</button></header>
+      <span className="dz-map-zoom" role="group" aria-label="Zoom"><button type="button" className="win-btn" onClick={() => setZoom(value => Math.max(.75, value - .25))} disabled={zoom <= .75} aria-label="Zoom map out" data-tip="Smaller">−</button><span>{Math.round(zoom * 100)}%</span><button type="button" className="win-btn" onClick={() => setZoom(value => Math.min(2.5, value + .25))} disabled={zoom >= 2.5} aria-label="Zoom map in" data-tip="Larger">+</button></span>
+    </div>}
+    note={<span className="dz-map-see"><span id="dz-map-see">See it on</span><span className="seg small-seg" role="radiogroup" aria-labelledby="dz-map-see">{([['class', 'Screen'], ['phone', 'Phone'], ['print', 'Paper']] as const).map(([size, name]) => <button type="button" role="radio" key={size} className={previewSize === size ? 'on' : ''} aria-checked={previewSize === size} onClick={() => setPreviewSize(size)}>{name}</button>)}</span></span>}
+    actions={<><button type="button" className="btn" onClick={() => onClose()}>Cancel</button><button type="button" className="btn primary" onClick={() => close(true)}>Done</button></>}>
     <div ref={work} className={`dz-figure-work${toolsFolded ? ' is-tools-folded' : ''}${panelFolded ? ' is-panel-folded' : ''}`}><WinRail slim label="Map tools" items={MAP_SECTIONS} value={section} onChange={chooseSection} idFor={flyId} />
     <button type="button" className="dz-map-fold dz-map-tools-fold" onClick={() => { setToolsFolded(v => !v); setFlyOpen(false); setPeek(null); }} aria-expanded={!toolsFolded} aria-label={toolsFolded ? 'Show the tools' : 'Hide the tools'} data-tip={toolsFolded ? 'Show the tools' : 'Hide the tools'}>{foldIcon('left', toolsFolded)}</button>
     <div className={'dz-map-tools' + (toolsFolded ? ' dz-map-toolset' : '')} hidden={toolsFolded && !flyOpen}>
@@ -504,7 +500,6 @@ export default function MapEditor({ figure: initial, onSave, onClose }: { figure
       <MapFly k="places" section={section} title="Add places">{placeTools}</MapFly>
       <MapFly k="letters" section={section} title="Letters and names">{letterTools}</MapFly>
       <MapFly k="layout" section={section} title={layoutName}>{layoutTools}</MapFly>
-      {presetCheck}
       {error && <p role="alert" className="dz-map-error">{error}</p>}
     </div>
     {toolsFolded && !flyOpen && error && <p role="alert" className="dz-map-error dz-map-rail-error">{error}</p>}
@@ -519,8 +514,8 @@ export default function MapEditor({ figure: initial, onSave, onClose }: { figure
       </div>
     </div>
     {panelFolded ? <div className="dz-map-inspector dz-map-rail is-right"><button type="button" className="dz-map-fold" onClick={() => setPanelFolded(false)} aria-expanded={false} aria-label="Show the side panel" data-tip="Show the side panel">{foldIcon('right', true)}</button></div> : <div className="dz-map-inspector">
-      <div className="dz-map-tools-heading dz-map-panel-heading"><strong>{current ? `Selected ${labelOf(current.kind)}` : 'Map layers'}</strong><button type="button" className="dz-map-fold" onClick={() => setPanelFolded(true)} aria-expanded={true} aria-label="Hide the side panel" data-tip="Hide the side panel">{foldIcon('right', false)}</button></div>
-      {current ? <>
+      <div className="dz-map-tools-heading dz-map-panel-heading"><strong>{several ? `${selectedIds.length} selected` : current ? labelOf(current.kind) : 'On this map'}</strong><button type="button" className="dz-map-fold" onClick={() => setPanelFolded(true)} aria-expanded={true} aria-label="Hide the side panel" data-tip="Hide the side panel">{foldIcon('right', false)}</button></div>
+      {current && !several ? <>
         <Field name="Name or letter" value={current.label || ''} onChange={label => modify({ label })} />
         {current.kind === 'icon' && <>
           <label className="dz-field"><span>Symbol</span><NSelect value={current.icon} onChange={event => modify({ icon: event.target.value })}>{MAP_ICONS.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</NSelect></label>
@@ -541,9 +536,9 @@ export default function MapEditor({ figure: initial, onSave, onClose }: { figure
         {['building','room','area','road'].includes(current.kind) && <label className="dz-map-check"><input type="checkbox" checked={!!current.dashed} onChange={event => modify({ dashed: event.target.checked || undefined })} /> {current.kind === 'road' ? 'Dashed centre line' : 'Dashed outline'}</label>}
         {current.kind === 'key' && <div className="dz-map-key-rows"><span>Rows in the key</span>{(current.entries ?? []).map((entry, n) => <div key={n} className="dz-map-key-row"><NSelect value={entry.sym} onChange={event => modify({ entries: (current.entries ?? []).map((e, i) => i === n ? { ...e, sym: event.target.value } : e) })}>{PATTERNS.filter(([k]) => k !== 'none').map(([k, name]) => <option key={k} value={k}>{name}</option>)}<option value="path">Footpath</option><option value="tree">Tree</option>{MAP_ICONS.map(([key, name]) => <option key={key} value={'icon:' + key}>Symbol: {name}</option>)}</NSelect><input aria-label="Meaning" value={entry.label} onChange={event => modify({ entries: (current.entries ?? []).map((e, i) => i === n ? { ...e, label: event.target.value } : e) })} /><button type="button" aria-label="Remove this row" onClick={() => modify({ entries: (current.entries ?? []).filter((_, i) => i !== n) })}>×</button></div>)}<button type="button" onClick={() => modify({ entries: [...(current.entries ?? []), { sym: 'hatch', label: 'Meaning' }] })}>Add a row</button></div>}
         <div className="dz-map-layer-actions"><button type="button" onClick={() => { changeDraft(value => ({ ...value, items: value.items.filter(item => item.id !== selected) })); selectIds([]); }}>Delete</button><button type="button" onClick={() => { const copy = { ...current, id: crypto.randomUUID(), x: clamp((current.x ?? .5) + .04), y: clamp((current.y ?? .5) + .04), points: current.points?.map(point => ({ x: clamp(point.x + .04), y: clamp(point.y + .04) })) }; changeDraft(value => ({ ...value, items: [...value.items, copy] })); selectIds([copy.id]); }}>Duplicate</button></div>
+        <h3 className="dz-map-fly-title">On this map</h3>
       </> : null}
       <MapLayersPanel items={draft.items} selectedIds={selectedIds} onSelectIds={ids => { chooseTool('select'); selectIds(ids); }} onChangeItems={items => { changeDraft(value => ({ ...value, items })); selectIds(selectedIds.filter(id => items.some(item => item.id === id && !item.hidden && !item.locked))); }} />
     </div>}</div>
-    {leaving && <div className="dz-map-confirm dz-map-leave" role="alertdialog" aria-label="Close without saving"><strong>Close without saving?</strong><p>Your changes to this map go. You can’t undo this.</p><div><button type="button" autoFocus onClick={() => setLeaving(false)}>Keep editing</button><button type="button" onClick={onClose}>Close without saving</button></div></div>}
-  </div></div>;
+  </Window>;
 }
