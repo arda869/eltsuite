@@ -102,7 +102,8 @@ export const longDay = (t: number) => f(t, { weekday: 'long', day: 'numeric', mo
 export const shortDay = (t: number) => f(t, { weekday: 'short', day: 'numeric', month: 'short' });
 const tf = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
 export const clock = (t: number) => tf.format(new Date(t));
-export const clockRange = (a: number, b: number) => tf.formatRange(new Date(a), new Date(b));
+// Past midnight only the times: the browser would put both dates in, in figures.
+export const clockRange = (a: number, b: number) => (sameDay(a, b) ? tf.formatRange(new Date(a), new Date(b)) : `${tf.format(new Date(a))}–${tf.format(new Date(b))}`);
 export const hourLabel = (h: number) => new Date(2020, 0, 1, h).toLocaleTimeString('en-GB', { hour: 'numeric' });
 export function lengthText(mins: number) {
   if (mins < 60) return `${mins} min`;

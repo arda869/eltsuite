@@ -138,10 +138,10 @@ export function NewChat({ dir, onClose, onOpen, group: asGroup = false }: { dir:
     >
       {!group && (
         <div className="msg-starts">
-          <button type="button" className="msg-self-row" onClick={() => setGroup(true)}>
+          {dir.me.role === 'teacher' && <button type="button" className="msg-self-row" onClick={() => setGroup(true)}>
             <span className="msg-av self"><UiIcon name="groups" size={17} /></span>
             <span className="sh-pt"><b>Make a group</b><span className="hint">A chat for two people or more</span></span>
-          </button>
+          </button>}
           <button type="button" className="msg-self-row" disabled={busy} onClick={() => void go([])}>
             <span className="msg-av self"><UiIcon name="pen" size={15} /></span>
             <span className="sh-pt"><b>Notes to self</b><span className="hint">Links and ideas to keep for later</span></span>
@@ -238,9 +238,14 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   // don't see when others have (as in WhatsApp). Learners always share them.
   const prefs = useMsgPrefs(teacher ? me.key : undefined);
   const receipts = !teacher || prefs.receipts !== false;
+  // Nobody is told before we know that this teacher has them on, or while the page is out of sight.
+  const tells = !teacher || (!!prefs.ready && receipts);
   useEffect(() => {
-    markRead(c, me.key, receipts);
-  }, [c.lastAt, receipts]); // eslint-disable-line react-hooks/exhaustive-deps
+    const look = () => void (document.visibilityState === 'visible' && markRead(c, me.key, tells));
+    look();
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+  }, [c.lastAt, tells]); // eslint-disable-line react-hooks/exhaustive-deps
   const [forwarding, setForwarding] = useState<Msg | null>(null);
   const [info, setInfo] = useState<Msg | null>(null);
   useLayoutEffect(() => {
@@ -309,6 +314,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
       const was = { content, replyTo, editing, before: before.current };
       const reply = replyTo ? { id: replyTo.id, name: replyTo.name, text: (replyTo.text || (replyTo.blocks ? 'A task element' : replyTo.share ? replyTo.share.title : '')).slice(0, 120) } : null;
       focusAfterSend.current = keepFocus;
+      if (!editing) nearBottom.current = true; // back down to what was just sent
       if (editing) putBack();
       else reset();
       try {
@@ -473,7 +479,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
         {busy && <span className="hint" role="status">Sending your message…</span>}
         {/* The writing box starts as one line, with its buttons at the right. When the words reach
             them, the box grows and the buttons move under the words, as in Teams. */}
-        {gifOpen && <GifPicker space={'chat:' + c.id} onClose={() => setGifOpen(false)} onPick={(src, alt) => (setGifOpen(false), chime('out'), void sendMsg(c, me, { text: 'GIF', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'picture', attrs: { src, alt, size: 'm', mark: '' } }] }] }, blocks: 0, mentions: [] }).catch(() => setErr('We couldn’t send the GIF. Try again.')))} />}
+        {gifOpen && <GifPicker space={'chat:' + c.id} onClose={() => setGifOpen(false)} onPick={(src, alt) => (setGifOpen(false), (nearBottom.current = true), chime('out'), void sendMsg(c, me, { text: 'GIF', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'picture', attrs: { src, alt, size: 'm', mark: '' } }] }] }, blocks: 0, mentions: [] }).catch(() => setErr('We couldn’t send the GIF. Try again.')))} />}
         <div className={'chat-box' + (tall || rich ? ' tall' : '')} ref={boxRef}>
           <div className={'chat-editor' + (elementsOk ? '' : ' text-only') + (rich ? '' : ' plain')}>
             <TaskEditor handles={false} compact key={edKey} content={content} onChange={onType} label="Message" enterHint={enterSends && !rich ? 'send' : 'enter'} classmates={people} classId={'chat:' + c.id} placeholder={hint} />
@@ -594,7 +600,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
       : words ? [{ label: 'Copy', icon: 'copyall', onClick: () => void navigator.clipboard?.writeText(words).catch(() => {}) } as MenuItem] : []),
     ...(teacher && m.blocks ? [{ label: 'Add to a lesson…', icon: 'import', onClick: onCopy } as MenuItem] : []),
     ...(mine && !isSelf(c) ? [{ label: 'Message info', icon: 'info', onClick: onInfo } as MenuItem] : []),
-    ...(mine ? ['sep', { label: 'Edit', icon: 'edit', onClick: onEdit }, { label: 'Delete', icon: 'trash', danger: true, onClick: remove }] as MenuItem[] : []),
+    ...(mine ? ['sep', ...(m.fwd ? [] : [{ label: 'Edit', icon: 'edit', onClick: onEdit }]), { label: 'Delete', icon: 'trash', danger: true, onClick: remove }] as MenuItem[] : []),
   ];
   return (
     <div
@@ -912,19 +918,19 @@ export function MsgSettings({ uid }: { uid: string }) {
                   Read receipts
                   <span className="hint">{prefs.receipts !== false ? 'Others see when you’ve read their messages, and you see when they’ve read yours' : 'Off: nobody sees when you’ve read, and you don’t see when others have'}</span>
                 </span>
-                <input type="checkbox" checked={prefs.receipts !== false} onChange={(e) => saveMsgPrefs(uid, { ...prefs, receipts: e.target.checked })} />
+                <input type="checkbox" checked={prefs.receipts !== false} onChange={(e) => saveMsgPrefs(uid, { receipts: e.target.checked })} />
               </label>
               <label className="switch-row">
                 <span>
                   Email me about unread messages
                   <span className="hint">A short summary of what’s waiting</span>
                 </span>
-                <input type="checkbox" checked={prefs.email} onChange={(e) => saveMsgPrefs(uid, { ...prefs, email: e.target.checked })} />
+                <input type="checkbox" checked={prefs.email} onChange={(e) => saveMsgPrefs(uid, { email: e.target.checked, after: prefs.after })} />
               </label>
               {prefs.email && (
                 <label className="field msg-after">
                   When they stay unread for
-                  <NSelect aria-label="When they stay unread for" value={prefs.after} onChange={(e) => saveMsgPrefs(uid, { ...prefs, after: Number(e.target.value) })}>
+                  <NSelect aria-label="When they stay unread for" value={prefs.after} onChange={(e) => saveMsgPrefs(uid, { after: Number(e.target.value) })}>
                     {AFTER.map(([m, l]) => (
                       <option key={m} value={m}>
                         {l}

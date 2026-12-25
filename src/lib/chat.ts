@@ -8,7 +8,7 @@ import { onDisconnect, onValue, ref, remove, set } from 'firebase/database';
 import type { AnswerKey } from './questions';
 import { oldIcon } from '../emoji/icons';
 import { groupWith, groupWithout, managesGroup } from './groupMembers';
-import { lastAfter, previewOf, type LastLine } from './chatLast';
+import { isHidden, lastAfter, lastIsHidden, previewOf, reopenedAt, type LastLine } from './chatLast';
 
 // Messages. Learners write to classmates and their teachers; teachers write to learners in
 // their classes and to colleagues. Chats are one to one or groups. A message is rich: the
@@ -74,7 +74,7 @@ export function useChats(me?: string) {
       { includeMetadataChanges: true },
       (s) => {
         if (s.empty && s.metadata.fromCache) return;
-        setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Chat, 'id'>) })).filter((c) => !((c.hidden?.[me] ?? 0) >= c.lastAt)).sort((a, b) => b.lastAt - a.lastAt));
+        setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Chat, 'id'>) })).filter((c) => !isHidden(c, me)).map((c) => (lastIsHidden(c, me) ? { ...c, last: undefined } : c)).sort((a, b) => b.lastAt - a.lastAt));
       },
       () => setList([]),
     );
@@ -108,6 +108,8 @@ export function useMessageHistory(chatId?: string) {
   return { msgs: list, hasOlder, loadOlder: () => setPageSize((size) => size + 200) };
 }
 
+// Opening a chat they deleted from their own list: it is back, without what was written before.
+const showAgain = async (c: Chat, me: string) => { if (isHidden(c, me)) await updateDoc(doc(col, c.id), { [`hidden.${me}`]: reopenedAt(c.hidden![me]) }); };
 // One to one chats have a fixed id, so the same two people always meet in the same chat.
 export async function openChat(me: Person, others: Person[], title = ''): Promise<string> {
   const people = [me, ...others.filter((o) => o.key !== me.key)];
@@ -129,6 +131,7 @@ export async function openChat(me: Person, others: Person[], title = ''): Promis
     const ref = doc(col, id);
     const s = await getDoc(ref).catch(() => null);
     if (!s?.exists()) await setDoc(ref, { ...base, kind: 'dm' });
+    else await showAgain({ ...(s.data() as Chat), id }, me.key);
     return id;
   }
   if (people.length === 2) {
@@ -136,6 +139,7 @@ export async function openChat(me: Person, others: Person[], title = ''): Promis
     const ref = doc(col, id);
     const s = await getDoc(ref).catch(() => null);
     if (!s?.exists()) await setDoc(ref, { ...base, kind: 'dm' });
+    else await showAgain({ ...(s.data() as Chat), id }, me.key);
     return id;
   }
   const r = await addDoc(col, { ...base, kind: 'group', title: title.trim() || people.map((p) => p.name.split(' ')[0]).join(', ') });
@@ -146,6 +150,7 @@ export async function openClassChat(me: Person, c: { id: string; name: string },
   const mine = await getDocs(query(col, where('members', 'array-contains', me.key)));
   const there = mine.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Chat, 'id'>) })).find((x) => x.kind === 'group' && x.classId === c.id && x.title === c.name);
   if (!there) return openChat(me, learners, c.name);
+  await showAgain(there, me.key);
   const joined = learners.filter((l) => !there.members.includes(l.key));
   if (joined.length && managesGroup(there, me.key)) await addToGroup(there, joined);
   return there.id;
@@ -321,7 +326,7 @@ export function setSounds(on: boolean) {
 }
 
 // Each teacher chooses whether unread messages come by email, and after how long.
-export type MsgPrefs = { email: boolean; after: number; receipts?: boolean }; // after: minutes. receipts: off hides when you've read, and when others have
+export type MsgPrefs = { email: boolean; after: number; receipts?: boolean; ready?: boolean }; // ready: read from the account, not still the usual ones. after: minutes. receipts: off hides when you've read, and when others have
 export const AFTER: [number, string][] = [
   [15, '15 minutes'],
   [60, '1 hour'],
@@ -330,17 +335,18 @@ export const AFTER: [number, string][] = [
   [4320, '3 days'],
 ];
 export function useMsgPrefs(uid?: string) {
-  const [p, setP] = useState<MsgPrefs>({ email: false, after: 60, receipts: true });
+  const [p, setP] = useState<MsgPrefs>({ ready: false, email: false, after: 60, receipts: true });
   useEffect(() => {
     if (!uid) return;
     return onSnapshot(doc(db, 'users', uid), (s) => {
       const v = s.data()?.msgPrefs as Partial<MsgPrefs> | undefined;
-      setP({ email: !!v?.email, after: v?.after ?? 60, receipts: v?.receipts !== false });
+      setP({ ready: true, email: !!v?.email, after: v?.after ?? 60, receipts: v?.receipts !== false });
     }, () => {});
   }, [uid]);
   return p;
 }
-export const saveMsgPrefs = (uid: string, p: MsgPrefs) => updateDoc(doc(db, 'users', uid), { msgPrefs: p });
+// Only what was changed: the rest may not have been read yet.
+export const saveMsgPrefs = (uid: string, p: Partial<Omit<MsgPrefs, 'ready'>>) => updateDoc(doc(db, 'users', uid), Object.fromEntries(Object.entries(p).map(([k, v]) => ['msgPrefs.' + k, v])));
 
 // Answers to a message's questions. The sender gets all of them; anyone else gets their own, and
 // everyone's once they have answered, if the sender allowed that.

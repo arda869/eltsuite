@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import type { Occurrence } from '../../lib/sessions';
 import { UiIcon } from '../../components/UiIcon';
 import type { Anchor } from './Pop';
-import { addDays, atMinutes, clock, clockRange, DAY, hourLabel, isToday, lengthText, minutesOf, snap, snapDown, SNAP, startOfDay } from './dates';
+import { addDays, atMinutes, clock, clockRange, hourLabel, isToday, lengthText, minutesOf, snap, snapDown, SNAP, startOfDay } from './dates';
 
 // The Day and Week views: hours down the side, a column a day. Drag across empty time to add a
 // session over it; drag a session to move it, or its lower edge to make it longer or shorter.
@@ -197,7 +197,7 @@ export function TimeGrid({
             ))}
           </div>
           {days.map((d, col) => {
-            const mine = placed.filter((e) => startOfDay(e.o.start) === d);
+            const mine = placed.filter((e) => startOfDay(e.o.start) === d || (e.o.start < d && e.o.end > d)); // and what goes on past midnight
             const today = isToday(d);
             const moving = drag?.kind === 'move' && drag.moved ? drag : null;
             const landing = moving && dayIndex(days, moving.ev.o.start) + moving.dd === col ? moving : null;
@@ -224,11 +224,12 @@ export function TimeGrid({
                 {lanes(mine).map(({ ev, lane, of }) => {
                   const o = ev.o;
                   const resizing = drag?.kind === 'resize' && drag.moved && drag.ev.key === ev.key ? drag : null;
-                  const mins = resizing ? resizing.mins : (Math.min(o.end, d + DAY) - o.start) / 60000;
-                  const st = minutesOf(o.start);
+                  const on = o.start < d; // the rest of one that began the day before
+                  const mins = on ? (Math.min(o.end, addDays(d, 1)) - d) / 60000 : resizing ? resizing.mins : (Math.min(o.end, addDays(d, 1)) - o.start) / 60000;
+                  const st = on ? 0 : minutesOf(o.start);
                   const style = { top: st * PX, height: Math.max(LEAST, mins * PX - 2), left: `calc(${(lane / of) * 100}% + 2px)`, width: `calc(${100 / of}% - ${of > 1 ? 3 : 8}px)`, ['--ev' as string]: ev.color } as CSSProperties;
                   const lifted = moving?.ev.key === ev.key;
-                  return <Block key={ev.key} ev={ev} style={style} mins={mins} start={o.start} cls={(lifted ? ' lifted' : '') + (resizing ? ' sizing' : '') + (picked === ev.key ? ' picked' : '') + (o.end < now ? ' past' : '')} onDown={(e, kind) => ev.edit && begin(e, kind === 'resize' ? { kind, ev, mins: Math.round((o.end - o.start) / 60000), moved: false } : { kind: 'move', ev, dd: 0, dm: 0, moved: false }, col)} onClick={(el) => !eat.current && onPick(ev, el)} />;
+                  return <Block key={ev.key} ev={ev} on={on} style={style} mins={mins} start={o.start} cls={(lifted ? ' lifted' : '') + (resizing ? ' sizing' : '') + (picked === ev.key ? ' picked' : '') + (o.end < now ? ' past' : '')} onDown={(e, kind) => ev.edit && begin(e, kind === 'resize' ? { kind, ev, mins: Math.round((o.end - o.start) / 60000), moved: false } : { kind: 'move', ev, dd: 0, dm: 0, moved: false }, col)} onClick={(el) => !eat.current && onPick(ev, el)} />;
                 })}
                 {landing && (() => {
                   const o = landing.ev.o;
@@ -259,11 +260,11 @@ export function TimeGrid({
 }
 const dayIndex = (days: number[], t: number) => days.indexOf(startOfDay(t));
 
-function Block({ ev, style, mins, start, cls, preview, onDown, onClick }: { ev: GridEv; style: CSSProperties; mins: number; start: number; cls: string; preview?: boolean; onDown?: (e: React.PointerEvent, kind: 'move' | 'resize') => void; onClick?: (at: Anchor) => void }) {
+function Block({ ev, style, mins, start, cls, preview, on, onDown, onClick }: { ev: GridEv; style: CSSProperties; mins: number; start: number; cls: string; preview?: boolean; on?: boolean; onDown?: (e: React.PointerEvent, kind: 'move' | 'resize') => void; onClick?: (at: Anchor) => void }) {
   const o = ev.o;
   const short = mins <= 35, tight = mins <= 20 ? ' tight' : '';
   const end = start + mins * 60000;
-  const when = clockRange(start, end);
+  const when = clockRange(start, preview || cls.includes('sizing') ? end : o.end);
   const label = `${o.s.title || 'Untitled'}, ${new Date(start).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}, ${when}, ${ev.where}${ev.sub ? ', ' + ev.sub : ''}`;
   const body = (
     <>
@@ -300,7 +301,7 @@ function Block({ ev, style, mins, start, cls, preview, onDown, onClick }: { ev: 
     >
       {body}
       {cls.includes('sizing') && <span className="ttb-ev-len">{lengthText(Math.round(mins))}</span>}
-      {ev.edit && !o.s.id.startsWith('i:') && (
+      {ev.edit && !on && !o.s.id.startsWith('i:') && (
         <span
           className="ttb-ev-grip"
           aria-hidden="true"

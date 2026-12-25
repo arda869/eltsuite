@@ -9,7 +9,7 @@ import { useAppOn, useOrgColleagues, useTeacherProfile } from '../../lib/admin';
 import { ask, tell } from '../../lib/ask';
 import { useAuth } from '../../lib/auth';
 import { chatDraft } from '../../lib/drafts';
-import { chatTitle, deleteChat, deletesForAll, isSelf, markRead, openChat, unreadIn, useChats, withShownNames, type Chat, type Person } from '../../lib/chat';
+import { chatTitle, deleteChat, deletesForAll, isSelf, markRead, openChat, unreadIn, useChats, useMsgPrefs, withShownNames, type Chat, type Person } from '../../lib/chat';
 import { useTeacherClasses } from '../../lib/coteach';
 import { useDirectory } from '../../lib/directory';
 import { isProxyTab } from '../../lib/proxy';
@@ -197,9 +197,10 @@ function People() {
     }
   };
   const dropItem = (c: Chat): MenuItem => ({ label: deletesForAll(c, me?.key ?? '') && !isSelf(c) ? 'Delete chat for everyone' : 'Delete chat', icon: 'trash', danger: true, onClick: () => void drop(c) });
+  const prefs = useMsgPrefs(teacher ? me?.key : undefined);
   const rowMenu = (c: Chat): MenuItem[] => [
     { label: 'Open', icon: 'message', onClick: () => openC(c.id) },
-    ...(unreadIn(c, me?.key ?? '') ? [{ label: 'Mark as read', icon: 'check', onClick: () => void markRead(c, me!.key) } as MenuItem] : []),
+    ...(unreadIn(c, me?.key ?? '') ? [{ label: 'Mark as read', icon: 'check', onClick: () => void markRead(c, me!.key, !teacher || (!!prefs.ready && prefs.receipts !== false)) } as MenuItem] : []),
     'sep',
     dropItem(c),
   ];
@@ -245,7 +246,7 @@ function People() {
   const add = (id: string, label: string, rows: Row[]) => void (rows.length && sections.push({ id, label, rows }));
   const learnersOf = (dir?.groups ?? []).filter((g) => g.id !== 'colleagues').map((g) => ({ ...g, people: g.people.filter((p) => p.role === 'learner') }));
   if (me && chats && looking) {
-    const hits = chats.filter((c) => chatTitle(c, me.key).toLowerCase().includes(looking) || Object.values(c.names).some((n) => n.toLowerCase().includes(looking)));
+    const hits = chats.filter((c) => chatTitle(c, me.key).toLowerCase().includes(looking) || Object.entries(c.names).some(([k, n]) => k !== me.key && n.toLowerCase().includes(looking)));
     const mates = withColleagues ? (book ?? []).map((m) => ({ m, r: matchOf(m, q, org, profiles[m.id]) })).filter((x) => x.r.hit && !hits.some((c) => c.id === dms.get(x.m.id)?.id)) : [];
     add('chats', 'Chats', hits.map(chatRow));
     if (teacher) {
@@ -285,7 +286,7 @@ function People() {
 
   const plusRef = useRef<HTMLButtonElement>(null); // a window opened from the menu gives the focus back here
   const plus: MenuItem[] = [
-    ...(withChats ? [{ label: 'New chat', icon: 'message', onClick: () => (plusRef.current?.focus(), setCreating('chat')) }, { label: 'New group', icon: 'groups', onClick: () => (plusRef.current?.focus(), setCreating('group')) }] : []),
+    ...(withChats ? [{ label: 'New chat', icon: 'message', onClick: () => (plusRef.current?.focus(), setCreating('chat')) }, ...(teacher ? [{ label: 'New group', icon: 'groups', onClick: () => (plusRef.current?.focus(), setCreating('group')) }] : [])] : []),
     ...(canInvite ? [...(withChats ? ['sep' as const] : []), { label: 'Invite a colleague…', icon: 'link', onClick: () => goto({ invite: '' }) }] : []),
   ];
 

@@ -474,7 +474,7 @@ function DockList({ me, chats, onOpen, onNew }: { me: string; chats: Chat[]; onO
           }} />
         </label>
         {dir && onNew && (
-          <button type="button" className="pp-plus" aria-label="New" data-tip="New chat or group" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, [{ label: 'New chat', icon: 'message', onClick: () => onNew() }, { label: 'New group', icon: 'groups', onClick: () => onNew(true) }])}>
+          <button type="button" className="pp-plus" aria-label="New" data-tip={dir.me.role === 'teacher' ? 'New chat or group' : 'New chat'} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, [{ label: 'New chat', icon: 'message', onClick: () => onNew() }, ...(dir.me.role === 'teacher' ? [{ label: 'New group', icon: 'groups', onClick: () => onNew(true) }] : [])])}>
             <UiIcon name="plus" size={18} />
           </button>
         )}

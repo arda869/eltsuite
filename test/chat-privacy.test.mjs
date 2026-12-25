@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { mixesClasses } from '../src/lib/groupMembers.ts';
-import { lastAfter, previewOf } from '../src/lib/chatLast.ts';
+import { isHidden, lastAfter, lastIsHidden, previewOf, reopenedAt } from '../src/lib/chatLast.ts';
 
 const L = (key, classId) => ({ key, name: key, role: 'learner', classId });
 const T = (key) => ({ key, name: key, role: 'teacher' });
@@ -35,6 +35,17 @@ test('the list shows what the last message says now', () => {
   assert.equal(lastAfter({ last, lastAt: 5 }, { ...m, id: 'm0' }), null, 'an earlier message leaves the line alone');
   assert.equal(lastAfter({ last: { ...last, id: undefined }, lastAt: 5 }, m).text, 'The new words', 'older chats have no message id');
   assert.equal(previewOf({ share: { title: 'Unit 1' } }), 'Shared “Unit 1”');
+});
+
+test('a chat deleted from my list can be opened again, without its old messages', () => {
+  const c = { lastAt: 100, hidden: { ana: 150 } };
+  assert.equal(isHidden(c, 'ana'), true);
+  assert.equal(isHidden(c, 'ben'), false);
+  const again = { ...c, hidden: { ana: reopenedAt(150) } };
+  assert.equal(isHidden(again, 'ana'), false);
+  assert.equal(lastIsHidden(again, 'ana'), true, 'the list does not show the words deleted before');
+  assert.equal(lastIsHidden({ ...again, lastAt: 200 }, 'ana'), false, 'a new message shows');
+  assert.equal(isHidden({ ...again, hidden: { ana: 300 }, lastAt: 200 }, 'ana'), true, 'deleted again');
 });
 
 test('a file sent in a chat never changes what someone could already do with it', async () => {
