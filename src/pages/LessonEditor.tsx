@@ -1510,8 +1510,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
 
   // An action chosen from the right-click menu, once its task is the open one.
   const [rowNext, setRowNext] = useState<{ id: string; run: 'who' | 'versions' | 'make' } | null>(null);
+  const rowDone = useRef<typeof rowNext>(null);
   useEffect(() => {
-    if (!rowNext || task?.id !== rowNext.id || !draft || !editorKey.startsWith(rowNext.id + ':')) return;
+    // Once for each choice: another render can come before the state is empty, and two Version Bs were made.
+    if (!rowNext || rowDone.current === rowNext || task?.id !== rowNext.id || !draft || !editorKey.startsWith(rowNext.id + ':')) return;
+    rowDone.current = rowNext;
     setRowNext(null);
     if (rowNext.run === 'make') void newVersion('B'); else setTaskDialog(rowNext.run);
   }); // eslint-disable-line react-hooks/exhaustive-deps
