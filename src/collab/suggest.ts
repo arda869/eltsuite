@@ -57,7 +57,7 @@ function strike(tr: Transaction, from: number, to: number, a: Author, ins: MarkT
     if (b0 <= a0) return false;
     const mine = n.marks.find((m) => m.type === ins && m.attrs.by === a.by);
     if (mine) own.push([a0, b0]);
-    else if (!n.marks.some((m) => m.type === del)) others.push([a0, b0, overOf(n.marks.find((m) => m.type === ins))]);
+    else if (!n.marks.some((m) => m.type === del)) others.push([a0, b0, overOf(n.marks, ins)]);
     return false;
   });
   others.forEach(([x, y, over]) => tr.addMark(x, y, del.create({ ...a, over })));

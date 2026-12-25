@@ -12,4 +12,9 @@ const versionFile = (): Plugin => ({
   },
 });
 
-export default defineConfig({ plugins: [emojiWords(), react(), versionFile()], define: { __BUILD__: JSON.stringify(BUILD) } });
+export default defineConfig({
+  plugins: [emojiWords(), react(), versionFile()],
+  // The check of suggestions (functions/collab) is shared with the server, which has a Yjs of its own.
+  resolve: { dedupe: ['yjs'] },
+  define: { __BUILD__: JSON.stringify(BUILD) },
+});
