@@ -28,7 +28,8 @@ try {
   const open = async (p, id) => { await p.goto(`${base}/doc/${id}`); await ready(p); };
   const put = async (p, ...content) => { await ed(p, (e, c) => { e.commands.setContent({ type: 'doc', content: c }); }, content); await p.waitForTimeout(400); };
   const lines = (p) => ed(p, (e) => { const out = []; e.state.doc.descendants((n) => { if (!n.isTextblock) return true; let s = ''; n.forEach((c) => { const m = c.marks.map((x) => x.type.name); s += c.isText ? (m.includes('suggestDel') ? `[-${c.text}-]` : m.includes('suggestIns') ? `{+${c.text}+}` : c.text) : `<${c.type.name}>`; }); out.push(s); return false; }); return out; });
-  const choose = (p, words, len) => ed(p, (e, [w, n]) => { let at = -1; e.state.doc.descendants((x, pos) => { if (at < 0 && x.isText && x.text.includes(w)) at = pos + x.text.indexOf(w); }); e.commands.focus(); e.commands.setTextSelection({ from: at, to: at + n }); }, [words, len ?? words.length]);
+  const choose = (p, words, len) => ed(p, (e, [w, n]) => { let at = -1; e.state.doc.descendants((x, pos) => { if (at < 0 && x.isText && x.text.includes(w)) at = pos + x.text.indexOf(w); }); e.view.focus(); e.commands.setTextSelection({ from: at, to: at + n }); // at once: Tiptap’s own focus waits for the next frame, and the first key is pressed before it
+    }, [words, len ?? words.length]);
   const pick = async (p, top, ...path) => {
     await p.locator('.dp-bar, .dp').first().getByRole('menuitem', { name: top, exact: true }).click();
     for (const [i, name] of path.entries()) {
