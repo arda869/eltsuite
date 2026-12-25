@@ -119,7 +119,7 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
             </div>
             <div className="hb-act-row">
               {canAdapt && <button type="button" className="hb-btn" onClick={() => setDialog('adapt')}><UiIcon name="ai" size={15} />Adapt for my class</button>}
-              {onSaveChange && <button type="button" className={'hb-btn hb-save' + (saved ? ' on' : '')} aria-pressed={saved} onClick={() => { if (!saved) recordResourceMetric(activity.id, 'save'); onSaveChange(); }}><UiIcon name="bookmark" size={16} />{saved ? 'Saved' : 'Save'}</button>}
+              {onSaveChange && <button type="button" className={'hb-btn hb-save' + (saved ? ' on' : '')} aria-pressed={saved} onClick={onSaveChange}><UiIcon name="bookmark" size={16} />{saved ? 'Saved' : 'Save'}</button>}
             </div>
             <p className="hb-pv-note">Teach live copies it to your files, so you can teach it again or change it.{taughtBefore && <> <button type="button" className="hb-link" onClick={() => navigate(`/resource-hub/lesson/${encodeURIComponent(historyId)}/history`)}>Lessons you taught from here before</button></>}</p>
             {live.error?.id === activity.id && <p role="alert" className="rll-error">{live.error.text}</p>}

@@ -6,7 +6,7 @@ import { db } from '../lib/firebase';
 import { collection, getDocs } from 'firebase/firestore';
 import { Select } from '../components/Select';
 import { useAuth } from '../lib/auth';
-import { allTeacherClasses } from '../lib/coteach';
+import { allTeacherClasses, canEdit } from '../lib/coteach';
 import { updateItem, type ClassDoc, type Item } from '../lib/classes';
 import { appendTasksFromImport, createLessonFromImport, visibleTaskCount } from '../lib/transfer';
 import { tasksCol } from '../lib/tasks';
@@ -46,7 +46,7 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
   useEffect(() => {
     if (!user) return;
     let active = true;
-    allTeacherClasses(user.uid).then(rows => { if (active) { const available = rows.filter(row => row.status === 'active'); setClasses(available); const preferred = available.find(row => row.id === preferredClassId); if (preferred) { setClassId(current => current || preferred.id); if (levelChangeSuggested(activity.level, preferred.level)) setChanges(current => current.length ? current : ['level']); } } })
+    allTeacherClasses(user.uid).then(rows => { if (active) { const available = rows.filter(row => row.status === 'active' && canEdit(row, user.uid)); setClasses(available); const preferred = available.find(row => row.id === preferredClassId); if (preferred) { setClassId(current => current || preferred.id); if (levelChangeSuggested(activity.level, preferred.level)) setChanges(current => current.length ? current : ['level']); } } })
       .catch(() => { if (active) { setClasses([]); setError('We couldn’t load your Classes. Check your connection and try again.'); } });
     return () => { active = false; };
   }, [user, preferredClassId]);
