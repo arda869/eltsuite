@@ -414,12 +414,15 @@ jobs:
           node functions/notifications/check-binding.mjs
           node scripts/check-learning-binding.mjs
 
-      # Once: people who can only suggest had a grant to write until the server checked their suggestions.
-      # After the functions, because the sharing triggers must already know the new grant.
-      - name: Work out again who may only suggest in documents
+      # People who can only suggest had a grant to write until the server checked their suggestions. This only says
+      # what working their access out again would change; it writes nothing. The step that writes comes in a release
+      # of its own, once these numbers have been looked at.
+      - name: What working out document access again would change (nothing is written)
+        continue-on-error: true
+        timeout-minutes: 10
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
-        run: node scripts/collab-suggest-access.mjs --write
+        run: node scripts/collab-suggest-access.mjs
 
       - name: Deploy Firestore indexes and expiry policies
         env:
