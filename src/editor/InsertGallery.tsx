@@ -262,9 +262,8 @@ const PREVIEW: Record<string, () => ReactNode> = {
   'pq-transform': () => (
     <span className="gl-col">
       <Sent>I last saw him in May.</Sent>
-      <b className="gl-stem">SINCE</b>
       <Sent>
-        I <Gap pen="haven't seen him since" w={90} /> May.
+        I <Gap pen="haven't seen him since" w={90} /> <b className="gl-stem">SINCE</b> May.
       </Sent>
     </span>
   ),

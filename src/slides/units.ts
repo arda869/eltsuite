@@ -56,7 +56,7 @@ function packUnits(c: Ctx, node: NonNullable<Block['from']>, made: Block[]): Uni
     }
     case 'transform': {
       const min = Number(data.min) || 0, max = Number(data.max) || 0, range = min && max ? (min === max ? `${min}` : `${min}–${max}`) : max ? `up to ${max}` : min ? `at least ${min}` : '';
-      return ps.length < 3 ? null : [words(c, first, { kind: 'question', keep: true }), { ...indented(c, words(c, c.th.style === 'exam' ? ps[1].runs.map((r) => ({ ...r, kw: undefined })) : ps[1].runs, { lead: 1.12 }), 18), keep: true, gap: 0.5 }, words(c, ps[2].runs, { kind: 'question', keep: !!range, gap: 0.45 }), ...(range ? [{ ...indented(c, hint(c, `${range} words, using the word in capitals`, [], { keep: false }), 18), gap: 0.35 }] : [])];
+      return ps.length < 2 ? null : [words(c, first, { kind: 'question', keep: true }), words(c, ps[1].runs, { kind: 'question', keep: !!range, gap: 0.45 }), ...(range ? [{ ...indented(c, hint(c, `${range} words, using the word in capitals`, [], { keep: false }), 18), gap: 0.35 }] : [])];
     }
     case 'highlight': {
       const k = said.findIndex((r) => r.t === ' ');

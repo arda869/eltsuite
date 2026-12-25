@@ -39,3 +39,8 @@
 @media (pointer: coarse) {
   .task-frame[data-density='dense'] .frame-body :is(.mcq-q .opt, .stacked-choice .opt, .match-item, .bank-word, .pq-odd-chip, .pq-pin, .pq-sent, .rf-person, .rf-pill, .rf-check, .reveal-btn, .st-next, .ca-fsw-row button) { min-height: 32px; }
 }
+
+/* A word list stops where its words end, and how to use it sits beside it. */
+.task-frame[data-density='dense'] .word-bank-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+.task-frame[data-density='dense'] .word-bank { width: fit-content; max-width: 100%; }
+.task-frame[data-density='dense'] .bank-hint { margin-top: 0; }

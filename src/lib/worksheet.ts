@@ -648,8 +648,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
             break;
           case 'transform':
             cur.push({ kind: 'p', runs: [...pre, ...richOr(a, 'first', String(d.first ?? ''))] });
-            cur.push({ kind: 'p', runs: [{ t: String(d.keyWord ?? '').toUpperCase(), bold: true, kw: true }] });
-            cur.push({ kind: 'p', runs: [...richOr(a, 'before', String(d.before ?? '')), { t: ' ' }, { blank: 24 }, { t: ' ' }, ...richOr(a, 'after', String(d.after ?? ''))] });
+            cur.push({ kind: 'p', runs: [...richOr(a, 'before', String(d.before ?? '')), { t: ' ' }, { blank: 24 }, { t: ' ' }, ...(d.keyWord ? [{ t: String(d.keyWord).toUpperCase(), bold: true, kw: true, stem: true }, { t: ' ' }] : []), ...richOr(a, 'after', String(d.after ?? ''))] });
             break;
           case 'highlight': {
             const instr: Run[] = richWordsOf(a, 'instruction') ? richOr(a, 'instruction', '') : [{ t: String(d.instruction ?? ''), bold: true }];

@@ -195,7 +195,6 @@ function Transform({ id, data, value, onChange, result, locked, num, hideAnswers
         {num(id)}
         <AttrWords attrs={attrs} field="first" text={String(data.first ?? '')} classId={classId} />
       </p>
-      <span className="pq-key">{data.keyWord}</span>
       <p className="pq-second">
         <AttrWords attrs={attrs} field="before" text={String(data.before ?? '')} classId={classId} />{' '}
         {result ? (
@@ -206,13 +205,15 @@ function Transform({ id, data, value, onChange, result, locked, num, hideAnswers
         ) : (
           <GapInput min={14} className="pq-tr-input" aria-label="Your answer" value={v} disabled={locked} onChange={(e) => onChange?.(e.target.value)} />
         )}{' '}
+        {/* The word to use sits by the gap, so a question takes two lines, not three. */}
+        {data.keyWord && <><span className="pq-key">{data.keyWord}</span>{' '}</>}
         <AttrWords attrs={attrs} field="after" text={String(data.after ?? '')} classId={classId} />
+        {range && (
+          <span className={'hint pq-count' + ((data.max && n > data.max) || (data.min && v && n < data.min) ? ' off' : '')}>
+            {n} {n === 1 ? 'word' : 'words'} · {range}, using the word in capitals
+          </span>
+        )}
       </p>
-      {range && (
-        <span className={'hint pq-count' + ((data.max && n > data.max) || (data.min && v && n < data.min) ? ' off' : '')}>
-          {n} {n === 1 ? 'word' : 'words'} · {range}, using the word in capitals
-        </span>
-      )}
     </div>
   );
 }

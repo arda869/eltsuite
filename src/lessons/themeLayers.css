@@ -145,11 +145,10 @@
 .task-frame[data-lesson-style='exam'] :is(.pq-tok, .pq-odd-chip) { font: 400 16px var(--exam-face); border-radius: 0; border: 1px solid transparent; background: none; color: var(--x-ink); }
 .task-frame[data-lesson-style='exam'] :is(.pq-tok.on, .pq-odd-chip.on) { border-color: var(--x-ink); background: var(--x-wash); }
 .task-frame[data-lesson-style='exam'] .pq-tok.hl.on { background: none; border-color: transparent; text-decoration: underline 2px var(--x-ink); text-underline-offset: 4px; }
-.task-frame[data-lesson-style='exam'] .pq-key { display: block; width: fit-content; border: 0; padding: 0; margin: calc(6px * var(--dn-space, 1)) 0 calc(4px * var(--dn-space, 1)) 30px; font: 700 16px var(--exam-face); text-transform: uppercase; letter-spacing: .04em; background: none; color: var(--x-ink); }
+.task-frame[data-lesson-style='exam'] .pq-key { border: 0; padding: 0; font: 700 16px var(--exam-face); letter-spacing: .04em; background: none; color: var(--x-ink); vertical-align: baseline; }
 .task-frame[data-lesson-style='exam'] .pq-first, .task-frame[data-lesson-style='exam'] .pq-second { font: 400 16px/calc(2 * var(--dn-line, 1)) var(--exam-face); }
-.task-frame[data-lesson-style='exam'] .pq-second { margin-left: 30px; }
 .task-frame[data-lesson-style='exam'] .pq-tr-input { min-width: 14em !important; }
-.task-frame[data-lesson-style='exam'] .pq-count { display: inline-block; margin-left: 30px; font: 700 12px var(--exam-face); color: var(--x-ink); border: 1px solid var(--x-ink); padding: 1px 8px; }
+.task-frame[data-lesson-style='exam'] .pq-count { font: 400 13px var(--exam-face); color: var(--x-muted); }
 .task-frame[data-lesson-style='exam'] .pq-gslot { display: inline-flex; align-items: stretch; border: 1px solid var(--x-ink); border-radius: 0; background: #fff; vertical-align: middle; }
 .task-frame[data-lesson-style='exam'] .pq-gslot-n { display: inline-flex; align-items: center; justify-content: center; background: var(--x-cell); font: 700 15px var(--exam-face); }
 .task-frame[data-lesson-style='exam'] .pq-gslot-letter { display: inline-flex; align-items: center; justify-content: center; font: 700 16px var(--exam-face); }

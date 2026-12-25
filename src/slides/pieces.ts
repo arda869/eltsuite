@@ -292,7 +292,7 @@ export function pills(c: Ctx, list: Pill[], o: { right?: number; as?: 'bank' | '
     draw: (size, at, mode) => {
       const p = plan(size, at.w), out: El[] = [], box = { x: at.x, y: at.y, w: at.w, h: p.all };
       if (as === 'tray') out.push({ k: 'shape', name: 'Words to move', shape: 'round', radius: 12 * p.P, ...box, line: exam ? th.ink : th.line, lw: 1, dash: true });
-      else if (bank) out.push({ k: 'shape', name: 'Word box', shape: 'round', radius: 4 * p.P, ...box, fill: th.tint2 });
+      else if (bank) out.push({ k: 'shape', name: 'Word box', shape: 'round', radius: 4 * p.P, ...box, ...(th.space < 1 ? { w: p.padX * 2 + Math.max(...p.rows.map((r) => (r.length ? r[r.length - 1].x + r[r.length - 1].w : 0))) } : {}), fill: th.tint2 });
       if (!o.moved || mode === 'ask') p.rows.forEach((row, r) => row.forEach((it) => {
         const on = mode === 'answers' && o.right === it.i, spot = { x: at.x + p.padX + it.x, y: at.y + p.padY + r * (p.h + p.down), w: it.w, h: p.h };
         if (young) out.push(...tileEls(th, spot, p.P, on, { radius: 12 }), ...textEls('Word', it.paras(mode), spot, th, { valign: 'middle' }));

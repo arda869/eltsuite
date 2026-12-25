@@ -111,7 +111,7 @@ p { margin-bottom: 1.1mm; }
 /* Every element's own space, above, below and between its rows; a box, mostly frame, gives the most. */
 .col .unit { --dn-space: ${own ? 0.7 : 0.6}; }
 .col .unit .tbox { --dn-space: .5; --dn-side: .7; }
-.col .cal-p td { height: 6.6mm; } .col .ck-p-face { width: 30mm; height: 30mm; } .col .cuew-card { padding-block: 2.4mm; } .col .ws-ref { padding-bottom: .8mm; margin-bottom: 1.4mm; } .col .tl { margin: 1.2mm 0 2.4mm; } .col .fs { row-gap: 1.8mm; }
+.col .wordbox { width: fit-content; max-width: 100%; } .col .cal-p td { height: 6.6mm; } .col .ck-p-face { width: 30mm; height: 30mm; } .col .cuew-card { padding-block: 2.4mm; } .col .ws-ref { padding-bottom: .8mm; margin-bottom: 1.4mm; } .col .tl { margin: 1.2mm 0 2.4mm; } .col .fs { row-gap: 1.8mm; }
 .col table.grid:not(.board) td { height: ${own ? 6 : 5.4}mm; }
 .col > .unit:last-child:not(.section) { padding-bottom: 0; }
 ${closer}

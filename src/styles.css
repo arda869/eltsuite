@@ -1445,8 +1445,8 @@ mark.hl { color: inherit; padding: 0.05em 0.15em; margin: 0 -0.05em; border-radi
 .tbox.s-speech .bubble { min-width: calc(var(--step) + 12px); }
 .tbox.s-speech.side-right { align-items: flex-start; padding-left: var(--step); }
 .tbox.s-speech.side-right .bubble { border-radius: 4px; border-top-left-radius: 0; }
-.tbox.s-speech .bubble::after { content: ''; position: absolute; top: 0; left: 100%; width: 11px; height: 14px; background: var(--tone); clip-path: polygon(0 0, 100% 0, 0 100%); }
-.tbox.s-speech.side-right .bubble::after { left: auto; right: 100%; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.tbox.s-speech .bubble::after { content: ''; position: absolute; top: 0; left: calc(100% - 1px); width: 12px; height: 14px; background: var(--tone); clip-path: polygon(0 0, 100% 0, 0 100%); }
+.tbox.s-speech.side-right .bubble::after { left: auto; right: calc(100% - 1px); clip-path: polygon(0 0, 100% 0, 100% 100%); }
 .tbox.s-speech .speaker { display: block; margin: 0 0 1px; font: 700 13px/1.4 var(--sans); text-align: left; color: var(--tone-ink); }
 .tbox.s-speech input.speaker { field-sizing: content; min-width: 14ch; max-width: 100%; }
 .tbox.s-speech .tbox-body :is(p, .para) { margin: 0; }
@@ -2219,9 +2219,9 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .bank-word.wrong { border-color: #d9aaa3; color: var(--wrong) !important; }
 .pq-belongs { font-family: var(--sans); font-size: 12px; color: var(--right); }
 .pq-first { margin: 0 0 calc(6px * var(--dn-space, 1)); }
-.pq-key { display: inline-block; margin: 0 0 calc(6px * var(--dn-space, 1)) 22px; padding: 2px 12px; border: 1.5px solid var(--ink); border-radius: 4px; font-family: var(--sans); font-weight: 700; letter-spacing: 0.12em; }
-.pq-second { margin: 0 0 0 22px; line-height: calc(2 * var(--dn-line, 1)); }
-.pq-count { display: block; margin-left: 22px; font-size: 12px; }
+.pq-key { display: inline-block; padding: 0 7px; border: 1px solid var(--ink); border-radius: 4px; font: 700 12.5px/1.6 var(--sans); letter-spacing: 0.08em; vertical-align: 1px; }
+.pq-second { margin: 0; line-height: calc(2 * var(--dn-line, 1)); }
+.pq-count { display: inline-block; margin-left: 12px; font: 400 12px var(--sans); }
 .pq-count.off { color: var(--accent-text, #b5683b); }
 .pq-sent-list { list-style: none; margin: calc(4px * var(--dn-space, 1)) 0 0; padding: 0; display: flex; flex-direction: column; gap: calc(8px * var(--dn-space, 1)) 8px; }
 .pq-sent { display: flex; align-items: center; gap: calc(12px * var(--dn-space, 1)) 12px; padding: calc(10px * var(--dn-space, 1)) 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); cursor: grab; transition: box-shadow 0.15s, transform 0.15s; }
