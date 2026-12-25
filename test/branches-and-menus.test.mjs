@@ -6,7 +6,7 @@ import { writeFile, unlink } from 'node:fs/promises';
 const built = await build({ stdin: { contents: "export * from './src/components/placeMenu.ts'; export * from './src/editor/diagramTree.ts';", resolveDir: process.cwd() }, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false });
 const target = new URL('./.branches-and-menus.mjs', import.meta.url);
 await writeFile(target, built.outputFiles[0].text);
-const { placeAtPointer, POINTER_GAP, parentsOf, layoutOf, endOfBranch } = await import(target.href);
+const { placeAtPointer, placeByButton, POINTER_GAP, parentsOf, layoutOf, endOfBranch } = await import(target.href);
 await unlink(target);
 
 const win = { w: 1000, h: 800 };
@@ -24,6 +24,13 @@ test('the menu flips only at the window edge', () => {
   assert.equal(placeAtPointer({ x: 100, y: 488 }, menu, win).top, 492);
   // No room either way: it stays 8 px inside the window.
   assert.equal(placeAtPointer({ x: 100, y: 150 }, { width: 200, height: 780 }, win).top, 12);
+});
+
+test('a button’s menu opens above it, below when there is no room, and is always whole', () => {
+  const by = (top, right = 900) => ({ left: right - 40, right, top, bottom: top + 28 });
+  assert.deepEqual(placeByButton(by(500), menu, win), { left: 700, top: 194 });
+  assert.deepEqual(placeByButton(by(100), menu, win), { left: 700, top: 134 });
+  assert.deepEqual(placeByButton(by(200, 60), menu, { w: 390, h: 480 }), { left: 8, top: 8 });
 });
 
 const cells = (pairs) => pairs.map(([id, parent]) => ({ id, parent }));

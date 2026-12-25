@@ -3514,7 +3514,7 @@ p:has(> .pic-node.pic-align-right, > .react-renderer > .pic-node.pic-align-right
 .mp-speed { position: relative; }
 .mp-rate { height: 28px; min-width: 40px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 999px; background: var(--paper); font: 700 12px var(--sans); color: var(--muted); cursor: pointer; font-variant-numeric: tabular-nums; }
 .mp-rate.on { border-color: var(--accent); color: var(--accent-text); background: var(--tint); }
-.mp-speed-menu { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 30; display: flex; flex-direction: column; min-width: 112px; padding: 6px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 10px 28px rgba(51, 48, 44, .16); }
+.mp-speed-menu { display: flex; flex-direction: column; min-width: 112px; padding: 6px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 10px 28px rgba(51, 48, 44, .16); }
 .mp-speed-head { padding: 4px 8px 6px; font: 700 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--soft); }
 .mp-speed-menu button { height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: none; text-align: left; font: 13px var(--sans); color: var(--ink); cursor: pointer; font-variant-numeric: tabular-nums; }
 .mp-speed-menu button.on { font-weight: 700; }
