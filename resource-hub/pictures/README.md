@@ -81,3 +81,5 @@
 - `resource-hub/pictures/uncontrolled-practice-039-what-was-in-the-car/039-4-dog-lead.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-039-what-was-in-the-car/039-5-phone.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-039-what-was-in-the-car/039-6-towel.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-040-one-star/040-a-lenas-view.png` · 2400 × 1600 px · checked
+- `resource-hub/pictures/uncontrolled-practice-040-one-star/040-b-owners-view.png` · 2400 × 1600 px · checked
