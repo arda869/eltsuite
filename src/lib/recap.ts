@@ -1,10 +1,12 @@
 import { learnOrigin } from './site';
+import type { JSONContent } from '@tiptap/core';
 import { useEffect, useState } from 'react';
 import { collection, doc, getDoc, getDocs, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
 import type { Item } from './classes';
 import type { AnswerDoc, Task } from './tasks';
 import type { Entry } from './notebook';
+import type { SurveyResponse } from './survey';
 import { isSelfPractice } from './itemKind';
 import { questionIds } from './questions';
 import { minutesOf, type Attendance } from './reports';
@@ -53,7 +55,16 @@ type Inputs = {
   attendance: Attendance[];
   items: Item[];
   teacherName: string;
+  /** Answers to surveys that show names, so a survey a learner answered is done. */
+  surveys?: SurveyResponse[];
 };
+
+// The surveys in a task whose answers carry names. A survey with names hidden says nothing about who answered.
+function namedSurveys(content: JSONContent | null | undefined): string[] {
+  if (!content) return [];
+  const own = content.type === 'survey' && content.attrs?.id && !content.attrs.anonymous ? [String(content.attrs.id)] : [];
+  return [...own, ...(content.content ?? []).flatMap(namedSurveys)];
+}
 
 // Builds a draft for each learner. Existing comments and sharing state are kept.
 export function buildRecaps(inp: Inputs, existing: Record<string, Recap>): Recap[] {
@@ -79,8 +90,9 @@ export function buildRecaps(inp: Inputs, existing: Record<string, Recap>): Recap
       const a = mine.find((x) => x.taskId === t.id);
       const marks = Object.entries(a?.marks ?? {}).filter(([id]) => !a?.ungradedIds?.includes(id)).map(([, mark]) => mark);
       const extra = marks.reduce((s, m) => s + (m.score ?? 0), 0);
-      const done = !!a && (a.checked || Object.keys(a.responses ?? {}).length > 0);
-      return { id: t.id, title: t.title, done, ...(!done && t.content && !t.restricted && !questionIds(t.content).length ? { talk: true } : {}), score: a?.checked && !shut ? (a.score ?? 0) + extra : null, total: a?.checked && !shut ? (a.total ?? 0) + marks.reduce((sum, m) => sum + (m.score === null ? 0 : m.max ?? Math.max(5, m.score ?? 0)), 0) : null };
+      const named = t.restricted ? [] : namedSurveys(t.content);
+      const done = (!!a && (a.checked || Object.keys(a.responses ?? {}).length > 0)) || (inp.surveys ?? []).some((r) => r.uid === l.uid && named.includes(r.surveyId));
+      return { id: t.id, title: t.title, done, ...(!done && t.content && !t.restricted && !questionIds(t.content).length && !named.length ? { talk: true } : {}), score: a?.checked && !shut ? (a.score ?? 0) + extra : null, total: a?.checked && !shut ? (a.total ?? 0) + marks.reduce((sum, m) => sum + (m.score === null ? 0 : m.max ?? Math.max(5, m.score ?? 0)), 0) : null };
     });
     const att = inp.attendance.find((a) => a.itemId === inp.item.id && a.uid === l.uid);
     return {

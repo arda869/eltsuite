@@ -13,6 +13,7 @@ import { TaskEditor } from '../editor/TaskEditor';
 import { plainOf } from '../lib/chat';
 import { cancelScheduled, pinAnnouncement, postAnnouncement, remind, retract, useAnnouncements } from '../lib/announce';
 import { useAuth } from '../lib/auth';
+import './class-windows.css'; // the More choices row
 import './announce-window.css';
 
 function suggestedEmailSubject(message: string): string {
