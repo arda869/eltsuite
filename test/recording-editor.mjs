@@ -140,7 +140,7 @@ export async function controlsInReach(s, base, axe, out) {
   // Picking clears the selection, so select again with the clip still picked.
   await p.mouse.move(box.x + 200, ruler.y + ruler.height / 2); await p.mouse.down(); await p.mouse.move(box.x + 300, ruler.y + ruler.height / 2, { steps: 5 }); await p.mouse.up();
   await p.keyboard.press('Delete');
-  await p.waitForFunction(() => /^Cut \d+:\d\d\.\d – \d+:\d\d\.\d from every track\. Ctrl Z puts it back\.$/.test(document.querySelector('.ed-note span')?.textContent ?? ''));
+  await p.waitForFunction(() => /^Cut \d+:\d\d\.\d – \d+:\d\d\.\d from every track\. Ctrl\+Z puts it back\.$/.test(document.querySelector('.ed-note span')?.textContent ?? ''));
   assert.equal(await clips(p), 3, 'the stretch went, not the clip');
   await p.keyboard.press('Control+z');
   await p.waitForFunction(() => document.querySelectorAll('.sx-clip:not(.sfx)').length === 2);

@@ -158,7 +158,7 @@ export async function quickEdits(s, base, axe, out) {
   await p.locator('.sx-clip[aria-label^="Tom, clip, 0:10"]').click(); await p.keyboard.press('Shift+Delete');
   for (const n of ['Maya, clip, 0:11.0 to 0:15.0', 'Tom, clip, 0:16.0 to 0:18.0', 'Maya, line, 0:11.0 to 0:15.0: Was it any good?', 'Tom, line, 0:16.0 to 0:18.0: Very good.', 'Maya, clip, 0:07.2 to 0:09.4']) await has(p, n);
   assert.equal(await lines.count(), 4, 'its own line went with it');
-  assert.equal(await p.locator('.ed-note span').innerText(), 'Clip removed and the gap closed. Ctrl Z puts it back.');
+  assert.equal(await p.locator('.ed-note span').innerText(), 'Clip removed and the gap closed. Ctrl+Z puts it back.');
   await p.keyboard.press('Control+z'); await has(p, 'Tom, clip, 0:10.0 to 0:14.0'); await has(p, 'Maya, clip, 0:15.0 to 0:19.0'); assert.equal(await lines.count(), 5);
   // Delete alone leaves the gap. The menu has both.
   const tom = p.locator('.sx-clip[aria-label^="Tom, clip, 0:10"]');
