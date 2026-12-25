@@ -1,0 +1,137 @@
+// Changing a repeating session: the right days, what was taken out stays out, and its lesson keeps the right date.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+
+process.env.TZ = 'Europe/London';
+// The real module, with a small store in place of Firestore.
+const fake = `
+export const S = globalThis.__store;
+const GONE = Symbol.for('gone');
+export const deleteField = () => GONE;
+export const collection = (_d, ...p) => ({ path: p.join('/') });
+let n = 0;
+export const doc = (a, ...p) => { const path = a?.path ? [a.path, ...(p.length ? p : ['new' + ++n])].join('/') : p.join('/'); return { path, id: path.split('/').pop() }; };
+export const getDoc = async (r) => ({ exists: () => r.path in S, data: () => S[r.path] && structuredClone(S[r.path]) });
+export const writeBatch = () => { const ops = []; return {
+  set: (r, d) => ops.push(() => { S[r.path] = structuredClone(d); }),
+  update: (r, d) => ops.push(() => { if (!S[r.path]) throw Error('no ' + r.path); for (const [k, v] of Object.entries(d)) if (v === GONE) delete S[r.path][k]; else S[r.path][k] = structuredClone(v); }),
+  delete: (r) => ops.push(() => { delete S[r.path]; }),
+  commit: async () => ops.forEach((f) => f()) }; };
+export const onSnapshot = () => () => {}, query = () => ({}), where = () => ({}), setDoc = async () => {}, updateDoc = async () => {};`;
+const S = (globalThis.__store = {});
+const { outputFiles } = await build({
+  stdin: { contents: "export * from './src/lib/sessions'; export * from './src/lib/series'; export * from './src/lib/repeat';", resolveDir: process.cwd(), loader: 'ts' },
+  bundle: true, write: false, format: 'esm', platform: 'node', external: ['react'],
+  plugins: [{ name: 'fakes', setup(b) {
+    b.onResolve({ filter: /^firebase\/firestore$|\/firebase$|discovery\/store$/ }, (a) => ({ path: a.path, namespace: 'fake' }));
+    b.onLoad({ filter: /.*/, namespace: 'fake' }, (a) => ({ contents: a.path === 'firebase/firestore' ? fake : a.path.endsWith('store') ? 'export const noteFeature = () => {};' : 'export const db = {};' }));
+  } }],
+});
+// Beside the project, so React is found.
+const { writeFileSync, rmSync } = await import('node:fs');
+const file = new URL('./.session-series.bundle.mjs', import.meta.url);
+writeFileSync(file, outputFiles[0].text);
+const m = await import(file.href).finally(() => rmSync(file));
+
+const tz = 'Europe/London';
+const at = (s) => +new Date(s);
+const key = (t) => new Date(t).toLocaleDateString('en-CA');
+const dates = (s, n = 6) => m.occurrences([{ id: 'x', mins: 60, tz, ...s }], 0, at('2028-01-01')).slice(0, n).map((o) => key(o.start));
+const weekly = (o = {}) => ({ start: at('2027-01-04T10:00'), tz, repeat: { freq: 'week', every: 1, days: [1], end: 'count', count: 6 }, skip: [], ...o });
+
+test('the day chosen last wins, and the repeat follows it', () => {
+  assert.deepEqual(m.followDay([1], '2027-01-04', '2027-01-06'), [3]);
+  assert.deepEqual(m.followDay([1, 3], '2027-01-04', '2027-01-05'), [2, 3]);
+  assert.deepEqual(m.followDay([1, 3], '2027-01-04', '2027-01-06'), [1, 3]);
+  assert.deepEqual(m.followDay([1], '2027-01-04', '2027-01-11'), [1]);
+  assert.deepEqual(m.followDay([1], '2027-01-04', ''), [1]);
+});
+
+test('changing every time from a later week keeps the earlier ones', () => {
+  const s = weekly();
+  const same = m.editSeries(s, at('2027-01-18T10:00'), at('2027-01-18T10:00'), s.repeat, tz);
+  assert.equal(same.start, s.start, 'nothing about the time changed');
+  const tue = m.editSeries(s, at('2027-01-18T10:00'), at('2027-01-19T11:00'), { ...s.repeat, days: [2] }, tz);
+  assert.deepEqual(dates(tue), ['2027-01-05', '2027-01-12', '2027-01-19', '2027-01-26', '2027-02-02', '2027-02-09']);
+  assert.equal(new Date(tue.start).getHours(), 11);
+  // Monday and Wednesday: only the day that was changed moves.
+  const two = weekly({ start: at('2027-01-06T10:00'), repeat: { freq: 'week', every: 1, days: [1, 3], end: 'never' } });
+  const r = m.editSeries(two, at('2027-01-18T10:00'), at('2027-01-19T10:00'), { ...two.repeat, days: [2, 3] }, tz);
+  assert.deepEqual(dates(r, 4), ['2027-01-06', '2027-01-12', '2027-01-13', '2027-01-19']);
+  const month = { start: at('2027-01-15T10:00'), tz, repeat: { freq: 'month', every: 1, by: 'date', end: 'count', count: 4 } };
+  assert.deepEqual(dates(m.editSeries(month, at('2027-03-15T10:00'), at('2027-03-16T10:00'), month.repeat, tz)), ['2027-01-16', '2027-02-16', '2027-03-16', '2027-04-16']);
+});
+
+test('times taken out stay out, by their date', () => {
+  const s = weekly({ skip: [2] }); // 18 January
+  assert.ok(!dates(s).includes('2027-01-18'));
+  // It starts a week later now: 18 January is its second time, not its third.
+  const later = m.editSeries(s, s.start, at('2027-01-11T10:00'), s.repeat, tz);
+  assert.deepEqual(dates(later, 9), ['2027-01-11', '2027-01-25', '2027-02-01', '2027-02-08', '2027-02-15']);
+  // Another end, or a day more: still out.
+  const more = m.editSeries(s, s.start, s.start, { ...s.repeat, days: [1, 3], count: 9 }, tz);
+  assert.ok(!dates(more, 9).includes('2027-01-18') && dates(more, 9).includes('2027-01-20'));
+  // Dragged to Tuesday: that week stays out.
+  assert.deepEqual(dates(m.dragSeries(s, s.start, at('2027-01-05T10:00')), 3), ['2027-01-05', '2027-01-12', '2027-01-26']);
+  const month = { start: at('2027-01-15T10:00'), tz, skip: [1], repeat: { freq: 'month', every: 1, by: 'date', end: 'count', count: 4 } };
+  assert.deepEqual(dates(m.dragSeries(month, month.start, at('2027-01-20T10:00'))), ['2027-01-20', '2027-03-20', '2027-04-20']);
+});
+
+test('dragging every time moves its last day too', () => {
+  const s = weekly({ repeat: { freq: 'week', every: 1, days: [1], end: 'until', until: '2027-01-25' } });
+  assert.deepEqual(dates(m.dragSeries(s, s.start, at('2027-01-07T10:00'))), ['2027-01-07', '2027-01-14', '2027-01-21', '2027-01-28']);
+  assert.deepEqual(dates(m.dragSeries(s, at('2027-01-18T10:00'), at('2027-01-17T10:00'))), ['2027-01-03', '2027-01-10', '2027-01-17', '2027-01-24']);
+});
+
+const L = 'classes/c/items/l1', L2 = 'classes/c/items/l2';
+const ses = (o = {}) => ({ id: 's', owner: 'u', ownerName: 'U', kind: 'class', title: 'B1', classId: 'c', itemId: 'l1', mins: 60, online: true, ...weekly(), ...o });
+const fresh = (s) => { for (const k of Object.keys(S)) delete S[k]; const { id: _i, ...rest } = s; S['sessions/s'] = structuredClone({ ...rest, gcal: { u: { id: 'g' } } }); S[L] = { title: 'One', answers: 3, schedule: { at: s.start, url: 'https://x.example' } }; S[L2] = { title: 'Two' }; return structuredClone(S); };
+
+test('taking out or moving the first time moves the lesson’s date, and Undo brings it back', async () => {
+  const s = ses();
+  let was = fresh(s);
+  let undo = await m.skipWeek(s, 0);
+  assert.deepEqual(S[L].schedule, { at: at('2027-01-11T10:00'), url: 'https://x.example' });
+  await undo();
+  assert.deepEqual(S, was);
+  const { id: _i, ...copy } = s;
+  const moved = await m.replaceOccurrence(s, 0, { ...copy, repeat: null, skip: [], start: at('2027-01-05T10:00') });
+  assert.equal(S[L].schedule.at, at('2027-01-05T10:00'));
+  assert.equal(S['sessions/' + moved.id].start, at('2027-01-05T10:00'));
+  await moved.undo();
+  assert.deepEqual(S, was);
+  undo = await m.skipWeek(s, 3);
+  assert.equal(S[L].schedule.at, s.start, 'a later time leaves it');
+  // A date the teacher set another way is theirs.
+  was = fresh(s);
+  S[L].schedule = { at: 5 };
+  await m.skipWeek(s, 0);
+  assert.equal(S[L].schedule.at, 5);
+});
+
+test('another lesson, another time and taking it out: dates follow, and Undo restores all of it', async () => {
+  const s = ses();
+  const was = fresh(s);
+  let undo = await m.saveSession({ ...s, itemId: 'l2' });
+  assert.equal(S[L].schedule, null, 'the old lesson no longer has this time');
+  assert.equal(S[L].answers, 3);
+  assert.equal(S[L2].schedule.at, s.start);
+  await undo();
+  assert.deepEqual(S[L], was[L]);
+  assert.equal(S[L2].schedule, null);
+  assert.deepEqual(S['sessions/s'], was['sessions/s']);
+  // Undo takes away what the change added.
+  const once = ses({ repeat: undefined, weeks: 1 }); delete once.repeat;
+  const before = fresh(once);
+  undo = await m.saveSession({ ...once, repeat: { freq: 'week', every: 1, end: 'never' } });
+  await undo();
+  assert.deepEqual(S, before);
+  const whole = fresh(s);
+  undo = await m.removeSession(s);
+  assert.equal('sessions/s' in S, false);
+  assert.equal(S[L].schedule, null);
+  await undo();
+  assert.deepEqual(S[L], whole[L]);
+  assert.equal(S['sessions/s'].title, 'B1');
+});

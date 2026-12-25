@@ -261,7 +261,17 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     loadOlder();
   };
 
-  const reset = () => (keepDraft(null), setContent(EMPTY), setRich(false), setEdKey((k) => k + 1), setReplyTo(null), setEditing(null), setTyping(c.id, me.key, false));
+  // What was being written before an older message was opened to edit: it comes back afterwards.
+  const before = useRef<JSONContent | null>(null);
+  const putBack = () => {
+    const back = before.current ?? EMPTY;
+    before.current = null;
+    setEditing(null);
+    setContent(back);
+    setEdKey((k) => k + 1);
+    setTyping(c.id, me.key, false);
+  };
+  const reset = () => (keepDraft(null), setContent(EMPTY), setRich(false), setEdKey((k) => k + 1), setReplyTo(null), setTyping(c.id, me.key, false));
   // Others see that I am typing (sent at most every few seconds).
   const typedAt = useRef(0);
   // One line until the words reach the buttons (or there is a second line); empty, one line again.
@@ -296,10 +306,11 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
       const { content: body, key } = splitKey(content);
       const m = { text: plainOf(content).trim(), content: body, key, blocks: tasky, mentions: [...new Set(mentionsOf(content))], ...(questionIds(content).length ? { shareAnswers: shareAns } : {}) };
       // The box clears at once (the reply bar too); if sending fails, what was written comes back.
-      const was = { content, replyTo, editing };
+      const was = { content, replyTo, editing, before: before.current };
       const reply = replyTo ? { id: replyTo.id, name: replyTo.name, text: (replyTo.text || (replyTo.blocks ? 'A task element' : replyTo.share ? replyTo.share.title : '')).slice(0, 120) } : null;
       focusAfterSend.current = keepFocus;
-      reset();
+      if (editing) putBack();
+      else reset();
       try {
         if (was.editing) await editMsg(c, was.editing, m);
         else chime('out'), await sendMsg(c, me, { ...m, replyTo: reply });
@@ -309,6 +320,8 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
         setEdKey((k) => k + 1);
         setReplyTo(was.replyTo);
         setEditing(was.editing);
+        before.current = was.before;
+        if (!was.editing) keepDraft(was.content);
         setErr('We couldn’t send that just now. Check your connection and try again. Your message is still here.');
       }
     } finally {
@@ -316,6 +329,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     }
   };
   const startEdit = (m: Msg) => {
+    if (!editing) before.current = content;
     setEditing(m);
     setReplyTo(null);
     setContent(m.content ? mergeKey(m.content, m.key ?? {}) : EMPTY);
@@ -402,7 +416,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
                 first={i === 0 || list[i - 1].by !== m.by || m.at - list[i - 1].at > 5 * 60000}
                 last={i === list.length - 1 || list[i + 1].by !== m.by || list[i + 1].at - m.at > 5 * 60000}
                 teacher={teacher}
-                onReply={() => (setReplyTo(m), setEditing(null), boxRef.current?.querySelector<HTMLElement>('.ProseMirror')?.focus())}
+                onReply={() => (editing && putBack(), setReplyTo(m), boxRef.current?.querySelector<HTMLElement>('.ProseMirror')?.focus())}
                 onForward={() => setForwarding(m)}
                 onInfo={() => setInfo(m)}
                 receipts={receipts}
@@ -450,7 +464,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
               {editing && <span className="hint"> {editing.text.slice(0, 90)}</span>}
               {replyTo && <span className="hint"> {replyTo.text.slice(0, 90) || (replyTo.blocks ? 'A task element' : '')}</span>}
             </span>
-            <button type="button" className="btn link small" onClick={reset}>
+            <button type="button" className="btn link small" onClick={() => (editing ? putBack() : setReplyTo(null), write())}>
               Cancel
             </button>
           </span>

@@ -1,6 +1,7 @@
 import { Window } from '../../components/Window';
 import { useEffect, useMemo, useState } from 'react';
-import { addSession, saveSession, useZones, zoneOf, type Guest, type Session } from '../../lib/sessions';
+import { addSession, replaceOccurrence, saveSession, useZones, zoneOf, type Guest, type Session, type Undo } from '../../lib/sessions';
+import { editSeries, followDay } from '../../lib/series';
 import { nthOf, repeatOf, repeatText, timeAt, type Freq, type Repeat } from '../../lib/repeat';
 import { guestLink } from '../../lib/calls';
 import { allZones, cityOf, clockIn, fromFields, localZone, sameClock, toFields, zoneLabel } from '../../lib/tz';
@@ -22,7 +23,8 @@ const wallText = (hm: string) => {
 };
 const MINS = [15, 30, 45, 60, 75, 90, 120, 150, 180];
 
-export function SessionDialog({ init, classes, items, me, onClose, onSaved }: { init: Partial<Session>; classes: ClassDoc[]; items: Record<string, { id: string; title: string; type: string }[]>; me: { uid: string; name: string }; onClose: () => void; onSaved?: (title: string, start: number, session: Session) => void }) {
+// of: a repeating session being changed, opened on one of its times: that one on its own, or all of them.
+export function SessionDialog({ init, of, classes, items, me, onClose, onSaved }: { init: Partial<Session>; of?: { s: Session; week: number; start: number; which: 'one' | 'all' }; classes: ClassDoc[]; items: Record<string, { id: string; title: string; type: string }[]>; me: { uid: string; name: string }; onClose: () => void; onSaved?: (title: string, start: number, session: Session, undo?: Undo) => void }) {
   const mv = useMove();
   const dir = useDirectory();
   const colleagues = dir?.groups.find((g) => g.id === 'colleagues')?.people ?? [];
@@ -33,7 +35,14 @@ export function SessionDialog({ init, classes, items, me, onClose, onSaved }: { 
   const [time, setTime] = useState(toFields(first, tz).time);
   const zones = useMemo(() => allZones().map((z) => ({ v: z, label: zoneLabel(z, first) })), [first]);
   const others = useZones(s.kind === 'meeting' ? s.attendees ?? [] : []);
-  const [rep, setRep] = useState<Repeat | null>(() => repeatOf(init));
+  const [rep, setRepNow] = useState<Repeat | null>(() => repeatOf(init));
+  // A weekly session follows the day chosen last: a new date moves that day of the rule, a day pressed in it wins over that.
+  const [week, setWeek] = useState({ days: rep?.days, date });
+  const setRep = (r: Repeat | null) => (setRepNow(r), setWeek({ days: r?.days, date }));
+  const pickDate = (v: string) => {
+    setDate(v);
+    if (v && rep?.freq === 'week' && week.days?.length) setRepNow({ ...rep, days: followDay(week.days, week.date, v) });
+  };
   const [guests, setGuests] = useState<Guest[]>(init.guests ?? []);
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<Session>) => setS((x) => ({ ...x, ...p }));
@@ -48,7 +57,7 @@ export function SessionDialog({ init, classes, items, me, onClose, onSaved }: { 
   const google = useGcalSetting(me.uid);
   const [vk, setVk] = useState<VideoKind>(init.video?.kind ?? 'eltsuite');
   const [vurl, setVurl] = useState(init.video?.url ?? '');
-  const [picked, setPicked] = useState(!!init.id || !!init.video);
+  const [picked, setPicked] = useState(!!init.id || !!of || !!init.video);
   useEffect(() => {
     if (picked || !prefs.kind) return;
     const d = defaultVideo(prefs, me.uid);
@@ -69,6 +78,7 @@ export function SessionDialog({ init, classes, items, me, onClose, onSaved }: { 
   const title = s.title?.trim() || (s.kind === 'class' ? lessons.find((l) => l.id === s.itemId)?.title || c?.name || '' : '');
   const ok = !!title && !!date && !!time && (s.kind === 'meeting' || !!c) && goodUrl;
   const mins = s.mins ?? 60;
+  const changing = !!s.id || !!of;
   const lengths = [...new Set([...MINS, mins])].sort((a, b) => a - b);
   const at = date && time ? fromFields(date, time, tz) : NaN;
   const here = localZone();
@@ -83,7 +93,9 @@ export function SessionDialog({ init, classes, items, me, onClose, onSaved }: { 
     const teams = s.online && vk === 'teams' && !(init.video?.kind === 'teams' && init.video.url) ? warmTeams() : null;
     setBusy(true);
     const picked0 = fromFields(date, time, tz);
-    const start = rep ? timeAt({ start: picked0, repeat: rep }, tz, 0) ?? picked0 : picked0;
+    const all = of?.which === 'all' ? editSeries(of.s, of.start, picked0, rep, tz) : null;
+    // The first time by its rule. For a series already going, where it is now is the time that was opened.
+    const start = all?.start ?? (rep ? timeAt({ start: picked0, repeat: rep }, tz, 0) ?? picked0 : picked0);
     let video: Session['video'] = null;
     if (s.online && vk !== 'eltsuite') {
       if (vk === 'zoom' || vk === 'link') video = { kind: vk, url: cleanUrl(vurl), by: me.uid };
@@ -102,16 +114,16 @@ export function SessionDialog({ init, classes, items, me, onClose, onSaved }: { 
     const meet = s.kind === 'meeting';
     const kept = meet ? guests : [];
     const gone = [...(init.gone ?? []), ...(init.guests ?? []).filter((g) => g.sent && !kept.some((k) => k.email === g.email))];
-    // A new rule numbers its times afresh, so times taken out of the old one come back.
-    const sameRule = JSON.stringify(rep) === JSON.stringify(repeatOf(init));
-    const base = { ...s, video, tz, title, start, weeks: 1, repeat: rep, skip: sameRule ? s.skip ?? [] : [], guests: kept, gone, hasGuests: kept.length > 0 || gone.length > 0, classId: s.kind === 'class' ? s.classId : null, itemId: s.kind === 'class' ? s.itemId ?? null : null, attendees: s.kind === 'meeting' ? s.attendees ?? [] : [], names: Object.fromEntries(colleagues.filter((p) => (s.attendees ?? []).includes(p.key)).map((p) => [p.key, p.name])) };
+    const base = { ...s, video, tz, title, start, weeks: 1, repeat: rep, skip: all?.skip ?? [], guests: kept, gone, hasGuests: kept.length > 0 || gone.length > 0, classId: s.kind === 'class' ? s.classId : null, itemId: s.kind === 'class' ? s.itemId ?? null : null, attendees: s.kind === 'meeting' ? s.attendees ?? [] : [], names: Object.fromEntries((s.attendees ?? []).flatMap((a) => { const name = colleagues.find((p) => p.key === a)?.name ?? s.names?.[a]; return name ? [[a, name]] : []; })) };
     try {
       let id = s.id;
-      if (id) await saveSession(base as Session);
+      let undo: Undo | undefined;
+      if (of?.which === 'one') ({ id, undo } = await replaceOccurrence(of.s, of.week, { ...base, live: null } as Omit<Session, 'id'>));
+      else if (id) undo = await saveSession(base as Session);
       else id = await addSession({ ...base, owner: me.uid, ownerName: me.name, live: null } as Omit<Session, 'id'>);
       // Guests join an ELT Suite room with the meeting's guest link, made once.
       if (kept.length && s.online && vk === 'eltsuite' && !init.guest) await guestLink({ id, title, guest: init.guest, live: init.live ?? null }, me.name).catch(() => '');
-      onSaved?.(title, start, { ...base, id } as Session);
+      onSaved?.(title, all ? picked0 : start, { ...base, id } as Session, undo);
       onClose();
     } catch (e) {
       console.error(e);
@@ -120,13 +132,13 @@ export function SessionDialog({ init, classes, items, me, onClose, onSaved }: { 
     }
   };
   return (
-    <Window steady title={s.id ? 'Change the session' : 'Add to Calendar'} label={s.id ? 'Change the session' : 'A new session'} size="sm" className="ttb-dialog" onClose={close} closeDisabled={busy} onSubmit={() => ok && void save()} onHeadPointerDown={mv.onPointerDown} box={{ style: mv.style }}
+    <Window steady title={changing ? 'Change the session' : 'Add to Calendar'} label={changing ? 'Change the session' : 'A new session'} size="sm" className="ttb-dialog" onClose={close} closeDisabled={busy} onSubmit={() => ok && void save()} onHeadPointerDown={mv.onPointerDown} box={{ style: mv.style }}
       actions={<>
         <button type="button" className="btn" onClick={close} disabled={busy}>
             Cancel
           </button>
           <button type="submit" className="btn primary" disabled={!ok || busy}>
-            {busy ? (s.id ? 'One moment…' : 'Adding…') : s.id ? 'Save' : 'Add'}
+            {busy ? (changing ? 'One moment…' : 'Adding…') : changing ? 'Save' : 'Add'}
           </button>
       </>}
     >
@@ -169,7 +181,7 @@ export function SessionDialog({ init, classes, items, me, onClose, onSaved }: { 
         <div className="ttb-when">
           <label className="field">
             <span>Day</span>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+            <input type="date" value={date} onChange={(e) => pickDate(e.target.value)} required />
           </label>
           <label className="field">
             <span>Starts</span>
@@ -180,7 +192,7 @@ export function SessionDialog({ init, classes, items, me, onClose, onSaved }: { 
             <Select label="How long" value={String(mins)} options={lengths.map((m) => ({ v: String(m), label: lengthText(m) }))} onChange={(v) => set({ mins: Number(v) })} />
           </div>
         </div>
-        <RepeatField rep={rep} onChange={setRep} date={date} time={time} tz={tz} />
+        {of?.which === 'one' ? <span className="hint">Only this time changes. The others stay as they are.</span> : <RepeatField rep={rep} onChange={setRep} date={date} time={time} tz={tz} />}
         <div className="field ttb-tzf">
           <span>Time zone</span>
           <Select label="Time zone" value={tz} options={zones} onChange={setTz} search />
