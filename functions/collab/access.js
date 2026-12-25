@@ -7,11 +7,14 @@ import { syncNotebookAccess } from './notebook.js';
 const RTDB = 'https://lesson-lit-default-rtdb.asia-southeast1.firebasedatabase.app';
 const safeKey = key => typeof key === 'string' && /^[A-Za-z0-9_~-]{1,150}$/.test(key);
 const add = (map, uid) => { if (uid && safeKey(uid)) map[uid] = true; };
-const empty = () => ({ read: {}, edit: {}, comment: {}, peer: {}, flags: {} });
+// `edit` writes the shared text directly. `suggest` doesn't: those changes go through saveSuggestions (suggest.js), which
+// checks them first. `peerSuggest` is the same for a group mate, while the learner shares the document with the group.
+const empty = () => ({ read: {}, edit: {}, suggest: {}, comment: {}, peer: {}, peerSuggest: {}, flags: {} });
 
 function grant(access, uid, role) {
   add(access.read, uid);
-  if (role === 'edit' || role === 'suggest') add(access.edit, uid);
+  if (role === 'edit') add(access.edit, uid);
+  if (role === 'suggest') add(access.suggest, uid);
   if (role !== 'view') add(access.comment, uid);
 }
 
@@ -132,7 +135,10 @@ export async function inlineDocumentAccess(db, classId, registry) {
       add(own.flags, member.id);
       const group = groups.find(g => (g.members ?? []).includes(id));
       for (const peer of members) {
-        if (peer.id !== member.id && (group?.members ?? []).includes(memberId(peer))) add(own.peer, peer.id);
+        if (peer.id !== member.id && (group?.members ?? []).includes(memberId(peer))) {
+          add(own.peer, peer.id);
+          if (modes.includes('suggest')) add(own.peerSuggest, peer.id);
+        }
       }
       entries[key] = own;
     }

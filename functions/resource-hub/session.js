@@ -326,7 +326,7 @@ async function start(db, auth, data, now, context) {
   const taskCount = tasks.filter(task => !task.hidden && (!task.family || (!seen.has(task.family) && seen.add(task.family)))).length;
   const title = String(file.title ?? '').trim().slice(0, 160) || 'Lesson';
   writes.push([db.doc(lesson), { topicId: null, type: 'lesson', title, order: 0, hidden: false, locked: false, taskCount, ...(file.mode ? { mode: file.mode } : {}), ...(file.density ? { density: file.density } : {}), ...(file.spelling ? { spelling: plain(file.spelling) } : {}), createdAt: at }]);
-  for (const [key, attrs, linked] of documents) writes.push([db.doc(`classes/${classId}/collabs/${key}`), { title: attrs.title || 'Shared document', kind: attrs.kind || 'doc', scope: attrs.scope || 'group', groupSet: '', modes: attrs.modes ?? ['edit'], fileDoc: linked, updatedAt: at }]);
+  for (const [key, attrs, linked] of documents) writes.push([db.doc(`classes/${classId}/collabs/${key}`), { title: attrs.title || 'Shared document', kind: attrs.kind || 'doc', scope: attrs.scope || 'group', groupSet: '', modes: attrs.modes ?? ['edit'], fileDoc: linked, start: attrs.start && !linked ? JSON.stringify(attrs.start).slice(0, 400_001).replace(/^.{400001}$/s, '') : '', textSize: attrs.textSize ?? null, updatedAt: at }]);
   await writeAll(db, writes, 20);
 
   const hashes = {};
