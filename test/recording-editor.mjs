@@ -35,7 +35,8 @@ export const contrast = (locator) => locator.evaluate((e) => {
 });
 export async function openNew(p, base, demo, { name = 'At the café', seconds = 12 } = {}) {
   await p.goto(`${base}/media/recording/new?as=teacher`);
-  await p.getByRole('button', { name: 'Upload a sound', exact: true }).waitFor({ timeout: 30000 });
+  const start = button(p, 'Upload a sound'), old = button(p, 'Start again'); await start.or(old).first().waitFor({ timeout: 30000 });
+  if (await old.count()) { await old.click(); await start.waitFor(); } // the one before was left unsaved
   await p.locator('input[type=file]').setInputFiles({ name: name + '.wav', mimeType: 'audio/wav', buffer: wav(seconds) });
 }
 // Opened, with its script made: two speakers, each on a track.
@@ -60,10 +61,8 @@ const body = (p) => p.evaluate(() => document.activeElement?.blur?.());
 export async function neverLost(s, base, axe, out) {
   const { p, demo } = s;
   await p.setViewportSize({ width: 1440, height: 900 });
-  await openReady(p, base, demo);
-  await p.keyboard.press('Control+z'); await p.waitForFunction(() => document.querySelectorAll('.sx-clip:not(.sfx)').length === 1);
-
   // Nothing would be lost: leaving just leaves.
+  await p.goto(`${base}/media/recording/new?as=teacher`); await button(p, 'Start recording').waitFor({ timeout: 30000 });
   await p.locator('.ed-mark .suite-icon').click(); await p.waitForURL(/\/media$/);
   assert.equal(await askBox(p).count(), 0, 'Leaving should not ask when nothing would be lost');
 
