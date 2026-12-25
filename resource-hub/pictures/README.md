@@ -68,3 +68,7 @@
 - `resource-hub/pictures/uncontrolled-practice-033-the-colleague-everyone-wants/033-2-stays-calm.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-033-the-colleague-everyone-wants/033-3-remembers-birthday.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-034-small-answers-big-stories/034-the-story-behind.png` · 2400 × 1600 px · checked
+- `resource-hub/pictures/uncontrolled-practice-035-whose-desk-is-this/035-1-desk.png` · 2400 × 1800 px · checked
+- `resource-hub/pictures/uncontrolled-practice-035-whose-desk-is-this/035-2-desk.png` · 2400 × 1800 px · checked
+- `resource-hub/pictures/uncontrolled-practice-035-whose-desk-is-this/035-3-desk.png` · 2400 × 1800 px · checked
+- `resource-hub/pictures/uncontrolled-practice-035-whose-desk-is-this/035-4-desk.png` · 2400 × 1800 px · checked
