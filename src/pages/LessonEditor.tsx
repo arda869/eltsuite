@@ -103,6 +103,7 @@ import { appendTasksFromImport, visibleTaskCount } from '../lib/transfer';
 import type { ImportedTask } from '../lib/textformat';
 import { VersionsDialog } from '../components/VersionsDialog';
 import { roleIn } from '../lib/coteach';
+import { lessonWork, sameWork } from '../lib/lessonWork';
 import { WorksheetDialog } from '../components/WorksheetDialog';
 import { RecapDialog } from '../components/Recap';
 import { Chevron } from '../components/Chevron';
@@ -354,8 +355,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   useEffect(() => {
     if (isFile || !item || !tasks.length) return;
     const n = tasks.filter((t) => t.kind !== 'section' && !t.hidden && !isVariant(t)).length;
-    if (item.taskCount !== n) updateItem(classId, itemId, { taskCount: n }).catch(() => {});
-  }, [tasks, item?.taskCount]); // eslint-disable-line react-hooks/exhaustive-deps
+    // And what there is to do in them and for whom, so that Reports and Home know when a learner has finished.
+    const work = lessonWork(itemId, n, tasks) ?? item.work, same = sameWork(work, item.work);
+    if (item.id === itemId && !viewer && loadedTaskScope === `${classId}:${itemId}` && (item.taskCount !== n || !same)) updateItem(classId, itemId, { taskCount: n, ...(same ? {} : { work }) }).catch(() => {});
+  }, [tasks, item?.taskCount, item?.work, viewer]); // eslint-disable-line react-hooks/exhaustive-deps
   // A task document contains its answers and teaching material. Publish only the title of a
   // locked task on the readable lesson document so learners can see it without opening it.
   useEffect(() => {

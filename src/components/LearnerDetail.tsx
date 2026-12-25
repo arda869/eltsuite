@@ -54,7 +54,7 @@ export function LearnerDetail({ c, learner, items, pin, portfolio = false, onPor
 
   const sortedItems = useMemo(() => [...items].sort((a, b) => a.order - b.order), [items]);
   // A lesson with printouts has nothing to report, unless it was taught on screen before.
-  const results = sortedItems.map((i) => ({ i, r: itemResult(i, answers.filter((a) => a.itemId === i.id)) })).filter(({ i, r }) => hasReports(modeOfItem(i)) || r.tasksDone > 0);
+  const results = sortedItems.map((i) => ({ i, r: itemResult(i, answers.filter((a) => a.itemId === i.id), learner.id) })).filter(({ i, r }) => hasReports(modeOfItem(i)) || r.tasksDone > 0);
   const scored = results.filter((x) => x.r.pct !== null);
   const avg = scored.length ? Math.round(scored.reduce((s, x) => s + (x.r.pct ?? 0), 0) / scored.length) : null;
   const handedIn = results.filter((x) => x.r.status === 'submitted' || x.r.status === 'marked').length;

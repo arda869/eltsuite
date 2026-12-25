@@ -103,7 +103,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
     ],
     columns: [tr('Learner'), 'Average', ...list.map((i) => `${i.title} (${typeName(i)})`), 'Live lessons', 'Minutes'],
     rows: roster.map((l) => {
-      const rs = list.map((i) => itemResult(i, byLearner(l.authUid)));
+      const rs = list.map((i) => itemResult(i, byLearner(l.authUid), l.id));
       const att = attendanceOf(l.authUid);
       const a = avg(l.authUid);
       return [l.displayName, a === null ? '' : `${a}%`, ...rs.map((r) => (r.pct === null ? STATUS_LABEL[r.status] : `${r.pct}%${r.late ? ' late' : ''}`)), att.length, Math.round(att.reduce((s2, x) => s2 + minutesOf(x), 0))];
@@ -131,7 +131,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
     };
   };
   const itemReport = (item: Item): Report => {
-    const rs = roster.map((l) => ({ l, r: itemResult(item, byLearner(l.authUid)) }));
+    const rs = roster.map((l) => ({ l, r: itemResult(item, byLearner(l.authUid), l.id) }));
     const withPct = rs.filter((x) => x.r.pct !== null);
     const mean = withPct.length ? Math.round(withPct.reduce((s2, x) => s2 + (x.r.pct ?? 0), 0) / withPct.length) : null;
     return {
@@ -179,7 +179,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
   };
 
   // The class in one sentence, to read out or pass on.
-  const done = roster.map((l) => list.map((i) => itemResult(i, byLearner(l.authUid)).status));
+  const done = roster.map((l) => list.map((i) => itemResult(i, byLearner(l.authUid), l.id).status));
   const of = (n: number) => (n === roster.length ? (n === 1 ? tr('Your one learner has') : tr(`All ${n} learners have`)) : n ? tr(`${n} of ${roster.length} learners ${n === 1 ? 'has' : 'have'}`) : 'Nobody has');
   const started = done.filter((x) => x.some((s) => s !== 'not-started')).length, handed = done.filter((x) => x.some((s) => s === 'submitted' || s === 'marked')).length;
   // One task handed in is not yet the whole lesson.
@@ -188,7 +188,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
 
   const month = monthNumbers(all);
   // Lessons nobody has started are only counted: a page of “Not started” hides the results there are.
-  const begun = list.filter((i) => roster.some((l) => itemResult(i, byLearner(l.authUid)).status !== 'not-started'));
+  const begun = list.filter((i) => roster.some((l) => itemResult(i, byLearner(l.authUid), l.id).status !== 'not-started'));
   const quiet = begun.length ? list.length - begun.length : 0;
   const shown = every || !begun.length ? list : begun;
   const oneItem = items.find((i) => i.id === itemId) ?? all.find((i) => i.id === itemId);
@@ -259,7 +259,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                       </td>
                       <td><Pct v={avg(l.authUid)} /></td>
                       {shown.map((i) => {
-                        const r = itemResult(i, byLearner(l.authUid));
+                        const r = itemResult(i, byLearner(l.authUid), l.id);
                         return <td key={i.id} className="rp-col">{result(i, l, r, <Cell v={r.pct} late={r.late} status={r.status} />)}</td>;
                       })}
                       <td className="rp-rest" aria-hidden="true" />
@@ -354,7 +354,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
           {itemId &&
             (() => {
               const item = items.find((i) => i.id === itemId) ?? all.find((i) => i.id === itemId)!;
-              const rs = roster.map((l) => ({ l, r: itemResult(item, byLearner(l.authUid)) }));
+              const rs = roster.map((l) => ({ l, r: itemResult(item, byLearner(l.authUid), l.id) }));
               const done = rs.filter((x) => x.r.status === 'submitted' || x.r.status === 'marked').length;
               const withPct = rs.filter((x) => x.r.pct !== null);
               const mean = withPct.length ? Math.round(withPct.reduce((s, x) => s + (x.r.pct ?? 0), 0) / withPct.length) : null;
