@@ -9,6 +9,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { DELETE_AFTER_DAYS, restoreClass } from '../lib/deletion';
 import { canEdit } from '../lib/coteach';
 import { updateClass, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import type { Learner } from '../lib/learners';
@@ -222,6 +223,9 @@ export function ClassPage() {
               </div>
             )}
           </div>
+          {c.status === 'deleted' && (
+            <p className="cw-archived">This class was deleted. Its learners can’t open it, and it goes for good after {DELETE_AFTER_DAYS} days. {c.teacherId === user?.uid && <button type="button" className="btn link" onClick={() => void restoreClass(c)}>Restore class</button>}</p>
+          )}
           {c.status === 'archived' && (
             <p className="cw-archived">This class is archived. {edits && <button type="button" className="btn link" onClick={() => void updateClass(c, { status: 'active' })}>Restore class</button>}</p>
           )}

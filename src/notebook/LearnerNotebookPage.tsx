@@ -10,6 +10,8 @@ import { LearnerBar } from '../components/LearnerBar';
 import { Loader } from '../components/Loader';
 import { PageFrame } from '../components/PageFrame';
 import { ClassNotebook } from './ClassNotebook';
+import { NOT_IN_CLASS } from '../lib/joining';
+import { tr } from '../lib/terms';
 import { inShownTopic } from '../lib/lessonOpen';
 import { keepPlace, lessonsInOrder } from './lessons';
 
@@ -41,7 +43,7 @@ export function LearnerNotebookPage() {
       <LearnerBar classId={classId} c={c} title="Notebook" on="notebook" />
       <PageFrame kind="plain" className="cw-page is-notebook">
         <h1 className="sr-only">Class notebook</h1>
-        {c ? <ClassNotebook classId={classId} me={{ uid: user.uid, name: profile.displayName, teacher: false }} lessons={lessons} away={away} lessonsReady={!!topics && !!items} archived={c.status !== 'active' || isProxyTab()}
+        {c?.status === 'deleted' ? <p className="placeholder">{tr(NOT_IN_CLASS)}</p> : c ? <ClassNotebook classId={classId} me={{ uid: user.uid, name: profile.displayName, teacher: false }} lessons={lessons} away={away} lessonsReady={!!topics && !!items} archived={c.status !== 'active' || isProxyTab()}
           start={{ sid: params.get('section'), pid: params.get('page'), at: visit }} onPlace={(p) => keepPlace(p)} /> : <Loader full label="Opening the notebook" />}
       </PageFrame>
     </div>

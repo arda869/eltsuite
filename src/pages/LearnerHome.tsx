@@ -17,6 +17,7 @@ import { CoverArt } from '../components/Covers';
 import { isProxyTab } from '../lib/proxy';
 import { isUnread, readSeen, useThreads } from '../lib/discussion';
 import type { ClassDoc, Item, Topic } from '../lib/classes';
+import { NOT_IN_CLASS } from '../lib/joining';
 import { dueText, nextLessonOf, shownItems } from '../lib/lessonOpen';
 import { theme } from '../lib/themes';
 import { isLive, liveRef, type LiveState } from '../lib/live';
@@ -151,7 +152,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
       {profile && !profile.avatar && askPicture && <AvatarPicker classIds={[classId]} onClose={closePicture} />}
 
       {c === null || c?.status === 'deleted' ? (
-        <p className="placeholder">{tr('You’re no longer in this class. Ask your teacher if this is a mistake.')}</p>
+        <p className="placeholder">{tr(NOT_IN_CLASS)}</p>
       ) : (
         <PageFrame kind="read" className="lh">
           {user && <AccountNudge uid={user.uid} required={c?.accounts?.email === 'required'} />}

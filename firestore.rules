@@ -446,7 +446,7 @@ service cloud.firestore {
             let run = get(/databases/$(database)/documents/classes/$(classId)/activities/$(runId)).data;
             let task = get(/databases/$(database)/documents/classes/$(classId)/items/$(run.itemId)/tasks/$(run.taskId)).data;
             let me = get(/databases/$(database)/documents/classes/$(classId)/members/$(request.auth.uid)).data; // only a member has one
-            return learnerMayOpenItem(classId, run.itemId)
+            return me is map && learnerMayOpenItem(classId, run.itemId)
               && get(/databases/$(database)/documents/classes/$(classId)/items/$(run.itemId)).data.get('type', '') != 'exam' && task.get('exam', false) == false
               && task.get('hidden', true) == false && task.get('locked', true) == false
               && (task.get('restricted', false) == false || me.learnerId in task.get('allowed', []));

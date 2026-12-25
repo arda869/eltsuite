@@ -29,7 +29,7 @@ try {
   const all = async (assert) => { for (const read of reads) await assert(read()); };
   const topic = (d) => admin((db) => updateDoc(doc(db, 'classes/c1/topics/t1'), d)), live = (d) => admin((db) => setDoc(doc(db, 'classes/c1/live/state'), d));
   await all(assertSucceeds); // as today
-  await assertFails(getDoc(doc(as('stranger'), 'classes/c1/activities/r1/views/stranger')));
+  for (const [run, taskId] of [['r1', 'b'], ['r2', 'a']]) { await admin(async (db) => { await setDoc(doc(db, 'classes/c1/activities', run), { itemId: 'i1', taskId }); await setDoc(doc(db, 'classes/c1/activities', run, 'views/stranger'), {}); }); await assertFails(getDoc(doc(as('stranger'), 'classes/c1/activities', run, 'views/stranger'))); }
   for (const shut of [{ hidden: true, locked: false }, { hidden: false, locked: true }]) {
     await live({ teaching: false }); await topic(shut); await all(assertFails);
     for (const u of ['owner', 'viewer']) await assertSucceeds(getDocs(collection(as(u), T)));

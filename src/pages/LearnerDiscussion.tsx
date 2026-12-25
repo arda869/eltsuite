@@ -5,6 +5,8 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { shownName, type ClassDoc } from '../lib/classes';
+import { NOT_IN_CLASS } from '../lib/joining';
+import { tr } from '../lib/terms';
 import { theme } from '../lib/themes';
 import { useClassmates } from '../lib/learners';
 import { LearnerBar } from '../components/LearnerBar';
@@ -32,7 +34,8 @@ export function LearnerDiscussion() {
       <NoticeToasts classId={classId} to={profile.learnerId} link={(i, tk) => (i === 'disc' ? `/discuss/${tk}` : `/learn/${i}?task=${tk}`)} />
       <LearnerBar classId={classId} c={c} title="Discussion" on="discuss" />
       <PageFrame kind="read">
-        {c && <DiscussionBoard c={c} me={{ uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false }} people={people} open={tid ?? null} onOpen={(id) => navigate(id ? `/discuss/${id}` : '/discuss')} threadLink={(id) => `/discuss/${id}`} />}
+        {c?.status === 'deleted' && <p className="placeholder">{tr(NOT_IN_CLASS)}</p>}
+        {c && c.status !== 'deleted' && <DiscussionBoard c={c} me={{ uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false }} people={people} open={tid ?? null} onOpen={(id) => navigate(id ? `/discuss/${id}` : '/discuss')} threadLink={(id) => `/discuss/${id}`} />}
       </PageFrame>
     </div>
   );

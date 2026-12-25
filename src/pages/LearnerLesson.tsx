@@ -94,6 +94,7 @@ import { IconBtn, IconLink } from '../components/UiIcon';
 import { sendFeedback, useReceivedFeedback } from '../lib/feedback';
 import { deliver, keepWaiting, waitingFor } from '../lib/feedbackOutbox';
 import { isSelfPractice } from '../lib/itemKind';
+import { NOT_IN_CLASS } from '../lib/joining';
 import { shutBy, type Shut } from '../lib/lessonOpen';
 import { usePresenceBeat } from '../lib/presence';
 import { Wordmark } from '../components/Wordmark';
@@ -158,7 +159,8 @@ export function LearnerLesson() {
   useEffect(() => { if (isLive(live) && live?.itemId === itemId) setTaught(itemId); }, [live, itemId]);
   const underTopic = savedItem?.topicId || '', shut = !underTopic || taught === itemId || (isLive(live) && live?.itemId === itemId) ? '' : topic?.id !== underTopic ? 'loading' : topic.shut;
   const item = useMemo(() => (!savedItem || shut === 'loading' || shut === 'hidden' ? null : shut === 'locked' ? { ...savedItem, locked: true } : savedItem), [savedItem, shut]);
-  const itemLoadState = savedLoadState !== 'ready' || !shut || shut === 'locked' ? savedLoadState : shut === 'hidden' ? liveKnown ? 'missing' : 'loading' : 'loading';
+  const outOfClass = c?.status === 'deleted';
+  const itemLoadState = outOfClass ? 'missing' : savedLoadState !== 'ready' || !shut || shut === 'locked' ? savedLoadState : shut === 'hidden' ? liveKnown ? 'missing' : 'loading' : 'loading';
   useEffect(() => {
     if (!classId || !underTopic) return;
     // The database doesn't let a learner read a hidden topic, and says so instead of giving it.
@@ -1059,7 +1061,7 @@ export function LearnerLesson() {
             itemUnavailable ? (
               <div className="frame-inner" role="alert">
                 <NotHere title={itemLoadState === 'missing' ? 'You can’t open this lesson now' : 'We couldn’t open this lesson'} home={!session && itemLoadState === 'missing'} action={itemLoadState !== 'missing' && <button className="btn primary" type="button" onClick={() => window.location.reload()}>Try again</button>}>
-                  {itemLoadState === 'missing' ? 'Ask your teacher.' : 'Check your internet, then try again.'}
+                  {outOfClass ? tr(NOT_IN_CLASS) : itemLoadState === 'missing' ? 'Ask your teacher.' : 'Check your internet, then try again.'}
                 </NotHere>
               </div>
             ) : tasksLoading ? (
