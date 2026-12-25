@@ -1,4 +1,5 @@
 // What people in chats can see: one class in a group, and a taken-back message out of the list.
+import * as folderAccess from '../src/lib/folderAccess.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -50,20 +51,22 @@ test('a chat deleted from my list can be opened again, without its old messages'
 
 test('a file sent in a chat never changes what someone could already do with it', async () => {
   const src = ts.transpileModule(readFileSync(new URL('../src/lib/sharedDocs.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const stored = { owner: 'ana', title: 'Plan', memberIds: ['ben', 'uid-mia', 'eva'], members: { ben: { role: 'edit' }, 'uid-mia': { role: 'comment' }, eva: { role: 'suggest', linkOnly: true } } };
+  const stored = { owner: 'ana', title: 'Plan', memberIds: ['ben', 'uid-mia', 'eva', 'fay'], members: { ben: { role: 'edit' }, 'uid-mia': { role: 'comment' }, eva: { role: 'suggest', linkOnly: true }, fay: { role: 'edit', viaFolder: 'f' } } };
   let wrote;
   const gone = Symbol('gone');
   const fs = { collection: () => ({}), doc: () => ({}), serverTimestamp: () => 0, deleteField: () => gone, getDoc: async () => ({ data: () => stored }), updateDoc: async (_r, p) => { wrote = p; } };
   const mod = { exports: {} };
-  const need = (n) => (n === 'firebase/firestore' ? fs : n === 'firebase/functions' ? { getFunctions: () => ({}), httpsCallable: () => () => {} } : n === './shareIdentity' ? { permissionUid: async (_db, p) => p.authUid ?? p.key } : {});
+  const need = (n) => (n === 'firebase/firestore' ? fs : n === 'firebase/functions' ? { getFunctions: () => ({}), httpsCallable: () => () => {} } : n === './shareIdentity' ? { permissionUid: async (_db, p) => p.authUid ?? p.key }  : n === './folderAccess' ? folderAccess : {});
   new Function('exports', 'require', src)(mod.exports, need);
   // The list on the screen is older: it does not know Ben can edit.
-  await mod.exports.shareToRead({ id: 'd', owner: 'ana', members: {}, memberIds: [] }, [T('ana'), T('ben'), T('cem'), T('eva'), { ...L('mia', 'a'), authUid: 'uid-mia' }]);
+  await mod.exports.shareToRead({ id: 'd', owner: 'ana', members: {}, memberIds: [] }, [T('ana'), T('ben'), T('cem'), T('eva'), T('fay'), { ...L('mia', 'a'), authUid: 'uid-mia' }]);
   assert.equal(wrote['members.ben'].role, 'edit');
   assert.equal(wrote['members.uid-mia'].role, 'comment');
   assert.equal(wrote['members.eva'].role, 'suggest');
   assert.equal('linkOnly' in wrote['members.eva'], false, 'sharing with a person outlasts the link');
   assert.equal(wrote['members.cem'].role, 'view');
+  // Fay edits it because of the folder: that stays, and if it leaves the folder Fay can still view it.
+  assert.deepEqual({ ...wrote['members.fay'], name: 0, kind: 0 }, { role: 'edit', viaFolder: 'f', byName: 'view', name: 0, kind: 0 });
   assert.equal('members.ana' in wrote, false);
-  assert.deepEqual([...wrote.memberIds].sort(), ['ben', 'cem', 'eva', 'uid-mia']);
+  assert.deepEqual([...wrote.memberIds].sort(), ['ben', 'cem', 'eva', 'fay', 'uid-mia']);
 });
