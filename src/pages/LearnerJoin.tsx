@@ -4,7 +4,7 @@ import { signInWithEmailAndPassword } from 'firebase/auth';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, auth } from '../lib/firebase';
 import { learnerEmail, learnerPassword } from '../lib/learners';
-import { joinLessonSession } from '../lib/lessonSession';
+import { joinLessonSession, noSuchCode } from '../lib/lessonSession';
 import { quizApi, saveSeat, type Seat } from '../quiz/live';
 import { CodeChip, CodeStep, JoinFrame, NameField, NameStep, codeKind, codeWords, readCode } from './JoinParts';
 
@@ -39,7 +39,7 @@ export function LearnerJoin(_: { home?: boolean }) {
   // What is still missing, said beside each box once the learner has pressed the button.
   const [tried, setTried] = useState(false);
   const gaps = {
-    name: name.trim().length < 2 ? 'Type your name.' : '',
+    name: !name.trim() ? 'Type your name.' : '',
     secret: usePassword ? (password.length < 8 ? 'Type your password. It has 8 letters or numbers, or more.' : '') : secret.length < 4 ? 'Type the 4 numbers of your PIN.' : '',
   };
   const missing = tried ? gaps : { name: '', secret: '' };
@@ -66,9 +66,12 @@ export function LearnerJoin(_: { home?: boolean }) {
     if (!name.trim()) return;
     setBusy(true);
     try {
-      try { if (await joinLessonSession(code, name.trim())) return; nav(`/lesson-join/${code}`); }
-      catch { const r = await quizApi<Seat>('join', { code, name: name.trim() }); saveSeat({ runId: r.runId, pid: r.pid, token: r.token, name: r.name, member: r.member }); nav(`/game/${code}`); }
-    } catch { setError('We couldn’t find that code. Check it with your teacher.'); } finally { setBusy(false); }
+      let lesson: unknown;
+      try { if (await joinLessonSession(code, name.trim())) return; nav(`/lesson-join/${code}`); return; }
+      catch (e) { if (!noSuchCode(e)) throw e; lesson = e; }
+      try { const r = await quizApi<Seat>('join', { code, name: name.trim() }); saveSeat({ runId: r.runId, pid: r.pid, token: r.token, name: r.name, member: r.member }); nav(`/game/${code}`); }
+      catch (e) { throw noSuchCode(e) && /ended/.test((lesson as Error).message) ? lesson : e; }
+    } catch (e) { setError(noSuchCode(e) && !/ended/.test((e as Error).message) ? 'We couldn’t find that code. Check it with your teacher.' : (e as Error).message || 'We couldn’t reach ELT Suite just now. Check your connection and try again.'); } finally { setBusy(false); }
   }
 
   async function submit(e: FormEvent) {

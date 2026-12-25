@@ -8,6 +8,7 @@ import { openAsLearner, openAsUser } from '../lib/proxy';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useClassAnswers } from '../lib/reports';
 import { piecesToMark, type Piece } from '../lib/markWork';
+import { looseName } from '../../functions/learning/learner-name.js';
 import { addLearners, removeLearner, resetPin, type Learner } from '../lib/learners';
 import { LANGUAGES, saveLearnerLangs } from '../lib/langs';
 import { type ClassDoc } from '../lib/classes';
@@ -77,9 +78,9 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
     const chosen = pickable.filter(([uid]) => picked[uid]);
     const from = Object.fromEntries(chosen.map(([uid, t]) => [t.name || t.email, uid]));
     const list = [...(outsideOk ? names.split('\n').map((n) => n.trim()).filter(Boolean) : []), ...Object.keys(from)];
-    const existing = new Set(learners.map((l) => l.displayName.toLowerCase()));
+    const existing = new Set(learners.map((l) => looseName(l.displayName)));
     const dupes = list.filter((n) => {
-      const key = n.toLowerCase();
+      const key = looseName(n);
       if (existing.has(key)) return true;
       existing.add(key);
       return false;
