@@ -2311,11 +2311,11 @@ const J = {
     const message = s.p.locator('.sp-group[aria-label="Messages"] .sp-row');
     await q.fill('amaranth');
     await message.filter({ hasText: 'amaranth' }).waitFor();
-    await s.p.evaluate(async c => { const { editMsg } = await import('/src/lib/chat.ts'); await editMsg(c, 'old', { text: 'clove revised note' }); }, chat);
+    await s.p.evaluate(async c => { const { editMsg } = await import('/src/lib/chat.ts'); await editMsg(c, { id: 'old', by: 'teacher2', at: c.at + 100 }, { text: 'clove revised note' }); }, chat);
     await message.filter({ hasText: 'amaranth' }).waitFor({ state: 'hidden' });
     await q.fill('clove');
     await message.filter({ hasText: 'clove' }).waitFor();
-    await s.p.evaluate(async c => { const { deleteMsg } = await import('/src/lib/chat.ts'); await deleteMsg(c, 'old'); }, chat);
+    await s.p.evaluate(async c => { const { deleteMsg } = await import('/src/lib/chat.ts'); await deleteMsg(c, { id: 'old', by: 'teacher2', at: c.at + 100 }); }, chat);
     await message.filter({ hasText: 'clove' }).waitFor({ state: 'hidden' });
     await q.fill('fennel');
     await message.filter({ hasText: 'fennel' }).waitFor();
@@ -2703,6 +2703,10 @@ const J = {
       await s.p.keyboard.type('My reply');
       if(!await box.evaluate(el=>document.activeElement===el&&el.textContent.trim()==='My reply'))throw Error(`Reply in ${name}’s window put the cursor in another chat.`);
       await win.getByRole('button',{name:'Cancel',exact:true}).click();
+      // Cancel takes away the quote, never the words already written.
+      await win.locator('.chat-replying').waitFor({state:'detached'});
+      if((await box.innerText()).trim()!=='My reply')throw Error(`Cancelling a reply in ${name}’s window lost the words written.`);
+      await box.fill('');
     }
     // A window opened from a chat is that chat's alone, over it, and closing it leaves the chat open.
     const mine=second.locator('.bub').filter({hasText:`A note for ${other}`}),emoji=s.p.getByRole('dialog',{name:'Emoji',exact:true});
@@ -8586,7 +8590,7 @@ const J = {
     await s.p.evaluate(async (id) => {
       const { saveMsgPrefs, sendMsg } = await import('/src/lib/chat.ts'), { doc, getDoc, updateDoc } = await import('/test/mock/firestore.ts');
       await saveMsgPrefs('teacher1', { receipts: false }); await updateDoc(doc({}, 'chats', id), { read: {} });
-      const c = { id, ...(await getDoc(doc({}, 'chats', id))).data() }, say = (key, name, text, more) => sendMsg(c, { key, name, role: 'teacher' }, { text, content: null, blocks: 0, mentions: [], ...more });
+      const c = { id, ...(await getDoc(doc({}, 'chats', id))).data() }, say = (key, name, text, more) => sendMsg(c, { key, name, role: 'teacher' }, { text, content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] }, blocks: 0, mentions: [], ...more });
       await say('teacher1', 'Arda', 'Passed on', { fwd: { name: 'Mia Chan', at: Date.now() } }); await say('t-lena', 'Lena Park', 'Did you see it?');
     }, d.lenaChat);
     await s.p.locator('.bub.theirs', { hasText: 'Did you see it?' }).waitFor(); await s.p.reload();
