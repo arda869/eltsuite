@@ -1,0 +1,1169 @@
+{
+  "format": "elt-suite-prepared-lesson",
+  "version": 1,
+  "lesson": {
+    "title": "The claim",
+    "mode": "printouts",
+    "tasks": [
+      {
+        "title": "The claim",
+        "instructions": "You had a problem on a trip and you’re making an insurance claim. Your partner works for the insurance company. Then you swap.",
+        "versionGroup": "ab",
+        "version": "A",
+        "print": {
+          "place": "lesson"
+        },
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Read your story. You can add details, but don’t change the facts."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "As the agent, ask your partner questions and fill in the form. Check each rule."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Decide: pay in full, pay part or refuse. Explain your decision."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "Your story",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "You flew to Porto on 3 May. Your suitcase didn’t arrive. It was brought to your hotel 49 hours later."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "When you opened it, your camera was broken. You were busy and told the airline about the camera 30 hours after you got the case. The camera cost £350 two years ago and you have the receipt. You also spent £80 on clothes while you waited, with receipts."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "The company’s rules",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "1",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Things left where their owner can’t see them aren’t covered."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "2",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " A claim for more than £200 needs a receipt."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "3",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Damage must be reported within 24 hours."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "4",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " A delay of less than 12 hours isn’t covered."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "communicativeActivity",
+              "attrs": {
+                "id": "u50act1",
+                "kind": "formFill",
+                "instruction": "",
+                "settings": {
+                  "mode": "class",
+                  "gridSize": 4,
+                  "boardStyle": "snake",
+                  "seconds": 60,
+                  "scoring": true,
+                  "showNames": true,
+                  "showCalls": false,
+                  "nameOnce": false,
+                  "layout": "list",
+                  "noCorrectAnswer": false,
+                  "formTitle": "Travel claim form",
+                  "formColumns": 2
+                }
+              },
+              "content": [
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Name",
+                    "fieldKind": "short",
+                    "activityItemId": "u50act1c1"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Name"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Date of the problem",
+                    "fieldKind": "date",
+                    "activityItemId": "u50act1c2"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Date of the problem"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "What happened and where?",
+                    "fieldKind": "long",
+                    "activityItemId": "u50act1c3"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "What happened and where?"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Where was the owner at the time?",
+                    "fieldKind": "long",
+                    "activityItemId": "u50act1c4"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Where was the owner at the time?"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Value of the claim",
+                    "fieldKind": "short",
+                    "activityItemId": "u50act1c5"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Value of the claim"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Receipt?",
+                    "fieldKind": "choice",
+                    "options": [
+                      "Yes",
+                      "No",
+                      "For part"
+                    ],
+                    "activityItemId": "u50act1c6"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Receipt?"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "When was it reported?",
+                    "fieldKind": "short",
+                    "activityItemId": "u50act1c7"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "When was it reported?"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Decision",
+                    "fieldKind": "choice",
+                    "options": [
+                      "Pay in full",
+                      "Pay part",
+                      "Refuse"
+                    ],
+                    "activityItemId": "u50act1c8"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Decision"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "Useful language",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Where exactly was the bag when…? · Had you reported it by then? · How long had you had it?"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "I’m afraid we can only pay for… because…"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "notes": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners take turns to be a traveller making an insurance claim and the agent who fills in the form. The agent has to ask the right questions to reach a fair decision."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Preparation"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Copy one worksheet for each pair and cut it into A and B."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Language"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Question forms for exact details"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Where exactly was the jacket when it was taken?",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Had you reported it by then? How long had you had the camera?",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Procedure"
+                }
+              ]
+            },
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Ask if anyone has ever made an insurance claim. What questions were they asked?"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Write "
+                        },
+                        {
+                          "type": "text",
+                          "text": "What happened?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " on the board. Elicit more exact questions: "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Where exactly…? Who was with you…? Had you…? How long had you had…?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " Model and drill."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Put learners in pairs, A and B, and give out the sheets. Make sure they can’t see each other’s stories."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Give learners three minutes to read their story and the four rules. Check "
+                        },
+                        {
+                          "type": "text",
+                          "text": "covered",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", "
+                        },
+                        {
+                          "type": "text",
+                          "text": "receipt",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " and "
+                        },
+                        {
+                          "type": "text",
+                          "text": "damage",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": "."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Demonstrate with a strong learner. You are the agent: ask three questions about an invented claim for a lost umbrella."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Learner A claims and B is the agent, who asks questions, fills in the form and decides. Set a time limit of eight minutes. Then they swap."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Monitor and help. Check that agents ask follow-up questions and don’t simply read the form aloud."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Pairs compare the two decisions with the stories. Was each decision fair?"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Get feedback. Ask for decisions and reasons, then give the answers. Go through any problems you noted."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Answers"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "A: pay part. The delay was 49 hours, so it is covered. The camera damage was reported after 30 hours, so it is not. B: pay part. The phone was on the table, out of sight while the owner was at the counter, so it is not covered. The jacket was over the owner’s arm when it was pulled away, so it is covered: it cost £90 and needs no receipt."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Extra idea"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners tell their partner about something they really lost or broke on a trip, and what happened next."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "title": "The claim",
+        "instructions": "You had a problem on a trip and you’re making an insurance claim. Your partner works for the insurance company. Then you swap.",
+        "versionGroup": "ab",
+        "version": "B",
+        "print": {
+          "place": "lesson"
+        },
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Read your story. You can add details, but don’t change the facts."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "As the agent, ask your partner questions and fill in the form. Check each rule."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Decide: pay in full, pay part or refuse. Explain your decision."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "Your story",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "On 12 June you were in a café at the station in Lyon. You left your phone on the table and went to the counter to pay. When you turned round, it had gone."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "You ran out after a man, and he pulled your jacket from over your arm and ran off with that too. You told the police within an hour. The phone cost £600 last year, and you have no receipt. The jacket cost £90."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "The company’s rules",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "1",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Things left where their owner can’t see them aren’t covered."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "2",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " A claim for more than £200 needs a receipt."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "3",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Damage must be reported within 24 hours."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "4",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " A delay of less than 12 hours isn’t covered."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "communicativeActivity",
+              "attrs": {
+                "id": "u50act2",
+                "kind": "formFill",
+                "instruction": "",
+                "settings": {
+                  "mode": "class",
+                  "gridSize": 4,
+                  "boardStyle": "snake",
+                  "seconds": 60,
+                  "scoring": true,
+                  "showNames": true,
+                  "showCalls": false,
+                  "nameOnce": false,
+                  "layout": "list",
+                  "noCorrectAnswer": false,
+                  "formTitle": "Travel claim form",
+                  "formColumns": 2
+                }
+              },
+              "content": [
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Name",
+                    "fieldKind": "short",
+                    "activityItemId": "u50act2c1"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Name"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Date of the problem",
+                    "fieldKind": "date",
+                    "activityItemId": "u50act2c2"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Date of the problem"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "What happened and where?",
+                    "fieldKind": "long",
+                    "activityItemId": "u50act2c3"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "What happened and where?"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Where was the owner at the time?",
+                    "fieldKind": "long",
+                    "activityItemId": "u50act2c4"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Where was the owner at the time?"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Value of the claim",
+                    "fieldKind": "short",
+                    "activityItemId": "u50act2c5"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Value of the claim"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Receipt?",
+                    "fieldKind": "choice",
+                    "options": [
+                      "Yes",
+                      "No",
+                      "For part"
+                    ],
+                    "activityItemId": "u50act2c6"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Receipt?"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "When was it reported?",
+                    "fieldKind": "short",
+                    "activityItemId": "u50act2c7"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "When was it reported?"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Decision",
+                    "fieldKind": "choice",
+                    "options": [
+                      "Pay in full",
+                      "Pay part",
+                      "Refuse"
+                    ],
+                    "activityItemId": "u50act2c8"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Decision"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "Useful language",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Where exactly was the bag when…? · Had you reported it by then? · How long had you had it?"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "I’m afraid we can only pay for… because…"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "hub": {
+    "collectionId": "upr",
+    "resourceType": "activity",
+    "number": "050",
+    "title": "The claim",
+    "summary": "Learners make a travel insurance claim, fill in the form as the agent and decide what the company should pay.",
+    "focus": "Question forms for detail: Where exactly…? Had you…? How long had you had…?",
+    "level": "B2",
+    "minutes": 30,
+    "interaction": "Pairs",
+    "prep": "Print and cut",
+    "mode": "Face-to-face and online",
+    "energy": 1,
+    "description": "Each learner has a story about a trip that went wrong and four company rules. As the agent, they question their partner, complete a claim form and decide whether to pay in full, pay part or refuse.",
+    "leadIn": "Ask learners what they always check before they leave a café or a train."
+  }
+}

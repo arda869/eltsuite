@@ -1,0 +1,593 @@
+{
+  "format": "elt-suite-prepared-lesson",
+  "version": 1,
+  "lesson": {
+    "title": "The word on the card",
+    "mode": "printouts",
+    "tasks": [
+      {
+        "title": "The word on the card",
+        "instructions": "Can you explain a word without saying it? Play in a group of three or four.",
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Take a card. Describe the word at the top. Don’t say it, and don’t say the three words under it."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "The person on your right checks. The first person to guess keeps the card."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You have one minute for each card."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cueCards",
+              "attrs": {
+                "id": "u36cue1",
+                "layout": "cards",
+                "print": "inline",
+                "cards": [
+                  {
+                    "id": "u36k2",
+                    "kicker": "",
+                    "title": "a queue",
+                    "text": "",
+                    "points": [
+                      "wait",
+                      "line",
+                      "people"
+                    ],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u36k3",
+                    "kicker": "",
+                    "title": "a receipt",
+                    "text": "",
+                    "points": [
+                      "paper",
+                      "shop",
+                      "pay"
+                    ],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u36k4",
+                    "kicker": "",
+                    "title": "a deadline",
+                    "text": "",
+                    "points": [
+                      "time",
+                      "finish",
+                      "late"
+                    ],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u36k5",
+                    "kicker": "",
+                    "title": "a landlord",
+                    "text": "",
+                    "points": [
+                      "flat",
+                      "rent",
+                      "owner"
+                    ],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u36k6",
+                    "kicker": "",
+                    "title": "jet lag",
+                    "text": "",
+                    "points": [
+                      "plane",
+                      "tired",
+                      "time"
+                    ],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u36k7",
+                    "kicker": "",
+                    "title": "a souvenir",
+                    "text": "",
+                    "points": [
+                      "holiday",
+                      "buy",
+                      "remember"
+                    ],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u36k8",
+                    "kicker": "",
+                    "title": "a password",
+                    "text": "",
+                    "points": [
+                      "computer",
+                      "secret",
+                      "letters"
+                    ],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u36k9",
+                    "kicker": "",
+                    "title": "a traffic jam",
+                    "text": "",
+                    "points": [
+                      "cars",
+                      "road",
+                      "slow"
+                    ],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u36k10",
+                    "kicker": "",
+                    "title": "a refund",
+                    "text": "",
+                    "points": [
+                      "money",
+                      "back",
+                      "shop"
+                    ],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u36k11",
+                    "kicker": "",
+                    "title": "homesick",
+                    "text": "",
+                    "points": [
+                      "miss",
+                      "family",
+                      "away"
+                    ],
+                    "close": "",
+                    "note": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "notes": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners describe the word on a card to their group without using the word or the three words under it."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Preparation"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Copy one worksheet for each group of three or four and cut out the ten cards. Each group needs a timer or a phone."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Language"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Explaining a word you can’t say"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "It’s a kind of… It’s what you get when…",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "It’s the opposite of… You need one when you…",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Procedure"
+                }
+              ]
+            },
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Describe "
+                        },
+                        {
+                          "type": "text",
+                          "text": "an umbrella",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " without saying "
+                        },
+                        {
+                          "type": "text",
+                          "text": "rain",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", "
+                        },
+                        {
+                          "type": "text",
+                          "text": "wet",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " or "
+                        },
+                        {
+                          "type": "text",
+                          "text": "open",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ". The class guesses. Ask what made it hard."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Write the frames on the board: "
+                        },
+                        {
+                          "type": "text",
+                          "text": "It’s a kind of…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", "
+                        },
+                        {
+                          "type": "text",
+                          "text": "It’s what happens when…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", "
+                        },
+                        {
+                          "type": "text",
+                          "text": "It’s something you…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", "
+                        },
+                        {
+                          "type": "text",
+                          "text": "It’s how you feel when…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " Model and drill."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Put learners in groups of three or four. Give each group a set of cards, face down."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Explain. One learner takes a card and describes the word in bold. They can’t say it, or the three words under it. The learner on their right watches the card and says "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Stop",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " if they do."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Demonstrate one turn with a group, using a word that is not on the cards."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "The first person to guess keeps the card. Each turn is one minute at most. Learners play until the cards are gone."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Monitor and help. Note good ways of explaining that you hear."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "If a group finishes early, each learner writes a new card for another group."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Get feedback. Share the best explanations you heard. Then go through any problems you noted."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Extra challenge"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Play again in the same groups. This time the speaker can use only six words."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "hub": {
+    "collectionId": "upr",
+    "resourceType": "activity",
+    "number": "036",
+    "title": "The word on the card",
+    "summary": "Learners describe everyday words to their group without using the word or three banned words.",
+    "focus": "Explaining a word you can’t say: It’s a kind of…, It’s what happens when…",
+    "level": "B1",
+    "minutes": 20,
+    "interaction": "Small groups",
+    "prep": "Print and cut",
+    "mode": "Face-to-face and online",
+    "energy": 3,
+    "description": "Ten cards with a word and three words that can’t be said. Learners explain, the group guesses, and the first to guess keeps the card. Good practice for the moment when the right word won’t come.",
+    "leadIn": "Ask learners what they do when they can’t remember a word in English."
+  }
+}
