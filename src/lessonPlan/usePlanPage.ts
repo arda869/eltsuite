@@ -57,10 +57,11 @@ export function usePlanPage(l: PlanLesson) {
     teacher: l.teacher,
     ...(when ? { date: dateText(when.start, when.tz), start: timeText(when.start, when.tz) } : {}),
     length: String(when?.mins || minutesOf(meta?.minutes) || ''),
-    klass: l.isFile ? '' : l.cls?.name ?? '',
-    level: (l.isFile ? '' : l.cls?.level) || meta?.level || '',
-    learners: l.isFile || !l.cls?.learnerCount ? '' : String(l.cls.learnerCount),
-  }), [l.teacher, l.isFile, l.cls?.name, l.cls?.level, l.cls?.learnerCount, when, meta?.minutes, meta?.level]);
+    // On a training course the lesson is for a trainee's own learners, not for the course.
+    klass: l.isFile || l.cls?.kind === 'training' ? '' : l.cls?.name ?? '',
+    level: (l.isFile || l.cls?.kind === 'training' ? '' : l.cls?.level) || meta?.level || '',
+    learners: l.isFile || l.cls?.kind === 'training' || !l.cls?.learnerCount ? '' : String(l.cls.learnerCount),
+  }), [l.teacher, l.isFile, l.cls?.name, l.cls?.level, l.cls?.kind, l.cls?.learnerCount, when, meta?.minutes, meta?.level]);
   const materials = useMemo(() => materialsIn(l.tasks, sheets), [l.tasks, sheets]);
   const page: PlanPage = { title: l.title, plan: saved.plan, stages, notes: taskNotes.notes, known, facts: factsOf(saved.plan, known), materials };
   const notesReady = ids.every((id) => taskNotes.notes[id]);

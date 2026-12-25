@@ -1788,7 +1788,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       onMore={() => { setTimerMenu(false); setExportOpen((v) => !v); }}
       more={<>
         {!phone && <button onClick={useTool(() => setEditWhileTeaching(true))}>Edit the lesson<span className="hint" style={{ display: 'block' }}>The class stays live while you change things</span></button>}
-        {canTryAsLearner(lessonMode) && <button onClick={useTool(() => void changeMode('preview'))}>As a learner<span className="hint" style={{ display: 'block' }}>Try the lesson as a learner sees it</span></button>}
+        {canTryAsLearner(lessonMode) && <button onClick={useTool(() => void changeMode('preview'))}>{tr('As a learner')}<span className="hint" style={{ display: 'block' }}>{tr('Try the lesson as a learner sees it')}</span></button>}
         {/* Live answers never show on the presented page: in full screen they open in the teacher’s own window. */}
         {popout ? <button onClick={useTool(dock)}>Put live answers back in the lesson</button> : !toolsInPane && <button onClick={useTool(() => void popOut())}>{present ? 'Live answers in their own window' : 'Open live answers in a separate window'}</button>}
         {moreRows()}
@@ -2021,7 +2021,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         <FileLessonMenu onItems={menuBar && menuSlot ? setFileRows : undefined} phone={phone && profile?.role === 'teacher'} ai={phone ? fileAiTiles : undefined} d={file} canEdit={canEdit} hasTasks={tasks.some(t => t.kind !== 'section')} beforeLive={flush} onWorksheet={canPrint(lessonMode) ? () => void flush().then(ok => { if (ok) setWorksheet(true); }) : undefined} />
       </div>, headerSlot)}
       {isFile && file && viewSlot && createPortal(<>
-        {!phone && canTryAsLearner(lessonMode) && <IconBtn icon="revealAll" label="As a learner" className="as-learner-btn" active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />}
+        {!phone && canTryAsLearner(lessonMode) && <IconBtn icon="revealAll" label={tr('As a learner')} className="as-learner-btn" active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />}
         {!phone && profile?.role === 'teacher' && <AddToClassButton d={file} hasTasks={tasks.some(t => t.kind !== 'section')} />}
       </>, viewSlot)}
       {!isFile && <TopBar file heading={mode === 'edit' && !boardView} short={phone && !teachScreen} noApps={teachingHere && !viewer} app={session ? 'lessons' : undefined} end={(teachingHere || session) && !viewer ? <EndLesson onEnd={() => void askEnd()} /> : undefined} title={titleField} path={session ? [{ label: 'Lessons', to: '/lessons' }] : [{ label: 'Classes', to: '/classes' }, { label: c?.name ?? 'Class', to: `/class/${classId}` }]} menus={menuBar ?? undefined} beside={menuBar ? saveState : undefined}>
@@ -2048,7 +2048,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           {menuBar && notebookBtn}
           {offlineBusy && <span role="status">Making the offline lesson…</span>}
           {!viewer && !teachingHere && !phone && canTryAsLearner(lessonMode) && (
-            <IconBtn icon="revealAll" label="As a learner" className="as-learner-btn" active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />
+            <IconBtn icon="revealAll" label={tr('As a learner')} className="as-learner-btn" active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />
           )}
           {viewer ? (
             teachingHere && <span className="hint">{live?.teacherName} is teaching</span>
@@ -2412,7 +2412,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     )}
                     <IconBtn icon="prev" label="Previous task (←)" className="nav-arrow" disabled={!prevTask} onClick={() => prevTask && select(prevTask.id, true)} />
                     <IconBtn icon="next" label="Next task (→)" className="nav-arrow" disabled={!nextTask} onClick={() => nextTask && select(nextTask.id, true)} />
-                    {!preview ? null : questionIds(previewKey?.content ?? null).every((q) => q.type === 'reflect') ? null : previewChecked ? (
+                    {!preview ? null : questionIds(previewKey?.content ?? null).every((q) => q.type === 'reflect' || q.type === 'tt') ? null : previewChecked ? (
                       <button className="btn" onClick={() => setPreviewChecked(false)}>
                         Try again
                       </button>

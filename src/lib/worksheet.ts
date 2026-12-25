@@ -9,7 +9,7 @@ import { tilesKeyText } from '../communicative/tiles';
 import { snapKeyText } from '../communicative/snap';
 import { richParts, splitInline, LIST_FIELDS, inlineOf } from '../communicative/richFields';
 import { richWordOf, richWordsOf } from '../editor/richWords';
-import { CRITERIA, DEVELOPMENT_FORMS, RATINGS, TT_KINDS, type TTKind, type TTField } from '../training/formDefinitions';
+import { CRITERIA, DEVELOPMENT_FORMS, OBSERVED, TT_KINDS, type TTKind, type TTField } from '../training/formDefinitions';
 import { studioDefinition } from '../collab/studioForms';
 import { credit, hubShare } from './brand';
 import { minigameOnPaper } from '../minigames/paper';
@@ -523,9 +523,9 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         if (def) {
           for (const f of (def.fields || []) as TTField[]) field(f.id,f.label);
         } else if (kind === 'observe') {
-          field('who','Teacher'); field('by','Observer'); field('when','Lesson and date');
+          field('who','Teacher observed'); field('by','Observer'); field('when','Lesson and date');
           for (const group of CRITERIA) for (const item of group.items) {
-            field('r.'+item.id,item.t,RATINGS[Number(data['r.'+item.id] ?? -1)] || '');
+            field('r.'+item.id,item.t,OBSERVED[Number(data['r.'+item.id] ?? -1)] || '');
             field('c.'+item.id,'Evidence');
           }
           field('strengths','Strengths'); field('actions','Action points');

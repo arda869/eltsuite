@@ -2,6 +2,7 @@ import { NSelect } from './Select';
 import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ClassDoc, Item } from '../lib/classes';
 import type { Learner } from '../lib/learners';
+import { tr } from '../lib/terms';
 import { addAttendance, correctAttendance, isIn, itemResult, minutesOf, removeAttendance, restoreAttendance, STATUS_LABEL, useAttendance, useClassAnswers, type Attendance, type ItemResult, type Status } from '../lib/reports';
 import { mistakeName, useMistakes } from '../lib/mistakes';
 import { discussionSettings, participation } from '../lib/discussion';
@@ -84,11 +85,11 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
     title: type ? `${GROUP_ONE[type]} report` : 'Class report',
     context: c.name,
     summary: [
-      ['learners', String(roster.length)],
+      [tr('learners'), String(roster.length)],
       ['items', String(list.length)],
       ['class average', classAvg()],
     ],
-    columns: ['Learner', 'Average', ...list.map((i) => `${i.title} (${typeName(i)})`), 'Live lessons', 'Minutes'],
+    columns: [tr('Learner'), 'Average', ...list.map((i) => `${i.title} (${typeName(i)})`), 'Live lessons', 'Minutes'],
     rows: roster.map((l) => {
       const rs = list.map((i) => itemResult(i, byLearner(l.authUid)));
       const att = attendanceOf(l.authUid);
@@ -102,8 +103,8 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
     const a = avg(uid);
     const att = attendanceOf(uid);
     return {
-      title: l?.displayName ?? 'Learner',
-      context: `${c.name} · learner report`,
+      title: l?.displayName ?? tr('Learner'),
+      context: `${c.name} · ${tr('learner')} report`,
       summary: [
         ['average', a === null ? '–' : `${a}%`],
         ['live lessons', String(att.length)],
@@ -129,7 +130,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
         ['class average', mean === null ? '–' : `${mean}%`],
         ...(item.due ? ([['late', String(rs.filter((x) => x.r.late).length)]] as [string, string][]) : []),
       ],
-      columns: ['Learner', 'Status', 'Tasks done', 'Score', 'Percent', 'Handed in'],
+      columns: [tr('Learner'), 'Status', 'Tasks done', 'Score', 'Percent', 'Handed in'],
       rows: rs.map(({ l, r }) => [l.displayName, STATUS_LABEL[r.status] + (r.late ? ', late' : ''), `${r.tasksDone} of ${r.tasksTotal}`, r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`, handedIn(r)]),
     };
   };
@@ -138,14 +139,14 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
     context: c.name,
     summary: [
       ['live lessons', String(liveItems.length)],
-      ['learners', String(roster.length)],
+      [tr('learners'), String(roster.length)],
     ],
-    columns: ['Learner', ...liveItems.map((i) => i.title), 'Total minutes'],
+    columns: [tr('Learner'), ...liveItems.map((i) => i.title), 'Total minutes'],
     rows: roster.map((l) => {
       const mins = liveItems.map((i) => Math.round(minutesOf(attendanceOf(l.authUid).find((a) => a.itemId === i.id) ?? ({ minutes: 0 } as never))));
       return [l.displayName, ...mins, mins.reduce((x, y) => x + y, 0)];
     }),
-    note: 'Minutes each learner was in the lesson while it was live.',
+    note: tr('Minutes each learner was in the lesson while it was live.'),
   });
   const mistakesReport = (): Report => {
     const open = mistakes.filter((m) => !m.done);
@@ -154,7 +155,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
       title: 'Common mistakes',
       context: c.name,
       summary: [['mistakes to practise again', String(open.length)]],
-      columns: ['Learner', 'Mistakes to practise again', 'Most often from'],
+      columns: [tr('Learner'), 'Mistakes to practise again', 'Most often from'],
       rows: roster.map((l) => {
         const mine = open.filter((m) => m.learnerUid === l.authUid);
         const bi = new Map<string, number>();
@@ -167,7 +168,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
 
   // The class in one sentence, to read out or pass on.
   const done = roster.map((l) => list.map((i) => itemResult(i, byLearner(l.authUid)).status));
-  const of = (n: number) => (n === roster.length ? (n === 1 ? 'Your one learner has' : `All ${n} learners have`) : n ? `${n} of ${roster.length} learners ${n === 1 ? 'has' : 'have'}` : 'Nobody has');
+  const of = (n: number) => (n === roster.length ? (n === 1 ? tr('Your one learner has') : tr(`All ${n} learners have`)) : n ? tr(`${n} of ${roster.length} learners ${n === 1 ? 'has' : 'have'}`) : 'Nobody has');
   const started = done.filter((x) => x.some((s) => s !== 'not-started')).length, handed = done.filter((x) => x.some((s) => s === 'submitted' || s === 'marked')).length;
   const classLine = started ? `${of(started)} started. ${of(handed)} handed ${handed ? "something" : "anything"} in.` : 'Nobody has started yet.';
 
@@ -175,7 +176,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
   if (!items.length || !roster.length) return (
     <div className="empty">
       <h2>No results yet</h2>
-      <p>Teach a lesson or set self-practice and your learners’ results appear here.</p>
+      <p>{tr('Teach a lesson or set self-practice and your learners’ results appear here.')}</p>
     </div>
   );
   return (
@@ -190,7 +191,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
             [
               ['class', 'Class'],
               ...(canMark ? [['mark', pieces.length ? `To mark (${pieces.length})` : 'To mark'] as const] : []),
-              ['learner', 'One learner'],
+              ['learner', tr('One learner')],
               ['item', 'One lesson'],
               ['attendance', 'Attendance'],
               ...(c.session ? [] : [['mistakes', 'Common mistakes'] as const]),
@@ -221,7 +222,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
             <table className="rp-table">
               <thead>
                 <tr>
-                  <th>Learner</th>
+                  <th>{tr('Learner')}</th>
                   <th>Average</th>
                   {list.map((i) => (
                     <th key={i.id} title={i.title}>
@@ -283,12 +284,12 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
             );
           })}
         </ul>
-      ) : <p className="rp-empty">Nothing to mark. When a learner hands in writing, it appears here for you to read, mark and send back.</p>)}
+      ) : <p className="rp-empty">{tr('Nothing to mark. When a learner hands in writing, it appears here for you to read, mark and send back.')}</p>)}
 
       {view === 'learner' && (
         <>
-          <NSelect value={learnerId} onChange={(e) => setLearnerId(e.target.value)} aria-label="Learner" className="rp-pick">
-            <option value="">Choose a learner</option>
+          <NSelect value={learnerId} onChange={(e) => setLearnerId(e.target.value)} aria-label={tr('Learner')} className="rp-pick">
+            <option value="">{tr('Choose a learner')}</option>
             {roster.map((l) => (
               <option key={l.id} value={l.authUid}>
                 {l.displayName}
@@ -380,7 +381,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
                   <table className="rp-table">
                     <thead>
                       <tr>
-                        <th>Learner</th>
+                        <th>{tr('Learner')}</th>
                         <th>Status</th>
                         <th>Tasks</th>
                         <th>Score</th>
@@ -418,7 +419,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
               <table className="rp-table">
                 <thead>
                   <tr>
-                    <th>Learner</th>
+                    <th>{tr('Learner')}</th>
                     {liveItems.map((i) => (
                       <th key={i.id} title={i.title}><button type="button" className="rp-th" onClick={() => openItem(i.id)}><span className="rp-th-name">{i.title}</span></button></th>
                     ))}
@@ -443,7 +444,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
             </div>
           )}
           <span className="rp-foot">
-            <span className="hint">Minutes a learner was in the lesson while it was live. Click a number or a dash to change it.</span>
+            <span className="hint">{tr('Minutes a learner was in the lesson while it was live. Click a number or a dash to change it.')}</span>
             <ReportDownload make={attendanceReport} disabled={!liveItems.length} />
           </span>
         </>
@@ -453,7 +454,7 @@ export function Reports({ c, items: all, learners, initialItem }: { c: ClassDoc;
         <>
           <MistakeAreas learners={roster} items={items} mistakes={mistakes} onLearner={openLearner} onItem={openItem} />
           <span className="rp-foot">
-            <span className="hint">Wrong answers in self-practice that each learner hasn’t put right yet.</span>
+            <span className="hint">{tr('Wrong answers in self-practice that each learner hasn’t put right yet.')}</span>
             <ReportDownload make={mistakesReport} />
           </span>
         </>
@@ -524,7 +525,7 @@ function MistakeAreas({ learners, items, mistakes, onLearner, onItem }: { onLear
   const lesson = (id: string) => { const i = items.find((x) => x.id === id); return i ? <button type="button" className="rp-name" onClick={() => onItem(id)}>{i.title}</button> : <span>A lesson that has gone</span>; };
   return (
     <div className="rp-mist">
-      {open.length === 0 && <p className="hint">No mistakes recorded yet. When a learner gets something wrong in self-practice, it shows here until they put it right.</p>}
+      {open.length === 0 && <p className="hint">{tr('No mistakes recorded yet. When a learner gets something wrong in self-practice, it shows here until they put it right.')}</p>}
       {open.length > 0 && (
         <div className="rp-mist-cols">
           <div>
@@ -550,7 +551,7 @@ function MistakeAreas({ learners, items, mistakes, onLearner, onItem }: { onLear
       <table className="rp-table">
         <thead>
           <tr>
-            <th>Learner</th>
+            <th>{tr('Learner')}</th>
             <th>Mistakes to practise again</th>
             <th>Most often from</th>
           </tr>
@@ -587,13 +588,13 @@ function Participation({ c, learners, onLearner }: { c: ClassDoc; learners: { id
   return (
     <div className="rp-section">
       <div className="row-between">
-        <span className="hint">Discussions started and replies written by each learner.</span>
-        <ReportDownload make={() => ({ title: 'Discussion', context: c.name, summary: [['posts and replies', String(rows.reduce((x, r) => x + r.threads + r.replies, 0))]], columns: ['Learner', 'Discussions', 'Replies', 'Total'], rows: rows.map((r) => [r.name, r.threads, r.replies, r.threads + r.replies]) })} />
+        <span className="hint">{tr('Discussions started and replies written by each learner.')}</span>
+        <ReportDownload make={() => ({ title: 'Discussion', context: c.name, summary: [['posts and replies', String(rows.reduce((x, r) => x + r.threads + r.replies, 0))]], columns: [tr('Learner'), 'Discussions', 'Replies', 'Total'], rows: rows.map((r) => [r.name, r.threads, r.replies, r.threads + r.replies]) })} />
       </div>
       <table className="rp-table">
         <thead>
           <tr>
-            <th>Learner</th>
+            <th>{tr('Learner')}</th>
             <th>Discussions</th>
             <th>Replies</th>
             <th>Total</th>

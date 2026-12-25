@@ -1,3 +1,4 @@
+import { tr } from '../lib/terms';
 import { STUDIO_FORMS } from '../collab/studioForms';
 import { Fragment, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { favAdds, onFavs, recentAdds, noteAdd, toggleFav } from '../lib/slashUse';
@@ -1098,7 +1099,7 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
         <button type="button" aria-pressed={!list} onClick={() => setList(false)}>Pictures</button>
         <button type="button" aria-pressed={list} onClick={() => setList(true)}>List</button>
       </span>
-      <button type="button" className={'add-eye' + (learner ? ' on' : '')} aria-pressed={learner} onClick={() => setLearner((v) => !v)} data-tip="See it as learners do"><Eye /> As a learner</button>
+      <button type="button" className={'add-eye' + (learner ? ' on' : '')} aria-pressed={learner} onClick={() => setLearner((v) => !v)} data-tip={tr('See it as learners do')}><Eye /> {tr('As a learner')}</button>
     </span>
   );
 
@@ -1190,7 +1191,7 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
   const pk = shownKey ? kindOfKey(shownKey) : undefined;
   const pkinds = pc ? liveKinds(pc, has) : [];
   const learnerCol = learner && pc && shownKey ? (
-    <aside className="add-learner" aria-label="As a learner">
+    <aside className="add-learner" aria-label={tr('As a learner')}>
       <span className="add-seg" role="group" aria-label="Show it">
         <button type="button" aria-pressed={!paperPeek} onClick={() => setPaperPeek(false)}>Screen</button>
         <button type="button" aria-pressed={paperPeek} onClick={() => setPaperPeek(true)}>Paper</button>
