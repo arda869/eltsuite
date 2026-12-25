@@ -768,6 +768,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         return;
       }
       case 'communicativeActivity': {
+        // Its cards are the teacher's, and haven't been read yet (splitKey): nothing to print until they are here.
+        if (node.attrs?.sealed) return;
         const config = configFromNode(node); activities.push(config);
         // Hangman words, both crossword halves, a maze's way out, right matches and corrections go to the answer key, for the teacher only.
         for (const entry of [...gameAnswerKey(config), ...activityAnswerKey(config)]) answers.push({ n: 0, ...entry });

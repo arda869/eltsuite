@@ -419,7 +419,11 @@ type ActivityConfig = NonNullable<WsTask['activities']>[number];
 // One activity printed on its own is always on its sheet.
 const kindOf = (t: WsTask, c: ActivityConfig) => paperKind(c, ALONE ? 'sheet' : t.place);
 const isInline = (t: WsTask, c: ActivityConfig) => ['none', 'inline'].includes(kindOf(t, c).form);
-const activityPieces = (t: WsTask, c: ActivityConfig) => printActivity(c, { mono: MONO, media: MEDIA, sheet: !isInline(t, c), renderItem: (item) => (t.activityBlocks?.[item.id] ?? []).map(block).join(''), words: cardWords(t) });
+// An activity that isn't finished, such as a Bingo with too few words, never stops the rest of the lesson from printing.
+const printed = (...given: Parameters<typeof printActivity>): ActivityPrintPiece[] => {
+  try { return printActivity(...given); } catch (e) { console.warn('An activity could not be printed', e); return []; }
+};
+const activityPieces = (t: WsTask, c: ActivityConfig) => printed(c, { mono: MONO, media: MEDIA, sheet: !isInline(t, c), renderItem: (item) => (t.activityBlocks?.[item.id] ?? []).map(block).join(''), words: cardWords(t) });
 // An activity in several parts is several sheets, so each starts a page of its own.
 const sheetPieces = (pieces: ActivityPrintPiece[], form: PaperForm) => pieces.filter((p) => !p.teacher).map((p, i) => ({ html: p.html, form: p.cutout ? ('cards' as const) : form === 'landscape' ? ('landscape' as const) : ('portrait' as const), letter: p.letter, own: i > 0 && !p.cutout }));
 // What learners cut out of an activity that prints in the lesson: the role cards of a case conference.
@@ -1017,7 +1021,7 @@ export function inlineWorksheetHtml(task: WsTask, pictures: Options['media'] = {
   const cards = (task.cutouts ?? []).flatMap(set => set.cards.map(card =>
     `<section class="paper-card"><strong>${card.titleRuns ? runs(card.titleRuns) : esc(card.title)}</strong>${card.blocks.map(block).join('')}</section>`
   ));
-  return `<div class="doc-worksheet">${task.blocks.map(block).join('')}${cards.join('')}${(task.activities ?? []).flatMap(c => printActivity(c, { mono: MONO, media: MEDIA, renderItem: item => (task.activityBlocks?.[item.id] ?? []).map(block).join(''), words: cardWords(task) })).filter(p => !p.teacher).map(p => p.html).join('')}</div>`;
+  return `<div class="doc-worksheet">${task.blocks.map(block).join('')}${cards.join('')}${(task.activities ?? []).flatMap(c => printed(c, { mono: MONO, media: MEDIA, renderItem: item => (task.activityBlocks?.[item.id] ?? []).map(block).join(''), words: cardWords(task) })).filter(p => !p.teacher).map(p => p.html).join('')}</div>`;
 }
 // A flashcard's words with their language marks (sentence stress, weak forms, linking, word stress,
 // IPA, grammar labels, symbols…), drawn the way a worksheet draws them, and only the styles those marks
