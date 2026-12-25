@@ -8,7 +8,7 @@ const NAMES = ['app', 'getFunctions', 'httpsCallable', 'collection', 'doc', 'get
 const stand = { name: 'stand-ins', setup(b) {
   b.onResolve({ filter: /^firebase\/|\/firebase$|\/discovery\/store$|\/site$|^react$/ }, () => ({ path: 'stand', namespace: 'stand' }));
   b.onLoad({ filter: /.*/, namespace: 'stand' }, () => ({ loader: 'js', contents: `
-    export const deleteField = () => 'gone', setDoc = async (_r, d, o) => { globalThis.__savedLive.push([d, o]); };
+    export class FieldPath {} export const deleteField = () => 'gone', setDoc = async (_r, d, o) => { globalThis.__savedLive.push([d, o]); };
     const no = () => ({}); export const db = {}, learnOrigin = '';
     export { ${NAMES.map((n) => 'no as ' + n).join(', ')} };` }));
 } };

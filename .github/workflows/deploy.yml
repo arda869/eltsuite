@@ -123,6 +123,8 @@ jobs:
         run: npx --yes firebase-tools@14 emulators:exec --only firestore,auth --config firebase.ai-usage.json --project demo-ai-allowances "node test/ai/feature-usage-integration.mjs && node test/ai/costs-integration.mjs"
       - name: Help assistant checks
         run: node --test test/ai/help.test.mjs
+      - name: The end of a lesson, with the real functions in the emulators
+        run: node test/lesson-end.mjs
       - name: Learner account deletion and answer recovery checks
         run: node --test functions/learners/delete.test.mjs test/response-save-queue.test.mjs test/shared-copy.test.mjs test/learner-names.test.mjs test/learner-site-probe.test.mjs
 

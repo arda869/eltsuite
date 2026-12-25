@@ -490,7 +490,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     <span key={key} className="gap-result" data-qid={id}>
       {num(id)}
       <span className={right === null ? 'ans' : right ? 'ans right' : 'ans wrong'}>{shown || '—'}</span>
-      <span className="sr-only">{right === null ? 'Your teacher will check this one.' : right ? 'Correct.' : 'Not right.'}{right === false && !hideAnswers && fix ? ' The answer is' : ''}</span>
+      <span className="sr-only">{right === null ? (shown ? 'Your teacher will check this one.' : 'No answer.') : right ? 'Correct.' : 'Not right.'}{right === false && !hideAnswers && fix ? ' The answer is' : ''}</span>
       {right === true ? TICK : right === false && !hideAnswers && fix && <span className="fix">{fix}</span>}
     </span>
   );
@@ -852,6 +852,39 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     );
   };
 
+  // The teacher's mark and comment, under the writing or the files they are for.
+  const markOf = (node: JSONContent) => {
+    const id = node.attrs!.id as string;
+    return teacherMarks?.[id] && (teacherMarks[id].score !== null || teacherMarks[id].comment) && (
+      <div className="t-mark">
+        <span className="t-mark-head">
+          <span className="eyebrow">Your teacher</span>
+          {!ungraded.has(id) && teacherMarks[id].score !== null && (
+            <span className="t-mark-score">
+              {teacherMarks[id].score} / {teacherMarks[id].max ?? outOf(node.attrs)}
+            </span>
+          )}
+        </span>
+        {!ungraded.has(id) && criteriaOf(node.attrs) && teacherMarks[id].crit && (
+          <span className="t-rubric">
+            {criteriaOf(node.attrs)!.map((c) => (
+              <span key={c.name} className="t-rubric-row">
+                <span>{c.name}</span>
+                <span className="t-rubric-bar" aria-hidden="true">
+                  <span style={{ width: `${((teacherMarks[id].crit?.[c.name] ?? 0) / c.max) * 100}%` }} />
+                </span>
+                <strong>
+                  {teacherMarks[id].crit?.[c.name] ?? '–'} / {c.max}
+                </strong>
+              </span>
+            ))}
+          </span>
+        )}
+        {teacherMarks[id].comment && <p>{teacherMarks[id].comment}</p>}
+      </div>
+    );
+  };
+
   const writing = (node: JSONContent, key: string) => {
     const id = node.attrs!.id as string;
     const raw = responses[id];
@@ -913,34 +946,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             Send my corrections
           </button>
         )}
-        {teacherMarks?.[id] && (teacherMarks[id].score !== null || teacherMarks[id].comment) && (
-          <div className="t-mark">
-            <span className="t-mark-head">
-              <span className="eyebrow">Your teacher</span>
-              {!ungraded.has(id) && teacherMarks[id].score !== null && (
-                <span className="t-mark-score">
-                  {teacherMarks[id].score} / {teacherMarks[id].max ?? outOf(node.attrs)}
-                </span>
-              )}
-            </span>
-            {!ungraded.has(id) && criteriaOf(node.attrs) && teacherMarks[id].crit && (
-              <span className="t-rubric">
-                {criteriaOf(node.attrs)!.map((c) => (
-                  <span key={c.name} className="t-rubric-row">
-                    <span>{c.name}</span>
-                    <span className="t-rubric-bar" aria-hidden="true">
-                      <span style={{ width: `${((teacherMarks[id].crit?.[c.name] ?? 0) / c.max) * 100}%` }} />
-                    </span>
-                    <strong>
-                      {teacherMarks[id].crit?.[c.name] ?? '–'} / {c.max}
-                    </strong>
-                  </span>
-                ))}
-              </span>
-            )}
-            {teacherMarks[id].comment && <p>{teacherMarks[id].comment}</p>}
-          </div>
-        )}
+        {markOf(node)}
       </div>
     );
   };
@@ -1327,7 +1333,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         const id = String(node.attrs?.id ?? '');
         return (
           <div key={key} data-bk={key} className="task-upload">
-            <UploadBox classId={classId ?? ''} a={node.attrs as UploadAttrs} value={responses[id] as unknown as UploadAnswer | undefined} onChange={onChange ? (v) => onChange(id, v as unknown as Response) : undefined}  disabled={lockedId(id)} />
+            <UploadBox classId={classId ?? ''} a={node.attrs as UploadAttrs} value={responses[id] as unknown as UploadAnswer | undefined} onChange={onChange ? (v) => onChange(id, v as unknown as Response) : undefined} disabled={lockedId(id)} />
+            {markOf(node)}
           </div>
         );
       }

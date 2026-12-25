@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { getDatabase } from 'firebase-admin/database';
-import { isAnswered, questionIds, scoreQuestion, toMarkIds } from './question-core.js';
+import { getDatabaseWithUrl } from 'firebase-admin/database';
+import { isAnswered, isMarkedByHand, questionIds, scoreQuestion, toMarkIds } from './question-core.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { keepForTeacher } from './shared-copy.js';
 import { readSharedPicks } from './shared-picks.js';
@@ -30,7 +30,7 @@ const outOf = a => {
   return criteria || Number(a?.points) || 5;
 };
 
-// One learner's score for a task. `exam`: long answers left empty are kept in `blank`, so a
+// One learner's score for a task. `exam`: writing and files left empty are kept in `blank`, so a
 // handed-in exam counts them as nothing out of their marks (itemResult in src/lib/reports.ts).
 export function resultOf({ content, key, sharedPicks }, responses, agreed, exam = false) {
   const scored = { ...responses, ...agreed };
@@ -41,9 +41,9 @@ export function resultOf({ content, key, sharedPicks }, responses, agreed, exam 
   }, { score: 0, total: 0 });
   const blank = {};
   if (exam) {
-    const empty = new Set(questions.filter(q => q.type === 'writing' && !key[q.id]?.ungraded && !isAnswered(responses[q.id])).map(q => q.id));
+    const empty = new Set(questions.filter(q => isMarkedByHand(q) && !key[q.id]?.ungraded && !isAnswered(responses[q.id])).map(q => q.id));
     const visit = node => {
-      if (node?.type === 'writing' && empty.has(node.attrs?.id)) blank[node.attrs.id] = outOf(node.attrs);
+      if (node && isMarkedByHand(node) && empty.has(node.attrs?.id)) blank[node.attrs.id] = outOf(node.attrs);
       node?.content?.forEach(visit);
     };
     visit(content);
@@ -176,8 +176,8 @@ export async function assessCopyForLearner(db, realtime, auth, data, now = Date.
 
 const RTDB = 'https://lesson-lit-default-rtdb.asia-southeast1.firebasedatabase.app';
 export const assessTask = onCall({ region: 'us-central1', maxInstances: 10 }, request => request.data?.shared === true && request.data?.action === 'keep'
-  ? keepForTeacher(getFirestore(), getDatabase(undefined, RTDB), request.auth, request.data) : request.data?.shared === true
-  ? assessCopyForLearner(getFirestore(), getDatabase(undefined, RTDB), request.auth, request.data)
+  ? keepForTeacher(getFirestore(), getDatabaseWithUrl(RTDB), request.auth, request.data) : request.data?.shared === true
+  ? assessCopyForLearner(getFirestore(), getDatabaseWithUrl(RTDB), request.auth, request.data)
   : assessTaskForLearner(getFirestore(), request.auth, request.data));
 
 export async function resubmitCorrectionForLearner(db, auth, data, now = Date.now()) {
@@ -278,6 +278,7 @@ async function markRun(db, root, exam, tasks, run) {
 export async function settleExam(db, auth, data, now = Date.now()) {
   const uid = auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
+  if (auth.token?.proxyBy) throw denied();
   const { classId, scope, itemId, again = false } = data ?? {};
   if (!validId(classId) || !validId(scope) || !/^[it]_[^/]+$/.test(scope) || (scope.startsWith('t_') && !validId(itemId)))
     throw new HttpsError('invalid-argument', 'Choose an exam.');

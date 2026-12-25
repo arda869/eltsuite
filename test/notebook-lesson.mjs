@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
+import { demoReady } from './demo-ready.mjs';
 
 const BASE = process.env.SMOKE_BASE_URL || 'http://localhost:5980', SHOTS = process.env.SHOTS;
 const browser = await chromium.launch({ args: ['--process-per-site'] }); // see notebook.mjs
@@ -12,6 +13,7 @@ async function open(context, path) {
   const p = await context.newPage();
   p.on('pageerror', (e) => errors.push(String(e.stack || e)));
   p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_|collab Error: PERMISSION_DENIED/.test(m.text())) errors.push(m.text()); });
+  if (path.includes('seed')) { await demoReady(p, BASE + path); return p; }
   await p.goto(BASE + path);
   await p.waitForFunction(() => window.__mockDone, null, { timeout: 60000 });
   return p;

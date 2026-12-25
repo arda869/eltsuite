@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {spawn} from 'node:child_process';
 import {createRequire} from 'node:module';
+import { demoReady } from './demo-ready.mjs';
 const require=createRequire(import.meta.url),base='http://localhost:5199';
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--config','test/vite.config.ts','--port','5199'],{stdio:'ignore',detached:true});
 let browser,p;
@@ -12,7 +13,7 @@ try {
  browser=await chromium.launch({executablePath:process.env.SMOKE_BROWSER_PATH||undefined});p=await browser.newPage({viewport:{width:1300,height:900}});
  p.setDefaultTimeout(60000);
  const crashes=[];p.on('pageerror',e=>{crashes.push(e.message);console.log('Page error:',e.message);});p.on('console',m=>{if(m.type()==='error')console.log('Browser error:',m.text().slice(0,1000));});
- await p.goto(base+'/dev.html?seed&as=teacher');await p.waitForFunction(()=>!!window.__mockReady);await p.waitForFunction(()=>{if (!window.__mockDone) return false;return true;},null,{timeout:180000});await p.waitForLoadState('networkidle');
+ await demoReady(p, base+'/dev.html?seed&as=teacher');await p.waitForFunction(()=>!!window.__mockReady);await p.waitForFunction(()=>{if (!window.__mockDone) return false;return true;},null,{timeout:180000});await p.waitForLoadState('networkidle');
  await p.waitForFunction(()=>!!localStorage.getItem('mockdemo'));
  await p.evaluate(()=>{const a=JSON.parse(localStorage.getItem('mockauth'));a.teacher1.email='ardanurioglu@gmail.com';localStorage.setItem('mockauth',JSON.stringify(a));});
  await p.goto(base+'/admin');await p.getByRole('heading',{name:'Overview',exact:true}).waitFor();console.log('Admin overview loaded');

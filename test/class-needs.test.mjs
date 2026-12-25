@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { answerNeeds, classNeeds, itemNeeds, needsLabels, waitingChange, waitingFlag } from '../src/lib/needs.ts';
 import { nextSettling, withExamMarks } from '../src/lib/examResults.ts';
 import { questionIds, toMarkIds } from '../functions/learning/question-core.js';
-import { waitingFor } from '../functions/learning/assessment.js';
+import { resultOf, waitingFor } from '../functions/learning/assessment.js';
 
 const lesson = { id: 'i1', type: 'lesson' };
 const exam = { id: 'ex', type: 'exam', examReleased: false };
@@ -23,6 +23,18 @@ test('long answers to read are written, answered and graded questions', () => {
   const rich = { w1: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A rich answer' }] }] } };
   assert.deepEqual(toMarkIds(questionIds(content, rich), key, rich), ['w1']);
   assert.deepEqual(toMarkIds(questionIds(content, {}), key, {}), [], 'nothing written, nothing to mark');
+});
+
+test('files handed in wait to be marked as writing does, and one left out of an exam counts as nothing out of its marks', () => {
+  const content = { type: 'doc', content: [{ type: 'upload', attrs: { id: 'u1' } }, { type: 'upload', attrs: { id: 'u2' } }] };
+  const responses = { u1: { files: [{ id: 'f1', name: 'mind-map.png' }] }, u2: { files: [] } };
+  assert.deepEqual(toMarkIds(questionIds(content, responses), {}, responses), ['u1']);
+  const result = resultOf({ content, key: {}, sharedPicks: {} }, responses, {}, true);
+  assert.deepEqual([result.toMark, result.blank, result.total], [['u1'], { u2: 5 }, 0]);
+  const waits = answer({ toMark: result.toMark });
+  assert.equal(waitingFor(result.toMark, {}, {}), true);
+  assert.deepEqual(classNeeds([waits], [lesson]), { mark: 1, corrections: 0 });
+  assert.deepEqual(classNeeds([{ ...waits, marks: { u1: { score: 4, comment: '' } } }], [lesson]), { mark: 0, corrections: 0 });
 });
 
 test('the stored flag follows marks and corrections, the same on the server and in the app', () => {

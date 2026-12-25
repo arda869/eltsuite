@@ -77,7 +77,7 @@ import { answeredOf } from '../lib/questionNames';
 import { theme } from '../lib/themes';
 import { useLiveAudioSetup } from '../lib/liveAudio';
 import { isLive, isSynced, liveRef, revealedCount, revealedSingles, revealedSubset, type LiveState } from '../lib/live';
-import { keepPlace, keptPlace } from '../lib/livePlace';
+import { keepOwnPlace, keepPlace, keptPlace } from '../lib/livePlace';
 import { LearnerBar } from '../components/LearnerBar';
 import { NotHere } from '../components/NotHere';
 import { NoticeToasts } from '../components/NoticeToasts';
@@ -284,7 +284,9 @@ export function LearnerLesson() {
   // Taught live, a learner who reloads or comes back is in the task they were in (keptPlace), until the lesson ends.
   useEffect(() => {
     if (liveKnown && user && itemId && (current || !liveHere)) keepPlace(user.uid, itemId, liveHere ? current : '');
-  }, [liveKnown, liveHere, current, itemId, user?.uid]);
+    // On their own, a reload does the same. An exam opens as it always has.
+    if (liveKnown && user && itemId && current && !liveHere && item && item.type !== 'exam') keepOwnPlace(user.uid, itemId, current);
+  }, [liveKnown, liveHere, current, itemId, user?.uid, item?.type]); // eslint-disable-line react-hooks/exhaustive-deps
   // A Flashcards race the teacher started in this live lesson: the questions come to this screen.
   const race = useRace(classId);
   const callScreenOn = useLessonScreen() !== false;

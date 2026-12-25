@@ -382,6 +382,7 @@ var reflectAnswered = (r) => {
   const v = r;
   return !!v.ratings && Object.values(v.ratings).some((x) => typeof x === "number" ? x > 0 || x === 0 : Array.isArray(x) ? x.length > 0 : typeof x === "string" && !!x.trim());
 };
+var isMarkedByHand = (q) => q.type === "writing" || q.type === "upload";
 var isLetters = (r) => !!r && typeof r === "object" && !Array.isArray(r) && Object.keys(r).some((k) => /^\d+,\d+$/.test(k));
 var isAnswered = (r) => !!r && typeof r === "object" && !Array.isArray(r) && "files" in r ? (r.files?.length ?? 0) > 0 : !!r && typeof r === "object" && !Array.isArray(r) && "pick" in r ? Array.isArray(r.pick) ? r.pick.length > 0 : typeof r.pick === "number" : !!r && typeof r === "object" && !Array.isArray(r) && "mini" in r ? hasPlayed(r) : !!r && typeof r === "object" && !Array.isArray(r) && "cal" in r ? calAnswered(r) : isLetters(r) ? Object.values(r).some((x) => String(x ?? "").trim()) : !!r && typeof r === "object" && !Array.isArray(r) && "ratings" in r ? reflectAnswered(r) : !!(r !== void 0 && !(r && typeof r === "object" && !Array.isArray(r) && !textOf(r)) && r !== void 0 && r !== null && r !== "" && !(Array.isArray(r) && (r.length === 0 || r.every((x) => x === -1 || x === null))));
 var matchWant = (entry, r) => {
@@ -429,10 +430,11 @@ function scoreQuestion(entry, r) {
   }
 }
 function toMarkIds(qs, key, responses) {
-  return qs.filter((q) => q.type === "writing" && !key[q.id]?.ungraded && isAnswered(responses[q.id])).map((q) => q.id);
+  return qs.filter((q) => isMarkedByHand(q) && !key[q.id]?.ungraded && isAnswered(responses[q.id])).map((q) => q.id);
 }
 export {
   isAnswered,
+  isMarkedByHand,
   questionIds,
   scoreQuestion,
   standing,

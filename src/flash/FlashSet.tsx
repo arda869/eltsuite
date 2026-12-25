@@ -330,7 +330,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const add = () => { setQ(''); point('new', 'word'); };
 
   const modeItem = (m: Mode, label: string): DocumentMenuItem => ({ label, icon: MODES.find((x) => x.k === m)!.icon, disabled: !cards.length || (m === 'match' && cards.length < 2), run: () => setOpen(m) });
-  const race = () => (shared.length ? navigate(`/class/${shared[0].classId}/lesson/${shared[0].itemId}`) : void tell('To race with these cards, share the set with a class first. Then teach live, choose Activities and start Flashcards race.'));
+  const race = () => (shared.length ? navigate(`/class/${shared[0].classId}/lesson/${shared[0].itemId}`) : void tell('To race with these cards, share the set with a class first. Then teach live, open Tools and choose Flashcards race.'));
   const accents: [Accent, string][] = [['en-GB', 'British voice'], ['en-US', 'American voice'], ['en-AU', 'Australian voice']];
   const setAccent = (a: Accent) => { keep.set('ll.flashStudy', JSON.stringify({ ...studyOptions(), accent: a })); redraw(); };
   const practiseMenu: DocumentMenuItem[] = [

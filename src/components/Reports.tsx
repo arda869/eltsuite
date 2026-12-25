@@ -2,6 +2,7 @@ import { NSelect } from './Select';
 import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ClassDoc, Item } from '../lib/classes';
 import type { Learner } from '../lib/learners';
+import type { UploadAnswer } from '../editor/UploadNode';
 import { tr } from '../lib/terms';
 import { addAttendance, correctAttendance, isIn, itemResult, minutesOf, removeAttendance, restoreAttendance, STATUS_LABEL, useAttendance, useClassAnswers, useKeptShared, type Attendance, type ItemResult, type Status } from '../lib/reports';
 import { mistakeName, useMistakes } from '../lib/mistakes';
@@ -281,7 +282,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
       {view === 'mark' && (pieces.length ? (
         <ul className="cw-topic rp-marks">
           {pieces.map((p) => {
-            const words = Object.values(p.answer.responses ?? {}).map(textOf).sort((x, y) => y.length - x.length)[0] ?? '';
+            const words = Object.values(p.answer.responses ?? {}).map((r) => (r as unknown as UploadAnswer | null)?.files?.map((f) => f.name).join(', ') || textOf(r)).sort((x, y) => y.length - x.length)[0] ?? '';
             return (
               <li key={pieceId(p)}>
                 <button type="button" onClick={() => setMarking(p)}>
@@ -294,7 +295,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
             );
           })}
         </ul>
-      ) : <p className="cw-topic rp-empty">{tr('Nothing to mark. When a learner hands in writing, it appears here for you to read, mark and send back.')}</p>)}
+      ) : <p className="cw-topic rp-empty">{tr('Nothing to mark. When a learner hands in writing or files, they appear here for you to mark and send back.')}</p>)}
 
       {view === 'learner' && (
         <>

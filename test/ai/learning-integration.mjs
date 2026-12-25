@@ -22,7 +22,8 @@ assert.ok(!JSON.stringify(read).includes('evidence-learner'));
 assert.equal(read.sources.length,1);
 await assert.rejects(()=>loadLessonSource(db,'other-teacher',chosen),e=>e.code==='permission-denied');
 await cls.collection('items').doc('other').set({title:'Other lesson'});
-await assert.rejects(()=>loadLessonSource(db,'evidence-teacher',{...chosen,itemId:'other',taskId:''}),e=>e.code==='not-found');
+// An activity is only read from its own lesson, and a lesson that has gone is refused.
+for(const wrong of [{itemId:'other'},{itemId:'gone',taskId:''}])await assert.rejects(()=>loadLessonSource(db,'evidence-teacher',{...chosen,...wrong}),e=>e.code==='not-found');
 await task.update({restricted:true,content:null});await task.collection('private').doc('body').set({content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Private teaching material'}]}]}});
 assert.match((await loadLessonSource(db,'evidence-teacher',chosen)).context.tasks[0].material,/Private teaching material/);
 console.log('Chosen lesson: teacher access and private task content passed.');

@@ -48,7 +48,7 @@ export function nextAnswer(mine, copy, theirs, done) {
 }
 
 /** One task and its versions. `family`: its tasks, the main one first or not. Returns how many answers were written. */
-async function keepTask(db, realtime, classId, item, familyId, family, now) {
+async function keepTask(db, realtime, classId, item, familyId, family, now, known) {
   const root = db.doc(`classes/${classId}`), at = realtime.ref(`copies/${classId}/${familyId}`);
   const [who, was] = await Promise.all(['who', 'was'].map(async k => (await at.child(k).get()).val() ?? {}));
   const people = [...new Set([...Object.keys(who), ...Object.keys(was)])];
@@ -66,11 +66,11 @@ async function keepTask(db, realtime, classId, item, familyId, family, now) {
   await Promise.all(people.map(async uid => {
     const places = [...new Set([shared(was[uid]), shared(who[uid])].filter(Boolean))];
     if (!places.length) return;
-    const member = await root.collection('members').doc(uid).get();
+    // Read once for the whole lesson, however many tasks it has.
+    const { member, came } = await (known[uid] ??= (async () => { const [m, a] = await Promise.all([root.collection('members').doc(uid).get(), root.collection('attendance').doc(`${item.id}_${uid}`).get()]); return { member: m, came: a.exists }; })());
     if (!member.exists) return;
-    const learnerId = member.get('learnerId');
     // The whole class has a place in a copy: only those who came to the lesson, or wrote in it, did the work.
-    const came = (await root.collection('attendance').doc(`${item.id}_${uid}`).get()).exists;
+    const learnerId = member.get('learnerId');
     for (const place of places) for (const task of family) {
       const t = task.data();
       if (t.kind === 'section' || t.exam || (t.restricted && !(t.allowed ?? []).includes(learnerId))) continue;
@@ -113,9 +113,9 @@ export async function keepSharedAnswers(db, realtime, classId, itemId, taskIds =
   const itemRef = db.doc(`classes/${classId}`).collection('items').doc(itemId), item = await itemRef.get();
   if (!item.exists || item.get('type') === 'exam') return 0;
   const families = [...familiesOf((await itemRef.collection('tasks').get()).docs)].filter(([f]) => !taskIds || taskIds.includes(f));
-  let written = 0;
+  let written = 0; const known = {};
   for (let n = 0; n < families.length; n += 5)
-    written += (await Promise.all(families.slice(n, n + 5).map(([f, docs]) => keepTask(db, realtime, classId, item, f, docs, now)))).reduce((a, b) => a + b, 0);
+    written += (await Promise.all(families.slice(n, n + 5).map(([f, docs]) => keepTask(db, realtime, classId, item, f, docs, now, known)))).reduce((a, b) => a + b, 0);
   return written;
 }
 
@@ -133,7 +133,8 @@ export async function keepOldShared(db, realtime, classId, now = Date.now()) {
     const here = [...familiesOf((await item.ref.collection('tasks').get()).docs)].filter(([f]) => left.has(f));
     here.forEach(([f]) => left.delete(f));
     if (live?.teaching && live.itemId === item.id) continue; // still being taught: the end of the lesson keeps it
-    for (const [f, docs] of here) written += await keepTask(db, realtime, classId, item, f, docs, now);
+    const known = {};
+    for (const [f, docs] of here) written += await keepTask(db, realtime, classId, item, f, docs, now, known);
   }
   await mark.set({ at: now });
   return written;

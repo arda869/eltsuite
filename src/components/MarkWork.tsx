@@ -1,4 +1,4 @@
-// Marking away from a live lesson: the writing learners have handed in, one piece after another, in the
+// Marking away from a live lesson: the writing and files learners have handed in, one piece after another, in the
 // same window a teacher has while teaching (AnswerWindow in LivePanel.tsx). It opens from what waits on
 // the class page and from Reports → To mark.
 import { useEffect, useMemo, useState } from 'react';
@@ -47,7 +47,7 @@ export function MarkWork({ c, pieces, answers, start, reading, onClose }: { c: C
   const where = reading ? (list.length > 1 ? `${at + 1} of ${list.length} tasks with answers` : '') : `${list.length > 1 ? `${at + 1} of ${list.length} · ` : ''}${sees}`;
   if (error || loaded?.id !== piece.taskId) return (
     <Window steady title={pieceName(piece)} label={pieceName(piece)} size="lg" className="detail-dialog" onClose={onClose} contained note={where} actions={move}>
-      {error ? <p role="alert">We couldn’t open this piece of work just now. The learner’s writing is safe. <button type="button" className="btn link" onClick={() => setAttempt((n) => n + 1)}>Try again</button></p> : <Loader label="Opening the work" />}
+      {error ? <p role="alert">We couldn’t open this piece of work just now. The learner’s work is safe. <button type="button" className="btn link" onClick={() => setAttempt((n) => n + 1)}>Try again</button></p> : <Loader label="Opening the work" />}
     </Window>
   );
   return <AnswerWindow key={pieceId(piece)} classId={c.id} taskId={piece.taskId} learner={piece.learner} group={piece.group} answer={answer} content={loaded.content} answerKey={loaded.key} codes={c.codes ?? DEFAULT_CODES} annotations={notes} about={[loaded.title, piece.item.title].filter(Boolean).join(' · ')} task={loaded.asks} note={where} actions={move} onClose={onClose} />;
