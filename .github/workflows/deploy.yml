@@ -87,9 +87,9 @@ jobs:
       - name: Feature discovery privacy rules
         run: |
           # Match PR checks: respect the app lockfile and keep the Firebase CLI in npx's tool cache.
-          npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-feature-discovery "node test/discovery/access.mjs && ONBOARDING_TEST_PROJECT=demo-feature-discovery node test/onboarding-access.mjs && ANSWER_TEST_PROJECT=demo-feature-discovery node test/learner-answer-access.mjs && GROUPS_TEST_PROJECT=demo-feature-discovery node test/group-rooms-access.mjs && node test/invitation-requests-access.mjs && SONG_TEST_PROJECT=demo-feature-discovery node test/speech/song-jobs.mjs"
+          npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-feature-discovery "node test/discovery/access.mjs && ONBOARDING_TEST_PROJECT=demo-feature-discovery node test/onboarding-access.mjs && ANSWER_TEST_PROJECT=demo-feature-discovery node test/learner-answer-access.mjs && GROUPS_TEST_PROJECT=demo-feature-discovery node test/group-rooms-access.mjs && node test/invitation-requests-access.mjs && ORG_TEST_PROJECT=demo-feature-discovery node test/org-access.mjs && SONG_TEST_PROJECT=demo-feature-discovery node test/speech/song-jobs.mjs"
       - name: Resource Hub draft, edition and shelf access
-        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-resource-hub 'node test/resource-hub-access.mjs && SESSION_TEST_PROJECT=demo-resource-hub node test/lesson-session-access.mjs' && node --test test/resource-hub-metrics.mjs test/resource-lesson-live.mjs test/lesson-session.mjs
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-resource-hub 'node test/resource-hub-access.mjs && SESSION_TEST_PROJECT=demo-resource-hub node test/lesson-session-access.mjs' && node --test test/resource-hub-metrics.mjs test/resource-lesson-live.mjs test/lesson-session.mjs test/hub-lesson-copy.test.mjs test/organisation-join.test.mjs
       - name: Lesson plan logic, AI draft and who may read it
         run: |
           node --test test/lesson-plan.test.mjs test/ai/lesson-plan.test.mjs

@@ -12,6 +12,9 @@ service cloud.firestore {
     // scripts/space.mjs, which measures every teacher's files a few times an hour).
     function acct(uid) { return exists(/databases/$(database)/documents/accounts/$(uid)) ? get(/databases/$(database)/documents/accounts/$(uid)).data : {}; }
     function active() { return signedIn() && acct(request.auth.uid).get('suspended', false) != true; }
+    // Who may change things now: a learner, or a teacher whose account is not paused. A paused
+    // teacher still reads what is theirs; everything a teacher writes asks this or active().
+    function working() { return signedIn() && (learnerAccount() || active()); }
     function hasRoom(uid) { return acct(uid).get('over', false) != true; }
     function isTeacher() {
       return active() && !learnerAccount()
@@ -27,9 +30,28 @@ service cloud.firestore {
     // A lesson file taught live lives in a hidden class (functions/resource-hub/session.js). Only the
     // server makes one, lets learners in, closes it and deletes it.
     function isSession(c) { return c.get('status', '') == 'session' || 'session' in c; }
-    function managesLearners(classId) { return (teachesClass(classId) || runsClass(classId)) && !isSession(classData(classId)); }
+    function managesLearners(classId) { return (teachesClass(classId) || (active() && runsClass(classId))) && !isSession(classData(classId)); }
     function ownsClass(classId) { return signedIn() && classData(classId).teacherId == request.auth.uid; }
     function myEmailKey() { return request.auth.token.get('email', '').lower().replace('[.]', ','); }
+    // Answering an invitation to a class changes only what is theirs: their invitation goes, and on
+    // a yes they are added in the role they were offered. Every other teacher and invitation stays as it was.
+    function answersOwnInvite(was, now) {
+      let mine = now.get('coTeachers', {}).diff(was.get('coTeachers', {})).affectedKeys();
+      let entry = now.get('coTeachers', {}).get(request.auth.uid, {});
+      return now.diff(was).affectedKeys().hasOnly(['coTeachers', 'teacherIds', 'invites', 'inviteEmails'])
+        && !(myEmailKey() in now.get('invites', {}))
+        && now.get('invites', {}).diff(was.invites).affectedKeys().hasOnly([myEmailKey()])
+        && now.get('inviteEmails', []) == was.get('inviteEmails', []).removeAll([request.auth.token.get('email', '').lower()])
+        && mine.hasOnly([request.auth.uid])
+        && (mine.size() == 0
+          ? now.get('teacherIds', []) == was.get('teacherIds', [])
+          : (entry.keys().hasOnly(['role', 'email', 'name'])
+            && entry.role == was.invites[myEmailKey()].role
+            && entry.email == request.auth.token.get('email', '').lower()
+            && (request.auth.uid in was.get('teacherIds', [])
+              ? now.teacherIds == was.teacherIds
+              : now.teacherIds == was.get('teacherIds', []).concat([request.auth.uid]))));
+    }
     // A colleague a lesson is shared with: they edit that lesson only.
     function editsItem(classId, itemId) {
       return signedIn() && request.auth.uid in get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)).data.get('editors', {});
@@ -47,7 +69,7 @@ service cloud.firestore {
     }
     // An organisation's admin, making a class for one of its teachers.
     function orgAdminFor(orgId, teacher) {
-      return signedIn() && orgId is string
+      return active() && orgId is string
         && request.auth.token.get('email', '').lower() in get(/databases/$(database)/documents/orgs/$(orgId)).data.adminEmails
         && teacher in get(/databases/$(database)/documents/orgs/$(orgId)).data.teachers;
     }
@@ -199,7 +221,7 @@ service cloud.firestore {
       allow update: if isSelf(uid) && request.resource.data.role == resource.data.role
         && request.resource.data.get('classId', null) == resource.data.get('classId', null)
         && request.resource.data.get('learnerId', null) == resource.data.get('learnerId', null);
-      allow delete: if signedIn() && resource.data.role == 'learner' && managesLearners(resource.data.classId);
+      allow delete: if active() && resource.data.role == 'learner' && managesLearners(resource.data.classId);
 
       // Editable video projects are private. Shared outputs live in videoAssets.
       match /videoProjects/{projectId} {
@@ -218,34 +240,38 @@ service cloud.firestore {
         allow create, update: if (isSelf(uid) && isTeacher())
           || (signedIn() && request.auth.uid == other && isTeacher()
               && get(/databases/$(database)/documents/colleagueLinks/$(request.resource.data.via)).data.from == uid);
-        allow delete: if isSelf(uid) || (signedIn() && request.auth.uid == other);
+        allow delete: if active() && (isSelf(uid) || request.auth.uid == other);
       }
       // Things shared with this teacher through a link, kept so they can find them again
       match /received/{shareId} {
-        allow read, write: if isSelf(uid) && !learnerAccount();
+        allow read: if isSelf(uid) && !learnerAccount();
+        allow write: if isSelf(uid) && !learnerAccount() && active();
       }
       // A teacher's media archive and its folders
       match /archive/{itemId} {
         allow read: if isSelf(uid) && !learnerAccount();
-        allow update: if isSelf(uid) && !learnerAccount() && !('purgeRequestedAt' in resource.data) && !('purgingAt' in resource.data)
+        allow update: if isSelf(uid) && !learnerAccount() && active() && !('purgeRequestedAt' in resource.data) && !('purgingAt' in resource.data)
           && !('purgingAt' in request.resource.data)
           && request.resource.data.get('suiteScriptRef', null) == resource.data.get('suiteScriptRef', null)
           && (!('purgeRequestedAt' in request.resource.data) || resource.data.get('deletedAt', 0) > 0);
-        allow delete: if isSelf(uid) && !learnerAccount();
+        allow delete: if isSelf(uid) && !learnerAccount() && active();
         allow create: if isSelf(uid) && !learnerAccount() && active() && hasRoom(uid)
           && !('suiteScriptRef' in request.resource.data);
       }
       match /archiveFolders/{folderId} {
-        allow read, write: if isSelf(uid) && !learnerAccount();
+        allow read: if isSelf(uid) && !learnerAccount();
+        allow write: if isSelf(uid) && !learnerAccount() && active();
       }
       // Standalone tasks are retired: every task lives in a lesson. Old ones can be read and
       // deleted until scripts/remove-standalone-tasks.mjs removes them; no new ones are made.
       match /libTasks/{taskId} {
-        allow read, delete: if isSelf(uid) && !learnerAccount();
+        allow read: if isSelf(uid) && !learnerAccount();
+        allow delete: if isSelf(uid) && !learnerAccount() && active();
       }
       // Where tasks sit in the resources library's folders
       match /libPlaces/{placeId} {
-        allow read, write: if isSelf(uid) && !learnerAccount();
+        allow read: if isSelf(uid) && !learnerAccount();
+        allow write: if isSelf(uid) && !learnerAccount() && active();
       }
       // Private pictures authored in the personal resources library.
       match /activityMedia/{assetId} {
@@ -267,7 +293,8 @@ service cloud.firestore {
 
       // Media added straight to the archive (copied into a class when it is first used there)
       match /media/{mediaId} {
-        allow read, delete: if isSelf(uid) && !learnerAccount();
+        allow read: if isSelf(uid) && !learnerAccount();
+        allow delete: if isSelf(uid) && !learnerAccount() && active();
         allow create, update: if isSelf(uid) && !learnerAccount() && active() && (resource != null || hasRoom(uid))
           && (!('data' in request.resource.data) || request.resource.data.data.size() < 1000000)
           && request.resource.data.get('size', 0) < 700000;
@@ -369,7 +396,7 @@ service cloud.firestore {
         && request.resource.data.name.size() <= 80
         // within the organisation's limit of classes, counted in the same write
         && countedIn(request.resource.data.get('org', null), 'classes');
-      allow update: if signedIn()
+      allow update: if active()
         && isSession(request.resource.data) == isSession(resource.data)
         && (!isSession(resource.data) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'session', 'learnerCount', 'org', 'coTeachers', 'teacherIds', 'invites', 'inviteEmails', 'lessonEditorIds', 'messaging', 'discussion']))
         && (resource.data.get('kind', 'language') == 'training' || canStartTraining(request.resource.data))
@@ -384,12 +411,9 @@ service cloud.firestore {
           || (coRole(resource.data) == 'co' && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['coTeachers', 'teacherIds', 'invites', 'inviteEmails']))
           // an invited teacher accepts (or declines) their own invitation
           || (myEmailKey() in resource.data.get('invites', {})
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['coTeachers', 'teacherIds', 'invites', 'inviteEmails'])
-            && !(myEmailKey() in request.resource.data.get('invites', {}))
-            && (!(request.auth.uid in request.resource.data.get('coTeachers', {}))
-              || request.resource.data.coTeachers[request.auth.uid].role == resource.data.invites[myEmailKey()].role))
+            && answersOwnInvite(resource.data, request.resource.data))
         );
-      allow delete: if signedIn() && resource.data.teacherId == request.auth.uid && !isSession(resource.data);
+      allow delete: if active() && resource.data.teacherId == request.auth.uid && !isSession(resource.data);
 
       // Speaking attempts are visible only to their learner and class teachers.
       // Activity definitions and canonical rooms contain private cards. Only a
@@ -462,12 +486,12 @@ service cloud.firestore {
         // merely because the account belongs to the class.
         allow read: if viewsClass(classId) || (memberOf(classId) && resource.data.hidden == false)
           || (signedIn() && request.auth.uid in resource.data.get('editors', {}));
-        allow write: if teachesClass(classId) || (editsItem(classId, itemId) && request.resource.data.get('editors', {}) == resource.data.get('editors', {}));
+        allow write: if teachesClass(classId) || (active() && editsItem(classId, itemId) && request.resource.data.get('editors', {}) == resource.data.get('editors', {}));
 
         // The lesson plan: teachers of the class only, never its learners.
         match /private/{docId} {
           allow read: if viewsClass(classId) || editsItem(classId, itemId);
-          allow write: if teachesClass(classId) || editsItem(classId, itemId);
+          allow write: if teachesClass(classId) || (active() && editsItem(classId, itemId));
         }
 
         match /tasks/{taskId} {
@@ -476,12 +500,12 @@ service cloud.firestore {
           allow read: if viewsClass(classId) || editsItem(classId, itemId)
             || (memberOf(classId) && learnerMayOpenItem(classId, itemId)
               && resource.data.hidden == false && resource.data.locked == false);
-          allow write: if teachesClass(classId) || editsItem(classId, itemId);
+          allow write: if teachesClass(classId) || (active() && editsItem(classId, itemId));
 
           // Earlier versions of the task (with answers): teacher only
           match /versions/{versionId} {
             allow read: if viewsClass(classId) || editsItem(classId, itemId);
-            allow write: if teachesClass(classId) || editsItem(classId, itemId);
+            allow write: if teachesClass(classId) || (active() && editsItem(classId, itemId));
           }
 
           // Answer key: learners can read it only after they have checked their answers.
@@ -513,7 +537,7 @@ service cloud.firestore {
                           && classData(classId).get('printing', {}).get('key', false) == true
                           && get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)/tasks/$(taskId)).data.get('exam', null) == null
                           && get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)).data.get('type', 'lesson') != 'exam')));
-            allow write: if teachesClass(classId) || editsItem(classId, itemId);
+            allow write: if teachesClass(classId) || (active() && editsItem(classId, itemId));
           }
         }
       }
@@ -1000,7 +1024,7 @@ service cloud.firestore {
       allow get: if isTeacher();
       allow list: if signedIn() && resource.data.from == request.auth.uid;
       allow create: if isTeacher() && request.resource.data.from == request.auth.uid;
-      allow delete: if signedIn() && resource.data.from == request.auth.uid;
+      allow delete: if active() && resource.data.from == request.auth.uid;
     }
 
     // Lessons, tasks, documents and media a teacher shares: a read-only copy, opened by anyone
@@ -1011,11 +1035,11 @@ service cloud.firestore {
       allow get: if shareOk(resource.data);
       allow list: if signedIn() && (resource.data.owner == request.auth.uid || request.auth.uid in resource.data.get('people', []));
       allow create: if isTeacher() && request.resource.data.owner == request.auth.uid;
-      allow update: if signedIn() && resource.data.owner == request.auth.uid && request.resource.data.owner == request.auth.uid;
-      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+      allow update: if active() && resource.data.owner == request.auth.uid && request.resource.data.owner == request.auth.uid;
+      allow delete: if active() && resource.data.owner == request.auth.uid;
       match /{sub}/{docId} {
         allow read: if shareOk(shareOf(id));
-        allow write: if signedIn() && shareOf(id).owner == request.auth.uid;
+        allow write: if active() && shareOf(id).owner == request.auth.uid;
       }
     }
 
@@ -1064,13 +1088,13 @@ service cloud.firestore {
     match /callLinks/{code} {
       allow get: if true;
       allow list: if false;
-      allow create: if signedIn() && request.resource.data.by == request.auth.uid;
-      allow update: if signedIn() && (resource.data.by == request.auth.uid
+      allow create: if working() && request.resource.data.by == request.auth.uid;
+      allow update: if working() && (resource.data.by == request.auth.uid
         // A meeting's guest link: whoever of the meeting starts it points the link at its room.
         || (resource.data.get('sessionId', null) is string
             && request.auth.uid in get(/databases/$(database)/documents/sessions/$(resource.data.sessionId)).data.get('attendees', [])
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['url', 'at'])));
-      allow delete: if signedIn() && resource.data.by == request.auth.uid;
+      allow delete: if working() && resource.data.by == request.auth.uid;
     }
     // A teacher's time zone (IANA name), so the colleagues who have them in their list can see
     // a meeting's time on their clock. Only the teacher writes it; nothing else is kept here.
@@ -1124,11 +1148,11 @@ service cloud.firestore {
       allow create: if isTeacher() && request.resource.data.owner == request.auth.uid
         && (request.resource.data.get('classId', null) == null || teachesClass(request.resource.data.classId))
         && request.resource.data.get('gcal', {}).keys().hasOnly([request.auth.uid]);
-      allow update: if signedIn() && gcalOwnOnly() && (resource.data.owner == request.auth.uid
+      allow update: if active() && gcalOwnOnly() && (resource.data.owner == request.auth.uid
         || (resource.data.get('classId', null) is string && teachesClass(resource.data.classId))
         || (request.auth.uid in resource.data.get('attendees', []) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['live', 'gcal']))
         || (isTeacher() && sessionReader(resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['gcal'])));
-      allow delete: if signedIn() && (resource.data.owner == request.auth.uid || (resource.data.get('classId', null) is string && teachesClass(resource.data.classId)));
+      allow delete: if active() && (resource.data.owner == request.auth.uid || (resource.data.get('classId', null) is string && teachesClass(resource.data.classId)));
     }
 
     // Messages. A person's key is a teacher's sign-in id or a learner's learner id. Only the
@@ -1202,7 +1226,7 @@ service cloud.firestore {
         || (request.resource.data.folder is string && get(/databases/$(database)/documents/sharedFolders/$(request.resource.data.folder)).data.owner == request.resource.data.owner
           && get(/databases/$(database)/documents/sharedFolders/$(request.resource.data.folder)).data.members[request.auth.uid].role == 'edit'
           && request.resource.data.createdBy == request.auth.uid));
-      allow update: if signedIn() && !('purgeRequestedAt' in resource.data) && !('purgingAt' in resource.data)
+      allow update: if active() && !('purgeRequestedAt' in resource.data) && !('purgingAt' in resource.data)
         && !('purgingAt' in request.resource.data)
         && request.resource.data.get('suiteScriptRef', null) == resource.data.get('suiteScriptRef', null)
         && (!('purgeRequestedAt' in request.resource.data) || resource.data.get('deletedAt', 0) > 0)
@@ -1217,17 +1241,17 @@ service cloud.firestore {
         || (resource.data.get('folder', null) is string && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberIds'])
             && get(/databases/$(database)/documents/sharedFolders/$(resource.data.folder)).data.get('org', null) is string
             && adminOfOrg(get(/databases/$(database)/documents/sharedFolders/$(resource.data.folder)).data.org)));
-      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+      allow delete: if active() && resource.data.owner == request.auth.uid;
       // Flashcards and reading notes inside a file: everyone it is shared with reads; editors write.
       function fileData() { return get(/databases/$(database)/documents/sharedDocs/$(id)).data; }
       // Comments on a file: everyone it is shared with reads; commenters and editors write their own.
       match /comments/{cid} {
         allow read: if signedIn() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
-        allow create: if signedIn() && request.resource.data.by == request.auth.uid
+        allow create: if working() && request.resource.data.by == request.auth.uid
           && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role in ['edit', 'comment', 'suggest']);
-        allow update: if signedIn() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit')
+        allow update: if working() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit')
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done']);
-        allow delete: if signedIn() && (resource.data.by == request.auth.uid || fileData().owner == request.auth.uid);
+        allow delete: if working() && (resource.data.by == request.auth.uid || fileData().owner == request.auth.uid);
       }
       // Private answer guidance is visible to teachers with access to the file, never to learners.
       match /taskNotes/{rowId} {
@@ -1242,11 +1266,11 @@ service cloud.firestore {
       // Each person's study progress on a flashcard set: they keep their own; the owner sees everyone's.
       match /study/{uid} {
         allow read: if signedIn() && (uid == request.auth.uid || fileData().owner == request.auth.uid);
-        allow write: if signedIn() && uid == request.auth.uid && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
+        allow write: if working() && uid == request.auth.uid && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
       }
       match /{part}/{rowId} {
         allow read: if part != 'taskNotes' && part != 'private' && part != 'study' && signedIn() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
-        allow write: if part != 'taskNotes' && part != 'private' && part != 'study' && signedIn() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
+        allow write: if part != 'taskNotes' && part != 'private' && part != 'study' && working() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
       }
       // A lesson file's task history, as in a class lesson (Version history in the task settings).
       match /tasks/{rowId}/versions/{v} {
@@ -1258,7 +1282,7 @@ service cloud.firestore {
       allow read: if signedIn() && (resource.data.owner == request.auth.uid || request.auth.uid in resource.data.memberIds || (resource.data.get('org', null) is string && adminOfOrg(resource.data.org)));
       allow create: if isTeacher() && request.resource.data.owner == request.auth.uid;
       // an organisation's drive folders: any of its admins keeps them
-      allow update, delete: if signedIn() && (resource.data.owner == request.auth.uid || (resource.data.get('org', null) is string && adminOfOrg(resource.data.org)));
+      allow update, delete: if active() && (resource.data.owner == request.auth.uid || (resource.data.get('org', null) is string && adminOfOrg(resource.data.org)));
     }
     // Recordings of the sounds of English. The default set, for everyone, is kept by the app's
     // owner; each teacher can add their own, which learners hear in that teacher's tasks.
@@ -1332,12 +1356,12 @@ service cloud.firestore {
     match /teacherSfx/{id} {
       allow read: if signedIn() && (resource.data.by == request.auth.uid || resource.data.get('everyone', false) == true);
       allow create: if isTeacher() && request.resource.data.by == request.auth.uid && request.resource.data.data is string && request.resource.data.data.size() < 900000 && (request.resource.data.get('everyone', false) == false || isOwner());
-      allow delete: if signedIn() && resource.data.by == request.auth.uid;
+      allow delete: if active() && resource.data.by == request.auth.uid;
     }
     match /teacherSounds/{key} {
       allow read: if signedIn();
       allow create, update: if isTeacher() && key.matches(request.auth.uid + '_.*') && request.resource.data.by == request.auth.uid && request.resource.data.data is string && request.resource.data.data.size() < 900000;
-      allow delete: if signedIn() && resource.data.by == request.auth.uid;
+      allow delete: if active() && resource.data.by == request.auth.uid;
     }
     // Emails waiting to go out (scripts/mail.mjs sends them). Teachers add; only the mail job reads.
     match /outbox/{id} {
@@ -1350,16 +1374,20 @@ service cloud.firestore {
       allow read: if isSelf(uid) || isOwner() || (resource.data.get('org', null) is string && adminOfOrg(resource.data.org));
       allow write: if isOwner();
       // A teacher saying yes to an organisation's invitation sets their own organisation.
-      allow create: if isSelf(uid) && request.resource.data.keys().hasOnly(['org', 'invite']) && invitedTo(request.resource.data.invite, request.resource.data.org);
+      allow create: if isSelf(uid) && request.resource.data.keys().hasOnly(['org', 'invite']) && invitedTo(request.resource.data.invite, request.resource.data.org) && placeIn(request.resource.data.org);
       // A new teacher making their account with an organisation's invitation code.
-      allow create: if isSelf(uid) && request.resource.data.keys().hasOnly(['org', 'code']) && codeForOrg(request.resource.data.code, request.resource.data.org);
+      allow create: if isSelf(uid) && request.resource.data.keys().hasOnly(['org', 'code']) && codeForOrg(request.resource.data.code, request.resource.data.org) && placeIn(request.resource.data.org);
       allow create: if request.resource.data.keys().hasOnly(['code', 'plan', 'teacherTrainer'])
         && redeemTeacherCode(uid)
         && request.resource.data.get('code', null) == newTeacherCode(uid)
         && codeData(newTeacherCode(uid)).get('org', null) == null
         && request.resource.data.get('plan', 'free') == codeData(newTeacherCode(uid)).get('plan', 'free')
         && request.resource.data.get('teacherTrainer', false) == codeData(newTeacherCode(uid)).get('teacherTrainer', false);
-      allow update: if isSelf(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['org', 'invite']) && invitedTo(request.resource.data.invite, request.resource.data.org);
+      allow update: if isSelf(uid) && active() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['org', 'invite']) && invitedTo(request.resource.data.invite, request.resource.data.org) && placeIn(request.resource.data.org);
+      // The same with its invitation code, for a teacher in no organisation yet.
+      allow update: if isSelf(uid) && active() && resource.data.get('org', null) == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['org', 'code'])
+        && codeForOrg(request.resource.data.code, request.resource.data.org) && placeIn(request.resource.data.org);
     }
     // An invitation for this teacher's email to this organisation, not yet answered.
     function invitedTo(inviteId, orgId) {
@@ -1426,31 +1454,43 @@ service cloud.firestore {
         && (!data.get('aiAccess', false) || aiAdmin())
         && (!data.get('teacherTrainer', false) || (isOwner() && data.get('org', null) == null));
     }
-    function codeForOrg(c, orgId) { return codeOpen(c) && codeData(c).get('org', '') == orgId; }
+    // Joining an organisation with its code: the same write takes one use of it.
+    function codeForOrg(c, orgId) { return codeUsedNow(c) && codeData(c).get('org', '') == orgId; }
+    // This write leaves the teacher with a place in the organisation.
+    function placeIn(orgId) {
+      return request.auth.uid in getAfter(/databases/$(database)/documents/orgs/$(orgId)).data.get('teachers', {});
+    }
+    // A teacher who already has an account, joining with an organisation's code in this write.
+    function joinsWithCode(code) {
+      let org = codeData(code).get('org', null);
+      return org is string && isTeacher() && !(request.auth.uid in orgDoc(org).get('teachers', {}))
+        && getAfter(/databases/$(database)/documents/orgs/$(org)).data.get('teachers', {}).get(request.auth.uid, {}).get('code', '') == code;
+    }
     match /inviteCodes/{code} {
       // The code is the secret: anyone who has it can look it up, before they have an account.
       allow get: if true;
       allow list: if isOwner() || adminOfOrg(resource.data.org);
-      allow create: if (isOwner() || (adminOfOrg(request.resource.data.get('org', null)) && orgHasRoom(request.resource.data.org, 'teachers')))
+      allow create: if (isOwner() || (active() && adminOfOrg(request.resource.data.get('org', null)) && orgHasRoom(request.resource.data.org, 'teachers')))
         && validInviteGrants()
         && request.resource.data.by == request.auth.uid
         && request.resource.data.get('uses', 0) == 0 && request.resource.data.get('usedBy', {}).size() == 0
         && request.resource.data.maxUses is int && request.resource.data.maxUses >= 1 && request.resource.data.maxUses <= 500
         && code.size() >= 8 && code.size() <= 24;
       // Its makers turn it off, change how many uses or the date, or delete it; an organisation's admins, only theirs.
-      allow update: if (isOwner() || (adminOfOrg(resource.data.get('org', null)) && request.resource.data.get('org', null) == resource.data.get('org', null)
+      allow update: if (isOwner() || (active() && adminOfOrg(resource.data.get('org', null)) && request.resource.data.get('org', null) == resource.data.get('org', null)
           && !resource.data.get('aiAccess', false) && !resource.data.get('teacherTrainer', false)))
         && request.resource.data.get('uses', 0) == resource.data.get('uses', 0)
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['plan', 'aiAccess', 'teacherTrainer', 'org'])
           || validInviteGrants());
-      allow delete: if isOwner() || adminOfOrg(resource.data.get('org', null));
-      // A new teacher using it: one more use, by them, with the account made in the same write.
-      allow update: if signedIn() && !learnerAccount() && codeOpen(code)
+      allow delete: if isOwner() || (active() && adminOfOrg(resource.data.get('org', null)));
+      // A teacher using it: one more use, by them, with the account made (or, for a teacher who has
+      // one, the organisation joined) in the same write.
+      allow update: if active() && !learnerAccount() && codeOpen(code)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uses', 'usedBy'])
         && request.resource.data.uses == resource.data.get('uses', 0) + 1
         && request.resource.data.usedBy.diff(resource.data.get('usedBy', {})).affectedKeys().hasOnly([request.auth.uid])
         && !(request.auth.uid in resource.data.get('usedBy', {}))
-        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('code', '') == code;
+        && (joinsWithCode(code) || getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('code', '') == code);
     }
     // An organisation's limits (orgs/{id}.limits, set by a super admin) and what it uses
     // (orgs/{id}.usage: counted every 15 minutes by scripts/space.mjs, and counted up at once by the
@@ -1478,12 +1518,12 @@ service cloud.firestore {
     match /orgInvites/{id} {
       allow get: if true;
       allow list: if isOwner() || adminOfOrg(resource.data.org);
-      allow create: if (isOwner() || (adminOfOrg(request.resource.data.org) && request.resource.data.get('admin', false) == false)) && request.resource.data.status == 'pending' && request.resource.data.email is string && request.resource.data.by == request.auth.uid;
-      allow update: if isOwner() || adminOfOrg(resource.data.org)
-        || (signedIn() && resource.data.status == 'pending' && resource.data.email == request.auth.token.get('email', '').lower()
+      allow create: if (isOwner() || (active() && adminOfOrg(request.resource.data.org) && request.resource.data.get('admin', false) == false)) && request.resource.data.status == 'pending' && request.resource.data.email is string && request.resource.data.by == request.auth.uid;
+      allow update: if isOwner() || (active() && adminOfOrg(resource.data.org))
+        || (active() && resource.data.status == 'pending' && resource.data.email == request.auth.token.get('email', '').lower()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'uid', 'answeredAt'])
             && request.resource.data.status in ['accepted', 'declined'] && request.resource.data.uid == request.auth.uid);
-      allow delete: if isOwner() || adminOfOrg(resource.data.org);
+      allow delete: if isOwner() || (active() && adminOfOrg(resource.data.org));
     }
     // Organisations and their admins (by email). The owner makes them; admins see theirs.
     match /orgs/{id} {
@@ -1491,12 +1531,13 @@ service cloud.firestore {
       allow read: if isOwner() || orgAdmin() || (signedIn() && request.auth.uid in resource.data.get('teachers', {}));
       allow create, delete: if isOwner();
       // Admins choose the branding and who their teachers may work with.
-      allow update: if isOwner() || (orgAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['brand', 'outside', 'policy', 'teachers', 'perTeacherGb', 'drives', 'tags', 'libraryName', 'ttForms']) && request.resource.data.teachers.keys().hasOnly(resource.data.teachers.keys()));
+      allow update: if isOwner() || (active() && orgAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['brand', 'outside', 'policy', 'teachers', 'perTeacherGb', 'drives', 'tags', 'libraryName', 'ttForms']) && request.resource.data.teachers.keys().hasOnly(resource.data.teachers.keys()));
       // A teacher saying yes to an invitation, or making their account with the organisation's
       // invitation code, adds themselves, and only themselves, within its limit of teachers.
-      allow update: if signedIn() && !(request.auth.uid in resource.data.get('teachers', {}))
+      allow update: if active() && !(request.auth.uid in resource.data.get('teachers', {}))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['teachers', 'adminEmails'])
         && request.resource.data.teachers.diff(resource.data.get('teachers', {})).affectedKeys().hasOnly([request.auth.uid])
+        && request.resource.data.teachers[request.auth.uid].keys().hasOnly(['name', 'email', 'title', 'invite', 'code'])
         && (resource.data.get('limits', {}).get('teachers', -1) < 0 || request.resource.data.teachers.size() <= resource.data.get('limits', {}).get('teachers', -1))
         && (
           (codeForOrg(request.resource.data.teachers[request.auth.uid].get('code', null), id)
@@ -1507,9 +1548,18 @@ service cloud.firestore {
                 || (get(/databases/$(database)/documents/orgInvites/$(request.resource.data.teachers[request.auth.uid].invite)).data.get('admin', false) == true
                     && request.resource.data.adminEmails == resource.data.get('adminEmails', []).concat([request.auth.token.get('email', '').lower()]))))
         );
+      // A teacher moving to another organisation (its invitation, accepted in the same write) takes
+      // themselves out of this one, and out of its admins. Its only admin can't: someone has to run it.
+      allow update: if active() && request.auth.uid in resource.data.get('teachers', {})
+        && !(request.auth.uid in request.resource.data.teachers)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['teachers', 'adminEmails'])
+        && request.resource.data.teachers.diff(resource.data.teachers).affectedKeys().hasOnly([request.auth.uid])
+        && request.resource.data.get('adminEmails', []) == resource.data.get('adminEmails', []).removeAll([request.auth.token.get('email', '').lower()])
+        && (!orgAdmin() || request.resource.data.adminEmails.size() > 0)
+        && getAfter(/databases/$(database)/documents/accounts/$(request.auth.uid)).data.get('org', id) != id;
       // Counting a class or learner as it is added (see countedIn): its teachers and admins add one
       // at a time, within the limit. scripts/space.mjs recounts every 15 minutes.
-      allow update: if signedIn() && (request.auth.uid in resource.data.get('teachers', {}) || request.auth.token.get('email', '').lower() in resource.data.get('adminEmails', []))
+      allow update: if active() && (request.auth.uid in resource.data.get('teachers', {}) || request.auth.token.get('email', '').lower() in resource.data.get('adminEmails', []))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usage'])
         && request.resource.data.usage.diff(resource.data.get('usage', {})).affectedKeys().size() == 1
         && (
@@ -1524,7 +1574,7 @@ service cloud.firestore {
       // admins read it and add to it, each entry signed with their own uid. Nobody edits or deletes one.
       match /log/{entry} {
         allow read: if isOwner() || adminOfOrg(id);
-        allow create: if (isOwner() || adminOfOrg(id))
+        allow create: if (isOwner() || (active() && adminOfOrg(id)))
           && request.resource.data.keys().hasOnly(['by', 'byName', 'at', 'what', 'detail'])
           && request.resource.data.by == request.auth.uid
           && request.resource.data.at is number
@@ -1553,7 +1603,7 @@ service cloud.firestore {
     // A teacher's profile for the colleagues in their organisation.
     match /teacherProfiles/{uid} {
       allow read: if isSelf(uid) || isOwner() || (signedIn() && resource.data.org is string && request.auth.uid in get(/databases/$(database)/documents/orgs/$(resource.data.org)).data.get('teachers', {}));
-      allow write: if isSelf(uid);
+      allow write: if isSelf(uid) && active();
     }
     // Switches for the whole app.
     // admin/stock says which stock services have a key (set, last four, when checked) and never
@@ -1581,44 +1631,46 @@ service cloud.firestore {
     // Profile pictures everyone signed in can see, by chat id (see lib/faces.ts).
     match /faces/{key} {
       allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.by == request.auth.uid && request.resource.data.avatar is string && request.resource.data.avatar.size() < 200;
-      allow update: if signedIn() && resource.data.by == request.auth.uid && request.resource.data.by == request.auth.uid && request.resource.data.avatar.size() < 200;
+      allow create: if working() && request.resource.data.by == request.auth.uid && request.resource.data.avatar is string && request.resource.data.avatar.size() < 200;
+      allow update: if working() && resource.data.by == request.auth.uid && request.resource.data.by == request.auth.uid && request.resource.data.avatar.size() < 200;
     }
     match /photos/{uid} {
       allow read: if signedIn();
-      allow write: if signedIn() && request.auth.uid == uid && request.resource.data.data.size() < 120000;
+      allow write: if working() && request.auth.uid == uid && request.resource.data.data.size() < 120000;
     }
     // Recording together (see lib/studio.ts): the host and the colleagues they invite.
     function studioOf(id) { return get(/databases/$(database)/documents/studios/$(id)).data; }
     match /studios/{id} {
       allow read: if signedIn() && request.auth.uid in resource.data.members;
       allow create: if isTeacher() && request.resource.data.host == request.auth.uid && request.auth.uid in request.resource.data.members;
-      allow update: if signedIn() && request.auth.uid in resource.data.members
+      allow update: if active() && request.auth.uid in resource.data.members
         && request.resource.data.host == resource.data.host && request.resource.data.members == resource.data.members;
-      allow delete: if signedIn() && resource.data.host == request.auth.uid;
+      allow delete: if active() && resource.data.host == request.auth.uid;
       match /peers/{uid} {
         allow read: if signedIn() && request.auth.uid in studioOf(id).members;
-        allow write: if signedIn() && uid == request.auth.uid && request.auth.uid in studioOf(id).members;
+        allow write: if active() && uid == request.auth.uid && request.auth.uid in studioOf(id).members;
       }
       match /signal/{pairId} {
-        allow read, write: if signedIn() && request.auth.uid in studioOf(id).members && pairId.matches('.*' + request.auth.uid + '.*');
+        allow read: if signedIn() && request.auth.uid in studioOf(id).members && pairId.matches('.*' + request.auth.uid + '.*');
+        allow write: if active() && request.auth.uid in studioOf(id).members && pairId.matches('.*' + request.auth.uid + '.*');
         match /{rest=**} {
-          allow read, write: if signedIn() && request.auth.uid in studioOf(id).members && pairId.matches('.*' + request.auth.uid + '.*');
+          allow read: if signedIn() && request.auth.uid in studioOf(id).members && pairId.matches('.*' + request.auth.uid + '.*');
+          allow write: if active() && request.auth.uid in studioOf(id).members && pairId.matches('.*' + request.auth.uid + '.*');
         }
       }
       // Each person's level while recording, so everyone sees the tracks grow.
       match /live/{uid} {
         allow read: if signedIn() && request.auth.uid in studioOf(id).members;
-        allow write: if signedIn() && uid == request.auth.uid && request.auth.uid in studioOf(id).members;
+        allow write: if active() && uid == request.auth.uid && request.auth.uid in studioOf(id).members;
       }
       match /takes/{takeId} {
         allow read: if signedIn() && request.auth.uid in studioOf(id).members;
-        allow write: if signedIn() && request.auth.uid in studioOf(id).members && takeId.matches('.*_' + request.auth.uid);
-        allow delete: if signedIn() && studioOf(id).host == request.auth.uid;
+        allow write: if active() && request.auth.uid in studioOf(id).members && takeId.matches('.*_' + request.auth.uid);
+        allow delete: if active() && studioOf(id).host == request.auth.uid;
         match /parts/{k} {
           allow read: if signedIn() && request.auth.uid in studioOf(id).members;
-          allow write: if signedIn() && request.auth.uid in studioOf(id).members && takeId.matches('.*_' + request.auth.uid);
-          allow delete: if signedIn() && studioOf(id).host == request.auth.uid;
+          allow write: if active() && request.auth.uid in studioOf(id).members && takeId.matches('.*_' + request.auth.uid);
+          allow delete: if active() && studioOf(id).host == request.auth.uid;
         }
       }
     }
@@ -1628,23 +1680,23 @@ service cloud.firestore {
     }
     match /chats/{id} {
       allow read: if inChat(resource.data);
-      allow create: if inChat(request.resource.data) && request.resource.data.members.size() <= 60
+      allow create: if working() && inChat(request.resource.data) && request.resource.data.members.size() <= 60
         && request.resource.data.createdBy == chatKey()
         && (isTeacher() || (learnerAccount() && request.resource.data.classId == myClass() && learnerMayStart(request.resource.data)));
-      allow update: if inChat(resource.data)
+      allow update: if working() && inChat(resource.data)
         && (chatMetadataOnly() || teacherGroupMembershipChange()
           || (resource.data.kind == 'group'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
             && request.resource.data.members == resource.data.members.removeAll([chatKey()])));
-      allow delete: if signedIn() && resource.data.createdBy == chatKey();
+      allow delete: if working() && resource.data.createdBy == chatKey();
       match /msgs/{mid} {
         allow read: if inChat(chatOf(id));
-        allow create: if inChat(chatOf(id)) && request.resource.data.by == chatKey()
+        allow create: if working() && inChat(chatOf(id)) && request.resource.data.by == chatKey()
           && (!learnerAccount() || msgMode() != 'off')
           && (!learnerAccount() || request.resource.data.get('blocks', 0) == 0
             || classData(myClass()).get('messaging', {}).get('learnerElements', true) == true);
-        allow update: if inChat(chatOf(id)) && (resource.data.by == chatKey() || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions']));
-        allow delete: if signedIn() && resource.data.by == chatKey();
+        allow update: if working() && inChat(chatOf(id)) && (resource.data.by == chatKey() || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions']));
+        allow delete: if working() && resource.data.by == chatKey();
         // Answers to the questions in a message. The sender sees them all as they come in;
         // the others see their own, and everyone's once they have answered, when the sender allows it.
         match /answers/{who} {
@@ -1652,13 +1704,13 @@ service cloud.firestore {
             || get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.by == chatKey()
             || (get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.get('shareAnswers', false) == true
               && exists(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)/answers/$(chatKey()))));
-          allow create, update: if who == chatKey() && inChat(chatOf(id)) && request.resource.data.by == chatKey();
-          allow delete: if who == chatKey();
+          allow create, update: if working() && who == chatKey() && inChat(chatOf(id)) && request.resource.data.by == chatKey();
+          allow delete: if working() && who == chatKey();
         }
       }
       match /media/{mediaId} {
         allow read: if inChat(chatOf(id));
-        allow write: if inChat(chatOf(id));
+        allow write: if working() && inChat(chatOf(id));
       }
     }
 
@@ -1795,9 +1847,9 @@ service cloud.firestore {
       allow list: if false;
       allow create: if !code.matches('session-.*')
         && ((isTeacher() && request.resource.data.teacherId == request.auth.uid) || orgAdminFor(request.resource.data.get('org', null), request.resource.data.teacherId));
-      allow update: if signedIn() && !code.matches('session-.*') && (resource.data.teacherId == request.auth.uid || teachesClass(resource.data.classId) || runsClass(resource.data.classId))
+      allow update: if active() && !code.matches('session-.*') && (resource.data.teacherId == request.auth.uid || teachesClass(resource.data.classId) || runsClass(resource.data.classId))
         && request.resource.data.teacherId == resource.data.teacherId;
-      allow delete: if signedIn() && resource.data.teacherId == request.auth.uid && !code.matches('session-.*');
+      allow delete: if active() && resource.data.teacherId == request.auth.uid && !code.matches('session-.*');
     }
     match /joinLookupLimits/{id} { allow read, write: if false; }
   }
