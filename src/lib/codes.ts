@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, increment, onSnapshot, serverTimestamp, query, setDoc, updateDoc, where, writeBatch, type DocumentReference, type DocumentData } from 'firebase/firestore';
+import { collection, deleteField, doc, getDoc, getDocs, increment, onSnapshot, serverTimestamp, query, setDoc, updateDoc, where, writeBatch, type DocumentReference, type DocumentData } from 'firebase/firestore';
 import { db } from './firebase';
 
 // Invitation codes: ELT Suite is open by invitation for now. A super admin makes a code (for

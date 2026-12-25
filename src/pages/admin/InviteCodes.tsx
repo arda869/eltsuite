@@ -54,7 +54,7 @@ export function InviteCodes({ org, orgs, way, making: makingNow = false, onMakin
   const { user, profile } = useAuth();
   const superView = !org; // Super Admin: every code, for any organisation
   const list = useCodes(true, org?.id ?? null);
-  const uses = useCodeUses(true, org?.id ?? null);
+  const codeUses = useCodeUses(true, org?.id ?? null);
   const [access, setAccess] = useState<InviteAccess>({});
   const [editing, setEditing] = useState<{ code: string; access: InviteAccess } | null>(null);
   const [savingAccess, setSavingAccess] = useState(false);
@@ -169,7 +169,7 @@ export function InviteCodes({ org, orgs, way, making: makingNow = false, onMakin
         <thead><tr><th>Code</th><th>Who it’s for</th><th>Used</th><th>Until</th><th><span className="hq-sr">Actions</span></th></tr></thead>
         <tbody>
           {codes.map((c) => {
-            const st = codeState(c), people = Object.entries(c.usedBy ?? {}).map(([uid, old]) => { const x = uses.find((u) => u.code === c.code && u.uid === uid) ?? old; return x.name || x.email || ''; }).filter(Boolean);
+            const st = codeState(c), people = Object.entries(c.usedBy ?? {}).map(([uid, old]) => { const x = codeUses.find((u) => u.code === c.code && u.uid === uid) ?? old; return x.name || x.email || ''; }).filter(Boolean);
             const gives = [superView && c.orgName ? `Joins ${c.orgName}` : '', superView && !c.org ? (c.plan === 'teacher' ? 'Teacher plan' : 'Free plan') : '', c.aiAccess ? 'AI features' : '', c.teacherTrainer ? 'Teacher training' : ''].filter(Boolean).join(' · ');
             return (
               <tr key={c.code} className="still">
