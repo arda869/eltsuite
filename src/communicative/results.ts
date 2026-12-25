@@ -58,7 +58,8 @@ export function activityResult(c: ActivityConfig, s: ActivityState, person: stri
       total = c.settings.mazePath?.length || c.items.length; done = s.paths?.[person]?.length ?? 0;
       (s.paths?.[person] ?? []).forEach((id, n) => details.push({ label: `Step ${n + 1}`, value: title(id), correct: true })); break;
     case 'logicGrid':
-      total = (c.settings.logicRows?.length ?? 0) * (c.settings.logicColumns?.length ?? 0) || 1; done = Object.keys(s.logicMarks?.[person] ?? {}).length;
+      // One match in each row is the work; crosses are the learner's own notes.
+      total = c.settings.logicRows?.length || 1; done = Object.values(s.logicMarks?.[person] ?? {}).filter(mark => mark === 'yes').length;
       Object.entries(s.logicMarks?.[person] ?? {}).forEach(([id, mark]) => { const [r, k] = id.split(':').map(Number); details.push({ label: `${c.settings.logicRows?.[r]} · ${c.settings.logicColumns?.[k]}`, value: mark === 'yes' ? 'Yes' : 'No', ...(check?.fields[id] !== undefined ? { correct: check.fields[id] } : {}) }); }); break;
     case 'taboo':
       total = c.items.length; done = s.cardIndex; finished = s.phase === 'ended'; details.push({ label: 'Score', value: String(s.scores[s.people.find(p => p.id === person)?.teamId ?? person] ?? 0) }); break;

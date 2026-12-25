@@ -46,7 +46,7 @@ export const teamName = (c: ActivityConfig, s: Pick<ActivityState, 'people'>, te
 /** What a settled sentence says, the same for the teacher and the learners. `selfTeam` reads as “Your team”. */
 export function auctionOutcome(c: ActivityConfig, s: Pick<ActivityState, 'people'>, lot: Pick<AuctionLot, 'winner' | 'paid' | 'tie'>, selfTeam = ''): string {
   if (!lot.winner) return 'Nobody bought this sentence.';
-  const name = lot.winner === selfTeam ? 'Your team' : teamName(c, s, lot.winner);
+  const name = lot.winner === selfTeam ? s.people.some(p => p.teamId) ? 'Your team' : 'You' : teamName(c, s, lot.winner);
   return `${name} bought it for ${lot.paid}.${lot.tie.length > 1 ? ` A tie at ${lot.paid}. ${name} bid first.` : ''}`;
 }
 // Teams keep the order of the class groups; anyone bidding alone follows.

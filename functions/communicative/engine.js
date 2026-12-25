@@ -1743,6 +1743,10 @@ function randomGroups(people, size, random = Math.random) {
   return groups;
 }
 var groupSizeOf = (kind) => ruleOf(kind).size ?? 2;
+function lateRoom(sizes, size) {
+  const least = sizes.indexOf(Math.min(...sizes));
+  return sizes[least] < size || sizes[least] === size && sizes.every((n) => n <= size) ? least : null;
+}
 var WORKED_OUT = ["mode", "way", "dominoPlay", "teamScoring", "timerFor"];
 function savedSettings(settings, saved) {
   const out = { ...settings };
@@ -2306,6 +2310,9 @@ function splitKey(content, keepActivities = false) {
   };
   return { content: fillBanks(pub), key, activities };
 }
+function normalise(s) {
+  return s.normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "").trim();
+}
 
 // src/communicative/teamGames.ts
 var GAME_ACTIONS = ["boardShow", "boardGot", "boardSkip", "boardGuesser", "cwFill", "cwDone", "hangGuess", "hangSuggest", "hangShow", "hangSkip", "hangNext"];
@@ -2624,7 +2631,7 @@ var teamOf = (s, personId) => {
 var teamName2 = (c, s, team) => c.settings.teamNames?.[team] ?? s.people.find((p) => p.id === team)?.name ?? "Team";
 function auctionOutcome(c, s, lot, selfTeam = "") {
   if (!lot.winner) return "Nobody bought this sentence.";
-  const name = lot.winner === selfTeam ? "Your team" : teamName2(c, s, lot.winner);
+  const name = lot.winner === selfTeam ? s.people.some((p) => p.teamId) ? "Your team" : "You" : teamName2(c, s, lot.winner);
   return `${name} bought it for ${lot.paid}.${lot.tie.length > 1 ? ` A tie at ${lot.paid}. ${name} bid first.` : ""}`;
 }
 var teamsOf = (c, people) => {
@@ -4215,14 +4222,14 @@ function transition(c, state, a, actor, now, random = Math.random) {
         const marks = s.logicMarks?.[actor.id] ?? {};
         (c.settings.logicRows ?? []).forEach((_, row) => (c.settings.logicColumns ?? []).forEach((_2, col) => {
           const cell = `${row}:${col}`;
-          fields[cell] = marks[cell] === (c.settings.logicSolution[row] === col ? "yes" : "x");
+          const yes = c.settings.logicSolution[row] === col;
+          if (yes || marks[cell]) fields[cell] = marks[cell] === "yes" === yes;
         }));
       }
       if (c.kind === "formFill") {
         const own = s.answers[actor.id] ?? {}, filled2 = (item) => item.fieldKind === "tick" ? (own[item.id] ?? "[]") !== "[]" : !!own[item.id]?.trim();
         if (c.items.some((item) => item.required !== false && !filled2(item))) throw new Error("Complete the required fields first.");
         for (const item of c.items) if (item.accepted?.some((v) => v.trim())) {
-          const normalise2 = (v) => v.trim().toLocaleLowerCase().replace(/\s+/g, " ");
           const normalTick = (v) => {
             let selected;
             try {
@@ -4230,13 +4237,13 @@ function transition(c, state, a, actor, now, random = Math.random) {
             } catch {
               selected = v.split(";").map((x) => x.trim());
             }
-            return Array.isArray(selected) ? selected.map((x) => normalise2(String(x))).sort().join("\0") : "";
+            return Array.isArray(selected) ? selected.map((x) => normalise(String(x))).sort().join("\0") : "";
           };
-          fields[item.id] = item.accepted.some((value) => item.fieldKind === "tick" ? normalTick(own[item.id] ?? "[]") === normalTick(value) : normalise2(own[item.id] ?? "") === normalise2(value));
+          fields[item.id] = item.accepted.some((value) => item.fieldKind === "tick" ? normalTick(own[item.id] ?? "[]") === normalTick(value) : normalise(own[item.id] ?? "") === normalise(value));
         }
       }
       const keyed = Object.keys(fields).length > 0, correct = keyed ? Object.values(fields).every(Boolean) : null;
-      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct, fields, message: correct === true ? "All keyed answers are correct." : correct === false ? "Check the marked answers and try again." : "Your response is saved for your teacher." } };
+      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct, fields, message: correct === true ? "All keyed answers are correct." : correct === false && c.kind === "logicGrid" && Object.entries(fields).every(([cell, ok]) => ok || !s.logicMarks?.[actor.id]?.[cell]) ? "Right so far. Mark a yes in every row." : correct === false ? "Check the marked answers and try again." : "Your response is saved for your teacher." } };
       if (correct !== false) s.completed = [.../* @__PURE__ */ new Set([...s.completed ?? [], actor.id])];
       break;
     }
@@ -4633,6 +4640,7 @@ export {
   isPair,
   joinFish,
   joinGrid,
+  lateRoom,
   layoutOf2 as layoutOf,
   learnerCallVisibility,
   lotText,

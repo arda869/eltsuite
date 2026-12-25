@@ -75,13 +75,14 @@ try{
  assert.deepEqual(saved.get('groups').flatMap(g=>g.members).sort(),['la','lb','lc','ld']);assert.equal((await runOf(pairs).get()).get('autoPairs'),true);
  await call(pairs,teacher,{op:'prepare',replace:true});assert.deepEqual((await rooms(pairs)).map(r=>r.state.people.map(p=>p.id).sort()),made.map(r=>r.state.people.map(p=>p.id).sort()));
  check('With no grouping an activity in pairs still starts: random pairs, saved as the class’s “Pairs” and as the task’s grouping, kept on Restart');
- // Only the learners in the lesson now are paired; one who arrives later joins the smallest pair.
+ // Only the learners in the lesson now are paired; the next one to arrive is the odd one out, and after that
+ // a late learner opens a new pair and the next one joins them there. A pair never grows past three.
  for(const id of ['a','b','c'])await root.collection('presence').doc(id).set({itemId:'lesson',learnerId:'l'+id,at:FieldValue.serverTimestamp()});
  const here=await make('spot',{},node=>{node.attrs.id='spot-here';});await call(here,auth('a'),{op:'open'},Date.now()+1000);made=await rooms(here);
  assert.deepEqual(made.map(r=>r.state.people.length),[3]);assert.equal((await view(here,'d')).pending,true);
- await call(here,auth('d'),{op:'open'});made=await rooms(here);assert.deepEqual(made[0].state.people.map(p=>p.id).sort(),['a','b','c','d']);assert.equal((await view(here,'d')).roomId,'pair1');
- assert.deepEqual((await root.collection('groupSets').doc((await here.ref.get()).get('grouping')).get()).get('groups')[0].members.sort(),['la','lb','lc','ld']);
- check('Pairs on the spot are made from the learners present; a learner who opens the task later joins and is added to the grouping');
+ const pairBefore=JSON.stringify(made[0].state);await call(here,auth('d'),{op:'open'});made=await rooms(here);assert.deepEqual(made.map(r=>[r.id,r.name,r.state.people.map(p=>p.id).sort()]),[['pair1','Pair 1',['a','b','c']],['pair2','Pair 2',['d']]]);assert.equal(JSON.stringify(made[0].state),pairBefore,'the pair already working is untouched');assert.equal((await view(here,'d')).roomId,'pair2');
+ assert.deepEqual((await root.collection('groupSets').doc((await here.ref.get()).get('grouping')).get()).get('groups').map(g=>[...g.members].sort()),[['la','lb','lc'],['ld']]);assert.equal((await call(here,teacher,{op:'regroup'})).regrouped,false);
+ check('Pairs on the spot are made from the learners present; after a pair of three a later learner opens a new pair, which is added to the grouping');
 
  // Later learners in the other layouts, and with the teacher's own grouping.
  await root.collection('members').doc('e').set({learnerId:'le'});await root.collection('learners').doc('le').set({authUid:'e',displayName:'Eda'});
