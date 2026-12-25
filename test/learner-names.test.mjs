@@ -35,4 +35,5 @@ test('the longest name a teacher can add is one its learner can sign in with', a
   const db = { doc: (path) => ({ get: async () => (path.startsWith('classCodes/') ? { data: () => ({ roster: [{ id: 'l1', name }] }), get: () => 'B1' } : { data: () => undefined }) }), runTransaction: (fn) => fn({ get: async () => ({ data: () => undefined }), set() {} }) };
   assert.equal((await resolveLearner(db, { code: 'ABC-123', name, address: 'x' })).learnerId, 'l1');
   await assert.rejects(resolveLearner(db, { code: 'ABC-123', name: name + 'y', address: 'x' }));
+  assert.equal(learnerNamed([{ id: 'l2', name: '李' }], '李').id, 'l2'); await assert.rejects(resolveLearner(db, { code: 'ABC-123', name: '李', address: 'x' }), { code: 'not-found' }, 'one letter is a name too');
 });

@@ -158,8 +158,8 @@ export function LearnerLesson() {
   const [taught, setTaught] = useState('');
   useEffect(() => { if (isLive(live) && live?.itemId === itemId) setTaught(itemId); }, [live, itemId]);
   const underTopic = savedItem?.topicId || '', shut = !underTopic || taught === itemId || (isLive(live) && live?.itemId === itemId) ? '' : topic?.id !== underTopic ? 'loading' : topic.shut;
-  const item = useMemo(() => (!savedItem || shut === 'loading' || shut === 'hidden' ? null : shut === 'locked' ? { ...savedItem, locked: true } : savedItem), [savedItem, shut]);
   const outOfClass = c?.status === 'deleted';
+  const item = useMemo(() => (!savedItem || outOfClass || shut === 'loading' || shut === 'hidden' ? null : shut === 'locked' ? { ...savedItem, locked: true } : savedItem), [savedItem, shut, outOfClass]);
   const itemLoadState = outOfClass ? 'missing' : savedLoadState !== 'ready' || !shut || shut === 'locked' ? savedLoadState : shut === 'hidden' ? liveKnown ? 'missing' : 'loading' : 'loading';
   useEffect(() => {
     if (!classId || !underTopic) return;
@@ -820,7 +820,7 @@ export function LearnerLesson() {
             </div>
             ),
           )}
-          {taskList.length === 0 && <span className="hint" style={{ padding: '0 10px' }}>{itemUnavailable ? '' : tasksLoading ? 'One moment…' : taskLoadError ? 'We couldn’t load the tasks. Open the page again.' : 'No tasks yet.'}</span>}
+          {taskList.length === 0 && <span className="hint" style={{ padding: '0 10px' }}>{itemUnavailable || item?.locked ? '' : tasksLoading ? 'One moment…' : taskLoadError ? 'We couldn’t load the tasks. Open the page again.' : 'No tasks yet.'}</span>}
         </nav>
 
         <div className="center-col">
@@ -1068,7 +1068,7 @@ export function LearnerLesson() {
               <div className="frame-loading"><Loader label="Loading tasks" /></div>
             ) : taskLoadError ? (
               <p className="placeholder" style={{ padding: 24 }}>We couldn’t load the tasks. Check your internet, then open the page again.</p>
-            ) : tasks.length === 0 ? (
+            ) : item?.locked ? null : tasks.length === 0 ? (
               <p className="placeholder" style={{ padding: 24 }}>
                 Your teacher hasn’t added tasks to this lesson yet.
               </p>

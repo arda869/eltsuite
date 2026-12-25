@@ -40,7 +40,7 @@ export function LearnerJoin(_: { home?: boolean }) {
   // What is still missing, said beside each box once the learner has pressed the button.
   const [tried, setTried] = useState(false);
   const gaps = {
-    name: name.trim().length < 2 ? 'Type your name.' : '',
+    name: !name.trim() ? 'Type your name.' : '',
     secret: usePassword ? (password.length < 8 ? 'Type your password. It has 8 letters or numbers, or more.' : '') : secret.length < 4 ? 'Type the 4 numbers of your PIN.' : '',
   };
   const missing = tried ? gaps : { name: '', secret: '' };

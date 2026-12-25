@@ -47,7 +47,7 @@ export function SharedRecap() {
   useEffect(() => {
     readShared(token).then(setR, () => setR(null));
   }, [token]);
-  if (r === null) return <CantOpen title="This link doesn’t work any more">Ask the teacher for a new one.</CantOpen>;
+  if (r === null) return <CantOpen title="This recap isn’t open">The teacher may not have shared it yet, or may have turned this link off. Ask them about it.</CantOpen>;
   return (
     <div className="shell narrow">
       <header className="topbar">

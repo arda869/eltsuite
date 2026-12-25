@@ -17,7 +17,7 @@ export function learnerNamed(roster, name) {
 }
 
 export async function resolveLearner(db, { code, name, address }) {
-  if (!/^[A-Z]{3}-\d{3}$/.test(code ?? '') || typeof name !== 'string' || name.length < 2 || name.length > NAME_MAX)
+  if (!/^[A-Z]{3}-\d{3}$/.test(code ?? '') || typeof name !== 'string' || !name.trim() || name.length > NAME_MAX)
     throw new HttpsError('invalid-argument', 'Enter the class code and your full name.');
   // A class code must never return a roster. Bound name guesses even when the caller has no account.
   const window = Math.floor(Date.now() / 300000);

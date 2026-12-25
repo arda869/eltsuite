@@ -165,7 +165,7 @@ export function AboutPage() {
 export type PublicErrorKind = 'notFound' | 'recapGone' | 'restricted' | 'loadFailed' | 'auth' | 'unavailable';
 const ERRORS: Record<PublicErrorKind, { kicker: string; title: string; body: string; action: [string, string] }> = {
   notFound: { kicker: 'PAGE NOT FOUND', title: 'We couldn’t find that page.', body: 'The page may have moved, or the link may no longer be available.', action: ['/', 'Go to the homepage'] },
-  recapGone: { kicker: 'LESSON RECAP', title: 'This link doesn’t work any more.', body: 'Ask the teacher for a new one.', action: ['/', 'Go to the homepage'] },
+  recapGone: { kicker: 'LESSON RECAP', title: 'This recap isn’t open.', body: 'The teacher may not have shared it yet, or may have turned this link off. Ask them about it.', action: ['/', 'Go to the homepage'] },
   restricted: { kicker: 'SIGN IN FIRST', title: 'You need to sign in to see this.', body: 'Sign in with an account that has access to it.', action: ['/signin', 'Sign in'] },
   loadFailed: { kicker: 'SOMETHING WENT WRONG', title: 'This page couldn’t be loaded.', body: 'Check your connection and try again.', action: ['', 'Try again'] },
   auth: { kicker: 'SIGNING IN', title: 'We couldn’t sign you in just now.', body: 'Your link may have expired, or something went wrong on our side. Try signing in again.', action: ['/signin', 'Sign in'] },
