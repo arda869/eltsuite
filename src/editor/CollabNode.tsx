@@ -23,6 +23,8 @@ import { withRest } from './AtRest';
 // the writing lives in the shared document, kept with the class (and listed in the archive).
 
 export type CollabEntry = { id: string; title: string; kind: string; scope: string; at?: unknown };
+/** What the document begins with, kept with the class too: learners who can only suggest have it started for them (functions/collab/suggest.js). */
+const startWith = (a: CollabAttrs) => { const start = a.start ? JSON.stringify(a.start) : ''; return { start: start.length < 400_000 ? start : '', textSize: a.textSize ?? null }; };
 export const registryCol = (classId: string) => collection(db, 'classes', classId, 'collabs');
 
 // The writing itself, live, in the task: opened from the settings (“Open the class document”) until the item is left.
@@ -54,7 +56,7 @@ function CollabSettings({ attrs, update, pos }: { attrs: Record<string, unknown>
   const modes = a.modes ?? [], modeKey = modes.join(',');
   useEffect(() => {
     if (!classId || !a.docKey) return;
-    setDoc(doc(registryCol(classId), a.docKey), { title: a.title || 'Shared document', kind: a.kind, scope: a.scope, groupSet: a.groupSet || '', modes: a.modes ?? ['edit'], fileDoc: a.fileDoc || '', updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
+    setDoc(doc(registryCol(classId), a.docKey), { title: a.title || 'Shared document', kind: a.kind, scope: a.scope, groupSet: a.groupSet || '', modes: a.modes ?? ['edit'], fileDoc: a.fileDoc || '', ...startWith(a), updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classId, a.docKey, a.title, a.kind, a.scope, a.groupSet, modeKey, a.fileDoc]);
   if (a.kind === 'slides') return null;

@@ -63,6 +63,61 @@ try {
       assert.equal(await l.getByRole('menuitem', { name: 'Page setup…' }).count(), 0, 'nor is the page');
       await l.close();
     },
+    // Their page asks the server (functions/collab/suggest.js, here on the stand-in database), which checks each change.
+    'what somebody suggests is saved by the server': async () => {
+      const id = await fresh('Checked', P('The cat sat on the mat.'), P('Last line.'));
+      await share(id, 't-lena', 'suggest', 'Lena Park');
+      const l = await as('t-lena'); await open(l, id);
+      const calls = () => l.evaluate(() => (window.__liveCalls ?? []).filter((c) => c.name === 'saveSuggestions').length), status = (p) => p.locator('.cd-save-status').allInnerTexts();
+      const rows = () => t.evaluate((id) => { const key = Object.entries(JSON.parse(localStorage.mockfs)).find(([k]) => k === 'sharedDocs/' + id)[1].docKey, d = JSON.parse(localStorage.mockrtdb).collab[key]; return { by: Object.values(d.u ?? {}).filter((r) => r.by === 't-lena').map((r) => d.ids?.[r.c]), snap: d.snap?.by ?? null }; }, id);
+      await l.waitForTimeout(1500); const first = await calls();
+      await choose(l, 'sat', 0); await l.keyboard.type('quickly ', { delay: 60 });
+      assert.match((await lines(l))[0], /\{\+quickly \+\}sat/, 'at once on their own page');
+      await until(() => lines(t).then((x) => x[0]), 'The cat {+quickly +}sat on the mat.', 'then on everybody’s');
+      await l.waitForTimeout(1200); assert.ok(await calls() - first <= 3, 'a second of typing is one call: ' + (await calls() - first));
+      assert.ok((await rows()).by.length && (await rows()).by.every((x) => x === 't-lena'), 'each saved by the server, under their own number');
+
+      // The two of them in one line at the same moment.
+      await choose(l, 'mat', 0); await choose(t, 'on the', 0);
+      await Promise.all([l.keyboard.type('red ', { delay: 90 }), t.keyboard.type('down ', { delay: 70 })]);
+      await until(() => lines(t).then((x) => x[0]), 'The cat {+quickly +}sat down on the {+red +}mat.', 'both are there');
+      await until(() => lines(l).then((x) => x[0]), 'The cat {+quickly +}sat down on the {+red +}mat.');
+
+      // Undo takes back their own suggestion, but not one that has been accepted since.
+      await ed(t, (e) => { const at = []; e.state.doc.descendants((n, p) => { if (n.marks.some((m) => m.type.name === 'suggestIns') && n.text === 'red ') at.push(p, p + n.nodeSize); }); e.view.dispatch(e.state.tr.removeMark(at[0], at[1], e.schema.marks.suggestIns).setMeta('collab-ok', true)); });
+      await until(() => lines(l).then((x) => x[0]), 'The cat {+quickly +}sat down on the red mat.');
+      for (let i = 0; i < 4; i++) await l.keyboard.press('Control+z');
+      await until(() => lines(t).then((x) => x[0]), 'The cat sat down on the red mat.', 'the accepted word stays');
+      assert.deepEqual((await status(l)).filter((x) => !/offline/.test(x)), []);
+
+      // With no connection it waits on the device, across a reload, and goes when there is one.
+      await l.evaluate(() => sessionStorage.setItem('mockSuggest', 'down'));
+      await choose(l, 'Last', 0); await l.keyboard.type('Very ');
+      await l.locator('.cd-save-status.error', { hasText: 'still on this device' }).waitFor();
+      await open(l, id); await until(() => lines(l).then((x) => x.at(-1)), '{+Very +}Last line.', 'still there after a reload');
+      assert.equal((await lines(t)).at(-1), 'Last line.');
+      await l.evaluate(() => sessionStorage.removeItem('mockSuggest')); await l.evaluate(() => window.dispatchEvent(new Event('online')));
+      await until(() => lines(t).then((x) => x.at(-1)), '{+Very +}Last line.', 'and saved when it can be');
+      await until(() => status(l), []);
+
+      // Refused: the page goes back to what is saved, says so, and gives their words back.
+      await l.evaluate(() => sessionStorage.setItem('mockSuggest', 'refuse'));
+      await choose(l, 'cat', 0); await l.keyboard.type('lost words ');
+      const box = l.locator('.cd-not-saved'); await box.waitFor();
+      assert.match(await box.innerText(), /We couldn’t save your last suggestions/); assert.equal(await box.locator('textarea').inputValue(), 'lost words ');
+      await ready(l); await until(() => lines(l).then((x) => x[0]), 'The cat sat down on the red mat.', 'the shared text again');
+      await box.getByRole('button', { name: 'Copy your words' }).click(); await box.getByRole('button', { name: 'Copied' }).waitFor();
+      assert.equal(await l.evaluate(() => navigator.clipboard.readText()), 'lost words ');
+      await l.evaluate(() => sessionStorage.removeItem('mockSuggest'));
+      await open(l, id); await box.waitFor(); assert.equal(await box.locator('textarea').inputValue(), 'lost words ', 'there until they are done with them');
+      await box.getByRole('button', { name: 'Remove from here' }).click(); await l.getByRole('button', { name: 'Remove words' }).click(); await box.waitFor({ state: 'detached' });
+      await choose(l, 'cat', 0); await l.keyboard.type('new '); await until(() => lines(t).then((x) => x[0]), 'The {+new +}cat sat down on the red mat.', 'and they can go on');
+
+      // Somebody who can edit and chooses Suggesting writes as before.
+      const before = await t.evaluate(() => (window.__liveCalls ?? []).filter((c) => c.name === 'saveSuggestions').length);
+      assert.equal(before, 0); assert.equal((await rows()).snap, null, 'nobody folded it or kept a version for them');
+      await l.close();
+    },
     'somebody who can only comment': async () => {
       const id = await fresh('Commenting', P('The cat sat on the mat.'));
       await share(id, 't-lena', 'comment', 'Lena Park');

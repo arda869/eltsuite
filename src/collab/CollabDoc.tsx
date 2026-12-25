@@ -114,6 +114,9 @@ import { downloadDocx, wordCount, documentStats, printDoc, exportForRole, EXPORT
 import type { CiteStyle } from '../lib/cite';
 import { CiteTool, useCiteStyle } from '../editor/Cite';
 import { useCollabSession, useCollabSaveStatus, type CollabSession } from './session';
+import { guardUndo, rebaseSuggestions } from './onlySuggestions';
+import { forgetRefused, refusedWords } from './refused';
+import { startDocument } from './saveSuggestions';
 import { ShowMarks, marksKey } from './marks';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { FontStyle, PageTools, Paper, useLayout } from './pages';
@@ -216,13 +219,37 @@ function contributions(doc: Y.Doc, pud: Y.PermanentUserData): Map<string, number
   return out;
 }
 
-export function CollabDoc({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, textSize, citation, toolSlot, menuSlot, besideSlot, author, fileRows }: CollabProps) {
-  const session = useCollabSession(docKey, me.uid, !!teacher || modes.includes('edit') || modes.includes('suggest'));
-  if (!session) return <div className="cd cd-wait" />;
-  return <CollabInner {...{ docKey, title, template, modes, teacher, me, classId, mediaSpace, display, canDownload, head, page, textSize, citation, toolSlot, menuSlot, besideSlot, author, fileRows }} session={session} />;
+function NotSaved({ words, stopped, onDone }: { words: string; stopped: boolean; onDone: () => void }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="cd-not-saved" role="alert">
+      <p>{words ? <><b>We couldn’t save your last suggestions.</b> The document may have changed, or you may no longer be able to suggest in it. It now shows what is saved. Your words are below, so you can copy them and suggest them again.</> : <><b>We couldn’t save your last suggestions.</b> The document may have changed, or you may no longer be able to suggest in it. It now shows what is saved, so check it and suggest them again.</>}{stopped && ' For now you can only read it here. Reload the page to try again.'}</p>
+      {words && <textarea readOnly value={words} rows={Math.min(6, words.split('\n').length + 1)} aria-label="Your words that weren’t saved" onFocus={(e) => e.target.select()} />}
+      <div>
+        {words && <button type="button" className="btn small-btn primary" onClick={() => void navigator.clipboard.writeText(words).then(() => setCopied(true), () => void tell('We couldn’t copy that just now. Choose the words and copy them yourself.'))}>{copied ? 'Copied' : 'Copy your words'}</button>}
+        <button type="button" className="btn small-btn" onClick={async () => { if (!words || copied || (await ask('Remove these words from this device? They aren’t in the document. You can’t undo this.', { ok: 'Remove words', danger: true }))) onDone(); }}>{words ? 'Remove from here' : 'Got it'}</button>
+      </div>
+    </div>
+  );
 }
 
-function CollabInner({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, textSize, citation, toolSlot, menuSlot, besideSlot, author: author0, fileRows, session }: CollabProps & { session: CollabSession }) {
+export function CollabDoc({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, textSize, citation, toolSlot, menuSlot, besideSlot, author, fileRows }: CollabProps) {
+  // Somebody who can only suggest (not somebody who can edit and has chosen Suggesting): the server saves what they write.
+  const suggests = !teacher && !modes.includes('edit') && modes.includes('suggest');
+  const [again, setAgain] = useState(0);
+  // Refused, opened again and refused at once: something other than their words is in the way, so it is only for reading then.
+  const [stopped, setStopped] = useState(false), last = useRef(0);
+  const session = useCollabSession(docKey, me.uid, !!teacher || modes.includes('edit') || (suggests && !stopped), suggests, again);
+  // What wasn't saved stays off the page: the shared text is opened again, and their words are offered to copy.
+  const [refused, setRefused] = useState<string | null>(null);
+  useEffect(() => { setRefused(refusedWords(docKey, me.uid) || null); }, [docKey, me.uid]);
+  useEffect(() => session?.provider.watchSave((s) => { if (s === 'refused') { setRefused(refusedWords(docKey, me.uid)); if (Date.now() - last.current < 15_000) setStopped(true); last.current = Date.now(); setAgain((n) => n + 1); } }), [session, docKey, me.uid]);
+  const note = refused === null ? null : <NotSaved words={refused} stopped={stopped} onDone={() => { forgetRefused(docKey, me.uid); setRefused(null); }} />;
+  if (!session) return <>{note}<div className="cd cd-wait" /></>;
+  return <>{note}<CollabInner key={again} {...{ docKey, title, template, modes: stopped ? ['view'] : modes, teacher, me, classId, mediaSpace, display, canDownload, head, page, textSize, citation, toolSlot, menuSlot, besideSlot, author, fileRows, suggests: suggests && !stopped }} session={session} /></>;
+}
+
+function CollabInner({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, textSize, citation, toolSlot, menuSlot, besideSlot, author: author0, fileRows, session, suggests }: CollabProps & { session: CollabSession; suggests: boolean }) {
   const saveStatus = useCollabSaveStatus(session.provider);
   const offline = useOffline();
   const author: Author = { by: me.uid, name: me.name || 'Someone', color: colorOf(me.uid) };
@@ -240,7 +267,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const [flags, setFlags] = useState<{ lock?: boolean; shared?: boolean }>({});
   useEffect(() => watchFlags(docKey, setFlags, classId), [docKey, classId]);
   const locked = !!flags.lock && !teacher;
-  const eff: CollabMode = locked ? 'view' : mode;
+  // Nothing here yet, and the text it starts with comes from somebody who can edit, or from the lesson in a moment.
+  const [waiting, setWaiting] = useState(false);
+  const eff: CollabMode = locked || waiting ? 'view' : mode;
   const pasteRef = useRef({ teacher, eff, space: '' });
   pasteRef.current = { teacher, eff, space: mediaSpace || classId };
   const live = useRef({ mode: eff, author });
@@ -302,7 +331,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   // a copy of one, has no size on its file or already has words, and stays as it is (firstLayout).
   const beNew = useRef(() => {});
   beNew.current = () => {
-    if (eff !== 'edit' && eff !== 'suggest') return;
+    if (suggests || (eff !== 'edit' && eff !== 'suggest')) return;
     const m = session.doc.getMap('layout'), empty = !m.size && !session.doc.getXmlFragment('default').length;
     const first = firstLayout(textSize, empty, page ? savedPageDefault() : null);
     if (first) writeLayout(first);
@@ -453,6 +482,14 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     return () => window.removeEventListener('ll:copy-as-text', copy);
   }, [editor, teacher, eff]);
   edRef.current = editor;
+  // Somebody who can only suggest: what their page sends is only ever that (onlySuggestions.ts).
+  useEffect(() => {
+    if (!editor || !suggests) return;
+    const undo = undoOf(editor) as unknown as Y.UndoManager | undefined;
+    if (undo) guardUndo(undo, session.doc, me.uid, () => true);
+    session.provider.mend = (base) => rebaseSuggestions(base, session.doc, editor.schema, live.current.author);
+    return () => { session.provider.mend = null; };
+  }, [editor, suggests, session, me.uid]);
   useEffect(() => editor?.setEditable(eff !== 'view'), [editor, eff]);
   useEffect(() => undoLayout(editor, session.doc), [editor, session.doc]);
   useEffect(() => { if (editor && !editor.isDestroyed) setHeadNumbers(editor, layout.headNumbers ?? null); }, [editor, layout.headNumbers]);
@@ -482,6 +519,15 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     session.provider.whenSynced(async () => {
       setSynced(true);
       beNew.current();
+      if (suggests) {
+        const text = session.doc.getXmlFragment('default'), here = () => { if (text.length) { setWaiting(false); text.unobserve(here); } };
+        if (text.length) return;
+        if (template) setWaiting(true);
+        await startDocument(docKey, mediaSpace?.startsWith('doc:') ? '' : classId);
+        if (text.length || !template) return setWaiting(false);
+        text.observe(here);
+        return here();
+      }
       if (!template || tabId !== 'default') return;
       const word = typeof template === 'string' ? unpackStart(template) : null;
       const forget = () => { if (word?.start && live.current.mode === 'edit' && mediaSpace?.startsWith('doc:')) forgetStart(session.provider, mediaSpace.slice(4)); };
@@ -678,8 +724,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     if (!text || !draft) return;
     const id = newId();
     const words = draft.tab === tabId ? heldRange(editor, COMMENT_HOLD) ?? editor.state.selection : null;
-    // The comment remembers its own place too (commentPlaces.ts): somebody who can only comment can’t mark the text.
-    const canMark = !!teacher || modes.includes('edit') || modes.includes('suggest'), spot = words && !(words.from === words.to) ? spotAt(editor, tabId, words.from, words.to) : draft.spot, was = draft;
+    // The comment remembers its own place too (commentPlaces.ts): somebody who can only comment or suggest can’t mark the text.
+    const canMark = !!teacher || modes.includes('edit'), spot = words && !(words.from === words.to) ? spotAt(editor, tabId, words.from, words.to) : draft.spot, was = draft;
     if (canMark && words) editor.chain().setTextSelection(words)
       .command(({ tr }) => (tr.setMeta('collab-ok', true), true))
       .setMark('comment', { id })
@@ -695,7 +741,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const kept = (job: Promise<unknown>) => job.then(() => true, () => { void tell('We couldn’t save that just now. Check your connection and try again. Your words are still here.'); return false; });
   const reply = (id: string, text: string) => kept(set(push(collabRef(docKey, `c/${id}/r`)), { by: author.by, name: author.name, color: author.color, text: text.trim(), at: Date.now() }));
   const unmark = (id: string) => {
-    if (teacher || modes.includes('edit') || modes.includes('suggest')) unmarkComment(session.doc, id);
+    if (teacher || modes.includes('edit')) unmarkComment(session.doc, id);
   };
   const resolve = (id: string) => {
     unmark(id);
@@ -1380,6 +1426,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       )}
       {saveStatus === 'error' ? <div className="cd-save-status error" role="status">Changes are still on this device. <button type="button" className="btn small-btn" onClick={() => session.provider.retrySave()}>Retry save</button></div>
         : saveStatus === 'pending' && offline && <div className="cd-save-status" role="status">You’re offline. Your changes are on this device and save when you’re back.</div>}
+      {suggests && waiting && synced && !locked && <div className="cd-save-status left-out" role="status">Nothing is here yet. You can suggest changes once somebody who can edit has opened it.</div>}
       {history.tooLong && !longSeen && <div className="cd-save-status left-out" role="status">This tab is too long to keep earlier versions of. Your words are saved. <button type="button" className="btn small-btn" onClick={() => setLongSeen(true)}>Got it</button></div>}
       {leftOut > 0 && <div className="cd-save-status left-out" role="status">You’re suggesting, so only changes to the words count. {allowed.includes('edit') ? 'Change to Editing for the page, tables and how things look.' : 'The page, tables and how things look are for people who can edit.'}</div>}
       {inPanes(<div className={'cd-main' + (page && (docked || !showSide) ? ' no-side' : '') + (page ? ' has-nav' + (navCollapsed || narrow ? ' nav-collapsed' : '') : '')}>

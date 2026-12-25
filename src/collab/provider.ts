@@ -2,6 +2,8 @@ import * as Y from 'yjs';
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness';
 import { get, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, onValue, push, ref, remove, runTransaction, serverTimestamp, set, update, type DatabaseReference } from 'firebase/database';
 import { rtdb } from '../lib/firebase';
+import { keepRefused, wordsIn } from './refused';
+import { saveSuggestions } from './saveSuggestions';
 
 // Live shared documents: a Yjs document kept in the Realtime Database. Every change is a small
 // update appended to a list; a client that finds the list long folds it into one snapshot.
@@ -17,12 +19,17 @@ export const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt
 const placeOf = (key: string) => (key.startsWith('notebookPages/') ? key : `collab/${key.replace(/[.#$[\]]/g, '_')}`);
 export const collabRef = (key: string, sub = '') => ref(rtdb, `${placeOf(key)}${sub ? '/' + sub : ''}`);
 
+export type SaveStatus = 'saved' | 'pending' | 'error' | 'refused';
+
 export class RtdbProvider {
   doc: Y.Doc;
   awareness: Awareness;
   synced = false;
-  saveStatus: 'saved' | 'pending' | 'error' = 'saved';
-  private saveListeners = new Set<(status: 'saved' | 'pending' | 'error') => void>();
+  saveStatus: SaveStatus = 'saved';
+  private saveListeners = new Set<(status: SaveStatus) => void>();
+  /** Makes suggestions again of what this person wrote, on the text as it is now (onlySuggestions.ts), and gives their change. */
+  mend: ((base: Y.Doc) => Uint8Array) | null = null;
+  private tries = 0;
   private key: string;
   private uid: string;
   private writable: boolean;
@@ -32,6 +39,7 @@ export class RtdbProvider {
   private timer = 0;
   private startTimer = 0;
   private writing = false;
+  private mending = false;
   private inFlight: Uint8Array | null = null;
   private onSynced: ((p: RtdbProvider) => void)[] = [];
   private awRef: DatabaseReference;
@@ -41,7 +49,8 @@ export class RtdbProvider {
   private found = new Map<string, string>();
 
   // folds: may fold the list of changes into a snapshot. In a class notebook only a teacher's screen does.
-  constructor(key: string, doc: Y.Doc, uid: string, writable = true, private folds = true) {
+  // suggests: can only suggest, so changes go through the server's check, one lot at a time, about a second after they are made.
+  constructor(key: string, doc: Y.Doc, uid: string, writable = true, private folds = true, private suggests = false) {
     this.key = key;
     this.doc = doc;
     this.uid = uid;
@@ -68,12 +77,12 @@ export class RtdbProvider {
   }
 
   private draftKey() { return `ll.collabDraft:${this.key}:${this.uid}`; }
-  watchSave(listener: (status: 'saved' | 'pending' | 'error') => void) {
+  watchSave(listener: (status: SaveStatus) => void) {
     this.saveListeners.add(listener);
     listener(this.saveStatus);
     return () => { this.saveListeners.delete(listener); };
   }
-  private setSaveStatus(status: 'saved' | 'pending' | 'error') {
+  private setSaveStatus(status: SaveStatus) {
     this.saveStatus = status;
     this.saveListeners.forEach(listener => listener(status));
   }
@@ -151,16 +160,19 @@ export class RtdbProvider {
   }
 
   private onUpdate = (u: Uint8Array, origin: unknown) => {
-    if (origin === this || this.dead || !this.writable) return;
+    if (origin === this || this.dead || !this.writable || this.mending) return;
     this.pending.push(u);
     this.persist();
+    if (this.saveStatus === 'refused') return;
     this.setSaveStatus('pending');
+    if (this.suggests) { this.timer ||= window.setTimeout(this.flush, 1000); return; }
     window.clearTimeout(this.timer);
     this.timer = window.setTimeout(this.flush, 120); // typing sends a few updates a second, not one per key
   };
 
   private flush = () => {
-    if (!this.writable || !this.pending.length || this.writing) return;
+    if (!this.writable || !this.pending.length || this.writing || this.saveStatus === 'refused') return;
+    if (this.suggests) return void this.send();
     this.writing = true;
     const u = this.pending.length === 1 ? this.pending[0] : Y.mergeUpdates(this.pending);
     this.pending = [];
@@ -185,6 +197,58 @@ export class RtdbProvider {
       if (!this.dead) this.timer = window.setTimeout(this.flush, 2000);
     });
   };
+
+  private async send() {
+    // Before the first text is here there is nothing to check a change against, or to put it right with.
+    if (!this.synced) return;
+    window.clearTimeout(this.timer);
+    this.timer = 0;
+    this.writing = true;
+    let u = this.pending.length === 1 ? this.pending[0] : Y.mergeUpdates(this.pending), wait = 0;
+    this.pending = [];
+    this.inFlight = u;
+    this.persist();
+    try {
+      let verdict = await saveSuggestions(this.key, b64(u), this.doc.clientID);
+      if (verdict === 'refused' && this.mend && !this.dead) {
+        // Somebody wrote in the same place at the same moment: the text as it is now, and this person's words on it.
+        const now = await readState(this.key, true), base = new Y.Doc();
+        if (now && !this.dead) {
+          Y.applyUpdate(base, now);
+          Y.applyUpdate(this.doc, now, this);
+          this.mending = true;
+          try { u = this.mend(base); } finally { this.mending = false; }
+          this.pending = [];
+          this.inFlight = u;
+          this.persist();
+          verdict = await saveSuggestions(this.key, b64(u), this.doc.clientID);
+        }
+        base.destroy();
+      }
+      if (verdict === 'refused') {
+        // Nothing more is sent from here. The words stay on this device until the person has them (refused.ts).
+        this.pending.unshift(u);
+        this.inFlight = null;
+        this.writing = false;
+        if (this.dead) return this.persist(); // it is tried again, and put right, the next time the document is opened
+        keepRefused(this.key, this.uid, wordsIn(this.doc, Y.mergeUpdates(this.pending)));
+        this.pending = [];
+        this.persist();
+        return this.setSaveStatus('refused');
+      }
+      if (verdict === 'ok') { this.tries = 0; this.inFlight = null; } else throw new Error('Not now');
+    } catch (e) {
+      console.error('collab', e);
+      this.pending.unshift(u);
+      this.inFlight = null;
+      wait = Math.min(30_000, 2000 * 2 ** this.tries++);
+    }
+    this.writing = false;
+    this.persist();
+    this.setSaveStatus(wait ? (navigator.onLine === false ? 'pending' : 'error') : this.pending.length ? 'pending' : 'saved');
+    // After leaving the page, what is left is sent once more; if that fails it is on this device for next time.
+    if (this.pending.length && !(this.dead && wait)) this.timer = window.setTimeout(this.flush, wait || (this.dead ? 0 : 1000));
+  }
 
   private onAwareness = ({ added, updated, removed }: { added: number[]; updated: number[]; removed: number[] }, origin: unknown) => {
     if (origin === this || this.dead) return;
