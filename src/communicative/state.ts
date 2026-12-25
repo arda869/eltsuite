@@ -1,4 +1,4 @@
-import {splitKey} from '../lib/questions';
+import {normalise, splitKey} from '../lib/questions';
 import { pairConfigForLearner, pairStart, pairStateForLearner, pairTransition, type PairAction, type PairState } from './pairActivities';
 import { passWriteForLearner, passStoriesOn, startPassWrite, writeLine, type PassStory } from './passWrite';
 import { checkTiles, dealTiles, moveTile, solveTiles, tilesForLearner, turnTile } from './tiles';
@@ -53,9 +53,12 @@ export type ActivityState = {
   fish?: FishState;
   // Battleships and Secret picture: the two sides, what each has hidden (teacher only), and what has been said.
   grid?: GridState;
+  // The whole class's timer, as the teacher runs it: when it last started, and what had run before that (seconds).
+  timer?: { startedAt: number | null; banked: number };
 } & PairState;
 export type ActivityAction =
   | { type: 'start' | 'reveal' | 'end' | 'reset' | 'settle' | 'nextTurn' | 'claim' | 'agree' | 'check' | 'skip' | 'gotIt' | 'swap' | 'timerElapsed' }
+  | { type: 'timer'; run: boolean; banked: number }
   | { type: 'roll'; die: number; coin?: 'heads' | 'tails' }
   | { type: 'turnOrder'; ids: string[] }
   | { type: 'call'; itemId: string }
@@ -376,19 +379,21 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       if (c.kind === 'logicGrid' && !c.settings.logicSolution?.length && (c.settings.logicRows ?? []).some((_, row) => (c.settings.logicColumns ?? []).filter((_, col) => s.logicMarks?.[actor.id]?.[`${row}:${col}`] === 'yes').length !== 1)) throw new Error('Mark one yes in every row before finishing.');
       if (c.kind === 'logicGrid' && c.settings.logicSolution?.length) {
         const marks = s.logicMarks?.[actor.id] ?? {};
-        (c.settings.logicRows ?? []).forEach((_, row) => (c.settings.logicColumns ?? []).forEach((_, col) => { const cell = `${row}:${col}`; fields[cell] = marks[cell] === (c.settings.logicSolution![row] === col ? 'yes' : 'x'); }));
+        (c.settings.logicRows ?? []).forEach((_, row) => (c.settings.logicColumns ?? []).forEach((_, col) => { const cell = `${row}:${col}`; const yes = c.settings.logicSolution![row] === col;
+          // Crosses are the learner's own notes: one is wrong on a right match, but none has to be there.
+          if (yes || marks[cell]) fields[cell] = (marks[cell] === 'yes') === yes; }));
       }
       if (c.kind === 'formFill') {
         const own = s.answers[actor.id] ?? {}, filled = (item: typeof c.items[number]) => item.fieldKind === 'tick' ? (own[item.id] ?? '[]') !== '[]' : !!own[item.id]?.trim();
         if (c.items.some(item => item.required !== false && !filled(item))) throw new Error('Complete the required fields first.');
         for (const item of c.items) if (item.accepted?.some(v => v.trim())) {
-          const normalise = (v: string) => v.trim().toLocaleLowerCase().replace(/\s+/g, ' ');
+          // Compared as a typed gap is: capitals, spaces, the kind of apostrophe and end punctuation don't count.
           const normalTick = (v: string) => { let selected: string[]; try { selected = JSON.parse(v); } catch { selected = v.split(';').map(x => x.trim()); } return Array.isArray(selected) ? selected.map(x => normalise(String(x))).sort().join('\0') : ''; };
           fields[item.id] = item.accepted.some(value => item.fieldKind === 'tick' ? normalTick(own[item.id] ?? '[]') === normalTick(value) : normalise(own[item.id] ?? '') === normalise(value));
         }
       }
       const keyed = Object.keys(fields).length > 0, correct = keyed ? Object.values(fields).every(Boolean) : null;
-      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct, fields, message: correct === true ? 'All keyed answers are correct.' : correct === false ? 'Check the marked answers and try again.' : 'Your response is saved for your teacher.' } };
+      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct, fields, message: correct === true ? 'All keyed answers are correct.' : correct === false && c.kind === 'logicGrid' && Object.entries(fields).every(([cell, ok]) => ok || !s.logicMarks?.[actor.id]?.[cell]) ? 'Right so far. Mark a yes in every row.' : correct === false ? 'Check the marked answers and try again.' : 'Your response is saved for your teacher.' } };
       if (correct !== false) s.completed = [...new Set([...(s.completed ?? []), actor.id])]; break;
     }
     case 'turnOrder': {
@@ -407,6 +412,11 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       if (a.type === 'gotIt' && c.settings.scoring !== false) { const who = currentPerson(s)!; const key = who.teamId ?? who.id; s.scores[key] = (s.scores[key] ?? 0) + 1; }
       s.cardIndex++; if (s.cardIndex >= c.items.length) s.phase = 'ended'; break;
     }
+    case 'timer':
+      // The teacher starts, pauses or resets the whole class's timer, and every learner's screen follows.
+      teacherOnly();
+      if (c.kind !== 'speaking' || typeof a.run !== 'boolean' || !Number.isFinite(a.banked) || a.banked < 0) throw new Error('Use the controls for this activity.');
+      s.timer = { startedAt: a.run ? now : null, banked: a.banked }; break;
     case 'timerElapsed':
       running();
       if(c.kind!=='speaking'||c.settings.mode!=='groups'||s.people.length!==2||s.endsAt===null||now<s.endsAt)throw new Error('Wait for this speaking turn to finish.');

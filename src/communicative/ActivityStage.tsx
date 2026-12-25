@@ -19,6 +19,7 @@ import { NSelect } from '../components/Select';
 import { DominoTable } from './Dominoes';
 import { BoardIcon, Die3D } from './BoardPieces';
 import { BoardDrawing } from './BoardDrawing';
+import { serverNow, watchServerTime } from '../lib/serverTime';
 import { GuessChart } from './GuessChart';
 import { bidNext, PairStage } from './PairStage';
 import { PAIR_REVEAL_LABEL } from './pairActivities';
@@ -80,22 +81,28 @@ function Wait({ title, children }: { title: string; children: ReactNode }) { ret
 
 // Speaking timer, 2026-11 feedback: just a timer. The teacher chooses whether it counts up or down and who
 // it is for; anyone with it on their screen can start it. Each screen keeps its own time, so a learner's
-// or a group's timer never waits for the network.
+// or a group's timer never waits for the network. The whole class's timer is the teacher's: once they start it
+// in a live lesson (`run`, `onRun`), every learner's screen follows it.
 function fmt(total: number) { const t = Math.max(0, Math.round(total)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }
 // The timer is a classroom tool, not an activity: just the timer and its own controls, with no game box,
 // players or progress, and nothing started for the class.
-export function TimerTool({ config: c, teacher }: { config: ActivityConfig; teacher: boolean }) {
-  return <section className={`ca ca-kind-speaking ${c.settings.timerSize === 'inline' ? 'ca-inline' : 'ca-timer-only'} ca-pal-${c.settings.colours ?? 'class'}`} aria-label={ACTIVITY_LABELS[c.kind]}><SimpleTimer config={c} teacher={teacher} /></section>;
+type TimerRun = NonNullable<ActivityState['timer']>;
+type TimerProps = { config: ActivityConfig; teacher: boolean; run?: TimerRun; onRun?: (timer: { run: boolean; banked: number }) => void };
+export function TimerTool({ config: c, teacher, run, onRun }: TimerProps) {
+  return <section className={`ca ca-kind-speaking ${c.settings.timerSize === 'inline' ? 'ca-inline' : 'ca-timer-only'} ca-pal-${c.settings.colours ?? 'class'}`} aria-label={ACTIVITY_LABELS[c.kind]}><SimpleTimer config={c} teacher={teacher} run={run} onRun={onRun} /></section>;
 }
 /** A timer in a task, outside a live activity: its caption follows the task's Interaction when the page knows it. */
 export function TimerNode({ node, teacher }: { node: JSONContent; teacher: boolean }) {
   return <TimerTool config={configFromNode(node, useTaskInteraction())} teacher={teacher} />;
 }
-export function SimpleTimer({ config: c, teacher }: { config: ActivityConfig; teacher: boolean }) {
+export function SimpleTimer({ config: c, teacher, run, onRun }: TimerProps) {
   const down = c.settings.timerDirection !== 'up', total = c.settings.seconds ?? 60;
   const scope = c.settings.timerFor ?? (c.settings.mode === 'individual' ? 'individual' : c.settings.mode === 'groups' ? 'group' : 'class');
-  const [startedAt, setStartedAt] = useState<number | null>(null);
-  const [banked, setBanked] = useState(0);
+  const tell = scope === 'class' ? onRun : undefined, follows = scope === 'class' && !teacher && !!run;
+  // Counted on this device's clock, from how long the teacher's has been running.
+  const begun = (r?: TimerRun) => scope === 'class' && r?.startedAt ? Date.now() - Math.max(0, serverNow() - r.startedAt) : null;
+  const [startedAt, setStartedAt] = useState<number | null>(() => begun(run));
+  const [banked, setBanked] = useState(() => scope === 'class' ? run?.banked ?? 0 : 0);
   const [now, setNow] = useState(Date.now());
   const audio = useRef<AudioContext | null>(null), rang = useRef(false);
   const elapsed = banked + (startedAt === null ? 0 : (now - startedAt) / 1000);
@@ -112,9 +119,13 @@ export function SimpleTimer({ config: c, teacher }: { config: ActivityConfig; te
     tone.connect(gain); gain.connect(context.destination); tone.start(); tone.stop(context.currentTime + 0.7);
   }, [finished, total]);
   useEffect(() => () => { void audio.current?.close(); }, []);
-  const start = () => { try { audio.current ??= new AudioContext(); void audio.current.resume(); } catch { /* no sound on this device */ } if (finished) { setBanked(0); rang.current = false; } setNow(Date.now()); setStartedAt(Date.now()); };
-  const pause = () => { setBanked(elapsed); setStartedAt(null); };
-  const reset = () => { setBanked(0); setStartedAt(null); rang.current = false; };
+  const shared = !!onRun || !!run;
+  useEffect(() => { if (shared) watchServerTime(); }, [shared]);
+  // A learner's screen follows the teacher's.
+  useEffect(() => { if (!follows) return; rang.current = false; setBanked(run!.banked); setStartedAt(begun(run)); setNow(Date.now()); }, [follows, run?.startedAt, run?.banked]); // eslint-disable-line react-hooks/exhaustive-deps
+  const start = () => { try { audio.current ??= new AudioContext(); void audio.current.resume(); } catch { /* no sound on this device */ } if (finished) { setBanked(0); rang.current = false; } setNow(Date.now()); setStartedAt(Date.now()); tell?.({ run: true, banked: finished ? 0 : banked }); };
+  const pause = () => { setBanked(elapsed); setStartedAt(null); tell?.({ run: false, banked: elapsed }); };
+  const reset = () => { setBanked(0); setStartedAt(null); rang.current = false; tell?.({ run: false, banked: 0 }); };
   const who = scope === 'class' ? (teacher ? 'Whole-class timer' : 'Timer') : scope === 'group' ? (teacher ? 'Group timer · each group starts its own' : 'Your group’s timer') : (teacher ? 'Learner timer · each learner starts their own' : 'Your timer');
   const progress = down ? 100 * shown / Math.max(1, total) : 100 * ((elapsed % 60) / 60);
   const ending = down && shown <= 10 && !finished && startedAt !== null;
@@ -124,13 +135,13 @@ export function SimpleTimer({ config: c, teacher }: { config: ActivityConfig; te
     <b className="ca-tl-time" role="timer" aria-live="off">{fmt(shown)}</b>
     <span className="ca-tl-track" aria-hidden="true"><span style={vars({ '--p': `${progress}%` })} /></span>
     {finished ? <span role="status" className="ca-tl-end">Time’s up</span> : <small className="ca-tl-from">{down ? `from ${fmt(total)}` : 'counting up'}</small>}
-    <span className="ca-tl-actions">{startedAt === null ? <button type="button" className="ca-tl-btn primary" onClick={start} aria-label={finished ? 'Start again' : elapsed > 0 ? 'Carry on' : 'Start'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg></button> : <button type="button" className="ca-tl-btn primary" onClick={pause} aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /></svg></button>}<button type="button" className="ca-tl-btn" disabled={elapsed === 0} onClick={reset} aria-label="Back to the start" data-tip="Back to the start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6v12" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /><path d="M18 6.5v11L10 12z" /></svg></button></span>
+    {!follows && <span className="ca-tl-actions">{startedAt === null ? <button type="button" className="ca-tl-btn primary" onClick={start} aria-label={finished ? 'Start again' : elapsed > 0 ? 'Carry on' : 'Start'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg></button> : <button type="button" className="ca-tl-btn primary" onClick={pause} aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /></svg></button>}<button type="button" className="ca-tl-btn" disabled={elapsed === 0} onClick={reset} aria-label="Back to the start" data-tip="Back to the start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6v12" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /><path d="M18 6.5v11L10 12z" /></svg></button></span>}
   </div>;
   return <div className={`ca-timer ${finished ? 'done' : ''} ${ending ? 'soon' : ''}`}>
     <span className="eyebrow">{who}</span>
     <div className="ca-ring-timer ca-timer-face" style={vars({ '--p': progress })}><svg viewBox="0 0 36 36" aria-hidden="true"><circle className="t" cx="18" cy="18" r="15.9155" /><circle className="f" cx="18" cy="18" r="15.9155" /></svg><b role="timer" aria-live="off">{fmt(shown)}</b><small>{down ? `from ${fmt(total)}` : 'counting up'}</small></div>
     {finished && <p role="status" className="ca-timer-end">Time’s up.</p>}
-    <div className="ca-timer-actions">{startedAt === null ? <button type="button" className="btn primary" onClick={start}>{finished ? 'Start again' : elapsed > 0 ? 'Carry on' : 'Start'}</button> : <button type="button" className="btn primary" onClick={pause}>Pause</button>}<button type="button" className="btn" disabled={elapsed === 0} onClick={reset}>Reset</button></div>
+    {!follows && <div className="ca-timer-actions">{startedAt === null ? <button type="button" className="btn primary" onClick={start}>{finished ? 'Start again' : elapsed > 0 ? 'Carry on' : 'Start'}</button> : <button type="button" className="btn primary" onClick={pause}>Pause</button>}<button type="button" className="btn" disabled={elapsed === 0} onClick={reset}>Reset</button></div>}
   </div>;
 }
 
@@ -156,6 +167,8 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   const [reason, setReason] = useState(s.opinions[selfId]?.reason ?? '');
   const [position, setPosition] = useState(s.opinions[selfId]?.value ?? 50);
   const [dropped, setDropped] = useState(false);
+  // A restart starts with an empty line.
+  useEffect(() => { setReason(s.opinions[selfId]?.reason ?? ''); setPosition(s.opinions[selfId]?.value ?? 50); setDropped(false); }, [c.id, s.startedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   // Ordering (strips, dominoes, ranking): the order changes here straight away, and every move glides.
   const [localOrder, setLocalOrder] = useState<string[] | null>(null);
   const order = localOrder ?? s.order;
@@ -213,6 +226,9 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   },[c.kind,rollKey,c.settings.mover]);
   const active = currentPerson(s), myTurn = teacher || active?.id === selfId;
   const running = s.phase === 'running', canAct = running && !busy;
+  // A learner's own boxes and choices stay open while an earlier one saves: what is done meanwhile goes next
+  // (LiveActivity). The teacher's commands wait for each other.
+  const open = teacher ? canAct : running;
   const remaining = s.endsAt === null ? null : Math.max(0, Math.ceil((s.endsAt - now) / 1000));
   const respondent = teacher ? (s.people.find(p => p.id === inspected) ?? s.people[0])?.id ?? '' : selfId;
   const itemById = (id: string) => c.items.find(i => i.id === id);
@@ -356,17 +372,17 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
               {mine && <span key={position} className={`ca-mark me ${dropped ? 'dropped' : ''}`} style={vars({ '--x': `${position}%` })}><span className="ca-pin" style={vars({ '--c': playerColour(colours[selfId]) })}>{initials(nameOf(selfId) || 'Me')}</span></span>}</div>
             <div className="ca-ends"><span>{c.settings.lowLabel || 'Strongly disagree'}</span><span>{c.settings.highLabel || 'Strongly agree'}</span></div></div>
           {teacher && Object.keys(s.opinions).length > 0 && <ol className="ca-opinion-list">{Object.entries(s.opinions).sort((a, b) => a[1].value - b[1].value).map(([id, o]) => <li key={id} style={vars({ '--c': playerColour(colours[id]) })}><span className="ca-pin"><span>{initials(nameOf(id))}</span></span><b>{nameOf(id)}</b><span className="ca-opinion-where">{o.value <= 20 ? c.settings.lowLabel || 'Strongly disagree' : o.value >= 80 ? c.settings.highLabel || 'Strongly agree' : o.value < 45 ? `Leans towards ${(c.settings.lowLabel || 'Strongly disagree').toLowerCase()}` : o.value > 55 ? `Leans towards ${(c.settings.highLabel || 'Strongly agree').toLowerCase()}` : 'In the middle'}</span>{o.reason && <q>{o.reason}</q>}</li>)}</ol>}
-          {!teacher && <>{c.settings.askReason && <input className="ca-reason" aria-label="Your reason (optional)" placeholder="Give a reason (optional)" value={reason} disabled={!canAct} onChange={e => setReason(e.target.value)} />}{!locked && <button type="button" className="btn primary ca-go" disabled={!canAct || !mine} onClick={() => { send({ type: 'opinion', value: position, reason }); setDropped(false); }}>Save my position</button>}</>}</>;
+          {!teacher && <>{c.settings.askReason && <input className="ca-reason" aria-label="Your reason (optional)" placeholder="Give a reason (optional)" value={reason} disabled={!open} onChange={e => setReason(e.target.value)} />}{!locked && <button type="button" className="btn primary ca-go" disabled={!canAct || !mine} onClick={() => { send({ type: 'opinion', value: position, reason }); setDropped(false); }}>Save my position</button>}</>}</>;
       }
       break;
     case 'survey':
-      inner = <div>{c.items.map(item => { const counts = surveyCounts(s, item.id); return <section key={item.id}><h4 className="ca-say">{body(item)}</h4>{!teacher && <div className="ca-opts">{item.options?.map((option, k) => <button key={option} type="button" className={`ca-opt ca-radio ${s.answers[selfId]?.[item.id] === option ? 'on' : ''}`} role="radio" aria-checked={s.answers[selfId]?.[item.id] === option} disabled={!canAct} onClick={() => send({ type: 'answer', itemId: item.id, value: option })}><i aria-hidden="true" />{listWords(item, 'options', item.options ?? [], /;|\n/, classId)[k]}</button>)}</div>}{(teacher || s.answers[selfId]?.[item.id]) ? <div className="ca-bars">{item.options?.map(option => <div className="ca-bar" key={option}><span>{option}</span><span className="tq-bar"><span style={vars({ '--v': `${100 * (counts[option] ?? 0) / Math.max(1, s.people.length)}%` })} /></span><b>{counts[option] ?? 0}</b></div>)}</div> : <p className="hint">Choose your answer to see the class results.</p>}</section>; })}<p className="hint">Write two sentences about the most common answers.</p>{!teacher ? <label className="ca-setting">Your summary<textarea key={selfId} rows={3} defaultValue={s.summaries?.[selfId] ?? ''} disabled={!canAct} onBlur={e => send({type:'summary',text:e.target.value})} /></label> : <section aria-label="Learner summaries">{s.people.map(p => <p key={p.id}><b>{p.name}:</b> {s.summaries?.[p.id] || 'No summary yet'}</p>)}</section>}</div>;
+      inner = <div>{c.items.map(item => { const counts = surveyCounts(s, item.id); return <section key={item.id}><h4 className="ca-say">{body(item)}</h4>{!teacher && <div className="ca-opts" role="radiogroup" aria-label={item.title || plainText(item.content)}>{item.options?.map((option, k) => <button key={option} type="button" className={`ca-opt ca-radio ${s.answers[selfId]?.[item.id] === option ? 'on' : ''}`} role="radio" aria-checked={s.answers[selfId]?.[item.id] === option} disabled={!open} onClick={() => send({ type: 'answer', itemId: item.id, value: option })}><i aria-hidden="true" />{listWords(item, 'options', item.options ?? [], /;|\n/, classId)[k]}</button>)}</div>}{(teacher || s.answers[selfId]?.[item.id]) ? <div className="ca-bars">{item.options?.map(option => <div className="ca-bar" key={option}><span>{option}</span><span className="tq-bar"><span style={vars({ '--v': `${100 * (counts[option] ?? 0) / Math.max(1, s.people.length)}%` })} /></span><b>{counts[option] ?? 0}</b></div>)}</div> : <p className="hint">Choose your answer to see the class results.</p>}</section>; })}<p className="hint">Write two sentences about the most common answers.</p>{!teacher ? <label className="ca-setting">Your summary<textarea key={`${selfId}:${s.startedAt}`} rows={3} maxLength={2500} defaultValue={s.summaries?.[selfId] ?? ''} disabled={!open} onBlur={e => send({type:'summary',text:e.target.value})} /></label> : <section aria-label="Learner summaries">{s.people.map(p => <p key={p.id}><b>{p.name}:</b> {s.summaries?.[p.id] || 'No summary yet'}</p>)}</section>}</div>;
       break;
     case 'guessChart':
-      inner = <GuessChart c={c} s={s} selfId={selfId} teacher={teacher} canAct={canAct} send={send} respondent={respondent} onInspect={setInspected} />;
+      inner = <GuessChart c={c} s={s} selfId={selfId} teacher={teacher} canAct={open} send={send} respondent={respondent} onInspect={setInspected} />;
       break;
     case 'findSomeone':
-      inner = <><div className="ca-fsw-progress"><span>{Object.values(s.answers[respondent] ?? {}).filter(Boolean).length} of {c.items.length} names found</span><progress value={Object.values(s.answers[respondent] ?? {}).filter(Boolean).length} max={c.items.length} /></div>{teacher && <label className="ca-setting">View a learner’s grid<NSelect value={respondent} onChange={e => setInspected(e.target.value)}>{s.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</NSelect></label>}<div className={`ca-fsw ${c.settings.layout==='grid'?'ca-fsw-grid':''}`}>{c.items.map(item => <div key={item.id} className={`ca-fsw-row ${s.answers[respondent]?.[item.id] ? 'done' : ''}`}><span className="ca-fsw-q">{body(item)}{item.question && <small><FieldWords item={item} field="question" text={item.question} classId={classId} /></small>}</span><button className="ca-fsw-name" type="button" disabled={!canAct || teacher} onClick={() => setChosenName(item.id)}>{(() => { const person = s.people.find(p => p.id === s.answers[respondent]?.[item.id]); return person ? <>{avatar(person, 24)}<span>{person.name}</span><span aria-hidden="true">✓</span></> : 'Add a name'; })()}</button>{c.settings.showFollowUp && <label className="ca-fsw-detail">{item.followUp ? <FieldWords item={item} field="followUp" text={item.followUp} classId={classId} /> : 'One extra detail'}<input aria-label={`Extra detail for ${item.title}`} key={respondent} maxLength={500} defaultValue={s.details[respondent]?.[item.id] ?? ''} disabled={teacher || !canAct || !s.answers[respondent]?.[item.id]} onBlur={e => send({ type: 'answer', itemId: item.id, value: s.answers[respondent][item.id], detail: e.target.value })} /></label>}</div>)}</div>{chosenName && <div className="ca-sheet ca-names" role="dialog" aria-label="Choose a classmate" onKeyDown={e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); setChosenName(null); } }}><WinHead id="ca-names-title" kicker="Choose a classmate" title="Who did you ask?" onClose={() => setChosenName(null)} /><PeoplePicker single label="Search a name" placeholder="Search a name…" empty="No classmates here yet." options={s.people.filter(p => p.id !== selfId).map(p => { const used = c.settings.nameOnce && Object.entries(s.answers[respondent] ?? {}).some(([id, value]) => id !== chosenName && value === p.id); const selected = s.answers[respondent]?.[chosenName] === p.id; return { key: p.id, name: p.name, face: avatar(p, 28), kind: 'person', sub: used ? 'Already on your grid' : undefined, meta: selected ? <span className="ca-name-check">Chosen</span> : undefined, disabled: !!used || busy } satisfies PersonOption; })} onPick={p => { send({ type: 'answer', itemId: chosenName, value: p.key }); setChosenName(null); }} /></div>}{teacher && <section className="ca-class-summary"><h4>Class summary</h4>{c.items.map((item,n) => { const ids = [...new Set(Object.values(s.answers).map(answers => answers[item.id]).filter(Boolean))]; return <p key={item.id}><b>{(item.title||item.picture?.alt||`Prompt ${n+1}`).replace(/[.?!]+$/,'')}</b> · {ids.length ? ids.map(id => s.people.find(p => p.id === id)?.name ?? 'Classmate').join(', ') : <span className="hint">No names yet</span>}</p>; })}</section>}</>;
+      inner = <><div className="ca-fsw-progress"><span>{Object.values(s.answers[respondent] ?? {}).filter(Boolean).length} of {c.items.length} names found</span><progress value={Object.values(s.answers[respondent] ?? {}).filter(Boolean).length} max={c.items.length} /></div>{teacher && <label className="ca-setting">View a learner’s grid<NSelect value={respondent} onChange={e => setInspected(e.target.value)}>{s.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</NSelect></label>}<div className={`ca-fsw ${c.settings.layout==='grid'?'ca-fsw-grid':''}`}>{c.items.map(item => <div key={item.id} className={`ca-fsw-row ${s.answers[respondent]?.[item.id] ? 'done' : ''}`}><span className="ca-fsw-q">{body(item)}{item.question && <small><FieldWords item={item} field="question" text={item.question} classId={classId} /></small>}</span><button className="ca-fsw-name" type="button" disabled={!running || teacher} onClick={() => setChosenName(item.id)}>{(() => { const person = s.people.find(p => p.id === s.answers[respondent]?.[item.id]); return person ? <>{avatar(person, 24)}<span>{person.name}</span><span aria-hidden="true">✓</span></> : 'Add a name'; })()}</button>{c.settings.showFollowUp && <label className="ca-fsw-detail">{item.followUp ? <FieldWords item={item} field="followUp" text={item.followUp} classId={classId} /> : 'One extra detail'}<input aria-label={`Extra detail for ${item.title}`} key={`${respondent}:${s.startedAt}`} maxLength={500} defaultValue={s.details[respondent]?.[item.id] ?? ''} disabled={teacher || !running || !s.answers[respondent]?.[item.id]} onBlur={e => send({ type: 'answer', itemId: item.id, value: s.answers[respondent][item.id], detail: e.target.value })} /></label>}</div>)}</div>{chosenName && <div className="ca-sheet ca-names" role="dialog" aria-label="Choose a classmate" onKeyDown={e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); setChosenName(null); } }}><WinHead id="ca-names-title" kicker="Choose a classmate" title="Who did you ask?" onClose={() => setChosenName(null)} /><PeoplePicker single label="Search a name" placeholder="Search a name…" empty="No classmates here yet." options={s.people.filter(p => p.id !== selfId).map(p => { const used = c.settings.nameOnce && Object.entries(s.answers[respondent] ?? {}).some(([id, value]) => id !== chosenName && value === p.id); const selected = s.answers[respondent]?.[chosenName] === p.id; return { key: p.id, name: p.name, face: avatar(p, 28), kind: 'person', sub: used ? 'Already on your grid' : undefined, meta: selected ? <span className="ca-name-check">Chosen</span> : undefined, disabled: !!used } satisfies PersonOption; })} onPick={p => { send({ type: 'answer', itemId: chosenName, value: p.key }); setChosenName(null); }} /></div>}{teacher && <section className="ca-class-summary"><h4>Class summary</h4>{c.items.map((item,n) => { const ids = [...new Set(Object.values(s.answers).map(answers => answers[item.id]).filter(Boolean))]; return <p key={item.id}><b>{(item.title||item.picture?.alt||`Prompt ${n+1}`).replace(/[.?!]+$/,'')}</b> · {ids.length ? ids.map(id => s.people.find(p => p.id === id)?.name ?? 'Classmate').join(', ') : <span className="hint">No names yet</span>}</p>; })}</section>}</>;
       break;
     case 'spot': {
       const versions = c.settings.versions ?? [], version = versions[pictureTab] ?? versions[0];
@@ -383,7 +399,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
     }
     case 'languageMaze': case 'logicGrid': case 'formFill': {
       const Response = c.kind === 'languageMaze' ? LanguageMaze : c.kind === 'logicGrid' ? LogicGrid : FormCompletion;
-      inner = <Response c={c} s={s} person={respondent} teacher={teacher} canAct={canAct} send={send} body={body} />; break;
+      inner = <Response c={c} s={s} person={respondent} teacher={teacher} canAct={open} send={send} body={body} />; break;
     }
     case 'passWrite':
       inner = <PassWrite c={c} s={s} selfId={selfId} teacher={teacher} canAct={canAct} send={send} />; break;
@@ -399,14 +415,14 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       // Before the sides are dealt there is no board to draw, only the sentences on it.
       inner = s.phase !== 'running' && !s.grid?.sides.a.who.length ? <GridSheet c={c} /> : <GridStage key={s.startedAt ?? 0} c={c} s={s} selfId={selfId} teacher={teacher} canAct={canAct} send={send} classId={classId} drive={!teacher || !pane} />; break;
     case 'speaking':
-      inner = <SimpleTimer config={c} teacher={teacher} />;
+      inner = null; // drawn on its own, below
       break;
     case 'sealedBids': case 'compareAccounts': case 'findPartner': case 'caseConference': case 'backToBoard': case 'pairedCrossword': case 'hangman':
       inner = <PairStage c={c} s={s} selfId={selfId} teacher={teacher} canAct={canAct} send={send} body={body} picture={picture => <SpotPicture picture={picture} />} avatar={avatar} Private={Private} Wait={Wait} inPane={!!side} showKey={hostKey} onShowKey={setHostKey} />;
       break;
   }
   // A timer is just the timer, large or in the line: no game box, no header, no waiting for the teacher to press Start.
-  if (c.kind === 'speaking') return <TimerTool config={c} teacher={teacher} />;
+  if (c.kind === 'speaking') return <TimerTool config={c} teacher={teacher} run={s.timer} onRun={teacher ? timer => send({ type: 'timer', ...timer }) : undefined} />;
   // The teacher's commands: the one next step, then Reset and End. In a lesson taught live they sit in the
   // right-hand pane with the learners; in a preview, with no pane, they are under the activity.
   const nextStep: PaneCommand | undefined = (c.kind === 'cue' && c.items.length < 2 && running) ? undefined : (!running||['cue','spot','opinion','strips','dominoes','memory','bingo','ranking','languageMaze','logicGrid','formFill','passWrite','tiles','snap','goFish','ships','secretPicture'].includes(c.kind)||c.kind in PAIR_REVEAL_LABEL) ? { label: s.phase === 'ready' ? 'Start' : running ? (['cue','spot'].includes(c.kind)?'Compare versions':c.kind==='opinion'?'Reveal positions':['strips','dominoes'].includes(c.kind)?'Show correct order':c.kind==='memory'?'Reveal cards':c.kind==='bingo'?'Reveal calls':c.kind==='ranking'?'Compare rankings':c.kind==='passWrite'?'Show the stories':c.kind==='tiles'?'Show the answer':c.kind==='snap'?'Show the groups':c.kind==='goFish'?'Show all the families':c.kind==='ships'?'Show both seas':c.kind==='secretPicture'?'Show both pictures':PAIR_REVEAL_LABEL[c.kind as keyof typeof PAIR_REVEAL_LABEL]??'Show results') : 'Play again', disabled: busy, onClick: () => send({ type: s.phase === 'ready' ? 'start' : running ? 'reveal' : 'reset' }) } : undefined;
