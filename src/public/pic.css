@@ -1,0 +1,16 @@
+/* A picture of the app, cropped to the part that matters: --c… on a computer, --p… on a phone (Pic.tsx). */
+.hp-pic { position: relative; display: block; overflow: hidden; aspect-ratio: var(--cr); background: #fff; }
+.pub .hp-pic :is(img, .clip) { position: absolute; left: var(--cx); top: var(--cy); width: var(--cw); max-width: none; height: auto; user-select: none; }
+/* The picture runs off the panel's right and bottom edges, as on the home page. */
+.pic-panel { margin: 0; min-width: 0; padding: 32px 0 0 32px; overflow: hidden; border-radius: 24px; background: #eceae5; }
+.pic-panel[data-tone='peach'] { background: #f8e4d6; }
+.pic-panel[data-tone='sage'] { background: #dfe8dc; }
+.pic-panel[data-tone='sand'] { background: #f3e9d2; }
+.pic-panel[data-tone='rose'] { background: #f3dfe2; }
+.pic-panel[data-tone='blue'] { background: #e3eaf6; }
+.pic-panel .hp-pic { border-radius: 14px 0 0 0; box-shadow: 0 18px 50px -18px rgba(0, 0, 0, .3); }
+@media (max-width: 800px) {
+  .hp-pic { aspect-ratio: var(--pr); }
+  .pub .hp-pic :is(img, .clip) { left: var(--px); top: var(--py); width: var(--pw); }
+  .pic-panel { padding: 24px 0 0 24px; }
+}

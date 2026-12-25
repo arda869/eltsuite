@@ -1,5 +1,7 @@
 import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { panelHtml } from './Pic';
+import { SHOTS } from './shots';
 import { PublicLayout } from './PublicSite';
 import schools from './design-pages/schools.html?raw';
 import schoolsCss from './design-pages/schools.css?raw';
@@ -22,7 +24,9 @@ export function DesignPage({ page, lead, drop }: { page: DesignPageName; lead?: 
   const [full, css] = PAGES[page];
   // A page being rebuilt section by section: its new React sections come first (lead) and the old
   // section they replace is left out (drop, the section's class).
-  const html = drop ? full.replace(new RegExp(`<section[^>]*class="${drop}"[\\s\\S]*?</section>\\s*`), '') : full;
+  // <pub-pic name="team"></pub-pic> in a page is that picture of the app (shots.ts).
+  const pictured = full.replace(/<pub-pic name="(\w+)"><\/pub-pic>/g, (_, name: keyof typeof SHOTS) => panelHtml(SHOTS[name]));
+  const html = drop ? pictured.replace(new RegExp(`<section[^>]*class="${drop}"[\\s\\S]*?</section>\\s*`), '') : pictured;
   const main = useRef<HTMLElement>(null);
   // Product recordings: load and play only while on screen. With reduced motion they stay as
   // their still picture and get the browser's controls, so they play only when asked.

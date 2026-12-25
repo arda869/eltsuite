@@ -7,8 +7,6 @@
 .hp-lede { font-size: 20px; line-height: 1.5; color: var(--hp-soft); text-wrap: balance; }
 .hp-head { display: grid; gap: 16px; max-width: 760px; }
 
-.hp-pic { position: relative; display: block; overflow: hidden; aspect-ratio: var(--cr); background: #fff; }
-.pub .hp-pic :is(img, .clip) { position: absolute; left: var(--cx); top: var(--cy); width: var(--cw); max-width: none; height: auto; user-select: none; }
 
 /* The hero */
 .hp-hero { padding-top: 72px; }
@@ -97,8 +95,6 @@
   .hp { font-size: 16px; }
   .hp-section { padding-top: 72px; }
   .hp-lede { font-size: 18px; }
-  .hp-pic { aspect-ratio: var(--pr); }
-  .pub .hp-pic :is(img, .clip) { left: var(--px); top: var(--py); width: var(--pw); }
   .hp-hero { padding-top: 48px; }
   .hp-hero-text { gap: 16px; }
   .pub-design.hp > section { scroll-margin-top: 48px; }

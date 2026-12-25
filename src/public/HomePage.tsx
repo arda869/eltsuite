@@ -1,27 +1,17 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSignUpOpen } from '../lib/signup';
 import { homeCards, type PublicHubCard } from '../resourceHub/hubPublicShelf';
-import { Clip } from './Clip';
 import { DeviceFrame } from './DeviceFrame';
 import { Closing } from './HomeClosing';
 import { HOME_SHOTS as S, type Part, type Picture } from './homeShots';
 import { HubPagePreview, cardMeta } from './HubPagePreview';
+import { Pic } from './Pic';
 import { MainButton, PublicLayout } from './PublicSite';
 import './home-page.css';
 import { Faq } from './Faq';
 
 // The public home page. Every picture is a screenshot of the app (homeShots.ts), never a drawing of it.
-
-const vars = (p: Picture, [x, y, w, h]: Part, k: string) => ({
-  [`--${k}r`]: `${w} / ${h}`, [`--${k}w`]: `${(p.w / w) * 100}%`, [`--${k}x`]: `${(-x / w) * 100}%`, [`--${k}y`]: `${(-y / h) * 100}%`,
-});
-/** A picture, or the part of it that matters. A phone can show a smaller part, so it stays readable. */
-function Pic({ of, part, phone, eager, className = '' }: { of: Picture; part?: Part; phone?: Part; eager?: boolean; className?: string }) {
-  const all: Part = [0, 0, of.w, of.h];
-  const style = { ...vars(of, part ?? all, 'c'), ...vars(of, phone ?? part ?? all, 'p') } as CSSProperties;
-  return <span className={('hp-pic ' + className).trim()} style={style}><img src={of.src} alt={of.alt} loading={eager ? 'eager' : 'lazy'} decoding="async" draggable={false} />{of.clip && <Clip src={of.clip} />}</span>;
-}
 
 // ------------------------------------------------------------------ the hero: one lesson, on screen, on a phone and on paper
 
