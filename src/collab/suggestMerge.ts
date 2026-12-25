@@ -97,7 +97,8 @@ export function keepAsSuggestion(was: PMNode, now: PMNode, who: Who, carets: Car
     type Run = [number, number];
     let pairs: [Run, Run][] = [[[p, x.length - q], [p, y.length - q]]];
     // Words that changed are changed as whole words: “colour”, not one letter of it.
-    if (x.length - p - q > 0 && y.length - p - q > 0 && x.length + y.length < MOST) {
+    // Only their own new letters changed (writing with an input method does that at each key): that stays letter by letter.
+    if (x.length - p - q > 0 && y.length - p - q > 0 && x.length + y.length < MOST && !x.slice(p, x.length - q).every(mine)) {
       const w = (t: Tok[]) => { const out: { key: string; from: number; to: number }[] = []; for (let i = 0; i < t.length;) { let j = i + 1; if (!t[i].atom && /[\p{L}\p{N}\p{M}]/u.test(t[i].text)) while (j < t.length && !t[j].atom && /[\p{L}\p{N}\p{M}’']/u.test(t[j].text)) j++; out.push({ key: t.slice(i, j).map((u) => u.text).join(''), from: i, to: j }); i = j; } return out; };
       const m = w(x), n = w(y), out: [Run, Run][] = [];
       let i = 0, j = 0;

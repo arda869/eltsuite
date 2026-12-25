@@ -34,6 +34,11 @@ test('typing over words crosses them out and keeps the cursor after the new ones
   let s = select(start(doc(p('The cat sat.'))), 'cat', 0, 3); s = s.applyTransaction(s.tr.insertText('dog')).state;
   assert.equal(read(s.doc), 'The [-cat-]{+dog+} sat.'); s = s.applyTransaction(s.tr.insertText('gy')).state; assert.equal(read(s.doc), 'The [-cat-]{+doggy+} sat.');
 });
+test('writing with an input method after a word leaves the word alone', () => {
+  let s = select(start(doc(p('One two three.'))), 'two', 3);
+  for (const [text, over] of [['k', 0], ['か', 1], ['かt', 1], ['かた', 2]]) { const at = s.selection.from; s = s.applyTransaction(s.tr.replaceWith(at - over, at, schema.text(text))).state; }
+  assert.equal(read(s.doc), 'One two{+かた+} three.'); assert.equal(plain(settle(s, false)), 'One two three.');
+});
 test('Enter or cut over a selection loses nothing', () => {
   const s = select(start(doc(p('The cat sat on the mat.'))), 'cat', 0, 7);
   const cut = run(s, K.deleteSelection); assert.equal(read(cut.doc), 'The [-cat sat-] on the mat.');

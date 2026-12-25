@@ -1,6 +1,6 @@
 import { Extension, Mark } from '@tiptap/core';
 import { Plugin, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
-import { ReplaceStep } from '@tiptap/pm/transform';
+import { ReplaceStep, Transform } from '@tiptap/pm/transform';
 import type { MarkType, Node as PMNode } from '@tiptap/pm/model';
 import { ySyncPluginKey } from 'y-prosemirror';
 import { keepAsSuggestion, placeOf } from './suggestMerge';
@@ -70,10 +70,27 @@ export function reach(line: string, at: number, back: boolean, by: 'letter' | 'w
   return (back ? parts[parts.length - 1] : parts[0])?.segment.length ?? 0;
 }
 
+function marking(doc: PMNode, to: PMNode): Transform | null {
+  if (doc.content.size !== to.content.size) return null;
+  const tr = new Transform(doc);
+  to.descendants((n, pos) => {
+    if (!n.isText) return;
+    doc.nodesBetween(pos, pos + n.nodeSize, (was, at) => {
+      if (!was.isText) return;
+      const a = Math.max(pos, at), b = Math.min(pos + n.nodeSize, at + was.nodeSize);
+      was.marks.filter((m) => !m.isInSet(n.marks)).forEach((m) => tr.removeMark(a, b, m));
+      n.marks.filter((m) => !m.isInSet(was.marks)).forEach((m) => tr.addMark(a, b, m));
+    });
+  });
+  return tr.doc.eq(to) ? tr : null;
+}
 // The text turned into another, changing only what differs: a letter where it can, else the blocks it is in.
 function become(tr: Transaction, to: PMNode): Transaction | null {
   const doc = tr.doc, from = doc.content.findDiffStart(to.content);
   if (from === null) return null;
+  // The same words, only marked: nothing is put in again, so a word still being composed on the keyboard isn’t broken off.
+  const marked = marking(doc, to);
+  if (marked) { marked.steps.forEach((x) => tr.step(x)); return tr; }
   let { a, b } = doc.content.findDiffEnd(to.content)!;
   const over = from - Math.min(a, b);
   if (over > 0) { a += over; b += over; }
@@ -113,7 +130,7 @@ export function suggestionsPlugin(get: Get, denied: () => void = () => {}) {
       const tr = become(state.tr, kept.doc);
       if (!tr) return null;
       const [x, y] = kept.at.map((c) => placeOf(kept.doc, c));
-      if (words && x != null && y != null) tr.setSelection(TextSelection.create(tr.doc, x, y));
+      if (words && x != null && y != null && (tr.selection.anchor !== x || tr.selection.head !== y)) tr.setSelection(TextSelection.create(tr.doc, x, y));
       return tr.setMeta('collab-ok', true);
     },
   });
@@ -152,6 +169,18 @@ function deletePlugin(get: Get) {
         e.preventDefault();
         view.dispatch(tr.setMeta('collab-ok', true).scrollIntoView());
         return true;
+      },
+      // Writing with an input method (Japanese, Chinese, Korean) over chosen words: they are crossed out before it starts,
+      // so that what it writes goes into a place of its own.
+      handleDOMEvents: {
+        compositionstart(view) {
+          const { selection } = view.state;
+          if (get().mode === 'suggest' && selection instanceof TextSelection && !selection.empty) {
+            view.dispatch(view.state.tr.deleteSelection());
+            view.dispatch(view.state.tr.setStoredMarks([view.state.schema.marks.suggestIns.create(get().author)]));
+          }
+          return false;
+        },
       },
       // Dragging words somewhere else is taking them out and putting them in: cut and paste do that as suggestions.
       handleDrop: () => get().mode === 'suggest' || get().mode === 'comment',
