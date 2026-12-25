@@ -13,7 +13,7 @@
 - `resource-hub/pictures/uncontrolled-practice-007-morning-twins/007-morning-twins.png` · 2400 × 1600 px · checked
 - `resource-hub/pictures/uncontrolled-practice-008-is-it-your/008-fold-and-swap.png` · 2400 × 1600 px · checked
 - `resource-hub/pictures/uncontrolled-practice-009-wheres-my-phone/009-a-living-room-morning.png` · 2560 × 1440 px · checked
-- `resource-hub/pictures/uncontrolled-practice-009-wheres-my-phone/009-b-living-room-evening.png` · 2560 × 1440 px · checked
+- `resource-hub/pictures/uncontrolled-practice-009-wheres-my-phone/009-b-living-room-evening.png` · 2400 × 1800 px · phone visible under the sofa at 84 mm · checked
 - `resource-hub/pictures/uncontrolled-practice-010-while-youre-away/010-while-youre-away.png` · 2400 × 1600 px · checked
 - `resource-hub/pictures/uncontrolled-practice-011-four-neighbours/011-mill-street.png` · 2560 × 1440 px · checked
 - `resource-hub/pictures/uncontrolled-practice-012-for-sale/012-a1-lamp.png` · 2048 × 2048 px · checked
