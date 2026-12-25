@@ -169,7 +169,7 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher, previe
   const goal = use.goal ? <p className="deck-goal">{use.goal}</p> : null;
 
   if (use.who === 'class') {
-    const board = <>{gone}<p className="deck-note">{use.race ? 'To race with these cards, choose Activities, then Flashcards race while you teach live. Until then, show them on the board.' : 'Show this on the board. Ask the class, then turn the card over.'}</p>{hub('board')}<PictureCredits cards={deck.cards} /></>;
+    const board = <>{gone}<p className="deck-note">{use.race ? 'To race with these cards, open Tools, then Flashcards race, while you teach live. Until then, show them on the board.' : 'Show this on the board. Ask the class, then turn the card over.'}</p>{hub('board')}<PictureCredits cards={deck.cards} /></>;
     // Cards for a race: each learner's race answers are in their flashcard records, so the teacher
     // can see them here beside the board.
     if (teacher && use.race && classId) {
