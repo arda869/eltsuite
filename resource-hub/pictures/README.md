@@ -52,3 +52,6 @@
 - `resource-hub/pictures/uncontrolled-practice-023-late-for-the-wedding/023-f-flat-tyre.png` · 2400 × 1800 px · checked
 - `resource-hub/pictures/uncontrolled-practice-024-a-very-strange-day/024-fold-and-pass.png` · 2400 × 1600 px · checked
 - `resource-hub/pictures/uncontrolled-practice-025-were-you-there-too/025-same-hotel.png` · 2400 × 1600 px · checked
+- `resource-hub/pictures/uncontrolled-practice-026-good-manners/026-1-shoes.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-026-good-manners/026-2-phone-at-dinner.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-026-good-manners/026-3-present.png` · 2048 × 2048 px · checked
