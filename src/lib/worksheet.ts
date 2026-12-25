@@ -22,7 +22,7 @@ import { paperPlacement, PIC_PAPER_MM, type PaperPlacement } from './paperPlacem
 import { calAttrs, calDays, calendarKeyText, calKeyOf, calShown, onCalendar, scoreCalendar, type CalSlot } from './calendar';
 import { isPair, pairFree, pairShared, pairSlotLabel } from './calendarPair';
 import { clockAttrs, clockKeyText, formatTime, parseTime, timeWords } from './clock';
-import { isScored, optionLetter } from './surveyScore';
+import { FACES, isScored, optionLetter, THUMBS } from './surveyScore';
 import { scoredForm, scorePaperLines, type FormScore } from './surveyPaper';
 import { listLabel } from './listLabel';
 import { dropSourceNumbers } from './olNumbers';
@@ -35,7 +35,7 @@ import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, Width
 import type { ExportTask } from './textformat';
 import { youngIcons, type YoungAction } from '../lessons/young';
 import { highlightText, packAnswerText, packWordRange, scorePack, splitPack, type PackKind } from './pack';
-import { matchOptions, mixed, splitWords } from './questions';
+import { matchOptions, mixed, questionIds, splitWords } from './questions';
 import { keyPack } from './keyedBlocks';
 import type { DefData } from '../editor/Definition';
 import { highlightBg } from '../editor/Highlight';
@@ -772,9 +772,14 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         // A reveal box is closed until a learner opens it, so what it hides goes with the answers, not on the
         // learners' page, unless the teacher chose the page (On paper, in its settings). Collab prints it open.
         const closed = node.type !== 'textBox' && !t.openBoxes && a.paper !== 'page';
+        // A question in it is still one of the task's questions: it prints where it stands, with its number, and only its
+        // answer is in the key. The rest of the box (the hint, the ending) stays closed.
+        const asks = (x: JSONContent) => questionIds(x).length > 0, asked = closed && asks(node);
         if (closed && !t.keyed) {
           const words = (x: JSONContent): string => x.text ?? (x.content ?? []).map(words).filter(Boolean).join(['doc', 'reveal', 'revealBox', 'bulletList', 'orderedList', 'listItem', 'table', 'tableRow'].includes(x.type ?? '') ? ' ' : '');
-          const text = words(node).replace(/\s+/g, ' ').trim();
+          const hidden = asked ? { ...node, content: (node.content ?? []).filter((c) => !asks(c)) } : node;
+          if (asked) node.content?.forEach((c) => { if (asks(c)) walk(c); });
+          const text = words(hidden).replace(/\s+/g, ' ').trim();
           if (text) answers.push({ n: 0, label: String(a.label ?? a.title ?? '').trim() || 'Answer', text });
           return;
         }
@@ -785,7 +790,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         else node.content?.forEach((c) => walk(c));
         cur = prev;
         // What is closed has no numbers on paper, so it takes none here.
-        if (closed) { [n, marks] = before; answers.splice(before[2]); }
+        if (closed && !asked) { [n, marks] = before; answers.splice(before[2]); }
         // A headline or a photo alone is still something to print in a reading look.
         if (inner.length || (node.type === 'textBox' && isReading(a.style) && (String(a.label ?? '').trim() || a.src))) cur.push({ kind: 'callout', label: String(a.label ?? (node.type !== 'textBox' ? a.title ?? '' : '')), tone: String(a.tone ?? 'grey'), symbol: String(a.symbol ?? ''), style: String(a.style ?? 'box'), blocks: inner, ...(node.type === 'textBox' ? { box: a } : {}), ...(node.type === 'reveal' && richWordsOf(a, 'label') ? { labelRuns: richOr(a, 'label', '') } : {}), ...(closed ? { closed } : {}) });
         return;
@@ -873,7 +878,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           return;
         }
         const MAP: Record<string, FormItem['type']> = { scale: 'scale', emoji: 'faces', thumbs: 'thumbs', single: 'choice', multi: 'checklist', rank: 'rank', text: 'text' };
-        const items = ((a.questions ?? a.items ?? []) as { type: string; prompt: string; options?: string[]; max?: number; low?: string; high?: string }[]).map((q) => ({ type: MAP[q.type] ?? 'text', prompt: String(q.prompt ?? ''), options: q.options, points: q.max, low: q.low, high: q.high }));
+        const items = ((a.questions ?? a.items ?? []) as { type: string; prompt: string; options?: string[]; max?: number; low?: string; high?: string }[]).map((q) => ({ type: MAP[q.type] ?? 'text', prompt: String(q.prompt ?? ''), options: q.options, points: q.type === 'emoji' ? FACES.length : q.max, low: q.low, high: q.high }));
         if (items.length) cur.push({ kind: 'form', title: String(a.title ?? ''), items });
         return;
       }
@@ -1218,8 +1223,8 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
           const line = (text: string) => out.push(new Paragraph({ keepNext: kn, keepLines: true, indent: { left: 360 }, children: [new TextRun({ text, font: 'Segoe UI Symbol', size: S(22) })] }));
           const ends = (mid: string) => line(`${it.low ? it.low + '   ' : ''}${mid}${it.high ? '   ' + it.high : ''}`);
           if (it.type === 'stars') ends('☆  '.repeat(Math.max(3, Math.min(10, it.points ?? 5))).trim());
-          else if (it.type === 'faces') line('☹      😐      ☺');
-          else if (it.type === 'thumbs') line('👍      👎');
+          else if (it.type === 'faces') line(it.points === 5 ? '😞      🙁      😐      🙂      😀' : '🙁      😐      🙂      😀');
+          else if (it.type === 'thumbs') line(`👎      ${THUMBS[1]}      👍`);
           else if (it.type === 'scale') ends(Array.from({ length: Math.max(2, Math.min(10, it.points ?? 5)) }, (_, k) => `${k + 1} ☐`).join('   '));
           else if (it.type === 'choice' || it.type === 'checklist' || it.type === 'rank') (it.options ?? []).filter(Boolean).forEach((o, k) => line(`${it.type === 'choice' ? '○' : it.type === 'checklist' ? '☐' : '____'}  ${it.letters ? optionLetter(k) + '  ' : ''}${o}`));
           else out.push(new Paragraph({ keepNext: kn, keepLines: true, indent: { left: 360 }, children: [new TextRun({ text: '\u00A0'.repeat(80), underline: {} })] }), new Paragraph({ keepNext: kn, keepLines: true, indent: { left: 360 }, children: [new TextRun({ text: '\u00A0'.repeat(80), underline: {} })] }));

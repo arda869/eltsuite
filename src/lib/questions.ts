@@ -72,6 +72,8 @@ export function hasUnresolvedActivities(content?: JSONContent | null): boolean {
 }
 
 export const splitWords = (s: string) => s.trim().split(/\s+/).filter(Boolean);
+/** How many words someone wrote. A dash or another mark on its own is not one. */
+export const countWords = (s: string) => splitWords(s).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 
 // Splitting: editor content (with answers) -> public content + key ------------------
 
@@ -363,7 +365,9 @@ const reflectAnswered = (r: Response) => {
   return !!v.ratings && Object.values(v.ratings).some((x) => (typeof x === 'number' ? x > 0 || x === 0 : Array.isArray(x) ? x.length > 0 : typeof x === 'string' && !!x.trim()));
 };
 /** Nothing to check by itself: writing, opinions and forms go to the teacher. Their button says “Hand in”. */
-export const isHandedIn = (q: { type: string }) => q.type === 'writing' || q.type === 'reflect' || q.type === 'tt';
+export const isHandedIn = (q: { type: string }) => isMarkedByHand(q) || q.type === 'reflect' || q.type === 'tt';
+/** The teacher reads or opens it and gives it a mark: writing, and files handed in. */
+export const isMarkedByHand = (q: { type: string }) => q.type === 'writing' || q.type === 'upload';
 
 /** A crossword's answer: the letters by square, "row,column". */
 const isLetters = (r: Response) => !!r && typeof r === 'object' && !Array.isArray(r) && Object.keys(r).some((k) => /^\d+,\d+$/.test(k));
@@ -429,10 +433,10 @@ export const isCorrect = (entry: KeyEntry | undefined, r: Response) => {
   return s.max > 0 && s.got === s.max;
 };
 
-// Long answers the teacher still has to read: written, answered and not set as "no correct
+// Writing and files the teacher still has to mark: answered and not set as "no correct
 // answer". The assessment service keeps these ids on the answer when a learner checks.
 export function toMarkIds(qs: QRef[], key: AnswerKey, responses: Responses): string[] {
-  return qs.filter((q) => q.type === 'writing' && !key[q.id]?.ungraded && isAnswered(responses[q.id])).map((q) => q.id);
+  return qs.filter((q) => isMarkedByHand(q) && !key[q.id]?.ungraded && isAnswered(responses[q.id])).map((q) => q.id);
 }
 
 export function scoreTask(qs: QRef[], key: AnswerKey, responses: Responses) {
@@ -452,7 +456,7 @@ export function shortWriting(content: JSONContent | null | undefined, responses:
   const walk = (n: JSONContent) => {
     const min = Number(n.attrs?.minWords) || 0;
     if (!found && n.type === 'writing' && min) {
-      const words = splitWords(textOf(responses[n.attrs!.id as string])).length;
+      const words = countWords(textOf(responses[n.attrs!.id as string]));
       if (words && words < min * 0.8) found = { words, min };
     }
     n.content?.forEach(walk);

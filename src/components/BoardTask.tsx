@@ -8,6 +8,7 @@ import { roomOf, useGroupSets } from '../lib/groups';
 import { Whiteboard } from './Whiteboard';
 import { UiIcon } from './UiIcon';
 import type { BoardMe } from './Board';
+import { lockedPen, penLocked, unlockedPen } from '../lib/boardPen';
 
 // A drawing board in a task, set up like Collaborate: one board for the whole class, one for
 // each group, or one for each learner. The teacher can lock it; it can fill the screen.
@@ -23,7 +24,9 @@ export function BoardTask({ a, me, classmates }: { a: BoardAttrs2; me?: BoardMe;
   const visited = useContext(VisitedSpace);
   if (!me || !a.id) return <div className="drawboard-empty hint">The board opens during the lesson.</div>;
   const teacher = !!me.teacher;
-  let boardId = a.id;
+  // In self-practice nobody is there to give the pen: the class's board is one everyone draws on, unless the teacher locks
+  // it. Its “~” name is what database.rules.json knows such a board by.
+  let boardId = me.practice && scope === 'class' ? `${a.id}~all` : a.id;
   let head: ReactNode = null;
   if (scope !== 'class') {
     if (teacher) {
@@ -47,7 +50,7 @@ export function BoardTask({ a, me, classmates }: { a: BoardAttrs2; me?: BoardMe;
       head = g ? <span className="cd-for">{g.name}</span> : <span className="cd-for">Your own board</span>;
     }
   }
-  return <BoardShell key={boardId} classId={classId} boardId={boardId} title={a.prompt || 'Board'} me={me} teacher={teacher} free={scope !== 'class'} display={a.display ?? 'expand'} head={head} />;
+  return <BoardShell key={boardId} classId={classId} boardId={boardId} title={a.prompt || 'Board'} me={me} teacher={teacher} free={scope !== 'class' || !!me.practice} display={a.display ?? 'expand'} head={head} />;
 }
 
 function BoardShell({ classId, boardId, title, me, teacher, free, display, head }: { classId: string; boardId: string; title: string; me: BoardMe; teacher: boolean; free: boolean; display: 'inline' | 'expand' | 'full'; head: ReactNode }) {
@@ -61,8 +64,8 @@ function BoardShell({ classId, boardId, title, me, teacher, free, display, head 
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, [big]);
-  const locked = pen === 'locked';
-  const toggleLock = () => set(ref(rtdb, `${base}/pen`), locked ? (free ? null : 'teacher') : 'locked').catch(() => {});
+  const locked = penLocked(pen);
+  const toggleLock = () => set(ref(rtdb, `${base}/pen`), locked ? unlockedPen(pen, free) : free ? 'locked' : lockedPen(pen)).catch(() => {});
   const body = (
     <div className={'cd board-cd' + (big ? ' big' : '') + (locked && !teacher ? ' is-locked' : '')}>
       <div className="cd-top">

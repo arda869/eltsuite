@@ -197,8 +197,10 @@ const symHtml = (y: { text: string; shape: string; tone: string }) => (y.shape =
 // Small drawings for paper forms: stars, faces and thumbs to circle or colour in.
 const STAR = '<svg viewBox="0 0 24 24" width="1.25em" height="1.25em" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6-4.5-4.2 6.1-.8z"/></svg>';
 const face = (mouth: string) => `<svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r=".6" fill="currentColor"/><circle cx="15" cy="10" r=".6" fill="currentColor"/><path d="${mouth}"/></svg>`;
-const FACES = [face('M8.5 16.2c2-1.8 5-1.8 7 0'), face('M8.5 15.4h7'), face('M8.5 14.6c2 1.8 5 1.8 7 0')];
-const THUMB = (down: boolean) => `<svg viewBox="0 0 24 24" width="1.4em" height="1.4em" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" ${down ? 'style="transform:scaleY(-1)"' : ''}><path d="M7 10.5v9H4.5v-9zM7 10.5l3.6-6.3c1.4 0 2.2 1 1.9 2.4l-.6 2.9h5.4c1.3 0 2.2 1.2 1.9 2.4l-1.5 6.1c-.3 1.1-1.2 1.5-2.2 1.5H7"/></svg>`;
+// The same faces and thumbs as on screen (Survey.tsx, five; ReflectBlock.tsx, four).
+const FACES = ['M8 17c2-3 6-3 8 0', 'M8.5 16.5c2-1.5 5-1.5 7 0', 'M8.5 15.5h7', 'M8.5 14.5c2 1.5 5 1.5 7 0', 'M8 14c2 3.5 6 3.5 8 0'].map(face);
+const FACES4 = ['M8 16.5c1.2-1.4 2.5-2 4-2s2.8.6 4 2', 'M8.5 15.5h7', 'M8 14.5c1.2 1.3 2.5 2 4 2s2.8-.7 4-2', 'M7.5 13.5c1.2 2.2 2.7 3.3 4.5 3.3s3.3-1.1 4.5-3.3'].map(face);
+const THUMB = (turn: number) => `<svg viewBox="0 0 24 24" width="1.4em" height="1.4em" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" ${turn ? `style="transform:rotate(${turn}deg)"` : ''}><path d="M7 10.5v9H4.5v-9zM7 10.5l3.6-6.3c1.4 0 2.2 1 1.9 2.4l-.6 2.9h5.4c1.3 0 2.2 1.2 1.9 2.4l-1.5 6.1c-.3 1.1-1.2 1.5-2.2 1.5H7"/></svg>`;
 function formItem(it: FormItem, i: number): string {
   const head = `<p class="fi-q"><b class="qn">${i + 1}</b>${esc(it.prompt)}</p>`;
   const ends = (inner: string) => `<div class="fi-scale">${it.low ? `<span class="fi-end">${esc(it.low)}</span>` : ''}${inner}${it.high ? `<span class="fi-end">${esc(it.high)}</span>` : ''}</div>`;
@@ -206,9 +208,9 @@ function formItem(it: FormItem, i: number): string {
     case 'stars':
       return head + ends(`<span class="fi-stars">${STAR.repeat(Math.max(3, Math.min(10, it.points ?? 5)))}</span>`);
     case 'faces':
-      return head + `<div class="fi-faces">${FACES.join('')}</div>`;
+      return head + `<div class="fi-faces">${(it.points === 5 ? FACES : FACES4).join('')}</div>`;
     case 'thumbs':
-      return head + `<div class="fi-faces">${THUMB(false)}${THUMB(true)}</div>`;
+      return head + `<div class="fi-faces">${[180, 90, 0].map(THUMB).join('')}</div>`;
     case 'scale':
       return head + ends(`<span class="fi-boxes">${Array.from({ length: Math.max(2, Math.min(10, it.points ?? 5)) }, (_, k) => `<span>${k + 1}</span>`).join('')}</span>`);
     case 'choice':

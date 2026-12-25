@@ -52,11 +52,11 @@
 .mark-box { display: flex; flex-direction: column; gap: 24px; }
 .mark-block { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 24px; align-items: start; }
 .mark-block + .mark-block { padding-top: 24px; border-top: 1px solid var(--hair); }
-.mk-paper, .mk-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.mark-paper, .mk-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .mk-asks { margin: 0; font: 500 16px/1.5 var(--serif); }
 .mk-asks b { margin-right: 8px; color: var(--accent-text); }
-.mk-paper .am-text { min-height: 180px; padding: 16px 20px; border-radius: 12px; font-size: 18px; }
-.mk-paper .am-text.after { min-height: 0; }
+.mark-paper .am-text { min-height: 180px; padding: 16px 20px; border-radius: 12px; font-size: 18px; }
+.mark-paper .am-text.after { min-height: 0; }
 .mk-k { color: var(--muted); font: 600 13px/1.4 var(--sans); }
 .mk-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; }
 .mk-label { display: flex; flex-direction: column; gap: 8px; font: 14px/1.4 var(--sans); }
@@ -68,4 +68,4 @@
 .mk-side .rubric-row { flex-direction: column; align-items: flex-start; gap: 4px; }
 .spot-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; color: var(--muted); font: 13px/1.4 var(--sans); }
 .spot-btns { display: flex; flex-wrap: wrap; gap: 4px; }
-@media (max-width: 720px) { .mark-block { grid-template-columns: minmax(0, 1fr); } .mk-paper .am-text { min-height: 0; } }
+@media (max-width: 720px) { .mark-block { grid-template-columns: minmax(0, 1fr); } .mark-paper .am-text { min-height: 0; } }

@@ -43,7 +43,7 @@ import { SHAPE_DEFAULT, shapeHtml, type ShapeAttrs } from '../collab/objects/sha
 import { listLabel } from '../lib/listLabel';
 import { BankLinkCard } from '../editor/BankLink';
 import { SurveyBlock } from './Survey';
-import { criteriaOf, genreLabel } from '../lib/rubric';
+import { criteriaOf, outOf, genreLabel } from '../lib/rubric';
 import { PackQuestion } from './PackRender';
 import { answerFromKey } from '../lib/pack';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -86,7 +86,7 @@ import { inlineOf } from '../communicative/richFields';
 import { RichAnswer } from './RichAnswer';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
 import { BoxMedia, ReadingContent, countPieces } from '../editor/ReadingFrame';
-import { drawnCards, isAnswered, matchWant, normalise, pickState, questionIds, scoreQuestion, splitKey, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
+import { drawnCards, isAnswered, matchWant, normalise, pickState, questionIds, scoreQuestion, splitKey, countWords, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
 import { PickStage, type PickLook } from './PickStage';
 import { NUMBERED_TYPES, numberedExamples, numberQuestions, paragraphLead, questionLeads, readOnlyClock, rowsOf, saidNumber } from '../lib/questionNumbers';
 import type { SharedPick } from '../lib/picks';
@@ -130,7 +130,7 @@ type Props = {
   itemId?: string; // saved lesson, used to enforce a recording's script setting
   taskId?: string;
   boardMe?: BoardMe; // who is posting on message boards
-  teacherMarks?: Record<string, { score: number | null; comment: string; crit?: Record<string, number | null> }>; // teacher's marks on long answers
+  teacherMarks?: Record<string, { score: number | null; max?: number; comment: string; crit?: Record<string, number | null> }>; // teacher's marks on long answers
   writingReview?: { anns: Annotation[]; corrections: Record<string, Correction>; codes: Code[]; onResubmit: (qid: string) => void };
   liveHere?: boolean; // learners: the teacher is teaching this lesson now
   asExample?: boolean; // an example question, shown answered and numbered 0
@@ -841,12 +841,45 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     );
   };
 
+  // The teacher's mark and comment, under the writing or the files they are for.
+  const markOf = (node: JSONContent) => {
+    const id = node.attrs!.id as string;
+    return teacherMarks?.[id] && (teacherMarks[id].score !== null || teacherMarks[id].comment) && (
+      <div className="t-mark">
+        <span className="t-mark-head">
+          <span className="eyebrow">Your teacher</span>
+          {!ungraded.has(id) && teacherMarks[id].score !== null && (
+            <span className="t-mark-score">
+              {teacherMarks[id].score} / {teacherMarks[id].max ?? outOf(node.attrs)}
+            </span>
+          )}
+        </span>
+        {!ungraded.has(id) && criteriaOf(node.attrs) && teacherMarks[id].crit && (
+          <span className="t-rubric">
+            {criteriaOf(node.attrs)!.map((c) => (
+              <span key={c.name} className="t-rubric-row">
+                <span>{c.name}</span>
+                <span className="t-rubric-bar" aria-hidden="true">
+                  <span style={{ width: `${((teacherMarks[id].crit?.[c.name] ?? 0) / c.max) * 100}%` }} />
+                </span>
+                <strong>
+                  {teacherMarks[id].crit?.[c.name] ?? '–'} / {c.max}
+                </strong>
+              </span>
+            ))}
+          </span>
+        )}
+        {teacherMarks[id].comment && <p>{teacherMarks[id].comment}</p>}
+      </div>
+    );
+  };
+
   const writing = (node: JSONContent, key: string) => {
     const id = node.attrs!.id as string;
     const raw = responses[id];
     const rich = !!node.attrs?.rich;
     const text = textOf(raw);
-    const count = splitWords(text).length;
+    const count = countWords(text);
     const min = node.attrs?.minWords as number | null;
     const max = node.attrs?.maxWords as number | null;
     const aim = min && max ? `${min}–${max} words` : min ? `at least ${min} words` : max ? `up to ${max} words` : '';
@@ -902,34 +935,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             Send my corrections
           </button>
         )}
-        {teacherMarks?.[id] && (teacherMarks[id].score !== null || teacherMarks[id].comment) && (
-          <div className="t-mark">
-            <span className="t-mark-head">
-              <span className="eyebrow">Your teacher</span>
-              {!ungraded.has(id) && teacherMarks[id].score !== null && (
-                <span className="t-mark-score">
-                  {teacherMarks[id].score} / {node.attrs?.points ?? 5}
-                </span>
-              )}
-            </span>
-            {!ungraded.has(id) && criteriaOf(node.attrs) && teacherMarks[id].crit && (
-              <span className="t-rubric">
-                {criteriaOf(node.attrs)!.map((c) => (
-                  <span key={c.name} className="t-rubric-row">
-                    <span>{c.name}</span>
-                    <span className="t-rubric-bar" aria-hidden="true">
-                      <span style={{ width: `${((teacherMarks[id].crit?.[c.name] ?? 0) / c.max) * 100}%` }} />
-                    </span>
-                    <strong>
-                      {teacherMarks[id].crit?.[c.name] ?? '–'} / {c.max}
-                    </strong>
-                  </span>
-                ))}
-              </span>
-            )}
-            {teacherMarks[id].comment && <p>{teacherMarks[id].comment}</p>}
-          </div>
-        )}
+        {markOf(node)}
       </div>
     );
   };
@@ -1316,7 +1322,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         const id = String(node.attrs?.id ?? '');
         return (
           <div key={key} data-bk={key} className="task-upload">
-            <UploadBox classId={classId ?? ''} a={node.attrs as UploadAttrs} value={responses[id] as unknown as UploadAnswer | undefined} onChange={onChange ? (v) => onChange(id, v as unknown as Response) : undefined}  disabled={lockedId(id)} />
+            <UploadBox classId={classId ?? ''} a={node.attrs as UploadAttrs} value={responses[id] as unknown as UploadAnswer | undefined} onChange={onChange ? (v) => onChange(id, v as unknown as Response) : undefined} disabled={lockedId(id)} />
+            {markOf(node)}
           </div>
         );
       }
@@ -1356,6 +1363,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             me={boardMe && !boardMe.teacher ? { uid: boardMe.uid, learnerId: boardMe.selfId ?? '', name: boardMe.name } : undefined}
             itemId={boardMe?.itemId}
             taskId={boardMe?.taskId}
+            more={questionIds(content).length > 0}
           />
         );
       case 'bankLink':

@@ -2,6 +2,7 @@ import { NSelect } from './Select';
 import { zoomOf } from '../lib/zoom';
 import { ask } from '../lib/ask';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { penLocked } from '../lib/boardPen';
 import { getStroke } from 'perfect-freehand';
 import { onDisconnect, onValue, ref, remove, set, update } from 'firebase/database';
 import { rtdb } from '../lib/firebase';
@@ -177,7 +178,7 @@ export function Whiteboard({ classId, boardId, uid, teacher, people = [], compac
     return () => ro.disconnect();
   }, []);
 
-  const canDraw = teacher || (free ? pen !== 'locked' : pen === 'all' || pen === uid);
+  const canDraw = teacher || (free ? !penLocked(pen) : pen === 'all' || pen === uid);
   const list = useMemo(() => Object.values(strokes).sort((a, b) => a.t - b.t), [strokes]);
   const mine = (s: Stroke) => teacher || s.by === uid;
 
@@ -400,7 +401,7 @@ export function Whiteboard({ classId, boardId, uid, teacher, people = [], compac
                 <path d={TOOLS.find((t) => t.key === 'laser')!.icon} />
               </svg>
             </button>
-            <span className="hint">{pen === 'locked' ? 'Your teacher has locked this board.' : 'Your teacher is drawing. You can draw when your teacher gives you the pen.'}</span>
+            <span className="hint">{penLocked(pen) ? 'Your teacher has locked this board.' : 'Your teacher is drawing. You can draw when your teacher gives you the pen.'}</span>
           </>
         )}
         {teacher && (
@@ -410,7 +411,7 @@ export function Whiteboard({ classId, boardId, uid, teacher, people = [], compac
           </label>
         )}
         {teacher && !free && (
-          <NSelect className="wb-pen" value={pen === 'locked' ? 'teacher' : pen} onChange={(e) => set(ref(rtdb, `${base}/pen`), e.target.value).catch(() => {})} aria-label="Who can draw">
+          <NSelect className="wb-pen" value={penLocked(pen) ? 'teacher' : pen} onChange={(e) => set(ref(rtdb, `${base}/pen`), e.target.value).catch(() => {})} aria-label="Who can draw">
             <option value="teacher">Only I draw</option>
             <option value="all">Everyone can draw</option>
             {people.map((p) => (

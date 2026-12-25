@@ -1,9 +1,10 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getDatabaseWithUrl } from 'firebase-admin/database';
-import { isAnswered, questionIds, scoreQuestion, toMarkIds } from './question-core.js';
+import { isAnswered, isMarkedByHand, questionIds, scoreQuestion, toMarkIds } from './question-core.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { keepForTeacher } from './shared-copy.js';
+import { readSharedPicks } from './shared-picks.js';
 
 // True while the teacher has long answers to read or corrections to look at. The Classes
 // list asks for these answers only (src/lib/needs.ts keeps the same rule).
@@ -18,17 +19,7 @@ const denied = () => new HttpsError('permission-denied', 'This assessment is not
 export async function readTask(root, taskRef, t) {
   const content = t.restricted ? (await taskRef.collection('private').doc('body').get()).get('content') : t.content;
   const key = (await taskRef.collection('private').doc('key').get()).data() ?? {};
-  const picks = [];
-  const visit = node => {
-    if (node?.type === 'randomPick' && node.attrs?.play === 'class' && node.attrs?.id) picks.push(String(node.attrs.id));
-    node?.content?.forEach(visit);
-  };
-  visit(content);
-  const sharedPicks = {};
-  await Promise.all(picks.map(async id => {
-    const pick = await root.collection('picks').doc(`${taskRef.id}_${id}`).get();
-    if (pick.exists) sharedPicks[id] = { h: pick.get('h') ?? [], b: pick.get('b') ?? [] };
-  }));
+  const sharedPicks = await readSharedPicks(root, taskRef, t, content);
   return { content, key, sharedPicks };
 }
 
@@ -39,7 +30,7 @@ const outOf = a => {
   return criteria || Number(a?.points) || 5;
 };
 
-// One learner's score for a task. `exam`: long answers left empty are kept in `blank`, so a
+// One learner's score for a task. `exam`: writing and files left empty are kept in `blank`, so a
 // handed-in exam counts them as nothing out of their marks (itemResult in src/lib/reports.ts).
 export function resultOf({ content, key, sharedPicks }, responses, agreed, exam = false) {
   const scored = { ...responses, ...agreed };
@@ -50,9 +41,9 @@ export function resultOf({ content, key, sharedPicks }, responses, agreed, exam 
   }, { score: 0, total: 0 });
   const blank = {};
   if (exam) {
-    const empty = new Set(questions.filter(q => q.type === 'writing' && !key[q.id]?.ungraded && !isAnswered(responses[q.id])).map(q => q.id));
+    const empty = new Set(questions.filter(q => isMarkedByHand(q) && !key[q.id]?.ungraded && !isAnswered(responses[q.id])).map(q => q.id));
     const visit = node => {
-      if (node?.type === 'writing' && empty.has(node.attrs?.id)) blank[node.attrs.id] = outOf(node.attrs);
+      if (node && isMarkedByHand(node) && empty.has(node.attrs?.id)) blank[node.attrs.id] = outOf(node.attrs);
       node?.content?.forEach(visit);
     };
     visit(content);

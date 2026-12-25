@@ -2,6 +2,7 @@ import { NSelect } from './Select';
 import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ClassDoc, Item } from '../lib/classes';
 import type { Learner } from '../lib/learners';
+import type { UploadAnswer } from '../editor/UploadNode';
 import { tr } from '../lib/terms';
 import { addAttendance, correctAttendance, isIn, itemResult, minutesOf, removeAttendance, restoreAttendance, STATUS_LABEL, useAttendance, useClassAnswers, useKeptShared, type Attendance, type ItemResult, type Status } from '../lib/reports';
 import { mistakeName, useMistakes } from '../lib/mistakes';
@@ -20,6 +21,8 @@ import { useAuth } from '../lib/auth';
 import { showUndo } from './UndoToast';
 import { tell } from '../lib/ask';
 
+// What learners put in surveys and on boards, which have no marks (LearnersShared.tsx).
+const LearnersShared = lazy(() => import('./LearnersShared').then((m) => ({ default: m.LearnersShared })));
 const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkWork })));
 
 // Reports for the teacher: the class across every item, one learner across everything,
@@ -77,7 +80,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
   const openLearner = (uid: string) => { const l = learners.find((x) => x.authUid === uid); if (onLearner && l) onLearner(l.id); else { setLearnerId(uid); setView('learner'); } };
   const openItem = (id: string) => (setItemId(id), setView('item'));
   const [reading, setReading] = useState<Piece[] | null>(null);
-  const answersIn = (item: Item, learner: Learner): Piece[] => (canMark ? answers.filter((a) => a.itemId === item.id && a.learnerUid === learner.authUid && a.taskId !== EXAM_MARKER && (a.checked || Object.keys(a.responses ?? {}).length > 0)) : [])
+  const answersIn = (item: Item, learner: Learner): Piece[] => (canMark ? answers.filter((a) => a.itemId === item.id && a.learnerUid === learner.authUid && a.taskId !== EXAM_MARKER && !a.survey && (a.checked || Object.keys(a.responses ?? {}).length > 0)) : [])
     .sort((a, b) => (a.submittedAt ?? 0) - (b.submittedAt ?? 0) || a.taskId.localeCompare(b.taskId)).map((answer) => ({ item, learner, taskId: answer.taskId, answer, again: false }));
   const result = (item: Item, learner: Learner, r: ItemResult, words: ReactNode) => {
     const pieces = answersIn(item, learner);
@@ -279,7 +282,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
       {view === 'mark' && (pieces.length ? (
         <ul className="cw-topic rp-marks">
           {pieces.map((p) => {
-            const words = Object.values(p.answer.responses ?? {}).map(textOf).sort((x, y) => y.length - x.length)[0] ?? '';
+            const words = Object.values(p.answer.responses ?? {}).map((r) => (r as unknown as UploadAnswer | null)?.files?.map((f) => f.name).join(', ') || textOf(r)).sort((x, y) => y.length - x.length)[0] ?? '';
             return (
               <li key={pieceId(p)}>
                 <button type="button" onClick={() => setMarking(p)}>
@@ -292,7 +295,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
             );
           })}
         </ul>
-      ) : <p className="cw-topic rp-empty">{tr('Nothing to mark. When a learner hands in writing, it appears here for you to read, mark and send back.')}</p>)}
+      ) : <p className="cw-topic rp-empty">{tr('Nothing to mark. When a learner hands in writing or files, they appear here for you to mark and send back.')}</p>)}
 
       {view === 'learner' && (
         <>
@@ -399,6 +402,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                 </>
               );
             })()}
+          {oneItem && canMark && user && <Suspense fallback={null}><LearnersShared c={c} item={oneItem} learners={roster} me={{ uid: user.uid, name: (user.displayName || user.email?.split('@')[0] || 'Teacher').split(' ')[0] }} /></Suspense>}
         </>
       )}
 

@@ -76,7 +76,7 @@ import { answeredOf } from '../lib/questionNames';
 import { theme } from '../lib/themes';
 import { useLiveAudioSetup } from '../lib/liveAudio';
 import { isLive, isSynced, liveRef, revealedCount, revealedSingles, revealedSubset, type LiveState } from '../lib/live';
-import { keepPlace, keptPlace } from '../lib/livePlace';
+import { keepOwnPlace, keepPlace, keptPlace } from '../lib/livePlace';
 import { LearnerBar } from '../components/LearnerBar';
 import { NotHere } from '../components/NotHere';
 import { NoticeToasts } from '../components/NoticeToasts';
@@ -92,6 +92,8 @@ import { useClassmates } from '../lib/learners';
 import { useThreads } from '../lib/discussion';
 import { IconBtn, IconLink } from '../components/UiIcon';
 import { sendFeedback, useReceivedFeedback } from '../lib/feedback';
+import { deliver, keepWaiting, waitingFor } from '../lib/feedbackOutbox';
+import { isSelfPractice } from '../lib/itemKind';
 import { usePresenceBeat } from '../lib/presence';
 import { Wordmark } from '../components/Wordmark';
 import { firstPage, LessonBoard } from '../components/LessonBoard';
@@ -281,7 +283,9 @@ export function LearnerLesson() {
   // Taught live, a learner who reloads or comes back is in the task they were in (keptPlace), until the lesson ends.
   useEffect(() => {
     if (liveKnown && user && itemId && (current || !liveHere)) keepPlace(user.uid, itemId, liveHere ? current : '');
-  }, [liveKnown, liveHere, current, itemId, user?.uid]);
+    // On their own, a reload does the same. An exam opens as it always has.
+    if (liveKnown && user && itemId && current && !liveHere && item && item.type !== 'exam') keepOwnPlace(user.uid, itemId, current);
+  }, [liveKnown, liveHere, current, itemId, user?.uid, item?.type]); // eslint-disable-line react-hooks/exhaustive-deps
   // A Flashcards race the teacher started in this live lesson: the questions come to this screen.
   const race = useRace(classId);
   const callScreenOn = useLessonScreen() !== false;
@@ -505,6 +509,8 @@ export function LearnerLesson() {
 
   // Peer feedback the teacher shares with the classmate goes to them as it is written.
   const fbTimer = useRef<number>();
+  const sendWaiting = () => { if (user) for (const w of waitingFor(localStorage, user.uid)) void deliver(localStorage, w, sendFeedback).catch((e) => console.error(e)); };
+  useEffect(sendWaiting, [user?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
   function sendPeerFeedback(id: string, v: Responses[string]) {
     if (!base || !user) return;
     let block: { attrs?: Record<string, unknown> } | undefined;
@@ -519,17 +525,8 @@ export function LearnerLesson() {
     const to = block.attrs.pairing === 'teacher' ? pairs[learnerId] : a.peer;
     if (!to) return;
     window.clearTimeout(fbTimer.current);
-    fbTimer.current = window.setTimeout(() => {
-      sendFeedback(classId, {
-        taskId: base.taskId,
-        blockId: id,
-        from: learnerId,
-        fromName: profile?.role === 'learner' ? profile.displayName : '',
-        fromUid: user.uid,
-        to,
-        ratings: a.ratings ?? {},
-      }).catch((e) => console.error(e));
-    }, 900);
+    keepWaiting(localStorage, { classId, f: { taskId: base.taskId, blockId: id, from: learnerId, fromName: profile?.role === 'learner' ? profile.displayName : '', fromUid: user.uid, to, ratings: a.ratings ?? {} } });
+    fbTimer.current = window.setTimeout(sendWaiting, 900);
   }
 
   async function finishCheck() {
@@ -546,11 +543,15 @@ export function LearnerLesson() {
     catch (error) { setCheckError(feedbackFailure(error)); }
     finally { setBusy(false); }
   }
+  // Writing shorter than the teacher asked for: the learner says whether it goes in now. For a task and for one part of it.
+  async function handInShort(of: JSONContent | null | undefined) {
+    const short = shortWriting(of ?? null, responses);
+    return !short || ask(`You wrote ${short.words} ${short.words === 1 ? 'word' : 'words'}. Your teacher asked for ${short.min} or more. Hand it in now?`, { ok: 'Hand in now', cancel: 'Keep writing', danger: false });
+  }
   // An exam's answers are checked by themselves when its results are released: it is handed in already.
   async function check(released?: unknown) {
     if (!base || busy) return;
-    const short = released === true ? null : shortWriting(task?.content, responses);
-    if (short && !(await ask(`You wrote ${short.words} ${short.words === 1 ? 'word' : 'words'}. Your teacher asked for ${short.min} or more. Hand it in now?`, { ok: 'Hand in now', cancel: 'Keep writing', danger: false }))) return;
+    if (released !== true && !(await handInShort(task?.content))) return;
     setBusy(true);setCheckError('');
     if (copies.shared) {
       // Checking closes the copy for the whole group; the key comes to each of them (useLearnCopies).
@@ -579,6 +580,7 @@ export function LearnerLesson() {
 
   async function checkPart(partId: string) {
     if (!base || !answerReady || checked || busy || checkingPart) return;
+    if (!(await handInShort(subTasksOf(task?.content).find((p, i) => String(p.attrs?.id || `st${i}`) === partId)))) return;
     setCheckingPart(partId);
     setCheckError('');
     if (!(await saves.flush(base.taskId))) {
@@ -962,7 +964,7 @@ export function LearnerLesson() {
                   taskId={task.id}
                   selfId={learnerId}
                   received={received}
-                  boardMe={user && profile?.role === 'learner' ? { classId, taskId: current, itemId, uid: user.uid, name: profile.displayName, selfId: learnerId, people: classmates } : undefined}
+                  boardMe={user && profile?.role === 'learner' ? { classId, taskId: current, itemId, uid: user.uid, name: profile.displayName, selfId: learnerId, people: classmates, practice: isSelfPractice(item?.type) } : undefined}
                   onSharedReset={(pickId) => drawShared(classId, current, pickId, [], [], (shared[pickId]?.seq ?? 0) + 1, '').catch((e) => console.error(e))}
                   onOpenNotebook={(id) => (setNbFocus(id), setNbOpen(true))}
                   onOpenTask={openLinkedTask}
