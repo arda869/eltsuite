@@ -220,6 +220,8 @@
 .task-frame[data-lesson-style='exam'] .btn.primary:not(:disabled) { background: var(--x-ink) !important; border-color: var(--x-ink) !important; color: #fff !important; }
 /* Flag for review on the question number */
 .task-frame[data-lesson-style='exam'] .flag-btn { border: 1px solid transparent !important; border-radius: 0; }
+/* Lines are closer in Dense, but a number is as easy to press: its area reaches over the lines around it, and nothing moves. */
+.task-frame[data-lesson-style='exam'][data-density='dense'] :not(.gap-wrap) > .flag-btn { padding-block: 2px !important; margin-block: -2px !important; }
 .task-frame[data-lesson-style='exam'] .flag-btn:hover { border-color: var(--x-ink) !important; }
 .task-frame[data-lesson-style='exam'] .flag-btn.flagged .flag-icon { color: var(--x-accent); }
 /* Visible focus everywhere */
@@ -395,7 +397,7 @@
 .task-frame[data-lesson-style='exam'] .mcq-q legend { align-items: baseline; }
 .task-frame[data-lesson-style='exam'] .mcq-q legend > .q-num { top: 0; line-height: inherit !important; min-height: 0; }
 .task-frame[data-lesson-style='exam'] .match-left > li > .q-num { text-align: left; }
-.task-frame[data-lesson-style='exam'] .match-left > li > .flag-btn { border: 0 !important; white-space: nowrap; min-height: 26px; line-height: 26px !important; }
+.task-frame[data-lesson-style='exam'] .match-left > li > .flag-btn { border: 0 !important; white-space: nowrap; }
 .task-frame[data-lesson-style='exam'] .frame-body ol > li::marker { font-family: var(--exam-face); font-size: 1em; font-weight: 700; color: var(--x-strong); }
 /* The same number while the task is being written. */
 .task-frame[data-lesson-style='exam'] .frame-body .doc .ProseMirror :is(.gap-node, .choice-node, .drop-node, p[data-qn-lead])::before { top: 0; margin: 0 .4em 0 .2em; font-family: var(--exam-face); font-size: 1em !important; font-weight: 700; line-height: inherit !important; color: var(--x-strong); }
