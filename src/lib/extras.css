@@ -239,9 +239,13 @@ span[style*='font-size'] > .pr-gl:not([data-at='inline']) { line-height: 3.9; }
 .ph-row { display: grid; grid-template-columns: repeat(var(--ph-cols, 4), minmax(0, 1fr)); }
 .g-mono { --ph-cols: 4; } .g-diph { --ph-cols: 3; } .g-cons { --ph-cols: 8; }
 .ph-chart .ph-tile, .ph-chart.part-cons .ph-tile, .ph-chart.part-all .g-cons .ph-tile { width: 100%; min-width: 0; max-width: 100%; height: auto; min-height: 58px; padding: calc(6px * var(--dn-space, 1)) 2px; box-sizing: border-box; }
-.ph-chart .ph-ex { max-width: 100%; overflow-wrap: anywhere; line-height: 1.15; }
+.ph-chart .ph-ex { max-width: 100%; line-height: 1.15; white-space: nowrap; }
+/* The longest words (television) fit their tile whole. */
+.g-cons .ph-ex { letter-spacing: 0; font-size: 11px; }
 .ph-chart .ph-ex, .ph-card .ph-ex { color: var(--ink, #23211d); }
 .ph-chart, .ph-node:has(.ph-chart) { break-inside: avoid; page-break-inside: avoid; }
+/* In a narrow place the consonants stand in fours, so every word stays whole. */
+@container (max-width: 440px) { .g-cons { --ph-cols: 4; } .g-cons .ph-ex { font-size: 12px; } }
 @container (max-width: 340px) { .ph-chart .ph-ex { font-size: 12px; } .ph-chart .ph-sym { font-size: 19px; } .g-cons .ph-tile { min-height: 72px !important; } }
 
 /* ---------------------------------------------------------------- flashcards */
@@ -377,4 +381,4 @@ span[style*='font-size'] > .pr-gl:not([data-at='inline']) { line-height: 3.9; }
 .fs-ce-field.small > span { min-width: 54px; }
 
 .def-pop { width:min(380px,calc(100vw - 16px)); box-sizing:border-box; }
-
+@media print { .ph-card .ph-card-play { display: none; } }

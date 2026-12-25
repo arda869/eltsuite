@@ -21,6 +21,7 @@ import { theme } from '../lib/themes';
 import { isLive, liveRef, type LiveState } from '../lib/live';
 import { useMyNotes, useNotebook } from '../lib/notebook';
 import { Practise, dueWordCount, useFlash } from '../components/Practise';
+import { useMistakes } from '../lib/mistakes';
 import { usePresenceBeat } from '../lib/presence';
 import { NoticeToasts } from '../components/NoticeToasts';
 import { AnnouncementCards } from '../components/LiveExtras';
@@ -96,7 +97,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const onPaper = (i: Item) => !learnersOpenIt(modeOfItem(i)) && !answers.some((a) => a.itemId === i.id) && !(isLive(live) && live!.itemId === i.id);
   const lockedItem = (i: Item) => i.locked || !!topics.find((tp) => tp.id === i.topicId)?.locked;
   const [section, setSection] = useState<Group>('lesson');
-  const [practising, setPractising] = useState(false);
+  const [practising, setPractising] = useState<'cards' | 'review' | null>(null);
   const { list: answers, loaded: answersLoaded, error: answersError } = useMyAnswersState(classId, user?.uid);
   const recaps = useMyRecaps(classId, user?.uid);
   const threads = useThreads(classId, user && profile?.role === 'learner' ? { uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false } : null);
@@ -261,7 +262,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
 
 
           {practising && user && profile?.role === 'learner' && (
-            <PractiseWords classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} onClose={() => setPractising(false)} />
+            <PractiseWords classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} start={practising} onClose={() => setPractising(null)} />
           )}
 
           {carryOn && !liveNow && (
@@ -367,7 +368,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
           </section>
           </div>
           <aside className="lh-side">
-            {user && profile?.role === 'learner' && <MyWords classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} sets={visible.filter((i) => i.type === 'flashcards' && !lockedItem(i))} open={practising} onOpen={() => setPractising(true)} />}
+            {user && profile?.role === 'learner' && <MyWords classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} sets={visible.filter((i) => i.type === 'flashcards' && !lockedItem(i))} open={!!practising} onOpen={() => setPractising('cards')} onMistakes={() => setPractising('review')} />}
             <section className="lh-card lh-progress">
               <h2>My progress</h2>
               <div className="lh-bar" role="img" aria-label={`${lessonsDone} of ${lessons.length} lessons`}>
@@ -445,11 +446,12 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
 type Who = { classId: string; uid: string; name: string; learnerId: string };
 
 // My words: the class flashcard sets and the notebook words due today.
-function MyWords({ classId, uid, name, learnerId, sets, open, onOpen }: Who & { sets: Item[]; open: boolean; onOpen: () => void }) {
+function MyWords({ classId, uid, name, learnerId, sets, open, onOpen, onMistakes }: Who & { sets: Item[]; open: boolean; onOpen: () => void; onMistakes: () => void }) {
   const entries = useNotebook(classId, { uid, name, learnerId, teacher: false });
   const mine = useMyNotes(classId, uid);
   const { map } = useFlash(classId, uid);
   const { total, due } = dueWordCount(entries, mine, map);
+  const mistakes = useMistakes(classId, uid).filter((m) => !m.done).length;
   return (
     <section className="lh-card lh-words" aria-label="My words">
       <h2>My words</h2>
@@ -463,6 +465,15 @@ function MyWords({ classId, uid, name, learnerId, sets, open, onOpen }: Who & { 
         </span>
       ) : (
         <span className="hint">Words from the class notebook and your own notebook will be here.</span>
+      )}
+      {mistakes > 0 && (
+        <span className="lh-words-due">
+          <b>{mistakes}</b>
+          <span className="hint">{mistakes === 1 ? 'mistake to look at again' : 'mistakes to look at again'}</span>
+          <button type="button" className="btn small-btn" disabled={open} onClick={onMistakes}>
+            Practise mistakes
+          </button>
+        </span>
       )}
       {sets.length > 0 && (
         <ul className="lh-sets">
@@ -480,18 +491,18 @@ function MyWords({ classId, uid, name, learnerId, sets, open, onOpen }: Who & { 
   );
 }
 
-function PractiseWords({ classId, uid, name, learnerId, onClose }: Who & { onClose: () => void }) {
+function PractiseWords({ classId, uid, name, learnerId, start, onClose }: Who & { start: 'cards' | 'review'; onClose: () => void }) {
   const entries = useNotebook(classId, { uid, name, learnerId, teacher: false });
   const mine = useMyNotes(classId, uid);
   return (
-    <section className="lh-card lh-practise" aria-label="Practise my words">
+    <section className="lh-card lh-practise" aria-label={start === 'review' ? 'Practise my mistakes' : 'Practise my words'}>
       <span className="row-between">
-        <h2>Practise my words</h2>
+        <h2>{start === 'review' ? 'Practise my mistakes' : 'Practise my words'}</h2>
         <button type="button" className="btn small-btn" onClick={onClose}>
           Close
         </button>
       </span>
-      <Practise classId={classId} uid={uid} entries={entries} mine={mine} />
+      <Practise classId={classId} uid={uid} entries={entries} mine={mine} start={start} />
     </section>
   );
 }

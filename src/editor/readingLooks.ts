@@ -54,7 +54,11 @@ export type BoxMore = {
   answersName?: string;
   /** An email: in a window, like a web page in a browser. An information box: one of the livelier looks (INFO_LOOKS). */
   look?: 'simple' | 'window' | InfoLook;
+  /** Words and photos of the frame that a look had no place for, so they are in the text now (boxInStyle). */
+  moved?: Moved[];
 };
+/** One thing moved into the text: what it became there (a paragraph, a longer title or a picture), and the fields it came from. */
+type Moved = { t?: string; title?: string; pic?: string; bold?: boolean; end?: boolean; f: Record<string, unknown>; /** The look it came from. */ by: string };
 
 type Spec = {
   label: string;
@@ -96,7 +100,7 @@ export const infoLook = (attrs: Record<string, unknown> | undefined): InfoLook |
 export const moreOf = (attrs: Record<string, unknown> | undefined): BoxMore => (attrs?.more && typeof attrs.more === 'object' ? (attrs.more as BoxMore) : {});
 export const headType = (style: ReadingStyle, m: BoxMore): HeadType => (m.type && READING[style].types.includes(m.type) ? m.type : READING[style].types[0]);
 /** Columns: a newspaper story has up to three, a feature two; line numbers need one column. */
-export const colsOf = (style: string, m: BoxMore): number => (style === 'feature' ? Math.min(2, m.cols ?? 2) : style === 'cutting' ? Math.min(3, m.cols ?? 2) : 1);
+export const colsOf = (style: string, m: BoxMore, numbering?: string): number => (numbering === 'lines' ? 1 : style === 'feature' ? Math.min(2, m.cols ?? 2) : style === 'cutting' ? Math.min(3, m.cols ?? 2) : 1);
 export const ratingOf = (m: BoxMore) => Math.max(0, Math.min(m.scale === 'ten' ? 10 : 5, Math.round(Number(m.rating) || 0)));
 
 // ------------------------------------------------------------------ the pieces
@@ -154,12 +158,17 @@ const boldLine = (inline: JSONContent[]): JSONContent => para(inline.map((n) => 
 const allBold = (n: JSONContent) => n.type === 'paragraph' && !!n.content?.length && n.content.every((c) => c.type === 'text' && c.marks?.some((m) => m.type === 'bold'));
 const unbold = (inline: JSONContent[]) => inline.map((n) => ({ ...n, marks: (n.marks ?? []).filter((m) => m.type !== 'bold') }));
 
+const picturePara = (src: unknown, alt: unknown, credit?: unknown): JSONContent => para([{ type: 'picture', attrs: { src, alt: alt ?? '', ...(credit ? { credit } : {}) } }]);
+const pictureIn = (n: JSONContent) => (n.type === 'paragraph' && n.content?.length === 1 && n.content[0].type === 'picture' ? n.content[0] : null);
+/** A picture on its own that nobody has cropped, sized or written on. */
+const isPlainPicture = (n: JSONContent) => { const a = pictureIn(n)?.attrs; return !!a?.src && !a.credit && !a.crop && !a.w && !a.h && !a.mark && !a.cover && !a.filter && !a.tags?.length && (a.size ?? 'm') === 'm'; };
+
 /** A piece as ordinary paragraphs, for a style without pieces. Nothing a teacher wrote is lost. */
 function unpack(p: JSONContent): JSONContent[] {
   const out: JSONContent[] = [];
   let items: JSONContent[] = [];
   const flush = () => { if (items.length) out.push({ type: 'bulletList', content: items }); items = []; };
-  if (p.attrs?.src) out.push(para([{ type: 'picture', attrs: { src: p.attrs.src, alt: p.attrs.alt ?? '' } }]));
+  if (p.attrs?.src) out.push(picturePara(p.attrs.src, p.attrs.alt));
   for (const n of p.content ?? []) {
     if (n.type !== 'boxLine') { flush(); if (!isBlank(n)) out.push(n); continue; }
     const as = String(n.attrs?.as ?? 'title');
@@ -174,6 +183,19 @@ function unpack(p: JSONContent): JSONContent[] {
   return out;
 }
 
+/** A list item as an answer of a quiz: its paragraphs and the lists in it are lines of the answer, and anything
+ *  that can't stand in a line (a table, a question) comes after it. */
+function asOption(li: JSONContent): JSONContent[] {
+  const lines: JSONContent[][] = [], rest: JSONContent[] = [];
+  const read = (n: JSONContent) => {
+    if (n.type === 'paragraph' || n.type === 'heading') { if (!isBlank(n)) lines.push(n.content ?? []); }
+    else if (n.type === 'bulletList' || n.type === 'orderedList' || n.type === 'listItem') (n.content ?? []).forEach(read);
+    else rest.push(n);
+  };
+  read(li);
+  return [line('option', lines.flatMap((l, i) => (i ? [{ type: 'hardBreak' }, ...l] : l))), ...rest];
+}
+
 /** Ordinary text as pieces: a heading, a bold line or (for questions) a line ending in “?” starts a new one. */
 function pack(blocks: JSONContent[], style: ReadingStyle): JSONContent[] {
   const asks = style === 'quiz' || style === 'interview';
@@ -185,7 +207,7 @@ function pack(blocks: JSONContent[], style: ReadingStyle): JSONContent[] {
     const starts = b.type === 'heading' || allBold(b) || (asks && b.type === 'paragraph' && /[?…]\s*$/.test(plainWords(b)));
     if (starts) { open(allBold(b) ? unbold(b.content ?? []) : b.content ?? []); continue; }
     const into: JSONContent[] = cur ?? open();
-    if (style === 'quiz' && (b.type === 'bulletList' || b.type === 'orderedList')) (b.content ?? []).forEach((li) => into.push(line('option', li.content?.[0]?.content ?? [])));
+    if (style === 'quiz' && (b.type === 'bulletList' || b.type === 'orderedList')) (b.content ?? []).forEach((li) => into.push(...asOption(li)));
     else if (style === 'menu' && b.type === 'paragraph') into.push(line('dish', b.content ?? []), line('price'), line('desc'));
     else into.push(b);
   }
@@ -201,6 +223,10 @@ function fill(p: JSONContent, style: ReadingStyle): JSONContent {
   if (!['quiz', 'menu'].includes(style) && !c.some((n) => n.type !== 'boxLine')) c.splice(style === 'profiles' && has('note') ? 2 : 1, 0, para());
   if ((style === 'guide' || style === 'ads') && !has('note')) c.push(line('note'));
   if (style === 'profiles' && !has('note')) c.splice(1, 0, line('note'));
+  // Only people have a photo of their own: anywhere else it is a picture in the text, and back again.
+  if (style !== 'profiles' && p.attrs?.src) return { ...p, attrs: { ...p.attrs, src: '', alt: '' }, content: [...c.filter((n) => !isBlank(n) || n.type === 'boxLine'), picturePara(p.attrs.src, p.attrs.alt)] };
+  const at = style === 'profiles' && !p.attrs?.src ? c.findIndex(isPlainPicture) : -1;
+  if (at >= 0) { const { src, alt } = c[at].content![0].attrs!; c = c.filter((_, i) => i !== at); return { ...p, attrs: { ...p.attrs, src, alt: alt ?? '' }, content: c.some((n) => n.type !== 'boxLine') ? c : [...c, para()] }; }
   return { ...p, content: c };
 }
 /** A piece of one look in another: lines the new look has no place for become ordinary text. */
@@ -244,13 +270,108 @@ export function restyle(content: JSONContent[], from: string, to: string): JSONC
   return out.length ? out : startContent(style);
 }
 
-/** The document with one box in another style: its text, title and photo come with it. */
+// ------------------------------------------------------------------ the frame's own words
+
+/** The lines and the photo each look has a place for, besides its text. */
+const FRAME: Record<ReadingStyle, string[]> = {
+  feature: ['label', 'meta', 'intro', 'byline', 'src', 'credit'],
+  cutting: ['label', 'meta', 'paper', 'extra', 'price', 'intro', 'byline'],
+  interview: ['label', 'meta', 'intro', 'src', 'caption', 'credit'],
+  profiles: ['label', 'meta'],
+  quiz: ['label', 'meta', 'intro'],
+  review: ['label', 'meta', 'rating', 'extra', 'verdict', 'byline', 'src', 'credit'],
+  guide: ['label', 'meta', 'extra', 'src', 'caption', 'credit'],
+  postcard: ['label', 'meta', 'extra', 'address', 'src', 'credit'],
+  ads: [],
+  menu: ['label', 'extra'],
+};
+const placesOf = (style: string, m: BoxMore): string[] => (isReading(style) ? FRAME[style] : ['label', ...(['browser', 'email', 'message'].includes(style) ? ['meta'] : []), ...(style === 'email' && m.look === 'window' ? ['extra'] : [])]);
+/** Looks whose title is in two parts: “48 hours in” and “Lisbon”. */
+const TWO_PART = ['profiles', 'quiz', 'guide', 'postcard'];
+const OF_BOX = ['label', 'meta', 'src', 'suiteRef'];
+const starsOf = (m: BoxMore) => (ratingOf(m) ? (m.scale === 'ten' ? `${ratingOf(m)}/10` : '★'.repeat(ratingOf(m)) + '☆'.repeat(5 - ratingOf(m))) : '');
+const withLines = (t: string): JSONContent[] => t.split('\n').flatMap((x, i) => [...(i ? [{ type: 'hardBreak' }] : []), ...text(x)]);
+/** The words of a paragraph we put in the text, if it is still only words, looking as we left them. */
+function ownWords(n: JSONContent, bold: boolean): string | null {
+  if (n.type !== 'paragraph') return null;
+  let t = '';
+  for (const c of n.content ?? []) {
+    if (c.type === 'hardBreak') { t += '\n'; continue; }
+    const marks = (c.marks ?? []).map((m) => m.type).join();
+    if (c.type !== 'text' || marks !== (bold ? 'bold' : '')) return null;
+    t += c.text ?? '';
+  }
+  return t;
+}
+
+/** Put back in the frame what an earlier change of look moved into the text, unless the teacher has changed it since. */
+function unmove(attrs: Record<string, unknown>, m: BoxMore, content: JSONContent[]): { content: JSONContent[]; back: Map<string, string> } {
+  const back = new Map<string, string>(), out = [...content];
+  for (const x of m.moved ?? []) {
+    const holder = (k: string) => (OF_BOX.includes(k) ? attrs : (m as Record<string, unknown>));
+    if (Object.keys(x.f).some((k) => holder(k)[k] && !(x.title !== undefined && k === 'label'))) continue;
+    if (x.title !== undefined) { if (attrs.label !== x.title) continue; }
+    else {
+      const is = (n: JSONContent) => (x.pic ? pictureIn(n)?.attrs?.src === x.pic : ownWords(n, !!x.bold) === x.t);
+      const fits = out.flatMap((n, i) => (is(n) ? [i] : [])), at = (x.end ? fits.pop() : fits[0]) ?? -1;
+      if (at < 0) continue;
+      if (x.pic && pictureIn(out[at])!.attrs!.alt) x.f.alt = pictureIn(out[at])!.attrs!.alt;
+      out.splice(at, 1);
+    }
+    for (const [k, v] of Object.entries(x.f)) { holder(k)[k] = v; back.set(k, x.by); }
+  }
+  delete m.moved;
+  return { content: out, back };
+}
+
+/** The document with one box in another style: its text, title and photo come with it. What the new look has no
+ *  place for goes into the text, where it can be seen, and back to its place with the old look. */
 export function boxInStyle(node: JSONContent, style: string): JSONContent {
   const from = String(node.attrs?.style ?? 'box');
   const attrs: Record<string, unknown> = { ...node.attrs, style };
   // Nothing written yet: the look starts with its own colour and first words.
   if (isReading(style) && !attrs.label && !attrs.meta && (node.content ?? []).every(isBlank)) Object.assign(attrs, { tone: READING[style].tone, meta: firstWords(style) });
-  return { ...node, attrs, content: restyle(node.content ?? [], from, style) };
+  if (from === style) return { ...node, attrs };
+  const m = structuredClone(moreOf(attrs)) as BoxMore & Record<string, unknown>;
+  const { content, back } = unmove(attrs, m, node.content ?? []);
+  const has = new Set(placesOf(style, m)), moved: Moved[] = [], before: JSONContent[] = [], after: JSONContent[] = [];
+  const had = new Set([...placesOf(from, m), ...back.keys()]);
+  // Who an email is from, a web address and a time are nobody else's small line, and no other look's is theirs.
+  const source = back.get('meta') ?? from;
+  const ownSmallLine = source !== style && [source, style].some((k) => ['browser', 'email', 'message'].includes(k));
+  if (ownSmallLine) has.delete('meta');
+  // Turned off by the teacher in the old look: it stays out of sight.
+  if (from === 'review' && m.verdictOn === false) had.delete('verdict');
+  if (from === 'postcard' && m.stamp === false) had.delete('extra');
+  const of = (k: string) => (OF_BOX.includes(k) ? attrs : m)[k];
+  // A look's own first word (“Interview”) is not the teacher's: it waits for the look to come back.
+  const goes = (k: string) => had.has(k) && !has.has(k) && !!String(of(k) ?? '').trim() && !(k === 'meta' && !placesOf(style, m).includes(k) && of(k) === firstWords(source) && !(TWO_PART.includes(source) && attrs.label));
+  const take = (keys: string[]) => Object.fromEntries(keys.map((k) => { const v = of(k); if (OF_BOX.includes(k)) attrs[k] = ''; else delete m[k]; return [k, v]; }));
+  const put = (t: string, f: Record<string, unknown>, end = false, bold = false) => {
+    const words = t.trim();
+    (end ? after : before).push(bold ? boldLine(text(words)) : para(withLines(words)));
+    moved.push({ t: words, f, by: source, ...(end ? { end } : {}), ...(bold ? { bold } : {}) });
+  };
+  const say = (k: string) => String(of(k) ?? '').replace(/\s*\n\s*/g, ', ').trim();
+  if (goes('meta') && attrs.label && TWO_PART.includes(source)) {
+    const title = `${say('meta')} ${say('label')}`;
+    const f = take(['meta', 'label']);
+    if (has.has('label')) { attrs.label = title; moved.push({ title, f, by: source }); } else put(title, f, false, true);
+  } else if (goes('label')) put(say('label'), take(['label']), false, true);
+  const small = ['paper', 'meta', 'extra', 'price', 'rating'].filter((k) => (k === 'rating' ? had.has(k) && !has.has(k) && !!ratingOf(m) : goes(k)));
+  if (small.length) { const t = small.map((k) => (k === 'rating' ? starsOf(m) : say(k))).join(' · '); put(t, take(small)); }
+  if (goes('src')) {
+    const pic = String(attrs.src);
+    before.push(picturePara(pic, m.alt, m.credit));
+    moved.push({ pic, by: source, f: take(['src', 'alt', 'credit', 'suiteRef'].filter((k) => of(k))) });
+  }
+  for (const k of ['caption', 'intro', 'byline']) if (goes(k)) put(say(k), take([k]));
+  if (goes('verdict')) put(`Verdict: ${say('verdict')}`, take(['verdict']), true);
+  if (goes('address')) put(String(m.address), take(['address']), true);
+  if (moved.length) m.moved = moved;
+  attrs.more = Object.keys(m).length ? m : null;
+  const rest = restyle(content.length ? content : [para()], from, style);
+  return { ...node, attrs, content: [...before, ...rest, ...after] };
 }
 
 // ------------------------------------------------------------------ typing places
@@ -274,7 +395,7 @@ export function boxWords(attrs: Record<string, unknown>): { before: { t: string;
   const m = moreOf(attrs), style = String(attrs.style);
   const label = String(attrs.label ?? ''), meta = String(attrs.meta ?? '');
   const l = (t: unknown, as: 'kick' | 'head' | 'intro' | 'small' | 'strong') => ({ t: String(t ?? '').trim(), as });
-  const stars = ratingOf(m) ? (m.scale === 'ten' ? `${ratingOf(m)}/10` : '★'.repeat(ratingOf(m)) + '☆'.repeat(5 - ratingOf(m))) : '';
+  const stars = starsOf(m);
   const joined = (parts: unknown[]) => parts.map((p) => String(p ?? '').trim()).filter(Boolean).join(' · ');
   const before = {
     feature: [l(meta, 'kick'), l(label, 'head'), l(m.intro, 'intro'), l(joined([m.byline, attrs.src && m.credit]), 'small')],

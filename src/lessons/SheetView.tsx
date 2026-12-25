@@ -4,9 +4,10 @@ import { DOTS } from '../editor/nodes';
 import { openMenu, type MenuItem } from '../components/ContextMenu';
 import { keyLabel } from '../lib/keys';
 import { PART_PAGE_MM, SHARE_GAP_MM, SHARE_OUT_MM, type SheetLayout } from '../lib/worksheetHtml';
-import { fitActivity } from '../lib/activityFit';
+import { fitActivity, foldColumns } from '../lib/activityFit';
 import { SHARES, TIGHT, planDense, planPages, type PlanUnit, type Split } from '../lib/densePlan';
 import { Piece, useShadowCss } from './sheetPiece';
+import { numberLines } from '../lib/lineNumbers';
 import { layoutWorksheets } from '../lib/worksheetPages';
 import { placeLabel, type PlaceChoice } from '../communicative/paperKinds';
 import type { PaperBreak } from '../lib/worksheet';
@@ -241,6 +242,11 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
       // made to fit the page, never cut: the same as the print.
       const units = kids.map((k) => [...(pieceOf(k)?.querySelectorAll<HTMLElement>('.unit') ?? []), ...(k.querySelector<HTMLElement>(':scope > .sh-measure')?.shadowRoot?.querySelectorAll<HTMLElement>('.unit') ?? [])]);
       const closer = (t: number) => units.flat().forEach((u) => { u.classList.toggle('t1', t === 1); u.classList.toggle('t2', t === 2); });
+      units.forEach((list, i) => list.forEach((u) => {
+        if (!u.querySelector('.ws-two')) return;
+        kids[i].style.width = `${G.fullW}px`;
+        foldColumns(u, G.inner);
+      }));
       const wide = kids.map((k) => G.cols > 1 && !!pieceOf(k)?.querySelector('[data-wide]'));
       const across = kids.map((_, i) => wide[i] || (!!blocks[i]?.heading && !!wide[i + 1]));
       // Dense: which pages have one column wider, and how close the lines are, worked out first as the print does.
@@ -411,6 +417,7 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
         k.style.top = `${top + G.dy(p.slot) + extraFor(p.slot)}px`;
         k.style.left = `${G.dx(p.slot)}px`;
         k.style.width = `${across[i] ? G.fullW : G.width(p.slot)}px`;
+        pieceOf(k)?.querySelectorAll<HTMLElement>('.ln-wrap').forEach((w) => numberLines([w]));
         // With two columns, a task longer than its column goes on at the top of the next one: the rest
         // of it is drawn there.
         const end = top + p.h;

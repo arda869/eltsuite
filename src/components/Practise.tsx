@@ -36,8 +36,8 @@ export function dueWordCount(entries: Entry[], mine: MyNote[], map: Record<strin
   return { total: ids.length, due: ids.filter((id) => (map[id]?.nextAt ?? 0) <= Date.now()).length };
 }
 
-export function Practise({ classId, uid, entries, mine }: { classId: string; uid: string; entries: Entry[]; mine: MyNote[] }) {
-  const [mode, setMode] = useState<'cards' | 'review'>('cards');
+export function Practise({ classId, uid, entries, mine, start = 'cards' }: { classId: string; uid: string; entries: Entry[]; mine: MyNote[]; start?: 'cards' | 'review' }) {
+  const [mode, setMode] = useState<'cards' | 'review'>(start);
   const mistakes = useMistakes(classId, uid);
   const due = mistakes.filter((m) => !m.done && m.nextAt <= Date.now());
   return (

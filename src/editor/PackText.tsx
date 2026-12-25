@@ -176,11 +176,13 @@ export function PackText(p: NodeViewProps) {
   useEffect(() => () => setPackWriting(null, latest), []);
 
   const n = numberFromDecorations(p.decorations);
-  const number = n && !n.qnListed && <span className="q-num">{n.qnN}</span>;
+  const example = !!node.attrs.example;
+  const number = example ? <span className="q-num">0</span> : n && !n.qnListed && <span className="q-num">{n.qnN}</span>;
   const extras = options.length - map.length;
   return (
     <NodeViewWrapper className={'ar-rest ar-lesson pq-write' + (selected ? ' is-selected' : '')} contentEditable={false} data-kind={kind} onMouseDown={(e: React.MouseEvent) => { if (!(e.target as HTMLElement).closest('.ProseMirror .ProseMirror')) { e.preventDefault(); choose(); } }}>
-      <div className="pq-write-in">
+      <div className={'pq-write-in' + (example ? ' example-block' : '')}>
+        {example && <span className="ex-tag">Example</span>}
         {kind === 'gapped'
           ? <span className="pq-instr-line">{number}<span className="hint">{gapsHint(extras)}</span></span>
           : <p className="pq-instr">{number}{String(d.instruction ?? '')}</p>}

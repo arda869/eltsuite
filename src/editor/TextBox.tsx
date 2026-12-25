@@ -8,6 +8,7 @@ import { useEditorClass } from './context';
 import { BoxMedia, ReadingFrame } from './ReadingFrame';
 import { ReadingPanel } from './ReadingPanel';
 import { addPiece, PhotoPlace, piecesIn, setBoxStyle } from './ReadingPart';
+import { numberLines } from '../lib/lineNumbers';
 import { firstWords, INFO_LOOKS, infoLook, isReading, moreOf, READING, startContent, type BoxMore, type ReadingStyle } from './readingLooks';
 
 // A container for reading texts and model answers, shown in one of several styles. The ones that look
@@ -45,38 +46,21 @@ export const SYMBOLS = ['!', '?', 'i', '✓', '★', '✎', '→', '≠', '＋']
 
 export type BoxAttrs = { style: BoxStyle; tone: BoxTone; label: string; meta: string; side: 'left' | 'right'; symbol: string; numbering?: 'none' | 'paras' | 'lines'; width?: 'full' | 'fit'; src?: string; more?: BoxMore | null };
 
-// Line numbers every five lines, in the margin of a reading text.
+// Line numbers every five lines, in the margin of a reading text (lib/lineNumbers.ts). On paper the sheet's own
+// script puts them in once the pages are laid out.
 function LineNumbered({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [lines, setLines] = useState(0);
-  const [lh, setLh] = useState(0);
-  useLayoutEffect(() => {
+  useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const measure = () => {
-      const l = parseFloat(getComputedStyle(el).lineHeight) || 26;
-      setLh(l);
-      setLines(Math.round(el.scrollHeight / l));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
+    const number = () => { numberLines([el]); };
+    number();
+    const ro = new ResizeObserver(number);
     ro.observe(el);
+    void document.fonts?.ready.then(number);
     return () => ro.disconnect();
   }, []);
-  return (
-    <div className="ln-wrap">
-      <div className="ln-gutter" aria-hidden="true">
-        {Array.from({ length: Math.floor(lines / 5) }, (_, i) => (
-          <span key={i} style={{ top: (i + 1) * 5 * lh - lh }}>
-            {(i + 1) * 5}
-          </span>
-        ))}
-      </div>
-      <div ref={ref} className="ln-text">
-        {children}
-      </div>
-    </div>
-  );
+  return <div ref={ref} className="ln-wrap"><div className="ln-text">{children}</div></div>;
 }
 
 // The small drawings of the livelier information boxes, on screen and on paper.

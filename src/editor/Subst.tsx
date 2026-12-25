@@ -20,8 +20,9 @@ export const SUBST_LINES: [SubstLines, string][] = [
   ['right', 'Right'],
   ['none', 'None'],
 ];
-export function SubstSlot({ options, lines = 'both' }: { options: string[]; lines?: SubstLines }) {
+export function SubstSlot({ options, lines = 'both', hint = false }: { options: string[]; lines?: SubstLines; /** While editing: say what goes here while it is empty. */ hint?: boolean }) {
   const list = options.filter((o) => o.trim());
+  if (!list.length && !hint) return null;
   return (
     <span className={'subs subs-' + lines} role="group" aria-label={list.length ? `One of: ${list.join(', ')}` : 'Substitution slot'}>
       {list.length ? list.map((o, i) => <span key={i} className="subs-o">{o}</span>) : <span className="subs-o subs-empty">options</span>}
@@ -76,7 +77,7 @@ function SubstView(p: NodeViewProps) {
         </span>
       ) : (
         <span contentEditable={false} onMouseDown={() => { clicked.current = true; }} title="Click to choose it">
-          <SubstSlot options={options} lines={node.attrs.lines} />
+          <SubstSlot options={options} lines={node.attrs.lines} hint />
         </span>
       )}
     </NodeViewWrapper>

@@ -160,7 +160,7 @@ export const questionForms: Form[] = [
     },
     eg: '{writing: 80–120 words}', tell: 'space for a longer answer',
   },
-  pqForm({ n: 'fix the mistake', also: ['find and fix the mistake', 'find the mistake', 'correct the mistake', 'error correction', 'fix'], kind: 'fix', main: 'sentence', settings: [{ n: 'mistake', also: ['wrong', 'error', 'wrong word'], p: 'data.wrong', t: 'text' }, { n: 'correct', also: ['correction', 'answer', 'right'], p: 'data.fixes', t: 'list' }], eg: '{fix the mistake: She go to school by bus.; mistake: go; correct: goes}' }),
+  pqForm({ n: 'fix the mistake', also: ['find and fix the mistake', 'find the mistake', 'correct the mistake', 'error correction', 'fix'], kind: 'fix', main: 'sentence', settings: [{ n: 'mistake', also: ['wrong', 'error', 'wrong word'], p: 'data.wrong', t: 'text' }, { n: 'mistake is word number', also: ['word number'], p: 'data.at', t: 'number', read: (t) => (Number(t) > 0 ? Number(t) - 1 : undefined), write: (v) => (typeof v === 'number' ? String(v + 1) : null) }, { n: 'correct', also: ['correction', 'answer', 'right'], p: 'data.fixes', t: 'list' }], eg: '{fix the mistake: She go to school by bus.; mistake: go; correct: goes}' }),
   pqForm({
     n: 'categorise', also: ['categories', 'sort', 'sort into groups', 'group the words', 'categorize'], kind: 'categorise',
     read: (it, d) => { const rows = linesOf(it).map((l) => { const [a, b] = halvesOf(l); if (b !== null) return [a, b]; const parts = split(l, /:\s*/, 2); return [parts[0], parts[1] ?? '']; }); if (rows.length) d.cats = rows.map(([n, all]) => ({ name: field(n), items: optionsOf(all).map(field).filter(Boolean) })); },

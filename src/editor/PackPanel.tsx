@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import type { ElementProps } from './elementKinds';
 import { PCheck, PField, PFold, PHint, PNotes, PRich, PRow, PRows, PSeg, PSelect } from './ElementPanel';
@@ -8,9 +8,10 @@ import { PanePicture } from './PanePicture';
 import { useImageSrc } from './PackNode';
 import { useEditorClass } from './context';
 import { PIC_SIZES } from './Picture';
+import { Several } from './Several';
 import { usePackWriting } from './packWriting';
 import { speak } from '../lib/media';
-import { layoutCrossword, newPackData, tokenise, type PackKind } from '../lib/pack';
+import { bareWord as bare, layoutCrossword, newPackData, tokenise, wordsAt, type PackKind } from '../lib/pack';
 import { layoutSnake } from '../lib/snake';
 import { pairedCrosswordFromWords } from '../communicative/TeamGameSettings';
 
@@ -49,14 +50,6 @@ export function LineRows({ f, label, list, items, also = [], name, add, placehol
       ))}
     </PRows>
   );
-}
-
-/** A few words in one box, separated by commas. It keeps what was typed until the box is left. */
-function Several({ label, value, set, placeholder }: { label: string; value: string[]; set: (v: string[]) => void; placeholder: string }) {
-  const [t, setT] = useState(value.join(', '));
-  const typing = useRef(false);
-  useEffect(() => { if (!typing.current) setT(value.join(', ')); }, [value]);
-  return <input aria-label={label} value={t} placeholder={placeholder} onFocus={() => { typing.current = true; }} onChange={(e) => { setT(e.target.value); set(e.target.value.split(/[|,]/).map((x) => x.trim()).filter(Boolean)); }} onBlur={() => { typing.current = false; setT(value.join(', ')); }} />;
 }
 
 /** Answers that count as right: one a row, so an answer may have a comma of its own. */
@@ -106,11 +99,10 @@ function Dictation({ d, set }: Form) {
   );
 }
 
-const bare = (w: string) => w.replace(/^[“"‘'(]+|[.,!?;:…”"’')]+$/g, '');
 /** Which of these words is wrong: the sentence itself, to press. Two next to each other are one mistake. */
-function WrongWords({ sentence, wrong, set }: { sentence: string; wrong: string; set: (v: string) => void }) {
-  const toks = sentence.trim().split(/\s+/).filter(Boolean), want = wrong.trim().split(/\s+/).filter(Boolean).map((w) => bare(w).toLowerCase());
-  const from = want.length ? toks.findIndex((_, i) => want.every((w, k) => bare(toks[i + k] ?? '').toLowerCase() === w)) : -1;
+function WrongWords({ sentence, wrong, at, set }: { sentence: string; wrong: string; at?: number; set: (v: string, at?: number) => void }) {
+  const toks = sentence.trim().split(/\s+/).filter(Boolean), want = wrong.trim().split(/\s+/).filter(Boolean);
+  const from = wordsAt(toks, want, at);
   const to = from < 0 ? -1 : from + want.length - 1;
   const press = (i: number) => {
     let a = from, b = to;
@@ -120,7 +112,7 @@ function WrongWords({ sentence, wrong, set }: { sentence: string; wrong: string;
     else if (from === to) { set(''); return; }
     else if (i === from) a = from + 1;
     else b = i - 1;
-    set(toks.slice(a, b + 1).map((w, k, all) => (k === all.length - 1 ? bare(w) : w)).join(' '));
+    set(toks.slice(a, b + 1).map((w, k, all) => (all.length === 1 || k === all.length - 1 ? bare(w) : w)).join(' '), a);
   };
   return (
     <div className="el-field">
@@ -137,7 +129,7 @@ function Fix(f: Form) {
   return (
     <>
       <PRich label="The sentence with a mistake" field="sentence" text={d.sentence ?? ''} attrs={f.attrs} update={f.update} placeholder="She have been to Paris twice." set={(words, r) => setR({ sentence: words }, r)} />
-      {String(d.sentence ?? '').trim() && <WrongWords sentence={String(d.sentence)} wrong={String(d.wrong ?? '')} set={(v) => set({ wrong: v })} />}
+      {String(d.sentence ?? '').trim() && <WrongWords sentence={String(d.sentence)} wrong={String(d.wrong ?? '')} at={d.at} set={(v, at) => set({ wrong: v, at })} />}
       <AnswerRows label="What it should be" value={d.fixes ?? []} set={(v) => set({ fixes: v })} placeholder="has" />
     </>
   );
@@ -195,6 +187,7 @@ function Odd(f: Form) {
           </PRow>
         ))}
       </PRows>
+      {ws.some((w) => w.trim()) && !ws[d.odd]?.trim() && <PHint>Choose the word that doesn’t belong. Until you do, this isn’t marked.</PHint>}
       <PCheck on={!!d.reason} tip="You read it. It isn’t marked." set={(v) => set({ reason: v })}>Ask learners why</PCheck>
     </>
   );

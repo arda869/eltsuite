@@ -3,7 +3,7 @@ import { collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, setDoc,
 import type { JSONContent } from '@tiptap/react';
 import { db } from './firebase';
 import { isCorrect, scoreQuestion, type AnswerKey, type QRef, type Responses } from './questions';
-import { PACK_LABELS, packAnswerText } from './pack';
+import { PACK_LABELS, highlightText, packAnswerText, packChosen } from './pack';
 
 // A question's type in words, as the editor names it.
 const NAMES: Record<string, string> = { ...PACK_LABELS, gap: 'Gap fill', mcq: 'Multiple choice', multi: 'Multiple choice', drop: 'Drag and drop', order: 'Word order', match: 'Matching', calendar: 'Calendar', clock: 'Clock' };
@@ -36,7 +36,7 @@ const col = (classId: string) => collection(db, 'classes', classId, 'mistakes');
 const day = () => new Date().toISOString().slice(0, 10);
 
 // Text for a question and its key, for the review card.
-function textFor(content: JSONContent | null, qid: string, key: AnswerKey, r: Responses[string]) {
+export function textFor(content: JSONContent | null, qid: string, key: AnswerKey, r: Responses[string]) {
   let node: JSONContent | undefined;
   let para: JSONContent | undefined;
   const walk = (n: JSONContent, parent?: JSONContent) => {
@@ -47,7 +47,17 @@ function textFor(content: JSONContent | null, qid: string, key: AnswerKey, r: Re
     n.content?.forEach((c) => walk(c, n.type === 'paragraph' ? n : parent));
   };
   if (content) walk(content);
-  const plain = (n?: JSONContent): string => (n ? (n.text ?? '') + (n.content ?? []).map(plain).join('') + (n.type === 'gap' || n.type === 'dropgap' ? ' ____ ' : '') : '');
+  const asked = ['gap', 'dropgap'];
+  // An in-line choice shows its options (“They go / goes home”); options in a list are not part of the sentence.
+  const plain = (n?: JSONContent): string => (!n ? '' : n.type === 'choice' ? (n.attrs?.display === 'dropdown' ? ` ${((n.attrs.options ?? []) as string[]).filter((o) => o.trim()).join(' / ')} ` : '') : (n.text ?? '') + (n.content ?? []).map(plain).join('') + (asked.includes(n.type ?? '') ? ' ____ ' : ''));
+  // The options can stand under their question, in a paragraph of their own: the question is the one before it.
+  const before = (n: JSONContent): JSONContent | undefined => {
+    const at = para ? (n.content ?? []).indexOf(para) : -1;
+    if (at > 0) return n.content![at - 1];
+    for (const c of n.content ?? []) { const got = before(c); if (got) return got; }
+    return undefined;
+  };
+  const question = () => { const own = plain(para).replace(/\s+/g, ' ').trim(); if (own || !content) return own; const above = before(content); return above && ['paragraph', 'heading'].includes(above.type ?? '') ? plain(above).replace(/\s+/g, ' ').trim() : ''; };
   const e = key[qid];
   const a = node?.attrs ?? {};
   let prompt = '';
@@ -59,11 +69,11 @@ function textFor(content: JSONContent | null, qid: string, key: AnswerKey, r: Re
       answer = e.kind === 'gap' ? e.answers[0] ?? '' : e.answer;
       break;
     case 'mcq':
-      prompt = (a.prompt as string) || plain(para).replace(/\s+/g, ' ').trim();
+      prompt = (a.prompt as string) || question();
       answer = (a.options ?? [])[e.correct] ?? '';
       break;
     case 'multi':
-      prompt = (a.prompt as string) || plain(para).replace(/\s+/g, ' ').trim();
+      prompt = (a.prompt as string) || question();
       answer = e.correct.map((i) => (a.options ?? [])[i]).join(', ');
       break;
     case 'order':
@@ -75,11 +85,13 @@ function textFor(content: JSONContent | null, qid: string, key: AnswerKey, r: Re
       answer = e.map.map((m, i) => `${(a.left ?? [])[i]} → ${(a.right ?? [])[m]}`).join('; ');
       break;
     case 'pack':
-      prompt = a.data?.first || a.data?.instruction || a.data?.toks?.join(' ') || a.data?.text?.slice?.(0, 120) || 'Question';
+      prompt = a.data?.first || a.data?.instruction || (a.data?.toks && highlightText(a.data)) || a.data?.text?.slice?.(0, 120) || 'Question';
       answer = packAnswerText(e, a.data ?? {});
       break;
   }
-  const wrong = Array.isArray(r) ? r.map((i) => (typeof i === 'number' && a.options ? a.options[i] : i)).join(', ') : typeof r === 'number' && a.options ? String(a.options[r] ?? r) : typeof r === 'object' && r ? '' : String(r ?? '');
+  const wrong = e?.kind === 'match' && Array.isArray(r) ? (r as number[]).map((k, i) => (k >= 0 ? `${(a.left ?? [])[i]} → ${(a.right ?? [])[k]}` : '')).filter(Boolean).join('; ')
+    : e?.kind === 'pack' ? packChosen(e.t, a.data ?? {}, r)
+    : Array.isArray(r) ? r.map((i) => (typeof i === 'number' && a.options ? a.options[i] : i)).join(', ') : typeof r === 'number' && a.options ? String(a.options[r] ?? r) : typeof r === 'object' && r ? '' : String(r ?? '');
   return { prompt: prompt.slice(0, 240), answer: answer.slice(0, 240), wrong: wrong.slice(0, 120) };
 }
 

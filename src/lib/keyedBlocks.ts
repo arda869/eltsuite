@@ -2,7 +2,7 @@
 // in the key at the end; a slide shows the same question again with its answers written in, so each block has to
 // know its own. Only used when a task is flattened with `keyed`.
 import type { Block, Run } from './worksheet';
-import { highlightGroups, type PackKind } from './pack';
+import { highlightGroups, spaceBefore, type PackKind } from './pack';
 
 const UP = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 type Data = Record<string, any>;
@@ -41,7 +41,7 @@ export function keyPack(kind: PackKind, made: Block[], pub: Data, key: Data): vo
       const words = (from: number, to: number): Run[] => {
         const out: Run[] = [];
         for (let i = from; i < to; i++) {
-          const hit = hits.has(i), last = out[out.length - 1], gap = i > from && !/^[.,!?;:]/.test(toks[i]) ? ' ' : '';
+          const hit = hits.has(i), last = out[out.length - 1], gap = spaceBefore(pub, i, from);
           if (last && !!last.hit === hit) last.t += gap + toks[i];
           else { if (last && gap) { if (last.hit) out.push({ t: gap }); else last.t += gap; } out.push({ t: toks[i], ...(hit ? { hit } : {}) }); }
         }
@@ -75,7 +75,7 @@ export function keyPack(kind: PackKind, made: Block[], pub: Data, key: Data): vo
       if (lines) lines.ans = String(key.sentence ?? '');
       return;
     case 'pairs':
-      paras.forEach((p, i) => {
+      paras.slice(1).forEach((p, i) => {
         const item = pub.items?.[i];
         if (item) p.runs = [...p.runs.slice(0, -1), { options: item.options, right: [Number(key.map?.[i])] }];
       });

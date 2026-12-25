@@ -250,7 +250,10 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "pq-matching",
     "name": "Statements to texts",
-    "line": "Learners match statements to texts or people A, B, C and D."
+    "line": "Learners match statements to texts or people A, B, C and D.",
+    "words": [
+     "multiple matching"
+    ]
    }
   ]
  },
@@ -1960,7 +1963,10 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "pq-snake",
     "name": "In a line",
-    "line": "Words hidden in one long line of letters."
+    "line": "Words hidden in one long line of letters.",
+    "words": [
+     "word snake"
+    ]
    }
   ]
  },
@@ -2439,6 +2445,9 @@ export const CARD_DATA: AddCardData[] = [
     "key": "calendar-q",
     "name": "Learners fill it in",
     "line": "Learners add times or events. The app can check them.",
+    "words": [
+     "calendar question"
+    ],
     "startAs": "calendar"
    },
    {

@@ -99,8 +99,10 @@ export function EditorContextMenu({
       const pm = target.closest('.ProseMirror');
       if (!pm || target.closest('input, textarea, select, .gap-pop, .def-pop, .pick-settings, .r-item, .r-add')) return;
       e.preventDefault();
-      // Right-click on a question or other object: select the whole object.
-      const obj = target.closest('[data-node-view-wrapper]') as HTMLElement | null;
+      // Right-click on a question or other object: select the whole object. Not on one inside chosen cells, whose menu is
+      // for all of them.
+      const chosen = editor.state.selection instanceof CellSelection && !!target.closest('.selectedCell');
+      const obj = chosen ? null : (target.closest('[data-node-view-wrapper]') as HTMLElement | null);
       const inText = target.closest('[data-node-view-content]');
       if (obj && pm.contains(obj) && !(inText && obj.contains(inText))) {
         const x0 = e.clientX;

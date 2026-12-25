@@ -27,12 +27,20 @@ export type QuestionNumbers = {
   lines: Record<string, QuestionLine>; // for those in a line with its own number
   hasExample: boolean;
   count: number; // how many numbers were used
+  starts: WeakMap<object, number>; // each numbered list's first number
 };
 
 const isQuestion = (node: JSONContent) => !!node.attrs?.id && !node.attrs.example && NUMBERED_TYPES.includes(node.type ?? '') && !(node.type === 'pq' && node.attrs.kind === 'speaking') && !readOnlyClock(node);
-/** A matching set has a number for each row. */
-const rowsOf = (node: JSONContent) => (node.type === 'match' ? Math.max(1, (node.attrs?.left ?? node.attrs?.pairs ?? []).length) : node.type === 'pq' && node.attrs?.kind === 'matching' ? Math.max(1, (node.attrs.data?.statements ?? []).length) : 1);
-const rowed = (node: JSONContent) => node.type === 'match' || (node.type === 'pq' && node.attrs?.kind === 'matching');
+/** How many numbers a question takes: a matching set and minimal pairs have one for each row. */
+export const rowsOf = (node: JSONContent): number => {
+  const a = node.attrs ?? {};
+  if (node.type === 'match') return Math.max(1, (a.left ?? a.pairs ?? []).length);
+  if (node.type !== 'pq') return 1;
+  // A pair with no word to hear, or one word only, isn't shown to learners yet.
+  if (a.kind === 'pairs') return Math.max(1, ((a.data?.items ?? []) as { say?: string; options?: string[] }[]).filter((it) => it.say?.trim() && (it.options ?? []).filter((o) => o.trim()).length > 1).length);
+  return a.kind === 'matching' ? Math.max(1, (a.data?.statements ?? []).length) : 1;
+};
+const rowed = (node: JSONContent) => node.type === 'match' || (node.type === 'pq' && ['matching', 'pairs'].includes(node.attrs?.kind));
 
 /** The question elements (an example too) in lines and table rows whose number the teacher typed, and that
  * number. “10 people came” is not a numbered line: a bare number counts only when the next or the one
@@ -91,14 +99,26 @@ export function numberQuestions(content: JSONContent | null | undefined, { asExa
   const listed = new Set<string>();
   const lines: Record<string, QuestionLine> = {};
   let hasExample = false;
-  const starts = olStarts(content), typed = content ? typedLines(content) : new Map<JSONContent, { label: string; key: object }>();
+  // A numbered list with questions goes on from the question before it (in a part: from that part's own), so
+  // `last` is the last number given here and `moved` how far the lists after it have to follow.
+  const plainStarts = olStarts(content), starts = new WeakMap<object, number>();
+  let last = 0, moved = 0;
+  const typed = content ? typedLines(content) : new Map<JSONContent, { label: string; key: object }>();
   type Line = { key: number; label: string; ids: string[] };
   const typedAs = new Map<object, Line>();
   const close = (line: Line) => line.ids.forEach((id, at) => { listed.add(id); lines[id] = { key: line.key, label: line.label, at, of: line.ids.length }; });
   const walk = (node: JSONContent, line?: Line) => {
     if (node.type === 'orderedList') {
+      const type = String(node.attrs?.listType ?? '1'), set = typeof node.attrs?.start === 'number' && node.attrs.start !== 1;
+      // A list inside a table or a box keeps the first number the teacher gave it.
+      let start = plainStarts.get(node) ?? (set ? Number(node.attrs!.start) : 1);
+      if (type === '1' && !set && plainStarts.has(node)) {
+        start += moved;
+        if (holdsQuestion(node) && start <= last) { moved += last + 1 - start; start = last + 1; }
+      } else if (type === '1' && set) moved = 0; // the lists after this one go on from the teacher's number
+      starts.set(node, start);
       node.content?.forEach((li, i) => {
-        const own: Line = { key: ++keys, label: listLabel((starts.get(node) ?? 1) + i, String(node.attrs?.listType ?? '1')), ids: [] };
+        const own: Line = { key: ++keys, label: listLabel(start + i, String(node.attrs?.listType ?? '1')), ids: [] };
         li.content?.forEach((c) => walk(c, own));
         close(own);
       });
@@ -109,8 +129,10 @@ export function numberQuestions(content: JSONContent | null | undefined, { asExa
       return;
     }
     if (node.type === 'subTask') {
-      const before = new Set(Object.keys(numbers));
+      const before = new Set(Object.keys(numbers)), outside = [last, moved];
+      last = moved = 0;
       node.content?.forEach((c) => walk(c, line));
+      [last, moved] = [Math.max(outside[0], n), outside[1]];
       const own = Object.keys(numbers).filter((id) => !before.has(id));
       if (own.length === 1 && !listed.has(own[0]) && !hasRows(node, own[0]) && !examples(node)) close({ key: ++keys, label: '', ids: own });
       return;
@@ -129,10 +151,12 @@ export function numberQuestions(content: JSONContent | null | undefined, { asExa
         const said = Number(at.label);
         numbers[id] = said > 0 ? said : at.ids.length ? n : n + 1;
         n = Math.max(n, numbers[id]);
+        last = Math.max(last, numbers[id]);
         at.ids.push(id);
       } else {
         numbers[id] = n + 1;
         n += rowsOf(node);
+        last = n;
       }
     }
     node.content?.forEach((c) => walk(c, line));
@@ -142,8 +166,9 @@ export function numberQuestions(content: JSONContent | null | undefined, { asExa
   // One question in the whole task: nothing to tell apart, so no number.
   const numbered = Object.keys(numbers);
   if (!asExample && !hasExample && numbered.length === 1 && n === 1) listed.add(numbered[0]);
-  return { numbers, listed, lines, hasExample, count: n };
+  return { numbers, listed, lines, hasExample, count: n, starts };
 }
+const holdsQuestion = (node: JSONContent): boolean => isQuestion(node) || !!node.content?.some(holdsQuestion);
 const hasRows = (node: JSONContent, id: string): boolean => (node.attrs?.id === id ? rowsOf(node) > 1 : !!node.content?.some((c) => hasRows(c, id)));
 const examples = (node: JSONContent): boolean => !!node.attrs?.example || !!node.content?.some(examples);
 

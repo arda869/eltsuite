@@ -93,7 +93,7 @@ const cssText = (s: string) => `"${s.replace(/["\\\n\r]/g, ' ').trim()}"`;
 export function readingClass(attrs: BoxAttrs, counts: { items: number; results: number }): { className: string; style: CSSProperties } {
   const style = attrs.style as ReadingStyle;
   const m = moreOf(attrs as never);
-  const vars: Record<string, string | number> = { '--bx-cols': colsOf(style, m), '--bx-n': Math.max(1, Math.min(4, counts.items)) };
+  const vars: Record<string, string | number> = { '--bx-cols': colsOf(style, m, attrs.numbering), '--bx-n': Math.max(1, Math.min(4, counts.items)) };
   const flags: string[] = [];
   if (style === 'interview' && m.speakers === 'names') { vars['--bx-q'] = cssText(m.asks || 'Q'); vars['--bx-a'] = cssText(m.answersName || 'A'); flags.push('names'); }
   if (style === 'profiles') flags.push('ph-' + (m.shape ?? 'round'));
@@ -306,7 +306,7 @@ export const contactOf = (part: JSONContent) => plainWords([...(part.content ?? 
 function Options({ q, name, options, render }: { q: number; name: string; options: { node: JSONContent; k: string }[]; render: (n: JSONContent, k: string) => ReactNode }) {
   const ctx = useContext(Picks);
   // Words with a question or a link in them can't also be a button.
-  const plain = options.every(({ node }) => (node.content ?? []).every((c) => c.type === 'text' && !(c.marks ?? []).some((mk) => ['definition', 'link', 'lessonLink'].includes(mk.type))));
+  const plain = options.every(({ node }) => (node.content ?? []).every((c) => c.type === 'hardBreak' || (c.type === 'text' && !(c.marks ?? []).some((mk) => ['definition', 'link', 'lessonLink'].includes(mk.type)))));
   if (!ctx || !plain) return <>{options.map(({ node, k }) => <ReadingLine key={k} as="option">{(node.content ?? []).map((c, i) => render(c, `${k}.${i}`))}</ReadingLine>)}</>;
   return (
     <div className="bx-options" role="group" aria-label={name || `Question ${q}`}>
