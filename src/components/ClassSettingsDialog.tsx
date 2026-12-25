@@ -354,7 +354,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
           <div className="cs-row cs-tools-row">
             <span>
               Writing tools
-              <span className="hint">The tools learners get when they write messages, notes and shared documents. {LEARNER_TOOLS.filter((t) => tools[t.k]).length} of {LEARNER_TOOLS.length} on.</span>
+              <span className="hint">The tools {terms.learners} get when they write messages, notes and shared documents. {LEARNER_TOOLS.filter((t) => tools[t.k]).length} of {LEARNER_TOOLS.length} on.</span>
             </span>
             <button type="button" className="btn small-btn" onClick={() => setShowTools((v) => !v)}>
               {showTools ? 'Done' : 'Choose…'}

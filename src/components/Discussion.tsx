@@ -25,7 +25,7 @@ import {
   isUnread,
   markSeen,
   muteLearner,
-  nameInNotice,
+  whoToTell,
   nameToShow,
   react,
   readSeen,
@@ -258,11 +258,7 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
     setBusy(true);
     try {
       const tid = await startThread(c.id, c, me, { title: title.trim() || body.trim().slice(0, 60), body, mentions, link });
-      for (const uid of mentions) {
-        const p = people.find((x) => x.uid === uid);
-        const to = p?.learnerId ?? (p ? 'teacher' : '');
-        notify(c.id, { to, fromName: nameInNotice(me, to, c), fromUid: me.uid, what: 'in a discussion', text: body.slice(0, 120), itemId: 'disc', taskId: tid }).catch(() => {});
-      }
+      for (const w of whoToTell(mentions, me, people, c, !me.teacher && s.approval ? 'waits' : 'now')) notify(c.id, { to: w.to, fromName: w.fromName, fromUid: me.uid, what: 'in a discussion', text: body.slice(0, 120), itemId: 'disc', taskId: tid }).catch(() => {});
       setTitle('');
       setLink(null);
       setStarting(false);
@@ -371,26 +367,26 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
     if (t) markSeen(c.id, tid);
   }, [t?.lastAt, c.id, tid]); // eslint-disable-line react-hooks/exhaustive-deps
   const peopleWithTeacher = useMemo(() => people, [people]);
-  if (live === null) return <p className="hint">This discussion isn’t here any more.</p>;
+  if (live === null || (t?.hidden && !me.teacher && t.by !== me.uid)) return <p className="hint">This discussion isn’t here any more.</p>;
   if (!t) return <p className="hint">Loading…</p>;
   const runs = me.teacher && !me.look; // a colleague who can only look has none of the teacher's tools
   const canReply = canPost(c, me) && (!t.locked || me.teacher);
   const visiblePosts = posts.filter((p) => me.teacher || ((!p.hidden || p.by === me.uid) && (p.approved || p.by === me.uid)));
+  // The people mentioned in a reply, and whoever started the discussion.
+  const tell = (text: string, mentions: string[], from: Me, when: 'now' | 'waits' | 'later') => {
+    const known = people.some((p) => p.uid === t.by) ? people : [...people, { uid: t.by, name: t.byName, learnerId: t.teacher ? undefined : t.learnerId }];
+    for (const w of whoToTell([...mentions, t.by], from, known, c, when)) notify(c.id, { to: w.to, fromName: w.fromName, fromUid: me.uid, what: mentions.includes(w.uid) ? 'in a discussion' : `in “${t.title}”`, text: text.slice(0, 120), itemId: 'disc', taskId: tid }).catch(() => {});
+  };
+  const approve = async (p: Post | null) => {
+    const x = p ?? t, from: Me = { uid: x.by, name: x.byName, learnerId: x.learnerId, teacher: x.teacher };
+    await (p ? approvePost(c.id, tid, p.id) : editThread(c.id, tid, { approved: true }));
+    if (!p || !p.edited) tell(x.body, x.mentions ?? [], from, 'later');
+  };
   const send = async (text: string, mentions: string[]) => {
     setBusy(true);
     try {
       await reply(c.id, c, me, tid, text, mentions);
-      for (const uid of mentions) {
-        const p = people.find((x) => x.uid === uid);
-        const to = p?.learnerId ?? (p ? 'teacher' : '');
-        notify(c.id, { to, fromName: nameInNotice(me, to, c), fromUid: me.uid, what: 'in a discussion', text: text.slice(0, 120), itemId: 'disc', taskId: tid }).catch(() => {});
-      }
-      // tell the thread's author too, unless they wrote the reply
-      if (t.by !== me.uid && !mentions.includes(t.by)) {
-        const author = people.find((x) => x.uid === t.by);
-        const to = t.teacher ? 'teacher' : author?.learnerId ?? t.learnerId ?? '';
-        notify(c.id, { to, fromName: nameInNotice(me, to, c), fromUid: me.uid, what: `in “${t.title}”`, text: text.slice(0, 120), itemId: 'disc', taskId: tid }).catch(() => {});
-      }
+      tell(text, mentions, me, !me.teacher && s.approval ? 'waits' : 'now');
       if (!me.teacher && s.approval) setMsg('Posted. Your teacher will see it first and approve it.');
     } finally {
       setBusy(false);
@@ -404,7 +400,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
     const id = p?.id ?? 'thread', person = learnerOf(item.by), first = item.byName.split(' ')[0];
     const remove = () => void ask(p ? 'Delete this reply? You can’t undo this.' : 'Delete the whole discussion? Every reply in it goes too. You can’t undo this.', { ok: 'Delete', danger: true }).then((yes) => { if (yes) void (p ? deletePost(c.id, tid, p) : deleteThread(c.id, tid).then(onBack)); });
     const more: MenuItem[] = [
-      ...(own && p ? [{ label: 'Edit', icon: 'edit', onClick: () => setEditing(p.id) }] : []),
+      ...(own && p && canPost(c, me) ? [{ label: 'Edit', icon: 'edit', onClick: () => setEditing(p.id) }] : []),
       ...(runs && !p ? [
         { label: t.pinned ? 'Unpin' : 'Pin to the top', icon: 'pin', onClick: () => void editThread(c.id, tid, { pinned: !t.pinned }) },
         { label: t.locked ? 'Open it for replies' : 'Close it to new replies', icon: t.locked ? 'unlock' : 'lock', onClick: () => void editThread(c.id, tid, { locked: !t.locked }) },
@@ -417,13 +413,13 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
     ] as MenuItem[];
     return (
       <span className="post-tools">
-        {runs && !item.approved && <button type="button" className="btn small-btn primary" onClick={() => void (p ? approvePost(c.id, tid, p.id) : editThread(c.id, tid, { approved: true }))}>Approve</button>}
+        {runs && !item.approved && <button type="button" className="btn small-btn primary" onClick={() => void approve(p)}>Approve</button>}
         {runs && !own && !item.teacher && (
           <button type="button" className={'btn small-btn' + (feedbackFor === id ? ' on' : '')} aria-pressed={feedbackFor === id} onClick={() => setFeedbackFor(feedbackFor === id ? null : id)}>
             {feedbackFor === id ? 'Done' : 'Correct the language'}
           </button>
         )}
-        {more.length > 0 && <MoreButton label={p ? `More for ${writer(item, me, c)}’s reply` : 'More for this discussion'} items={() => more} />}
+        {more.length > 0 && <MoreButton label={p ? own ? 'More for your reply' : `More for ${writer(item, me, c)}’s reply` : 'More for this discussion'} items={() => more} />}
       </span>
     );
   };
@@ -443,7 +439,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
           </header>
           {!p && <h2 className="thread-title">{t.title}</h2>}
           {p && editing === p.id ? (
-            <Composer people={people} placeholder="Your reply" initial={p.body} submitLabel="Save" onCancel={() => setEditing(null)} onSend={async (text) => (await editPost(c.id, tid, p.id, text), setEditing(null))} />
+            <Composer people={people} placeholder="Your reply" initial={p.body} submitLabel="Save" onCancel={() => setEditing(null)} onSend={async (text) => (await editPost(c.id, c, me, tid, p, text), setEditing(null))} />
           ) : (
             <div className="post-text" data-bk={'post:' + (p ? p.id : 'op')}>
               <PostBody text={x.body} people={peopleWithTeacher} me={me.uid} />

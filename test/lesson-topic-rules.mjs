@@ -29,6 +29,10 @@ try {
   const all = async (assert) => { for (const read of reads) await assert(read()); };
   const topic = (d) => admin((db) => updateDoc(doc(db, 'classes/c1/topics/t1'), d)), live = (d) => admin((db) => setDoc(doc(db, 'classes/c1/live/state'), d));
   await all(assertSucceeds); // as today
+  // A reply a learner changes can go back to wait for the teacher, and never approves itself.
+  const reply = doc(mia, 'classes/c1/threads/d1/posts/p1');
+  await admin((db) => setDoc(doc(db, 'classes/c1/threads/d1/posts/p1'), { by: 'learner', body: 'a', approved: true, hidden: false }));
+  await assertSucceeds(updateDoc(reply, { body: 'b', edited: 1 })); await assertSucceeds(updateDoc(reply, { body: 'c', approved: false })); await assertFails(updateDoc(reply, { body: 'd', approved: true }));
   for (const [run, taskId] of [['r1', 'b'], ['r2', 'a']]) { await admin(async (db) => { await setDoc(doc(db, 'classes/c1/activities', run), { itemId: 'i1', taskId }); await setDoc(doc(db, 'classes/c1/activities', run, 'views/stranger'), {}); }); await assertFails(getDoc(doc(as('stranger'), 'classes/c1/activities', run, 'views/stranger'))); }
   for (const shut of [{ hidden: true, locked: false }, { hidden: false, locked: true }]) {
     await live({ teaching: false }); await topic(shut); await all(assertFails);

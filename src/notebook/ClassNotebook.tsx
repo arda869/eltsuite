@@ -44,7 +44,9 @@ export function ClassNotebook({ classId, me, lessons, away, lessonsReady = true,
   const access = useNotebookAccess(classId, me.uid);
   const teacher = me.teacher && access.role !== 'learner';
   const writes = !!access.role && access.role !== 'viewer' && !archived && !access.archived;
-  const tree = useTree(classId, teacher, !!access.role);
+  const all = useTree(classId, teacher, !!access.role);
+  // A page already open, or the last one they had here, goes with its lesson's section.
+  const tree = useMemo(() => (away?.length ? { ...all, pages: all.pages.filter((p) => !away.some((i) => lessonSection(i) === p.sid)) } : all), [all, away]);
   const ready = tree.loaded && lessonsReady;
   const tabs = useMemo(() => tabsOf(tree, lessons, teacher).filter((t) => (!only || t.id === start?.sid) && !away?.includes(t.itemId ?? t.doc?.itemId ?? '')), [tree, lessons, away, teacher, only, start?.sid]);
   const [place, setPlace] = useState<Place>({ sid: start?.sid ?? '', pid: start?.pid ?? null });

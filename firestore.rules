@@ -964,7 +964,9 @@ service cloud.firestore {
                 && get(/databases/$(database)/documents/classes/$(classId)/threads/$(tid)).data.locked == false);
           allow update: if teachesClass(classId)
             || (memberOf(classId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions', 'reported']))
-            || (discCanPost() && resource.data.by == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body', 'edited', 'mentions', 'reactions', 'reported']));
+            || (discCanPost() && resource.data.by == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body', 'edited', 'mentions', 'reactions', 'reported', 'approved'])
+                // a changed reply can go back to wait for the teacher, never approve itself
+                && (request.resource.data.approved == resource.data.approved || request.resource.data.approved == false));
           allow delete: if teachesClass(classId) || (signedIn() && resource.data.by == request.auth.uid);
         }
       }

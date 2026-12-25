@@ -27,3 +27,12 @@ test('deleting a reply takes one off the count, unless it was never counted', as
   await D.deletePost('c', 't', { id: 'p', approved: true }); assert.deepEqual(counted(), [-1]);
   await D.deletePost('c', 't', { id: 'p', approved: false }); assert.deepEqual(counted(), []);
 });
+test('when the teacher reads posts first, a reply a learner changes waits for them again', async () => {
+  const edit = async (me, approval, body) => { await D.editPost('c', { discussion: { approval } }, me, 't', { id: 'p', body: 'old', approved: true }, body); return globalThis.__calls.splice(0).map((x) => x[2].approved ?? x[2].replyCount?.add ?? null); };
+  assert.deepEqual(await edit(leo, true, 'new'), [false, -1]); assert.deepEqual(await edit(leo, true, 'old'), [null]);
+  assert.deepEqual(await edit(leo, false, 'new'), [null]); assert.deepEqual(await edit(ann, true, 'new'), [null]);
+});
+test('while a post waits for the teacher, no classmate gets a notice with its words; they do once it is approved', () => {
+  const people = [{ uid: 'mia', learnerId: 'm' }, { uid: 'leo', learnerId: 'l' }, { uid: 'ann' }], to = (when) => D.whoToTell(['l_m', 'ann', 'mia', 'leo', 'gone'], leo, people, c, when).map((x) => [x.to, x.fromName]);
+  assert.deepEqual(to('now'), [['m', 'Leo'], ['teacher', 'Leo Park']]); assert.deepEqual(to('waits'), [['teacher', 'Leo Park']]); assert.deepEqual(to('later'), [['m', 'Leo']]);
+});
