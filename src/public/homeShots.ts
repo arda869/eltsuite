@@ -25,7 +25,7 @@ export const HOME_SHOTS = {
   partners: { src: '/shots/home-partners.webp', alt: 'Learner A’s page and Learner B’s: the same table of trips, each with gaps where only the other has the answer.', w: 1000, h: 720 } as Picture,
   ai: win('home-ai', 'A task drafted with AI. Its own second look has crossed out some words and put better ones beside them, with a note to say why.'),
   exam: { src: '/shots/home-exam.webp', alt: 'A lesson in the Exam Prep look: Part 1, a short note about a lost cat, with numbered questions and a choice of answers.', w: 582, h: 470 } as Picture,
-  everyday: { src: '/shots/home-everyday.webp', alt: 'The same task in the regular look.', w: 582, h: 470 } as Picture,
+  everyday: { src: '/shots/home-everyday.webp', alt: 'The same note about a lost cat and its two questions, in the regular look.', w: 582, h: 470 } as Picture,
   young: { src: '/shots/home-young.webp', alt: 'The same task in the Young learner look, with bigger words and a picture by the instruction.', w: 582, h: 470 } as Picture,
   sheet1: page('home-sheet1', 'The printed cards for “What would you do?”: a story with a decision to make on each card.'),
   sheet2: page('home-sheet2', 'The printed worksheet “Have you ever? Snakes and ladders”, with how to play and the board.'),

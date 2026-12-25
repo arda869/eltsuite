@@ -4026,14 +4026,14 @@ const J = {
     return s;
   },
 
-  'Public header and footer: five places, a quiet Sign in, one main button, the learners’ link, and Sign in on a phone without opening the menu': async (b) => {
+  'Public header and footer: four places, a quiet Sign in, one main button, the learners’ link, and Sign in on a phone without opening the menu': async (b) => {
     const ctx=await b.newContext({viewport:{width:1440,height:900}}),p=await ctx.newPage(),errors=[];
     p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
     await p.goto(BASE+'/pricing');
     const nav=p.getByRole('navigation',{name:'Main navigation'});
-    await nav.getByRole('link',{name:'About'}).waitFor();
+    await nav.getByRole('link',{name:'For schools'}).waitFor();
     const names=(await nav.locator(':scope > a').allInnerTexts()).map(t=>t.trim());
-    if(names.join('|')!=='Home|Resource Hub|Tour|Pricing|About')throw Error('Header places are not Home, Resource Hub, Tour, Pricing, About: '+names.join('|'));
+    if(names.join('|')!=='Resource Hub|Tour|For schools|Pricing')throw Error('Header places are not Resource Hub, Tour, For schools, Pricing: '+names.join('|'));
     if(await nav.locator('a[aria-current="page"]').innerText()!=='Pricing')throw Error('The current page is not marked');
     const line=await nav.locator('a[aria-current="page"]').evaluate(e=>getComputedStyle(e).borderBottomStyle+' '+getComputedStyle(e).borderBottomWidth);
     if(line!=='solid 2px')throw Error('The current page is not underlined: '+line);
@@ -4063,7 +4063,7 @@ const J = {
       if(!box||box.y+box.height>64||box.x+box.width>w)throw Error('Sign in is not in the phone bar at '+w);
       if(await nav.isVisible())throw Error('The menu is open before it is asked for');
       await bar.getByRole('button',{name:'Menu'}).click();
-      for(const n of ['Home','Resource Hub','Tour','Pricing','About','Ask for an invitation','Learner? Join a class'])if(!await nav.getByRole(n==='Ask for an invitation'?'button':'link',{name:n,exact:true}).isVisible())throw Error(n+' is not in the phone menu at '+w);
+      for(const n of ['Resource Hub','Tour','For schools','Pricing','Ask for an invitation','Learner? Join a class'])if(!await nav.getByRole(n==='Ask for an invitation'?'button':'link',{name:n,exact:true}).isVisible())throw Error(n+' is not in the phone menu at '+w);
       if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Header overflows at '+w);
       await axe(p,'Public header phone menu '+w,A11Y_FOUND);
       await p.keyboard.press('Escape');
@@ -4134,7 +4134,7 @@ const J = {
     if((await hero.locator('.hp-ways h2').allInnerTexts()).join('|')!=='Online|In class, with phones|On paper')throw Error('The three ways to teach are not named');
     // The parts of the page, in order.
     const parts=await p.locator('main > section').evaluateAll(l=>l.map(e=>e.id).filter(Boolean));
-    if(parts.join('|')!=='hub|activities|worksheets|classes|language|ai|questions')throw Error('The parts are not in the agreed order: '+parts.join('|'));
+    if(parts.join('|')!=='live|hub|activities|worksheets|classes|language|ai|questions')throw Error('The parts are not in the agreed order: '+parts.join('|'));
     if(await p.locator('#hub').getByRole('link',{name:'Browse the Resource Hub'}).getAttribute('href')!=='/resources')throw Error('Browse the Resource Hub does not go to /resources');
     // The same task in the three looks a class can have.
     await loaded(p.locator('#classes'),3);
@@ -4181,7 +4181,7 @@ const J = {
         await m.waitForFunction(()=>document.querySelector('.hp-game-wide video').ended,null,{timeout:15000}).catch(()=>{throw Error('The clip did not play to its end')});
         if(await clip.evaluate(v=>v.duration)>5.2)throw Error('A clip is longer than five seconds');
         await m.waitForTimeout(800);if(!await clip.evaluate(v=>v.ended))throw Error('The clip starts again by itself');
-        await m.mouse.move(5,5);await m.locator('.hp-game-wide .hp-pic').hover();
+        await m.mouse.move(5,5);await m.locator('.hp-game-wide .hp-pic').first().hover();
         await m.waitForFunction(()=>!document.querySelector('.hp-game-wide video').ended,null,{timeout:4000}).catch(()=>{throw Error('Pointing at the clip does not play it again')});
       }else if(await clip.evaluate(v=>v.classList.contains('on')))throw Error('A clip that can’t play covers its picture');
     }finally{await moving.close();}
@@ -4457,7 +4457,7 @@ const J = {
     await p.locator('.frame-body .ProseMirror').first().waitFor();
     await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'})))));
     if(await p.getByRole('button',{name:'Edit task'}).count())await p.getByRole('button',{name:'Edit task'}).first().click();
-    await p.locator('.ProseMirror[aria-label=Task]').first().evaluate(el=>{el.editor.chain().focus('end').insertContent({type:'paragraph',content:[{type:'picture',attrs:{src:'/shots/home-editor.webp',w:300}}]}).run();});
+    await p.locator('.ProseMirror[aria-label=Task]').first().evaluate(el=>{el.editor.chain().focus('end').insertContent({type:'paragraph',content:[{type:'picture',attrs:{src:'/shots/home-timeline.webp',w:300}}]}).run();});
     const pic=p.locator('.pic-node .pic').last();await pic.scrollIntoViewIfNeeded();await pic.click();
     const pop=p.locator('.el-panel');await pop.waitFor();await p.waitForTimeout(300);
     const box=await pop.evaluate(e=>{const r=e.getBoundingClientRect();const bar=document.querySelector('.topbar')?.getBoundingClientRect();return {top:r.top,bottom:r.bottom,scroll:e.scrollHeight-e.clientHeight,bar:bar?bar.bottom:0,vh:innerHeight};});
@@ -4737,9 +4737,9 @@ const J = {
     const ctx=await b.newContext(),p=await ctx.newPage(),errors=[];
     p.on('pageerror',e=>errors.push(e.message));
     await p.goto(BASE+'/');
-    const shots=await p.evaluate(async()=>(await import('/src/public/shots.ts')).SHOTS);
-    const want=['t2','t5','d1After','d3Screen','d4After','r1','r7','r8'];
-    if(Object.keys(shots).join('|')!==want.join('|'))throw Error('The Tour’s shots are not the agreed set');
+    const shots=await p.evaluate(async()=>Object.fromEntries(Object.entries((await import('/src/public/shots.ts')).SHOTS).map(([k,v])=>[k,v.of])));
+    const want=['classes','hub','recording','board','balloon','live','calendar','print','results','team','teachers','plan','ai','language'];
+    if(Object.keys(shots).join('|')!==want.join('|'))throw Error('The public pages’ shots are not the agreed set: '+Object.keys(shots).join('|'));
     const home=await p.evaluate(async()=>(await import('/src/public/homeShots.ts')).HOME_SHOTS);
     if(Object.keys(home).length!==20)throw Error('The home page’s pictures are not the agreed twenty');
     for(const [key,shot] of [...Object.entries(shots),...Object.entries(home)]){

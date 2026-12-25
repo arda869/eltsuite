@@ -18,6 +18,6 @@ export const SHOTS = {
   team: { of: site('site-team', 'People: colleagues who are around now, chats with them, and the files they shared lately.'), part: [372, 74, 1068, 800], phone: [396, 90, 600, 380], tone: 'rose' },
   teachers: { of: site('site-admin-teachers', 'Organisation admin: the seven teachers at a school, with each one’s classes, learners and space.'), part: [320, 80, 1120, 800], phone: [330, 90, 600, 560], tone: 'blue' },
   plan: { of: site('site-plan', 'A plan for the spring term, written by three teachers. Two of them have left comments on the speaking activities.'), part: [290, 90, 1150, 620], phone: [1150, 90, 290, 360], tone: 'blue' },
-  ai: { of: HOME_SHOTS.ai, part: [190, 207, 1080, 553], phone: [255, 455, 620, 300], tone: 'peach' },
+  ai: { of: HOME_SHOTS.ai, part: [190, 100, 1080, 660], phone: [255, 455, 620, 300], tone: 'peach' },
   language: { of: HOME_SHOTS.language, part: [0, 0, 960, 723], phone: [100, 100, 740, 560], tone: 'blue' },
 } satisfies Record<string, Panel>;
