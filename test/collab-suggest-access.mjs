@@ -12,6 +12,8 @@ const db = getFirestore(), rt = getDatabase(), read = async (p) => (await rt.ref
 
 await db.doc('sharedDocs/f1').set({ owner: 'ann', docKey: 'k1', kind: 'doc', members: { bob: { role: 'suggest' }, cat: { role: 'edit' } } });
 await db.doc('sharedDocs/f2').set({ owner: 'ann', docKey: 'k2', kind: 'doc', members: { cat: { role: 'edit' } } });
+await db.doc('sharedDocs/f3').set({ owner: 'ann', docKey: 'k3', kind: 'doc', members: {} });
+await db.doc('sharedDocs/f4').set({ owner: 'dan', docKey: 'k3', kind: 'doc', members: {} }); // a second record of the same document
 await db.doc('classes/c1').set({ teacherId: 'ann' });
 await db.doc('classes/c1/members/lea').set({ learnerId: 'lea' });
 await db.doc('classes/c1/collabs/d1').set({ scope: 'class', modes: ['suggest', 'comment'], kind: 'doc' });
@@ -20,16 +22,17 @@ await db.doc('classes/c1/items/i1').set({ type: 'lesson' });
 await db.doc('classes/c1/items/i1/tasks/t1').set({ content: { type: 'doc', content: [{ type: 'collab', attrs: { docKey: 'd1', start, textSize: 10.5 } }] } });
 // As it was kept before: somebody who can only suggest could write, from a change later than the file's own.
 const later = Date.now() + 1;
-await rt.ref().update({ 'collabAccess/k1': { read: { ann: true, bob: true, cat: true }, edit: { ann: true, bob: true, cat: true }, version: later }, 'collabAccessIndex/k1': { keys: { k1: true }, version: later }, 'collabAccess/d1': { read: { ann: true, lea: true }, edit: { ann: true, lea: true }, version: 5 }, 'collabAccessIndex/d1': { keys: { d1: true }, version: 5 }, 'collabAccess/k2/version': 5, 'collab/k1/u/a': { u: 'x' } });
+await rt.ref().update({ 'collabAccess/k1': { read: { ann: true, bob: true, cat: true }, edit: { ann: true, bob: true, cat: true }, version: later }, 'collabAccessIndex/k1': { keys: { k1: true }, version: later }, 'collabAccess/d1': { read: { ann: true, lea: true }, edit: { ann: true, lea: true }, version: 5 }, 'collabAccessIndex/d1': { keys: { d1: true }, version: 5 }, 'collabAccess/k2/version': 5, 'collabAccess/k3': { read: { dan: true }, edit: { dan: true }, version: 5 }, 'collabAccessIndex/k3': { keys: { k3: true }, version: 5 }, 'collab/k1/u/a': { u: 'x' } });
 await new Promise((r) => setTimeout(r, 5));
 
-assert.deepEqual(await refreshSuggestAccess(db, rt), { done: false, files: 1, lessons: 1, starts: 1 });
+assert.deepEqual(await refreshSuggestAccess(db, rt), { done: false, files: 3, lessons: 1, starts: 1 });
 assert.equal(await read('collabAccess/k1/edit/bob'), true, 'a rehearsal writes nothing');
-assert.deepEqual(await refreshSuggestAccess(db, rt, { write: true }), { done: false, files: 1, lessons: 1, starts: 1 });
+assert.deepEqual(await refreshSuggestAccess(db, rt, { write: true }), { done: false, files: 3, lessons: 1, starts: 1 });
 assert.deepEqual(await read('collabAccess/k1/edit'), { ann: true, cat: true });
 assert.deepEqual(await read('collabAccess/k1/suggest'), { bob: true });
 assert.deepEqual(await read('collabAccess/d1/edit'), { ann: true });
 assert.deepEqual(await read('collabAccess/d1/suggest'), { lea: true });
+assert.deepEqual(await read('collabAccess/k3/edit'), { ann: true }, 'for the record it was made for');
 assert.deepEqual(await read('collab/k1/u/a'), { u: 'x' }, 'what is written stays');
 assert.deepEqual(await read('collabAccess/k2'), { version: 5 }, 'other documents are left alone');
 const kept = (await db.doc('classes/c1/collabs/d1').get()).data();

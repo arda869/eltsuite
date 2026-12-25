@@ -3,6 +3,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { getDatabase } from 'firebase-admin/database';
 import { isDeepStrictEqual } from 'node:util';
 import { syncNotebookAccess } from './notebook.js';
+import { documentKey, ownerOf, teachersOf } from './owner.js';
 
 const RTDB = 'https://lesson-lit-default-rtdb.asia-southeast1.firebasedatabase.app';
 const safeKey = key => typeof key === 'string' && /^[A-Za-z0-9_~-]{1,150}$/.test(key);
@@ -51,7 +52,7 @@ async function writeAccess(realtime, baseKey, entries, revision) {
   const claimed = await indexRef.transaction(current => {
     if (current?.version > version) return undefined;
     previous = current?.keys ?? {};
-    return { keys: Object.fromEntries(Object.keys(entries).map(key => [key, true])), version };
+    return { ...(current?.owner ? { owner: current.owner, links: current.links ?? null } : {}), keys: Object.fromEntries(Object.keys(entries).map(key => [key, true])), version };
   });
   if (claimed?.committed === false) return { skipped: true };
   const keys = new Set([...Object.keys(previous), ...Object.keys(entries)]);
@@ -63,11 +64,23 @@ async function writeAccess(realtime, baseKey, entries, revision) {
   return { keys: Object.keys(entries).length };
 }
 
+const fileRecord = file => ({ record: `sharedDocs/${file.id}`, by: file.get('owner'), made: file.createTime?.toMillis?.() });
+const isOwner = (kept, record, by) => !!kept?.owner && kept.owner.record === record && kept.owner.by === by;
+function addGrants(entries, more) {
+  for (const [key, grants] of Object.entries(more)) {
+    if (!entries[key]) entries[key] = grants;
+    else for (const capability of Object.keys(grants)) Object.assign(entries[key][capability], grants[capability]);
+  }
+}
+
 export async function syncSharedDocumentAccess(db, realtime, docId, changedAt = 0) {
   const snapshot = await db.doc(`sharedDocs/${docId}`).get();
   if (!snapshot.exists) return { skipped: true };
   const data = snapshot.data();
-  if (!safeKey(data.docKey)) return { skipped: true };
+  if (!documentKey(data.docKey)) return { skipped: true };
+  // Only the file the words were made for says who may open them.
+  const kept = await ownerOf(db, realtime, data.docKey, fileRecord(snapshot));
+  if (!isOwner(kept, `sharedDocs/${docId}`, data.owner)) return { skipped: true };
   const access = await sharedDocumentAccess(db, data);
   const entries = { [data.docKey]: access };
   if (!data.deletedAt && !data.purgingAt && !data.purgeRequestedAt) {
@@ -76,16 +89,12 @@ export async function syncSharedDocumentAccess(db, realtime, docId, changedAt = 
       const registry = await db.doc(`classes/${classId}/collabs/${data.docKey}`).get();
       if (!registry.exists) continue;
       const inline = await inlineDocumentAccess(db, classId, { ...registry.data(), docKey: data.docKey });
-      for (const [key, grants] of Object.entries(inline)) {
-        if (!entries[key]) entries[key] = grants;
-        else for (const capability of Object.keys(access)) Object.assign(entries[key][capability], grants[capability] ?? {});
-      }
+      addGrants(entries, inline);
     }
   }
   return writeAccess(realtime, data.docKey, entries, Math.max(changedAt, snapshot.updateTime?.toMillis?.() ?? 0));
 }
 
-const teacherIds = c => [c.teacherId, ...Object.entries(c.coTeachers ?? {}).filter(([, t]) => t?.role === 'co').map(([uid]) => uid)].filter(Boolean);
 const withTeachers = (access, teachers) => { for (const uid of teachers) { grant(access, uid, 'edit'); add(access.flags, uid); } return access; };
 const memberId = member => member.get('learnerId') || member.id;
 
@@ -93,13 +102,13 @@ export async function inlineDocumentAccess(db, classId, registry) {
   const cls = await db.doc(`classes/${classId}`).get();
   if (!cls.exists || !registry) return {};
   const c = cls.data();
-  const teachers = teacherIds(c);
+  const teachers = teachersOf(c);
   const members = (await cls.ref.collection('members').get()).docs;
   const sets = (await cls.ref.collection('groupSets').orderBy('createdAt').get()).docs;
   const set = sets.find(s => s.id === registry.groupSet) ?? sets[0];
   const groups = set?.get('groups') ?? [];
   const base = registry.docKey;
-  if (!safeKey(base)) return {};
+  if (!documentKey(base)) return {};
   const modes = Array.isArray(registry.modes) ? registry.modes : ['edit'];
   const learnerRole = modes.includes('edit') ? 'edit' : modes.includes('suggest') ? 'suggest' : modes.includes('comment') ? 'comment' : 'view';
   const access = withTeachers(empty(), teachers);
@@ -147,14 +156,31 @@ export async function inlineDocumentAccess(db, classId, registry) {
 }
 
 export async function syncInlineDocumentAccess(db, realtime, classId, baseKey, changedAt = 0) {
-  if (!safeKey(classId) || !safeKey(baseKey)) return { skipped: true };
+  if (!safeKey(classId) || !documentKey(baseKey)) return { skipped: true };
   const snap = await db.doc(`classes/${classId}/collabs/${baseKey}`).get();
   const registry = snap.exists ? { ...snap.data(), docKey: baseKey } : null;
-  if (registry?.fileDoc) return syncSharedDocumentAccess(db, realtime, registry.fileDoc, changedAt);
-  const linked = await db.collection('sharedDocs').where('docKey', '==', baseKey).limit(1).get();
-  if (!linked.empty) return syncSharedDocumentAccess(db, realtime, linked.docs[0].id, changedAt);
-  const entries = await inlineDocumentAccess(db, classId, registry);
+  const teacher = registry && (await db.doc(`classes/${classId}`).get()).data()?.teacherId;
+  const kept = await ownerOf(db, realtime, baseKey, teacher ? { record: `classes/${classId}`, by: teacher, made: snap.createTime?.toMillis?.() ?? Date.now() } : null);
+  if (kept?.owner.record.startsWith('sharedDocs/')) return syncSharedDocumentAccess(db, realtime, kept.owner.record.slice(11), changedAt);
+  const entries = kept ? await classDocumentAccess(db, realtime, baseKey, kept, classId) : {};
   return writeAccess(realtime, baseKey, entries, Math.max(changedAt, snap.updateTime?.toMillis?.() ?? 0));
+}
+
+/** A class's own document, in that class and in the others it is used in too (“The same one”, when a task is copied).
+    Another class counts while its teacher teaches the class the document belongs to; once that class has gone, when
+    it still counted then. */
+async function classDocumentAccess(db, realtime, baseKey, kept, classId) {
+  const home = kept.owner.record.slice(8), links = kept.links ?? {}, entries = {};
+  const owner = (await db.doc(`classes/${home}`).get()).data();
+  const there = owner?.teacherId === kept.owner.by, teachers = there ? teachersOf(owner) : [];
+  for (const id of new Set([home, ...Object.keys(links), classId])) {
+    const uid = (await db.doc(`classes/${id}`).get()).data()?.teacherId ?? null;
+    const counts = !!uid && (id === home ? there : there ? teachers.includes(uid) : links[id] === uid);
+    if (id !== home && there && (links[id] ?? null) !== (counts ? uid : null)) await realtime.ref(`collabAccessIndex/${baseKey}/links/${id}`).set(counts ? uid : null);
+    const registry = counts && await db.doc(`classes/${id}/collabs/${baseKey}`).get();
+    if (registry && registry.exists) addGrants(entries, await inlineDocumentAccess(db, id, { ...registry.data(), docKey: baseKey }));
+  }
+  return entries;
 }
 
 export async function refreshClassDocumentAccess(db, realtime, classId, changedAt = 0) {
@@ -172,7 +198,10 @@ export const sharedDocumentAccessChanged = onDocumentWritten({ document: 'shared
   const afterKey = event.data?.after.get('docKey');
   const db = getFirestore(), realtime = getDatabase(undefined, RTDB);
   const changedAt = Date.parse(event.time ?? '') || Date.now();
-  if (safeKey(beforeKey) && beforeKey !== afterKey) await writeAccess(realtime, beforeKey, {}, changedAt);
+  if (documentKey(beforeKey) && beforeKey !== afterKey) {
+    const kept = await ownerOf(db, realtime, beforeKey, fileRecord(event.data.before));
+    if (isOwner(kept, `sharedDocs/${event.params.docId}`, before.owner)) await writeAccess(realtime, beforeKey, {}, changedAt);
+  }
   if (event.data?.after.exists) await syncSharedDocumentAccess(db, realtime, event.params.docId, changedAt);
 });
 

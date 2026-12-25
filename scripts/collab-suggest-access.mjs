@@ -1,7 +1,8 @@
 // Once, after the release that has suggestions saved by the server (functions/collab/suggest.js): works out again who may
 // do what in the documents somebody can only suggest in, with the code the server uses for every change of sharing
 // (functions/collab/access.js), and keeps the starting text of those lessons' documents with the class, as saving the
-// lesson now does. It adds and replaces grants; no document, word or comment is touched.
+// lesson now does. A document that more than one record names is worked out again too, for the record it was made for
+// (functions/collab/owner.js). It adds and replaces grants; no document, word or comment is touched.
 //
 //   node scripts/collab-suggest-access.mjs           says what it would do and writes nothing
 //   node scripts/collab-suggest-access.mjs --write   does it: only in the deploy workflow, or against the emulators
@@ -14,10 +15,14 @@ const blocks = (node, out = []) => { if (node?.type === 'collab' && node.attrs?.
 
 export async function refreshSuggestAccess(db, realtime, { write = false, log = () => {} } = {}) {
   if ((await db.doc(DONE).get()).exists) return { done: true, files: 0, lessons: 0, starts: 0 };
-  const files = (await db.collection('sharedDocs').select('members', 'classes').get()).docs
-    .filter((d) => [...Object.values(d.get('members') ?? {}), ...Object.values(d.get('classes') ?? {})].some((m) => m?.role === 'suggest')).map((d) => d.id);
-  const lessons = (await db.collectionGroup('collabs').select('modes', 'scope', 'fileDoc', 'start').get()).docs
-    .filter((d) => d.ref.path.startsWith('classes/') && (only(d.get('modes')) || (d.get('scope') === 'solo' && d.get('modes')?.includes('suggest'))));
+  const allFiles = (await db.collection('sharedDocs').select('docKey', 'members', 'classes').get()).docs;
+  const allLessons = (await db.collectionGroup('collabs').select('modes', 'scope', 'fileDoc', 'start').get()).docs.filter((d) => d.ref.path.startsWith('classes/'));
+  const named = new Map();
+  for (const key of [...allFiles.map((d) => d.get('docKey')), ...allLessons.filter((d) => !d.get('fileDoc')).map((d) => d.id)]) if (key) named.set(key, (named.get(key) ?? 0) + 1);
+  const twice = (key) => named.get(key) > 1;
+  const files = allFiles
+    .filter((d) => twice(d.get('docKey')) || [...Object.values(d.get('members') ?? {}), ...Object.values(d.get('classes') ?? {})].some((m) => m?.role === 'suggest')).map((d) => d.id);
+  const lessons = allLessons.filter((d) => ((twice(d.id) && !d.get('fileDoc')) || only(d.get('modes')) || (d.get('scope') === 'solo' && d.get('modes')?.includes('suggest'))));
   // The starting text, for the ones learners can’t start themselves.
   const wanted = new Map();
   for (const d of lessons) if (only(d.get('modes')) && !d.get('fileDoc') && d.get('start') === undefined) { const c = d.ref.parent.parent.id; wanted.set(c, new Map([...(wanted.get(c) ?? []), [d.id, d.ref]])); }
