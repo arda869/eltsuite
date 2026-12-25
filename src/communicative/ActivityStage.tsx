@@ -88,13 +88,13 @@ function fmt(total: number) { const t = Math.max(0, Math.round(total)); return `
 // The timer is a classroom tool, not an activity: just the timer and its own controls, with no game box,
 // players or progress, and nothing started for the class.
 type TimerProps = { config: ActivityConfig; teacher: boolean; run?: TimerRun; onRun?: (timer: TimerRun) => void };
-export function TimerTool({ config: c, teacher, run, onRun }: TimerProps) {
+export function TimerTool({ config: c, teacher, classId = '' }: { config: ActivityConfig; teacher: boolean; classId?: string }) {
+  const { run, onRun } = useClassTimer(classId, c.id, teacher);
   return <section className={`ca ca-kind-speaking ${c.settings.timerSize === 'inline' ? 'ca-inline' : 'ca-timer-only'} ca-pal-${c.settings.colours ?? 'class'}`} aria-label={ACTIVITY_LABELS[c.kind]}><SimpleTimer config={c} teacher={teacher} run={run} onRun={onRun} /></section>;
 }
 /** A timer in a task, outside a live activity: its caption follows the task's Interaction when the page knows it. */
 export function TimerNode({ node, teacher, classId = '' }: { node: JSONContent; teacher: boolean; classId?: string }) {
-  const shared = useClassTimer(classId, String(node.attrs?.id ?? ''), teacher);
-  return <TimerTool config={configFromNode(node, useTaskInteraction())} teacher={teacher} {...shared} />;
+  return <TimerTool config={configFromNode(node, useTaskInteraction())} teacher={teacher} classId={classId} />;
 }
 export function SimpleTimer({ config: c, teacher, run, onRun }: TimerProps) {
   const down = c.settings.timerDirection !== 'up', total = c.settings.seconds ?? 60;
@@ -423,7 +423,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       break;
   }
   // A timer is just the timer, large or in the line: no game box, no header, no waiting for the teacher to press Start.
-  if (c.kind === 'speaking') return <TimerTool config={c} teacher={teacher} />;
+  if (c.kind === 'speaking') return <TimerTool config={c} teacher={teacher} classId={classId} />;
   // The teacher's commands: the one next step, then Reset and End. In a lesson taught live they sit in the
   // right-hand pane with the learners; in a preview, with no pane, they are under the activity.
   const nextStep: PaneCommand | undefined = (c.kind === 'cue' && c.items.length < 2 && running) ? undefined : (!running||['cue','spot','opinion','strips','dominoes','memory','bingo','ranking','languageMaze','logicGrid','formFill','passWrite','tiles','snap','goFish','ships','secretPicture'].includes(c.kind)||c.kind in PAIR_REVEAL_LABEL) ? { label: s.phase === 'ready' ? 'Start' : running ? (['cue','spot'].includes(c.kind)?'Compare versions':c.kind==='opinion'?'Reveal positions':['strips','dominoes'].includes(c.kind)?'Show correct order':c.kind==='memory'?'Reveal cards':c.kind==='bingo'?'Reveal calls':c.kind==='ranking'?'Compare rankings':c.kind==='passWrite'?'Show the stories':c.kind==='tiles'?'Show the answer':c.kind==='snap'?'Show the groups':c.kind==='goFish'?'Show all the families':c.kind==='ships'?'Show both seas':c.kind==='secretPicture'?'Show both pictures':PAIR_REVEAL_LABEL[c.kind as keyof typeof PAIR_REVEAL_LABEL]??'Show results') : 'Play again', disabled: busy, onClick: () => send({ type: s.phase === 'ready' ? 'start' : running ? 'reveal' : 'reset' }) } : undefined;
