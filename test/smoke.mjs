@@ -142,6 +142,8 @@ async function session(browser, { as = 'teacher', owner = false } = {}) {
   const demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
   activeSession={ctx,p,errors,demo};return activeSession;
 }
+// A refusal the test asked for is logged; nothing else may be.
+const refusedOnly = (s, asked) => { const other = s.errors.filter((e) => !asked.test(e)); if (other.length) throw Error(other.join('; ')); s.errors.length = 0; };
 const see = async (p, sel, what, timeout = 15000) => {
   try {
     await p.locator(sel).first().waitFor({ state: 'visible', timeout });
@@ -8814,6 +8816,80 @@ const J = {
     await axe(s.p, 'People: the person over the chat', A11Y_FOUND);
     await s.p.keyboard.press('Escape'); await pane.waitFor({ state: 'hidden' });
     if (!await s.p.getByRole('button', { name: 'About Lena' }).evaluate((el) => el === document.activeElement)) throw Error('Focus did not go back to About Lena');
+    return s;
+  },
+  'People: writing without a connection': async (b) => {
+    const s = await session(b); const d = await seedPeople(s.p, BASE);
+    await s.p.goto(`${BASE}/people?c=${d.lenaChat}`);
+    const box = s.p.locator('.chat-box .ProseMirror'), mine = (words) => s.p.locator('.bub.mine', { hasText: words });
+    const send = async (words) => { await box.click(); await s.p.keyboard.type(words); await s.p.keyboard.press('Enter'); await mine(words).waitFor(); };
+    await box.waitFor();
+    await s.p.evaluate(() => sessionStorage.setItem('mockfs-queue', '1'));
+    await s.ctx.setOffline(true);
+    // One message after another goes in, and each says it is waiting. Deleting one can still be undone.
+    await send('First, on the train'); await send('Second, in the tunnel'); await send('A slip');
+    for (const words of ['First, on the train', 'Second, in the tunnel']) await mine(words).getByRole('img', { name: 'Waiting to send', exact: true }).waitFor();
+    await mine('A slip').hover(); await mine('A slip').getByRole('button', { name: 'More', exact: true }).click(); await s.p.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Undo', exact: true }).click(); await mine('A slip').waitFor();
+    await axe(s.p, 'Messages waiting for a connection', A11Y_FOUND);
+    await s.ctx.setOffline(false);
+    await s.p.getByRole('img', { name: 'Waiting to send', exact: true }).first().waitFor({ state: 'detached' });
+    // Turned down once the connection is back: the words return to the box, above what was written since.
+    await s.p.evaluate(() => sessionStorage.setItem('mockfs-queue', 'refuse'));
+    await s.ctx.setOffline(true); await send('Not wanted'); await box.click(); await s.p.keyboard.type('Something else');
+    await s.ctx.setOffline(false);
+    await s.p.getByText('Your words are back in the chat’s writing box.', { exact: false }).waitFor();
+    if (!/Not wanted\s+Something else/.test(await box.innerText())) throw Error(`The words of a refused message were lost: ${await box.innerText()}`);
+    refusedOnly(s, /permission-denied/);
+    return s;
+  },
+  'People: a learner’s answers that couldn’t be sent': async (b) => {
+    const s = await session(b); const d = await seedPeople(s.p, BASE);
+    await s.p.evaluate(async (id) => {
+      const { sendMsg } = await import('/src/lib/chat.ts'), { doc, getDoc } = await import('/test/mock/firestore.ts');
+      const c = { id, ...(await getDoc(doc({}, 'chats', id))).data() };
+      await sendMsg(c, { key: 'teacher1', name: 'Arda', role: 'teacher' }, { text: 'She to work', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'She ' }, { type: 'gap', attrs: { id: 'q1' } }, { type: 'text', text: ' to work.' }] }] }, key: { q1: { kind: 'gap', answers: ['goes'] } }, blocks: 1, mentions: [] });
+    }, d.miaChat);
+    await s.p.goto(`${BASE}/dev.html?as=Mia`);
+    await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')), null, { timeout: 30000 });
+    await s.p.goto(`${BASE}/people?c=${d.miaChat}`);
+    const bub = s.p.locator('.bub', { hasText: 'to work.' }).last(), go = bub.getByRole('button', { name: 'Send my answers', exact: true });
+    await bub.locator('input').first().click(); await s.p.keyboard.type('goes');
+    await s.p.evaluate((id) => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'set', path: `chats/${id}/msgs/`, count: 1, code: 'unavailable' }])), d.miaChat);
+    await go.click();
+    const notice = s.p.getByRole('alertdialog').or(s.p.getByRole('dialog')).filter({ hasText: 'We couldn’t send your answers just now.' }).filter({ hasText: 'Check your connection and try again. Your answers are still here.' });
+    await notice.waitFor(); if (process.env.SMOKE_SHOT) await s.p.screenshot({ path: process.env.SMOKE_SHOT }); await axe(s.p, 'Answers that couldn’t be sent', A11Y_FOUND);
+    await notice.getByRole('button').last().click();
+    if (await bub.locator('input').first().inputValue() !== 'goes' || await bub.getByText('1 of 1').count()) throw Error('Answers that weren’t sent must stay in the box, with no marks yet');
+    await go.click(); await bub.getByText('1 of 1', { exact: true }).waitFor();
+    refusedOnly(s, /unavailable/);
+    return s;
+  },
+  'Joining and signing in: a lost connection is never called a wrong code or PIN': async (b) => {
+    const s = await session(b);
+    const l = await s.p.evaluate(async (id) => {
+      const { addLearners } = await import('/src/lib/learners.ts'), fs = JSON.parse(localStorage.mockfs), c = { id, ...fs['classes/' + id] };
+      const [a] = await addLearners(c, ['Zoe Diaz']);
+      const now = JSON.parse(localStorage.mockfs); now['inviteCodes/GOOD-2345'] = { maxUses: 1, uses: 0, usedBy: {}, expires: 0, by: 'teacher1', byName: 'Arda', at: Date.now() }; localStorage.mockfs = JSON.stringify(now);
+      sessionStorage.removeItem('mockuid'); localStorage.removeItem('mockuid');
+      return { ...a, code: c.classCode };
+    }, s.demo.classId);
+    const drop = (op, path) => s.p.evaluate(([op, path]) => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op, path, count: 1, code: 'unavailable' }])), [op, path]);
+    await s.p.goto(BASE + '/signin?invite');
+    await s.p.getByLabel('Invitation code').fill('good 2345'); await drop('get', 'inviteCodes/');
+    await s.p.getByRole('button', { name: 'Continue', exact: true }).click();
+    await s.p.getByText('No connection. Check your internet and try again.', { exact: true }).waitFor();
+    await s.p.getByRole('button', { name: 'Continue', exact: true }).click(); await s.p.getByRole('button', { name: 'Create my account' }).waitFor();
+    // A learner signs in, then chooses a PIN of their own.
+    await s.p.goto(`${BASE}/join?code=${l.code}`);
+    await s.p.getByLabel('Your name').fill('zoe diaz'); await s.p.getByLabel('PIN digit 1').click(); await s.p.keyboard.type(l.pin); await s.p.keyboard.press('Enter');
+    await s.p.getByRole('button', { name: 'Later', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Account', exact: true }).click(); await s.p.getByRole('menuitem', { name: 'Change my PIN or password', exact: true }).click();
+    const win = s.p.getByRole('dialog', { name: 'Change how I sign in' });
+    const change = async (now) => { await win.getByLabel('Your current PIN or password').fill(now); await win.getByLabel('New PIN (4 numbers)').fill('4321'); await win.getByLabel('Type it again').fill('4321'); await win.getByRole('button', { name: 'Save', exact: true }).click(); };
+    await change('0000'); await win.getByText('That’s not your current PIN or password.', { exact: true }).waitFor();
+    await drop('set', 'classes/'); await change(l.pin); await win.getByText('We couldn’t save that just now. Check your internet and try again. Your PIN or password hasn’t changed.', { exact: true }).waitFor();
+    await change(l.pin); await win.getByText('Done. Next time, sign in with your new PIN.', { exact: false }).waitFor();
     return s;
   },
   'People: a group someone has left': async (b) => {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { addDoc, collection, deleteDoc, deleteField, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc, where, type Timestamp } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, deleteField, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, type Timestamp } from 'firebase/firestore';
 import { db } from './firebase';
+import { onItsWay } from './onItsWay';
 
 // Short announcements from the teacher. `to` is 'all' or a list of learnerIds.
 // sendAt: when learners may see it (a scheduled announcement has a sendAt in the future). One sent now is kept
@@ -12,11 +13,12 @@ export type Announcement = { id: string; email?: AnnounceEmail; text: string; li
 
 const col = (classId: string) => collection(db, 'classes', classId, 'announcements');
 
-export async function postAnnouncement(classId: string, a: Omit<Announcement, 'id' | 'at' | 'acks' | 'sendAt'> & { sendAt?: number }) {
+export async function postAnnouncement(classId: string, a: Omit<Announcement, 'id' | 'at' | 'acks' | 'sendAt'> & { sendAt?: number }, late: (e: unknown) => void = () => {}) {
   const clean = JSON.parse(JSON.stringify(a));
-  const r = await addDoc(col(classId), { ...clean, sendAt: a.sendAt ?? Date.now() - AT_ONCE, acks: {}, at: serverTimestamp() });
+  const r = doc(col(classId));
+  await onItsWay(setDoc(r, { ...clean, sendAt: a.sendAt ?? Date.now() - AT_ONCE, acks: {}, at: serverTimestamp() }), late, Infinity);
   // Sent by email too: the mail job (scripts/mail.mjs) picks it up from the outbox.
-  if (a.email) await addDoc(collection(db, 'outbox'), { kind: 'announce', classId, annId: r.id, sendAt: a.sendAt ?? Date.now(), state: 'waiting', at: Date.now() });
+  if (a.email) await onItsWay(addDoc(collection(db, 'outbox'), { kind: 'announce', classId, annId: r.id, sendAt: a.sendAt ?? Date.now(), state: 'waiting', at: Date.now() }), late, Infinity);
   return r;
 }
 export const pinAnnouncement = (classId: string, id: string, pinned: boolean) => updateDoc(doc(col(classId), id), { pinned });

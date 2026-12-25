@@ -80,7 +80,10 @@ export async function updateProfile(u: User, p: { displayName?: string }) {
 }
 export async function sendEmailVerification() {}
 export async function reauthenticateWithPopup() {}
-export async function reauthenticateWithCredential() {}
+export async function reauthenticateWithCredential(user: User, credential: { email: string; password: string }) {
+  const u = users()[user.uid];
+  if (u?.password && u.password !== credential.password) throw Object.assign(new Error('auth/invalid-credential'), { code: 'auth/invalid-credential' });
+}
 export const EmailAuthProvider = { credential: (email:string,password:string) => ({email,password}) };
 export async function fetchSignInMethodsForEmail() { return []; }
 export async function setPersistence() {}

@@ -319,7 +319,15 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
       else reset();
       try {
         if (was.editing) await editMsg(c, was.editing, m);
-        else chime('out'), await sendMsg(c, me, { ...m, replyTo: reply });
+        else chime('out'), await sendMsg(c, me, { ...m, replyTo: reply }, (e) => {
+          // Written without a connection and refused once it was back: the words return, above anything written since.
+          console.error(e);
+          const joined = (now: JSONContent | null): JSONContent => (!now || isEmptyContent(now) ? was.content : { type: 'doc', content: [...(was.content.content ?? []), ...(now.content ?? [])] });
+          setContent(joined);
+          draft.write(JSON.stringify(joined(JSON.parse(draft.read() ?? 'null')))); // also when another chat is open by now
+          setEdKey((k) => k + 1);
+          void tell('We couldn’t send your message. Your words are back in the chat’s writing box.');
+        });
       } catch (e) {
         console.error(e);
         setContent(was.content);
@@ -964,9 +972,10 @@ const dayText = (t: number) => {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 };
 
-// Sent (one grey tick), delivered (two grey), read (two in colour).
+// Waiting for a connection (a clock), sent (one grey tick), delivered (two grey), read (two in colour).
 function Ticks({ t }: { t: Tick }) {
-  const label = t === 'read' ? 'Read' : t === 'got' ? 'Delivered' : 'Sent';
+  const label = t === 'read' ? 'Read' : t === 'got' ? 'Delivered' : t === 'waiting' ? 'Waiting to send' : 'Sent';
+  if (t === 'waiting') return <span className="bub-ticks t-waiting" role="img" aria-label={label} title={label}><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true"><circle cx="6" cy="6" r="4.8" /><path d="M6 3.4V6l1.8 1.2" /></svg></span>;
   return (
     <span className={'bub-ticks t-' + t} role="img" aria-label={label} title={label}>
       <svg width={t === 'sent' ? 12 : 16} height="10" viewBox={t === 'sent' ? '0 0 12 10' : '0 0 16 10'} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -989,9 +998,9 @@ function MsgInfo({ m, c, me, receipts, onClose }: { m: Msg; c: Chat; me: Person;
         <PersonFace id={k} name={c.names[k] ?? ''} size={30} />
         <span className="mi-who">
           <b>{c.names[k] ?? 'Someone'}</b>
-          <span className="hint">{read ? `Read by ${when(read)}` : got ? 'Delivered, not read yet' : 'Not delivered yet: their app isn’t open'}</span>
+          <span className="hint">{read ? `Read by ${when(read)}` : got ? 'Delivered, not read yet' : m.waiting ? 'Waiting to send: you’re offline' : 'Not delivered yet: their app isn’t open'}</span>
         </span>
-        <Ticks t={read ? 'read' : got ? 'got' : 'sent'} />
+        <Ticks t={read ? 'read' : got ? 'got' : m.waiting ? 'waiting' : 'sent'} />
       </li>
     );
   };
