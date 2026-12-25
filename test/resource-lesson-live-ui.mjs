@@ -44,10 +44,10 @@ try {
 
   const learner = await context.newPage();
   await learner.goto(`${base}/lesson-join/482193`);
-  await learner.getByRole('heading', { name: 'Ready to learn together?' }).waitFor();
+  await learner.getByRole('heading', { name: 'What’s your name?' }).waitFor();
   if (screenshots) await learner.screenshot({ path: `${screenshots}/live-lesson-learner-join.png` });
   await learner.getByLabel('Your name').fill('Mia');
-  await learner.getByRole('button', { name: 'Join lesson' }).click();
+  await learner.getByRole('button', { name: 'Join', exact: true }).click();
   await learner.getByRole('heading', { name: 'You’re in.' }).waitFor();
   assert.equal(await learner.getByRole('group', { name: 'Tell your teacher' }).getByRole('button').count(), 3);
   await learner.getByRole('button', { name: 'Raise your hand' }).click();
@@ -139,9 +139,9 @@ try {
   assert.ok(settings && outline && Math.abs(settings.y - outline.y) <= 1, 'the task settings rail aligns with the task list');
   // Columns come from the “Next column” line in the task; the task settings have no Layout tab (owner, December).
   assert.equal(await teacher.getByRole('tab', { name: 'Layout', exact: true }).count(), 0, 'the task settings have no Layout tab');
-  // The pane has no tabs (owner, December): paper settings sit with the task in the Paper view only.
+  // The pane has no tabs (owner, December). How the task prints is in it in both views.
   assert.equal(await teacher.getByRole('complementary', { name: 'Task settings' }).getByRole('tab').count(), 0, 'the task settings have no tabs');
-  assert.equal(await teacher.locator('.lesson-file-shell .task-side .sh-paperbar').count(), 0, 'paper settings are not in the Screen pane');
+  assert.equal(await teacher.locator('.lesson-file-shell .task-side [data-setting="paper"]').count(), 1, 'how the task prints is in its settings, once');
   await teacher.setViewportSize({ width: 900, height: 800 });
   const narrowHeader = await teacher.locator('.dp.k-lesson > .suite-topbar').boundingBox();
   const narrowView = await teacher.getByRole('button', { name: 'As a learner', exact: true }).boundingBox();

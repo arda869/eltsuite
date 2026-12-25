@@ -32,14 +32,14 @@ try {
   });
   await page.goto(`${base}/doc/standalone-ai-file`);
   await (await openTools(page)).getByRole('menuitem', { name: 'Make a task with AI…', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Make a task with AI' }).getByRole('button', { name: 'Generate draft' }).click();
+  await page.getByRole('dialog', { name: 'Make a task with AI' }).getByRole('button', { name: 'Make the task' }).click();
   await page.getByRole('heading', { name: 'A new question' }).waitFor();
   assert.equal(await page.evaluate(() => Object.hasOwn(JSON.parse(localStorage.getItem('fileAi.request')), 'minutes')), false, 'default duration follows the teacher request, not a forced ten minutes');
   assert.equal(await page.locator('.lesson-file-shell .task-list .task-row').count(), 1, 'reviewing does not add a task');
   await page.getByRole('dialog', { name: 'Make a task with AI' }).getByRole('button', { name: 'Close', exact: true }).click();
   await (await openTools(page)).getByRole('menuitem', { name: 'Resume AI draft…', exact: true }).click();
   await page.getByRole('heading', { name: 'A new question' }).waitFor();
-  await page.getByRole('button', { name: 'Add task to lesson' }).click();
+  await page.getByRole('button', { name: 'Add it to the lesson' }).click();
   await page.getByRole('button', { name: /A new question/ }).waitFor();
   await page.reload();
   await page.getByRole('button', { name: /A new question/ }).click();
@@ -76,17 +76,17 @@ try {
   const reviewDialog = page.getByRole('dialog', { name: 'Make a task with AI' });
   const request = 'A 60-minute IELTS Academic reading lesson, with a lead-in, True/False/Not Given tasks and final discussion.';
   await reviewDialog.getByRole('textbox', { name: /What would you like/ }).fill(request);
-  assert.equal(await reviewDialog.getByRole('button', { name: 'Duration' }).innerText(), 'Follow my request');
-  await reviewDialog.getByRole('button', { name: 'Duration' }).click();
+  assert.equal(await reviewDialog.getByRole('button', { name: 'How long' }).innerText(), 'You decide');
+  await reviewDialog.getByRole('button', { name: 'How long' }).click();
   await page.getByRole('option', { name: '60 minutes', exact: true }).click();
-  await reviewDialog.getByRole('button', { name: 'Generate draft' }).click();
+  await reviewDialog.getByRole('button', { name: 'Make the task' }).click();
   await reviewDialog.getByRole('heading', { name: 'Urban wildlife: reading claims precisely' }).waitFor();
   const firstRequest = await page.evaluate(() => JSON.parse(localStorage.getItem('fileAi.request')));
   assert.equal(firstRequest.minutes, 60, 'chosen duration reaches the callable');
-  await reviewDialog.getByRole('button', { name: 'Change what you asked for' }).click();
+  await reviewDialog.getByRole('button', { name: 'Change', exact: true }).click();
   assert.equal(await reviewDialog.getByRole('textbox', { name: /What would you like/ }).inputValue(), request, 'retry preserves the teacher brief');
-  assert.equal(await reviewDialog.getByRole('button', { name: 'Duration' }).innerText(), '60 minutes', 'retry preserves chosen duration');
-  await reviewDialog.getByRole('button', { name: 'Generate draft' }).click();
+  assert.equal(await reviewDialog.getByRole('button', { name: 'How long' }).innerText(), '60 minutes', 'retry preserves chosen duration');
+  await reviewDialog.getByRole('button', { name: 'Make the task' }).click();
   await reviewDialog.getByRole('heading', { name: 'Urban wildlife: reading claims precisely' }).waitFor();
   const retriedRequest = await page.evaluate(() => JSON.parse(localStorage.getItem('fileAi.request')));
   assert.notEqual(retriedRequest.requestId, firstRequest.requestId, 'retry generates a fresh draft instead of resuming the previous one');
@@ -98,7 +98,7 @@ try {
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 850 });
     const layout = await reviewDialog.evaluate(dialog => {
-      const review = dialog.querySelector('.lf-ai-review');
+      const review = dialog.querySelector('.ai-task-see');
       const passage = review.querySelector('.tbox-body p');
       const box = review.getBoundingClientRect();
       return { scroll: dialog.scrollWidth, client: dialog.clientWidth, left: box.left, right: box.right, wrapping: getComputedStyle(passage).whiteSpace, passageHeight: passage.getBoundingClientRect().height };
@@ -109,7 +109,7 @@ try {
     assert.ok(layout.passageHeight > 150, 'long passage wraps onto several readable lines');
   }
   await page.setViewportSize({ width: 1280, height: 850 });
-  await reviewDialog.getByRole('button', { name: 'Add task to lesson' }).click();
+  await reviewDialog.getByRole('button', { name: 'Add it to the lesson' }).click();
   await page.getByRole('button', { name: /Urban wildlife: reading claims precisely/ }).click();
   assert.equal(await page.getByRole('button', { name: 'As a learner', exact: true }).getAttribute('aria-pressed'), 'false', 'a window made narrow and wide again goes back to editing');
   await page.getByRole('button', { name: 'As a learner', exact: true }).click();
@@ -125,26 +125,26 @@ try {
   await page.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'}))));
   await (await openTools(page)).getByRole('menuitem', { name: 'Make a task with AI…', exact: true }).click();
   await reviewDialog.getByRole('textbox', { name: /What would you like/ }).fill(request);
-  await reviewDialog.getByRole('button', { name: 'Duration' }).click();
+  await reviewDialog.getByRole('button', { name: 'How long' }).click();
   await page.getByRole('option', { name: '60 minutes', exact: true }).click();
   for (const throwDraft of [false, true]) {
     await page.evaluate(throwDraft => {
       localStorage.setItem('fileAi.fixture', JSON.stringify({ error: 'The model returned an incomplete draft.', throwDraft }));
       localStorage.setItem('fileAi.statusChecks', '0');
     }, throwDraft);
-    await reviewDialog.getByRole('button', { name: 'Generate draft' }).click();
+    await reviewDialog.getByRole('button', { name: 'Make the task' }).click();
     // One AI progress card (December): a failed draft turns the card into the alert, with the problem in it.
     await reviewDialog.getByRole('alert').filter({ hasText: 'This draft didn’t finish' }).waitFor();
     assert.equal(await reviewDialog.getByText(/Making your task…|It can take a few minutes/).count(), 0, 'a failed draft never says it is still being prepared');
     assert.equal(await reviewDialog.getByRole('alert').count(), 1, 'the failure is shown once');
     assert.equal(await reviewDialog.getByRole('alert').locator('.ai-steps-error').innerText(), 'The model returned an incomplete draft.');
-    assert.equal(await reviewDialog.getByRole('button', { name: 'Add task to lesson' }).count(), 0, 'failed generation cannot be applied');
+    assert.equal(await reviewDialog.getByRole('button', { name: 'Add it to the lesson' }).count(), 0, 'failed generation cannot be applied');
     const statusChecks = await page.evaluate(() => localStorage.getItem('fileAi.statusChecks'));
     await page.waitForTimeout(4200);
     assert.equal(await page.evaluate(() => localStorage.getItem('fileAi.statusChecks')), statusChecks, 'terminal failures stop polling');
-    await reviewDialog.getByRole('button', { name: 'Start a new draft' }).click();
+    await reviewDialog.getByRole('button', { name: 'Change', exact: true }).click();
     assert.equal(await reviewDialog.getByRole('textbox', { name: /What would you like/ }).inputValue(), request, 'failed retry retains the teacher brief');
-    assert.equal(await reviewDialog.getByRole('button', { name: 'Duration' }).innerText(), '60 minutes', 'failed retry retains duration');
+    assert.equal(await reviewDialog.getByRole('button', { name: 'How long' }).innerText(), '60 minutes', 'failed retry retains duration');
     assert.equal(await reviewDialog.getByRole('alert').count(), 0, 'retry clears the previous failure');
   }
   console.log('PASS standalone file AI menu, blank optional direction, reviewed draft, explicit Apply, and reloaded task/key (mock callable).');

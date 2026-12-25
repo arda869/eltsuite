@@ -1556,7 +1556,7 @@ const J = {
 
     // A message to the class is there at once, not a minute or two later.
     const told = await T.evaluate(async (c) => { const { postAnnouncement } = await import('/src/lib/announce.ts'); await postAnnouncement(c, { text: 'You have two minutes left.', to: 'all', chime: false }); return Date.now(); }, classId);
-    for (const p of [mia, leo]) { const card = p.locator('.ann-card', { hasText: 'You have two minutes left.' }); await card.waitFor({ timeout: 10000 }).catch(() => { throw Error(`A message to the class wasn’t there ${Math.round((Date.now() - told) / 1000)} seconds later.`); }); await card.getByRole('button', { name: 'Got it' }).click(); await card.waitFor({ state: 'detached' }); }
+    for (const p of [mia, leo]) { const card = p.locator('.news', { hasText: 'You have two minutes left.' }); await card.waitFor({ timeout: 10000 }).catch(() => { throw Error(`A message to the class wasn’t there ${Math.round((Date.now() - told) / 1000)} seconds later.`); }); await card.getByRole('button', { name: 'Got it' }).click(); await card.waitFor({ state: 'detached' }); }
 
     // The lesson ends: a learner with no answers of their own keeps what the class wrote.
     await box(leo, 0).click(); await leo.keyboard.type('went'); await has(T, 0, 'went', 'The teacher should see Leo’s answer.');
@@ -1914,9 +1914,10 @@ const J = {
       await s.p.getByRole('region', { name: 'The differences', exact: true }).waitFor();
     };
     await showHalf('A');
-    if (!(await s.p.locator('.ca-editor-node').nth(1).innerText()).includes('Picture A')) throw Error('Learner A of spot the difference should show “Picture A”.');
+    const pictures = l => s.p.getByRole('region', { name: `Learner ${l}’s picture`, exact: true });
+    if (!(await pictures('A').innerText()).includes('Picture A')) throw Error('Learner A of spot the difference should show “Picture A”.');
     await showHalf('B');
-    const spotText = await s.p.locator('.ca-editor-node').nth(1).innerText();
+    const spotText = await pictures('B').innerText();
     if (!spotText.includes('Picture B')) throw Error('Learner B of spot the difference should show “Picture B”.');
     if (/card [12]\b/i.test(spotText)) throw Error('Spot the difference still says Card 1 or Card 2.');
     const tags = await s.p.locator('.ca-editor-node').nth(1).locator('.pick-card-n').evaluateAll(els => els.map(el => getComputedStyle(el, '::before').content));
@@ -3920,7 +3921,7 @@ const J = {
       if (!fits) throw Error('Feature tips go off the screen at ' + width);
     }
     // One switch in Settings turns them on; only then is what you use counted.
-    await s.p.goto(BASE + '/settings');
+    await s.p.goto(BASE + '/settings#set-feature-tips');
     const on = s.p.getByRole('switch', { name: 'Tips about features' });
     if (await on.getAttribute('aria-checked') !== 'false') throw Error('Tips should be off until they are turned on.');
     await on.click();
@@ -3933,7 +3934,7 @@ const J = {
     await tips.first().waitFor();
     if (await tips.filter({ hasText: 'Collab' }).first().getByText('Not tried yet').count()) throw Error('Making a Collab document should count as trying it.');
     if (!await s.p.locator('#elt-help-panel').getByText('Not tried yet').count()) throw Error('Parts not used yet should say so.');
-    await s.p.goto(BASE + '/settings');
+    await s.p.goto(BASE + '/settings#set-feature-tips');
     await on.waitFor();
     if (await on.getAttribute('aria-checked') !== 'true') throw Error('The choice was not kept.');
     await s.p.getByRole('button', { name: 'Delete the counts', exact: true }).click();
@@ -5039,6 +5040,7 @@ const J = {
     await d.getByRole('button',{name:'Vocals only',exact:true}).click();await d.getByRole('button',{name:'Full song',exact:true}).click();await d.getByRole('button',{name:'Add song to timeline'}).click();await d.waitFor({state:'hidden'});
     await s.p.getByRole('button',{name:'Mute Classroom song · Vocals',exact:true}).click();if(await s.p.getByRole('button',{name:'Mute Classroom song · Vocals'}).getAttribute('aria-pressed')!=='true')throw Error('Vocal mute failed');
     await s.p.getByRole('button',{name:'Save',exact:true}).click();const naming=s.p.getByRole('dialog').filter({hasText:'What should it be called?'});await naming.getByRole('textbox').fill('Classroom song');await naming.getByRole('button',{name:'Save',exact:true}).click();
+    await s.p.waitForFunction(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.includes('/media/')&&v.stems));
     await reopened();
     const saved=await s.p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));return Object.entries(fs).filter(([k,v])=>k.includes('/media/')&&v.stems).map(([k,v])=>({key:k,stems:v.stems}));});if(saved.length!==1)throw Error('Separate tracks were not persisted');
     await s.p.reload();await reopened();await axe(s.p,'Saved separate song tracks reopened',A11Y_FOUND);
@@ -6007,7 +6009,7 @@ const J = {
     await p.locator('.sx-tools').waitFor();
     const video = await zones();
     check(video, 'Video editor');
-    if (video.app !== 'My Files' || video.icon !== 32 || video.list.map((t) => t.name).join('|') !== 'Save|Finish' || !video.list[1].primary) throw Error('Video editor tools: ' + JSON.stringify(video));
+    if (video.app !== 'My Files' || video.icon !== 28 || video.list.map((t) => t.name).join('|') !== 'Save|Finish' || !video.list[1].primary) throw Error('Video editor tools: ' + JSON.stringify(video));
     // Where you are: the kind and the save state sit beside the video's name, and its menus right under it, as in every file.
     const under = await p.evaluate(() => { const n = document.querySelector('.sx-bar .sx-name').getBoundingClientRect(), l = document.querySelector('.sx-bar .ed-line').getBoundingClientRect(), m = document.querySelector('.sx-bar .document-menu-trigger').getBoundingClientRect(); return { beside: Math.round(l.left - n.right), gap: Math.round(m.top - n.bottom), left: Math.round(m.left - n.left) }; });
     if (under.beside < 0 || under.beside > 12 || under.gap < -3 || under.gap > 0 || Math.abs(under.left) > 8) throw Error("The video's save state and menus are not beside and under its name: " + JSON.stringify(under));
@@ -6020,7 +6022,7 @@ const J = {
     await p.locator('.sx-tools').waitFor({ timeout: 30000 });
     const sound = await zones();
     check(sound, 'Recording editor');
-    if (/Saved/.test(sound.app) || sound.icon !== 32 || sound.list.map((t) => t.name).join('|') !== 'Save') throw Error('Recording editor tools: ' + JSON.stringify(sound));
+    if (/Saved/.test(sound.app) || sound.icon !== 28 || sound.list.map((t) => t.name).join('|') !== 'Save') throw Error('Recording editor tools: ' + JSON.stringify(sound));
     // The rest is in its menus, in the same place as a document’s, and nothing in them is lost.
     const inMenu = async (menu, names) => { await p.locator('.sx-menus').getByRole('menuitem', { name: menu, exact: true }).click(); for (const name of names) await p.getByRole('menuitem', { name }).first().waitFor(); await p.keyboard.press('Escape'); };
     await inMenu('File', ['Save as a new recording…', 'Download', 'Discard changes']);
@@ -6791,9 +6793,9 @@ const J = {
     await d.locator('.document-submenu').getByRole('menuitem', { name: 'PDF', exact: true }).waitFor();
     await d.keyboard.press('Escape'); await d.keyboard.press('Escape');
     await d.locator('.ProseMirror p').last().click({ button: 'right' });
-    await d.locator('.editor-ctx').waitFor();
-    await d.locator('.editor-ctx').getByRole('menuitem', { name: 'Change case', exact: true }).click();
-    await d.locator('.document-submenu').getByRole('menuitem', { name: 'UPPERCASE', exact: true }).click();
+    await d.locator('.editor-ctx').waitFor(); await d.keyboard.press('Escape');
+    await d.locator('.ProseMirror p').last().click({ clickCount: 3 });
+    await menuPick(d, 'Format', 'Change case', 'UPPERCASE');
     await d.waitForTimeout(300);
     const after = await d.locator('.ProseMirror').innerText();
     if (!after.includes('CAFÉS')) throw new Error('Change case › UPPERCASE did nothing: ' + after);
@@ -6971,7 +6973,7 @@ const J = {
     await p.goto(`${BASE}/class/${C}?tab=discussion`); await p.locator('.tag-pill').first().waitFor(); await p.locator('.pin-label').first().waitFor();
     const labels = await clear('.tag-pill, .pin-label'); if (labels.length < 2 || labels.some((l) => l.x < 4.5)) throw Error('Labels in Discussion are hard to read: ' + JSON.stringify(labels));
     if (await p.locator('.pin-label').first().evaluate((el) => { const r = el.getBoundingClientRect(), row = el.closest('.disc-row').getBoundingClientRect(); return r.left < row.left || r.right > row.right || getComputedStyle(el).position === 'absolute'; })) throw Error('Pinned hangs outside its card.');
-    await p.getByRole('button', { name: 'Invite learners', exact: true }).click(); await p.getByRole('button', { name: 'Show the QR code' }).click(); await p.locator('.join-projector-qr img').waitFor();
+    await p.locator('.cw-code').click(); await p.getByRole('button', { name: 'Show the QR code' }).click(); await p.locator('.join-projector-qr img').waitFor();
     const buttons = await clear('.join-projector .btn'); if (buttons.length < 2 || buttons.some((l) => l.x < 4.5)) throw Error('The buttons beside the QR code are hard to read: ' + JSON.stringify(buttons));
     // A new class that has been started isn't thrown away by Escape.
     await p.goto(`${BASE}/classes`); await p.getByRole('button', { name: 'Make a class' }).first().click(); const name = p.getByRole('dialog').getByRole('textbox', { name: /name/i }).first(); await name.fill('Monday mornings'); await p.keyboard.press('Escape');
@@ -6985,7 +6987,7 @@ const J = {
     await see(s.p, '.page-title, h1', 'the class page');
     await s.ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
     // The class code, the link and the QR code are in one window, Invite learners.
-    await s.p.getByRole('button', { name: 'Invite learners', exact: true }).click();
+    await s.p.locator('.cw-code').click();
     const classCode = (await s.p.locator('.inv-code strong').innerText()).trim();
     await s.p.getByRole('button', { name: 'Copy the link' }).click();
     const joinLink = await s.p.evaluate(() => navigator.clipboard.readText());
@@ -7005,7 +7007,8 @@ const J = {
       return Object.entries(fs).filter(([key,value])=>key.startsWith('users/teacher1/archive/')&&value.name==='Class chart').map(([,value])=>value.folder);
     },s.demo.classId);
     if(!classPictureFolder.includes('Classes/Demo class'))throw Error('A class picture was not saved in its Resources folder.');
-    const [learnerTab] = await Promise.all([s.ctx.waitForEvent('page'), s.p.getByRole('button', { name: 'As Mia' }).click()]);
+    await s.p.locator('.lr-list li', { hasText: 'Mia Chan' }).getByRole('button', { name: /^More/ }).click();
+    const [learnerTab] = await Promise.all([s.ctx.waitForEvent('page'), s.p.getByRole('menuitem', { name: 'See ELT Suite as Mia' }).click()]);
     await see(learnerTab, '.proxy-bar:has-text("Viewing as Mia Chan")', 'the student view in its own tab');
     await see(learnerTab, 'text=Demo class', 'the student class in the view-as tab');
     await learnerTab.goto(`${BASE}/learn/${s.demo.itemId}`);
@@ -7051,15 +7054,15 @@ const J = {
     if (await s.p.getByText('They join with the class code').count()) throw Error('Get started still says learners join with only the class code.');
     await step.click();
     await s.p.waitForURL(/\/class\/empty-class\?tab=learners&add=1/);
-    const box = s.p.locator('.side-form textarea');
+    const box = s.p.getByRole('dialog', { name: 'Add learners', exact: true }).locator('textarea');
     await box.waitFor();
-    await s.p.waitForFunction(() => document.activeElement?.matches('.side-form textarea'), null, { timeout: 5000 });
+    await s.p.waitForFunction(() => document.activeElement?.matches('#lr-add textarea'), null, { timeout: 5000 });
     await s.p.goto(`${BASE}/class/empty-class`);
     // An empty class says what to do first: names, then a lesson. Invite learners says names come first too.
     const firstSteps = s.p.getByRole('region', { name: 'What to do first' });
     await firstSteps.getByText('Add your learners’ names and each one gets a PIN.', { exact: false }).waitFor();
     await firstSteps.getByRole('button', { name: 'Make a lesson', exact: true }).waitFor();
-    await s.p.getByRole('button', { name: 'Invite learners', exact: true }).click();
+    await s.p.locator('.cw-code').click();
     await s.p.getByRole('dialog', { name: 'Invite learners', exact: true }).getByText('Add your learners’ names first', { exact: false }).waitFor();
     await s.p.getByRole('button', { name: 'Show the QR code' }).click();
     const projector = s.p.getByRole('dialog', { name: 'Invite learners to Empty class' });
@@ -7282,7 +7285,8 @@ const J = {
     await s.p.waitForFunction(({ classId, itemId }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}`]?.lockedTaskOutlines?.some(t => t.id === 'locked-activity'), s.demo);
     await s.p.goto(`${BASE}/class/${s.demo.classId}`);
     await s.p.click('nav.tabs button:has-text("Learners")');
-    const [learnerTab] = await Promise.all([s.ctx.waitForEvent('page'), s.p.getByRole('button', { name: 'As Mia' }).click()]);
+    await s.p.locator('.lr-list li', { hasText: 'Mia Chan' }).getByRole('button', { name: /^More/ }).click();
+    const [learnerTab] = await Promise.all([s.ctx.waitForEvent('page'), s.p.getByRole('menuitem', { name: 'See ELT Suite as Mia' }).click()]);
     await see(learnerTab, 'text=Demo class', 'the learner session');
     await learnerTab.goto(`${BASE}/learn/${s.demo.itemId}`);
     await see(learnerTab, 'nav[aria-label="Tasks"] .task-pick.is-locked:has-text("Coming up next")', 'the locked task title');
@@ -7391,7 +7395,7 @@ const J = {
     await see(s.p, '.deck-pick-b', 'the teacher’s flashcard sets');
     await s.p.locator('.deck-pick-b').first().click();
     await see(s.p, '.deck-head:has-text("4 cards")', 'the set brought in');
-    await s.p.getByRole('checkbox', { name: /^Match/ }).uncheck();
+    const matchWay = s.p.getByRole('button', { name: 'Match', exact: true }); if (await matchWay.getAttribute('aria-pressed') !== 'true') throw Error('Match should be on to start with.'); await matchWay.click();
     await s.p.getByRole('radio', { name: 'Pairs or groups', exact: true }).click();
     await axe(s.p, 'Add flashcards to a class', A11Y_FOUND);
     if (process.env.DECK_SHOTS) await s.p.screenshot({ path: process.env.DECK_SHOTS + '/add.png', fullPage: true });
@@ -7605,10 +7609,10 @@ const J = {
     await f.getByRole('button', { name: 'Continue', exact: true }).click();
     await see(f, 'text=3 of 4 right first time', 'the end of Write');
     await f.locator('.fl-sum-a').getByRole('button', { name: 'Finish', exact: true }).click();
-    await see(f, '.st-mode:has(strong:text-is("Learn"))', 'the ways to study');
+    await see(f, '.fl-way:has-text("Learn")', 'the set, with its ways to practise');
     await axe(f, 'Study', A11Y_FOUND);
     // Flashcards: sort every card into know and still learning.
-    await f.locator('.st-mode:has(strong:text-is("Flashcards"))').click();
+    await f.locator('.fl-way:has-text("Flashcards")').click();
     for (let n = 0; n < 4; n++) {
       await f.getByRole('button', { name: n % 2 ? /I know it/ : /Still learning/ }).click();
       // The card leaves before the next one comes up: wait for it (or the end), not a fixed time.
@@ -8273,7 +8277,7 @@ const J = {
     if (await s.p.locator('.hq-nav-i').count() !== 1) throw new Error('Jump to should list only the matching pages.');
     await jump.press('Enter');
     await see(s.p, 'h1:has-text("AI models")', 'the page, opened with Enter');
-    await see(s.p, '.hq-kicker:has-text("AI")', 'where the page belongs, above its title');
+    await see(s.p, '.hq-nav-i.on:has-text("AI models")', 'the page marked in the menu');
     if (await s.p.locator('.hq-nav-i').count() < 10) throw new Error('The whole menu should come back after jumping.');
     return s;
   },
@@ -8496,10 +8500,11 @@ const J = {
   'People: a group someone has left': async (b) => {
     const s = await session(b); await seedPeople(s.p, BASE);
     const write = (patch) => s.p.evaluate(async (patch) => { const { db } = await import('/src/lib/firebase.ts'), { doc, updateDoc } = await import('/test/mock/firestore.ts'); await updateDoc(doc(db, 'chats', 'g-team'), patch); }, patch);
-    const more = async () => { await s.p.locator('.chat-head').getByRole('button', { name: 'More', exact: true }).click(); await s.p.getByRole('menuitem', { name: 'Leave the group…' }).waitFor(); };
+    // The group is looked after beside the chat; with no room for that, from the chat's menu.
+    const pane = s.p.getByRole('complementary', { name: 'About this group' });
     await write({ members: ['teacher1', 't-tomas', 't-amira'] }); // Kofi has left, and is still among the names
     await s.p.goto(`${BASE}/people?c=g-team`);
-    await more(); await s.p.getByRole('menuitem', { name: 'Add people…' }).click();
+    await pane.getByRole('button', { name: 'Leave the group', exact: true }).waitFor(); await pane.getByRole('button', { name: 'Add people', exact: true }).click();
     const add = s.p.getByRole('dialog', { name: 'Add people' });
     await add.getByRole('option', { name: /Lena Park/ }).or(add.locator('button, label', { hasText: 'Lena Park' })).first().click();
     await add.getByRole('button', { name: 'Add', exact: true }).click();
@@ -8510,8 +8515,8 @@ const J = {
     // Somebody else’s group: they say who is in it, so Add people isn’t offered.
     await write({ createdBy: 't-tomas' });
     await add.waitFor({ state: 'detached' });
-    await more();
-    if (await s.p.getByRole('menuitem', { name: 'Add people…' }).count()) throw Error('Add people should be only for the teacher who started the group.');
+    await pane.getByRole('button', { name: 'Add people', exact: true }).waitFor({ state: 'detached' });
+    if (!await pane.getByRole('button', { name: 'Leave the group', exact: true }).count()) throw Error('Anyone in a group can leave it, and only the teacher who started it adds people.');
     return s;
   },
   'People: a learner’s chat': async (b) => {
@@ -9168,7 +9173,7 @@ const J = {
     if (voiceProviders.some(provider => !visibleVoiceProviders.includes(provider))) throw Error('A compatible voice provider is hidden before setup');
     await chooseSelect(p, voiceProvider, 'ElevenLabs');
     if (await p.getByRole('button', { name: 'Discard', exact: true }).count()) throw Error('Browsing a voice provider must not change the saved route');
-    await see(p, '#routing-state-recording_speech:has-text("Live: GPT Realtime")', 'the original voice route while browsing ElevenLabs');
+    await see(p, '#routing-state-recording_speech:has-text("Now: GPT Realtime")', 'the original voice route while browsing ElevenLabs');
     const availableVoices = await routingOptions(voiceModel);
     if (voiceAction.models.filter(id => ALL_MODELS[id].provider === 'ElevenLabs').some(id => !availableVoices.includes(id))) throw Error('Unchecked ElevenLabs versions must remain visible');
     await chooseSelect(p, voiceModel, 'eleven_multilingual_v2');
@@ -10423,7 +10428,7 @@ const J = {
     await sheets(2);
     const task = (words) => p.locator('.sh-hit').filter({ hasText: words }).first();
     await p.locator('.task-row').filter({ hasText: 'Weekend talk' }).first().click();
-    const place = p.locator('.sh-right [data-setting="paper"]'), where = place.getByRole('button', { name: /^Where the activity prints:/ });
+    const place = p.locator('.task-side [data-setting="paper"]'), where = place.getByRole('button', { name: /^Where the activity prints:/ });
     const prints = async (name) => { await where.click(); await place.page().getByRole('listbox', { name: 'Where the activity prints' }).getByRole('option', { name: new RegExp('^' + name) }).click(); };
     await prints('In the lesson');
     await until('lesson');
@@ -10432,7 +10437,7 @@ const J = {
     await until('sheet');
     await prints('In the lesson');
     await until('lesson');
-    await where.click(); await p.getByText('This board has more room on a worksheet.').waitFor(); await p.keyboard.press('Escape');
+    await where.click(); await p.getByRole('listbox', { name: 'Where the activity prints' }).getByText('This board has more room on a worksheet.').waitFor(); await p.keyboard.press('Escape');
     await sheets(1);
     await axe(p, 'Where an activity prints', A11Y_FOUND);
     await task('Play in groups of three or four').click({ button: 'right' });

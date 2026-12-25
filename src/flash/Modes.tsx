@@ -70,6 +70,8 @@ export function usePracticeTime(study: Study, on: boolean) {
 export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scope = 'own', ask: askAs, title, done, onClose }: { set: string; cfg: FlashConfig; cards: Card[]; owner: boolean; start?: Mode | null; modes?: Mode[]; at?: ProgressAt; scope?: ProgressScope; ask?: Ask; title?: string; done?: DoneRule; onClose?: () => void }) {
   const study = useProgress(set, at, scope);
   const [mode, setMode] = useState<Mode | null>(start ?? (modes?.length === 1 && !ASKS.includes(modes[0]) ? modes[0] : null));
+  // Opened straight into one way: closing that goes back to the set. After “All ways to study”, back to those.
+  const [straight, setStraight] = useState(!!start);
   // Opening the set, then each way of studying, is noted for the teacher (in a class only).
   useEffect(() => { study.opened(mode ?? undefined); }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   // One session that mixes the ways, on the whole screen (Session.tsx).
@@ -96,16 +98,16 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
   if (!cards.length) return <div className="ma-empty"><strong>No cards yet</strong><span className="hint">Add a few words to the set, then come back to practise them.</span></div>;
   const props = { set, cfg, cards: pool, all: cards, study, opts };
   // Closing it goes back to where it was opened: the ways to study, or the set.
-  const leave = () => { setMode(null); setSubset(null); if (canSpeak()) speechSynthesis.cancel(); onClose?.(); };
+  const leave = () => { setMode(null); setSubset(null); if (canSpeak()) speechSynthesis.cancel(); if (straight) onClose?.(); };
   const Asked = mode === 'learn' ? Learn : mode === 'write' ? Write : mode === 'spell' ? Spell : null;
   const asked = Asked && <MarksOf cfg={cfg} cards={cards}><Asked {...props} cards={pool.length ? pool : cards} onClose={leave} /></MarksOf>;
-  if (asked && start) return asked;
+  if (asked && straight) return asked;
   if (mode && !Asked) {
     return (
       <MarksOf cfg={cfg} cards={cards}>
       <div className="st">
         <div className="st-top">
-          <button type="button" className="btn small-btn" onClick={() => (setMode(null), setSubset(null), canSpeak() && speechSynthesis.cancel())}><UiIcon name="back" size={14} /> {list.length === 1 ? 'Your progress' : 'All ways to study'}</button>
+          <button type="button" className="btn small-btn" onClick={() => (setMode(null), setSubset(null), setStraight(false), canSpeak() && speechSynthesis.cancel())}><UiIcon name="back" size={14} /> {list.length === 1 ? 'Your progress' : 'All ways to study'}</button>
           <strong className="st-mode-name">{MODES.find((m) => m.k === mode)?.label}</strong>
           {subset ? <span className="st-pill">{BUCKET_LABEL[subset.b]}: {subset.ids.length === 1 ? '1 card' : `${subset.ids.length} cards`}</span> : opts.starred && <span className="st-pill"><UiIcon name="star" size={12} /> Starred only</span>}
         </div>

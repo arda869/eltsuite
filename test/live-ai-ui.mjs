@@ -40,7 +40,7 @@ async function makeTask(page) {
   await page.evaluate(() => window.dispatchEvent(new Event('elt:file-lesson-ai-next')));
   const dialog = page.getByRole('dialog', { name: 'Make a task with AI' });
   await dialog.getByRole('textbox').first().fill('A short reading about a night market.');
-  await dialog.getByRole('button', { name: 'Generate draft' }).click();
+  await dialog.getByRole('button', { name: 'Make the task' }).click();
   return dialog;
 }
 const calls = page => page.evaluate(() => window.__liveCalls ?? []);
@@ -68,7 +68,7 @@ const journeys = {
     await live.getByText('twice as many').waitFor();
     const grew = await page.evaluate(() => window.__grew);
     assert.ok(grew.length > 3 && grew.every((n, i) => !i || n > grew[i - 1]), `it is written bit by bit (${grew.length} times)`);
-    assert.equal(await dialog.getByRole('button', { name: /Add task to lesson/ }).count(), 0, 'a first draft can’t be used');
+    assert.equal(await dialog.getByRole('button', { name: /Add it to the lesson/ }).count(), 0, 'a first draft can’t be used');
     assert.equal(await live.locator('.ai-live-body').first().evaluate(el => el.hasAttribute('inert')), true, 'nor typed in');
     // Read through, then changed: what went is crossed out, what came is there, and why.
     await page.locator('.ai-live[data-stage=check]').waitFor();
@@ -81,7 +81,7 @@ const journeys = {
     await live.getByRole('button', { name: 'Show me the result' }).click();
     await live.waitFor({ state: 'detached' });
     await dialog.getByText('By eight, people').first().waitFor();
-    await dialog.getByRole('button', { name: /Add task to lesson/ }).waitFor();
+    await dialog.getByRole('button', { name: /Add it to the lesson/ }).waitFor();
     assert.equal(await size(), before, 'the window keeps its size');
     assert.equal((await drafts(page)).length, 1, 'the job is asked for once');
     await context.close();
@@ -108,7 +108,7 @@ const journeys = {
     const all = await calls(page), draft = all.find(call => call.action === 'fileTaskAiDraft');
     assert.deepEqual(all.filter(call => call.action === 'stopJob').map(call => call.requestId), [draft.requestId], 'the server is told which job');
     assert.equal(await page.locator('.lesson-file-shell .task-list .task-row').count(), 1, 'nothing was added');
-    await dialog.getByRole('button', { name: 'Generate draft' }).waitFor();
+    await dialog.getByRole('button', { name: 'Make the task' }).waitFor();
     await context.close();
   },
   async 'Without a stream it works as it always did'() {
@@ -131,7 +131,7 @@ const journeys = {
     const { context, page } = await open({ mode: 'fail', speed: 12 }), dialog = await makeTask(page);
     await dialog.getByText('Your lesson is unchanged', { exact: false }).first().waitFor();
     assert.equal(await page.locator('.ai-live').count(), 0);
-    assert.equal(await dialog.getByRole('button', { name: /Add task to lesson/ }).count(), 0);
+    assert.equal(await dialog.getByRole('button', { name: /Add it to the lesson/ }).count(), 0);
     await context.close();
   },
   async 'It can be read and used by everyone, in light and dark'() {
@@ -158,7 +158,7 @@ const journeys = {
     await page.evaluate(() => window.dispatchEvent(new Event('elt:file-lesson-ai-next')));
     await dialog.getByRole('textbox').first().fill('A short reading.');
     await page.setViewportSize({ width: 390, height: 844 });
-    await dialog.getByRole('button', { name: 'Generate draft' }).click();
+    await dialog.getByRole('button', { name: 'Make the task' }).click();
     const live = page.locator('.ai-live');
     await live.getByText('Last Friday').waitFor(); await inside(page, 'Writing on a phone');
     await live.locator('.ai-live-why').first().waitFor(); await inside(page, 'Changing on a phone');
@@ -185,7 +185,7 @@ const journeys = {
     const jobs = [
       ['cards', 'pack a suitcase', async () => { await page.getByLabel('What should the cards teach?').fill('Travel'); await click('Make the cards'); }],
       ['game', 'She ___ noodles', async () => { await click('Write questions with AI'); await page.getByRole('textbox').first().fill('Past simple'); await click('Write questions'); }],
-      ['definition', 'We sat on the river bank.', async () => { await click('Suggest definition'); }],
+      ['definition', 'We sat on the river bank.', async () => { await click('Suggest with AI'); }],
       ['song', 'Every morning, here we go!', async () => { await page.getByText('Teenagers', { exact: true }).click(); await click(/^Next/); await page.getByText('Folk', { exact: true }).click(); await click(/^Next/); await page.getByText('Help me write the lyrics').click(); await page.getByLabel('Lyric ideas').fill('School mornings'); await click('Draft lyrics'); }],
       ['dialogue', 'Of course. I meant this Friday', async () => { await click('Draft with AI'); await page.getByLabel('Situation').fill('Two friends meet'); await click('Write dialogue'); }],
       ['import', 'Read the invitation', async () => { await page.getByLabel(/Or paste text/).fill('Would you like to come on Saturday? Which day?'); await click(/^Next/); await page.getByRole('checkbox').first().check(); await click('Make the task'); }],
