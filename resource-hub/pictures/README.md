@@ -16,3 +16,15 @@
 - `resource-hub/pictures/uncontrolled-practice-009-wheres-my-phone/009-b-living-room-evening.png` · 2560 × 1440 px · checked
 - `resource-hub/pictures/uncontrolled-practice-010-while-youre-away/010-while-youre-away.png` · 2400 × 1600 px · checked
 - `resource-hub/pictures/uncontrolled-practice-011-four-neighbours/011-mill-street.png` · 2560 × 1440 px · checked
+- `resource-hub/pictures/uncontrolled-practice-012-for-sale/012-a1-lamp.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-012-for-sale/012-a2-clock.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-012-for-sale/012-a3-guitar.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-012-for-sale/012-a4-boots.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-012-for-sale/012-a5-mirror.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-012-for-sale/012-a6-chairs.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-012-for-sale/012-b1-bike.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-012-for-sale/012-b2-radio.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-012-for-sale/012-b3-suitcase.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-012-for-sale/012-b4-cups.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-012-for-sale/012-b5-jacket.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-012-for-sale/012-b6-plates.png` · 2048 × 2048 px · checked
