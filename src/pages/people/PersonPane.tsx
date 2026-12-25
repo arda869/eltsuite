@@ -124,7 +124,7 @@ const dueLine = (due: number) => {
 export function LearnerPane({ p, cls, onClose }: { p: Person; cls?: ClassDoc; onClose: () => void }) {
   const first = p.name.split(' ')[0];
   const classId = cls?.id ?? '';
-  const answers = useMyAnswersState(classId, p.authUid);
+  const answers = useMyAnswersState(classId, p.authUid, true);
   const [items, setItems] = useState<Item[] | null>(null);
   useEffect(() => {
     setItems(null);

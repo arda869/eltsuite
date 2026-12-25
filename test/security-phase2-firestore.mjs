@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { getFirestore, connectFirestoreEmulator, collection, doc, setDoc, updateDoc, getDoc, getDocs, query, where, terminate, increment, serverTimestamp, runTransaction, writeBatch, deleteDoc } from 'firebase/firestore';
-import { assessCopyForLearner, assessTaskForLearner, resubmitCorrectionForLearner, runExamForLearner } from '../functions/learning/assessment.js';
+import { assessCopyForLearner, assessTaskForLearner, resubmitCorrectionForLearner, runExamForLearner, settleExam } from '../functions/learning/assessment.js';
 import { checkSubTaskForLearner } from '../functions/learning/check-subtask.js';
 import { syncClassAccess } from '../functions/learning/class-access.js';
 import { resolveLearner } from '../functions/learning/join.js';
@@ -315,6 +315,64 @@ try {
   assert.equal(handIn.get('checked'), false, 'hand-in does not release an answer key');
   assert.equal(handIn.get('waiting'), true, 'a handed-in exam waits for the teacher');
   console.log('Server assessment and exam ownership checks passed.');
+
+  // An exam with a time limit, against the real rules: the last words are taken for a minute after the end and
+  // no longer, the exam always closes, and its scores wait for the teacher where the learner can't read them.
+  {
+    const E = 'classes/c1/items/timed', MIN = 60_000, me = { learnerUid: 'learner', learnerId: 'one', itemId: 'timed' };
+    const text = (id, answers) => ({ [id]: { kind: 'gap', answers } }), gapDoc = (...ids) => ({ type: 'doc', content: ids.map(id => ({ type: 'gap', attrs: { id } })) });
+    await admin.doc(E).set({ type: 'exam', exam: { minutes: 5 }, hidden: false, locked: false, due: 1000, examReleased: false });
+    const task = async (id, content, key) => { await admin.doc(`${E}/tasks/${id}`).set({ kind: 'task', hidden: false, locked: false, content }); await admin.doc(`${E}/tasks/${id}/private/key`).set(key); };
+    await task('xa', gapDoc('a1', 'a2'), { ...text('a1', ['one']), ...text('a2', ['two']) });
+    await task('xb', gapDoc('b1', 'b2', 'b3'), { ...text('b1', ['x']), ...text('b2', ['y']), ...text('b3', ['z']) });
+    await task('xw', { type: 'doc', content: [{ type: 'writing', attrs: { id: 'w', points: 20 } }] }, { w: { kind: 'writing', model: '' } });
+    const runDoc = admin.doc('classes/c1/examRuns/i_timed_learner'), learnerAnswer = id => doc(learner, `classes/c1/answers/${id}_learner`);
+    const started = ago => runDoc.set({ scope: 'i_timed', uid: 'learner', learnerId: 'one', startMs: Date.now() - ago, submittedMs: null });
+    const say = (id, responses) => setDoc(learnerAnswer(id), { ...me, taskId: id, responses, updatedAt: serverTimestamp() }, { merge: true });
+    await started(4 * MIN); await say('xa', { a1: 'one' });
+    assert.equal((await runExamForLearner(admin, { uid: 'learner' }, { classId: 'c1', scope: 'i_timed', action: 'submit', ifOver: true })).submittedMs, null, 'a device whose clock is fast can’t end the exam early');
+    await started(5 * MIN + 20_000); await say('xa', { a1: 'one', a2: 'to' });
+    await started(6 * MIN + 5_000); await denied('words written long after the end', () => say('xa', { a1: 'one', a2: 'two' }));
+    await denied('learner cannot mark their own exam', () => setDoc(doc(learner, 'classes/c1/examMarks/i_timed_learner'), { tasks: {} }));
+    // The learner never came back: opening the class hands the exam in with what is saved, and marks it.
+    await assert.rejects(() => settleExam(admin, { uid: 'learner' }, { classId: 'c1', scope: 'i_timed' }), { code: 'permission-denied' });
+    await assert.rejects(() => settleExam(admin, { uid: 'viewer' }, { classId: 'c1', scope: 'i_timed' }), { code: 'permission-denied' });
+    assert.deepEqual(await settleExam(admin, { uid: 'teacher' }, { classId: 'c1', scope: 'i_timed' }), { closed: 1, marked: 1 });
+    const run = (await runDoc.get()).data();
+    assert.equal(run.submittedMs, run.startMs + 5 * MIN);
+    assert.deepEqual(await settleExam(admin, { uid: 'teacher' }, { classId: 'c1', scope: 'i_timed' }), { closed: 0, marked: 0 }, 'nothing is done twice');
+    const kept = await getDoc(doc(teacher, 'classes/c1/examMarks/i_timed_learner'));
+    assert.deepEqual(Object.fromEntries(Object.entries(kept.data().tasks).map(([id, r]) => [id, [r.score, r.total, r.blank ?? null]])), { xa: [1, 2, null], xb: [0, 3, null], xw: [0, 0, { w: 20 }] }, 'parts left empty count');
+    await denied('learner cannot read the scores before the results', () => getDoc(doc(learner, 'classes/c1/examMarks/i_timed_learner')));
+    assert.equal((await getDoc(learnerAnswer('xa'))).data().score, undefined, 'and nothing on their own answer says it');
+    // Handed in while the time runs, it is marked at once.
+    await runDoc.delete(); await admin.doc('classes/c1/examMarks/i_timed_learner').delete(); await admin.doc('classes/c1/answers/__exam_timed_learner').delete();
+    await started(MIN); await say('xw', { w: 'My report.' });
+    await runExamForLearner(admin, { uid: 'learner' }, { classId: 'c1', scope: 'i_timed', action: 'submit' });
+    assert.deepEqual((await admin.doc('classes/c1/examMarks/i_timed_learner').get()).data().tasks.xw.toMark, ['w']);
+    await denied('nothing is written after handing in', () => say('xa', { a1: 'changed' }));
+    // Released: the scores are on the learner's answers, without the learner opening anything.
+    await admin.doc(E).update({ examReleased: true });
+    await settleExam(admin, { uid: 'teacher' }, { classId: 'c1', scope: 'i_timed', again: true });
+    const theirs = async id => (await getDoc(learnerAnswer(id))).data();
+    assert.deepEqual([(await theirs('xa')).score, (await theirs('xb')).total, (await theirs('xb')).checked, (await theirs('xw')).waiting], [1, 3, true, true]);
+    assert.equal((await assessTaskForLearner(admin, { uid: 'learner' }, { classId: 'c1', itemId: 'timed', taskId: 'xb' })).checked, true, 'a part left empty opens with its answers');
+    for (const id of ['xa', 'xb', 'xw', '__exam_timed']) await admin.doc(`classes/c1/answers/${id}_learner`).delete();
+    // Self-practice can be done again whatever the task's Checking says; a lesson's task only when the teacher chose it.
+    const tryIt = async (type, afterCheck) => {
+      await admin.doc('classes/c1/items/again').set({ type, hidden: false, locked: false });
+      await admin.doc('classes/c1/items/again/tasks/xr').set({ kind: 'task', hidden: false, locked: false, content: gapDoc('r1'), ...(afterCheck ? { afterCheck } : {}) });
+      await admin.doc('classes/c1/items/again/tasks/xr/private/key').set(text('r1', ['go']));
+      await admin.doc('classes/c1/answers/xr_learner').set({ ...me, itemId: 'again', taskId: 'xr', responses: { r1: 'went' }, checked: false });
+      const at = { classId: 'c1', itemId: 'again', taskId: 'xr' };
+      await assessTaskForLearner(admin, { uid: 'learner' }, at);
+      return assessTaskForLearner(admin, { uid: 'learner' }, { ...at, action: 'reset', all: true });
+    };
+    assert.deepEqual(await tryIt('practice'), { responses: {}, checked: false, key: null });
+    await assert.rejects(() => tryIt('lesson'), { code: 'permission-denied' });
+    await admin.doc('classes/c1/answers/xr_learner').delete();
+    console.log('Exam time, marking and trying again checks passed.');
+  }
 
   // Work that waits for the teacher carries a flag the Classes list can ask for (SOW-004).
   await admin.doc('classes/c1/items/i1/tasks/twrite').set({ kind: 'task', hidden: false, locked: false,

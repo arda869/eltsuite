@@ -15,6 +15,7 @@ import { tr } from '../lib/terms';
 import { useAuth } from '../lib/auth';
 import { itemProgress, useClassAnswers } from '../lib/reports';
 import { isOnline, usePresence, type Presence } from '../lib/presence';
+import { examsOf, useExamsSettled } from '../lib/examMarks';
 import { classNeeds, itemNeeds } from '../lib/needs';
 import { piecesToMark, type Piece } from '../lib/markWork';
 import { useWaitingInStep } from '../lib/waitingSync';
@@ -204,6 +205,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const presence = usePresence(c.id);
   const teaches = !!user && (c.teacherId === user.uid || c.coTeachers?.[user.uid]?.role === 'co');
   useWaitingInStep(c.id, answers, items, teaches);
+  useExamsSettled(c.id, examsOf(items), teaches);
   const work = useMemo(() => {
     const byLearner = new Map<string, AnswerDoc[]>();
     for (const a of answers) byLearner.set(a.learnerId, [...(byLearner.get(a.learnerId) ?? []), a]);
@@ -355,7 +357,13 @@ function NeedsLine({ classId, answers, items, onMark }: { classId: string; answe
   const first = waiting[0];
   const where = waiting.length === 1 ? `in “${first.i.title}”` : `in ${waiting.length} places`;
   const mark = all.mark === 1 ? 'answer to mark' : 'answers to mark', fix = all.corrections === 1 ? 'correction waiting' : 'corrections waiting';
-  const words = <>
+  // Nothing left to mark by hand: handed-in exams that wait for their results to be released.
+  const exams = !onMark && !all.corrections && waiting.every(({ i, n }) => i.type === 'exam' && !n.taskId);
+  const words = exams ? <>
+    <b>{all.mark}</b>{' '}
+    <span>{all.mark === 1 ? 'exam handed in' : 'exams handed in'} {where}. {all.mark === 1 ? 'Its' : 'Their'} results aren’t released yet</span>
+    <span className="cw-needs-go">Open the exam</span>
+  </> : <>
     <b>{all.mark || all.corrections}</b>{' '}
     <span>{all.mark ? mark : fix}{all.mark && all.corrections ? ` and ${all.corrections} ${fix}` : ''} {where}</span>
     <span className="cw-needs-go">{all.mark ? 'Mark them' : 'Look at them'}</span>

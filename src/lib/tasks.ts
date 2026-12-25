@@ -180,7 +180,7 @@ export async function prefetchKeys(classId: string, itemId: string, taskIds: str
 
 export type Mark = { score: number | null; max?: number; comment: string; crit?: Record<string, number | null> }; // crit: score per rubric criterion
 export type Correction = { status: 'open' | 'resubmitted' | 'approved'; before?: string; at: number };
-export type AnswerDoc = { ungradedIds?: string[]; learnerUid: string; learnerId: string; itemId: string; taskId: string; responses: Responses; checked: boolean; checkedParts?: string[]; score?: number; total?: number; marks?: Record<string, Mark>; corrections?: Record<string, Correction>; submittedAt?: number; examSubmittedMs?: number; late?: boolean; attempts?: number; updatedAt?: { toMillis: () => number }; toMark?: string[]; waiting?: boolean };
+export type AnswerDoc = { ungradedIds?: string[]; /** In a handed-in exam: long answers left empty, and what each is out of. */ blank?: Record<string, number>; learnerUid: string; learnerId: string; itemId: string; taskId: string; responses: Responses; checked: boolean; checkedParts?: string[]; score?: number; total?: number; marks?: Record<string, Mark>; corrections?: Record<string, Correction>; submittedAt?: number; examSubmittedMs?: number; late?: boolean; attempts?: number; updatedAt?: { toMillis: () => number }; toMark?: string[]; waiting?: boolean };
 
 // The answer's "waiting" flag follows each mark and correction, so the Classes list counts
 // only what still needs the teacher (src/lib/needs.ts).
