@@ -265,17 +265,18 @@ function Block({ ev, style, mins, start, cls, preview, on, onDown, onClick }: { 
   const short = mins <= 35, tight = mins <= 20 ? ' tight' : '';
   const end = start + mins * 60000;
   const when = clockRange(start, preview || cls.includes('sizing') ? end : o.end);
+  const time = on ? `Until ${clock(o.end)}` : clock(start);
   const label = `${o.s.title || 'Untitled'}, ${new Date(start).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}, ${when}, ${ev.where}${ev.sub ? ', ' + ev.sub : ''}`;
   const body = (
     <>
       {short ? (
         <span className="ttb-ev-line">
-          <b>{o.s.title || 'Untitled'}</b>, {clock(start)}
+          <b>{o.s.title || 'Untitled'}</b>, {time}
         </span>
       ) : (
         <>
           <b>{o.s.title || 'Untitled'}</b>
-          <span>{preview ? `${when} · ${lengthText(Math.round(mins))}` : `${clock(start)} · ${ev.where}`}</span>
+          <span>{preview ? `${when} · ${lengthText(Math.round(mins))}` : `${time} · ${ev.where}`}</span>
           {mins >= 75 && ev.sub && <span>{ev.sub}</span>}
         </>
       )}
