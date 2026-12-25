@@ -55,7 +55,8 @@ try {
   const redeem = (db, uid, code, grant, plan = 'teacher') => {
     const batch = writeBatch(db);
     batch.set(doc(db, 'users', uid), { role: 'teacher', code });
-    batch.update(doc(db, 'inviteCodes', code), { uses: 1, [`usedBy.${uid}`]: { name: uid } });
+    batch.update(doc(db, 'inviteCodes', code), { uses: 1, [`usedBy.${uid}`]: { at: 1 } });
+    batch.set(doc(db, 'inviteCodeUses', `${code}_${uid}`), { code, org: null, uid, name: uid, email: `${uid}@example.com`, at: 1 });
     if (grant) {
       batch.set(doc(db, 'aiPilot', uid), { enabled: true, updatedBy: 'owner', updatedAt: serverTimestamp() });
       batch.set(doc(db, 'accounts', uid), { code, plan, teacherTrainer: true });

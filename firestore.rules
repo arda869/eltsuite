@@ -1533,6 +1533,20 @@ service cloud.firestore {
         && !(request.auth.uid in resource.data.get('usedBy', {}))
         && (joinsWithCode(code) || getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('code', '') == code);
     }
+    // Who used a code, by name and email: written with that use, read by the admins of the code only.
+    match /inviteCodeUses/{id} {
+      allow read: if isOwner() || adminOfOrg(resource.data.org);
+      allow create: if active() && !learnerAccount()
+        && request.resource.data.keys().hasOnly(['code', 'org', 'uid', 'name', 'email', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.code is string && id == request.resource.data.code + '_' + request.auth.uid
+        && codeUsedNow(request.resource.data.code)
+        && request.resource.data.org == codeData(request.resource.data.code).get('org', null)
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.email is string && request.resource.data.email == request.auth.token.get('email', '').lower()
+        && request.resource.data.at is int;
+      allow delete: if isOwner() || (active() && adminOfOrg(resource.data.org));
+    }
     // An organisation's limits (orgs/{id}.limits, set by a super admin) and what it uses
     // (orgs/{id}.usage: counted every 15 minutes by scripts/space.mjs, and counted up at once by the
     // app as classes and learners are added). A limit that is not set means no limit.

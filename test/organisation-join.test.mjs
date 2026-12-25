@@ -46,7 +46,11 @@ test('a teacher with an account joins with a code, and keeps what their account 
   await start(); await put('accounts/uma', { plan: 'teacher' });
   await app.joinWithCode(await app.readCode('rivr ab23'), { uid: 'uma', name: 'Uma', email: 'uma@example.com' });
   assert.deepEqual(await get('accounts/uma'), { plan: 'teacher', org: 'r', code: 'RIVR-AB23' });
-  assert.equal((await get('inviteCodes/RIVR-AB23')).uses, 1);
+  const used = await get('inviteCodes/RIVR-AB23');
+  assert.equal(used.uses, 1);
+  assert.deepEqual(Object.keys(used.usedBy.uma), ['at'], 'anyone with the code can read it, so it has no names');
+  const { at, ...kept } = await get('inviteCodeUses/RIVR-AB23_uma');
+  assert.ok(at > 0); assert.deepEqual(kept, { code: 'RIVR-AB23', org: 'r', uid: 'uma', name: 'Uma', email: 'uma@example.com' });
   assert.equal((await get('orgs/r')).teachers.uma.code, 'RIVR-AB23');
 });
 test('a code that can’t be looked up is not called wrong', async () => {

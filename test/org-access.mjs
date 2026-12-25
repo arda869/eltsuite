@@ -2,7 +2,7 @@
 // Firestore rules. Emulator only.
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { arrayRemove, arrayUnion, deleteDoc, deleteField, doc, getDoc, increment, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, increment, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('Disposable Firestore emulator required.');
 const env = await initializeTestEnvironment({ projectId: process.env.ORG_TEST_PROJECT || 'demo-org-access', firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
 const mail = (uid) => `${uid}@example.com`;
@@ -48,7 +48,8 @@ try {
     'orgs/college': { name: 'College', adminEmails: [mail('ivy')], teachers: {} },
     'inviteCodes/GOOD-AAAA': code('school', 0, 2), 'inviteCodes/FULL-AAAA': code('school', 2, 2), 'inviteCodes/OTHR-AAAA': code('college', 0, 9),
   });
-  const useCode = (uid, c) => ['update', `inviteCodes/${c}`, { uses: increment(1), [`usedBy.${uid}`]: { name: uid, email: mail(uid), at: 1 } }];
+  const useCode = (uid, c) => ['update', `inviteCodes/${c}`, { uses: increment(1), [`usedBy.${uid}`]: { at: 1 } }];
+  const named = (uid, c, more) => ['set', `inviteCodeUses/${c}_${uid}`, { code: c, org: 'school', uid, name: uid, email: mail(uid), at: 1, ...more }];
   const entry = (uid, more) => ['update', 'orgs/school', { [`teachers.${uid}`]: { name: uid, email: mail(uid), ...more } }];
   const account = (uid, more) => ['set', `accounts/${uid}`, { org: 'school', ...more }];
   const fay = as('fay');
@@ -59,7 +60,17 @@ try {
   await no('code: one with no uses left', () => batch(fay, useCode('fay', 'FULL-AAAA'), entry('fay', { code: 'FULL-AAAA' }), account('fay', { code: 'FULL-AAAA' })));
   await no('code: another organisation’s', () => batch(fay, useCode('fay', 'OTHR-AAAA'), entry('fay', { code: 'OTHR-AAAA' }), account('fay', { code: 'OTHR-AAAA' })));
   await no('code: their entry says who they are and nothing more', () => batch(fay, useCode('fay', 'GOOD-AAAA'), entry('fay', { code: 'GOOD-AAAA', trainer: true }), account('fay', { code: 'GOOD-AAAA' })));
-  await yes('code: a teacher with an account joins', () => batch(fay, useCode('fay', 'GOOD-AAAA'), entry('fay', { code: 'GOOD-AAAA' }), account('fay', { code: 'GOOD-AAAA' })));
+  const joinAs = (...more) => batch(fay, useCode('fay', 'GOOD-AAAA'), entry('fay', { code: 'GOOD-AAAA' }), account('fay', { code: 'GOOD-AAAA' }), ...more);
+  await no('code: a name kept without using the code', () => batch(fay, named('fay', 'GOOD-AAAA')));
+  await no('code: somebody else’s name kept with it', () => joinAs(['set', 'inviteCodeUses/GOOD-AAAA_gus', { code: 'GOOD-AAAA', org: 'school', uid: 'gus', name: 'Gus', email: mail('gus'), at: 1 }]));
+  await no('code: another email than their own', () => joinAs(named('fay', 'GOOD-AAAA', { email: mail('gus') })));
+  await no('code: kept for another organisation', () => joinAs(named('fay', 'GOOD-AAAA', { org: 'college' })));
+  await yes('code: a teacher with an account joins, and the name is kept for the admins', () => joinAs(named('fay', 'GOOD-AAAA')));
+  await yes('code: its admins see who used it', () => getDocs(query(collection(as('head'), 'inviteCodeUses'), where('org', '==', 'school'))));
+  await no('code: another organisation’s admins don’t', () => getDocs(query(collection(as('ivy'), 'inviteCodeUses'), where('org', '==', 'school'))));
+  await no('code: somebody who only has the code doesn’t', () => getDoc(doc(as('gus'), 'inviteCodeUses/GOOD-AAAA_fay')));
+  await no('code: nor the person who used it, about anyone', () => getDocs(collection(fay, 'inviteCodeUses')));
+  await no('code: a name kept is not changed later', () => updateDoc(doc(fay, 'inviteCodeUses/GOOD-AAAA_fay'), { name: 'Someone' }));
   await no('code: the same teacher takes a second use', () => batch(fay, useCode('fay', 'GOOD-AAAA')));
   await seed({ 'accounts/gus': { plan: 'free', name: 'Gus' } });
   await yes('code: a teacher whose account has a plan joins', () => batch(as('gus'), useCode('gus', 'GOOD-AAAA'), entry('gus', { code: 'GOOD-AAAA' }), ['update', 'accounts/gus', { org: 'school', code: 'GOOD-AAAA' }]));

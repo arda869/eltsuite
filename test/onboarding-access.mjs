@@ -39,6 +39,8 @@ try {
   const results = await Promise.all([one.api.ensureProfile(one.user), one.api.ensureProfile(one.user), one.api.ensureProfile(one.user)]);
   assert(results.every(p => p.role === 'teacher'));
   assert.equal((await getDoc(doc(one.db, 'inviteCodes', 'ABCD-EF23'))).data().uses, 1, 'one invitation use despite repeated auth events');
+  assert.deepEqual(Object.keys((await getDoc(doc(one.db, 'inviteCodes', 'ABCD-EF23'))).data().usedBy['fresh-teacher']), ['at'], 'the code has no names on it');
+  await admin(async db => assert.equal((await getDoc(doc(db, 'inviteCodeUses', 'ABCD-EF23_fresh-teacher'))).data().email, 'fresh@example.com', 'its admins still know who used it'));
   for (const goal of ['lesson','materials','live','audio','study','team','']) {
     await one.api.saveTeacherGoal(one.user, goal);
     assert.equal((await getDoc(doc(one.db, 'users', one.user.uid))).data().teacherGoal, goal);

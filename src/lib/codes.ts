@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { collection, deleteDoc, deleteField, doc, getDoc, increment, onSnapshot, serverTimestamp, query, setDoc, updateDoc, where, writeBatch, type DocumentReference, type DocumentData } from 'firebase/firestore';
+import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, increment, onSnapshot, serverTimestamp, query, setDoc, updateDoc, where, writeBatch, type DocumentReference, type DocumentData } from 'firebase/firestore';
 import { db } from './firebase';
 
 // Invitation codes: ELT Suite is open by invitation for now. A super admin makes a code (for
@@ -18,7 +18,7 @@ export type InviteCode = InviteAccess & {
   name?: string;
   maxUses: number;
   uses: number;
-  usedBy?: Record<string, { name: string; email: string; at: number }>;
+  usedBy?: Record<string, { at: number; name?: string; email?: string }>; // who, by account only: anyone with the code can read it (names: inviteCodeUses)
   expires?: number; // ms; 0 or missing: no end
   off?: boolean;
   by: string;
@@ -84,7 +84,14 @@ export const updateCodeAccess = (code: InviteCode, access: InviteAccess) => upda
   teacherTrainer: !code.org && access.teacherTrainer ? true : deleteField(),
 });
 export const setCodeOff = (code: string, off: boolean) => updateDoc(doc(db, 'inviteCodes', code), { off });
-export const deleteCode = (code: string) => deleteDoc(doc(db, 'inviteCodes', code));
+// A code goes with the record of who used it.
+export async function deleteCode(c: InviteCode) {
+  const uses = await getDocs(c.org ? query(collection(db, 'inviteCodeUses'), where('org', '==', c.org), where('code', '==', c.code)) : query(collection(db, 'inviteCodeUses'), where('code', '==', c.code)));
+  const b = writeBatch(db);
+  uses.docs.slice(0, 499).forEach((d) => b.delete(d.ref));
+  b.delete(doc(db, 'inviteCodes', c.code));
+  await b.commit();
+}
 // The mail job sends it again on its next run (every 15 minutes).
 export const resendCode = (code: string) => updateDoc(doc(db, 'inviteCodes', code), { mailed: deleteField() });
 export const codeLink = (code: string) => `${window.location.origin}/?code=${encodeURIComponent(code)}`;
@@ -99,11 +106,30 @@ export function codeProblem(c: InviteCode, email?: string) {
 }
 export const codeState = (c: InviteCode): 'open' | 'used' | 'expired' | 'off' => (c.off ? 'off' : (c.uses ?? 0) >= (c.maxUses ?? 1) ? 'used' : c.expires && c.expires < Date.now() ? 'expired' : 'open');
 
+// Who used the codes, by name: for the admins only (inviteCodeUses/{code}_{uid}).
+export type CodeUse = { code: string; org: string | null; uid: string; name: string; email: string; at: number };
+export function useCodeUses(on: boolean, orgId?: string | null) {
+  const [all, setAll] = useState<CodeUse[]>([]);
+  useEffect(() => {
+    if (!on) return;
+    const q = orgId ? query(collection(db, 'inviteCodeUses'), where('org', '==', orgId)) : collection(db, 'inviteCodeUses');
+    return onSnapshot(q, (s) => setAll(s.docs.map((d) => d.data() as CodeUse).sort((a, b) => a.at - b.at)), () => setAll([]));
+  }, [on, orgId]);
+  return all;
+}
+type Writes = { set: (ref: DocumentReference, data: DocumentData) => unknown; update: (ref: DocumentReference, data: DocumentData) => unknown };
+// One use of a code, with the name kept where only admins read it.
+function takeOne(b: Writes, c: InviteCode, me: { uid: string; name: string; email: string }) {
+  const at = Date.now();
+  b.update(doc(db, 'inviteCodes', c.code), { uses: increment(1), [`usedBy.${me.uid}`]: { at } });
+  b.set(doc(db, 'inviteCodeUses', `${c.code}_${me.uid}`), { code: c.code, org: c.org ?? null, uid: me.uid, name: me.name.slice(0, 80), email: me.email.toLowerCase(), at } satisfies CodeUse);
+}
+
 // A teacher who already has an account, joining an organisation with its code, in one write: one use of the
 // code, their place there and their account.
 export async function joinWithCode(c: InviteCode, me: { uid: string; name: string; email: string }) {
   const b = writeBatch(db), email = me.email.toLowerCase();
-  b.update(doc(db, 'inviteCodes', c.code), { uses: increment(1), [`usedBy.${me.uid}`]: { name: me.name.slice(0, 80), email, at: Date.now() } });
+  takeOne(b, c, me);
   b.update(doc(db, 'orgs', c.org!), { [`teachers.${me.uid}`]: { name: me.name || c.name || me.email, email, code: c.code } });
   b.set(doc(db, 'accounts', me.uid), { org: c.org, code: c.code }, { merge: true });
   await b.commit();
@@ -162,8 +188,8 @@ export const keptName = () => {
 
 // Making the account with the code, in one write: the profile, one use of the code and, for an
 // organisation's code, the place in the organisation.
-export function spendCode(b: { set: (ref: DocumentReference, data: DocumentData) => unknown; update: (ref: DocumentReference, data: DocumentData) => unknown }, c: InviteCode, me: { uid: string; name: string; email: string }) {
-  b.update(doc(db, 'inviteCodes', c.code), { uses: increment(1), [`usedBy.${me.uid}`]: { name: me.name.slice(0, 80), email: me.email.toLowerCase(), at: Date.now() } });
+export function spendCode(b: Writes, c: InviteCode, me: { uid: string; name: string; email: string }) {
+  takeOne(b, c, me);
   if (c.aiAccess) b.set(doc(db, 'aiPilot', me.uid), { enabled: true, updatedBy: c.by, updatedAt: serverTimestamp() });
   if (!c.org && (c.teacherTrainer || c.plan === 'teacher')) {
     b.set(doc(db, 'accounts', me.uid), {
