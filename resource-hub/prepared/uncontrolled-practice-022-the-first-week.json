@@ -15,48 +15,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          292
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "With your partner, put the eight things in order. Number 1 is first."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  With your partner, put the eight things in order. Number 1 is first."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  You must agree. Give a reason each time."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Compare with another pair. Agree on the first three, then write three tips for your friend."
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          388
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "You must agree. Give a reason each time."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "Compare with another pair. Agree on the first three, then write three tips for your friend."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u22pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "3:2",
+                                  "use": "print",
+                                  "alt": "A person arrives in a new city with two suitcases.",
+                                  "scene": "A person has just come out of the doors of a railway station into a city street, with a backpack on and a suitcase in each hand. They have stopped and are looking around, a little lost. A phone sticks out of a coat pocket. Around them: a bus at a stop, a block of flats, a bank with columns, people walking past who know where they are going. Simple background, few details, easy to read when printed 90 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 90,
+                                    "heightMm": 60,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -67,7 +137,7 @@
             {
               "type": "communicativeActivity",
               "attrs": {
-                "id": "u22act1",
+                "id": "u22act2",
                 "kind": "ranking",
                 "instruction": "",
                 "settings": {
@@ -88,7 +158,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "a phone number that works here",
-                    "activityItemId": "u22act1c1"
+                    "activityItemId": "u22act2c1"
                   },
                   "content": [
                     {
@@ -106,7 +176,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "a bank account",
-                    "activityItemId": "u22act1c2"
+                    "activityItemId": "u22act2c2"
                   },
                   "content": [
                     {
@@ -124,7 +194,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "a place to live",
-                    "activityItemId": "u22act1c3"
+                    "activityItemId": "u22act2c3"
                   },
                   "content": [
                     {
@@ -142,7 +212,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "a bus or train pass",
-                    "activityItemId": "u22act1c4"
+                    "activityItemId": "u22act2c4"
                   },
                   "content": [
                     {
@@ -160,7 +230,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "a doctor",
-                    "activityItemId": "u22act1c5"
+                    "activityItemId": "u22act2c5"
                   },
                   "content": [
                     {
@@ -178,7 +248,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "a language class",
-                    "activityItemId": "u22act1c6"
+                    "activityItemId": "u22act2c6"
                   },
                   "content": [
                     {
@@ -196,7 +266,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "a job",
-                    "activityItemId": "u22act1c7"
+                    "activityItemId": "u22act2c7"
                   },
                   "content": [
                     {
@@ -214,7 +284,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "a new friend",
-                    "activityItemId": "u22act1c8"
+                    "activityItemId": "u22act2c8"
                   },
                   "content": [
                     {

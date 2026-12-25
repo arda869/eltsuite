@@ -15,48 +15,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          354
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Work in a group. Ask everyone each question."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Work in a group. Ask everyone each question."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Write the name of the record holder and one detail."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Tell the class. Who holds the class record?"
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          326
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Write the name of the record holder and one detail."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "Tell the class. Who holds the class record?"
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u18pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "3:2",
+                                  "use": "print",
+                                  "alt": "Three people on a winners’ stand. The winner holds an alarm clock.",
+                                  "scene": "Three adults stand on a simple winners’ stand with three steps. The man in the middle, on the highest step, is wide awake and proudly holds a big alarm clock above his head like a cup. The woman on the left step is yawning. The man on the right step is half asleep and holds a pillow under his arm. A window behind them shows the sun just coming up. Simple background, few details, easy to read when printed 75 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 75,
+                                    "heightMm": 50,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -67,7 +137,7 @@
             {
               "type": "communicativeActivity",
               "attrs": {
-                "id": "u18act1",
+                "id": "u18act2",
                 "kind": "findSomeone",
                 "instruction": "",
                 "settings": {
@@ -90,7 +160,7 @@
                     "title": "got up the earliest today.",
                     "question": "What time did you get up today?",
                     "followUp": "Why so early?",
-                    "activityItemId": "u18act1c1"
+                    "activityItemId": "u18act2c1"
                   },
                   "content": [
                     {
@@ -110,7 +180,7 @@
                     "title": "travelled the furthest to class.",
                     "question": "How far did you travel to class?",
                     "followUp": "How did you get here?",
-                    "activityItemId": "u18act1c2"
+                    "activityItemId": "u18act2c2"
                   },
                   "content": [
                     {
@@ -130,7 +200,7 @@
                     "title": "has the oldest phone.",
                     "question": "How old is your phone?",
                     "followUp": "Does it still work well?",
-                    "activityItemId": "u18act1c3"
+                    "activityItemId": "u18act2c3"
                   },
                   "content": [
                     {
@@ -150,7 +220,7 @@
                     "title": "slept the longest last night.",
                     "question": "How long did you sleep last night?",
                     "followUp": "Is that normal for you?",
-                    "activityItemId": "u18act1c4"
+                    "activityItemId": "u18act2c4"
                   },
                   "content": [
                     {
@@ -170,7 +240,7 @@
                     "title": "has the biggest family.",
                     "question": "How many people are there in your family?",
                     "followUp": "Who is the youngest?",
-                    "activityItemId": "u18act1c5"
+                    "activityItemId": "u18act2c5"
                   },
                   "content": [
                     {
@@ -190,7 +260,7 @@
                     "title": "went on the longest journey last year.",
                     "question": "What was your longest journey last year?",
                     "followUp": "How long did it take?",
-                    "activityItemId": "u18act1c6"
+                    "activityItemId": "u18act2c6"
                   },
                   "content": [
                     {
@@ -210,7 +280,7 @@
                     "title": "had the latest dinner yesterday.",
                     "question": "What time did you have dinner yesterday?",
                     "followUp": "What did you have?",
-                    "activityItemId": "u18act1c7"
+                    "activityItemId": "u18act2c7"
                   },
                   "content": [
                     {
@@ -230,7 +300,7 @@
                     "title": "bought the most interesting thing this month.",
                     "question": "What did you buy this month?",
                     "followUp": "Where did you buy it?",
-                    "activityItemId": "u18act1c8"
+                    "activityItemId": "u18act2c8"
                   },
                   "content": [
                     {

@@ -64,6 +64,315 @@
               ]
             },
             {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 3,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u4pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "a cookbook",
+                                  "scene": "A closed cookbook lying at a slight angle, with a simple drawing of a pot and a spoon on its cover. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 24 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 24,
+                                    "heightMm": 24,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a cookbook",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u4pic2",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "coffee cups",
+                                  "scene": "Two matching coffee cups on saucers, side by side, with a little steam above one. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 24 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 24,
+                                    "heightMm": 24,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "coffee cups",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u4pic3",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "a football",
+                                  "scene": "A football with the usual pattern of panels. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 24 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 24,
+                                    "heightMm": 24,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a football",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u4pic4",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "cinema tickets",
+                                  "scene": "Two paper tickets, one overlapping the other, each with a small film-reel shape drawn on it, next to a small box of popcorn. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 24 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 24,
+                                    "heightMm": 24,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "cinema tickets",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u4pic5",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "a bike light",
+                                  "scene": "A small front bicycle light fixed to a short piece of handlebar, switched on, with five short lines of light coming from it. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 24 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 24,
+                                    "heightMm": 24,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a bike light",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u4pic6",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "chocolates",
+                                  "scene": "An open box of chocolates seen from above, with nine chocolates of different shapes in three rows. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 24 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 24,
+                                    "heightMm": 24,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "chocolates",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
               "type": "textBox",
               "attrs": {
                 "style": "box",
@@ -584,7 +893,7 @@
                       "content": [
                         {
                           "type": "text",
-                          "text": "Check learners know the six presents. Show a bike light and a cookbook on your phone, or draw them."
+                          "text": "Check learners know the six presents. Point to the pictures and elicit the words."
                         }
                       ]
                     }
@@ -785,6 +1094,315 @@
                         {
                           "type": "text",
                           "text": "Together, choose one present for Dana and one for Marek."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 3,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u4pic7",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "a cookbook",
+                                  "scene": "A closed cookbook lying at a slight angle, with a simple drawing of a pot and a spoon on its cover. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 24 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 24,
+                                    "heightMm": 24,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a cookbook",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u4pic8",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "coffee cups",
+                                  "scene": "Two matching coffee cups on saucers, side by side, with a little steam above one. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 24 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 24,
+                                    "heightMm": 24,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "coffee cups",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u4pic9",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "a football",
+                                  "scene": "A football with the usual pattern of panels. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 24 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 24,
+                                    "heightMm": 24,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a football",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u4pic10",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "cinema tickets",
+                                  "scene": "Two paper tickets, one overlapping the other, each with a small film-reel shape drawn on it, next to a small box of popcorn. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 24 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 24,
+                                    "heightMm": 24,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "cinema tickets",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u4pic11",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "a bike light",
+                                  "scene": "A small front bicycle light fixed to a short piece of handlebar, switched on, with five short lines of light coming from it. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 24 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 24,
+                                    "heightMm": 24,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a bike light",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u4pic12",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "chocolates",
+                                  "scene": "An open box of chocolates seen from above, with nine chocolates of different shapes in three rows. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 24 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 24,
+                                    "heightMm": 24,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "chocolates",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
                         }
                       ]
                     }

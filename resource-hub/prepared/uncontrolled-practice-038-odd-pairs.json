@@ -12,48 +12,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          292
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Put the cards face down. Turn over two."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Put the cards face down. Turn over two."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  In thirty seconds, say something true about the two things with “both” or “neither”."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Does your partner accept it? Keep the pair. If not, turn the cards back over."
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          388
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "In thirty seconds, say something true about the two things with “both” or “neither”."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "Does your partner accept it? Keep the pair. If not, turn the cards back over."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u38pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "3:2",
+                                  "use": "print",
+                                  "alt": "A tired parent at night with a baby and a cup of coffee.",
+                                  "scene": "A kitchen at night: through the window, a moon and stars. A tired parent in pyjamas stands holding a wide-awake, happy baby against one shoulder and a big cup of coffee in the other hand. The parent’s eyes are half closed and their hair is a mess. A wall clock has hands but no numbers. Simple background, few details, easy to read when printed 90 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 90,
+                                    "heightMm": 60,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }

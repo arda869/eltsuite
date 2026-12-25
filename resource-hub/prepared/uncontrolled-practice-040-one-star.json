@@ -14,48 +14,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          320
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Read your text. Don’t show it to your partner."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Read your text. Don’t show it to your partner."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Tell each other what your person says about each point, in your own words. Make notes."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  For each point, decide who you believe. Then agree a fair star rating and what each side should do next."
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          360
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Tell each other what your person says about each point, in your own words. Make notes."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "For each point, decide who you believe. Then agree a fair star rating and what each side should do next."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u40pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "3:2",
+                                  "use": "print",
+                                  "alt": "A woman stands by a piano that has been left in a hall, next to a box with a broken lamp in it.",
+                                  "scene": "A narrow hall full of moving boxes. An upright piano stands in the middle of it, blocking the way. Lena stands next to it with her arms folded, unhappy. At her feet is an open box, and in it the pieces of a broken table lamp can be seen. Through the open front door behind her, the back of a removal van is driving away. Simple background, few details, easy to read when printed 84 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 84,
+                                    "heightMm": 56,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -763,48 +833,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          320
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Read your text. Don’t show it to your partner."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Read your text. Don’t show it to your partner."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Tell each other what your person says about each point, in your own words. Make notes."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  For each point, decide who you believe. Then agree a fair star rating and what each side should do next."
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          360
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Tell each other what your person says about each point, in your own words. Make notes."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "For each point, decide who you believe. Then agree a fair star rating and what each side should do next."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u40pic2",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "3:2",
+                                  "use": "print",
+                                  "alt": "Two removal men wait by their van outside a closed door.",
+                                  "scene": "A street outside a block of flats. A removal van is parked with its back doors open and furniture inside. The two removal men wait beside it: the tall one looks at his watch, the short one sits on the back step of the van with a flask. The front door of the building is shut. Low morning sun, long shadows. Simple background, few details, easy to read when printed 84 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 84,
+                                    "heightMm": 56,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }

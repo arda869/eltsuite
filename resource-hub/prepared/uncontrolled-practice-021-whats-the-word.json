@@ -12,48 +12,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          394
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Take one card. Don’t show it."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Take one card. Don’t show it."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Take turns. Describe one word on your card. The others say the word."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Everyone with that word crosses it off. Three in a line wins."
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          286
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Take turns. Describe one word on your card. The others say the word."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "Everyone with that word crosses it off. Three in a line wins."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u21pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "16:9",
+                                  "use": "print",
+                                  "alt": "A woman describes scissors with her hands. Two people try to guess.",
+                                  "scene": "Three adults sit at a table, each holding a small card close to them. The woman on the left makes a cutting movement with two fingers of one hand, towards a sheet of paper she holds in the other hand. The man in the middle has just understood: his mouth is open and one finger points up. The young woman on the right is still thinking, with a pencil against her lips. Simple background, few details, easy to read when printed 64 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 64,
+                                    "heightMm": 36,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }

@@ -15,48 +15,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          333
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Walk around. Ask a different person each question."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Walk around. Ask a different person each question."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Write a name for each “yes”. Ask how they know."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  In groups, choose one person for each job."
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          347
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Write a name for each “yes”. Ask how they know."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "In groups, choose one person for each job."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u30pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "3:2",
+                                  "use": "print",
+                                  "alt": "People set up a small street festival.",
+                                  "scene": "A quiet street closed to cars, with five adults getting ready for a festival. Two are putting up a tent: one holds a pole, one pulls a rope. One stands on a ladder and fixes a string of small flags between two lamp posts. One carries a big box towards a food stall with a striped roof. One sits at a small table with a cash box and a first-aid bag marked with a plain cross. At the back is a small empty stage. Simple background, few details, easy to read when printed 80 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 80,
+                                    "heightMm": 53.3,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -67,7 +137,7 @@
             {
               "type": "communicativeActivity",
               "attrs": {
-                "id": "u30act1",
+                "id": "u30act2",
                 "kind": "findSomeone",
                 "instruction": "",
                 "settings": {
@@ -90,7 +160,7 @@
                     "title": "is good at fixing things.",
                     "question": "Are you good at fixing things?",
                     "followUp": "What did you last fix?",
-                    "activityItemId": "u30act1c1"
+                    "activityItemId": "u30act2c1"
                   },
                   "content": [
                     {
@@ -110,7 +180,7 @@
                     "title": "can cook for a lot of people.",
                     "question": "Can you cook for a lot of people?",
                     "followUp": "What would you make?",
-                    "activityItemId": "u30act1c2"
+                    "activityItemId": "u30act2c2"
                   },
                   "content": [
                     {
@@ -130,7 +200,7 @@
                     "title": "knows how to put up a tent.",
                     "question": "Do you know how to put up a tent?",
                     "followUp": "When did you last camp?",
-                    "activityItemId": "u30act1c3"
+                    "activityItemId": "u30act2c3"
                   },
                   "content": [
                     {
@@ -150,7 +220,7 @@
                     "title": "is good at talking to strangers.",
                     "question": "Are you good at talking to strangers?",
                     "followUp": "How do you start?",
-                    "activityItemId": "u30act1c4"
+                    "activityItemId": "u30act2c4"
                   },
                   "content": [
                     {
@@ -170,7 +240,7 @@
                     "title": "can stay calm when things go wrong.",
                     "question": "Can you stay calm when things go wrong?",
                     "followUp": "When did you need to?",
-                    "activityItemId": "u30act1c5"
+                    "activityItemId": "u30act2c5"
                   },
                   "content": [
                     {
@@ -190,7 +260,7 @@
                     "title": "knows how to use a spreadsheet.",
                     "question": "Do you know how to use a spreadsheet?",
                     "followUp": "What do you use it for?",
-                    "activityItemId": "u30act1c6"
+                    "activityItemId": "u30act2c6"
                   },
                   "content": [
                     {
@@ -210,7 +280,7 @@
                     "title": "is good with children.",
                     "question": "Are you good with children?",
                     "followUp": "How do you know?",
-                    "activityItemId": "u30act1c7"
+                    "activityItemId": "u30act2c7"
                   },
                   "content": [
                     {
@@ -230,7 +300,7 @@
                     "title": "is good at making posters.",
                     "question": "Are you good at making posters?",
                     "followUp": "What do you use?",
-                    "activityItemId": "u30act1c8"
+                    "activityItemId": "u30act2c8"
                   },
                   "content": [
                     {
@@ -250,7 +320,7 @@
                     "title": "knows some first aid.",
                     "question": "Do you know any first aid?",
                     "followUp": "Where did you learn it?",
-                    "activityItemId": "u30act1c9"
+                    "activityItemId": "u30act2c9"
                   },
                   "content": [
                     {
@@ -270,7 +340,7 @@
                     "title": "can carry heavy things.",
                     "question": "Can you carry heavy things?",
                     "followUp": "Do you mind doing it?",
-                    "activityItemId": "u30act1c10"
+                    "activityItemId": "u30act2c10"
                   },
                   "content": [
                     {

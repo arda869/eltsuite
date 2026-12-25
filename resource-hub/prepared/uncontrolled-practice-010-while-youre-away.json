@@ -15,48 +15,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          415
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Think of a pet: your pet, a friend’s pet, or a pet you want."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Think of a pet: your pet, a friend’s pet, or a pet you want."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Ask your partner about their pet. Fill in the form."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Swap. Then say: can you look after it?"
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          265
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Ask your partner about their pet. Fill in the form."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "Swap. Then say: can you look after it?"
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u10pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "3:2",
+                                  "use": "print",
+                                  "alt": "A woman with a suitcase gives her keys to a neighbour. Her cat sits between them.",
+                                  "scene": "At the open front door of a flat, a woman in a coat stands with a suitcase beside her and holds out a bunch of keys. An older man takes the keys with one hand; in his other hand he holds a bag of cat food. A cat sits on the floor between them and looks up at the man. A food bowl stands on the floor just inside the door. Simple background, few details, easy to read when printed 60 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 60,
+                                    "heightMm": 40,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -67,7 +137,7 @@
             {
               "type": "communicativeActivity",
               "attrs": {
-                "id": "u10act1",
+                "id": "u10act2",
                 "kind": "formFill",
                 "instruction": "",
                 "settings": {
@@ -91,7 +161,7 @@
                   "attrs": {
                     "title": "Pet’s name",
                     "fieldKind": "short",
-                    "activityItemId": "u10act1c1"
+                    "activityItemId": "u10act2c1"
                   },
                   "content": [
                     {
@@ -117,7 +187,7 @@
                       "Fish",
                       "Other"
                     ],
-                    "activityItemId": "u10act1c2"
+                    "activityItemId": "u10act2c2"
                   },
                   "content": [
                     {
@@ -136,7 +206,7 @@
                   "attrs": {
                     "title": "Age",
                     "fieldKind": "short",
-                    "activityItemId": "u10act1c3"
+                    "activityItemId": "u10act2c3"
                   },
                   "content": [
                     {
@@ -160,7 +230,7 @@
                       "2",
                       "3"
                     ],
-                    "activityItemId": "u10act1c4"
+                    "activityItemId": "u10act2c4"
                   },
                   "content": [
                     {
@@ -179,7 +249,7 @@
                   "attrs": {
                     "title": "Food",
                     "fieldKind": "short",
-                    "activityItemId": "u10act1c5"
+                    "activityItemId": "u10act2c5"
                   },
                   "content": [
                     {
@@ -198,7 +268,7 @@
                   "attrs": {
                     "title": "Goes outside",
                     "fieldKind": "tick",
-                    "activityItemId": "u10act1c6"
+                    "activityItemId": "u10act2c6"
                   },
                   "content": [
                     {
@@ -217,7 +287,7 @@
                   "attrs": {
                     "title": "Likes",
                     "fieldKind": "long",
-                    "activityItemId": "u10act1c7"
+                    "activityItemId": "u10act2c7"
                   },
                   "content": [
                     {
@@ -236,7 +306,7 @@
                   "attrs": {
                     "title": "Doesn’t like",
                     "fieldKind": "long",
-                    "activityItemId": "u10act1c8"
+                    "activityItemId": "u10act2c8"
                   },
                   "content": [
                     {
@@ -255,7 +325,7 @@
                   "attrs": {
                     "title": "Easy to look after?",
                     "fieldKind": "rating",
-                    "activityItemId": "u10act1c9"
+                    "activityItemId": "u10act2c9"
                   },
                   "content": [
                     {
@@ -274,7 +344,7 @@
                   "attrs": {
                     "title": "Owner’s phone number",
                     "fieldKind": "short",
-                    "activityItemId": "u10act1c10"
+                    "activityItemId": "u10act2c10"
                   },
                   "content": [
                     {

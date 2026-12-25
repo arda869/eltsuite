@@ -15,48 +15,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          374
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Write one answer in each shape. Don’t write them in order."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Write one answer in each shape. Don’t write them in order."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Fold the paper and swap with your partner."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Look at your partner’s answers. Ask questions and find out what each one is."
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          306
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Fold the paper and swap with your partner."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "Look at your partner’s answers. Ask questions and find out what each one is."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u8pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "3:2",
+                                  "use": "print",
+                                  "alt": "Two people each hold a folded paper and ask about it.",
+                                  "scene": "Two adults sit facing each other across a small table. Each holds a sheet of paper that is folded in half. The woman points with a pencil at one of several empty shapes (a circle, a square, a star) on her sheet and looks up at the man with a question on her face. The man smiles and shakes his head. Simple background, few details, easy to read when printed 70 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 70,
+                                    "heightMm": 46.7,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -67,7 +137,7 @@
             {
               "type": "communicativeActivity",
               "attrs": {
-                "id": "u8act1",
+                "id": "u8act2",
                 "kind": "guessChart",
                 "instruction": "",
                 "settings": {
@@ -88,7 +158,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "your favourite day",
-                    "activityItemId": "u8act1c1"
+                    "activityItemId": "u8act2c1"
                   },
                   "content": [
                     {
@@ -106,7 +176,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "your favourite colour",
-                    "activityItemId": "u8act1c2"
+                    "activityItemId": "u8act2c2"
                   },
                   "content": [
                     {
@@ -124,7 +194,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "the month of your birthday",
-                    "activityItemId": "u8act1c3"
+                    "activityItemId": "u8act2c3"
                   },
                   "content": [
                     {
@@ -142,7 +212,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "a city you love",
-                    "activityItemId": "u8act1c4"
+                    "activityItemId": "u8act2c4"
                   },
                   "content": [
                     {
@@ -160,7 +230,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "a food you don’t like",
-                    "activityItemId": "u8act1c5"
+                    "activityItemId": "u8act2c5"
                   },
                   "content": [
                     {
@@ -178,7 +248,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "your best friend’s name",
-                    "activityItemId": "u8act1c6"
+                    "activityItemId": "u8act2c6"
                   },
                   "content": [
                     {
@@ -196,7 +266,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "your favourite singer or band",
-                    "activityItemId": "u8act1c7"
+                    "activityItemId": "u8act2c7"
                   },
                   "content": [
                     {
@@ -214,7 +284,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "a job in your family",
-                    "activityItemId": "u8act1c8"
+                    "activityItemId": "u8act2c8"
                   },
                   "content": [
                     {

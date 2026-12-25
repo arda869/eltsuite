@@ -15,48 +15,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          442
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Throw the dice and move. Toss the coin: heads, you argue for the statement; tails, against."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Throw the dice and move. Toss the coin: heads, you argue for the statement; tails, against."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Speak for thirty seconds. Two good reasons? Stay there. If not, go back two squares."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Then say in one sentence what you really think."
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          238
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Speak for thirty seconds. Two good reasons? Stay there. If not, go back two squares."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "Then say in one sentence what you really think."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u41pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "16:9",
+                                  "use": "print",
+                                  "alt": "A hand tosses a coin. Beside it, the two sides of the coin.",
+                                  "scene": "On the left, a hand has just flicked a coin up with the thumb; the coin spins in the air above it, with two short curved lines to show it turning. On the right, the same coin is shown twice, large, side by side: one side with the simple outline of a head, the other side with a plain star. Simple background, few details, easy to read when printed 52 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 52,
+                                    "heightMm": 29.3,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -67,7 +137,7 @@
             {
               "type": "communicativeActivity",
               "attrs": {
-                "id": "u41act1",
+                "id": "u41act2",
                 "kind": "board",
                 "instruction": "",
                 "settings": {
@@ -90,7 +160,7 @@
                   "attrs": {
                     "title": "Start",
                     "special": "start",
-                    "activityItemId": "u41act1c1"
+                    "activityItemId": "u41act2c1"
                   },
                   "content": [
                     {
@@ -102,7 +172,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Everyone should learn to cook at school.",
-                    "activityItemId": "u41act1c2"
+                    "activityItemId": "u41act2c2"
                   },
                   "content": [
                     {
@@ -120,7 +190,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Cities are better places to grow old than villages.",
-                    "activityItemId": "u41act1c3"
+                    "activityItemId": "u41act2c3"
                   },
                   "content": [
                     {
@@ -138,7 +208,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "A four-day week would be good for everyone.",
-                    "activityItemId": "u41act1c4"
+                    "activityItemId": "u41act2c4"
                   },
                   "content": [
                     {
@@ -156,7 +226,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Zoos should close.",
-                    "activityItemId": "u41act1c5"
+                    "activityItemId": "u41act2c5"
                   },
                   "content": [
                     {
@@ -174,7 +244,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "It’s better to rent than to buy.",
-                    "activityItemId": "u41act1c6"
+                    "activityItemId": "u41act2c6"
                   },
                   "content": [
                     {
@@ -193,7 +263,7 @@
                   "attrs": {
                     "title": "Throw again",
                     "special": "again",
-                    "activityItemId": "u41act1c7"
+                    "activityItemId": "u41act2c7"
                   },
                   "content": [
                     {
@@ -211,7 +281,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Birthdays matter less after thirty.",
-                    "activityItemId": "u41act1c8"
+                    "activityItemId": "u41act2c8"
                   },
                   "content": [
                     {
@@ -229,7 +299,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Tourists do more harm than good.",
-                    "activityItemId": "u41act1c9"
+                    "activityItemId": "u41act2c9"
                   },
                   "content": [
                     {
@@ -247,7 +317,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Children should have a phone by the age of ten.",
-                    "activityItemId": "u41act1c10"
+                    "activityItemId": "u41act2c10"
                   },
                   "content": [
                     {
@@ -265,7 +335,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Cash should disappear.",
-                    "activityItemId": "u41act1c11"
+                    "activityItemId": "u41act2c11"
                   },
                   "content": [
                     {
@@ -283,7 +353,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Working from home is bad for friendships.",
-                    "activityItemId": "u41act1c12"
+                    "activityItemId": "u41act2c12"
                   },
                   "content": [
                     {
@@ -301,7 +371,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Everyone should live abroad for a year.",
-                    "activityItemId": "u41act1c13"
+                    "activityItemId": "u41act2c13"
                   },
                   "content": [
                     {
@@ -320,7 +390,7 @@
                   "attrs": {
                     "title": "Miss a turn",
                     "special": "miss",
-                    "activityItemId": "u41act1c14"
+                    "activityItemId": "u41act2c14"
                   },
                   "content": [
                     {
@@ -338,7 +408,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Homework should be banned.",
-                    "activityItemId": "u41act1c15"
+                    "activityItemId": "u41act2c15"
                   },
                   "content": [
                     {
@@ -356,7 +426,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Cars should be kept out of city centres.",
-                    "activityItemId": "u41act1c16"
+                    "activityItemId": "u41act2c16"
                   },
                   "content": [
                     {
@@ -374,7 +444,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "It’s rude to leave a party early.",
-                    "activityItemId": "u41act1c17"
+                    "activityItemId": "u41act2c17"
                   },
                   "content": [
                     {
@@ -392,7 +462,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Exams are the fairest way to test people.",
-                    "activityItemId": "u41act1c18"
+                    "activityItemId": "u41act2c18"
                   },
                   "content": [
                     {
@@ -410,7 +480,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Public transport should be free.",
-                    "activityItemId": "u41act1c19"
+                    "activityItemId": "u41act2c19"
                   },
                   "content": [
                     {
@@ -429,7 +499,7 @@
                   "attrs": {
                     "title": "Throw again",
                     "special": "again",
-                    "activityItemId": "u41act1c20"
+                    "activityItemId": "u41act2c20"
                   },
                   "content": [
                     {
@@ -447,7 +517,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "People read less than they used to.",
-                    "activityItemId": "u41act1c21"
+                    "activityItemId": "u41act2c21"
                   },
                   "content": [
                     {
@@ -465,7 +535,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Everyone should learn an instrument.",
-                    "activityItemId": "u41act1c22"
+                    "activityItemId": "u41act2c22"
                   },
                   "content": [
                     {
@@ -483,7 +553,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Shops should close on Sundays.",
-                    "activityItemId": "u41act1c23"
+                    "activityItemId": "u41act2c23"
                   },
                   "content": [
                     {
@@ -501,7 +571,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "The best holidays are at home.",
-                    "activityItemId": "u41act1c24"
+                    "activityItemId": "u41act2c24"
                   },
                   "content": [
                     {
@@ -520,7 +590,7 @@
                   "attrs": {
                     "title": "Finish",
                     "special": "finish",
-                    "activityItemId": "u41act1c25"
+                    "activityItemId": "u41act2c25"
                   },
                   "content": [
                     {

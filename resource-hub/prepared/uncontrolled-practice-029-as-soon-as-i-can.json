@@ -15,48 +15,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          428
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Throw the dice and move. Finish the sentence so it’s true for you."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Throw the dice and move. Finish the sentence so it’s true for you."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  The player on your left asks you one question."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  At the end, how many of the others’ answers can you remember?"
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          252
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "The player on your left asks you one question."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "At the end, how many of the others’ answers can you remember?"
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u29pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "16:9",
+                                  "use": "print",
+                                  "alt": "A woman ready for a picnic looks at dark clouds.",
+                                  "scene": "A woman stands at her open front door, ready to go out, with a picnic basket in one hand and a folded blanket under her arm. She looks up at a large dark cloud; the first few drops of rain are falling. An umbrella stands in a pot just inside the door, within reach of her free hand. Simple background, few details, easy to read when printed 56 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 56,
+                                    "heightMm": 31.5,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -67,7 +137,7 @@
             {
               "type": "communicativeActivity",
               "attrs": {
-                "id": "u29act1",
+                "id": "u29act2",
                 "kind": "board",
                 "instruction": "",
                 "settings": {
@@ -90,7 +160,7 @@
                   "attrs": {
                     "title": "Start",
                     "special": "start",
-                    "activityItemId": "u29act1c1"
+                    "activityItemId": "u29act2c1"
                   },
                   "content": [
                     {
@@ -102,7 +172,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "When I get home tonight, …",
-                    "activityItemId": "u29act1c2"
+                    "activityItemId": "u29act2c2"
                   },
                   "content": [
                     {
@@ -120,7 +190,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "If it rains this weekend, …",
-                    "activityItemId": "u29act1c3"
+                    "activityItemId": "u29act2c3"
                   },
                   "content": [
                     {
@@ -138,7 +208,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "As soon as I have enough money, …",
-                    "activityItemId": "u29act1c4"
+                    "activityItemId": "u29act2c4"
                   },
                   "content": [
                     {
@@ -156,7 +226,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Before I go to bed tonight, …",
-                    "activityItemId": "u29act1c5"
+                    "activityItemId": "u29act2c5"
                   },
                   "content": [
                     {
@@ -174,7 +244,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "If I have a free day next week, …",
-                    "activityItemId": "u29act1c6"
+                    "activityItemId": "u29act2c6"
                   },
                   "content": [
                     {
@@ -193,7 +263,7 @@
                   "attrs": {
                     "title": "Throw again",
                     "special": "again",
-                    "activityItemId": "u29act1c7"
+                    "activityItemId": "u29act2c7"
                   },
                   "content": [
                     {
@@ -211,7 +281,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "When I finish this course, …",
-                    "activityItemId": "u29act1c8"
+                    "activityItemId": "u29act2c8"
                   },
                   "content": [
                     {
@@ -229,7 +299,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "If I can’t sleep tonight, …",
-                    "activityItemId": "u29act1c9"
+                    "activityItemId": "u29act2c9"
                   },
                   "content": [
                     {
@@ -247,7 +317,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "After this lesson finishes, …",
-                    "activityItemId": "u29act1c10"
+                    "activityItemId": "u29act2c10"
                   },
                   "content": [
                     {
@@ -265,7 +335,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "If I’m late tomorrow, …",
-                    "activityItemId": "u29act1c11"
+                    "activityItemId": "u29act2c11"
                   },
                   "content": [
                     {
@@ -283,7 +353,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "When I next see my family, …",
-                    "activityItemId": "u29act1c12"
+                    "activityItemId": "u29act2c12"
                   },
                   "content": [
                     {
@@ -301,7 +371,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "If the weather’s good on Sunday, …",
-                    "activityItemId": "u29act1c13"
+                    "activityItemId": "u29act2c13"
                   },
                   "content": [
                     {
@@ -321,7 +391,7 @@
                     "title": "Go back two",
                     "special": "back",
                     "move": 2,
-                    "activityItemId": "u29act1c14"
+                    "activityItemId": "u29act2c14"
                   },
                   "content": [
                     {
@@ -339,7 +409,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "As soon as I wake up tomorrow, …",
-                    "activityItemId": "u29act1c15"
+                    "activityItemId": "u29act2c15"
                   },
                   "content": [
                     {
@@ -357,7 +427,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "If I feel tired this evening, …",
-                    "activityItemId": "u29act1c16"
+                    "activityItemId": "u29act2c16"
                   },
                   "content": [
                     {
@@ -375,7 +445,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "When I retire, …",
-                    "activityItemId": "u29act1c17"
+                    "activityItemId": "u29act2c17"
                   },
                   "content": [
                     {
@@ -393,7 +463,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "If my phone breaks, …",
-                    "activityItemId": "u29act1c18"
+                    "activityItemId": "u29act2c18"
                   },
                   "content": [
                     {
@@ -411,7 +481,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Before the end of the year, …",
-                    "activityItemId": "u29act1c19"
+                    "activityItemId": "u29act2c19"
                   },
                   "content": [
                     {
@@ -430,7 +500,7 @@
                   "attrs": {
                     "title": "Miss a turn",
                     "special": "miss",
-                    "activityItemId": "u29act1c20"
+                    "activityItemId": "u29act2c20"
                   },
                   "content": [
                     {
@@ -448,7 +518,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "If I get some good news this week, …",
-                    "activityItemId": "u29act1c21"
+                    "activityItemId": "u29act2c21"
                   },
                   "content": [
                     {
@@ -466,7 +536,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "When I next go on holiday, …",
-                    "activityItemId": "u29act1c22"
+                    "activityItemId": "u29act2c22"
                   },
                   "content": [
                     {
@@ -484,7 +554,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "If I have guests this weekend, …",
-                    "activityItemId": "u29act1c23"
+                    "activityItemId": "u29act2c23"
                   },
                   "content": [
                     {
@@ -502,7 +572,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "As soon as I can, …",
-                    "activityItemId": "u29act1c24"
+                    "activityItemId": "u29act2c24"
                   },
                   "content": [
                     {
@@ -521,7 +591,7 @@
                   "attrs": {
                     "title": "Finish",
                     "special": "finish",
-                    "activityItemId": "u29act1c25"
+                    "activityItemId": "u29act2c25"
                   },
                   "content": [
                     {

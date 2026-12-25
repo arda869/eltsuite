@@ -14,48 +14,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          374
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Read your cards. Do the four conversations in order."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Read your cards. Do the four conversations in order."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Explain your problem and ask politely. Listen to your neighbour’s reason."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Find an answer that is OK for both of you. Write it down."
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          306
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Explain your problem and ask politely. Listen to your neighbour’s reason."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "Find an answer that is OK for both of you. Write it down."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u20pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "16:9",
+                                  "use": "print",
+                                  "alt": "A woman knocks on her neighbour’s door.",
+                                  "scene": "Two front doors side by side on a landing. A woman stands at the door on the right, holding a small plant in a pot in one hand and knocking with the other. The door is half open and a man looks out, friendly but a little surprised. A dog looks out from between his legs. The door on the left, hers, stands open behind her. Simple background, few details, easy to read when printed 70 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 70,
+                                    "heightMm": 39.4,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -66,12 +136,12 @@
             {
               "type": "cueCards",
               "attrs": {
-                "id": "u20cue1",
+                "id": "u20cue2",
                 "layout": "cards",
                 "print": "inline",
                 "cards": [
                   {
-                    "id": "u20k2",
+                    "id": "u20k3",
                     "kicker": "1 · Go to your neighbour",
                     "title": "The dog",
                     "text": "You work at home. Your neighbour’s dog is alone all day and it never stops barking.",
@@ -80,7 +150,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u20k3",
+                    "id": "u20k4",
                     "kicker": "2 · Your neighbour comes to you",
                     "title": "The car",
                     "text": "You park in front of your neighbour’s gate. You have to: there are no other places on the street after 6 p.m. You leave for work at nine.",
@@ -89,7 +159,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u20k4",
+                    "id": "u20k5",
                     "kicker": "3 · Go to your neighbour",
                     "title": "The plants",
                     "text": "You’re going away for two weeks. You have twelve plants and you need someone to water them.",
@@ -98,7 +168,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u20k5",
+                    "id": "u20k6",
                     "kicker": "4 · Your neighbour comes to you",
                     "title": "The party",
                     "text": "You have to get up at five on Sunday morning for work. You go to bed at ten on Saturdays.",
@@ -646,48 +716,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          374
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Read your cards. Do the four conversations in order."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Read your cards. Do the four conversations in order."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Explain your problem and ask politely. Listen to your neighbour’s reason."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Find an answer that is OK for both of you. Write it down."
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          306
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Explain your problem and ask politely. Listen to your neighbour’s reason."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "Find an answer that is OK for both of you. Write it down."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u20pic7",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "16:9",
+                                  "use": "print",
+                                  "alt": "A woman knocks on her neighbour’s door.",
+                                  "scene": "Two front doors side by side on a landing. A woman stands at the door on the right, holding a small plant in a pot in one hand and knocking with the other. The door is half open and a man looks out, friendly but a little surprised. A dog looks out from between his legs. The door on the left, hers, stands open behind her. Simple background, few details, easy to read when printed 70 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 70,
+                                    "heightMm": 39.4,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -698,12 +838,12 @@
             {
               "type": "cueCards",
               "attrs": {
-                "id": "u20cue6",
+                "id": "u20cue8",
                 "layout": "cards",
                 "print": "inline",
                 "cards": [
                   {
-                    "id": "u20k7",
+                    "id": "u20k9",
                     "kicker": "1 · Your neighbour comes to you",
                     "title": "The dog",
                     "text": "You have to work in an office all day. You can’t take your dog with you. Your sister lives near and she loves dogs.",
@@ -712,7 +852,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u20k8",
+                    "id": "u20k10",
                     "kicker": "2 · Go to your neighbour",
                     "title": "The car",
                     "text": "Your neighbour’s car is in front of your gate every morning. You have to leave for work at seven.",
@@ -721,7 +861,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u20k9",
+                    "id": "u20k11",
                     "kicker": "3 · Your neighbour comes to you",
                     "title": "The plants",
                     "text": "You’re happy to help, but you’re away for the second weekend. You don’t know much about plants.",
@@ -730,7 +870,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u20k10",
+                    "id": "u20k12",
                     "kicker": "4 · Go to your neighbour",
                     "title": "The party",
                     "text": "It’s your birthday on Saturday. Twenty friends are coming and you want music until midnight.",

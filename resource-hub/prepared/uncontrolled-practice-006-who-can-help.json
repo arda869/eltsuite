@@ -65,9 +65,129 @@
               ]
             },
             {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 3,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u6pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "A person takes a cake out of an oven.",
+                                  "scene": "A man of about forty in an apron and oven gloves holds a round cake in a tin that he has just taken out of an open oven. He looks pleased. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 36 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 36,
+                                    "heightMm": 36,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u6pic2",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "A person plays the guitar.",
+                                  "scene": "A woman of about sixty with short grey hair sits on a chair and plays an acoustic guitar, looking down at her left hand on the neck. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 36 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 36,
+                                    "heightMm": 36,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u6pic3",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "A person takes a photo with a camera.",
+                                  "scene": "A young man of about twenty-five with curly hair holds a camera up to his eye with both hands, one hand on the lens, taking a photo of something outside the picture. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 36 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 36,
+                                    "heightMm": 36,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
               "type": "communicativeActivity",
               "attrs": {
-                "id": "u6act1",
+                "id": "u6act4",
                 "kind": "findSomeone",
                 "instruction": "",
                 "settings": {
@@ -90,7 +210,7 @@
                     "title": "can bake a cake.",
                     "question": "Can you bake a cake?",
                     "followUp": "What kind?",
-                    "activityItemId": "u6act1c1"
+                    "activityItemId": "u6act4c1"
                   },
                   "content": [
                     {
@@ -110,7 +230,7 @@
                     "title": "can play an instrument.",
                     "question": "Can you play an instrument?",
                     "followUp": "Which one?",
-                    "activityItemId": "u6act1c2"
+                    "activityItemId": "u6act4c2"
                   },
                   "content": [
                     {
@@ -130,7 +250,7 @@
                     "title": "can take good photos.",
                     "question": "Can you take good photos?",
                     "followUp": "With a phone or a camera?",
-                    "activityItemId": "u6act1c3"
+                    "activityItemId": "u6act4c3"
                   },
                   "content": [
                     {
@@ -150,7 +270,7 @@
                     "title": "can dance.",
                     "question": "Can you dance?",
                     "followUp": "What kind of dance?",
-                    "activityItemId": "u6act1c4"
+                    "activityItemId": "u6act4c4"
                   },
                   "content": [
                     {
@@ -170,7 +290,7 @@
                     "title": "can drive.",
                     "question": "Can you drive?",
                     "followUp": "Do you have a car?",
-                    "activityItemId": "u6act1c5"
+                    "activityItemId": "u6act4c5"
                   },
                   "content": [
                     {
@@ -190,7 +310,7 @@
                     "title": "can sing.",
                     "question": "Can you sing?",
                     "followUp": "What do you sing?",
-                    "activityItemId": "u6act1c6"
+                    "activityItemId": "u6act4c6"
                   },
                   "content": [
                     {
@@ -210,7 +330,7 @@
                     "title": "can cook for ten people.",
                     "question": "Can you cook for ten people?",
                     "followUp": "What can you cook?",
-                    "activityItemId": "u6act1c7"
+                    "activityItemId": "u6act4c7"
                   },
                   "content": [
                     {
@@ -230,7 +350,7 @@
                     "title": "can speak three languages.",
                     "question": "Can you speak three languages?",
                     "followUp": "Which languages?",
-                    "activityItemId": "u6act1c8"
+                    "activityItemId": "u6act4c8"
                   },
                   "content": [
                     {
@@ -250,7 +370,7 @@
                     "title": "can make good coffee.",
                     "question": "Can you make good coffee?",
                     "followUp": "How do you make it?",
-                    "activityItemId": "u6act1c9"
+                    "activityItemId": "u6act4c9"
                   },
                   "content": [
                     {
@@ -270,7 +390,7 @@
                     "title": "can tell a joke in English.",
                     "question": "Can you tell a joke in English?",
                     "followUp": "Can you tell it now?",
-                    "activityItemId": "u6act1c10"
+                    "activityItemId": "u6act4c10"
                   },
                   "content": [
                     {

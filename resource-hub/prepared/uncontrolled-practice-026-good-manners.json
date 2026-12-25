@@ -65,9 +65,129 @@
               ]
             },
             {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 3,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u26pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "A guest takes off her shoes at the door.",
+                                  "scene": "Just inside the front door of a home, a woman balances on one foot and pulls off a shoe. Three other pairs of shoes stand in a neat row by the wall. The host waits in socks, smiling. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 38 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 38,
+                                    "heightMm": 38,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u26pic2",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "A man looks at his phone at dinner.",
+                                  "scene": "Three adults sit at a dinner table with plates of food. Two are talking to each other. The third looks down at a phone in his hand and is not eating; one of the others glances at him. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 38 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 38,
+                                    "heightMm": 38,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u26pic3",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "A guest brings flowers.",
+                                  "scene": "At an open front door, a man arrives and holds out a bunch of flowers to the woman who has opened the door. She is pleased and surprised. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 38 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 38,
+                                    "heightMm": 38,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
               "type": "communicativeActivity",
               "attrs": {
-                "id": "u26act1",
+                "id": "u26act4",
                 "kind": "opinion",
                 "instruction": "",
                 "settings": {
@@ -90,7 +210,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "You should take your shoes off in someone’s home.",
-                    "activityItemId": "u26act1c1"
+                    "activityItemId": "u26act4c1"
                   },
                   "content": [
                     {
@@ -108,7 +228,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "You shouldn’t use your phone at dinner.",
-                    "activityItemId": "u26act1c2"
+                    "activityItemId": "u26act4c2"
                   },
                   "content": [
                     {
@@ -126,7 +246,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "You should always arrive on time for a party.",
-                    "activityItemId": "u26act1c3"
+                    "activityItemId": "u26act4c3"
                   },
                   "content": [
                     {
@@ -144,7 +264,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "You should bring a present when you visit someone.",
-                    "activityItemId": "u26act1c4"
+                    "activityItemId": "u26act4c4"
                   },
                   "content": [
                     {
@@ -162,7 +282,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "You shouldn’t call people after 9 p.m.",
-                    "activityItemId": "u26act1c5"
+                    "activityItemId": "u26act4c5"
                   },
                   "content": [
                     {
@@ -180,7 +300,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "You should answer messages on the same day.",
-                    "activityItemId": "u26act1c6"
+                    "activityItemId": "u26act4c6"
                   },
                   "content": [
                     {
@@ -198,7 +318,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "You shouldn’t ask people how old they are.",
-                    "activityItemId": "u26act1c7"
+                    "activityItemId": "u26act4c7"
                   },
                   "content": [
                     {

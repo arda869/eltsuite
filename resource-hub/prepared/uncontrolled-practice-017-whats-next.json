@@ -15,48 +15,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          428
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Throw the dice and move. Say your real plan for the time or thing on the square."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Throw the dice and move. Say your real plan for the time or thing on the square."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  The player on your left asks you one question."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  At the end, say one plan you remember for each player."
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          252
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "The player on your left asks you one question."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "At the end, say one plan you remember for each player."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u17pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "16:9",
+                                  "use": "print",
+                                  "alt": "A woman at home with signs of three plans.",
+                                  "scene": "A woman sits on a sofa and writes in a small diary on her knee. On the low table in front of her are a recipe book open beside a bag of vegetables, and a phone. On the floor next to the sofa an open suitcase is half packed, with a sun hat on top. Simple background, few details, easy to read when printed 56 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 56,
+                                    "heightMm": 31.5,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -67,7 +137,7 @@
             {
               "type": "communicativeActivity",
               "attrs": {
-                "id": "u17act1",
+                "id": "u17act2",
                 "kind": "board",
                 "instruction": "",
                 "settings": {
@@ -90,7 +160,7 @@
                   "attrs": {
                     "title": "Start",
                     "special": "start",
-                    "activityItemId": "u17act1c1"
+                    "activityItemId": "u17act2c1"
                   },
                   "content": [
                     {
@@ -102,7 +172,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "tonight",
-                    "activityItemId": "u17act1c2"
+                    "activityItemId": "u17act2c2"
                   },
                   "content": [
                     {
@@ -120,7 +190,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "tomorrow morning",
-                    "activityItemId": "u17act1c3"
+                    "activityItemId": "u17act2c3"
                   },
                   "content": [
                     {
@@ -138,7 +208,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "this Saturday",
-                    "activityItemId": "u17act1c4"
+                    "activityItemId": "u17act2c4"
                   },
                   "content": [
                     {
@@ -156,7 +226,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "something you’re going to buy soon",
-                    "activityItemId": "u17act1c5"
+                    "activityItemId": "u17act2c5"
                   },
                   "content": [
                     {
@@ -174,7 +244,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "your next holiday",
-                    "activityItemId": "u17act1c6"
+                    "activityItemId": "u17act2c6"
                   },
                   "content": [
                     {
@@ -193,7 +263,7 @@
                   "attrs": {
                     "title": "Throw again",
                     "special": "again",
-                    "activityItemId": "u17act1c7"
+                    "activityItemId": "u17act2c7"
                   },
                   "content": [
                     {
@@ -211,7 +281,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "someone you’re going to see this week",
-                    "activityItemId": "u17act1c8"
+                    "activityItemId": "u17act2c8"
                   },
                   "content": [
                     {
@@ -229,7 +299,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "after this lesson",
-                    "activityItemId": "u17act1c9"
+                    "activityItemId": "u17act2c9"
                   },
                   "content": [
                     {
@@ -247,7 +317,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "your next birthday",
-                    "activityItemId": "u17act1c10"
+                    "activityItemId": "u17act2c10"
                   },
                   "content": [
                     {
@@ -265,7 +335,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "something you’re going to cook",
-                    "activityItemId": "u17act1c11"
+                    "activityItemId": "u17act2c11"
                   },
                   "content": [
                     {
@@ -283,7 +353,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "next Sunday",
-                    "activityItemId": "u17act1c12"
+                    "activityItemId": "u17act2c12"
                   },
                   "content": [
                     {
@@ -301,7 +371,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "something you’re not going to do this week",
-                    "activityItemId": "u17act1c13"
+                    "activityItemId": "u17act2c13"
                   },
                   "content": [
                     {
@@ -321,7 +391,7 @@
                     "title": "Go back two",
                     "special": "back",
                     "move": 2,
-                    "activityItemId": "u17act1c14"
+                    "activityItemId": "u17act2c14"
                   },
                   "content": [
                     {
@@ -339,7 +409,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "a film or series you’re going to watch",
-                    "activityItemId": "u17act1c15"
+                    "activityItemId": "u17act2c15"
                   },
                   "content": [
                     {
@@ -357,7 +427,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "next month",
-                    "activityItemId": "u17act1c16"
+                    "activityItemId": "u17act2c16"
                   },
                   "content": [
                     {
@@ -375,7 +445,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "someone you’re going to phone",
-                    "activityItemId": "u17act1c17"
+                    "activityItemId": "u17act2c17"
                   },
                   "content": [
                     {
@@ -393,7 +463,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "something you’re going to learn",
-                    "activityItemId": "u17act1c18"
+                    "activityItemId": "u17act2c18"
                   },
                   "content": [
                     {
@@ -411,7 +481,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "next summer",
-                    "activityItemId": "u17act1c19"
+                    "activityItemId": "u17act2c19"
                   },
                   "content": [
                     {
@@ -430,7 +500,7 @@
                   "attrs": {
                     "title": "Miss a turn",
                     "special": "miss",
-                    "activityItemId": "u17act1c20"
+                    "activityItemId": "u17act2c20"
                   },
                   "content": [
                     {
@@ -448,7 +518,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "a place you’re going to visit",
-                    "activityItemId": "u17act1c21"
+                    "activityItemId": "u17act2c21"
                   },
                   "content": [
                     {
@@ -466,7 +536,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "something you’re going to finish soon",
-                    "activityItemId": "u17act1c22"
+                    "activityItemId": "u17act2c22"
                   },
                   "content": [
                     {
@@ -484,7 +554,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "tonight at nine",
-                    "activityItemId": "u17act1c23"
+                    "activityItemId": "u17act2c23"
                   },
                   "content": [
                     {
@@ -502,7 +572,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "next year",
-                    "activityItemId": "u17act1c24"
+                    "activityItemId": "u17act2c24"
                   },
                   "content": [
                     {
@@ -521,7 +591,7 @@
                   "attrs": {
                     "title": "Finish",
                     "special": "finish",
-                    "activityItemId": "u17act1c25"
+                    "activityItemId": "u17act2c25"
                   },
                   "content": [
                     {

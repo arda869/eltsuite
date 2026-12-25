@@ -12,48 +12,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          394
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Choose two products. What’s the one good thing about each idea? Change the product until someone would really buy it."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Choose two products. What’s the one good thing about each idea? Change the product until someone would really buy it."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Plan a one-minute pitch for your better product."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Pitch it to another pair. They say “We’d buy it” or “Not yet”, and give you one more change."
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          286
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Plan a one-minute pitch for your better product."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "Pitch it to another pair. They say “We’d buy it” or “Not yet”, and give you one more change."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u48pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "16:9",
+                                  "use": "print",
+                                  "alt": "A man stands in the rain under an umbrella with holes in it.",
+                                  "scene": "A man in a suit stands in heavy rain and holds an open umbrella above his head. The umbrella has twelve round holes in it. Rain falls straight through the holes onto him: his hair is flat, his shoulders are wet and water drips from his nose. He looks at us without any expression. Simple background, few details, easy to read when printed 64 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 64,
+                                    "heightMm": 36,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -64,12 +134,12 @@
             {
               "type": "cueCards",
               "attrs": {
-                "id": "u48cue1",
+                "id": "u48cue2",
                 "layout": "cards",
                 "print": "inline",
                 "cards": [
                   {
-                    "id": "u48k2",
+                    "id": "u48k3",
                     "kicker": "",
                     "title": "The silent alarm clock",
                     "text": "It never makes a sound, so it never wakes anyone up.",
@@ -78,7 +148,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u48k3",
+                    "id": "u48k4",
                     "kicker": "",
                     "title": "The fresh-air umbrella",
                     "text": "It has twelve holes in it, to let the air through.",
@@ -87,7 +157,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u48k4",
+                    "id": "u48k5",
                     "kicker": "",
                     "title": "The one-page diary",
                     "text": "A whole year on a single page.",
@@ -96,7 +166,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u48k5",
+                    "id": "u48k6",
                     "kicker": "",
                     "title": "Massage shoes",
                     "text": "They have small stones inside.",
@@ -105,7 +175,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u48k6",
+                    "id": "u48k7",
                     "kicker": "",
                     "title": "The two-kilo phone case",
                     "text": "Nobody will ever steal your phone.",
@@ -114,7 +184,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u48k7",
+                    "id": "u48k8",
                     "kicker": "",
                     "title": "The clear shower curtain",
                     "text": "You can watch TV from the shower.",

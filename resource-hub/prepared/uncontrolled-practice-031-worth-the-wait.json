@@ -15,48 +15,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          435
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Circle your own answers."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Circle your own answers."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Ask everyone in your group. Put a tick for each answer and ask why."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Decide who is the most patient. Then agree: what is a fair time to wait for a friend?"
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          245
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Ask everyone in your group. Put a tick for each answer and ask why."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "Decide who is the most patient. Then agree: what is a fair time to wait for a friend?"
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u31pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "3:2",
+                                  "use": "print",
+                                  "alt": "A queue outside a small restaurant.",
+                                  "scene": "Six adults stand in a queue along the pavement outside the door of a small restaurant, seen from the side. Through the window, every table is full. The first person in the queue is looking in through the window. A couple in the middle are talking happily. The last man looks at his watch and has half turned to leave. Simple background, few details, easy to read when printed 54 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 54,
+                                    "heightMm": 36,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -67,7 +137,7 @@
             {
               "type": "communicativeActivity",
               "attrs": {
-                "id": "u31act1",
+                "id": "u31act2",
                 "kind": "survey",
                 "instruction": "",
                 "settings": {
@@ -94,7 +164,7 @@
                       "30 minutes",
                       "An hour or more"
                     ],
-                    "activityItemId": "u31act1c1"
+                    "activityItemId": "u31act2c1"
                   },
                   "content": [
                     {
@@ -118,7 +188,7 @@
                       "40 minutes",
                       "As long as it takes"
                     ],
-                    "activityItemId": "u31act1c2"
+                    "activityItemId": "u31act2c2"
                   },
                   "content": [
                     {
@@ -142,7 +212,7 @@
                       "30 minutes",
                       "Until they answer"
                     ],
-                    "activityItemId": "u31act1c3"
+                    "activityItemId": "u31act2c3"
                   },
                   "content": [
                     {
@@ -166,7 +236,7 @@
                       "Three days",
                       "A week"
                     ],
-                    "activityItemId": "u31act1c4"
+                    "activityItemId": "u31act2c4"
                   },
                   "content": [
                     {
@@ -190,7 +260,7 @@
                       "Half a day",
                       "All night"
                     ],
-                    "activityItemId": "u31act1c5"
+                    "activityItemId": "u31act2c5"
                   },
                   "content": [
                     {

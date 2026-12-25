@@ -67,9 +67,57 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "mediaBrief",
+                  "attrs": {
+                    "id": "u11pic1",
+                    "brief": {
+                      "kind": "image",
+                      "style": "Suite Ink",
+                      "size": "16:9",
+                      "use": "print",
+                      "alt": "Four houses in a row on a street.",
+                      "scene": "Four small terraced houses in a row, seen from straight in front, all the same size and joined together, each with one front door and one window upstairs. Each door is different so the houses can be told apart: from left to right, a plain door, a door with a round window, a door with a letterbox and a plant pot beside it, a door with a small roof over it. A pavement runs along the front. No people, no cars. Simple background, few details, easy to read when printed 110 mm wide.",
+                      "absent": "No text, letters or numbers in the picture. No logos.",
+                      "variant": "",
+                      "same": "",
+                      "only": "",
+                      "placement": {
+                        "widthMm": 110,
+                        "heightMm": 61.9,
+                        "fit": "contain",
+                        "lockAspect": true,
+                        "clearanceMm": 2
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Number 1 · Number 2 · Number 3 · Number 4",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": ", from left to right"
+                }
+              ]
+            },
+            {
               "type": "communicativeActivity",
               "attrs": {
-                "id": "u11act1",
+                "id": "u11act2",
                 "kind": "logicGrid",
                 "instruction": "",
                 "settings": {
@@ -108,7 +156,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Dina lives at number 1 or number 2.",
-                    "activityItemId": "u11act1c1"
+                    "activityItemId": "u11act2c1"
                   },
                   "content": [
                     {
@@ -126,7 +174,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "The teacher lives at number 2.",
-                    "activityItemId": "u11act1c2"
+                    "activityItemId": "u11act2c2"
                   },
                   "content": [
                     {
@@ -144,7 +192,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Ali isn’t a nurse.",
-                    "activityItemId": "u11act1c3"
+                    "activityItemId": "u11act2c3"
                   },
                   "content": [
                     {
@@ -843,9 +891,57 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "mediaBrief",
+                  "attrs": {
+                    "id": "u11pic3",
+                    "brief": {
+                      "kind": "image",
+                      "style": "Suite Ink",
+                      "size": "16:9",
+                      "use": "print",
+                      "alt": "Four houses in a row on a street.",
+                      "scene": "Four small terraced houses in a row, seen from straight in front, all the same size and joined together, each with one front door and one window upstairs. Each door is different so the houses can be told apart: from left to right, a plain door, a door with a round window, a door with a letterbox and a plant pot beside it, a door with a small roof over it. A pavement runs along the front. No people, no cars. Simple background, few details, easy to read when printed 110 mm wide.",
+                      "absent": "No text, letters or numbers in the picture. No logos.",
+                      "variant": "",
+                      "same": "",
+                      "only": "",
+                      "placement": {
+                        "widthMm": 110,
+                        "heightMm": 61.9,
+                        "fit": "contain",
+                        "lockAspect": true,
+                        "clearanceMm": 2
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Number 1 · Number 2 · Number 3 · Number 4",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": ", from left to right"
+                }
+              ]
+            },
+            {
               "type": "communicativeActivity",
               "attrs": {
-                "id": "u11act2",
+                "id": "u11act4",
                 "kind": "logicGrid",
                 "instruction": "",
                 "settings": {
@@ -884,7 +980,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Bea lives between Dina and Ali.",
-                    "activityItemId": "u11act2c1"
+                    "activityItemId": "u11act4c1"
                   },
                   "content": [
                     {
@@ -902,7 +998,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Ali lives next to Carl.",
-                    "activityItemId": "u11act2c2"
+                    "activityItemId": "u11act4c2"
                   },
                   "content": [
                     {
@@ -920,7 +1016,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "The bus driver lives at number 4.",
-                    "activityItemId": "u11act2c3"
+                    "activityItemId": "u11act4c3"
                   },
                   "content": [
                     {

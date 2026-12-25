@@ -15,48 +15,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          320
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Put a cross on each line for your own opinion. Don’t show your partner."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Put a cross on each line for your own opinion. Don’t show your partner."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Put a circle where you think your partner’s cross is."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Compare. Talk about the two where you were most wrong. Then try to move your partner one step on one statement."
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          360
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Put a circle where you think your partner’s cross is."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "Compare. Talk about the two where you were most wrong. Then try to move your partner one step on one statement."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u45pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "3:2",
+                                  "use": "print",
+                                  "alt": "Two people hide their papers and study each other.",
+                                  "scene": "Two adults sit opposite each other at a small table. Each holds a sheet of paper up and turned towards themselves, so the other can’t see it, with a pencil in the other hand. Each looks over the top of the paper at the other, with narrowed eyes and a small smile, trying to guess. Simple background, few details, easy to read when printed 84 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 84,
+                                    "heightMm": 56,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -67,7 +137,7 @@
             {
               "type": "communicativeActivity",
               "attrs": {
-                "id": "u45act1",
+                "id": "u45act2",
                 "kind": "opinion",
                 "instruction": "",
                 "settings": {
@@ -90,7 +160,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "People were happier before smartphones.",
-                    "activityItemId": "u45act1c1"
+                    "activityItemId": "u45act2c1"
                   },
                   "content": [
                     {
@@ -108,7 +178,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "You can’t be close friends with your boss.",
-                    "activityItemId": "u45act1c2"
+                    "activityItemId": "u45act2c2"
                   },
                   "content": [
                     {
@@ -126,7 +196,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Being bored is good for you.",
-                    "activityItemId": "u45act1c3"
+                    "activityItemId": "u45act2c3"
                   },
                   "content": [
                     {
@@ -144,7 +214,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "It’s rude to be more than ten minutes late.",
-                    "activityItemId": "u45act1c4"
+                    "activityItemId": "u45act2c4"
                   },
                   "content": [
                     {
@@ -162,7 +232,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Experience matters more than qualifications.",
-                    "activityItemId": "u45act1c5"
+                    "activityItemId": "u45act2c5"
                   },
                   "content": [
                     {
@@ -180,7 +250,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "Small talk is a waste of time.",
-                    "activityItemId": "u45act1c6"
+                    "activityItemId": "u45act2c6"
                   },
                   "content": [
                     {
@@ -198,7 +268,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "You should never lend money to friends.",
-                    "activityItemId": "u45act1c7"
+                    "activityItemId": "u45act2c7"
                   },
                   "content": [
                     {

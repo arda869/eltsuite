@@ -65,6 +65,126 @@
               ]
             },
             {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 3,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u33pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "Two colleagues laugh together.",
+                                  "scene": "Two colleagues at neighbouring desks. One has just said something and the other is laughing so much she has to hold on to the desk. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 38 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 38,
+                                    "heightMm": 38,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u33pic2",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "A colleague stays calm while everything goes wrong.",
+                                  "scene": "A woman sits calmly at her desk and types, with a small smile, while around her papers fly through the air, a phone handset hangs off the desk by its wire, and a colleague behind her holds his head in both hands. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 38 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 38,
+                                    "heightMm": 38,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u33pic3",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "A colleague brings a small birthday cake.",
+                                  "scene": "A man brings a small cake with one lit candle to a colleague at her desk. She looks up, surprised and pleased. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 38 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 38,
+                                    "heightMm": 38,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
               "type": "paragraph",
               "content": [
                 {
@@ -81,7 +201,7 @@
             {
               "type": "communicativeActivity",
               "attrs": {
-                "id": "u33act1",
+                "id": "u33act4",
                 "kind": "ranking",
                 "instruction": "",
                 "settings": {
@@ -102,7 +222,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "replies to messages quickly",
-                    "activityItemId": "u33act1c1"
+                    "activityItemId": "u33act4c1"
                   },
                   "content": [
                     {
@@ -120,7 +240,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "tells you the truth",
-                    "activityItemId": "u33act1c2"
+                    "activityItemId": "u33act4c2"
                   },
                   "content": [
                     {
@@ -138,7 +258,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "makes you laugh",
-                    "activityItemId": "u33act1c3"
+                    "activityItemId": "u33act4c3"
                   },
                   "content": [
                     {
@@ -156,7 +276,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "is never late",
-                    "activityItemId": "u33act1c4"
+                    "activityItemId": "u33act4c4"
                   },
                   "content": [
                     {
@@ -174,7 +294,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "shares the credit",
-                    "activityItemId": "u33act1c5"
+                    "activityItemId": "u33act4c5"
                   },
                   "content": [
                     {
@@ -192,7 +312,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "stays calm under pressure",
-                    "activityItemId": "u33act1c6"
+                    "activityItemId": "u33act4c6"
                   },
                   "content": [
                     {
@@ -210,7 +330,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "remembers your birthday",
-                    "activityItemId": "u33act1c7"
+                    "activityItemId": "u33act4c7"
                   },
                   "content": [
                     {
@@ -228,7 +348,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "asks for your opinion",
-                    "activityItemId": "u33act1c8"
+                    "activityItemId": "u33act4c8"
                   },
                   "content": [
                     {
@@ -246,7 +366,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "says sorry when they’re wrong",
-                    "activityItemId": "u33act1c9"
+                    "activityItemId": "u33act4c9"
                   },
                   "content": [
                     {

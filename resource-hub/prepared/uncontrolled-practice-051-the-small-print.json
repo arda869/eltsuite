@@ -14,48 +14,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          354
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "As the seller, make your offer sound good. Answer questions honestly, but only tell the buyer a condition if they ask."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  As the seller, make your offer sound good. Answer questions honestly, but only tell the buyer a condition if they ask."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  As the buyer, ask questions until you understand the deal. Make notes."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Sign or walk away, and say why. Then compare cards: what did you miss?"
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          326
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "As the buyer, ask questions until you understand the deal. Make notes."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "Sign or walk away, and say why. Then compare cards: what did you miss?"
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u51pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "16:9",
+                                  "use": "print",
+                                  "alt": "A customer reads the bottom of a long contract with a magnifying glass.",
+                                  "scene": "A desk in an office. The seller holds out a pen across the desk with a wide smile. The customer ignores the pen and bends over a very long contract that runs across the desk and down to the floor, reading the last lines at the bottom through a magnifying glass, with one eyebrow raised. The text is drawn as plain lines that get smaller and smaller towards the bottom. Simple background, few details, easy to read when printed 75 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 75,
+                                    "heightMm": 42.2,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -66,12 +136,12 @@
             {
               "type": "cueCards",
               "attrs": {
-                "id": "u51cue1",
+                "id": "u51cue2",
                 "layout": "cards",
                 "print": "inline",
                 "cards": [
                   {
-                    "id": "u51k2",
+                    "id": "u51k3",
                     "kicker": "You’re selling",
                     "title": "Gym membership: £15 a month, cancel any time",
                     "text": "",
@@ -85,7 +155,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u51k3",
+                    "id": "u51k4",
                     "kicker": "You’re thinking of buying",
                     "title": "A phone plan",
                     "text": "You use your phone mostly for messages and calls, about 5 GB a month. You’ve just signed a three-year contract for your flat, so you’re not going anywhere. You hate surprises on your bill.",
@@ -713,48 +783,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          354
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "As the seller, make your offer sound good. Answer questions honestly, but only tell the buyer a condition if they ask."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  As the seller, make your offer sound good. Answer questions honestly, but only tell the buyer a condition if they ask."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  As the buyer, ask questions until you understand the deal. Make notes."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Sign or walk away, and say why. Then compare cards: what did you miss?"
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          326
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "As the buyer, ask questions until you understand the deal. Make notes."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "Sign or walk away, and say why. Then compare cards: what did you miss?"
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u51pic5",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "16:9",
+                                  "use": "print",
+                                  "alt": "A customer reads the bottom of a long contract with a magnifying glass.",
+                                  "scene": "A desk in an office. The seller holds out a pen across the desk with a wide smile. The customer ignores the pen and bends over a very long contract that runs across the desk and down to the floor, reading the last lines at the bottom through a magnifying glass, with one eyebrow raised. The text is drawn as plain lines that get smaller and smaller towards the bottom. Simple background, few details, easy to read when printed 75 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 75,
+                                    "heightMm": 42.2,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -765,12 +905,12 @@
             {
               "type": "cueCards",
               "attrs": {
-                "id": "u51cue4",
+                "id": "u51cue6",
                 "layout": "cards",
                 "print": "inline",
                 "cards": [
                   {
-                    "id": "u51k5",
+                    "id": "u51k7",
                     "kicker": "You’re selling",
                     "title": "Phone plan: unlimited data, £12 a month",
                     "text": "",
@@ -784,7 +924,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u51k6",
+                    "id": "u51k8",
                     "kicker": "You’re thinking of buying",
                     "title": "A gym membership",
                     "text": "You work long hours from Monday to Friday, so you can only train at weekends. You’re moving abroad in five months. You don’t know anyone else who wants to join.",

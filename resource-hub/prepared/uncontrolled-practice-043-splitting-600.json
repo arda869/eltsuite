@@ -12,48 +12,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          435
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Read your card. Don’t show it."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Read your card. Don’t show it."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Tell the others what you did and what you think is fair. Listen to them."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Agree how to share the £600. All three of you must sign."
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          245
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Tell the others what you did and what you think is fair. Listen to them."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "Agree how to share the £600. All three of you must sign."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u43pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "3:2",
+                                  "use": "print",
+                                  "alt": "Three friends run a busy food stall at a festival.",
+                                  "scene": "A food stall under a tent at a festival, seen from the front, with a van parked behind it. Noor cooks at a gas ring at the back, with steam rising from a large pan. Kit stands at the counter and hands a paper plate of food to the first of three customers in a queue, taking a coin with the other hand. Sam stands at the side of the stall with a clipboard, talking to a festival organiser. Simple background, few details, easy to read when printed 54 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 54,
+                                    "heightMm": 36,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -64,12 +134,12 @@
             {
               "type": "cueCards",
               "attrs": {
-                "id": "u43cue1",
+                "id": "u43cue2",
                 "layout": "cards",
                 "print": "inline",
                 "cards": [
                   {
-                    "id": "u43k2",
+                    "id": "u43k3",
                     "kicker": "Role card",
                     "title": "Sam",
                     "text": "The stall was your idea, and you found the place at the festival. You paid £150 for all the food. You worked on Saturday, but on Sunday you were at a family lunch. Nobody knows you still haven’t got your £150 back. You think: £150 back first, then share the rest equally.",
@@ -78,7 +148,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u43k3",
+                    "id": "u43k4",
                     "kicker": "Role card",
                     "title": "Noor",
                     "text": "You did all the cooking, both days, from six in the morning, in your own kitchen. Your gas bill will be high. Customers came back because of your food. You think the cook should get half.",
@@ -87,7 +157,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u43k4",
+                    "id": "u43k5",
                     "kicker": "Role card",
                     "title": "Kit",
                     "text": "You lent your van and your tent, and you did all the selling on both days. On Sunday you dropped a gas ring that belongs to your uncle. A new one costs £60, and you haven’t told the others. You think equal shares are fair, after the gas ring is paid for.",

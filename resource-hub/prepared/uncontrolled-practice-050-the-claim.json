@@ -17,48 +17,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          496
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Read your story. You can add details, but don’t change the facts."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Read your story. You can add details, but don’t change the facts."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  As the agent, ask your partner questions and fill in the form. Check each rule."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Decide: pay in full, pay part or refuse. Explain your decision."
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          184
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "As the agent, ask your partner questions and fill in the form. Check each rule."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "Decide: pay in full, pay part or refuse. Explain your decision."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u50pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "A traveller opens a suitcase in a hotel room and finds a broken camera.",
+                                  "scene": "A hotel room. A traveller kneels on the floor beside an open suitcase and lifts out a camera. The lens has come off and hangs from it, and the glass is cracked. The traveller looks at it in dismay. Two shopping bags of new clothes stand by the bed. Simple background, few details, easy to read when printed 40 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 40,
+                                    "heightMm": 40,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -189,7 +259,7 @@
             {
               "type": "communicativeActivity",
               "attrs": {
-                "id": "u50act1",
+                "id": "u50act2",
                 "kind": "formFill",
                 "instruction": "",
                 "settings": {
@@ -213,7 +283,7 @@
                   "attrs": {
                     "title": "Name",
                     "fieldKind": "short",
-                    "activityItemId": "u50act1c1"
+                    "activityItemId": "u50act2c1"
                   },
                   "content": [
                     {
@@ -232,7 +302,7 @@
                   "attrs": {
                     "title": "Date of the problem",
                     "fieldKind": "date",
-                    "activityItemId": "u50act1c2"
+                    "activityItemId": "u50act2c2"
                   },
                   "content": [
                     {
@@ -251,7 +321,7 @@
                   "attrs": {
                     "title": "What happened and where?",
                     "fieldKind": "long",
-                    "activityItemId": "u50act1c3"
+                    "activityItemId": "u50act2c3"
                   },
                   "content": [
                     {
@@ -270,7 +340,7 @@
                   "attrs": {
                     "title": "Where was the owner at the time?",
                     "fieldKind": "long",
-                    "activityItemId": "u50act1c4"
+                    "activityItemId": "u50act2c4"
                   },
                   "content": [
                     {
@@ -289,7 +359,7 @@
                   "attrs": {
                     "title": "Value of the claim",
                     "fieldKind": "short",
-                    "activityItemId": "u50act1c5"
+                    "activityItemId": "u50act2c5"
                   },
                   "content": [
                     {
@@ -313,7 +383,7 @@
                       "No",
                       "For part"
                     ],
-                    "activityItemId": "u50act1c6"
+                    "activityItemId": "u50act2c6"
                   },
                   "content": [
                     {
@@ -332,7 +402,7 @@
                   "attrs": {
                     "title": "When was it reported?",
                     "fieldKind": "short",
-                    "activityItemId": "u50act1c7"
+                    "activityItemId": "u50act2c7"
                   },
                   "content": [
                     {
@@ -356,7 +426,7 @@
                       "Pay part",
                       "Refuse"
                     ],
-                    "activityItemId": "u50act1c8"
+                    "activityItemId": "u50act2c8"
                   },
                   "content": [
                     {
@@ -757,48 +827,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          496
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Read your story. You can add details, but don’t change the facts."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Read your story. You can add details, but don’t change the facts."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  As the agent, ask your partner questions and fill in the form. Check each rule."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Decide: pay in full, pay part or refuse. Explain your decision."
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          184
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "As the agent, ask your partner questions and fill in the form. Check each rule."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "Decide: pay in full, pay part or refuse. Explain your decision."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u50pic3",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "A phone lies on a café table while its owner pays at the counter.",
+                                  "scene": "A station café. In the front of the picture, a phone lies on a small table next to a coffee cup, and a jacket hangs over the back of the chair. At the counter behind, with their back to the table, the owner is paying. A man in a dark jacket walks past the table and looks down at the phone. Simple background, few details, easy to read when printed 40 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 40,
+                                    "heightMm": 40,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -929,7 +1069,7 @@
             {
               "type": "communicativeActivity",
               "attrs": {
-                "id": "u50act2",
+                "id": "u50act4",
                 "kind": "formFill",
                 "instruction": "",
                 "settings": {
@@ -953,7 +1093,7 @@
                   "attrs": {
                     "title": "Name",
                     "fieldKind": "short",
-                    "activityItemId": "u50act2c1"
+                    "activityItemId": "u50act4c1"
                   },
                   "content": [
                     {
@@ -972,7 +1112,7 @@
                   "attrs": {
                     "title": "Date of the problem",
                     "fieldKind": "date",
-                    "activityItemId": "u50act2c2"
+                    "activityItemId": "u50act4c2"
                   },
                   "content": [
                     {
@@ -991,7 +1131,7 @@
                   "attrs": {
                     "title": "What happened and where?",
                     "fieldKind": "long",
-                    "activityItemId": "u50act2c3"
+                    "activityItemId": "u50act4c3"
                   },
                   "content": [
                     {
@@ -1010,7 +1150,7 @@
                   "attrs": {
                     "title": "Where was the owner at the time?",
                     "fieldKind": "long",
-                    "activityItemId": "u50act2c4"
+                    "activityItemId": "u50act4c4"
                   },
                   "content": [
                     {
@@ -1029,7 +1169,7 @@
                   "attrs": {
                     "title": "Value of the claim",
                     "fieldKind": "short",
-                    "activityItemId": "u50act2c5"
+                    "activityItemId": "u50act4c5"
                   },
                   "content": [
                     {
@@ -1053,7 +1193,7 @@
                       "No",
                       "For part"
                     ],
-                    "activityItemId": "u50act2c6"
+                    "activityItemId": "u50act4c6"
                   },
                   "content": [
                     {
@@ -1072,7 +1212,7 @@
                   "attrs": {
                     "title": "When was it reported?",
                     "fieldKind": "short",
-                    "activityItemId": "u50act2c7"
+                    "activityItemId": "u50act4c7"
                   },
                   "content": [
                     {
@@ -1096,7 +1236,7 @@
                       "Pay part",
                       "Refuse"
                     ],
-                    "activityItemId": "u50act2c8"
+                    "activityItemId": "u50act4c8"
                   },
                   "content": [
                     {

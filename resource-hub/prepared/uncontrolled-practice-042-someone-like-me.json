@@ -15,48 +15,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          435
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Tick the lines that are true for you."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Tick the lines that are true for you."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Walk around. For each line you ticked, find someone who feels the same and ask one more question."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Who shares the most with you?"
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          245
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Walk around. For each line you ticked, find someone who feels the same and ask one more question."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "Who shares the most with you?"
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u42pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "3:2",
+                                  "use": "print",
+                                  "alt": "A woman at home on a wet evening dreams of a beach.",
+                                  "scene": "A woman sits on a sofa at home under a blanket with a cup in both hands. Rain runs down the window behind her. She looks up into a large thought bubble, and inside it she lies in a hammock between two palm trees, under a big sun. Simple background, few details, easy to read when printed 54 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 54,
+                                    "heightMm": 36,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -67,7 +137,7 @@
             {
               "type": "communicativeActivity",
               "attrs": {
-                "id": "u42act1",
+                "id": "u42act2",
                 "kind": "findSomeone",
                 "instruction": "",
                 "settings": {
@@ -90,7 +160,7 @@
                     "title": "wishes they had more free time.",
                     "question": "Do you wish you had more free time?",
                     "followUp": "What would you do with it?",
-                    "activityItemId": "u42act1c1"
+                    "activityItemId": "u42act2c1"
                   },
                   "content": [
                     {
@@ -110,7 +180,7 @@
                     "title": "would rather stay in than go out on a Saturday.",
                     "question": "Would you rather stay in on a Saturday?",
                     "followUp": "What’s a perfect night in?",
-                    "activityItemId": "u42act1c2"
+                    "activityItemId": "u42act2c2"
                   },
                   "content": [
                     {
@@ -130,7 +200,7 @@
                     "title": "wishes they could play an instrument.",
                     "question": "Do you wish you could play an instrument?",
                     "followUp": "Which one?",
-                    "activityItemId": "u42act1c3"
+                    "activityItemId": "u42act2c3"
                   },
                   "content": [
                     {
@@ -150,7 +220,7 @@
                     "title": "would rather send a message than phone.",
                     "question": "Would you rather send a message than phone?",
                     "followUp": "Even to close friends?",
-                    "activityItemId": "u42act1c4"
+                    "activityItemId": "u42act2c4"
                   },
                   "content": [
                     {
@@ -170,7 +240,7 @@
                     "title": "regrets not learning something when they were younger.",
                     "question": "Do you regret not learning something?",
                     "followUp": "Is it too late?",
-                    "activityItemId": "u42act1c5"
+                    "activityItemId": "u42act2c5"
                   },
                   "content": [
                     {
@@ -190,7 +260,7 @@
                     "title": "wishes they lived somewhere warmer.",
                     "question": "Do you wish you lived somewhere warmer?",
                     "followUp": "Where would you go?",
-                    "activityItemId": "u42act1c6"
+                    "activityItemId": "u42act2c6"
                   },
                   "content": [
                     {
@@ -210,7 +280,7 @@
                     "title": "would rather travel alone than in a group.",
                     "question": "Would you rather travel alone?",
                     "followUp": "What’s the best thing about it?",
-                    "activityItemId": "u42act1c7"
+                    "activityItemId": "u42act2c7"
                   },
                   "content": [
                     {
@@ -230,7 +300,7 @@
                     "title": "wishes they didn’t have to cook every day.",
                     "question": "Do you wish you didn’t have to cook?",
                     "followUp": "What do you cook most?",
-                    "activityItemId": "u42act1c8"
+                    "activityItemId": "u42act2c8"
                   },
                   "content": [
                     {
@@ -250,7 +320,7 @@
                     "title": "regrets buying something recently.",
                     "question": "Do you regret buying anything recently?",
                     "followUp": "What was wrong with it?",
-                    "activityItemId": "u42act1c9"
+                    "activityItemId": "u42act2c9"
                   },
                   "content": [
                     {
@@ -270,7 +340,7 @@
                     "title": "would rather have more time than more money.",
                     "question": "Would you rather have more time or more money?",
                     "followUp": "Why?",
-                    "activityItemId": "u42act1c10"
+                    "activityItemId": "u42act2c10"
                   },
                   "content": [
                     {

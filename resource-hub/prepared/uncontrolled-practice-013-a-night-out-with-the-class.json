@@ -65,9 +65,220 @@
               ]
             },
             {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 3,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u13pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "going bowling",
+                                  "scene": "A woman of about forty rolls a bowling ball down a lane towards ten pins at the far end. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 34 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 34,
+                                    "heightMm": 34,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "going bowling",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u13pic2",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "singing karaoke",
+                                  "scene": "A man of about fifty sings into a microphone with his eyes closed and one arm out, while a friend behind him laughs and claps. A screen on the wall is blank. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 34 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 34,
+                                    "heightMm": 34,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "singing karaoke",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u13pic3",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "having a picnic",
+                                  "scene": "Three adults sit on a blanket on the grass under a tree, with a basket, a loaf of bread and some fruit between them. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 34 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 34,
+                                    "heightMm": 34,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "having a picnic",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u13pic4",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "playing board games",
+                                  "scene": "Two adults sit at a table with a simple board game between them. One moves a counter; the other holds a dice. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 34 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 34,
+                                    "heightMm": 34,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "playing board games",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
               "type": "communicativeActivity",
               "attrs": {
-                "id": "u13act1",
+                "id": "u13act5",
                 "kind": "ranking",
                 "instruction": "",
                 "settings": {
@@ -88,7 +299,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "going to a restaurant",
-                    "activityItemId": "u13act1c1"
+                    "activityItemId": "u13act5c1"
                   },
                   "content": [
                     {
@@ -106,7 +317,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "watching a film",
-                    "activityItemId": "u13act1c2"
+                    "activityItemId": "u13act5c2"
                   },
                   "content": [
                     {
@@ -124,7 +335,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "going bowling",
-                    "activityItemId": "u13act1c3"
+                    "activityItemId": "u13act5c3"
                   },
                   "content": [
                     {
@@ -142,7 +353,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "singing karaoke",
-                    "activityItemId": "u13act1c4"
+                    "activityItemId": "u13act5c4"
                   },
                   "content": [
                     {
@@ -160,7 +371,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "dancing",
-                    "activityItemId": "u13act1c5"
+                    "activityItemId": "u13act5c5"
                   },
                   "content": [
                     {
@@ -178,7 +389,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "playing board games",
-                    "activityItemId": "u13act1c6"
+                    "activityItemId": "u13act5c6"
                   },
                   "content": [
                     {
@@ -196,7 +407,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "having a picnic in the park",
-                    "activityItemId": "u13act1c7"
+                    "activityItemId": "u13act5c7"
                   },
                   "content": [
                     {
@@ -214,7 +425,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "going to a concert",
-                    "activityItemId": "u13act1c8"
+                    "activityItemId": "u13act5c8"
                   },
                   "content": [
                     {
@@ -232,7 +443,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "going for a walk by the river",
-                    "activityItemId": "u13act1c9"
+                    "activityItemId": "u13act5c9"
                   },
                   "content": [
                     {

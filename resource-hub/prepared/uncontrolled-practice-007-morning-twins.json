@@ -15,48 +15,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          449
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Circle your answers."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Circle your answers."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Ask four or five people. Put a tick next to their answers."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Who has the most answers the same as you? That’s your morning twin."
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          231
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Ask four or five people. Put a tick next to their answers."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "Who has the most answers the same as you? That’s your morning twin."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u7pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "3:2",
+                                  "use": "print",
+                                  "alt": "Two people in different kitchens do the same thing in the morning.",
+                                  "scene": "The picture is in two halves, with a clear white gap down the middle. In the left half a man stands in a small kitchen in a dressing gown. In the right half a woman stands in a different, larger kitchen in a dressing gown. Each holds the same kind of cup in one hand and looks at a phone in the other hand, in exactly the same pose. Through each window a low sun is rising. Simple background, few details, easy to read when printed 54 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 54,
+                                    "heightMm": 36,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -67,7 +137,7 @@
             {
               "type": "communicativeActivity",
               "attrs": {
-                "id": "u7act1",
+                "id": "u7act2",
                 "kind": "survey",
                 "instruction": "",
                 "settings": {
@@ -94,7 +164,7 @@
                       "Between 7 and 8",
                       "After 8"
                     ],
-                    "activityItemId": "u7act1c1"
+                    "activityItemId": "u7act2c1"
                   },
                   "content": [
                     {
@@ -118,7 +188,7 @@
                       "Water",
                       "Nothing"
                     ],
-                    "activityItemId": "u7act1c2"
+                    "activityItemId": "u7act2c2"
                   },
                   "content": [
                     {
@@ -141,7 +211,7 @@
                       "Sometimes",
                       "Never"
                     ],
-                    "activityItemId": "u7act1c3"
+                    "activityItemId": "u7act2c3"
                   },
                   "content": [
                     {
@@ -165,7 +235,7 @@
                       "By car",
                       "By bike"
                     ],
-                    "activityItemId": "u7act1c4"
+                    "activityItemId": "u7act2c4"
                   },
                   "content": [
                     {
@@ -189,7 +259,7 @@
                       "On the way",
                       "Later"
                     ],
-                    "activityItemId": "u7act1c5"
+                    "activityItemId": "u7act2c5"
                   },
                   "content": [
                     {

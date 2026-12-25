@@ -15,48 +15,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          394
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Throw the dice and move. Finish the sentence. It must be true."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Throw the dice and move. Finish the sentence. It must be true."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  The other players say “Me too” or “Not me”."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Does someone say “Me too”? Move on one more square."
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          286
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "The other players say “Me too” or “Not me”."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "Does someone say “Me too”? Move on one more square."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u5pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "16:9",
+                                  "use": "print",
+                                  "alt": "Three people at a table. Two have the same drink and one has a different one.",
+                                  "scene": "Three adults sit round a small table with a board game, a dice and three counters on it. The woman on the left holds up a cup of coffee and is speaking. The man in the middle smiles and holds up the same kind of cup, pointing to himself with his other hand. The woman on the right has a tall glass of water instead; she shakes her head a little and holds up one open hand. Simple background, few details, easy to read when printed 64 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 64,
+                                    "heightMm": 36,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -67,7 +137,7 @@
             {
               "type": "communicativeActivity",
               "attrs": {
-                "id": "u5act1",
+                "id": "u5act2",
                 "kind": "board",
                 "instruction": "",
                 "settings": {
@@ -90,7 +160,7 @@
                   "attrs": {
                     "title": "Start",
                     "special": "start",
-                    "activityItemId": "u5act1c1"
+                    "activityItemId": "u5act2c1"
                   },
                   "content": [
                     {
@@ -102,7 +172,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "In the morning, I…",
-                    "activityItemId": "u5act1c2"
+                    "activityItemId": "u5act2c2"
                   },
                   "content": [
                     {
@@ -120,7 +190,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "I never eat…",
-                    "activityItemId": "u5act1c3"
+                    "activityItemId": "u5act2c3"
                   },
                   "content": [
                     {
@@ -138,7 +208,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "On Sundays, I…",
-                    "activityItemId": "u5act1c4"
+                    "activityItemId": "u5act2c4"
                   },
                   "content": [
                     {
@@ -156,7 +226,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "I like…",
-                    "activityItemId": "u5act1c5"
+                    "activityItemId": "u5act2c5"
                   },
                   "content": [
                     {
@@ -174,7 +244,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "I get up at…",
-                    "activityItemId": "u5act1c6"
+                    "activityItemId": "u5act2c6"
                   },
                   "content": [
                     {
@@ -193,7 +263,7 @@
                   "attrs": {
                     "title": "Throw again",
                     "special": "again",
-                    "activityItemId": "u5act1c7"
+                    "activityItemId": "u5act2c7"
                   },
                   "content": [
                     {
@@ -211,7 +281,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "I don’t like…",
-                    "activityItemId": "u5act1c8"
+                    "activityItemId": "u5act2c8"
                   },
                   "content": [
                     {
@@ -229,7 +299,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "After class, I…",
-                    "activityItemId": "u5act1c9"
+                    "activityItemId": "u5act2c9"
                   },
                   "content": [
                     {
@@ -247,7 +317,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "I have two…",
-                    "activityItemId": "u5act1c10"
+                    "activityItemId": "u5act2c10"
                   },
                   "content": [
                     {
@@ -265,7 +335,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "I can’t…",
-                    "activityItemId": "u5act1c11"
+                    "activityItemId": "u5act2c11"
                   },
                   "content": [
                     {
@@ -283,7 +353,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "In the evening, I…",
-                    "activityItemId": "u5act1c12"
+                    "activityItemId": "u5act2c12"
                   },
                   "content": [
                     {
@@ -301,7 +371,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "I go to bed at…",
-                    "activityItemId": "u5act1c13"
+                    "activityItemId": "u5act2c13"
                   },
                   "content": [
                     {
@@ -321,7 +391,7 @@
                     "title": "Go back two",
                     "special": "back",
                     "move": 2,
-                    "activityItemId": "u5act1c14"
+                    "activityItemId": "u5act2c14"
                   },
                   "content": [
                     {
@@ -339,7 +409,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "I love…",
-                    "activityItemId": "u5act1c15"
+                    "activityItemId": "u5act2c15"
                   },
                   "content": [
                     {
@@ -357,7 +427,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "At the weekend, I…",
-                    "activityItemId": "u5act1c16"
+                    "activityItemId": "u5act2c16"
                   },
                   "content": [
                     {
@@ -375,7 +445,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "I drink a lot of…",
-                    "activityItemId": "u5act1c17"
+                    "activityItemId": "u5act2c17"
                   },
                   "content": [
                     {
@@ -393,7 +463,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "I often watch…",
-                    "activityItemId": "u5act1c18"
+                    "activityItemId": "u5act2c18"
                   },
                   "content": [
                     {
@@ -411,7 +481,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "For lunch, I usually have…",
-                    "activityItemId": "u5act1c19"
+                    "activityItemId": "u5act2c19"
                   },
                   "content": [
                     {
@@ -430,7 +500,7 @@
                   "attrs": {
                     "title": "Miss a turn",
                     "special": "miss",
-                    "activityItemId": "u5act1c20"
+                    "activityItemId": "u5act2c20"
                   },
                   "content": [
                     {
@@ -448,7 +518,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "I can…",
-                    "activityItemId": "u5act1c21"
+                    "activityItemId": "u5act2c21"
                   },
                   "content": [
                     {
@@ -466,7 +536,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "I want a new…",
-                    "activityItemId": "u5act1c22"
+                    "activityItemId": "u5act2c22"
                   },
                   "content": [
                     {
@@ -484,7 +554,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "I don’t have…",
-                    "activityItemId": "u5act1c23"
+                    "activityItemId": "u5act2c23"
                   },
                   "content": [
                     {
@@ -502,7 +572,7 @@
                   "type": "pickCard",
                   "attrs": {
                     "title": "My favourite day is…",
-                    "activityItemId": "u5act1c24"
+                    "activityItemId": "u5act2c24"
                   },
                   "content": [
                     {
@@ -521,7 +591,7 @@
                   "attrs": {
                     "title": "Finish",
                     "special": "finish",
-                    "activityItemId": "u5act1c25"
+                    "activityItemId": "u5act2c25"
                   },
                   "content": [
                     {

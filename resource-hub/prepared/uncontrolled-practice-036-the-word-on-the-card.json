@@ -12,48 +12,118 @@
           "type": "doc",
           "content": [
             {
-              "type": "orderedList",
+              "type": "table",
               "attrs": {
-                "start": 1
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
               },
               "content": [
                 {
-                  "type": "listItem",
+                  "type": "tableRow",
                   "content": [
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          435
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "Take a card. Describe the word at the top. Don’t say it, and don’t say the three words under it."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Take a card. Describe the word at the top. Don’t say it, and don’t say the three words under it."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  The person on your right checks. The first person to guess keeps the card."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  You have one minute for each card."
+                            }
+                          ]
                         }
                       ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
+                    },
                     {
-                      "type": "paragraph",
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          245
+                        ]
+                      },
                       "content": [
                         {
-                          "type": "text",
-                          "text": "The person on your right checks. The first person to guess keeps the card."
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "listItem",
-                  "content": [
-                    {
-                      "type": "paragraph",
-                      "content": [
-                        {
-                          "type": "text",
-                          "text": "You have one minute for each card."
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u36pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "3:2",
+                                  "use": "print",
+                                  "alt": "A man explains a word with his hands. Two people guess.",
+                                  "scene": "Three adults sit in a half circle. The young man on the left holds a card against his chest so nobody can see it and, with his free hand, places a row of imaginary people one behind the other in the air. The woman leans forward with her hand half up, about to guess. The older man frowns and scratches his head. A small sand timer stands on the table. Simple background, few details, easy to read when printed 54 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 54,
+                                    "heightMm": 36,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -64,12 +134,12 @@
             {
               "type": "cueCards",
               "attrs": {
-                "id": "u36cue1",
+                "id": "u36cue2",
                 "layout": "cards",
                 "print": "inline",
                 "cards": [
                   {
-                    "id": "u36k2",
+                    "id": "u36k3",
                     "kicker": "",
                     "title": "a queue",
                     "text": "",
@@ -82,7 +152,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u36k3",
+                    "id": "u36k4",
                     "kicker": "",
                     "title": "a receipt",
                     "text": "",
@@ -95,7 +165,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u36k4",
+                    "id": "u36k5",
                     "kicker": "",
                     "title": "a deadline",
                     "text": "",
@@ -108,7 +178,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u36k5",
+                    "id": "u36k6",
                     "kicker": "",
                     "title": "a landlord",
                     "text": "",
@@ -121,7 +191,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u36k6",
+                    "id": "u36k7",
                     "kicker": "",
                     "title": "jet lag",
                     "text": "",
@@ -134,7 +204,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u36k7",
+                    "id": "u36k8",
                     "kicker": "",
                     "title": "a souvenir",
                     "text": "",
@@ -147,7 +217,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u36k8",
+                    "id": "u36k9",
                     "kicker": "",
                     "title": "a password",
                     "text": "",
@@ -160,7 +230,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u36k9",
+                    "id": "u36k10",
                     "kicker": "",
                     "title": "a traffic jam",
                     "text": "",
@@ -173,7 +243,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u36k10",
+                    "id": "u36k11",
                     "kicker": "",
                     "title": "a refund",
                     "text": "",
@@ -186,7 +256,7 @@
                     "note": ""
                   },
                   {
-                    "id": "u36k11",
+                    "id": "u36k12",
                     "kicker": "",
                     "title": "homesick",
                     "text": "",
