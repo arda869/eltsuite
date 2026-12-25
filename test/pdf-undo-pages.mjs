@@ -4,12 +4,13 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { demoReady } from './demo-ready.mjs';
 const base = `http://localhost:${process.env.PDF_PORT || 5197}`;
 const b = await chromium.launch();
 try {
   const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   p.setDefaultTimeout(60000);
-  await p.goto(`${base}/dev.html?seed&as=teacher`);
+  await demoReady(p, `${base}/dev.html?seed&as=teacher`);
   await p.waitForFunction(() => !!window.__mockDone && !!localStorage.mockdemo && !!localStorage.mockfs, null, { timeout: 120000 });
   // A server started a moment ago reloads the page once, when it first meets the PDF code. Get that over with.
   for (let i = 0; i < 3; i++) {
