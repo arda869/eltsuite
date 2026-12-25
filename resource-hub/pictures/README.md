@@ -28,3 +28,7 @@
 - `resource-hub/pictures/uncontrolled-practice-012-for-sale/012-b4-cups.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-012-for-sale/012-b5-jacket.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-012-for-sale/012-b6-plates.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-013-a-night-out-with-the-class/013-1-bowling.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-013-a-night-out-with-the-class/013-2-karaoke.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-013-a-night-out-with-the-class/013-3-picnic.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-013-a-night-out-with-the-class/013-4-board-games.png` · 2048 × 2048 px · checked
