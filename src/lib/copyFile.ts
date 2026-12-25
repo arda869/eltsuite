@@ -2,7 +2,7 @@ import { collection, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/fi
 import { db } from './firebase';
 import { copyState } from '../collab/provider';
 import { fileLesson, loadPlan, placePlan } from './lessonPlanStore';
-import { newDocInFolder, newSharedDoc, setDocPath, type SharedDoc, type SharedFolder } from './sharedDocs';
+import { newDocInFolder, newSharedDoc, removeSharedDoc, setDocPath, type SharedDoc, type SharedFolder } from './sharedDocs';
 
 // A copy of a file, with everything in it: the text written together, the cards, the reading,
 // the lesson's tasks with their teacher's notes and its plan, or the PDF's pages. Into My files, or into a folder of the organisation library.
@@ -14,6 +14,8 @@ export async function copyBeside(d: SharedDoc, me: { uid: string; name: string }
   return id;
 }
 
+// What a PDF or a plain file is made of: a copy without all of it would be a file that doesn't open.
+const WHOLE = ['pdf', 'blob'];
 const PARTS = ['cards', 'sources', 'tasks', 'pdf', 'scenes', 'sbitems', 'media', 'blob', 'start'];
 export async function copyFile(d: SharedDoc, me: { uid: string; name: string }, to: SharedFolder | null, title = d.title): Promise<string> {
   const lessonOrigin = d.kind === 'lesson' ? { standaloneLesson: d.standaloneLesson === true, originClassId: d.originClassId, originItemId: d.originItemId } : undefined;
@@ -25,11 +27,21 @@ export async function copyFile(d: SharedDoc, me: { uid: string; name: string }, 
   await copyState(d.docKey, made.docKey).catch(() => false);
   // A copy of a lesson for yourself keeps your teacher's notes and its plan. One put in a shared library doesn't: they are the teacher's own.
   const own = d.kind === 'lesson' && !to;
-  for (const p of own ? [...PARTS, 'taskNotes'] : PARTS) {
-    const rows = await getDocs(collection(db, 'sharedDocs', d.id, p)).catch(() => null);
+  try { for (const p of own ? [...PARTS, 'taskNotes'] : PARTS) {
+    const rows = await getDocs(collection(db, 'sharedDocs', d.id, p)).catch((e) => { if (WHOLE.includes(p)) throw e; return null; });
+    // New pages stopped half way: the copy is made of the whole version kept before them (src/pdf/versions.ts).
+    const info = p === 'pdf' ? rows?.docs.find((r) => r.id === 'info')?.data() : undefined, kept = info?.writing ? `v${Number(info.rev) || 0}-` : '';
+    if (info && kept && rows!.docs.some((r) => r.id.startsWith(kept))) {
+      const { writing: _w, writingAt: _at, ...whole } = info;
+      void _w; void _at;
+      await Promise.all([...rows!.docs.filter((r) => /^v\d+-\d+$/.test(r.id) && r.id.startsWith(kept)).map((r) => setDoc(doc(db, 'sharedDocs', id, p, 'p' + r.id.slice(kept.length)), { part: Number(r.id.slice(kept.length)), data: r.data().data })), setDoc(doc(db, 'sharedDocs', id, p, 'info'), whole)]);
+      continue;
+    }
     // A PDF's older versions (kept for Undo) stay with the file they belong to.
     await Promise.all((rows?.docs ?? []).filter((r) => p !== 'pdf' || !/^v\d/.test(r.id)).map((r) => setDoc(doc(db, 'sharedDocs', id, p, r.id), r.data())));
-  }
+  } } catch (e) { void removeSharedDoc(id).catch(() => {}); throw e; }
+  // Everything is there now, so it shows in lists and in Search like any uploaded file.
+  if (made.uploadStatus === 'uploading') await updateDoc(doc(db, 'sharedDocs', id), { uploadStatus: 'ready' });
   // Its tasks keep their ids, so the plan's stages find them.
   if (own) await placePlan(await loadPlan(...fileLesson(d.id)), ...fileLesson(id), Object.fromEntries((await getDocs(collection(db, 'sharedDocs', id, 'tasks'))).docs.map((t) => [t.id, t.id])), d.owner === me.uid ? 'other' : 'colleague');
   return id;

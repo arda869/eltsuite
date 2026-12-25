@@ -149,10 +149,12 @@ async function copyPdfFile(db, uid, fileId, classId) {
   const id = `pdf-${fileId}`.slice(0, 140);
   const parts = Number(info.get('parts') ?? 0);
   if (!parts) return '';
+  // New pages on their way in (src/pdf/versions.ts): the file is still the version kept before them.
+  const rev = Number(info.get('rev')) || 0, kept = info.get('writing') && (await db.doc(`sharedDocs/${fileId}/pdf/v${rev}`).get()).exists;
   for (let part = 0; part < parts; part++) {
-    const piece = await db.doc(`sharedDocs/${fileId}/pdf/p${part}`).get();
+    const piece = await db.doc(`sharedDocs/${fileId}/pdf/${kept ? `v${rev}-${part}` : `p${part}`}`).get();
     if (!piece.exists) return '';
-    await db.doc(mediaPath(classId, `${id}_p${part}`)).set(piece.data());
+    await db.doc(mediaPath(classId, `${id}_p${part}`)).set({ ...piece.data(), part });
   }
   await db.doc(mediaPath(classId, id)).set({ kind: 'pdf', title: String(file.get('title') ?? 'PDF').slice(0, 160), size: 0, parts, bytes: Number(info.get('bytes') ?? 0), pages: plain(info.get('pages') ?? []) });
   return id;

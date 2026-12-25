@@ -151,6 +151,7 @@ export function DocPage() {
   if (shareToken && linkState === 'error' && !role) return <div className="dp-msg">{linkError}<Link to="/">Back to ELT Suite</Link></div>;
   if (!lesson && d === undefined) return <div className="dp-msg">Opening…</div>;
   if (!lesson && d && startN && start === undefined) return <div className="dp-msg">Opening…</div>;
+  if (!lesson && d?.deletedAt && !teacher) return <CantOpen title="This file has been deleted" actions={<Link className="btn primary" to={profile?.role === 'teacher' ? '/my-files' : '/'}>{profile?.role === 'teacher' ? 'Go to My Files' : 'Go to Home'}</Link>}>{d.ownerName || 'Its owner'} deleted it. If you still need it, ask them to put it back.</CantOpen>;
   if (!lesson && d?.deletedAt) return <CantOpen title="This file is in the bin" actions={<Link className="btn primary" to="/my-files?show=bin">Open the bin</Link>}>Put it back from the bin to open it again.</CantOpen>;
   if (!lesson && (d === null || !role)) return <CantOpen account title="You can’t open this file" actions={<Link className="btn primary" to={profile?.role === 'teacher' ? '/my-files' : '/'}>{profile?.role === 'teacher' ? 'Go to My Files' : 'Go to Home'}</Link>}>It isn’t shared with you, or it has been deleted. Ask the person who sent the link to share it with you.</CantOpen>;
   const docKey = lesson ? key : d!.docKey;

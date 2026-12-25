@@ -1,3 +1,4 @@
+import { mediaExt } from './mediaExt';
 import { markStep } from '../start/steps';
 import { writeNamedFile } from './fileNames';
 import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, onSnapshot, orderBy, query, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
@@ -426,7 +427,7 @@ export async function itemFile(item: ArchiveItem): Promise<{ url: string; name: 
     const m = await loadManifest(classId, mediaId);
     if (!m) return null;
     url = await soundUrl(classId, mediaId, m);
-    ext = /mp4|m4a|aac/.test(m.type ?? '') ? 'm4a' : /wav/.test(m.type ?? '') ? 'wav' : 'mp3';
+    ext = mediaExt(m.type, item.kind === 'video');
   }
   return { url, name: `${safeName(item.name) || 'media'}.${ext}` };
 }
