@@ -3,7 +3,7 @@ import { Plugin, TextSelection, type EditorState, type Transaction } from '@tipt
 import { ReplaceStep, Transform } from '@tiptap/pm/transform';
 import type { MarkType, Node as PMNode } from '@tiptap/pm/model';
 import { ySyncPluginKey } from 'y-prosemirror';
-import { keepAsSuggestion, placeOf } from './suggestMerge';
+import { keepAsSuggestion, overOf, placeOf } from './suggestMerge';
 
 // Suggesting and commenting, as in Google Docs.
 // Suggesting: what you type is marked as your suggestion, and what you delete is crossed out
@@ -21,6 +21,8 @@ export const SuggestIns = Mark.create({
   inclusive: false,
   excludes: 'suggestDel',
   addAttributes: () => authorAttrs,
+  // A line break or a tab isn’t words, so it can’t be marked: one put in while suggesting says itself whose it is.
+  addGlobalAttributes: () => [{ types: ['hardBreak', 'docTab'], attributes: { sg: { default: null, rendered: false, parseHTML: () => null } } }],
   parseHTML: () => [{ tag: 'ins[data-s]' }],
   renderHTML: ({ HTMLAttributes }) => ['ins', { 'data-s': '', class: 'sg-ins', title: `Suggested by ${HTMLAttributes.name}`, style: `--sg:${HTMLAttributes.color}` }, 0],
 });
@@ -28,7 +30,8 @@ export const SuggestDel = Mark.create({
   name: 'suggestDel',
   inclusive: false,
   excludes: 'suggestIns',
-  addAttributes: () => authorAttrs,
+  // `over`: whose suggested words these were when somebody else crossed them out, so they can be a suggestion again.
+  addAttributes: () => ({ ...authorAttrs, over: { default: null, rendered: false } }),
   parseHTML: () => [{ tag: 'del[data-s]', priority: 60 }],
   renderHTML: ({ HTMLAttributes }) => ['del', { 'data-s': '', class: 'sg-del', title: `${HTMLAttributes.name} suggests deleting this`, style: `--sg:${HTMLAttributes.color}` }, 0],
 });
@@ -46,7 +49,7 @@ const fromSync = (tr: Transaction) => !!tr.getMeta(ySyncPluginKey)?.isChangeOrig
 // Cross out [from, to): your own suggestions there are simply removed.
 function strike(tr: Transaction, from: number, to: number, a: Author, ins: MarkType, del: MarkType) {
   const own: [number, number][] = [];
-  const others: [number, number][] = [];
+  const others: [number, number, object | null][] = [];
   tr.doc.nodesBetween(from, to, (n: PMNode, pos: number) => {
     if (!n.isInline) return true;
     const a0 = Math.max(from, pos);
@@ -54,10 +57,10 @@ function strike(tr: Transaction, from: number, to: number, a: Author, ins: MarkT
     if (b0 <= a0) return false;
     const mine = n.marks.find((m) => m.type === ins && m.attrs.by === a.by);
     if (mine) own.push([a0, b0]);
-    else if (!n.marks.some((m) => m.type === del)) others.push([a0, b0]);
+    else if (!n.marks.some((m) => m.type === del)) others.push([a0, b0, overOf(n.marks.find((m) => m.type === ins))]);
     return false;
   });
-  others.forEach(([x, y]) => tr.addMark(x, y, del.create(a)));
+  others.forEach(([x, y, over]) => tr.addMark(x, y, del.create({ ...a, over })));
   [...own].reverse().forEach(([x, y]) => tr.delete(x, y));
 }
 
@@ -248,8 +251,13 @@ export function resolveSuggestion(state: EditorState, s: Pick<Suggestion, 'kind'
   const { ins, del } = types(state);
   const tr = state.tr;
   const keep = (s.kind === 'ins') === accept;
-  if (keep) tr.removeMark(s.from, s.to, s.kind === 'ins' ? ins : del);
-  else take(tr, s.from, s.to);
+  if (keep) {
+    // Somebody’s suggested words that somebody else had crossed out are a suggestion again.
+    const back: [number, number, object][] = [];
+    if (s.kind === 'del') tr.doc.nodesBetween(s.from, s.to, (n, p) => { const over = n.marks.find((m) => m.type === del)?.attrs.over; if (over) back.push([Math.max(p, s.from), Math.min(p + n.nodeSize, s.to), over]); });
+    tr.removeMark(s.from, s.to, s.kind === 'ins' ? ins : del);
+    back.forEach(([a, b, over]) => tr.addMark(a, b, ins.create(over)));
+  } else take(tr, s.from, s.to);
   return tr.setMeta('collab-ok', true);
 }
 
@@ -257,7 +265,11 @@ export function resolveAll(state: EditorState, accept: boolean): Transaction {
   const list = listSuggestions(state.doc);
   const { ins, del } = types(state);
   const tr = state.tr;
-  [...list].reverse().forEach((s) => {
+  // Words somebody suggested and somebody else crossed out go either way.
+  const both: [number, number][] = [];
+  if (!accept) tr.doc.descendants((n, p) => { if (n.marks.some((m) => m.type === del && m.attrs.over)) both.push([p, p + n.nodeSize]); });
+  both.reverse().forEach(([a, b]) => take(tr, a, b));
+  (both.length ? listSuggestions(tr.doc) : list).reverse().forEach((s) => {
     const keep = (s.kind === 'ins') === accept;
     if (keep) tr.removeMark(s.from, s.to, s.kind === 'ins' ? ins : del);
     else take(tr, s.from, s.to);
