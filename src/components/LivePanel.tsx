@@ -38,6 +38,8 @@ type Props = {
   content: JSONContent | null; // public content (as learners see it)
   answerKey: AnswerKey;
   presence: Presence[];
+  /** In an exam: who has handed it in, and whether they can see the results. */
+  exam?: { released: boolean; handedIn: string[] };
   showMarker?: boolean;
   onShowMarker?: (v: boolean) => void;
   seeLearners: boolean;
@@ -130,7 +132,7 @@ type Place = { room: string; focus: string | null; status: Status; open: { learn
 const PLACES = new Map<string, Place>();
 const blankPlace = (): Place => ({ room: 'all', focus: null, status: 'all', open: null, scroll: 0 });
 
-export function LivePanel({ classId, taskId, content, answerKey, presence, revealedIds = [], onRevealQuestion, tab = 'answers', onTab, notes = '', notesEditor, people, top, pane, instead, tools, signals = {}, onSpotlight, codes = DEFAULT_CODES, annotations = [], rooms, only, name: taskName, asks, tagOf, onPopOut, popoutBlocked = false, copies }: Props) {
+export function LivePanel({ classId, taskId, content, answerKey, presence, exam, revealedIds = [], onRevealQuestion, tab = 'answers', onTab, notes = '', notesEditor, people, top, pane, instead, tools, signals = {}, onSpotlight, codes = DEFAULT_CODES, annotations = [], rooms, only, name: taskName, asks, tagOf, onPopOut, popoutBlocked = false, copies }: Props) {
   const placeKey = `${classId}:${taskId}`;
   const [place, setPlaceState] = useState<Place>(() => PLACES.get(placeKey) ?? blankPlace());
   const setPlace = (patch: Partial<Place>) => setPlaceState((current) => { const next = { ...(PLACES.get(placeKey) ?? current), ...patch }; PLACES.set(placeKey, next); return next; });
@@ -239,7 +241,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
   const tabs: PaneTab[] | undefined = pane?.only ?? (pane && top ? ['people', 'task', 'tools'] : undefined);
   const nameOf = (uid: string) => allRoster.find((l) => l.authUid === uid)?.displayName.split(' ')[0] ?? '';
   // Who has handed in, who is still working, who hasn't started: easy to scan, and a filter.
-  const statusOf = (learnerId: string): Exclude<Status, 'all'> => { const a = byLearner[learnerId]; return a?.checked ? 'answered' : a && Object.values(a.responses ?? {}).some(isAnswered) ? 'working' : 'waiting'; };
+  const statusOf = (learnerId: string): Exclude<Status, 'all'> => { const a = byLearner[learnerId]; return a?.checked || exam?.handedIn.includes(learnerId) ? 'answered' : a && Object.values(a.responses ?? {}).some(isAnswered) ? 'working' : 'waiting'; };
   const counts = roster.reduce((c, l) => { c[statusOf(l.id)]++; return c; }, { answered: 0, working: 0, waiting: 0 } as Record<Exclude<Status, 'all'>, number>);
   // One line written at a recording's pause point (media/PausePoints): not a question of the task, and never marked.
   const wrote = (l: Learner) => Object.entries(byLearner[l.id]?.responses ?? {}).some(([id, r]) => id.startsWith('pause_') && isAnswered(r));
@@ -272,7 +274,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
           {copies?.copies?.list.some((x) => x.id === `l-${detail.authUid}`) && <button type="button" className="btn" onClick={() => { setDetail(null); copies.open(`l-${detail.authUid}`); }}>Open {detail.displayName.split(' ')[0]}’s copy</button>}
           <button type="button" className="btn primary" onClick={() => setDetail(null)}>Done</button>
         </>}
-        note={qs.some((q) => q.type === 'writing') && byLearner[detail.id] ? `${detail.displayName.split(' ')[0]} sees your mark when you press Done.` : undefined} />}
+        note={qs.some((q) => q.type === 'writing') && byLearner[detail.id] ? `${detail.displayName.split(' ')[0]} sees your mark when you ${exam && !exam.released ? 'release the results' : 'press Done'}.` : undefined} />}
       {people}
       {instead ?? <>
       {tools}
@@ -370,7 +372,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, revea
                   {signals[l.authUid]?.hand && <span className="lg-sig" title="Hand up"><Icon name="wave" size="13" /></span>}
                   {signals[l.authUid]?.stuck && <span className="lg-sig stuck" title="Stuck"><UiIcon name="stuck" size={13} /></span>}
                   {!g && qs.some((q) => q.type === 'writing' && !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(a?.responses?.[q.id]) && a?.marks?.[q.id]?.score == null) && <span className="lg-tomark">To mark</span>}
-                  {a?.checked && <span className="lg-done" title="Handed in"><Tick /></span>}
+                  {(a?.checked || exam?.handedIn.includes(l.id)) && <span className="lg-done" title="Handed in"><Tick /></span>}
                 </span>
                 {qs.map((q) => {
                   const r = a?.responses?.[q.id];
