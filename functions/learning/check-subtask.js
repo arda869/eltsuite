@@ -1,6 +1,6 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { isAnswered, questionIds, scoreQuestion, toMarkIds } from './question-core.js';
+import { isAnswered, questionIds, scoreQuestion, standing, toMarkIds } from './question-core.js';
 import { waitingFor } from './assessment.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { readSharedPicks } from './shared-picks.js';
@@ -58,7 +58,7 @@ export async function checkSubTaskForLearner(db, auth, data, now = Date.now()) {
     if (!parts.length || !allQuestions.length || allQuestions.some((q) => !covered.has(q.id))) throw new HttpsError('failed-precondition', 'This task uses whole-task checking.');
     const stored = Array.isArray(answer.get('checkedParts')) ? answer.get('checkedParts') : [];
     const target = partQuestions.find((part) => part.id === partId);
-    if (action === 'check' && (!target || !target.questions.length || !target.questions.some((q) => isAnswered(responses[q.id]))))
+    if (action === 'check' && (!target || !target.questions.length || !target.questions.some((q) => isAnswered(standing(content, responses)[q.id]))))
       throw new HttpsError('failed-precondition', 'Answer at least one question in this part first.');
     const checkedParts = action === 'check' && !stored.includes(partId) ? [...stored, partId] : stored;
     const checkedResponses = { ...(answer.get('checkedResponses') ?? {}) };

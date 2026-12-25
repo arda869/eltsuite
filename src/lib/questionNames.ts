@@ -2,6 +2,7 @@ import type { JSONContent } from '@tiptap/core';
 import { listLabel } from './listLabel';
 import { numberQuestions, rowsOf, saidNumber } from './questionNumbers';
 import { isAnswered, questionIds, type Responses } from './questions';
+import { shownAnswers } from './keptPlaces';
 
 // What a question is called beside its task (the answers pane, one learner's answers): the number the
 // task itself shows. A matching set is “2–4”, two gaps in line 3 are “3a” and “3b” (the line shows only its
@@ -47,9 +48,9 @@ const rowsOfQuestion = (doc: JSONContent | null, id: string) => { const n = find
 /** “3 of 5 answered”, counted the way the task is numbered: each row of a matching set is one.
  * `drawn`: with it, only the questions on cards drawn so far count (questionIds). */
 export function answeredOf(content: JSONContent | null | undefined, responses: Responses | null | undefined, drawn?: Responses): { answered: number; of: number } {
-  const doc = content ?? null;
+  const doc = content ?? null, now = shownAnswers(doc, responses ?? {});
   return questionIds(doc, drawn).reduce((sum, q) => {
-    const rows = rowsOfQuestion(doc, q.id), r = responses?.[q.id];
+    const rows = rowsOfQuestion(doc, q.id), r = now[q.id];
     const done = rows > 1 && Array.isArray(r) ? r.slice(0, rows).filter((x) => typeof x === 'number' && x >= 0).length : isAnswered(r) ? rows : 0;
     return { answered: sum.answered + done, of: sum.of + rows };
   }, { answered: 0, of: 0 });
