@@ -104,3 +104,4 @@
 - `resource-hub/pictures/uncontrolled-practice-056-has-anyone-here/056-3-wrong-person.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-057-a-likely-story/057-the-excuse.png` · 2560 × 1440 px · checked
 - `resource-hub/pictures/uncontrolled-practice-058-your-week-ahead/058-the-fortune-teller.png` · 2400 × 1600 px · checked
+- `resource-hub/pictures/uncontrolled-practice-059-when-i-was-ten/059-then-and-now.png` · 2400 × 1600 px · checked
