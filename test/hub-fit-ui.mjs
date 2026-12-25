@@ -290,9 +290,9 @@ try {
   await shot(fsw, '4.03-adapted-used');
   // Undo is only offered while the activity is as the idea left it: after another edit it would take that edit too.
   await fsw.locator('.ca-part[data-part="1:title"]').first().click();
-  await t.keyboard.press('Enter');
   await t.keyboard.press('Control+a');
   await t.keyboard.type('tried a new café');
+  await t.keyboard.press('Enter');
   await used.waitFor({ state: 'detached' });
   assert.deepEqual((await promptRows(fsw)).slice(0, 3), ['went to a concert', 'tried a new café', 'met an old friend']);
   // A story in strips works as a set, so the Hub's takes the place of the teacher's, and the button says so first.

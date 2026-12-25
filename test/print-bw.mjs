@@ -3,11 +3,11 @@
 // Needs the dev server on 5197 (as the other print tests).
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import { demoReady } from './demo-ready.mjs';
 const b = await chromium.launch({ headless: true, ...(process.platform === 'darwin' ? { channel: 'chrome' } : {}) });
 const p = await b.newPage();
 try {
-  await p.goto('http://localhost:5197/dev.html?seed&as=teacher');
-  await p.waitForFunction(() => { if (!window.__mockDone) return false; return !!localStorage.getItem('mockdemo'); }, null, { timeout: 180000 });
+  await demoReady(p, 'http://localhost:5197/dev.html?seed&as=teacher');
   const r = await p.evaluate(async () => {
     const W = await import('/src/lib/worksheet.ts'), H = await import('/src/lib/worksheetHtml.ts'), P = await import('/src/communicative/print.ts');
     const pic = { type: 'picture', attrs: { src: 'https://example.org/colour.jpg', bw: 'https://example.org/line.png', alt: 'A market', size: 'm' } };
