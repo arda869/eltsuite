@@ -42,3 +42,4 @@
 - `resource-hub/pictures/uncontrolled-practice-018-class-records/018-records.png` · 2400 × 1600 px · checked
 - `resource-hub/pictures/uncontrolled-practice-019-more-than-half/019-more-than-half.png` · 2560 × 1440 px · checked
 - `resource-hub/pictures/uncontrolled-practice-020-good-neighbours/020-at-the-door.png` · 2560 × 1440 px · checked
+- `resource-hub/pictures/uncontrolled-practice-021-whats-the-word/021-describe-it.png` · 2560 × 1440 px · checked
