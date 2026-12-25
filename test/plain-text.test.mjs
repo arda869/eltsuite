@@ -190,3 +190,10 @@ test('how learners do a task, and an activity made before that was the task’s 
   assert.doesNotMatch(P.writeBlocks([old]), /kept:/, 'the usual way needs no code');
   assert.match(P.writeBlocks([{ ...old, attrs: { ...old.attrs, settings: { ...old.attrs.settings, mode: 'groups' } } }]), /kept:/);
 });
+
+test('find the mistake in text: which of the same words is the mistake goes there and back', () => {
+  const data = { sentence: 'He has a car and he has went.', wrong: 'has', at: 6, fixes: ['had'] }, doc = [{ type: 'pq', attrs: { id: 'x', kind: 'fix', data } }];
+  const pick = ({ sentence, wrong, at, fixes }) => ({ sentence, wrong, at, fixes });
+  const typed = P.writeBlocks(doc);
+  assert.deepEqual(pick(nodes(read(typed).content, 'pq')[0].attrs.data), data);
+});

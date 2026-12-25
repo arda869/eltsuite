@@ -12,7 +12,7 @@ import { bulletMark, numberJson } from '../collab/numbering';
 import { GapInput } from './GapInput';
 import { DeckPlayer } from '../flash/DeckPlayer';
 import { MiniTask } from '../minigames/MiniTask';
-import { dropSourceNumbers, olStarts } from '../lib/olNumbers';
+import { dropSourceNumbers } from '../lib/olNumbers';
 import { LocalActivity, LocalActivityMode, LocalTimer } from '../communicative/LocalActivity';
 import { LiveActivity } from '../communicative/LiveActivity';
 import { OfflineAnswers } from '../offline/answers';
@@ -86,7 +86,7 @@ import { inlineOf } from '../communicative/richFields';
 import { RichAnswer } from './RichAnswer';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
 import { BoxMedia, ReadingContent, countPieces } from '../editor/ReadingFrame';
-import { drawnCards, isAnswered, normalise, pickState, questionIds, scoreQuestion, splitKey, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
+import { drawnCards, isAnswered, matchWant, normalise, pickState, questionIds, scoreQuestion, splitKey, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
 import { PickStage, type PickLook } from './PickStage';
 import { NUMBERED_TYPES, numberedExamples, numberQuestions, paragraphLead, questionLeads, readOnlyClock, rowsOf, saidNumber } from '../lib/questionNumbers';
 import type { SharedPick } from '../lib/picks';
@@ -269,8 +269,6 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
   const onThisScreen = useContext(OfflineAnswers);
   // A coursebook's own numbers before gaps are left out: we number the questions.
   const content = useMemo(() => intonRunsDeep(dropSourceNumbers(contentIn)), [contentIn]);
-  // Numbered lists carry on through the task, so no two questions share a number.
-  const listStart = useMemo(() => olStarts(content), [content]);
   // A Collab document being read: its own numbers, as they are where it is written (collab/numbering.ts).
   const docLook = useContext(DocLook), docNums = useMemo(() => (docLook && content ? numberJson(content, docLook.headNumbers) : null), [docLook?.headNumbers, content]); // eslint-disable-line react-hooks/exhaustive-deps
   const docRefs = useMemo(() => { if (!docLook || !content) return null; const refs = refData(content, docLook.headNumbers), heads = headList(refs); return { refs, heads, keys: readKeys(refs, heads) }; }, [docLook?.headNumbers, content]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -359,7 +357,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     numbering.numbers[qid] = at.n;
     if (at.listed) numbering.listed.add(qid); else numbering.listed.delete(qid);
   }
-  const { numbers, listed } = numbering;
+  // Numbered lists carry on through the task, so no two questions share a number.
+  const { numbers, listed, starts: listStart } = numbering;
   const plainExamples = numberedExamples(content);
   const said = (id: string) => saidNumber(numbering, id);
   // Questions whose number is drawn at the start of their sentence (see 'paragraph').
@@ -515,7 +514,9 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
   const optionState = (id: string, i: number, chosen: number[], correct: number[]) => {
     if (!checkedId(id)) return chosen.includes(i) ? 'on' : '';
     if (scoreQuestion(results?.[id], responses[id]).max === 0) return chosen.includes(i) ? 'on' : '';
-    if (correct.includes(i) && (!hideAnswers || chosen.includes(i))) return 'right';
+    // The right answer a learner didn't choose is only outlined; what they chose is filled in. A teacher looking at
+    // the answers of a question nobody has answered sees them filled in.
+    if (correct.includes(i) && (!hideAnswers || chosen.includes(i))) return chosen.includes(i) || (teacher && !chosen.length) ? 'right' : 'right missed';
     return chosen.includes(i) ? 'wrong' : '';
   };
 
@@ -542,7 +543,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
           )}
           <span>
             <AttrWords attrs={attrs} field={`options.${i}`} text={o} classId={classId} />
-            {checkedId(id) && optionState(id, i, chosen, correct) === 'right' && <span className="sr-only">{chosen.includes(i) ? ', correct' : ', the right answer'}</span>}
+            {checkedId(id) && optionState(id, i, chosen, correct).startsWith('right') && <span className="sr-only">{chosen.includes(i) ? ', correct' : ', the right answer'}</span>}
             {checkedId(id) && optionState(id, i, chosen, correct) === 'wrong' && <span className="sr-only">, not right</span>}
           </span>
         </label>
@@ -624,6 +625,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
           <AttrWords attrs={node.attrs} field="prompt" text={String(node.attrs!.prompt ?? '')} classId={classId} />
         </legend>
         <div className="opts">{choiceOptions(id, node.attrs!.options ?? [], !!node.attrs!.multi, 'letters', node.attrs)}</div>
+        {notesFor(node)}
       </fieldset>
     );
   };
@@ -636,7 +638,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     const raw = responses[id];
     const chosen: number[] = Array.isArray(raw) ? raw : [];
     const entry = results?.[id];
-    const map = entry?.kind === 'match' ? entry.map : [];
+    const map = entry?.kind === 'match' ? matchWant(entry, raw) : [];
     const live = !checkedId(id) && !disabled;
     const setMatch = (li: number, rk: number) => {
       const next = [...chosen];
@@ -1020,6 +1022,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         return (
           <h3 key={key} data-ref-id={docRefs?.keys.get(node)} data-bk={key} data-level={node.attrs?.level ?? 1} {...blockProps(node.attrs, docBoxes?.get(node))}>
             {docNums?.heads.has(node) && <span className="num">{docNums.heads.get(node)!.label}</span>}{kids()}
+            {notesFor(node)}
           </h3>
         );
       case 'bulletList':
@@ -1179,9 +1182,9 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         const res = results?.[id];
         const rev = revealed?.[id];
         return (
+          <Fragment key={key + pf(id)}>
           <PackQuestion
             attrs={node.attrs}
-            key={key + pf(id)}
             id={id}
             kind={node.attrs?.kind}
             data={node.attrs?.data ?? {}}
@@ -1194,6 +1197,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             num={num}
             classId={classId}
           />
+          {notesFor(node)}
+          </Fragment>
         );
       }
       case 'communicativeActivity':
