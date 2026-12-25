@@ -50,3 +50,4 @@
 - `resource-hub/pictures/uncontrolled-practice-023-late-for-the-wedding/023-d-childs-bike.png` · 2400 × 1800 px · checked
 - `resource-hub/pictures/uncontrolled-practice-023-late-for-the-wedding/023-e-arrives.png` · 2400 × 1800 px · checked
 - `resource-hub/pictures/uncontrolled-practice-023-late-for-the-wedding/023-f-flat-tyre.png` · 2400 × 1800 px · checked
+- `resource-hub/pictures/uncontrolled-practice-024-a-very-strange-day/024-fold-and-pass.png` · 2400 × 1600 px · checked
