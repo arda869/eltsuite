@@ -73,3 +73,4 @@
 - `resource-hub/pictures/uncontrolled-practice-035-whose-desk-is-this/035-3-desk.png` · 2400 × 1800 px · checked
 - `resource-hub/pictures/uncontrolled-practice-035-whose-desk-is-this/035-4-desk.png` · 2400 × 1800 px · checked
 - `resource-hub/pictures/uncontrolled-practice-036-the-word-on-the-card/036-dont-say-it.png` · 2400 × 1600 px · checked
+- `resource-hub/pictures/uncontrolled-practice-037-yes-no-or-yes-if/037-the-office.png` · 2400 × 1600 px · checked
