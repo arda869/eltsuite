@@ -1,4 +1,4 @@
-import { mergePack, scorePack, splitPack, type PackKey, type PackKind } from './pack';
+import { mergePack, sameWords, scorePack, splitPack, type PackKey, type PackKind } from './pack';
 // Question types: what is public, what goes into the answer key, and how answers are scored.
 import type { JSONContent } from '@tiptap/react';
 import { calAnswered, calAttrs, calKeyOf, scoreCalendar, type CalKey, type CalSlot } from './calendar';
@@ -10,7 +10,7 @@ export type KeyEntry = (
   | { kind: 'gap'; answers: string[]; cs?: boolean }
   | { kind: 'mcq'; correct: number; optFb?: string[] }
   | { kind: 'multi'; correct: number[]; optFb?: string[] }
-  | { kind: 'match'; map: number[] } // for each left item, the index of the matching right item (as shown)
+  | { kind: 'match'; map: number[]; same?: number[] } // for each left item, the index of the matching right item (as shown); same: options in the same words (pack.ts)
   | { kind: 'drop'; answer: string }
   | { kind: 'order'; answer: string }
   | { kind: 'writing'; model: string }
@@ -55,6 +55,17 @@ export function shuffle<T>(list: T[], seed: string): T[] {
   }
   return a;
 }
+
+/** The same, but never in the order it was given, when there is another one: the words of a sentence to put in order. */
+export function mixed<T>(list: T[], seed: string): T[] {
+  const a = shuffle(list, seed);
+  if (a.length > 1 && a.every((x, i) => x === list[i])) a.push(a.shift()!);
+  return a;
+}
+
+/** A matching set's options as learners see them, and so as paper letters them. */
+export const matchOptions = (rights: string[], extras: string[], id: string): string[] =>
+  shuffle([...rights.filter((r) => r.trim()), ...extras.filter((x) => x.trim()).sort()], id);
 
 export function hasUnresolvedActivities(content?: JSONContent | null): boolean {
   return !!content && ((content.type==='communicativeActivity'&&!!content.attrs?.sealed)||!!content.content?.some(hasUnresolvedActivities));
@@ -114,7 +125,7 @@ export function splitKey(content: JSONContent, keepActivities = false): { conten
         const extras: string[] = (a.extras ?? []).filter((x: string) => x.trim());
         // A source worksheet can list the options without supplying its key. Keep
         // those options visible, but never turn a blank match into a scored guess.
-        const rights = shuffle([...pairs.map((p) => p.right).filter((r) => r.trim()), ...extras], id);
+        const rights = matchOptions(pairs.map((p) => p.right), extras, id);
         const used = new Set<number>();
         const map = pairs.map((p) => {
           if (!p.right.trim()) return -1;
@@ -122,7 +133,7 @@ export function splitKey(content: JSONContent, keepActivities = false): { conten
           used.add(i);
           return i;
         });
-        key[id] = { kind: 'match', map };
+        key[id] = { kind: 'match', map, ...sameWords(rights) };
         out.attrs = { id, left: pairs.map((p) => p.left), right: rights, ...(a.richWords ? { richWords: a.richWords } : {}) };
       } else if (n.type === 'dropgap') {
         key[id] = { kind: 'drop', answer: (a.answer ?? '').trim() };
@@ -131,7 +142,7 @@ export function splitKey(content: JSONContent, keepActivities = false): { conten
       } else if (n.type === 'order') {
         const sentence = (a.sentence ?? '').trim();
         key[id] = { kind: 'order', answer: sentence };
-        out.attrs = { id, words: shuffle(splitWords(sentence), id) };
+        out.attrs = { id, words: mixed(splitWords(sentence), id) };
       } else if (n.type === 'pq') {
         const { pub, key: k } = splitPack(a.kind as PackKind, a.data ?? {}, id);
         if (k) key[id] = { kind: 'pack', t: a.kind, k };
@@ -201,12 +212,15 @@ export function splitKey(content: JSONContent, keepActivities = false): { conten
   };
   const pub = walk(content);
 
-  // Word banks show every drag-and-drop answer in the task plus extra words, shuffled.
+  // Word banks show every drag-and-drop answer in the task plus extra words, in alphabetical order. Which
+  // words are extra stays out of the learners' copy: they are the ones that are nobody's answer (mergeKey).
   const fillBanks = (n: JSONContent): JSONContent => {
     const out: JSONContent = { ...n };
     if (n.type === 'wordbank') {
       const extras = (n.attrs?.extras ?? []).filter((x: string) => x.trim());
-      out.attrs = { ...n.attrs, words: shuffle([...dropAnswers, ...extras], 'bank' + dropAnswers.join('|')) };
+      const { extras: _extras, ...rest } = n.attrs ?? {};
+      void _extras;
+      out.attrs = { ...rest, words: [...dropAnswers, ...extras].sort() };
     }
     if (n.content) out.content = n.content.map(fillBanks);
     return out;
@@ -217,6 +231,15 @@ export function splitKey(content: JSONContent, keepActivities = false): { conten
 // Merging: public content + key -> editor content ---------------------------------
 
 export function mergeKey(content: JSONContent, key: AnswerKey): JSONContent {
+  const dropped: string[] = [];
+  const findDrops = (n: JSONContent) => { const k = n.type === 'dropgap' ? key[n.attrs?.id] : undefined; if (k?.kind === 'drop' && k.answer.trim()) dropped.push(k.answer.trim()); n.content?.forEach(findDrops); };
+  findDrops(content);
+  // Older copies say which words are extra; the others hold only the whole list.
+  const extrasOf = (a: Record<string, unknown>): string[] => {
+    if (Array.isArray(a.extras)) return a.extras as string[];
+    const left = [...dropped];
+    return ((a.words ?? []) as string[]).filter((w) => { const at = left.indexOf(w); if (at >= 0) left.splice(at, 1); return at < 0; });
+  };
   const walk = (n: JSONContent): JSONContent => {
     const out: JSONContent = { ...n };
     const a = n.attrs ?? {};
@@ -249,7 +272,7 @@ export function mergeKey(content: JSONContent, key: AnswerKey): JSONContent {
       if (k.ungraded === true) out.attrs.noCorrectAnswer = true;
       if (a.spellingOverride === true) out.attrs.spellingOverride = true;
     }
-    if (n.type === 'wordbank') out.attrs = { extras: a.extras ?? [], ...(a.richWords ? { richWords: a.richWords } : {}) };
+    if (n.type === 'wordbank') out.attrs = { extras: extrasOf(a), ...(a.richWords ? { richWords: a.richWords } : {}) };
     if (n.type === 'calendar' && a.id) { const p = key['cal-' + a.id]; if (p?.kind === 'activity' && p.node.attrs?.free) out.attrs = { ...(out.attrs ?? a), pair: { free: structuredClone(p.node.attrs.free), ...(p.node.attrs.off ? { off: true } : {}) } }; }
     if (n.content) out.content = n.content.map(walk);
     return out;
@@ -293,30 +316,28 @@ export function questionIds(content: JSONContent | null, responses?: Responses):
 
 // Checking ------------------------------------------------------------------------
 
+// Punctuation at the end doesn't count, unless the answer is only punctuation.
+const noEndStop = (s: string) => s.replace(/[.!?,;:]+$/, '').trim() || s;
 export function normalise(s: string) {
-  return s
+  return noEndStop(s
     .normalize('NFKC')
     .replace(/[‘’‚‛′`´ʼʹ＇]/g, "'")
     .replace(/[“”„‟″«»＂]/g, '"')
     .replace(/[‐-―]/g, '-')
     .toLowerCase()
     .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/[.!?,;:]+$/, '')
-    .trim();
+    .trim());
 }
 
 // Same as normalise, but capital letters still count.
 export function normaliseKeepCase(s: string) {
-  return s
+  return noEndStop(s
     .normalize('NFKC')
     .replace(/[‘’‚‛′`´ʼʹ＇]/g, "'")
     .replace(/[“”„‟″«»＂]/g, '"')
     .replace(/[‐-―]/g, '-')
     .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/[.!?,;:]+$/, '')
-    .trim();
+    .trim());
 }
 
 // Plain text of a rich-text answer.
@@ -356,6 +377,12 @@ export const isAnswered = (r: Response): boolean =>
   r !== undefined && !(r && typeof r === 'object' && !Array.isArray(r) && !textOf(r)) &&
   r !== undefined && r !== null && r !== '' && !(Array.isArray(r) && (r.length === 0 || r.every((x) => x === -1 || x === null))));
 
+/** The right option for each row of a matching set, given what was chosen: with two in the same words, either is right. */
+export const matchWant = (entry: { map: number[]; same?: number[] }, r: Response): number[] => {
+  const { map, same } = entry, a = Array.isArray(r) ? (r as number[]) : [];
+  return same ? map.map((m, i) => (m >= 0 && a[i] >= 0 && same[a[i]] === same[m] ? a[i] : m)) : map;
+};
+
 export function scoreQuestion(entry: KeyEntry | undefined, r: Response): { got: number; max: number } {
   if (!entry || entry.ungraded) return { got: 0, max: 0 };
   switch (entry.kind) {
@@ -378,7 +405,7 @@ export function scoreQuestion(entry: KeyEntry | undefined, r: Response): { got: 
     }
     case 'match': {
       const arr = Array.isArray(r) ? r : [];
-      return { got: entry.map.filter((m, i) => m >= 0 && arr[i] === m).length, max: entry.map.filter((m) => m >= 0).length };
+      return { got: matchWant(entry, r).filter((m, i) => m >= 0 && arr[i] === m).length, max: entry.map.filter((m) => m >= 0).length };
     }
     case 'drop':
       if (!entry.answer.trim()) return { got: 0, max: 0 };

@@ -1,7 +1,7 @@
 import { GapInput } from './GapInput';
 import { AttrWords, attrParts, ListWords, RichInline } from '../communicative/richText';
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { diffWords, highlightGroups, packAnswerText, packWant, scorePack, wordSearchFound, wordSearchLines, type PackKey, type PackKind, type Placed } from '../lib/pack';
+import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { diffWords, highlightGroups, packAnswerText, packWant, packWordRange, scorePack, spaceBefore, wordSearchFound, wordSearchLines, type PackKey, type PackKind, type Placed } from '../lib/pack';
 import { speak } from '../lib/media';
 import { OfflineAnswers } from '../offline/answers';
 import { snakeBody, snakePoints, snakeRing, SNAKE_W } from '../lib/snake';
@@ -190,7 +190,7 @@ function Transform({ id, data, value, onChange, result, locked, num, hideAnswers
   const v = typeof value === 'string' ? value : '';
   const n = v.trim().split(/\s+/).filter(Boolean).length;
   const s = result ? scorePack(result, v) : null;
-  const range = data.min && data.max ? `${data.min}–${data.max} words` : data.max ? `up to ${data.max} words` : '';
+  const range = packWordRange(data);
   return (
     <div className="pq-tr-q">
       <p className="pq-first">
@@ -212,7 +212,7 @@ function Transform({ id, data, value, onChange, result, locked, num, hideAnswers
         <AttrWords attrs={attrs} field="after" text={String(data.after ?? '')} classId={classId} />
         {range && (
           <span className={'hint pq-count' + ((data.max && n > data.max) || (data.min && v && n < data.min) ? ' off' : '')}>
-            {n} {n === 1 ? 'word' : 'words'} · {range}, using the word in capitals
+            {n} {n === 1 ? 'word' : 'words'} · {range}
           </span>
         )}
       </p>
@@ -233,13 +233,18 @@ function HighlightQ({ id, data, value, onChange, result, locked, num, hideAnswer
       </p>
       <div className="pq-hl-text">{(data.format==='dialogue'&&Array.isArray(data.turns)?data.turns:[{speaker:'',start:0,end:toks.length}]).map((turn:{speaker:string;start:number;end:number},row:number)=><p className={data.format==='dialogue'?'pq-hl-turn':''} key={row}>{turn.speaker&&<strong className="pq-hl-speaker">{turn.speaker}</strong>}<span>{toks.slice(turn.start,turn.end).map((w, offset) => {
           const i=turn.start+offset;
-          if(/^[.,!?;:…]+$/.test(w))return <span key={i}>{w}</span>;
+          // The text's own line breaks, and no space where the teacher has none (“up”, then its comma).
+          const before = spaceBefore(data, i, turn.start), breaks = before.startsWith('\n') ? [...before].map((_, k) => <br key={k} />) : null, tight = !before && offset > 0, open = i + 1 < turn.end && !spaceBefore(data, i + 1, turn.start);
+          if(/^[.,!?;:…“”‘’()[\]]+$/.test(w))return <Fragment key={i}>{breaks}<span className={'pq-tok-mark' + (tight ? ' tight' : '') + (open ? ' open' : '')}>{w}</span></Fragment>;
           const on = pick.includes(i);
           const st = !result ? (on ? ' on' : '') : on ? (target.has(i) ? ' right' : ' wrong') : !hideAnswers && target.has(i) ? ' missed' : '';
           return (
-            <button key={i} type="button" className={'pq-tok hl' + st} disabled={locked} aria-pressed={on} onClick={() => onChange?.(on ? pick.filter((x) => x !== i) : [...pick, i])}>
-              {w}
-            </button>
+            <Fragment key={i}>
+              {breaks}
+              <button type="button" className={'pq-tok hl' + st + (tight ? ' tight' : '') + (open ? ' open' : '')} disabled={locked} aria-pressed={on} onClick={() => onChange?.(on ? pick.filter((x) => x !== i) : [...pick, i])}>
+                {w}
+              </button>
+            </Fragment>
           );
         })}</span></p>)}</div>
       {data.penalty && !result && !locked && <span className="hint">Careful: wrong taps cost a point.</span>}

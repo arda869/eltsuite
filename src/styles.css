@@ -398,6 +398,10 @@ a.btn.primary { color: #ffffff; }
 .opt.right .letter { background: #7f9c84; border-color: #7f9c84; color: #ffffff; }
 .opt.right > span:last-child { color: var(--right); font-weight: 600; }
 .opt.right > span:last-child::after { content: ' \2713'; font-family: var(--sans); font-size: 13px; color: #7f9c84; }
+/* A right answer the learner didn't choose: outlined, with no tick. */
+.opt.right.missed .letter { background: transparent; border-style: dashed; color: var(--right); }
+.opt.right.missed .radio { border: 1.5px dashed #7f9c84; box-shadow: none; }
+.opt.right.missed > span:last-child::after { content: none; }
 .opt.wrong .letter { border-color: #c98a80; color: var(--wrong); }
 .gap-result .fix { font-weight: 600; font-size: 14px; }
 
@@ -499,10 +503,10 @@ a.btn.primary { color: #ffffff; }
 /* Learner: new question types */
 .letter.square, .radio.square { border-radius: 5px; }
 .opt.on .radio.square { box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 8px var(--ink); }
-.match-q { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, max-content); column-gap: 64px; row-gap: calc(4px * var(--dn-space, 1)); margin: calc(8px * var(--dn-space, 1)) 0 calc(16px * var(--dn-space, 1)); align-items: start; }
+.match-q { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, max-content); column-gap: clamp(16px, 10%, 64px); row-gap: calc(4px * var(--dn-space, 1)); margin: calc(8px * var(--dn-space, 1)) 0 calc(16px * var(--dn-space, 1)); align-items: start; }
 .match-left, .match-right { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .match-left li { display: flex; align-items: baseline; gap: 4px; }
-.match-left > li > .q-num { min-width: 1.6em; }
+.match-left > li > .q-num { flex: none; min-width: 1.6em; white-space: nowrap; }
 .match-item { display: inline-flex; align-items: center; gap: 10px; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; padding: calc(4px * var(--dn-space, 1)) 8px; margin-left: -8px; border-radius: 8px; cursor: pointer; line-height: calc(1.5 * var(--dn-line, 1)); }
 .match-item:disabled { cursor: default; }
 .match-item:not(:disabled):hover { background: var(--paper-soft); }
@@ -612,6 +616,7 @@ a.btn.primary { color: #ffffff; }
 .slash-opt:hover:not(:disabled) { border-color: var(--hair-strong); }
 .slash-opt.on { border-color: var(--ink); }
 .slash-opt.right { border-color: #7f9c84; color: var(--right); font-weight: 600; }
+.slash-opt.right.missed { border-style: dashed; }
 .slash-opt.wrong { border-color: #d9aaa3; color: var(--wrong); text-decoration: line-through; text-decoration-thickness: 1px; }
 .slash-opt:disabled { cursor: default; }
 .slash-choice .tick { color: #7f9c84; margin-left: 2px; }
@@ -2207,6 +2212,9 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .pq-tok.wrong { background: rgba(217, 170, 163, 0.25); color: var(--wrong); text-decoration: line-through; }
 .pq-tok.missed { box-shadow: inset 0 -2px 0 var(--right); border-radius: 0; }
 .pq-tok:disabled { cursor: default; }
+/* Words with no space between them in the text (“slept” chosen as slep and t, a word and its comma). */
+.pq-tok.tight, .pq-tok-mark.tight { margin-left: 0; padding-left: 0; }
+.pq-tok.open, .pq-tok-mark.open { margin-right: 0; padding-right: 0; }
 .pq-fix-row { display: inline-flex; align-items: baseline; gap: calc(8px * var(--dn-space, 1)) 8px; margin-top: calc(4px * var(--dn-space, 1)); }
 .pq-instr { margin: 0 0 calc(6px * var(--dn-space, 1)); font-weight: 600; }
 .pq-pool { display: flex; flex-wrap: wrap; gap: calc(6px * var(--dn-space, 1)) 6px; align-items: center; min-height: max(36px, calc(42px * var(--dn-space, 1))); padding: calc(8px * var(--dn-space, 1)) 8px; border: 1px dashed var(--hair-strong); border-radius: 12px; margin: calc(6px * var(--dn-space, 1)) 0 calc(10px * var(--dn-space, 1)); }
@@ -3381,9 +3389,9 @@ p:has(> .pic-node.pic-align-right, > .react-renderer > .pic-node.pic-align-right
 .ex-dot { width: 14px; height: 14px; border: 1.5px solid currentColor; border-radius: 50%; flex: none; }
 .ex-opt.on .ex-dot { background: radial-gradient(circle, currentColor 0 4px, transparent 4.5px); }
 .ex-tag { align-self: flex-start; font: 700 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--soft); }
-.doc .ProseMirror .gap-node.is-example::before, .doc .ProseMirror .choice-node.is-example::before { content: '0'; counter-increment: none; }
+.doc .ProseMirror .gap-node.is-example::before, .doc .ProseMirror .choice-node.is-example::before, .doc .ProseMirror [data-qn] > .drop-node.is-example::before, .doc .ProseMirror .drop-node.is-example::before { content: '0'; counter-increment: none; }
 .doc .ProseMirror .gap-node.is-example .gap-chip, .doc .ProseMirror .choice-node.is-example .choice-chip { border-style: dashed; color: #2f5fa8; font-family: 'Kalam', cursive; }
-.doc .ProseMirror .gap-node.is-example, .doc .ProseMirror .choice-node.is-example { counter-increment: none; }
+.doc .ProseMirror .gap-node.is-example, .doc .ProseMirror .choice-node.is-example, .doc .ProseMirror .gap-node.drop-node.is-example { counter-increment: none; }
 .doc .ProseMirror [data-qn-plain] > .is-example::before, .doc .ProseMirror [data-qn-plain].is-example::before { content: none; }
 /* Block headers: Remove always on the right; hints in normal case */
 .mcq-tools > button:last-child { margin-left: auto; }
@@ -3842,6 +3850,7 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 .drop-chip.is-example { border-style: solid; color: var(--pen); font-family: var(--hand); }
 .example-block { position: relative; margin: 8px 0 14px; padding: 10px 12px 6px; border-radius: 12px; background: color-mix(in srgb, var(--tint) 70%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent); }
 .example-block > .ex-tag { position: absolute; top: -8px; left: 12px; padding: 1px 8px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; font: 700 11px/1.6 var(--sans); letter-spacing: .08em; text-transform: uppercase; }
+.pq-write-in.example-block { padding: 14px 12px 6px; }
 .example-block :is(input, textarea, button):disabled { cursor: default; }
 .done-edit { display: inline-flex; align-items: center; gap: 6px; }
 

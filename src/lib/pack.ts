@@ -31,36 +31,72 @@ function shuffle<T>(list: T[], seed: string): T[] {
   if (a.length > 1 && a.every((x, i) => x === list[i])) a.push(a.shift()!);
   return a;
 }
-const norm = (s: string) =>
-  String(s ?? '')
+// Punctuation at the end is left out of the comparison, but an answer that is only punctuation is the answer.
+const norm = (s: string) => {
+  const t = String(s ?? '')
     .normalize('NFKC')
     .replace(/[‘’‚‛′`´ʼʹ＇]/g, "'")
     .replace(/[“”„‟″«»＂]/g, '"')
+    .replace(/[‐-―]/g, '-')
     .toLowerCase()
     .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/[.!?,;:]+$/, '')
     .trim();
+  return t.replace(/[.!?,;:]+$/, '').trim() || t;
+};
 const words = (s: string) => String(s ?? '').trim().split(/\s+/).filter(Boolean);
+/** A word without the quotation marks, brackets and stops around it (a word that is only those stays as it is). */
+export const bareWord = (w: string) => w.replace(/^[“"‘'(]+|[.,!?;:…”"’')]+$/g, '') || w;
+const plainWord = (w: string) => norm(bareWord(w));
+/** Where these words stand in the sentence, or -1. When they are there more than once, `near` says which (the first, if not). */
+export function wordsAt(toks: string[], wrong: string[], near?: number): number {
+  const want = wrong.map(plainWord), at = !want.length ? [] : toks.map((_, i) => i).filter((i) => want.every((w, k) => plainWord(toks[i + k] ?? '') === w));
+  return typeof near === 'number' ? at.reduce((best, i) => (best < 0 || Math.abs(i - near) < Math.abs(best - near) ? i : best), -1) : at[0] ?? -1;
+}
 const clean = (l: unknown) => (Array.isArray(l) ? l.map((x) => String(x ?? '').trim()).filter(Boolean) : []);
 
-// Text with {{targets}} into words, marking which words belong to which target.
+// Text with {{targets}} into words, marking which words belong to which target. `tight`: the words with no space
+// before them (“up”, then “,” or the end of a word on its own); `lines`: those that start a new line, once for each break.
 export function tokenise(text: string) {
   const toks: string[] = [];
   const groups: number[][] = [];
+  const tight: number[] = [], lines: number[] = [];
   const re = /\{\{([^}]*)\}\}/g;
   let last = 0;
-  const push = (s: string) => words(s).forEach((w) => toks.push(w));
+  let space = '';
+  const push = (s: string) => {
+    for (const part of s.split(/(\s+)/)) {
+      if (!part) continue;
+      if (!part.trim()) { space += part; continue; }
+      const breaks = space.split('\n').length - 1;
+      if (toks.length && !space) tight.push(toks.length);
+      for (let i = 0; toks.length && i < breaks; i++) lines.push(toks.length);
+      toks.push(part);
+      space = '';
+    }
+  };
   for (const m of text.matchAll(re)) {
     push(text.slice(last, m.index));
-    const g: number[] = [];
-    words(m[1]).forEach((w) => (g.push(toks.length), toks.push(w)));
-    if (g.length) groups.push(g);
+    const from = toks.length;
+    push(m[1]);
+    if (toks.length > from) groups.push(toks.slice(from).map((_, k) => from + k));
     last = m.index! + m[0].length;
   }
   push(text.slice(last));
-  return { toks, groups };
+  return { toks, groups, tight, lines };
 }
+
+/** What stands before a word of a Highlight text: nothing, a space or line breaks. Texts saved before `tight` have
+ * only their words, so a stop or a closing quotation mark on its own goes with the word before it. */
+export function spaceBefore(p: Data, i: number, start = 0): string {
+  const breaks = Array.isArray(p.lines) ? p.lines.filter((x: number) => x === i).length : 0;
+  if (i <= start) return '';
+  if (breaks) return '\n'.repeat(breaks);
+  if (Array.isArray(p.tight)) return p.tight.includes(i) ? '' : ' ';
+  return /^[.,!?;:…)”’\]]+$/.test(String(p.toks?.[i] ?? '')) || /^[“‘(\[]+$/.test(String(p.toks?.[i - 1] ?? '')) ? '' : ' ';
+}
+/** The words of a Highlight text (or of one line of a dialogue) as they are read. */
+export const highlightText = (p: Data, start = 0, end = (p.toks ?? []).length, word: (w: string, i: number) => string = (w) => w): string =>
+  (p.toks ?? []).slice(start, end).map((w: string, k: number) => spaceBefore(p, start + k, start) + word(w, start + k)).join('');
 
 export const PACK_LABELS: Record<PackKind, string> = {
   fix: 'Find and fix the mistake',
@@ -278,19 +314,19 @@ export function highlightGroups(value: unknown): number[][] {
 }
 
 export function highlightScript(text: string) {
-  const toks: string[]=[],groups:number[][]=[],turns:{speaker:string;start:number;end:number}[]=[];
+  const toks: string[]=[],groups:number[][]=[],tight:number[]=[],turns:{speaker:string;start:number;end:number}[]=[];
   for(const line of text.split(/\r?\n/).filter(x=>x.trim())) {
     const match=/^\s*([^:{}\n]{1,60}):\s*(.*)$/.exec(line);
     const part=tokenise(match?match[2]:line),start=toks.length;
-    toks.push(...part.toks);groups.push(...part.groups.map(g=>g.map(i=>i+start)));
+    toks.push(...part.toks);groups.push(...part.groups.map(g=>g.map(i=>i+start)));tight.push(...part.tight.map(i=>i+start));
     turns.push({speaker:match?.[1].trim()||'',start,end:toks.length});
   }
-  return {toks,groups,turns};
+  return {toks,groups,tight,turns};
 }
 
 // Words that appear twice are the same answer wherever they stand: the key keeps the first place of each
 // one's words (`same`), only when there are such words. Keys saved before this have none, and score as they did.
-const sameWords = (list: string[]): { same?: number[] } => (new Set(list).size === list.length ? {} : { same: list.map((x) => list.indexOf(x)) });
+export const sameWords = (list: string[]): { same?: number[] } => (new Set(list).size === list.length ? {} : { same: list.map((x) => list.indexOf(x)) });
 /** The right choice for each place, given what was chosen: with two options in the same words, either is right. */
 export function packWant(e: PackKey, r: unknown): number[] {
   const map: number[] = (e.t === 'sentences' ? e.k.order : e.k.map) ?? [], same: number[] | undefined = e.k.same, a = arr(r);
@@ -347,8 +383,7 @@ export function splitPack(t: PackKind, d: Data, id: string): { pub: Data; key: D
     case 'fix': {
       const toks = words(d.sentence);
       const wrong = words(d.wrong);
-      let at = -1;
-      for (let i = 0; i + wrong.length <= toks.length && wrong.length; i++) if (wrong.every((w, k) => norm(w) === norm(toks[i + k]))) (at = i), (i = toks.length);
+      const at = wordsAt(toks, wrong, d.at); // d.at: which of the same words, when the teacher pressed one
       const range = at < 0 ? [] : wrong.map((_, k) => at + k);
       return { pub: { toks }, key: { range, fixes: clean(d.fixes) } };
     }
@@ -362,8 +397,8 @@ export function splitPack(t: PackKind, d: Data, id: string): { pub: Data; key: D
       return { pub: { first: d.first ?? '', keyWord: String(d.keyWord ?? '').toUpperCase(), before: d.before ?? '', after: d.after ?? '', min: d.min ?? null, max: d.max ?? null }, key: { answers: clean(d.answers) } };
     case 'highlight': {
       const script=d.format==='dialogue'||(d.format!=='text'&&String(d.text??'').split(/\r?\n/).filter(line=>/^\s*[^:{}\n]{1,60}:\s*\S/.test(line)).length>=2)?highlightScript(d.text??''):null;
-      const { toks, groups } = script??tokenise(d.text ?? '');
-      return { pub: { instruction: d.instruction ?? '', toks, penalty: !!d.penalty,...(script?{format:'dialogue',turns:script.turns}:{}) }, key: { groups: groups.map(tokens => ({ tokens })), penalty: !!d.penalty } };
+      const read = script??tokenise(d.text ?? ''), { toks, groups, tight } = read, lines = 'lines' in read ? read.lines : [];
+      return { pub: { instruction: d.instruction ?? '', toks, tight, ...(lines.length ? { lines } : {}), penalty: !!d.penalty,...(script?{format:'dialogue',turns:script.turns}:{}) }, key: { groups: groups.map(tokens => ({ tokens })), penalty: !!d.penalty } };
     }
     case 'sentences': {
       const items = clean(d.items);
@@ -428,8 +463,12 @@ export function splitPack(t: PackKind, d: Data, id: string): { pub: Data; key: D
 export function mergePack(t: PackKind, p: Data, k: Data | undefined): Data {
   if (!k) return p;
   switch (t) {
-    case 'fix':
-      return { sentence: (p.toks ?? []).join(' '), wrong: (k.range ?? []).map((i: number) => p.toks[i]).join(' '), fixes: k.fixes ?? [] };
+    case 'fix': {
+      const wrong: string[] = (k.range ?? []).map((i: number) => p.toks[i]);
+      // Which of the same words it is, only when there is an earlier one.
+      const later = wrong.length > 0 && wordsAt(p.toks ?? [], wrong) !== k.range[0];
+      return { sentence: (p.toks ?? []).join(' '), wrong: wrong.join(' '), ...(later ? { at: k.range[0] } : {}), fixes: k.fixes ?? [] };
+    }
     case 'categorise':
       return { cats: (p.cats ?? []).map((name: string, ci: number) => ({ name, items: (p.items ?? []).filter((_: string, i: number) => k.map[i] === ci) })) };
     case 'transform':
@@ -437,15 +476,14 @@ export function mergePack(t: PackKind, p: Data, k: Data | undefined): Data {
     case 'highlight': {
       const inG = new Map<number, number>();
       highlightGroups(k.groups).forEach((g: number[], gi: number) => g.forEach((i) => inG.set(i, gi)));
-      const out: string[] = [];
-      (p.toks ?? []).forEach((w: string, i: number) => {
+      const marked = (w: string, i: number) => {
         const g = inG.get(i);
         const startG = g !== undefined && (i === 0 || inG.get(i - 1) !== g);
         const endG = g !== undefined && inG.get(i + 1) !== g;
-        out.push((startG ? '{{' : '') + w + (endG ? '}}' : ''));
-      });
+        return (startG ? '{{' : '') + w + (endG ? '}}' : '');
+      };
       const dialogue=p.format==='dialogue'&&Array.isArray(p.turns);
-      return { instruction: p.instruction, text: dialogue?p.turns.map((t:Data)=>(t.speaker?t.speaker+': ':'')+out.slice(t.start,t.end).join(' ').replace(/\s+([.,!?;:])/g,'$1')).join('\n'):out.join(' '), penalty: p.penalty,...(dialogue?{format:'dialogue'}:{}) };
+      return { instruction: p.instruction, text: dialogue?p.turns.map((t:Data)=>(t.speaker?t.speaker+': ':'')+highlightText(p,t.start,t.end,marked)).join('\n'):highlightText(p,0,undefined,marked), penalty: p.penalty,...(dialogue?{format:'dialogue'}:{}) };
     }
     case 'sentences':
       return { items: (k.order ?? []).map((i: number) => p.items[i]) };
@@ -601,6 +639,27 @@ export function packLabel(t: PackKind, p: Data, r: any): string {
   }
 }
 
+/** What a learner chose, in words, for their own list of mistakes: never the places the words stand at. */
+export function packChosen(t: PackKind, p: Data, r: any): string {
+  if (!packAnswered(t, r)) return '';
+  switch (t) {
+    case 'highlight':
+      return [...arr(r)].sort((a, b) => a - b).map((i) => p.toks?.[i] ?? '').filter(Boolean).join(', ');
+    case 'sentences':
+      return arr(r).map((i) => String(p.items?.[i] ?? '')).join(' → ');
+    case 'categorise':
+      return packAnswerText({ kind: 'pack', t, k: { map: arr(r) } }, p);
+    case 'label':
+      return arr(r).map((m, i) => (m >= 0 ? `${i + 1} ${p.labels?.[m] ?? ''}` : '')).filter(Boolean).join(' · ');
+    case 'gapped':
+      return arr(r).map((m, i) => (m >= 0 ? `${i + 1} ${L[m] ?? '?'}` : '')).filter(Boolean).join(' · ');
+    case 'matching':
+      return arr(r).map((m, i) => (m >= 0 ? `${i + 1} ${p.options?.[m] ?? '?'}` : '')).filter(Boolean).join(' · ');
+    default:
+      return packLabel(t, p, r);
+  }
+}
+
 // A fully correct answer, for showing revealed answers in pen on the teaching screen.
 export function answerFromKey(e: PackKey): unknown {
   const k = e.k;
@@ -633,6 +692,12 @@ export function answerFromKey(e: PackKey): unknown {
   }
 }
 
+/** How many words an answer to a Key word transformation has, as learners read it. */
+export function packWordRange(d: Data): string {
+  const words = d.min && d.max ? (d.min === d.max ? `${d.max} ${d.max === 1 ? 'word' : 'words'}` : `${d.min}–${d.max} words`) : d.max ? `up to ${d.max} ${d.max === 1 ? 'word' : 'words'}` : d.min ? `at least ${d.min} ${d.min === 1 ? 'word' : 'words'}` : '';
+  return words && (d.keyWord ? `${words}, using the word in capitals` : words);
+}
+
 const L = 'ABCDEFGHIJKLMNOP';
 // The answer in words, for the "answer" chip learners see when the teacher reveals it.
 export function packAnswerText(e: PackKey, p: Data): string {
@@ -643,7 +708,7 @@ export function packAnswerText(e: PackKey, p: Data): string {
     case 'transform':
       return (k.answers ?? []).join(' / ');
     case 'highlight':
-      return highlightGroups(k.groups).map((g: number[]) => g.map((i) => p.toks?.[i]).join(' ')).join(', ');
+      return highlightGroups(k.groups).map((g: number[]) => highlightText(p, g[0], g[g.length - 1] + 1)).join(', ');
     case 'sentences':
       return (k.order ?? []).map((i: number) => String(p.items?.[i] ?? '')).join(' → ');
     case 'odd':
