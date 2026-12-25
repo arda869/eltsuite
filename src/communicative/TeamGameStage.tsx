@@ -95,7 +95,7 @@ function BackToBoard(props: PairStageProps) {
 }
 
 /* ---------- 4.13 Paired crossword ---------- */
-type CwClue = { n: number; dir: string; row: number; col: number; len: number; clue: string };
+type CwClue = { n: number; dir: string; row: number; col: number; len: number; clue: ReactNode };
 
 function PairedCrossword(props: PairStageProps) {
   const { c, s, selfId, teacher, canAct, send, avatar, Wait, inPane, showKey = false, onShowKey } = props;
@@ -122,9 +122,11 @@ function PairedCrossword(props: PairStageProps) {
   const revealed = s.phase === 'revealed';
   const words = Object.fromEntries(c.items.map(i => [i.id, wordOf(i)]));
   const clueOf = (id: string) => c.items.find(i => i.id === id)?.clue?.trim() ?? '';
+  // The word and its clue are marked, so each is typed where it is in the lesson editor.
+  const lineOf = (id: string) => <><span data-typed-item={`${id}:title`} style={{ textTransform: 'uppercase' }}>{words[id]}</span>{clueOf(id) && <> · <span data-typed-item={`${id}:clue`}>{clueOf(id)}</span></>}</>;
   // A clue line gives the word and its clue only where this screen may show them; otherwise it says who to ask.
   const data = (shown: (slot: CrosswordSlot) => boolean, ask: (slot: CrosswordSlot) => string) => ({ rows: cw.rows, cols: cw.cols, clues: cw.slots.map((slot): CwClue =>
-    ({ n: slot.n, dir: slot.dir, row: slot.row, col: slot.col, len: slot.len, clue: shown(slot) ? [words[slot.item]?.toUpperCase(), clueOf(slot.item)].filter(Boolean).join(' · ') : ask(slot) })) });
+    ({ n: slot.n, dir: slot.dir, row: slot.row, col: slot.col, len: slot.len, clue: shown(slot) ? lineOf(slot.item) : ask(slot) })) });
   const grid = { '--cw-cols': cw.cols, '--cw-rows': cw.rows } as CSSProperties;
   const answerKey = (): PackKey => { const key = crosswordAnswer(c, cw); return { kind: 'pack', t: 'crossword', k: { layout: cw.slots.map(slot => ({ word: slotCells(slot).map(k => key[k] ?? '').join(''), clue: '', row: slot.row, col: slot.col, dir: slot.dir })) } }; };
 

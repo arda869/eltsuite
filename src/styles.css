@@ -1389,7 +1389,8 @@ mark.hl { color: inherit; padding: 0.05em 0.15em; margin: 0 -0.05em; border-radi
 .doc .ProseMirror table:where(:not(.ca-typing-look *)), .task-table { border-collapse: separate; border-spacing: 0; margin: calc(14px * var(--dn-space, 1)) 0 calc(18px * var(--dn-space, 1)); font-size: 15px; width: auto; min-width: 55%; border-top: 1.5px solid var(--ink); border-bottom: 1px solid var(--hair-strong); }
 .doc .ProseMirror th:where(:not(.ca-typing-look *)), .doc .ProseMirror td:where(:not(.ca-typing-look *)), .task-table th, .task-table td { border: 0; border-bottom: 1px solid #e7e7e4; padding: calc(9px * var(--dn-space, 1)) 16px calc(9px * var(--dn-space, 1)) 0; vertical-align: top; }
 .doc .ProseMirror td:where(:not(.ca-typing-look *)) + td, .doc .ProseMirror th:where(:not(.ca-typing-look *)) + th, .task-table td + td, .task-table th + th, .task-table td + th, .task-table th + td { padding-left: 16px; }
-.doc .ProseMirror tr:last-child > *, .task-table tr:last-child > * { border-bottom: 0; }
+/* Not inside an activity's look, which is drawn as learners get it. */
+.doc .ProseMirror tr:last-child:where(:not(.ca-typing-look *)) > *, .task-table tr:last-child > * { border-bottom: 0; }
 .doc .ProseMirror th:where(:not(.ca-typing-look *)), .task-table th { background: transparent; font: 600 11px/calc(1.4 * var(--dn-line, 1)) var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--hair-strong); padding-top: calc(10px * var(--dn-space, 1)); padding-bottom: calc(8px * var(--dn-space, 1)); }
 .task-table td, .doc .ProseMirror td:where(:not(.ca-typing-look *)) { font-family: var(--serif); font-size: 15.5px; color: var(--ink); }
 /* "All lines": a soft grid */

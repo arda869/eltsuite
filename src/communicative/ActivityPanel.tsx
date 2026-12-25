@@ -19,14 +19,14 @@ import { GoFishComputer, GoFishSettings } from './GoFishSettings';
 import { PictureDialog } from '../editor/Picture';
 import { ActivityPictureSettings } from './ActivityPictureSettings';
 import { ActivitySettingsMain, ActivitySettingsMore, moreLine } from './ActivitySettings';
-import { addPartLabel, askActivity, choosePart, FIXED_KINDS, ONE_CARD_KINDS, partNoun, textColumns, useChosenPart, useIdeaCount } from './activityParts';
+import { addPartLabel, askActivity, choosePart, FIXED_KINDS, mazeOwnsItems, ONE_CARD_KINDS, partNoun, textColumns, useChosenPart, useIdeaCount } from './activityParts';
 import { BoardPanel } from './BoardPanel';
 import { cellPicture, ItemGrid, gridColumns, richColumns, type GridColumn } from './ItemGrid';
 import { moveChild } from './moveChild';
 import { ownTitle } from './richFields';
 import { WordRows } from './WordRows';
 import { changeWithUndo } from '../editor/rowKeys';
-import { isBlankMaze, configFromNode, versionLetter, type ActivityConfig, type ActivityItem, type ActivitySettings } from './model';
+import { configFromNode, isBlankMaze, versionLetter, type ActivityConfig, type ActivityItem, type ActivitySettings } from './model';
 import { savedSettings, wayOfSettings } from './way';
 import { SpotPanel } from './SpotPanel';
 import { useActivityHalf, useTaskInteraction } from './wayContext';
@@ -81,10 +81,10 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
   const choice = useElementChoice();
   const [more, setMore] = useState(false), [list, setList] = useState(false);
   const cols = gridColumns(c.kind), words = textColumns(c.kind), main = words[0];
-  const noun = partNoun(c.kind), nouns = partNoun(c.kind, true), fixed = FIXED_KINDS.includes(c.kind);
+  const noun = partNoun(c.kind), nouns = partNoun(c.kind, true), fixed = FIXED_KINDS.includes(c.kind), noMaze = isBlankMaze(c), made = mazeOwnsItems(c);
   // Nothing chosen: the first one with no words yet, which has nothing on the look to click, so a new activity can be filled from here.
   const blank = main ? c.items.findIndex(it => !main.get(it).trim() && !it.special) : -1;
-  const n = fixed ? null : chosen && chosen.row < c.items.length ? chosen.row : ONE_CARD_KINDS.includes(c.kind) && c.items.length ? 0 : blank >= 0 ? blank : null;
+  const n = fixed || noMaze ? null : chosen && chosen.row < c.items.length ? chosen.row : ONE_CARD_KINDS.includes(c.kind) && c.items.length ? 0 : blank >= 0 ? blank : null;
   const item = n === null ? undefined : c.items[n];
   const fish = c.kind === 'goFish', sets = fish ? fishSets(c.items) : [], [pictureOpen, setPictureOpen] = useState(false);
   const cell = (row: number, key: string, value: string) => applyGridAt(editor, pos, c.kind, fish && key === 'match' ? fishRename(c.items, row, value) : [{ row, key, value }], 0);
@@ -98,7 +98,6 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
   const pictures = fish ? [] : richColumns(c.kind, cols).filter(col => col.picture && (!WORDS_ONLY.includes(c.kind) || !!item && !!cellPicture(col, item)));
   if (!fish && !pictures.length && item?.picture?.src && main) pictures.push({ ...main, picture: 'picture' });
   const ideaCount = useIdeaCount(c.id);
-  const mazeOwnsItems = c.kind === 'languageMaze' && (!!s.maze || isBlankMaze(c));
   const settings = { c, way, saved: node.attrs.settings, set, updateAttributes: update };
   /** One field of the chosen card: a choice, a list with a box a row, or its words. */
   const field = (col: GridColumn, it: ActivityItem, row: number): ReactNode => {
@@ -149,7 +148,7 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
             <div className="ca-panel-acts">
               {choice(addPartLabel(c.kind))}
               {fish && sets.length > FISH_SETS.min && <button type="button" className="ne-btn ca-panel-remove" onClick={() => changeWithUndo(editor, 'Family removed.', () => { if (removeFishSet(editor, pos, c.items, n)) choosePart(c.id, null); })}>Remove this family</button>}
-              {!fish && c.items.length > 1 && <button type="button" className="ne-btn ca-panel-remove" onClick={() => remove(n)}>Remove this {noun}</button>}
+              {!fish && !made && c.items.length > 1 && <button type="button" className="ne-btn ca-panel-remove" onClick={() => remove(n)}>Remove this {noun}</button>}
             </div>
           </div>
         </section>
@@ -158,10 +157,12 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
       {c.kind !== 'spot' && <section className="el-sec ca-panel-all" aria-label="The whole activity">
         <h4 className="el-sec-title">{c.kind === 'speaking' ? 'The timer' : 'The whole activity'}</h4>
         <div className="el-sec-body ca-panel-settings">
+          {made && <div className="ca-panel-acts">{choice(noMaze ? 'Make the maze' : 'Change the maze')}</div>}
           <ActivitySettingsMain {...settings} />
+          {c.kind === 'languageMaze' && !made && <div className="ca-panel-acts"><button type="button" className="ne-btn" onClick={() => askActivity(editor, pos, 'maze')}>Make a new maze in three steps</button></div>}
           {fish && <><GoFishSettings config={c} update={set} onExample={id => { const x = FISH_EXAMPLES.find(e => e.id === id); if (x) changeWithUndo(editor, `“${x.name}” is in place of your families.`, () => { putFishSets(editor, pos, x.cards); choosePart(c.id, null); }); }} /><GoFishComputer config={c} update={set} /></>}
           {isGrid(c.kind) && <><GridSettings config={c} update={set} onExample={id => { const x = GRID_SETS.find(e => e.id === id); if (x) changeWithUndo(editor, `“${x.name}” is in place of your headings.`, () => { putCards(editor, pos, setCards(x), setSettings(x)); choosePart(c.id, null); }); }} /><GridComputer config={c} update={set} /></>}
-          {!fixed && (!item || c.kind === 'findPartner') && <PHint>Click any {noun} on the activity to type on it.</PHint>}
+          {!fixed && !noMaze && (!item || c.kind === 'findPartner') && <PHint>Click any {noun} on the activity to type on it.</PHint>}
           {/* Everything on the small bar is here too, with no part chosen as well. */}
           {!item && choice(addPartLabel(c.kind)) && <div className="ca-panel-acts">{choice(addPartLabel(c.kind))}</div>}
         </div>
@@ -174,7 +175,7 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
       {c.kind === 'speaking' && c.items.some(it => cols.some(col => col.get(it).trim())) && (
         <PFold title="Prompt" now="Learners don’t see it" name="timer-prompt">{c.items.map((it, row) => cols.map(col => field(col, it, row)))}</PFold>
       )}
-      {main && !mazeOwnsItems && !fixed && (
+      {main && !made && !fixed && (
         <section className={'el-sec el-sec-more ca-fold ca-panel-list' + (list ? ' is-open' : '')} data-cols={listCols.length}>
           <button type="button" className="el-more-toggle el-fold-top" aria-haspopup="dialog" aria-expanded={list} onClick={() => setList(v => !v)}><UiIcon name="viewList" size={16} /><b>{c.items.length === 1 ? `See the 1 ${noun} as a list` : `See all ${c.items.length} ${nouns} as a list`}</b></button>
           {/* The list needs more room than the tab has: it opens in a window of its own, over the page. */}

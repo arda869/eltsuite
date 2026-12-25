@@ -76,3 +76,11 @@
 .ca-pane-spot .ca-spot .ca-spot-cursor { width: 24px; height: 24px; border-color: var(--accent); }
 /* An activity that fills the task leaves no space for the page to add under it: the task doesn't scroll by a line. */
 .frame-body .doc .ProseMirror:has(.ca-typing-look[data-room]) { min-height: 0; }
+/* An older maze's way out, square by square. */
+.ca-pane-way { display: grid; gap: 4px; }
+.ca-pane-way button { aspect-ratio: 1; min-width: 0; padding: 0; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: 700 12px var(--sans); cursor: pointer; }
+.ca-pane-way button:hover:not(:disabled) { background: var(--menu-hover); }
+.ca-pane-way button.on { border-color: transparent; background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text); }
+.ca-pane-way button:disabled { opacity: .45; cursor: default; }
+.ca-pane-words { margin: 0; padding-left: 24px; font: 400 14px/1.6 var(--serif); color: var(--ink); }
+.ca-pane-words li::marker { font: 600 12px var(--sans); color: var(--muted); }

@@ -305,7 +305,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
   // The edit window's buttons (ActivityPanel): the try-out, the paper view and Hub ideas open here.
   const typed = isTypedKind(c.kind) && BAR_EDITORS.has(editor), ideaCount = ideas?.length ?? 0;
   useEffect(() => { if (typed) setIdeaCount(c.id, ideaCount); }, [typed, c.id, ideaCount]);
-  useEffect(() => (typed ? onActivityAsk((what, ed, at) => { if (ed !== editor || typeof getPos !== 'function' || getPos() !== at) return; if (what === 'ideas') setIdeasOpen(true); else { setOnPaper(what === 'paper'); setPreviewOpen(true); } }) : undefined), [typed, c.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => (typed ? onActivityAsk((what, ed, at) => { if (ed !== editor || typeof getPos !== 'function' || getPos() !== at) return; if (what === 'ideas') setIdeasOpen(true); else if (what === 'maze') setMaking(mazeDraftOf(configFromNode(editor.state.doc.nodeAt(at)!.toJSON()))); else { setOnPaper(what === 'paper'); setPreviewOpen(true); } }) : undefined), [typed, c.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (typed) {
     const select = () => { const pos = typeof getPos === 'function' ? getPos() : undefined; if (typeof pos === 'number' && !(editor.state.selection instanceof NodeSelection && editor.state.selection.from === pos)) editor.commands.setNodeSelection(pos); };
     const plain = (v: string): JSONContent => ({ type: 'doc', content: [v ? { type: 'paragraph', content: [{ type: 'text', text: v }] } : { type: 'paragraph' }] });
@@ -318,11 +318,12 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
             onChoose={part => choosePart(c.id, part)} onWhole={settings}
             onText={(part, v) => applyGrid(c.kind === 'goFish' && part.key === 'match' ? fishRename(c.items, part.row, v) : [{ row: part.row, key: part.key, value: v, ...(part.key === 'title' || part.key === 'text' ? { doc: plain(v) } : {}) }], 0)} />
         </RestGuard>
-        {issues.length > 0 && <p className="hint ca-rest-missing">Still to do: {issues[0].message}</p>}
+        {issues.length > 0 && <p className="hint ca-rest-missing">Still to do: {(blankMaze && issues.find(x => x.field === 'maze') || issues[0]).message}</p>}
         {used && <p className="ca-hub-used" role="status"><span>{used.text}</span><button type="button" className="btn small-btn" onClick={undoIdea}>Undo</button></p>}
         {ideaError && <p className="ca-hub-used ca-hub-failed" role="alert"><span>{ideaError}</span></p>}
         {ideasOpen && ideas && <HubIdeasDrawer kind={c.kind} ideas={ideas} own={ownItems(node.toJSON()).length} classId={classId} lessonId={lessonId} onUse={applyIdea} onClose={() => { setIdeasOpen(false); (ideasButton.current ?? document.querySelector<HTMLElement>('.el-win .ca-panel-ideas'))?.focus(); }} />}
         {previewWin}
+        {making && <MazeMaker start={making} mode={blankMaze ? 'new' : c.settings.maze ? 'change' : 'older'} onAdd={d => { applyMaze(d); setMaking(null); setActive(true); }} onCancel={() => setMaking(null)} />}
       </div>
       <NodeViewContent className="pick-cards ca-rich-items" />
     </NodeViewWrapper>;

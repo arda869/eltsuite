@@ -658,7 +658,7 @@ function Pairs({ id, data, value, onChange, result, locked, num, hideAnswers }: 
 export function Crossword({ id, data, value, onChange, result, locked, num, hideAnswers, given }: Pick<Props, 'id' | 'data' | 'value' | 'onChange' | 'result' | 'locked' | 'num' | 'hideAnswers'> & { given?: Record<string, string> }) {
   const rows: number = data.rows ?? 0;
   const cols: number = data.cols ?? 0;
-  const clues: { n: number; dir: string; row: number; col: number; len: number; clue: string }[] = data.clues ?? [];
+  const clues: { n: number; dir: string; row: number; col: number; len: number; clue: ReactNode }[] = data.clues ?? [];
   const cells: Record<string, string> = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const [active, setActive] = useState<number | null>(null);
   const inGrid = new Map<string, { n?: number; clues: number[] }>();

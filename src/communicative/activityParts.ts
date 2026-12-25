@@ -2,7 +2,8 @@ import { useSyncExternalStore } from 'react';
 import { gridColumns, type GridColumn } from './ItemGrid';
 import { isGrid } from './gridgame/game';
 import { configForLearner, currentPerson, initialActivity, stateForLearner, transition, type ActivityState } from './state';
-import type { ActivityConfig, ActivityItem, ActivityKind, ActivitySettings } from './model';
+import { isBlankMaze, type ActivityConfig, type ActivityItem, type ActivityKind, type ActivitySettings } from './model';
+import { crosswordOf } from './gameModel';
 import { budgetOf } from './pairModel';
 import { snapCardCount, snapQuestion } from './snap';
 import { tileGrid, touchingEdges } from './tiles';
@@ -14,7 +15,7 @@ import { tileGrid, touchingEdges } from './tiles';
 
 /** The kinds edited on their own look. The others still open the older form. */
 export const TYPED_KINDS: readonly ActivityKind[] = ['bingo', 'taboo', 'dominoes', 'memory', 'findSomeone', 'survey', 'cue', 'strips', 'ranking', 'goFish', 'ships', 'secretPicture',
-  'opinion', 'speaking', 'backToBoard', 'sealedBids', 'findPartner', 'snap', 'counters', 'tiles', 'passWrite', 'formFill', 'spot', 'compareAccounts', 'guessChart'];
+  'opinion', 'speaking', 'backToBoard', 'sealedBids', 'findPartner', 'snap', 'counters', 'tiles', 'passWrite', 'formFill', 'spot', 'compareAccounts', 'guessChart', 'languageMaze', 'logicGrid', 'pairedCrossword'];
 export const isTypedKind = (kind: ActivityKind) => TYPED_KINDS.includes(kind);
 
 /** Kinds that show a learner one card at a time: the look shows the card that is chosen. */
@@ -26,17 +27,20 @@ export const FIXED_KINDS: readonly ActivityKind[] = ['speaking', 'spot'];
 const NOUNS: Partial<Record<ActivityKind, [string, string]>> = {
   bingo: ['word', 'words'], taboo: ['card', 'cards'], dominoes: ['pair', 'pairs'], memory: ['pair', 'pairs'], findPartner: ['pair', 'pairs'], tiles: ['pair', 'pairs'],
   findSomeone: ['prompt', 'prompts'], survey: ['question', 'questions'], cue: ['card', 'cards'], strips: ['strip', 'strips'], ranking: ['item', 'items'],
-  opinion: ['statement', 'statements'], guessChart: ['prompt', 'prompts'], formFill: ['field', 'fields'], logicGrid: ['clue', 'clues'], counters: ['space', 'spaces'],
+  opinion: ['statement', 'statements'], guessChart: ['prompt', 'prompts'], formFill: ['field', 'fields'], logicGrid: ['clue', 'clues'], counters: ['space', 'spaces'], languageMaze: ['square', 'squares'],
   passWrite: ['opening line', 'opening lines'], snap: ['group', 'groups'], goFish: ['card', 'cards'], ships: ['heading', 'headings'], secretPicture: ['heading', 'headings'], hangman: ['word', 'words'], backToBoard: ['word', 'words'], pairedCrossword: ['word', 'words'],
   sealedBids: ['sentence', 'sentences'], compareAccounts: ['question', 'questions'],
 };
 export const partNoun = (kind: ActivityKind, many = false) => (NOUNS[kind] ?? ['item', 'items'])[many ? 1 : 0];
 
+/** A maze made in Make a maze, or not made yet: its squares are added and taken away there. An older one has them one by one. */
+export const mazeOwnsItems = (c: ActivityConfig) => c.kind === 'languageMaze' && (!!c.settings.maze || isBlankMaze(c));
+
 /** The words on the button that adds one more part: “Add a card”, “Add an item”, “Add a version”. */
 export const addPartLabel = (kind: ActivityKind) => (kind === 'goFish' ? 'Add a family' : kind === 'cue' ? 'Add a version' : `Add ${/^[aeiou]/.test(partNoun(kind)) ? 'an' : 'a'} ${partNoun(kind)}`);
 
 /** In the editor, an activity with nothing to show yet says how to begin (learners keep “Waiting for your teacher to start”). */
-export const emptyNote = (kind: ActivityKind) => `Nothing here yet. Add the first ${partNoun(kind)} on the right.`;
+export const emptyNote = (kind: ActivityKind) => (kind === 'languageMaze' ? 'No maze yet. Make it on the right.' : `Nothing here yet. Add the first ${partNoun(kind)} on the right.`);
 
 /** The columns a teacher types words into (the others are choices). A form's answer key is not on the look, and the
  * hint under a field is. */
@@ -47,7 +51,7 @@ export type Part = { row: number; key: string };
 
 /** Words on the look that belong to the whole activity, not to one of its parts: the ends of an opinion line, a
  * timer's time. They are typed where they are too. `shown` is what the look says now. */
-export type WholeWord = { key: string; label: string; shown: string; set: (words: string) => Partial<ActivitySettings> };
+export type WholeWord = { key: string; label: string; shown: string; /** What is saved, where the look says something else (“…” for a missing word). */ saved?: string; set: (words: string) => Partial<ActivitySettings> };
 /** The `row` of a part that belongs to the whole activity. */
 export const WHOLE = -1;
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -60,6 +64,12 @@ export function wholeWords(c: ActivityConfig): WholeWord[] {
     ];
     case 'snap': return [{ key: 'snapQuestion', label: 'Learners decide', shown: snapQuestion(c), set: words => ({ snapQuestion: words.slice(0, 60) }) }];
     case 'formFill': return s.formTitle?.trim() ? [{ key: 'formTitle', label: 'Form title', shown: s.formTitle, set: formTitle => ({ formTitle }) }] : [];
+    // A row or column keeps its place in the answer key when its name changes.
+    case 'logicGrid': { const label = (key: 'logicRows' | 'logicColumns', n: number, words: string) => ({ [key]: (s[key] ?? []).map((x, k) => (k === n ? words : x)) }); return [
+      { key: 'formTitle', label: 'Name of the first column', shown: s.formTitle || 'Match', set: formTitle => ({ formTitle: formTitle === 'Match' ? '' : formTitle }) },
+      ...(s.logicColumns ?? []).map((x, n): WholeWord => ({ key: `col-${n}`, label: `Column ${n + 1}`, shown: x.trim() || MISSING, saved: x, set: words => label('logicColumns', n, words) })),
+      ...(s.logicRows ?? []).map((x, n): WholeWord => ({ key: `row-${n}`, label: `Row ${n + 1}`, shown: x.trim() || MISSING, saved: x, set: words => label('logicRows', n, words) })),
+    ]; }
     // “1:30”, or whole minutes. Anything else leaves the time as it was.
     case 'speaking': return s.timerDirection === 'up' ? [] : [{ key: 'seconds', label: 'Time', shown: clock(s.seconds ?? 60), set: words => {
       const m = /^(\d{1,2})(?:[:.](\d{1,2}))?$/.exec(words.trim()), seconds = m ? Number(m[1]) * 60 + Math.min(59, Number(m[2] ?? 0)) : 0;
@@ -78,8 +88,8 @@ export function choosePart(id: string, part: Part | null) {
 const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
 export const useChosenPart = (id: string): Part | null => useSyncExternalStore(subscribe, () => chosen.get(id) ?? null);
 
-/** What the edit window asks of the activity in the lesson: its try-out, its paper view, ideas from the Hub. */
-export type ActivityAsk = 'try' | 'paper' | 'ideas';
+/** What the edit window asks of the activity in the lesson: its try-out, its paper view, ideas from the Hub, making a maze. */
+export type ActivityAsk = 'try' | 'paper' | 'ideas' | 'maze';
 const asked = new Set<(what: ActivityAsk, editor: unknown, pos: number) => void>(), ideaCounts = new Map<string, number>();
 /** Each activity in a lesson listens, and answers only for its own place: two can have the same id (a copy). */
 export function onActivityAsk(fn: (what: ActivityAsk, editor: unknown, pos: number) => void) { asked.add(fn); return () => { asked.delete(fn); }; }
@@ -119,6 +129,12 @@ const MOMENTS: Partial<Record<ActivityKind, Moment>> = {
   compareAccounts: () => ({}),
   // The list of what to write, and the chart to write it on.
   guessChart: (c, _row, seat, other) => ({ cards: Object.fromEntries([seat, other].map(id => [id, c.items.map(i => i.id)])), assignments: { [seat]: [other], [other]: [seat] }, round: 0 }),
+  // On Start, before the first step.
+  languageMaze: () => ({}),
+  // The empty grid and its clues.
+  logicGrid: () => ({}),
+  // One learner's half: their own words, to explain to their partner.
+  pairedCrossword: (c, _row, seat, other, half) => ({ crossword: { ...crosswordOf(c.items), roles: { [seat]: half === 'B' ? 'b' : 'a', [other]: half === 'B' ? 'a' : 'b' } } }),
 };
 export const hasMoment = (kind: ActivityKind) => !!MOMENTS[kind];
 /** Whether the look shows “…” where a part of an item has no words yet. An opening line can be left out, a space with
@@ -132,7 +148,8 @@ export function shownMissing(c: ActivityConfig, it: ActivityItem, key: string): 
 }
 /** The activity with “…” in place of the words that are missing. */
 function dotted(c: ActivityConfig): ActivityConfig {
-  return { ...c, items: c.items.map(it => ({ ...it,
+  const labels = (list: string[] | undefined) => list?.map(x => (x.trim() ? x : MISSING));
+  return { ...c, settings: c.kind === 'logicGrid' ? { ...c.settings, logicRows: labels(c.settings.logicRows), logicColumns: labels(c.settings.logicColumns) } : c.settings, items: c.items.map(it => ({ ...it,
     ...(shownMissing(c, it, 'title') ? { title: MISSING } : {}), ...(shownMissing(c, it, 'match') ? { match: MISSING } : {}), ...(shownMissing(c, it, 'options') ? { options: [MISSING] } : {}),
   })) };
 }
@@ -163,6 +180,8 @@ export function learnerLook(c: ActivityConfig, opts: { half?: 'A' | 'B'; row?: n
   let seed = 20261222;
   const random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   try { ready = initialActivity(c, LOOK_PEOPLE, random); } catch { return null; }
+  // A maze not made yet, or a crossword with no words, has nothing to show but how to begin.
+  if (isBlankMaze(c) || c.kind === 'pairedCrossword' && !crosswordOf(c.items).slots.length) return { config: c, state: ready, selfId: 'preview-a', teacher: false };
   const moment = MOMENTS[c.kind];
   if (moment && (c.items.length || c.kind === 'spot')) return momentLook(c, ready, moment, Math.max(0, Math.min(c.items.length - 1, opts.row ?? 0)), opts.half);
   // Go fish: every set laid out, as everyone sees them after a game, finished or not.
@@ -208,7 +227,7 @@ export type Spot = Part & { i?: number };
 
 // Words are compared without spaces, commas or capitals: a list drawn one word a line is still its field.
 const norm = (s: string) => s.replace(/[\s,;]+/g, '').toLowerCase();
-export type Wanted = Spot & { text: string };
+export type Wanted = Spot & { text: string; /** Its item: a look may show only some items, or in another order. */ id?: string };
 /** `rect` is the box to click (the square, the card half, the line); `room` is where the typing box goes: the
  * same box, or for words in a line the width of the block they sit in; `text` is the words themselves;
  * `words` is the element whose type the typing box copies. */
@@ -250,11 +269,13 @@ function onTile(tile: HTMLElement, words: HTMLElement): Pick<Found, 'room' | 'te
 export function locateParts(root: HTMLElement, wanted: Wanted[]): Found[] {
   // A look that says itself whose words are where (data-typed), so an empty card can be typed on too.
   const told = wanted.flatMap((w): Found[] => {
-    const words = w.i === undefined ? root.querySelector<HTMLElement>(`[data-typed="${w.row}:${w.key}"]`) : null; if (!words) return [];
-    const box = words.closest<HTMLElement>('[data-typed-box]') ?? words, rect = () => box.getBoundingClientRect();
-    // Typing takes the place of the words alone where the box also has a picture (data-typed-room).
-    const inside = words.closest<HTMLElement>('[data-typed-room]') ?? box, room = () => inside.getBoundingClientRect();
+    const words = w.i === undefined ? root.querySelector<HTMLElement>(`[data-typed="${w.row}:${w.key}"]`) ?? (w.id ? root.querySelector<HTMLElement>(`[data-typed-item="${CSS.escape(`${w.id}:${w.key}`)}"]`) : null) : null; if (!words) return [];
+    const whole = words.closest<HTMLElement>('[data-typed-box]'), box = whole ?? words, rect = () => box.getBoundingClientRect();
     const text = () => { const range = document.createRange(); range.selectNodeContents(words); const r = range.getBoundingClientRect(); return r.height ? r : words.getBoundingClientRect(); };
+    // Typing takes the place of the words alone where the box also has a picture (data-typed-room); words in a line have the width of their block.
+    const inside = words.closest<HTMLElement>('[data-typed-room]') ?? box, wide = roomFor(words, rect, root, text);
+    const square = words.closest<HTMLElement>('.ca-mz-sq');
+    const room = square ? () => { const q = square.getBoundingClientRect(), t = text(); return new DOMRect(q.left + 4, t.top, q.width - 8, t.height); } : !whole && words.dataset.typedItem ? () => { const r = wide(), t = text(); return getComputedStyle(words).display === 'inline' ? new DOMRect(t.left, r.top, r.right - t.left, r.height) : r; } : () => inside.getBoundingClientRect();
     const tile = words.closest<HTMLElement>('.ft-tile');
     if (tile) return [{ row: w.row, key: w.key, i: w.i, rect, words, ...onTile(tile, words) }];
     return [{ row: w.row, key: w.key, i: w.i, rect, room, text, words }];

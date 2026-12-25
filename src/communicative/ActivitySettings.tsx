@@ -7,6 +7,9 @@ import { LineDrawer } from './CounterLines';
 import { ACTIVITY_COLOURS, type ActivityConfig, type ActivityKind, type ActivitySettings } from './model';
 import { DEFAULT_BUDGET } from './pairModel';
 import { PASS_LINES, passLines } from './passWrite';
+import { crosswordLetters, crosswordOf, wordOf } from './gameModel';
+import { LogicSettings } from './LogicPanel';
+import { MazeSettings } from './MazePanel';
 import { SNAP_PENALTIES, snapCardCount, snapPenalty } from './snap';
 import { TILE_GRIDS, tileGrid, tilePairsNeeded } from './tiles';
 import { DOMINO_PLAYS, savedSettings, type wayOfSettings } from './way';
@@ -103,6 +106,11 @@ export function ActivitySettingsMain({ c, way, saved, set, updateAttributes }: P
     case 'formFill': return <>
       <PField label="Form title" value={s.formTitle ?? ''} placeholder="For example: Job application" set={formTitle => set({ formTitle })} />
       <PSeg label="Columns" value={s.formColumns === 2 ? '2' : '1'} options={[['1', 'One'], ['2', 'Two']] as const} set={n => set({ formColumns: Number(n) as 1 | 2 })} /></>;
+    case 'languageMaze': return <MazeSettings c={c} set={set} />;
+    case 'logicGrid': return <LogicSettings c={c} set={set} />;
+    case 'pairedCrossword': { const { slots } = crosswordOf(c.items); if (!slots.length) return null; const across = slots.filter(x => x.dir === 'across').length, down = slots.length - across, out = c.items.filter(i => crosswordLetters(wordOf(i)).length > 1 && !slots.some(x => x.item === i.id)).length; return <>
+      <PHint>Learner A explains the {across === 1 ? 'one word' : `${across} words`} across, and learner B the {down === 1 ? 'one word' : `${down} words`} down. Words that share a letter cross.</PHint>
+      {out > 0 && c.items.length > 1 && <PHint>{out === 1 ? 'One word doesn’t cross any other, so it is left out.' : `${out} words don’t cross any other, so they are left out.`}</PHint>}</>; }
     case 'findPartner': return online ? <p className="ca-pair-online" role="note"><b>This may not work well online.</b> Learners need to walk around and talk to find their partner. It works best in a classroom.</p> : null;
   }
   return null;

@@ -11,7 +11,7 @@ import { thingToWrite } from './paperShapes';
 // of a card, square or question take typing where they are; the edit window beside it has the rest. It is the
 // board game's way (BoardTyping.tsx) for every other kind: one component, whatever the activity.
 
-type Box = Spot & { top: number; left: number; width: number; height: number; room: { top: number; left: number; width: number; height: number }; pad: { top: number; left: number; right: number }; font: string; spacing: string; transform: string; align: 'left' | 'center' | 'right'; label: string };
+type Box = Spot & { top: number; left: number; width: number; height: number; room: { top: number; left: number; width: number; height: number }; pad: { top: number; left: number; right: number }; /** Words that start part of the way along a line, after others: how far. */ indent: number; font: string; spacing: string; transform: string; align: 'left' | 'center' | 'right'; label: string };
 const near = (a: number, b: number) => Math.abs(a - b) < 1;
 const same = (a: Box[], b: Box[]) => a.length === b.length && a.every((x, i) => { const y = b[i]; return x.row === y.row && x.key === y.key && x.i === y.i && near(x.top, y.top) && near(x.left, y.left) && near(x.width, y.width) && near(x.height, y.height) && near(x.room.left, y.room.left) && near(x.room.width, y.room.width) && near(x.pad.top, y.pad.top) && x.font === y.font && x.align === y.align && x.label === y.label; });
 const isSpot = (a: Spot | null | undefined, b: Spot) => !!a && a.row === b.row && a.key === b.key && a.i === b.i;
@@ -130,7 +130,7 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
   const key = JSON.stringify(c);
   const look = useMemo(() => learnerLook(c, { half, row: oneCard ? row : 0 }), [key, half, oneCard ? row : 0]); // eslint-disable-line react-hooks/exhaustive-deps
   const own = useMemo(() => wholeWords(c), [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const whole = (p: Part) => { if (p.row === WHOLE) return own.find(w => w.key === p.key)?.shown ?? ''; const item = c.items[p.row], col = cols.find(x => x.key === p.key); return item && col ? col.get(item) : ''; };
+  const whole = (p: Part) => { if (p.row === WHOLE) return (w => w?.saved ?? w?.shown ?? '')(own.find(w => w.key === p.key)); const item = c.items[p.row], col = cols.find(x => x.key === p.key); return item && col ? col.get(item) : ''; };
   const textOf = (p: Spot) => (p.i === undefined ? whole(p) : listWords(p.key, whole(p))[p.i] ?? '');
   const noun = partNoun(c.kind);
   useLookRoom(stage, UNDER_LOOK, takesRoom(c));
@@ -148,7 +148,7 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
         const text = col.get(item) || (shownMissing(c, item, col.key) ? MISSING : c.kind === 'counters' && item.special ? counterLabel(item) : '');
         // What to write is on the look without “Write” in front of it.
         if (c.kind === 'guessChart') return [{ row: n, key: col.key, text: thingToWrite(text) }];
-        return listOf(col.key) ? listWords(col.key, text).map((word, i) => ({ row: n, key: col.key, i, text: word })) : [{ row: n, key: col.key, text }];
+        return listOf(col.key) ? listWords(col.key, text).map((word, i) => ({ row: n, key: col.key, i, text: word })) : [{ row: n, key: col.key, text, id: item.id }];
       })));
       wanted.unshift(...own.map((w): Wanted => ({ row: WHOLE, key: w.key, text: w.shown })));
       const next = locateParts(root, wanted).flatMap((f): Box[] => {
@@ -170,6 +170,7 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
         const label = all ? `${all.label}: ${text}. Press Enter to type on it.` : f.i === undefined ? `${col?.label ?? 'Words'}, ${noun} ${f.row + 1}: ${text}. Press Enter to type on it.` : `${col?.label ?? 'Words'}, ${listOne(c.kind, f.key)} ${f.i + 1}, ${noun} ${f.row + 1}: ${listWords(f.key, text)[f.i] ?? ''}. Press Enter to type on it.`;
         return [{ row: f.row, key: f.key, i: f.i, top: r.top - a.top, left: r.left - a.left, width: r.width, height: r.height,
           room: { top: room.top - a.top, left: room.left - a.left, width: room.width, height: room.height },
+          indent: f.words.dataset.typedItem && cs.display === 'inline' ? Math.max(0, Math.round((f.words.getClientRects()[0]?.left ?? t.left) - t.left)) : 0,
           pad: { top: Math.max(0, t.top - room.top - lead), left: Math.max(0, before), right: Math.max(0, after) },
           font: `${cs.fontStyle} ${cs.fontWeight} ${sized(cs.fontSize)}/${sized(cs.lineHeight)} ${cs.fontFamily}`, spacing: sized(cs.letterSpacing), transform: cs.textTransform, align, label }];
       });
@@ -211,6 +212,12 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
   const last = editing && editing.i !== undefined && !found ? boxes.filter(b => b.row === editing.row && b.key === editing.key && b.i !== undefined).sort((x, y) => (y.i ?? 0) - (x.i ?? 0))[0] : null;
   const at: Box | null = found || (last ? { ...last, i: editing!.i, top: last.top + last.height, room: { ...last.room, top: last.room.top + last.height } } : null);
   useEffect(() => { if (editing && at) requestAnimationFrame(() => { const f = field.current; if (f && document.activeElement !== f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }); }, [editing?.row, editing?.key, editing?.i, !!at]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Words typed after others on their line: the ones before them stay in sight, so only the words themselves give way.
+  const after = !!at?.indent && !!editing && !!c.items[editing.row];
+  useLayoutEffect(() => {
+    const words = after ? stage.current?.querySelector<HTMLElement>(`[data-typed-item="${CSS.escape(`${c.items[editing!.row].id}:${editing!.key}`)}"]`) : null; if (!words) return;
+    words.style.visibility = 'hidden'; return () => { words.style.visibility = ''; };
+  }, [after, editing?.row, editing?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   // The typing box grows down with its words, never sideways out of its card.
   useLayoutEffect(() => { const f = field.current; if (!f || !at) return; f.style.height = 'auto'; f.style.height = Math.max(at.room.height, f.scrollHeight) + 'px'; }, [draft, at?.room.height, at?.room.width, at?.font]); // eslint-disable-line react-hooks/exhaustive-deps
   const step = (by: number, add = false) => {
@@ -256,7 +263,7 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
       {active && editing && at && (
         <textarea ref={field} rows={1} data-autogrow="off" data-own-escape="" className="ca-part-edit" aria-label={fieldLabel} value={draft}
           placeholder={c.items[editing.row]?.special ? '' : editing.i === undefined ? cols.find(x => x.key === editing.key)?.placeholder : c.kind === 'snap' ? 'A card that matches' : `Another ${listOne(c.kind, editing.key)}`}
-          style={{ top: at.room.top, left: at.room.left, width: at.room.width, minHeight: at.room.height, font: at.font, letterSpacing: at.spacing, textTransform: at.transform as 'none', textAlign: at.align,
+          style={{ top: at.room.top, left: at.room.left, width: at.room.width, minHeight: at.room.height, font: at.font, letterSpacing: at.spacing, textTransform: at.transform as 'none', textAlign: at.align, ...(at.indent ? { textIndent: at.indent, background: 'none' } : {}),
             paddingTop: at.pad.top, paddingLeft: at.align === 'left' ? at.pad.left : at.align === 'center' ? Math.min(at.pad.left, 4) : 4, paddingRight: at.align === 'right' ? at.pad.right : at.align === 'center' ? Math.min(at.pad.right, 4) : 4 }}
           onChange={e => setDraft(editing.i === undefined ? e.target.value : e.target.value.replace(new RegExp(listOf(editing.key)?.split.source ?? '\\n', 'g'), editing.key === 'useful' ? ' ' : ''))}
           onBlur={() => commit()}
