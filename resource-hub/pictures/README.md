@@ -106,3 +106,4 @@
 - `resource-hub/pictures/uncontrolled-practice-058-your-week-ahead/058-the-fortune-teller.png` · 2400 × 1600 px · checked
 - `resource-hub/pictures/uncontrolled-practice-059-when-i-was-ten/059-then-and-now.png` · 2400 × 1600 px · checked
 - `resource-hub/pictures/uncontrolled-practice-060-lost-in-the-woods/060-lost.png` · 2560 × 1440 px · checked
+- `resource-hub/pictures/uncontrolled-practice-061-what-would-you-really-do/061-the-wrong-dish.png` · 2400 × 1600 px · checked
