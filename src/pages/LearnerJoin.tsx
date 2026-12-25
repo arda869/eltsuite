@@ -6,6 +6,7 @@ import { app, auth } from '../lib/firebase';
 import { learnerEmail, learnerPassword } from '../lib/learners';
 import { joinLessonSession } from '../lib/lessonSession';
 import { quizApi, saveSeat, type Seat } from '../quiz/live';
+import { LEARNER_NAME_MAX } from '../lib/joining';
 import { CodeChip, CodeStep, JoinFrame, NameField, NameStep, codeKind, codeWords, readCode } from './JoinParts';
 
 function lastCode() {
@@ -118,7 +119,7 @@ export function LearnerJoin(_: { home?: boolean }) {
       <form className="jn-step" onSubmit={submit} noValidate>
         <CodeChip raw={code} onChange={again} />
         <h1>Hello. Who are you?</h1>
-        <NameField value={name} onChange={setName} hint="Write it the same way as your teacher." error={missing.name} />
+        <NameField max={LEARNER_NAME_MAX} value={name} onChange={setName} hint="Write it the same way as your teacher." error={missing.name} />
         <fieldset className="jn-field">
           <legend>{usePassword ? 'Your password' : 'Your PIN'}</legend>
           <div className="jn-pin-row">

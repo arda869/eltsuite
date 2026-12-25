@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 
+/** The longest name a learner can have: LEARNER_NAME_MAX in src/lib/joining.ts. */
+export const NAME_MAX = 100;
 const normalName = value => String(value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en');
 /** A name as people and phones write it: any apostrophe or dash, capitals (also I, İ and ı) and spaces. Letters keep their accents. */
 export const looseName = value => normalName(String(value ?? '').replace(/\u00b4/g, "'")).replace(/i\u0307|\u0131/g, 'i').replace(/\s*[\u0027\u0060\u02b9\u02bb\u02bc\u2018\u2019\u201b\u2032\uff07]\s*/g, "'").replace(/\s*[-\u2010-\u2015\u2212]\s*/g, '-');
@@ -15,7 +17,7 @@ export function learnerNamed(roster, name) {
 }
 
 export async function resolveLearner(db, { code, name, address }) {
-  if (!/^[A-Z]{3}-\d{3}$/.test(code ?? '') || typeof name !== 'string' || name.length < 2 || name.length > 100)
+  if (!/^[A-Z]{3}-\d{3}$/.test(code ?? '') || typeof name !== 'string' || name.length < 2 || name.length > NAME_MAX)
     throw new HttpsError('invalid-argument', 'Enter the class code and your full name.');
   // A class code must never return a roster. Bound name guesses even when the caller has no account.
   const window = Math.floor(Date.now() / 300000);

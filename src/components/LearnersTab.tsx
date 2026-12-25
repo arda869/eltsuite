@@ -1,6 +1,6 @@
 import { classJoinLink } from '../lib/site';
 import { copyText } from '../lib/copyText';
-import { HOW_LEARNERS_JOIN } from '../lib/joining';
+import { HOW_LEARNERS_JOIN, LEARNER_NAME_MAX } from '../lib/joining';
 import { tr } from '../lib/terms';
 import { LimitError } from '../lib/limitError';
 import { ask, tell } from '../lib/ask';
@@ -89,8 +89,9 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
     if (list.length > 40) return setError(tr('Add up to 40 learners at a time.'));
     setBusy('add');
     setError('');
+    const added: { name: string; pin: string; id: string }[] = [];
     try {
-      const added = await addLearners(c, list, from);
+      await addLearners(c, list, from, added);
       // Each teacher added from the organisation gets their sign-in in Messages.
       if (user && chosen.length) {
         const me = { key: user.uid, name: profile?.displayName || user.displayName || 'Your trainer', role: 'teacher' as const };
@@ -111,7 +112,12 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
       setAdding(false);
     } catch (err) {
       console.error(err);
-      setError(err instanceof LimitError ? err.message + ' Learners added before the limit are in the list.' : tr('We couldn’t add some learners. Check the list and try again.'));
+      // Whoever was added leaves the box, so trying again adds only the others.
+      const done = new Set(added.map((a) => a.name)), left = names.split('\n').filter((n) => n.trim() && !done.has(n.trim().slice(0, LEARNER_NAME_MAX)));
+      setNames(left.join('\n'));
+      setPicked((p) => Object.fromEntries(Object.entries(p).filter(([uid]) => !added.some((a) => from[a.name] === uid))));
+      setError(err instanceof LimitError ? err.message + ' Learners added before the limit are in the list.'
+        : added.length ? tr(`We added ${added.length === 1 ? added[0].name : `${added.length} learners`}, but not the ones still here. Check your connection and try again.`) : tr('We couldn’t add these learners just now. Check your connection and try again.'));
     } finally {
       setBusy('');
     }
