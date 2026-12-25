@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { archiveAdd, mediaIn, resourceFolderForClass, saveLink, youTubeId, type ArchiveItem, type ScriptLine } from '../lib/archive';
 import { useAuth } from '../lib/auth';
+import { tell } from '../lib/ask';
 import { decodeSound } from '../lib/sound';
 import { ArchivePicker } from '../editor/Picture';
 import { UiIcon } from '../components/UiIcon';
@@ -35,13 +36,14 @@ export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, f
   // In the resources library one window adds everything: pictures go straight in, a sound opens the editor.
   const take2 = (list: FileList | File[]) => {
     const files = Array.from(list);
-    const pics = files.filter((f) => f.type.startsWith('image/'));
-    if (pics.length && onPictures) {
-      onPictures(pics);
-      if (pics.length === files.length) return onClose();
+    // Pictures, or several files at once: My Files keeps them all.
+    if (onPictures && (files.length > 1 || files[0]?.type.startsWith('image/'))) {
+      onPictures(files);
+      return onClose();
     }
     const snd = files.find((f) => !f.type.startsWith('image/'));
     if (snd) void open(snd);
+    if (files.length > 1) void tell(`This takes one file at a time, so only “${(snd ?? files[0]).name}” was opened.`);
   };
   const open = async (f: File) => {
     if (f.type.startsWith('video/')) { setVideoFile(f); return; }

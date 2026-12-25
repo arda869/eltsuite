@@ -6,7 +6,7 @@ import { collection, deleteDoc, doc, getDocs, setDoc } from 'firebase/firestore'
 import { db } from '../lib/firebase';
 import { tell } from '../lib/ask';
 import { newSharedDoc } from '../lib/sharedDocs';
-import { forgetPdf, loadOriginalPdf, loadPdf, openPdf, pageSizes, saveFilePdf, type PageSize } from './pdfData';
+import { dropFilePdf, forgetPdf, loadOriginalPdf, loadPdf, openPdf, pageSizes, saveFilePdf, type PageSize } from './pdfData';
 import { copyEdits, moveEdits, takeEditsAlong } from './edit/records';
 import type { OcrWord } from './ocr';
 import { turnRead } from './edit/scan';
@@ -202,9 +202,10 @@ export function parsePages(text: string, count: number): number[] {
 }
 
 type Owner = { uid: string; name: string };
-export async function newPdf(owner: Owner, title: string, bytes: Uint8Array): Promise<string> {
-  const pages = await pageSizes(await openPdf(bytes)), id = await newSharedDoc(owner, 'pdf', title);
-  await saveFilePdf(id, bytes, pages);
+export async function newPdf(owner: Owner, title: string, bytes: Uint8Array, path = ''): Promise<string> {
+  const pages = await pageSizes(await openPdf(bytes)), id = await newSharedDoc(owner, 'pdf', title, path);
+  // Half a PDF is no use to anyone: if its pages can't all be kept, the file isn't left behind either.
+  try { await saveFilePdf(id, bytes, pages); } catch (e) { await dropFilePdf(id, bytes).catch(() => {}); throw e; }
   return id;
 }
 // Some pages as a new PDF file in Files (the pages only, without the notes).

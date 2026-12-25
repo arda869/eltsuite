@@ -7,7 +7,7 @@ import type { LessonMode } from '../lib/lessonMode';
 import { useOpenFile } from '../lib/openFile';
 import { newMini, type MiniKind } from '../minigames/model';
 import { newSharedDoc } from '../lib/sharedDocs';
-import { MAX_PDF, openPdf, pageSizes, saveFilePdf } from '../pdf/pdfData';
+import { MAX_PDF, openPdf } from '../pdf/pdfData';
 import type { MakeCard } from './MakeRow';
 import { TemplatePage } from './Preview';
 import { APP_COLOUR } from './catalogue';
@@ -63,10 +63,8 @@ export function useMake() {
     if (f.size > MAX_PDF) return void tell(tooBig(f.name));
     await run(`Uploading ${f.name}…`, `We couldn’t upload ${f.name}. Check your connection and try again.`, async (me) => {
       const bytes = new Uint8Array(await f.arrayBuffer());
-      const pages = await openPdf(bytes).then(pageSizes).catch((e) => { throw new Error(whyNot(f.name, e), { cause: 'say' }); });
-      const id = await newSharedDoc(me, 'pdf', f.name.replace(/\.pdf$/i, ''));
-      await saveFilePdf(id, bytes, pages);
-      return id;
+      await openPdf(bytes).catch((e) => { throw new Error(whyNot(f.name, e), { cause: 'say' }); });
+      return (await import('../pdf/pageTools')).newPdf(me, f.name.replace(/\.pdf$/i, ''), bytes);
     });
   };
   const card = (t: StartTemplate, colour = false): MakeCard => ({ id: t.app + t.id, name: t.name, about: t.about, art: <TemplatePage t={t} />, menu: asksFirst(t), ...(colour ? { colour: APP_COLOUR[t.app] } : {}), onPick: (el) => fromTemplate(t, el) });

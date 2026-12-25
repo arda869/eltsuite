@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { db } from '../lib/firebase';
 import { mediaCol, mediaDoc } from '../lib/media';
@@ -55,6 +55,11 @@ export async function saveFilePdf(id: string, bytes: Uint8Array, pages: PageSize
   await Promise.all(parts.map((p, k) => setDoc(filePart(id, k), { part: k, data: toBase64(p) })));
   await updateDoc(doc(db, 'sharedDocs', id), { size: Math.round((bytes.length * 4) / 3), updatedAt: serverTimestamp() });
   await setDoc(doc(db, 'sharedDocs', id, 'pdf', 'info'), { parts: parts.length, bytes: bytes.length, pages, rev });
+}
+// A PDF whose upload didn't finish: what was kept of it, and the file.
+export async function dropFilePdf(id: string, bytes: Uint8Array) {
+  await Promise.all(partsOf(bytes).map((_, k) => deleteDoc(filePart(id, k))));
+  await deleteDoc(doc(db, 'sharedDocs', id));
 }
 // A PDF in a class, for a lesson.
 export async function saveClassPdf(classId: string, bytes: Uint8Array, pages: PageSize[], title: string) {

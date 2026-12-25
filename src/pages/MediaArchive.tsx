@@ -53,14 +53,16 @@ import { recordingEditorUrl } from '../lib/recordingScript';
 import { fmtTime } from '../lib/sound';
 import { MediaDialog, type MediaTab } from '../media/MediaDialog';
 import { WorksheetDialog } from '../components/WorksheetDialog';
-import { MAX_PDF, openPdf, pageSizes, saveFilePdf } from '../pdf/pdfData';
-import { MAX_FILE, downloadAnyFile, extOf, isWord, saveAnyFile, saveStart } from '../lib/fileStore';
+import { MAX_FILE, downloadAnyFile, extOf, saveStart } from '../lib/fileStore';
 import { FileIcon, FolderIcon } from '../components/FileIcon';
 import { ask, tell } from '../lib/ask';
 import { showUndo } from '../components/UndoToast';
 import { kindLabel } from '../lib/itemKind';
 import { canPrint, modeOfItem, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
-import { uploadPicture, type PicQuality } from '../editor/PackNode';
+import { leftOutLine, leftOutTitle, opensAlone, uploadEach, uploadKind } from '../lib/uploadPlan';
+import { saveUpload } from '../lib/uploadToFiles';
+import { savedQ } from '../lib/audioEncode';
+import type { PicQuality } from '../editor/PackNode';
 import { isImageFile, openPictures, pictureOfDoc, pictureOfHandIn, pictureOfItem } from '../lib/pictures';
 
 const FolderPane = lazy(() => import('./LibraryPage').then((m) => ({ default: m.FolderPane })));
@@ -224,8 +226,6 @@ export function MediaArchive() {
   const [details, setDetailsS] = useState(() => stored('ll.maDetails', false));
   const setDetails = (v: boolean) => (setDetailsS(v), store('ll.maDetails', v));
   const [dialog, setDialog] = useState<{ tab: MediaTab; file?: File } | null>(null);
-  const makePdfRef = useRef<(f: File) => Promise<void>>(async () => {});
-  const uploadRef = useRef<(l: File[]) => Promise<void>>(async () => {});
   const [upBusy, setUpBusy] = useState('');
   const [over, setOver] = useState(false);
   const [moving, setMoving] = useState<Entry[] | null>(null);
@@ -237,20 +237,9 @@ export function MediaArchive() {
     const v = stored<string>('ll.picQuality', 'standard');
     return v === 'high' || v === 'small' ? v : 'standard';
   };
-  const addPictures = async (pics: File[]) => {
-    if (!pics.length || !space) return;
-    setUpBusy(pics.length > 1 ? `Adding ${pics.length} pictures…` : 'Adding the picture…');
-    try {
-      for (const f of pics) await uploadPicture(space, f, quality(), undefined, inClasses(folder) ? "" : folder);
-      setUpBusy('');
-    } catch {
-      setUpBusy('We couldn’t add a picture. Try a smaller one.');
-    }
-  };
   // A picture copied anywhere (a screenshot, a map) can be pasted straight into the folder.
   const picIn = useRef<HTMLInputElement>(null);
-  const addRef = useRef(addPictures);
-  addRef.current = addPictures;
+  const addRef = useRef<(l: File[]) => void>(() => {});
   useEffect(() => {
     const paste = (e: ClipboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -263,18 +252,41 @@ export function MediaArchive() {
     document.addEventListener('paste', paste);
     return () => document.removeEventListener('paste', paste);
   }, []);
-  // Pictures go straight in; a sound opens the editor first.
+  // Every way of adding files comes here. One PDF opens to write on, and one sound or video opens its editor.
+  // Several are all kept, one after another; Word files then ask, one at a time, what they should become.
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => void (here.current = false); }, []);
+  const lastUpload = useRef<Promise<unknown>>(Promise.resolve());
   const addFiles = (list: FileList | File[]) => {
     const files = Array.from(list);
-    void addPictures(files.filter((f) => f.type.startsWith('image/')));
-    const sound = files.find((f) => f.type.startsWith('audio/') || f.type.startsWith('video/'));
-    if (sound) setDialog({ tab: 'upload', file: sound });
-    // PDFs open to write on; any other file is kept as it is.
-    const pdf = files.find((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
-    if (pdf) void makePdfRef.current(pdf);
-    const rest = files.filter((f) => f !== pdf && f !== sound && !f.type.startsWith('image/') && !f.type.startsWith('audio/') && !f.type.startsWith('video/'));
-    if (rest.length) void uploadRef.current(rest);
+    if (!files.length || !uid) return;
+    const alone = opensAlone(files), one = files.length === 1;
+    if (alone && uploadKind(files[0]) !== 'pdf') return setDialog({ tab: 'upload', file: files[0] });
+    const to = inClasses(folder) ? '' : folder;
+    const save = (f: File) => saveUpload(f, uploadKind(f), { me: { uid, name: user?.displayName || 'Teacher' }, folder: to, picture: quality(), sound: savedQ() });
+    const run = async () => {
+      const stay = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+      window.addEventListener('beforeunload', stay);
+      const words: File[] = [];
+      try {
+        const left = await uploadEach(files, async (f, kind) => {
+          if (kind === 'word' && f.size <= MAX_FILE && here.current) return void words.push(f);
+          const id = await save(f);
+          if (alone && id && here.current) open(`/doc/${id}`);
+        }, (f, n, of) => setUpBusy(one && uploadKind(f) === 'picture' ? 'Adding the picture…' : `Uploading ${f.name}…${of > 1 ? ` ${n} of ${of}` : ''}`));
+        // The teacher has gone to another page, so nobody is there to ask: the Word files are kept as they are.
+        if (!here.current) left.push(...(await uploadEach(words, save)));
+        else if (words.length) setWords((l) => [...l, ...words.map((f) => ({ f, to }))]);
+        if (left.length) void tell(leftOutTitle(left.length, files.length), { list: left.map(leftOutLine), ...(left.length < files.length && !words.length ? { after: 'The others are in My Files.' } : {}) });
+      } finally {
+        window.removeEventListener('beforeunload', stay);
+        setUpBusy('');
+      }
+    };
+    // Added while others are still going up: after them, so their messages and names never mix.
+    lastUpload.current = lastUpload.current.then(run, run);
   };
+  addRef.current = addFiles;
 
   const { mine: allDocs, withMe: docsWithMe, failed: docsFailed, retry: retryDocs } = useMyDocs(uid || undefined, true);
   const myDocsTop = useMemo(() => allDocs?.filter((d) => !d.deletedAt) ?? null, [allDocs]);
@@ -634,7 +646,7 @@ export function MediaArchive() {
   });
   // Every file opens in this tab; Ctrl or ⌘ and Enter, or the middle button, opens a new one.
   const open = useOpenFile(section === 'home' ? 'My Files' : section === 'library' ? libName(myOrg) : folder ? leafOf(folder) : PLACE_NAME[recent ? 'recent' : starredView ? 'starred' : section] ?? 'My Files');
-  const openHand = (h: HandIn) => void import('../lib/uploads').then(({ fileUrl }) => fileUrl(h.classId, h).then((u) => window.open(u, '_blank')));
+  const openHand = (h: HandIn) => void import('../lib/uploadPlan').then(({ fileUrl }) => fileUrl(h.classId, h).then((u) => window.open(u, '_blank')));
   // A picture opens over the page, with the other pictures in the same list either side of it.
   const pictureOf = (en: Entry) => (en.hand ? (en.kind === 'image' ? pictureOfHandIn(en.hand) : null) : en.doc ? (isImageFile(en.doc) ? pictureOfDoc(en.doc) : null) : en.item?.kind === 'image' ? pictureOfItem(en.item) : null);
   const openPicture = (en: Entry, among: Entry[]) => {
@@ -739,30 +751,12 @@ export function MediaArchive() {
     'sep',
     { label: 'Delete the folder', icon: 'trash', danger: true, onClick: () => void deleteF(f) },
   ];
-  // A PDF: uploaded into the file itself, then opened to write on.
   const pdfIn = useRef<HTMLInputElement>(null);
   const [pdfBusy, setPdfBusy] = useState('');
-  const makePdf = async (f: File) => {
-    if (!uid) return;
-    if (f.size > MAX_PDF) return void tell('That PDF is over 30 MB. Make it smaller first, for example by saving it with smaller pictures.');
-    setPdfBusy('Uploading ' + f.name + '…');
-    try {
-      const bytes = new Uint8Array(await f.arrayBuffer());
-      const pages = await pageSizes(await openPdf(bytes));
-      const id = await newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, 'pdf', f.name.replace(/\.pdf$/i, ''), inClasses(folder) ? '' : folder);
-      await saveFilePdf(id, bytes, pages);
-      if (folder && !inClasses(folder)) await setDocPath(id, folder).catch(() => {});
-      open(`/doc/${id}`);
-    } catch {
-      void tell('We couldn’t open that file as a PDF.');
-    } finally {
-      setPdfBusy('');
-    }
-  };
-  makePdfRef.current = makePdf;
   // Any other file: kept as it is, to download and open elsewhere. A Word file can become a
   // Collab document instead.
   const anyIn = useRef<HTMLInputElement>(null);
+  const [words, setWords] = useState<{ f: File; to: string }[]>([]);
   const [word, setWord] = useState<{ f: File; lost: string[] | null; html?: string; title?: string; failed?: boolean; locked?: 'ask' | 'busy' | 'wrong' } | null>(null);
   // `file` is what was uploaded; `data` is what to read: the same file, or what was inside it once its password is given.
   const readWord = (file: File, data: Blob) => {
@@ -780,43 +774,37 @@ export function MediaArchive() {
     try { readWord(file, await openWord(new Uint8Array(await file.arrayBuffer()), password)); }
     catch (e) { setWord((x) => (x?.f === file ? { ...x, ...(e instanceof WrongPassword ? { locked: 'wrong' as const } : { failed: true, locked: undefined }) } : x)); }
   };
-  const upload = async (list: File[]) => {
-    if (!uid) return;
-    const big = list.filter((f) => f.size > MAX_FILE);
-    if (big.length) void tell(`${big.map((f) => f.name).join(', ')} ${big.length === 1 ? 'is' : 'are'} over 30 MB, so ${big.length === 1 ? 'it wasn’t' : 'they weren’t'} added. Make ${big.length === 1 ? 'it' : 'them'} smaller first.`);
-    const ok = list.filter((f) => f.size <= MAX_FILE);
-    const w = ok.find(isWord);
-    if (w) {
-      setWord({ f: w, lost: null });
-      readWord(w, w);
-    }
-    const others = ok.filter((f) => f !== w);
-    for (let i = 0; i < others.length; i++) {
-      setPdfBusy(`Uploading ${others[i].name}…${others.length > 1 ? ` ${i + 1} of ${others.length}` : ''}`);
-      await saveAnyFile({ uid, name: user?.displayName || 'Teacher' }, others[i], folder && !inClasses(folder) ? folder : '').catch(() => void tell(`We couldn’t upload ${others[i].name}. Check your connection and try again.`));
-    }
-    setPdfBusy('');
-  };
-  uploadRef.current = upload;
-  const keepWord = async (f: File) => {
-    if (!uid) return;
-    setWord(null);
+  // The Word files waiting to be asked about, one at a time.
+  const asked = words[0];
+  useEffect(() => {
+    if (!asked) return setWord(null);
+    setWord({ f: asked.f, lost: null });
+    readWord(asked.f, asked.f);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked]);
+  const nextWord = () => setWords((l) => l.slice(1));
+  const keepWord = async () => {
+    if (!uid || !asked) return;
+    const { f, to } = asked;
+    nextWord();
     setPdfBusy(`Uploading ${f.name}…`);
-    await saveAnyFile({ uid, name: user?.displayName || 'Teacher' }, f, folder && !inClasses(folder) ? folder : '').catch(() => void tell(`We couldn’t upload ${f.name}. Check your connection and try again.`));
+    const left = await uploadEach([f], () => saveUpload(f, 'other', { me: { uid, name: user?.displayName || 'Teacher' }, folder: to, picture: quality(), sound: savedQ() }));
+    if (left.length) void tell(leftOutTitle(1, 1), { list: left.map(leftOutLine) });
     setPdfBusy('');
   };
   const wordToCollab = async () => {
-    if (!uid || !word?.html) return;
-    const { html, title } = word;
-    setWord(null);
+    if (!uid || !asked || !word?.html) return;
+    const { html, title } = word, { f, to } = asked, last = words.length === 1;
+    nextWord();
     setPdfBusy('Making the Collab document…');
+    let id = '';
     try {
-      const id = await newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, 'doc', title, inClasses(folder) ? '' : folder);
+      id = await newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, 'doc', title, to);
       await saveStart(id, html);
-      if (folder && !inClasses(folder)) await setDocPath(id, folder).catch(() => {});
-      open(`/doc/${id}`);
+      if (last && here.current) open(`/doc/${id}`);
     } catch {
-      void tell('We couldn’t make the Collab document just now. Check your connection and try again.');
+      if (id) void removeSharedDoc(id).catch(() => {});
+      void tell(`We couldn’t make “${f.name}” into a Collab document just now. Check your connection, then add it again.`);
     } finally {
       setPdfBusy('');
     }
@@ -1384,17 +1372,17 @@ export function MediaArchive() {
             onClose={() => setDetails(false)}
           />
         )}
-        <input ref={picIn} type="file" accept="image/*" multiple hidden onChange={(e) => (e.target.files && void addPictures(Array.from(e.target.files)), (e.target.value = ''))} />
-        <input ref={pdfIn} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => (e.target.files?.[0] && void makePdf(e.target.files[0]), (e.target.value = ''))} />
+        <input ref={picIn} type="file" accept="image/*" multiple hidden onChange={(e) => (e.target.files && addFiles(Array.from(e.target.files)), (e.target.value = ''))} />
+        <input ref={pdfIn} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => (e.target.files?.[0] && addFiles([e.target.files[0]]), (e.target.value = ''))} />
         <input ref={anyIn} type="file" multiple hidden onChange={(e) => (e.target.files?.length && addFiles(Array.from(e.target.files)), (e.target.value = ''))} />
         {pdfBusy && <span className="ma-toast" role="status">{pdfBusy}</span>}
         {word && (
-          <Window title={<>Turn “{word.f.name}” into a Collab document?</>} label="A Word file" size="md" className="ma-word" onClose={() => setWord(null)}
+          <Window title={<>Turn “{word.f.name}” into a Collab document?</>} label="A Word file" size="md" className="ma-word" onClose={nextWord}
       actions={<>
-        <button type="button" className="btn" onClick={() => setWord(null)}>
-                  Cancel
+        <button type="button" className="btn" onClick={nextWord}>
+                  {words.length > 1 ? 'Don’t add it' : 'Cancel'}
                 </button>
-                <button type="button" className="btn" onClick={() => void keepWord(word.f)}>
+                <button type="button" className="btn" onClick={() => void keepWord()}>
                   Keep it as a Word file
                 </button>
                 <button type="button" className="btn primary" disabled={!word.html} onClick={() => void wordToCollab()}>
@@ -1402,6 +1390,7 @@ export function MediaArchive() {
                 </button>
       </>}
     >
+      {words.length > 1 && <p className="hint">{words.length - 1 === 1 ? 'There’s one more Word file after this one.' : `There are ${words.length - 1} more Word files after this one.`}</p>}
       <p>You can write in it together with colleagues and learners, right here. Or keep the Word file as it is, to download and open in Word.</p>
               {word.lost === null ? (
                 <p className="hint">Reading the file…</p>
@@ -1427,7 +1416,7 @@ export function MediaArchive() {
     </Window>
         )}
         {exporting && <WorksheetDialog classId={exporting.classId} itemId={exporting.itemId} onClose={() => setExporting(null)} />}
-        {dialog && space && <MediaDialog classId={space} tab={dialog.tab} file={dialog.file} folder={folder} noArchive onPictures={(f) => void addPictures(f)} onClose={() => setDialog(null)} onPick={() => setDialog(null)} />}
+        {dialog && space && <MediaDialog classId={space} tab={dialog.tab} file={dialog.file} folder={folder} noArchive onPictures={addFiles} onClose={() => setDialog(null)} onPick={() => setDialog(null)} />}
         {toOrg && <ToOrgDialog d={toOrg} folders={orgFolders} me={{ uid: uid ?? '', name: user?.displayName || 'Teacher' }} onClose={() => setToOrg(null)} />}
         {moving && <MoveDialog uid={uid!} folders={allFolders.filter((f) => !inClasses(f))} names={moving.map(entry => entry.name)} count={moving.length} from={moving.length === 1 ? moving[0].folder : null} onClose={() => setMoving(null)} onMove={(to) => (void moveTo(moving, to), setMoving(null))} />}
         {sharingLesson && !lessonWarned && (
