@@ -19,7 +19,7 @@ const FOOTER: { heading: string; links: [string, string][] }[] = [
   { heading: 'ELT Suite', links: [['/about', 'About'], ['/help', 'Help'], ['/contact', 'Contact']] },
   { heading: 'Trust', links: [['/trust', 'Trust and privacy'], ['/ai-and-your-teaching', 'AI and your teaching'], ['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/cookies', 'Cookie policy'], ['/safeguarding', 'Safeguarding'], ['/accessibility', 'Accessibility']] },
 ];
-const NAV: [string, string, string[]][] = [['/', 'Home', ['/']], ['/resources', 'Resource Hub', ['/resources']], ['/tour', 'Tour', ['/tour', '/explore']], ['/pricing', 'Pricing', ['/pricing']], ['/about', 'About', ['/about']]];
+const NAV: [string, string, string[]][] = [['/resources', 'Resource Hub', ['/resources']], ['/tour', 'Tour', ['/tour', '/explore']], ['/schools', 'For schools', ['/schools']], ['/pricing', 'Pricing', ['/pricing']]];
 export const SCHOOLS = mail('ELT Suite for schools');
 export const LEARN_URL = 'https://learn.eltsuite.com/';
 

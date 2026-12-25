@@ -12,7 +12,7 @@
 .pub .hp-pic :is(img, .clip) { position: absolute; left: var(--cx); top: var(--cy); width: var(--cw); max-width: none; height: auto; user-select: none; }
 
 /* The hero */
-.hp-hero { padding-top: 72px; background: linear-gradient(#fff, #fbeee4 62%, #f6dfcf); }
+.hp-hero { padding-top: 72px; }
 .hp-hero-text { display: grid; justify-items: center; gap: 24px; padding-inline: var(--gutter); text-align: center; }
 .pub .hp-hero h1 { max-width: 900px; font-size: clamp(44px, 5.8vw, 84px); line-height: 1; }
 .hp-hero .hp-lede { max-width: 640px; font-size: clamp(18px, 1.6vw, 22px); }
@@ -37,13 +37,14 @@
 .pub-design.hp > .hp-hub { scroll-margin-top: 120px; }
 
 /* One lesson, three ways: sizes are shares of the panel, so it keeps its shape */
-.hp-three { position: relative; margin-top: 48px; aspect-ratio: 1240 / 640; border-radius: 32px; background: #e9efe6; overflow: hidden; container-type: inline-size; }
+.hp-three { position: relative; margin-top: 48px; aspect-ratio: 1240 / 640; border-radius: 32px; background: #f8e6da; overflow: hidden; container-type: inline-size; }
 .hp-three > * { position: absolute; top: 4.5cqw; }
 .hp-three .hp-pic { position: absolute; box-shadow: 0 18px 50px -18px rgba(47, 74, 51, .4); }
-.hp-three .hp-three-screen { left: 3.9cqw; width: 61.3cqw; border-radius: 14px; }
-.hp-three .hp-three-page { right: 3.9cqw; width: 30.6cqw; }
-.hp-three-phone { left: 54.2cqw; width: 20.8cqw; }
+.hp-three .hp-three-screen { left: 3.9cqw; width: 53cqw; border-radius: 14px; }
+.hp-three .hp-three-page { right: 3.9cqw; width: 30cqw; }
+.hp-three .hp-three-phone { top: 8cqw; left: 49.5cqw; width: 18cqw; }
 .hp-ways { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; margin-top: 32px; }
+.pub .hp-ways h2 { font: 700 20px/1.3 var(--sans); letter-spacing: 0; }
 .hp-ways div { display: grid; gap: 4px; align-content: start; }
 .hp :is(.hp-ways, .hp-card, .hp-game, .hp-choices) p { color: var(--hp-soft); }
 
@@ -99,6 +100,14 @@
 .hp-questions { display: grid; grid-template-columns: 400px 1fr; gap: 64px; }
 [aria-expanded='true'] > .hp-chev { transform: rotate(180deg); }
 
+/* A look for each class, and AI */
+.hp-looks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-top: 48px; }
+.hp-looks .hp-pic { margin-bottom: 20px; border-radius: 16px; box-shadow: 0 0 0 1px #e6e1da, 0 16px 40px -22px rgba(0, 0, 0, .3); }
+.hp-looks p, .hp-ticks { color: var(--hp-soft); }
+.hp-ai h2 + .hp-lede { margin-top: 16px; }
+.hp-ticks { display: grid; gap: 8px; margin: 24px 0; padding-left: 20px; }
+.pub .hp-ai .pub-secondary { min-height: 48px; padding-inline: 24px; border-radius: 12px; }
+
 @media (prefers-reduced-motion: no-preference) {
   .hp :is(.hp-stage, .hp-panel) .hp-pic { animation: hp-in .25s ease; }
   @keyframes hp-in { from { opacity: 0; transform: translateY(8px); } }
@@ -125,8 +134,8 @@
   .hp-three { aspect-ratio: 1 / 1.12; margin-top: 32px; border-radius: 24px; }
   .hp-three .hp-three-screen { left: 5cqw; width: 108cqw; top: 6cqw; border-radius: 8px; }
   .hp-three .hp-three-page { right: auto; left: 8cqw; top: 44cqw; width: 50cqw; }
-  .hp-three-phone { left: auto; right: 7cqw; top: 26cqw; width: 38cqw; }
-  .hp :is(.hp-ways, .hp-games, .hp-two, .hp-apps) { grid-template-columns: 1fr; }
+  .hp-three .hp-three-phone { left: auto; right: 7cqw; top: 40cqw; width: 34cqw; }
+  .hp :is(.hp-ways, .hp-games, .hp-two, .hp-looks) { grid-template-columns: 1fr; }
   .hp-ways { gap: 20px; }
   .hp-game { padding: 24px 24px 0; }
   .hp-game-wide { display: block; padding-right: 0; }
