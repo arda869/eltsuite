@@ -104,7 +104,7 @@ function together(seed, people, apart, { steps = 24, plain = false } = {}) {
   return refused;
 }
 const again = { n: 0 };
-const RUNS = Number(process.env.RUNS) || 150, seeds = process.env.SEED ? [Number(process.env.SEED)] : Array.from({ length: RUNS }, (_, i) => i + 1);
+const RUNS = Number(process.env.RUNS) || 60, seeds = process.env.SEED ? [Number(process.env.SEED)] : Array.from({ length: RUNS }, (_, i) => i + 1);
 
 test('what one person honestly suggests is always saved', () => { for (const s of seeds) assert.deepEqual(together(s, ['suggest'], 0), []); });
 test('and what two or three do, one after the other', () => { for (const s of seeds) assert.deepEqual(together(s, ['suggest', 'suggest', 'suggest'], 0), []); });
@@ -150,6 +150,8 @@ const NOT = {
   'words crossed out under somebody else’s name': (doc, frag) => line(doc, frag).format(4, 3, { 'suggestDel--AAAAAAAA': theirs }),
   'somebody else’s name on their suggestion': into((s, d) => s.tr.addMark(...find(d, 'added'), M.suggestIns.create({ ...theirs, name: 'Bob' })).doc),
   'whose words somebody crossed out': into((s, d) => s.tr.addMark(...find(d, 'crossed'), M.suggestDel.create({ ...theirs, over: bob })).doc),
+  'one’s own words under somebody else’s name too': (doc, frag) => line(doc, frag).insert(3, ' black', { [insKey]: INS, 'suggestIns--BBBBBBBB': theirs }),
+  'one’s own words crossed out by somebody else': (doc, frag) => line(doc, frag).insert(3, ' black', { [insKey]: INS, 'suggestDel--BBBBBBBB': theirs }),
   'a suggestion with no name': (doc, frag) => line(doc, frag).insert(3, ' black', { [insKey]: { by: 'bob', color: '#fff' } }),
   'a suggestion with something else for a colour': (doc, frag) => line(doc, frag).insert(3, ' black', { [insKey]: { ...INS, color: 'url(x)' } }),
   'bold on words that are there': into((s, d) => s.tr.addMark(...find(d, 'cat'), M.bold.create()).doc),

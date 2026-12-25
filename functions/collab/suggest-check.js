@@ -62,6 +62,8 @@ function without(root, uid, seen) {
           if ((m.name === 'suggestIns' || m.name === 'suggestDel') && m.attrs.by === uid) seen.marks.add(flat(m.attrs.over ? { ...m.attrs, over: null } : m.attrs));
           if (mine && (!has(SHAPE.marks, m.name) || SHAPE.marks[m.name].need?.some((k) => !has(m.attrs, k)))) seen.odd++;
         }
+        // Somebody else’s mark on them (their words too, or crossed out by them) isn’t this person’s to put there.
+        if (mine && last.some((m) => (m.name === 'suggestIns' || m.name === 'suggestDel') && m.attrs.by !== uid)) seen.shared += str.length;
         if (mine) { if (!place) seen.odd++; return; }
         // Whose suggestions they are once this person's crossing-out is taken away: `over` says whose words they were.
         // Words two people changed at the same moment can carry several marks, so it is who that counts, not how it is written.
@@ -134,7 +136,7 @@ function people(doc, uid) {
 
 /** The document as the check compares it. */
 export function readFor(doc, uid) {
-  const tabs = tabsOf(doc), texts = new Map(), rest = [], seen = { marks: new Set(), names: new Set(), odd: 0, hollow: 0 };
+  const tabs = tabsOf(doc), texts = new Map(), rest = [], seen = { marks: new Set(), names: new Set(), odd: 0, hollow: 0, shared: 0 };
   for (const [name, type] of [...doc.share].sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (name === 'users') continue;
     if (tabs.has(name) && !(type._map.size && entries(type).length)) { const t = without(type, uid, seen); if (t) texts.set(name, t); } else { const t = whole(type); if (t) rest.push(`${JSON.stringify(name)}:${t}`); }
@@ -158,6 +160,7 @@ export function compare(before, after, owned) {
   if (after.rest !== before.rest || after.people.rest !== before.people.rest) return 'More than the words of a tab changed.';
   for (const name of new Set([...before.texts.keys(), ...after.texts.keys()])) if ((before.texts.get(name) ?? '') !== (after.texts.get(name) ?? '')) return 'More than this person’s suggestions changed.';
   if (after.seen.odd > before.seen.odd || after.seen.hollow > before.seen.hollow) return 'It isn’t text the editor makes.';
+  if (after.seen.shared > before.seen.shared) return 'Words carry somebody else’s mark.';
   for (const m of after.seen.marks) if (!before.seen.marks.has(m) && !markOk(m)) return 'A suggestion doesn’t say whose it is.';
   for (const n of after.seen.names) if (!before.seen.names.has(n)) return 'Somebody else’s suggestion says something else about them.';
   const { own } = after.people, had = new Set(before.people.own.ids);
