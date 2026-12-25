@@ -35,7 +35,7 @@ function Hero() {
   return (
     <section className="hp-hero" aria-labelledby="hp-title">
       <div className="hp-hero-text">
-        <h1 id="hp-title">English lessons to teach live or print.</h1>
+        <h1 id="hp-title">Your English lessons, ready to teach.</h1>
         <p className="hp-lede">Make a lesson once, or start with one that’s ready. Teach it online, on learners’ phones or on paper.</p>
         <div className="hp-actions"><MainButton /><Link className="pub-secondary" to="/resources">Look through a lesson</Link></div>
         <p className="hp-note">{open ? 'Free to start. No card needed.' : 'Free to start. Open by invitation for now: tell us where you teach, and we’ll email you when there’s a place.'}</p>
