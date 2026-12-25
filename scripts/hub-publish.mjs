@@ -134,7 +134,8 @@ async function publishAgain(app, item, owner, release) {
   const draft = await app.getResourceDraft(release.resourceId);
   const card = (await app.getDoc(app.doc({}, 'resourceHubPublic', release.resourceId))).data();
   // The tick boxes for the public site act at once, before the draft is saved: keep what visitors see now.
-  const next = { ...await app.reloadPreparedLesson(item.prepared, draft), openToVisitors: !!card.open, onHomeAt: card.homeAt ?? null };
+  // There is no card while its collection is hidden.
+  const next = { ...await app.reloadPreparedLesson(item.prepared, draft), ...(card ? { openToVisitors: !!card.open, onHomeAt: card.homeAt ?? null } : {}) };
   await record(app, item, await app.publishFromLesson(next, draft.revision, owner.uid), release);
 }
 

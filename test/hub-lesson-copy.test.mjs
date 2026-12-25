@@ -1,0 +1,64 @@
+// What Publish copies from a lesson, and what visitors see of a hidden collection. The app's own code, with the
+// database stand-in the browser tests use.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { appCode } from './app-code.mjs';
+
+const app = await appCode(`export * from './src/resourceHub/hubLessonLink'; export * from './src/resourceHub/hubEditorData'; export * from './src/resourceHub/hubPublicShelf';`);
+const { fs, put, get, faults } = app;
+const text = (t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] });
+
+const lesson = async () => {
+  faults();
+  await put('sharedDocs/l1', { owner: 'arda', title: 'Travel' });
+  await put('sharedDocs/l1/tasks/t1', { kind: 'task', title: 'Talk about a trip', order: 0, content: { type: 'doc', content: [text('Tell your partner.'), { type: 'picture', attrs: { src: 'media:p1' } }] } });
+  await put('sharedDocs/l1/taskNotes/t1', { text: 'Give them two minutes.' });
+  await put('users/arda/media/p1', { data: 'data:image/png;base64,AAAA' });
+};
+
+test('a lesson is copied with its notes and its pictures', async () => {
+  await lesson();
+  const { sections } = await app.sectionsFromLesson('l1');
+  assert.deepEqual(sections.map((s) => s.audience), ['learner', 'teacher']);
+  assert.match(JSON.stringify(sections), /two minutes/); assert.match(JSON.stringify(sections), /base64,AAAA/);
+});
+test('nothing is copied when a part of the lesson can’t be read', async () => {
+  for (const path of ['sharedDocs/l1/taskNotes', 'users/arda/media']) {
+    await lesson(); faults({ op: 'get', path, count: 1, code: 'unavailable' });
+    await assert.rejects(app.sectionsFromLesson('l1'), /couldn’t read all of this lesson/, path);
+  }
+});
+test('nothing is copied when a picture is gone, and it says where', async () => {
+  await lesson(); await fs.deleteDoc(fs.doc({}, 'users/arda/media/p1'));
+  await assert.rejects(app.sectionsFromLesson('l1'), /picture in “Talk about a trip”/);
+});
+test('a task with no notes is still copied', async () => {
+  await lesson(); await fs.deleteDoc(fs.doc({}, 'sharedDocs/l1/taskNotes/t1'));
+  assert.equal((await app.sectionsFromLesson('l1')).sections.length, 1);
+});
+
+const look = (visible, revision) => ({ id: 'otg', title: 'Off the grid', promise: 'Talk.', cover: '/a.webp', headerImage: '', accent: '#336699', paperAccent: '#336699', visible, state: 'draft', revision, publishedRevision: null, publishedAt: null, updatedAt: 0, authorUid: 'arda' });
+const draftOf = (id, number) => ({ ...app.blankResourceDraft('arda', 'otg', 'activity'), id, number, revision: 1, title: 'Trip talk', summary: 'Pairs talk about a trip.', focus: 'Speaking', openToVisitors: true, sourceFile: 'l1',
+  sections: [{ id: 's1', title: 'Talk', audience: 'learner', kind: 'task', instructions: 'Talk.', content: { type: 'doc', content: [text('Tell your partner.')] } }] });
+const shelf = async () => (await fs.getDocs(fs.collection({}, 'resourceHubPublic'))).docs.map((d) => d.id).sort();
+
+test('a hidden collection’s activities leave the public site, and come back when it is shown', async () => {
+  faults();
+  for (const [id, number] of [['a1', '001'], ['a2', '002']]) await put(`resourceHubDrafts/${id}`, draftOf(id, number));
+  await app.publishResource('a1', 1, 'arda');
+  assert.deepEqual(await shelf(), ['a1']);
+  const now = await app.publishCollection(look(false, 0), 'arda');
+  assert.deepEqual(await shelf(), []);
+  assert.equal(await app.getPublicCard('a1'), null, 'its page doesn’t open either');
+  await app.publishResource('a2', 1, 'arda');
+  await app.syncVisitorFlags('a1', { openToVisitors: true });
+  assert.deepEqual(await shelf(), [], 'publishing or opening one doesn’t bring it back');
+  await app.publishCollection({ ...now, visible: true }, 'arda');
+  assert.deepEqual(await shelf(), ['a1', 'a2']);
+  assert.equal((await get('resourceHubPublic/a1')).open, true, 'with the choice made for visitors');
+});
+test('cards left from before go when Publishing opens', async () => {
+  await put('resourceHubCollectionsPublished/otg', { visible: false });
+  await app.clearHiddenShelf();
+  assert.deepEqual(await shelf(), []);
+});
