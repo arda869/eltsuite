@@ -28,9 +28,9 @@ export function gridLayout(w: number, h: number, rows: number, cols: number, sid
   const big = how === 'wide' ? 24 : 17, sideW = short ? Math.max(how === 'wide' ? 44 : 30, s.all * 0.62 * big + 16) : clamp(Math.max(s.word, Math.ceil(s.all / 2) + 1) * letter + 14, 44, how === 'wide' ? 150 : how === 'tall' ? w * 0.26 : 96);
   const tools: Box = how === 'wide' ? { x: edge, y: 12, w: 100, h: 48 } : { x: edge, y: 6, w: 92, h: 44 };
   // The headings along the top get a little smaller before they are turned to read upwards.
-  const fits = (cell: number) => Math.min(type, (cell - 17) / (t.word * 0.56));
+  const pad = how === 'low' ? 11 : 17, fits = (cell: number) => Math.min(type, (cell - pad) / (t.word * 0.56));
   const make = (roomW: number, roomH: number) => {
-    const across = (cell: number) => { const fs = fits(cell); return (tiny && (cell >= 27 || topText.every((x) => x.length <= 3))) || (fs >= (how === 'wide' ? 13 : 11) && t.all <= 2 * ((cell - 17) / (fs * 0.56)) - 1); };
+    const across = (cell: number) => { const fs = fits(cell); return (tiny && (cell >= 27 || topText.every((x) => x.length <= 3))) || (fs >= (w >= 600 ? 14 : 11) && t.all <= 2 * ((cell - pad) / (fs * 0.56)) - 1); };
     let cell = (roomW - sideW) / cols, turned = !across(cell);
     const headH = (c: number, up: boolean) => (up ? clamp((c >= line * 2 + 4 ? Math.max(t.word, Math.ceil(t.all / 2) + 1) : t.all) * 0.57 * Math.max(10.5, Math.min(type, c * 0.36)) + 17, 40, how === 'wide' ? 140 : 96) : tiny ? line + 12 : line * 2 + 8);
     for (let i = 0; i < 3; i++) { cell = Math.min((roomW - sideW) / cols, (roomH - headH(cell, turned)) / (rows * LEAN)); turned = !across(cell); }

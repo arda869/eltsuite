@@ -3,6 +3,7 @@
 // other AI feature in the same card. The stand-in plays each job through the server’s own code (test/mock/live.ts).
 // node test/live-ai-ui.mjs                              starts its own mock app
 // BASE=http://localhost:5971 SHOTS=dir node test/live-ai-ui.mjs   uses a running one and saves pictures
+import { demoReady } from './demo-ready.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -20,8 +21,7 @@ async function open({ mode = 'auto', speed = 4, dark = false, still = false, wid
   const page = await context.newPage();
   page.setDefaultTimeout(45000);
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto(`${base}/dev.html?seed&as=teacher`);
-  await page.waitForFunction(() => window.__mockDone && !!localStorage.getItem('mockdemo'));
+  await demoReady(page, `${base}/dev.html?seed&as=teacher`);
   await page.evaluate(async ({ mode, speed, dark }) => {
     const { db } = await import('/src/lib/firebase.ts'), { doc, setDoc } = await import('/test/mock/firestore.ts');
     await setDoc(doc(db, 'aiPilot', 'teacher1'), { enabled: true });

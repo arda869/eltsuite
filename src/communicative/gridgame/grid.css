@@ -16,6 +16,7 @@
 .gg-side > span, .gg-top > span { position: absolute; display: flex; align-items: center; justify-content: center; min-width: 0; padding: 1px; font: 800 var(--fs)/1.08 Karla, sans-serif; letter-spacing: 0; text-shadow: none; color: #1d2b52; }
 .gg-side > span { justify-content: flex-end; text-align: right; } .gg-top > span { align-items: flex-end; text-align: center; } .gg[data-game='secretPicture'] .gg-top > span { align-items: flex-start; }
 .gg-side b, .gg-top b { display: block; max-width: 100%; padding: 3px 7px; border-radius: 9px; font-weight: inherit; text-wrap: balance; background: #fffdf5; box-shadow: 0 2px 0 #0f5b7538; transition: background .12s, color .12s; }
+.gg.is-low .gg-top b { padding-inline: 4px; }
 .gg-top.is-turned > span { align-items: flex-end; } .gg[data-game='secretPicture'] .gg-top.is-turned > span { align-items: flex-start; }
 .gg-top.is-turned b { writing-mode: vertical-rl; transform: rotate(180deg); max-width: none; max-height: 100%; padding: 7px 2px; }
 .gg-side.is-short > span, .gg-top.is-short > span { font-size: var(--short); } .is-short b { min-width: 1.6em; text-align: center; padding-inline: 4px; }

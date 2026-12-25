@@ -350,7 +350,7 @@ export async function oldHangman({ p: T, demo: d }, BASE) {
   await T.locator('.mode-btn').click(); await T.getByRole('menuitemradio', { name: /Editing/ }).click();
   await editTask(T);
   await T.locator('.task-editor .ProseMirror').first().evaluate(async (el) => { const { newCommunicativeActivity } = await import('/src/communicative/newActivity.ts'); el.editor.commands.setContent({ type: 'doc', content: [newCommunicativeActivity('hangman'), { type: 'paragraph' }] }, true); });
-  await T.locator('.task-editor').getByText('Waiting for the first word').first().waitFor();
+  await T.locator('.task-editor').getByText('Word 1 of 5').first().waitFor();
   const kept = await T.locator('.task-editor .ProseMirror').first().evaluate((el) => el.editor.getJSON().content[0].attrs.kind);
   assert.equal(kept, 'hangman');
 }

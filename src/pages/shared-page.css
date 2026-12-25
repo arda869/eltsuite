@@ -17,6 +17,8 @@
 .shv-foot strong { font: 600 18px/1.3 var(--serif); color: var(--ink); }
 .sp.sp-in-window:has(.shv-page) { display: flex; padding: 16px; box-shadow: none; }
 @media (max-width: 1000px) {
+  /* One long page: the page itself scrolls. */
+  html:has(body .shell.wide.shv), html:has(body .shell.wide.shv) body { height: auto; overflow: clip visible; }
   .shell.wide.shv { height: auto; min-height: 100dvh; overflow: visible; }
   .shv-page { flex-direction: column; }
   .shv-side { display: contents; }

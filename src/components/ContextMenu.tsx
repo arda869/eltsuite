@@ -6,7 +6,7 @@ import { tell } from '../lib/ask';
 import { useMenuKeys } from './menuKeys';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
-import { placeAtPointer } from './placeMenu';
+import { menuSize, placeAtPointer } from './placeMenu';
 
 import { SpellingRows, spellingAt, type SpellingOffer } from '../spelling/offer';
 // Right-click menus, the same everywhere: openMenu(event, items) from any onContextMenu.
@@ -87,7 +87,7 @@ export function MenuHost() {
   useLayoutEffect(() => {
     if (!open || !ref.current) return setPos(null);
     if (open.sheet) return setPos({ left: 0, top: 0 });
-    const r = ref.current.getBoundingClientRect();
+    const r = menuSize(ref.current);
     // Right-click: 4 px from the pointer, flipping only at the window's edge.
     if (open.anchorTop === undefined) return setPos(placeAtPointer(open, r));
     // Leave a little room for subpixel rounding on short phone viewports.

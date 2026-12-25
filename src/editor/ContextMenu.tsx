@@ -17,7 +17,7 @@ import { holdSelection } from './holdSelection';
 import { CellSelection } from '@tiptap/pm/tables';
 import { tableItems } from './tableMenu';
 import { tableHere } from './tableOps';
-import { placeAtPointer } from '../components/placeMenu';
+import { menuSize, placeAtPointer } from '../components/placeMenu';
 import { SpellingRows, spellingAt, type SpellingOffer } from '../spelling/offer';
 
 // The colour each button shows under its icon: what the selection has now, or the usual one.
@@ -149,7 +149,7 @@ export function EditorContextMenu({
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
     if (!at || !ref.current) return setPos(null);
-    setPos(placeAtPointer(at, ref.current.getBoundingClientRect()));
+    setPos(placeAtPointer(at, menuSize(ref.current)));
   }, [at]);
   // The text the menu acts on keeps its highlight while the menu has the focus.
   useEffect(() => (at ? holdSelection(editor) : undefined), [at, editor]);

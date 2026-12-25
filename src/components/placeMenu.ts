@@ -3,6 +3,9 @@
 export const POINTER_GAP = 4;
 const EDGE = 8;
 
+// A menu's own size. On screen it is a little smaller while it opens.
+export const menuSize = (el: HTMLElement) => ({ width: el.offsetWidth, height: el.offsetHeight });
+
 export function placeAtPointer(at: { x: number; y: number }, size: { width: number; height: number }, win = { w: window.innerWidth, h: window.innerHeight }) {
   const flip = (p: number, len: number, room: number) => {
     if (p + POINTER_GAP + len <= room - EDGE) return p + POINTER_GAP;

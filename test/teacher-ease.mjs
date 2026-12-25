@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 const PORT = process.argv[2] ?? '6170', B = `http://127.0.0.1:${PORT}`, SHOTS = process.env.SHOT_DIR;
-const server = spawn('node', ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', PORT, '--strictPort'], { stdio: 'ignore' });
+const server = spawn('node', ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', PORT, '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore' });
 const browser = await chromium.launch();
 let failed = 0;
 const only = process.env.ONLY;

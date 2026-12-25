@@ -186,8 +186,8 @@ try {
 
   // Reactions: one of the quick ones, and one from the picker.
   const theirs = p.locator('.bub:not(.mine)').first();
-  await theirs.hover(); await theirs.locator('.bub-emo button').nth(1).click();
-  await theirs.getByRole('button', { name: 'More emoji' }).click(); await cell.first().waitFor(); await inside(pop, 'the picker by a message');
+  await theirs.hover(); await theirs.getByRole('button', { name: 'React', exact: true }).click(); await theirs.locator('.bub-emo button').nth(1).click();
+  await theirs.hover(); await theirs.getByRole('button', { name: 'React', exact: true }).click(); await theirs.getByRole('button', { name: 'More emoji' }).click(); await cell.first().waitFor(); await inside(pop, 'the picker by a message');
   await find.fill('clap'); await until(async () => (await cell.first().getAttribute('aria-label')) === 'Clapping hands', 'found'); await kb.press('Enter');
   await until(() => p.evaluate(() => { const r = JSON.parse(localStorage.getItem('mockfs'))['chats/emoji/msgs/one'].reactions; return (r.love?.[0] === 'teacher1' && (r['👏'] ?? r.clap)?.[0] === 'teacher1') || r; }), 'both are kept');
   await until(async () => { const n = await theirs.locator('.bub-react').count(); return n === 4 || n; }, 'four reactions');
@@ -196,7 +196,7 @@ try {
   // A phone's width: both stay on the screen.
   await p.setViewportSize({ width: 390, height: 700 }); await p.goto(base + '/people?c=emoji'); await p.locator(CHAT).click(); await p.waitForTimeout(600);
   await kb.type('A long line of words that ends far to the right :smi'); await list.waitFor(); await p.waitForTimeout(300); await inside(list, 'the list on a phone'); await shot('colon-chat-phone'); await kb.press('Escape');
-  await theirs.click(); await theirs.getByRole('button', { name: 'More emoji' }).click(); await cell.first().waitFor(); await p.waitForTimeout(300); await inside(pop, 'the picker on a phone'); await shot('picker-chat-phone'); await kb.press('Escape');
+  await theirs.click(); await theirs.getByRole('button', { name: 'React', exact: true }).click(); await theirs.getByRole('button', { name: 'More emoji' }).click(); await cell.first().waitFor(); await p.waitForTimeout(300); await inside(pop, 'the picker on a phone'); await shot('picker-chat-phone'); await kb.press('Escape');
   await p.setViewportSize({ width: 1440, height: 900 });
   step('on a phone');
 

@@ -1315,6 +1315,7 @@ const J = {
     await copied('Work in pairs.');
     await field.focus();
     await field.click({ button: 'right' });
+    await s.p.locator('.ctx-menu').getByRole('menuitem', { name: 'More', exact: true }).click();
     await s.p.getByText('Copy as text', { exact: true }).last().click();
     await copied(text);
     await s.p.keyboard.press(process.platform === 'darwin' ? 'Meta+C' : 'Control+C');
@@ -2270,14 +2271,14 @@ const J = {
       await s.p.goto(`${BASE}/s/long-lesson`);
       const last = s.p.getByText('Sentence 40:');
       await last.waitFor({ state: 'attached' });
-      const cut = await s.p.locator('.shell .sp').evaluate((e) => e.scrollHeight - e.clientHeight);
+      const cut = await s.p.locator('.shv .task-frame').evaluate((e) => e.scrollHeight - e.clientHeight);
       if (cut > 1) throw new Error(`A shared lesson is cut off at ${width} px: ${cut} px of it are hidden.`);
       await s.p.mouse.move(width / 2, height / 2);
       await s.p.mouse.wheel(0, 9000);
       await s.p.waitForFunction((e) => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom <= innerHeight; }, await last.elementHandle(), { timeout: 8000 })
         .catch(() => { throw new Error(`The end of a shared lesson can’t be reached by scrolling at ${width} px.`); });
     }
-    await see(s.p, '.suite-title:has-text("Shared with you")', 'the name of the page');
+    await see(s.p, '.suite-title:has-text("Talking about travel")', 'the name of the lesson');
     // Offline: the message is clear of the bar and its search box.
     await s.p.setViewportSize({ width: 1366, height: 768 });
     await s.ctx.setOffline(true);
@@ -2703,6 +2704,7 @@ const J = {
     }
     // A window opened from a chat is that chat's alone, over it, and closing it leaves the chat open.
     const mine=second.locator('.bub').filter({hasText:`A note for ${other}`}),emoji=s.p.getByRole('dialog',{name:'Emoji',exact:true});
+    await mine.getByRole('button',{name:'React',exact:true}).dispatchEvent('click');
     await mine.getByRole('button',{name:'More emoji',exact:true}).dispatchEvent('click');
     await emoji.waitFor();
     if(!await emoji.evaluate(async el=>{await Promise.all(el.getAnimations().map(a=>a.finished));const r=el.getBoundingClientRect();return [.1,.5,.9].every(y=>el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height*y)));}))throw Error('The emoji window opens behind the small chat window.');
@@ -2931,7 +2933,7 @@ const J = {
   'Google teachers can add a password without changing their account': async b=>{
     const s=await session(b);
     await s.p.evaluate(()=>{const all=JSON.parse(localStorage.getItem('mockauth'));all.teacher1.providers=['google.com'];delete all.teacher1.password;localStorage.setItem('mockauth',JSON.stringify(all));sessionStorage.setItem('mock-link-recent','1');});
-    await s.p.goto(BASE+'/settings');await s.p.getByRole('button',{name:'Add a password',exact:true}).click();
+    await s.p.goto(BASE+'/settings#set-sign-in-and-security');await s.p.getByRole('button',{name:'Add a password',exact:true}).click();
     const save=s.p.getByRole('button',{name:'Add password',exact:true});if(await save.isEnabled())throw Error('Empty password accepted');
     await s.p.getByText('Enter a new password with at least 8 characters.',{exact:true}).waitFor();
     await s.p.getByLabel('New password',{exact:true}).fill('Test-only-friday-123');await s.p.getByLabel('New password again',{exact:true}).fill('wrong');

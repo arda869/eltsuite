@@ -1,3 +1,4 @@
+import { demoReady } from './demo-ready.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
@@ -21,12 +22,7 @@ const browser = await chromium.launch({ headless: true, ...(process.platform ===
 try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const teacher = await context.newPage();
-  await teacher.goto(`${base}/dev.html?seed&as=teacher`);
-  await teacher.waitForFunction(() => {
-    if (!window.__mockDone) return false;
-    return !!localStorage.getItem('mockdemo');
-  }, null, { timeout: 180000 });
-  await teacher.waitForLoadState('networkidle');
+  await demoReady(teacher, `${base}/dev.html?seed&as=teacher`);
   if (screenshots) {
     const demo = await teacher.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
     await teacher.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
